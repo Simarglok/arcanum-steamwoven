@@ -111,7 +111,7 @@ class OptionsTests(unittest.TestCase):
         art[500:591, 206:595] = ob.BLACK
         art[493, 300:340:2] = (220, 218, 200)                        # a dithered run of worn pixels
         picture = np.full((2160, 2880, 3), 30.0)
-        ob.message_window(picture, art, np.ones((2160, 2880)))
+        ob.message_window(picture, art, np.ones((2160, 2880)), np.full((140, 2880, 3), 50.0))
         bar = picture[1782:1800, 760:2100, 0]
         self.assertLess(bar.std(1).max(), 2)                         # the bar is the same along its whole length
         line = ob.soft(picture, (1, 0))[round(493.4 * ob.K)] @ ob.LUMA

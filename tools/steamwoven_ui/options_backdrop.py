@@ -53,6 +53,7 @@ IRON = ((0, 0, 262, 39), (538, 0, 800, 39))      # the iron plates' boxes
 KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower left knot, and its size against the upper one
 RING = (128.70, 110.58, 47.34)                   # the ring's middle and the radius of its ridge: the circle through the middles of the art's band at 120 angles
 RING_IN, RING_OUT = 45.85, 48.85                 # one even band
+KNOT_END = 44.4                                  # units from the ring's middle: as far as the toned knot is free of the ring's gold
 RING_SHADOW = (1.5, 0.75, 0.9)                  # units: how far it falls to the lower right, its softness; and its strength
 STRAIGHTS = ((41, 243, 49, 370), (214, 243, 222, 370), (68, 194, 194, 201), (52, 396, 208, 403), (379, 53, 608, 59), (376, 104, 608, 110))     # x0, y0, x1, y1: the frames' straight bars
 STRAIGHT_SOFT = 22.0                             # px along a bar
@@ -260,7 +261,7 @@ def boxed(box: tuple[float, ...], radius: float, xx: np.ndarray, yy: np.ndarray)
     return radius - np.hypot(np.maximum(u, 0), np.maximum(v, 0)) - np.minimum(np.maximum(u, v), 0)
 
 
-def message_window(picture: np.ndarray, art: np.ndarray, surface: np.ndarray) -> None:
+def message_window(picture: np.ndarray, art: np.ndarray, surface: np.ndarray, sample: np.ndarray) -> None:
     """The message window's iron rim and brass bar, built: straight edges and round corners by rule; light, colour and the places of the wear from the art, read along each side so that no single pixel becomes a shape."""
     rng = np.random.default_rng(556)
     left, top, right, bottom = MESSAGE_IRON
@@ -281,8 +282,17 @@ def message_window(picture: np.ndarray, art: np.ndarray, surface: np.ndarray) ->
     luma = art @ LUMA
     weight = ndi.gaussian_filter((iron & (luma < 80) & (luma > 20)).astype(float), 5)
     face = np.dstack([ndi.gaussian_filter(art[..., c] * (iron & (luma < 80) & (luma > 20)), 5) for c in range(3)]) / np.maximum(weight, 1e-6)[..., None]
+    dull = iron & (luma > 20)                                        # its patches: the art's own, up to where the wear begins
+    near_by = ndi.gaussian_filter(dull.astype(float), 0.6)
+    patches = ndi.gaussian_filter(np.where(dull, np.minimum(luma, 92), 0), 0.6) / np.maximum(near_by, 1e-6) / np.maximum(face @ LUMA, 1)
+    patches = np.where(near_by > 0.05, patches, 1)
+    grey = sample @ LUMA                                             # and the fine wear of the plates' iron, turned upright on the two sides
+    grain = np.clip((grey - ndi.gaussian_filter(grey, 5)) / np.maximum(ndi.gaussian_filter(grey, 8), 8), -0.4, 0.5)[6:126, 20:620].T
+    down = np.arange(size[0]) % grain.shape[0]
+    speck = np.where(xx < (left + right) / 2, grain[down][:, np.arange(size[1]) % 60], grain[down][:, 60 + np.arange(size[1]) % 60])
+    speck = speck * np.clip(np.maximum(x0 - xx, xx - x1) + 0.5, 0, 1) * np.clip((yy - y0) / 1.5, 0, 1) * np.where(xx < x0, 2.6, 1.4)
     streaks = 0.6 * noise(rng, size, (0.7, 9)) + 0.4 * noise(rng, size, (1.2, 1.6))
-    metal = np.dstack([lay(face[..., c]) for c in range(3)]) * (1 + 0.07 * streaks)[..., None]
+    metal = np.dstack([lay(face[..., c]) for c in range(3)]) * (np.clip(1 + 1.15 * (lay(patches) - 1), 0.6, 1.7) * np.clip(1 + speck, 0.45, 1.8) * (1 + 0.05 * streaks))[..., None]
     metal *= (1 - 0.35 * np.exp(-((rim / 0.45) ** 2)))[..., None]
     upper = np.exp(-(((yy - top - 1.35) / 0.42) ** 2)) * np.clip((xx - left - 0.6) / 1.2, 0, 1) * np.clip((right - 0.4 - xx) / 1.5, 0, 1)
     lefty = np.exp(-(((xx - left - 0.55) / 0.42) ** 2)) * np.clip((yy - top - 0.8) / 1.0, 0, 1) * np.clip((bottom - 0.3 - yy) / 1.0, 0, 1)
@@ -316,7 +326,7 @@ def message_window(picture: np.ndarray, art: np.ndarray, surface: np.ndarray) ->
         for depth in range(MESSAGE_BAR):
             run = {"top": art[y0 + depth, x0:x1], "bottom": art[y1 - 1 - depth, x0:x1], "left": art[y0:y1, x0 + depth], "right": art[y0:y1, x1 - 1 - depth]}[name].copy()
             run[:MESSAGE_BAR], run[-MESSAGE_BAR:] = run[MESSAGE_BAR], run[-MESSAGE_BAR - 1]
-            rows.append(np.stack([ndi.gaussian_filter1d(ndi.median_filter(run[:, c], 5, mode="nearest"), 2.6, mode="nearest") for c in range(3)], 1))
+            rows.append(np.stack([ndi.gaussian_filter1d(ndi.median_filter(run[:, c], 5, mode="nearest"), 1.8, mode="nearest") for c in range(3)], 1))
         rows = np.array(rows)
         s = (xx - x0 if name in ("top", "bottom") else yy - y0) - 0.5
         sides.append(np.dstack([ndi.map_coordinates(rows[..., c], [np.clip(bar - 0.5, 0, MESSAGE_BAR - 1), s], order=1, mode="nearest") for c in range(3)]))
@@ -331,6 +341,13 @@ def message_window(picture: np.ndarray, art: np.ndarray, surface: np.ndarray) ->
     brass = np.clip(brass * (1 + 0.22 * lit - 0.3 * np.clip(shut, 0, 1))[..., None], 0, 255)
 
     here = picture[place]
+    lip = np.stack([ndi.gaussian_filter1d(ndi.median_filter(art[top - 2:bottom + 2, x], (7, 1), mode="nearest"), 4, axis=0, mode="nearest") for x in range(right + 4, right + 7)], 1)
+    edge_x = np.arange(round((right + 4) * K), round((right + 6.4) * K))      # the lit edge of the wood on the right: two dull units, without the enlarger's breaks
+    across, along = np.meshgrid((edge_x + 0.5) / K - (right + 4) - 0.5, yy[:, 0] - (top - 2) - 0.5)
+    wide = np.dstack([ndi.map_coordinates(lip[..., c], [along, across], order=1, mode="nearest") for c in range(3)])
+    lit_wood = np.s_[place[0], edge_x[0]:edge_x[-1] + 1]
+    fade = (np.clip((yy[:, 0] - top + 2) / 1.0, 0, 1)[:, None] * np.clip((right + 6.4 - (edge_x + 0.5) / K) / 0.5, 0, 1))[..., None]
+    picture[lit_wood] = picture[lit_wood] * (1 - fade) + wide * (1 + 0.10 * noise(rng, wide.shape[:2], (3.0, 0.6)))[..., None] * fade
     known = edge(boxed((left - 0.9, top - 1.9, right + 1.9, bottom + 1.9), 0.1, xx, yy))
     here = here * (1 - known) + BLACK * known
     here = here * (1 - edge(rim)) + metal * edge(rim)
@@ -439,6 +456,9 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     ground_wood[y0:y1, x0:x1] = large[y0:y1, x0:x1] * KNOT_GRAIN + soft(large[y0:y1, x0:x1], (4, 8)) * (1 - KNOT_GRAIN)
     knot = ground_wood * relief(picture)[..., None]
     knot = toned(np.where((far < RING_IN + 1.5)[..., None], knot, picture), art, 1.1)
+    turn = np.arctan2((np.arange(SIZE[1])[:, None] + 0.5) / K - RING[1], (np.arange(SIZE[0])[None] + 0.5) / K - RING[0])
+    rim = (far > KNOT_END) & (far < RING_IN + 2)                      # the ring's gold must not glow into the wood inside it: the last unit repeats the wood before it
+    knot[rim] = np.stack([ndi.map_coordinates(knot[..., c], [(RING[1] + KNOT_END * np.sin(turn[rim])) * K - 0.5, (RING[0] + KNOT_END * np.cos(turn[rim])) * K - 0.5], order=1) for c in range(3)], 1)
     cover = ndi.gaussian_filter(sized(ndi.binary_dilation(hidden, np.ones((3, 3))).astype(float), SIZE, Image.NEAREST)[..., 0], 1.6)
     cover = np.where(far < RING_OUT + 6, np.clip((RING_OUT - far) * K, 0, 1), cover)       # beside the ring the bare plank: its shadow is drawn, not enlarged
     clean = np.clip((far - RING_OUT - 4) / 4, 0, 1)[..., None]
@@ -450,7 +470,7 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     inside = np.clip((RING_IN + 1.0 - far) * K + 0.5, 0, 1)[..., None]
     out = out * (1 - inside) + knot * inside
     out = drawn_ring(brassed(out, brass), art, brass_surface(brass))
-    message_window(out, art, brass_surface(brass))
+    message_window(out, art, brass_surface(brass), iron)
     return out
 
 
