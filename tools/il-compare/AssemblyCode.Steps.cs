@@ -10,9 +10,9 @@ namespace Arcanum.IlCompare;
 /// <summary>One thing a method does: a call, a write, or the place where a condition, a loop or a try begins or ends.</summary>
 /// <param name="Field">The field it writes.</param>
 /// <param name="Event">The event or signal it subscribes to or leaves.</param>
-/// <param name="Handler">For a subscription, the method its delegate names, which is what decides whether `-=` finds it.</param>
+/// <param name="Handler">For a subscription, the method its delegate names, which is what decides whether `-=` finds it, and the one that runs.</param>
 /// <param name="Jump">A jump over the steps that follow without a condition.</param>
-internal sealed record Step(string Text, string? Field = null, string? Event = null, string? Handler = null, bool Mark = false, bool Jump = false);
+internal sealed record Step(string Text, string? Field = null, string? Event = null, (string Named, string Runs)? Handler = null, bool Mark = false, bool Jump = false);
 
 /// <summary>The steps of a method in the order of its code, its subscriptions with those of its lambdas, and the methods of its assembly that may run with it.</summary>
 internal sealed record Steps(IReadOnlyList<Step> All, IReadOnlyList<Step> Subscriptions, IReadOnlySet<MethodDefinitionHandle> Calls);
@@ -54,14 +54,14 @@ internal sealed partial class AssemblyCode
         {
             var reading = new Reading(this);
             AsMoved(() => reading.Run(handle, reading.OwnArguments(handle, "this"), reading.All));
-            static Step Clean(Step step) => step with { Text = GeneratedNames.WithoutPlaces(NamedBy().Replace(step.Text, "")), Handler = step.Event is null ? null : NamedBy().Match(step.Text).Value };
+            static Step Clean(Step step) => step with { Text = GeneratedNames.WithoutPlaces(NamedBy().Replace(step.Text, "")), Handler = step.Event is not null && NamedBy().Match(step.Text) is { Success: true } by ? (by.Groups[1].Value, by.Groups[2].Value) : null };
             return _steps[handle] = new(reading.All.ConvertAll(Clean), reading.Subscriptions.ConvertAll(Clean), reading.Calls);
         }
         finally { _walk = walk; }
     }
 
     /// <summary>Behind the method a delegate runs, the one it names: a forwarder is another delegate than the method it calls.</summary>
-    [GeneratedRegex("\u0001[^\u0002]*\u0002")]
+    [GeneratedRegex("\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003")]
     private static partial Regex NamedBy();
 
     /// <summary>For an interface method or a virtual one, the methods of this assembly that may answer a call of it.</summary>
@@ -103,6 +103,8 @@ internal sealed partial class AssemblyCode
         private const string Cached = "(cached)", Closure = "(closure)";
         private readonly HashSet<MethodDefinitionHandle> _inside = [];
         private readonly Dictionary<string, EntityHandle> _pointers = [];
+        /// <summary>The jumps that leave out the code being read.</summary>
+        private readonly List<Step> _left = [];
 
         public List<Step> All { get; } = [];
         public List<Step> Subscriptions { get; } = [];
@@ -149,6 +151,7 @@ internal sealed partial class AssemblyCode
                 foreach (var jump in open.Where(o => o.To == at).ToArray())
                 {
                     open.Remove(jump);
+                    _left.Remove(jump.Step);
                     if (jump.Step.Jump && ReferenceEquals(steps.LastOrDefault(), jump.Step)) steps.RemoveAt(steps.Count - 1); // over nothing
                     else steps.Add(new(jump.End, Mark: true));
                 }
@@ -184,6 +187,7 @@ internal sealed partial class AssemblyCode
                 if (to <= from) { steps.Add(new(condition is null ? "repeat" : $"repeat if {condition}", Mark: true)); return; }
                 var step = new Step(condition is null ? "skip" : $"skip if {condition}", Mark: true, Jump: condition is null);
                 steps.Add(step);
+                _left.Add(step);
                 open.Add((to, step, condition is null ? "end of skip" : $"end of skip if {condition}"));
             }
 
@@ -208,7 +212,9 @@ internal sealed partial class AssemblyCode
                     case ['l', 'd', 'c', '.', 'i', ..]: stack.Add(operand is null ? name[7..].Replace('m', '-') : $"{operand}"); return;
                     case "ret":
                         if (stack.Count > 0) result.Add(Pop());
-                        if (at < il.Count - 1) steps.Add(new("return", Mark: true));
+                        // Inside a caller only the lines of this method are left out, not the rest of the caller.
+                        if (at < il.Count - 1 && _inside.Count > 1) Jump(at, il.Count, null);
+                        else if (at < il.Count - 1) steps.Add(new("return", Mark: true));
                         falls = false;
                         return;
                     case "throw" or "rethrow": steps.Add(new(name == "throw" ? $"throw {Pop()}" : name, Mark: true)); falls = false; return;
@@ -310,9 +316,9 @@ internal sealed partial class AssemblyCode
                     step = new(text, Event: accessor.StartsWith("Connect(", StringComparison.Ordinal) || accessor.StartsWith("Disconnect(", StringComparison.Ordinal) ? $"signal {given.FirstOrDefault()}" : null);
                 }
                 steps.Add(step);
-                if (step.Event is not null) Subscriptions.Add(step);
-                // As a value a call is its name: what it was given stands in its own step.
-                if (!isVoid) stack.Add($"{(on is null || count > 0 ? "" : $"{Plain(on)}->")}{name.Split('(')[0]}({(count > 0 ? ".." : "")})");
+                if (step.Event is not null) Subscriptions.Add(step with { Text = _left.Count == 0 ? step.Text : $"{step.Text}, left out by: {string.Join("; ", _left.Select(s => s.Text))}" });
+                // As a value a call is its name: what it was given stands in its own step, unless it is short. A handler stays visible: `Connect("done", Callable.From(Stop))`.
+                if (!isVoid) stack.Add($"{(on is null || count > 0 ? "" : $"{Plain(on)}->")}{name.Split('(')[0]}({(given.Sum(g => g.Length) <= 60 || given.Any(g => g.Contains('\u0001') || g.StartsWith("{ ", StringComparison.Ordinal)) ? string.Join(", ", given) : "..")})");
             }
         }
 
@@ -331,7 +337,7 @@ internal sealed partial class AssemblyCode
             var named = $"{owner._names.Definition(owner._md.GetMethodDefinition(method).GetDeclaringType())}::{owner.S(owner._md.GetMethodDefinition(method).Name)}";
             while (owner.ForwarderOf(method) is { } forwarder && !owner.Runs()[method].Any() && owner._names.OwnMethod(forwarder.To) is { } next && next != method) { owner.ReadInCallers.Add(method); method = next; }
             Calls.Add(method);
-            if (!Inlined(method)) return $"{owner.Written(method)}\u0001{named}\u0002 of {on}";
+            if (!Inlined(method)) return $"{owner.Written(method)}\u0001{named}\u0002{owner.Written(method)}\u0003 of {on}";
             owner.ReadInCallers.Add(method);
             var steps = new List<Step>();
             var result = Run(method, OwnArguments(method, on), steps);

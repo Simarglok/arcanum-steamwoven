@@ -219,6 +219,79 @@ public sealed class MoveTests
         Assert.Contains("changed in its move: Game.App.Stop", string.Join('\n', Compare(before, twice, ["member\tGame.App.Stop\tGame.Player.Stop"]).Differences));
     }
 
+    /// <summary>What the review of this tool planted and the first version called a right move: small programs, the wrong head, and the right one as a control.</summary>
+    [TestMethod]
+    [DataRow("private int _n; public void Put(int v) { _n = v; } public void Put(Kind k) { _n = -(int)k; }", "public enum Kind { A } public class Box { private int _n; public void Put(int v) { _n = v; } public void Put(Kind k) { _n = -(int)k; } }",
+        "private readonly Box _box = new(); public void Put(int v) => _box.Put(v); public void Put(Kind k) => _box.Put(k);", "_box.Put(k)", "_box.Put((int)k)", "member\tGame.App._n\tGame.Box._n|member\tGame.App.Put\tGame.Box.Put", "does more than pass on: Game.App.Put(Game.Kind)", DisplayName = "a forwarder to the wrong overload")]
+    [DataRow("private System.Collections.Generic.List<(int X, int Y)>? _mode; public object? Read() => _mode;", "public class Box { public System.Collections.Generic.List<(int X, int Y)>? Mode { get; set; } }",
+        "private readonly Box _box = new(); private System.Collections.Generic.List<(int X, int Y)>? _mode { get => _box.Mode; set => _box.Mode = value; } public object? Read() => _mode;", "public System.Collections.Generic.List<(int X, int Y)>? Mode", "[field: System.ThreadStatic] public static System.Collections.Generic.List<(int X, int Y)>? Mode", "member\tGame.App._mode\tGame.Box.Mode", "a property of another kind: Game.App._mode", DisplayName = "a field that became static")]
+    [DataRow("private int _a = Log.Next(\"a\"); private int _b = Log.Next(\"b\");", "public class Box { private int _a = Log.Next(\"a\"); private int _b = Log.Next(\"b\"); }",
+        "private readonly Box _box = new();", "private int _a = Log.Next(\"a\"); private int _b = Log.Next(\"b\");", "private int _b = Log.Next(\"b\"); private int _a = Log.Next(\"a\");", "member\tGame.App._a\tGame.Box._a|member\tGame.App._b\tGame.Box._b", "stand there in another order", DisplayName = "two moved initialisers swapped")]
+    public void A_wrong_move_that_looks_right_is_reported(string before, string box, string after, string old, string now, string map, string expected)
+    {
+        const string log = "namespace Game; public static class Log { private static int s_count; public static int Next(string s) { s_count += s.Length; return s_count; } } ";
+        var head = $"{log}{box} public class App {{ {after} }}";
+        var wrong = With(head, old, now);
+        if (now.Contains("public static", StringComparison.Ordinal)) wrong = wrong.Replace("_box.Mode", "Box.Mode", StringComparison.Ordinal);
+        Report Of(string text) => Fixture.Compare([new("A.cs", $"{log}{(box.StartsWith("public enum", StringComparison.Ordinal) ? "public enum Kind { A } " : "")}public class App {{ {before} }}")], [new("A.cs", text)], map: new MoveMap(map.Split('|')));
+        Assert.IsTrue(Of(head).Differences.All(d => d.StartsWith("only in head: ", StringComparison.Ordinal) || d.Contains("has a new initialiser", StringComparison.Ordinal)), string.Join('\n', Of(head).Differences));
+        Assert.Contains(expected, string.Join('\n', Of(wrong).Differences));
+    }
+
+    [TestMethod]
+    public void A_line_for_an_object_that_both_classes_hold_looks_at_the_field_of_a_property_and_refuses_a_method()
+    {
+        const string app = "namespace Game; public class Sound { public void Play() { } } public class App { ", play = "public void Play() { Out.Play(); } ";
+        var before = $"{app}public Sound Out {{ get; private set; }} = new(); {play}public void Mark() {{ }} public void Reset() {{ Out = new(); }} }}";
+        var after = $"{app}public Sound Out {{ get; private set; }} = new(); private readonly Music _music; public App() {{ _music = new(Out); }} public void Play() => _music.Play(); public void Mark() {{ }} public void Reset() {{ Out = new(); }} }} public class Music {{ public Sound Out {{ get; }} public Music(Sound sound) {{ Out = sound; }} {play}public void Mark() {{ }} }}";
+        Report Of(string line) => Fixture.Compare([new("A.cs", before)], [new("A.cs", after)], map: new MoveMap(["member\tGame.App.Play\tGame.Music.Play", line]));
+        Assert.Contains("not always the same: Game.Music.Out stands for Game.App.Out", string.Join('\n', Of("same\tGame.App.Out\tGame.Music.Out").Differences));
+        Assert.Contains("is no field", Assert.ThrowsExactly<InvalidDataException>(() => Of("same\tGame.App.Mark\tGame.Music.Mark")).Message);
+    }
+
+    [TestMethod]
+    [DataRow("_t.Connect(\"a\", Callable.From(On));", "_t.Connect(\"a\", Callable.From(Off));", "event signal \"a\" in App::Frame: only in head", DisplayName = "another handler of a signal")]
+    [DataRow("_t.Tick += On;", "if (_n > 1) _t.Tick += On;", "event Timer::Tick in App::Frame: only in head", DisplayName = "a subscription under a condition")]
+    [DataRow("_n = 0;", "if (_n > 1) _n = 0;", "reset Reset: App::Clear now does: skip if", DisplayName = "a write of a reset under a condition")]
+    [DataRow("_t.Disconnect(\"a\", Callable.From(Off)); }", "}", "event signal \"a\" in App::Clear: only in base", DisplayName = "a signal that is no longer left")]
+    [DataRow("A(); if (_n > 5) return; B(); On();", "Part(); On(); } private void Part() { A(); if (_n > 5) return; B();", "order Reset: ", DisplayName = "an early return that leaves only a part of the method")]
+    public void A_fault_around_a_handler_or_a_condition_is_named_by_its_pin(string old, string now, string expected)
+    {
+        const string text = """
+            using System; namespace Game;
+            public readonly struct Callable { private readonly Action _run; private Callable(Action run) { _run = run; } public static Callable From(Action run) => new(run); }
+            public class Timer { public event Action? Tick; public void Raise() => Tick?.Invoke(); public void Connect(string signal, Callable to) { } public void Disconnect(string signal, Callable to) { } }
+            public class App
+            {
+                private readonly Timer _t = new(); private int _n;
+                private void On() { _n++; } private void Off() { _n--; } private void A() { _n += 2; } private void B() { _n += 3; }
+                public void Ready() { Frame(); } public void Frame() { _t.Connect("a", Callable.From(On)); _t.Tick += On; }
+                public void Reset() { Clear(); A(); if (_n > 5) return; B(); On(); } private void Clear() { _n = 0; _t.Disconnect("a", Callable.From(Off)); }
+            }
+            """;
+        foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+            Assert.Contains(expected, string.Join('\n', Compare(text, With(text, old, now), [], level).Differences));
+    }
+
+    [TestMethod]
+    public void A_signal_that_is_connected_under_the_old_name_and_left_under_the_new_one_is_reported()
+    {
+        const string shared = "using System; namespace Game; public readonly struct Callable { public static Callable From(Action run) => default; } public class Timer { public void Connect(string signal, Callable to) { } public void Disconnect(string signal, Callable to) { } } ";
+        var before = shared + "public class App { private readonly Timer _t = new(); private int _n; public void Ready() { _t.Connect(\"a\", Callable.From(Stop)); } public void Frame() { } public void Reset() { } public void Stop() { _t.Disconnect(\"a\", Callable.From(Stop)); } }";
+        var after = shared + "public class Part { private readonly Timer _t; public Part(Timer t) { _t = t; } public void Stop() { _t.Disconnect(\"a\", Callable.From(Stop)); } } public class App { private readonly Timer _t = new(); private int _n; private readonly Part _part; public App() { _part = new(_t); } public void Ready() { _t.Connect(\"a\", Callable.From(Stop)); } public void Frame() { } public void Reset() { } public void Stop() => _part.Stop(); }";
+        Assert.Contains("is added as App::Stop but removed as Part::Stop", string.Join('\n', Compare(before, after, ["member\tGame.App.Stop\tGame.Part.Stop", "same\tGame.App._t\tGame.Part._t"]).Differences));
+    }
+
+    [TestMethod]
+    public void A_pinned_method_that_moved_is_read_at_its_new_place()
+    {
+        var before = "namespace Game; public class App { private int _n; public void Ready() { } public void Frame() { } public void Reset() { _n = 0; Note(); } private void Note() { _n++; } }";
+        var after = "namespace Game; public class Part { private int _n; public void Reset() { _n = 0; Note(); } private void Note() { _n++; } } public class App { private readonly Part _part = new(); public void Ready() { } public void Frame() { } public void Reset() => _part.Reset(); }";
+        string[] map = ["member\tGame.App._n\tGame.Part._n", "member\tGame.App.Reset\tGame.Part.Reset", "member\tGame.App.Note\tGame.Part.Note"];
+        Assert.EndsWith("equal", Compare(before, after, map).Pins, string.Join('\n', Compare(before, after, map).Differences));
+        Assert.Contains("order Reset: moved: ", string.Join('\n', Compare(before, With(after, "_n = 0; Note();", "Note(); _n = 0;"), map).Differences));
+    }
+
     /// <summary>A property copies a struct where a field does not. Only a use that cannot tell the difference is the same code.</summary>
     [TestMethod]
     [DataRow("readonly", "_at.X() + _at.X() + _at.Raw", true, DisplayName = "methods without arguments of a readonly struct, and a field of it")]

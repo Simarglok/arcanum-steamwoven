@@ -33,7 +33,8 @@ internal static class Pins
             foreach (var (name, one) in was.OrderBy(p => p.Key, StringComparer.Ordinal))
                 if (now.TryGetValue(name, out var other))
                 {
-                    static List<string> Work(Steps s) => [.. s.All.Where(x => !x.Mark).Select(x => x.Text)];
+                    // With the conditions: a write that a new `if` leaves out is no longer the same reset.
+                    static List<string> Work(Steps s) => [.. s.All.Select(x => x.Text).Where(t => t is not ("skip" or "loop" or "repeat") && !t.StartsWith("end of ", StringComparison.Ordinal))];
                     var (a, b) = (Work(one), Work(other));
                     foreach (var text in a.ToArray()) if (b.Remove(text)) a.Remove(text);
                     resets.AddRange(a.Select(t => (Last(root), $"{name.Split('(')[0]} no longer does: {t}")));
@@ -57,12 +58,15 @@ internal static class Pins
 
     private static Member[] Find(AssemblyCode code, string root) => [.. code.Members.Where(m => !m.Method.IsNil && $"{m.Type}.{m.Name}" == root)];
 
-    private static List<string> Texts(AssemblyCode code, string root) => [.. Find(code, root).SelectMany(m => code.StepsOf(m.Method).All).Select(s => s.Text)];
+    /// <summary>The method to read for a root: where it went when only a forwarder is left at its place.</summary>
+    private static IEnumerable<System.Reflection.Metadata.MethodDefinitionHandle> Read(AssemblyCode code, string root) => Find(code, root).Select(m => code.IsForwarder(m.Method) ? code.Target(m.Method) : m.Method);
+
+    private static List<string> Texts(AssemblyCode code, string root) => [.. Read(code, root).SelectMany(m => code.StepsOf(m).All).Select(s => s.Text)];
 
     /// <summary>Every method of the assembly that may run from the root. One that is read inside its caller is not counted again.</summary>
     private static Dictionary<string, Steps> Reached(AssemblyCode code, string root)
     {
-        var (seen, todo) = (new Dictionary<System.Reflection.Metadata.MethodDefinitionHandle, Steps>(), new Stack<System.Reflection.Metadata.MethodDefinitionHandle>(Find(code, root).Select(m => m.Method)));
+        var (seen, todo) = (new Dictionary<System.Reflection.Metadata.MethodDefinitionHandle, Steps>(), new Stack<System.Reflection.Metadata.MethodDefinitionHandle>(Read(code, root)));
         while (todo.TryPop(out var method))
             if (!seen.ContainsKey(method)) foreach (var next in (seen[method] = code.StepsOf(method)).Calls) todo.Push(next);
         return seen.Where(p => !code.ReadInCallers.Contains(p.Key)).GroupBy(p => code.PlacedName(p.Key)).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.Ordinal);
@@ -84,12 +88,12 @@ internal static class Pins
     /// Handlers that are added under one name and removed under another. Both run the same code, but `-=` finds only the delegate that was added:
     /// `Tick += StopMusic` of the old class and `Tick -= Stop` of the new one leave the handler subscribed.
     /// </summary>
-    private static IEnumerable<string> Mixed(Dictionary<(string Event, string Method), List<Step>> all) => all.SelectMany(p => p.Value.Select(s => (p.Key.Event, Step: s))).Where(s => !string.IsNullOrEmpty(s.Step.Handler))
-        .GroupBy(s => (s.Event, Runs: s.Step.Text.Split("= ", 2)[^1].Split(" of ")[0]))
-        .Select(g => (g.Key, Added: Names(g, "+="), Removed: Names(g, "-="))).Where(g => g.Removed.Except(g.Added).Any() && g.Added.Length > 0)
+    private static IEnumerable<string> Mixed(Dictionary<(string Event, string Method), List<Step>> all) => all.SelectMany(p => p.Value.Select(s => (p.Key.Event, Step: s))).Where(s => s.Step.Handler is not null)
+        .GroupBy(s => (s.Event, s.Step.Handler!.Value.Runs))
+        .Select(g => (g.Key, Added: Names(g, " += ", "::Connect("), Removed: Names(g, " -= ", "::Disconnect("))).Where(g => g.Removed.Except(g.Added).Any() && g.Added.Length > 0)
         .Select(g => $"event {g.Key.Event}: {g.Key.Runs} is added as {string.Join(", ", g.Added)} but removed as {string.Join(", ", g.Removed)}, which is another delegate");
 
-    private static string[] Names(IEnumerable<(string Event, Step Step)> steps, string sign) => [.. steps.Where(s => s.Step.Text.Contains(sign, StringComparison.Ordinal)).Select(s => s.Step.Handler!.Trim('\u0001', '\u0002')).Distinct().Order(StringComparer.Ordinal)];
+    private static string[] Names(IEnumerable<(string Event, Step Step)> steps, params string[] signs) => [.. steps.Where(s => signs.Any(sign => s.Step.Text.Contains(sign, StringComparison.Ordinal))).Select(s => s.Step.Handler!.Value.Named).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>The steps that are only on one side, and those that stand at another place, one line each.</summary>
     private static IEnumerable<string> Changes(List<string> was, List<string> now)

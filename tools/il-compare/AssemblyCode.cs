@@ -242,7 +242,8 @@ internal sealed partial class AssemblyCode : IDisposable
     private void Attributes(EntityHandle parent, StringBuilder text)
     {
         foreach (var line in _attributes[parent].Select(_md.GetCustomAttribute).Select(a => $"{_names.Member(a.Constructor)} {AttributeValue(a)}").Order(StringComparer.Ordinal))
-            text.Append("\nattribute ").Append(line);
+            // How a compiler shortens the notes on null depends on the class around the member; nothing runs by them.
+            if (_home is null || !line.Contains("System.Runtime.CompilerServices.Nullable", StringComparison.Ordinal)) text.Append("\nattribute ").Append(line);
     }
 
     private string AttributeValue(CustomAttribute attribute)

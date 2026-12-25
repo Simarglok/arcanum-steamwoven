@@ -58,8 +58,9 @@ type	Arcanum.Session.OldRow	Arcanum.Session.NewRow
 ```
 
 - `member`: a field, property, event or method. Its lambdas, iterators and the initialiser of a field go with it. The code must be the
-  same after the move; its access (`private`, `internal`) may differ. A field may become a plain property.
-- `same`: a field the new class has beside the old one, which holds the same object. You check in the constructor that it is given that object.
+  same after the move; its access (`private`, `internal`) may differ, and so may the compiler's notes on null (`string?`). A field may become a plain
+  property of the same type and attributes, static only if the field was. Initialisers that move keep their order.
+- `same`: a field, or a property with a field of its own, that the new class has beside the old one and that holds the same object. You check in the constructor that it is given that object.
 - A line that names nothing is an error, not a pass.
 
 **An old reference kept.** The easiest mistake of a move: the new class takes an object in its constructor, the old class later sets its own field to
@@ -68,7 +69,7 @@ it: when either field of a `same` line is not `readonly`, the report says `not a
 Without the `same` line each moved method that uses the field is `changed in its move`. The repair is to read the field when it is needed, through the port
 or the shared core or scene, not to keep it.
 
-What still stands at the old place must be a plain forwarder: it calls the new place with its own arguments in their order, reads or
+What still stands at the old place must be a plain forwarder: it calls the same overload of the new place with its own arguments in their order, reads or
 writes the field, and does nothing else. A method that reads a moved field through such a property counts as the same code (a trial with the
 session's random numbers, actor, rules, difficulty and revision in one new class: 400 methods read them through properties, 4 lines were left to explain).
 
@@ -82,8 +83,8 @@ Every run also compares what the client does in order, on the compiled code of b
 | Pin | What must be equal |
 | --- | --- |
 | order | the calls, writes, conditions, loops and `try` borders, in their order, of `ProcessViewerFrame`, `AdvanceWorldGrid`, `_Ready`, `_ExitTree`, `ClearReadyMetrics`, `StopAreaTransitions` and `ReplaceAreaSession` |
-| reset | the fields written from each of the last four, through every method of the client they may run; and per method what it writes and calls, so that a reset that is lost in one place is seen although another place writes the same field |
-| event | for each event and each method, `+=`, `-=`, `Connect` and `Disconnect` with their handlers, in their order. A handler added under its old name and removed under its new one is reported: these are two delegates, and it stays subscribed |
+| reset | the fields written from each of the last four, through every method of the client they may run; and per method what it writes and calls and under which conditions, so that a reset that is lost in one place is seen although another place writes the same field |
+| event | for each event and each method, `+=`, `-=`, `Connect` and `Disconnect` with their handlers and the conditions that leave them out, in their order. A handler added under its old name and removed under its new one is reported: these are two delegates, and it stays subscribed |
 
 A forwarder, a method that exists on one side only, a local function and the one implementation of an interface of the client are read as if
 their code stood in the caller. So a call that became a forwarder, lines that became a method and a call through a port are equal. A field that
@@ -107,6 +108,8 @@ A `pins:` line per assembly says how much was compared. The names of the methods
 - **Moves to another assembly** are reported as a missing and a new member: the move map works inside one assembly.
 - **What the new class is given.** Whether a constructor passes the right object, and when the new class is created, is read in the source.
 - **Which of two new objects of one type** a pin's step runs on: the comparison of the method itself shows it, the pin does not.
+- **Which value** a pin's step gets when the text is the same: a local that is set twice, a long call as an argument, a field read before or after it is written.
+  The seven methods are often changed in a slice and stand in the list with their first different line only: read their whole diff, the pin says what still happens and in which order.
 - **Order below the seven methods.** For the methods they call, a pin names what is lost or new, not a new order; the method itself is in the list of changed members.
 - **The way from the client into another assembly** ends at the call: World and Session are compared member by member only.
 - **A struct in a moved field.** A method called on it through a property works on a copy. Without arguments and on a `readonly` struct of this repository that is the same;

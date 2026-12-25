@@ -50,6 +50,7 @@ internal sealed class MoveMap
     public void Check(IReadOnlySet<string> before, IReadOnlySet<string> after)
     {
         if (_types.Keys.Concat(_members.Keys).Concat(_same.Keys).FirstOrDefault(n => !before.Contains(n)) is { } old) throw new InvalidDataException($"move map: {old} is not in the base");
+        if ((_same.Keys.FirstOrDefault(n => !before.Contains($"field {n}")) ?? _same.Values.FirstOrDefault(n => after.Contains(n) && !after.Contains($"field {n}"))) is { } other) throw new InvalidDataException($"move map: {other} is no field, and only a field can stand for another");
         if (_same.Values.Concat(_types.Values).FirstOrDefault(n => !after.Contains(n)) is { } now) throw new InvalidDataException($"move map: {now} is not in the head");
         if (_members.Values.Concat(_types.Values).FirstOrDefault(before.Contains) is { } taken) throw new InvalidDataException($"move map: {taken} is already in the base");
     }

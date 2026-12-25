@@ -72,14 +72,14 @@ internal static partial class Comparison
                         differences.Add($"moved, but not to a plain property: {key} -> {part}");
                     right.Remove(part);
                 }
-                if (backing is null || FieldType(member) != FieldType(backing)) differences.Add($"moved, but to a property of another type: {key} -> {property.Key}{FirstDifference(FieldType(member), backing is null ? "(no field)" : FieldType(backing))}");
+                if (backing is null || FieldKind(member) != FieldKind(backing, property)) differences.Add($"moved, but to a property of another kind: {key} -> {property.Key}{FirstDifference(FieldKind(member), backing is null ? "(no field)" : FieldKind(backing, property))}");
                 Count(member.Type, to.Type, access: false);
             }
             else if (there is null) differences.Add($"moved, but not there: {key} -> {place}");
             else
             {
                 right.Remove(place);
-                var (a, b) = (before.MovedText(member, (member.Type, to.Type)).Replace($"<{member.Name}>", $"<{to.Name}>", StringComparison.Ordinal), after.MovedText(there));
+                var (a, b) = (before.MovedText(member, (member.Type, to.Type)).Replace($"<{member.Name}>", $"<{to.Name}>", StringComparison.Ordinal), after.MovedText(there, (to.Type, to.Type)));
                 var same = Access().Replace(a, "", 1) == Access().Replace(b, "", 1);
                 if (!same) differences.Add($"changed in its move: {key} -> {place}{FirstDifference(Access().Replace(a, "", 1), Access().Replace(b, "", 1))}");
                 else Count(member.Type, to.Type, Access().Match(a).Value != Access().Match(b).Value);
@@ -97,9 +97,11 @@ internal static partial class Comparison
         }
         foreach (var (now, old) in map.Same)
         {
-            if (after.Members.FirstOrDefault(m => m.Key == now) is not { } field) continue;
+            // A property has a field of its own, which is readonly when nothing but the constructor sets it.
+            Member? Field(string name) => MoveMap.Parts(name) is var (type, bare) ? after.Members.FirstOrDefault(m => m.Key == name || m.Key == $"{type}.<{bare}>k__BackingField") : null;
+            if (Field(now) is not { } field) continue;
             // The new class takes the object once: when either field can be set again, the two may come to hold different ones.
-            if (new[] { field, after.Members.FirstOrDefault(m => m.Key == old) }.Any(f => f?.Text.Split('\n')[0].Contains("InitOnly", StringComparison.Ordinal) != true))
+            if (new[] { field, Field(old) }.Any(f => f?.Text.Split('\n')[0].Contains("InitOnly", StringComparison.Ordinal) != true))
                 differences.Add($"not always the same: {now} stands for {old}, and one of them is not a readonly field");
             else tolerated.Add($"in moved code {now} stands for {old}: its constructor must be given that");
         }
@@ -109,7 +111,9 @@ internal static partial class Comparison
         void Count(string from, string to, bool access) => moves[$"{from} to {to}"] = moves.GetValueOrDefault($"{from} to {to}") is var n ? (n.Count + 1, n.Access + (access ? 1 : 0)) : default;
         // What a caller sees: the parameters with their defaults. The attributes went with the code.
         static string Signature(Member m) => string.Join('\n', m.Text.Split("\nlocals ")[0].Split('\n').Where(l => !l.StartsWith("attribute ", StringComparison.Ordinal)));
-        static string FieldType(Member m) => Attributes().Replace(m.Text.Split('\n')[0], "");
+        // What a field is besides its access and `readonly`: static or not, its type, and the attributes that the compiler does not write itself.
+        static string FieldKind(params Member[] parts) => string.Join('\n', new[] { $"{(parts[0].Text.Split('\n')[0].Contains("Static", StringComparison.Ordinal) ? "static " : "")}{Attributes().Replace(parts[0].Text.Split('\n')[0], "")}" }
+            .Concat(parts.SelectMany(p => p.Text.Split('\n')).Where(l => l.StartsWith("attribute ", StringComparison.Ordinal) && !Written().IsMatch(l)).Distinct().Order(StringComparer.Ordinal)));
     }
 
     [GeneratedRegex(@"^(clause |[a-z.]+( (exit\+)?\d+)+$)")]
@@ -117,6 +121,9 @@ internal static partial class Comparison
 
     [GeneratedRegex(@"\b(PrivateScope|Private|FamANDAssem|Assembly|Family|FamORAssem|Public)\b")]
     private static partial Regex Access();
+
+    [GeneratedRegex("Nullable|CompilerGeneratedAttribute|DebuggerBrowsableAttribute")]
+    private static partial Regex Written();
 
     /// <summary>The attributes a field's text begins with: words with a comma after them, and the last one.</summary>
     [GeneratedRegex(@"^(\w+, )*\w+ ")]
@@ -132,9 +139,18 @@ internal static partial class Comparison
         var (was, now) = (l.Statements.Select(s => s.Text).ToList(), r.Statements.Select(s => s.Text).ToList());
         foreach (var text in was.ToArray()) if (now.Remove(text)) was.Remove(text);
         if (!l.Statements.Select(s => s.Text).Where(t => !was.Contains(t)).SequenceEqual(r.Statements.Select(s => s.Text).Where(t => !now.Contains(t)))) return false;
-        var elsewhere = after.Members.Where(m => !m.Method.IsNil && map.Targets.Contains(m.Type) && m.Name == right.Name).Select(m => after.MovedSplit(m.Method)).SelectMany(s => s?.Statements.Select(x => x.Text).Append(s.Value.Tail) ?? []).ToList();
+        var elsewhere = after.Members.Where(m => !m.Method.IsNil && map.Targets.Contains(m.Type) && m.Name == right.Name)
+            .SelectMany(m => after.MovedSplit(m.Method) is { } s ? s.Statements.Select(x => x.Text).Append(s.Tail).Select((text, at) => (m.Type, At: at, Text: text)) : []).ToList();
+        var reached = new Dictionary<string, int>();
         foreach (var text in was)
-            if (elsewhere.FindIndex(e => e == text || e.StartsWith($"{text}\n", StringComparison.Ordinal)) is var at and >= 0) { elsewhere.RemoveAt(at); tolerated.Add($"an initialiser that moved with its field: {left.Key}: {Target(text)}"); }
+            if (elsewhere.FindIndex(e => e.Text == text || e.Text.StartsWith($"{text}\n", StringComparison.Ordinal)) is var found and >= 0)
+            {
+                var (type, at, _) = elsewhere[found];
+                elsewhere.RemoveAt(found);
+                if (at < reached.GetValueOrDefault(type)) differences.Add($"changed: the initialisers that moved from {left.Key} to {type} stand there in another order\n    base last: {Target(text)}");
+                else tolerated.Add($"an initialiser that moved with its field: {left.Key}: {Target(text)}");
+                reached[type] = Math.Max(at, reached.GetValueOrDefault(type));
+            }
             else differences.Add($"changed: {left.Key} no longer has the initialiser\n    base: {Target(text)}");
         if (l.Tail != r.Tail) differences.Add($"changed: {left.Key} after its initialisers{FirstDifference(l.Tail, r.Tail)}");
         differences.AddRange(now.Select(text => $"changed: {left.Key} has a new initialiser\n    head: {Target(text)}"));

@@ -121,13 +121,14 @@ internal sealed partial class AssemblyCode
         }
     }
 
-    /// <summary>The names of all types and members, as a move map writes them.</summary>
+    /// <summary>The names of all types and members, as a move map writes them; a field, or a property with a field of its own, once more after the word `field`.</summary>
     public IEnumerable<string> AllNames()
     {
         _unmoved = true;
         string[] types = [.. _md.TypeDefinitions.Where(h => !Numbered(h)).Select(_names.Definition)];
         _unmoved = false;
-        return Members.Where(m => m.Name.Length > 0).SelectMany(m => new[] { $"{m.Type}.{m.Name}", m.Key[..(m.Key.LastIndexOf(") : ", StringComparison.Ordinal) + 1)] }).Concat(types);
+        var fields = Members.Where(m => m.Key == $"{m.Type}.{m.Name}").Select(m => $"field {m.Type}.{MoveMap.Property(m.Name).Name}");
+        return Members.Where(m => m.Name.Length > 0).SelectMany(m => new[] { $"{m.Type}.{m.Name}", m.Key[..(m.Key.LastIndexOf(") : ", StringComparison.Ordinal) + 1)] }).Concat(types).Concat(fields);
     }
 
     /// <summary>Tells the map which moved members were fields (the base), or which methods still stand at the old place and call the new one (the head).</summary>
@@ -143,13 +144,22 @@ internal sealed partial class AssemblyCode
             return;
         }
         foreach (var member in Members.Where(m => !m.Method.IsNil && (_md.GetMethodDefinition(m.Method).Attributes & MethodAttributes.Virtual) == 0))
-            if (ForwarderOf(member.Method) is { } forwarder && TypeAndName(forwarder.To) is { } to && _map.Moved(member.Type, member.Name, _names.Signature(_md.GetMethodDefinition(member.Method).DecodeSignature(_names, null))) is { } expected
-                && (to == expected || (to.Type == expected.Type && MoveMap.Property(to.Name).Name == MoveMap.Property(expected.Name).Name && forwarder.Op.OperandType == OperandType.InlineField)))
-                lock (_map) _map.Forwarders[Bare(_names.Member(member.Method))] = expected;
+        {
+            var signature = _md.GetMethodDefinition(member.Method).DecodeSignature(_names, null);
+            if (ForwarderOf(member.Method) is not { } forwarder || TypeAndName(forwarder.To) is not { } to || _map.Moved(member.Type, member.Name, _names.Signature(signature)) is not { } expected) continue;
+            // The whole signature: a cast to the parameter of another overload leaves no instruction. A field must have the type that its accessor gives or takes.
+            var same = forwarder.Op.OperandType == OperandType.InlineField
+                ? to.Type == expected.Type && MoveMap.Property(to.Name).Name == MoveMap.Property(expected.Name).Name && _md.GetFieldDefinition(_names.OwnField(forwarder.To)!.Value).DecodeSignature(_names, null) == (signature.ParameterTypes is [var given] ? given : signature.ReturnType)
+                : to == expected && _names.Signature(_md.GetMethodDefinition(_names.OwnMethod(forwarder.To)!.Value).DecodeSignature(_names, null)) == _names.Signature(signature);
+            if (same) lock (_map) _map.Forwarders[Bare(_names.Member(member.Method))] = expected;
+        }
     }
 
     /// <summary>Whether the method stands at an old place of the map and only calls its new one.</summary>
     public bool IsForwarder(MethodDefinitionHandle handle) => _map.Forwarders.ContainsKey(Bare(_names.Member(handle)));
+
+    /// <summary>The method that a forwarder calls.</summary>
+    public MethodDefinitionHandle Target(MethodDefinitionHandle handle) => ForwarderOf(handle) is { } forwarder && _names.OwnMethod(forwarder.To) is { } to ? to : handle;
 
     /// <summary>The class and the name of a member of this assembly that a token refers to.</summary>
     public (string Type, string Name)? TypeAndName(EntityHandle handle)
