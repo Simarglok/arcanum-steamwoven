@@ -33,7 +33,7 @@ public sealed partial class SessionSpellCaster
     public const int CritterObjectType = SpellTargetObject.Npc;
 
     /// <summary>The play flags of an EyeCandy component that call the run back (EC11): <c>callback</c> (0x8) and <c>end_callback</c> (0x10).</summary>
-    public const uint PlayCallback = 0x8, PlayEndCallback = 0x10;
+    public const uint PlayDestroy = 0x4, PlayCallback = 0x8, PlayEndCallback = 0x10;
 
     /// <summary>ARC-DEV-352: the facts of a prototype by its file number (null: the prototype does not read). Null: nothing is summoned and created objects are no map objects of this host.</summary>
     public Func<int, SessionSummonPrototype?>? SummonPrototypes { get; set; }
