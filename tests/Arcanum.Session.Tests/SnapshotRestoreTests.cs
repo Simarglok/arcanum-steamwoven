@@ -126,10 +126,10 @@ public sealed class SnapshotRestoreTests
         Fails(new string(' ', GameSessionSnapshotCodec.MaxEncodedCharacters + 1), SnapshotDecodeFailure.TooLarge, "$");
         Fails("[]", SnapshotDecodeFailure.WrongType, "$");
         Fails(With("arcanum-steamwoven-session", "other-save"), SnapshotDecodeFailure.WrongFormat, "$.format");
-        Fails(With("\"schemaVersion\":113,\"world\"", "\"schemaVersion\":114,\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
+        Fails(With("\"schemaVersion\":114,\"world\"", "\"schemaVersion\":115,\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
         // ARC-DEV-3409: every schema below the floor is refused by its number alone (SnapshotUpgradeTests holds the floor).
         foreach (var schema in Enumerable.Range(1, GameSessionSnapshotCodec.OldestReadableSchemaVersion - 1))
-            Fails(With("\"schemaVersion\":113,\"world\"", $"\"schemaVersion\":{schema},\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
+            Fails(With("\"schemaVersion\":114,\"world\"", $"\"schemaVersion\":{schema},\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
         Fails(With(NoHotkeys, ""), SnapshotDecodeFailure.MissingField, "$.hotkeys");
         Fails(With("\"recent\":[" + EmptyHotkey + ",", "\"recent\":["), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.recent");
         Fails(With("\"entries\":[" + EmptyHotkey, "\"entries\":[{\"kind\":5,\"item\":null,\"index\":-1}"), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.entries[0].kind");
@@ -220,13 +220,13 @@ public sealed class SnapshotRestoreTests
         Fails(With(LightingTail, ",\"lighting\":{\"hour\":15}}"), SnapshotDecodeFailure.MissingField, "$.lighting.schemeId");
 
         // A newer schema with different fields is reported as unsupported, not as damage.
-        Fails(With("\"schemaVersion\":113,\"world\"", "\"schemaVersion\":114,\"wardrobe\":[],\"world\"").Replace("\"revision\":2,", ""),
+        Fails(With("\"schemaVersion\":114,\"world\"", "\"schemaVersion\":115,\"wardrobe\":[],\"world\"").Replace("\"revision\":2,", ""),
             SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
-        Fails(With("\"schemaVersion\":113,\"world\"", "\"schemaVersion\":4294967297,\"world\"").Replace(NoTransfers, "").Replace(NoConcealment, "").Replace(",\"placed\":[]", "").Replace(NoReputations, "").Replace(NoAdvancement, "").Replace(QuelledRumors, "").Replace(NoCombatMode, "").Replace(NoExperience, "").Replace(NoEffects, ""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
+        Fails(With("\"schemaVersion\":114,\"world\"", "\"schemaVersion\":4294967297,\"world\"").Replace(NoTransfers, "").Replace(NoConcealment, "").Replace(",\"placed\":[]", "").Replace(NoReputations, "").Replace(NoAdvancement, "").Replace(QuelledRumors, "").Replace(NoCombatMode, "").Replace(NoExperience, "").Replace(NoEffects, ""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
 
         var tooManyMaps = string.Join(",", Enumerable.Range(1, GameSessionLimits.PolicyMaxMaps + 1)
             .Select(map => $"{{\"map\":{map},\"changes\":[{{\"scope\":\"sector\",\"sector\":1,\"property\":\"p\",\"value\":1}}]}}"));
-        Fails(GoldenJson[..GoldenJson.IndexOf("\"maps\":[", StringComparison.Ordinal)] + "\"maps\":[" + tooManyMaps + "]" + EmptyStory + EmptyParty + NoHero + EmptyInventory + NoEquipment + NoDurability + NoSchematics + NoEffects + NoExperience + NoAdvancement + FreshRandom + NoLife + NoReactions + NoCombat + NoCombatMode + NoConcealment + NoDanger + NoSound + NoEvents + NoHotkeys + NoScripts + NoResidency + NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights + NoEncounters + NoBarLights + NoGamblingRoll + LightingTail,
+        Fails(GoldenJson[..GoldenJson.IndexOf("\"maps\":[", StringComparison.Ordinal)] + "\"maps\":[" + tooManyMaps + "]" + EmptyStory + EmptyParty + NoHero + EmptyInventory + NoEquipment + NoDurability + NoSchematics + NoEffects + NoExperience + NoAdvancement + FreshRandom + NoLife + NoReactions + NoCombat + NoCombatMode + NoConcealment + NoDanger + NoSound + NoEvents + NoHotkeys + NoScripts + NoResidency + NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights + NoEncounters + NoBarLights + NoGamblingRoll + NoSpellCollege + LightingTail,
             SnapshotDecodeFailure.BudgetExceeded, "$.maps");
         var tooManyFlags = string.Join(",", Enumerable.Range(0, GlobalFlagLimits.MaxFlags + 1).Select(flag => $"{{\"flag\":{flag},\"value\":null}}"));
         Fails(With("\"entries\":[{\"flag\":3,\"value\":false},{\"flag\":7,\"value\":true},{\"flag\":9,\"value\":null}]", "\"entries\":[" + tooManyFlags + "]"),
@@ -239,7 +239,7 @@ public sealed class SnapshotRestoreTests
         var changes = string.Join(",", Enumerable.Range(0, GameSessionLimits.PolicyMaxChangesPerMap)
             .Select(sector => $"{{\"scope\":\"sector\",\"sector\":{sector},\"property\":\"p\",\"value\":{sector}}}"));
         var text = GoldenJson[..GoldenJson.IndexOf("\"maps\":[", StringComparison.Ordinal)] +
-            "\"maps\":[{\"map\":79,\"changes\":[" + changes + "]}]" + EmptyStory + EmptyParty + NoHero + EmptyInventory + NoEquipment + NoDurability + NoSchematics + NoEffects + NoExperience + NoAdvancement + FreshRandom + NoLife + NoReactions + NoCombat + NoCombatMode + NoConcealment + NoDanger + NoSound + NoEvents + NoHotkeys + NoScripts + NoResidency + NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights + NoEncounters + NoBarLights + NoGamblingRoll + LightingTail;
+            "\"maps\":[{\"map\":79,\"changes\":[" + changes + "]}]" + EmptyStory + EmptyParty + NoHero + EmptyInventory + NoEquipment + NoDurability + NoSchematics + NoEffects + NoExperience + NoAdvancement + FreshRandom + NoLife + NoReactions + NoCombat + NoCombatMode + NoConcealment + NoDanger + NoSound + NoEvents + NoHotkeys + NoScripts + NoResidency + NoGoals + NoSpells + NoNewspaper + NoGenerators + NoFlights + NoEncounters + NoBarLights + NoGamblingRoll + NoSpellCollege + LightingTail;
         using var restored = Restore(Decode(text));
         Assert.AreEqual(GameSessionLimits.PolicyMaxChangesPerMap, restored.QueryMapChanges(Exterior).Count);
         var last = GameSessionLimits.PolicyMaxChangesPerMap - 1;

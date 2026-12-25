@@ -2221,3 +2221,13 @@ finishes that run with the original rules and walks at once with ours.
 | 1 | Load a companion past 60 % (Sogg Mead Mug 4500, Magnus 3000, Gar 3300) and run away from it. | It walks after you and falls behind; when you stop, it comes up. If you get more than about 30 tiles ahead, it appears beside you. | open |
 | 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
 | 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
+
+## ARC-MAGIC-5785 — the spell pane keeps its college after a load (2026-12-25)
+
+The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
+| 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
+| 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |

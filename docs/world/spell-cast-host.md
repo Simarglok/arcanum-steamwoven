@@ -496,7 +496,9 @@ which buttons show, `AreaSpellBarView` draws it and `TerrainViewerSpellBar.cs` w
    shows down. A button whose art does not read is not shown.
 2. **What shows** (SPN3). A college's button shows when the hero has a rank in it; the selected college's spells show rank by rank while
    the hero knows them. The selection starts on college 0, which shows no spell when the hero has no rank in conveyance, until a college
-   is pressed.
+   is pressed. The choice is saved with the game (`GameSessionOwner.RecordSpellCollege`, the root field `spellCollege`, ARC-MAGIC-5785, SPN7): a
+   load chooses the saved college again, a save of schema 113 or older college 0. A new game keeps the college the program has (college 0
+   after a start), as the original's reset does. A saved college the hero has no rank in shows the hero's colleges and no spell.
 3. **Presses** (SPN4). A college is selected on its button's press and its spells replace the old college's; a spell is activated on the
    left release over its icon (the latest recent action first, then the spell's activation, as the diagnostic pane's press did); a right
    press on a spell starts the hotkey drag (ARC-UI-027). Each button plays 3000 on the press and 3001 on the release over it.
@@ -599,7 +601,7 @@ Owner decisions 2026-10-20, 2026-10-21 and 2026-10-27: every difference is docum
 | That wield takes the old weapon off first and leaves it off when the wield is refused (HK3). | The session's wear swaps in one step; a refusal changes nothing. | — (technical, fixed in both modes) |
 | A drag between entries leaves the source an entry without its object and puts a target item back into the inventory (HK5). | The two entries trade places. | — (technical, fixed in both modes) |
 | A load replays the two recent actions through 0x57EFA0 in saved order, so they trade places on every load; a new action's object goes to the second slot (HK2, HK7). | The bar comes back as saved; recent actions are only spells and skill-bar buttons. | — (technical, fixed in both modes) |
-| The selected college is kept in the save with the bar mode (0x54A1C4, 0x54A252). The press handler does not set the pressed college down: only the pane's build sets the selected college's button down (0x5512DD), so the look follows a new selection when the pane is built again (SPN4). | The selection lasts the viewer's run and does not follow a load or a new game; the selected college is always the one drawn down. | — (not ready: the save; display only) |
+| The selected college is kept in the save with the bar mode (0x54A1C4, 0x54A252). The press handler does not set the pressed college down: only the pane's build sets the selected college's button down (0x5512DD), so the look follows a new selection when the pane is built again (SPN4). | The college is saved and loaded the same (ARC-MAGIC-5785, schema 114); the selected college is always the one drawn down. | — (display only) |
 | An entry dragged off the bar keeps its hidden flag: it stays in the bar's data, undrawn and skipped by its key, until a drop on it or a load brings it back (HK15). | The entry is emptied (an item entry's item goes on the game cursor, ARC-UI-087). | — (technical, a lost state; fixed in both modes) |
 | An item entry dragged off the bar leaves its item on the cursor for the inventory or the map to place (HK15). | The item is lifted to the map's cursor (ARC-UI-087, [TT8](../research/ledger/combat.md)); a released drag over an open inventory window closes the window. | — |
 | An item entry's count is set on its drop and on a load and recounted when an item leaves its place (HK6, HK12): an item picked up later shows only after such a change. | The count is read at every redraw, so a pickup shows at once. | — (display only) |
