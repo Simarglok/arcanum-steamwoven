@@ -44,11 +44,12 @@ public static partial class GameSessionSnapshotCodec
     /// it at the policy maxima with the longest keys, and saving it is then a typed <c>TooLarge</c>.</summary>
     public const int MaxEncodedCharacters = 96 * 1024 * 1024;
 
-    private static readonly string[] RootFields = ["format", "schemaVersion", "world", "module", "revision", "clock", "flags", "actor", "maps", "story", "party", "hero", "inventory", "objects", "equipment", "durability", "schematics", "effects", "experience", "advancement", "random", "life", "reactions", "combat", "combatMode", "concealment", "danger", "sound", "events", "hotkeys", "scripts", "residency", "goals", "spells", "newspaper", "generators", "flights", "encounters", "barLights", "gamblingRoll", "spellCollege", "lighting"];
+    private static readonly string[] RootFields = ["format", "schemaVersion", "world", "module", "revision", "clock", "flags", "actor", "maps", "story", "party", "hero", "inventory", "objects", "equipment", "durability", "schematics", "effects", "experience", "advancement", "random", "life", "reactions", "combat", "combatMode", "concealment", "danger", "sound", "events", "hotkeys", "scripts", "residency", "goals", "spells", "newspaper", "generators", "flights", "encounters", "barLights", "gamblingRoll", "spellCollege", "heroOffset", "lighting"];
     private static readonly string[] ClockFields = ["schemaVersion", "policyId", "sourceRevision", "sourceDataSha256",
         "startupResourceSha256", "startYear", "startHour", "timestampMs", "paused", "pauseReason", "revision", "realMs", "animationMs"];
     private static readonly string[] FlagsFields = ["revision", "entries"];
     private static readonly string[] FlagFields = ["flag", "value"];
+    private static readonly string[] HeroOffsetFields = ["x", "y"];
     private static readonly string[] ActorFields = ["map", "x", "y", "facing"];
     private static readonly string[] MapFields = ["map", "changes"];
     private static readonly string[] LightingFields = ["schemeId", "hour"];
@@ -1125,6 +1126,16 @@ public static partial class GameSessionSnapshotCodec
             if (snapshot.SpellCollege is { } spellCollege) w.WriteNumber("spellCollege", spellCollege);
             else w.WriteNull("spellCollege");
 
+            // ARC-WORLD-5697 (schema 115): the hero's pixel offset inside its tile, or null on the tile's centre.
+            if (snapshot.HeroOffset is { } heroOffset)
+            {
+                w.WriteStartObject("heroOffset");
+                w.WriteNumber("x", heroOffset.X);
+                w.WriteNumber("y", heroOffset.Y);
+                w.WriteEndObject();
+            }
+            else w.WriteNull("heroOffset");
+
             if (snapshot.Lighting is { } lighting)
             {
                 w.WriteStartObject("lighting");
@@ -1332,7 +1343,7 @@ public static partial class GameSessionSnapshotCodec
         return new(GameSessionSnapshot.CurrentSchemaVersion, identity, revision,
             Clock(f["clock"]), Flags(f["flags"]), Actor(f["actor"]), Maps(f["maps"]), Story(f["story"]), Party(f["party"]),
             Hero(f["hero"]), Inventory(f["inventory"]), Equipment(f["equipment"]), Durability(f["durability"]), Schematics(f["schematics"]), Effects(f["effects"]), Experience(f["experience"]), Advancement(f["advancement"]), Random(f["random"]), Life(f["life"]), Reactions(f["reactions"]), Combat(f["combat"]), CombatMode(f["combatMode"]), Concealment(f["concealment"]), Danger(f["danger"]), Events(f["events"]), Lighting(f["lighting"]), Sound(f["sound"]),
-            Hotkeys(f["hotkeys"]), Objects(f["objects"]), Scripts(f["scripts"], f["hero"]), Residency(f["residency"]), Goals(f["goals"]), Spells(f["spells"]), Newspaper(f["newspaper"]), Flights(f["flights"]), Generators(f["generators"]), Encounters(f["encounters"]), BarLights(f["barLights"]), GamblingRoll(f["gamblingRoll"]), SpellCollege(f["spellCollege"]));
+            Hotkeys(f["hotkeys"]), Objects(f["objects"]), Scripts(f["scripts"], f["hero"]), Residency(f["residency"]), Goals(f["goals"]), Spells(f["spells"]), Newspaper(f["newspaper"]), Flights(f["flights"]), Generators(f["generators"]), Encounters(f["encounters"]), BarLights(f["barLights"]), GamblingRoll(f["gamblingRoll"]), SpellCollege(f["spellCollege"]), HeroOffset(f["heroOffset"]));
     }
 
     // Shapes and ordinal order; the values' ranges and the budget are Restore's.
@@ -1595,6 +1606,16 @@ public static partial class GameSessionSnapshotCodec
     // Shape and range: one of the sixteen colleges, or null for a save whose host recorded none.
     private static int? SpellCollege(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? null : Int(element, "$.spellCollege", 0, 15);
+
+    // Shape and range: a place inside the tile other than its centre, or null for the centre (the one form of it).
+    private static (int X, int Y)? HeroOffset(JsonElement element)
+    {
+        const string p = "$.heroOffset";
+        if (element.ValueKind == JsonValueKind.Null) return null;
+        var f = Fields(element, p, HeroOffsetFields);
+        var offset = (Int(f["x"], p + ".x", -SessionHeroOffset.MaxX, SessionHeroOffset.MaxX), Int(f["y"], p + ".y", -SessionHeroOffset.MaxY, SessionHeroOffset.MaxY));
+        return offset != (0, 0) ? offset : throw new DecodeException(SnapshotDecodeFailure.NotCanonical, p);
+    }
 
     private static SessionClockState Clock(JsonElement element)
     {

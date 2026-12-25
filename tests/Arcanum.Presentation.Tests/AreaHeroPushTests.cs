@@ -285,20 +285,79 @@ public sealed class AreaHeroPushTests
         Assert.AreEqual((0, 0), actor.Rest);
     }
 
-    [TestMethod]
-    public void ALoadAfterAnInterruptedSlidePutsTheHeroOnTheCentreOfItsTile()
+    // A save of the hero's place and offset and a load of it into a new grid, as the viewer's quick save and quick load do.
+    private static DiagnosticGridActor SaveAndLoad(DiagnosticGridActor actor, Action<GameSessionOwner>? before = null, bool record = true)
     {
-        // The offset is not saved (the known difference beside ledger WO10): the save keeps the hero's tile only.
-        var actor = OffCentreActor((20, -10));
         using var session = ConversationSessionFixture.CreateWithHero();
-        var at = ((AreaGridSession)actor.Session!).State.CommittedCell;
-        session.PlaceActor(session.Version, new ActorPlacement(session.QueryActor().Map, at, NeighborDirection.XPlus));
+        before?.Invoke(session);
+        var grid = (AreaGridSession)actor.Session!;
+        session.PlaceActor(session.Version, new ActorPlacement(session.QueryActor().Map, grid.State.CommittedCell, grid.State.Facing));
+        if (record) AreaHeroOffset.Record(session, actor, null);
         using var loaded = ConversationSessionFixture.SaveAndLoad(session);
         var placed = loaded.QueryActor();
-        Assert.AreEqual(at, placed.Cell, "the tile it had");
-        actor.Configure(OpenSteps(), SimulationTime.At(0), StepDuration.Of(1, 2), chart: new AreaChart(0, 0, new(5, 5), "TEST"), start: placed.Cell);
-        Assert.AreEqual((0, 0), actor.Rest);
-        Assert.AreEqual((0, 0), (actor.Placement().InstanceOffsetX, actor.Placement().InstanceOffsetY));
+        Assert.AreEqual(grid.State.CommittedCell, placed.Cell, "the tile it had");
+        // The running game's hero stands elsewhere, at another offset.
+        var shown = OffCentreActor((-6, 3));
+        shown.Configure(OpenSteps(), SimulationTime.At(0), StepDuration.Of(1, 2), chart: new AreaChart(0, 0, new(5, 5), "TEST"), start: placed.Cell, facing: placed.Facing);
+        AreaHeroOffset.Restore(loaded, shown);
+        return shown;
+    }
+
+    [TestMethod]
+    public void ALoadAfterAnInterruptedSlideStandsTheHeroAtTheSameOffset()
+    {
+        var actor = OffCentreActor((20, -10));
+        var loaded = SaveAndLoad(actor);
+        Assert.AreEqual((20, -10), loaded.Rest);
+        var (was, now) = (actor.Placement(), loaded.Placement());
+        Assert.AreEqual((was.InstanceOffsetX, was.InstanceOffsetY), (now.InstanceOffsetX, now.InstanceOffsetY), "drawn where it was");
+        Assert.AreEqual(actor.DrawnOffset(((AreaGridSession)actor.Session!).State), loaded.DrawnOffset(((AreaGridSession)loaded.Session!).State), "a text stands over the body");
+        Assert.AreEqual(actor.FootAnchor, loaded.FootAnchor, "the view is centred by the tile");
+        loaded.Centre();
+        Assert.AreEqual((0, 0), SaveAndLoad(loaded).Rest, "the next save of a centred hero holds no offset");
+        Assert.AreEqual((0, 0), SaveAndLoad(actor, record: false).Rest, "a save without the field (an older one)");
+    }
+
+    [TestMethod]
+    public void ADeadHeroKeepsItsOffsetOverASave()
+    {
+        var loaded = SaveAndLoad(OffCentreActor((-20, 10)), session =>
+        {
+            session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = session.QueryHeroLife()!.Status.MaxHitPoints + 100 }, new SessionDamageParties(null, null));
+            Assert.IsTrue(session.QueryHeroLife()!.Status.IsDead);
+        });
+        Assert.AreEqual((-20, 10), loaded.Rest);
+    }
+
+    [TestMethod]
+    public void TwoCutPushesBeyondTheTileAreSavedAtItsEdge()
+    {
+        var actor = OffCentreActor((30, 0));
+        actor.LeaveOffCentre((30, -5));
+        Assert.AreEqual((60, -5), actor.Rest);
+        Assert.AreEqual((40, -5), SaveAndLoad(actor).Rest);
+    }
+
+    [TestMethod]
+    public void ASaveInTheMiddleOfASlideHoldsTheSampleTheBodyIsAt()
+    {
+        using var f = new Fixture();
+        var actor = OffCentreActor((0, 0));
+        Assert.AreEqual((0, 0), f.Host.SlideOffset(Pc), "no push");
+        Assert.IsTrue(f.Host.Start(Pc, new(13, 20)));
+        var sample = (X: 0, Y: 0);
+        for (var i = 0; i < 100 && sample == (0, 0) && f.Host.Owns(Pc); i++)
+        {
+            f.Run(20);
+            if (f.Host.Active.FirstOrDefault() is { Path.Count: > 0, Flight: { } flight }) sample = KnockbackRules.TileOffset(flight);
+        }
+        Assert.AreNotEqual((0, 0), sample, "the slide is between two tiles");
+        AreaHeroOffset.Record(f.Scene.Session, actor, f.Host);
+        Assert.AreEqual(sample, f.Scene.Session.QueryHeroOffset());
+        Assert.IsTrue(f.Host.Owns(Pc), "the save does not end the push");
+        f.Run(2000);
+        AreaHeroOffset.Record(f.Scene.Session, actor, f.Host);
+        Assert.IsNull(f.Scene.Session.QueryHeroOffset(), "the push is over");
     }
 
     private sealed class HeroStartPorts : IGoalStartPorts

@@ -122,6 +122,9 @@ public partial class TerrainViewerApp
             // ARC-DEV-168 (B35): a load of another map says it read, or failed on a refused arrival, once its map is there (a fallback after
             // the destination did not load was told in the transfer's failure branch).
             if (handoff is { Kind: MapHandoffKind.QuickLoad } loaded && !failedBefore) PostLoadMessages(!loaded.Fallback, loaded.LoadMessages);
+            // ARC-WORLD-5697: a load stands the hero where in its tile the save has it (the running game's, when it comes back), on the saved cell only; a change of map stands it on the centre (WO4).
+            if (handoff.Kind == MapHandoffKind.QuickLoad && placed.Disposition != GameSessionDisposition.Rejected && arguments.AreaMapArrival is { } saved && (saved.X, saved.Y) == (arrival.X, arrival.Y))
+                AreaHeroOffset.Restore(session, _worldActor);
             // A quick load asked for the saved cell; the map stands the actor on its start when the cell is not admitted.
             if (handoff is { Kind: MapHandoffKind.QuickLoad, Fallback: false } && arguments.AreaMapArrival is { } asked && (asked.X != arrival.X || asked.Y != arrival.Y))
                 SetQuickStatus($"F8 quick loaded, but the saved cell ({asked.X},{asked.Y}) is not admitted here: the actor stands on the map's start ({arrival.X},{arrival.Y})");
