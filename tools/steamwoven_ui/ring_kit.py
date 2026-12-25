@@ -512,8 +512,8 @@ def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
     return 255, g, g
 
 
-# The recess of the cycle arrows (ARC-UI-4290; arts 757 and 758, the same in all three frames): the red triangle is no flat sign on the dome but lies in a cut. The light comes from the upper left, so the cut's walls on the upper
-# and left sides are in shadow (black cells, 1 to 2 units wide) and the wall on the lower right side catches the light (olive cells two to three times as bright as the dome, fading over two units). The pressed frame
+# The recess of the cycle arrows (ARC-UI-4290; arts 757 and 758, the same in all three frames): the red triangle is no flat sign on the dome but lies in a cut. The light comes from the upper left, so the cut's walls towards
+# it are in shadow (black cells, 1 to 3 units wide) and the wall across from it (art 757's right side, art 758's lower right side) catches the light (olive cells two to three times as bright as the dome, fading over two units). The pressed frame
 # holds the same cut one unit lower. Each side of the triangle has its wall here: (tone, width in units at the side's first end, at its second end; the ends of `WALL_SIDES`); tone below 0 is shadow (its opacity), above 0 the light's first colour as a share of `WALL_LIGHT`. Widths and tones are
 # fitted to the original's cells; the steps of the cells are not kept (straight edges, a soft outer end).
 WALL_LIGHT = (96, 90, 8)     # the lit wall next to the triangle, where it faces away from the light's side squarely (art 758's lower right side)
