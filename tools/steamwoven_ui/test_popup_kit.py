@@ -167,7 +167,7 @@ class PopupKitTests(unittest.TestCase):
 
     def test_the_rows_of_the_list_panels_stand_on_the_originals_places(self):
         """#5806: a pack frame with its rows where the old pack drew them (565: the left ends 3 px too far right) fails the gate as it is and passes with the recipe's moves; the iron outside the rows stays the pack's."""
-        spec = popup_kit.BY_ID["hardware.sleep_base"]
+        spec = dataclasses.replace(popup_kit.BY_ID["hardware.sleep_base"], tone="pack")
         x0, x1, y0, pitch, count, height = spec.rows[0]
         iron, rim, dark = (44, 42, 40, 255), (80, 76, 70, 255), (14, 14, 14, 255)
         off = (0.25, 0.0, 0.0, 0.25)
