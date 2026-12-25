@@ -394,7 +394,8 @@ def main(argv: list[str] | None = None) -> int:
             cells = row.cells()
             print(f"{row.verdict.upper():5}{row.part}: edge {cells[2]} -> {cells[3]}, shadow {cells[4]} -> {cells[5]}, glint {cells[6]} -> {cells[7]}, agreement {cells[8]}; {row.why}")
     count = Counter(row.verdict for row in rows)
-    print(f"LIGHT {'FAIL' if count['fail'] else 'PASS'}: {count['pass']} pass, {count['fail']} fail, {count['known']} known, {count['none']} without an original; left out: " + (", ".join(f"{n} {k}" for k, n in sorted(left.items())) or "none"))
+    missing_art = sum(row.edge[1] is None for row in rows)     # of every verdict: a known or failing part can lack its original too
+    print(f"LIGHT {'FAIL' if count['fail'] else 'PASS'}: {count['pass']} pass, {count['fail']} fail, {count['known']} known, {count['none']} not judged; {missing_art} of all without an original; left out: " + (", ".join(f"{n} {k}" for k, n in sorted(left.items())) or "none"))
     return 1 if count["fail"] else 0
 
 

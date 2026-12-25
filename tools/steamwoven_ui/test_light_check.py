@@ -92,7 +92,7 @@ class CheckTests(unittest.TestCase):
     def test_a_part_lit_as_the_original_passes_and_one_lit_from_the_other_side_fails(self) -> None:
         art = {"1": button(30, 225)}
         code, text = self.run_on({"plate.a": button(30, 225, 3.6)}, art)
-        self.assertEqual((code, text.splitlines()[-1].split(";")[0]), (0, "LIGHT PASS: 1 pass, 0 fail, 0 known, 0 without an original"))
+        self.assertEqual((code, text.splitlines()[-1].split(";")[0]), (0, "LIGHT PASS: 1 pass, 0 fail, 0 known, 0 not judged"))
         code, text = self.run_on({"plate.a": button(30, 45, 3.6)}, art)
         self.assertEqual(code, 1)
         self.assertIn("== bottom strip", text)
@@ -129,7 +129,12 @@ class CheckTests(unittest.TestCase):
         self.assertRegex(self.run_on({"plate.a": plate(True, 3.6)}, art)[1], r"light edge turned by 1[78]\d degrees")
 
     def test_a_part_without_an_original_is_counted_apart(self) -> None:
-        self.assertIn("0 pass, 0 fail, 0 known, 1 without an original", self.run_on({"plate.a": button(30, 225, 3.6)}, {"2": button(30, 225)})[1])
+        self.assertIn("0 pass, 0 fail, 0 known, 1 not judged; 1 of all without an original", self.run_on({"plate.a": button(30, 225, 3.6)}, {"2": button(30, 225)})[1])
+
+    def test_a_known_or_failing_part_without_an_original_is_still_counted(self) -> None:
+        kit, art = {"plate.a": button(30, 225, 3.6, shadow=200)}, {"2": button(30, 225)}
+        self.assertIn("1 fail, 0 known, 0 not judged; 1 of all without an original", self.run_on(kit, art)[1])
+        self.assertIn("0 fail, 1 known, 0 not judged; 1 of all without an original", self.run_on(kit, art, known={"plate.a": (frozenset({"light", "shadow", "glint"}), "why")})[1])
 
     def test_only_a_state_of_another_part_is_an_overlay(self) -> None:
         good = button(30, 225, 3.6)
