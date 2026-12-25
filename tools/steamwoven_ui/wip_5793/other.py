@@ -123,6 +123,7 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
             t,d_=SEG(p,q_); clear=np.clip((2.8-d_)/.4,0,1)*(shore>1.2)*~land_; w_=1-(1-w_)*(1-clear[...,None]); ln=np.hypot(q_[0]-p[0],q_[1]-p[1]); RAYS.append((np.clip(((.29 if fade>=0 else .42)-d_)*S+.5,0,1)*(1-max(fade,0)*t)*~land_,(np.clip(1-t*ln/16,0,1)*(p[0]<475)*(p[1]<310) if fade>=0 else np.ones(OUT))))
         n1=lambda sg,sh:(lambda q_:q_/q_.std())(ndi.gaussian_filter1d(rng.normal(size=sh),sg,axis=1)); row=np.floor(vv*S/2.9).astype(int); pos=(vv*S/2.9)%1; sh_=(row.max()+2,OUT[1]); brk,lift,endj=n1(7,sh_),n1(16,sh_)*.07,n1(30,sh_); ix=np.minimum(xx.astype(int),OUT[1]-1)
         want=np.clip((.30+.35*np.exp(-shore/1.3))*np.clip((11+3*endj[row,ix]-shore)/9,0,1)+.06+river*np.clip((275-vv)/25,0,1)*(.40+.10*np.clip((vv-205)/30,0,1)),0,.66)*np.clip(np.where(river,1,(17-shore)/3),0,1)*g(sea.astype(float),1.2); wide=np.clip(want+.10*brk[row,ix]*(want>.04),0,.62); hatch=np.clip((wide/2-np.abs(pos-.5-lift[row,ix]))*2.9+.5,0,1)*(want>.045)*np.clip(wide*8,0,1)
+        wt_=CO.trace(g(W0@L,1.),WESTC,cover>.5); ip=Image.new('L',(OUT[1],OUT[0]),0); ID4.Draw(ip).polygon([(40*S,16*S)]+[tuple(x) for x in wt_]+[(40*S,wt_[-1][1])],fill=255); hatch=hatch*(1-g(np.asarray(ip)/255.,.7))      # none over the west bank
     else: hatch=np.zeros(OUT)
     if KEY=='806':
         for a_,b_,c_,d_ in ((316,88,346,110),(350,126,442,142),(328,160,388,196),(530,176,549,206)): st*=(1-g(((np.arange(668)[None]>a_)&(np.arange(668)[None]<c_)&(np.arange(400)[:,None]>b_)&(np.arange(400)[:,None]<d_)).astype(float),1.2))[...,None]
@@ -133,7 +134,7 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
     fac=1-w_; fac=np.clip(1-fac*np.dstack([up(st[...,c]) for c in range(3)]),.03,1.05)
     if KEY=='763':
         for ry,dk in RAYS: a_=(ry*np.clip(.85+.15*nz_(3),0,1))[...,None]; col=np.array([.70,.55,.28])*(1-dk[...,None])+np.array([.27,.21,.16])*dk[...,None]; fac=fac*(1-a_)+col*a_
-        ip=Image.new('L',(OUT[1],OUT[0]),0); from PIL import ImageDraw as ID6; ID6.Draw(ip).polygon([(a_*S,b_*S) for a_,b_ in ((95.6,14),(97.4,20),(101.5,30),(105.3,40),(108.5,50),(110.3,58),(110.8,66),(112.8,78),(115.5,66),(113.8,58),(112,50),(110,40),(106.5,30),(103,20),(101.6,14))],fill=255); a_=(g(np.asarray(ip)/255.,1.5)*np.clip((80-vv)/22,0,1)*np.clip(.74+.14*nz_((5,2)),0,1))[...,None]; fac=fac*(1-a_)+np.array([.25,.17,.13])*a_; a_=(PEN*np.clip(.94+.04*nz_(4),0,1))[...,None]; fac=fac*(1-a_)+np.array([.21,.155,.12])*a_
+        ip=Image.new('L',(OUT[1],OUT[0]),0); from PIL import ImageDraw as ID6; ID6.Draw(ip).polygon([(a_*S,b_*S) for a_,b_ in ((95.6,14),(97.4,20),(101.5,30),(105.3,40),(108.5,50),(110.3,58),(110.8,66),(112.8,78),(115.5,66),(113.8,58),(112,50),(110,40),(106.5,30),(103,20),(101.6,14))],fill=255); a_=(g(np.asarray(ip)/255.,1.5)*np.clip((80-vv)/22,0,1)*np.clip(.74+.14*nz_((5,2)),0,1))[...,None]; fac=fac*(1-a_)+np.array([.25,.17,.13])*a_; a_=(PEN*np.clip(.94+.04*nz_(4),0,1))[...,None]; fac=fac*(1-a_)+np.array([.035,.03,.015])*a_
     # what is not on the world map: the lettering and the cross, from the art enlarged
     for x0_,y0_,x1_,y1_,kind in {'763':((256,308,415,353,'t'),(317.4,292,330,308.6,'c')),'806':((286,96,543,202,'t'),(247,119,274,146,'c'))}[KEY]:
         bw=((uu>x0_)&(uu<x1_)&(vv>y0_)&(vv<y1_)&~((KEY=='806')&(uu>500)&(vv<165))) if KEY=='806' or kind=='c' else ((uu>x0_)&(uu<x1_)&(vv>y0_)&(vv<y1_)&(vv>311.8)&~((uu>366)&(vv>331))&~((uu>397)&(vv<312.8))&~((uu>399)&(uu<405.6)&(vv>320.2))&~((uu>397)&(uu<405)&(vv<317.5)))
@@ -149,7 +150,7 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
             for _ in range(8): pts.append((x,y)); x+=l_/8*np.cos(t); y+=l_/8*np.sin(t); t+=c_*l_/8
             d.line(pts,fill=int(rng.uniform(90,255)),width=1 if rng.random()<.75 else 2)
         return np.asarray(im.resize((OUT[1],OUT[0]),Image.BOX),float)/255
-    grain=.085*fibres(9000)-.105*fibres(9000)+.014*nz_(.55)+.010*nz_(3.2)+.007*nz_(9); grain-=grain.mean()
+    pz=np.load(W+'/tmp/paper13.npz'); grain=pz['grain'].astype(float); spots=pz['spots'].astype(float); grain-=grain.mean()      # the paper of the sample the owner chose, as on 626
     zones=[((uu>vx[:,None])==b_)&((vv>hy[None])==a_)&(land_==c_) for a_ in(0,1) for b_ in(0,1) for c_ in(False,True)] if KEY=='763' else [np.ones(OUT,bool)]; calm=T.copy()
     for here in zones:
         here=here&(cover>.3); w1=g(here.astype(float)[::3,::3],15)+1e-4*g(here.astype(float)[::3,::3],50)+1e-9; SL=np.dstack([ndi.zoom((g((T[...,c]*here)[::3,::3],15)+1e-4*g((T[...,c]*here)[::3,::3],50))/w1,3,order=1)[:OUT[0],:OUT[1]] for c in range(3)])
@@ -158,7 +159,12 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
     rim=np.clip((3.2-ndi.distance_transform_edt(cover>.5)/S)/2.4,0,1)[...,None]
     now=rp.resized(T*fac,(668,400),Image.BOX); lev=np.array([o[...,c][m>0].mean()/now[...,c][m>0].mean() for c in range(3)]); print('level',lev.round(3)); T=T*lev**.8
     if KEY=='806': e_=ndi.distance_transform_edt(cover>.5)/S; new=np.minimum(new,T*(.62+.33*np.clip(e_/2.6,0,1))[...,None])
-    flat=T*(1+grain)[...,None]; new=(flat*fac*(1-hatch[...,None]*np.array([.44,.51,.59])))*(1-rim)+new*rim
+    flat=T*(1+grain)[...,None]*(1-spots[...,None]*np.array([.8,1.,1.25])); new=(flat*fac*(1-hatch[...,None]*np.array([.44,.51,.59])))*(1-rim)+new*rim
+    sys.path.insert(0,W+'/tmp')
+    if KEY=='806':
+        import streams; bridge=g(((uu>560)&(uu<602)&(vv>143.5)&(vv<173)).astype(float),2); new=streams.draw(new,o,flat,cover,uu,vv,bridge)*(1-rim*.6)+new*rim*.6
+    import relief as RL; rp_=RL.parts(new,o,mask,cover,uu,vv,T,spectrum=np.load(W+'/tmp/relief_spec.npy')); new=RL.laid(new,rp_,RL.STRENGTH,0,0)
+    if KEY=='763': s_=g(((uu>94)&(uu<108)&(vv<25)).astype(float),2)*np.clip((new[...,0]/np.maximum(new[...,2],1)-2.2)/.5,0,1); new=new*(1-s_[...,None])+(new@L)[...,None]*np.array([.75,.62,.45])*s_[...,None]      # no orange spark in the strait's ink
     if KEY=='763':
         O_=(o@L)*mp; 
         for d_,ax_ in((vv-hy[None],0),(uu-vx[:,None],1)):

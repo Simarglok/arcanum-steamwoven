@@ -11,14 +11,15 @@ def field(o,mask,shape,uu,vv,seed=62):
     for dy,dx in ((0,17),(0,-17),(15,0),(-15,0),(23,29),(-23,29),(29,-23),(-31,-19),(47,5),(-5,53),(61,-37),(-67,41)):      # paper under ink: the relief of paper near by
         sh=lambda a:np.roll(a,(dy,dx),(0,1)); take=(w<.5)&(sh(free)>.5); f[take]=sh(d)[take]; w[take]=1
     f-=g(f,3.2); field.free=free; return f,speck&(free>.5),m1
-def parts(new,o,mask,cover,uu,vv,tone,seed=62):
+STRENGTH={'R1':.0165,'R2':.0285,'R3':.0375}[os.environ.get('RELIEF','R2')]      # the one number of the relief's strength, the same on every map
+def parts(new,o,mask,cover,uu,vv,tone,seed=62,spectrum=None):
     f,speck,m1=field(o,mask,new.shape[:2],uu,vv,seed); rng=np.random.default_rng(seed); n=lambda k:(lambda q:q/q.std())(g(rng.normal(size=uu.shape),k))
     # one continuous field of round bumps and hollows side by side: a random field with the original's own spectrum (sizes, direction, light from the upper left), half of it tied to the original's places
     N=48; win=np.outer(np.hanning(N),np.hanning(N)); clean=field.free; P=np.zeros((N,N)); used=0
     for y in range(0,o.shape[0]-N,12):
         for x in range(0,o.shape[1]-N,12):
             if clean[y:y+N,x:x+N].mean()>.93: P+=np.abs(np.fft.fft2(f[y:y+N,x:x+N]*win))**2; used+=1
-    P=np.fft.fftshift(P/used); 
+    P=np.fft.fftshift(P/max(used,1)) if spectrum is None else spectrum; parts.spectrum=P; 
     yy,xx=np.mgrid[0:N,0:N]-N//2; rr=np.hypot(yy,xx); th=np.arctan2(yy,xx); Q=np.zeros((N,N))                # size and leaning of the bumps at each scale, without the peaks of the linen's weave
     for r in range(0,36):
         w=np.exp(-((rr-r)/1.3)**2); m=(w*P).sum()/w.sum(); c2=2*(w*P*np.cos(2*th)).sum()/w.sum()/max(m,1e-9); s2=2*(w*P*np.sin(2*th)).sum()/w.sum()/max(m,1e-9); q=np.hypot(c2,s2); lim2=min(1,.85/max(q,1e-9)); t=np.clip(1-np.abs(rr-r),0,1); Q+=t*m*(1+lim2*(c2*np.cos(2*th)+s2*np.sin(2*th)))
