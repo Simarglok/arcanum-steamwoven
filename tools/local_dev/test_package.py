@@ -53,10 +53,23 @@ class PackageTests(unittest.TestCase):
         self.lost: tuple[str, str] | None = None  # (architecture, file) the export loses
         self.windows = {"machine": 0x8664, "subsystem": 2, "name": package.PLAYER_NAME, "description": "Arcanum Steamwoven alpha",
                         "pack": b"GDPC", "feature": package.FEATURE, "assemblies": package.WINDOWS_ASSEMBLIES, "data": 1}
+        # ARC-DEV-5788: a stored FFmpeg of one file; the real checks of a whole one are test_ffmpeg_build's.
+        self.programs = self.root / "programs"
+        self.programs.mkdir()
+        (self.programs / "ffmpeg").write_text("program")
+        for name, fake in (("stored", lambda key, _say: (self.programs, {})), ("verify_output", self.verify_programs)):
+            patch = mock.patch.object(package.ffmpeg_build, name, fake); patch.start(); self.addCleanup(patch.stop)
         quiet = mock.patch.object(package, "say"); quiet.start(); self.addCleanup(quiet.stop)
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
+
+    def verify_programs(self, folder: Path, key: str) -> dict[str, object]:
+        self.assertEqual(folder.name, "ffmpeg")
+        if not (folder / "ffmpeg").is_file() or (folder / "ffmpeg").read_text() != "program":
+            raise package.ffmpeg_build.BuildError("not the pinned build")
+        return {"version": "9", "license": "LGPL", "configure": {"arm64": "--x"}, "programs": ["ffmpeg"], "source": {"name": "s.tar.xz"},
+                "files": {"ffmpeg": {"sha256": "aa"}, "s.tar.xz": {"sha256": "bb"}}}
 
     def runner(self, command, cwd, environment, log, minutes) -> int:
         command = list(command)
@@ -131,7 +144,7 @@ class PackageTests(unittest.TestCase):
     def test_steps_build_from_the_archive_with_the_pinned_toolchain_and_stamp(self) -> None:
         installed = self.run_package()
         names = [Path(command[0]).name for command, _ in self.calls]
-        self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign"])
+        self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign"])
         export = self.calls[3][0]
         self.assertIn("macOS package", export)
         self.assertEqual(self.source_files, ["alpha-build.md", "global.json"])  # the commit's tracked files only
@@ -152,6 +165,43 @@ class PackageTests(unittest.TestCase):
         self.assertIn(f"map-smoke {package.MAP_SMOKE_NOT_RUN}\n", build)
         self.assertEqual((self.root / "out" / "macos" / "README.md").read_text(), "instruction\n")
         self.assertFalse(Path(export[export.index("--path") + 1]).parents[len(package.PROJECT.parts)].exists())  # the work folder is removed
+
+    def test_both_packages_carry_the_stored_ffmpeg_and_build_txt_names_it(self) -> None:  # ARC-DEV-5788
+        installed = self.run_package()
+        self.assertEqual((installed / "Contents/Resources/ffmpeg/ffmpeg").read_text(), "program")
+        names = [command[1:3] for command, _ in self.calls if command[0] == "/usr/bin/codesign"]
+        self.assertEqual(names, [["--force", "--sign"], ["--verify", "--deep"], ["-d", "--verbose=2"]])  # signed after the folder came in
+        with zipfile.ZipFile(self.run_package(platform="win")) as archive:
+            self.assertIn("Arcanum Steamwoven/ffmpeg/ffmpeg", archive.namelist())
+        for folder in ("macos", "windows"):
+            build = (self.root / "out" / folder / "BUILD.txt").read_text()
+            for line in ("ffmpeg 9 (LGPL) in ", "ffmpeg configure arm64: --x\n", "ffmpeg sha256 ffmpeg aa\n", "ffmpeg sha256 s.tar.xz bb\n"):
+                self.assertIn(line, build)
+
+    def test_a_package_without_the_pinned_ffmpeg_is_not_made(self) -> None:  # ARC-DEV-5788
+        for platform in ("mac", "win"):
+            for change in (lambda: (self.programs / "ffmpeg").write_text("another"), lambda: (self.programs / "ffmpeg").unlink()):
+                change()
+                with self.assertRaisesRegex(package.PackageError, "missing or another build"):
+                    self.run_package(platform=platform)
+                (self.programs / "ffmpeg").write_text("program")
+            self.calls.clear()
+            with mock.patch.object(package.ffmpeg_build, "stored", side_effect=package.ffmpeg_build.BuildError("no network")), \
+                    self.assertRaisesRegex(package.PackageError, "would play no movie: no network"):
+                self.run_package(platform=platform)
+            self.assertEqual(self.calls, [])  # before the long build
+        self.assertFalse((self.root / "out" / "macos").exists() or (self.root / "out" / "windows").exists())
+
+    def test_the_client_looks_in_the_folders_the_package_fills(self) -> None:  # ARC-DEV-5788
+        text = (package.ROOT / "src/Arcanum.Presentation/Movies/FfmpegMovieSource.cs").read_text(encoding="utf-8")
+        self.assertIn('"Contents", "Resources", "ffmpeg"', text)
+        self.assertTrue(package.checks_movie(package.ROOT))
+        self.assertFalse(package.checks_movie(self.root))  # an older commit
+        line = f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} user=/x/{package.USER_FOLDER}\n" + "\n".join(package.SMOKE_PASS)
+        package.check_smoke_log(line, self.commit)
+        with self.assertRaisesRegex(package.PackageError, "movie PASS"):
+            package.check_smoke_log(line, self.commit, movie=True)
+        package.check_smoke_log(line + "\n" + package.MOVIE_PASS, self.commit, movie=True)
 
     def test_a_second_build_keeps_the_first_as_previous(self) -> None:
         self.run_package()
@@ -419,7 +469,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn('config/name.steamwoven_package="Arcanum Steamwoven Profiling"\n', self.project_text)
         self.assertIn('config/custom_user_dir_name.steamwoven_package="Arcanum Steamwoven Profiling"\n', self.project_text)
         self.assertEqual([Path(command[0]).name for command, _ in self.calls],
-                         ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign"])
+                         ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign", "codesign"])
         self.assertEqual(installed, self.root / "out" / "macos-profiling" / "Arcanum Steamwoven Profiling.app")
         self.assertTrue((installed / "Contents/MacOS/Arcanum Steamwoven Profiling").is_file())
         build = (self.root / "out" / "macos-profiling" / "BUILD.txt").read_text()
