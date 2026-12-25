@@ -2,6 +2,7 @@
   "comment": "ARC-DEV-4430: classes of ./arcanum local-audit (docs/workflow/local-data.md#classes). The first matching pattern wins; '*' matches any characters. No match prints as unclassified. No personal path: outside places start with ~/.",
   "local": [
     {"pattern": "archive", "class": "keep", "why": "unsaved evidence of deleted worktrees; the 2026-11-21 one is archived"},
+    {"pattern": "ffmpeg", "class": "in use", "why": "tools/local_dev/ffmpeg_build.py; rebuilt from its pins (toolchain.md)"},
     {"pattern": "font-pilot", "class": "in use", "why": "tool environments of the font pilot (hd-text-fonts-pilot.md)"},
     {"pattern": "hd-font", "class": "in use", "why": "tools/hd_font (hd-font.md)"},
     {"pattern": "hd-maps", "class": "in use", "why": "maps-plan (hd-pack.md)"},

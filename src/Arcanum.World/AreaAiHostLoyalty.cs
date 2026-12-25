@@ -101,9 +101,11 @@ public sealed partial class AreaAiHost
     internal int? AlignmentOf(string npc) => AlignmentOf(npc, EffectsOf(npc));
 
     // The same with the NPC's effect list already read (a caller that reads level and alignment together reads the list once).
-    internal int? AlignmentOf(string npc, SessionNpcEffectsView? effects)
+    internal int? AlignmentOf(string npc, SessionNpcEffectsView? effects) => Fields(npc)?.Critter is { } critter ? AlignmentUnder(critter, effects) : null;
+
+    // ARC-COMBAT-5721: the getter's value from the NPC's fields (written stats laid over them) and its effect list; the character sheet shows the same number.
+    internal static int AlignmentUnder(Arcanum.Data.Combat.CombatCritterFields critter, SessionNpcEffectsView? effects)
     {
-        if (Fields(npc)?.Critter is not { } critter) return null;
         var stored = critter.BaseStats.Count > AreaCompanionData.AlignmentStat ? critter.BaseStats[AreaCompanionData.AlignmentStat] : 0;
         return Math.Clamp(EffectModifiers.Apply(stored, EffectChangesOf(effects, AreaCompanionData.AlignmentStat)), AreaCompanionData.MinAlignment, AreaCompanionData.MaxAlignment);
     }
