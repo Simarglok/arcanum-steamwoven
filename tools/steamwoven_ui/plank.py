@@ -20,7 +20,7 @@ Codex pictures (batches ARC-UI-5833-wood and -wood2: the splinters and pores fin
 size, it is the original again (`fitted`): figure, both colours and the strength of the grain come from the original, only what is finer than its pixel is new. The correction is smoothed along the
 grain, so no pixel step comes back.
 
-Another window takes the plank with `load(local_root)`, `shaded` and the window's own shadows. No original or derived pixel is in git. Same inputs give the same bytes.
+Another window takes the plank with `load(local_root)`, `shaded` and the window's own shadows; where its art paints the plank in a paler palette, `art_tone` measures that and `in_tone` gives it. No original or derived pixel is in git. Same inputs give the same bytes.
 """
 from __future__ import annotations
 
@@ -97,6 +97,12 @@ FIBRE_SHARE = 0.5
 ROUNDS = 4                                       # corrections toward the original
 SMOOTH = (1.25, 2.5)                             # px down and along the grain: the correction's softness
 
+# the tone of another art (`art_tone`)
+TONE_MATCH = 0.8                                 # correlation of the art with the plank over 9 units, from which its wood is bare there
+TONE_EVEN = 0.12                                 # and its light lies this near the art's usual one, else a shadow is on it
+TONE_PLACES = 2000                               # units
+TONE_SOFT = 1.5                                  # units
+TONE_RANGE = (30.0, 74.0)                        # the soft light the arts show; beyond it the shift stays level
 
 class PlankError(fb.FamilyError):
     """An input that cannot be used."""
@@ -242,6 +248,32 @@ def load(local_root: Path, bare: np.ndarray | None = None) -> np.ndarray:
     edges = [resized(np.asarray(detail_picture(local_root, name), float), ZONE, Image.LANCZOS) for name in ("edges-photo", "edges-line")]
     fibres = [resized(np.asarray(detail_picture(local_root, name), float), crop, Image.LANCZOS) for name in ("fibre-left", "fibre-right")]
     return fitted(sum(edges) / 2 * (1 - FIBRE_SHARE) + fibre(*fibres) * FIBRE_SHARE, bare)
+
+
+def art_tone(art: np.ndarray, bare: np.ndarray, x: int = 0, y: int = 0) -> np.ndarray:
+    """What an art's palette adds to the plank, as (a, b) a channel: a + b * the plank's soft light. Measured where the art, its corner at unit x, y of the window, shows the plank bare: there its
+    figure follows the plank's own (correlation over 9 units) and no shadow lies on it. So the dark figure and the light ground each get their own shift (ARC-UI-5847)."""
+    seen = np.zeros(bare.shape[:2], bool)
+    laid = np.zeros_like(bare)
+    height, width = min(art.shape[0], UNITS[1] - y), min(art.shape[1], UNITS[0] - x)
+    laid[y:y + height, x:x + width] = art[:height, :width]
+    seen[max(y + 5, SHADED_ROWS + 1):min(y + height, UNITS[1] - 5), x:x + width] = True
+    own, light = bare @ LUMA, laid @ LUMA
+    mean, own_mean = ndi.uniform_filter(light, 9), ndi.uniform_filter(own, 9)
+    spread = (ndi.uniform_filter(light * light, 9) - mean ** 2) * (ndi.uniform_filter(own * own, 9) - own_mean ** 2)
+    seen &= (ndi.uniform_filter(light * own, 9) - mean * own_mean) / np.sqrt(np.maximum(spread, 1e-3)) > TONE_MATCH
+    if seen.sum() < TONE_PLACES:
+        raise PlankError(f"the art shows the plank bare at {int(seen.sum())} units, too few for its tone")
+    level = ndi.gaussian_filter(light * seen, 4) / np.maximum(ndi.gaussian_filter(own * seen, 4), 1e-3)
+    seen &= np.abs(level / np.median(level[seen]) - 1) < TONE_EVEN
+    key = ndi.gaussian_filter(own, TONE_SOFT)[seen]
+    return np.linalg.lstsq(np.stack([np.ones_like(key), key], 1), (laid - bare)[seen], rcond=None)[0]
+
+
+def in_tone(plane: np.ndarray, tone: np.ndarray) -> np.ndarray:
+    """The plane with a tone of `art_tone` (2 x 3, or a field of them, rows x columns x 2 x 3). The shift follows the soft light alone, so every fine detail keeps its full strength."""
+    key = np.clip(ndi.gaussian_filter(plane @ LUMA, TONE_SOFT * K), *TONE_RANGE)[..., None]
+    return np.clip(plane + tone[..., 0, :] + key * tone[..., 1, :], 0, 255)
 
 
 def shaded(plane: np.ndarray, shade=TOP_SHADE) -> np.ndarray:
