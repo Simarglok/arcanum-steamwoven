@@ -88,7 +88,8 @@ class Button:
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
 OLIVE_FACE = 26.63
-# ARC-UI-5863: the pack's frames of 813 keep dashes of the old brass ring (luma up to 86) in the black gap outside the dome; the original's gap is black and the dome's edge a circle.
+# ARC-UI-5863: the pack's frames of 813 keep dashes of the old brass ring (luma up to 88) in the black gap outside the dome; the original's gap is black and the dome's edge a circle.
+# The step starts 0.23 unit inside the face's radius, on the dome's own falling edge: from the radius itself the pack's wobble of the edge stays.
 GAP_TRAVEL = (26.4, 27.0)
 
 
