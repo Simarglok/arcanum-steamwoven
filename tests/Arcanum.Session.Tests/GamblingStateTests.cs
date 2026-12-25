@@ -304,7 +304,7 @@ public sealed class GamblingStateTests
     {
         using var owner = Winner();
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, ",\"gamblingRoll\":" + owner.QueryGamblingRoll() + NoSpellCollege + ",\"lighting\":");
+        StringAssert.Contains(text, ",\"gamblingRoll\":" + owner.QueryGamblingRoll() + NoSpellCollege + NoHeroOffset + ",\"lighting\":");
         var decoded = GameSessionSnapshotCodec.TryDecode(text);
         Assert.AreEqual(SnapshotDecodeFailure.None, decoded.Failure, decoded.Path);
         Assert.AreEqual(owner.QueryGamblingRoll(), decoded.Snapshot!.GamblingRoll);
@@ -318,7 +318,7 @@ public sealed class GamblingStateTests
         Assert.AreEqual((first.Check!.Check.Roll, first.Won), (second.Check!.Check.Roll, second.Won));
         // A save taken before the first roll saves null.
         using var fresh = Gambler(0);
-        StringAssert.Contains(GameSessionSnapshotCodec.Encode(fresh.Capture()), NoGamblingRoll + NoSpellCollege + ",\"lighting\":");
+        StringAssert.Contains(GameSessionSnapshotCodec.Encode(fresh.Capture()), NoGamblingRoll + NoSpellCollege + NoHeroOffset + ",\"lighting\":");
     }
 
     [TestMethod]
@@ -327,14 +327,14 @@ public sealed class GamblingStateTests
         using var owner = Gambler(0);
         owner.EnsureGamblingRoll(owner.Version);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        var section = ",\"gamblingRoll\":" + owner.QueryGamblingRoll() + NoSpellCollege + ",\"lighting\":";
+        var section = ",\"gamblingRoll\":" + owner.QueryGamblingRoll() + NoSpellCollege + NoHeroOffset + ",\"lighting\":";
         (string Replacement, SnapshotDecodeFailure Failure)[] cases =
         [
-            (",\"gamblingRoll\":0" + NoSpellCollege + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
-            (",\"gamblingRoll\":101" + NoSpellCollege + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
-            (",\"gamblingRoll\":-3" + NoSpellCollege + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
-            (",\"gamblingRoll\":\"7\"" + NoSpellCollege + ",\"lighting\":", SnapshotDecodeFailure.WrongType),
-            (",\"gamblingRoll\":4.5" + NoSpellCollege + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
+            (",\"gamblingRoll\":0" + NoSpellCollege + NoHeroOffset + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
+            (",\"gamblingRoll\":101" + NoSpellCollege + NoHeroOffset + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
+            (",\"gamblingRoll\":-3" + NoSpellCollege + NoHeroOffset + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
+            (",\"gamblingRoll\":\"7\"" + NoSpellCollege + NoHeroOffset + ",\"lighting\":", SnapshotDecodeFailure.WrongType),
+            (",\"gamblingRoll\":4.5" + NoSpellCollege + NoHeroOffset + ",\"lighting\":", SnapshotDecodeFailure.OutOfRange),
         ];
         foreach (var (replacement, failure) in cases)
         {

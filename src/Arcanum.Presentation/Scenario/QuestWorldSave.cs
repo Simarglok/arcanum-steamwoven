@@ -72,6 +72,7 @@ public sealed partial class QuestWorld
         if (waiting is not null) throw new InvalidOperationException("QUEST_SAVE_WAITING " + waiting);
         var cell = HeroCell;
         var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);
+        AreaHeroOffset.Record(Session, Hero, ShownKnockbacks);
         var slot = GameSessionSaveSlot.QuickSave(directory);
         var saved = AreaQuickSave.Save(Session, placement, slot);
         if (!saved.Saved) throw new InvalidOperationException("QUEST_SAVE " + saved.Status);
@@ -89,6 +90,7 @@ public sealed partial class QuestWorld
         var next = Open(_root, mapName, arrival, loaded: owner);
         foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
         next.FrameCount = FrameCount;
+        if (next.HeroCell == arrival && owner.QueryActor().Cell == arrival) AreaHeroOffset.Restore(owner, next.Hero);
         next.Note(new("loaded", "session", $"window {mapName} {arrival.X},{arrival.Y}"));
         return next;
     }
@@ -155,6 +157,7 @@ public sealed partial class QuestWorld
             Session = loaded;
             ForgetSessionState();
             Hero.Configure(Steps, SimulationTime.At(FrameCount, 20), chart: Chart, start: Chart.ToChart(new(cell.X, cell.Y)));
+            AreaHeroOffset.Restore(loaded, Hero);
             BindSession();
         });
         if (adopted.Refusal != WorldAssembly.LoadRefusal.None) { loaded.Dispose(); throw new InvalidOperationException("QUEST_LOAD_ADOPT " + adopted.Refusal); }
