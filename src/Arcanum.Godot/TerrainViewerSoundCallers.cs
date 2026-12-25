@@ -21,7 +21,7 @@ public partial class TerrainViewerApp
     // The looping voices of the shown map's sceneries, by entity: the begin node starts one only when it has none (0x42DA50 tests its handle).
     private readonly Dictionary<string, ViewerAudioHandle> _sceneryVoices = new(StringComparer.Ordinal);
     // The gait frame each moving body drew last (action and frame), so a footstep sounds once per frame change.
-    private readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
+    private protected readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
     // ARC-RENDER-1126 smoke observations: the begin nodes decided and the footsteps and barks of NPCs played.
     private protected int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds, _dropSounds;
 
