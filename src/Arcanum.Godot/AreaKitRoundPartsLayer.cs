@@ -20,7 +20,7 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
     private readonly Control _shadowHost = new() { Name = "Shadows", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Control _partHost = new() { Name = "Parts", MouseFilter = MouseFilterEnum.Ignore };
     internal readonly List<PartNode> _shadows = [];
-    private readonly List<PartNode> _parts = [];
+    internal readonly List<PartNode> _parts = [];
     internal IReadOnlyList<int> _shown = [];
     internal IReadOnlyList<Item> _items = [];
 

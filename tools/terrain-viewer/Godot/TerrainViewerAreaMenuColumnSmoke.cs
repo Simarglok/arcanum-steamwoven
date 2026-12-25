@@ -122,6 +122,11 @@ public partial class ViewerToolsApp
                                 }
                                 await CheckKitOptionsControlsAsync(tag, art, size == ColumnMenuSizes()[0] ? Without : null, () => SteamwovenKitStore.UseRoot(whole), frames, require);
                             }
+                            foreach (var page in RoundCentresFolder is null ? [] : new[] { AreaOptionsPage.Video, AreaOptionsPage.Game })
+                            {
+                                ShowOptionsPageForSmoke(page, require);
+                                await MeasureRoundCentresAsync("options-" + page.ToString().ToLowerInvariant(), size, frames, require, art);
+                            }
                             if (BigButtonsOn) await CaptureOptionsControlsAsync(size, art, frames, require);
                         }
                         // ARC-UI-3039, ARC-UI-3040: with the synthetic kit the pre-made browser and the new character screen draw their two strips and their bodies.
@@ -129,11 +134,12 @@ public partial class ViewerToolsApp
                         if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
                         // ARC-DEV-4216: the new character screen's cycle buttons are socket domes of the kit.
                         // ARC-UI-5553: and the strips' Back and Next buttons are held down.
-                        if (CentringFolder is not null && screen.Name == "newcharacter")
+                        if (screen.Name == "premade") await MeasureRoundCentresAsync("premade", size, frames, require);
+                        if ((CentringFolder is not null || RoundCentresFolder is not null) && screen.Name == "newcharacter")
                         {
                             void Restore() { if (syntheticKit is null) SteamwovenKitStore.ClearOverride(); else SteamwovenKitStore.UseRoot(syntheticKit); }
                             await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel._newCharacterArt.QueueRedraw, Restore, frames, require);
-                            await DumpPressedMenuCentringAsync(size, layout, panel._newCharacterArt, Restore, frames, require);
+                            if (CentringFolder is not null) await DumpPressedMenuCentringAsync(size, layout, panel._newCharacterArt, Restore, frames, require);
                         }
                         if (BigButtonsOn && screen.Name == "newcharacter") await CaptureMenuRoundShadowAsync(size, panel._newCharacterArt, frames, require);
                         await SaveAsync($"column-{tag}");
@@ -241,6 +247,7 @@ public partial class ViewerToolsApp
                 await CheckColumnCaseAsync(tag, plan!, panel._sides, (art.Position, art.Scale.X), null, frames, require);
                 // ARC-UI-3038: with the synthetic kit the screen draws its strips and body.
                 if (syntheticKit is not null) { await CheckKitSaveScreenAsync(tag, plan!, art, firstSize, syntheticKit, frames, require); firstSize = false; }
+                await MeasureRoundCentresAsync("saves", size, frames, require, art);
                 if (capture is not null)
                 {
                     using var image = GetViewport().GetTexture().GetImage();
@@ -388,7 +395,9 @@ public partial class ViewerToolsApp
                 // ARC-UI-3041: with the synthetic kit the editor and the shop draw their two strips and their window's kit background.
                 if (syntheticKit is not null && kitView is not null) { await CheckKitWindowScreenAsync(tag, layout, kitView(), kitCases == 0, syntheticKit, frames, require); kitCases++; }
                 // ARC-UI-4995: the creation editor's four sheet pages are read for the centring measure, like the play screen's sheet (window names creation-skills, -tech, -spells, -schemes).
-                if (CentringFolder is not null && name == "editor" && _editorPanel is { } centringEditor)
+                if (BigButtonsOn && name == "editor") await CaptureStripButtonSeatAsync(size, panel._shopArt, frames, require);
+                if (name == "shop") await MeasureRoundCentresAsync("shop", size, frames, require);
+                if ((CentringFolder is not null || RoundCentresFolder is not null) && name == "editor" && _editorPanel is { } centringEditor)
                 {
                     foreach (var (page, window4) in new[] { (AreaSheetTab.Skills, "creation-skills"), (AreaSheetTab.Tech, "creation-tech"), (AreaSheetTab.Spells, "creation-spells"), (AreaSheetTab.Schemes, "creation-schemes") })
                     {

@@ -116,9 +116,12 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
             ? new(host, target, stats) : null;
 
     /// <summary>ARC-MAGIC-1561: the carried light of an NPC whose worn items the session recalculated (<see cref="AreaRestockHost.NpcLight"/>); null: the saved light stands (also while the restock host loads).</summary>
-    public Arcanum.Data.Lighting.CarriedLightSize? NpcLight(SessionMapId map, string npc) => Restock?.NpcLight(map, npc, _combat());
-    /// <summary>ARC-MAGIC-1561: <see cref="NpcLight"/> for several NPCs of a map at once; null while the restock host loads (nothing is known yet: the caller must not keep the answer).</summary>
-    public IReadOnlyDictionary<string, Arcanum.Data.Lighting.CarriedLightSize>? NpcLights(SessionMapId map, IEnumerable<string> npcs) => Restock?.NpcLights(map, npcs, _combat());
+    public Arcanum.Data.Lighting.CarriedLightSize? NpcLight(string npc) => Restock?.NpcLight(npc, _combat());
+    /// <summary>ARC-MAGIC-1561: <see cref="NpcLight"/> for several NPCs at once; null while the restock host loads (nothing is known yet: the caller must not keep the answer).</summary>
+    public IReadOnlyDictionary<string, Arcanum.Data.Lighting.CarriedLightSize>? NpcLights(IEnumerable<string> npcs) => Restock?.NpcLights(npcs, _combat());
+
+    /// <summary>ARC-RENDER-5731: <see cref="AreaRestockHost.LightReads"/>.</summary>
+    public long NpcLightReads => Restock?.LightReads ?? 0;
 
     private readonly Action<SessionScriptCall>? _prepareCall;
     private readonly Action<Arcanum.Scripting.Scr.ScrDialogStart>? _callDialog;

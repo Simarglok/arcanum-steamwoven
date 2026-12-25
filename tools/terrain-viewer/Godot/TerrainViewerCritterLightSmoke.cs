@@ -127,7 +127,7 @@ public partial class ViewerToolsApp
             var map = new Arcanum.Session.SessionMapId(host.Scene.RuntimeMap);
             var written = _areaSession.WriteCritterStat(_areaSession.Version, map, npc.Entity, 22, 1);
             Require(written.Disposition != Arcanum.Session.GameSessionDisposition.Rejected, "the magick point write of the NPC is accepted: " + written.Failure);
-            var recalculated = AreaEvents.NpcLight(map, npc.Entity);
+            var recalculated = AreaEvents.NpcLight(npc.Entity);
             var after = (await WithAreaSmokeCameraHeld(() => Look(home)))?.CarriedLattice(pair);
             if (recalculated != CarriedLightSize.None) Require(after is not null && Holds(after, home), $"the NPC's light stands at its place after the recalculation (size {recalculated?.ToString() ?? "as saved"})");
             GD.Print("ARC-MAGIC-1561 critter-light recalculated=" + (recalculated?.ToString() ?? "as-saved"));
