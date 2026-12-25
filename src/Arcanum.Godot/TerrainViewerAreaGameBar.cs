@@ -127,7 +127,7 @@ public partial class TerrainViewerApp
         // The kit smoke shows a window's kit background with no window over it (the window's own art would hide it): its override stands in for the open window.
         if (_smokeKitBackdrop is { } smoke) _gameBarPanel.SetMenuBackdrop(smoke.Family, smoke.Window);
         else _gameBarPanel.SetMenuBackdrop(menuOpen ? SteamwovenBackdrops.FamilyOf(_interfaceWindows.Stack.Modes) : null,
-            menuOpen ? SteamwovenKitComposer.WindowOf(_interfaceWindows.Stack.Modes, _barterPanel?.KitState) : null);
+            menuOpen ? SteamwovenKitComposer.WindowOf(_interfaceWindows.Stack.Modes, _barterPanel?.KitState, _readingPanel?.KitPaperArt) : null, _readingPanel?.KitPaperArt);
         // ARC-UI-3033: the barter window's frame draws no background art of its own while the kit's background of its window shows under it (the kit smoke's own override has no barter frame).
         _barterPanel?.SetKitBackdrop(menuOpen && _smokeKitBackdrop is null ? _gameBarPanel.KitWindowBackdrop : null);
         _gameBarPanel.SetClock(_gameClock.Face);
