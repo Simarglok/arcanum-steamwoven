@@ -2255,6 +2255,15 @@ The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
 | 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
 | 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
 
+## ARC-WORLD-5697 — the hero's place inside its tile is saved (2026-12-25)
+
+A hero whose knockback was cut half way stands beside its tile's centre; a save now keeps that place (issue #5697).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In turn-based combat, let a grenade's blast or Unseen Force push the hero and stop half way (a stun or a round's start), press F7, walk off and press F8. | The hero stands where it stood at the save, not on the tile's centre. | open |
+| 2 | Load a save made before this change. | The game loads; the hero stands on its tile's centre. | open |
+
 ## ARC-DEV-5808 — the macOS disk image on another Mac (2026-12-25)
 
 The macOS package is for Apple Silicon only and comes as `Arcanum Steamwoven macOS Apple Silicon.dmg` (issue #5808). Take it from `artifacts/packages/macos`
