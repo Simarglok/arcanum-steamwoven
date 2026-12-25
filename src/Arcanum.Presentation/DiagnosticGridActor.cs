@@ -182,6 +182,12 @@ public sealed class DiagnosticGridActor
         : Drawn(Placement(Session!, Session!.State, CurrentFrame));
     private ActorDiagnosticPlacementInput OffCentre(ActorDiagnosticPlacementInput placement) => Rest == (0, 0) ? placement
         : placement with { InstanceOffsetX = placement.InstanceOffsetX + Rest.X, InstanceOffsetY = placement.InstanceOffsetY + Rest.Y };
+    /// <summary>ARC-UI-5699: the pixel offsets of <see cref="Placement()"/> on the area chart alone (the rest of the step and <see cref="Rest"/>), without building the placement: the floating text asks them every frame.</summary>
+    public (int X, int Y) DrawnOffset(MovementState state)
+    {
+        var (x, y) = DiagnosticActorMotion.PixelOffsets(new(Seconds(state.Anchor.U), Seconds(state.Anchor.V)), state.CommittedCell.X, state.CommittedCell.Y);
+        return (x + Rest.X, y + Rest.Y);
+    }
     /// <summary>The continuous foot point the camera follows: the projected position plus the drawn anchor offset,
     /// <c>(40,20)</c> on the AREA chart (the diamond centre, ARC-RENDER-011) and <c>(0,20)</c> in WORLD.</summary>
     public Vec2 FootAnchor => DiagnosticActorMotion.Project(State.Position)

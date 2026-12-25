@@ -761,9 +761,9 @@ public partial class AreaGameBarPanel : CanvasLayer
                     foreach (var art in SteamwovenKitTable.Covers.Keys)
                         if (SteamwovenKitComposer.Cover(set, art) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (covers ??= [])[art] = texture; held.Add(part.Id); }
                 // ARC-UI-3035: the character sheet's pages lay the kit's sheets over this background where the set has them at the table's size; a sheet missing or not loading leaves the page's own art, the background stays.
-                if (window == SteamwovenKitWindow.Character)
-                    foreach (var art in SteamwovenKitTable.Sheets.Keys)
-                        if (SteamwovenKitComposer.Sheet(set, art) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (sheets ??= [])[art] = texture; held.Add(part.Id); }
+                // ARC-UI-2930: the logbook lays its page frame the same way.
+                foreach (var art in SteamwovenKitTable.SheetsOf(window).Keys)
+                    if (SteamwovenKitComposer.Sheet(set, art) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (sheets ??= [])[art] = texture; held.Add(part.Id); }
                 // ARC-UI-3320: the round buttons of the pages (college rings, skill groups, disciplines): the idle, pressed and hover face of each button the set holds (#3204; plates stay loaded like the bar buttons' faces, the store drops only
                 // backdrops, sheets, fixtures and grids); a button whose idle face is missing or does not load keeps the art's own frame.
                 if (window == SteamwovenKitWindow.Character)

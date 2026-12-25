@@ -19,8 +19,8 @@ public partial class TerrainViewerApp
     private protected const string HeroFloater = AreaFloaterDecisions.Hero;
     private protected AreaFloaterLayer? _floaters;
     private protected object? _floaterScene;
-    // An owner's cell when the line was made, for an object no live lookup finds.
-    private protected readonly Dictionary<string, (long X, long Y)> _floaterCells = new(StringComparer.Ordinal);
+    // An owner's place (its cell and the pixel offset there) when the line was made, for an object no live lookup finds.
+    private protected readonly Dictionary<string, (long X, long Y, int OffsetX, int OffsetY)> _floaterCells = new(StringComparer.Ordinal);
     private string? _combatTextsModule;
     private Task<AreaCombatTexts>? _combatTextsTask;
     private AreaCombatTexts? _combatTexts;
@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
     private void FloatObjectAttack(SessionObjectAttackResult result, string target, AreaObjectRecord? row, string? attacker = null)
     {
         // A portal's or scenery's entity names no inventory row: its cell comes from its map row.
-        if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = LiveWorldCell(row);
+        if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = MapPlace(row);
         Float(AreaFloaterDecisions.Object(result, target, attacker, FloaterSideOf));
     }
 
@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
     /// script), over the object's cell; shown at "text floaters" 2 only, in white (CH12, CH13).</summary>
     private void FloatObjectDamage(string target, AreaObjectRecord? row, CombatFloaterHit hit)
     {
-        if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = LiveWorldCell(row);
+        if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = MapPlace(row);
         Float(AreaFloaterDecisions.ObjectDamage(target, hit));
     }
 
@@ -83,7 +83,7 @@ public partial class TerrainViewerApp
         DropFloatersOfOldScene(layer);
         foreach (var (owner, floater) in floaters)
         {
-            if (FloaterCell(owner) is { } cell) _floaterCells[owner] = cell;
+            if (FloaterPlace(owner) is { } place) _floaterCells[owner] = place;
             if (!layer.Field.Add(owner, floater.Text, floater.Color)) GD.Print($"ARC-UI-021 floater refused owner={owner} (field full)");
         }
         GD.Print($"ARC-UI-021 floaters attacker={line.Attacker} struck={line.Struck} level={_gameSettings.Floats} lines={string.Join("|", floaters.Select(f => $"{f.Floater.Over}:{f.Floater.Color}:{f.Floater.Text}"))}");
@@ -110,7 +110,7 @@ public partial class TerrainViewerApp
         if (_readyMode != TerrainViewerMode.Area || _readyArea is null || string.IsNullOrWhiteSpace(text)) return false;
         var layer = FloaterLayer();
         DropFloatersOfOldScene(layer);
-        if (FloaterCell(owner) is { } cell) _floaterCells[owner] = cell;
+        if (FloaterPlace(owner) is { } place) _floaterCells[owner] = place;
         layer.Bubbles.SetTextDuration(_gameSettings.TextDuration);
         layer.AddBubble(owner, text, AreaFloaterDecisions.ColourOf(owner), BubbleNowMs());
         _bubbleGone.Note(owner, BubbleOwnerGone(owner));
@@ -248,7 +248,7 @@ public partial class TerrainViewerApp
     {
         if (_floaters is { } layer) return layer;
         // ARC-DEV-156 (B28): the lines in the original's font art 229 when it read (the viewer's font without a game folder).
-        _floaters = new AreaFloaterLayer(TextFonts()?.Text) { Anchor = FloaterAnchor, BubbleAnchor = BubbleAnchorOf, BubbleView = () => AreaGameBarPanel.FreeRect(GetViewport().GetVisibleRect().Size) };
+        _floaters = new AreaFloaterLayer(TextFonts()?.Text) { Anchor = FloaterAnchor, BubbleAnchor = TextAnchor, BubbleView = () => AreaGameBarPanel.FreeRect(GetViewport().GetVisibleRect().Size) };
         AddChild(_floaters);
         // First among the app's children: on its layer it draws under the diagnostic HUD.
         MoveChild(_floaters, 0);
@@ -314,35 +314,48 @@ public partial class TerrainViewerApp
         layer.Redraw();
     }
 
-    /// <summary>The cell an owner stands on now: the hero's committed cell, a companion's live cell, an NPC the AI walked, a map row's
-    /// cell; else the cell it had when its line was made.</summary>
-    private protected (long X, long Y)? FloaterCell(string owner)
+    /// <summary>The cell an owner stands on now (<see cref="FloaterPlace"/>).</summary>
+    private protected (long X, long Y)? FloaterCell(string owner) => FloaterPlace(owner) is { } place ? (place.X, place.Y) : null;
+
+    /// <summary>
+    /// ARC-UI-5699 (ledger TB12, CH11): where an owner's body is drawn now, its cell and the pixel offset there, which its bubble and its floaters share: the hero's drawn placement, a companion or a critter the AI moved
+    /// (<see cref="AreaBodyStand"/>, the eye candy's too), else a map row's cell and offsets or a created object's; else the place it had when its line was made. Asked every frame a text shows, so nothing is allocated.
+    /// </summary>
+    private protected (long X, long Y, int OffsetX, int OffsetY)? FloaterPlace(string owner)
     {
         if (owner == HeroFloater)
         {
             if (_worldActor.Session is not AreaGridSession grid) return null;
-            var at = grid.Chart.ToWorld(grid.State.CommittedCell);
-            return (at.X, at.Y);
+            var state = grid.State;
+            var at = grid.Chart.ToWorld(state.CommittedCell);
+            var (x, y) = _worldActor.DrawnOffset(state);
+            return (at.X, at.Y, x, y);
         }
-        if (_areaCompanions is { } group && group.Map.RuntimeMap == CurrentAreaMap && group.Companions.FirstOrDefault(c => c.Entity == owner) is { } companion)
-            return group.WorldCell(companion.Speaker);
-        if (_inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row)
-            && row.WorldX is not null && row.WorldY is not null)
-            return LiveWorldCell(row);
+        var group = _areaCompanions is { } led && led.Map.RuntimeMap == CurrentAreaMap ? led : null;
+        var ai = _aiHost is { } host && ReferenceEquals(host.Session, _areaSession) && host.Scene.RuntimeMap == CurrentAreaMap ? host : null;
+        if (AreaBodyStand.Moved(owner, group, ai?.Movers, ai?.NowMs ?? 0) is { } moved) return (moved.CellX, moved.CellY, moved.OffsetX, moved.OffsetY);
+        if (_inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && row.WorldX is not null && row.WorldY is not null) return MapPlace(row);
+        if (_areaSession?.QueryCreatedObject(owner) is { } made && made.Map.RuntimeMap == CurrentAreaMap)
+            return (made.Cell.X, made.Cell.Y, made.OffsetX, made.OffsetY);
         return _floaterCells.TryGetValue(owner, out var kept) ? kept : null;
     }
 
-    /// <summary>ARC-UI-2289: an owner's tile centre on the screen, as for a bubble; the layer takes the 90 px rise itself, in the original's pixels at the screen's whole factor.</summary>
-    private protected Vector2? FloaterAnchor(string owner) => ObjectScreenPoint(owner, 0);
-
-    /// <summary>ARC-UI-1997: a bubble's anchor, the owner's tile centre on the screen with the original's (40, 20), without the draw offset.</summary>
-    private Vector2? BubbleAnchorOf(string owner) => ObjectScreenPoint(owner, 0);
-
-    private Vector2? ObjectScreenPoint(string owner, int rise)
+    /// <summary>The place an object's map row puts it at.</summary>
+    private protected static (long X, long Y, int OffsetX, int OffsetY) MapPlace(AreaObjectRecord row)
     {
-        if (_canvas is null || _readyArea is not { } area || _readyMode != TerrainViewerMode.Area || FloaterCell(owner) is not { } cell) return null;
+        var (x, y) = AreaBodyStand.MapOffset(row);
+        return (row.WorldX!.Value, row.WorldY!.Value, x, y);
+    }
+
+    /// <summary>ARC-UI-2289: a floater's anchor, the bubble's (<see cref="TextAnchor"/>); the layer takes the 90 px rise itself, in the original's pixels at the screen's whole factor.</summary>
+    private protected Vector2? FloaterAnchor(string owner) => TextAnchor(owner);
+
+    /// <summary>ARC-UI-1997, ARC-UI-5699 (TB12): the screen point of the owner's tile with its pixel offsets and the original's (40, 20): the anchor of its drawn body.</summary>
+    private protected Vector2? TextAnchor(string owner)
+    {
+        if (_canvas is null || _readyArea is not { } area || _readyMode != TerrainViewerMode.Area || FloaterPlace(owner) is not { } place) return null;
         var chart = area.Plan.Chart;
-        var projected = TerrainGeometry.Project(checked((int)(cell.X - chart.OriginX)), checked((int)(cell.Y - chart.OriginY)));
-        return _canvas.GetGlobalTransformWithCanvas() * new Vector2(projected.X + TextBubbleRules.AnchorX, projected.Y + TextBubbleRules.AnchorY - rise);
+        var projected = TerrainGeometry.Project(checked((int)(place.X - chart.OriginX)), checked((int)(place.Y - chart.OriginY)));
+        return _canvas.GetGlobalTransformWithCanvas() * new Vector2(projected.X + place.OffsetX + TextBubbleRules.AnchorX, projected.Y + place.OffsetY + TextBubbleRules.AnchorY);
     }
 }
