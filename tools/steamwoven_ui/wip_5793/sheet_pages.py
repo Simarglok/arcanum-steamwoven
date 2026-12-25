@@ -13,5 +13,10 @@ def one(k):
             if p and K: im.paste(p.resize((800,475),3,box=(x*q,Y*q,(x+160)*q,(Y+95)*q)),(i*810,y))
             elif p: im.paste(p.resize((1205,715),3,box=(x*q,Y*q,(x+160)*q,(Y+95)*q)),(min(i,1)*1213,y))
         y+=483 if K else 723
-    im=im.crop((0,0,2420,y)); im.save(f'{W}/comp/16-{k}.png')
-list(ThreadPoolExecutor(4).map(one,T))
+    im=im.crop((0,0,2420,y)); im.save(f'{W}/comp/17-{k}.png')
+list(ThreadPoolExecutor(4).map(one,('763','764','788','803','806','816')))
+for k,t,(x,y),(u,v) in (('763',"Salty's map",(180,20),(250,215)),('806','music box map',(270,60),(300,95))):
+    ims=[Image.open(f'{W}/in/{k}.png').convert('RGB').resize((2406,1441),2),*[Image.open(f'{W}/tmp/{r}_n{k}_desk.png').convert('RGB') for r in('R2','R3')]]; im=Image.new('RGB',(2420,1130),'white'); d=ImageDraw.Draw(im); d.text((10,10),f'DECIDE: strength of the paper relief on {t} ({k}): R2 or R3?   (everything else on the two sheets is the same)',fill='black',font=f(28))
+    for i,(l,p) in enumerate(zip(('ORIGINAL','R2','R3 (stronger)'),ims)):
+        d.text((10+i*810,50),f'{l}   1:1 at 2560 wide',fill='black',font=f(22)); a,b=int(x*S),int(y*S); im.paste(p.crop((a,b,a+800,b+500)),(i*810,80)); d.text((10+i*810,590),f'{l}   2x',fill='black',font=f(22)); a,b=int(u*S),int(v*S); im.paste(p.crop((a,b,a+400,b+250)).resize((800,500),2),(i*810,620))
+    im.save(f'{W}/comp/17-relief-{k}.png')

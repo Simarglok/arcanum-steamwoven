@@ -1,0 +1,64 @@
+"""816 stone and 788 plaster laid anew: the drawn samples of quilt.py on the original's own light and dark, nothing of the pack's texture"""
+import numpy as np, sys
+from scipy import ndimage as ndi
+from PIL import Image, ImageDraw
+import quilt as Q
+S=2406/668; g=ndi.gaussian_filter; L=np.array([.299,.587,.114])
+down=lambda a:np.asarray(Image.fromarray(a.astype('f4')).resize((668,400),Image.BOX),float)
+sample=lambda W,n:np.asarray(Image.open(f'{W}/../../outbox/ARC-UI-5793-surface/{n}.png').convert('RGB'),float)@L
+def lay(want,wt,W,name,scales,uu,vv,fine=(1.05,.85),tame=None,**kw):
+    """want: the original's relief as a share of its tone; wt: where it can be read. The new relief, brought to the original's strength and places"""
+    up=lambda a,n=1:ndi.map_coordinates(a,[vv-.5,uu-.5],order=n,mode='nearest')
+    sd=np.sqrt(g(want**2*wt,7)/(g(wt,7)+1e-3)+1e-6); G=up(want/np.maximum(sd,.02),3); r=Q.laid(G*.8,sample(W,name),scales,**kw); r-=g(r,14*S/2); r=tame(r) if tame else r
+    d=down(r); k=sd/np.sqrt(g(d**2,7)+1e-6); r=r*up(g(k,2)); miss=(want-down(r))*wt; r=r+up(g(miss,fine[0]),3)*fine[1]; k=sd/np.sqrt(g(down(r)**2*wt,7)/(g(wt,7)+1e-3)+1e-6); return r*up(g(k.clip(.6,1.5),3))
+def stone(o,mask,cover,uu,vv,W):
+    up=lambda a,n=1:ndi.map_coordinates(a,[vv-.5,uu-.5],order=n,mode='nearest'); l=o@L; m=ndi.binary_erosion(mask,iterations=1).astype(float)
+    rr=(o[...,0]+4)/(o[...,1]+o[...,2]+8); warm=o[...,0]-1.25*o[...,1]; red=np.clip((g(rr,.6)-.74)/.36,0,1)*(g(l,1.2)<95)*np.clip(g(warm,.7)/9,0,1); red*=(ndi.gaussian_filter((red>.35).astype(float),2.2)>.10); red=np.maximum(red,(g(ndi.grey_closing(red,size=5),.8)>.55)*(g(l,.8)<34)*1.)      # its black clots belong to it
+    warmth=ndi.gaussian_filter(np.clip(rr/np.maximum(ndi.percentile_filter(rr,45,size=(5,13)),.3)-1.12,0,1),(2.6,.45)); drip=np.clip((warmth-.09)/.16,0,1)*(l<120)*mask; lb,n=ndi.label(drip>.3,np.ones((3,3))); sl=ndi.find_objects(lb); ok=np.array([False]+[a[0].stop-a[0].start>=7 and (a[1].stop-a[1].start)<=1.3*(a[0].stop-a[0].start) for a in sl]); near=np.zeros(l.shape,bool); near[45:372,185:485]=True; drip*=ok[lb]*near
+    lb,n=ndi.label(red>.3,np.ones((3,3))); big=np.bincount(lb.ravel())>14; big[0]=False; red*=ndi.binary_dilation(big[lb],iterations=1)
+    X,Y=np.arange(668)[None],np.arange(400)[:,None]; inside=(X>185)&(X<485)&(Y>18)&(Y<372); red=red*inside; hol=ndi.binary_fill_holes(red>.3)&~(red>.3); lb,_=ndi.label(hol); red=np.where((np.bincount(lb.ravel())<45)[lb]&hol&(Y<200),1.,red)
+    for a_,b_,c_,d_ in ((282,245,291,250),(282,258,291,262),(313,259,322,263)): drip[b_:d_,a_:c_]=0; red[b_:d_,a_:c_]*=.3 if d_>255 else 0
+    dark=((red>.35)|(drip>.6))&mask; free=m*(1-ndi.binary_dilation(dark,iterations=1)); mean=lambda a,w,s:(g(a*w,s)+.02*g(a*w,8)+1e-4*g(a*w,30))/(g(w,s)+.02*g(w,8)+1e-4*g(w,30)+1e-9)
+    T=np.dstack([mean(o[...,c],free,4.) for c in range(3)]); chroma=np.dstack([mean(o[...,c],free,1.3) for c in range(3)]); chroma/=(chroma@L)[...,None]; T=chroma*(T@L)[...,None]*1.03
+    bl=dark.astype(float); B=np.dstack([mean(o[...,c],bl,2.5) for c in range(3)]); want=np.where(dark,(l/np.maximum(B@L,8)-1)*.55,l/np.maximum(T@L,8)-1).clip(-.95,1.6)*mask
+    r=lay(want,m,W,'stone',(.24,.30),uu,vv,seed=816,fine=(.7,1.05)); field=up(g(red,.35),3); a=np.clip((field-.44-.20*np.clip(r,-1,1))/.20,0,1)*np.clip(up(g(red,.5))*3.2-.25,0,1); a=g(a,.6); thin=up(ndi.gaussian_filter(drip,(1.,.25)),3); thin=np.clip((thin-.30-.16*np.clip(r,-1,1))/.30,0,1)*.86; a=np.maximum(a,g(thin,.5))
+    q=np.exp(np.clip(r,-1,1.4)*1.0)/1.03; q=np.where(r<0,1+r*.92,1+r).clip(.06,2.3); new=np.dstack([up(T[...,c]) for c in range(3)])*q[...,None]
+    Bu=np.dstack([up(B[...,c]) for c in range(3)]); Bu=Bu*np.minimum(1,15.5/np.maximum(Bu@L,1))[...,None]; Bu=(Bu@L)[...,None]*(.35*Bu/np.maximum(Bu@L,1)[...,None]+.65*np.array([2.45,.42,.30])); wet=Bu*(1+.8*r)[...,None].clip(.2,1.9); hot=np.clip((r-.62)/.4,0,1)[...,None]; wet=wet+hot*np.array([46.,19.,6.]); return new*(1-a[...,None])+wet*a[...,None],a
+def painted(new,uu,vv,keep):
+    """the paint without the plaster's marks: thin strokes out, colour edges kept"""
+    a=np.dstack([ndi.median_filter(new[...,c],size=9) for c in range(3)]); lum=g(a@L,1.6); ch=np.dstack([g(a[...,c],1.6) for c in range(3)]); ch=ch/np.maximum(ch.sum(2),12)[...,None]
+    num=np.zeros(new.shape); den=np.zeros(lum.shape); R=10
+    for dy in range(-R,R+1,3):
+        for dx in range(-R,R+1,3):
+            sh=lambda z:np.roll(z,(dy,dx),(0,1)); w=np.exp(-(dy*dy+dx*dx)/(2*5.5**2)-((sh(lum)-lum)/17)**2/2-((sh(ch)-ch)**2).sum(2)/(2*.022**2)); num+=w[...,None]*sh(a); den+=w
+    a=num/den[...,None]; return new*keep[...,None]+a*(1-keep[...,None])
+def wall(new,o,cover,uu,vv,W):
+    up=lambda a,n=1:ndi.map_coordinates(a,[vv-.5,uu-.5],order=n,mode='nearest'); box=lambda a,b,c,d,s=2.:g(((uu>a)&(uu<c)&(vv>b)&(vv<d)).astype(float),s*S)
+    keep=np.zeros(uu.shape)
+    for z in ((328,184,398,334),(112,97,206,182),(410,100,570,190),(178,196,258,254)): keep=np.maximum(keep,box(*z))
+    P=painted(new,uu,vv,keep); pl=P@L; c_=P/np.maximum(P.sum(2),12)[...,None]; gr=lambda a:np.hypot(g(a,1.6,order=(0,1)),g(a,1.6,order=(1,0))); ed_=np.maximum(gr(pl)/5.5,np.maximum(gr(c_[...,0]),gr(c_[...,2]))/.009)      # the paint's own edges stay as crisp as they were drawn
+    nl=g(new@L,1.); brown=(new[...,0]/np.maximum(new[...,1],1)>1.32)&(nl<125)&(nl<g(new@L,14)-22); brown=ndi.binary_opening(brown,iterations=1); lb,_=ndi.label(brown); brown=(np.bincount(lb.ravel())>220)[lb]&brown
+    crisp=np.clip(g(ndi.binary_dilation((ed_>1)|brown,iterations=4).astype(float),1.5)*1.3,0,1)*(1-keep); clear=np.dstack([ndi.median_filter(new[...,c],size=3) for c in range(3)]); own=ndi.binary_dilation(brown,iterations=5); cap=np.minimum(1,(P@L)*1.07/np.maximum(clear@L,1)); clear=clear*np.where(own,1,cap)[...,None]; o3=[up(g(o[...,c],1.)) for c in range(3)]; fleck=g(((o3[2]>o3[0]+6)&(clear[...,0]>clear[...,2]-4)&~own).astype(float),1.)[...,None]; clear=clear*(1-fleck)+P*fleck; P=P*(1-crisp[...,None])+clear*crisp[...,None]; pd=np.dstack([down(P[...,c]) for c in range(3)]); f=np.dstack([g(o[...,c],3.)/np.maximum(g(pd[...,c],3.),4) for c in range(3)]).clip(.7,1.4); P=P*np.dstack([up(f[...,c]) for c in range(3)]); pd=np.dstack([down(P[...,c]) for c in range(3)])
+    l=o@L; p=pd@L; ed=np.hypot(ndi.sobel(p,0),ndi.sobel(p,1))/np.maximum(p,20); wt=np.clip(1.2-ed*1.6,.05,1)*(1-.75*down(keep)); want=(l/np.maximum(p,12)-1); want-=g(want*wt,8)/(g(wt,8)+1e-3); want=want.clip(-.5,.45)*wt
+    rng=np.random.default_rng(788); nz=lambda k:(lambda q:q/q.std())(g(rng.normal(size=uu.shape),k)); ridge=up(g(want,(.6,4.)),3); line=np.clip((-ridge-.055)/.06,0,1)
+    tame=lambda r:(lambda r:r-np.minimum(r+.9,0)*(1-line)*.9+.16*nz(2.2)+.2*nz(1.1))(r/r.std())
+    r=lay(want,wt,W,'plaster',(.36,.5),uu,vv,seed=788,tame=tame,fine=(.95,.9),step=12,size=30,blur=2.,sg=22.); r=r*(1-.55*keep); return P*np.clip(1+r,.25,1.6)[...,None],P,want
+def sheet764(new,o,mask,cover,uu,vv):
+    """crumpled paper: the original's folds and tones, an even soft grain, only the ink from the enlargement"""
+    import relief as RL
+    up=lambda a,n=1:ndi.map_coordinates(a,[vv-.5,uu-.5],order=n,mode='nearest'); l=o@L; q=(new@L)/np.maximum(up(g(ndi.percentile_filter(l,65,size=17),3)),30)
+    io=l/np.maximum(g(ndi.percentile_filter(l,65,size=17),3),30); lb,_=ndi.label(io<.70,np.ones((3,3))); n=np.bincount(lb.ravel(),weights=((io<.52)).ravel().astype(float)); lb0=lb; near=up(g(ndi.binary_dilation((n>3)[lb]&(lb>0),iterations=1).astype(float),.4))>.35      # ink is where the original has ink
+    ink=ndi.binary_propagation((g(q,.8)<.55)&near,mask=(g(q,.8)<.72)&near); lb,_=ndi.label(ink,np.ones((3,3))); ink=(np.bincount(lb.ravel())>60)[lb]&ink; body=ndi.binary_opening(ink,structure=np.hypot(*np.mgrid[-2:3,-2:3])<2.3); sure=up(g(ndi.binary_dilation((io<.60)&((n>9)[lb0]&(lb0>0)),iterations=1).astype(float),.4))>.5; ink=ink&(ndi.binary_dilation(body,iterations=2)|sure); lb,_=ndi.label(ink,np.ones((3,3))); ink=(np.bincount(lb.ravel())>150)[lb]&ink; a=np.clip(g(ndi.binary_dilation(ink,iterations=1).astype(float),1.)*1.15,0,1)
+    dk=down(a)>.12; far=ndi.binary_dilation(dk,iterations=2); w=(mask&~far).astype(float); inside=ndi.binary_erosion(mask,iterations=1).astype(float); w=np.maximum(w*inside,1e-6)
+    fill=lambda s:np.dstack([(g(o[...,c]*w,s)+.05*g(o[...,c]*w,2.5)+1e-3*g(o[...,c]*w,9))/(g(w,s)+.05*g(w,2.5)+1e-3*g(w,9)) for c in range(3)])
+    A=fill(.75); B=fill(2.2); T=painted(new,uu,vv,np.zeros(uu.shape)); fd=np.dstack([down(T[...,c]) for c in range(3)]); fd=np.dstack([(g(fd[...,c]*w,1.2)+1e-3*g(fd[...,c]*w,6))/(g(w,1.2)+1e-3*g(w,6)) for c in range(3)]); fo=np.dstack([(g(o[...,c]*w,1.2)+1e-3*g(o[...,c]*w,6))/(g(w,1.2)+1e-3*g(w,6)) for c in range(3)]); T=T*np.dstack([up((fo/np.maximum(fd,10)).clip(.75,1.3)[...,c]) for c in range(3)]); f,_,_=RL.field(o,mask,uu.shape,uu,vv); p=RL.parts(new,o,mask,cover,uu,vv,T); rng=np.random.default_rng(764); nz=lambda k:(lambda z:z/z.std())(g(rng.normal(size=uu.shape),k)); lit=lambda k:(lambda n_:(lambda z:z/z.std())(g(n_,k,order=(1,0))+g(n_,k,order=(0,1))))(rng.normal(size=uu.shape))
+    d=(down(T@L)/np.maximum(g(down(T@L),3.2),20)-1)[(w>.5)&(g(w,3.)>.8)].std(); t=(l/np.maximum(g(l,3.2),20)-1)[(w>.5)&(g(w,3.)>.8)].std(); amp=np.sqrt(max(t*t-d*d,1e-4)); print('folds',round(d,4),'original',round(t,4)); paper=T*(1+min(amp,.040)*(.40*p[0]+.62*lit(3.2)+.62*lit(1.7))+.014*nz(.9))[...,None]
+    e=np.clip((cover-.9)*10,0,1); rim=ndi.distance_transform_edt(cover>.5)/S; keep=np.clip((1.8-rim)/1.2,0,1)[...,None]; tear=g(((uu>298)&(uu<340)&(vv>255)&(vv<366)&(g(q,2.)<.5)).astype(float),1.)[...,None]; a=np.maximum(np.maximum(a[...,None],keep),tear); return paper*(1-a)+new*a
+if __name__=='__main__':
+    import time; W=sys.argv[1]; vv,uu=(np.mgrid[0:1440,0:2406]+.5)/S; desk=np.asarray(Image.open(W+'/../../masters/backdrop.readingdesk.png').convert('RGB'),float)
+    for k in sys.argv[2:]:
+        t=time.time(); z=np.load(f'{W}/tmp/pre{k}.npz'); new,cover=z['new'].astype(float),z['cover'].astype(float); o=np.asarray(Image.open(f'{W}/in/{k}.png').convert('RGB'),float)
+        if k=='816': n,_=stone(o,down(cover)>.5,cover,uu,vv,W)
+        elif k=='764': n=sheet764(new,o,down(cover)>.5,cover,uu,vv)
+        else: n,P,w=wall(new,o,cover,uu,vv,W); Image.fromarray(P.clip(0,255).astype('uint8')).save(W+'/tmp/paint788.png')
+        c=cover[...,None]; Image.fromarray((n.clip(0,255)*c+desk*(1-c)).clip(0,255).astype('uint8')).save(f'{W}/tmp/s{k}.png'); print(k,round(time.time()-t),'s')

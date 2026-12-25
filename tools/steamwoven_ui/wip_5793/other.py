@@ -126,7 +126,7 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
             ip=Image.new('L',(OUT[1],OUT[0]),0); ID4.Draw(ip).polygon([tuple(x) for x in CO.trace(g(W0@L,1.),c_,cover>.5)]+[(a_*S,b_*S) for a_,b_ in more],fill=255); return np.asarray(ip)>127
         eastland=bank(EASTC); westbank=bank(WESTC,(40,236),(40,16)); sea=(cover>.5)&~eastland&~westbank; shore=np.where(river,shore,fc/S); INNER=g((sea&(uu<125)&(vv<74)).astype(float),.7)*np.clip((70-vv)/12,0,1)*np.clip(.84+.10*nz_(1.6),.5,1)
         want=np.clip((.30+.35*np.exp(-shore/1.3))*np.clip((11+3*endj[row,ix]-shore)/9,0,1)+.06+river*np.clip((275-vv)/25,0,1)*(.40+.10*np.clip((vv-205)/30,0,1)),0,.66)*np.clip(np.where(river,1,(17-shore)/3),0,1)*g(sea.astype(float),1.2); wide=np.clip(want+.10*brk[row,ix]*(want>.04),0,.62); hatch=np.clip((wide/2-np.abs(pos-.5-lift[row,ix]))*2.9+.5,0,1)*(want>.045)*np.clip(wide*8,0,1)
-        wt_=CO.trace(g(W0@L,1.),WESTC,cover>.5); ip=Image.new('L',(OUT[1],OUT[0]),0); ID4.Draw(ip).polygon([(40*S,16*S)]+[tuple(x) for x in wt_]+[(40*S,wt_[-1][1])],fill=255); hatch=hatch*(1-g(np.asarray(ip)/255.,.7))      # none over the west bank
+        hatch=hatch; wt_=CO.trace(g(W0@L,1.),WESTC,cover>.5); ip=Image.new('L',(OUT[1],OUT[0]),0); ID4.Draw(ip).polygon([(40*S,16*S)]+[tuple(x) for x in wt_]+[(40*S,wt_[-1][1])],fill=255); hatch=hatch*(1-g(np.asarray(ip)/255.,.7))      # none over the west bank
     else: hatch=np.zeros(OUT)
     if KEY=='806':
         for a_,b_,c_,d_ in ((316,88,346,110),(350,126,442,142),(328,160,388,196),(530,176,549,206)): st*=(1-g(((np.arange(668)[None]>a_)&(np.arange(668)[None]<c_)&(np.arange(400)[:,None]>b_)&(np.arange(400)[:,None]<d_)).astype(float),1.2))[...,None]
@@ -137,7 +137,7 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
     fac=1-w_; fac=np.clip(1-fac*np.dstack([up(st[...,c]) for c in range(3)]),.03,1.05)
     if KEY=='763':
         for ry,dk in RAYS: a_=(ry*np.clip(.85+.15*nz_(3),0,1))[...,None]; col=np.array([.70,.55,.28])*(1-dk[...,None])+np.array([.27,.21,.16])*dk[...,None]; fac=fac*(1-a_)+col*a_
-        ip=Image.new('L',(OUT[1],OUT[0]),0); from PIL import ImageDraw as ID6; ID6.Draw(ip).polygon([(a_*S,b_*S) for a_,b_ in ((95.6,14),(97.4,20),(101.5,30),(105.3,40),(108.5,50),(110.3,58),(110.8,66),(112.8,78),(115.5,66),(113.8,58),(112,50),(110,40),(106.5,30),(103,20),(101.6,14))],fill=255); a_=(g(np.asarray(ip)/255.,1.5)*np.clip((80-vv)/22,0,1)*np.clip(.74+.14*nz_((5,2)),0,1))[...,None]; fac=fac*(1-a_)+np.array([.25,.17,.13])*a_; fac=fac*(1-INNER[...,None])+np.array([.24,.15,.12])*INNER[...,None]; a_=(PEN*np.clip(.94+.04*nz_(4),0,1))[...,None]; burnt=(EAST_*np.clip((fc-.4)/1.6,0,1))[...,None]; fac=fac*(1-a_)+(np.array([.035,.03,.015])*(1-burnt)+np.array([.33,.185,.09])*burnt)*a_
+        ip=Image.new('L',(OUT[1],OUT[0]),0); from PIL import ImageDraw as ID6; ID6.Draw(ip).polygon([(a_*S,b_*S) for a_,b_ in ((95.6,14),(97.4,20),(101.5,30),(105.3,40),(108.5,50),(110.3,58),(110.8,66),(112.8,78),(115.5,66),(113.8,58),(112,50),(110,40),(106.5,30),(103,20),(101.6,14))],fill=255); a_=(g(np.asarray(ip)/255.,1.5)*np.clip((80-vv)/22,0,1)*np.clip(.74+.14*nz_((5,2)),0,1))[...,None]; fac=fac*(1-a_)+np.array([.25,.17,.13])*a_; fac=fac*(1-INNER[...,None])+np.array([.24,.15,.12])*INNER[...,None]; BR=np.clip((uu-150)/30,0,1); fr=np.clip((hw[::2,::2]+1.25*S-fc)/(1.*S),0,1)*np.where(sea,.80,.22)*BR*np.clip(.85+.13*nz_(3),0,1); fac=fac*(1-g(fr,.7)[...,None]*(1-np.array([.60,.36,.22]))); a_=(PEN*np.clip(.94+.04*nz_(4),0,1)*(1-.12*BR))[...,None]; burnt=(EAST_*np.clip((fc-.4)/1.6,0,1))[...,None]; fac=fac*(1-a_)+((np.array([.035,.03,.015])+BR[...,None]*np.array([.075,.02,.005]))*(1-burnt)+np.array([.33,.185,.09])*burnt)*a_
     # what is not on the world map: the lettering and the cross, from the art enlarged
     for x0_,y0_,x1_,y1_,kind in {'763':((256,308,415,353,'t'),(317.4,292,330,308.6,'c')),'806':((286,96,543,202,'t'),(247,119,274,146,'c'))}[KEY]:
         bw=((uu>x0_)&(uu<x1_)&(vv>y0_)&(vv<y1_)&~((KEY=='806')&(uu>500)&(vv<165))) if KEY=='806' or kind=='c' else ((uu>x0_)&(uu<x1_)&(vv>y0_)&(vv<y1_)&(vv>311.8)&~((uu>366)&(vv>331))&~((uu>397)&(vv<312.8))&~((uu>399)&(uu<405.6)&(vv>320.2))&~((uu>397)&(uu<405)&(vv<317.5)))
@@ -145,6 +145,10 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
             z=g(q,1.5) if KEY=='806' else np.where(uu>397.5,g(q,1.2),PACKQ); al_=(np.clip((.62-z)/.16,0,1) if KEY=='806' else np.clip((.66-z)/.16,0,1))*bw; lb,_=ndi.label(al_>.3); sz=np.bincount(lb.ravel()); dp=ndi.minimum(z,lb,np.arange(len(sz))); keep=(sz>(170 if KEY=='806' else 45))&(dp<(.42 if KEY=='806' else .34)); keep[0]=False; al_*=ndi.binary_dilation(keep[lb],iterations=2); fac=fac*(1-al_[...,None])+np.array([.17,.13,.11])*al_[...,None]
         else:
             red=(new[...,0]/np.maximum(new[...,1],1)); z=g(red,1.5); reg=ndi.binary_fill_holes(ndi.binary_closing((z>1.45)&bw,iterations=5)); lb,_=ndi.label(reg); reg=lb==(np.bincount(lb.ravel())[1:].argmax()+1) if lb.max() else reg; al_=g(reg.astype(float),1.)[...,None]; fac=fac*(1-al_)+np.clip(new/np.maximum(T,1),0,1.1)*al_
+    if KEY=='763':            # the lettering's guide lines: thin and faint as on the original, no thorns
+        for x0_,x1_,ly in ((235.5,363.5,44.6),(235.5,363.5,59.1),(263,353.5,77.3),(263,353.5,92.)):
+            z_=g(((uu>x0_-3)&(uu<x1_+3)&(np.abs(vv-ly)<1.7)).astype(float),.8); lf=g(fac@L,.6); ik=np.clip((.54-lf)/.18,0,1); lb,_=ndi.label(ik>.4); ik*=ndi.binary_dilation((np.bincount(lb.ravel())>260)[lb]&(lb>0),iterations=1); fac=fac*(1-z_[...,None])+(1-(1-fac)*ik[...,None])*z_[...,None]
+            a_=np.clip((.24+.05*nz_((3,9))-np.abs(vv-ly-.12*nz_((40,60))))*S+.5,0,1)*np.clip(np.minimum(uu-x0_,x1_-uu)/3,0,1)*np.clip(.62+.13*nz_((3,12)),.2,.9)*(1-ik); fac=fac*(1-a_[...,None])+np.array([.60,.40,.25])*a_[...,None]
     from PIL import ImageDraw as ID
     def fibres(n_f):
         im=Image.new('L',(OUT[1]*2,OUT[0]*2),0); d=ID.Draw(im)
@@ -179,10 +183,13 @@ if KEY=='816':          # no gold hairs in the shade, no orange sparks in the bl
 if KEY=='803':
     sys.path.insert(0,W+'/tmp'); import beads; new=beads.draw(new,o,uu,vv)
 if KEY in('803','764'):      # one even fine grain: where the enlargement left the paper smooth, the paper's own grain is made up
-    rng=np.random.default_rng(int(KEY)); nn=lambda sg:(lambda q_:q_/q_.std())(g(rng.normal(size=OUT),sg)); l_=new@L; hi=l_-g(l_,2.2); plain=((np.abs(hi)<16)&(cover>.9)).astype(float); loc=np.sqrt(g(hi**2*plain,16)/(g(plain,16)+1e-3)); want=np.percentile(loc[cover>.9],70); add=np.sqrt(np.clip(want**2-loc**2,0,None))*np.clip((l_-70)/50,0,1)*cover; tx=.75*nn(.75)+.65*nn(1.5); print('grain',loc[cover>.9].min().round(1),want.round(1)); new=np.clip(new*(1+(add*tx/np.maximum(l_,40)))[...,None],0,255)
+    rng=np.random.default_rng(int(KEY)); nn=lambda sg:(lambda q_:q_/q_.std())(g(rng.normal(size=OUT),sg)); l_=new@L; hi=l_-g(l_,2.2); plain=((np.abs(hi)<16)&(cover>.9)).astype(float); loc=np.sqrt(g(hi**2*plain,16)/(g(plain,16)+1e-3)); want=np.percentile(loc[cover>.9],70)*(.8 if KEY=='803' else 1); add=np.sqrt(np.clip(want**2-loc**2,0,None))*np.clip((l_-70)/50,0,1)*cover; tx=.75*nn(.75)+.65*nn(1.5); print('grain',loc[cover>.9].min().round(1),want.round(1)); new=np.clip(new*(1+(add*tx/np.maximum(l_,40)))[...,None],0,255)
+if KEY=='803': new=new
 np.savez(f'{W}/tmp/pre{KEY}.npz',new=new.astype('f4'),tone=(T if KEY in('763','806') else pack).astype('f4'),cover=cover.astype('f4'))
 import os
 if os.path.exists(W+'/tmp/finish.py'): sys.path.insert(0,W+'/tmp'); import finish; new=finish.done(KEY,new,np.load(f'{W}/tmp/pre{KEY}.npz')['tone'].astype(float),o,cover,uu,vv)
+if KEY in('764','788','816'):
+    import surface; cu_=surface.down(cover)>.5; new=surface.stone(o,cu_,cover,uu,vv,W)[0] if KEY=='816' else surface.wall(new,o,cover,uu,vv,W)[0] if KEY=='788' else surface.sheet764(new,o,cu_,cover,uu,vv)
 n2=rp.resized(new,(668,400),Image.BOX); pq=rp.resized(pack,(668,400),Image.BOX); q=m>0; hf=lambda a:(a@L-g(a@L,3))[q].std(); print('mean',n2[q].mean(0).round(),'orig',o[q].mean(0).round(),'relief new/orig/pack',hf(n2).round(1),hf(o).round(1),hf(pq).round(1))
 shade=rp.shade_field(o,wood,mask,(OUT[1],OUT[0])); al=cover+(1-cover)*shade; sheet=Image.fromarray(np.dstack([new*(cover/np.maximum(al,1e-6))[...,None],al*255]).clip(0,255).astype('uint8'),'RGBA'); sheet.save(f'{W}/tmp/n{KEY}.png')
 desk=Image.open(R/'masters/backdrop.readingdesk.png').convert('RGBA'); N=Image.alpha_composite(desk,sheet).convert('RGB'); N.save(f'{W}/tmp/n{KEY}_desk.png')

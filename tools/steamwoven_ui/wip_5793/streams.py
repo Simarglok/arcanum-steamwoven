@@ -10,8 +10,8 @@ LEFT=[(410.5,63.6,1),(425,70),(448,76),(469,83.5),(490,89.8),(506,89.4,1)]
 RIGHT=[(606,48.6,1),(587,53),(568,62.5),(553,75),(545,88.8),(539.7,103.5),(538.8,114.5,1)]
 CORNER=[(96,343.5,1),(103,345.5,1),(109,349,1),(116,355,1)]
 BRIDGE=[(562,154),(566,155.5),(575,151),(584,149),(584.5,145),(589,145),(589.6,149),(595,152),(594.6,147),(600.3,147),(601.2,163.5),(592,160.5),(587,159.5),(582,162.5),(576,172.6),(572,172.6),(561.7,169.5)]
-LINE={'main':3.2,'lower':5.2,'left':2.8,'right':4.3,'corner':4.4}      # ink of each bank, pixels
-WIDTH={'main':5.5,'lower':6.6,'left':4.5,'right':5.2,'corner':4.8}      # units, bank to bank
+LINE={'main':4.4,'lower':5.2,'left':2.8,'right':4.3,'corner':4.4}      # ink of each bank, pixels
+WIDTH={'main':5.6,'lower':7.6,'left':4.8,'right':6.0,'corner':4.8}      # units, bank to bank
 def draw(new,o,T,cover,uu,vv,bridge,seed=806):
     OUT=uu.shape; rng=np.random.default_rng(seed); nz=lambda k:(lambda q:q/q.std())(g(rng.normal(size=OUT),k)); L=np.array([.299,.587,.114]); l=o@L
     dk=ndi.map_coordinates(g(np.clip(l/np.maximum(g(ndi.percentile_filter(l,65,size=21),3),30),0,1.1),.9),[vv-.5,uu-.5],order=1,mode='nearest')
@@ -23,7 +23,7 @@ def draw(new,o,T,cover,uu,vv,bridge,seed=806):
         at=d-h<far-half; far=np.where(at,d,far); half=np.where(at,h,half); pen=np.where(at,LINE[k],pen)
     h=half+.5*nz(14)+.25*nz(5); line=g(pen,4)*(1+.16*nz(11)+.08*nz(4)); aa=lambda a:np.clip(a+.5,0,1); body=aa(h-far); water=aa(h-line-far)
     pick=lambda pc:np.dstack([ndi.map_coordinates(g(ndi.percentile_filter(o[...,c],pc,size=(5,5)),1.2),[vv-.5,uu-.5],order=1,mode='nearest') for c in range(3)])
-    streak=np.clip(.86+.10*nz(1.3)+.07*nz(3),.6,1.12)[...,None]; ink=np.minimum(pick(4)*.5,46); wet=pick(62); wet=((wet@L)[...,None]*.35+wet*.65)*streak; wet=wet*np.clip(1-.10*np.clip(1-(h-line-far)/3,0,1),0,1)[...,None]; free=1-bridge; gone=np.clip((h+15-far)/4,0,1)*free
+    streak=np.clip(.86+.10*nz(1.3)+.07*nz(3),.6,1.12)[...,None]; ink=pick(6)*.62; ink=ink*np.minimum(1,30/np.maximum(ink@L,1))[...,None]; wet=pick(54)*np.array([1.03,.97,.90]); speck=np.clip((nz(1.7)-1.15)/.7,0,1)[...,None]; wet=((wet@L)[...,None]*.10+wet*.90)*(streak-.05)*(1-.42*np.clip((nz(2.1)-.9)/.8,0,1))[...,None]; wet=wet+speck*np.array([30.,25.,23.]); wet=wet*np.clip(1-.10*np.clip(1-(h-line-far)/3,0,1),0,1)[...,None]; free=1-bridge; gone=np.clip((h+15-far)/4,0,1)*free
     paper=T*(1+0*uu)[...,None]; wash=1-.10*np.exp(-np.clip(far-h,0,None)/7)[...,None]*np.array([1.2,.6,.8]); keep=np.clip(1-(new@L)/np.maximum(T@L,1),0,1)
     out=new*(1-gone[...,None])+paper*wash*gone[...,None]; b,w=(body*free)[...,None],(water*free)[...,None]
     return out*(1-b)+(ink*(1-w)+wet*(1+.05*nz(3)[...,None])*w)*b

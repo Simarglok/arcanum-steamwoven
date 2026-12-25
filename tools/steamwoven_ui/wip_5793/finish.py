@@ -45,7 +45,7 @@ def tarant(new,T,o,cover,uu,vv):
 def edge(cover,uu,vv):
     """626: no thorns on the upper and the left edge"""
     solid=cover>.5; disk=np.hypot(*np.mgrid[-6:7,-6:7])<6.3; op=ndi.binary_opening(solid,structure=disk); gone=g(ndi.binary_dilation(solid&~op,iterations=1).astype(float),.5)*(((vv<60)|(uu<100))&(uu<582)); return cover*(1-np.clip(gone*1.4,0,1))
-WORK={'763':salty,'806':music,'816':blood,'626':tarant}
+WORK={'763':salty,'806':music,'626':tarant}
 def done(key,new,T,o,cover,uu,vv): return WORK[key](new.copy(),T,o,cover,uu,vv) if key in WORK else new
 if __name__=='__main__':
     import sys; W=sys.argv[1]; yy,xx=np.mgrid[0:1440,0:2406]; uu,vv=(xx+.5)/S,(yy+.5)/S; desk=np.asarray(Image.open(W+'/../../masters/backdrop.readingdesk.png').convert('RGB'),float)
