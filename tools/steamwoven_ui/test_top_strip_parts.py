@@ -1,0 +1,134 @@
+"""Tests of top_strip_parts.py (ARC-UI-5835) on synthetic art; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fit  # noqa: E402
+import top_strip_build  # noqa: E402
+import top_strip_parts as tp  # noqa: E402
+
+
+def face(symbol: tuple[int, int, int, int]) -> np.ndarray:
+    """A synthetic olive face with a block of orange paint."""
+    out = np.full((34, 34, 3), (46.0, 45.0, 19.0))
+    x0, y0, x1, y1 = symbol
+    out[y0:y1, x0:x1] = (140, 80, 13)
+    return out
+
+
+class SymbolTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.regions = tp.button_regions(tp.paint_share(face((10, 10, 20, 22)), False), False)
+        self.unit = tp.FACE * tp.SS / tp.CELLS
+
+    def at(self, name: str, x: float, y: float) -> bool:
+        return bool(self.regions[name][round(y * self.unit), round(x * self.unit)])
+
+    def test_the_paint_lies_where_the_original_has_it(self) -> None:
+        ys, xs = np.nonzero(self.regions["paint"])
+        self.assertAlmostEqual(xs.mean() / self.unit, 15.0, delta=0.05)
+        self.assertAlmostEqual(ys.mean() / self.unit, 16.0, delta=0.05)
+        self.assertAlmostEqual(self.regions["paint"].mean() * tp.CELLS ** 2, 120 * 1.15, delta=6)
+
+    def test_the_symbol_is_pressed_in(self) -> None:
+        """Light from the upper left: a hollow is dark at its upper left edge and light at its lower right one."""
+        self.assertTrue(self.at("edge_dark", 9.4, 16) and self.at("edge_dark", 15, 9.4))
+        self.assertTrue(self.at("edge_light", 20.6, 16) and self.at("edge_light", 15, 22.6))
+
+    def test_the_regions_part_the_whole_face(self) -> None:
+        self.assertTrue(np.array_equal(sum(m.astype(int) for m in self.regions.values()), np.ones_like(self.regions["paint"], int)))
+
+    def test_the_plate_stands_out(self) -> None:
+        for step in ("outer", "inner"):
+            y, x = np.nonzero(self.regions[f"{step}_light"])
+            v, u = np.nonzero(self.regions[f"{step}_dark"])
+            self.assertLess(x.mean() + y.mean(), u.mean() + v.mean())
+
+    def test_a_layer_turns_its_base_into_the_picture(self) -> None:
+        base = np.random.default_rng(1).uniform(20, 200, (40, 40, 3))
+        picture = base.copy()
+        picture[10:20, 10:20] = (200, 30, 20)
+        layer = tp.over(picture, base)
+        share = layer[..., 3:] / 255
+        self.assertLess(np.abs(layer[..., :3] * share + base * (1 - share) - picture).max(), 0.01)
+        self.assertEqual(0, layer[0, 0, 3])
+
+
+class FrameTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.strip = np.zeros((41, 800, 4))
+        self.strip[..., 3] = 255
+        for x, y in tp.SLOTS:
+            self.strip[y, x:x + 36, :3] = (220, 170, 70)
+            self.strip[y:y + 36, x, :3] = (220, 170, 70)
+            self.strip[y + 35, x + 1:x + 36, :3] = (60, 35, 16)
+            self.strip[y + 1:y + 36, x + 35, :3] = (60, 35, 16)
+        self.plate = np.full((150, 948, 4), 255.0)
+        self.plate[..., :3] = np.random.default_rng(5).integers(20, 60, (150, 948, 3))
+
+    def test_the_frames_stand_at_the_places_of_the_original(self) -> None:
+        cover = tp.slot_frames(self.strip, (948, 150))[..., 3] / 255
+        for x, y in tp.SLOTS:
+            part = cover[:, round((x - 0.6) * tp.K):round((x + 36.6) * tp.K)]
+            columns = np.nonzero(part[60] > 0.5)[0] + round((x - 0.6) * tp.K)
+            self.assertAlmostEqual((columns[0] + columns[-1] + 1) / 2 / tp.K, x + 18, delta=0.15)
+
+    def test_the_frames_are_light_above_and_left_and_dark_below_and_right(self) -> None:
+        light = tp.slot_frames(self.strip, (948, 150))[..., :3] @ tp.LUMA
+        x, y = tp.SLOTS[1]
+        middle = lambda u, v: light[round(v * tp.K), round(u * tp.K)]
+        self.assertGreater(min(middle(x + 0.5, y + 18), middle(x + 18, y + 0.5)), 3 * max(middle(x + 35.4, y + 18), middle(x + 18, y + 35.4)))
+
+    def test_the_plate_changes_only_under_the_frames_and_only_once(self) -> None:
+        once = tp.framed_plate(self.plate, self.strip)
+        touched = tp.slot_frames(self.strip, (948, 150))[..., 3] > 0
+        self.assertTrue(np.array_equal(once[~touched], self.plate[~touched]))
+        self.assertTrue(np.array_equal(tp.framed_plate(once, self.strip), once))
+
+
+class HardwareTests(unittest.TestCase):
+    def test_the_rivet_is_lit_from_the_upper_left(self) -> None:
+        dome = tp.rivet(np.zeros((41, 800, 4)))
+        light = dome[..., :3] @ tp.LUMA
+        y, x = np.unravel_index(np.argmax(light * (dome[..., 3] > 250)), light.shape)
+        self.assertLess(x, 15)
+        self.assertLess(y, 14)
+        self.assertGreater(light[y, x], 180)
+
+    def test_the_hourglass_loses_its_ground_and_keeps_its_place(self) -> None:
+        picture = np.full((300, 200, 3), (255.0, 0.0, 255.0))
+        picture[20:280, 30:170] = (90, 60, 30)
+        strip = np.zeros((41, 800, 4))
+        strip[..., :3] = (90, 60, 30)
+        out = tp.hourglass(strip, picture)
+        solid = out[..., 3] > 128
+        columns = np.nonzero(solid.any(0))[0]
+        x = tp.AT["hud_top_hourglass"][0]
+        self.assertAlmostEqual((columns[0] + columns[-1] + 1) / 2 + x, (tp.GLASS_BOX[0] + tp.GLASS_BOX[2]) / 2 * tp.K, delta=0.8)
+        self.assertLess(np.abs(out[solid][:, :3] - (90, 60, 30)).max(), 3)      # no magenta at the edge
+
+
+class ManifestTests(unittest.TestCase):
+    def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
+        rows = json.loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]
+        named = {p["id"] for p in rows if str(p.get("provenance")).startswith("rule:top_strip_parts:")}
+        self.assertEqual(40, len(named))
+        self.assertEqual(set(fit.TOP_STRIP_SMALL), named)
+
+    def test_the_bed_is_the_strip_builders(self) -> None:
+        self.assertEqual(tuple(top_strip_build.BUTTONS_DARK), tuple(map(float, tp.BED)))
+
+    def test_the_pictures_read_are_pinned_and_never_the_masters(self) -> None:
+        for path, digest in ((tp.HOURGLASS, tp.GLASS_SHA), (tp.DAY_PAINTED, tp.DAY_SHA)):
+            self.assertFalse(path.startswith("masters/"))
+            self.assertEqual(64, len(digest))
+
+
+if __name__ == "__main__":
+    unittest.main()

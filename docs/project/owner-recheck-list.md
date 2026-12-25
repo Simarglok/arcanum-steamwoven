@@ -2379,3 +2379,15 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Scroll the view away from a fight, then back. | The blows get quieter and come from the side of the fight, then loud again. | open |
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
+
+## ARC-UI-5835 — the small parts of the top strip after the original (2026-12-25)
+
+With HD on, the window buttons, the Fate Points counter, the hourglass, the rivets and the day window's frame are made from the original's own picture (issue #5835).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In play, look at the four window buttons at the left of the top strip. | Olive plates that fill their frames, no grey gap. Each frame is light at the top and the left, dark at the right and the bottom. The symbols are pressed into the plate and painted orange. | open |
+| 2 | Move the mouse over a button and press it. | The symbol turns red with a soft glow; pressed, the plate darkens. The symbol does not move. | open |
+| 3 | Look at the counter and the sign above it. | Thin frame, dark at the top and the left, bright gold at the right and the bottom; the infinity sign is light grey with a dark shadow. | open |
+| 4 | Look at the hourglass. | Slim waist, bright white light down the left of the glass, orange light on the left ends of both bars, orange sand, dark outline. The rivet beside it does not touch it. | open |
+| 5 | Turn HD off and on. | The same shapes, places and colours in both. | open |

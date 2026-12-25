@@ -528,6 +528,15 @@ GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
 TOP_STRIP_NOTE = "a cut of the one plane top_strip_build.py makes from art 185 with 188 to 192 and 628 to 632 (ARC-UI-3189): the original's figure, light and shadow enlarged, no Codex"
+TOP_STRIP_BUTTON_NOTE = "a window button of the top strip by top_strip_parts.py (ARC-UI-5835): plate, engraved symbol and states drawn from the original's own frames, no Codex"
+TOP_STRIP_SMALL_NOTES = {
+    "hardware.hud_top_slot": "EMPTY since ARC-UI-5835: the four frames are part of hardware.hud_plate_left at the original's places, because the viewer lays this shared layer up to one unit off; top_strip_parts.py",
+    "hardware.hud_top_infinity": "the infinity sign and the counter's frame and roller, from the original's lines and colours; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_clock": "the day window's frame, two units thick, dark at the top and the left, with its two pointers and the stud at its corner; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_hourglass": "the hourglass: one Codex picture (batch ARC-UI-5835-hourglass) on the original's outline and tones; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_rivet": "a dome lit from the upper left, the mean of the original's four; also the menu screens' rivet; top_strip_parts.py (ARC-UI-5835)",
+    "gauge.clk_timestrip": "the day strip: the painted figures of ARC-UI-2483 on the original's sky and colours; not drawn by the viewer yet; top_strip_parts.py (ARC-UI-5835)",
+}
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
 FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
@@ -706,6 +715,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in TOP_STRIP_PARTS:
             part["status"], part["provenance"] = "master", f"rule:top_strip_build:{part['id']}"
             part["note"] = TOP_STRIP_NOTE
+    for part in parts:  # ARC-UI-5835: the strip's small parts, one writer
+        if part["id"] in fit.TOP_STRIP_SMALL:
+            part["status"], part["provenance"] = "master", f"rule:top_strip_parts:{part['id']}"
+            part["note"] = TOP_STRIP_SMALL_NOTES.get(part["id"], TOP_STRIP_BUTTON_NOTE)
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},
