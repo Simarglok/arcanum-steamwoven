@@ -2609,6 +2609,11 @@ win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodet
 `./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
 code: [what it tolerates and cannot see](il-compare.md).
 
+## Sessions of the tests of two commits (ARC-DEV-5901)
+
+`./arcanum session-trace` runs the Session, World and Presentation tests of a branch and its merge base and names the tests
+whose sessions ended with another revision, number of random draws or snapshot: [what it compares and cannot see](session-trace.md).
+
 ## Function oracle
 
 ARC-DEV-007, [`tools/original-oracle`](../../tools/original-oracle/README.md), method in the
