@@ -712,7 +712,20 @@ public static partial class AiExecutorRules
         var running = Running(world, owner, flags);
         var cost = TurnBasedRules.StepCost(running, mover.Fatigue);
         if (!Check(world, owner, cost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+        // ARC-COMBAT-5628 (0x4B8040, GT230): the current participant's walk covers its tiles at once: one jump over the stored path in Original.
+        var at = world.Tile(owner) ?? next;
+        var fast = world.FastWalk(owner);
+        if (fast && world.FastWalkIsOneJump) return NpcJump(owner, goal, at, frames, flags, world);
         Consume(world, owner, cost);
+        if (fast)
+        {
+            // ARC-COMBAT-5628 (Steamwoven): an ordinary step taken at once. The segment's end leaves the stepper once, so a long row stays under its node guard; a tile with a script runs it first, since it may end the walk.
+            if (!world.JumpTo(owner, at, next)) return End(AiExecutorReason.StepBlocked);
+            var counted = running ? world.CountRunStep(owner, goal.RunSteps, replan: false) : goal.RunSteps;
+            var met = world.StepMeetsTrap(owner, next);
+            return new(Move.Next, 1, Delay: lastOfPath || met || world.EntryActs(owner, next) || world.Mover(owner).CannotTurn ? 1 : 0,
+                Top: goal with { PathIndex = met ? goal.Path.Length : goal.PathIndex + 1, RunSteps = counted }, Flags: flags);
+        }
         var ms = lastOfPath || flight ? world.BeginStep(owner, next, running) : world.BeginCritterUntestedStep(owner, next, running, scripted);
         var count = running ? world.CountRunStep(owner, goal.RunSteps, replan: false) : goal.RunSteps;
         // ARC-WORLD-1469 (TT9): a trap object on the tile the step started onto is met at once; a spotted or fired trap ends the walk on that tile (the original's path index := its length).

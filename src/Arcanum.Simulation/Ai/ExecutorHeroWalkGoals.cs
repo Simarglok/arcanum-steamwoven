@@ -552,18 +552,9 @@ public static partial class AiExecutorRules
     private static Transition HeroJump(GoalFrame goal, CellCoord start, HeroWalkState state, IAiHeroWalkWorld world)
     {
         var straight = (state.Flags & GoalRunFlags.Flight) != 0;
-        var (before, at, index, paid) = (start, start, goal.PathIndex, true);
-        while (index < goal.Path.Length && (index == goal.PathIndex || world.ActionPoints > 0))
-        {
-            paid = world.ChargeReplanStep(start, StepRunning(state, world));
-            if (!paid || world.Down) break;
-            var next = goal.Path[index];
-            if (straight && (world.ClosedDoorOn(at, next) is not null || world.WindowOn(at, next) || !world.StepOpen(at, next))) break;
-            if (index == goal.Path.Length - 1 && world.StepBlocked(at, next, lastOfSegment: true) == AiStepBlock.Occupied) break;
-            if (world.NoticesTrap(next)) break;
-            (before, at) = (at, next);
-            index++;
-        }
+        var (before, at, _, paid) = CoverRow(goal.Path, goal.PathIndex, start, () => world.ActionPoints, () => world.ChargeReplanStep(start, StepRunning(state, world)), () => world.Down,
+            (from, next, last) => straight && (world.ClosedDoorOn(from, next) is not null || world.WindowOn(from, next) || !world.StepOpen(from, next))
+                || last && world.StepBlocked(from, next, lastOfSegment: true) == AiStepBlock.Occupied || world.NoticesTrap(next));
         if (!paid) world.NextTurnDecides();
         if (at != start) world.JumpTo(before, at);
         // The node answers false: goal 5 ends its run, goal 61 goes back to goal 8 (a melee attack's to goal 18), which tests the range again; goal 80, a ranged attack's walk, ends the run (AP5).

@@ -3,6 +3,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -244,5 +245,49 @@ public sealed class AreaAiHostRoundTests
         Assert.AreEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor, "the hero's action holds the round's significant animations (it stands for a slot until S10-S13)");
         Assert.IsNotNull(f.Session.QueryRealStep(SessionRealStep.TurnBasedStep), "the event is asked for again");
         Assert.IsTrue(Alive(host, walk));
+    }
+
+    // ARC-COMBAT-5628 (0x4B8040, GT230): who jumps without the option and with it.
+    [TestMethod]
+    public void The_current_participant_walks_fast_without_the_option_only_outside_combat_mode_attack_and_back_off()
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var fixture = f;
+        var option = false;
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new CellCoord(130, 10))]) with { FastTurnBased = () => option });
+        Assert.IsFalse(host.FastWalk(f.A), "no round");
+        BeginRound(f);
+        host.ObserveRound();
+        Assert.IsTrue(host.FastWalk(f.A), "the current participant");
+        Assert.IsFalse(host.FastWalk(f.B) || host.FastWalk(AiSchedulerRules.Pc), "another one, and the hero, whose walk is its own host's");
+
+        var attack = Own(host, f.A, GoalType.Attack);
+        Assert.IsFalse(host.FastWalk(f.A), "an attack at a run's bottom");
+        option = true;
+        Assert.IsTrue(host.FastWalk(f.A), "the option asks nothing else");
+        Assert.IsFalse(host.FastWalk(f.B));
+        option = false;
+        Assert.IsTrue(host.Session.InterruptGoal(attack, GoalInterruptRules.MaxLevel).Succeeded);
+
+        Assert.AreEqual(GameSessionFailure.None, f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Critter(f.A), true, new SessionCombatModeContext { TurnBased = true, World = RoundWorld(f), Facts = new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } }).Failure);
+        Assert.IsTrue(host.InCombatMode(f.A));
+        Assert.IsFalse(host.FastWalk(f.A), "combat mode");
+    }
+
+    // ARC-COMBAT-5628 (0x43E770): the relocation tests no occupant, writes the last step's facing, plays no step and tells the entry of its tile.
+    [TestMethod]
+    public void A_jump_stands_the_npc_on_the_tile_at_once_and_two_may_share_one()
+    {
+        var (f, host) = Open();
+        using var fixture = f;
+        host.DrainNotices();
+        var end = new CellCoord(60, 14);
+        Assert.IsTrue(host.JumpTo(f.A, new(60, 13), end) && host.JumpTo(f.B, new(61, 14), end));
+        Assert.AreEqual((end, end, 2), (host.Tile(f.A), host.Tile(f.B), host.FastMoves));
+        var mover = host.Movers.Of(f.A)!;
+        Assert.AreEqual((RoutePlanner.Toward(new(60, 13), end), false), (mover.Facing, mover.Stepping(host.NowMs)));
+        Assert.AreEqual(end, f.Session.QueryNpcPlaces(new(1)).Single(p => p.Entity == f.A).World, "the session holds the place");
+        CollectionAssert.AreEqual(new[] { f.A, f.B }, host.TakeEnteredNotices().Select(n => n.Npc).ToArray());
+        Assert.IsFalse(host.JumpTo(AiSchedulerRules.Pc, new(60, 13), end), "the hero's jump is its own host's");
     }
 }
