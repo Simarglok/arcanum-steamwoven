@@ -60,6 +60,7 @@ public partial class ViewerToolsApp
         async Task<HashSet<int>> Drawn(int limit, Func<bool> going, string name)
         {
             var frames = new HashSet<int>();
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             for (var step = 1; step <= limit; step++)
             {
                 await Settle();
