@@ -49,10 +49,11 @@ def solution_projects(root: Path = ROOT) -> tuple[str, ...]:
 
 
 def counts(text: str) -> Counts:
-    """The first result line of each test project (a batch may run some of them again with a filter)."""
+    """Per test project the result line with the most tests (a batch may also run some of them with a filter); a failure in any line stays."""
     found: Counts = {}
     for failed, passed, skipped, project in RESULT.findall(text):
-        found.setdefault(project, [int(failed), int(passed), int(skipped)])
+        line, old = [int(failed), int(passed), int(skipped)], found.get(project, [0, 0, 0])
+        found[project] = [max(line[0], old[0]), *(line if sum(line) > sum(old) else old)[1:]]
     return found
 
 
@@ -104,7 +105,7 @@ def mac_runs(history: Iterable[dict[str, Any]], logs: Path, stages: Iterable[dic
             continue  # a build, or a test run of a few projects
         tree = own_tree.get(seq) if viewer else tree_of(run["cwd"], run["startedAt"])
         if tree:
-            found.append({"seq": seq, "what": "viewer" if viewer else "root", "tree": tree, "counts": result,
+            found.append({"seq": seq, "what": "viewer" if viewer else "root", "tree": tree, "counts": result, "exit": run.get("exit"),
                           "waited": run["startedAt"] - run["enqueuedAt"], "ran": run["endedAt"] - run["startedAt"]})
     return found
 
@@ -133,7 +134,7 @@ def differences(github: Counts, mac: Counts, projects: Iterable[str]) -> list[st
         return "no result" if numbers is None else "{1} passed, {2} skipped, {0} failed".format(*numbers)
 
     return [f"{project}: GitHub {text(github.get(project))}; Mac {text(mac.get(project))}"
-            for project in projects if github.get(project) != mac.get(project)]
+            for project in projects if project not in github or project not in mac or github[project] != mac[project]]
 
 
 def span(value: float) -> str:
@@ -158,7 +159,8 @@ def block(run: dict[str, Any], github: dict[str, Any] | None, mac: Sequence[dict
             lines.append(f"  Mac {what}: no run of these files found")
             continue
         good = all(found["counts"].get(project, [1])[0] == 0 for project in wanted)
-        lines.append(f"  Mac {what}: {'success' if good else 'failure'}, ran {span(found['ran'])}, waited {span(found['waited'])} (#{found['seq']})")
+        note = f", exit {found['exit']} of the whole run" if found.get("exit") else ""
+        lines.append(f"  Mac {what}: {'success' if good else 'failure'}, ran {span(found['ran'])}, waited {span(found['waited'])} (#{found['seq']}{note})")
         if github is not None:
             differ = differences(github["counts"], found["counts"], wanted)
             lines += [f"    differs: {line}" for line in differ] or ["    the same numbers in every project"]
