@@ -151,7 +151,8 @@ public partial class TerrainViewerApp
         // ARC-WORLD-016: a companion is picked where it is drawn now, never on its T0 cell.
         // ARC-WORLD-017: a companion standing on another map is not picked on its T0 cell here.
         return index.Pick(command => !AreaTakenByPc(command) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
-            && AreaAlphaAt(command, AreaFrames(), transform, sx, sy) != 0
+            // ARC-INPUT-5724: a body a spell shrank is picked at the size it is drawn.
+            && AreaAlphaAt(_canvas?.AreaPickedBody(command) ?? command, AreaFrames(), transform, sx, sy) != 0
             && _canvas?.AreaWallFadeOf(command) is null or AreaWallFade.None
             && spared?.Invoke(command.Identity!.Value) != true, AreaMovingCommands());
     }

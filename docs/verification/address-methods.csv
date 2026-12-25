@@ -999,6 +999,7 @@ src/Arcanum.World/AreaBarter.cs,Open,pending,
 src/Arcanum.World/AreaBarter.cs,SellOnSlot,exempt,host
 src/Arcanum.World/AreaBeds.cs,IsBedArt,exempt,reference
 src/Arcanum.World/AreaBeds.cs,OccupiedFrame,exempt,host
+src/Arcanum.World/AreaBodyStyleRules.cs,Picked,exempt,host
 src/Arcanum.World/AreaCanSpeak.cs,DialogStart,exempt,host
 src/Arcanum.World/AreaCanSpeak.cs,Facts,exempt,host
 src/Arcanum.World/AreaCharacterSheetIcon.cs,NpcArt,exempt,host
@@ -1200,6 +1201,7 @@ src/Arcanum.World/AreaUseScripts.cs,AttackRefusal,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,BreakMayDestroy,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,CanHear,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,CanSee,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,DestroyByGoal,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,DestroyPointAllows,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,DestroyScenery,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,DyingStops,pending,

@@ -138,6 +138,8 @@ public static class SpellTargetRules
         else if (noSelf && (Same(o, c.Self) || Same(o, c.Source))) return fail;
         if ((lo & 0x2) != 0 && !noSelf && !Same(o, c.Source)) return fail;
         var critter = (lo & 0x40) != 0;
+        // MG50 (ARC-MAGIC-5821): "no PC" without the critter bit is read by nothing in the original; Steamwoven honours it.
+        if (!critter && !profile.NoPcNeedsCritterBit && (lo & 0x20000000) != 0 && type == SpellTargetObject.Pc) return fail;
         if (critter)
         {
             if (!o.IsCritter) return fail;

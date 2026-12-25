@@ -76,9 +76,10 @@ public sealed partial class GameSessionOwner
         {
             var named = candidates.SelectMany(run => run.Frames).Where(f => f.SpellRun is not null).Select(f => f.SpellRun!.Value).ToHashSet();
             var spells = _spellRuns.Runs.Where(r => SpellRunIsSaved(r) || SpellRunAwaitsBegin(r) && (named.Contains(r.Id) || begun.Contains(r.Id))).Select(r => r.Id).ToHashSet();
+            // ARC-MAGIC-5821 (DZ6): an eye candy that destroys its object at its end is kept without its tag: the destroy is the run's own, only the callback of the cut spell run is lost.
             // ARC-MAGIC-1280: an overlay run whose eye candy is tied to a spell run that is cut (a run waiting for a host callback, one that waits for a BEGIN nothing names) is cut with it; a tag of a freed run is written as none.
             var kept = candidates.Where(run => run.Frames.All(f => (f.SpellRun is not { } slot || _spellRuns[slot] is null || spells.Contains(slot))
-                && (f.EyeCandy is not { Tag: >= 0 } eye || _spellRuns[eye.Tag] is null || spells.Contains(eye.Tag)))).ToList();
+                && (f.EyeCandy is not { Tag: >= 0 } eye || _spellRuns[eye.Tag] is null || spells.Contains(eye.Tag) || DestroysOwner(run)))).ToList();
             if (kept.Count == candidates.Count) return (spells, kept.Select(run => run.Handle.Slot).ToHashSet());
             candidates = kept;
         }
