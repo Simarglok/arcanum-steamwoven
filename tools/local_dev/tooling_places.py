@@ -37,6 +37,7 @@ MAC_ONLY = {
     "tools.local_dev.test_run_queue": "lockf and libproc; on GitHub's macOS its waits time out (5 of 6 parts, twice)",
     "tools.local_dev.test_run_log": "one test runs the export gates with the pinned Godot of /Applications",
     "tools.local_dev.test_launcher_sync": "one test reads old commits, and a checkout on GitHub has no history",
+    "tools.local_dev.test_zone_origins": "it reads the diff against origin/main, and a checkout on GitHub has no history",
     **ALSO_DAILY,
 }
 PLACES: dict[str, tuple[str, ...]] = {

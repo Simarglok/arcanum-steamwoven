@@ -14,6 +14,7 @@ from unittest import mock
 
 from tools.local_dev import launch, own_home, run_queue, smoke, smoke_zones
 from tools.local_dev.smoke_zones import COMPLETE, CONTAINER_CLICK, CORE, CRASH_SITE, CENSUS, SOAK, WALK
+from tools.local_dev.source_files import source_files
 from tools.local_dev.test_smoke import ENVIRON, parse
 
 own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
@@ -83,8 +84,28 @@ class ZoneTableTests(unittest.TestCase):
             self.assertTrue(pattern and why, pattern)
             self.assertTrue(set(zones) <= {*smoke_zones.ZONES, COMPLETE}, pattern)
             self.assertTrue(any(smoke_zones.pattern_matches(pattern, path) for path in tracked), f"{pattern} matches no tracked file")
-        for path in smoke_zones.REGISTRATIONS:
-            self.assertIn(path, tracked)
+        for row in smoke_zones.REGISTRATIONS:
+            self.assertTrue(any(smoke_zones.pattern_matches(row, path) for path in tracked), row)
+
+    def test_a_row_holds_for_its_file_in_a_subfolder_and_for_no_other(self) -> None:  # ARC-DEV-5895
+        row = "src/Arcanum.World/AreaRealSteps.cs"
+        for path, fits in ((row, True), ("src/Arcanum.World/Movement/AreaRealSteps.cs", True), ("src/Arcanum.World/Movement/Deep/AreaRealSteps.cs", True),
+                           ("src/Arcanum.World/Movement/AreaRealStepsMore.cs", False), ("src/Arcanum.Session/AreaRealSteps.cs", False)):
+            self.assertEqual(smoke_zones.pattern_matches(row, path), fits, path)
+        self.assertTrue(smoke_zones.pattern_matches("src/Arcanum.World/AreaRoute*", "src/Arcanum.World/Movement/AreaRouteSteps.cs"))
+        self.assertFalse(smoke_zones.pattern_matches("src/Arcanum.World/Ai/AreaRealSteps.cs", "src/Arcanum.World/Movement/AreaRealSteps.cs"))
+        self.assertIn(COMPLETE, smoke_zones.zones_of("src/Arcanum.Godot/App/TerrainViewerApp.cs") or ())  # REGISTRATIONS too
+
+    def test_every_origin_line_names_a_file_that_is_there(self) -> None:  # ARC-DEV-5895
+        for folder in ("src", "tools/terrain-viewer"):
+            for path in source_files(REPO / folder):
+                text = path.read_text(encoding="utf-8-sig")
+                said = [line for line in text.splitlines() if line.lstrip().lower().startswith("// smoke zone")]
+                named = smoke_zones.ORIGIN.findall(text)
+                self.assertEqual(len(said), len(named), f"{path}: the line is `// smoke zones: as src/PROJECT/NAME.cs`")
+                for origin in named:
+                    self.assertTrue(any((REPO / near).is_file() for near in smoke_zones.located(origin)),
+                                    f"{path}: {origin} is gone; give the file rows of its own in TRIGGERS")
 
 
 class SelectionTests(unittest.TestCase):
@@ -172,6 +193,27 @@ class SelectionTests(unittest.TestCase):
                            ("TerrainViewerArea", CRASH_SITE)):
             selection = self.select(f"tools/terrain-viewer/Godot/{name}SmokeParts.cs")
             self.assertIn(zone, selection.zones, name)
+
+    def test_a_file_takes_the_zones_of_the_origins_it_names(self) -> None:  # ARC-DEV-5895
+        client, part, second = "src/Arcanum.Godot/", "src/Arcanum.Godot/Travel/AreaStart.cs", "src/Arcanum.Godot/AreaStartPages.cs"
+        line = "// smoke zones: as "
+        texts = {part: f"using X;\r\n{line}{client}TerrainViewerArea.cs\r\n{line}{client}TerrainViewerAreaRoofs.cs\r\n", second: f"{line}{part}\n",
+                 client + "Loop.cs": f"{line}{client}Loop.cs\n", client + "Start.cs": f"{line}{client}TerrainViewerApp.cs\n",
+                 "tools/terrain-viewer/Godot/AreaStartSmokeParts.cs": f"{line}{part}\n"}
+        zones = lambda path, lines=None: smoke_zones.select_zones([path], lines, texts.get).zones
+        self.assertEqual(self.select(part).zones, (CORE,))  # without the line, as any new file
+        self.assertEqual(zones(part), (CORE, CONTAINER_CLICK, CRASH_SITE))
+        self.assertEqual(zones(second), zones(part))  # an origin's own origins
+        self.assertEqual(zones("tools/terrain-viewer/Godot/AreaStartSmokeParts.cs"), zones(part))
+        self.assertEqual(zones(client + "Loop.cs"), (CORE,))
+        self.assertEqual(zones(client + "Start.cs"), (COMPLETE,))
+        self.assertEqual(zones(client + "Start.cs", lambda path: ["    // a note"]), (CORE,))  # as the start file itself
+
+    def test_a_deleted_files_origin_line_is_read_from_the_merge_base(self) -> None:  # ARC-DEV-5895
+        with mock.patch.object(smoke_zones, "git_output", return_value="old text") as git:
+            self.assertEqual(smoke_zones.source_text("src/Arcanum.Godot/Gone.cs", "abc"), "old text")
+        git.assert_called_once_with("show", "abc:src/Arcanum.Godot/Gone.cs")
+        self.assertIsNone(smoke_zones.source_text("src/Arcanum.Godot/Gone.cs"))
 
     def test_the_client_start_file_and_what_left_it_keep_their_zones(self) -> None:
         viewer = "tools/terrain-viewer/Godot/"
