@@ -727,9 +727,10 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    of a known flake keeps the turn.
 
 **A silent holder loses it.** A holder whose checkout has no queued or running run in
-the launch queue and gives no `merge-turn` or `verify-pr` command for **10 minutes** loses the turn
-as soon as another checkout asks for it or waits; time the Mac slept does not
-count. The former holder is told at its next `merge-turn` command, and its
+the launch queue and gives no `merge-turn take` or `verify-pr` command for **10 minutes** loses the turn
+to the next waiter. The 10 minutes count only while another checkout waits (they
+start when the first one asks), and time the Mac slept does not count. So give the
+turn back: a forgotten one costs the next lane 10 minutes. The former holder is told at its next `merge-turn` command, and its
 `smoke verify-pr` fails until it takes the turn again (or gives it up with
 `return`). The limit is measured: in the 63 merges the queue history of 2026-12-24
 and 2026-12-25 holds, the longest silence between the last merge of `main` and the merge was 2.1

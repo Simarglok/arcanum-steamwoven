@@ -10,8 +10,9 @@ of `origin/main`, runs its final checks, merges and gives the turn back; the oth
 One file, `merge-turn.json` in the launch queue's folder, holds the holder and the line for every checkout of the Mac. It is
 read and replaced under the queue's own short lock (`run_queue._QueueLock`), and its name matches no pattern of the queue's
 tickets, so an older checkout does not see it. There is no daemon: every command (and each pass of a waiter) first settles
-the state. A holder is silent while its checkout has no queued or running ticket and gives no turn command; when somebody asks and the
-silence passed SILENT_SECONDS, the turn goes to the first live waiter and the former holder is told at its next command.
+the state. A holder is silent while its checkout has no queued or running ticket and gives no turn command. Only
+silence somebody watched counts: it starts at the first look of another checkout, since a run killed with its wrapper leaves
+no trace. After SILENT_SECONDS of it the turn goes to the first live waiter; the former holder is told at its next command.
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # the merge was 2.1 min (median 0.4, 95th percentile 1.2). Ten minutes is about five times the longest.
 SILENT_SECONDS = 600.0
 SEEN_SECONDS = 30.0  # a waiter refreshes the holder's last sign of life at most this often
+UNWATCHED_SECONDS = 3 * SEEN_SECONDS  # a longer gap between two looks at the holder: what happened in it is unknown
 CLOCK_STEP_SECONDS = 5.0
 LOST_KEEP_SECONDS = 7 * 86400.0
 
@@ -105,13 +107,23 @@ def _last_end(checkout: str) -> float:
 
 def _refresh(state: dict[str, Any], now: float) -> None:
     """Bring the holder's last sign of life up to date. Time the Mac slept is not silence: the difference between the wall
-    clock and the monotonic clock (which stands still in sleep) moves then, and the silence starts again."""
-    offset = now - time.monotonic()
-    before, state["offset"] = state["offset"], offset
+    clock and the monotonic clock (which stands still in sleep) moves then, and the silence starts again, as it does after a
+    time nobody looked."""
+    offset, before = now - time.monotonic(), state["offset"]
+    stepped = _number(before) and abs(offset - before) > CLOCK_STEP_SECONDS
+    if stepped or not _number(before):  # kept else: it jitters, and an unchanged state is not written
+        state["offset"] = offset
+    if stepped:
+        for item in state["waiting"]:
+            item["seen"] = now
     holder = state["holder"]
     if holder is None:
         return
-    if _number(before) and abs(offset - before) > CLOCK_STEP_SECONDS:
+    looked = holder.get("looked")
+    unwatched = not _number(looked) or now - looked > UNWATCHED_SECONDS
+    if unwatched or now - looked >= SEEN_SECONDS:
+        holder["looked"] = now
+    if stepped or unwatched:
         holder["seen"] = now
     elif now - holder["seen"] >= SEEN_SECONDS:
         if _busy(holder["checkout"]):
@@ -137,7 +149,7 @@ def settle(state: dict[str, Any], me: str, now: float) -> None:
     state["waiting"] = [item for item in state["waiting"] if _waits(item) or now - item["seen"] < SILENT_SECONDS]
     state["lost"] = {key: item for key, item in state["lost"].items() if now - item["at"] < LOST_KEEP_SECONDS}
     if holder is not None and holder["checkout"] == me:
-        holder["seen"] = now
+        holder["seen"] = holder["looked"] = now
     elif holder is not None and now - holder["seen"] >= SILENT_SECONDS:
         state["lost"][holder["checkout"]] = {"at": now, "silent": now - holder["seen"]}
         holder = state["holder"] = None
@@ -145,7 +157,7 @@ def settle(state: dict[str, Any], me: str, now: float) -> None:
         first = next((item for item in state["waiting"] if _waits(item)), None)
         if first is not None:
             state["waiting"].remove(first)
-            state["holder"] = {"checkout": first["checkout"], "since": now, "seen": now}
+            state["holder"] = {"checkout": first["checkout"], "since": now, "seen": now, "looked": now}
             state["lost"].pop(first["checkout"], None)
 
 
@@ -229,8 +241,10 @@ def give_back(checkout: Path | str | None = None) -> int:
 def status(checkout: Path | str | None = None) -> list[str]:
     me, now = _me(checkout), time.time()
     with run_queue._QueueLock():
-        state = _load()
-        _refresh(state, now)  # shown, not saved: looking takes the turn from nobody and is no sign of life
+        state = _load()  # nothing is saved: a look at the status takes the turn from nobody
+        holder = state["holder"]
+        if holder is not None:
+            holder["seen"] = now if _busy(holder["checkout"]) else min(now, max(holder["seen"], _last_end(holder["checkout"])))
     lines = [f"merge turn: {lost_text(state['lost'][me])}"] if me in state["lost"] else []
     holder = state["holder"]
     if holder is None:
@@ -239,7 +253,7 @@ def status(checkout: Path | str | None = None) -> list[str]:
         silent = now - holder["seen"]
         lines.append(f"held by {name_of(holder['checkout'])}{' [this checkout]' if holder['checkout'] == me else ''} for "
                      f"{run_queue._age(now - holder['since'])}"
-                     + (f", silent for {run_queue._age(silent)} (the next one gets it after {run_queue._age(SILENT_SECONDS)})"
+                     + (f", silent for {run_queue._age(silent)} (a waiter gets it after {run_queue._age(SILENT_SECONDS)} of silence it watched)"
                         if silent >= 2 * SEEN_SECONDS else ""))
     for index, item in enumerate(state["waiting"], 1):
         lines.append(f"waiting {index}. {name_of(item['checkout'])}{' [this checkout]' if item['checkout'] == me else ''} for "

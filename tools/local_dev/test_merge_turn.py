@@ -85,7 +85,8 @@ class MergeTurnTests(unittest.TestCase):
             time.sleep(0.02)
 
     def silence(self, seconds: float) -> None:
-        self.edit(lambda state: state["holder"].update(seen=time.time() - seconds))
+        """The holder was silent for `seconds` while a waiter watched."""
+        self.edit(lambda state: state["holder"].update(seen=time.time() - seconds, looked=time.time()))
 
     def refuse(self, name: str, *files: str) -> str | None:
         return merge_turn.refusal(files or ("a.py",), self.lanes[name])[0]
@@ -142,6 +143,23 @@ class MergeTurnTests(unittest.TestCase):
         self.assertEqual(self.holder(), self.lanes["a"])  # looking takes it from nobody
         self.assertIsNone(self.refuse("a"))
         self.assertIsNotNone(self.refuse("b"))  # and its own command was a sign of life
+
+    def test_silence_nobody_watched_does_not_count(self) -> None:
+        self.take("a")  # its run may have been killed a second ago, with no line in the history
+        past = time.time() - merge_turn.SILENT_SECONDS * 3
+        self.edit(lambda state: state["holder"].update(seen=past, looked=past))
+        self.assertIsNotNone(self.refuse("b"))  # the first look starts the silence
+        self.assertEqual(self.holder(), self.lanes["a"])
+        self.assertGreater(self.state()["holder"]["seen"], past)
+        self.silence(merge_turn.SILENT_SECONDS + 1)
+        self.assertIsNone(self.refuse("b"))
+
+    def test_a_pass_that_changes_nothing_writes_nothing(self) -> None:
+        self.take("a")
+        before = merge_turn.path().stat().st_ino
+        for _ in range(3):
+            self.assertIsNotNone(self.refuse("b"))
+        self.assertEqual(merge_turn.path().stat().st_ino, before)
 
     def test_a_queued_run_or_one_that_just_ended_keeps_the_turn(self) -> None:
         self.take("a")
