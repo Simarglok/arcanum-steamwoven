@@ -289,9 +289,9 @@ Slice E1-d of the [missing-systems plan](../project/missing-systems-plan.md) (ma
 - **Encumbrance of bought strength (ARC-COMBAT-5649).** Each strength point a companion's scheme buys recalculates its entries of effect 158 when it changes the encumbrance level ([auto-level session](advancement-runtime.md), ledger AL15), so its speed on the sheet, in a fight and on a walk follows at once.
   Census (the same test class, 37 companions, 94 strength points up to level 50). With the items they are placed with, nothing changes: every companion is at level 0, and Magnus and Doc Roberts keep the one entry their map data stores, as in the original, which compares levels and not the list.
   Under a test load of half of the recruit's carry weight (level 3, three entries; not what they are placed with), 12 lose entries. The changes of three, speed before and after the step: Sogg Mead Mug at level 5 (3 to 2 entries, speed 4 to 6), Gar at levels 12 and 29 (3 to 2 to 1; 6 to 8, 14 to 16), Magnus at 23 and 45 (3 to 2 to 1; 6 to 8, 14 to 16).
-  Not built: an item entering or leaving an NPC's list recalculates nothing yet ([#5707](https://github.com/Simarglok/arcanum-steamwoven/issues/5707)), so a companion the hero loads keeps its full speed and gets its entries only at the next strength write that changes the level.
-  Open until #5707: such a companion turns slower at a level-up, where the original slowed it when it was loaded; the end state is the original's.
-- Tests: `NpcEffectStateTests`, `EffectConsumerStateTests`, `LevelledCombatStatsTests`, `FollowerEncumbranceTests`, `AreaNpcSheetTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
+- **Encumbrance of carried items (ARC-COMBAT-5707).** An item that enters or leaves an NPC's list, or an effect that moves its strength, recalculates its entries of effect 158 and its fatigue timer when the encumbrance level changes, as the hero's
+  ([encumbrance of an NPC](inventory-runtime.md#encumbrance-of-an-npc-arc-combat-5707)). A companion the hero loads slows down at that moment, not at a later level-up.
+- Tests: `NpcEffectStateTests`, `EffectConsumerStateTests`, `LevelledCombatStatsTests`, `FollowerEncumbranceTests`, `NpcItemEncumbranceTests`, `AreaNpcSheetTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
 
 ## Consumers of resistance and stat changes (ARC-MAGIC-027)
 
