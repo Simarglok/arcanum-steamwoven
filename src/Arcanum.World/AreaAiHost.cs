@@ -242,6 +242,8 @@ public interface IAreaHeroPush
     bool Jump(CellCoord tile, NeighborDirection facing) => false;
     /// <summary>ARC-RENDER-5593: a push of the hero was cut half way: <paramref name="offset"/> is added to its pixel offset (<see cref="AreaAiHost.PushInterrupted"/>).</summary>
     void LeaveOffCentre((int X, int Y) offset) { }
+    /// <summary>ARC-WORLD-5698: the hero stands off its tile's centre (its pixel offset is not 0, 0).</summary>
+    bool OffCentre => false;
     /// <summary>ARC-RENDER-5593: writes the hero's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
     void Centre() { }
 }
@@ -2336,16 +2338,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return path with { Steps = steps.MoveToImmutable() };
     }
 
-    /// <summary>
-    /// ARC-RENDER-5384 (0x426560, ledger WO6): the planner of goals 3, 4 and 68 for a walker off its tile's centre. The first step is the tile along its facing and the route is searched from there; a tile that does not let
-    /// it pass refuses the plan, and so does the goal's own tile there. The original counts the route without the forced step, so the last step falls off and the goal plans again one tile short, from the tile's centre.
-    /// </summary>
-    [OriginalFunction(0x426560, OriginalFunctionScope.Partial)]
+    // ARC-RENDER-5384 (ledger WO6): the planner of goals 3, 4 and 68 for a walker off its tile's centre (<see cref="FacingFirstRoute"/>).
     private AiPath? PlanFacingFirst(string id, AiPathRequest request, CellCoord from, CellCoord to, NeighborDirection facing, bool passes)
     {
-        var ahead = RoutePlanner.Neighbor(from, facing);
-        if (ahead == to || !OnMap(ahead) || RouteSource(id, request, passes).Assess(ToChart(from), facing) != RouteStepVerdict.Open) return null;
-        return PlanFrom(id, request, ahead, to, passes, asksPassing: true) is { Steps: { IsDefaultOrEmpty: false } steps } path ? path with { Steps = [ahead, .. steps[..^1]] } : null;
+        AiPath? path = null;
+        return FacingFirstRoute.Steps(from, to, facing, ahead => OnMap(ahead) && RouteSource(id, request, passes).Assess(ToChart(from), facing) == RouteStepVerdict.Open,
+            ahead => (path = PlanFrom(id, request, ahead, to, passes, asksPassing: true))?.Steps) is { } steps ? path! with { Steps = steps } : null;
     }
 
     private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes) =>

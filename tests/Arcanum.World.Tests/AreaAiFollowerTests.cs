@@ -856,6 +856,13 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, leaderTarget, new SessionEffectDefinition(150, [Align(EffectChangeOperator.Add, 100)]), EffectCause.Spell).Failure);
         Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, followerTarget, new SessionEffectDefinition(151, [Align(EffectChangeOperator.Add, -3000)]), EffectCause.Spell).Failure);
         Assert.AreEqual((140, -1000), (host.AlignmentOf(companion), host.AlignmentOf(enemy)), "base plus the effect, clamped to the stat's range");
+        // ARC-COMBAT-5721 (0x55EC90): the NPC's sheet shows the same value divided by ten.
+        foreach (var npc in new[] { companion, enemy })
+        {
+            var fields = scene.Combat.Fields(npc) ?? throw new AssertFailedException("no fields");
+            var loaded = AreaAdvancement.Npc(session, npc, fields, _ => null) ?? throw new AssertFailedException("no sheet");
+            Assert.AreEqual(host.AlignmentOf(npc)!.Value / 10, AreaNpcSheet.Build(session, "npc", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.View.Alignment, npc);
+        }
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, enemy, host.LeaderWaitFacts(enemy)).Disposition);
         var facts = host.LeaderUnwaitFacts(enemy);

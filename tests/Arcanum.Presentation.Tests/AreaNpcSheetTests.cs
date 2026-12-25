@@ -106,6 +106,28 @@ public sealed class AreaNpcSheetTests
         Assert.AreEqual(8, Shown(), "the spell is over");
     }
 
+    /// <summary>ARC-COMBAT-5721 (0x55EC90 through the stat getter 0x4B0490, ledger CS7, AP5): the alignment line reads the effect list, the map data's or the session's, over the stored value.</summary>
+    [TestMethod]
+    public void The_alignment_line_reads_the_npcs_effects_over_the_stored_value()
+    {
+        using var session = Session();
+        const string entity = "oid:virgil";
+        // The combat values need the NPC fields.
+        var plain = Npc() with { Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]) };
+        static EffectChange Align(int value) => new(EffectAttributeKind.Stat, 19, EffectChangeOperator.Add, value);
+        EffectRule? Rules(int number) => number == 216 ? new(216, true, [Align(-50)]) : Effect(number);
+        AreaSpellCasterHost.AttachNpcEffectRules(session, Rules);
+        int Line(string id, CombatFields fields) =>
+            AreaNpcSheet.Build(session, "Virgil", fields, AreaAdvancement.Npc(session, id, fields, Rules)!.Value, null, null, AreaHoverIndex.TextProfile)!.View.Alignment;
+        Assert.AreEqual(-25, Line(entity, plain), "the stored -250");
+        Assert.AreEqual(-30, Line("oid:placed", plain with { Critter = plain.Critter! with { Effects = [new(216, 5)] } }), "an effect its map data stores");
+        var target = SessionCritterCombat.From(entity, plain).Combat!.Target;
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, new SessionEffectDefinition(216, [Align(-50)]), EffectCause.Item).Failure);
+        Assert.AreEqual(-30, Line(entity, plain), "an effect the session added");
+        Assert.AreEqual(GameSessionFailure.None, session.RemoveNpcEffect(session.Version, target, 216).Failure);
+        Assert.AreEqual(-25, Line(entity, plain), "taken off");
+    }
+
     private static readonly CharacterStat[] DerivedLines =
     [
         CharacterStat.CarryWeight, CharacterStat.DamageBonus, CharacterStat.AcAdjustment, CharacterStat.Speed, CharacterStat.HealRate,

@@ -1665,6 +1665,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (_passWorld is not null || _spellRunsBusy || budget < 1 || budget > _events.Limits.MaxPerPass)
             return new(GameSessionFailure.InvalidEventPass, null, Array.Empty<SessionLifeFiring>(), new(_identity, _revision));
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
+        ReturnWaitingTimers(now);
         var firings = new List<SessionLifeFiring>();
         var calls = new List<SessionScriptCallFiring>();
         var locks = new List<SessionLockFiring>();
@@ -3080,12 +3081,15 @@ public sealed partial class GameSessionOwner : IDisposable
     private static readonly string[] NpcKinds = [SessionEventKinds.NpcFatigue, SessionEventKinds.NpcPoisonDamage,
         SessionEventKinds.NpcPoisonRecovery, SessionEventKinds.NpcResting, SessionEventKinds.NpcEncumbrance];
 
+    // The kinds the one-map rule holds together: an NPC's timers of these lie on one map (a save that splits them is refused).
+    private static readonly string[] OneMapKinds = [.. NpcKinds, SessionEventKinds.PartyWait, SessionEventKinds.BodyDecay, SessionEventKinds.FocusWipe];
+
     // The maps other than this one where the NPC has pending timers (none while the one-map rule holds); its wait timer
     // (ARC-WORLD-045) counts too.
     private int[] StrayMaps(string entity, int map)
     {
         var maps = new SortedSet<int>();
-        foreach (var kind in NpcKinds.Append(SessionEventKinds.PartyWait).Append(SessionEventKinds.BodyDecay).Append(SessionEventKinds.FocusWipe))
+        foreach (var kind in OneMapKinds)
             _events.Any(kind, e =>
             {
                 var at = e.Payload.Entities[0];
@@ -3160,8 +3164,9 @@ public sealed partial class GameSessionOwner : IDisposable
         var maps = new Dictionary<string, int>(StringComparer.Ordinal);
         var decaying = new HashSet<string>(StringComparer.Ordinal);
         var restocking = new HashSet<GameEventEntity>();
-        foreach (var pending in saved.Pending)
+        foreach (var read in saved.Pending)
         {
+            var pending = read is null ? null : OnFollowersMap(read, party, mapChanges, actorMap);
             if (pending is null || !registry.TryGet(pending.Kind, out var kind) || pending.Entities.IsDefault || pending.Values.IsDefault ||
                 pending.Values.Length != kind.ValueCount) return GameSessionFailure.InvalidEvents;
             if (pending.Kind == SessionEventKinds.ScriptCall)

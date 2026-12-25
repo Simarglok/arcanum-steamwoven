@@ -95,9 +95,16 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool OffCentreFlightStepsBack { get; init; }
 
+    /// <summary>
+    /// ARC-WORLD-5698 (ledger WO6, 0x426040 over 0x426560): in the original the walk of a hero whose body stands off its tile's centre (a push cut half way) begins with the tile it faces, and when that tile refuses the step the click is lost:
+    /// the hero waits a second and other walk clicks in it are lost too, or with a living critter there the walk ends at once. Original keeps it; Steamwoven plans the ordinary route then. The coordinator's decision under the owner's rule
+    /// for original bugs of 2026-10-28. Read when the walk is planned.
+    /// </summary>
+    public bool OffCentreWalkLosesClick { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", OffCentreFlightStepsBack = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 
