@@ -115,11 +115,11 @@ public partial class TerrainViewerApp
         }
     }
 
-    /// <summary>ARC-SCRIPT-1829 (the art modifier): the rotation an object's art carries, which a script's eye candy turns to: the hero's facing, an NPC's mover facing, a static object's stored art's rotation (0 for an art class without one, an item).</summary>
+    /// <summary>ARC-SCRIPT-1829 (the art modifier): the rotation an object's art carries, which a script's eye candy turns to: the hero's facing, an NPC's or a companion's own (<see cref="AreaAiHost.FacingOf(string)"/>, ARC-RENDER-5735), a static object's stored art's rotation (0 for an art class without one, an item).</summary>
     private int ScriptEyeCandyRotation(string owner)
     {
         if (owner == SessionSpellCaster.Hero) return _worldActor.Session is AreaGridSession ? _worldActor.State.Facing & 7 : 0;
-        if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Movers.Of(owner) is { } mover) return (int)mover.Facing;
+        if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.FacingOf(owner) is { } facing) return (int)facing;
         return _spellCastMap?.Row(owner) is { } row && row.EffectiveFields.FirstOrDefault(f => f.Slot == 0)?.Number is { } art ? AreaScenePlan.ArtRotation(unchecked((uint)art)) : 0;
     }
 
