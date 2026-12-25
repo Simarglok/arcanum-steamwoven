@@ -62,7 +62,7 @@ public sealed class CreatedCritterFlight5631Tests
         public readonly FlightLive Live;
         public readonly Dictionary<string, CellCoord> Cells;
         public readonly AreaLineOfFire Line;
-        /// <summary>The shown map's rows. A session throws only an item its map seed lists, so the seed lists a created thrower too; the map's data does not.</summary>
+        /// <summary>The shown map's rows. The session's seed lists a created thrower with its item too; the map's data does not.</summary>
         public readonly AreaInventoryMap MapRows;
         private readonly AreaCreatedCritters _created;
         private readonly FrameStep _step;
