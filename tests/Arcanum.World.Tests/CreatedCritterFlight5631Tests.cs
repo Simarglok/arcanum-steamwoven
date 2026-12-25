@@ -27,6 +27,8 @@ public sealed class CreatedCritterFlight5631Tests
     public class FlightLive : DispatchProxy
     {
         internal World World = null!;
+        internal AreaUseScriptHost? UseScripts;
+        internal readonly List<(string Item, int Point)> ThrownScripts = [];
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
         {
             "get_Session" => World.Session,
@@ -39,11 +41,17 @@ public sealed class CreatedCritterFlight5631Tests
             "LineOfFire" => World.Line,
             "get_HeroCell" => To,
             "LiveCell" => World.CellOf((AreaObjectRecord)args![1]!),
-            "NpcCell" => World.CellOf((AreaObjectRecord)args![0]!),
+            "NpcCell" => World.CellOf((AreaObjectRecord)args![0]!) ?? new CellCoord((int)((AreaObjectRecord)args[0]!).WorldX!.Value, (int)((AreaObjectRecord)args[0]!).WorldY!.Value),
             "CompanionsAt" => Array.Empty<AreaObjectRecord>(),
+            "get_UseScripts" => UseScripts,
+            "TakingDamageGoesOn" => true,
+            "EventRun" => args![1],
+            "ScriptCodeOfCast" => args![0],
+            "RunThrownItemScript" => Ran((string)args![1]!, (int)args[3]!),
             "WeaponFlightSteps" => ProjectileRules.DefaultStepsPerTick,
             _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
         };
+        private object? Ran(string item, int point) { ThrownScripts.Add((item, point)); return null; }
     }
 
     // One session over the synthetic map with the critters it created, and the projectile rules with their host.
@@ -51,6 +59,7 @@ public sealed class CreatedCritterFlight5631Tests
     {
         public readonly AreaAiHostRebindTests.Fixture Fixture;
         public readonly AreaProjectileFlights Flights;
+        public readonly FlightLive Live;
         public readonly Dictionary<string, CellCoord> Cells;
         public readonly AreaLineOfFire Line;
         /// <summary>The shown map's rows. A session throws only an item its map seed lists, so the seed lists a created thrower too; the map's data does not.</summary>
@@ -74,7 +83,8 @@ public sealed class CreatedCritterFlight5631Tests
             var grid = new AreaGridSession(steps, SimulationTime.At(0), StepDuration.Of(1), chart: scene.Chart, start: To);
             Line = AreaLineOfFireNow.Build(grid, [], Session, null, null, null, null, Fixture.Combat, Map, null, new Dictionary<CellCoord, IReadOnlyList<AreaObjectRecord>>())!;
             var live = DispatchProxy.Create<IProjectileLive, FlightLive>();
-            ((FlightLive)(object)live).World = this;
+            Live = (FlightLive)(object)live;
+            Live.World = this;
             Flights = new(live);
             _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, () => Host) };
         }
@@ -142,11 +152,11 @@ public sealed class CreatedCritterFlight5631Tests
         return bow;
     }
 
-    private static bool Launch(World world, string attacker, string target, SessionShot shot, bool thrown) =>
+    internal static bool Launch(World world, string attacker, string target, SessionShot shot, bool thrown) =>
         thrown ? world.Flights.AiLaunchThrown(attacker, shot, From, To) : world.Flights.AiLaunchShot(attacker, target, shot, From, To);
 
     // An arrow or a thrown dagger decided a hit, not launched yet. Attacker and target: "map" an NPC of the map, "made" a created critter, "hero" the hero.
-    private static (World World, string Attacker, string Target, SessionShot Shot) Decided(string from, string to, bool thrown)
+    internal static (World World, string Attacker, string Target, SessionShot Shot) Decided(string from, string to, bool thrown)
     {
         for (var attempt = 0; attempt < 300; attempt++)
         {

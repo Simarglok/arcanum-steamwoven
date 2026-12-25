@@ -23,6 +23,8 @@ public sealed class AreaProjectile
     public required GameSessionOwner Owner { get; init; }
     public required int Map { get; init; }
     public required AreaObjectRecord Target { get; init; }
+    /// <summary>ARC-MAGIC-5714: where the launch or the last crossing saw the target while it was there; a destroyed object keeps its location in the original, ours may have left its host. Limits: a step the target takes between the last crossing and its destroy is not seen, and it is not saved, so a flight restored after the destroy reads the row's cell.</summary>
+    public CellCoord? TargetSeen { get; set; }
     /// <summary>ARC-DEV-258 (MIG13 S14n): the NPC that threw the projectile's item (a grenade); null for a shot of the hero. Its flight strikes nothing for the thrower's hit (not ready) and the item's own event goes off where it ends.</summary>
     public AreaObjectRecord? Thrower { get; init; }
     /// <summary>ARC-DEV-282 (PF1, PF2): the NPC whose arrow or bullet this is (its bow or firearms attack, decided at the shot); null for a shot of the hero. The strike is the AI host's (<see cref="AreaAiHost.LandShot"/>).</summary>

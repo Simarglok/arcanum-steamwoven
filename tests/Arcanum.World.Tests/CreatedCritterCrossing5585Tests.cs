@@ -37,9 +37,14 @@ public sealed class CreatedCritterCrossing5585Tests
             "get_ObjectTargets" => Targets,
             "IsCompanion" => Follower is { } follower && follower.Row.Key == (AreaObjectKey)args![0]! || Companion is { } led && World.Row(led).Key == (AreaObjectKey)args![0]!,
             "CompanionsAt" => Follower is { } follower ? follower.Cell == (CellCoord)args![0]! ? new[] { follower.Row } : [] : Companion is { } led && World.Cell(led) == (CellCoord)args![0]! ? new[] { World.Row(led) } : [],
+            "LiveCell" => At((AreaObjectRecord)args![1]!),
             "NpcCell" => args![0] is AreaObjectRecord row ? Walked.TryGetValue(row.Key, out var walked) ? walked : new CellCoord((int)row.WorldX!.Value, (int)row.WorldY!.Value) : default,
             _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
         };
+        // Where a target that is there stands: a companion on its own cell, a created critter where its host has it, a map NPC where it walked.
+        private CellCoord? At(AreaObjectRecord row) => Follower is { } led && led.Row.Key == row.Key ? led.Cell
+            : row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source ? World.Cell(AreaUseScriptHost.EntityId(row))
+            : Walked.TryGetValue(row.Key, out var walked) ? walked : new((int)row.WorldX!.Value, (int)row.WorldY!.Value);
     }
 
     internal sealed class Shot : IDisposable
@@ -76,6 +81,7 @@ public sealed class CreatedCritterCrossing5585Tests
             throw new AssertFailedException("every crossing struck");
         }
         public int Strays { get; private set; }
+        internal AreaProjectileFlights Flights => _flights;
         public Func<CellCoord, bool>? LineMap(int map) => _flights.LineMap(Projectile(map: map));
         // A roll of one value draws nothing.
         private long Draws() => World.Session.Roll("test.count", 1, 1).Roll!.Position;

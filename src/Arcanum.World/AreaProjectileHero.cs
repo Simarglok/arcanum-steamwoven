@@ -191,7 +191,7 @@ public sealed partial class AreaProjectileFlights
         var faced = art is { } raw ? ProjectileRules.FacedArt(raw, direction) ?? (unfacedArt ? raw : null) : null;
         var projectile = new AreaProjectile
         {
-            Shot = shot, Owner = owner, Map = live.Map, Target = target, Critter = critter, Object = obj, Destination = destination, Art = faced,
+            Shot = shot, Owner = owner, Map = live.Map, Target = target, TargetSeen = live.LiveCell(owner, target), Critter = critter, Object = obj, Destination = destination, Art = faced,
             Flight = new(start, start, [(0, 0)], 1, start, 0, 0, 0), State = new(hit, targetless, thrown?.Range ?? range), Thrown = thrown,
             Targetless = targetless, Returns = owner.QueryShotReturns(shot), SizeArc = sizeArc, StepsPerTick = live.WeaponFlightSteps(weaponPrototype), Weapon = ValueTuple.Create(weaponPrototype),
             Launched = new(RowEntity(target), critter is not null, critter is null && obj is not null, null, null),
