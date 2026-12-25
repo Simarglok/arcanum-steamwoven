@@ -776,6 +776,17 @@ public static class SteamwovenKitTable
         [358] = new("picture.combineindicator1", 420, 78),
         [359] = new("picture.combineindicator2", 420, 78),
         [360] = new("picture.combineindicator3", 420, 78),
+        // ARC-UI-3189 (top_strip_build.py): the maintain bar's five slots, 32 x 32 units, and the plugs of its closed slots, 35 x 35, one look each. They are cuts of the picture board.inttop is made of, so the strip's plank runs on through them.
+        [188] = new("hardware.splslt1", 114, 114),
+        [189] = new("hardware.splslt2", 114, 114),
+        [190] = new("hardware.splslt3", 114, 114),
+        [191] = new("hardware.splslt4", 114, 114),
+        [192] = new("hardware.splslt5", 114, 114),
+        [628] = new("hardware.sp_plugged1", 126, 126),
+        [629] = new("hardware.sp_plugged2", 126, 126),
+        [630] = new("hardware.sp_plugged3", 126, 126),
+        [631] = new("hardware.sp_plugged4", 126, 126),
+        [632] = new("hardware.sp_plugged5", 126, 126),
     };
 
     /// <summary>
