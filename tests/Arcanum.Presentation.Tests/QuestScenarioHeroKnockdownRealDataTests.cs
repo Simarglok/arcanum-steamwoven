@@ -4,6 +4,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Travel;
 using Arcanum.Presentation.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -297,6 +298,39 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         world.Frames(1);
         var dying = world.Ai.ArtOf(entity)?.Animation ?? AreaFallenPoses.FallDown;
         Plays(dying, atHome[Array.IndexOf(animations, dying)]!.Value, "the dying animation");
+    }
+
+    /// <summary>ARC-COMBAT-5673 (AC1): a follower whose body has no stunned ART, in a far window of the main map that has no row for it, plays its stand for the countdown.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_companion_with_no_stunned_art_away_from_its_window_plays_its_stand_for_the_whole_stun()
+    {
+        if (Root() is not { } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var start = QuestWorld.Open(root, Map, new(75645, 101209));
+        var lizard = start.Session.QueryMapInventory(new SessionMapId(start.MapNumber))!.Holders
+            .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead).Select(h => start.Map.TryGetRow(h.Entity, out var row) ? row : null)
+            .Where(row => row is { PrototypeNumber: 28475, WorldX: not null, WorldY: not null })
+            .OrderBy(row => Math.Max(Math.Abs(row!.WorldX!.Value - start.HeroCell.X), Math.Abs(row.WorldY!.Value - start.HeroCell.Y))).First()!;
+        var at = new CellCoord(checked((int)lizard.WorldX!.Value), checked((int)lizard.WorldY!.Value));
+        Assert.IsTrue(new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1) }.Any(d => start.Actions.Place(new(at.X + d.Item1, at.Y + d.Item2))), "the hero stands beside the lizard man");
+        // It is switched off in the map data, so the follow smoke's join passes it by: it joins by itself.
+        var entity = AreaConversationState.EntityId(lizard);
+        Assert.AreEqual(GameSessionDisposition.Changed, start.Session.ForceJoinParty(start.Session.Version, entity).Disposition, "the lizard man joined");
+        start.BindFollowers();
+        var data = start.WorldData;
+        var map = start.OpenWorldMap();
+        var here = WorldTravelGeometry.Location(map.Position, data.Width);
+        var target = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default)
+            .OrderBy(a => WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.Teleport(target, out var landing), "Teleport on the area");
+        start.CloseWorldMap();
+        var world = start.Land(landing);
+        using var scene = new Scene(world, world.StartKnockdown(), world.HeroCell, world.HeroCell);
+        world.StartAi();
+        world.Frames(1);
+        Assert.IsFalse(world.Map.TryGetRow(entity, out _), "the shown window has no row for the companion");
+        var clip = world.Ai.Clip(entity, AreaFallenPoses.Stunned);
+        Assert.IsTrue(clip is { Frames: 15 } && clip == world.FidgetStandClip(entity), $"the stun's clip is the lizard man's stand: {clip}");
+        NpcStunLasts(scene, entity, world.Combat.Build(scene.Session, entity).Combat!);
     }
 
     private static void StunPlays(Scene scene)
