@@ -360,6 +360,7 @@ public sealed class AreaCompanionTests
             var frontier = SimulationTime.At(time * 4 + i, 16);
             pc.Advance(frontier, []); group.Drive(session, pc.State, frontier);
             var now = group.Commands().Single(); var stand = group.StandOf(companion.Key, (3, -2))!.Value; var at = companion.Grid.State.CommittedCell;
+            Assert.AreEqual(group.StandOf(companion.Key, companion.MapOffset) is { } own ? (own.CellX, own.CellY, own.OffsetX, own.OffsetY, companion.Rest) : default, AreaBodyStand.Moved(companion.Entity, group, null, 0), "ARC-UI-5699: the text asks the same place");
             var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(at.X, at.Y);
             Assert.AreEqual((now.MapX, now.MapY), ((int)stand.CellX, (int)stand.CellY));
             Assert.AreEqual((home.X + 3 + now.Destination.X - body.Destination.X, home.Y - 2 + now.Destination.Y - body.Destination.Y), (tile.X + stand.OffsetX, tile.Y + stand.OffsetY), $"frame {i}");
