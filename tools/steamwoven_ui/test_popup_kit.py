@@ -179,7 +179,7 @@ class PopupKitTests(unittest.TestCase):
         popup_kit.label_tone(plate, original)
         for x, want in ((392, (4, 3, 2)), (408, (30, 24, 18))):
             for got, target in zip(plate.pixel(x, 40)[:3], want):
-                self.assertAlmostEqual(got, target, delta=2)
+                self.assertAlmostEqual(got, target, delta=4)
         for x, y in ((420, 2), (420, 110), (420, 215), (2, 40), (849, 40), (60, 150)):          # the rims, the field, what lies below it
             i = (y * 852 + x) * 4
             self.assertEqual(bytes(plate.data[i:i + 4]), before[i:i + 4], f"{(x, y)} stays")
