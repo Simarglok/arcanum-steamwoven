@@ -19,6 +19,7 @@ into a fresh temporary folder, so uncommitted or untracked files cannot enter it
 - its export templates `4.7.2.stable.mono` (Godot: Editor → Manage Export Templates), which hold both the macOS and the
   Windows templates;
 - this repository cloned with the `origin` remote (the command fetches `origin main` itself);
+- the project's own FFmpeg in `~/.local/share/arcanum-steamwoven-ffmpeg`: the first package run builds it (a download of 137 MB; Xcode's command line tools), later runs only check it ([below](#ffmpeg-in-the-packages-arc-dev-5788));
 - for the macOS smoke only: the game in `/Applications/Arcanum`, `~/Applications/Arcanum` or a CrossOver bottle (without
   it the smoke is skipped and the run says so).
 
@@ -42,6 +43,7 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
 3. `restore` (the viewer solution, `--locked-mode`), `build`, `import` (Godot `--headless --import`), `export`
    (`--export-release "macOS package"` or `"Windows package"`), with the canonical toolchain of [toolchain.md](toolchain.md) (the pinned SDK first
    on `PATH`, the Godot shell sentinel). The export log must show the pinned SDK, as for the export endpoints.
+   Then [FFmpeg](#ffmpeg-in-the-packages-arc-dev-5788) is copied into the product and, on macOS, the bundle signed again.
 4. macOS: the bundle has its executable, `codesign --verify --deep --strict` passes and the signature is ad-hoc.
    Windows (no signing step): `Arcanum Steamwoven.exe` is a PE x86-64 GUI executable whose version resource carries the
    product name (the preset's `application/modify_resources`, which Godot 4.7 writes itself without rcedit),
@@ -56,7 +58,8 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    that flag is the start check only (`TerrainViewerStartCheck.cs`, ARC-DEV-4710): the launcher finds the game folder,
    Play starts it and the main menu opens with the game's texts over the loaded start map. The app must print
    `ARC-DEV-047 build Arcanum Steamwoven alpha · main <commit>` with its user folder `Arcanum Steamwoven Game`, then
-   `ARC-DEV-4710 start check launcher PASS` and `ARC-DEV-4710 start check main menu PASS`. The smoke stages, probes and
+   `ARC-DEV-4710 start check launcher PASS` and `ARC-DEV-4710 start check main menu PASS`, and then `ARC-DEV-5788 start check movie PASS`: the game found the
+   package's own FFmpeg and it gave the first frame and the sound of the installed movie 8 (nothing is shown). The smoke stages, probes and
    self-test are not in the package: they are the tool project's (`tools/terrain-viewer/Godot`), which references the
    game project and derives `ViewerToolsApp` from `TerrainViewerApp`.
    With `--hold-while-playing` ([`daily`](#daily-package-build-arc-dev-062)) the app is not started while the owner plays.
@@ -113,6 +116,21 @@ checkout (through `bake.py`, under its lock):
 The `WARN` and `KIT` lines are also in the run's output. By hand: `python3 -B tools/steamwoven_ui/kit_install.py
 --dry-run` compares only.
 
+### FFmpeg in the packages (ARC-DEV-5788)
+
+Every package carries the project's [own FFmpeg build](toolchain.md#own-ffmpeg-build-arc-dev-5787) as a separate program (owner decision 2026-12-25), so the movies
+need no installation. The folder is `Contents/Resources/ffmpeg` in the `.app` (beside the .NET folders, sealed by the same ad-hoc signature) and `ffmpeg` beside the
+`.exe`. It holds `ffmpeg` and `ffprobe`, the LGPL text, `SOURCE.txt` (the FFmpeg notice, the configure lines), `build.json` and the exact source archive.
+
+- **What must go together:** nothing beside the package. The source archive (12 MB) is inside, so whoever gets the `.app` or the zip has the source with it, as the licence
+  asks ([Bink movies, section 9](../research/bink-movies.md#9-the-projects-own-ffmpeg-and-what-shipping-it-asks-for-arc-dev-5787)). Do not take the folder out of a copy you hand on.
+- **Checks:** `verify_output` runs on the folder inside the product: a missing file, another version, configure line or SHA-256 fails the package. `BUILD.txt` names the
+  version, the configure lines and the SHA-256 of the programs and of the source archive.
+- **No silent package without movies:** when the machine has no usable copy and it cannot be built (no network, no compiler), the run fails before the long build,
+  installs nothing and says why; the installed package stays.
+- **Replacing it:** a player may replace the two programs. On macOS the bundle's seal then no longer matches; `codesign --force --sign - "Arcanum Steamwoven.app"` signs it again.
+@SIZES@
+
 ### Building another commit
 
 `--ref` is resolved in the main checkout with `git rev-parse` after `git fetch origin main`, so every commit of `main`
@@ -132,7 +150,7 @@ In the **main checkout** (also when the command runs from a worktree):
 
     artifacts/packages/macos/Arcanum Steamwoven.app
     artifacts/packages/windows/Arcanum Steamwoven Windows x64.zip
-    artifacts/packages/<platform>/BUILD.txt       commit, date, product, smoke result, map-smoke result, .NET runtime
+    artifacts/packages/<platform>/BUILD.txt       commit, date, product, smoke result, map-smoke result, .NET runtime, FFmpeg
     artifacts/packages/<platform>/README.md       the player instruction of that commit
     artifacts/packages/<platform>/previous/       the build before, with its BUILD.txt and README.md
     artifacts/packages/logs/<platform>/           the last run's step logs
