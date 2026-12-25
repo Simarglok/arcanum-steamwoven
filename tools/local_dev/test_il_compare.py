@@ -83,7 +83,8 @@ class IlCompareTests(unittest.TestCase):
         self.assertEqual([(str(work / side / il_compare.PROJECT), f"PathMap={work / side}=/_/") for side in ("base", "head")],
                          [(side.get("Include"), side.get("AdditionalProperties")) for side in project.iter("Side")])
         self.assertIn("Configuration=ExportRelease;", self.runs[0]["project"])
-        self.assertIn("Arcanum.TerrainViewer.Tools", self.runs[0]["command"][-1])
+        command = self.runs[0]["command"]
+        self.assertIn("Arcanum.TerrainViewer.Tools", command[command.index("--require") + 1])
 
     def test_a_branch_without_a_commit_and_two_sdks_are_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "no commit of its own"):
@@ -102,8 +103,28 @@ class IlCompareTests(unittest.TestCase):
         self.assertEqual("il-compare FAIL: 65 differences; the whole report: /logs/run-1.log", self.said[-1])
 
     def test_a_pass_names_what_it_tolerated(self) -> None:
-        self.assertEqual(0, self.compare("--base", "HEAD", report="same A: 1\n  tolerated, order: X\nil-compare PASS: 1 tolerated\n"))
+        self.assertEqual(0, self.compare("--base", "HEAD", report="same A: 1\n  pins: 7 steps: equal\n  tolerated, order: X\nil-compare PASS: 1 tolerated\n"))
         self.assertIn("  tolerated, order: X", self.said)
+        self.assertIn("  pins: 7 steps: equal", self.said)
+
+    def test_the_order_of_the_client_is_pinned_in_every_run(self) -> None:
+        self.compare("--base", "HEAD")
+        command = self.runs[0]["command"]
+        order, resets = (command[command.index(option) + 1].split(",") for option in ("--order", "--resets"))
+        self.assertEqual({"ProcessViewerFrame", "AdvanceWorldGrid", "_Ready", "_ExitTree", "ClearReadyMetrics", "StopAreaTransitions", "ReplaceAreaSession"}, {name.split(".")[-1] for name in order})
+        self.assertLess(set(resets), set(order))
+        self.assertNotIn("--move-map", command)
+
+    def test_a_move_map_is_handed_on_and_shows_what_moved(self) -> None:
+        moves = self.root / "moves.tsv"
+        with self.assertRaisesRegex(ValueError, "no move map"):
+            self.compare("--base", "HEAD", "--move-map", str(moves))
+        self.assertEqual([], self.runs, "nothing is built for a map that is not there")
+        moves.write_text("member\tA.Old.F\tA.New.F\n")
+        self.assertEqual(1, self.compare("--base", "HEAD", "--move-map", str(moves), code=1, report="DIFFERENT A: 1\n  only in head: A.New._core\n  tolerated, moved from A.Old to A.New: 1 members\nil-compare FAIL: 1\n"))
+        self.assertEqual(str(moves.resolve()), self.runs[0]["command"][-1])
+        self.assertIn("  only in head: A.New._core", self.said)
+        self.assertIn("  tolerated, moved from A.Old to A.New: 1 members", self.said)
 
     def test_no_verdict_is_never_a_pass(self) -> None:
         for code, report in ((2, None), (1, None), (0, None), (0, "same A: 1\n"), (1, "same A: 1\nil-compare PASS: 1\n"), (0, "il-compare FAIL: 1\n"), (124, "")):

@@ -1,10 +1,11 @@
-# Comparing the compiled code of two commits (ARC-DEV-5899)
+# Comparing the compiled code of two commits (ARC-DEV-5899, ARC-DEV-5900)
 
 A change that only moves code (files into folders, a class into several files) proves it with one command:
 
 ```sh
 ./arcanum il-compare                          # HEAD with its merge base with origin/main
 ./arcanum il-compare --base REF --head REF    # two commits; the same one twice checks the comparison itself
+./arcanum il-compare --move-map FILE          # members went to another class: each is compared with its origin
 ```
 
 It prints `il-compare PASS` with what it tolerated, or `il-compare FAIL` with the members that differ and the first
@@ -16,7 +17,8 @@ anything else means that nothing was compared (a build failed), which is not a p
   viewer's tool project and through it the client, World, Session, Presentation, Data, Simulation, Scripting, Input and
   Executable. Both must pin the same SDK. The temporary folder is removed at the end.
 - **Configuration.** `Debug` by default, because it keeps every `Debug.Assert`. `--configuration ExportRelease` compares the
-  optimized code the player gets, which has no assertions and other `#if` branches.
+  optimized code the player gets, which has no assertions and other `#if` branches. There the pins report a whole body with an early
+  `return` that became a method, although nothing changed; `Debug` does not.
 - **Time.** About 100 s on the owner's Mac with little else running, 150 to 220 s while other lanes build and test
   (2026-12-25). The comparison of 102,000 methods is 5 to 12 s of it, the rest is the two builds.
 
@@ -45,6 +47,52 @@ These differences are tolerated. Those that change something at run time are pri
 | Godot's list of script classes in another order | the same classes; not printed |
 | Properties and public fields declared in another order | only reflection sees it; a JSON writer writes them in this order, so check a type that is saved |
 
+## A change that moves members to another class
+
+The move map says what went where, one line each with tabs between the words (no overload named means all of them):
+
+```text
+member	Arcanum.Session.GameSessionOwner._flights	Arcanum.Session.SessionFlights._flights
+member	Arcanum.Session.GameSessionOwner.Launch	Arcanum.Session.SessionFlights.Launch
+same	Arcanum.Session.GameSessionOwner._core	Arcanum.Session.SessionFlights._core
+type	Arcanum.Session.OldRow	Arcanum.Session.NewRow
+```
+
+- `member`: a field, property, event or method. Its lambdas, iterators and the initialiser of a field go with it. The code must be the
+  same after the move; its access (`private`, `internal`) may differ, and so may the compiler's notes on null (`string?`). A field may become a plain
+  property of the same type and attributes, static only if the field was. Initialisers that move keep their order
+  inside one new class; between two new classes the order is the one in which the old class creates them, which you read in its constructor.
+- `same`: a field, or a property with a field of its own, that the new class has beside the old one and that holds the same object. You check in the constructor that it is given that object.
+- A line that names nothing is an error, not a pass.
+
+**An old reference kept.** The easiest mistake of a move: the new class takes an object in its constructor, the old class later sets its own field to
+another one (`_audio` after a restart of the sound), and the new class goes on with the first. The code of the moved methods is equal, so only the fields show
+it: when either field of a `same` line is not `readonly`, the report says `not always the same: NEW stands for OLD, and one of them is not a readonly field`.
+Without the `same` line each moved method that uses the field is `changed in its move`. The repair is to read the field when it is needed, through the port
+or the shared core or scene, not to keep it.
+
+What still stands at the old place must be a plain forwarder: it calls the same overload of the new place with its own arguments in their order, reads or
+writes the field, and does nothing else. A method that reads a moved field through such a property counts as the same code (a trial with the
+session's random numbers, actor, rules, difficulty and revision in one new class: 400 methods read them through properties, 4 lines were left to explain).
+
+The result of such a change is `il-compare FAIL`, because the new class, its constructor and the field that holds it are new. The PR explains each
+line that is left; the `tolerated` lines say how many members moved, through which field the old names pass on, and which initialisers went along.
+
+## Pins: the order of calls, the resets and the subscriptions
+
+Every run also compares what the client does in order, on the compiled code of both sides:
+
+| Pin | What must be equal |
+| --- | --- |
+| order | the calls, writes, conditions, loops and `try` borders, in their order, of `ProcessViewerFrame`, `AdvanceWorldGrid`, `_Ready`, `_ExitTree`, `ClearReadyMetrics`, `StopAreaTransitions` and `ReplaceAreaSession` |
+| reset | the fields written from each of the last four, through every method of the client they may run; and per method what it writes and calls and under which conditions, so that a reset that is lost in one place is seen although another place writes the same field |
+| event | for each event and each method, `+=`, `-=`, `Connect` and `Disconnect` with their handlers and the conditions that leave them out, in their order. A handler added under its old name and removed under its new one is reported: these are two delegates, and it stays subscribed |
+
+A forwarder, a method that exists on one side only, a local function and the one implementation of an interface of the client are read as if
+their code stood in the caller. So a call that became a forwarder, lines that became a method and a call through a port are equal. A field that
+exists on one side only and holds a class of the same assembly is read as the class itself: `this._sound.Stop()` is what `this.Stop()` was.
+A `pins:` line per assembly says how much was compared. The names of the methods are in `tools/local_dev/il_compare.py`; one that is gone from the base is an error.
+
 ## What it cannot see
 
 - **Inlined constants.** The compiler writes a `const`, a `nameof` and a constant expression as its value. A changed value is
@@ -59,4 +107,12 @@ These differences are tolerated. Those that change something at run time are pri
 - **The order of members** apart from the table above, and the other branches of `#if`.
 - **What a package holds.** The name and version of each referenced assembly are compared, not its content.
 - **Code that is not built:** tests, probes, labs and Python tools.
-- **Moves between types or assemblies** are reported as a missing and a new member: this command has no type map.
+- **Moves to another assembly** are reported as a missing and a new member: the move map works inside one assembly.
+- **What the new class is given.** Whether a constructor passes the right object, and when the new class is created, is read in the source.
+- **Which of two new objects of one type** a pin's step runs on: the comparison of the method itself shows it, the pin does not.
+- **Which value** a pin's step gets when the text is the same: a local that is set twice, a long call as an argument, a field read before or after it is written.
+  The seven methods are often changed in a slice and stand in the list with their first different line only: read their whole diff, the pin says what still happens and in which order.
+- **Order below the seven methods.** For the methods they call, a pin names what is lost or new, not a new order; the method itself is in the list of changed members.
+- **The way from the client into another assembly** ends at the call: World and Session are compared member by member only.
+- **A struct in a moved field.** A method called on it through a property works on a copy. Without arguments and on a `readonly` struct of this repository that is the same;
+  any other use is reported, also a harmless one.
