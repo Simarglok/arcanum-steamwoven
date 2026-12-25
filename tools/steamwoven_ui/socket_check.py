@@ -71,6 +71,7 @@ class Socketed:
     circle: school_kit.Circle | None       # None: the middle of the frame
     overlay: bool                          # True: `_hover` and `_pressed` are layers over the plate
     art: int = 0                           # the original art the part stands for
+    seat: tuple[float, float] = (0.0, 0.0) # units: the socket's centre minus the middle of the art, for a face made about the middle of its own canvas (the viewer lays it on its ring)
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,10 @@ class Report:
     absent: int       # socketed parts with no plate in the folder
 
 
+# ARC-UI-5869: the original's dome and ring stand at 10.55, 10.37 units in the 23 unit art 137 (`top_round_build.CENTRE`; `SteamwovenKitComposer.TopRingDiscShiftX/Y`; a test holds the three equal).
+BALL_SOCKET = (-0.95, -1.13)
+
+
 def socketed() -> list[Socketed]:
     """Every kit face with a known socket, from the sources of the module header. An art of the viewer's table that no tool names is an error, not a silent skip."""
     viewer = school_kit.circles()
@@ -112,7 +117,7 @@ def socketed() -> list[Socketed]:
         raise school_kit.SchoolError(f"AreaKitRoundParts has arts no kit tool names: {unnamed}")
     for button in (*round_kit.ALL_ROUND, round_kit.BALL):
         units = round_kit.BALL_UNITS if button == round_kit.BALL else round_kit.ROUND_UNITS
-        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art)
+        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art, BALL_SOCKET if button == round_kit.BALL else (0.0, 0.0))
     ring_units = hardware_kit.RING_WHOLE[0] / 3.6      # the viewer draws the ring's master at 3.6 px a unit (`AreaKitLens.RingSide`)
     for ident in ("hardware.lens_ring", "hardware.lens_ring_filled"):
         out[ident] = Socketed(ident, (ring_units, ring_units), None, False, 0)

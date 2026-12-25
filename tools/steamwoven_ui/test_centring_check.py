@@ -401,6 +401,17 @@ class RingTest(unittest.TestCase):
         rows, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
         return [r for r in rows if r.part == "hardware.hud_top_ring"]
 
+    def test_a_seated_face_is_read_between_pixels(self):
+        """ARC-UI-5869: the bar's round faces are laid on their rings at the fraction, so the check does not snap their corner."""
+        self._top_strip()
+        capture = json.loads((self.root / "captures" / "play.json").read_text())
+        for element in capture["kit"]:
+            element["x"] += 0.4
+        (self.root / "captures" / "play.json").write_text(json.dumps(capture))
+        plate = socket_check.Socketed("plate.lilgrnbut", (23, 23), None, True, 137)
+        moved, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
+        self.assertAlmostEqual(0.0, moved[0].pixels[0], delta=0.02)
+
     def test_a_dark_disc_plate_with_no_readable_dome_fails_instead_of_falling_back(self):
         """#4390: a plate the check cannot read a visible dome from (not in the capture, no dome in its face) is a failing row with a note, not a pass through the alpha circle or the button rectangle."""
         rows = self._top_strip()
@@ -410,12 +421,16 @@ class RingTest(unittest.TestCase):
             self.assertFalse(rows[0].passed, label)
             self.assertIn("dome unreadable", rows[0].note, label)
 
-    def test_a_top_ring_whose_brass_edge_cannot_be_read_fails_instead_of_using_the_pocket(self):
-        """#4390: no brass inner edge (the frame is not brass) means the opening is unreadable, not the pocket's centre."""
+    def test_a_top_ring_is_read_by_its_pocket_whatever_its_light(self):
+        """ARC-UI-5869: the ring is lit from the upper left, so its opening is the circle of its alpha and no colour moves it; a ring with no pocket is unreadable."""
         ring = ring_master()
         for i in range(0, len(ring.data), 4):
             if ring.data[i + 3]:
                 ring.data[i:i + 4] = bytes((60, 55, 50, 255))
+        rows = self._top_strip(ring_image=ring)
+        self.assertTrue(rows[0].passed, rows[0])
+        for i in range(0, len(ring.data), 4):
+            ring.data[i:i + 4] = bytes((60, 55, 50, 255))
         rows = self._top_strip(ring_image=ring)
         self.assertFalse(rows[0].passed)
         self.assertIn("opening unreadable", rows[0].note)

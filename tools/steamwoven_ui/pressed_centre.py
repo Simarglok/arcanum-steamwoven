@@ -3,7 +3,7 @@
 Used by `centring_check.py CAPTURES --kit BAKED --pressed` (private venv of `schematic.py`: numpy, scipy, Pillow). The kit smoke with `ARC_STEAMWOVEN_CENTRING` holds each of the play screen's six ringed buttons (the top strip's two, art 137, and the
 bottom strip's four, arts 470 to 473) down and the new character screen's two (Back 323 and Next 321, ARC-UI-5553; files `new-character-*`) and writes `CAPTURES/pressed/play-WxH.json` (the kit parts drawn there while held, viewport px) and one crop of the frame a button. Per button:
 
-* the face (plate, symbol and the `_pressed` layer, as the game lays them) is compared with the picture, where no pixel of the ring reaches, at every whole pixel within `REACH` of its place (the engine snaps a part's corner to whole px, and a dark ball
+* the face (plate, symbol and the `_pressed` layer, as the game lays them) is compared with the picture, where no pixel of the ring reaches, at every whole pixel within `REACH` of its place (it is laid between px on its ring, ARC-UI-5869, and a dark ball
   has too little contrast to be read finer); the ring is fitted by `tab_render_check.register` on its opaque pixels outside the face's disc (the bars lay the face over the ring's inner edge). So both are where they really stand, not where the layout puts them. A face that does not look pressed in the picture, or fits it no better without the `_pressed` layer, is a failure, not a figure;
 * the dome is the one the ring rows use (`centring_check._face_fit` of the plate), moved by what the `_pressed` layer moves the face's outline (its alpha circle). The light of a pressed ball changes (dark upper left, lit brass lower right), so
   `visible_dome` cannot be read on the pressed face itself: it follows the light by 0.6 unit while the ball stands still;
@@ -40,11 +40,6 @@ def _image(texture: np.ndarray) -> pngio.Image:
     return pngio.Image(texture.shape[1], texture.shape[0], bytearray(np.clip(np.rint(texture), 0, 255).astype(np.uint8).tobytes()))
 
 
-def _snapped(rect: centring_check.Rect) -> centring_check.Rect:
-    """The rectangle the engine draws: its corner on whole px (halves up), its size as laid out (as `centring_check.dome_centres` says)."""
-    return centring_check.Rect(math.floor(rect.x + 0.5), math.floor(rect.y + 0.5), rect.w, rect.h)
-
-
 def _unshaded(picture: np.ndarray, plate: socket_check.Socketed, place: tuple[float, float], size: tuple[float, float]) -> np.ndarray:
     """ARC-UI-5553: the picture without the soft shadow that the game's round-part layer (`AreaKitRoundParts.Shader`, mode 1) lays under a round button and so over the ring's brass, which it darkens at the lower right."""
     ys, xs = np.mgrid[0:picture.shape[0], 0:picture.shape[1]]
@@ -63,7 +58,7 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
     error = tab_render_check.TabRenderError
     ox, oy = entry["corner"]
     units = {e["label"]: centring_check._rect(e) for e in entry["kit"]}
-    elements = {name: _snapped(at) for name, at in units.items()}
+    elements = dict(units)      # a ring's corner is whole px as laid; a face is drawn between px (the bars': `centring_check.SEATED_PLATES`)
     down = plate.name + "_pressed"
     if not plate.overlay and down in elements:      # the state is a whole face, drawn alone at its unsnapped place: its rectangle is the plate's
         elements[down] = units[down]
@@ -79,7 +74,7 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
     pressed = [*idle, (over, (elements[down].x - rect.x, elements[down].y - rect.y))] if plate.overlay else [(over, (0.0, 0.0))]
 
     strict, relative = ring_name in centring_check.STRICT_RINGS, ring_name in centring_check.RELATIVE_RINGS
-    hole = centring_check.opening(_image(ring), strict, relative)
+    hole = centring_check.opening(_image(ring), strict, relative, pocket_only=ring_name in centring_check.POCKET_RINGS)
     if hole is None:
         raise error(f"{ring_name} opening unreadable")
     # Inside the circle round the opening that no pixel of the ring (its soft shadow too) reaches, and inside the face at every place tried, the picture is the face alone.
@@ -99,6 +94,7 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
         raise error(f"dome unreadable: {plate.name}")
     centre = rect.x + before[0] / face.shape[1] * rect.w, rect.y + before[1] / face.shape[0] * rect.h
     radius = before[2] / face.shape[1] * rect.w
+    cover = max(before[2], after[2]) / face.shape[1] * rect.w      # the pressed layer may reach over the ring's inner side (the top strip's, ARC-UI-5869)
     moved = after[0] - before[0], after[1] - before[1]      # px of the texture: how far the pressed look moves the dome
     if plate.art in PRESSED_FACE:
         scale, wanted = face.shape[1] / plate.units[0], PRESSED_FACE[plate.art]
@@ -137,12 +133,17 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
 
     if plate.circle is not None:
         picture = _unshaded(picture, plate, (rect.x - ox + dx, rect.y - oy + dy), (rect.w, rect.h))
-    ring_found = tab_render_check.register(picture, [(ring, (0.0, 0.0))], (ring_rect.w, ring_rect.h), (ring_rect.x - ox, ring_rect.y - oy), outside, straight=True)
-    if ring_found.error > tab_render_check.ERROR_LIMIT:
-        raise error(f"{ring_name} does not look like this kit's in the picture (mean difference {ring_found.error:.1f}, limit {tab_render_check.ERROR_LIMIT})")
+    if cover > radius + 1.0:
+        # ARC-UI-5869: the pressed part covers the ring but for a hair, so the ring counts where it is laid (whole px); `top_round_measure.py` reads both in the picture, the ring from the idle one.
+        ring_x, ring_y = ring_rect.x - ox, ring_rect.y - oy
+    else:
+        ring_found = tab_render_check.register(picture, [(ring, (0.0, 0.0))], (ring_rect.w, ring_rect.h), (ring_rect.x - ox, ring_rect.y - oy), outside, straight=True)
+        if ring_found.error > tab_render_check.ERROR_LIMIT:
+            raise error(f"{ring_name} does not look like this kit's in the picture (mean difference {ring_found.error:.1f}, limit {tab_render_check.ERROR_LIMIT})")
+        ring_x, ring_y = ring_found.x, ring_found.y
     found = rect.x - ox + dx, rect.y - oy + dy
     dome_at = found[0] + (dome[0] + moved[0]) / face.shape[1] * rect.w, found[1] + (dome[1] + moved[1]) / face.shape[0] * rect.h
-    px = ring_found.x + hole[0] * ring_rect.w - dome_at[0], ring_found.y + hole[1] * ring_rect.h - dome_at[1]
+    px = ring_x + hole[0] * ring_rect.w - dome_at[0], ring_y + hole[1] * ring_rect.h - dome_at[1]
     per_unit = units[plate.name].w / plate.units[0], units[plate.name].h / plate.units[1]
     return (px[0] / per_unit[0], px[1] / per_unit[1]), px
 

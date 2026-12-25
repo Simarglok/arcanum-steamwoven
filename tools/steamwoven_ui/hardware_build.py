@@ -800,6 +800,9 @@ def cmd_fit(args) -> int:
         if part_id in kit_fit.TOP_STRIP_PARTS:
             print(f"FIT {part_id}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
             continue
+        if part_id in kit_fit.TOP_ROUND_PARTS:
+            print(f"FIT {part_id}: passed by, top_round_build.py makes it (ARC-UI-5869)")
+            continue
         sheet = SHEETS[PARTS[PARTS[part_id].get("mirror_of", part_id)]["sheet"]]
         canvas = work / "parts" / f"{part_id}.png"
         record = derived_record(root, part_id, sheet, canvas)

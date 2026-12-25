@@ -217,13 +217,8 @@ def round_parts(frames: Path, plate_dir: Path | None, only: set[str] | None = No
 
 
 def ball_parts(frames: Path, plate_dir: Path | None) -> dict[str, Image]:
-    """The two empty glyphs of the ball (art 137 has no symbol) and its pressed overlay."""
-    n, m = BALL_UNITS, BALL_MASTER
-    idle, pressed = (read_frame(frames, BALL.folder, k, n) for k in (0, 1))
-    clip = clip_of(idle, m, read_plate(plate_dir, BALL.name, m))
-    parts = {f"glyph.{g}": Image(m, m, bytearray(m * m * 4)) for g in BALL_GLYPHS}
-    parts[f"plate.{BALL.name}_pressed"] = button_kit.render_crisp(pressed, idle, True, pixels=m, owned_cell=own_cells(idle, True), shade=True, clip=clip, solid_cell=own_cells(idle, False, BALL_DOME))
-    return parts
+    """The two empty glyphs of the ball (art 137 has no symbol); the ball and its pressed part are made by top_round_build.py (ARC-UI-5869)."""
+    return {f"glyph.{g}": Image(BALL_MASTER, BALL_MASTER, bytearray(BALL_MASTER * BALL_MASTER * 4)) for g in BALL_GLYPHS}
 
 
 def build_parts(frames: Path, plate_dir: Path | None, only: set[str] | None = None) -> dict[str, Image]:
@@ -481,7 +476,7 @@ def cmd_gloss(args: argparse.Namespace) -> int:
         if not any(layer.data[3::4]):
             raise RoundError(f"the {family} frames hold no lighter arc on their upper-left edge: nothing to lay")
     plan = []
-    for name, family, pixels in [(b.name, "round", ROUND_MASTER) for b in ALL_ROUND] + [(BALL.name, "ball", BALL_MASTER)]:  # every source is checked before anything is written
+    for name, family, pixels in [(b.name, "round", ROUND_MASTER) for b in ALL_ROUND]:  # every source is checked before anything is written
         source = fitted / f"plate.{name}.png"
         if not source.is_file():
             raise RoundError(f"no fitted master {source} (run fit.py fit plate.{name} --masters {fitted} first)")
@@ -569,14 +564,6 @@ def faces(local: Path, frames: Path, plate_dir: Path, parts: dict[str, Image], o
                  ("hover", read_frame(frames, b.folder, 2, ROUND_UNITS), button_kit.composite(idle, parts[f"plate.{b.name}_hover"])),
                  ("pressed", read_frame(frames, b.folder, 1, ROUND_UNITS), button_kit.composite(idle, parts[f"plate.{b.name}_pressed"]))]
         rows.append((b.name, [(label, upscaled(before, ROUND_MASTER), after) for label, before, after in shots]))
-    if only and BALL.name not in only:
-        return rows
-    ball = read_plate(plate_dir, BALL.name, BALL_MASTER)
-    if ball is None:
-        raise RoundError(f"no plate master plate.{BALL.name}.png in {plate_dir} (fit it first)")
-    pressed = button_kit.composite(ball, parts[f"plate.{BALL.name}_pressed"])
-    rows.append((BALL.name, [("idle", upscaled(read_frame(frames, BALL.folder, 0, BALL_UNITS), BALL_MASTER), ball),
-                             ("pressed", upscaled(read_frame(frames, BALL.folder, 1, BALL_UNITS), BALL_MASTER), pressed)]))
     return rows
 
 
