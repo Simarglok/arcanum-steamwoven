@@ -109,6 +109,9 @@ public sealed class AreaAiStruckTests
         Assert.AreEqual((step, true), AreaAiHost.AttackEndOf(Result(Resolution(AttackRefusal.None, step) with { Outcome = AttackOutcome.CriticalHit })));
         Assert.AreEqual((null, false), AreaAiHost.AttackEndOf(Result(Resolution(AttackRefusal.None, null) with { Outcome = AttackOutcome.Hit })), "a hit with no damage step: the hit effect only");
         Assert.AreEqual((null, false), AreaAiHost.AttackEndOf(Result(Resolution(AttackRefusal.None, Damage(DamageRecipient.Attacker, DamagePrevention.None)) with { Outcome = AttackOutcome.Hit })), "the damage fell on the attacker");
+        // ARC-MAGIC-5736 (PF17): a shot on a corpse has its attack end, and no pass.
+        Assert.AreEqual((step, false), AreaAiHost.AttackEndOf(hit with { Corpse = true }));
+        Assert.IsFalse(AreaAiHost.VictimReached(hit with { Corpse = true }));
         Assert.IsNull(AreaAiHost.AttackEndOf(Result(Missed)));
         Assert.IsNull(AreaAiHost.AttackEndOf(null));
         Assert.IsNull(AreaAiHost.AttackEndOf(hit with { Vetoed = true }));

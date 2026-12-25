@@ -79,19 +79,25 @@ def dotnet() -> str:
     return os.environ.get("DOTNET") or str(sdk.folder() / "dotnet")
 
 
-def command() -> list[str]:
+def own_command() -> list[str]:
     script = f'for p in "$@"; do "$0" test "$p" --filter "{FILTER}" -v q --nologo --logger "console;verbosity=minimal" || exit $?; done'
     return ["/bin/sh", "-c", script, dotnet(), *PROJECTS]
 
 
 def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], None] = lambda line: print(line, flush=True),
-            tree: Callable[[], str | None] = smoke_history.work_tree) -> int:
-    """Runs the tests through the dotnet queue and records the run; the exit code is the tests'."""
+            tree: Callable[[], str | None] = smoke_history.work_tree, step: str = STEP, command: Sequence[str] | None = None,
+            judge: Callable[[Path | None], str | None] = lambda log: None) -> int:
+    """Runs the tests through the dotnet queue and records the run; the exit code is the tests', or 1 when `judge` finds a passing run's log
+    incomplete. ARC-DEV-5855: root_tests.py runs its own `step` and `command` through it."""
     before = tree()  # the files the run starts on (an edit while it waits or runs is not covered)
     logs: list[Path] = []
-    code = runner("dotnet", command(), label=STEP, quiet=True, log_sink=logs.append)
+    code = runner("dotnet", list(command or own_command()), label=step, quiet=True, log_sink=logs.append)
+    wrong = judge(logs[-1] if logs else None) if code == 0 else None
+    if wrong:
+        say(f"  the run passed, but {wrong}")
+        code = 1
     try:  # a record must never change the result
-        record = smoke_history.entry_of(STEP, "dotnet", (), code, logs[-1] if logs else None, tree=lambda: before)
+        record = smoke_history.entry_of(step, "dotnet", (), code, logs[-1] if logs else None, tree=lambda: before)
         if record is not None:
             record["custom"] = False
             smoke_history.append(record)
@@ -99,7 +105,7 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
             say("  note: the run was not recorded (not a queue log), so verify-pr cannot see it")
     except Exception as error:  # noqa: BLE001
         say(f"  note: the run was not recorded: {error}")
-    say(f"VIEWER-TESTS {'PASS' if code == 0 else 'FAIL'} exit={code}")
+    say(f"{step.upper()} {'PASS' if code == 0 else 'FAIL'} exit={code}")
     return code
 
 

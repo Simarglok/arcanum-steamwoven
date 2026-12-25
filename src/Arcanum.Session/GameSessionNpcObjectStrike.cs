@@ -84,7 +84,7 @@ public sealed partial class GameSessionOwner
         {
             var target = attack.Target!;
             if (!ValidObject(target)) return RejectObject(GameSessionFailure.InvalidObject);
-            if (ObjectState(target).Condition is SessionObjectCondition.Destroyed or SessionObjectCondition.Off) return RejectObject(GameSessionFailure.ObjectUnavailable);
+            if (ObjectGone(ObjectState(target).Condition, arrow is { Hit: true } && arrow.Target == struckKey)) return RejectObject(GameSessionFailure.ObjectUnavailable);
             // A scenery the session busted became invulnerable at its break (its object flag 0x400000).
             (defender, kind) = ObjectCombatOf(target);
         }

@@ -275,8 +275,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             (min, max) => owner.Roll("combat.StrayStrike", min, max).Roll?.Value ?? throw new InvalidOperationException("AREA_STRAY_ROLL_REFUSED"));
         projectile.State = crossed.Shot;
         if (!crossed.Ends) return ProjectileCrossResult.Flies;
-        if (crossed.Strike == ProjectileStrikeKind.Target && crossed.Struck is { Type: 15 or 16 } gone
-            && PresenceOf(owner, live.Map, live.IsCompanion(gone.Key), gone) == CritterPresence.Destroyed) return EndOnDestroyed(projectile, gone);
+        if (crossed.Strike == ProjectileStrikeKind.Target && crossed.Struck is { } gone
+            && (gone.Type is 15 or 16 ? PresenceOf(owner, live.Map, live.IsCompanion(gone.Key), gone) : live.ObjectTargets?.GoneAs(owner, gone.Key)) == CritterPresence.Destroyed) return EndOnDestroyed(projectile, gone);
         // ARC-TECHNOLOGY-1635 (TT15): a native trap's shot strikes through the cast host and ends there (no boomerang, no thrown item, no NPC shooter).
         if (owner.QueryTrapShot(projectile.Shot) is not null) return TrapShotEnd(projectile, crossed.Strike, crossed.Struck);
         // ARC-COMBAT-019: a returning boomerang leaving the tile it flies back to is back in the hero's hand.
@@ -401,7 +401,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             if (result is { Disposition: not GameSessionDisposition.Rejected }) live.NpcObjectHit(shooterId, struck, null, result);
             return ProjectileCrossResult.Ended;
         }
-        if (live.IsCompanion(struck.Key) || live.ObjectTargets?.Target(owner, struck.Key, live.Trapped) is not { Refusal: null, Object: { } objectTarget } target || target.Kind is DamageableObjectKind.Item)
+        if (live.IsCompanion(struck.Key) || (live.ObjectTargets?.Target(owner, struck.Key, live.Trapped) ?? (struck.Key == projectile.Target.Key ? projectile.Object : null)) is not { Refusal: null, Object: { } objectTarget } target || target.Kind is DamageableObjectKind.Item)
         {
             // ARC-COMBAT-1717: a thrown weapon's shot stays for its landing (the caller's).
             if (projectile.Thrown is null && !turns) owner.EndShot(projectile.Shot);
@@ -642,16 +642,27 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
 
     /// <summary>
     /// ARC-MAGIC-5714 (PF16; 0x4B4390 at 0x4B4491), Original only: the shot ends on a destroyed target. The weapon's hit scripts (7, and 34 for a critical) and the item event run, a thrown item lands and a boomerang turns back;
-    /// the damage step refuses, so nothing of the gone object is asked or written. Not built (#5736): the alert of the end (0x4A9650), the hit sound, and the points of the two critters (26 and 23).
+    /// the damage step asks the target's taking-damage script (23) and refuses, so nothing of the gone object is written. ARC-MAGIC-5736 (PF17): a door, container, trap or scenery ends it the same way; the attacking NPC's critter-hits script (26)
+    /// follows the weapon's, and the hero's hit on a critter sounds. Not built: the alert of the end (0x4A9650), which repeats the attack event raised for the living target.
     /// </summary>
     private ProjectileCrossResult EndOnDestroyed(AreaProjectile projectile, AreaObjectRecord struck)
     {
-        var entity = AreaUseScriptHost.EntityId(struck);
+        var entity = (struck.Type is 15 or 16 ? null : live.ObjectTargets?.EntityOfKey(struck.Key)) ?? AreaUseScriptHost.EntityId(struck);
         var events = ShotEndEvents(projectile);
         var scripts = projectile.Owner.QueryShotEndScripts(projectile.Shot);
+        // A trap's shot is its shooter object's: no critter-hits script and no sound of the hero's.
+        var trap = projectile.Owner.QueryTrapShot(projectile.Shot);
         Ended(projectile, ProjectileStrikeKind.Target, entity, "the target is destroyed: no damage");
         var end = StruckEnd(projectile, hit: true, entity);
         RunShotEndScripts(projectile, scripts, destination: true);
+        if (ReferenceEquals(projectile.Owner, live.Session))
+        {
+            var attacker = (projectile.Shooter ?? projectile.Thrower) is { } npc ? AreaConversationState.EntityId(npc) : null;
+            if (attacker is not null && trap is null)
+                RunWeaponPoints([Arcanum.Scripting.Scr.ScrPoint.CritterHits], new(live.Map, live.ScriptCodeOfCast(attacker)), new(live.Map, live.ScriptCodeOfCast(entity)), null, $"ARC-MAGIC-5736 critter-hits attacker={attacker} target={entity}");
+            live.TakingDamageGoesOn(entity, trap?.Shooter ?? attacker ?? SessionSpellCaster.Hero);
+            if (attacker is null && trap is null && struck.Type is 15 or 16) live.DestroyedCritterHit(struck, entity, scripts?.Critical == true);
+        }
         FireShotEnd(projectile, events);
         RunThrownItemScriptAfterStrike();
         return end;
@@ -666,7 +677,12 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             get
             {
                 var target = projectile.Target;
-                if (target.Type is not (15 or 16)) return live.LiveCell(owner, target);
+                if (target.Type is not (15 or 16))
+                {
+                    // ARC-MAGIC-5736 (PF17): the crossing asks no type either: a door, container, trap or scenery that is gone keeps its tile.
+                    if (live.LiveCell(owner, target) is { } standing) return standing;
+                    return owner.Rules.Combat.ShotStrikesGoneTarget && live.ObjectTargets?.GoneAs(owner, target.Key) is not null && target is { WorldX: { } x, WorldY: { } y } ? new(checked((int)x), checked((int)y)) : null;
+                }
                 var presence = PresenceOf(owner, live.Map, live.IsCompanion(target.Key), target);
                 if (presence == CritterPresence.Here) return projectile.TargetSeen = live.LiveCell(owner, target);
                 if (presence == CritterPresence.Away || !owner.Rules.Combat.ShotStrikesGoneTarget) return null;

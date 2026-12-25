@@ -202,8 +202,10 @@ public sealed class SteamDepotWatcherTests
         var steam = Path.Combine(_root, "Library", "Application Support", "Steam");
         var library = Path.Combine(_root, "second");
         Directory.CreateDirectory(Path.Combine(steam, "steamapps"));
+        // Steam writes a backslash of a path doubled.
+        static string Escaped(string path) => path.Replace("\\", "\\\\", StringComparison.Ordinal);
         File.WriteAllText(Path.Combine(steam, "steamapps", SteamLibraries.ListFile),
-            $"\"libraryfolders\"\n{{\n\"0\"\n{{\n\"path\" \"{steam}\"\n}}\n\"1\"\n{{\n\"path\" \"{library}\"\n}}\n}}\n");
+            $"\"libraryfolders\"\n{{\n\"0\"\n{{\n\"path\" \"{Escaped(steam)}\"\n}}\n\"1\"\n{{\n\"path\" \"{Escaped(library)}\"\n}}\n}}\n");
         var candidates = SteamDepot.Candidates(new(GameFolderPlatformKind.MacOS, _root, null, () => null));
         CollectionAssert.AreEqual(new[]
         {

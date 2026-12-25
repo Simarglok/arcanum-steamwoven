@@ -260,8 +260,9 @@ public sealed class AreaStackOrderTests
     public void An_archive_member_changed_after_planning_is_refused_when_the_plan_opens()
     {
         Install(arcanum1: Base(("art/scenery/fixture.art", Art())), arcanum4: Dat(("proto/007001 - test.pro", Prototype())), prototypeLoose: false);
-        using var stack = Stack();
-        var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+        AreaMapPlanResult result;
+        // The plan opens the archives itself; the stack is closed first, since Windows does not let an open archive be rewritten.
+        using (var stack = Stack()) result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
         Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
         var changed = Prototype(); changed[^1] ^= 1;
         File.WriteAllBytes(Path.Combine(_root, "Arcanum4.dat"), Dat(("proto/007001 - test.pro", changed)));

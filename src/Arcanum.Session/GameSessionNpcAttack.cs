@@ -632,6 +632,12 @@ public sealed partial class GameSessionOwner
                 resolution, null, null, null, null, GameSessionFailure.None, Version) { Shots = flying, Ammunition = spentAmmo, Scatter = scatter };
 
         var recipient = resolution.Damage!.Recipient;
+        // ARC-MAGIC-5736 (PF17; 0x4B4390, dead test 0x4B4784), Original: a shot that met a corpse asks the victim's script, whose answer changes nothing, and leaves before every write.
+        if (arrow is not null && recipient == DamageRecipient.Target && request.Target.Conditions.HasFlag(CombatantConditions.Dead))
+        {
+            attack.TakingDamage?.Invoke(recipient);
+            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Corpse = true };
+        }
         var struck = recipient == DamageRecipient.Target ? target : attacker;
         // ARC-DEV-261 (GT198–GT199): the victim's taking-damage script comes first in the damage apply; a veto ends the whole step.
         if (attack.TakingDamage is { } asks && !asks(recipient))

@@ -223,7 +223,7 @@ public sealed partial class AreaProjectileFlights
         // ARC-COMBAT-2568 (RH6, 0x4B2F60): a companion the shot meets is struck like any critter (its identity, its live cell).
         var aimedCritter = struck.Key == projectile.Target.Key ? projectile.Critter as HeroShotCritter : null;
         var goal = aimedCritter ?? ((live.IsCompanion(struck.Key) ? live.TargetOf(struck.Key) : live.Combat!.Target(owner, live.Map, struck.Key))
-            is { Dead: false, Build.Combat: not null } npc ? new HeroShotCritter(npc, null) : null);
+            is { Build.Combat: not null } npc && (!npc.Dead || kind == ProjectileStrikeKind.Target && owner.Rules.Combat.ShotStrikesGoneTarget) ? new HeroShotCritter(npc, null) : null);
         if (goal is not null)
         {
             var entity = goal.Target.Entity;
