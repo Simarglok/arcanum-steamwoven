@@ -2088,3 +2088,10 @@ The logbook's wood is the one it had, without the old second ring shadow and the
 | 1 | With HD on, open the logbook and look at the round view at the top left. | The brass ring has one short shadow below and a little to the right; no second, soft one round it. | open |
 | 2 | Look at the wood along the top and bottom strips and beside the book. | No dark red stains at the strips or in the book's shadow; the grain runs on under the ring; the book throws one hard shadow to the right and down. | open |
 | 3 | Go through the seven tabs and turn a few pages. | The red cloth cover, the spine's metal pieces and the page edges stand still and sharp; the text is as easy to read as before. | open |
+
+## ARC-UI-5209 — the logbook's side tabs (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the logbook and look at the seven tabs at the right edge. | Each tab is a sharp paper flag; between the tabs the page edge, the red cover and the wood run on with no tan or red strips. | open |
+| 2 | Click each of the seven tabs. | The clicked tab slides left and lies on the page with no seam; the other six stand out of the book. | open |

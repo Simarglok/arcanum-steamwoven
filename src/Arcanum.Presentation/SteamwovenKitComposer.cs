@@ -658,7 +658,7 @@ public static class SteamwovenKitTable
     /// <summary>
     /// ARC-UI-3341 (#3272, <c>tools/steamwoven_ui/small_kit.py</c>): the flat small controls a window draws whole from the kit, by the art the window shows: the window, the plate part and its master size. <c>plate.&lt;name&gt;</c> is the idle face,
     /// <c>plate.&lt;name&gt;_pressed</c> and <c>plate.&lt;name&gt;_hover</c> the other two; each face takes the art's place alone (never over the idle face: the ink of the schematic arrows has a soft edge that would double). The arts are the schematics
-    /// tab of the character sheet (568), the NPC sheet's follower arrows (827, 828, ARC-UI-3364), the schematic window's page arrows (372, 373) and its eight discipline tabs (ARC-UI-4331).
+    /// tab of the character sheet (568), the NPC sheet's follower arrows (827, 828, ARC-UI-3364), the schematic window's page arrows (372, 373) and its eight discipline tabs (ARC-UI-4331), and the logbook's page arrows (272, 273) and note tabs (265 to 271, ARC-UI-5209).
     /// </summary>
     public static IReadOnlyDictionary<int, SteamwovenKitFaceSpec> WindowFaces { get; } = new Dictionary<int, SteamwovenKitFaceSpec>
     {
@@ -671,6 +671,14 @@ public static class SteamwovenKitTable
         // ARC-UI-5216 (#3310): the logbook's page arrows (18 x 22 units, the pack's frames cut as opaque patches of the page; idle, pressed and hover).
         [AreaLogbookArtLayout.PreviousArt] = new(SteamwovenKitWindow.Logbook, "plate.pageturn_l", 66, 78),
         [AreaLogbookArtLayout.NextArt] = new(SteamwovenKitWindow.Logbook, "plate.pageturn_r", 66, 78),
+        // ARC-UI-5209 (#3309, note_tab_kit.py): the logbook's seven note tabs (46 x 41 units; frame 0 idle, frame 1 the shown or pressed one, no hover frame), each the paper flag alone. Only together (SteamwovenKitComposer.LogbookTabs).
+        [265] = new(SteamwovenKitWindow.Logbook, "plate.tab_note", 168, 150),
+        [267] = new(SteamwovenKitWindow.Logbook, "plate.tab_quest", 168, 150),
+        [271] = new(SteamwovenKitWindow.Logbook, "plate.tab_rep", 168, 150),
+        [266] = new(SteamwovenKitWindow.Logbook, "plate.tab_blesscurse", 168, 150),
+        [270] = new(SteamwovenKitWindow.Logbook, "plate.tab_egoinjure", 168, 150),
+        [268] = new(SteamwovenKitWindow.Logbook, "plate.tab_backgrnd", 168, 150),
+        [269] = new(SteamwovenKitWindow.Logbook, "plate.tab_keys", 168, 150),
         // ARC-UI-4331: the eight discipline tabs of the schematic window (frame 0 idle, frame 1 the selected or pressed one; no hover frame).
         [355] = new(SteamwovenKitWindow.Schematic, "plate.anatomical_tab", 96, 144),
         [356] = new(SteamwovenKitWindow.Schematic, "plate.chemistry_tab", 96, 144),
@@ -1098,10 +1106,17 @@ public static class SteamwovenKitComposer
 
     /// <summary>
     /// ARC-UI-3341: the kit faces of the flat control the window shows with <paramref name="art"/> (<see cref="SteamwovenKitTable.WindowFaces"/>), or null when the set has no idle face at the table's size at the step (the window keeps the art's own
-    /// frame). The pressed and hover faces count only at that size (a state that does not fit shows the idle face).
+    /// frame). The pressed and hover faces count only at that size (a state that does not fit shows the idle face). ARC-UI-5209: a note tab of the logbook has a face only while <see cref="LogbookTabs"/> holds.
     /// </summary>
     public static SteamwovenKitFace? WindowFace(SteamwovenKitSet set, int art) =>
+        AreaLogbookArtLayout.Tabs.Any(tab => tab.Art == art) && !LogbookTabs(set) ? null : HeldWindowFace(set, art);
+
+    private static SteamwovenKitFace? HeldWindowFace(SteamwovenKitSet set, int art) =>
         SteamwovenKitTable.WindowFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle ? Faces(set, spec.Part, idle) : null;
+
+    /// <summary>ARC-UI-5209: whether the set holds the logbook's seven note tabs, idle and pressed, at the table's size: they come from the kit together or not at all, because an art's own frame carries its old ground (page edge, cover and
+    /// wood) and would stand beside the kit's bare flags.</summary>
+    public static bool LogbookTabs(SteamwovenKitSet set) => AreaLogbookArtLayout.Tabs.All(tab => HeldWindowFace(set, tab.Art) is { Pressed: not null });
 
     /// <summary>
     /// ARC-UI-5230: the kit faces of the flat button shown with <paramref name="art"/> (<see cref="SteamwovenKitTable.FlatFaces"/>), or null when the set has no idle face at the table's size at the step (the view keeps the art's own frame). The pressed and hover
