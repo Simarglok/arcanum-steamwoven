@@ -175,7 +175,7 @@ public partial class TerrainViewerApp
     /// <summary>Where a row stands now (<see cref="AreaProjectileFlights.LiveCellOf"/>); null when it is gone.</summary>
     private protected CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row) =>
         AreaProjectileFlights.LiveCellOf(row, _areaCompanions, () => _worldActor.Session is AreaGridSession hero ? HeroCellNow(hero) : null,
-            () => ObjectTargets()?.IsGone(owner, row.Key) == true, NpcCell);
+            () => AreaProjectileFlights.GoneNow(owner, CurrentAreaMap, ObjectTargets(), IsAreaCompanion(row.Key), row), NpcCell);
 
     /// <summary>ARC-DEV-4515: the viewer as the host program of the projectile rules (<see cref="AreaProjectileFlights"/>): the shown session and map, its hosts and the effects a flight has on the screen.</summary>
     private sealed class ProjectileLive(TerrainViewerApp app) : IHeroStrikeLive

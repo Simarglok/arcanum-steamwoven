@@ -28,6 +28,34 @@ public sealed partial class AreaProjectileFlights
         return session.QueryActor().Map.RuntimeMap == shownMap && session.QueryProjectiles().Count > 0;
     }
 
+    /// <summary>ARC-MAGIC-5714: whether a script or the session switched the critter off (object flag 0x2) or destroyed it (0x1), or it left the shown map. One test for a companion, a map NPC and a created critter.</summary>
+    public enum CritterPresence { Here, Off, Destroyed, Away }
+
+    /// <summary>
+    /// The presence of the critter <paramref name="row"/>: its state is kept by its home map (a created critter's by the shown one, <paramref name="map"/>), so a companion from another map is told too. Only a map NPC that is no
+    /// companion can be away. The hero is always here.
+    /// </summary>
+    public static CritterPresence PresenceOf(GameSessionOwner session, int map, bool companion, AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(row);
+        if (row.Key == HeroRow.Key) return CritterPresence.Here;
+        var entity = AreaUseScriptHost.EntityId(row);
+        var home = row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source ? map : row.Key.RuntimeMap;
+        // A script's teleport moved it (as AreaObjectTargets.IsGone reads it); it is away whatever else holds, since the original's copy here took the other map's coordinates.
+        if (!companion && home == map && session.QueryMapChange(new(map), AreaCompanionPlacement.MapKey(entity)) is { } away and >= 1 && away != map) return CritterPresence.Away;
+        if (AreaUseScriptHost.Destroyed(session, home, entity)) return CritterPresence.Destroyed;
+        if (AreaUseScriptHost.NpcOff(session, home, entity, AreaLineOfFire.Flags(row, AreaLineOfFire.ObjectFlagsSlot))) return CritterPresence.Off;
+        return CritterPresence.Here;
+    }
+
+    /// <summary>Whether <paramref name="row"/> is gone from the shown map: a critter by <see cref="PresenceOf"/>, any other object by <see cref="AreaObjectTargets.IsGone"/>.</summary>
+    public static bool GoneNow(GameSessionOwner session, int map, AreaObjectTargets? targets, bool companion, AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Type is 15 or 16 ? PresenceOf(session, map, companion, row) != CritterPresence.Here : targets?.IsGone(session, row.Key) == true;
+    }
+
     /// <summary>
     /// Where a row stands now: a companion at its live cell, the hero at <paramref name="hero"/>'s, an NPC at <paramref name="npc"/>'s, anything else at its map cell; null when it is gone (destroyed, switched off;
     /// a dead NPC still lies where it fell).
@@ -38,13 +66,13 @@ public sealed partial class AreaProjectileFlights
         ArgumentNullException.ThrowIfNull(hero);
         ArgumentNullException.ThrowIfNull(gone);
         ArgumentNullException.ThrowIfNull(npc);
+        if (row.Key == HeroRow.Key && hero() is { } cell) return cell;
+        if (gone()) return null;
         if (companions?.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion)
         {
             var (x, y) = companions.WorldCell(companion.Speaker);
             return new(checked((int)x), checked((int)y));
         }
-        if (row.Key == HeroRow.Key && hero() is { } cell) return cell;
-        if (gone()) return null;
         if (row.Type is 15 or 16 && row.WorldX is not null && row.WorldY is not null) return npc(row);
         return row.WorldX is { } wx && row.WorldY is { } wy ? new(checked((int)wx), checked((int)wy)) : null;
     }

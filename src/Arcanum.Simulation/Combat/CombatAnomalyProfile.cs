@@ -270,6 +270,12 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool ActionFramePastLastNeverHits { get; init; }
 
+    /// <summary>
+    /// ARC-MAGIC-5714, ledger PF16 (0x4B2870, 0x4B2F60, 0x4B4390): a shot decided a hit compares only its target's location with the tile it leaves, so a critter switched off while the shot flies is struck in full, unseen, and one destroyed
+    /// ends the shot on it with the weapon's hit scripts and no damage. Steamwoven strikes neither: the shot flies on as a miss. A gameplay bug (owner rule 2026-10-28).
+    /// </summary>
+    public bool ShotStrikesGoneTarget { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -317,6 +323,7 @@ public sealed record CombatAnomalyProfile
         FlightRestartMovesDestination = true,
         TurningTickKeepsStepping = true,
         ActionFramePastLastNeverHits = true,
+        ShotStrikesGoneTarget = true,
     };
 
     /// <summary>Both settings, default first.</summary>
