@@ -91,6 +91,26 @@ Composition first: before accepting a generated redraw, write down the original'
 
 Detail reference for a schematic redraw (owner method, 2026-12-10): search the game's art for pictures of the item the schematic creates (inventory icon, paper-doll or worn art, ground art, related items), choose those that look the same as the schematic drawing or close to it, and pass them as the reference: they have better detail. The game art of the item gives what to depict (construction, silhouette, details); the schematic stays the source of how (style: palette, parchment, grid, lighting). From the owner's lesson file: point corrections are checked against the originals, not against the previous generation; a second original picture of the item helps more than more prompt text; the owner accepts the result. A drawing that follows the item's game art more closely than the old schematic outline may fail the outline gates: report the gate numbers per region and do not bend the drawing to pass. How the reference is found (514, Mind Marvel): the schematic's product item comes from the schematic data (name key and product id); its prototype holds the item art id, which the item-art rule turns into the inventory, ground and paper-doll art names (`AreaObjectArt.ResolveItemInventory`, the tables `art/item/item_inven.mes`, `item_ground.mes`, `item_paper.mes`); the related items' arts (ingredients) are candidates too. Each candidate is shown at 4x nearest beside the schematic original and judged by region (parts, count, arrangement, viewpoint) by the worker; that judgement is the default. A Codex text assessment needs a runner change (the runner only generates images) and is not used unless the owner asks for it. What the 514 run showed (facts): the icon (46 x 32) gave the make of the parts and the liquid-filled glass but not the tube routes, which came from the schematic and the 3D sketch; the first two attempts took the icon's arrangement (parallel horizontal flasks filling the width) as the layout and were rejected, and the third, with the prompt stating that the icon's arrangement is not the layout and giving the measured part boxes, matched the original's parts on the outline overlay; a drawing that shows full glass where the original shows almost none cannot pass the silhouette and outline gates (they measure the original's ink), so those two gates are reported per region and the drawing is not bent to pass. The record was then corrected by the owner's remarks and edited locally (batch runner, the accepted picture as the base, only the named parts changed): the fourth attempt made the two flasks identical in glass and liquid and the tubes long S-curves, two further edits added the brass sleeves on the left flask ends and shortened the right ones (measured about a half of the old length, the owner asked for a third and accepted the result); the owner accepted the final picture with the failed gates (silhouette overlap, outline, fit bound) recorded as his decision. Sheets for the owner: the first line of every sheet says what he must decide (`DECIDE: ...`) or that it is reference only; a full-slice list page opens with "REFERENCE: all records of the slice, nothing to decide here" and labels a row only with what needs his eye (`CHANGED THIS ROUND`); the long notes go to a notes file, and only the question's own sheet is shown for a question.
 
+## Look rules of 2026-12-25
+
+What the owner refused in looks that day, as rules for making and judging every HD picture. The light is
+[TRD SWI-KIT-8](steamwoven-interface-trd.md#asset-kit); the common brass is SWI-KIT-9, which comes into the
+TRD with [#2934](https://github.com/Simarglok/arcanum-steamwoven/issues/2934).
+
+- **L1. Sharpness is not taken from the original.** The original gives form, place, light and colour. Correct
+  tone only broadly, never pixel by pixel. A new picture is at least as crisp as the old HD pack in its
+  drawing, letters, rims and wear. Before anyone recommends it, compare the whole picture at full size,
+  at 1:1 and 2x: original | old pack | new.
+- **L2. A quiet surface stays quiet.** Fine contrast is no aim there: the old pack's paper is full of
+  upscaling ripple. Ask what the real material looks like.
+- **L3. No even outline round a part.** Black pixels round a small part of the original are shadow in patches.
+  A part ends in its own material and stands on its ground by a short soft shadow.
+- **L4. What is drawn on a surface lies in it.** A mark on a map is ink in the paper: no bevel, glow or shadow.
+- **L5. A step of one original pixel is no shape.** Rings are even circles and slanted edges are straight. A
+  piece of a ring painted into a button's face is a defect.
+- **L6. Look up an unclear detail, never invent it.** Before drawing, find a larger drawing of the same thing
+  elsewhere in the original, for example on the world map.
+
 ## How a look is approved
 
 - **One composite per question**: original | before | after, every alternative labelled; a real-size row at
@@ -180,8 +200,34 @@ unfinished or fallback art, and the summary says which windows still lack their 
    as a second needle).
 7. **Runtime.** All-or-nothing per window; missing-part log lines; no nearest filter at a fractional scale
    (uneven cells), except the two arrow wells 359 and 360 (owner 2026-11-26, accepted in the game 2026-12-25, #3352).
-8. **Scope.** A defect outside the task is a new issue, not a wider PR; a fix that changes an accepted part
+8. **Look rules.** [L1 to L6](#look-rules-of-2026-12-25), each one by name; the comparison of L1 is in the
+   composite.
+9. **Scope.** A defect outside the task is a new issue, not a wider PR; a fix that changes an accepted part
    marks the old `final/` image as superseded.
+
+## Groups: one full check run for several tasks
+
+Owner decision 2026-12-25 ([decisions](../architecture/decisions.md)), for HD interface work only: tasks go
+into `main` in groups, with one full run of the checks and one PR for a group. It is an exception to
+"one result, one PR, at most three components" ([Definition of Ready](../workflow/tasks.md#definition-of-ready));
+every single task still follows that rule for its own result and components.
+
+- **Which tasks.** A group is a part of the screen: the top strip; the bottom strip; the windows in the game
+  between the strips (the inventory family; the map, reading and schematics); the menus. Shared parts and tools
+  are a group of their own. A group holds three to five tasks; two are fine.
+- **Never in a group.** Click and walk handling, the save schema and drawing code shared by all windows each
+  go alone.
+- **Workspaces.** Every task keeps its issue, its own workspace, its own tests and its own review. Picture tasks
+  run side by side in child workspaces and open no PR. One lead workspace of the group merges their branches,
+  does the code, installs the accepted pictures into the shared kit (backup first,
+  [where files go](#running-an-hd-task-in-orca)) and makes the PR.
+- **Joining.** Each task enters the lead branch as its own merge commit, so a failing task can be left out and
+  the others go on. The review of the joined diff covers the joining and what changed after the single reviews.
+- **Checks.** During the work a task runs only the build, its own tests and the captures it needs. The full set
+  of checks runs once, on the joined head, in one [merge turn](../workflow/tasks.md#merge-turn).
+- **PR.** It closes all issues of the group, with one `Closes #N` for each; a task left out is not named so.
+- **Looks.** The owner still accepts every look on its own. A task that is late goes with the next group.
+- **Merge line.** While another epic has priority in the merge line, at most one HD entry waits in it.
 
 ## Running an HD task in Orca
 
@@ -252,7 +298,8 @@ steps, minus the card) that runs `steamwoven-hd`
 
 1. The kit in the packaged game: the owner's look check of #3473; #3475 is merged.
 2. **By window**, each = its background, the missing parts from #3544, the wiring from #3545, the smoke and
-   the owner's OK on an in-game capture; one task per thread, the background first:
+   the owner's OK on an in-game capture; one task per thread, the background first, joined into
+   [groups](#groups-one-full-check-run-for-several-tasks):
    inventory family (#3296, #2928, then #3338, #3358, #3301; #3370 any time) → character sheet (#2929,
    #3364) → schematic window (#4229 constructor tool, #2933, #4230, #3352) → logbook (#2930, #3309, #3310) →
    world map (#2932, #3112) → reading (#2931, #3034) → menus (#2934, #2935, #3169, #3373, #3182).

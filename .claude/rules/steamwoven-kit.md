@@ -13,6 +13,10 @@ worked (order of work, look approval, review checklist) is the
 [HD playbook](../../docs/ui/steamwoven-hd-playbook.md). Lessons that apply on top
 of them:
 
+- HD tasks go into `main` in
+  [groups](../../docs/ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks)
+  with one full check run and one PR; every picture follows the
+  [look rules](../../docs/ui/steamwoven-hd-playbook.md#look-rules-of-2026-12-25).
 - Judge a part only on a real-size row (2560x1440) beside the original, in every
   state and at its real place; measure the original's per-state pixel shift,
   dimmed rows and visible mean colour before designing. Add no ornament and do
