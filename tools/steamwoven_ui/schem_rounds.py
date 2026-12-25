@@ -259,6 +259,10 @@ def bar(local_root: Path) -> np.ndarray:
     cover, whole = boxed(solid[..., None]), boxed(metal[..., None])
     colour = boxed(picture * solid[..., None]) / np.maximum(cover, 1e-6)[..., None]
     colour = brass.worn(colour * (cover > 0)[..., None], cover, at=(520, 410), edge=0.35)
+    light = colour @ LUMA                        # a light line stays a yellow brass line, narrow at its brightest; the deepest groove is not quite black
+    colour *= (np.minimum(light, 205 + 0.55 * (light - 205)) / np.maximum(light, 1))[..., None]
+    colour[..., 1:] = np.minimum(colour[..., 1:], np.array((0.95, 0.72)) * colour[..., :1])
+    colour = np.maximum(colour, np.array((11.0, 8.0, 4.0)) * (cover > 0)[..., None])
     unit = BAR_MASTER[0] / BAR_UNITS[0]
     # the plate's shadow is the original's dark strip, softly ended; the cup's is weak
     clear = np.ones(whole.shape)
