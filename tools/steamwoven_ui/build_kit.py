@@ -532,6 +532,8 @@ BOTTOM_STRIP_NOTES = {
     "hardware.hud_slot": "the thin brass frame of one hotkey slot (ten of them), by rule from the original (bottom_strip_build.py, ARC-UI-5836); a layer over the strip art (drawn once); open size",
     "hardware.hud_dial": "the gear / dial housing at the left end of the slot panel; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the piece of the old slot frame in it (bottom_strip_build.py, ARC-UI-5836); open size",
     "hardware.hud_wires": "the wired gap between the fifth and the sixth slot; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the old slot frames at its sides (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_cylinder": "the glass cylinder housing with clamps beside the message window (left); a layer over the strip art (drawn once); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_cylinder_r": "the glass cylinder housing with clamps beside the message window (right); a layer over the strip art (mirror of hud_cylinder); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
     "hardware.hud_vial": "the health column's housing with its nozzles and its glass; a layer over the strip art (drawn once); one Codex picture relit to the original's light, the glass the original's own (column_kit.py, ARC-UI-5836); open size",
     "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
 }

@@ -126,13 +126,20 @@ for _x in (65, 110):
 # Parts that are layers of their own (units: x0, y0, x1, y1); the wood goes on under them.
 PARTS = ((20, 2, 38, 14), (10, 12, 47, 24), (8, 20, 49, 133), (2, 102, 12, 113), (46, 34, 56, 42), (46, 66, 56, 75), (4, 130, 54, 155),
          (758, 2, 777, 14), (749, 12, 786, 24), (748, 20, 788, 133), (742, 54, 751, 62), (785, 33, 798, 41), (785, 107, 798, 116), (743, 130, 796, 155),
-         (164, 56, 192, 147), (608, 56, 637, 149), (160, 1, 197, 41), (605, 1, 643, 40), (387, 2, 417, 39), (205, 40, 596, 50))
-SLOT_PART, SLOT_HOLE = (138, 144), (11.4, 15.4, 111.6, 111.6)   # master px: the frame's part and its opening (x, y, width, height), where the original has it when the viewer lays the part's 69, 73 on the middle of the slot's picture
-SLOT_BRUSHED = 0.045
-# The two neighbours of the slots as they were before this rule: a strip of the old wide slot frames is painted into them, which the narrow frame of the original no longer hides.
+         (164, 56, 192, 147), (608, 56, 637, 149), (161, 15, 167, 27), (637, 14, 643, 26), (387, 5, 417, 38), (205, 40, 596, 50))
+SLOT_PART, SLOT_HOLE = (138, 144), (11.4, 15.2, 111.6, 110.6)   # master px: the frame's part and its opening (x, y, width, height), where the original has it when the viewer lays the part's 69, 73 on the middle of the slot's picture
+SLOT_BRUSHED = 0.05
+SLOT_WEAR = 0.7                                       # how much of one slot's own speckled brass is left over the even line
+# Four parts as they were before this rule, with pieces of the old strip painted into them: the slot frames in the dial and the wires, a patch of wood round the plates of the brackets.
 NEIGHBOURS = {"hardware.hud_dial": ("archive/ARC-UI-5836/master/hud-dial-source.png", "18dfaf276feb6aa6021a2521f19e6cad59bfab0bea7806921e12f3e8985df601"),
+              "hardware.hud_cylinder": ("archive/ARC-UI-5836/master/hud-cylinder-source.png", "b3ae75c3cdff4ec7403a5b30cc2f59d0ffb1b0ded835f98f95a2a245b0ea3065"),
+              "hardware.hud_cylinder_r": ("archive/ARC-UI-5836/master/hud-cylinder-r-source.png", "4514815cd72eeadfc0d0a4921f2eba2093f2750201f9187e1b489296cf65a1bb"),
               "hardware.hud_wires": ("archive/ARC-UI-5836/master/hud-wires-source.png", "cf74350517ed88eebb5aa9ea1e257ec7e137f02d3f186f443e44f93632ca7632")}
+# The left bracket's own outline where the wood lay round it (master px): the spike (row, half its width) about x 31.5, and the round ends of its two plates (middle and radius).
+SPIKE_X, SPIKE = 31.5, ((1.5, 0.4), (6, 2.6), (12, 4.4), (18, 6.4), (22, 8.2), (25, 7.8), (28, 5.2), (31, 6.2), (34.5, 8.2), (37.5, 6.8), (39.5, 6.2), (46, 8.4), (53, 11), (56, 12))
+PLATES = ((65.0, 34.0, 24.4), (63.5, 296.5, 22.8))
 DIAL_MIDDLE, DIAL_CLEAN = (72.5, 72.0), (39, 58)        # master px; degrees from the level: the dial's steel without the strip or a clamp
+ROUND = ((180.0, 20.5, 20.3), (623.6, 20.5, 20.3))     # the dial and the lamp: middle and radius, units
 AROUND = 13                                           # units round a part whose wood is carried on under it
 WELL = (2, 4, 33, 35)                                 # the well inside a slot's frame, from the frame's left column and the strip's top
 
@@ -239,6 +246,8 @@ def strip_plane(art: np.ndarray, fine: np.ndarray) -> tuple[np.ndarray, dict]:
         covered |= box(*part)
     for x, y in HOLES:
         covered |= np.hypot(gx - x - RING[0], gy - y - RING[1]) < RING[2] + 0.6
+    for x, y, r in ROUND:
+        covered |= np.hypot(gx - x, gy - y) < r
     edges, on_edge = straight(colour, covered)
     fine = even_fibre(fine)
     plane = crisp(softly_on(colour, ~covered))
@@ -290,6 +299,8 @@ def slot_frame(colour: np.ndarray) -> np.ndarray:
     before = (WELL[0], WELL[1] - top)                     # the frame's columns and rows before it
     across, down = ndi.gaussian_filter1d(mean, 2.5, axis=1, mode="nearest"), ndi.gaussian_filter1d(mean, 2.5, axis=0, mode="nearest")
     ys, xs = np.mgrid[0:height, 0:width]
+    own = colour[top:top + height, SLOTS[1]:SLOTS[1] + width]
+    across, down = (even + SLOT_WEAR * (ndi.gaussian_filter1d(own, 0.5, axis=axis, mode="nearest") - ndi.gaussian_filter1d(own, 2.5, axis=axis, mode="nearest")) for even, axis in ((across, 1), (down, 0)))
     side = (xs < before[0]) | (xs >= before[0] + wide)
     level = (ys < before[1]) | (ys >= before[1] + high)
     whole = np.where((side & level)[..., None], mean, np.where(side[..., None], down, across))
@@ -310,8 +321,8 @@ def slot_frame(colour: np.ndarray) -> np.ndarray:
     return np.dstack((np.clip(out * (1 + SLOT_BRUSHED * fine)[..., None], 0, 255), 255 * cover * (1 - hole)))
 
 
-def without_old_frames(name: str, part: np.ndarray) -> np.ndarray:
-    """The dial or the wires (RGBA, master px) without the pieces of the old slot frames in them."""
+def without_old_pieces(name: str, part: np.ndarray) -> np.ndarray:
+    """The dial, the wires or a bracket (RGBA, master px) without the pieces of the old strip in it."""
     out = part.copy()
     if name == "hardware.hud_dial":
         ys, xs = np.mgrid[30:112, 118:135].astype(float)
@@ -329,11 +340,25 @@ def without_old_frames(name: str, part: np.ndarray) -> np.ndarray:
         out[30:112, 118:135, :3] = part[30:112, 118:135, :3] * (1 - share) + (steel[0] * (1 - lower) + steel[1] * lower) * share
         out[:, 135:, 3] = 0
         return out
+    if name.startswith("hardware.hud_cylinder"):
+        ys, xs = np.mgrid[0:part.shape[0], 0:part.shape[1]] + 0.5
+        if name.endswith("_r"):
+            xs = part.shape[1] + 0.5 - xs
+        spike = np.interp(ys, *zip(*SPIKE)) - np.abs(xs - SPIKE_X)
+        keep = np.ones(part.shape[:2])
+        for (cx, cy, r), rows in zip(PLATES, ((0, 56), (297, 324))):
+            plate = np.where(xs < cx, r - np.hypot(xs - cx, ys - cy), r - np.abs(ys - cy))
+            inside = np.maximum(plate, spike if rows[0] == 0 else 42 - xs)
+            here = (ys > rows[0]) & (ys < rows[1])
+            keep[here] = np.clip(inside + 0.5, 0, 1)[here]
+        out[..., 3] *= keep
+        return out
     x = np.arange(part.shape[1])
     out[..., :3] = part[:, np.clip(np.where(x < 15, 30 - x, np.where(x > 99, 198 - x, x)), 0, part.shape[1] - 1), :3]     # the wires run on to the frames beside them
     out[..., 3] = 255
     out[:, :5, 3] = out[:, 106:, 3] = 0                   # units 388 to 416
-    out[:18, :, 3] = out[127:, :, 3] = 0                  # above and below them the bar's own wood
+    out[:, :, 3] *= np.clip((np.arange(part.shape[0]) - 17) / 7, 0, 1)[:, None]
+    out[127:, :, 3] = 0                  # above and below them the bar's own wood
     return out
 
 
@@ -357,7 +382,7 @@ def build(local_root: Path, out: Path) -> dict:
     for name, (file, digest) in NEIGHBOURS.items():
         if not (local_root / file).is_file() or ts.sha256(local_root / file) != digest:
             raise StripError(f"{local_root / file} is not the picture this rule was made for")
-        pictures[name] = without_old_frames(name, np.asarray(Image.open(local_root / file).convert("RGBA")).astype(float))
+        pictures[name] = without_old_pieces(name, np.asarray(Image.open(local_root / file).convert("RGBA")).astype(float))
     for name, picture in pictures.items():
         picture = np.rint(picture).clip(0, 255).astype(np.uint8)
         picture[picture[..., 3] == 0] = 0

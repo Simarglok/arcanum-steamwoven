@@ -39,6 +39,7 @@ GLASS = (14, 31, 42, 119)                             # units, in the column's o
 GLASS_FIBRE = 0.35                                    # behind glass the wood's fibre is fainter
 RELIGHT = ((2.2, 2), (1.1, 3), (0.7, 2))              # softness in units and passes
 GAIN = (0.25, 3.5)
+RAILS, RAIL_ROWS = ((9.5, 14), (42, 48)), (32, 117)    # units: the columns beside the glass, whose light is the original's column by column
 
 
 def keyed(picture: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -93,6 +94,16 @@ def housing(picture: np.ndarray, board: np.ndarray, art: np.ndarray, glass: np.n
     out = relit(drawn, alpha, aim, np.maximum(seen, inner))
     x0, y0, x1, y1 = GLASS
     x0, x1 = x0 + strip_x, x1 + strip_x
+    for a, b in RAILS:
+        rows, columns = (uy > RAIL_ROWS[0]) & (uy < RAIL_ROWS[1]), (ux > a + strip_x) & (ux < b + strip_x)
+        at = np.ix_(rows, columns)
+        both = np.minimum(alpha, np.maximum(seen, inner))[at][..., None] + 1e-6
+        want, have = (ndi.gaussian_filter(v[at] * both, (1.2 * K, 0.4, 0)) / ndi.gaussian_filter(both, (1.2 * K, 0.4, 0)) for v in (aim, out))
+        out[at] = np.clip(out[at] * np.clip((want + 2) / (have + 2), *GAIN), 0, 255)
+    # No colour the original has not there: a channel's gain may not turn a dark groove blue or green.
+    near = np.dstack([ndi.gaussian_filter(aim[..., c], 1.0 * K) for c in range(3)]) + 2
+    for c in (1, 2):
+        out[..., c] = np.minimum(out[..., c], (out[..., 0] + 2) * near[..., c] / near[..., 0] * 1.08 + 2)
 
     def lit(v, a, b):
         return np.clip((v - a) * K + 0.5, 0, 1) * np.clip((b - v) * K + 0.5, 0, 1)

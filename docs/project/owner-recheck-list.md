@@ -2388,6 +2388,6 @@ With HD on, the wood of the bottom strip, the frames of the quick slots and the 
 | --- | --- | --- | --- |
 | 1 | With HD on, look at the fatigue column at the right. | One short nozzle at its left, two at its right, the upper one dark; the light band on the glass is left of the middle, as on the health column. Nothing floats beside it. | open |
 | 2 | Lose some health or fatigue and look into the glass. | The wood is seen through the empty part of the glass. | open |
-| 3 | Look at an empty quick slot. | A thin brass frame, a deep shadow inside at the top and the left, dark gaps between the slots. | open |
+| 3 | Look at an empty quick slot. | A thin brass frame and dark gaps between the slots. (The deep shadow inside comes with #5890.) | open |
 | 4 | Look at the wood round the brackets, right of the fatigue column and along the two curves. | One figure of the wood everywhere, no smeared streaks, no patch with a rounded outline, no stray light line. | open |
 | 5 | Turn HD off and on. | The same figure of the wood, the same shadows at the same places. | open |
