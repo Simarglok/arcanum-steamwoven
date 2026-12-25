@@ -267,7 +267,10 @@ def _platform_packages(folder: Path, platform: Platform) -> list[dict[str, Any]]
     for child in sorted(folder.iterdir()):
         if child.name in PACKAGE_FILES:
             continue
-        if child == current:
+        if child.name in platform.products and child != current:  # ARC-DEV-5808: the disk image beside the bundle
+            item = {"class": "keep", "reason": f"disk image of the current {name} package; never removed" if present and child.is_file() and not child.is_symlink()
+                    else f"a {name} disk image with no current package beside it; owner decides"}
+        elif child == current:
             item = {"class": "keep", "reason": f"current {name} package ({_build_line(folder)}) with its BUILD.txt and README.md; never removed"
                     if present else f"not a {name} package in the expected form; owner decides"}
         elif child.is_symlink():
@@ -275,12 +278,12 @@ def _platform_packages(folder: Path, platform: Platform) -> list[dict[str, Any]]
         elif child.name == "previous" and child.is_dir():
             # A packaged game writes its bug reports beside its app (ARC-DEV-051), so an app started from previous/ may have
             # left the player's reports there: only the build itself is disposable.
-            extra = sorted(entry.name for entry in child.iterdir() if entry.name not in (platform.installed, *PACKAGE_FILES))
+            extra = sorted(entry.name for entry in child.iterdir() if entry.name not in (*platform.products, *PACKAGE_FILES))
             item = ({"class": "keep", "reason": f"previous {name} package that also holds {', '.join(extra[:3])}"
                      f"{'…' if len(extra) > 3 else ''} (for example bug reports of that build); owner decides"} if extra
                     else {"class": "disposable", "reason": f"previous {name} package ({_build_line(child)}), superseded by the current one"}
                     if present else {"class": "keep", "reason": f"previous {name} package with no current package beside it; owner decides"})
-        elif child.name == f".incoming-{platform.installed}":
+        elif child.name in {f".incoming-{product}" for product in platform.products}:
             item = ({"class": "disposable", "reason": "left by an interrupted ./arcanum package install; the current package is untouched"}
                     if present else {"class": "keep", "reason": f"interrupted install with no current {name} package; owner decides"})
         else:

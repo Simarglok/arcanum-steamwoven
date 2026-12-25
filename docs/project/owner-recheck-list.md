@@ -2242,3 +2242,15 @@ The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
 | 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
 | 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
 | 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
+
+## ARC-DEV-5808 — the macOS disk image on another Mac (2026-12-25)
+
+The macOS package is for Apple Silicon only and comes as `Arcanum Steamwoven macOS Apple Silicon.dmg` (issue #5808). Take it from `artifacts/packages/macos`
+of the first daily package after the merge and send it to another Mac with Apple Silicon by AirDrop or a download, so that macOS marks it.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Double-click the image on the other Mac. | A window with the app, a link to Applications and `README.txt`. | open |
+| 2 | Double-click `README.txt`. | It opens in TextEdit and is easy to read. | open |
+| 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
+| 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |

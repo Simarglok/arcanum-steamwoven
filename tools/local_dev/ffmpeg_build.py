@@ -10,7 +10,7 @@
 `build` is a queued load: `./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py build`. It downloads the pinned FFmpeg
 release (ffmpeg.org) and, for Windows, the pinned llvm-mingw cross compiler (its GitHub release page) into the ignored folder `local/ffmpeg`
 (or `--root`, or ARCANUM_FFMPEG_ROOT), checks both SHA-256, and builds without a GPL, version 3 or non-free part and without an external
-library. Nothing is installed and nothing here goes into git. A finished platform is the folder `out/mac` (universal) or `out/win`: the two
+library. Nothing is installed and nothing here goes into git. A finished platform is the folder `out/mac` (arm64) or `out/win`: the two
 programs, the exact source archive, the licence texts, SOURCE.txt and `build.json` (version, configure lines, SHA-256 of the source and of every
 file). ARC-DEV-5788: the packages carry that folder whole; `stored` gives it to the package step from a folder of this machine outside every
 worktree, checked by `verify_output`, and builds it only when it is not there. How to use it and what shipping asks for: docs/workflow/toolchain.md#own-ffmpeg-build-arc-dev-5787,
@@ -94,7 +94,7 @@ COMMON_OPTIONS = (
     "--disable-ffplay", "--disable-avdevice", "--enable-static", "--disable-shared",
     *(f"--enable-{kind}={','.join(names)}" for kind, names in COMPONENTS.items()),
 )
-MAC_MINIMUM = {"arm64": "13.0", "x86_64": "12.0"}  # the package's own minimums
+MAC_MINIMUM = "13.0"  # the package's own minimum
 
 
 @dataclass(frozen=True)
@@ -111,7 +111,7 @@ class Build:
 @dataclass(frozen=True)
 class Platform:
     name: str
-    builds: tuple[Build, ...]
+    build: Build
     suffix: str
     strip: str
 
@@ -120,21 +120,17 @@ class Platform:
         return "ffmpeg" + self.suffix, "ffprobe" + self.suffix
 
 
-# No nasm on the Mac and none is installed for this: both x86-64 builds use the C and intrinsic code (--disable-x86asm).
+# No nasm on the Mac and none is installed for this: the x86-64 build uses the C and intrinsic code (--disable-x86asm).
 PLATFORMS = {
-    # ARC-DEV-5788: universal, as the app is. The Intel half is a cross build of the same compiler.
-    "mac": Platform("mac", (
-        Build("arm64", ("--arch=arm64", "--cc=clang", "--enable-pthreads", f"--extra-cflags=-mmacosx-version-min={MAC_MINIMUM['arm64']}",
-                        f"--extra-ldflags=-mmacosx-version-min={MAC_MINIMUM['arm64']}")),
-        Build("x86_64", ("--enable-cross-compile", "--target-os=darwin", "--arch=x86_64", "--cc=clang", "--disable-x86asm", "--enable-pthreads",
-                         f"--extra-cflags=-arch x86_64 -mmacosx-version-min={MAC_MINIMUM['x86_64']}",
-                         f"--extra-ldflags=-arch x86_64 -mmacosx-version-min={MAC_MINIMUM['x86_64']}")),
-    ), "", "strip"),
-    "win": Platform("win", (
+    "mac": Platform("mac",  # Apple Silicon only, as the app is (ARC-DEV-5808)
+        Build("arm64", ("--arch=arm64", "--cc=clang", "--enable-pthreads", f"--extra-cflags=-mmacosx-version-min={MAC_MINIMUM}",
+                        f"--extra-ldflags=-mmacosx-version-min={MAC_MINIMUM}")),
+    "", "strip"),
+    "win": Platform("win",
         Build("x86_64", ("--enable-cross-compile", "--target-os=mingw32", "--arch=x86_64", "--cross-prefix=x86_64-w64-mingw32-", "--cc=x86_64-w64-mingw32-clang",
                          "--host-cc=/usr/bin/clang", "--disable-x86asm", "--disable-pthreads", "--enable-w32threads",
                          "--extra-ldflags=-static -Wl,--no-insert-timestamp")),
-    ), ".exe", "x86_64-w64-mingw32-strip"),
+    ".exe", "x86_64-w64-mingw32-strip"),
 }
 # DLLs every Windows 10 and 11 has. Another name in the import table (libunwind, winpthreads) would have to be shipped too.
 WINDOWS_DLLS = frozenset({"advapi32.dll", "bcrypt.dll", "kernel32.dll", "ole32.dll", "psapi.dll", "shell32.dll", "user32.dll"})
@@ -182,7 +178,7 @@ def configure_line(build: Build) -> str:
 
 
 def configure_lines(platform: Platform) -> dict[str, str]:
-    return {build.arch: configure_line(build) for build in platform.builds}
+    return {platform.build.arch: configure_line(platform.build)}
 
 
 def sha256(path: Path) -> str:
@@ -322,7 +318,6 @@ def check_configuration(config: str, components: str) -> dict[str, list[str]]:
 
 def source_note(platform: Platform) -> str:
     lines = "\n".join(f"{arch}: configure {line}" for arch, line in configure_lines(platform).items())
-    joined = " The two architectures were joined with lipo." if len(platform.builds) > 1 else ""
     return (f"This software uses libraries from the FFmpeg project under the LGPLv2.1.\n\n"
             f"These programs are FFmpeg {VERSION}, unmodified, licensed under the GNU Lesser General Public License version 2.1 or later\n"
             f"(COPYING.LGPLv2.1). FFmpeg is a trademark of Fabrice Bellard; its authors own it, see https://ffmpeg.org/.\n"
@@ -330,7 +325,7 @@ def source_note(platform: Platform) -> str:
             f"Source archive: {SOURCE.name}, in this folder\nPublished at: {SOURCE.url}\nSHA-256: {SOURCE.sha256}\n\n"
             f"Configured in an empty folder beside the unpacked source, then `make {' '.join(platform.programs)}`:\n\n"
             f"{lines}\n\n"
-            f"Compiler: {f'{COMPILER.top} ({COMPILER.url})' if platform.suffix else 'Apple clang'}. The programs were then stripped of their symbols.{joined}\n")
+            f"Compiler: {f'{COMPILER.top} ({COMPILER.url})' if platform.suffix else 'Apple clang'}. The programs were then stripped of their symbols.\n")
 
 
 def build_programs(platform: Platform, build: Build, work: Path, source: Path, env: dict[str, str], jobs: int) -> dict[str, list[str]]:
@@ -355,15 +350,10 @@ def build_platform(platform: Platform, root: Path, source: Path, archive: Path, 
     temporary.mkdir(parents=True)
     incoming.mkdir()
     env = build_environment(compiler, temporary)
-    share = max(1, jobs // len(platform.builds))
-    with ThreadPoolExecutor(len(platform.builds)) as pool:
-        components = list(pool.map(lambda build: build_programs(platform, build, work, source, env, share), platform.builds))[0]
+    components = build_programs(platform, platform.build, work, source, env, jobs)
     for program in platform.programs:
-        parts = [work / build.arch / program for build in platform.builds]
-        if platform.suffix:
-            shutil.copy2(parts[0], incoming / program)
-        else:
-            run(["/usr/bin/lipo", "-create", *parts, "-output", incoming / program], env=env)
+        shutil.copy2(work / platform.build.arch / program, incoming / program)
+        if not platform.suffix:
             # strip breaks the linker's ad-hoc signature, without which Apple silicon starts nothing. The package keeps this one.
             run(["/usr/bin/codesign", "--force", "--sign", "-", "--identifier", program, incoming / program], env=env)
     shutil.copyfile(archive, incoming / SOURCE.name)
@@ -496,30 +486,19 @@ def check_windows_program(data: bytes) -> list[str]:
     return names
 
 
-def rosetta() -> bool:
-    """Whether this Mac starts Intel programs."""
-    try:
-        return subprocess.run(["/usr/bin/arch", "-x86_64", "/usr/bin/true"], capture_output=True, timeout=PROGRAM_SECONDS).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 def check_mac_program(path: Path) -> None:
-    if set(archs := run(["/usr/bin/lipo", "-archs", path]).split()) != set(MAC_MINIMUM):
+    if (archs := run(["/usr/bin/lipo", "-archs", path]).split()) != ["arm64"]:
         raise BuildError(f"{path.name}: architectures {archs}")
-    for arch, wanted in MAC_MINIMUM.items():
-        if (minimum := re.search(r"^\s*minos (\S+)", run(["/usr/bin/otool", "-arch", arch, "-l", path]), re.M)) is None or minimum[1] != wanted:
-            raise BuildError(f"{path.name} ({arch}): another minimum macOS than {wanted}")
-        libraries = [line.split()[0] for line in run(["/usr/bin/otool", "-arch", arch, "-L", path]).splitlines()[1:] if line.strip()]
-        foreign = [name for name in libraries if not name.startswith(("/usr/lib/", "/System/Library/"))]
-        if foreign or not libraries:
-            raise BuildError(f"{path.name} ({arch}): libraries outside the system: {foreign or 'none listed'}")
-    run(["/usr/bin/codesign", "--verify", "--strict", "--all-architectures", path])
-    # The Intel half is started too where Rosetta is there.
-    for start in ([], *([["/usr/bin/arch", "-x86_64"]] if rosetta() else [])):
-        text = " ".join(run([*start, path, "-L"], seconds=PROGRAM_SECONDS).split())
-        if "GNU Lesser General Public License" not in text or "either version 2.1 of the License, or (at your option) any later version" not in text:
-            raise BuildError(f"{path.name} -L does not say {LICENSE_TEXT}")
+    if (minimum := re.search(r"^\s*minos (\S+)", run(["/usr/bin/otool", "-l", path]), re.M)) is None or minimum[1] != MAC_MINIMUM:
+        raise BuildError(f"{path.name}: another minimum macOS than {MAC_MINIMUM}")
+    libraries = [line.split()[0] for line in run(["/usr/bin/otool", "-L", path]).splitlines()[1:] if line.strip()]
+    foreign = [name for name in libraries if not name.startswith(("/usr/lib/", "/System/Library/"))]
+    if foreign or not libraries:
+        raise BuildError(f"{path.name}: libraries outside the system: {foreign or 'none listed'}")
+    run(["/usr/bin/codesign", "--verify", "--strict", path])
+    text = " ".join(run([path, "-L"], seconds=PROGRAM_SECONDS).split())
+    if "GNU Lesser General Public License" not in text or "either version 2.1 of the License, or (at your option) any later version" not in text:
+        raise BuildError(f"{path.name} -L does not say {LICENSE_TEXT}")
 
 
 def verify_output(folder: Path, name: str) -> dict[str, object]:

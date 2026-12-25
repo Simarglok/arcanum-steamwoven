@@ -206,6 +206,23 @@ class CleanDevTests(unittest.TestCase):
             self.assertIn(str(folder / "previous"), clean.apply_packages(checkout)["removed"])
         self.assertTrue((folder / "Arcanum Steamwoven Profiling.app").is_dir())
 
+    def test_the_disk_image_goes_with_its_app(self) -> None:
+        """ARC-DEV-5808: kept beside the current app, disposable in previous/ and as an interrupted install, the owner's to decide without an app."""
+        checkout = self.package_fixture(); mac = checkout / "artifacts/packages/macos"; image = "Arcanum Steamwoven macOS Apple Silicon.dmg"
+        for name in (image, f"previous/{image}", f".incoming-{image}"):
+            (mac / name).write_bytes(b"d" * 9)
+
+        def found() -> dict[str, dict]:
+            return {Path(item["path"]).relative_to(mac).as_posix(): item for item in clean.packages(checkout) if mac in Path(item["path"]).parents}
+        self.assertEqual({name: found()[name]["class"] for name in (image, "previous", f".incoming-{image}")},
+                         {image: "keep", "previous": "disposable", f".incoming-{image}": "disposable"})
+        self.assertIn("disk image of the current macOS package", found()[image]["reason"])
+        with mock.patch.object(clean, "_processes", return_value=[]):
+            clean.apply_packages(checkout)
+        self.assertEqual(sorted(path.name for path in mac.iterdir()), [image, "Arcanum Steamwoven.app", "BUILD.txt", "README.md", "notes.txt"])
+        (mac / "Arcanum Steamwoven.app").rename(self.root / "gone")
+        self.assertIn("no current package beside it", found()[image]["reason"])
+
     def test_apply_packages_removes_only_superseded_ones_and_respects_running_processes(self) -> None:
         checkout = self.package_fixture(); mac = checkout / "artifacts/packages/macos"
         with mock.patch.object(clean, "_processes", return_value=["python3 -B /x/tools/local_dev/package.py mac --ref origin/main"]):

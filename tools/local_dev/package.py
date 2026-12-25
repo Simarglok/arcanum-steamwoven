@@ -22,6 +22,9 @@ the native smoke starts the exported app; while it is on, the app is not started
 
 ARC-DEV-5788: every package carries the project's own FFmpeg (ffmpeg_build.py) as a separate program with its licence texts and source archive,
 from this machine's stored build. Without it, or with another build in the package, nothing is installed: a player's package never lacks the movies silently.
+
+ARC-DEV-5808: the macOS packages are Apple Silicon only, and the player's one also comes as a compressed disk image (mac_image.py), installed
+beside its .app by the same run. An image that cannot be made, checked or unmounted installs nothing.
 """
 from __future__ import annotations
 
@@ -42,10 +45,11 @@ from typing import Callable, Sequence
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import ffmpeg_build, focus_guard, sdk as sdk_folder
+    from . import ffmpeg_build, focus_guard, mac_image, sdk as sdk_folder
 except ImportError:
     import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
+    import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,6 +58,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = Path("src/Arcanum.Godot")
 SOLUTION = PROJECT / "Arcanum.TerrainViewer.sln"
 GODOT = Path("/Applications/Godot_mono.app/Contents/MacOS/Godot")
+# ARC-DEV-5808: Godot's macOS export template, of which the package takes the arm64 half.
+MAC_TEMPLATE = Path.home() / "Library/Application Support/Godot/export_templates/4.7.2.stable.mono/macos.zip"
 FEATURE = "steamwoven_package"
 PLAYER_NAME = "Arcanum Steamwoven"
 USER_FOLDER = "Arcanum Steamwoven Game"
@@ -96,6 +102,7 @@ MOVIE_PASS = "ARC-DEV-5788 start check movie PASS"
 START_CHECK = PROJECT / "TerrainViewerStartCheck.cs"
 RENDERER_LINE = re.compile(r"^(?:Metal|OpenGL|Vulkan|D3D)\S*.*$", re.MULTILINE)  # Godot's renderer banner, e.g. "Metal 4.0 - Forward Mobile - ..."
 SMOKE_MINUTES = 10.0
+IMAGE_MINUTES = 10.0  # each step of the disk image
 HELD_EXIT = 119  # ARC-DEV-3949/4053: not installed because the owner was playing; no failure of the commit
 DROPPED_PREFIXES = ("ARC_", "ARCANUM_", "DAT_ROOT", "LAUNCHER_SETTINGS_", "WORLD_DIAGNOSTIC_")
 BOTTLES = 32  # GameFolderLocator.MaxBottles
@@ -118,6 +125,12 @@ class Platform:
     instruction: Path = INSTRUCTION
     profiling: bool = False
     candidate: bool = False
+    image: str | None = None  # ARC-DEV-5808: the disk image installed beside the bundle
+
+    @property
+    def products(self) -> tuple[str, ...]:
+        """Everything a run installs into the platform's folder beside BUILD.txt and README.md."""
+        return (self.installed, *([self.image] if self.image else []))
 
     def export_target(self, product: Path) -> Path:
         """The path given to the export: the bundle on macOS, the .exe (beside it the .pck and data folder) on Windows."""
@@ -125,7 +138,8 @@ class Platform:
 
 
 PLATFORMS = {
-    "mac": Platform("mac", "macOS package", "macos", f"{PLAYER_NAME}.app", f"Contents/MacOS/{PLAYER_NAME}", f"{PLAYER_NAME}.app"),
+    "mac": Platform("mac", "macOS package", "macos", f"{PLAYER_NAME}.app", f"Contents/MacOS/{PLAYER_NAME}", f"{PLAYER_NAME}.app",
+                    image=f"{PLAYER_NAME} macOS Apple Silicon.dmg"),
     "win": Platform("win", "Windows package", "windows", PLAYER_NAME, f"{PLAYER_NAME}.exe", f"{PLAYER_NAME} Windows x64.zip"),
 }
 # Not in PLATFORMS: it is not a platform of the command (`mac --profiling` selects it), and `daily` never builds it.
@@ -133,7 +147,7 @@ PROFILING = Platform("mac", "macOS profiling", "macos-profiling", f"{PROFILING_N
                      f"{PROFILING_NAME}.app", export="--export-debug", user_folder=PROFILING_NAME,
                      instruction=PROFILING_INSTRUCTION, profiling=True)
 # The architectures whose .NET data folder each product must hold: data_*_<name>.
-DATA_FOLDERS = {"mac": ("macos_arm64", "macos_x86_64"), "win": ("windows_x86_64",)}
+DATA_FOLDERS = {"mac": ("macos_arm64",), "win": ("windows_x86_64",)}
 RUNTIME = "Microsoft.NETCore.App"
 WINDOWS_ASSEMBLIES = ("Arcanum.TerrainViewer.dll", "GodotSharp.dll", "coreclr.dll", "hostfxr.dll")
 
@@ -302,6 +316,29 @@ def place_text_font(source: Path) -> None:
             shutil.copyfile(folder / file, target / shipped)
 
 
+def use_arm_template(platform: Platform, source: Path, work: Path) -> None:
+    """ARC-DEV-5808: names the arm64 half of Godot's template in the extracted preset. A commit from before the Apple Silicon package
+    has a universal preset and is refused: its own builder makes that package."""
+    presets = source / PROJECT / "export_presets.cfg"
+    text = presets.read_text(encoding="utf-8") if presets.is_file() else ""
+    start = text.find(f'name="{platform.preset}"\n')
+    end = text.find("\n[preset.", text.find(".options]", start) + 1) if start >= 0 else -1
+    section = text[start:end if end >= 0 else len(text)] if start >= 0 else ""
+    kind = "debug" if platform.profiling else "release"
+    line = f'custom_template/{kind}=""\n'
+    if 'binary_format/architecture="arm64"\n' not in section or section.count(line) != 1:
+        raise PackageError(f"this commit's preset {platform.preset!r} is not for Apple Silicon only: it is older than ARC-DEV-5808; "
+                           "build it with its own ./arcanum in a worktree of it")
+    template = work / "template" / "macos.zip"
+    template.parent.mkdir()
+    try:
+        mac_image.arm_template(MAC_TEMPLATE, template, kind, work / "template")
+    except mac_image.ImageError as error:
+        raise PackageError(str(error)) from error
+    changed = section.replace(line, f'custom_template/{kind}="{template}"\n')
+    presets.write_text(text.replace(section, changed), encoding="utf-8")
+
+
 def renderer_line(text: str) -> str | None:
     """The first renderer banner line of a game log (None: no line)."""
     match = RENDERER_LINE.search(text)
@@ -424,6 +461,39 @@ def check_runtime(platform: Platform, product: Path, version: str) -> str:
     return f"runtime .NET {next(iter(versions))} ({', '.join(found)})"
 
 
+def check_apple_silicon(product: Path, architectures: str) -> None:
+    """ARC-DEV-5808: the app says arm64 to `lipo -archs`, and no file in it holds code of another processor."""
+    if architectures.split() != ["arm64"]:
+        raise PackageError(f"the app is not Apple Silicon only: lipo -archs says {architectures.strip()!r}")
+    try:
+        mac_image.check_arm64(product)
+    except (mac_image.ImageError, OSError) as error:
+        raise PackageError(str(error)) from error
+
+
+def image_readme(instruction: Path) -> str:
+    try:
+        return mac_image.readme(instruction.read_text(encoding="utf-8"))
+    except (mac_image.ImageError, OSError) as error:
+        raise PackageError(str(error)) from error
+
+
+def disk_image(platform: Platform, product: Path, text: str, work: Path, source: Path, environment: dict[str, str], logs: Path,
+               runner: Runner) -> Path:
+    """ARC-DEV-5808: the checked disk image of the finished app, in the temporary folder. A failure installs nothing."""
+    assert platform.image is not None
+    image = product.parent / platform.image
+
+    def run(name: str, command: list[str]) -> str:
+        return step(name, command, source, environment, logs, runner, IMAGE_MINUTES)
+    try:
+        mac_image.make(product, text, image, work / "image", run)
+        mac_image.check(image, product, text, work / "mount", run)
+    except (mac_image.ImageError, OSError) as error:
+        raise PackageError(f"no disk image: {error}") from error
+    return image
+
+
 def zip_folder(folder: Path, archive: Path) -> None:
     """The folder as one zip (its name the zip's top folder), the file a player copies to the Windows PC."""
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as handle:
@@ -509,38 +579,45 @@ def remove(path: Path) -> None:
         path.unlink()
 
 
-def install(built: Path, destination: Path, commit: str, date: str, smoke: str, instruction: Path,
+def install(built: Path | Sequence[Path], destination: Path, commit: str, date: str, smoke: str, instruction: Path,
             map_smoke: str = MAP_SMOKE_NOT_RUN, notes: Sequence[str] = (),
             held: Callable[[], str | None] | None = None) -> Path:
-    """Replace destination/<product> (a bundle or a zip) by `built`; the build it replaces moves to destination/previous/ with its BUILD.txt and
+    """Replace destination/<product> (a bundle or a zip, and with several paths what belongs to the first) by `built`; the build it replaces moves to destination/previous/ with its BUILD.txt and
     README.md. The new build is first moved next to its place (the copy across volumes, the step that can fail on a full
     disk), so the current build is rotated only once the new one is complete on the same volume. `held` (ARC-DEV-3949) is asked
     after that copy, right before the rotation: when it gives a reason, nothing is replaced and PackageHeld is raised."""
     destination.mkdir(parents=True, exist_ok=True)
-    incoming = destination / f".incoming-{built.name}"
-    if incoming.exists():
-        remove(incoming)
-    shutil.move(str(built), str(incoming))
-    reason = held() if held is not None else None
-    if reason is not None:
-        remove(incoming)
-        raise PackageHeld(f"not installed into {destination}: the owner is playing ({reason}); the installed build stays")
-    current = destination / built.name
-    if current.exists():
+    products = [built] if isinstance(built, Path) else list(built)
+    incoming = [destination / f".incoming-{product.name}" for product in products]
+    try:
+        for product, place in zip(products, incoming):
+            if place.exists():
+                remove(place)
+            shutil.move(str(product), str(place))
+        reason = held() if held is not None else None
+        if reason is not None:
+            raise PackageHeld(f"not installed into {destination}: the owner is playing ({reason}); the installed build stays")
+    except BaseException:  # a full disk, a stop or a hold: no part of the new build stays
+        for place in incoming:
+            if place.exists():
+                remove(place)
+        raise
+    old = [destination / product.name for product in products if (destination / product.name).exists()]
+    if old:
         previous = destination / "previous"
         if previous.exists():
             shutil.rmtree(previous)
         previous.mkdir()
-        current.rename(previous / built.name)
-        for name in ("BUILD.txt", "README.md"):
-            if (destination / name).is_file():
-                (destination / name).rename(previous / name)
-    incoming.rename(current)
-    (destination / "BUILD.txt").write_text(f"commit {commit}\ndate {date}\nproduct {built.name}\nsmoke {smoke}\n"
+        for current in (*old, destination / "BUILD.txt", destination / "README.md"):
+            if current.exists():
+                current.rename(previous / current.name)
+    for product, place in zip(products, incoming):
+        place.rename(destination / product.name)
+    (destination / "BUILD.txt").write_text(f"commit {commit}\ndate {date}\nproduct {products[0].name}\nsmoke {smoke}\n"
                                            f"map-smoke {map_smoke}\n" + "".join(f"{note}\n" for note in notes), encoding="utf-8")
     if instruction.is_file():
         shutil.copyfile(instruction, destination / "README.md")
-    return current
+    return destination / products[0].name
 
 
 def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bool, smoke: bool, keep_work: bool,
@@ -577,6 +654,9 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             rename_for_profiling(source)
         if platform.candidate:
             mark_candidate(source, platform.user_folder)
+        if platform.key == "mac":
+            use_arm_template(platform, source, work)
+        image_text = image_readme(source / platform.instruction) if platform.image else ""  # before the long build
         place_app_icon(source)
         place_text_font(source)
         if platform.candidate:
@@ -615,6 +695,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                                     source, environment, logs, runner)
                 if not re.search(f"<key>{re.escape(DEBUG_ENTITLEMENT)}</key>\\s*<true/>", entitlements):
                     raise PackageError(f"the bundle lacks the entitlement {DEBUG_ENTITLEMENT}")
+            check_apple_silicon(product, step("lipo", ["/usr/bin/lipo", "-archs", str(executable)], source, environment, logs, runner))
         folder = game_folder() if smoke and platform.key == "mac" else None
         if platform.key == "win":
             smoked = "NOT RUN (a Windows build cannot start on the Mac: file checks only)"
@@ -649,19 +730,27 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             built = product.parent / platform.installed
             zip_folder(product, built)
             product = built
+        products = [product]
+        if platform.image:
+            products.append(disk_image(platform, product, image_text, work, source, environment, logs, runner))
+            movies = [f"image {platform.image} ({mac_image.FORMAT}, {products[1].stat().st_size / 1e6:.0f} MB)", *movies]
+            say(movies[0])
         try:
             notes = [runtime, *movies, *([CANDIDATE_NOTE] if platform.candidate else [])]
             notes += (["profiling debug export with get-task-allow: for this Mac's own measurements, never distributed"]
                      if platform.profiling else [])
-            installed = install(product, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes,
+            installed = install(products, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes,
                                 owner_playing if hold_while_playing else None)
         except OSError as error:
             raise PackageError(f"could not install into {output / platform.folder}: {error}") from error
         say(f"PASS {installed} (main {commit[:10]}, {date}, smoke {smoked.split(' (', 1)[0]})")
         return installed
     finally:
+        mounted = [place for place in (work / "image" / "mount", work / "mount") if os.path.ismount(place)]
         if keep_work:
             say(f"work kept at {work}")
+        elif mounted:  # nothing is deleted under a mounted volume
+            say(f"WARNING a disk image is still mounted at {mounted[0]}: unmount it with `hdiutil detach`, then remove {work}")
         else:
             shutil.rmtree(work, ignore_errors=True)
 
