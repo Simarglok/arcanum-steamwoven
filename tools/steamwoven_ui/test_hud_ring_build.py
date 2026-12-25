@@ -66,6 +66,9 @@ class RingTests(unittest.TestCase):
         turn = np.arctan2(yy - hr.OPENING[1], xx - hr.OPENING[0])
         edge = [np.abs(far[(np.abs(turn - angle) < 0.1) & (self.part[..., 3] > 250)]).min() for angle in np.arange(-3, 3.1, 0.25)]
         self.assertLess(max(edge) - min(edge), 0.12)                    # the inner edge is as far from the opening's middle on every side
+        outer = [far[(np.abs(turn - angle) < 0.1) & (self.part[..., 3] > 128 + 64)].max() for angle in (*np.arange(-3, -0.8, 0.25), 2.75, 3.0)]     # the sides without the shadow
+        self.assertLess(max(outer) - min(outer), 0.3)
+        self.assertAlmostEqual(hr.OUTER, float(np.mean(outer)), delta=0.15)
         self.assertIn(hr.PART, centring_check.POCKET_RINGS)
         self.assertLess(self.part[(far > hr.OUTER + 0.2) & (xx < hr.OPENING[0]) & (yy < hr.OPENING[1]), 3].max(), 2)
 

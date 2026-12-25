@@ -2329,8 +2329,6 @@ python3 -B tools/steamwoven_ui/disc_kit.py place                               #
 fit.py fit plate.cncl_big|done_big|cler_big  --source work/B-BUTTONS/plate-dome-hud-placed.png --provenance ...-placed.provenance.json     # as slice 2, through the relaxed-limit wrapper
 fit.py fit plate.big_grn_l|big_grn_r         --source work/B-BUTTONS/plate-dome-small-hud-placed.png --provenance ...-placed.provenance.json
 python3 -B tools/steamwoven_ui/round_kit.py gloss && python3 -B tools/steamwoven_ui/round_kit.py build --only char_common_skills,char_tech_skills,char_spells_skills
-python3 -B tools/steamwoven_ui/disc_kit.py gloss [--dry-run] [--ring FILE]      # the original's gloss arc and the brass crescent (the strip's ring, masters/hardware.hud_ring.png) over the five fitted domes -> masters/, noted in each fit record
-python3 -B tools/steamwoven_ui/disc_kit.py build [--dry-run] [--family crescent-big|crescent-small] [--only cncl_big,...]   # glyphs and overlays -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/disc_kit.py sheet --out FILE [--zoom N] [--family KEY] [--only NAME,...]                 # the before / after composite (English labels)
 ```
 
