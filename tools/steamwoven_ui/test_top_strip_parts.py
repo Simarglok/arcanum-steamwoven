@@ -1,10 +1,14 @@
 """Tests of top_strip_parts.py (ARC-UI-5835) on synthetic art; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -94,7 +98,7 @@ class FrameTests(unittest.TestCase):
 
 class HardwareTests(unittest.TestCase):
     def test_the_rivet_is_lit_from_the_upper_left(self) -> None:
-        dome = tp.rivet(np.zeros((41, 800, 4)))
+        dome = tp.rivet()
         light = dome[..., :3] @ tp.LUMA
         y, x = np.unravel_index(np.argmax(light * (dome[..., 3] > 250)), light.shape)
         self.assertLess(x, 15)
@@ -112,6 +116,35 @@ class HardwareTests(unittest.TestCase):
         x = tp.AT["hud_top_hourglass"][0]
         self.assertAlmostEqual((columns[0] + columns[-1] + 1) / 2 + x, (tp.GLASS_BOX[0] + tp.GLASS_BOX[2]) / 2 * tp.K, delta=0.8)
         self.assertLess(np.abs(out[solid][:, :3] - (90, 60, 30)).max(), 3)      # no magenta at the edge
+
+
+class CommandTests(unittest.TestCase):
+    PARTS = {"glyph.char_but": np.full((4, 4, 4), 200.0), "plate.char_but": np.full((4, 4, 4), 90.0)}
+
+    def run_main(self, folder: str, *more: str) -> tuple[int, str]:
+        with mock.patch.object(tp, "build", return_value=self.PARTS), contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+            return tp.main(["--local-root", folder, *more]), err.getvalue()
+
+    def test_the_kits_own_folder_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "masters").mkdir()
+            for more in (("--out", f"{folder}/masters"), ("--out", f"{folder}/x/../masters"), ("--out", f"{folder}/own", "--masters", f"{folder}/own")):
+                code, said = self.run_main(folder, *more)
+                self.assertEqual(2, code)
+                self.assertIn("the kit's own folder", said)
+            self.assertEqual([], list((Path(folder) / "masters").iterdir()))
+
+    def test_only_writes_the_named_parts_and_refuses_a_wrong_name(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "out"
+            self.assertEqual(2, self.run_main(folder, "--out", str(out), "--only", "glyph.typo")[0])
+            self.assertFalse(out.exists())
+            self.assertEqual(0, self.run_main(folder, "--out", str(out), "--only", "glyph")[0])
+            self.assertEqual({"glyph.char_but.png", "top_strip_parts.json"}, {p.name for p in out.iterdir()})
+
+    def test_missing_sources_are_a_message_not_a_trace(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(2, tp.main(["--local-root", folder, "--out", f"{folder}/out"]))
 
 
 class ManifestTests(unittest.TestCase):

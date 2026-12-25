@@ -362,8 +362,8 @@ def day_frame(strip: np.ndarray) -> np.ndarray:
     return finish(canvas, 3)
 
 
-def rivet(strip: np.ndarray) -> np.ndarray:
-    """One dome for the four places: 6 units wide, lit from the upper left; its colours are the mean of the original's four."""
+def rivet() -> np.ndarray:
+    """One dome for the four places: 6 units wide, lit from the upper left; its colours are constants measured from the original's four."""
     size = RIVET * SS
     yy, xx = (np.mgrid[0:size, 0:size] + 0.5) / (K * SS)
     middle = RIVET / K / 2
@@ -450,11 +450,16 @@ def main(argv: list[str] | None = None) -> int:
         args.local_root = fit.default_local_root()
     masters = args.masters or args.local_root / "masters"
     try:
+        if args.out.resolve() in (masters.resolve(), (args.local_root / "masters").resolve()):
+            raise PartError(f"{args.out} is the kit's own folder; draw into another one, compare, then install")
         parts = build(args.local_root, masters)
-    except PartError as failure:
+        wanted = tuple(v for v in args.only.split(",") if v)
+        unknown = [v for v in wanted if not any(name.startswith(v) for name in parts)]
+        if unknown:
+            raise PartError(f"--only names no part: {', '.join(unknown)}")
+    except (PartError, OSError) as failure:
         print(f"top_strip_parts: {failure}", file=sys.stderr)
         return 2
-    wanted = tuple(v for v in args.only.split(",") if v)
     args.out.mkdir(parents=True, exist_ok=True)
     record = {}
     for name, picture in sorted(parts.items()):
@@ -483,7 +488,7 @@ def build(local_root: Path, masters: Path) -> dict[str, np.ndarray]:
     parts["hardware.hud_top_slot"] = np.zeros((144, 150, 4))
     parts["hardware.hud_top_infinity"] = infinity(strip)
     parts["hardware.hud_top_clock"] = day_frame(strip)
-    parts["hardware.hud_top_rivet"] = rivet(strip)
+    parts["hardware.hud_top_rivet"] = rivet()
     parts["hardware.hud_top_hourglass"] = hourglass(strip, pinned(local_root / HOURGLASS, GLASS_SHA))
     return parts
 

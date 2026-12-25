@@ -536,8 +536,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     local = args.local_root
     frames = args.frames or local / "census" / "frames"
     plate_dir = args.plate_dir or local / "masters"
-    if args.out is None and not args.dry_run:
-        raise ButtonError("the five buttons of the kit are made by top_strip_parts.py (ARC-UI-5835); give --out to draw the older looks for a comparison")
+    if not args.dry_run and (args.out is None or args.out.resolve() == (local / "masters").resolve()):
+        raise ButtonError("the five buttons of the kit are made by top_strip_parts.py (ARC-UI-5835); give --out outside masters/ to draw the older looks for a comparison")
     out = args.out or local / "masters"
     records = local / "provenance" / "rule" if args.out is None else out / "records"  # an alternative look written elsewhere leaves the kit's records alone
     only = set(args.only.split(",")) if args.only else None

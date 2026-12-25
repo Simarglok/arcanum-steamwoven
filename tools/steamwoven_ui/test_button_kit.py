@@ -293,6 +293,16 @@ class BuildTests(unittest.TestCase):
         self.assertIn("169-Char_But/f0", record["sources"])
         self.assertEqual(record["image_size"], [bk.MASTER, bk.MASTER])
 
+    def test_the_kits_masters_are_refused_as_the_output(self):
+        """ARC-UI-5835: top_strip_parts.py makes the five buttons of the kit."""
+        local = self.root / "local"
+        for more in ((), ("--out", str(local / "masters"))):
+            stderr = io.StringIO()
+            with redirect_stdout(stderr), redirect_stderr(stderr):
+                self.assertEqual(2, bk.main(["build", "--frames", str(self.frames), "--local-root", str(local), "--only", "char_but", *more]))
+            self.assertIn("top_strip_parts.py", stderr.getvalue())
+            self.assertFalse((local / "masters").exists())
+
     def test_a_misspelt_button_is_refused_and_the_record_names_the_template_and_the_plate(self):
         local = self.root / "local"
         stdout = io.StringIO()

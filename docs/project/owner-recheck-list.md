@@ -2400,4 +2400,4 @@ With HD on, the window buttons, the Fate Points counter, the hourglass, the rive
 | 2 | Move the mouse over a button and press it. | The symbol turns red with a soft glow; pressed, the plate darkens. The symbol does not move. | open |
 | 3 | Look at the counter and the sign above it. | Thin frame, dark at the top and the left, bright gold at the right and the bottom; the infinity sign is light grey with a dark shadow. | open |
 | 4 | Look at the hourglass. | Slim waist, bright white light down the left of the glass, orange light on the left ends of both bars, orange sand, dark outline. The rivet beside it does not touch it. | open |
-| 5 | Turn HD off and on. | The same shapes, places and colours in both. | open |
+| 5 | Turn HD off and on. | The buttons, their frames, the counter, the hourglass and the day window's frame keep their shapes, places and colours. Known and not part of this step (#5885): the rivets are up to 1.1 units off and share one tone, and the day sky is still the old picture. | open |
