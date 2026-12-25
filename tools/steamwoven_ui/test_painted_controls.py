@@ -27,7 +27,7 @@ COMPOSER = "src/Arcanum.Presentation/SteamwovenKitComposer.cs"
 
 WOOD = "backdrop.schematic_base"
 
-NO_LENS = ("pre-made characters", "new character", "race (undrawn)", "portrait and name (undrawn)")   # the original has no round view in them
+NO_LENS = ("options", "pre-made characters", "new character", "race (undrawn)", "portrait and name (undrawn)")   # the original has no round view in them
 
 class TableTests(unittest.TestCase):
     def test_the_places_are_the_viewers(self) -> None:
@@ -56,7 +56,7 @@ class TableTests(unittest.TestCase):
             keys = {c.key for name, (_, uses) in pc.BACKGROUNDS.items() if window in {use[0] for use in uses} for c in pc.controls_on(name)}
             self.assertEqual({c.key for c in controls} - keys, set(), window)
 
-    def test_every_window_has_its_lens_ring_and_the_kits_parts_exist(self) -> None:
+    def test_every_window_but_the_options_has_its_lens_ring_and_the_kits_parts_exist(self) -> None:
         parts = {part["id"] for part in json.loads((pc.ROOT / "tools/steamwoven_ui/kit.json").read_text(encoding="utf-8"))["parts"]}
         for window, controls in pc.WINDOWS.items():
             lenses = 0 if window in NO_LENS else 1
