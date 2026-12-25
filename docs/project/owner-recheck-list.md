@@ -2346,3 +2346,12 @@ The body of a companion that dies away from the map it comes from shows the body
 | 1 | With HD on, read a letter and a book, then switch HD off and on again. | The wood keeps its figure at the same places: dark burgundy streaks on olive brown, rough, only sharper with HD on. | open |
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
+
+## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map, then the continent view and a town map, and switch HD off and on again in each. | The wood, the gilt lines, the compass rose, the two black readouts and the red route legend stay at the same places, only sharper with HD on. | open |
+| 2 | Look at the letters N E S W on the rose. | Dark red letters in the middle of their round badges. | open |
+| 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
+| 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
