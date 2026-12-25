@@ -10,6 +10,13 @@ namespace Arcanum.TerrainViewer;
 // the tile's entry is queued for the frame's map-transfer step (the same queue as a walked step's), and the camera stays where it is until the hero's next step (TerrainCameraController.HoldWorld).
 public partial class TerrainViewerApp
 {
+    /// <summary>ARC-RENDER-5593 (WO5): where in its tile the hero sees and is seen from: the rest of the step it walks and the pixel offset it carries.</summary>
+    private (int X, int Y) HeroSightOffset(AreaGridSession walker)
+    {
+        var step = AreaCritterLights.StepOffset(walker.State.Anchor.U, walker.State.Anchor.V, walker.State.CommittedCell);
+        return (step.X + _worldActor.Rest.X, step.Y + _worldActor.Rest.Y);
+    }
+
     /// <summary>The viewer's side of the hero's pushed step (<see cref="AreaHeroPush"/>, the AI scene's <see cref="AreaAiScene.HeroPush"/>).</summary>
     private sealed class ViewerHeroPush(TerrainViewerApp app) : IAreaHeroPushLive
     {

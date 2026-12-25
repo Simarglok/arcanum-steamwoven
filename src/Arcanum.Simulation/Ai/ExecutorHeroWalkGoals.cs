@@ -27,6 +27,8 @@ public interface IAiHeroWalkWorld
 {
     /// <summary>The cell the hero stands on, or the cell its step under way enters (a step that began is not cancelled); null when it has none on the map.</summary>
     CellCoord? Tile();
+    /// <summary>ARC-RENDER-5593 (WO7): the end node of a goal writes the hero's pixel offset 0, 0.</summary>
+    void CentreOnTile() { }
     /// <summary>The hero's encumbrance level (the run is refused from <see cref="AiExecutorRules.RunRefusedEncumbrance"/>).</summary>
     int Encumbrance { get; }
     /// <summary>ARC-WORLD-5393: a run that has the run flag runs whatever the load (the Original setting, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>); by default the load is tested at each step.</summary>
@@ -225,6 +227,8 @@ public static partial class AiExecutorRules
             OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
+        // ARC-RENDER-5593 (WO4, WO7): the end node of every goal that ends, by a pop, a replacement or the run's end step.
+        void Ends(int from) { for (var i = from; i < frames.Count; i++) if (CentresAtEnd(frames[i].Goal)) { world.CentreOnTile(); return; } }
         for (var nodes = 1; ; nodes++)
         {
             if (nodes > MaxNodes) return new(null, 0, AiRunEnd.NodeLimit, nodes - 1, reason);
@@ -250,6 +254,7 @@ public static partial class AiExecutorRules
                 case Move.Pop:
                     // The end node of goal 5: it sets "needs plan", so the walk plans again after each segment.
                     if (top.Goal == GoalType.AttemptMove) state.PathFlags |= GoalPathFlags.Replan;
+                    Ends(frames.Count - 1);
                     frames.RemoveAt(frames.Count - 1);
                     if (frames.Count == 0) return new(null, 0, AiRunEnd.Finished, nodes, reason);
                     // ARC-COMBAT-5395 (0x425430): a retarget hands its count of run steps to the parent.
@@ -258,6 +263,7 @@ public static partial class AiExecutorRules
                     break;
                 case Move.PopTwo:
                     // ARC-DEV-181: the walk of an attack ends (a refused step) and the attack goal under it decides again (it plans another approach, at most three).
+                    Ends(Math.Max(frames.Count - 2, 0));
                     frames.RemoveAt(frames.Count - 1);
                     if (frames.Count > 0) frames.RemoveAt(frames.Count - 1);
                     if (frames.Count == 0) return new(null, 0, AiRunEnd.Finished, nodes, reason);
@@ -265,7 +271,8 @@ public static partial class AiExecutorRules
                     break;
                 case Move.Refused:
                     // ARC-WORLD-3899 (ledger LR13): goal 61 pops to goal 8, which runs again from its first node and plans from where the hero is; the bound ends the run.
-                    if (near < 0 || (uint)frames[near].Count >= HeroApproachReplanMax) return new(null, 0, AiRunEnd.EndStep, nodes, reason);
+                    if (near < 0 || (uint)frames[near].Count >= HeroApproachReplanMax) { Ends(0); return new(null, 0, AiRunEnd.EndStep, nodes, reason); }
+                    Ends(near + 1);
                     frames[near] = frames[near] with { Node = 1, Count = frames[near].Count + 1 };
                     frames.RemoveRange(near + 1, frames.Count - near - 1);
                     break;
@@ -276,15 +283,17 @@ public static partial class AiExecutorRules
                     var moved = top.PlannedTargetTile is { } handed && world.Tile() != handed;
                     if (again >= 0 && !moved)
                     {
-                        if ((uint)frames[again].Count >= HeroApproachReplanMax) return new(null, 0, AiRunEnd.EndStep, nodes, AiExecutorReason.StepBlocked);
+                        if ((uint)frames[again].Count >= HeroApproachReplanMax) { Ends(0); return new(null, 0, AiRunEnd.EndStep, nodes, AiExecutorReason.StepBlocked); }
                         t = t with { Delay = HeroApproachReplanWaitMs };
                     }
+                    Ends(frames.Count - 1);
                     frames.RemoveAt(frames.Count - 1);
                     if (frames.Count == 0) return new(null, 0, AiRunEnd.Finished, nodes, reason);
                     frames[^1] = frames[^1] with { Node = 1, Count = again < 0 ? frames[^1].Count : moved ? 0 : frames[^1].Count + 1 };
                     break;
                 case Move.Replace:
-                    // ARC-DEV-176 (the original's step word 0x70000000 + N): the goal is replaced in its frame (goal 38 becomes 11 or 49, goal 11 becomes 12).
+                    // ARC-DEV-176 (the original's step word 0x70000000 + N): the goal is replaced in its frame (goal 38 becomes 11 or 49, goal 11 becomes 12). The swap of the attack goals runs no end node (WO7).
+                    if (top.Goal is not (GoalType.Attack or GoalType.AttemptAttack)) Ends(frames.Count - 1);
                     frames[^1] = t.Frame!;
                     break;
                 case Move.Wait:
@@ -294,6 +303,7 @@ public static partial class AiExecutorRules
                     frames[^1] = top with { Node = 1 };
                     return new(run.WithFrames(frames.ToImmutable()) with { Flags = state.Flags, PathFlags = state.PathFlags }, Math.Max(t.Delay, 0), AiRunEnd.Running, nodes, reason);
                 case Move.End:
+                    Ends(0);
                     return new(null, 0, AiRunEnd.EndStep, nodes, reason);
                 default:
                     return new(null, 0, AiRunEnd.Killed, nodes, reason);

@@ -15,6 +15,8 @@ public interface IAreaHeroRunsViewer
     bool MayStart();
     /// <summary>The hero's route follows the world tile <paramref name="destination"/> now (a far goal the route follower walks, ARC-DEV-149).</summary>
     bool Walking(CellCoord destination);
+    /// <summary>ARC-RENDER-5593 (WO7): an end node of the hero's run writes its pixel offset 0, 0.</summary>
+    void HeroCentres() { }
     /// <summary>ARC-DEV-187: the stun goal's end node: the hero's stunned bit is cleared (idempotent).</summary>
     void HeroStunEnds();
     /// <summary>ARC-COMBAT-1741: one step of the hero's stun run over the stun nodes (the AI host's ports, which read the hero body's stunned ART); null when the viewer has none (the stun then ends at its first step).</summary>
@@ -812,6 +814,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         // ARC-DEV-287: the hero can own a knockback run (goal 43, pushed 64); a start, an interrupt or a close that ends it through this host hands the end to the knockback host, as the AI host does.
         if (AiExecutorRules.IsKnockbackRunGoal(end.Run.Bottom.Goal)) { KnockbackEnds?.Invoke(end); return; }
         if (end.Kind == GoalEndKind.Finished) return;
+        // ARC-RENDER-5593 (WO4, WO7): the end nodes of an interrupted run write the hero's pixel offset 0, 0 (none runs at a reset or for a killed run).
+        if (end.Kind == GoalEndKind.Interrupted && end.Run.Frames.Any(f => AiExecutorRules.CentresAtEnd(f.Goal))) _viewer.HeroCentres();
         // ARC-DEV-187: a stun cut short (a knock-down, a death, a reset) still clears the stunned bit (the stun goal's end node).
         if (IsHeroStun(end.Run)) { _viewer.HeroStunEnds(); return; }
         if (IsHeroFidget(end.Run)) { _viewer.HeroFidgetEnds(); return; }
@@ -848,6 +852,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         ArgumentNullException.ThrowIfNull(run);
         _restartAfterStep = false;
         var answer = StepHeroGoal(run);
+        // ARC-RENDER-5593 (WO7): the end of the hero's stun, get-up or fidget writes its pixel offset 0, 0; the walk stepper's goals write it as they end (WalkPorts).
+        if (answer.NextDelayMs is null && run.Bottom.Goal is GoalType.AnimateStunned or GoalType.GetUp or GoalType.Fidget) _viewer.HeroCentres();
         // ARC-DEV-272 (TH8): the stepper's end of a hero run (a finish, an end step or a kill; not the node limit, an overflow or a goal no hero machine steps) calls the idle restart for the hero.
         if (answer.NextDelayMs is null && _restartAfterStep) _viewer.IdleRestart(run.Handle);
         return answer;
@@ -959,6 +965,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     private sealed class WalkPorts(AreaHeroRunsHost host) : IAiHeroWalkWorld
     {
         public CellCoord? Tile() => host._viewer.HeroTile;
+        public void CentreOnTile() => host._viewer.HeroCentres();
         public int Encumbrance => host._viewer.HeroEncumbrance;
         public bool OverloadedRunsOn => host._session.Rules.Navigation.OverloadedRunnerRunsOn;
         public bool OutOfFatigue => host._viewer.HeroOutOfFatigue;
