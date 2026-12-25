@@ -42,8 +42,11 @@ weapons hit silently; **Steamwoven** lets an empty record fall back to the mater
   prototype) and the class of the ground tile under it (`TileSoundTable` over the area's terrain).
 - **Pickup**: a pickup from the ground plays the item's pickup sound on the hero.
 - **Attack**: the start plays the weapon's use sound and, when the attack sound roll (1–4) is 1, the
-  hero's attacking bark; the hit plays the critical bark on the target, then the hit, critical or
-  miss sound on the hero (the target's body armour from its stored inventory decides the material); a
+  hero's attacking bark; the result plays the critical bark on the target, then the hit, critical or
+  miss sound on the attacker (the target's body armour, or an object's or a wall's own material, decides the material). Since
+  ARC-UI-5858 the same for an NPC and a companion, and for an attack on an object or a wall; a projectile sounds when it strikes,
+  with the weapon it was shot or thrown with, and a missed one is silent
+  ([SN41](../research/audio-evidence.md)); a
   kill plays the target's dying sound (type 1, the fall-down death the viewer draws; the original plays
   type 2 for other death animations).
 - **Scenery loops (ARC-RENDER-1126, 0x42DA50)**: the loop's begin node (`AreaSceneryHost.TakeSoundBegins`) decides the object's looping sound with

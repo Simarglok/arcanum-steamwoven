@@ -10,9 +10,9 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 [pitfalls](../../../docs/workflow/pitfalls.md) once.
 
 1. **Checks**: the task's checks and the root checks of
-   [AGENTS.md](../../../AGENTS.md#implementation-and-evidence): the .NET tests, viewer tests and
-   `docs_check.py` [on GitHub](../../../docs/workflow/toolchain.md#tests-on-github-arc-dev-5855) (push, then
-   `./arcanum smoke github-tests` in the background), the others batched through `./arcanum run`; the
+   [AGENTS.md](../../../AGENTS.md#implementation-and-evidence): all of them
+   [on GitHub](../../../docs/workflow/toolchain.md#tests-on-github-arc-dev-5855) (push, then
+   `./arcanum smoke github-tests` in the background) but the tooling tests of `./arcanum smoke mac-tests`; the
    smoke stages `./arcanum smoke pr --auto` selects. Docs-only: only
    `python3 -B tools/docs_check.py`. Record every command and result.
 2. **Records**: coverage rows, catalogue, ledger, owner re-check rows and
@@ -37,10 +37,10 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    take` blocks until it is this checkout's (run it in the background; start no full
    run while it waits). A check that fails, or an update that needs a new review:
    `./arcanum merge-turn return`, fix, take it again. Then merge a fresh `origin/main`, check the diff lists only your files,
-   push, rerun what the update touches on the Mac and wait for GitHub with
+   push, run `./arcanum smoke mac-tests` and what the update touches on the Mac and wait for GitHub with
    `./arcanum smoke github-tests` (it keeps the turn); for code `./arcanum smoke verify-pr`
    must then print `SMOKE verify-pr PASS`. Only when GitHub gives no answer run
-   `./arcanum smoke root-tests` and `./arcanum smoke viewer-tests` instead. Resolved conflicts or any other change to
+   `./arcanum smoke root-tests`, `viewer-tests`, `tooling-tests` and `self-test --headless` instead. Resolved conflicts or any other change to
    the task's own diff need a new review. A stacked slice whose lower PR is not
    merged stops before this step: it merges only the lower branch, and `main`
    after the PR is retargeted.

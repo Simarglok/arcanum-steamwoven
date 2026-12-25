@@ -118,14 +118,14 @@ class VerifyTests(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
-    github = {check: github_tests.Answer("ok", "GitHub run 7") for check in ("root-tests", "docs")}
+    github = {check: github_tests.Answer("ok", "GitHub run 7") for check in github_tests.JOBS if check != "viewer-tests"}
 
     def go(self, files, entries):
         out = io.StringIO()
         with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", tuple(files))), \
                 mock.patch.object(smoke_zones, "changed_lines", return_value=[]), \
                 mock.patch.object(smoke, "map_stages", return_value=KNOWN), \
-                mock.patch.object(smoke_history, "recent", return_value=entries), \
+                mock.patch.object(smoke_history, "recent", return_value=[*entries, {**viewer(9), "step": "mac-tests"}]), \
                 mock.patch.object(smoke_history, "work_tree", return_value="T1"), \
                 mock.patch.object(github_tests, "Github", return_value=mock.Mock(answer=lambda check: self.github.get(check, github_tests.Answer("none", "no run")))), \
                 mock.patch.object(smoke, "ROOT", Path("/x") / CHECKOUT), redirect_stdout(out):

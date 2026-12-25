@@ -72,7 +72,7 @@ public sealed partial class QuestWorld
         LaunchShot = Flights.AiLaunchShot,
         ObjectTarget = row => !IsCompanionRow(row.Key) ? ObjectTargetsNow()?.Target(Session, row.Key, row => Use.IsTrap(row) == true) : null,
         LaunchShotAtObject = Flights.AiLaunchShotAtObject,
-        ObjectStruck = (shooter, row, target, result) =>
+        ObjectStruck = (shooter, row, target, result, _) =>
         {
             NpcObjectStrikes.Add((shooter, target?.Entity, result.Object is { } hit ? hit.Damage - hit.DamageBefore : null));
             Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
@@ -143,7 +143,7 @@ public sealed partial class QuestWorld
         public void Log(string line) => world.Note(new("projectile", "-", line));
         public void FlightPace(int stepsPerTick) => world.FlightPaces.Add(stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => world.RunThrownScript(projectile, item, tile, point, target);
-        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
+        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
         {
             world.Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
             if (target is not null) world.WitnessesOfObjectHit(world._ai, target.Entity, row, result.Host, shooter);
@@ -163,20 +163,21 @@ public sealed partial class QuestWorld
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => world.Combat?.Target(world.Session, key)
             ?? (world._bodies?.Group?.Companions.FirstOrDefault(c => c.Key == key) is { } visitor ? world.Combat?.Target(world.Session, visitor.Entity) : null);
 
-        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon)
+        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon, AreaStrikeWeapon? sounding)
         {
             if (AreaAiHost.VictimReached(result)) world._ai?.Struck(target.Entity);
             world.Note(new("hero-hit", target.Entity, $"{result.Disposition} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}"));
         }
 
-        public void DestroyedCritterHit(AreaObjectRecord struck, string entity, bool critical) => world.Note(new("hero-hit-destroyed", entity, critical ? "critical" : "hit"));
+        public void DestroyedHit(string? attacker, AreaObjectRecord struck, string entity, bool critical, AreaStrikeWeapon? weapon) =>
+            world.Note(new(attacker is null ? "hero-hit-destroyed" : "npc-hit-destroyed", entity, critical ? "critical" : "hit"));
 
-        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result)
+        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
         {
             world.Note(new("hero-object-hit", target.Entity, $"{result.Disposition} {result.Object?.Damage}"));
             world.WitnessesOfObjectHit(world._ai, target.Entity, target.Row, result.Host, AiSchedulerRules.Pc);
         }
-        public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result) => world.Note(new("hero-object-hit", $"wall:{wall.Key.SourceIndex}", $"{result.Disposition}"));
+        public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon) => world.Note(new("hero-object-hit", $"wall:{wall.Key.SourceIndex}", $"{result.Disposition}"));
         public void InterruptForRound() { }
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.AttackBack(critter, thing);
 
@@ -188,14 +189,14 @@ public sealed partial class QuestWorld
         public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
         public void BeforeCritterStrike(GameSessionOwner owner) { }
         public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) { }
-        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged) => ObjectHit(target, result);
+        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged, AreaStrikeWeapon? weapon) => ObjectHit(target, result, weapon);
         public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) { }
-        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine) => WallHit(wall, result);
+        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon) => WallHit(wall, result, weapon);
         public void ShotPending(SessionAttackResult? critter) { if (critter is not null) world.HeroAttackResult = critter; }
-        public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt)
+        public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt, AreaStrikeWeapon? weapon)
         {
             world.HeroAttackResult = result;
-            CritterHit(struck.Target!, result, true, selfHitReachesTaunt, null);
+            CritterHit(struck.Target!, result, true, selfHitReachesTaunt, null, weapon);
         }
         public void LineStruck(string entity) => world.Note(new("hero-line-struck", entity));
     }
