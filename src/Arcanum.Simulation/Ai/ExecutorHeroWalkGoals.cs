@@ -548,7 +548,6 @@ public static partial class AiExecutorRules
     // ARC-COMBAT-5524 (0x42E9B0 with 0x4B8040, GT230): the original's row over the stored path (at most SegmentSteps tiles) in one call. For each tile: points left, the step's payment (0x430FC0), then the tests of the tile
     // (0x427110), so a refused tile is paid; a living critter is asked on the path's last tile alone, walls and portals on a straight-line run alone. The hero is relocated once, and nothing of the tiles between happens.
     // A failed payment lets the next participant decide before the relocation. Fixed in both modes: a row of no tile turns nowhere, and a hero the payment knocks out ends the row where it stands.
-    [OriginalFunction(0x42E9B0, OriginalFunctionScope.Partial)]
     private static Transition HeroJump(GoalFrame goal, CellCoord start, HeroWalkState state, IAiHeroWalkWorld world)
     {
         var straight = (state.Flags & GoalRunFlags.Flight) != 0;

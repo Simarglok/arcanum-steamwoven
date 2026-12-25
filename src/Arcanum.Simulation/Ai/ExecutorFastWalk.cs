@@ -15,6 +15,7 @@ public static partial class AiExecutorRules
 
     // For each tile: points left (the walk node asked for the first tile's), the step's payment (0x430FC0), then the tests of the tile (0x427110), so a refused tile is paid. The row ends at the path's end, at 0 points, at a
     // failed payment, at a refused tile, or where the payment's fatigue knocked the mover out (fixed in both modes: the original's slides on unpaid).
+    [OriginalFunction(0x42E9B0, OriginalFunctionScope.Partial)]
     private static FastRow CoverRow(ImmutableArray<CellCoord> path, int first, CellCoord start, Func<int> points, Func<bool> pay, Func<bool> down, Func<CellCoord, CellCoord, bool, bool> refuses)
     {
         var (before, at, index, paid) = (start, start, first, true);
@@ -35,7 +36,6 @@ public static partial class AiExecutorRules
     /// <see cref="CombatAnomalyProfile.EndStepRechargesPendingCost"/>); goal 61 pays the 2 and goes back to the goal that planned it. The run near (goal 56) walks with goal 5 in the original, so its walk ends as goal 5's does. A failed payment
     /// ends the run at once with neither charge, and the next participant decides with the mover on its old tile. A row of no tile turns nobody (fixed in both modes).
     /// </summary>
-    [OriginalFunction(0x42E9B0, OriginalFunctionScope.Partial)]
     private static Transition NpcJump(string owner, GoalFrame goal, CellCoord start, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, IAiGoalWorld world)
     {
         var count = goal.RunSteps;
