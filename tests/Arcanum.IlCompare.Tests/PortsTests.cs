@@ -13,7 +13,15 @@ public sealed class PortsTests
         public record Bundle(Func<int> Count, Action Done); public record Everything(IPort Port, Bundle Rest);
         public sealed class Options { public required IPort Port { get; init; } public Func<int>? Count { get; set; } public Action? Done { get; set; } }
         public readonly record struct Pair(Func<int> Count, Action Done);
-        public record Limits(int Most, int Least); public sealed class Peer { public void Work() { } public Action? Hook; }
+        public record Limits(int Most, int Least); public sealed class Peer { public void Work() { } }
+        public record Upper(IPort Port, Func<int> Count); public record Lower(IPort Port, Func<int> Count, Action Done) : Upper(Port, Count);
+        public class OptionsBase { public IPort? Port { get; set; } public Func<int>? Count { get; set; } } public sealed class OptionsBelow : OptionsBase { public Action? Done { get; set; } }
+        public sealed class OptionsThatWork { public IPort? Port { get; set; } public Func<int>? Count { get; set; } public Action? Done { get; set; } public bool Ready() => Port != null; }
+        public interface IGiver { IPort Port(); Func<int> Count(); Action Done(); } public delegate IPort GivePort();
+        public abstract class PortClass { public abstract int Cell { get; } public abstract void Revise(); public abstract void Say(string text); }
+        public class PartBase { protected IPort? Port { get; set; } protected Func<int>? Count; public void Attach(Action done) { } }
+        public readonly struct Hidden { private readonly IPort _port; private readonly Func<int> _count; private readonly Action _done; public Hidden(IPort p, Func<int> c, Action d) { _port = p; _count = c; _done = d; } public void Do() { _port.Revise(); _done(); _count(); } }
+        public record OldBox(Peer Owner); public interface IOldBox { Peer Owner { get; } } public readonly struct OldStruct { private readonly Peer _old; public OldStruct(Peer old) { _old = old; } public void Do() => _old.Work(); }
 
         """;
 
@@ -38,6 +46,14 @@ public sealed class PortsTests
     [DataRow("public Part(Func<IPort> port, Func<int> count) { }", DisplayName = "a delegate that returns the port: one more for itself")]
     [DataRow("public IPort? Port { get; set; } internal Func<int>? Count; public required Action Done { private get; init; }", DisplayName = "set from outside instead of given")]
     [DataRow("public void Attach(IPort port, Func<int> count) { } public event Action? Done;", DisplayName = "handed to a method, and an event")]
+    [DataRow("public Part(Lower all) { }", DisplayName = "a record that inherits them")]
+    [DataRow("public Part(OptionsBelow options) { }", DisplayName = "a class that inherits them")]
+    [DataRow("public Part(OptionsThatWork options) { }", DisplayName = "a class of them with a method")]
+    [DataRow("public Part(IGiver port) { }", DisplayName = "methods that hand them out")]
+    [DataRow("public Part(GivePort port, Func<int> count, Action done) { }", DisplayName = "a named delegate that hands out the port")]
+    [DataRow("public Part(PortClass port, Func<int> count, Action done) { }", DisplayName = "an abstract class as the port")]
+    [DataRow("public void Attach<T>(T port, Func<int> count, Action done) where T : IPort { }", DisplayName = "a type parameter bound to the port")]
+    [DataRow("public Part(Hidden all) { }", DisplayName = "a struct that keeps them to itself")]
     public void Regrouping_does_not_lower_the_number(string members) => Assert.IsGreaterThanOrEqualTo(5, Sum(members), string.Join('\n', Class(members)));
 
     [TestMethod]
@@ -52,13 +68,27 @@ public sealed class PortsTests
     }
 
     [TestMethod]
+    public void What_the_base_class_is_given_counts()
+    {
+        using var code = Fixture.Code([new("A.cs", $"{Ports}public sealed class Part : PartBase {{ }}")]);
+        Assert.StartsWith("class Game.Part: 5 ways back", new Ports([code], Path.GetTempPath()).Report("Game.Part", 10)[0]);
+    }
+
+    [TestMethod]
+    [DataRow("public Part(OldBox box) { }")]
+    [DataRow("public Part(IOldBox box) { }")]
+    [DataRow("public Part(OldStruct box) { }")]
+    [DataRow("public Part(IOldBox box, Peer direct) { }")]
+    [DataRow("public Part(System.Func<OldBox> box) { }")]
+    public void A_whole_class_is_named_however_it_is_wrapped(string members) => Assert.Contains("whole classes: ", Class(members)[^1].Contains("Peer") ? Class(members)[^1] : "", string.Join('\n', Class(members)));
+
+    [TestMethod]
     public void The_open_side_of_a_shared_class_is_counted()
     {
         using var code = Fixture.Code([new("A.cs", "namespace Game; public sealed class Core { public int Revision { get; private set; } internal int Rules { get; set; } public void Revise() { Revision++; } private int _own; public int Own() => _own; }")]);
         var ports = new Ports([code], Path.GetTempPath());
         Assert.StartsWith("shared Game.Core: 5 open members (1 of them", ports.Size("Game.Core"));
         Assert.EndsWith("not there yet", ports.Size("Game.Scene"));
-        Assert.EndsWith("not there yet", ports.Report("Game.Scene", 10).Single());
     }
 
     [TestMethod]
@@ -106,6 +136,129 @@ public sealed class PortsTests
             Assert.AreEqual("  read: _bag, _marks", ports.Report(new("late", "Game.Owner", 5, ["Flights.cs:Note"], new HashSet<string>()))[2]);
             Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("late", "Game.Owner", 5, ["Flights.cs:Gone"], new HashSet<string>())));
             Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("late", "Game.Owner", 5, ["Gone.cs"], new HashSet<string>())));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    private const string Old = """
+        using System; using System.Collections.Generic; using System.Linq; using System.Threading.Tasks; namespace Game;
+        public record Arrow(int Cell) { public bool Returning { get; init; } }
+        public sealed class Bag { private readonly List<int> _all = new(); public Bag? Inner; public int Count => _all.Count; public void Put(int n) => _all.Add(n); public void Hold(Arrow a) => _all.Add(a.Cell); public bool Has(int n) => _all.Contains(n); }
+        public interface IStore { void Save(int n); int Read(); } public sealed class Disk : IStore { private int _n; public void Save(int n) => _n = n; public int Read() => _n; }
+        public class Base { protected int _low; protected void Lower() { _low++; } protected int Look() => _low; }
+        public static class Filler { public static void Fill(Bag b) => b.Put(1); public static int Peek(Bag b) => b.Count; public static void Old(Owner o) { } public static int Sum(IEnumerable<Bag> all) { var made = new List<int>(); foreach (var b in all) made.Add(b.Count); return made.Count; } }
+        public partial class Owner : Base
+        {
+            private readonly Bag _bag = new(); private readonly Bag[] _bags = []; private readonly Dictionary<int, Bag> _byId = []; private readonly Dictionary<int, Arrow> _arrows = []; private readonly int[] _cells = new int[4];
+            private int _count; private readonly Func<int, int> _spend = n => n; private readonly IStore _store = new Disk(); private readonly List<int> _marks = []; private int _next;
+            private Bag Auto { get; } = new(); private event Action? Changed;
+            private Bag Give() => _bag;
+            private void MarkCell(int i) { _cells[i] = 1; }
+            private int Spend() => _spend(1);
+            private void PutAll() { foreach (var b in _bags) b.Put(1); }
+            private int Ask() => _bags.Where(b => b.Has(1)).Select(b => b.Count).ToList().Count;
+            private void Raise() { _next = 1; Changed?.Invoke(); }
+        }
+
+        """;
+
+    /// <summary>The report of a slice that holds one method with this body, and what else is given.</summary>
+    private static IReadOnlyList<string> Slice(string body, string more = "")
+    {
+        var part = $$"""
+            using System; using System.Collections.Generic; using System.Linq; using System.Threading; using System.Threading.Tasks; namespace Game;
+            public partial class Owner
+            {
+                private readonly List<Bag> _mine = [];
+                public void Run(int n, Bag given) { {{body}} }
+                {{more}}
+            }
+            """;
+        var folder = Directory.CreateTempSubdirectory("arc-ports-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "Old.cs"), Old);
+            File.WriteAllText(Path.Combine(folder, "Part.cs"), part);
+            using var code = Fixture.Code([new("Old.cs", Old), new("Part.cs", part)]);
+            return new Ports([code], folder).Report(new("part", "Game.Owner", 5, ["Part.cs"], new HashSet<string>()));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [TestMethod]
+    [DataRow("_arrows[n] = _arrows[n] with { Returning = true };", "_arrows.Item", DisplayName = "a record written back with a change")]
+    [DataRow("_bag.Hold(_arrows[n] with { Returning = true });", "_bag.Hold", DisplayName = "a record with a change given to a call")]
+    [DataRow("_cells[1] = 4;", "_cells.Item", DisplayName = "an array")]
+    [DataRow("MarkCell(1);", "MarkCell", DisplayName = "a method that writes an array")]
+    [DataRow("foreach (var b in _bags) b.Put(1);", "_bags.Put", DisplayName = "each of an array")]
+    [DataRow("foreach (var b in _byId.Values) b.Put(1);", "_byId.Put", DisplayName = "each of a dictionary")]
+    [DataRow("PutAll();", "PutAll", DisplayName = "a method that changes each")]
+    [DataRow("_bags[0].Put(1);", "_bags.Put", DisplayName = "an element")]
+    [DataRow("_bags.ToList()[0].Put(1);", "_bags.Put", DisplayName = "an element of a copy")]
+    [DataRow("_bags.First(b => b.Count > n).Put(1);", "_bags.Put", DisplayName = "an element that was searched")]
+    [DataRow("_bags.ToList().ForEach(b => b.Put(1));", "_bags.Put", DisplayName = "in a lambda that is given the elements")]
+    [DataRow("if (_byId.TryGetValue(1, out var b)) b.Put(1);", "_byId.Put", DisplayName = "out of a dictionary")]
+    [DataRow("Auto.Put(1);", "Auto.Put", DisplayName = "behind an automatic property")]
+    [DataRow("Give().Put(1);", "Give.Put", DisplayName = "what a method hands out")]
+    [DataRow("var b = given; if (n > 1) b = _bag; b.Put(1);", "_bag.Put", DisplayName = "a local with two values")]
+    [DataRow("var b = _bag; Action later = () => b.Put(1); later();", "_bag.Put", DisplayName = "a captured local")]
+    [DataRow("void Now() => _bag.Put(1); Now();", "_bag.Put", DisplayName = "a local function")]
+    [DataRow("Filler.Fill(_bag);", "_bag.Fill", DisplayName = "a method that changes its argument")]
+    [DataRow("var made = new List<Bag> { _bag }; made[0].Put(1);", "_bag.Put", DisplayName = "through a list made here")]
+    [DataRow("ref var r = ref _count; r = 4;", "_count", DisplayName = "a reference to a field")]
+    [DataRow("Interlocked.Increment(ref _count);", "_count", DisplayName = "a field given by reference")]
+    [DataRow("var made = new Dictionary<int, Bag>(); foreach (var b in _bags) { ref var slot = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(made, n, out _); slot = b; slot.Put(1); }", "_bags.Put", DisplayName = "a reference into a dictionary made here")]
+    [DataRow("var made = new Dictionary<int, (int A, Bag B)>(); foreach (var b in _bags) { ref var slot = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(made, n, out _); if (slot.A == 0) slot = (n, b); slot.B.Put(1); }", "_bags.Put", DisplayName = "a pair behind such a reference")]
+    [DataRow("Array.Sort(_cells);", "_cells.Sort", DisplayName = "a library method that changes its argument")]
+    [DataRow("_spend(1);", "_spend.Invoke", DisplayName = "a delegate that returns a value")]
+    [DataRow("Spend();", "Spend", DisplayName = "a method that runs such a delegate")]
+    [DataRow("Changed += Raise;", "Changed, Raise", DisplayName = "a subscription")]
+    [DataRow("_store.Save(1);", "_store.Save", DisplayName = "an interface")]
+    [DataRow("Lower(); _low = 3;", "Lower, _low", DisplayName = "inherited members")]
+    [DataRow("Filler.Old(this);", "this to Filler.Old", DisplayName = "the class itself given away")]
+    [DataRow("_bag.Inner!.Inner = given;", "_bag.Inner", DisplayName = "a field of an object")]
+    public void A_change_is_named_whatever_it_goes_through(string body, string change) => Assert.AreEqual($"  change: {change}", Slice(body)[1]);
+
+    [TestMethod]
+    [DataRow("async Task Later() { await Task.Yield(); _bag.Put(1); }", DisplayName = "an async method")]
+    [DataRow("IEnumerable<int> Each() { yield return 1; _bag.Put(1); }", DisplayName = "an iterator")]
+    [DataRow("sealed class Shot { public Shot(Owner o) { o._bag.Put(1); } }", DisplayName = "the constructor of a nested class")]
+    [DataRow("sealed class Shot(Owner o) { private readonly Owner _o = o; public void Fly() { _o._bag.Put(1); } }", DisplayName = "a nested class that keeps the old one")]
+    [DataRow("private Bag Hand() => _bag; public void Now() { Hand().Put(1); }", DisplayName = "what a method of its own hands out")]
+    public void A_change_is_named_wherever_in_the_slice_it_stands(string member) => Assert.AreEqual("  change: _bag.Put", Slice("", member)[1]);
+
+    [TestMethod]
+    [DataRow("n = _bag.Count + Filler.Peek(_bag) + Ask() + Look();", "Ask, Look, _bag", DisplayName = "questions")]
+    [DataRow("var made = new List<int>(_cells); made.Add(n); made.Sort();", "_cells", DisplayName = "a copy")]
+    [DataRow("_mine.Add(given); given.Put(1); Filler.Fill(given);", "", DisplayName = "its own state and what it was given")]
+    [DataRow("n = _bags.Where(b => b.Has(n)).OrderBy(b => b.Count).Count() + Filler.Sum(_bags) + _store.Read();", "_bags, _store", DisplayName = "a search")]
+    [DataRow("if (_arrows.TryGetValue(n, out var a)) n = a.Cell; var b = a! with { Returning = true };", "_arrows", DisplayName = "a changed copy of a record")]
+    public void What_only_looks_is_a_read(string body, string read)
+    {
+        var report = Slice(body);
+        Assert.AreEqual("  change: ", report[1]);
+        Assert.AreEqual($"  read: {read}", report[2]);
+    }
+
+    [TestMethod]
+    public void A_field_of_a_nested_class_with_the_same_name_is_not_the_old_one()
+    {
+        Assert.AreEqual("  change: _next", Slice("_next = 1;", "sealed class Shot { private int _next; public int Next() => _next++; }")[1]);
+        Assert.AreEqual("  change: Raise, _next", Slice("", "sealed class Shot { public Shot(Owner o) { o.Raise(); o._next = 3; } }")[1]);
+    }
+
+    [TestMethod]
+    public void A_file_without_the_class_and_an_unknown_class_are_errors()
+    {
+        var folder = Directory.CreateTempSubdirectory("arc-ports-").FullName;
+        try
+        {
+            const string other = "namespace Game; public class Other { private int _x; public int X() => _x; }";
+            File.WriteAllText(Path.Combine(folder, "Other.cs"), other);
+            using var code = Fixture.Code([new("Old.cs", Old), new("Other.cs", other)]);
+            var ports = new Ports([code], folder);
+            Assert.Contains("holds nothing of", Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("part", "Game.Owner", 5, ["Other.cs"], new HashSet<string>()))).Message);
+            Assert.ThrowsExactly<InvalidDataException>(() => ports.Report("Game.Typo", 5));
         }
         finally { Directory.Delete(folder, recursive: true); }
     }

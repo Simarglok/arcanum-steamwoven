@@ -43,25 +43,35 @@ catch (Exception error) when (error is ArgumentException or IOException or Inval
 
 static int PortReport(string build, string plan, string source, string[] chosen)
 {
-    var all = Directory.EnumerateFiles(build, "Arcanum.*.dll").Order(StringComparer.Ordinal).Select(file => new AssemblyCode(File.OpenRead(file), File.OpenRead(Path.ChangeExtension(file, ".pdb")))).ToArray();
-    try
+    var rows = File.ReadLines(plan).Where(l => l.Trim().Length > 0 && l[0] != '#').Select(l => l.Split('\t')).ToArray();
+    if (rows.FirstOrDefault(r => r is not (["slice", _, _, _, _] or ["class", _, _] or ["shared", _] or ["core", _, _])) is { } wrong) throw new InvalidDataException($"{plan}: a line is not slice, class, shared or core: {string.Join(' ', wrong)}");
+    if (chosen.FirstOrDefault(name => rows.All(r => r[1] != name)) is { } unknown) throw new InvalidDataException($"{plan} has no line for {unknown}");
+    var shared = rows.Where(r => r[0] == "core").ToDictionary(r => r[1], r => r[2].Split(' ').ToHashSet());
+    var said = new IReadOnlyList<string>[rows.Length];
+    var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+    // Each owner is read by itself, side by side. Calls are followed as deep as they go: more than the stack of a usual thread.
+    var threads = Enumerable.Range(0, rows.Length).Where(i => rows[i][0] != "core" && (chosen.Length == 0 || chosen.Contains(rows[i][1]))).GroupBy(i => rows[i][0] == "slice" ? rows[i][2] : "").Select(group => new Thread(() =>
     {
-        var ports = new Ports(all, source);
-        var rows = File.ReadLines(plan).Where(l => l.Trim().Length > 0 && l[0] != '#').Select(l => l.Split('\t')).ToArray();
-        if (chosen.FirstOrDefault(name => rows.All(r => r[1] != name)) is { } unknown) throw new InvalidDataException($"{plan} has no line for {unknown}");
-        var shared = rows.Where(r => r[0] == "core").ToDictionary(r => r[1], r => r[2].Split(' ').ToHashSet());
-        foreach (var row in rows.Where(r => chosen.Length == 0 || chosen.Contains(r[1])))
-            foreach (var line in row switch
-            {
-                ["slice", var name, var owner, var limit, var files] => ports.Report(new(name, owner, int.Parse(limit), files.Split(' '), shared.GetValueOrDefault(owner, []))),
-                ["class", var type, var limit] => ports.Report(type, int.Parse(limit)),
-                ["shared", var type] => [ports.Size(type)],
-                ["core", ..] => [],
-                _ => throw new InvalidDataException($"{plan}: a line is not slice, class, shared or core: {string.Join(' ', row)}"),
-            }) Console.WriteLine(line);
-        return 0;
-    }
-    finally { foreach (var code in all) code.Dispose(); }
+        var all = Directory.EnumerateFiles(build, "Arcanum.*.dll").Order(StringComparer.Ordinal).Select(file => new AssemblyCode(File.OpenRead(file), File.OpenRead(Path.ChangeExtension(file, ".pdb")))).ToArray();
+        try
+        {
+            var ports = new Ports(all, source);
+            foreach (var i in group)
+                said[i] = rows[i] switch
+                {
+                    ["slice", var name, var owner, var limit, var files] => ports.Report(new(name, owner, int.Parse(limit), files.Split(' '), shared.GetValueOrDefault(owner, []))),
+                    ["class", var type, var limit] => ports.Report(type, int.Parse(limit)),
+                    _ => [ports.Size(rows[i][1])],
+                };
+        }
+        catch (Exception error) { failures.Enqueue(error); }
+        finally { foreach (var code in all) code.Dispose(); }
+    }, 1 << 30)).ToArray();
+    foreach (var thread in threads) thread.Start();
+    foreach (var thread in threads) thread.Join();
+    if (failures.TryDequeue(out var failed)) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failed);
+    foreach (var line in said.Where(s => s is not null).SelectMany(s => s)) Console.WriteLine(line);
+    return 0;
 }
 
 static int Say((string Name, Report Report)[] reports)
