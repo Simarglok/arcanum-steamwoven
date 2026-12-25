@@ -1787,6 +1787,10 @@ only about 200 logs, so run it a few times a day during the comparison: each cal
 Expected differences on Linux (same tests, no original data): the three `FfmpegMovieSourceTests` skip (no ffmpeg on the runner), and
 `ContentStackTests.Discover_refuses_names_that_differ_only_in_case` runs there and is skipped on the Mac, whose file system ignores case.
 
+Windows is no job of the workflow; ARC-DEV-5850 ran the same tests on `windows-latest` from its branch. Besides the skips the tests name themselves, a test
+there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
+a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares), and `/opt/...` is not a full path.
+
 The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger, `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash; `tools.local_dev.test_github_compare` fails for a workflow file that breaks one of these. Never print the environment in a step.
 
