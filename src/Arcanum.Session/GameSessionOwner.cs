@@ -2275,6 +2275,11 @@ public sealed partial class GameSessionOwner : IDisposable
         var into = placed.Kind.Type == SessionItemType.Ammo ? HeroStackOfPrototype(placed.Kind.Prototype) : null;
         if (into is { } target && ((long)target.Units + _inventory.Ammo[placed.Entity].Units > int.MaxValue ||
             !_durability.Records.ContainsKey(placed.Entity) && _durability.Count >= _limits.MaxDurabilityRecords)) return RejectItem(GameSessionFailure.BudgetExceeded);
+        // ARC-WORLD-5752: a key of another map's data goes onto the key ring as a loose key of this map does (ARC-WORLD-123, 0x466A00, ledger KY2); its number is its row's, so one no attached seed lists stays on the ground.
+        var folds = placed.Kind.Type == SessionItemType.Key;
+        if (folds && (!HeroHoldsKeyRing || listed?.Facts.KeyId is not { } keyNumber || !SessionStoryLimits.IsKey(keyNumber))) return RejectItem(GameSessionFailure.InvalidItem);
+        if (folds && _story.HeroKeys.Count >= SessionStoryLimits.MaxKeys) return RejectItem(GameSessionFailure.KeyRingFull);
+        if (folds && !_durability.Records.ContainsKey(placed.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         // ARC-WORLD-081: a created item enters the hero's list, so it needs the hero's room.
         if (placed.Source == SessionPlacedSource.Created && _inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
@@ -2306,8 +2311,8 @@ public sealed partial class GameSessionOwner : IDisposable
             if (Stale() || _durability.Destroyed.Contains(placed.Entity) || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
         }
         // ARC-DEV-333 (B48): the room test of the insert check (WE4): a pickup needs a free grid place unless the ammunition joins a held stack.
-        var verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(placed.Entity, placedFacts)), complexity, Incoming(placed.Entity, placedFacts),
-            room: HeroTakeRoom(placed.Entity, into is not null));
+        var verdict = folds ? HeroInsertVerdict(SessionInsertVerdict.Accepted, complexity)
+            : HeroInsertVerdict(insertCheck(new SessionInventoryItem(placed.Entity, placedFacts)), complexity, Incoming(placed.Entity, placedFacts), room: HeroTakeRoom(placed.Entity, into is not null));
         ThrowIfDisposed();
         if (_revision != revision || _inventory.PlacedItem(placed.Entity) != placed || _actor.Map != placed.Map || runs is not null && _flags.Version != flagVersion)
             return RejectItem(GameSessionFailure.StaleVersion, verdict) with { Scripts = runs?.Runs ?? [] };
@@ -2315,7 +2320,8 @@ public sealed partial class GameSessionOwner : IDisposable
         if (runs is not null)
         {
             // The original's order (0x461810, 0x461CA0 from a pile): the move is made, then remove item 28 (from a pile) and insert item 21 run at their lines; a merge into a stack deletes the incoming item after them.
-            if (into is { } joined) _inventory.Ammo[joined.Entity] = joined with { Units = joined.Units + _inventory.Ammo[placed.Entity].Units };
+            if (folds) _story.HeroKeys.Add(listed!.Facts.KeyId!.Value);
+            else if (into is { } joined) _inventory.Ammo[joined.Entity] = joined with { Units = joined.Units + _inventory.Ammo[placed.Entity].Units };
             else _inventory.Return(placed);
             Revise();
             var moved = _revision;
@@ -2323,10 +2329,15 @@ public sealed partial class GameSessionOwner : IDisposable
             if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, placed.Entity, pile!, null);
             if (runs.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(placed.Entity)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
-            if (into is not null && !_durability.Destroyed.Contains(placed.Entity)) DestroyObject(placed.Entity);
+            if ((folds || into is not null) && !_durability.Destroyed.Contains(placed.Entity)) DestroyObject(placed.Entity);
             return AtLineEnded(runs, placed.Entity, verdict, lineInsert, moved);
         }
-        if (into is { } stack)
+        if (folds)
+        {
+            DestroyObject(placed.Entity);
+            _story.HeroKeys.Add(listed!.Facts.KeyId!.Value);
+        }
+        else if (into is { } stack)
         {
             var units = _inventory.Ammo[placed.Entity].Units;
             DestroyObject(placed.Entity);
@@ -2743,8 +2754,10 @@ public sealed partial class GameSessionOwner : IDisposable
             if (!hero && item?.Source != SessionPlacedSource.Created) return GameSessionFailure.InvalidSnapshot;
             // ARC-UI-091: a gold pile the hero dropped is a made item with a coin record.
             var droppedGold = item?.Kind.Type == SessionItemType.Gold && item.Source == SessionPlacedSource.Made && inventory.Piles.ContainsKey(item.Entity);
+            // ARC-WORLD-5752 (owner decision 2026-12-25): a key of a map's data lies on another map where the body of its holder decayed; its origin is checked below.
+            var mapKey = item is { Kind.Type: SessionItemType.Key, Source: SessionPlacedSource.Pc };
             if (item is null || !SessionValidation.Entity(item.Entity) || !Enum.IsDefined(item.Source) || !Enum.IsDefined(item.Kind.Type) ||
-                !InventoryDomain.Admitted(item.Kind.Type) && !droppedGold) return GameSessionFailure.InvalidItem;
+                !InventoryDomain.Admitted(item.Kind.Type) && !droppedGold && !mapKey) return GameSessionFailure.InvalidItem;
             var sourceFits = item.Source switch
             {
                 SessionPlacedSource.Kit => HeroDomain.KitNumber(item.Entity) is { } number && number <= kitNumbers && item.Origin is null,

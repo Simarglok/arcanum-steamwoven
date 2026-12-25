@@ -964,7 +964,7 @@ The rules are in the [ledger BD1–BD7](../research/ledger/npc-ai.md#body-decay-
 Known differences (documented, not bugs):
 
 - The hero's own death queues no decay event here (the game is over); the original queues one for a PC too.
-- The body of a follower that died away from its home map does not decay: it stays there with its items (issue #5752).
+- The body of a follower that died away from its home map goes a game day after its death, its items lie where it lay (issue #5752).
 - Whether any installed creature carries the "no decay" critter flag (0x40 of critter flags 2) is read from the data when each creature is built: such a body is never removed, as in the original.
 
 ## ARC-INPUT-1123 — Lockpicks need 4 action points to start (2026-11-12)
@@ -2264,3 +2264,15 @@ of the first daily package after the merge and send it to another Mac with Apple
 | 2 | Double-click `README.txt`. | It opens in TextEdit and is easy to read. | open |
 | 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
 | 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |
+
+## ARC-WORLD-5752 — the body of a companion that died away from its home map goes after a day (2026-12-25)
+
+The body of a companion that died in a cave or a house stayed there for good. It now goes one game day after the death, like any other body, and its things lie on the ground there (issue #5752). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Let Virgil die in the cave at the Crash Site. Note what he holds, take one thing from him and leave the rest. Wait more than a day beside the body. | The body is gone. What he still held lies where he lay; what you took is still yours. | open |
+| 2 | Pick everything up. | Each thing comes once. Coins and ammunition have the same count as before. | open |
+| 3 | Load the save, let him die there again, leave the cave, wait more than a day outside and go in. | The body is gone and his things lie there, once. | open |
+| 4 | Save, load and look at the ground again. | The same things, once. | open |
+| 5 | Load the save, let him die, raise him with a spell within the day and wait more than a day. | He lives and keeps his things. | open |
