@@ -186,6 +186,7 @@ public partial class TerrainViewerApp
         public AreaProjectileHost? ProjectileHostOrNull => app._projectileHost;
         public AreaProjectileHost? ShownHost => app.ShownProjectileHost;
         public AreaInventoryMap? MapRows => app._inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == app.CurrentAreaMap);
+        public AreaObjectRecord? ItemRow(string item) => app._inventoryHost?.KnownRow(item);
         public IReadOnlyList<AreaObjectRecord> Rows => app._readyArea?.Snapshot.Objects ?? [];
         public AreaCombatHost? Combat => app._combatHost;
         public AreaAiHost? Ai => app.AreaAiHostNow();

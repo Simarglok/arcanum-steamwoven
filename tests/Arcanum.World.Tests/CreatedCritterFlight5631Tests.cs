@@ -48,9 +48,16 @@ public sealed class CreatedCritterFlight5631Tests
             "EventRun" => args![1],
             "ScriptCodeOfCast" => args![0],
             "RunThrownItemScript" => Ran((string)args![1]!, (int)args[3]!),
-            "WeaponFlightSteps" => ProjectileRules.DefaultStepsPerTick,
+            "ItemRow" => World.Fixture.Inventory.KnownRow((string)args![0]!),
+            "ItemArt" => Drawn((AreaObjectRecord)args![0]!),
+            "WeaponFlightSteps" => Paced((int?)args![0]),
             _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
         };
+        /// <summary>ARC-WORLD-5810: the rows whose own art was asked for, and the weapon prototypes whose pace was.</summary>
+        internal readonly List<AreaObjectRecord> ItemArts = [];
+        internal readonly List<int?> Paces = [];
+        private object? Drawn(AreaObjectRecord row) { ItemArts.Add(row); return null; }
+        private object Paced(int? prototype) { Paces.Add(prototype); return ProjectileRules.DefaultStepsPerTick; }
         private object? Ran(string item, int point) { ThrownScripts.Add((item, point)); return null; }
     }
 
@@ -221,6 +228,20 @@ public sealed class CreatedCritterFlight5631Tests
             run.Fly();
             Assert.AreEqual((shot, ProjectileStrikeKind.Target), (run.Flights.Ends.Single().Shot, run.Flights.Ends.Single().Strike), ReferenceEquals(run, world) ? "in play" : "after the load");
         }
+    }
+
+    // ARC-WORLD-5810: the shown map lists the dagger of its own NPC only; a thrower the shown map does not list (here a created one, in play also a companion of another map) throws an item with a row of its own too.
+    [TestMethod]
+    [DataRow("map")]
+    [DataRow("made")]
+    public void A_thrown_item_flies_with_its_own_row_whoever_threw_it(string from)
+    {
+        var (world, attacker, target, shot) = Decided(from, "hero", true);
+        using var _ = world;
+        Assert.AreEqual(from == "map", world.MapRows.TryGetRow(AreaUseScriptHost.EntityId(DaggerRow), out var _), "among the shown map's rows");
+        Assert.IsTrue(Launch(world, attacker, target, shot, true), "launched");
+        Assert.AreEqual(DaggerRow.Key, world.Live.ItemArts.Single().Key, "its own art");
+        Assert.AreEqual(DaggerRow.PrototypeNumber, world.Live.Paces.Single(), "the pace of its own prototype");
     }
 
     // The hero's own arrow (0x4B39B0 is the hero's path too): the row of a created critter it was shot at is kept by the save.
