@@ -1016,19 +1016,22 @@ def stone_back(image: pngio.Image, original: pngio.Image, wells: tuple, size: tu
 
 TONES = ("pack", "original")
 TONE_SLOPE = 0.6                                # how much the shift may change per level of brightness between the two halves: the grain stays the pack's
+BAND_TOLERANCE = 6.0                            # levels: the same for a px of a dark edge
 TONE_ROUNDS = 4                                 # the shifts are corrected this often, a px in the middle gets a share of both
 TONE_TOLERANCE = 3.0                            # levels: how far a half's mean may lie from the original's (#5962)
+BAND_SHARE = 0.8                                # an edge darker than this share of the iron is a dark band
+RIM_SHARE = 1.4                                 # a px of the left rim lighter than this is the light rim
 RIM = 2.2                                       # original px: the light rim at the left (and, in 826, at the top) with its soft inner side
 
 
 def unit_means(image: pngio.Image, original: pngio.Image) -> dict[tuple[int, int], tuple[float, float, float]]:
-    """The mean colour of each of the original's px in an image of any scale; the px that are not wholly opaque in the original or here are left out."""
+    """The mean colour of each of the original's px in an image of any scale (the pixels whose middle lies in it); the px that are not wholly opaque in the original or here are left out."""
     kx, ky, d, w = image.w / original.w, image.h / original.h, image.data, image.w
     means = {}
     for y in range(original.h):
-        ys = range(int(y * ky), max(int(y * ky) + 1, int((y + 1) * ky)))
+        ys = range(math.ceil(y * ky - 0.5), math.ceil((y + 1) * ky - 0.5))
         for x in range(original.w):
-            cells = [(j * w + i) * 4 for j in ys for i in range(int(x * kx), max(int(x * kx) + 1, int((x + 1) * kx)))]
+            cells = [(j * w + i) * 4 for j in ys for i in range(math.ceil(x * kx - 0.5), math.ceil((x + 1) * kx - 0.5))]
             if original.data[(y * original.w + x) * 4 + 3] == 255 and all(d[c + 3] == 255 for c in cells):
                 means[x, y] = tuple(sum(d[c + k] for c in cells) / len(cells) for k in range(3))
     return means
@@ -1050,9 +1053,25 @@ def tone_halves(means: dict, original: pngio.Image, rows: tuple) -> dict[str, tu
     return found
 
 
+def tone_edges(want_means: dict, original: pngio.Image, iron: float) -> tuple[list, list, list[int]]:
+    """What the original has at its edges: the colours of the dark bands at the right and at the bottom (at most 2 px each, from the edge inwards; `iron` = the mean brightness of its iron) and, for each of the left rim's two px, the row where it ends."""
+    ow, oh = original.w, original.h
+
+    def line(cells) -> list[float]:
+        got = [want_means[c] for c in cells if c in want_means]
+        return [sum(c[k] for c in got) / len(got) for k in range(3)]
+
+    right = [line((ow - 1 - i, y) for y in range(10, oh - 10)) for i in range(2)]
+    bottom = [line((x, oh - 1 - i) for x in range(20, ow - 20)) for i in range(2)]
+    right, bottom = ([c for i, c in enumerate(band) if all(sum(v) / 3 < BAND_SHARE * iron for v in band[:i + 1])] for band in (right, bottom))
+    feet = [max((y + 1 for y in range(oh) if sum(want_means.get((x, y), (0, 0, 0))) / 3 > RIM_SHARE * iron), default=0) for x in range(2)]
+    return right, bottom, feet
+
+
 def original_tone(image: pngio.Image, original: pngio.Image, rows: tuple) -> None:
     """The tone of the original on a list panel made from the pack (#5802, variant B; #5962): the iron and the recesses are each shifted in colour, by one shift where they are dark and one where they are light and a share of both
-    between, so the darker and the lighter half of each have the original's mean colour and the lightest spots do not turn blue; the drawing and the grain stay the pack's. The right and the bottom edge get the original's hard dark band (at most 2 px, each px its mean colour), the light rims stay as they are, the left one runs down to that band."""
+    between, so the darker and the lighter half of each have the original's mean colour and the lightest spots do not turn blue; the drawing and the grain stay the pack's. The right and the bottom edge get the original's hard dark band (at most 2 px, each px its mean colour), the light rims stay as they are; the left one ends where the
+    original's does, and where the pack's fades out there its last 8 px are laid again from the px above."""
     w, h, d = image.w, image.h, image.data
     ow, oh = original.w, original.h
     kx, ky = w / ow, h / oh
@@ -1075,17 +1094,12 @@ def original_tone(image: pngio.Image, original: pngio.Image, rows: tuple) -> Non
             middle, spread = [(a + b) / 2 for a, b in zip(dark, light)], [clamp((b - a) / 2, -limit, limit) for a, b in zip(dark, light)]
             shifts[name] = [[m - v for m, v in zip(middle, spread)], [m + v for m, v in zip(middle, spread)]]      # what the limit leaves over is shared by both halves
 
-    def line(cells) -> list[float]:
-        got = [want_means[c] for c in cells if c in want_means]
-        return [sum(c[k] for c in got) / len(got) for k in range(3)]
-
-    iron = sum(want["iron"][0]) + sum(want["iron"][1])
-    right = [line((ow - 1 - i, y) for y in range(10, oh - 10)) for i in range(2)]
-    bottom = [line((x, oh - 1 - i) for x in range(20, ow - 20)) for i in range(2)]
-    right, bottom = ([c for i, c in enumerate(band) if all(sum(v) * 2 < 0.72 * iron for v in band[:i + 1])] for band in (right, bottom))      # only what is a dark band in the original
-    top_rim = sum(line((x, 0) for x in range(20, ow - 20))) > iron                                                                    # art 826 only
+    iron = sum(sum(half) for half in want["iron"]) / 6
+    right, bottom, feet = tone_edges(want_means, original, iron)
+    top_rim = sum(sum(want_means[x, 0]) for x in range(20, ow - 20)) / 3 / (ow - 40) > RIM_SHARE * iron          # art 826 only
+    rim_above, rim_foot = (sum(sum(units[0, y]) for y in ys) / len(ys) for ys in (range(oh - 16, oh - 8), range(oh - 2, oh)))
+    fades = rim_foot < 0.8 * rim_above                    # the pack's rim fades out at its foot (565, 826): laid again from above, to where the original's ends
     x0, x1, y0, pitch, count, height = rows
-    foot = oh - len(bottom)
 
     def step(t: float) -> float:
         return clamp(t * 3 + 0.5, 0.0, 1.0)
@@ -1098,8 +1112,8 @@ def original_tone(image: pngio.Image, original: pngio.Image, rows: tuple) -> Non
             u, i = (x + 0.5) / kx, (y * w + x) * 4
             if d[i + 3] == 0:
                 continue
-            if u < RIM and v < foot + (1 if u < 1 else 0):
-                if v > oh - 8:                                                   # the pack's rim fades out here, the original's is cut off at the dark band
+            if u < RIM and v < feet[0 if u < 1 else 1]:
+                if fades and v > oh - 8:
                     j = (int((v - 8) * ky) * w + x) * 4
                     d[i:i + 3] = source[j:j + 3]
                 continue
@@ -1107,9 +1121,10 @@ def original_tone(image: pngio.Image, original: pngio.Image, rows: tuple) -> Non
                 continue
             r = inside_y * step(u - x0) * step(x1 - 0.3 - u)
             rgb = [(1 - r) * a + r * b for a, b in zip(toned(source[i:i + 3], "iron"), toned(source[i:i + 3], "recess"))]
-            grain = (sum(rgb) / 3 - 40) * 0.12
+            in_rim = u < RIM                                                    # below the rim's end: the band begins sharply and the fading rim is no grain
+            grain = 0.0 if in_rim else (sum(rgb) / 3 - 40) * 0.12
             for band, depth in ((bottom, oh - v), (right, ow - u)):
-                share = step(len(band) - depth) if band else 0.0
+                share = 0.0 if not band else float(depth < len(band)) if in_rim else step(len(band) - depth)
                 if share:
                     tone = band[min(len(band) - 1, int(depth))]
                     rgb = [(1 - share) * c + share * (t + grain) for c, t in zip(rgb, tone)]
@@ -1271,6 +1286,19 @@ def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio
             for half, o, m in zip(("darker", "lighter"), want[name], have[name]):
                 if max(abs(a - b) for a, b in zip(o, m)) > TONE_TOLERANCE:
                     failures.append(f"the {half} half of the {name} has the mean colour {[round(v) for v in m]}, the original's is {[round(v) for v in o]} (more than {TONE_TOLERANCE:g} levels off)")
+        want_means, means = unit_means(original, original), unit_means(image, original)
+        iron = sum(sum(half) for half in want["iron"]) / 6
+        right, bottom, feet = tone_edges(want_means, original, iron)
+        for side, band, cells in (("right", right, lambda i: [(original.w - 1 - i, y) for y in range(10, original.h - 10)]), ("bottom", bottom, lambda i: [(x, original.h - 1 - i) for x in range(20, original.w - 20)])):
+            for i, colour in enumerate(band):
+                got = [means[c] for c in cells(i) if c in means]
+                off = max(abs(sum(c[k] for c in got) / len(got) - colour[k]) for k in range(3))
+                if off > BAND_TOLERANCE:
+                    failures.append(f"px {i + 1} of the dark {side} edge is {off:.1f} levels off the original's (more than {BAND_TOLERANCE:g})")
+        for x, foot in enumerate(feet):
+            wrong = [y for y in range(original.h - 6, original.h) if (sum(means.get((x, y), (0, 0, 0))) / 3 > RIM_SHARE * iron) != (y < foot)]
+            if wrong:
+                failures.append(f"px {x + 1} of the left rim does not end at row {foot} as in the original (rows {wrong})")
     if hole_share:
         halo = fit.edge_halo(image)
         if halo["mean_de"] > fit.HALO_MEAN_DE or halo["p95_de"] > fit.HALO_P95_DE:

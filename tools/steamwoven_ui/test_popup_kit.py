@@ -232,18 +232,24 @@ class PopupKitTests(unittest.TestCase):
         spec = dataclasses.replace(popup_kit.BY_ID["hardware.sleep_base"], tone="pack", compose=(), pack="x")
         x0, x1, y0, pitch, count, height = spec.rows[0]
 
-        def panel(iron, recess, rim, edge, noise) -> pngio.Image:
+        def panel(iron, recess, rim, edge, noise, foot) -> pngio.Image:
             image = pngio.Image.blank(227, 152, (0, 0, 0, 255))
             for y in range(152):
                 for x in range(227):
                     light = noise * ((x * 7 + y * 5) % 11 - 5) / 5
                     inside = x0 <= x < x1 and any(y0 + r * pitch <= y < y0 + r * pitch + height for r in range(count))
-                    base = edge if x >= 225 or y >= 150 else rim if x < 2 else recess if inside else iron
+                    base = rim if x < 2 else edge if x >= 225 or y >= 150 else recess if inside else iron
                     image.data[(y * 227 + x) * 4:(y * 227 + x) * 4 + 3] = bytes(round(c + (0 if base in (rim, edge) else light)) for c in base)
+            for x in (0, 1):                                         # the rim's outer px ends at `foot`, the inner one a row earlier, below it is the dark band
+                for y in range(foot - x, 152):
+                    image.data[(y * 227 + x) * 4:(y * 227 + x) * 4 + 3] = bytes(edge)
+            for y in range(40, 50):                                  # an opening, as in art 292
+                for x in range(205, 220):
+                    image.data[(y * 227 + x) * 4 + 3] = 0
             return image
 
-        original = panel((40, 38, 41), (30, 28, 31), (120, 120, 122), (22, 22, 23), 10)
-        warm = panel((46, 42, 38), (24, 22, 20), (126, 126, 126), (38, 36, 34), 8)
+        original = panel((40, 38, 41), (30, 28, 31), (120, 120, 122), (22, 22, 23), 10, 152)
+        warm = panel((46, 42, 38), (24, 22, 20), (126, 126, 126), (38, 36, 34), 8, 148)
         frame = pngio.Image.blank(908, 608, (0, 0, 0, 255))
         for y in range(608):
             for x in range(908):
@@ -261,8 +267,14 @@ class PopupKitTests(unittest.TestCase):
         self.assertEqual(toned.pixel(3, 300), kept.pixel(3, 300))                      # the light rim stays
         self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(812, 300)[:3], (22, 22, 23))), 4)
         self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(400, 542)[:3], (22, 22, 23))), 4)
+        self.assertEqual(toned.data[3::4], kept.data[3::4])                            # and so does the opening
+        self.assertGreater(min(toned.pixel(1, 544)[:3]), 100)                          # the rim that faded out at row 148 runs to where the original's ends
+        self.assertLess(max(toned.pixel(5, 544)[:3]), 60)
+        self.assertGreater(min(toned.pixel(5, 538)[:3]), 80)
         self.assertEqual(popup_kit.gates(toned_spec, toned, (816, 546), original, rule_build=False, untoned=kept), [])
-        self.assertTrue(any("half of the iron" in f for f in popup_kit.gates(toned_spec, kept, (816, 546), original, rule_build=False, untoned=kept)))
+        failures = " ".join(popup_kit.gates(toned_spec, kept, (816, 546), original, rule_build=False, untoned=kept))
+        for text in ("half of the iron", "dark right edge", "dark bottom edge", "of the left rim does not end"):
+            self.assertIn(text, failures)
 
     def test_an_opening_beside_a_recess_is_not_read_as_its_dark_inside(self):
         """#5806: the openings of art 292 end 1 px before the recess's right edge; read as black they hid an edge that stood too far out."""
