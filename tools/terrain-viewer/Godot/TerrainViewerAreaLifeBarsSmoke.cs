@@ -283,6 +283,32 @@ public partial class ViewerToolsApp
             }
             CheckSecondLine(companion.Speaker.Row.Key, CompanionLife(companion)!.Value, "follower");
             await Capture("bars");
+            // ARC-UI-5750 (0x553F70 through the stat getter 0x4B0490): a hero who detects alignment reads the follower's alignment with its effects (the Dark Helm's -50 three times), number and image.
+            {
+                AreaMessageEntry? Rehover() { HoverAtForSelfTest(null); HoverAtForSelfTest(followerPoint); return HoverWindowForSelfTest; }
+                var row = companion.Speaker.Row; var plain = AreaHoverWindow.CritterStats(session, row)!.Value.Alignment;
+                const int DetectingAlignment = 0x80;
+                var had = (session.QueryObjectFlags(SessionSpellCaster.Hero).Spell(0) & DetectingAlignment) != 0;
+                if (!had) Require(session.WriteObjectFlag(session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Spell, DetectingAlignment, true).Disposition == GameSessionDisposition.Changed, "the hero detects alignment");
+                void CheckAlignment(AreaMessageEntry? shown, int value, string what) => Require(shown is not null && shown.Icon == AreaHoverWindow.AlignmentImage(value)
+                    && shown.SecondLine.EndsWith(string.Create(System.Globalization.CultureInfo.InvariantCulture, $": {value / 10}"), StringComparison.Ordinal)
+                    && _gameBarPanel.HoverPortraitForSelfTest().Image is null, $"{what}: alignment {value} in the window: {shown}");
+                CheckAlignment(Rehover(), plain, "without the effect");
+                await Capture("alignment-plain");
+                const int Helm = 216, Times = 3, Step = -50;
+                var added = session.AddNpcEffect(session.Version, target, new SessionEffectDefinition(Helm, [new(Arcanum.Data.Characters.EffectAttributeKind.Stat, AreaHoverWindow.AlignmentStat, Arcanum.Data.Characters.EffectChangeOperator.Add, Step)]),
+                    Arcanum.Data.Characters.EffectCause.Item, Times);
+                Require(added.Failure == GameSessionFailure.None, "the effect is on the follower: " + added.Failure);
+                var under = Math.Clamp(plain + Times * Step, AreaHoverWindow.AlignmentMinimum, AreaHoverWindow.AlignmentMaximum);
+                Require(under != plain, $"the effect moves the alignment {plain}");
+                CheckAlignment(Rehover(), under, "with the effect");
+                await Capture("alignment-effect");
+                for (var i = 0; i < Times; i++) Require(session.RemoveNpcEffect(session.Version, target, Helm).Failure == GameSessionFailure.None, "the effect is taken off");
+                CheckAlignment(Rehover(), plain, "the effect gone");
+                if (!had) session.WriteObjectFlag(session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Spell, DetectingAlignment, false, dataHas: false);
+                Require(Rehover() is { Icon: null }, "the portrait is back");
+                GD.Print($"ARC-UI-5750 native-smoke hover-alignment PASS plain={plain} effect={under}");
+            }
             if (other is { } hovered)
             {
                 var npcPoint = await HoverPointAsync(this, hovered.Command);
