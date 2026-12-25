@@ -38,6 +38,8 @@ public partial class AreaReadingPanel : CanvasLayer
     /// <summary>PROJECT: shows the diagnostic layout although the art has read (the smoke's before-and-after capture); set before the next render.</summary>
     public bool DiagnosticLook { get; set; }
     public AreaReadingArtView ArtView => _artView;
+    /// <summary>ARC-UI-3034: the background art the open window shows in the original's look, which picks the kit's sheet; null for a picture, the diagnostic look or a closed window.</summary>
+    internal int? KitPaperArt => IsOpen && ArtMode && _artView.Visible ? _artView.PaperArt : null;
     internal bool RoundViewShown => _roundView.Visible;
     public bool IsOpen => Visible;
     public AreaReadingView? View => _view;
