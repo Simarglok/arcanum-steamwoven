@@ -113,7 +113,7 @@ public sealed record SessionLeaderKillingRequest(string Victim, int Map, string 
 public sealed record SessionTakingDamageRequest(string Victim, int Map, string? Attacker);
 
 /// <summary>
-/// ARC-SCRIPT-2853: what the session tells the host's item drop script (<see cref="GameSessionOwner.DropScript"/>, point 5, run by the drop 0x461AB0): the item, the map whose row it is (<see cref="ItemMap"/>: the shown map for an NPC's item, the map a carried
+/// ARC-SCRIPT-2853: what the session tells the host's item drop script (<see cref="GameSessionOwner.DropScript"/>, point 5, run by the drop 0x461AB0): the item, the map whose row it is (<see cref="ItemMap"/>: the map whose seed lists an NPC's own item (the shown map, or a companion's home map, ARC-WORLD-5733), the map a carried
 /// item was taken on), the holder that drops it, an NPC entity or <see cref="SessionSpellCaster.Hero"/>, and the map the drop runs on (<see cref="Map"/>, where the holder stands).
 /// </summary>
 public sealed record SessionDropScriptRequest(string Item, int ItemMap, string Holder, int Map);

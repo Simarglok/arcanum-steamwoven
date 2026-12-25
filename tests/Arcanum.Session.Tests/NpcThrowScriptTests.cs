@@ -40,6 +40,9 @@ public sealed class NpcThrowScriptTests
     {
         public Dictionary<int, ScrProgram> Programs { get; } = new() { [WieldOffScript] = Runs, [RemoveScript] = Runs, [ThrowScript] = Runs };
         public List<string> Asked { get; } = [];
+        // ARC-WORLD-5733: the script points of rows of another map's items the host reads.
+        public Dictionary<string, IReadOnlyList<int>> Carried { get; } = new(StringComparer.Ordinal);
+        public IReadOnlyList<int>? CarriedRowPoints(string item) => Carried.GetValueOrDefault(item);
         // ARC-SCRIPT-4501: a host that applies at a line, and a probe called when a run asks for an item's script slot (the item's turn).
         public Action<string, int>? OnSlot { get; set; }
 
