@@ -157,8 +157,8 @@ public partial class AreaMenuArtView : Control
         GD.Print($"ARC-DEV-343 main menu backdrop file=main-menu-16x9.png status={read.Status} sha12={read.Sha12 ?? "none"} size={read.Width}x{read.Height} pack={pack.Id} manifest-sha12={pack.Identity.ManifestSha256[..12]} pack-from={origin}");
         if (read.Image is { } backdrop)
         {
-            using var image = Image.CreateFromData(backdrop.Width, backdrop.Height, false, Image.Format.Rgba8, backdrop.Rgba);
-            image.GenerateMipmaps();
+            using HeldImage image = Image.CreateFromData(backdrop.Width, backdrop.Height, false, Image.Format.Rgba8, backdrop.Rgba);
+            image.Value.GenerateMipmaps();
             _widescreenBackground = new CanvasTexture
             {
                 DiffuseTexture = ImageTexture.CreateFromImage(image),

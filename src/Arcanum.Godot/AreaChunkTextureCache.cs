@@ -107,7 +107,7 @@ internal sealed class AreaChunkTextureCache : IDisposable
             EvictUnused(MaxBytes * 3 / 4 - bytes, MaxChunks * 3 / 4 - 1);
         if (Bytes + bytes > MaxBytes || _entries.Count + 1 > MaxChunks)
             throw new InvalidOperationException("AREA_TERRAIN_CHUNK_BUDGET");
-        using var image = Image.CreateFromData(side, side, false, Image.Format.Rgba8, rgba);
+        using HeldImage image = Image.CreateFromData(side, side, false, Image.Format.Rgba8, rgba);
         var entry = new Entry(ImageTexture.CreateFromImage(image), bytes) { LastUse = _submission };
         _entries.Add(key, entry); Bytes += bytes; CreatedCount++;
         return entry.Texture;

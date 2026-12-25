@@ -576,7 +576,7 @@ internal sealed class AreaViewState : IDisposable
         if (_texture is not null && next.SequenceEqual(_values)) return;
         next.CopyTo(_values);
         Buffer.BlockCopy(_values, 0, _bytes, 0, _bytes.Length);
-        using var image = Image.CreateFromData(Floats / 4, 1, false, Image.Format.Rgbaf, _bytes);
+        using HeldImage image = Image.CreateFromData(Floats / 4, 1, false, Image.Format.Rgbaf, _bytes);
         if (_texture is null) _texture = ImageTexture.CreateFromImage(image);
         else _texture.Update(image);
     }
