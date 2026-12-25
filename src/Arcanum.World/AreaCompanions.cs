@@ -50,7 +50,7 @@ public static class AreaCompanionPlacement
 
     /// <summary>
     /// ARC-DEV-079 (MIG4): on the NPC's home map, the world cell its stored object lies on (the T0 cell the home map's data lists it at),
-    /// written with every recorded placement (every placement but the stored cell facing the default) and cleared with the one that equals it. The original's object carries
+    /// written with every recorded placement (every placement but the stored cell in the map data's facing) and cleared with the one that equals it. The original's object carries
     /// its own record wherever it stands (FM3); here the record is read from the home map's data, and a home that opens only as a window
     /// (the main world map) needs the sector to read, which nothing else keeps once the NPC has left (the T0 cell is not a change).
     /// </summary>
@@ -129,27 +129,20 @@ public static class AreaCompanionPlacement
     }
 
     /// <summary>The change that records a companion standing on <paramref name="map"/> at <paramref name="world"/>: on its
-    /// home map, its T0 cell facing the default clears the key; anywhere else the cell is always written.</summary>
+    /// home map, its T0 cell in the facing of its map data (<see cref="AreaCompanionTemplate.MapFacing"/>, ARC-RENDER-5735) clears the key; anywhere else the cell is always written.</summary>
     public static MapChangeEdit Edit(AreaCompanionTemplate template, SessionMapId map, CellCoord world, NeighborDirection facing)
     {
         ArgumentNullException.ThrowIfNull(template);
-        return Edit(template.Entity, template.Home, template.HomeWorld, map, world, facing);
+        return map == template.Home && world == template.HomeWorld && facing == template.MapFacing
+            ? new(map, Key(template.Entity), null)
+            : new(map, Key(template.Entity), Encode(world, facing));
     }
 
-    /// <summary>ARC-WORLD-2161: <see cref="Edit(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/> for an NPC known by its entity, its home map and its stored cell there (no body template).</summary>
-    public static MapChangeEdit Edit(string entity, SessionMapId home, CellCoord homeWorld, SessionMapId map, CellCoord world, NeighborDirection facing)
-    {
-        ArgumentNullException.ThrowIfNull(entity);
-        return map == home && world == homeWorld && facing == NeighborDirection.XPlus
-            ? new(map, Key(entity), null)
-            : new(map, Key(entity), Encode(world, facing));
-    }
-
-    /// <summary>ARC-WORLD-2161: <see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/> for an NPC known by its entity, its home map and its stored cell there.</summary>
+    /// <summary>ARC-WORLD-2161: <see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/> for an NPC known by its entity, its home map and its stored cell there.
+    /// The facing of its map data is not known here (ARC-RENDER-5735), so the placement is always written, on its stored cell too.</summary>
     public static IReadOnlyList<MapChangeEdit> Edits(string entity, SessionMapId home, CellCoord homeWorld, SessionMapId map, CellCoord world, NeighborDirection facing)
     {
-        var edit = Edit(entity, home, homeWorld, map, world, facing);
-        return [edit, new(home, HomeKey(entity), edit.Value is null ? null : Encode(homeWorld, NeighborDirection.XPlus))];
+        return [new(map, Key(entity), Encode(world, facing)), new(home, HomeKey(entity), Encode(homeWorld, NeighborDirection.XPlus))];
     }
 }
 
@@ -365,7 +358,7 @@ public sealed class AreaCompanionGroup
                 if (map == template.Home) absent.Add(template.Key);
                 continue;
             }
-            var start = template.HomeOrigin; var facing = NeighborDirection.XPlus;
+            var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record stands as its map data draws it (the place an NPC with a dialog walked or turned to before it joined is not taken over: #5873).
             if (where.Placement is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
             if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
             var index = list.Count;
@@ -818,14 +811,14 @@ public sealed class AreaCompanionGroup
 
     /// <summary>
     /// ARC-WORLD-2161: <see cref="Arrive(AreaCompanionTemplate, SessionMapId, SessionMapId, CellCoord, NeighborDirection)"/> for a follower with no body here (one whose follow facts do not read, or whose home map could not give a body): the original's
-    /// move list carries the whole object, so the session's placement edits stand it on the destination all the same; the body is read from its home map when that map shows it (a visitor).
+    /// move list carries the whole object, so the session's placement edits stand it on the destination all the same; the body is read from its home map when that map shows it (a visitor). It keeps the facing it had here (ARC-RENDER-5735: the original's relocation writes no rotation).
     /// </summary>
-    public static IReadOnlyList<MapChangeEdit> Arrive(AreaBodylessFollower follower, SessionMapId from, SessionMapId destination, CellCoord arrival, NeighborDirection facing)
+    public static IReadOnlyList<MapChangeEdit> Arrive(AreaBodylessFollower follower, SessionMapId from, SessionMapId destination, CellCoord arrival)
     {
         ArgumentNullException.ThrowIfNull(follower);
         return from == destination
-            ? AreaCompanionPlacement.Edits(follower.Entity, follower.Home, follower.HomeWorld, destination, arrival, facing)
-            : Arrive(follower.Entity, follower.Home, follower.HomeWorld, from, destination, arrival, facing);
+            ? AreaCompanionPlacement.Edits(follower.Entity, follower.Home, follower.HomeWorld, destination, arrival, follower.Facing)
+            : Arrive(follower.Entity, follower.Home, follower.HomeWorld, from, destination, arrival, follower.Facing);
     }
 
     /// <summary>ARC-WORLD-2039: the edits of <see cref="Arrive(AreaCompanionTemplate, SessionMapId, SessionMapId, CellCoord, NeighborDirection)"/> for an NPC known by its entity, its home map and its stored cell there (a free NPC a script's teleport sends to another map).</summary>
