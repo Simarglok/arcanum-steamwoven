@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
             await WithAreaSmokeCameraHeld(async () =>
             {
                 var tile = TerrainGeometry.Project(checked((int)(npc.Origin.X - area.Plan.Chart.OriginX)), checked((int)(npc.Origin.Y - area.Plan.Chart.OriginY)));
-                _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 2);
+                _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 1);
                 if (capture.Length > 0 && _hud is not null) _hud.Visible = false;
                 // The first frames bring the world clock to the stage's own time.
                 for (var i = 0; i < 5; i++) { TechSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }

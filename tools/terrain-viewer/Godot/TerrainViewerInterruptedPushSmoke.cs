@@ -83,7 +83,7 @@ public partial class ViewerToolsApp
             using var text = WithTextClockHeld();
             async Task<AreaDrawCommand> Drawn(string name)
             {
-                _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 2);
+                _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 1);
                 _canvas.SetAreaMovingBodies(AreaMovingCommands());
                 // ARC-UI-5699: the damage text stands over the body, off its tile's centre too.
                 var shown = AiMoverCommands().First(c => c.Identity == npc.Row.Key); var hot = shown.Hot ?? (0, 0);
@@ -160,7 +160,7 @@ public partial class ViewerToolsApp
             if (capture.Length == 0) return;
             await WithAreaSmokeCameraHeld(async () =>
             {
-                _camera!.ResetWorld(WorldAnchor, WorldViewport, 2);
+                _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 if (_hud is not null) _hud.Visible = false;
                 for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

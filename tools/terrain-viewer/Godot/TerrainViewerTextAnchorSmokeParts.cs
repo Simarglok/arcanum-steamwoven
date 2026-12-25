@@ -13,7 +13,13 @@ public partial class ViewerToolsApp
     {
         var layer = FloaterLayer();
         if (layer.Bubbles.Bubbles.All(b => b.Owner != owner) && !Bubble(owner, "A line that follows its speaker")) return "no bubble was made";
-        if (layer.Field.Lines(owner).Count == 0 && !layer.Field.Add(owner, "7 " + CombatTexts().Text(CombatFloaters.HitPointsLine), FloaterColor.White)) return "no floater was made";
+        if (layer.Field.Lines(owner).Count == 0)
+        {
+            if (!layer.Field.Add(owner, "7 " + CombatTexts().Text(CombatFloaters.HitPointsLine), FloaterColor.White)) return "no floater was made";
+            // A new line is not seen yet (CH11): it rises to where it is opaque and is held there.
+            var now = (long)Time.GetTicksMsec();
+            for (var i = 1; i < 60 && layer.Field.Lines(owner) is [var line, ..] && line.Offset > 2 * layer.LineHeight; i++) layer.Field.Advance(now + i * FloaterRules.StepMs, FloaterRules.DefaultSpeed);
+        }
         layer.Level = FloaterRules.Numbers; layer.Redraw();
         var canvas = _canvas!.GetGlobalTransformWithCanvas();
         var body = canvas * new Vector2((float)bodyX, (float)bodyY);
