@@ -190,7 +190,7 @@ public sealed partial class GameSessionOwner
     public GameSessionMutationResult LandThrownItem(GameSessionVersion expected, SessionShot shot, Arcanum.Simulation.Movement.CellCoord cell)
     {
         ThrowIfDisposed();
-        // ARC-DEV-258: an NPC's thrown item lies on the cell where the flight ends (the map change a throw's landing writes), in one revision.
+        // ARC-DEV-258: an NPC's thrown item lies on the cell where the flight ends (its own item by the map change a throw writes, any other by its ground record, ARC-MAGIC-5723), in one revision.
         if (_npcShots.TryGetValue(shot, out var npcShot))
         {
             if (!DropCellFits(cell)) return Reject(GameSessionFailure.InvalidAttack);

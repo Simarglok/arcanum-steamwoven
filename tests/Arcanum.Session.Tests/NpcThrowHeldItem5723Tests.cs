@@ -15,7 +15,7 @@ namespace Arcanum.Session.Tests;
 [TestClass]
 public sealed class NpcThrowHeldItem5723Tests
 {
-    private const string Handed = "handed", Picked = "picked", Made = "made", Own = "own", Carried = "carried";
+    private const string Handed = "handed", Picked = "picked", Made = "made", Own = "own", Carried = "carried", Kit = "kit";
     private static readonly SessionMapId Home = new(80);
     private static readonly CellCoord Tile = new(98, 203);
 
@@ -37,15 +37,20 @@ public sealed class NpcThrowHeldItem5723Tests
     private static void Done(InventoryMutationResult result) => Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
 
     // A session whose thrower holds the item by the route, and the item's entity.
-    private static (GameSessionOwner Owner, string Item) Holding(string route, bool grenade, ulong seed = 0, params int[] scripts)
+    private static (GameSessionOwner Owner, string Item) Holding(string route, bool grenade, GameSessionLimits? limits = null)
     {
-        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf(), RandomSeed = seed }).Owner!;
-        Attach(owner, route, grenade, scripts);
+        var hero = HeroStateTests.HalfElf();
+        var owner = GameSessionOwner.Create(Descriptor(limits) with { Hero = route == Kit ? hero with { Kit = [new(Facts(grenade).Kind)] } : hero }).Owner!;
+        Attach(owner, route, grenade);
         var item = "thing";
         switch (route)
         {
             case Handed:
                 Done(owner.PickUpItem(owner.Version, item, Accept));
+                Done(owner.GiveItemToNpc(owner.Version, Thrower, item, Accept));
+                break;
+            case Kit:
+                item = owner.QueryHeroKit().Single().Entity;
                 Done(owner.GiveItemToNpc(owner.Version, Thrower, item, Accept));
                 break;
             case Picked:
@@ -83,6 +88,8 @@ public sealed class NpcThrowHeldItem5723Tests
     [DataRow(Own, true)]
     [DataRow(Carried, false)]
     [DataRow(Carried, true)]
+    [DataRow(Kit, false)]
+    [DataRow(Kit, true)]
     public void A_held_item_leaves_the_list_once_flies_lands_and_is_picked_up_and_thrown_again(string route, bool grenade)
     {
         var (owner, item) = Holding(route, grenade);
@@ -105,7 +112,7 @@ public sealed class NpcThrowHeldItem5723Tests
         var last = owner.ThrowByNpc(owner.Version, Request(item, grenade)).Shots.Single();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.LandThrownItem(owner.Version, last, Tile).Disposition);
         Done(owner.PickUpItem(owner.Version, item, Accept));
-        Assert.AreEqual((false, (CellCoord?)null, true), (Holds(owner, item), Lies(owner, item), owner.QueryPcInventory().Any(held => held.Entity == item) || owner.QueryMadeItems().Any(held => held.Entity == item)), "the hero picks it up");
+        Assert.AreEqual((false, (CellCoord?)null, true), (Holds(owner, item), Lies(owner, item), owner.QueryPcInventory().Any(held => held.Entity == item) || owner.QueryMadeItems().Any(held => held.Entity == item) || owner.QueryHeroKit().Any(held => held.Entity == item)), "the hero picks it up");
     }
 
     [TestMethod]
@@ -154,6 +161,8 @@ public sealed class NpcThrowHeldItem5723Tests
     [DataRow(Made, true)]
     [DataRow(Carried, false)]
     [DataRow(Carried, true)]
+    [DataRow(Kit, false)]
+    [DataRow(Kit, true)]
     public void A_save_in_the_flight_neither_loses_the_item_nor_makes_it_twice(string route, bool grenade)
     {
         var (owner, item) = Holding(route, grenade);
@@ -170,5 +179,22 @@ public sealed class NpcThrowHeldItem5723Tests
         Assert.AreEqual((1, (CellCoord?)Tile), (Listed(again, item), Lies(again, item)), "and it stays there");
         Done(again.PickUpItemByNpc(again.Version, Thrower, item, Accept));
         Assert.AreEqual((true, 1), (Holds(again, item), Listed(again, item)));
+    }
+
+    // The hero's three kit items fill the ground store's bound, so an item with no map change of its own cannot be laid down.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_full_ground_store_refuses_the_throw_and_the_item_stays(bool grenade)
+    {
+        var (owner, item) = Holding(Picked, grenade, new GameSessionLimits(maxPcItems: 3));
+        using var _ = owner;
+        var (before, draws) = (owner.Version, owner.QueryRandom().Draws);
+        Assert.IsFalse(owner.QueryNpcItemCanLie(Thrower, item));
+        Assert.AreEqual(GameSessionFailure.BudgetExceeded, owner.ThrowByNpc(owner.Version, Request(item, grenade)).Failure);
+        Assert.AreEqual((before, draws, true, 1), (owner.Version, owner.QueryRandom().Draws, Holds(owner, item), Listed(owner, item)));
+        var (roomy, held) = Holding(Picked, grenade);
+        using var __ = roomy;
+        Assert.AreEqual((true, false), (roomy.QueryNpcItemCanLie(Thrower, held), roomy.QueryNpcItemCanLie(Other, held)));
     }
 }

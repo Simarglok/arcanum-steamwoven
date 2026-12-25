@@ -340,6 +340,15 @@ public sealed partial class GameSessionOwner
         return GameSessionFailure.None;
     }
 
+    /// <summary>ARC-MAGIC-5723: whether the item <paramref name="npc"/> holds can lie on the ground, as a throw needs: false for one it does not hold and for one the ground store has no room for (<see cref="ThrowByNpc"/> refuses its throw, every time).</summary>
+    public bool QueryNpcItemCanLie(string npc, string item)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(npc) || !SessionValidation.Entity(item)) return false;
+        return NpcItemSeed(npc, item) is not null ? !Gone(item)
+            : QueryHolderItems(npc)?.FirstOrDefault(held => held.Entity == item) is { Entity: not null } held && GroundRecordOf(npc, item, held.Facts, _actor.Cell, out _) is null;
+    }
+
     // ARC-MAGIC-5723: the facts of an item the NPC holds now, for its throw, or null for one it does not hold: the row of its own item of this map, else its list's entry with the script points of the row it came from or the slots it kept (an added entry names none).
     private SessionItemFacts? NpcThrownFacts(string npc, string item, ISessionItemScriptHost? scripts)
     {
