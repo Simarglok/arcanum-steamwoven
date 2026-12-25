@@ -67,7 +67,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """),
     UI: _in("steamwoven_ui", """
     assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit cutouts doll_rim family_backdrop flat_button_kit
-    hardware_build hud_ring_build icon_rule image_archive logbook_backdrop map_backdrop map_cover menu_backdrop note_tab_kit options_backdrop pack_plan parchment_kit
+    hardware_build hud_ring_build icon_rule image_archive lens_ring_build light_check logbook_backdrop map_backdrop map_cover menu_backdrop note_tab_kit options_backdrop pack_plan parchment_kit
     part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter ring_kit round_kit school_kit sheet_parts socket_check strip_details
     surface_compose symbol_centre tab_kit tab_render_check tone_check top_round_build top_strip_build top_strip_parts venv_guard wide_button_kit window_parts
     """),
