@@ -42,7 +42,7 @@ FOLDER, UNITS, MASTER = "747-TextToggle", 33, 120
 PER_UNIT = MASTER / UNITS
 FINE = 4                                         # the drawing's own scale over the master
 CENTRE = (16.65, 16.15)                          # units: circles fitted to the groove and to the art's outline, which agree within 0.1
-OUTER = 16.15                                    # units: the brass ends here; the art's few pixels farther out are its shadow
+OUTER = 15.85                                    # units: the brass ends here; the art's few pixels farther out are its shadow
 LAST = 15.3                                      # units: beyond it the original's pixels are half shadow, so the brass goes on in its own light
 STEP, TURNS = 0.2, 72                            # units; angles
 ROUND, FLAT = 1.5, 0.08                          # how even the light is along the arc and along the radius
@@ -50,7 +50,7 @@ GROOVE = (10.3, 11.5)                            # units: the dark groove betwee
 BESIDE = (9.8, 11.9)                             # units: the dome's and the ring's light is taken from here and carried on to the groove's edges
 GROOVE_LIGHT = 0.05                              # share of that light left in the groove
 QUIET = 7.0                                      # units: the dome's flat middle, where the light is evened more
-SHADOW, SHADOW_AT, SHADOW_END = 0.55, np.radians(55.0), 16.5     # the contact shadow: strength, direction (y down), end in units
+SHADOW, SHADOW_AT, SHADOW_END = (0.45, 0.9), np.radians(55.0), 16.6      # the contact shadow: strength toward the light and away from it, direction (y down), end in units
 WEAR, LIT = 1.1, 0.0                            # the common wear; its lit edge is not needed, the glint is the original's
 CRISP = (1.6, 5, 1.2)                            # px of the softness taken out, px of the neighbours, how much of it
 TRIM = (0.8, 1.25)                               # the most one round of `matched` changes a place
@@ -151,7 +151,7 @@ def metal(light: np.ndarray) -> np.ndarray:
     small = crisp(small)
     small = brass.worn(small, face * np.clip((small @ LUMA - 12) / 20, 0, 1), strength=WEAR, edge=LIT)       # the groove is no brass
     far, turn = distance(MASTER, PER_UNIT)
-    shade = SHADOW * np.clip(np.cos(turn - SHADOW_AT) * 1.4, 0, 1) * np.clip((SHADOW_END - far) / (SHADOW_END - OUTER), 0, 1)
+    shade = (SHADOW[0] + (SHADOW[1] - SHADOW[0]) * np.clip(0.5 + 0.7 * np.cos(turn - SHADOW_AT), 0, 1)) * np.clip((SHADOW_END - far) / (SHADOW_END - OUTER), 0, 1)
     alpha = face + (1 - face) * shade
     return np.dstack([small * (face / np.maximum(alpha, 1e-6))[..., None], alpha * 255])
 
