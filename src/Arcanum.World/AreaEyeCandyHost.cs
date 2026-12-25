@@ -125,7 +125,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     public int AdoptRestored()
     {
         var adopted = 0;
-        foreach (var run in _session.QueryGoals().Runs.Where(r => !r.Done && AiExecutorRules.IsEyeCandyGoal(r.Bottom.Goal)).OrderBy(r => r.Handle.Slot))
+        foreach (var run in _session.QueryGoals().Runs.Where(r => !r.Done && AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal)).OrderBy(r => r.Handle.Slot))
             if (run.Frames.Any(f => f.EyeCandy is { } eye && _entry(eye.Entry) is { Light: not null }) && !_lightSlots.ContainsKey(run.Handle) && ReserveLight(run.Handle, run.Owner)) adopted++;
         return adopted;
     }
@@ -202,6 +202,9 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         var result = _session.StartGoal(new GoalStartRequest(owner, GoalStarters.NoInterrupt, frame), _startPorts);
         if (!result.Started) { Refused++; return false; }
         _last = result.Handle;
+        // ARC-MAGIC-5821 (DZ2): play flag 0x4 queues goal 32 under the eye candy (0x44D9B0): it runs once the eye candy finished by itself, never when the run is interrupted or killed.
+        if ((play & AiExecutorRules.PlayDestroy) != 0 && result.Handle is { } destroying)
+            _session.ReplaceGoalFrames(destroying, [new GoalFrame(GoalType.DestroyObject), frame]);
         if (entry.Light is not null && result.Handle is { } started) ReserveLight(started, owner);
         return true;
     }
@@ -336,6 +339,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         // ARC-MAGIC-5457: a one-shot nobody took yet belongs to the scene that ends (the map's close stops every voice, 0x41B060).
         _sounds.Clear();
         _soundCycles.Clear();
+        Destroys.Clear();
         try
         {
             foreach (var run in _session.QueryGoals().Runs.Where(r => !r.Done && AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal)).ToArray())
@@ -488,6 +492,28 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     public bool AwaitsCallback(int tag) =>
         _session.QueryGoals().Runs.Any(r => !r.Done && !_stale.Contains(r.Handle)
             && r.Frames.Any(f => f.EyeCandy is { } eye && eye.Tag == tag && f.Goal is GoalType.EyeCandyCallback or GoalType.EyeCandyReverseCallback or GoalType.EyeCandyEndCallback or GoalType.EyeCandyReverseEndCallback));
+
+    /// <summary>ARC-MAGIC-5821: the owners whose goal 32 ran (cast ids, in order). A step holds the session, so the viewer takes them after the pass, once the callbacks are given, and destroys them (<see cref="AreaUseScriptHost.DestroyByGoal"/>).</summary>
+    public List<string> Destroys { get; } = [];
+
+    public void DestroyOwner(string owner) => Destroys.Add(owner);
+
+    /// <summary>
+    /// ARC-MAGIC-5821 (MG51, owner decision 2026-12-25): the hero is about to leave the map. In Steamwoven every eye candy still playing with goal 32 under it ends now and its owner joins <see cref="Destroys"/>, which the caller takes while the map is
+    /// still shown; in the original's mode nothing happens here and the map change ends those runs with nothing destroyed. Returns how many owners joined.
+    /// </summary>
+    public int FinishDestroysBeforeLeaving()
+    {
+        if (_session.Rules.Magic.LeavingTheMapLosesTheDestroy) return 0;
+        var finished = 0;
+        foreach (var run in _session.QueryGoals().Runs.Where(r => !r.Done && r.Bottom.Goal == GoalType.DestroyObject).ToArray())
+        {
+            if (!_session.InterruptGoal(run.Handle, GoalInterruptRules.MaxLevel).Succeeded) continue;
+            Destroys.Add(run.Owner);
+            finished++;
+        }
+        return finished;
+    }
 
     public void HoverShift(string owner, int deltaY) => _hover[owner] = _hover.GetValueOrDefault(owner) + deltaY;
 

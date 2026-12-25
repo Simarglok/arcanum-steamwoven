@@ -4,6 +4,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -97,6 +98,61 @@ public sealed class AreaNpcDestroyPointTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(FlagKeeps), "the point ran first");
             Assert.IsFalse(AreaUseScriptHost.Destroyed(session, 1, AreaUseScriptHost.EntityId(npc)), "answer skip default: the NPC stays");
+        });
+    }
+
+    // ARC-MAGIC-5821 (DZ4, MG49): goal 32 on a living NPC, in both modes; on a dead one Steamwoven destroys too.
+    [TestMethod]
+    public void Goal_32_destroys_the_dead_and_only_in_the_original_the_living()
+    {
+        foreach (var (mode, dead, expected) in new[] { (RuleMode.Steamwoven, false, AreaGoalDestroyOutcome.Alive), (RuleMode.Steamwoven, true, AreaGoalDestroyOutcome.Destroyed),
+            (RuleMode.Original, false, AreaGoalDestroyOutcome.Destroyed), (RuleMode.Original, true, AreaGoalDestroyOutcome.Destroyed) })
+            WithContent(content =>
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                session.SelectRules(mode);
+                var npc = Npc(1, PointGoes);
+                var id = AreaUseScriptHost.EntityId(npc);
+                var host = new AreaUseScriptHost(session, 1, [npc], [], content, World());
+                if (dead) Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(id, new() { HitPointPoints = 10, FatiguePoints = 10 }, LifeState.Unharmed)).Disposition);
+                Assert.AreEqual(expected, host.DestroyByGoal(id).Outcome, $"{mode} dead={dead}");
+                Assert.AreEqual(expected == AreaGoalDestroyOutcome.Destroyed, AreaUseScriptHost.Destroyed(session, 1, id));
+                Assert.AreEqual(expected == AreaGoalDestroyOutcome.Destroyed, host.GlobalFlag(FlagGoes), "the destroy point runs with the destroy");
+                if (expected == AreaGoalDestroyOutcome.Destroyed) Assert.AreEqual(AreaGoalDestroyOutcome.Gone, host.DestroyByGoal(id).Outcome, "a second time finds it gone");
+            });
+    }
+
+    [TestMethod]
+    public void Goal_32_leaves_an_npc_whose_destroy_point_answers_0_switched_off()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            session.SelectRules(RuleMode.Original);
+            var npc = Npc(1, PointKeeps);
+            var id = AreaUseScriptHost.EntityId(npc);
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, World());
+            Assert.AreEqual(AreaGoalDestroyOutcome.Kept, host.DestroyByGoal(id).Outcome);
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(session, 1, id));
+            Assert.IsTrue(AreaUseScriptHost.SwitchedOff(session, 1, id));
+        });
+    }
+
+    [TestMethod]
+    public void Goal_32_destroys_a_door_a_scenery_a_container_and_a_trap()
+    {
+        WithContent(content =>
+        {
+            foreach (var (type, kind) in new[] { (1, DamageableObjectKind.Portal), (2, DamageableObjectKind.Container), (3, DamageableObjectKind.Scenery), (17, DamageableObjectKind.Trap) })
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                var row = Npc(1, 0) with { Type = type };
+                var id = AreaUseScriptHost.EntityId(row);
+                var host = new AreaUseScriptHost(session, 1, [row], [], content, World());
+                Assert.AreEqual(AreaGoalDestroyOutcome.Destroyed, host.DestroyByGoal(id).Outcome, $"type {type}");
+                Assert.AreEqual(SessionObjectCondition.Destroyed, session.QueryObjectCondition(new(1), id, kind), $"type {type}");
+                Assert.AreEqual(AreaGoalDestroyOutcome.Gone, host.DestroyByGoal(id).Outcome, $"type {type}");
+            }
         });
     }
 

@@ -387,6 +387,35 @@ the items they hold in their slots (`GoalRunTable.ClearAllBut`, `AiExecutorRules
 The other goals with the carry flag still end with the map (goal-table.md §3.9). A spell's log entries nobody posted before the host is replaced still take their eye candy off (`TakeUnpostedEyeCandy`).
 
 
+## Disintegrate and the destroying eye candy (ARC-MAGIC-5821)
+
+Read on 2026-12-25 in the retail 1.0.7.4 executable (arc-exe-reader, Opus medium, two readings by one reader, F1, decompiled export and goal tables; the installed facts from a throwaway
+scan of the data; nothing was run). "Inferred" marks what no single function says.
+
+| Row | Function | What it does | Verdict |
+| --- | --- | --- | --- |
+| DZ1 | record 34 | The area of every action: object, not self, "no PC", no wall, not invulnerable. BEGIN: electrical damage 30000 (constitution save at −5, at most half), then eye candy 2 with the play flags callback and destroy. CALLBACK: don't-draw on. The art has 56 frames at 30 a second and its action frame is the last, so the body is hidden one eye candy frame before it is destroyed, about 1.85 s after the start. No other installed record uses the destroy flag, and no script, trap or weapon can | Original |
+| DZ2 | the add 0x4CCF70, 0x44D9B0; goal 32 (0x424D00) | Play flag 0x4 queues goal 32 under the eye candy. The eye candy's finish pops it and goal 32 runs in the same step: it writes "off" (0x43D0E0), calls the object destroy 0x43CCA0 and is done whatever that did. When no list place is free the add refuses, the callback phase runs at once and nothing is destroyed | Original |
+| DZ3 | the destroy 0x43CCA0 and its helpers | Order: already destroyed returns; the destroy script (point 2, the object as triggerer and attachee; 0 leaves everything as it is, "off" and don't-draw included); the leave 0x45E180, for an NPC 0x4AA8C0 (a waiting follower rejoins, so that the next step can take it out) and 0x45E040 (out of its leader's list, its runs interrupted at level 5); the AI timers; the drop of the invulnerable things 0x4639E0 (DD4); its goal runs and spell runs; the destroyed flag. After a kill the leave finds nothing, the death did it. 0x45F730 only asks for critter flags (undead, mechanical and two more) and has no part in it | Original |
+| DZ4 | the step before (0x4510F0, 0x4537B0, 0x4B4390) | The resistance is asked once for the target, before the components; only "no disintegrate" skips it. Nothing between the damage and the eye candy looks whether the target died: a stoned critter, one that only magic weapons hurt, or one whose dying script refuses is hidden and destroyed with no kill and no experience. Installed: 25 placed critters start stoned; the dying scripts 1104, 1164 and 3001 (one NPC each) hold a refusing line (not traced); prototype 28358 takes magic weapons only | Bug of the original: MG49, fixed in Steamwoven |
+| DZ5 | "no PC" (0x4F2D20, 0x4F40B0, 0x4564E0, 0x4AE720) | The bit 0x20000000 is read inside the critter branch only (area bit 0x40), which record 34 does not open, and the AI's choice tests no type. So an NPC may cast it on the hero: the AI drops it at a stored magic resistance of 38 or more, or when its roll foresees the save, a chance of (25 − constitution) / 20 to keep it. It is the only installed record that says "no PC" without the critter bit | Bug of the original: MG50, fixed in Steamwoven |
+| DZ6 | save and load (0x421EA0) | The save writes every goal stack, so the destroy comes after the load | Original |
+| DZ7 | the hero leaves the map (0x422B10) | Every run is interrupted at level 6; goal 32 has no end node and, as the bottom goal, no carry flag. Nothing is destroyed: a dead target stays there with its things | Original; owner decision 2026-12-25: MG51, Steamwoven finishes the destroy at the leaving |
+| DZ8 | an eye candy cut short | An interrupt or a Remove never pops down to goal 32, so it destroys nothing. The caster's death or a cancelled spell touches the spell run only: the eye candy plays on and destroys, at most the callback is lost | Original |
+| DZ9 | the pool of blood and slow frames (0x42FED0, 0x42FFE0) | The pool comes with the last frame of the dying animation, a run of its own; a destroy before it ends that run with no pool. Each run moves at most one art frame a game frame, so slow frames delay the eye candy's 56 frames more than the 14 to 29 of a death. In play only `shmuw` (27 frames at 10 a second, 2.7 s) loses its pool; `aut` and `glmuw` (1.91 s), `wlf`, `lz1` and `ls1` (1.875 s) would lose it only at an exact 33 ms clock | Original (the timing inferred) |
+| DZ10 | who is a target (0x4F2D20) | A living or dead critter, a door, a container, a scenery, a trap, an item on the ground. Not a wall, the caster, an object with flag 0x400000, a destroyed, switched off or hidden one. A dead body goes with its things and gives nothing again. A container is destroyed by the damage itself, its contents on the tile | Original |
+| DZ11 | respawning scenery (0x43F1C0, 0x45B620) | The break switches it off and queues its respawn, then goal 32 destroys it, and the respawn event of a destroyed object is dropped: it never returns. The 16 levers of K'na Tha with the vetoing destroy script 2560 stay and respawn, still not drawn (inferred) | Original |
+
+**Who casts it.** The hero, a companion or an NPC with Force 5: in the map data Nasrudin, Wales' Dark Elf Wizard, a Human Priest, K'an Hua, Wrath, Jormund, an Elf Bandit of the Tarant sewers and Rys'Ard among
+others (a Magick Shop Clerk and Jorian know it but have less than the willpower 18 the AI asks for). One scroll (prototype file 11113): Rys'Ard holds one, and the dark magic shops may stock it.
+
+**Built.** `AreaEyeCandyHost.Play` puts goal 32 under the eye candy and lists the owners it reaches (`Destroys`); the viewer takes them after the callbacks of the frame and calls `AreaUseScriptHost.DestroyByGoal`, which runs the destroy
+point and then the destroy a script's action 68 uses (`DestroyMapNpc`, `DestroyCreatedObject`, `DestroyMapContainer`, the object condition, `DestroyLyingItem`). The save writes such a run even though it cuts the waiting spell run its tag names:
+the tag goes, the destroy stays, no schema step. Differences: the hero is not destroyed (its death stands); don't-draw is written on critters only, so a broken door or scenery shows for the one frame before it goes, and a vetoing lever is
+drawn again when it respawns; an object goes "off" only when its script keeps it; an eye candy asked for on an object that is already destroyed is not refused.
+
+**Reached things.** A quest item goes with its holder unless it is invulnerable; of the items creatures hold only the Dorian Amulet, the Rough-Cut Diamond, Gorad's note, a note of the Wheel Clan and Tulla's Skullcrusher key are.
+
 ## Queued cast (ARC-MAGIC-019)
 
 Source: the [spell cast host's viewer](../../world/spell-cast-host.md#the-viewer-arc-magic-015) (item 7), the third magic
