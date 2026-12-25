@@ -55,6 +55,14 @@ ARGS = type("Args", (), {})
 
 
 class PartTest(unittest.TestCase):
+    def test_the_olive_plates_have_another_writer_and_keep_their_empty_glyphs_here(self):
+        for name in sk.OLIVE:
+            self.assertIn(sk.button_named(name), sk.selected(None))
+            for state in ("", "_hover", "_pressed"):
+                self.assertEqual(sk.made_elsewhere(f"plate.{name}{state}"), "olive_plate")
+            self.assertIsNone(sk.made_elsewhere(f"glyph.{name}"))
+        self.assertIsNone(sk.made_elsewhere("plate.scrllup_hover"))
+
     def test_resample_is_exact_on_a_flat_frame_and_keeps_the_colour_of_a_half_covered_pixel(self):
         part = sk.resample(flat_frame(48, 24, (10, 20, 30)), 36, 18)
         self.assertEqual((part.w, part.h), (36, 18))

@@ -199,6 +199,50 @@ class SheetPartTests(unittest.TestCase):
         self.assertEqual(max(faded.alpha[99]), 0.0)
         self.assertLess(max(faded.alpha[96]), max(plain.alpha[96]), "and it fades over the last pixels")
 
+    def test_the_dial_ends_at_its_bezel_and_is_unchanged_inside(self) -> None:
+        picture = pngio.Image.blank(60, 60, (90, 60, 30, 255))
+        out = sheet_parts.cut_round(picture, (30.5, 30.5, 20.0))
+        self.assertEqual((out.pixel(30, 30), out.pixel(45, 30), out.pixel(52, 30), out.pixel(2, 2)), ((90, 60, 30, 255), (90, 60, 30, 255), (0, 0, 0, 0), (0, 0, 0, 0)))
+        self.assertEqual(out.pixel(30, 50)[3], 128, "half covered")
+        self.assertEqual(picture.pixel(2, 2), (90, 60, 30, 255), "the source stays")
+
+    def test_torn_dark_pieces_go_and_one_even_shadow_falls_right_and_down(self) -> None:
+        brass, black, torn = (150, 100, 50, 255), (0, 0, 0, 255), (14, 11, 9, 255)
+        picture = pngio.Image.blank(90, 90)
+        for y in range(90):
+            for x in range(90):
+                if 20 <= x < 60 and 20 <= y < 60:
+                    colour = black if 27 <= x < 53 and 27 <= y < 53 else brass   # a frame round its black field
+                elif 60 <= x < 66 and 30 <= y < 40:
+                    colour = torn
+                else:
+                    continue
+                picture.data[(y * 90 + x) * 4:(y * 90 + x) * 4 + 4] = bytes(colour)
+        bare = sheet_parts.clean_edge(picture, None)
+        self.assertEqual([bare.pixel(x, 35)[3] for x in (40, 23, 56, 63, 66)], [255, 255, 255, 0, 0])
+        self.assertEqual((bare.pixel(23, 35), bare.pixel(40, 40)), (brass, black), "colours stay and the black field is no torn piece")
+        cast = sheet_parts.clean_edge(picture, (1.5, 1.5, 0.8, 0.8))
+        self.assertGreater(min(cast.pixel(62, 45)[3], cast.pixel(40, 62)[3]), 90)
+        self.assertEqual(cast.pixel(62, 45)[:3], (0, 0, 0))
+        self.assertLess(max(cast.pixel(17, 40)[3], cast.pixel(40, 17)[3]), 8, "none at the upper left")
+        self.assertEqual(cast.pixel(62, 35)[3], cast.pixel(62, 45)[3], "the torn piece leaves no trace in it")
+
+    def test_only_the_named_places_cast_the_shadow(self) -> None:
+        picture = pngio.Image.blank(120, 60)
+        for y in range(20, 36):
+            for x in (*range(20, 36), *range(80, 96)):
+                picture.data[(y * 120 + x) * 4:(y * 120 + x) * 4 + 4] = bytes((150, 100, 50, 255))
+            for x in range(36, 80):
+                if 26 <= y < 31:
+                    picture.data[(y * 120 + x) * 4:(y * 120 + x) * 4 + 4] = bytes((150, 100, 50, 255))
+        out = sheet_parts.clean_edge(picture, (1.5, 1.5, 0.4, 0.8), ((28.0, 28.0),))
+        self.assertGreater(out.pixel(30, 38)[3], 120)
+        self.assertEqual((out.pixel(90, 38)[3], out.pixel(60, 34)[3]), (0, 0), "neither the other stud nor the rod")
+
+    def test_the_circle_cuts_only_above_the_row(self) -> None:
+        out = sheet_parts.cut_round(pngio.Image.blank(60, 60, (90, 60, 30, 255)), (30.5, 30.5, 20.0), 12.0)
+        self.assertEqual((out.pixel(2, 11)[3], out.pixel(30, 11)[3], out.pixel(2, 12)[3]), (0, 255, 255))
+
     def test_build_refuses_a_frame_of_the_wrong_size(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "small.png"

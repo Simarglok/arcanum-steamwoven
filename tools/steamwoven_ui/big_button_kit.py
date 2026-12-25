@@ -15,7 +15,9 @@ Two cuts, by the art:
   centre and the gold's or the dome's radius in units from the art's corner, plus the half unit `Trim`), measured on the original's frames and checked on the pack's (`measure`). The olive domes' circle is the dome's face plus its black outline
   (1.5 units); the old drop shadow that the original paints lower right inside its frame lies outside the cut and is dropped. NextBut and BackBut are ONE picture in the original (the two frames are identical apart from the arrow), but the pack
   redrew them at two sizes (the dome's face is 1.0 unit smaller in the pack's NextBut, TRD `MenuBackButton`), so each pack frame of the three olive domes is put onto the ORIGINAL's face circle (a similarity: shift and scale, Catmull-Rom) before the cut.
-* `pack` (TakeAllButt, a button in a rough wooden ring whose ragged edge is the art): the pack's own alpha, resampled to the master (bilinear), no circle; the colour beyond the alpha is carried outwards.
+TakeAllButt has a cut of its own: the original paints a ragged disc of its wood round the gold ring, redder than the window's. The part ends at the ring's outer edge and casts a soft short shadow to the lower right, baked in because the runtime draws this art `Uncut` and
+`Shadowless` (ARC-UI-5847, owner 2026-12-26).
+* `pack` (no art now): the pack's own alpha, resampled to the master (bilinear), no circle; the colour beyond the alpha is carried outwards.
 
 The parts follow the runtime's convention (`SteamwovenKitComposer.ButtonLayers`): `plate.<name>` the idle face, `glyph.<name>` EMPTY (the symbol is in the frame), `plate.<name>_hover` and `_pressed` the other states' whole faces (a state the art has no frame for has
 no part: the two-frame arts have no hover). The frames: idle 0, pressed 1, hover 2 (the bar's look order, `round_kit.py`; NextBut and BackBut: the pressed frame's symbol is one unit lower, the hover frame's is lit, measured).
@@ -82,6 +84,7 @@ class Button:
     excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
     swap: bool = False                             # the pressed frame's sign is the hover frame's moved to where the original's pressed sign stands (the pack's pressed sign carries a doubled bevel edge)
     rim: tuple = ()                                # ((state, dx, dy), ...): the state's rim and body are moved by (dx, dy) units, the sign and the alpha stay (ARC-UI-5203: the pack's pressed Next frame has its rim off the original's)
+    shadow: object = None                          # `school_kit.Shadow`, units: a soft shadow baked in under the cut (None: the runtime casts it)
     fit: bool = True                               # put every pack frame onto the original's face circle (a similarity); False: the frame stays on the art's grid as the pack has it (the face circle is read only to find the dome the grain smoothing covers)
 
 
@@ -106,13 +109,17 @@ def red_sign(r: int, g: int, b: int) -> bool:
 # (two estimators on the 61 px original: the face edge at the black gap and the half-rise of the rim; `plate.backbut_pressed` is within 0.05). The rim and body move by this shift; the sign (already on the original's place) and the alpha stay.
 RIM_SHIFT_NEXT_PRESSED = (("pressed", -0.50, -0.24),)
 
+# ARC-UI-5847: the outer edge of the take-all button's gold ring, on the original's and the pack's frames; its shadow ends about 5 units past the ring, as the dark in the original's disc does
+TAKE_ALL = Circle(51, 50, 24.30, 24.00, 18.30, 0.0)
+TAKE_ALL_SHADOW = school_kit.Shadow(2.4, 1.4, 0.8)
+
 BUTTONS = (
     Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True, RIM_SHIFT_NEXT_PRESSED),
     Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
     Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False),
     Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, None),
     Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, None, _excess(2)),
-    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None, None, None, None),
+    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, TAKE_ALL, None, None, None, shadow=TAKE_ALL_SHADOW),
 )
 # The glyph of every button is empty (the symbol is in the frame); the order the parts are written in
 _MANIFEST: dict | None = None
@@ -142,7 +149,7 @@ def note_of(ident: str) -> str:
     if ident.startswith("glyph."):
         return f"EMPTY: the face of art {b.art} is whole in the plate (big_button_kit.py, ARC-UI-3271); the plate's canvas, size open"
     state = next(s for s in b.frames if ident_of(b, s) == ident)
-    how = "round alpha" if b.circle is not None else "the pack's own alpha (the wooden ring's ragged edge is the art)"
+    how = "cut at the ring's outer edge with a soft short shadow to the lower right (ARC-UI-5847)" if b.shadow is not None else "round alpha" if b.circle is not None else "the pack's own alpha (the wooden ring's ragged edge is the art)"
     aligned = ", put onto the original's dome circle" if b.face and b.fit else ""
     tail = "" if state == "idle" else "; the plate's canvas, size open"
     return f"the old HD pack's {state} frame of art {b.art}{aligned}, {how} (pack-first); big_button_kit.py, ARC-UI-3271{tail}"
@@ -384,6 +391,23 @@ def round_part(frame: Image, b: Button, master: tuple[int, int], pack_face: tupl
     return out
 
 
+def with_shadow(part: Image, circle: Circle, shadow: "school_kit.Shadow") -> Image:
+    """The part over its own soft black shadow: the cut's circle moved `offset` units right and down, its edge blurred by `sigma` (the runtime layer's rule)."""
+    out = Image(part.w, part.h, bytearray(part.data))
+    ux, uy = circle.width / part.w, circle.height / part.h
+    for j in range(part.h):
+        for i in range(part.w):
+            past = math.hypot((i + 0.5) * ux - circle.cx - shadow.offset, (j + 0.5) * uy - circle.cy - shadow.offset) - circle.cut
+            shade = shadow.strength / (1.0 + math.exp(max(-60.0, min(60.0, 1.702 * past / shadow.sigma))))
+            o = (j * part.w + i) * 4
+            own = part.data[o + 3] / 255
+            alpha = own + shade * (1.0 - own)
+            for c in range(3):
+                out.data[o + c] = clamp8(part.data[o + c] * own / alpha) if alpha > 0 else 0
+            out.data[o + 3] = clamp8(alpha * 255)
+    return out
+
+
 def alpha_part(frame: Image, master: tuple[int, int]) -> Image:
     """A pack frame as a kit part with the pack's own alpha: premultiplied bilinear to the master (area-weighted), so no old background colour bleeds into the edge."""
     mw, mh = master
@@ -586,6 +610,8 @@ def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dic
         if b.face is not None:
             frame = calm_face(frame, pack_face, b.sign)
         parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master, pack_face if b.fit else None)
+        if b.shadow is not None:
+            parts[ident_of(b, state)] = with_shadow(parts[ident_of(b, state)], b.circle, b.shadow)
     if b.excess is not None:
         frames = frames or local_root / "census" / "frames"
         if all((frames / b.folder / f"f{n}.png").is_file() for n in b.frames.values()):
@@ -609,6 +635,8 @@ def record_of(local_root: Path, b: Button, ident: str, image_path: Path, image: 
     if b.circle is not None:
         c = b.circle
         parameters["circle_units"] = {"cx": c.cx, "cy": c.cy, "radius": c.radius, "trim": c.trim, "art_size": [c.width, c.height]}
+    if b.shadow is not None:
+        parameters["shadow_units"] = {"offset": b.shadow.offset, "sigma": b.shadow.sigma, "strength": b.shadow.strength}
     if b.face is not None:
         parameters["original_face_circle_units"] = list(b.face)
     if state is not None and any(entry[0] == state for entry in b.rim):
