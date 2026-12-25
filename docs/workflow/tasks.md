@@ -509,6 +509,10 @@ ready only when it follows these rules.
    AC2. ...
    ```
 
+   The one exception: HD interface tasks share a PR as a
+   [group](../ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks)
+   (owner decision 2026-12-25).
+
    An issue of the [backlog](#backlog-in-github-issues) is this contract: `Goal`
    is the `Result`, `Components` and `Requirements` are the same lines, the
    `Acceptance criteria` field holds `AC1`.. and `Human gates`, and `Work-Item`

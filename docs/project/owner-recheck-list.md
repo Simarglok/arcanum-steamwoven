@@ -2391,6 +2391,18 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
 
+## ARC-UI-5836 — the board, the quick slots and the two columns of the bottom strip after the original (2026-12-25)
+
+With HD on, the wood of the bottom strip, the frames of the quick slots and the health and fatigue columns are made from the original's own picture (issue #5836). The round buttons, their rings, the brackets with glass tubes, the lamp and the dial are not redone yet.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the fatigue column at the right. | One short nozzle at its left, two at its right, the upper one dark; the light band on the glass is left of the middle, as on the health column. Nothing floats beside it. | open |
+| 2 | Lose some health or fatigue and look into the glass. | The wood is seen through the empty part of the glass. | open |
+| 3 | Look at an empty quick slot. | A thin brass frame and dark gaps between the slots. (The deep shadow inside comes with #5890.) | open |
+| 4 | Look at the wood round the brackets, right of the fatigue column and along the two curves. | One figure of the wood everywhere, no smeared streaks, no patch with a rounded outline, no stray light line. | open |
+| 5 | Turn HD off and on. | The same figure of the wood, the same shadows at the same places. | open |
+
 ## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
 
 | # | Step | Expected, as in the original | Status |
@@ -2400,3 +2412,23 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
+
+## ARC-WORLD-5877 — a companion on a map it was taken to is like one at home (2026-12-25)
+
+A companion that follows the hero to another map keeps its name, its look and its body there (issue #5877, with #5824). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site and let him die there. | A pool of blood spreads under the body once, and stays after a save and a load. | open |
+| 2 | Start a turn-based fight in the cave with Virgil beside you and read the list of the round. | His name is in the list, not a long code. | open |
+| 3 | In the cave cast a spell on him that changes how he is drawn, such as Invisibility. | He is drawn half see-through, as he would be outside. | open |
+| 4 | With two companions in the cave, order one to attack while the pointer is on the other. | The order is taken with that target, as it is outside. | open |
+
+## ARC-UI-5674 — the world map's bottom brass cover in the kit (2026-12-25)
+
+The cover itself shows in the game after [#5916](https://github.com/Simarglok/arcanum-steamwoven/issues/5916); until then the old HD pack's one is drawn there.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
+| 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |

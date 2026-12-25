@@ -81,11 +81,13 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
         var fell = AreaCompanionPlacement.Decode(again.Session.QueryMapChange(new(away), AreaCompanionPlacement.Key(entity))!.Value)!.Value.World;
         Assert.AreEqual(GameSessionDisposition.Changed, again.Session.Kill(again.Session.Version, again.Combat.Build(again.Session, entity).Combat!.Target).Disposition);
         again.BindFollowers();
+        Assert.IsTrue(again.Ai.Exists(entity) && !again.Ai.Gone(entity), "the AI of this map knows the body");
         var held = again.Session.QueryNpcHolder(entity)!.Value.Holder.Items;
         var (things, coins) = (held.Where(i => i.Facts.Kind.Type != SessionItemType.Gold).Select(i => i.Entity).ToArray(), held.Sum(i => i.Facts.Kind.Type == SessionItemType.Gold ? i.Facts.Quantity ?? 0 : 0));
         Assert.IsTrue(things.Length > 0);
         Day(again);
         CheckGone(again, "after the day");
+        Assert.IsTrue(again.Ai.Gone(entity) && !again.Ai.Exists(entity), "and drops it with the body");
         again.SaveAndLoad();
         again.BindFollowers();
         CheckGone(again, "after a save and a load");
@@ -105,6 +107,7 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
             var session = world.Session;
             Assert.IsTrue(AreaUseScriptHost.Destroyed(session, home, entity), when);
             Assert.IsNull(world.Inventory.Target(session, away, body), $"no body is there {when}");
+            Assert.IsTrue(world.Removed(entity), $"the round and the text bubbles see it gone {when}");
             Assert.AreEqual(0, session.QueryNpcHolder(entity)?.Holder.Items.Count ?? 0, when);
             var view = session.QueryMapInventory(new(away))!;
             var ground = view.Ground.Where(lying => lying.Cell == fell).Select(lying => lying.Item).Concat(view.JunkPiles.Where(pile => pile.Cell == fell).SelectMany(pile => pile.Items)).ToArray();
@@ -119,6 +122,8 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
             var target = world.Inventory.Target(session, away, body);
             Assert.AreEqual((AreaInventoryTargetKind.DeadNpc, entity), (target?.Kind ?? default, target?.Entity), $"a press on the body targets its list {when}");
             Assert.IsTrue(world.Inventory.IsDeadNpc(session, away, body), when);
+            // ARC-WORLD-5877: the lookup by identity answers for the body as for one of the map's own.
+            Assert.AreEqual((entity, true, false), (world.Known.CritterOf(body), world.Known.StandsHere(entity), world.Removed(entity)), when);
             Assert.IsNotNull(world.Inventory.AddedRow(entity), $"the viewer draws the fallen body from its row {when}");
             var open = AreaContainerLoot.Body(session, away, entity, target!.Row, null);
             Assert.AreEqual(AreaContainerOpenOutcome.Opened, open.Outcome, $"{when}: {open.Detail}");
