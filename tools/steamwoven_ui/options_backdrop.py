@@ -46,10 +46,13 @@ FRAMES = ((350, 48, 636, 116), (30, 190, 234, 410))      # x0, y0, x1, y1: the b
 KNOT, KNOT_R, KNOT_DEPTH, KNOT_RIM = (129.46, 110.63), 44.4, 0.85, 0.5     # the upper knot's middle, its reach, its depth against the lower one's, and the depth of its outer groove
 KNOT_GRAIN = 0.45                                # share of the plank's grain that crosses the upper knot
 IRON = ((0, 0, 262, 39), (538, 0, 800, 39))      # the iron plates' boxes
-MENDS = ((210, 491, 218, 495), (599, 489, 608, 495), (591, 587, 602, 597))     # places of the message window where the enlarger misreads a pixel: the art itself, smoothed
+# places of the message window where the enlarger misreads a pixel: x0, y0, x1, y1 and the two columns whose run is carried across, all units
+MENDS = ((211.2, 491.5, 216.3, 495.4, 210.9, 216.6), (602.6, 491.5, 604.8, 494.2, 602.3, 602.3), (604.8, 491.5, 606.6, 494.2, 606.9, 606.9), (592.6, 591.8, 597.4, 593.7, 592.3, 597.7))
 KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower left knot, and its size against the upper one
 RING = (128.0, 109.83, 47.13)                    # the ring's middle and the radius of its ridge, fitted on the art
 RING_IN, RING_OUT = 45.8, 48.9
+STRAIGHTS = ((41, 243, 49, 370), (214, 243, 222, 370), (68, 194, 194, 201), (52, 396, 208, 403), (379, 53, 608, 59), (376, 104, 608, 110))     # x0, y0, x1, y1: the frames' straight bars
+STRAIGHT_SOFT = 22.0                             # px along a bar
 RIVETS = ((239.85, 4.2, 3.0), (221.15, 33.25, 2.9), (556.55, 4.15, 3.0), (573.9, 35.0, 2.9))     # middle and radius
 BRASS_DEPTH, BRASS_EDGE = 1.6, (0.30, 0.22)      # the strength of its spots and scratches; how much the edges to the light rise and those away from it fall
 BRASS_BOXES = FRAMES + ((76, 58, 180, 162), (192, 488, 610, 600)) + tuple((x - r - 1, max(y - r - 1, 0), x + r + 1, y + r + 1) for x, y, r in RIVETS)     # where brass is looked for: the two frames, the ring, the message window, the rivets
@@ -216,15 +219,49 @@ def fibre(wood: np.ndarray) -> np.ndarray:
     return np.concatenate([fine[::-1][-148:], fine, fine[::-1][:SIZE[1] - 148 - fine.shape[0]]], 0)
 
 
+def mend(picture: np.ndarray) -> None:
+    for x0, y0, x1, y1, first, last in MENDS:
+        left, top, right, bottom = (round(v * K) for v in (x0, y0, x1, y1))
+        ends = [picture[top:bottom, round(x * K)].copy()[:, None] for x in (first, last)]
+        share = ((np.arange(right - left) + 0.5) / (right - left))[None, :, None]
+        picture[top:bottom, left:right] = ends[0] * (1 - share) + ends[1] * share
+
+
+def straighten(picture: np.ndarray) -> None:
+    """The frames' straight bars smoothed along their length: the enlarger leaves a slight wave on their edges."""
+    for x0, y0, x1, y1 in STRAIGHTS:
+        axis = 1 if x1 - x0 > y1 - y0 else 0
+        place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
+        length = picture[place].shape[axis]
+        at = np.arange(length) + 0.5
+        share = np.clip(np.minimum(at, length - at) / 30, 0, 1)
+        share = share[None, :, None] if axis else share[:, None, None]
+        picture[place] = picture[place] * (1 - share) + ndi.gaussian_filter1d(picture[place], STRAIGHT_SOFT, axis=axis, mode="nearest") * share
+
+
+def brass_surface(sample: np.ndarray) -> np.ndarray:
+    """The sample's spots and scratches as a share of its light over the whole plate, without a repeat or a seam: soft round pieces from random places of its two faces, turned at random."""
+    light = sample @ LUMA
+    half = light.shape[0] // 2
+    faces = [face / ndi.gaussian_filter(face, 14, mode="nearest") - 1 for face in (light[:half], light[half:])]
+    side, step, rng = 32, 16, np.random.default_rng(2935)
+    bow = np.sin((np.arange(side) + 0.5) / side * np.pi)
+    window = np.outer(bow, bow)
+    total, power = np.zeros((SIZE[1] + 2 * side, SIZE[0] + 2 * side)), np.zeros((SIZE[1] + 2 * side, SIZE[0] + 2 * side))
+    for y in range(0, SIZE[1] + side, step):
+        for x in range(0, SIZE[0] + side, step):
+            face = faces[rng.integers(2)]
+            v, u = rng.integers(face.shape[0] - side + 1), rng.integers(face.shape[1] - side + 1)
+            piece = np.rot90(face[v:v + side, u:u + side], rng.integers(4))
+            total[y:y + side, x:x + side] += piece * window
+            power[y:y + side, x:x + side] += window ** 2
+    return 1 + (total / np.sqrt(np.maximum(power, 1e-6)))[side:side + SIZE[1], side:side + SIZE[0]]
+
+
 def brassed(image: np.ndarray, sample: np.ndarray) -> np.ndarray:
     """The brass with the kit's common surface (owner 2026-12-25: one style of brass, no smooth metal): the spots and scratches of `sample` as a share of its light, a crisp light edge at the
     upper left and a dark one at the lower right. Form, light and tone stay the original's."""
-    light = sample @ LUMA
-    half = light.shape[0] // 2
-    faces = [face / ndi.gaussian_filter(face, 14, mode="nearest") for face in (light[:half], light[half:])]
-    row = np.concatenate([faces[0], faces[1], faces[0][:, ::-1], faces[1][:, ::-1]], 1)
-    tile = np.concatenate([row, row[::-1]], 0)
-    surface = np.tile(tile, (SIZE[1] // tile.shape[0] + 1, SIZE[0] // tile.shape[1] + 1))[:SIZE[1], :SIZE[0]]
+    surface = brass_surface(sample)
     where = np.zeros(SIZE[::-1])
     for x0, y0, x1, y1 in BRASS_BOXES:
         place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
@@ -248,12 +285,8 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
         place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
         most = sized(ndi.maximum_filter(art[y0:y1, x0:x1], (3, 3, 1)), (place[1].stop - place[1].start, place[0].stop - place[0].start))
         picture[place] = np.minimum(picture[place], most)
-    plain = sized(soft(art, 0.35), SIZE)
-    for x0, y0, x1, y1 in MENDS:
-        yy, xx = np.ogrid[0:SIZE[1], 0:SIZE[0]]
-        inside = np.minimum(np.minimum((xx + 0.5) / K - x0, x1 - (xx + 0.5) / K), np.minimum((yy + 0.5) / K - y0, y1 - (yy + 0.5) / K))
-        share = np.clip(inside, 0, 1)[..., None]
-        picture = picture * (1 - share) + plain * share
+    mend(picture)
+    straighten(picture)
     rivets(picture, art)
     dark_wood = np.clip((60 - light) / 20, 0, 1) * np.clip((light - 8) / 10, 0, 1) * np.clip((picture[..., 0] - picture[..., 2] - 4) / 8, 0, 1)
     picture = np.clip(picture * (1 + GRAIN * fibre(wood) * dark_wood)[..., None], 0, 255)

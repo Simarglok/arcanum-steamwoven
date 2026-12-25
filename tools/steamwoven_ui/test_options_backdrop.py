@@ -98,6 +98,28 @@ class OptionsTests(unittest.TestCase):
         self.assertGreater(out[y0:y0 + 2, x0 + 9:x1 - 9].mean(), out[y1 - 2:y1, x0 + 9:x1 - 9].mean() * 1.2)
         np.testing.assert_allclose(out[y1 + 6:y1 + 30, x0:x1], image[y1 + 6:y1 + 30, x0:x1], atol=1e-6)
 
+    def test_the_surface_does_not_repeat(self):
+        sample = 60 + ndi.gaussian_filter(np.random.default_rng(1).standard_normal((68, 180)), 1.5)[..., None] * 20 * np.ones(3)
+        row = ob.brass_surface(sample)[700:716] - 1
+        for shift in (36, 68, 180, 360, 720):
+            self.assertLess(abs(np.corrcoef(row[:, :-shift].ravel(), row[:, shift:].ravel())[0, 1]), 0.1)
+
+    def test_a_mend_carries_the_run_beside_it(self):
+        picture = np.zeros((2160, 2880, 3)) + (np.arange(2160) % 7)[:, None, None]
+        whole = picture.copy()
+        for x0, y0, x1, y1, *_ in ob.MENDS:
+            picture[round(y0 * ob.K):round(y1 * ob.K), round(x0 * ob.K):round(x1 * ob.K)] = 200
+        ob.mend(picture)
+        np.testing.assert_allclose(picture, whole)
+
+    def test_a_bars_wave_goes(self):
+        x0, y0, x1, y1 = (round(v * ob.K) for v in ob.STRAIGHTS[0])
+        picture = np.zeros((2160, 2880, 3))
+        for row in range(2160):
+            picture[row, x0 + 8 + round(1.5 * np.sin(row / 6)):x1 - 8] = 120
+        ob.straighten(picture)
+        self.assertLess(np.ptp(picture[y0 + 60:y1 - 60, x0 + 8, 0]), 12)
+
     def test_the_ring_is_round(self):
         far = ob.distance(*ob.RING[:2])
         picture = np.repeat((np.exp(-((far - ob.RING[2]) ** 2)) * 200)[..., None], 3, 2)
