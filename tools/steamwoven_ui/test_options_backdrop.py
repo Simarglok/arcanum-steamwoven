@@ -120,6 +120,14 @@ class OptionsTests(unittest.TestCase):
         ob.straighten(picture)
         self.assertLess(np.ptp(picture[y0 + 60:y1 - 60, x0 + 8, 0]), 12)
 
+    def test_crisp_edges_have_no_halo(self):
+        image = np.full((60, 80, 3), 40.0)
+        image[:, 40:] = 120
+        image = ob.soft(image, 1.5)
+        out = ob.crisped(image)
+        self.assertGreater(np.abs(np.diff(out[30, :, 0])).max(), 1.3 * np.abs(np.diff(image[30, :, 0])).max())
+        self.assertTrue(out.min() >= 40 * 0.93 and out.max() <= 120 * 1.06)
+
     def test_the_ring_is_round(self):
         far = ob.distance(*ob.RING[:2])
         picture = np.repeat((np.exp(-((far - ob.RING[2]) ** 2)) * 200)[..., None], 3, 2)
@@ -142,13 +150,13 @@ class OptionsTests(unittest.TestCase):
             root = Path(folder)
             with self.assertRaises(ob.OptionsError):
                 ob.inputs(root)
-            for name in (f"census/frames/{ob.ART}/f0.png", ob.ENLARGED[0], ob.BRASS[0]):
+            for name in (f"census/frames/{ob.ART}/f0.png", ob.ENLARGED[0], ob.BRASS[0], ob.IRON_PICTURE[0]):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 ob.Image.new("RGB", (8, 6)).save(root / name)
             with self.assertRaisesRegex(ob.OptionsError, "not the picture"):
                 ob.inputs(root)
             sha = hashlib.sha256((root / ob.ENLARGED[0]).read_bytes()).hexdigest()
-            with mock.patch.multiple(ob, ENLARGED=(ob.ENLARGED[0], sha), BRASS=(ob.BRASS[0], sha)), self.assertRaisesRegex(ob.OptionsError, "8 x 6"):
+            with mock.patch.multiple(ob, ENLARGED=(ob.ENLARGED[0], sha), BRASS=(ob.BRASS[0], sha), IRON_PICTURE=(ob.IRON_PICTURE[0], sha)), self.assertRaisesRegex(ob.OptionsError, "8 x 6"):
                 ob.inputs(root)
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(ob.main(["build", "--local-root", str(root / "a"), "--out", str(root / "b")]), 2)

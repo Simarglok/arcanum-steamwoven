@@ -12,6 +12,8 @@ The original is the measure. Every fitting stands at the original's own place, 3
 - The eight sunk fields are one and the same in the original: the light it takes from the wood (`field_shade`) is the mean of all eight, a channel at a time, and their lit lower and right edge is a line of one unit in the art's own light.
 - The iron plates, brass frames, message window, dark wood and the two lower knots come from the art enlarged by Real-ESRGAN (`realesrgan-ncnn-vulkan -s 4 -n realesrgan-x4plus`, pinned by hash),
   corrected toward the art's tone (`toned`); the frames' straight bars are smoothed along their length and four misread places of the message window are mended. The dark wood takes a fine grain from the plank, so it is not flat.
+- The original gives form, places, light and colour, not the sharpness (owner 2026-12-25): the enlarged picture is made crisp again after the correction (`crisped`), and the iron takes the fine wear of
+  the old HD pack's iron (`worn`).
 - All brass has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and, by rule, a crisp light edge to the upper left and a dark one to the lower right; its form and tone are the art's.
 - The upper knot is too small for the enlarger. It is the lower left knot, 1.2 times smaller (`KNOT_FIT`): its relief is taken from there and laid into the light wood, then toned to the art.
 - The brass ring round the upper knot has no live part of its own; it is turned about its fitted middle, so it is round.
@@ -39,6 +41,7 @@ K, LUMA = plank.K, plank.LUMA
 UNITS, SIZE = (800, 600), (2880, 2160)
 ENLARGED = ("outbox/ARC-UI-2935-options/556-photo.png", "5f102c859ed60b690ad8981350ebad834cb05a66b31fb08e63b5a2a8c3501b53")
 BRASS = ("outbox/ARC-UI-2935-options/brass.png", "1c62fd632e0a664336a85f478d0c493dc54891aac78a183ccd31021d1b48ec69")     # the two capsule faces of the bracket in backdrop.mapmain: the kit's common brass
+IRON_PICTURE = ("outbox/ARC-UI-2935-options/iron.png", "19970c5f19255c3fdae086d3a1c549263bde7c2f9e07fd533f565baeaf9316d8")     # the upper 140 px of the old HD pack's frame: the fine wear of its iron
 TOP, BOTTOM = 41, 441                            # rows of the art that hold the light plank
 FIELDS = tuple((x, y) for x in (261, 531) for y in (122, 197, 272, 347))     # corners of the sunk fields
 FIELD = (213, 56)                                # units, the lit last row and column included
@@ -55,8 +58,11 @@ STRAIGHTS = ((41, 243, 49, 370), (214, 243, 222, 370), (68, 194, 194, 201), (52,
 STRAIGHT_SOFT = 22.0                             # px along a bar
 RIVETS = ((239.85, 4.2, 3.0), (221.15, 33.25, 2.9), (556.55, 4.15, 3.0), (573.9, 35.0, 2.9))     # middle and radius
 BRASS_DEPTH, BRASS_EDGE = 1.6, (0.30, 0.22)      # the strength of its spots and scratches; how much the edges to the light rise and those away from it fall
-BRASS_BOXES = FRAMES + ((76, 58, 180, 162), (192, 488, 610, 600)) + tuple((x - r - 1, max(y - r - 1, 0), x + r + 1, y + r + 1) for x, y, r in RIVETS)     # where brass is looked for: the two frames, the ring, the message window, the rivets
-GRAIN = 0.35                                     # share of the plank's fine grain the dark wood takes
+MESSAGE = (192, 488, 610, 600)                   # the message window's box
+BRASS_BOXES = FRAMES + ((76, 58, 180, 162), MESSAGE) + tuple((x - r - 1, max(y - r - 1, 0), x + r + 1, y + r + 1) for x, y, r in RIVETS)     # where brass is looked for: the two frames, the ring, the message window, the rivets
+CRISP = ((1.2, 0.6), (2.6, 0.4))                 # px and strength: how much of its own fine drawing the enlarged picture gains
+IRON_DEPTH = 0.8                                 # strength of the iron's fine wear
+GRAIN = 0.6                                      # share of the plank's fine grain the dark wood takes
 ROUNDS = 3
 
 
@@ -213,9 +219,9 @@ def turned_ring(picture: np.ndarray) -> np.ndarray:
 
 
 def fibre(wood: np.ndarray) -> np.ndarray:
-    """The plank's grain finer than about two units as a share of its light, laid over the whole plate."""
+    """The plank's grain finer than about one unit as a share of its light, laid over the whole plate."""
     light = wood @ LUMA
-    fine = (ndi.gaussian_filter(light, 0.5) - ndi.gaussian_filter(light, (4, 8))) / np.maximum(ndi.gaussian_filter(light, 12), 1)
+    fine = (light - ndi.gaussian_filter(light, (2.2, 5))) / np.maximum(ndi.gaussian_filter(light, 12), 1)
     return np.concatenate([fine[::-1][-148:], fine, fine[::-1][:SIZE[1] - 148 - fine.shape[0]]], 0)
 
 
@@ -237,6 +243,29 @@ def straighten(picture: np.ndarray) -> None:
         share = np.clip(np.minimum(at, length - at) / 30, 0, 1)
         share = share[None, :, None] if axis else share[:, None, None]
         picture[place] = picture[place] * (1 - share) + ndi.gaussian_filter1d(picture[place], STRAIGHT_SOFT, axis=axis, mode="nearest") * share
+
+
+def crisped(image: np.ndarray) -> np.ndarray:
+    """The picture with its own fine drawing made stronger, never lighter or darker than its own neighbourhood: crisp edges without a halo."""
+    out = image.copy()
+    for sigma, strength in CRISP:
+        out += (image - soft(image, sigma)) * strength
+    lowest, highest = ndi.minimum_filter(image, (5, 5, 1)), ndi.maximum_filter(image, (5, 5, 1))
+    return np.clip(out, lowest * 0.94, highest * 1.05)
+
+
+def worn(picture: np.ndarray, iron: np.ndarray) -> None:
+    """The iron plates with the fine wear of the old HD pack's iron as a share of its light; not on their edges and rivets, which stand elsewhere there."""
+    light = iron @ LUMA
+    fine = np.clip((light - ndi.gaussian_filter(light, 2.5)) / np.maximum(ndi.gaussian_filter(light, 8), 8), -0.3, 0.3)
+    rows, columns = light.shape
+    here = picture[:rows]
+    plain = lambda image: ndi.gaussian_filter(ndi.binary_erosion((np.ptp(image, axis=2) < 14) & (image @ LUMA > 24), iterations=8).astype(float), 2)
+    share = plain(soft(here, 2)) * plain(soft(iron, 2))
+    share[:, round(262 * K):round(538 * K)] = 0
+    for x, y, radius in RIVETS:
+        share *= np.clip(distance(x, y)[:rows, :columns] - radius - 1.5, 0, 1)
+    here *= (1 + IRON_DEPTH * fine * share)[..., None]
 
 
 def brass_surface(sample: np.ndarray) -> np.ndarray:
@@ -274,7 +303,7 @@ def brassed(image: np.ndarray, sample: np.ndarray) -> np.ndarray:
     return np.clip(image * share[..., None], 0, 255)
 
 
-def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndarray, brass: np.ndarray) -> np.ndarray:
+def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndarray, brass: np.ndarray, iron: np.ndarray) -> np.ndarray:
     hidden = fittings(art)
     small, large = light_plank(art, bare, wood, hidden)
     ground = large * sized(shade_of(art, small, hidden), SIZE)
@@ -287,6 +316,11 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
         picture[place] = np.minimum(picture[place], most)
     mend(picture)
     straighten(picture)
+    x0, y0, x1, y1 = (round(v * K) for v in MESSAGE)     # crisp as it is: the art itself has hard lines there
+    message = picture[y0:y1, x0:x1].copy()
+    picture = crisped(picture)
+    picture[y0:y1, x0:x1] = message
+    worn(picture, iron)
     rivets(picture, art)
     dark_wood = np.clip((60 - light) / 20, 0, 1) * np.clip((light - 8) / 10, 0, 1) * np.clip((picture[..., 0] - picture[..., 2] - 4) / 8, 0, 1)
     picture = np.clip(picture * (1 + GRAIN * fibre(wood) * dark_wood)[..., None], 0, 255)
@@ -311,18 +345,18 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     return brassed(out * (1 - ring[..., None]) + rolled * ring[..., None], brass)
 
 
-def inputs(local_root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    art, enlarged, brass = local_root / "census" / "frames" / ART / "f0.png", local_root / ENLARGED[0], local_root / BRASS[0]
-    for path in (art, enlarged, brass):
+def inputs(local_root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    art, enlarged, brass, iron = local_root / "census" / "frames" / ART / "f0.png", local_root / ENLARGED[0], local_root / BRASS[0], local_root / IRON_PICTURE[0]
+    for path in (art, enlarged, brass, iron):
         if not path.is_file():
             raise OptionsError(f"{path} not found")
-    for path, (_, sha) in ((enlarged, ENLARGED), (brass, BRASS)):
+    for path, (_, sha) in ((enlarged, ENLARGED), (brass, BRASS), (iron, IRON_PICTURE)):
         if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
             raise OptionsError(f"{path} is not the picture this rule was measured on")
     picture = Image.open(art).convert("RGB")
     if picture.size != UNITS:
         raise OptionsError(f"{art} is {picture.width} x {picture.height}, not {UNITS[0]} x {UNITS[1]}")
-    return np.asarray(picture, float), sized(np.asarray(Image.open(enlarged).convert("RGB"), float), SIZE, Image.LANCZOS), np.asarray(Image.open(brass).convert("RGB"), float)
+    return np.asarray(picture, float), sized(np.asarray(Image.open(enlarged).convert("RGB"), float), SIZE, Image.LANCZOS), np.asarray(Image.open(brass).convert("RGB"), float), np.asarray(Image.open(iron).convert("RGB"), float)
 
 
 def tones(image: np.ndarray, art: np.ndarray) -> dict:
@@ -339,9 +373,9 @@ def tones(image: np.ndarray, art: np.ndarray) -> dict:
 
 
 def build(local_root: Path, out: Path) -> dict:
-    art, enlarged, brass = inputs(local_root)
+    art, enlarged, brass, iron = inputs(local_root)
     bare = plank.bare_plank(local_root)
-    image = plate(art, bare, plank.load(local_root, bare), enlarged, brass)
+    image = plate(art, bare, plank.load(local_root, bare), enlarged, brass, iron)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{PART}.png"
     Image.fromarray(np.dstack([np.rint(image), np.full(image.shape[:2], 255.0)]).astype(np.uint8), "RGBA").save(path)
