@@ -17,7 +17,8 @@ anything else means that nothing was compared (a build failed), which is not a p
   Executable. Both must pin the same SDK. The temporary folder is removed at the end.
 - **Configuration.** `Debug` by default, because it keeps every `Debug.Assert`. `--configuration ExportRelease` compares the
   optimized code the player gets, which has no assertions and other `#if` branches.
-- **Time.** About 100 s on the owner's Mac beside other work (2026-12-25), of which the comparison of 102,000 methods is 5 to 12 s.
+- **Time.** About 100 s on the owner's Mac with little else running, 150 to 220 s while other lanes build and test
+  (2026-12-25). The comparison of 102,000 methods is 5 to 12 s of it, the rest is the two builds.
 
 The comparison is `tools/il-compare` (tests: `tests/Arcanum.IlCompare.Tests`, in the root solution). It reads the files with
 `System.Reflection.Metadata`: loading them, as `tests/Shared/MethodIlHash.cs` does for the oracle receipts, would need every
