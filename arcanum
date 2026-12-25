@@ -620,7 +620,7 @@ def parser() -> argparse.ArgumentParser:
     main_smoke.configure(command)
     command.set_defaults(func=main_smoke.run)
     # ARC-DEV-2187: the owner's local check page (docs/workflow/toolchain.md#owner-qa-page-arc-dev-2187).
-    command = commands.add_parser("qa", help="the owner's local check page: the steps of docs/project/owner-recheck-list.md from origin/main "
+    command = commands.add_parser("qa", help="the owner's local check page: the steps of docs/project/owner-recheck-list.md and docs/project/owner-rechecks/ from origin/main "
                                   "with same / differs / cannot test, a note and a Ctrl+B report; a differs step creates its GitHub "
                                   "issue at once; `qa sync` sends the ones that failed (ARC-DEV-2187)")
     qa.configure(command)
