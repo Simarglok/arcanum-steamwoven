@@ -19,12 +19,13 @@ internal static class ViewerEngineTeardown
     {
         var clock = Stopwatch.StartNew();
         var (waited, left) = Work.Close(TimeSpan.FromSeconds(5));
+        var images = HeldImage.Finish(); // ARC-DEV-5686: before the finalizers, while the rendering thread still runs
         // The second round takes what the first round's finalizers let go of.
         for (var round = 0; round < 2; round++)
         {
             System.GC.Collect();
             System.GC.WaitForPendingFinalizers();
         }
-        GD.Print($"ARC-DEV-3304 engine teardown background={waited} left={left} ms={clock.ElapsedMilliseconds}");
+        GD.Print($"ARC-DEV-3304 engine teardown background={waited} left={left} images={images} ms={clock.ElapsedMilliseconds}");
     }
 }

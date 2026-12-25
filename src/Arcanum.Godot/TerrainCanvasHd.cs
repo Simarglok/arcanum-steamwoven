@@ -148,7 +148,7 @@ public partial class TerrainCanvas
 
     private static ImageTexture CreateHdTexture(int width, int height, byte[] rgba)
     {
-        using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
+        using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
         return ImageTexture.CreateFromImage(image);
     }
 
