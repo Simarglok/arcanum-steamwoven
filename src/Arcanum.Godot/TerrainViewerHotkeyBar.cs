@@ -197,11 +197,11 @@ public partial class TerrainViewerApp
             return (null, "no item icons", null);
         if (!ReferenceEquals(_hotkeyItemIconSession, session)) { _hotkeyItemIconCache.Clear(); _hotkeyItemIconSession = session; }
         var identified = session.QueryItemIdentified(item);
-        var key = item + (identified ? "|identified" : "");
+        // ARC-WORLD-5810: the item's own row, wherever its map is; an icon made while the row was not read yet is not kept for the time after.
+        var found = _inventoryHost?.KnownRow(item);
+        var key = item + (identified ? "|identified" : "") + (found is null ? "|no-row" : "");
         if (_hotkeyItemIconCache.TryGetValue(key, out var known)) return known;
-        CombatFields? row = null;
-        foreach (var map in _inventoryHost?.Maps ?? [])
-            if (map.TryGetRow(item, out var found)) { row = CombatFieldReader.Read(found).Fields; break; }
+        var row = found is null ? null : CombatFieldReader.Read(found).Fields;
         var icon = icons.Icon(kind, row, identified, session.QueryItemWeight(item));
         (Texture2D[]? Icon, string Detail, int? TypeIcon) shown = icon.Status switch
         {
