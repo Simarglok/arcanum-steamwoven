@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import dataclasses
 import tempfile
 import types
 import unittest
@@ -103,7 +104,7 @@ class PopupKitTests(unittest.TestCase):
             original = pngio.Image.blank(410, 107, (60, 60, 60, 255))
             pngio.write(folder / "f0.png", original)
             pack = local / "pack"
-            args = types.SimpleNamespace(local_root=local, frames=None, pack=pack, alt_dir=None, only=spec.ident, dry_run=True)
+            args = types.SimpleNamespace(local_root=local, frames=None, pack=pack, alt_dir=None, tone=None, only=spec.ident, dry_run=True)
             with mock.patch.object(popup_kit, "brass_material", return_value=BRASS):
                 with self.assertRaises(popup_kit.KitError) as ctx:          # no pack frame on disk
                     popup_kit.cmd_build(args)
@@ -225,6 +226,43 @@ class PopupKitTests(unittest.TestCase):
         top, under = (117, 117, 117, 255), (28, 55, 28, 255)               # 0.92 of the left rim and of its inner px
         self.assertEqual((menu.pixel(300, 2), menu.pixel(542, 2), menu.pixel(300, 6)), (top, top, under))
         self.assertNotEqual(menu.pixel(542, 6), under)
+
+    def test_the_tone_of_a_list_panel_is_the_packs_or_the_originals(self):
+        """#5802, #5962: with `tone` "original" the darker and the lighter half of iron and recesses take the original's mean colour, the right and bottom edge its dark band, and nothing moves; "pack" leaves the frame as it was."""
+        spec = dataclasses.replace(popup_kit.BY_ID["hardware.sleep_base"], tone="pack", compose=(), pack="x")
+        x0, x1, y0, pitch, count, height = spec.rows[0]
+
+        def panel(iron, recess, rim, edge, noise) -> pngio.Image:
+            image = pngio.Image.blank(227, 152, (0, 0, 0, 255))
+            for y in range(152):
+                for x in range(227):
+                    light = noise * ((x * 7 + y * 5) % 11 - 5) / 5
+                    inside = x0 <= x < x1 and any(y0 + r * pitch <= y < y0 + r * pitch + height for r in range(count))
+                    base = edge if x >= 225 or y >= 150 else rim if x < 2 else recess if inside else iron
+                    image.data[(y * 227 + x) * 4:(y * 227 + x) * 4 + 3] = bytes(round(c + (0 if base in (rim, edge) else light)) for c in base)
+            return image
+
+        original = panel((40, 38, 41), (30, 28, 31), (120, 120, 122), (22, 22, 23), 10)
+        warm = panel((46, 42, 38), (24, 22, 20), (126, 126, 126), (38, 36, 34), 8)
+        frame = pngio.Image.blank(908, 608, (0, 0, 0, 255))
+        for y in range(608):
+            for x in range(908):
+                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(warm.pixel(x // 4, y // 4))
+        kept, extra = popup_kit.pack_master(spec, frame, original, (816, 546))
+        self.assertNotIn("tone", extra)
+        toned_spec = dataclasses.replace(spec, tone="original")
+        toned, extra = popup_kit.pack_master(toned_spec, frame, original, (816, 546))
+        self.assertIn("tone", extra)
+        want = popup_kit.tone_halves(popup_kit.unit_means(original, original), original, spec.rows[0])
+        have = popup_kit.tone_halves(popup_kit.unit_means(toned, original), original, spec.rows[0])
+        for name in ("iron", "recess"):
+            for o, m in zip(want[name], have[name]):
+                self.assertLess(max(abs(a - b) for a, b in zip(o, m)), 2.5)
+        self.assertEqual(toned.pixel(3, 300), kept.pixel(3, 300))                      # the light rim stays
+        self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(812, 300)[:3], (22, 22, 23))), 4)
+        self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(400, 542)[:3], (22, 22, 23))), 4)
+        self.assertEqual(popup_kit.gates(toned_spec, toned, (816, 546), original, rule_build=False, untoned=kept), [])
+        self.assertTrue(any("half of the iron" in f for f in popup_kit.gates(toned_spec, kept, (816, 546), original, rule_build=False, untoned=kept)))
 
     def test_an_opening_beside_a_recess_is_not_read_as_its_dark_inside(self):
         """#5806: the openings of art 292 end 1 px before the recess's right edge; read as black they hid an edge that stood too far out."""

@@ -5,7 +5,7 @@ rectangle at the kit's 3.6 scale; art 128 is unused and no part, #3307). An art 
 does not hold in a fitting form is COMPOSED from other pack frames (`compose_frame`, 4 arts: 291, 354, 642, 826). ARC-UI-3279 adds the option control's plates (671, 688, `optionminibackground`). The rule build (`render`) is no kit part any more, it only makes the composite's alternative.
 
     python3 -B tools/steamwoven_ui/popup_kit.py plan
-    python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--frames DIR] [--local-root DIR]   (the masters, their records; --alt-dir: the rule build of the arts, for the composite)
+    python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--tone pack|original] [--frames DIR] [--local-root DIR]   (the masters, their records; --alt-dir: the rule build of the arts, for the composite)
     python3 -B tools/steamwoven_ui/popup_kit.py sheet --out FILE [--only ID,...] [--zoom N] [--alt-dir DIR] [--frames DIR] [--local-root DIR]    (composite original | kit master | alternative, English labels, needs ImageMagick)
     python3 -B tools/steamwoven_ui/popup_kit.py self-test
 
@@ -96,6 +96,7 @@ class Spec:
     compose: tuple = ()                # Pieces (see `Piece`): no pack frame of the art itself, the pack frame is composed from the pack's other frames (9-slice, mirror, splice); `pack` stays empty
     pack_copies: tuple = ()            # shapes (as `copies`): the original's pixels enlarged inside them, laid over a composed pack frame (a face inside a pack ring)
     keep_tone: bool = False            # the pack frame's colours stay as the game shows them now: no window tone, no brass lift (the option plates, #3279)
+    tone: str = "pack"                 # a list panel's iron: "pack" = the old HD pack's warm iron, "original" = the original's tone and hard dark edges (`original_tone`, #5802); `build --tone` overrides it
     task: str = "ARC-UI-3278"
     note: str = ""
 
@@ -231,7 +232,7 @@ SPECS: tuple[Spec, ...] = (
     Spec("hardware.multimove_base", "298", "MultiMove_Base", "frame", pack="hud-bar/panels/multimove_base", rings=((179.2, 67.4, 12.0), (365.7, 31.3, 19.3), (365.7, 82.2, 19.3)),
          copies=(face(179.2, 67.4, 12.0), face(365.7, 31.3, 19.3), face(365.7, 82.2, 19.3), ("rect", 207, 56, 283, 75), ("rect", 283, 55, 295, 76)),
          force_i=((70, 42, 155, 90),), wells=((71, 43, 154, 89),), fills=((72, 44, 153, 88, (3, 3, 10)),), note="the dark window, the counter and two round sockets"),
-    Spec("hardware.follwercomandmenu", "826", "FollwerComandMenu", "list", rows=(MENU_ROWS,), compose=menu_frame(),
+    Spec("hardware.follwercomandmenu", "826", "FollwerComandMenu", "list", rows=(MENU_ROWS,), compose=menu_frame(), tone="original",
          note="the follower command menu: recessed list rows on the original's places; the right end of the pack's sleep_base frame, with its left rim (#5802)"),
     Spec("hardware.fate_base", "292", "Fate_Base", "list", compose=row_ends(FB, FATE_ROWS, 1.25, 0.75, (0, 0, 0, 0.25, 0, 0.5)), rows=(FATE_ROWS,), note="the fate list: recessed rows, moved to the original's places (#5806); the square openings at the right are transparent as in the original"),
     Spec("hardware.sleep_base", "565", "Sleep_Base", "list", compose=row_ends(SB, SLEEP_ROWS, 3.0, 0.0, (0.25, 0, 0, 0.25)), rows=(SLEEP_ROWS,), note="the sleep list: recessed rows, moved to the original's places (#5806)"),
@@ -1013,6 +1014,108 @@ def stone_back(image: pngio.Image, original: pngio.Image, wells: tuple, size: tu
                         d[i + c] = int(d[i + c] * (1 - k) + u[i + c] * k + 0.5)
 
 
+TONES = ("pack", "original")
+TONE_SLOPE = 0.6                                # how much the shift may change per level of brightness between the two halves: the grain stays the pack's
+TONE_ROUNDS = 4                                 # the shifts are corrected this often, a px in the middle gets a share of both
+TONE_TOLERANCE = 3.0                            # levels: how far a half's mean may lie from the original's (#5962)
+RIM = 2.2                                       # original px: the light rim at the left (and, in 826, at the top) with its soft inner side
+
+
+def unit_means(image: pngio.Image, original: pngio.Image) -> dict[tuple[int, int], tuple[float, float, float]]:
+    """The mean colour of each of the original's px in an image of any scale; the px that are not wholly opaque in the original or here are left out."""
+    kx, ky, d, w = image.w / original.w, image.h / original.h, image.data, image.w
+    means = {}
+    for y in range(original.h):
+        ys = range(int(y * ky), max(int(y * ky) + 1, int((y + 1) * ky)))
+        for x in range(original.w):
+            cells = [(j * w + i) * 4 for j in ys for i in range(int(x * kx), max(int(x * kx) + 1, int((x + 1) * kx)))]
+            if original.data[(y * original.w + x) * 4 + 3] == 255 and all(d[c + 3] == 255 for c in cells):
+                means[x, y] = tuple(sum(d[c + k] for c in cells) / len(cells) for k in range(3))
+    return means
+
+
+def tone_halves(means: dict, original: pngio.Image, rows: tuple) -> dict[str, tuple[list[float], list[float]]]:
+    """The mean colour of the darker and of the lighter half of the px of the iron ("iron") and of the recesses ("recess"); the outer rims and the recesses' lines are left out."""
+    x0, x1, y0, pitch, count, height = rows
+
+    def recess(x: int, y: int, inset: int) -> bool:
+        return x0 + inset <= x < x1 - inset and any(y0 + r * pitch + inset <= y < y0 + r * pitch + height - inset for r in range(count))
+
+    found = {}
+    for name, cells in (("iron", [c for (x, y), c in means.items() if 6 <= x < original.w - 8 and 4 <= y < original.h - 5 and not recess(x, y, -2)]),
+                        ("recess", [c for (x, y), c in means.items() if recess(x, y, 2)])):
+        cells.sort(key=sum)
+        half = len(cells) // 2
+        found[name] = tuple([sum(c[k] for c in part) / len(part) for k in range(3)] for part in (cells[:half], cells[half:]))
+    return found
+
+
+def original_tone(image: pngio.Image, original: pngio.Image, rows: tuple) -> None:
+    """The tone of the original on a list panel made from the pack (#5802, variant B; #5962): the iron and the recesses are each shifted in colour, by one shift where they are dark and one where they are light and a share of both
+    between, so the darker and the lighter half of each have the original's mean colour and the lightest spots do not turn blue; the drawing and the grain stay the pack's. The right and the bottom edge get the original's hard dark band (at most 2 px, each px its mean colour), the light rims stay as they are, the left one runs down to that band."""
+    w, h, d = image.w, image.h, image.data
+    ow, oh = original.w, original.h
+    kx, ky = w / ow, h / oh
+    want_means = unit_means(original, original)
+    want, units = tone_halves(want_means, original, rows), unit_means(image, original)
+    start = tone_halves(units, original, rows)
+    shifts = {name: [[o - m for o, m in zip(want[name][i], start[name][i])] for i in range(2)] for name in want}
+    ends = {name: tuple(sum(half) / 3 for half in start[name]) for name in want}
+
+    def toned(rgb, name: str) -> list[float]:
+        dark, light = ends[name]
+        t = clamp((sum(rgb) / 3 - dark) / max(1.0, light - dark), 0.0, 1.0)
+        return [c + (1 - t) * a + t * b for c, a, b in zip(rgb, *shifts[name])]
+
+    for _ in range(TONE_ROUNDS):
+        for name in want:
+            now = tone_halves({c: toned(v, name) for c, v in units.items()}, original, rows)[name]
+            dark, light = ([v + o - m for v, o, m in zip(shifts[name][i], want[name][i], now[i])] for i in range(2))
+            limit = TONE_SLOPE * (ends[name][1] - ends[name][0]) / 2
+            middle, spread = [(a + b) / 2 for a, b in zip(dark, light)], [clamp((b - a) / 2, -limit, limit) for a, b in zip(dark, light)]
+            shifts[name] = [[m - v for m, v in zip(middle, spread)], [m + v for m, v in zip(middle, spread)]]      # what the limit leaves over is shared by both halves
+
+    def line(cells) -> list[float]:
+        got = [want_means[c] for c in cells if c in want_means]
+        return [sum(c[k] for c in got) / len(got) for k in range(3)]
+
+    iron = sum(want["iron"][0]) + sum(want["iron"][1])
+    right = [line((ow - 1 - i, y) for y in range(10, oh - 10)) for i in range(2)]
+    bottom = [line((x, oh - 1 - i) for x in range(20, ow - 20)) for i in range(2)]
+    right, bottom = ([c for i, c in enumerate(band) if all(sum(v) * 2 < 0.72 * iron for v in band[:i + 1])] for band in (right, bottom))      # only what is a dark band in the original
+    top_rim = sum(line((x, 0) for x in range(20, ow - 20))) > iron                                                                    # art 826 only
+    x0, x1, y0, pitch, count, height = rows
+    foot = oh - len(bottom)
+
+    def step(t: float) -> float:
+        return clamp(t * 3 + 0.5, 0.0, 1.0)
+
+    source = bytes(d)
+    for y in range(h):
+        v = (y + 0.5) / ky
+        inside_y = max(step(v - (y0 + r * pitch - 0.2)) * step(y0 + r * pitch + height - 0.2 - v) for r in range(count))
+        for x in range(w):
+            u, i = (x + 0.5) / kx, (y * w + x) * 4
+            if d[i + 3] == 0:
+                continue
+            if u < RIM and v < foot + (1 if u < 1 else 0):
+                if v > oh - 8:                                                   # the pack's rim fades out here, the original's is cut off at the dark band
+                    j = (int((v - 8) * ky) * w + x) * 4
+                    d[i:i + 3] = source[j:j + 3]
+                continue
+            if top_rim and v < RIM and (v < 1 or u < ow - 1):
+                continue
+            r = inside_y * step(u - x0) * step(x1 - 0.3 - u)
+            rgb = [(1 - r) * a + r * b for a, b in zip(toned(source[i:i + 3], "iron"), toned(source[i:i + 3], "recess"))]
+            grain = (sum(rgb) / 3 - 40) * 0.12
+            for band, depth in ((bottom, oh - v), (right, ow - u)):
+                share = step(len(band) - depth) if band else 0.0
+                if share:
+                    tone = band[min(len(band) - 1, int(depth))]
+                    rgb = [(1 - share) * c + share * (t + grain) for c, t in zip(rgb, tone)]
+            d[i:i + 3] = bytes(int(clamp(c + 0.5, 0, 255)) for c in rgb)
+
+
 def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tuple[int, int], brass_tone: list[float] | None = None) -> tuple[pngio.Image, dict]:
     """Pack-first: the old HD pack's frame of the art at the master's size (a premultiplied, linear-light resample, so what is transparent in the pack bleeds no colour); the pack's flat black fields take the original's tone back (windows, `fills`) and its black
     slots the original's stone (`stone_wells`); the brass is lifted to the approved brass when it is duller; the ALPHA is analytic: the original's transparent places, enlarged smoothly (the pack's own alpha is not used)."""
@@ -1052,6 +1155,9 @@ def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tup
         gain = lift_brass(image, brass_tone)
         if gain != [1.0, 1.0, 1.0]:
             extra["brass_gain"] = [round(g, 3) for g in gain]
+    if spec.tone == "original":
+        original_tone(image, original, spec.rows[0])
+        extra["tone"] = "the original's (original_tone)"
     hole = hole_mask(original, size)
     alpha = bytearray(w * h)
     repair = bytearray(image.data[3::4])                      # the alpha the colour repair sees: where the resample had little pack colour (beside a hole) it is a band pixel even though the final alpha is opaque
@@ -1122,9 +1228,10 @@ def recess_edges(image: pngio.Image, original: tuple[int, int], rows: tuple) -> 
     return found
 
 
-def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio.Image, rule_build: bool = True) -> list[str]:
+def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio.Image, rule_build: bool = True, untoned: pngio.Image | None = None) -> list[str]:
     """Size on the manifest's and the 6 px grid; the transparent places are the original's (at most 2 % of the pixels differ from the original's holes, enlarged as blocks); at most 1.2 % translucent
-    pixels; no magenta fringe and, in a rule build, no black border pixel (an unshaded edge; a pack frame has its own dark outline); the edge halo gate of `fit.py` on the translucent band; the recessed rows of 292, 565 and 826 lie within RECESS_TOLERANCE of the original's (#5806, #5802)."""
+    pixels; no magenta fringe and, in a rule build, no black border pixel (an unshaded edge; a pack frame has its own dark outline); the edge halo gate of `fit.py` on the translucent band; the recessed rows of 292, 565 and 826 lie within RECESS_TOLERANCE of the original's (#5806, #5802), read in
+    `untoned` when it is given: the same frame before `original_tone`, which moves nothing but leaves so little contrast in a recess that a light spot reads as an edge; the two halves of iron and recesses within TONE_TOLERANCE of the original's (#5962)."""
     failures = []
     w, h = image.w, image.h
     if (w, h) != size:
@@ -1153,11 +1260,17 @@ def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio
         failures.append(f"{black} black pixels on the art's border (an edge that was not shaded)")
     if not rule_build and spec.ident in RECESS_CHECKED:
         x0, x1, y0, pitch, _, height = spec.rows[0]
-        for r, edges in enumerate(recess_edges(image, (original.w, original.h), spec.rows[0])):
+        for r, edges in enumerate(recess_edges(untoned or image, (original.w, original.h), spec.rows[0])):
             top = y0 + r * pitch
             for side, got, want in zip(("left", "top", "right", "bottom"), edges, (x0, top, x1, top + height)):
                 if not abs(got - want) <= RECESS_TOLERANCE:
                     failures.append(f"the {side} edge of the recessed row {r + 1} lies at {got:.2f}, the original's at {want} (more than {RECESS_TOLERANCE} px off)")
+    if not rule_build and spec.tone == "original":
+        want, have = (tone_halves(unit_means(i, original), original, spec.rows[0]) for i in (original, image))
+        for name in want:
+            for half, o, m in zip(("darker", "lighter"), want[name], have[name]):
+                if max(abs(a - b) for a, b in zip(o, m)) > TONE_TOLERANCE:
+                    failures.append(f"the {half} half of the {name} has the mean colour {[round(v) for v in m]}, the original's is {[round(v) for v in o]} (more than {TONE_TOLERANCE:g} levels off)")
     if hole_share:
         halo = fit.edge_halo(image)
         if halo["mean_de"] > fit.HALO_MEAN_DE or halo["p95_de"] > fit.HALO_P95_DE:
@@ -1215,6 +1328,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     for spec in SPECS:
         if only and spec.ident not in only:
             continue
+        if args.tone and spec.kind == "list":
+            spec = dataclasses.replace(spec, tone=args.tone)
         size = master_of(spec.ident, manifest)
         original = read_frame(frames, spec)
         brass = brass or brass_material(masters)
@@ -1222,17 +1337,20 @@ def cmd_build(args: argparse.Namespace) -> int:
         for pack_file in pack_files:
             if not pack_file.is_file():
                 raise KitError(f"{pack_file} is missing (the old HD pack, --pack)")
+        untoned = None
         variants = []                                    # (image, extra, brass used, pack files, folder)
         if pack_files:
             frame = compose_frame(spec, pack_root, original) if spec.compose else pngio.read(pack_files[0])
             image, extra = pack_master(spec, frame, original, size, brass["tone"])
+            if spec.tone != "pack":
+                untoned, _ = pack_master(dataclasses.replace(spec, tone="pack"), frame, original, size, brass["tone"])
             extra.update({"brass_target_tone": [round(t, 1) for t in brass["tone"]], "brass_sha256": brass["sha256"]})
             variants.append((image, extra, None, pack_files, masters))
         if not pack_files or args.alt_dir:
             image, extra = render(spec, original, size, brass)
             variants.append((image, extra, brass, [], masters if not pack_files else args.alt_dir))
         for image, extra, used, source, folder in variants:
-            failures = gates(spec, image, size, original, rule_build=not source)
+            failures = gates(spec, image, size, original, rule_build=not source, untoned=untoned if source else None)
             if failures and folder != masters:                 # the alternative is not a kit part: its failure is a warning
                 print(f"warning: {spec.ident}: the rule alternative is not written: " + "; ".join(failures))
                 continue
@@ -1350,6 +1468,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "build":
             p.add_argument("--dry-run", action="store_true")
             p.add_argument("--pack", type=Path)
+            p.add_argument("--tone", choices=TONES)
             p.add_argument("--alt-dir", type=Path)
         if name == "sheet":
             p.add_argument("--out", type=Path, required=True)
