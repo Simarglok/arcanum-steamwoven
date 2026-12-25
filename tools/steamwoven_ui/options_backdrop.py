@@ -290,9 +290,10 @@ def message_window(picture: np.ndarray, art: np.ndarray, surface: np.ndarray, sa
     grain = np.clip((grey - ndi.gaussian_filter(grey, 5)) / np.maximum(ndi.gaussian_filter(grey, 8), 8), -0.4, 0.5)[6:126, 20:620].T
     down = np.arange(size[0]) % grain.shape[0]
     speck = np.where(xx < (left + right) / 2, grain[down][:, np.arange(size[1]) % 60], grain[down][:, 60 + np.arange(size[1]) % 60])
-    speck = speck * np.clip(np.maximum(x0 - xx, xx - x1) + 0.5, 0, 1) * np.clip((yy - y0) / 1.5, 0, 1) * np.where(xx < x0, 2.6, 1.4)
-    streaks = 0.6 * noise(rng, size, (0.7, 9)) + 0.4 * noise(rng, size, (1.2, 1.6))
-    metal = np.dstack([lay(face[..., c]) for c in range(3)]) * (np.clip(1 + 1.15 * (lay(patches) - 1), 0.6, 1.7) * np.clip(1 + speck, 0.45, 1.8) * (1 + 0.05 * streaks))[..., None]
+    speck = speck * np.clip(np.maximum(x0 - xx, xx - x1) + 0.5, 0, 1) * np.clip((yy - y0) / 1.5, 0, 1) * np.where(xx < x0, np.interp(yy, (y0 + 40, y0 + 60), (1.2, 2.2)) * np.clip((xx - left - 1.0) / 0.8, 0, 1), 1.3)
+    upright = np.clip(np.maximum(x0 - xx, xx - x1), 0, 1) * np.clip((yy - y0 + 1) / 2, 0, 1)      # the scratches run along each side
+    streaks = 0.6 * (noise(rng, size, (0.7, 9)) * (1 - upright) + noise(rng, size, (12, 0.7)) * upright) + 0.4 * noise(rng, size, (1.2, 1.6))
+    metal = np.dstack([lay(face[..., c]) for c in range(3)]) * (np.clip(1 + 1.15 * (lay(patches) - 1), 0.6, 1.7) * np.clip(1 + speck, 0.75, 1.5) * (1 + 0.05 * streaks))[..., None]
     metal *= (1 - 0.35 * np.exp(-((rim / 0.45) ** 2)))[..., None]
     upper = np.exp(-(((yy - top - 1.35) / 0.42) ** 2)) * np.clip((xx - left - 0.6) / 1.2, 0, 1) * np.clip((right - 0.4 - xx) / 1.5, 0, 1)
     lefty = np.exp(-(((xx - left - 0.55) / 0.42) ** 2)) * np.clip((yy - top - 0.8) / 1.0, 0, 1) * np.clip((bottom - 0.3 - yy) / 1.0, 0, 1)
@@ -306,7 +307,6 @@ def message_window(picture: np.ndarray, art: np.ndarray, surface: np.ndarray, sa
         marks[top + 2:, x] = ndi.gaussian_filter1d(marks[top + 2:, x], 0.9)
     turned = noise(rng, size, (6.0, 0.8)), noise(rng, size, (14.0, 1.0))
     flat = noise(rng, size, (0.8, 6.0)), noise(rng, size, (1.0, 14.0))
-    upright = np.clip(np.maximum(x0 - xx, xx - x1), 0, 1) * np.clip((yy - y0 + 1) / 2, 0, 1)      # the scratches run along each side
     fine, long = (a * (1 - upright) + b * upright for a, b in zip(flat, turned))
     amount = ndi.map_coordinates(ndi.gaussian_filter(marks, 0.35), [at[0] + 0.15 * fine, at[1] + 0.15 * fine], order=1)
     amount = np.clip((amount * (1 + 0.28 * fine + 0.22 * long) - 0.06) / 0.70, 0, 1)
