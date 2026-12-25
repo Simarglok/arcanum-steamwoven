@@ -82,6 +82,7 @@ public partial class AreaLogbookArtView : Control
     private static bool KitBackgroundShown => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Logbook;
 
     private readonly AreaKitLensRingView _lensRing = new();
+    internal readonly AreaKitSheetView _kitSheet = new();
 
     public override void _Ready()
     {
@@ -90,6 +91,7 @@ public partial class AreaLogbookArtView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Nearest;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_kitSheet);
         AddChild(_lensRing);
         AddChild(_kitFaces);
         AddChild(_text);
@@ -172,6 +174,7 @@ public partial class AreaLogbookArtView : Control
         // PROJECT: the window going away takes a tab's hint with it (the original's destroy path is not read for a leave).
         if (_hoverTab >= 0) HintRequested?.Invoke(null);
         Visible = false; _view = null; _lensCut = false;
+        _kitSheet.Set(-1, Vector2.Zero); // no kit texture held by a closed book
         (_hoverTab, _hoverPage, _pressedTab, _pressedPage) = (-1, -2, -1, -2);
     }
 
@@ -235,13 +238,16 @@ public partial class AreaLogbookArtView : Control
 
     public override void _Draw()
     {
-        if (_fonts is null || _view is null) { _text.Show(null); return; }
-        // ARC-UI-3037: over the kit's logbook background (594 + 2286 master px) the side panel 264 and the book 260 are not drawn; the page art 261 (the cloth frame round the text), the tabs, the lens art and the text stay.
+        if (_fonts is null || _view is null) { _text.Show(null); _kitSheet.Visible = false; return; }
+        // ARC-UI-3037: over the kit's logbook background (594 + 2286 master px) the side panel 264 and the book 260 are not drawn; the page frame 261 (the cloth cover round the pages) is the kit's sheet where the set holds it (ARC-UI-2930); the tabs, the lens art and the text stay.
         var kit = KitBackgroundShown;
         if (kit) AreaKitStandIns.Logbook();
         if (!kit && Texture(AreaLogbookArtLayout.SideArt) is { } side) Side(side);
         if (!kit && Texture(AreaLogbookArtLayout.BookArt) is { } book) DrawTextureRect(book, new Rect2(AreaLogbookArtLayout.BookCorner.X, AreaLogbookArtLayout.BookCorner.Y, book.GetWidth(), book.GetHeight()), false);
-        if (Texture(AreaLogbookArtLayout.PageArt) is { } page) DrawTextureRect(page, new Rect2(AreaLogbookArtLayout.PageCorner.X, AreaLogbookArtLayout.PageCorner.Y, page.GetWidth(), page.GetHeight()), false);
+        // ARC-UI-2930: the kit's page frame (sheet.book_quests) at the art's own rectangle, behind this drawing (the tabs lie on it); a set without it leaves the art.
+        var pageArt = Texture(AreaLogbookArtLayout.PageArt);
+        _kitSheet.Set(kit && pageArt is not null ? AreaLogbookArtLayout.PageArt : -1, pageArt is null ? Vector2.Zero : new Vector2(pageArt.GetWidth(), pageArt.GetHeight()), new Vector2(AreaLogbookArtLayout.PageCorner.X, AreaLogbookArtLayout.PageCorner.Y));
+        if (!_kitSheet.Shown && pageArt is { } page) DrawTextureRect(page, new Rect2(AreaLogbookArtLayout.PageCorner.X, AreaLogbookArtLayout.PageCorner.Y, page.GetWidth(), page.GetHeight()), false);
         for (var i = 0; i < AreaLogbookArtLayout.Tabs.Count; i++)
         {
             var (art, x, y) = AreaLogbookArtLayout.Tabs[i];

@@ -241,11 +241,11 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 256	Item_Dam	31x31	9	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 257	SP_Minus	22x13	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
 258	SP_Plus	22x13	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
-259	Book_Karma	561x355	1	sheet	BD-C			no window row (kind proposed by name and size)	no		
+259	Book_Karma	561x355	1	sheet				unused	no		unused: no window row and no code or table names it (the logbook's panel draw 0x53F490 has one caller, with art 261; ledger LB14, read again for #2930); would be a sheet if ever drawn (#2930)
 260	Book_Main	635x400	1	backdrop	BD-C	G11	1	drawn	no		window backdrop layer
 261	Book_Quests	561x355	1	sheet	BD-C	G11	1	drawn	no		document laid over a backdrop
-262	Book_Rumors	561x355	1	sheet	BD-C			no window row (kind proposed by name and size)	no		
-263	Book_Side	165x400	1	sheet	BD-C			no window row (kind proposed by name and size)	no		
+262	Book_Rumors	561x355	1	sheet				unused	no		unused: no window row and no code or table names it (the logbook's panel draw 0x53F490 has one caller, with art 261; ledger LB14, read again for #2930); would be a sheet if ever drawn (#2930)
+263	Book_Side	165x400	1	sheet				unused	no		unused: no window row and no code or table names it (the logbook's panel draw 0x53F490 has one caller, with art 261; ledger LB14, read again for #2930); would be a sheet if ever drawn (#2930)
 264	LogBooks_Side	165x400	1	backdrop	BD-C	G11	1	drawn	no		window backdrop layer
 265	Tab_Note	46x41	2	plate	B-BUTTONS	G11	1	drawn	no		button body (plate + ring + glyph + states)
 266	Tab_BlessCurse	46x41	2	plate	B-BUTTONS	G11	1	drawn	no		button body (plate + ring + glyph + states)

@@ -22,6 +22,13 @@ public static class DiagnosticActorMotion
         return (int)Math.Floor(octant + .5 + 1e-12) % 8;
     }
 
+    /// <summary>The pixel offsets of a position from its tile, as the drawn placement has them.</summary>
+    public static (int X, int Y) PixelOffsets(DiagnosticSectorPosition position, long x, long y)
+    {
+        var residual = Project(new(position.X - x, position.Y - y));
+        return (checked((int)Math.Round(residual.X, MidpointRounding.ToEven)), checked((int)Math.Round(residual.Y, MidpointRounding.ToEven)));
+    }
+
     /// <summary>Pure placement inside a closed cell-center range: one sector (0..63) by default; the
     /// whole-core area profile passes its base-sector-relative range.</summary>
     public static ActorDiagnosticPlacementInput ToPlacement(DiagnosticActorState state, int frame, int minimumCell = 0, int maximumCell = 63,
@@ -38,9 +45,8 @@ public static class DiagnosticActorMotion
         // The offsets stay the position's distance from that tile, so the drawn anchor does not move.
         var x = committedCell?.X ?? checked((long)Math.Floor(state.Position.X)); var y = committedCell?.Y ?? checked((long)Math.Floor(state.Position.Y));
         if (Math.Abs(state.Position.X - x) > 1 || Math.Abs(state.Position.Y - y) > 1) throw new ArgumentOutOfRangeException(nameof(committedCell));
-        var residual = Project(new(state.Position.X - x, state.Position.Y - y));
-        return new(x, y, 0, 0, checked((int)Math.Round(residual.X, MidpointRounding.ToEven)),
-            checked((int)Math.Round(residual.Y, MidpointRounding.ToEven)), ActorDiagnosticRenderBranch.NormalUncached, 100, false,
+        var (offsetX, offsetY) = PixelOffsets(state.Position, x, y);
+        return new(x, y, 0, 0, offsetX, offsetY, ActorDiagnosticRenderBranch.NormalUncached, 100, false,
             state.Action, state.Facing, frame, 0, 0, 0, 0, 0, 0);
     }
 }

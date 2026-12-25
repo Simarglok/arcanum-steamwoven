@@ -40,7 +40,7 @@ public sealed class SteamwovenKitTests
         foreach (var window in SteamwovenKitTable.Windows.Values)
             foreach (var (id, width) in window.Pieces)
                 if (parts.All(part => part.Id != id)) parts.Add(new(id, B(width), B(1440))); // the inventory's right half is shared by the loot window
-        foreach (var sheet in SteamwovenKitTable.Sheets.Values) parts.Add(new(sheet.Part, B(sheet.MasterWidth), B(sheet.MasterHeight)));
+        foreach (var sheet in SteamwovenKitTable.Sheets.Values.Concat(SteamwovenKitTable.LogbookSheets.Values)) parts.Add(new(sheet.Part, B(sheet.MasterWidth), B(sheet.MasterHeight)));
         // ARC-UI-3038: the two-strip screens' strips (provisional 150 / 570 master px) and bodies.
         foreach (var screen in SteamwovenKitTable.Screens.Values)
         {
@@ -515,6 +515,24 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(SteamwovenKitWindow.Character, SteamwovenKitComposer.WindowOf([InterfaceMode.Dialog, InterfaceMode.Character]));
         Assert.IsNull(SteamwovenKitComposer.WindowOf([InterfaceMode.Character, InterfaceMode.Dialog]));
         CollectionAssert.AreEqual(new[] { "backdrop.char_maint" }, SteamwovenKitTable.Windows[SteamwovenKitWindow.Character].Pieces.Select(piece => piece.Part).ToArray());
+    }
+
+    [TestMethod]
+    public void The_logbook_has_a_kit_sheet_for_its_page_frame_and_only_the_two_windows_have_sheets()
+    {
+        // ARC-UI-2930: art 261, 561 x 355 units at the book's cover, on the 6 px master grid.
+        var (art, sheet) = SteamwovenKitTable.LogbookSheets.Single();
+        Assert.AreEqual((AreaLogbookArtLayout.PageArt, "sheet.book_quests"), (art, sheet.Part));
+        Assert.AreEqual(561 * 3.6, sheet.MasterWidth, 3);
+        Assert.AreEqual(355 * 3.6, sheet.MasterHeight, 3);
+        Assert.AreEqual((0, 0), (sheet.MasterWidth % 6, sheet.MasterHeight % 6));
+        foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
+            CollectionAssert.AreEquivalent(window switch { SteamwovenKitWindow.Character => new[] { 29, 30, 31, 567 }, SteamwovenKitWindow.Logbook => new[] { 261 }, _ => Array.Empty<int>() },
+                SteamwovenKitTable.SheetsOf(window).Keys.ToArray(), window.ToString());
+        var full = Full(SteamwovenStep.TwoThirds);
+        Assert.AreEqual("sheet.book_quests", SteamwovenKitComposer.Sheet(full, 261)?.Id);
+        Assert.IsNull(SteamwovenKitComposer.Sheet(Full(SteamwovenStep.TwoThirds, "sheet.book_quests"), 261), "a set without the frame leaves the art");
+        Assert.IsNull(SteamwovenKitComposer.Sheet(full, 262));
     }
 
     [TestMethod]
