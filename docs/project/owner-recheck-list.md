@@ -2078,3 +2078,14 @@ a companion that is already loaded keeps its Speed until an item changes its lev
 | 1 | Give a companion heavy items (Sogg Mead Mug: more than 1125 in all; Magnus 750; Gar 825) and look at Speed on its sheet. | Speed is 2 lower with each level passed, and it walks slower. Magnus loses nothing at his first level. | open |
 | 2 | Take the items back. | Speed returns to its value from before. | open |
 | 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |
+
+## ARC-UI-5653 — save and load rows are picked on the release (2026-12-25)
+
+Use a list with at least three saves. Nothing is loaded, saved or deleted by these steps.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the load window press the left button on a row, hold it, move to another row and release there. | Nothing changes while the button is down; on the release the row under the pointer turns gold and its picture shows. | open |
+| 2 | Press on a row, move off the list and release. | The selected row stays as it was. | open |
+| 3 | Press on the Load button, move onto a row and release there. | The game is not loaded; the row under the pointer is selected. | open |
+| 4 | The same three steps in the save window. | The same. | open |
