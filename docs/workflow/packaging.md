@@ -156,7 +156,21 @@ Owner decision 2026-12-25: the macOS package is built for Apple Silicon only and
   stays mounted, ends the run, and the packages of the last run stay as they were.
 - **An older commit** has a universal preset and is refused: build it with its own `./arcanum` in a worktree of that commit.
 
-@@TABLE@@
+Measured on 2026-12-25 (macOS 27.3.1, Apple M4 Pro, one run each, the app of candidate `0707bd1bb`, 257 MB of files):
+
+| Format | Image | Time to compress | Copy the app out | Opens on |
+| --- | --- | --- | --- | --- |
+| UDZO (zlib) | 108 MB | 4.5 s | not measured | every macOS |
+| ULFO (LZFSE) | 99 MB | 4.0 s | 0.6 s | macOS 10.11 and later |
+| **ULMO (LZMA)** | **76 MB** | 5.0 s | 4.4 s | macOS 10.15 and later |
+
+ULMO is used: a quarter smaller than ULFO for a few seconds, and the app itself needs macOS 13.
+
+| Size | Before (universal) | After (Apple Silicon) |
+| --- | --- | --- |
+| The `.app` on the disk | 490 MB | 246 MB |
+| The FFmpeg folder in it | 24 MB | 18 MB |
+| What a player gets | the `.app` | an image of 76 MB |
 
 ### Building another commit
 
