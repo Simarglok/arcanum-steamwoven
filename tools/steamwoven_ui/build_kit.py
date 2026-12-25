@@ -541,6 +541,9 @@ LOGBOOK_FRAME = "sheet.book_quests"
 # ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
 READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
+# ARC-UI-5793 (BD-D): the pictures a written item or a script opens there; reading_picture.py holds the places and says what each is made from (a test pins the ids)
+READING_PICTURES = frozenset({"sheet.tarantsewer", "sheet.tarantmap", "sheet.saltysmap", "sheet.tollosmap", "sheet.tullamural", "sheet.mazzerinsmystery", "sheet.musicboxmap", "sheet.bloodstone",
+                              "sheet.vorman"})
 # ARC-UI-5833: the reading window, the logbook and the schematic window have one wood, the original's own plank in high resolution (plank.py)
 PLANK = "the original's own plank in high resolution (plank.py, ARC-UI-5833)"
 READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
@@ -683,6 +686,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:reading_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
+        if ident in READING_PICTURES:  # ARC-UI-5793 (BD-D): a script-given picture with its shadow, clear round it
+            part["status"], part["provenance"] = "master", f"rule:reading_picture:{ident}"
+            finer = "its Real-ESRGAN enlargement" if ident == "sheet.mazzerinsmystery" else "the old HD pack's frame"
+            part["note"] = f"the original art with the finer detail of {finer}, corrected to the art's pixels; its own cast shadow, clear round it (reading_picture.py)"
         if ident == MAP_FRAME:  # ARC-UI-2932 (BD-E): the wood, the wells and gilt lines by rule, art 138's rose and ring enlarged, the letters and the legend by rule, only the bracket from the pack
             part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "

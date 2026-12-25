@@ -2207,7 +2207,7 @@ The window draws the parts since ARC-UI-3034 (#3034).
 | 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
-| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit part is #5793). | open |
+| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit parts are made, ARC-UI-5793; the window draws them with #5920). | open |
 | 5 | Switch HD off and read a book. | The original's picture, unchanged. | open |
 
 ## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)
@@ -2389,3 +2389,13 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
+
+## ARC-UI-5793 — the maps, the mural and the other pictures of the reading window (2026-12-25)
+
+The nine pictures are in the kit; the window draws them after #5920. Until then only the picture sheet of the issue shows them.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | After #5920, with HD on, open the map of Tarant's sewers, the map with the red cross at Tarant, the pirates' map and the music box's map from the inventory; switch HD off and on again. | The same picture at the same place, only sharper; the wood under it is the wood of the letters and books and runs on under the round view. | open |
+| 2 | On the map with Tarant read Vendigroth Wastes, Isle of Despair, Morbihan Plains, Isle of Thanatos, Grey Mountains and Stonewall Range. | Every name is spelled as with HD off. | open |
+| 3 | Look at the edges and shadows of the papers and of the stone with the blood signs. | Torn edges without a light rim; the shadow falls to the right and down. | open |
