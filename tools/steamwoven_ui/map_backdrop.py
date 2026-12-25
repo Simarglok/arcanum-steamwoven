@@ -101,7 +101,13 @@ BRACKET_PLATE = (330.0, 366.0, 465.0, 391.0)
 BRACKET_RING = (397.1, 369.0, 25.7)
 BRACKET_HOLE = (398.56, 369.2, 20.25)            # clear: the wood passes behind it, seen in the continent view, which has no compass button
 BRACKET_RIM = 1.0                                # units: the bright edge round the opening, in the original's colours along it
-BRACKET_ENDS = ((293.0, 373.0, 300.0, 380.5), (494.5, 373.0, 502.0, 380.5))
+BRACKET_PINS = ((294.1, 373.5, 298.8, 377.7, 1.7), (492.9, 374.0, 500.8, 377.1, 1.1))   # the small bright pins at its two ends, on the gilt line (window units, with the corner's radius)
+SCRATCHED = (446.0, 372.0, 488.0, 382.0, 1.6)    # the pack's units, and how softly it ends: a level row of scratches across the right capsule, which the art does not have
+CAP_STEP = 526                                   # pack px from a place of the left capsule to the same place of the right one
+RAGGED_RING = (0.9, 2.2)                         # units: how far from the opening the pack's ring is ragged, at its right and at its left
+RUN_SOFT = 0.8                                   # units: how far brass run out over a ragged edge is softened
+RIM_JOIN = 6.0                                   # units above row 376 over which the cover's rim takes the lower half's colours
+PIN_SOFT = 0.42                                  # units: how softly a pin's light runs between the art's pixels
 FACE_SOFT = 0.7                                  # units: how far a badge's bare metal is softened from the art's pixels
 GRAIN = 0.03                                     # a bare badge's grain, the share of its light
 # Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
@@ -319,15 +325,14 @@ def sunk_letters(plane: np.ndarray) -> np.ndarray:
     return out
 
 
-def bracket_cover(shape: tuple[int, int], x0: int, y0: int, brass: np.ndarray) -> np.ndarray:
-    """The bracket by its geometry: two capsules, the plate between them, the ring, the two small ends; the ring's opening is clear."""
+def bracket_cover(shape: tuple[int, int], x0: int, y0: int) -> np.ndarray:
+    """The bracket by its geometry: two capsules, the plate between them, the ring; the ring's opening is clear. Its pins are `pin_layer`'s."""
     def box(x_0, y_0, x_1, y_1, corner):
         return rb.box_cover((x_0 - x0 / PACK_K, y_0 - y0 / PACK_K, x_1 - x0 / PACK_K, y_1 - y0 / PACK_K), corner, PACK_K, shape)
 
     def round_(x, y, r):
         return disc(shape, x * PACK_K - x0, y * PACK_K - y0, r * PACK_K)
-    ends = np.maximum(box(*BRACKET_ENDS[0], 0), box(*BRACKET_ENDS[1], 0)) * brass
-    cover = np.maximum.reduce([box(*BRACKET_CAPS[0], 15.5), box(*BRACKET_CAPS[1], 15.5), box(*BRACKET_PLATE, 0), round_(*BRACKET_RING), ends])
+    cover = np.maximum.reduce([box(*BRACKET_CAPS[0], 15.5), box(*BRACKET_CAPS[1], 15.5), box(*BRACKET_PLATE, 0), round_(*BRACKET_RING)])
     return cover * (1 - round_(*BRACKET_HOLE))
 
 
@@ -429,18 +434,96 @@ def dome_centre(plate: np.ndarray) -> tuple[float, float]:
     return DOME_AT[0] + (columns.min() + columns.max() + 1) / 2 / K, DOME_AT[1] + (rows.min() + rows.max() + 1) / 2 / K
 
 
-def rim_layer(original: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
-    """The bright edge round the bracket's opening below the view, premultiplied RGBA: the original's colour by angle."""
+def rim_colours(original: np.ndarray, x: float, y: float, r: float, above: bool) -> tuple[np.ndarray, np.ndarray]:
+    """The original's colour by angle on the bright edge round the bracket's opening: angles in degrees and their colours, from the rows below the view or (`above`) from all."""
     yy, xx = np.mgrid[0:UNITS[1], 0:UNITS[0]] + 0.5
     away, angle = np.hypot(xx - x, yy - y) - r, np.degrees(np.arctan2(yy - y, xx - x))
-    seen = (away > -0.3) & (away < BRACKET_RIM) & (yy > VIEW[3] + 1) & (original.max(-1) > 40)
-    steps = np.arange(10, 171, 5)
-    share = np.exp(-0.5 * ((angle[seen][None] - steps[:, None]) / 7) ** 2)
-    colours = share @ original[seen] / np.maximum(share.sum(1, keepdims=True), 1e-9)
+    seen = (away > -0.3) & (away < BRACKET_RIM) & (above | (yy > VIEW[3] + 1)) & (original.max(-1) > 40)
+    steps = np.arange(-180, 181, 5) if above else np.arange(10, 171, 5)
+    apart = angle[seen][None] - steps[:, None]
+    share = np.exp(-0.5 * (((apart + 180) % 360 - 180 if above else apart) / 7) ** 2)
+    return steps, share @ original[seen] / np.maximum(share.sum(1, keepdims=True), 1e-9)
+
+
+def rim_layer(original: np.ndarray, x: float, y: float, r: float, above: bool = False) -> np.ndarray:
+    """The bright edge round the bracket's opening below the view, premultiplied RGBA. `above`: the part in the view, for the live cover (art 217), which goes over into the lower one's colours at row 376."""
     yy, xx = (np.mgrid[0:ss.ZONE[1], 0:ss.ZONE[0]] + 0.5) / K
-    cover = disc(ss.ZONE[::-1], x * K, y * K, (r + BRACKET_RIM) * K) * (1 - disc(ss.ZONE[::-1], x * K, y * K, r * K)) * (yy > VIEW[3])
+    cover = disc(ss.ZONE[::-1], x * K, y * K, (r + BRACKET_RIM) * K) * (1 - disc(ss.ZONE[::-1], x * K, y * K, r * K)) * (yy < VIEW[3] + 1 if above else yy > VIEW[3])
     turn = np.degrees(np.arctan2(yy - y, xx - x))
-    return np.dstack([np.interp(turn, steps, colours[:, c]) * cover for c in range(3)] + [cover])
+
+    def painted(half: bool, angle: np.ndarray) -> np.ndarray:
+        steps, colours = rim_colours(original, x, y, r, half)
+        return np.dstack([np.interp(angle, steps, colours[:, c]) for c in range(3)])
+    colour = painted(False, np.where(turn < -90, 180, turn))
+    if above:
+        near = np.clip(1 - (VIEW[3] - yy) / RIM_JOIN, 0, 1)[..., None]
+        colour = painted(True, turn) * (1 - near) + colour * near
+    return np.dstack([colour * cover[..., None], cover])
+
+
+def edge_paint(original: np.ndarray, known: np.ndarray, depth_small: np.ndarray, depth: np.ndarray, where: np.ndarray, across: float, along: float) -> np.ndarray:
+    """The original's own colours along a part's edge: each master pixel in `where` averages the known pixels at its own depth inside the outline (`across`, units), softened only along the edge (`along`, units)."""
+    out = np.zeros((*depth.shape, 3))
+    sy, sx = np.nonzero(known)
+    ty, tx = np.nonzero(where)
+    for a in range(0, len(ty), 4000):
+        y, x = ty[a:a + 4000], tx[a:a + 4000]
+        far = ((x + 0.5)[:, None] / K - sx - 0.5) ** 2 + ((y + 0.5)[:, None] / K - sy - 0.5) ** 2
+        off = (depth[y, x][:, None] - depth_small[sy, sx][None]) ** 2
+        share = np.exp(-0.5 * (far / along ** 2 + off / across ** 2)) + 1e-12 * np.exp(-0.5 * far / 9)
+        out[y, x] = share @ original[sy, sx] / share.sum(1, keepdims=True)
+    return out
+
+
+def healed(frame: np.ndarray) -> np.ndarray:
+    """The pack's bracket (`crop` of BRACKET) with the scratched stretch of the right capsule in the fine grain of the left one's same place; its light from place to place stays."""
+    x0, y0, x1, y1, soft = SCRATCHED
+    left, top = BRACKET[0], BRACKET[1]
+    yy, xx = (np.mgrid[0:frame.shape[0], 0:frame.shape[1]] + 0.5) / PACK_K
+    away = np.hypot(np.maximum(np.maximum(x0 - left - xx, xx - x1 + left), 0), np.maximum(np.maximum(y0 - top - yy, yy - y1 + top), 0))
+    mix = np.clip(1 - away / (2 * soft), 0, 1)
+    mix = (mix * mix * (3 - 2 * mix))[..., None]
+    low = np.dstack([ndi.gaussian_filter(frame[..., c], (1.2 * PACK_K, 2 * PACK_K)) for c in range(3)])
+    level = np.dstack([ndi.gaussian_filter(frame[..., c], (3 * PACK_K, 2 * PACK_K)) for c in range(3)])
+    grain = np.roll(frame / np.maximum(low, 1), CAP_STEP, axis=1)
+    return frame * (1 - mix) + np.clip(level * grain, 0, 255) * mix
+
+
+def run_out(part: np.ndarray, known: np.ndarray) -> np.ndarray:
+    """The clean brass run out over the ragged pixels round it, softened there so it leaves no streaks."""
+    out, share = edge_colour(part, known), (known >= 0.98).astype(float)
+    soft = np.dstack([ndi.gaussian_filter(out[..., c], RUN_SOFT * PACK_K) for c in range(3)])
+    mix = ndi.gaussian_filter(share, 1.0)[..., None] * share[..., None]
+    return out * mix + soft * (1 - mix)
+
+
+def ring_whole(shape: tuple[int, int], x0: int, y0: int) -> np.ndarray:
+    """Where the pack's ring is clean brass: clear of the ragged inner edge its frame has round the opening."""
+    x, y, r = BRACKET_HOLE
+    yy, xx = (np.mgrid[0:shape[0], 0:shape[1]] + 0.5) / PACK_K
+    xx, yy = xx + x0 / PACK_K - x, yy + y0 / PACK_K - y
+    away = np.hypot(xx, yy)
+    left = np.clip(0.5 - xx / np.maximum(away, 1e-6) * 1.2, 0, 1)
+    return away > r + RAGGED_RING[0] + (RAGGED_RING[1] - RAGGED_RING[0]) * left * left * (3 - 2 * left)
+
+
+def floor_from(row: float) -> np.ndarray:
+    """1 from this row (units) down, 0 above."""
+    out = np.zeros((ss.ZONE[1], ss.ZONE[0]))
+    out[int(row * K):] = 1
+    return out
+
+
+def pin_layer(original: np.ndarray) -> np.ndarray:
+    """The bracket's two pins, premultiplied RGBA: the art's own light on a clean outline. The pack's are half lost in the gilt line."""
+    out = np.zeros((ss.ZONE[1], ss.ZONE[0], 4))
+    yy, xx = np.mgrid[0:UNITS[1], 0:UNITS[0]] + 0.5
+    for x0, y0, x1, y1, corner in BRACKET_PINS:
+        cover = rb.box_cover((x0, y0, x1, y1), corner, K, out.shape[:2])
+        known = (xx > x0) & (xx < x1) & (yy > y0) & (yy < y1)
+        flat = np.zeros(out.shape[:2])
+        out += np.dstack([edge_paint(original, known, np.zeros(known.shape), flat, cover > 0, 1.0, PIN_SOFT) * cover[..., None], cover])
+    return out
 
 
 def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: np.ndarray, plate: np.ndarray) -> tuple[np.ndarray, dict]:
@@ -476,19 +559,22 @@ def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: n
     record["travel_centre"] = [round(v, 2) for v in centre]
 
     line = line_layer(original, VIEW, (292, 506))
-    line[round(VIEW[3] * K):, round((BRACKET_HOLE[0] - BRACKET_HOLE[2] - 2) * K):round((BRACKET_HOLE[0] + BRACKET_HOLE[2] + 2) * K)] = 0     # none is seen through the bracket's ring
+    line[round(VIEW[3] * K):, round((BRACKET_HOLE[0] - BRACKET_HOLE[2] - 2) * K):round((BRACKET_HOLE[0] + BRACKET_HOLE[2] + 2) * K)] = 0     # none is seen through the bracket's ring,
+    for pin in BRACKET_PINS:
+        line[round(VIEW[3] * K):, round(pin[0] * K):round(pin[2] * K)] = 0          # nor under its pins
     plane = put(well(plane, VIEW), line)
     plane = well(plane, VIEW)
     part, x0, y0 = crop(colour, BRACKET)
+    part = healed(part)
     clear, _, _ = crop(alpha, BRACKET)
-    cover = bracket_cover(part.shape[:2], x0, y0, brass_cover(part, 60, 90))
-    painted = edge_colour(part, np.minimum(cover, clear))
+    cover = bracket_cover(part.shape[:2], x0, y0)
+    painted = run_out(part, np.minimum(cover, clear) * ring_whole(part.shape[:2], x0, y0))
     below = cover.copy()
     below[:round((VIEW[3] - 0.5 - BRACKET_MOVE[1]) * PACK_K) - y0] = 0             # its upper half is the live cover's (art 217), but casts its shadow here
     here = Place(BRACKET, BRACKET[:2], (BRACKET[0] + BRACKET_MOVE[0], BRACKET[1] + BRACKET_MOVE[1]), (1.0, 1.0))
-    floor = np.zeros(plane.shape[:2])
-    floor[round((VIEW[3] + LINE) * K):] = 1
-    plane = put(plane, followed(lay(painted, below, x0, y0, here), original, np.ones((UNITS[1], UNITS[0]), bool), BRACKET_SOFT), SHADOWS["bracket"], floor, lay(painted, cover, x0, y0, here)[..., 3])
+    floor, pins = floor_from(VIEW[3] + LINE), pin_layer(original)
+    plane = put(plane, followed(lay(painted, below, x0, y0, here), original, np.ones((UNITS[1], UNITS[0]), bool), BRACKET_SOFT), SHADOWS["bracket"], floor, np.maximum(lay(painted, cover, x0, y0, here)[..., 3], pins[..., 3]))
+    plane = put(plane, pins * (floor_from(VIEW[3])[..., None]))
     plane = put(plane, rim_layer(original, BRACKET_HOLE[0] + BRACKET_MOVE[0], BRACKET_HOLE[1] + BRACKET_MOVE[1], BRACKET_HOLE[2]))
     return np.clip(np.rint(plane), 0, 255), record
 
