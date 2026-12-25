@@ -17,7 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, il_compare, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, qa, run_queue, sdk, smoke, start_check, tidy  # noqa: E402
+from tools.local_dev import clean, config, daily, follow_main, il_compare, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, qa, run_queue, sdk, smoke, start_check, tidy  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -637,6 +637,11 @@ def parser() -> argparse.ArgumentParser:
                                   "shows the holder and who waits (ARC-DEV-5841)")
     merge_turn.configure(command)
     command.set_defaults(func=merge_turn.run)
+    # ARC-DEV-5937: workspaces that follow main (docs/workflow/orca.md#a-workspace-that-follows-main).
+    command = commands.add_parser("follow-main", help="the workspaces that move to origin/main by themselves after every merge-turn return: on or "
+                                  "off for this one; without an action it lists them (ARC-DEV-5937)")
+    follow_main.configure(command)
+    command.set_defaults(func=follow_main.run)
     # ARC-DEV-5899: the proof that a change only moves code (docs/workflow/il-compare.md).
     command = commands.add_parser("il-compare", help="build two commits (default: HEAD and its merge base with origin/main) through the launch queue and "
                                   "compare every method body: PASS, or the methods that differ (ARC-DEV-5899)")

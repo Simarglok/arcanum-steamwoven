@@ -736,7 +736,9 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
 4. **Give it back** right after the merge is read back as MERGED, and as soon as a
    check fails or the update needs a new review (a conflict): fix it, then take the
    turn again at the end of the line. Only the rerun of a run that was cut off or
-   of a known flake keeps the turn.
+   of a known flake keeps the turn. `return` also moves the marked coordinator
+   workspaces to the new `main`, in the background
+   ([a workspace that follows main](orca.md#a-workspace-that-follows-main)).
 
 **A silent holder loses it.** A holder whose checkout has no queued or running run in
 the launch queue, waits with no `smoke github-tests` (a lane that waits for GitHub keeps the turn, ARC-DEV-5855) and gives no `merge-turn take` or `verify-pr` command for **10 minutes** loses the turn

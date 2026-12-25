@@ -116,6 +116,39 @@ took the request. This is the standing request for Orca workers that the
   [one task per thread](tasks.md#one-task-per-thread); the coordinator itself
   carries no code.
 
+### A workspace that follows main
+
+Owner request 2026-12-25 (ARC-DEV-5937): a coordinator reads the code and the
+rules of its own workspace, so the workspace follows `origin/main` by itself. The
+coordinator switches it on once, in its workspace, which must sit on a detached
+commit:
+
+```text
+git fetch origin main && git switch --detach origin/main
+./arcanum follow-main on      # mark this workspace; off unmarks it
+./arcanum follow-main         # the marked workspaces
+```
+
+- From then on every `./arcanum merge-turn return` of any checkout fetches `main`
+  once and moves each marked workspace, in the background. The lane does not wait
+  for it and its result does not depend on it. A workspace that is not marked is
+  never moved, and the main checkout cannot be marked.
+- The list shows how many merges each workspace is behind, its last move, and
+  whether `AGENTS.md`, `CLAUDE.md`, `docs/workflow/` or `.claude/` changed since
+  its session last asked, with the `git diff` to read. A session keeps the rules it
+  loaded at its start: ask after a worker reports a merge and before a new task is
+  handed out, and read that diff. Asking marks it as seen, for the workspace that
+  asks only.
+- A workspace stays where it is, and the list says why, when it is on a branch, its
+  commit is not in `origin/main`, a tracked file is changed, or a launcher, `dotnet`,
+  Godot or `tools/` command runs in it. Untracked files do not matter and are not
+  touched; when `main` brings a file of the same name, git refuses the move.
+- What it does not do: nothing moves between merges, and a docs-only merge without a
+  turn is caught at the next `return`. A workspace that stayed is tried again then
+  too; `./arcanum follow-main sync` does it at once. No message is sent to the
+  coordinator.
+- The mark goes with the workspace: one that is removed leaves the list by itself.
+
 ### Starting workers
 
 Load `orca skills get orchestration` once. Write the spec to a file in the
