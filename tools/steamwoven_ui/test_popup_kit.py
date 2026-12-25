@@ -220,7 +220,8 @@ class PopupKitTests(unittest.TestCase):
         outside = [(x, y) for y in range(12, 576, 5) for x in range(60, 544, 5) if not any(y0 + r * pitch - 2.5 <= y / 4 < y0 + r * pitch + height + 2.5 for r in range(count))]
         self.assertTrue(all(menu.pixel(x, y) == frame.pixel(x + 91 * 4, y) for x, y in outside))
         self.assertEqual((menu.pixel(300, 590), menu.pixel(2, 590)), (low, corner))
-        self.assertEqual((menu.pixel(2, 300), menu.pixel(300, 2), menu.pixel(542, 2)[:3] == light[:3]), (light, light, False))
+        top = (*(round(v * popup_kit.TOP_RIM) for v in light[:3]), 255)
+        self.assertEqual((menu.pixel(2, 300), menu.pixel(300, 2), menu.pixel(542, 2), menu.pixel(542, 6)[:3] == top[:3]), (light, top, top, False))
 
     def test_an_opening_beside_a_recess_is_not_read_as_its_dark_inside(self):
         """#5806: the openings of art 292 end 1 px before the recess's right edge; read as black they hid an edge that stood too far out."""

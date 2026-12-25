@@ -165,18 +165,21 @@ SLEEP_ROWS = (6, 221, 20, 36, 4, 16)
 RECESS_TOLERANCE = 0.5                          # original px: how far a recess's edge may lie from the original's
 RECESS_CHECKED = ("hardware.fate_base", "hardware.follwercomandmenu", "hardware.sleep_base")
 
+TOP_RIM = 0.92            # the top rim of the original's 826 (mean 117) against the pack's left rim (127)
+
 
 def menu_frame() -> tuple:
     """The follower menu (826, 136 x 148) from the pack's Sleep frame (227 x 152), nothing squeezed (#5802). The original's 826 is the right end of its 565 (the same iron at 91 px, measured), so the pack's right end is taken 1:1; the last 3 px, the
     bottom rim, are laid 4 px higher (the iron under the last row is 4 px shorter here), the left rim and the rows' left ends come from the pack's left end, and the rows go to the original's places as in 565. Unlike 565
-    the original's 826 has the light rim along its top too: the left rim turned."""
+    the original's 826 has the light rim along its top too, a little darker than the left one: the left rim turned, its first px as far as the right edge."""
     ow, oh = PACK_SIZE[SB]
     w, h, shift = 136, 148, 91
     base = (Piece(SB, (shift, 0, ow, h), (0, 0, w, h)),
             Piece(SB, (0, 0, 14, h), (0, 0, 14, h), fade=(0.0, 0.0, 9.0, 0.0)),
             Piece(SB, (shift, oh - 3, ow, oh), (0, h - 3, w, h), fade=(0.0, 1.0, 0.0, 0.0)),
             Piece(SB, (0, oh - 3, 14, oh), (0, h - 3, 14, h), fade=(0.0, 1.0, 9.0, 0.0)),
-            Piece(SB, (0, 6, 2.25, 6 + w - 0.75), (0, 0, w - 0.75, 2.25), transpose=True, fade=(0.0, 0.0, 0.5, 0.25)))
+            Piece(SB, (0, 6, 2.25, 6 + w - 0.75), (0, 0, w - 0.75, 2.25), transpose=True, fade=(0.0, 0.0, 0.5, 0.25), gain=TOP_RIM),
+            Piece(SB, (0, 6, 1, 6 + w), (0, 0, w, 1), transpose=True, gain=TOP_RIM))
     return row_ends(SB, MENU_ROWS, 3.0, 0.0, (0.25, 0, 0, 0.25), base=base, shift=shift)
 
 
