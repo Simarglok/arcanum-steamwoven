@@ -96,6 +96,7 @@ class Spec:
     compose: tuple = ()                # Pieces (see `Piece`): no pack frame of the art itself, the pack frame is composed from the pack's other frames (9-slice, mirror, splice); `pack` stays empty
     pack_copies: tuple = ()            # shapes (as `copies`): the original's pixels enlarged inside them, laid over a composed pack frame (a face inside a pack ring)
     keep_tone: bool = False            # the pack frame's colours stay as the game shows them now: no window tone, no brass lift (the option plates, #3279)
+    label_tone: bool = False           # the machinery behind the label takes the original's dark and light tone (`label_tone`, #5701)
     task: str = "ARC-UI-3278"
     note: str = ""
 
@@ -189,8 +190,8 @@ SPECS: tuple[Spec, ...] = (
     Spec("hardware.fate_base", "292", "Fate_Base", "list", pack="character-sheet/panels/fate_base", rows=((6, 218, 20, 36, 6, 16),), note="the fate list: recessed rows; the square openings at the right are transparent as in the original"),
     Spec("hardware.sleep_base", "565", "Sleep_Base", "list", pack="world-map/panels/sleep_base", rows=((6, 217, 20, 36, 4, 16),), note="the sleep list: recessed rows"),
     Spec("hardware.menuplaque", "328", "MenuPlaque", "frame", pack="menus/panels/menuplaque", fills=((34, 242, 201, 309, (30, 30, 32)),), note="the plain iron plaque with a thin brass-framed box"),
-    Spec("hardware.optionmultichoice", "671", "OptionMultiChoice", "plain", compose=option_plate("menus/panels/optionmultichoice"), keep_tone=True, task="ARC-UI-3279", note="the list option's plate, no ring under the arrows (the arrow brings its own)"),
-    Spec("hardware.optionslider", "688", "OptionSlider", "plain", compose=option_plate("menus/panels/optionslider"), keep_tone=True, task="ARC-UI-3279", note="the slider option's plate, no ring under the arrows (the arrow brings its own)"),
+    Spec("hardware.optionmultichoice", "671", "OptionMultiChoice", "plain", compose=option_plate("menus/panels/optionmultichoice"), keep_tone=True, label_tone=True, task="ARC-UI-3279", note="the list option's plate, no ring under the arrows (the arrow brings its own)"),
+    Spec("hardware.optionslider", "688", "OptionSlider", "plain", compose=option_plate("menus/panels/optionslider"), keep_tone=True, label_tone=True, task="ARC-UI-3279", note="the slider option's plate, no ring under the arrows (the arrow brings its own)"),
     Spec("hardware.optionminibackground", "x", "optionminibackground", "plain", pack=OM, keep_tone=True, task="ARC-UI-3279", note="the option plate without controls"),
 )
 BY_ID = {s.ident: s for s in SPECS}
@@ -966,6 +967,56 @@ def stone_back(image: pngio.Image, original: pngio.Image, wells: tuple, size: tu
                         d[i + c] = int(d[i + c] * (1 - k) + u[i + c] * k + 0.5)
 
 
+LABEL_BAND = (1.8, 24.0)                                    # original px: the machinery between the plate's top rim and the field's top rail, where the option's label stands (y + 2, 18 rows)
+LABEL_FIELD = (38.0, 176.0)                                 # original px: the field with its end fittings; beside it the machinery goes on below the band
+LABEL_FADE = (18.0, 30.0)                                   # original px: beside the field the tone fades out over these rows (the arrows and their rings cover most of them)
+LABEL_QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.9, 0.97)
+
+
+def label_weight(x: float, y: float, w: int) -> float:
+    """How much of the original's tone the plate takes at (x, y), original px: all of it in the label's band, none on the rims, the rail, the field and the machinery at the lower sides."""
+    top, bottom = LABEL_BAND
+    rim = clamp((y - top) / 0.6, 0.0, 1.0) * clamp((x - 1.0) / 0.6, 0.0, 1.0) * clamp((w - 1.0 - x) / 0.6, 0.0, 1.0)
+    over_field = clamp((bottom - y) / 0.6, 0.0, 1.0)
+    t = clamp((LABEL_FADE[1] - y) / (LABEL_FADE[1] - LABEL_FADE[0]), 0.0, 1.0)
+    beside = t * t * (3 - 2 * t)
+    side = clamp(max(LABEL_FIELD[0] - x, x - LABEL_FIELD[1]) / 4.0, 0.0, 1.0)
+    return rim * (over_field * (1 - side) + beside * side)
+
+
+def label_tone(image: pngio.Image, original: pngio.Image) -> list[list[float]]:
+    """The machinery behind the option's label takes the original's tone (#5701): the pack painted it three times as bright, so the red label of the chosen option was lost on it. One curve of the luminance for the
+    whole band, from the quantiles of the plate (at the original's size) to those of the original: the dark and the light parts both land on the original's, every edge stays where and as sharp as it is, the hue stays.
+    Returns the curve's points."""
+    small = fit.resample_image(image, (0, 0, image.w, image.h), original.w, original.h)
+    rows = range(math.ceil(LABEL_BAND[0]), int(LABEL_BAND[1]) - 1)
+    points = [[0.0, 0.0]]
+    levels = [sorted(lum(*img.pixel(x, y)[:3]) for y in rows for x in range(int(LABEL_FIELD[0]), int(LABEL_FIELD[1]))) for img in (small, original)]
+    for q in LABEL_QUANTILES:
+        now, want = (level[int(q * (len(level) - 1))] for level in levels)
+        if now > points[-1][0] + 0.5:
+            points.append([now, max(points[-1][1], min(now, want))])       # only darker, never lighter
+    d, w, h = image.data, image.w, image.h
+    kx, ky = original.w / w, original.h / h
+    last = points[-1]
+    for y in range(min(h, int(LABEL_FADE[1] / ky) + 1)):
+        for x in range(w):
+            weight = label_weight((x + 0.5) * kx, (y + 0.5) * ky, original.w)
+            i = (y * w + x) * 4
+            light = lum(*d[i:i + 3])
+            if weight <= 0.0 or light <= 0.0:
+                continue
+            target = light * last[1] / last[0] if last[0] else light
+            for (x0, y0), (x1, y1) in zip(points, points[1:]):
+                if light <= x1:
+                    target = y0 + (y1 - y0) * (light - x0) / (x1 - x0)
+                    break
+            gain = 1 + (target / light - 1) * weight
+            for c in range(3):
+                d[i + c] = int(clamp(d[i + c] * gain + 0.5, 0, 255))
+    return points
+
+
 def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tuple[int, int], brass_tone: list[float] | None = None) -> tuple[pngio.Image, dict]:
     """Pack-first: the old HD pack's frame of the art at the master's size (a premultiplied, linear-light resample, so what is transparent in the pack bleeds no colour); the pack's flat black fields take the original's tone back (windows, `fills`) and its black
     slots the original's stone (`stone_wells`); the brass is lifted to the approved brass when it is duller; the ALPHA is analytic: the original's transparent places, enlarged smoothly (the pack's own alpha is not used)."""
@@ -1005,6 +1056,8 @@ def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tup
         gain = lift_brass(image, brass_tone)
         if gain != [1.0, 1.0, 1.0]:
             extra["brass_gain"] = [round(g, 3) for g in gain]
+    if spec.label_tone:
+        extra["label_tone"] = [[round(v, 1) for v in point] for point in label_tone(image, original)]
     hole = hole_mask(original, size)
     alpha = bytearray(w * h)
     repair = bytearray(image.data[3::4])                      # the alpha the colour repair sees: where the resample had little pack colour (beside a hole) it is a band pixel even though the final alpha is opaque

@@ -161,8 +161,35 @@ class PopupKitTests(unittest.TestCase):
             master, extra = popup_kit.pack_master(spec, frame, original, (768, 204), [200.0, 160.0, 90.0])
             self.assertEqual(bytes(frame.data), before)
             self.assertNotIn("brass_gain", extra, "the plate keeps the pack's colours")
-            self.assertEqual(master.pixel(384, 20)[:3], pack_plate[:3])
+            self.assertEqual(master.pixel(384, 130)[:3], pack_plate[:3])
+            self.assertLess(master.pixel(384, 40)[0], 70, "behind the label the plate has the original's tone (#5701)")
             self.assertEqual(popup_kit.gates(spec, master, (768, 204), original, rule_build=False), [])
+
+    def test_the_label_band_takes_the_originals_dark_and_light_and_nothing_else_moves(self):
+        def stripes(w, h, k, dark, light):
+            image = pngio.Image.blank(w, h, (*dark, 255))
+            for y in range(h):
+                for x in range(w):
+                    if (x // k // 4) % 2:
+                        image.data[(y * w + x) * 4:(y * w + x) * 4 + 3] = bytes(light)
+            return image
+        original = stripes(213, 56, 1, (4, 3, 2), (30, 24, 18))
+        plate = stripes(852, 224, 4, (24, 18, 12), (100, 80, 60))
+        before = bytes(plate.data)
+        popup_kit.label_tone(plate, original)
+        for x, want in ((392, (4, 3, 2)), (408, (30, 24, 18))):
+            for got, target in zip(plate.pixel(x, 40)[:3], want):
+                self.assertAlmostEqual(got, target, delta=2)
+        for x, y in ((420, 2), (420, 110), (420, 215), (2, 40), (849, 40), (60, 150)):          # the rims, the field, what lies below it
+            i = (y * 852 + x) * 4
+            self.assertEqual(bytes(plate.data[i:i + 4]), before[i:i + 4], f"{(x, y)} stays")
+        kept = bytes(plate.data)
+        popup_kit.label_tone(plate, original)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(kept[40 * 852 * 4 + 1200:40 * 852 * 4 + 2000], plate.data[40 * 852 * 4 + 1200:40 * 852 * 4 + 2000])), 2, "a plate in the original's tone keeps it")
+        darker = stripes(852, 224, 4, (2, 2, 1), (20, 16, 12))
+        same = bytes(darker.data)
+        popup_kit.label_tone(darker, original)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(same, darker.data)), 1, "never lighter")
 
     def test_a_piece_keeps_its_clip_and_gain(self):
         with tempfile.TemporaryDirectory() as tmp:
