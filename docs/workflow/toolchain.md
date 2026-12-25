@@ -1756,7 +1756,7 @@ temporary repository became the real one), so importing `tools.local_dev` drops 
 launcher alike; a test module outside `tools/local_dev` that makes a repository imports `tools.local_dev` too.
 
 **Root checks (owner decision 2026-11-15, ARC-DEV-2225, measure 3 of the [smoke-stability package](smoke-stability.md)):**
-`run_tests.py` and `./arcanum smoke self-test --headless` are part of the root checks of CLAUDE.md section 2, because bugs of the
+`run_tests.py` and `./arcanum smoke self-test --headless` are part of the root checks of AGENTS.md, because bugs of the
 smoke runner, the queue tests and the self-test reached `main` while no PR ran them. `run_tests.py` goes into the one batched
 `./arcanum run --kind dotnet -- sh -c '... && python3 -B tools/local_dev/run_tests.py'` step and passes inside it (a test that
 calls `smoke.run` clears the queue ticket variable, the guard itself stays). The smoke self-test cannot be nested in
@@ -1930,7 +1930,7 @@ page runs it and fixes every finding in the same PR.
 The `OriginalExe` tests are part of the solution run and stay inconclusive without
 `ARCANUM_EXE` and the oracle's files ([function oracle](#function-oracle)).
 
-The root solution includes Data, Presentation, Scripting, [headless Simulation movement](../world/grid-movement-runtime.md), [Session state](../world/game-session-runtime.md), the [world runtime](../world/record-resolver.md) (`Arcanum.World`), the [executable interpreter](../project/components/Arcanum.Executable.md), the [game client](../project/components/Arcanum.Godot.md) (`src/Arcanum.Godot`) with its core and `Arcanum.Input`, and terrain-inspect. It does **not** include the viewer's tool project (`tools/terrain-viewer/Godot`, with the HD review viewer) or its tests, research C# probes, or display/gamepad labs. Use their specific commands: [HD review viewer](../project/components/Arcanum.Godot.md), [terrain viewer](../rendering/terrain-viewer.md), [display lab](../../experiments/display-ui-lab/README.md), [gamepad lab](../../experiments/gamepad-lab/README.md). Launch Godot projects with Godot; `dotnet run` applies to executable CLIs/harnesses, not the Godot adapter projects.
+The root solution includes Data, Presentation, Scripting, [headless Simulation movement](../world/grid-movement-runtime.md), [Session state](../world/game-session-runtime.md), the [world runtime](../world/record-resolver.md) (`Arcanum.World`), the [executable interpreter](../project/components/Arcanum.Executable.md), the [game client](../project/components/Arcanum.Godot.md) (`src/Arcanum.Godot`) with `Arcanum.Input` and the tool code library (`tools/terrain-viewer/Core`), terrain-inspect, and [il-compare](il-compare.md) with its tests. It does **not** include the viewer's tool project (`tools/terrain-viewer/Godot`, with the HD review viewer) or its tests, `tools/hd-interface-import`, research C# probes, or display/gamepad labs. Use their specific commands: [HD review viewer](../project/components/Arcanum.Godot.md), [terrain viewer](../rendering/terrain-viewer.md), [display lab](../../experiments/display-ui-lab/README.md), [gamepad lab](../../experiments/gamepad-lab/README.md). Launch Godot projects with Godot; `dotnet run` applies to executable CLIs/harnesses, not the Godot adapter projects.
 
 What the smoke stages and the self-test read from the game client lives in the tool project
 (`tools/terrain-viewer/Godot/Probes/`); the test-only members still in the client, each with its reason:

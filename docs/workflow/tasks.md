@@ -286,9 +286,13 @@ not stated elsewhere; the others are
 
 - **Model.** Claude Opus effort `low` by default (owner decision 2026-12-22,
   ARC-DEV-5348; before it Claude Sonnet). Opus effort `medium`, the model's own
-  default, only for reading the original executable, executable audits and big or
+  default, for reading the original executable, executable audits and big or
   risky reviews (thresholds, and the Codex review worker, in the
-  [review model](#review-model)). The wide-search subagent runs on Claude Sonnet:
+  [review model](#review-model)). Any other task that needs more gets `medium` or
+  `high`: the coordinator picks the level for the task when it starts the worker.
+  Owner decision 2026-12-25, word for word: "Где надо смело запускай Opus 5.6 с
+  высоким effort (точный уровень подбирай под задачу)" ("Where it is needed, feel
+  free to run Opus 5.6 with high effort; pick the exact level for the task"). The wide-search subagent runs on Claude Sonnet:
   pass `model: sonnet` in the call ([lean orientation](#lean-orientation)). Every start or call names the effort: a
   subagent whose definition has none takes its caller's.
 - **One thread, one issue.** The thread ends as
