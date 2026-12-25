@@ -46,6 +46,7 @@ ALIKE = 45.0                                     # levels: object and wood neare
 RIM_CRISP = 1.5
 ROUGH = 14.0                                     # levels: what differs from the plank under any one shade by more than this is an object, however dark it is
 SHADE_LEAST = 0.035                              # a darkening below this is dither, not shadow
+EDGE_SOFT = 0.8                                  # units: how softly
 EDGE_IN = 0.7                                    # units: the object's outermost ring takes its colour from this much farther in
 
 
@@ -67,6 +68,8 @@ class Picture:
     names: tuple[Name, ...] = ()
     own: tuple[tuple[int, int, int, int], ...] = ()   # units: where the art itself, enlarged, stands instead of the pack's invented writing
     drift: tuple[tuple[int, int, int, int], ...] = ()   # units: where the pack drew a line or a name beside the original's place: the art enlarged by Real-ESRGAN is the base there
+    rim: float = 4.0                             # units: this near the outline the base is the art enlarged, for the pack tears and frays the edge its own way
+    fades: bool = False                          # the paper's edge fades into its shadow over some units instead of ending at a line
     near: float = WOOD_NEAR
     rough: bool = True                           # look for dark parts too (`rough_mask`); not where the art's own wood is smeared beside the object
     strip_shade: bool = False                    # the art has the upper strip's shade painted into its wood
@@ -80,13 +83,13 @@ LOWER = ((-188, 1), ((280, 0.0), (282, 0.07), (284, 0.16), (286, 0.34), (288, 0.
 TARANT_NAMES = (Name("Vendigroth Wastes", 458.07, 57.32, 8.37, 8.78), Name("Isle of Despair", 491.15, 122.63, 8.32, 8.26), Name("Morbihan Plains", 356.23, 155.37, 9.83, 9.77),
                 Name("Isle of Thanatos", 373.33, 355.76, 8.43, 8.02), Name("The", 502.26, 318.46, 5.79, 5.55), Name("World of", 496.87, 325.93, 5.38, 5.60))
 PICTURES = {
-    "sheet.tarantsewer": Picture(566, "566-TarantSewer", "world-map/panels/tarantsewer", drift=((78, 26, 512, 13), (78, 26, 12, 346), (576, 26, 14, 346), (78, 361, 512, 11)), lower_wood=True),
-    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, own=((470, 343, 76, 8),), drift=((276, 48, 112, 21), (164, 150, 48, 110)), lower_wood=True),
-    "sheet.saltysmap": Picture(763, "763-SaltysMap", "world-map/panels/saltysmap"),
+    "sheet.tarantsewer": Picture(566, "566-TarantSewer", "world-map/panels/tarantsewer", drift=((84, 33, 500, 3), (84, 33, 3, 335), (581, 33, 3, 335), (84, 365, 500, 3)), rim=1.0, lower_wood=True),
+    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, own=((470, 343, 76, 8),), drift=((276, 48, 112, 21), (164, 150, 48, 110), (494, 312, 28, 17)), lower_wood=True),
+    "sheet.saltysmap": Picture(763, "763-SaltysMap", "world-map/panels/saltysmap", fades=True),
     "sheet.tollosmap": Picture(764, "764-TollosMap", "world-map/panels/tollosmap", near=15.0, rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "world-map/panels/tullamural", box=(13, 0, 668, 400)),
     "sheet.mazzerinsmystery": Picture(803, "803-MazzerinsMystery", None),
-    "sheet.musicboxmap": Picture(806, "806-MusicBoxMap", "world-map/panels/musicboxmap"),
+    "sheet.musicboxmap": Picture(806, "806-MusicBoxMap", "world-map/panels/musicboxmap", fades=True),
     "sheet.bloodstone": Picture(816, "816-BloodStone", "character-sheet/panels/bloodstone", strip_shade=True, lower_wood=True, black=0.3),
     "sheet.vorman": Picture(829, "829-Vorman", "world-map/panels/vorman", box=(186, 4, 473, 396)),
 }
@@ -100,7 +103,6 @@ ENLARGED = {
     806: "99326399b5c9f7be3f9b2641e1d3711df7b21d233bef8d2d186b8b142ec032de",
     816: "542363c8ada3ea3fa69b3c7790624ac465f848d47c68183d9e0245e2792d0fb4",
 }
-RIM = 4.0                                        # units: this near the outline the base is the art enlarged, for the pack tears and frays the edge its own way
 FACE = ("outbox/ARC-UI-5793-face/texgyrechorus-mediumitalic.otf", "b26e0f8edc4c56d881be73c871fb3fbeed045873f9a3202ccad967256d192e65")   # TeX Gyre Chorus, GUST Font License
 INK = (24.0, 17.0, 10.0)
 
@@ -216,7 +218,7 @@ def object_mask(original: np.ndarray, wood: np.ndarray, near: float = WOOD_NEAR,
     return ndi.binary_fill_holes(largest(body | rough_mask(original, wood) if rough else body))
 
 
-def matte(original: np.ndarray, wood: np.ndarray, mask: np.ndarray) -> np.ndarray:
+def matte(original: np.ndarray, wood: np.ndarray, mask: np.ndarray, crisp: float = RIM_CRISP) -> np.ndarray:
     """The object's coverage (0..1) at the art's own size: how far each pixel of the rim lies between the shaded plank beside it and the object just inside. Where the two are alike the mask alone decides."""
     core = ndi.binary_erosion(mask, iterations=2, border_value=1)
     rows, columns = ndi.distance_transform_edt(~core, return_distances=False, return_indices=True)
@@ -230,16 +232,16 @@ def matte(original: np.ndarray, wood: np.ndarray, mask: np.ndarray) -> np.ndarra
     length = (span * span).sum(-1)
     share = np.clip(((original - outer) * span).sum(-1) / np.maximum(length, 1e-6), 0, 1)
     share = np.where(length > ALIKE ** 2, share, mask)
-    share = np.clip((share - 0.5) * RIM_CRISP + 0.5, 0, 1)
+    share = np.clip((share - 0.5) * crisp + 0.5, 0, 1)
     return np.where(core, 1.0, np.where(ndi.binary_dilation(mask, iterations=2), share, 0.0))
 
 
-def cover_of(share: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+def cover_of(share: np.ndarray, size: tuple[int, int], crisp: float = RIM_CRISP) -> np.ndarray:
     """The coverage at the base's size, without the art's pixel steps."""
     k, edge = size[0] / share.shape[1], 4
     large = resized(np.pad(share, edge, mode="edge"), (size[0] + int(2 * edge * k), size[1] + int(2 * edge * k)), Image.BICUBIC)
     large = ndi.gaussian_filter(large, 0.3 * k)[int(edge * k):int(edge * k) + size[1], int(edge * k):int(edge * k) + size[0]]
-    return np.clip((large - 0.5) * 1.5 + 0.5, 0, 1)
+    return np.clip((large - 0.5) * crisp + 0.5, 0, 1)
 
 
 def shade_field(original: np.ndarray, wood: np.ndarray, mask: np.ndarray, size: tuple[int, int]) -> np.ndarray:
@@ -256,10 +258,14 @@ def shade_field(original: np.ndarray, wood: np.ndarray, mask: np.ndarray, size: 
 
 
 def clean_edge(image: np.ndarray, cover: np.ndarray) -> np.ndarray:
-    """The object's outermost ring in the colours just inside it, so no wood stays in it; the picture's own rim is no edge."""
+    """The object's outermost ring in the colours just inside it, softly, so no wood stays in it and no row is drawn out into strokes; the picture's own rim is no edge."""
     inside = ndi.binary_erosion(np.pad(cover, 8, mode="edge") > 0.99, iterations=max(1, round(EDGE_IN * PACK_K)), border_value=1)[8:-8, 8:-8]
     rows, columns = ndi.distance_transform_edt(~inside, return_distances=False, return_indices=True)
-    return image[rows, columns]
+    weight = ndi.gaussian_filter(inside.astype(float), EDGE_SOFT * PACK_K)
+    soft = np.dstack([ndi.gaussian_filter(image[..., c] * inside, EDGE_SOFT * PACK_K) / np.maximum(weight, 1e-6) for c in range(3)])
+    ring = np.where(weight[..., None] > 0.02, soft, image[rows, columns])
+    keep = np.clip(ndi.distance_transform_edt(inside) / PACK_K, 0, 1)[..., None]
+    return np.where(inside[..., None], image * keep + (image + ring) / 2 * (1 - keep), ring)
 
 
 def loaded(path: Path, size: tuple[int, int], digest: str | None = None) -> np.ndarray:
@@ -296,15 +302,20 @@ def sheet_of(picture: Picture, base: np.ndarray, original: np.ndarray, bare: np.
         base = base * (1 - (share := boxes_soft(picture.drift, base.shape[:2], 3))) + enlarged * share
         if not picture.box:
             deep = np.where(mask, ndi.distance_transform_edt(np.pad(mask, 1, mode="edge"))[1:-1, 1:-1], 0)
-            share = resized(np.clip((RIM + 1.5 - deep) / 1.5, 0, 1), size, Image.BICUBIC)[..., None]
-            base = base * (1 - share) + enlarged * share
+            share = resized(np.clip((picture.rim + 1.5 - deep) / 1.5, 0, 1), size, Image.BICUBIC)[..., None]
+            rim = ndi.gaussian_filter(enlarged, (2, 2, 0)) if picture.fades else enlarged
+            base = base * (1 - share) + rim * share
     if picture.own:
         share = boxes_soft(picture.own, base.shape[:2], 3)
         base = base * (1 - share) + resized(original, size, Image.BICUBIC) * share
     if picture.names:
         base = written(base, picture.names, face)
     drawn = corrected(base, original)
-    cover = cover_of(mask.astype(float) if picture.box else matte(original, wood, mask), size)
+    crisp = 1.0 if picture.fades else RIM_CRISP
+    cover = cover_of(mask.astype(float) if picture.box else matte(original, wood, mask, crisp), size, crisp)
+    if not picture.box:
+        labels, _ = ndi.label(cover > 0.25)                                                   # a crumb beside the object is smeared wood
+        cover = cover * ndi.binary_dilation(labels == 1 + int(np.argmax(np.bincount(labels.ravel())[1:])), iterations=2)
     dark = shade_field(original, wood, mask, size)
     alpha = cover + (1 - cover) * dark
     rgb = (drawn if picture.box else clean_edge(drawn, cover)) * (cover / np.maximum(alpha, 1e-6))[..., None]
