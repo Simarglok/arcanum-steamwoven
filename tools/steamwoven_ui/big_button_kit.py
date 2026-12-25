@@ -13,7 +13,7 @@ Two cuts, by the art:
 
 * `round` (NextBut, BackBut, MapTravelBut: an olive dome in a black outline; navbutton: a bronze ball in a gold ring; MagickWeapon_Butt: a silver ring round a black well): the circle the runtime's round-part layer cuts (`AreaKitRoundParts`:
   centre and the gold's or the dome's radius in units from the art's corner, plus the half unit `Trim`), measured on the original's frames and checked on the pack's (`measure`). The olive domes' circle is the dome's face plus its black outline
-  (1.5 units); the old drop shadow that the original paints lower right inside its frame lies outside the cut and is dropped. NextBut and BackBut are ONE picture in the original (the two frames are identical apart from the arrow), but the pack
+  (1.5 units; MapTravelBut ends at 27.2 units, inside the runtime's circle, ARC-UI-5863); the old drop shadow that the original paints lower right inside its frame lies outside the cut and is dropped. NextBut and BackBut are ONE picture in the original (the two frames are identical apart from the arrow), but the pack
   redrew them at two sizes (the dome's face is 1.0 unit smaller in the pack's NextBut, TRD `MenuBackButton`), so each pack frame of the three olive domes is put onto the ORIGINAL's face circle (a similarity: shift and scale, Catmull-Rom) before the cut.
 * `pack` (TakeAllButt, a button in a rough wooden ring whose ragged edge is the art): the pack's own alpha, resampled to the master (bilinear), no circle; the colour beyond the alpha is carried outwards.
 

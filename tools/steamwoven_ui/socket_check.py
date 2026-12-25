@@ -8,7 +8,7 @@
 The socketed parts and their centres come from the tools and the viewer that place them; there is no table here:
 
 * the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
-  face centred on its circle is centred in its socket);
+  face centred on its circle is centred in its socket); a face `big_button_kit` cuts smaller than that circle (813, ARC-UI-5863) is judged at its own size;
 * the menu strips' NextBut and BackBut of `big_button_kit` (arts 321 and 323, ARC-UI-5203): the art's circle, as the rings;
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
 * the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round;
