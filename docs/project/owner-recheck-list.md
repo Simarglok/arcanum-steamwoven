@@ -2088,3 +2088,14 @@ The logbook's wood is the one it had, without the old second ring shadow and the
 | 1 | With HD on, open the logbook and look at the round view at the top left. | The brass ring has one short shadow below and a little to the right; no second, soft one round it. | open |
 | 2 | Look at the wood along the top and bottom strips and beside the book. | No dark red stains at the strips or in the book's shadow; the grain runs on under the ring; the book throws one hard shadow to the right and down. | open |
 | 3 | Go through the seven tabs and turn a few pages. | The red cloth cover, the spine's metal pieces and the page edges stand still and sharp; the text is as easy to read as before. | open |
+
+## ARC-UI-5653 — save and load rows are picked on the release (2026-12-25)
+
+Use a list with at least three saves. Nothing is loaded, saved or deleted by these steps.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the load window press the left button on a row, hold it, move to another row and release there. | Nothing changes while the button is down; on the release the row under the pointer turns gold and its picture shows. | open |
+| 2 | Press on a row, move off the list and release. | The selected row stays as it was. | open |
+| 3 | Press on the Load button, move onto a row and release there. | The game is not loaded; the row under the pointer is selected. | open |
+| 4 | The same three steps in the save window. | The same. | open |
