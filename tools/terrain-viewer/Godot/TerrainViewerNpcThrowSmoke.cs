@@ -16,7 +16,7 @@ public partial class ViewerToolsApp
 
     // ARC-DEV-4515 (viewer rules slice S3b): the stage is a stub of one throw: the game state it judged (the flight, the check the session decided at the throw, the landing, the hero left unhurt by a hit) is the headless
     // QuestScenarioNpcThrowRealDataTests over the same rules (AreaProjectileFlights); what stays here is the viewer's own wiring of an NPC's throw (the host program of the rules) and the dagger drawn again where it landed.
-    // ARC-DEV-1762 native observation (stage "npc-throw", only when named, map mode with --hero): a free NPC of the map whose wielded weapon is a seed item (the AI host throws no item the session added) is lent the
+    // ARC-DEV-1762 native observation (stage "npc-throw", only when named, map mode with --hero): a free NPC of the map whose wielded weapon is a seed item (it has an object row to draw) is lent the
     // installed throwing dagger's own fields (prototype 6072, the "default throws" weapon with a projectile art; no NPC of the installed town wields one), and the hero stands four to six cells from it with a clear line;
     // the NPC is told of the hero's attack and fights. The attack starter throws the dagger (goal 37, ARC-COMBAT-1717) and the stage requires the whole chain through the real projectile host: the flight launches (the
     // dagger leaves the NPC's hand and lies hidden on the thrower's cell while it flies), the check the session decided at the throw plays out (a hit strikes the hero through the AI host and its damage lands, a miss
@@ -41,7 +41,7 @@ public partial class ViewerToolsApp
         for (long until = 0; CombatPrototype(DaggerPrototype) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (CombatPrototype(DaggerPrototype) is not { Item: not null, Weapon: { } daggerWeapon } daggerFields || !daggerWeapon.Flags.HasFlag(CombatWeaponFlags.DefaultThrows) || daggerWeapon.MissileArt == CombatWeaponFields.NoMissileArt)
         { GD.Print($"ARC-DEV-1762 native-smoke npc-throw NONE map={_readyMapName} (prototype {DaggerPrototype} is not loaded as a throwing weapon with a projectile art)"); return; }
-        // The wielders: free, living NPCs of the map with a row on the screen's plan whose worn weapon is a seed item (no item the session added to the NPC, which the AI host does not throw) with no no-drop flag and no
+        // The wielders: free, living NPCs of the map with a row on the screen's plan whose worn weapon is a seed item with no no-drop flag and no
         // scripts. The installed town has no NPC that wields the dagger itself (the census below prints it), so the stage lends such a weapon the dagger's own fields, as the ranged stage lends the hero's.
         var holders = session.QueryMapInventory(new(runtime))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free).ToArray();
         var throwers = new List<(string Entity, AreaObjectRecord Row, AreaCombatTarget Target, string Dagger, int Prototype)>();
@@ -66,8 +66,7 @@ public partial class ViewerToolsApp
         _aiForSmoke = true;
         var heroRecord = session.QueryHeroLife()!.Record.State;
         var hostMs = 30_000_000L; string? passLine = null;
-        // ARC-DEV-1962: one throw of one thrower, judged by the assertions below; true when the session decided it a hit (the hit leg then ran). A thrown dagger is no longer the NPC's seed item (an item an NPC picks up again is
-        // one the session added, which the AI host does not throw), so a miss is followed by the next thrower, each lent the dagger's fields afresh, until a throw is decided a hit.
+        // ARC-DEV-1962: one throw of one thrower, judged by the assertions below; true when the session decided it a hit (the hit leg then ran). The thrown dagger lies on the ground, so a miss is followed by the next thrower, each lent the dagger's fields afresh, until a throw is decided a hit.
         async Task<bool?> ThrowOnceAsync((string Entity, AreaObjectRecord Row, AreaCombatTarget Target, string Dagger, int Prototype) thrower, int index)
         {
             var at = map.Chart.ToChart(new(thrower.Row.WorldX!.Value, thrower.Row.WorldY!.Value));

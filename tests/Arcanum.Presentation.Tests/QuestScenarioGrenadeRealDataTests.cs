@@ -28,8 +28,11 @@ public sealed class QuestScenarioGrenadeRealDataTests
 
     private static CellCoord At(AreaObjectRecord row) => new(checked((int)row.WorldX!.Value), checked((int)row.WorldY!.Value));
 
+    // ARC-MAGIC-5723: "npc": the hero hands the grenade to the first NPC, which throws it at the tile the hero stood on.
     [TestMethod, TestCategory("RealData")]
-    public void A_thrown_grenade_explodes_where_it_lands_and_is_gone()
+    [DataRow("hero")]
+    [DataRow("npc")]
+    public void A_thrown_grenade_explodes_where_it_lands_and_is_gone(string by)
     {
         if (Root() is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var world = QuestWorld.Open(root, Map, QuestWorld.MapStart(root, Map));
@@ -80,9 +83,19 @@ public sealed class QuestScenarioGrenadeRealDataTests
         var taken = holder is null ? world.Inventory.PickUp(session, grenade) : world.Inventory.Loot(session, holder, grenade);
         Assert.IsTrue(AreaInventoryHost.Moved(taken) && session.QueryPcInventory().Any(i => i.Entity == grenade), $"the hero picked the grenade up ({taken.Disposition} {taken.Failure})");
         var logStart = world.SpellCaster.Log.Count;
-        Assert.IsTrue(world.ThrowItem(grenade, aAt), "the throw started");
-        for (var frames = 0; frames < 1500 && world.HeroThrows.Count == 0; frames++) world.Frames(1);
-        Assert.IsTrue(world.HeroThrows.Count == 1 && world.HeroThrows[0].Result is { Disposition: GameSessionDisposition.Changed }, "the grenade was thrown");
+        if (by == "npc")
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, session.GiveItemToNpc(session.Version, pair.A.Entity, grenade, _ => SessionInsertVerdict.Accepted).Disposition, "the NPC was handed the grenade");
+            Assert.IsTrue(world.Ai.ThrowItem(pair.A.Entity, grenade, stand.Value), world.Ai.TraceOf(pair.A.Entity)?.Throw);
+            Assert.IsFalse(session.QueryHolderItems(pair.A.Entity)!.Any(i => i.Entity == grenade), "it left the NPC's list");
+            Assert.IsTrue(world.Flights.NpcThrowLaunches.Any(l => l.Item == grenade && l.InFlight), "it flies");
+        }
+        else
+        {
+            Assert.IsTrue(world.ThrowItem(grenade, aAt), "the throw started");
+            for (var frames = 0; frames < 1500 && world.HeroThrows.Count == 0; frames++) world.Frames(1);
+            Assert.IsTrue(world.HeroThrows.Count == 1 && world.HeroThrows[0].Result is { Disposition: GameSessionDisposition.Changed }, "the grenade was thrown");
+        }
         for (var frames = 0; frames < 1500 && world.ProjectilesInFlight > 0; frames++) world.Frames(1);
         Assert.AreEqual(0, world.ProjectilesInFlight, "the flight ended");
         // The item's event starts the spell as a run, which the frames play out.
@@ -93,7 +106,7 @@ public sealed class QuestScenarioGrenadeRealDataTests
         Assert.IsTrue(events.Any(e => e.Item == grenade && e.Started > 0), $"the grenade's item event started a spell run (events {events.Count}, started {string.Join(",", events.Select(e => e.Started))})");
         var log = world.SpellCaster.Log.Skip(logStart).ToArray();
         var hurt = log.Where(e => e.Kind is SpellCastEventKind.Damaged or SpellCastEventKind.Resisted && e.Object is not null && e.Object != SessionSpellCaster.Hero).Select(e => e.Object!).Distinct().ToArray();
-        Assert.IsTrue(hurt.Contains(pair.A.Entity) || hurt.Contains(pair.B.Entity), $"the grenade's spell reaches one of the two NPCs near the aimed tile (hit {hurt.Length}; log {string.Join(",", log.Select(e => e.Kind))})");
+        if (by == "hero") Assert.IsTrue(hurt.Contains(pair.A.Entity) || hurt.Contains(pair.B.Entity), $"the grenade's spell reaches one of the two NPCs near the aimed tile (hit {hurt.Length}; log {string.Join(",", log.Select(e => e.Kind))})");
         Assert.IsTrue(!session.QueryPlacedItems().Any(p => p.Entity == grenade) && !session.QueryPcInventory().Any(i => i.Entity == grenade) && session.IsItemDestroyed(grenade),
             "the grenade is gone after the explosion");
         Console.WriteLine($"grenade item={grenadeRow.PrototypeNumber} spell={spellNumber} stood={stand.Value.X},{stand.Value.Y} aimed={aAt.X},{aAt.Y} hurt={hurt.Length}");
