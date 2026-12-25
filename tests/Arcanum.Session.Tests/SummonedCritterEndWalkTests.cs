@@ -70,7 +70,7 @@ public sealed class SummonedCritterEndWalkTests
         Assert.IsFalse(owner.IsItemDestroyed(item), "and it is not destroyed by a walk either (the critter's records go with it)");
     }
 
-    // Inside an event pass (the field a ProcessEvents sets) the host knows the body's cell; the test sets it by hand for the one kill.
+    // Inside an event pass the host knows the body's cell; the test stands in a pass for the one kill.
     private sealed class PassWorld(CellCoord cell) : ISessionBodyWorld
     {
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => Plain;
@@ -80,10 +80,8 @@ public sealed class SummonedCritterEndWalkTests
 
     private static void KillInPass(GameSessionOwner owner, string critter, CellCoord cell)
     {
-        var field = typeof(GameSessionOwner).GetField("_passWorld", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        field.SetValue(owner, new PassWorld(cell));
-        try { Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(critter, Plain, LifeState.Unharmed)).Disposition); }
-        finally { field.SetValue(owner, null); }
+        using (owner.InsideEventPassForTests(new PassWorld(cell)))
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(critter, Plain, LifeState.Unharmed)).Disposition);
     }
 
     [TestMethod]
