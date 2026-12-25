@@ -398,7 +398,7 @@ public sealed partial class GameSessionOwner
         {
             if (!ValidObject(target)) return RejectObject(GameSessionFailure.InvalidObject);
             var state = ObjectState(target);
-            if (state.Condition is SessionObjectCondition.Destroyed or SessionObjectCondition.Off) return RejectObject(GameSessionFailure.ObjectUnavailable);
+            if (ObjectGone(state.Condition, pending is { Hit: true } && pending.Object == struckKey)) return RejectObject(GameSessionFailure.ObjectUnavailable);
             // A scenery the session busted became invulnerable at its break (its object flag 0x400000).
             (defender, kind) = ObjectCombatOf(target);
         }
@@ -567,6 +567,10 @@ public sealed partial class GameSessionOwner
         { Ammunition = ammunition, Shots = flying, BreakMessages = breakMessages };
     }
 
+    // Whether an attack finds no object. ARC-MAGIC-5736 (PF17; 0x4B4390 masks 0x400001, not the off flag 0x2), Original: a scenery its break switched off takes the shot that was decided for it (<paramref name="decided"/>).
+    private bool ObjectGone(SessionObjectCondition condition, bool decided) =>
+        condition == SessionObjectCondition.Destroyed || condition == SessionObjectCondition.Off && !(decided && _rules.Combat.ShotStrikesGoneTarget);
+
     // The original's respawn event (kind 33; 0x43F5F0): the scenery is switched on again (its off state and respawn mark cleared).
     [Arcanum.Simulation.OriginalFunction(0x43F5F0, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     internal GameEventHandlerOutcome FireObjectRespawn(GameEventFiring firing)
@@ -701,6 +705,9 @@ public sealed partial class GameSessionOwner
         }
         if (applied.Disposition == GameSessionDisposition.Rejected && (failure != GameSessionFailure.None || messages.Count > 0)) return Result(applied.Disposition, applied.Failure);
         if (applied.Disposition != GameSessionDisposition.Changed || hit.Break != ObjectBreak.SceneryRespawns) return failure == GameSessionFailure.None && messages.Count == 0 ? applied : Result(applied.Disposition, applied.Failure);
+        // ARC-MAGIC-5736 (PF17): a scenery broken again while it is off keeps its one respawn event. The original queues a second, which finds the scenery on and does nothing; a save between the two would hold an event for a standing scenery.
+        if (_events.QueryPending().Any(e => e.Kind == SessionEventKinds.ObjectRespawn && e.Payload.Entities[0] == new GameEventEntity(target.Map.RuntimeMap, target.Entity)))
+            return failure == GameSessionFailure.None && messages.Count == 0 ? applied : Result(applied.Disposition, applied.Failure);
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         var delay = ObjectDamageRules.RespawnDelayMs(target.Baseline.RespawnDelay);
         var scheduled = _events.ScheduleAfter(SessionEventKinds.ObjectRespawn,

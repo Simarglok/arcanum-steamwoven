@@ -252,6 +252,8 @@ public partial class TerrainViewerApp
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => app.AreaTargetOf(key);
         public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon) =>
             app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, weapon);
+        public void DestroyedCritterHit(AreaObjectRecord struck, string entity, bool critical) => app.PlayAttackResultSounds(
+            new(GameSessionDisposition.NoChange, GameSessionFailure.None, AttackResolver.ForcedHit(false) with { Outcome = critical ? AttackOutcome.CriticalHit : AttackOutcome.Hit }, null, null, null, null, GameSessionFailure.None, app._areaSession!.Version), struck, entity);
         public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => app.FinishObjectHit(target, result, true);
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result)
         {

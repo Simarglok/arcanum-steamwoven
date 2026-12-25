@@ -70,7 +70,9 @@ public sealed class SessionHitGoreTests
         caster.AttackEnd(Victim, Damage(20, new(2, 3, 5, 0, 0)), false);
         caster.AttackEnd(Victim, Damage(20, new(2, 3, 5, 9, 0)), false);
         caster.AttackEnd(Victim, Damage(20, new(4, 4, 0, 0, 0)), false);
-        CollectionAssert.AreEqual(new[] { 0, 8, 9, 10, 1, 2, 3, 10 }, Asked(caster).ToArray());
+        // ARC-MAGIC-5736 (PF17): a corpse takes no damage, so its blood is the smallest.
+        caster.AttackEnd(Victim, Damage(20, new(20, 0, 0, 0, 0)), false, corpse: true);
+        CollectionAssert.AreEqual(new[] { 0, 8, 9, 10, 1, 2, 3, 10, 0 }, Asked(caster).ToArray());
         Assert.IsTrue(caster.Log.Where(e => e.Kind == SpellCastEventKind.HitGore).All(e => e.Detail == HitGoreRules.PlayLimit && e.Run == -1), "the add's limit of 3 and no run");
     }
 

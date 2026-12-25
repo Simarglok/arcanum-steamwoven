@@ -169,6 +169,8 @@ public sealed partial class QuestWorld
             world.Note(new("hero-hit", target.Entity, $"{result.Disposition} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}"));
         }
 
+        public void DestroyedCritterHit(AreaObjectRecord struck, string entity, bool critical) => world.Note(new("hero-hit-destroyed", entity, critical ? "critical" : "hit"));
+
         public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result)
         {
             world.Note(new("hero-object-hit", target.Entity, $"{result.Disposition} {result.Object?.Damage}"));

@@ -120,6 +120,8 @@ public sealed class ProjectileGoneStrike5714Tests
             if (original) Assert.AreEqual(ScrPoint.Hit, points[0]);
             else Assert.AreEqual(0, points.Take(1).Count(p => p != ScrPoint.Miss));
             if (arm != Arm.Boomerang && original) Assert.AreEqual(shots, points.Length);
+            // ARC-MAGIC-5736 (PF17): each arrow asks the target's taking-damage script, then its hit sounds.
+            CollectionAssert.AreEqual(original ? Enumerable.Repeat(new[] { $"damage {npc.Entity} {SessionSpellCaster.Hero}", $"sound {npc.Entity}" }, shots).SelectMany(x => x).ToArray() : [], world.Live.Asked);
             Assert.AreEqual(arm == Arm.Dagger ? 1 : 0, world.Flights.ThrownLandings.Count);
             if (arm == Arm.Dagger && original) Assert.AreEqual((Spot, GameSessionDisposition.Changed), (world.Flights.ThrownLandings[0].Tile, world.Flights.ThrownLandings[0].Disposition));
             Assert.AreEqual(arm == Arm.Boomerang ? 1 : 0, world.Flights.BoomerangTurns.Count);
@@ -144,6 +146,7 @@ public sealed class ProjectileGoneStrike5714Tests
             var ends = world.Flights.Ends.ToArray();
             Assert.AreEqual((1, mode == RuleMode.Original), (ends.Length, ends[0].Strike == ProjectileStrikeKind.Target), $"{mode}");
             if (mode == RuleMode.Original) Assert.AreEqual(target, ends[0].Struck);
+            CollectionAssert.AreEqual(mode == RuleMode.Original ? new[] { $"damage {target} {attacker}" } : [], world.Live.Asked, "an NPC's hit has no sound here");
             Assert.AreEqual((0, 0, thrown ? 1 : 0), (world.Host.Count, world.Session.QueryShotsInFlight().Count, world.Flights.ThrownLandings.Count));
         }
     }

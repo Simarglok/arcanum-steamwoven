@@ -34,6 +34,8 @@ public interface IHeroAttackLive
     // ---- effects ----
     /// <summary>What follows a hit on a critter (floaters, sounds, stun, awards, the drawn bodies).</summary>
     void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon);
+    /// <summary>ARC-MAGIC-5736 (PF17), Original only: the hero's shot met a critter destroyed while it flew: the sounds of the hit, nothing else.</summary>
+    void DestroyedCritterHit(AreaObjectRecord struck, string entity, bool critical);
     /// <summary>What follows a hit on a door, window, container, scenery or trap (floaters, the break steps, the witnesses).</summary>
     void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result);
     void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result);

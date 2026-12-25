@@ -35,14 +35,19 @@ public sealed class CreatedCritterCrossing5585Tests
             "get_Rows" => Rows,
             "LineOfFire" => World.Line(),
             "get_ObjectTargets" => Targets,
+            "ScriptCodeOfCast" => args![0],
+            "TakingDamageGoesOn" => Asks((string)args![0]!, (string?)args[1]),
             "IsCompanion" => Follower is { } follower && follower.Row.Key == (AreaObjectKey)args![0]! || Companion is { } led && World.Row(led).Key == (AreaObjectKey)args![0]!,
             "CompanionsAt" => Follower is { } follower ? follower.Cell == (CellCoord)args![0]! ? new[] { follower.Row } : [] : Companion is { } led && World.Cell(led) == (CellCoord)args![0]! ? new[] { World.Row(led) } : [],
             "LiveCell" => At((AreaObjectRecord)args![1]!),
             "NpcCell" => args![0] is AreaObjectRecord row ? Walked.TryGetValue(row.Key, out var walked) ? walked : new CellCoord((int)row.WorldX!.Value, (int)row.WorldY!.Value) : default,
             _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
         };
+        /// <summary>The victims whose taking-damage script was asked, with the attacker.</summary>
+        internal readonly List<(string Victim, string? Attacker)> Asked = [];
+        private object Asks(string victim, string? attacker) { Asked.Add((victim, attacker)); return true; }
         // Where a target that is there stands: a companion on its own cell, a created critter where its host has it, a map NPC where it walked.
-        private CellCoord? At(AreaObjectRecord row) => Follower is { } led && led.Row.Key == row.Key ? led.Cell
+        private CellCoord? At(AreaObjectRecord row) => row.Type is not (15 or 16) && Targets?.IsGone(World.Session, row.Key) == true ? null : Follower is { } led && led.Row.Key == row.Key ? led.Cell
             : row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source ? World.Cell(AreaUseScriptHost.EntityId(row))
             : Walked.TryGetValue(row.Key, out var walked) ? walked : new((int)row.WorldX!.Value, (int)row.WorldY!.Value);
     }

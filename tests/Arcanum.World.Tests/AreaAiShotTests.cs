@@ -623,6 +623,57 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(heroHp, session.QueryHeroLife()!.Status.HitPoints);
     }
 
+    // The host program of a strike: the session, its AI host and the map's objects; every other ask answers the default.
+    public class StrikeLive : System.Reflection.DispatchProxy
+    {
+        internal GameSessionOwner Session = null!;
+        internal AreaAiHost Ai = null!;
+        internal AreaObjectTargets? Objects;
+        internal readonly List<SessionObjectAttackResult> Struck = [];
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            if (method!.Name == "NpcObjectHit") Struck.Add((SessionObjectAttackResult)args![3]!);
+            return method.Name switch
+            {
+                "get_Session" => Session, "get_Ai" or "get_AiBuilt" => Ai, "get_ObjectTargets" => Objects, "get_Map" => 1,
+                _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
+            };
+        }
+    }
+
+    // ARC-MAGIC-5736 (PF17), Original: an archer's second arrow strikes the scenery the first one broke and switched off; the map's objects name it no more, the arrow still does.
+    [TestMethod]
+    public void The_second_arrow_of_an_npc_strikes_a_scenery_the_first_switched_off()
+    {
+        var row = Chest() with { Type = 3 };
+        var entity = AreaUseScriptHost.EntityId(row);
+        var target = new AreaObjectAttackTarget(entity, row, DamageableObjectKind.Scenery,
+            new SessionObjectTarget(new SessionMapId(1), entity, new SessionObjectBaseline { Kind = DamageableObjectKind.Scenery, Points = 1, Respawning = true, RespawnDelay = 10 }), null, null, null);
+        var launched = new List<SessionShot>();
+        var (session, host, npc, _) = Open((_, _, _, _, _) => true, blockerRow: row, objectTarget: r => r.Key == row.Key ? target : null, launchAtObject: (_, _, shot, _, _) => { launched.Add(shot); return true; });
+        session.SelectRules(RuleMode.Original);
+        for (var attempt = 0; attempt < 10 && launched.Count < 2; attempt++) host.Hit(npc, AiSchedulerRules.Pc);
+        Assert.AreEqual(2, launched.Count, host.TraceOf(npc)?.Hit);
+        var program = System.Reflection.DispatchProxy.Create<IProjectileLive, StrikeLive>();
+        var live = (StrikeLive)(object)program;
+        (live.Session, live.Ai) = (session, host);
+        var flights = new AreaProjectileFlights(program);
+        foreach (var shot in launched)
+        {
+            flights.Strike(new()
+            {
+                Shot = shot, Owner = session, Map = 1, Target = row, Object = target, Shooter = Npc(0, null, 0, 0x20000000, null), Destination = HeroCell, Art = null,
+                Flight = ProjectileRules.Launch(NpcCell, HeroCell)!, State = new(true, false, 100),
+            }, ProjectileStrikeKind.Target, row);
+            Assert.AreEqual(SessionObjectCondition.Off, session.QueryObject(target.Object!).Condition);
+            // The synthetic row has no combat fields, so the map's objects come in only now, when they name the scenery no more.
+            live.Objects = new(1, [row], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
+            Assert.IsNull(live.Objects.Target(session, row.Key));
+        }
+        CollectionAssert.AreEqual(new[] { ObjectBreak.SceneryRespawns, ObjectBreak.SceneryRespawns }, live.Struck.Select(r => r.Object!.Break).ToArray());
+        Assert.AreEqual(0, session.QueryShotsInFlight().Count);
+    }
+
     // ARC-COMBAT-2538 (RH5): a wall that stops the line of fire is struck without a roll and offers the weapon's hit scripts and its own taking-damage script, named by the wall's row, as the hero's strike on a wall does; the
     // arrow's strike (LandShotOnObject with the wall's row) offers them once more, at the landing, and a wall takes nothing whatever the script answers.
     [TestMethod]

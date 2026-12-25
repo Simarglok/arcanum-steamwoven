@@ -833,6 +833,8 @@ public sealed record SessionAttackResult(GameSessionDisposition Disposition, Gam
     public SessionAttackWearResult? Wear { get; init; }
     /// <summary>ARC-DEV-261 (GT199): the victim's taking-damage script skipped the default and cancelled the damage step: the attack was resolved (its rolls, fate and ammunition are spent) but no damage, experience, critical or wear step followed.</summary>
     public bool Vetoed { get; init; }
+    /// <summary>ARC-MAGIC-5736 (PF17), Original only: a shot struck a critter that was dead already: the hit was resolved (its scripts ran, the resolution holds the rolled damage) and nothing of it was applied.</summary>
+    public bool Corpse { get; init; }
     /// <summary>ARC-COMBAT-012: the shot's ammunition the hero spent (a hit or a miss alike); null when its weapon takes none.</summary>
     public SessionAmmoUse? Ammunition { get; init; }
     /// <summary>ARC-COMBAT-016: the shot now in flight (<see cref="SessionAttack.Flight"/>, not refused); a hit has no damage yet. The
@@ -1176,6 +1178,12 @@ public sealed partial class GameSessionOwner
                 GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Ammunition = ammunition, Shots = flying, Scatter = scatter };
 
         var recipient = resolution.Damage!.Recipient;
+        // ARC-MAGIC-5736 (PF17; 0x4B4390, dead test 0x4B4784), Original: a shot that met a corpse asks the victim's script, whose answer changes nothing, and leaves before every write.
+        if (pending is not null && recipient == DamageRecipient.Target && request.Target.Conditions.HasFlag(CombatantConditions.Dead))
+        {
+            attack.TakingDamage?.Invoke(recipient);
+            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Corpse = true };
+        }
         // ARC-MAGIC-023: the hero's worn items and the context's weapon (0x4B2210: the wielded weapon, or the projectile's item) for the
         // damage step's item events, as they are before the step.
         var heroWorn = _equipment.Worn.Values.OrderBy(item => item.Slot).Select(item => item.Entity).ToArray();
