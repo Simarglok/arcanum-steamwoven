@@ -611,6 +611,48 @@ public static class SessionItemScripts
     };
 }
 
+/// <summary>The items no seed shows (taken, made or deleted), by entity. ARC-COMBAT-5707: <see cref="Changing"/> is told an item before it enters or leaves the set, which takes a map item out of its holder's list or puts it back.</summary>
+internal sealed class TakenItems : IReadOnlyCollection<string>
+{
+    private readonly HashSet<string> _items = new(StringComparer.Ordinal);
+
+    internal Action<string>? Changing { get; set; }
+
+    public int Count => _items.Count;
+
+    public IEnumerator<string> GetEnumerator() => _items.GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+    internal bool Contains(string entity) => _items.Contains(entity);
+
+    internal bool Add(string entity)
+    {
+        if (_items.Contains(entity)) return false;
+        Changing?.Invoke(entity);
+        return _items.Add(entity);
+    }
+
+    internal bool Remove(string entity)
+    {
+        if (!_items.Contains(entity)) return false;
+        Changing?.Invoke(entity);
+        return _items.Remove(entity);
+    }
+}
+
+/// <summary>The tracked ammunition stacks by entity. ARC-COMBAT-5707: <see cref="Writing"/> is told a stack before its units are written (a stack that grows in place enters no list, WEA1).</summary>
+internal sealed class AmmoStacks() : SortedDictionary<string, SessionAmmoRecord>(StringComparer.Ordinal)
+{
+    internal Action<SessionAmmoRecord>? Writing { get; set; }
+
+    internal new SessionAmmoRecord this[string entity]
+    {
+        get => base[entity];
+        set { Writing?.Invoke(value); base[entity] = value; }
+    }
+}
+
 /// <summary>Mutable inventory domain of one owner: attached map seeds, the PC's gold and the PC's list, and the made items added to
 /// NPCs.</summary>
 internal sealed class InventoryDomain
@@ -663,7 +705,7 @@ internal sealed class InventoryDomain
     internal IReadOnlyList<SessionKitItem> Kit => Hero.Kit;
     internal IReadOnlyList<SessionPcItem> Pc => Hero.Pc;
     internal IReadOnlyList<SessionMadeItem> Made => Hero.Made;
-    internal HashSet<string> Taken { get; } = new(StringComparer.Ordinal);
+    internal TakenItems Taken { get; } = new();
     /// <summary>ARC-WORLD-055: the made items added to each NPC, by NPC entity; a list is never empty. ARC-WORLD-090: and to each
     /// container a barter window filled. ARC-DEV-088 (MIG6d): the lists are directory entries, an item's holder found by its entity.</summary>
     internal HolderLists Lists { get; } = new();
@@ -723,7 +765,10 @@ internal sealed class InventoryDomain
     /// <summary>The made items added to an NPC, in order (empty when none).</summary>
     internal IReadOnlyList<SessionMadeItem> AddedTo(string npc) => Lists.Of(npc);
 
-    internal void AddToNpc(string npc, SessionMadeItem item) { ForgetSlot(item.Entity); Lists.Add(npc, item, container: false); }
+    internal void AddToNpc(string npc, SessionMadeItem item) { NpcListChanging?.Invoke(npc); ForgetSlot(item.Entity); Lists.Add(npc, item, container: false); }
+
+    /// <summary>ARC-COMBAT-5707: told the NPC whose added list gains or loses an item, before it does (the session's encumbrance recalculation, 0x466640 and 0x467860). A map item's entry or exit is <see cref="TakenItems.Changing"/>'s.</summary>
+    internal Action<string>? NpcListChanging { get; set; }
 
     /// <summary>ARC-RES-1410: an item that enters a list takes no slot the arrangement of an earlier list gave it.</summary>
     internal void ForgetSlot(string entity)
@@ -737,6 +782,7 @@ internal sealed class InventoryDomain
     /// <summary>Removes an added made item from whichever NPC holds it; an emptied list is dropped.</summary>
     internal bool RemoveFromNpc(string entity)
     {
+        if (Lists.HolderOf(entity) is { } holder && !Lists.IsContainer(holder)) NpcListChanging?.Invoke(holder);
         if (!Lists.Remove(entity)) return false;
         Unwear(entity);
         // ARC-AI-1698: the place the insert gave the item leaves with it, so the list's other items keep theirs and the save holds no slot of an item that is no longer there.
@@ -808,7 +854,7 @@ internal sealed class InventoryDomain
     }
 
     /// <summary>ARC-WORLD-066: the ammunition stacks the session tracks, by entity.</summary>
-    internal SortedDictionary<string, SessionAmmoRecord> Ammo { get; } = new(StringComparer.Ordinal);
+    internal AmmoStacks Ammo { get; } = new();
 
     /// <summary>ARC-WORLD-071: the gold piles whose coins the session tracks, by entity.</summary>
     internal SortedDictionary<string, int> Piles { get; } = new(StringComparer.Ordinal);

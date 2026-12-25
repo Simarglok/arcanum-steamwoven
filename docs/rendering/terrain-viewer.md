@@ -1864,7 +1864,8 @@ area (exterior, cave and `--area-map`). It shows what the original sheet of the 
   effects" when the base value adjusted by the effects that are not innate (race, background, class, gender) differs
   from the base value, as the original draws them green or red;
 - the eight derived stats (carry weight, damage bonus, AC adjustment, speed, heal rate, poison recovery, reaction
-  modifier, max followers) at their effective value;
+  modifier, max followers) at their effective value; max followers is the party rules' value (`QueryHeroPartySide`), with
+  the follower the stat getter (0x4B0490, ledger AP4) adds at Persuasion training Expert or Master (ARC-COMBAT-5702);
 - the five resistances (normal, magick, fire, poison, electrical) clamped to 0..95: worn armour and the constitution
   bonus to poison `5 × (CN − 4)` only. **Partial:** the session has no base resistance field, effect changes of
   resistances (a half-orc's +10 poison, a half-ogre's +10 normal) are inert in the session, and every worn item counts as
@@ -2059,8 +2060,8 @@ the creation editor keeps its draft's snapshot until the game starts).
 
 **NPC sheet (ARC-UI-088, ledger [CHW24](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** the dialog reply action c-e ends the talk and
 opens the speaker's character sheet in the original's mode 2 (`Godot/TerrainViewerAreaNpcSheet.cs`, `src/Arcanum.World/AreaNpcSheet.cs`): the same window over the NPC's
-values (name, level, points, experience to the next level from its stored experience, the eight stats with the colour of its effects, derived stats from
-`AutoLevelRules.DerivedStat`, stored resistances with the constitution bonus under the NPC's effect list (the session's, else the map data's; the Magick line shows the `resistmagic` changes too, ARC-UI-1145), hit points and fatigue from its life, skills, spell book and tech degrees), no +
+values (name, level, points, experience to the next level from its stored experience, the eight stats with the colour of its effects, the stats and derived stats as
+the fight reads them, `GameSessionOwner.Levelled`, ARC-COMBAT-5647, stored resistances with the constitution bonus under the NPC's effect list (the session's, else the map data's; the Magick line shows the `resistmagic` changes too, ARC-UI-1145), hit points and fatigue from its life, skills under the same effect list and poison (ARC-COMBAT-5703), spell book and tech degrees), no +
 or − on any page (`ReadOnly` of the art view and pages), the next spell grey, no editor snapshot, no pause; a monstrous NPC shows no race or gender. The sheet is the
 talk's moment: the session's later changes do not rebuild it. A release in the close rectangle or `C` closes it, the dialog does not resume, and the next `C`
 opens the hero's sheet. The scheme page is built (ARC-UI-1742, below): the NPC's scheme name shows and the list scrolls, the rows answer nothing (ALP7). The portrait slot is built (ARC-UI-1791, CHW25): a follower the hero leads shows its stored portrait, any other NPC its icon (critter flags, else its race), the hero's slot is its portrait and the age line stands under the race and gender for the hero only. The follower arrows are built
@@ -2642,7 +2643,7 @@ project's, except as below.
   a quick load that brings a round turns it on and saves it. Fast Turn Based (ARC-COMBAT-5427) sets turn-based and the
   second setting `fast turn-based`, which acts at the next question, also in a running round: in its own turn the hero turns
   in place at once (0x4B8040, 0x42C440) and its walk covers the tiles at once, paid as steps, with no walk animation (0x42E9B0, ARC-COMBAT-5524): one jump of
-  at most 8 tiles that leaves the view behind in Original, on to the clicked tile with the view in Steamwoven ([rule modes](../world/rule-modes.md), `FastWalkIsOneJump`). NPCs still walk tile by tile ([#5628](https://github.com/Simarglok/arcanum-steamwoven/issues/5628)). Space leaves the second
+  at most 8 tiles that leaves the view behind in Original, on to the clicked tile with the view in Steamwoven ([rule modes](../world/rule-modes.md), `FastWalkIsOneJump`). An NPC's and a follower's walk in its own turn covers its tiles the same way, and one outside combat mode does so in plain Turn Based too (ARC-COMBAT-5628); the view stays as on any NPC walk. Space leaves the second
   setting, so turn-based switched on again is fast again, as in the original. Auto Attack is the real-time attack repeat's setting
   (ARC-COMBAT-005). Floats and Float Speed are the floating text's level and step (ARC-UI-021). Always Run and the three
   volumes are the palette's settings (ARC-WORLD-020, ARC-UI-044).

@@ -115,13 +115,15 @@ public partial class ViewerToolsApp
                         if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
                         if (only?.Contains("critter-light") == true) await RunWalkedNpcTintSmokeAsync();
                         // ARC-RENDER-5144: only when named, an NPC with a pixel offset in its map data stands on its tile's centre after a walk (AI on, --hero, a map with such an NPC).
-                        if (only?.Contains("walked-offset") == true) await RunWalkedNpcOffsetSmokeAsync();
+                        if (only?.Contains("walked-offset") == true) { await RunWalkedNpcOffsetSmokeAsync(); await RunWalkedLightSmokeAsync(); }
                         // ARC-RENDER-5382: and the blood on an NPC the AI walks keeps its body's anchor through the step.
                         if (only?.Contains("walked-offset") == true) await RunWalkedNpcEyeCandySmokeAsync(result);
                         // ARC-RENDER-5383: and its footsteps sound the ground under its body across a border of two ground kinds.
                         if (only?.Contains("walked-offset") == true) await RunWalkedNpcFootstepSmokeAsync(result);
                         // ARC-RENDER-5551: and an NPC stunned in the middle of a knockback's slide stays at the slide's last sample.
                         if (only?.Contains("walked-offset") == true) await RunInterruptedPushSmokeAsync(result);
+                        // ARC-RENDER-5593: and so does the hero.
+                        if (only?.Contains("walked-offset") == true) await RunInterruptedHeroPushSmokeAsync(result);
                         // ARC-RENDER-5421: and the blood on the walking hero.
                         if (only?.Contains("walked-offset") == true) await RunWalkedHeroEyeCandySmokeAsync(result);
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").

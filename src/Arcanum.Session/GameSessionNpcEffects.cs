@@ -110,6 +110,17 @@ public sealed partial class GameSessionOwner
             ? new(entity, Array.AsReadOnly(list.Entries.ToArray()), Array.AsReadOnly(list.Definitions.OrderBy(d => d.Key).Select(d => d.Value).ToArray()), true) : null;
     }
 
+    /// <summary>ARC-COMBAT-5703: an NPC's modifiers now, as <see cref="Levelled"/> lays them: those of the effect list the session holds for it, else <paramref name="stored"/> (its map data's list), under the poison of its life record, else the stored one.</summary>
+    public AdvancementModifiers QueryNpcModifiers(string entity, AdvancementModifiers stored)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(stored);
+        var poison = _life.Critters.TryGetValue(entity, out var life) ? life.State.PoisonLevel : stored.PoisonLevel;
+        return _effects.Critters.TryGetValue(entity, out var list) ? SessionEffectDefinition.Modifiers(list.Entries.Select(entry => list.Definitions[entry.Number]), poison)
+            : stored with { PoisonLevel = Math.Clamp(poison, 0, CharacterStatRules.MaxPoisonLevel) };
+    }
+
     /// <summary>
     /// Appends <paramref name="count"/> entries of an effect with <paramref name="cause"/> to an NPC's list (0x4E9F70, EF1; a spell's Effect component, a script's add-effect action), each
     /// moving the NPC's damage by the change of its maxima. Refused, in order: a target that is no mobile NPC, facts or a loaded state the life rules refuse, a loaded list the session does not
@@ -258,6 +269,7 @@ public sealed partial class GameSessionOwner
         var entity = target.Entity!;
         if (!LifeRules.IsValid(target.Facts)) return RejectEffect(GameSessionFailure.InvalidLifeFacts);
         if (!LifeRules.IsValid(target.Loaded)) return RejectEffect(GameSessionFailure.InvalidLifeState);
+        if (!dryRun && IsCurrent(expected)) SettleNpcListBeforeEffects(entity);
         var held = _effects.Critters.TryGetValue(entity, out var list);
         var entries = new List<SessionEffect>();
         var definitions = new Dictionary<int, SessionEffectDefinition>();
@@ -335,6 +347,7 @@ public sealed partial class GameSessionOwner
             };
             facts = next;
         }
+        var definitionsBefore = new Dictionary<int, SessionEffectDefinition>(definitions);
         var used = entries.Select(e => e.Number).ToHashSet();
         foreach (var number in definitions.Keys.Where(n => !used.Contains(n)).ToArray()) definitions.Remove(number);
         // Bounded for any subset of the entries, over the largest base maximum this NPC's facts give (not the hero's ceiling): no later removal can be refused for the maxima.
@@ -357,6 +370,8 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectEffect(GameSessionFailure.RevisionExhausted);
         if (dryRun) return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, null, Version);
 
+        // ARC-COMBAT-5707 (0x4E9F70, 0x4EA520): the strength and the level before the change, read only when an entry that comes or goes touches the strength.
+        var load = steps.Count > 0 && ops.Any(op => TouchesStrength(op, definitionsBefore)) ? NpcStrengthLoad(target) : null;
         // ARC-WORLD-4635: a changed list is a new instance (the life stamp compares it by reference).
         var record = new CritterEffectList();
         record.Entries.AddRange(entries);
@@ -370,6 +385,7 @@ public sealed partial class GameSessionOwner
         foreach (var (kind, payload) in timers)
             if (_events.ScheduleAfter(kind, payload, SessionEventKinds.Delay(TimerOf(kind)), EventClocks(now)).Disposition != GameEventScheduleDisposition.Added)
                 throw new InvalidOperationException("Timer scheduling failed after admission.");
+        if (load is { } strengthBefore) SettleNpcStrength(target, strengthBefore);
         if (revise) Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, lifeChanged ? next2 : null, new(_identity, _revision));
 

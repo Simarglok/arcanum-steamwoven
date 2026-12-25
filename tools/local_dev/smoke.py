@@ -143,11 +143,14 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {"transfer": ("ARC-WORLD-037 native-smoke carry PASS",),
+                   "follower-home": ("ARC-COMBAT-5673 native-smoke visitor-stun PASS",),
                    "stream": ("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=stream",),
                    "roundtrip": ("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip",),
                    "report": ("ARC-DEV-2190 native-smoke owner-qa PASS", "ARC-DEV-3389 native-smoke perf-overlay PASS"),
                    "walked-offset": ("ARC-RENDER-5382 native-smoke walked-eye-candy PASS", "ARC-RENDER-5383 native-smoke walked-footstep PASS",
-                                     "ARC-RENDER-5421 native-smoke walked-hero-eye-candy PASS", "ARC-RENDER-5551 native-smoke interrupted-push PASS"),
+                                     "ARC-RENDER-5421 native-smoke walked-hero-eye-candy PASS", "ARC-RENDER-5551 native-smoke interrupted-push PASS",
+                                     "ARC-RENDER-5593 native-smoke interrupted-hero-push PASS",
+                                     "ARC-RENDER-5680 native-smoke walked-light PASS"),
                    "launcher": ("ARC-UI-011 native-smoke main menu PASS",)}
 BATTERY_STAGES = ("map", "resources")
 # The stages a hero must play: without a session hero the viewer skips them (the AI stages silently). The map battery

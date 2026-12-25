@@ -60,7 +60,8 @@ weapons hit silently; **Steamwoven** lets an empty record fall back to the mater
   and 8 of the walk or run cycle the viewer draws, once per frame change, at the tile under its body
   (an AI-walked NPC changes it at the half-step, ARC-RENDER-5383, ledger [HL3](../research/ledger/world.md); a footstep of the very frame that crosses the border sounds the new
   tile here, the old one in the original); silent for a monstrous critter (critter flags undead, animal, monster
-  or mechanical, mask 0x2000800C, 0x45F730) and while the local PC is absent or off.
+  or mechanical, mask 0x2000800C, 0x45F730; the flags as they are now, `AreaCritterFlags`: the session's writes over the
+  instance's over the prototype's, never the art, so a polymorph changes nothing; no other sound takes its place; ARC-UI-5670) and while the local PC is absent or off.
 - **Item drop (the release 0x575930, ARC-RENDER-1126)**: an item, an ammunition stack or the coins dropped from the inventory window onto the ground play the
   drop sound (5960 + material class, gold 5968) not positionally, as the interface sounds do (the original's release of a held item, 0x41B780).
 - **AI barks (ARC-RENDER-1126)**: the fidget bark (`CritterSoundAction.Fidget`) when the AI host starts an NPC's fidget; the attacking bark when an NPC's

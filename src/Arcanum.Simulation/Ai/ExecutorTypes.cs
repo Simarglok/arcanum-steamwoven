@@ -429,6 +429,25 @@ public interface IAiGoalWorld : IItemUseWorld
     /// gave, which counts only when it began. The default counts nothing, as a world with no combat mode.
     /// </summary>
     int CountRunStep(string id, int count, bool replan) => count;
+    // ---- ARC-COMBAT-5628: the fast walk of an NPC or a follower in a round (0x42E9B0 when 0x4B8040 answers true, GT230) ----
+
+    /// <summary>Whether the object's steps are taken at once now (<see cref="Combat.TurnBasedRules.FastTurn"/>).</summary>
+    bool FastWalk(string id) => false;
+    /// <summary>The fast walk is the original's one jump over the stored path (<c>NavigationRuleProfile.FastWalkIsOneJump</c>); otherwise one ordinary step after another at once.</summary>
+    bool FastWalkIsOneJump => false;
+    /// <summary>Stands the object on <paramref name="to"/> at once (0x43E770), facing as the step from <paramref name="before"/> into it, and tells the tile's entry; false when it cannot stand there.</summary>
+    bool JumpTo(string id, CellCoord before, CellCoord to) => false;
+    /// <summary>The tile, wall, portal and critter test (0x425760) of one step of a flight's jump, from a tile the object does not stand on yet; a closed door or a window refuses it.</summary>
+    bool JumpStepOpen(string id, CellCoord from, CellCoord next) => true;
+    /// <summary>Whether a living critter other than the object stands on <paramref name="cell"/>.</summary>
+    bool LivingCritterAt(string id, CellCoord cell) => false;
+    /// <summary>The object spots an unknown trap on <paramref name="next"/> before it enters the tile (0x4BBFE0).</summary>
+    bool SpotsTrap(string id, CellCoord next) => false;
+    /// <summary>The tile the object was just placed on has a script, which the walk lets run before it goes on.</summary>
+    bool EntryActs(string id, CellCoord cell) => false;
+    /// <summary>The next participant's turn, which a failed payment started, takes its first decision now, with the mover still on its old tile (0x4B7690).</summary>
+    void NextTurnDecides() { }
+
     /// <summary>Gets the object up (goal 63): the game milliseconds it takes.</summary>
     int GetUp(string id);
     /// <summary>Unconceals the object (goal 54): the game milliseconds it takes.</summary>

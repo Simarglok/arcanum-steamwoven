@@ -76,8 +76,8 @@ public sealed partial class QuestWorld
         if (entity == AiSchedulerRules.Pc) return _knockdownLive is not null && animation == AreaFallenPoses.Stunned && _knockdownLive.Profile.StunArt.Resource is var own ? new(own.FramesPerGroup, own.RawFramesPerSecond) : null;
         // ARC-DEV-4742: an NPC's fall, get-up, stun and death poses time its knockdown as in the viewer (a critical miss can knock the attacker down).
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;
-        if (!Map.TryGetRow(entity, out var row) || Area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Visual.Layer == Arcanum.Data.Area.AreaLayerKind.Body) is not { } command
-            || Area.Snapshot.Visuals.FirstOrDefault(v => v.Key == command.Visual) is not { } visual) return null;
+        // ARC-COMBAT-5673: a companion away from its home map has them too, from its template's body.
+        if (BodyVisualOf(entity) is not { } visual) return null;
         var load = AreaFallenPoses.Load(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation);
         if (AreaFallenPoses.StandsIn(animation, load)) return FidgetStandClip(entity);
         return load.Pose is null ? null : new(load.Frames.Count, load.FramesPerSecond);
@@ -98,6 +98,7 @@ public sealed partial class QuestWorld
         public bool ChargeGetUp(int actionPoints) => world._round?.ChargeAction(actionPoints, "get up") ?? true;
         public void StopHeroForKnockdown() { Stops++; world.Actions.StopRoute("HERO_DOWN"); }
         public void ClearHeroArt() => world._ai?.ClearHeroArt();
+        public void GotUp() => world.Hero.Centre();
         public void Log(string line) => world.Note(new("knockdown", "pc", line));
     }
 }

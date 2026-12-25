@@ -229,6 +229,16 @@ public sealed class AutoLevelRulesTests
         Assert.AreEqual(0, Run(Sheet(), "st 10, melee 4, maxhps 40").PointWrites.Length);
     }
 
+    // ARC-COMBAT-5649: the scheme's stat purchase (0x4A75E0) writes one strength point at a time, in one order with the point writes; the point is paid after its write.
+    [TestMethod]
+    public void EveryStrengthPointIsAWriteInTheOrderOfTheRun()
+    {
+        var run = Run(Sheet(), "fire 1, st 10, repair 4");
+        CollectionAssert.AreEqual(new (int?, int, int, int, int)[] { (null, 8, 1, 0, 10), (8, 9, 1, 0, 9), (9, 10, 1, 0, 8), (null, 10, 1, 1, 7) },
+            run.Writes.Take(4).Select(w => (w.StrengthBefore, w.Sheet.Stats[0], w.Sheet.MagickPoints, w.Sheet.TechPoints, w.Sheet.UnspentPoints)).ToArray());
+        Assert.AreEqual(0, Run(Sheet(), "dx 10, maxhps 40").Writes.Length);
+    }
+
     [TestMethod]
     public void InvalidInputIsRefused()
     {

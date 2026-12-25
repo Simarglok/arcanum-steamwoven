@@ -9,7 +9,7 @@ public sealed partial class AreaProjectileFlights
 {
     /// <summary>
     /// ARC-DEV-288 (saved-runs.md §3.5): the projectiles the restored session brought (its objects, runs and shots came back with the save) are rebuilt for <paramref name="host"/> from their saved
-    /// flights: the rows of the launch are resolved again on the shown map by entity (the hero, an NPC or an item of the map, an attackable object), the aimed critter or object
+    /// flights: the rows of the launch are resolved again on the shown map by entity (the hero, an NPC or an item of the map, a critter the session created there, an attackable object), the aimed critter or object
     /// again from that row. A flight of another map, or one whose rows are not on the shown map, is given up as a flight that lost its map (its run killed, its shot ended).
     /// </summary>
     public void Adopt(AreaProjectileHost host)
@@ -45,11 +45,11 @@ public sealed partial class AreaProjectileFlights
         live.BodiesChanged();
     }
 
-    // The row of the shown map an entity the save kept names (RowEntity's inverse), or null.
+    // The row an entity the save kept names (RowEntity's inverse): of the shown map or of a created critter on it, or null.
     private AreaObjectRecord? RestoredRow(GameSessionOwner owner, string entity)
     {
         if (entity == AiSchedulerRules.Pc) return HeroRow;
-        if (live.MapRows is { } map && map.TryGetRow(entity, out var row)) return row;
+        if (CritterRow(owner, entity) is { } row) return row;
         return live.ObjectTargets is { } objects && objects.KeyOfEntity(entity) is { } key ? objects.Target(owner, key, live.Trapped)?.Row : null;
     }
 }

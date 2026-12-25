@@ -90,6 +90,7 @@ public sealed partial class GameSessionOwner : IDisposable
         sink.Owner = this;
         _combatRolls = new(this);
         _danger.Here = () => _actor.Map;
+        WatchNpcLists();
     }
 
     /// <summary>

@@ -65,11 +65,35 @@ public sealed class VicinityCreatedCritterCensusRealDataTests
         Assert.AreEqual("1942:1 name 6648 a6,20,36; 2198:11 name 6660 a109; 2198:5 name 6659 a10,81,109; 2201:4 name 6659 a6,21; 2798:13 name 6680 a11; 30098:3 name 6676 a11; 30128:3 name 6680 a11; 30129:3 name 6681 a11", Show(named));
     }
 
+    /// <summary>ARC-MAGIC-5646 (ledger VL11): Steamwoven lists the PC first of its sector in a tile script's run. For each installed tile script that loops over the critters: what a pass does to an NPC it does not look for and to a PC. The PC's place
+    /// counts only where one of the two passes leaves the loop (3) and the other acts: script 1387 alone. A new row here is a tile script to check by hand.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_tile_scripts_that_read_the_critter_list_go_through_it_but_1387()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var census = InstalledScriptRoots.Read(root).Census;
+        var rows = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var context in census.Walk().Where(c => c.Kind is ScriptContextCensus.TileKind))
+            if (census.ProgramOf(context.Script) is { } program)
+                foreach (var number in ScrAdmission.ReachableLines(program, context.Line))
+                {
+                    var line = program.Lines[number];
+                    foreach (var clause in line.Condition.Type == ScrCatalogue.Condition.True ? [line.OnTrue] : new[] { line.OnTrue, line.OnFalse })
+                        if (Asks(clause))
+                            rows.Add(clause.Type != ScrCatalogue.Action.LoopFor ? $"{context.Script}:{number} no loop"
+                                : $"{context.Script}:{number} npc {string.Join(",", Effects(program, number, NoName))} pc {string.Join(",", Effects(program, number, NoName, PcObject))}");
+                }
+        Console.WriteLine("ARC-MAGIC-5646 tile scripts: " + string.Join("; ", rows));
+        // 1387: an NPC ends the loop, a PC gets the quest state (16). 1451 acts for a PC and passes over an NPC; 1475 acts for NPCs and passes over a PC. The others pass over both: they look for one name.
+        string[] quiet = ["1361:5", "1362:4", "1369:3", "1438:4", "1596:10", "1608:5", "1648:2", "1713:4", "2061:4", "2198:11", "2198:5", "2258:3", "2286:6", "2287:3", "2296:2", "2296:6", "2768:6", "2930:5", "3004:4", "3032:3", "3071:3"];
+        CollectionAssert.AreEquivalent(quiet.Select(r => r + " npc  pc ").Concat(["1387:2 npc 3 pc 16", "1451:2 npc  pc 5,7,20", "1475:0 npc 37,54 pc "]).ToArray(), rows.ToArray());
+    }
+
     private static bool Asks(ScrClause clause) => ScrCatalogue.Signature(ScrClauseSide.OnTrue, clause.Type) is { } roles
         && Enumerable.Range(0, roles.Count).Any(slot => roles[slot] == ScrOperandRole.Object && (ScrFocusKind)clause.Kind(slot) is ScrFocusKind.EveryoneInVicinity or ScrFocusKind.AnyoneInVicinity);
 
-    /// <summary>The action types a pass of the loop at <paramref name="loop"/> can reach for an NPC of <paramref name="name"/>, less the quiet ones; a goto (3) stands for a pass that leaves the loop, so the critters listed after it are not met.</summary>
-    private static SortedSet<int> Effects(ScrProgram program, int loop, int name)
+    /// <summary>The action types a pass of the loop at <paramref name="loop"/> can reach for an NPC of <paramref name="name"/> (or a PC, <paramref name="type"/>), less the quiet ones; a goto (3) stands for a pass that leaves the loop, so the critters listed after it are not met.</summary>
+    private static SortedSet<int> Effects(ScrProgram program, int loop, int name, int type = NpcObject)
     {
         var effects = new SortedSet<int>(); var seen = new HashSet<int>(); var work = new Stack<int>([loop + 1]);
         var end = Enumerable.Range(loop + 1, program.Count - loop - 1).FirstOrDefault(i => program.Lines[i] is var l && (l.OnTrue.Type == ScrCatalogue.Action.LoopEnd || l.Condition.Type != ScrCatalogue.Condition.True && l.OnFalse.Type == ScrCatalogue.Action.LoopEnd), program.Count - 1);
@@ -85,7 +109,7 @@ public sealed class VicinityCreatedCritterCensusRealDataTests
             {
                 ScrCatalogue.Condition.True => true,
                 ScrCatalogue.Condition.IsNamed when Looped(line.Condition, 0) => line.Condition.Value(1) == name,
-                ScrCatalogue.Condition.Equal when types.Contains((line.Condition.Kind(0), line.Condition.Value(0))) && line.Condition.Value(1) is PcObject or NpcObject => line.Condition.Value(1) == NpcObject,
+                ScrCatalogue.Condition.Equal when types.Contains((line.Condition.Kind(0), line.Condition.Value(0))) && line.Condition.Value(1) is PcObject or NpcObject => line.Condition.Value(1) == type,
                 _ => null,
             };
             foreach (var clause in holds is { } known ? [known ? line.OnTrue : line.OnFalse] : new[] { line.OnTrue, line.OnFalse })

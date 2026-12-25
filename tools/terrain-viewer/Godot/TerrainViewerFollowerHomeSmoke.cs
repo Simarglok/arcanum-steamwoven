@@ -1,5 +1,8 @@
+using Arcanum.Data.Terrain;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Godot;
@@ -8,9 +11,9 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-DEV-4418: the stage "follower-home" is the visitor's barter window alone (the homecoming of the follower and, ARC-DEV-4527, of the led NPC runs headless).
+    // ARC-DEV-4418: the stage "follower-home" is the visitor's barter window, bubble and (ARC-COMBAT-5673) drawn stun and death alone (the homecoming of the follower and, ARC-DEV-4527, of the led NPC runs headless).
     // ARC-DEV-116 (MIG11 S5, B09, smoke plan SM29) native observation (only when named, inside the transfer stage's carry, with --hero): the companion the follow smoke carried to the destination is a visitor there.
-    private void SendAreaMapFormerFollowerHome()
+    private async Task SendAreaMapFormerFollowerHomeAsync()
     {
         static void Require(bool value, string why)
         {
@@ -25,6 +28,80 @@ public partial class ViewerToolsApp
         // (A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping, which also takes the hero back and checks the notice); the windowed stage keeps the visitor's barter window.
         CheckVisitorBubbleSmoke(entity, Require);
         CheckVisitorBarterSmoke(entity, session, Require);
+        await CheckVisitorStunSmokeAsync(companion, session, Require);
+    }
+
+    // ARC-COMBAT-5673 native observation (last in the follower-home stage; F8 brings the companion back after it): the carried companion, which has no row on the shown map, is drawn with the frames of its stunned ART while
+    // its stun runs, and with those of its dying one when it dies there. How long they last is headless (QuestScenarioHeroKnockdownRealDataTests). ARC_VISITOR_STUN_CAPTURE (a path prefix) saves views; they stay local.
+    private async Task CheckVisitorStunSmokeAsync(AreaCompanion companion, GameSessionOwner session, Action<bool, string> require)
+    {
+        if (_combatHost is not { } combat || _canvas is null || _readyArea is not { } area) { GD.Print("ARC-COMBAT-5673 native-smoke visitor-stun NONE (no combat host)"); return; }
+        var (entity, key) = (companion.Entity, companion.Key);
+        var aiBefore = _aiForSmoke; var focused = _worldFocused; var hudWas = _hud?.Visible ?? false;
+        var capture = System.Environment.GetEnvironmentVariable("ARC_VISITOR_STUN_CAPTURE");
+        // The view stays where the smoke puts it, not on the hero (the stage holds the focus simulation).
+        _worldFocused = false; _aiForSmoke = true;
+        async Task Settle()
+        {
+            TickAreaClock(_talkSmokeHostMs += 50);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SyncAreaInventory(); FlushSpellLog(null); ProcessAreaAi(); ProcessHeroKnockdown();
+        }
+        async Task Shot(string name)
+        {
+            if (capture is not { Length: > 0 }) return;
+            if (_hud is not null) _hud.Visible = false;
+            for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            if (_hud is not null) _hud.Visible = hudWas;
+            require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
+        }
+        // The distinct frames of the pose drawn on the canvas while `going`, at most `limit` steps of 50 ms.
+        async Task<HashSet<int>> Drawn(int limit, Func<bool> going, string name)
+        {
+            var frames = new HashSet<int>();
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+            for (var step = 1; step <= limit; step++)
+            {
+                await Settle();
+                if (step == 10) await Shot(name);
+                if (_canvas!.AreaVisibleCommands.FirstOrDefault(c => c.Identity == key)?.Frame is { } shown && shown.Policy == AreaFallenPoses.Policy) frames.Add(shown.Frame);
+                if (step >= 10 && !going()) break;
+            }
+            return frames;
+        }
+        try
+        {
+            for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await Settle();
+            require(AreaAiHostNow() is not null && NpcRowOf(area, entity) is null, "the AI host is built and the shown map has no row for the visitor");
+            var cell = _areaCompanions!.WorldCell(companion.Speaker);
+            var tile = TerrainGeometry.Project(checked((int)(cell.X - area.Plan.Chart.OriginX)), checked((int)(cell.Y - area.Plan.Chart.OriginY)));
+            _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 2);
+            var life = combat.Build(session, entity).Combat?.Target;
+            require(life is not null, "the visitor has combat values");
+            var stun = session.ApplyDamage(session.Version, life!, new LifeDamage { Effects = CriticalHitEffects.Stun });
+            require(stun.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true, $"the stun landed: {stun.Disposition} {stun.Failure}");
+            bool Stunned() => session.QueryGoals().RunsOf(entity).Any(r => r.Bottom.Goal == GoalType.AnimateStunned);
+            var stunned = await Drawn(40, Stunned, "stun");
+            var clip = NpcAnimationClip(entity, AreaFallenPoses.Stunned);
+            require(clip is { Frames: > 2 } && stunned.Count > 2, $"the stunned visitor is drawn with its stunned ART: {stunned.Count} frames, clip {clip}");
+            if (Stunned()) AreaAiHostNow()!.InterruptForTalk(entity);
+            await Settle();
+            var killed = session.ApplyDamage(session.Version, life!, new LifeDamage { HitPoints = 1000 });
+            require(killed.Outcome?.Events.HasFlag(LifeEvents.Died) == true, $"the kill landed: {killed.Disposition} {killed.Failure}");
+            var dying = await Drawn(80, () => AreaAiHostNow()?.DyingRunning(entity) == true, "dying");
+            require(NpcAnimationClip(entity, AreaFallenPoses.FallDown) is { Frames: > 2 } && dying.Count > 2,
+                $"the dead visitor is drawn with its dying ART: {dying.Count} frames, clip {NpcAnimationClip(entity, AreaFallenPoses.FallDown)}");
+            GD.Print($"ARC-COMBAT-5673 native-smoke visitor-stun PASS visitor={entity} map={CurrentAreaMap} home={companion.Template.Home.RuntimeMap} stunFrames={stunned.Count} dyingFrames={dying.Count}");
+        }
+        finally
+        {
+            if (_hud is not null) _hud.Visible = hudWas;
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            _aiForSmoke = aiBefore; _worldFocused = focused;
+            if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
     }
 
     // ARC-UI-2241 (TB29): a dialog line over the carried companion (a visitor of another home map) draws over it: the companion has a cell on the shown map, from the group that holds its body.

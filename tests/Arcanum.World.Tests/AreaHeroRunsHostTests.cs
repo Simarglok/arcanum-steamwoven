@@ -24,7 +24,8 @@ public sealed class AreaHeroRunsHostTests
         public CellCoord? Following;
         public readonly List<(CellCoord Destination, string Why)> Stops = [];
         public bool MayStart() => May;
-        public int StunEnds;
+        public int StunEnds, Centres;
+        public void HeroCentres() => Centres++;
         public void HeroStunEnds() => StunEnds++;
         // ARC-COMBAT-1741: how many more steps the stun nodes play before the stun ends (0: no stunned ART, the stun ends at its first step).
         public int StunPlays, StunSteps;
@@ -217,6 +218,43 @@ public sealed class AreaHeroRunsHostTests
         Assert.AreEqual(left, g.Feet.Steps[0].From, "it walked on from the cell the hero was saved on");
         Assert.AreEqual(1, g.Feet.Plans.Count, "one plan from there");
         Assert.AreEqual(0, g.Host.RouteEnds);
+    }
+
+    // ARC-RENDER-5593 (ledger WO4, WO7): the end nodes that write the hero's pixel offset 0, 0.
+    [TestMethod]
+    public void AWalkThatArrivesOrIsInterruptedCentresTheHero()
+    {
+        using var f = new Fixture(ConversationSessionFixture.CreateWithHero());
+        f.Host.Walk(new CellCoord(102, 100), false);
+        f.Run(3000);
+        Assert.AreEqual(0, f.Session.QueryGoals().InUseCount, "it arrived");
+        Assert.IsTrue(f.Feet.Centres > 0);
+        f.Host.Walk(new CellCoord(110, 100), false);
+        f.Run(150);
+        var before = f.Feet.Centres;
+        f.Host.EndHeldWalk("test");
+        Assert.AreEqual(before + 1, f.Feet.Centres);
+    }
+
+    [TestMethod]
+    public void AStunAndAGetUpCentreTheHeroAtTheirEndAndAKnockDownAndATurnDoNot()
+    {
+        using var f = new Fixture(ConversationSessionFixture.CreateWithHero());
+        int Ended(GoalType goal)
+        {
+            var before = f.Feet.Centres;
+            Assert.IsTrue(f.Session.StartGoal(new GoalStartRequest(AreaHeroRunsHost.Hero, GoalStarters.GenericStartsAnyway, new GoalFrame(goal) { Rotation = f.Feet.Facing }), new HeroPorts()).Started);
+            f.Run(1000);
+            Assert.AreEqual(0, f.Session.QueryGoals().InUseCount, goal + " ended");
+            return f.Feet.Centres - before;
+        }
+        f.Feet.StunPlays = 2;
+        Assert.AreEqual(1, Ended(GoalType.AnimateStunned));
+        f.Feet.FellDown = true;
+        Assert.AreEqual(0, Ended(GoalType.KnockDown));
+        f.Feet.StandsUp = true;
+        Assert.AreEqual(1, Ended(GoalType.GetUp));
+        Assert.AreEqual(0, Ended(GoalType.Rotate));
     }
 
     [TestMethod]

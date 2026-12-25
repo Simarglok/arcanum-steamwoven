@@ -470,6 +470,10 @@ public interface IScrWorldQueries
     /// </summary>
     IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre);
 
+    /// <summary>ARC-MAGIC-5646 (ledger VL11): <see cref="CrittersInVicinity"/> with the PC first of its sector, what a tile script's run reads in Steamwoven (<see cref="ScrRuleProfile.TileVicinityKeepsEntryOrder"/>); the plain list for a host that knows no
+    /// sectors.</summary>
+    IReadOnlyList<ScrObjectRef> CrittersInVicinityPcFirst(ScrObjectRef centre) => CrittersInVicinity(centre);
+
     /// <summary>A number from <paramref name="low"/> to <paramref name="high"/>, both included (<paramref name="low"/> ≤
     /// <paramref name="high"/>), from the game's generator (random between, 0x4CEF00; PG5).</summary>
     int Random(int low, int high);
@@ -1354,6 +1358,9 @@ public sealed record ScrRunOptions
     /// applied it, and it is then not among <see cref="ScrEffects.Fades"/>. It is not offered after an earlier collected fade, call, object state, story or stat request, effect
     /// change, creation, world change, ammunition use, newspaper request, skill use, teleport or slide of the dispatch, which would then be applied after the jump.</summary>
     public Func<ScrFade, bool>? ApplyFadeAtAction { get; init; }
+
+    /// <summary>ARC-MAGIC-5646 (<see cref="ScrRuleProfile.TileVicinityKeepsEntryOrder"/>): the run of a tile script lists the PC first of its sector among the critters in vicinity.</summary>
+    internal bool PcFirstInVicinity { get; init; }
 
     internal void Validate()
     {

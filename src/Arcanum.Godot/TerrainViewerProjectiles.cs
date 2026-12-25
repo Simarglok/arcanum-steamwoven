@@ -42,6 +42,9 @@ public partial class TerrainViewerApp
     /// <summary>The projectile host of the shown session: a new session (a reload, a carried session) gives up the old host's projectiles first.</summary>
     private AreaProjectileHost ProjectileHost()
     {
+        // ARC-MAGIC-5631: a new host adopts the flights a load restored: the rows of the critters the session created are read first, or a flight of or at one would be given up.
+        if (ShownProjectileHost is null && AreaProjectileFlights.HoldsRestoredFlights(_areaSession!, CurrentAreaMap) && ExtraArt() is not null && _createdPrototypeRead is { } read && _inventoryHost is { } inventory)
+            inventory.Resolver.SetCreated(CreatedCrittersOf(_areaSession!, read).Maps(new SessionMapId(CurrentAreaMap)));
         var host = Flights.HostFor(_projectileHost, _areaSession!);
         if (!ReferenceEquals(host, _projectileHost)) _projectileDrawnSteps = 0;
         return _projectileHost = host;

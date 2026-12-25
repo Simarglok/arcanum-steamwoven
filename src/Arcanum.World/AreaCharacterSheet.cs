@@ -99,7 +99,9 @@ public static class AreaCharacterSheet
         var experience = session.QueryHeroExperience()!;
         var aptitude = stats.GetEffective(CharacterStat.MagickTechAptitude);
         var primary = PrimaryOrder.Select(stat => new AreaSheetValue(Label(stat), stats.GetEffective(stat), Mark(stats, stat))).ToArray();
-        var secondary = SecondaryOrder.Select(stat => new AreaSheetValue(Label(stat), stats.GetEffective(stat))).ToArray();
+        // ARC-COMBAT-5702 (0x4B0490, ledger AP4): max followers is the party rules' own value, with the getter's follower at Persuasion training Expert or Master.
+        var maxFollowers = session.QueryHeroPartySide()!.MaxFollowers;
+        var secondary = SecondaryOrder.Select(stat => new AreaSheetValue(Label(stat), stat == CharacterStat.MaxFollowers ? maxFollowers : stats.GetEffective(stat))).ToArray();
         var worn = session.QueryHeroEquipmentCombat()!.Resistances;
         // object_get_resistance (0x43D6D0, ledger EQ8): the worn armour and the constitution bonus to poison (only when positive) under the durable effects' resistance changes
         // (ARC-UI-1145, the same function the hero's doll rating and attacks read), then clamped.

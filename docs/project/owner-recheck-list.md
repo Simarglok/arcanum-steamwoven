@@ -2031,3 +2031,50 @@ With HD on, the options screen's controls have plates without a ring painted und
 | 1 | Open Options and look at the Game, Video and Sound pages. | Every arrow has one round brass ring; no second ring and no ragged edge shows round it. | open |
 | 2 | Point at an arrow, then hold it down. | Pointed at, the red sign lights up; held, the dome goes dark and the sign glows; the ring does not move or change. | open |
 | 3 | Change a slider and a list with the arrows. | The values change and the arrows answer at the same places as before. | open |
+
+## ARC-MAGIC-5646 — whom a script or a round meets first (2026-12-25)
+
+The critters near are now taken in the order the original has: who entered the sector last comes first, whether it walked in or was just created (issue #5646). A follower behind the hero therefore stands before the hero.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bedokaan Village, with a follower: free the lost elven hunter for Mr. Winde's quest and let him walk out of the village with you near. | Steamwoven rules: the quest is completed. With the Original rules a follower who came in behind the hero keeps it from being completed, as in the original. | open |
+| 2 | Summon a creature, let it fight beside the hero and play a turn-based round. | A creature made after the hero came takes its place before the critters that were there. | open |
+
+## ARC-COMBAT-5628 — walks of NPCs and followers in a round (2026-12-25)
+
+In its own turn of a turn-based round an NPC or a follower outside combat mode covers its tiles at once, without a walk animation, also in plain Turn Based; with Fast Turn Based everybody does (issue #5628). The hero's own walk does so with Fast Turn Based only.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In a town choose Turn Based, enter combat mode near people who wander and end a few turns. | Bystanders change their place at once in their own turn, as in the original; the view stays where it is. | open |
+| 2 | With a follower, walk more than four tiles away in your turn and end it. | The follower stands near you at once in its turn. | open |
+| 3 | Choose Fast Turn Based and let an enemy come at you. | It stands beside you at once and attacks with the points it has left. | open |
+
+## ARC-UI-5670 — animals, undead and monsters walk without footsteps (2026-12-25)
+
+A walking animal, undead, monster or machine no longer makes the footstep of a person; the original leaves it out and plays nothing instead (issue #5670). It holds with both rule sets.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bessie Toone's mine (ailing wolves), the Tarant sewers (sewer rats) or the Black Mountain Clan caves (kites): let the creature walk up to you, then listen to a human follower walk. | The creature's steps are silent, its barks sound; the human's steps are heard. | open |
+
+## ARC-COMBAT-5673 — a companion's stun away from its home map (2026-12-25)
+
+A follower stunned on another map than its own shook the stun off at once; it is now stunned for as long as on its home map, with its animation (issue #5673). Fights are a little harder for the hero's side.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the Crash Site cave or a later dungeon and fight until a critical hit stuns him. | He sways in his stunned pose and does nothing for some seconds, then fights on. | open |
+| 2 | Let a follower fall unconscious or die in a dungeon. | The fall, the get-up and the death play at their natural speed. | open |
+
+## ARC-COMBAT-5707 — a loaded companion slows down and tires (2026-12-25)
+
+A companion you load past a threshold now loses 2 points of Speed for each encumbrance level at once, and from 60 % of what it can carry its fatigue drains; unloaded, it recovers its Speed (issue #5707). It holds with both rule sets. In a save made before,
+a companion that is already loaded keeps its Speed until an item changes its level.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Give a companion heavy items (Sogg Mead Mug: more than 1125 in all; Magnus 750; Gar 825) and look at Speed on its sheet. | Speed is 2 lower with each level passed, and it walks slower. Magnus loses nothing at his first level. | open |
+| 2 | Take the items back. | Speed returns to its value from before. | open |
+| 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |

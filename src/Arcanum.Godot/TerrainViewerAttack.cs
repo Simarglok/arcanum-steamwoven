@@ -898,6 +898,7 @@ public partial class TerrainViewerApp
     private void ShowFollowerRewields(SessionFollowerLevelResult result)
     {
         if (result.RewieldFailure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4021 follower-rewield refused entity={result.Record!.Entity} failure={result.RewieldFailure}");
+        if (result.EncumbranceFailure != GameSessionFailure.None) GD.Print($"ARC-COMBAT-5649 follower-encumbrance not recalculated entity={result.Record!.Entity} failure={result.EncumbranceFailure}");
         PostScriptLines(result.Messages);
         QueueScriptEyeCandies(result.EyeCandies);
     }
@@ -1168,12 +1169,13 @@ public partial class TerrainViewerApp
     {
         // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own, else its stand: ARC-COMBAT-5605).
         // ARC-COMBAT-3979: the timed random fidget plays the stand ART.
+        // ARC-COMBAT-5673: the body is BodyVisualOf's, so a companion away from its home map, which has no row on the shown one, has its clips too (a null clip ends its stun at once).
         if (animation == Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
         if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
             return animation == AreaFallenPoses.Stunned && _worldActor.Profile.StunArt.Resource is var stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;
-        if (_readyArea is not { } area || NpcRowOf(area, entity) is not { } found || NpcT0Body(found.Row.Key) is not { } command || !TryBodyVisual(command.Visual, out var visual)) return null;
-        var key = (found.Map.RuntimeMap, entity, animation);
+        if (_readyArea is not { } area || BodyVisualOf(area, entity) is not { } visual) return null;
+        var key = (area.Snapshot.RuntimeMap, entity, animation);
         if (!_fallenPoses.TryGetValue(key, out var load))
         {
             load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);

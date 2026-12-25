@@ -9,35 +9,10 @@ namespace Arcanum.World;
 
 /// <summary>
 /// ARC-COMBAT-020: one critter of the shown map as the round's scan sees it: who it is, its world cell, when it last entered its
-/// sector (<see cref="AreaSectorEntries"/>; 0 for a critter that has not moved since the map loaded) and its map row (null for the
+/// sector (<see cref="AreaSectorEntries"/>; 0 for a map NPC in the sector its map data puts it in) and its map row (null for the
 /// hero and a critter the session created).
 /// </summary>
 public readonly record struct AreaScanCritter(SessionCombatant Combatant, CellCoord World, long Entered, AreaObjectKey? Key);
-
-/// <summary>
-/// ARC-COMBAT-020: when the hero and the companions last entered a sector (the original re-attaches a moving object to the front of
-/// its new sector's list, ledger TB13). A higher number is a later entry; a critter never observed is 0.
-/// </summary>
-public sealed class AreaSectorEntries
-{
-    private readonly Dictionary<string, (long Sector, long Entered)> _entries = new(StringComparer.Ordinal);
-    private long _next;
-    private const string HeroKey = "";
-
-    /// <summary>Records where the critter (null: the hero) stands; a new sector takes the next entry number.</summary>
-    public void Observe(string? entity, CellCoord world)
-    {
-        var key = entity ?? HeroKey;
-        var sector = AreaCombatScan.Sector(world);
-        if (_entries.TryGetValue(key, out var known) && known.Sector == sector) return;
-        _entries[key] = (sector, ++_next);
-    }
-
-    /// <summary>The critter's (null: the hero's) last entry number, 0 when never observed.</summary>
-    public long Of(string? entity) => _entries.TryGetValue(entity ?? HeroKey, out var known) ? known.Entered : 0;
-
-    public void Clear() { _entries.Clear(); _next = 0; }
-}
 
 /// <summary>
 /// ARC-COMBAT-020: the order of the original's scan of a square (ledger TB13, 0x440B40): sector rows by increasing y, the sectors

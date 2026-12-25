@@ -334,6 +334,30 @@ public sealed class AreaScenePlan
     }
 
     /// <summary>
+    /// ARC-RENDER-5700: the stand body of the critter <paramref name="row"/> drawn from <paramref name="visual"/> at the row's cell, for a body the T0 plan does not hold (a critter the session created, an NPC on
+    /// another body): placed as <see cref="Place"/> does, at the size of the row's object scale and shrunk flag and with its blend (<see cref="WithBlend"/>), as <see cref="Create"/> gives them to a map NPC's.
+    /// <see cref="Repose"/> finds the anchor of a command by that same size, so an animation frame keeps both the size and the place of the stand. A scale <see cref="Create"/> refuses is drawn at 100.
+    /// </summary>
+    public static AreaDrawCommand PlaceRow(AreaChart chart, AreaObjectRecord row, AreaVisualRecord visual)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (row.WorldX is not { } x || row.WorldY is not { } y) throw new ArgumentException("AREA_PLACE_ROW");
+        long Field(int slot, long none) => row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number ?? none;
+        var full = Place(chart, row.Key, visual, x, y, false);
+        var scale = Field(11, 100) is > 0 and <= 200 and var stored ? (int)stored : 100;
+        var half = (Field(18, 0) & AreaBodyStyleRules.Shrunk) != 0 ? 2 : 1;
+        var (hotX, hotY) = Hotspot(visual);
+        var hot = (X: hotX * scale / 100 / half, Y: hotY * scale / 100 / half);
+        var at = full.Destination;
+        var sized = full with
+        {
+            Destination = new(checked(at.X + hotX - hot.X), checked(at.Y + hotY - hot.Y), Math.Max(1, at.Width * scale / 100 / half), Math.Max(1, at.Height * scale / 100 / half)),
+            Hot = hot,
+        };
+        return WithBlend(sized, unchecked((uint)Field(8, 0)), (int)Field(10, 255));
+    }
+
+    /// <summary>
     /// ARC-UI-063 (PF11): <paramref name="command"/> (a body placed at full size by <see cref="Place"/>) drawn at <paramref name="percent"/> of its size
     /// around its hotspot, the way an object's scale field scales a body (width and height by the percent, the hotspot staying on the tile's
     /// centre). PROJECT: the original's renderer was not read for this; the scene plan's own scaling of a scaled object is the model.
