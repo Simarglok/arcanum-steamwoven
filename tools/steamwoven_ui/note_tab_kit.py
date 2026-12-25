@@ -472,7 +472,7 @@ def provenance_record(part: str, key: str, frame_note: str, src: Path, blob: byt
     return {"part": part, "rule": "note_tab_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(),
             "source": f"pack-first: the old HD pack's 4x idle frame of the {key} tab, analytic outline, mirrored edge band, holes filled; {frame_note}",
             "pack": PACK_NAME, "frame": f"interface/logbook/tabs/{src.name}", "sources_sha256": {src.name: sha256_bytes(src.read_bytes())},
-            "geometry": {"right_u": RIGHT_U, "diag": list(DIAG), "slide_u": SLIDE_U, "left_u": LEFT_U, "rim_u": RIM_U, "band_px": BAND, "tent_px": TENT, "lit_gain": list(LIT_GAIN)},
+            "geometry": {"right_u": RIGHT_U, "diag": list(DIAG), "slide_u": SLIDE_U, "left_u": LEFT_U, "rim_u": RIM_U, "band_px": BAND, "tent_px": TENT, "lit_gain": list(LIT_GAIN), "ink_gain": list(INK_GAIN), "ink_range": [INK_LOW, INK_HIGH], "nudge_u": {f"{TABS[index][0]}{'_pressed' if lit else ''}": list(v) for (index, lit), v in NUDGE_U.items()}},
             "image_size": list(MASTER), "image_sha256": sha256_bytes(blob), "run_by": "agent"}
 
 
