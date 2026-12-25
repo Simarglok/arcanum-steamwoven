@@ -2399,3 +2399,14 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
+
+## ARC-WORLD-5877 — a companion on a map it was taken to is like one at home (2026-12-25)
+
+A companion that follows the hero to another map keeps its name, its look and its body there (issue #5877, with #5824). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site and let him die there. | A pool of blood spreads under the body once, and stays after a save and a load. | open |
+| 2 | Start a turn-based fight in the cave with Virgil beside you and read the list of the round. | His name is in the list, not a long code. | open |
+| 3 | In the cave cast a spell on him that changes how he is drawn, such as Invisibility. | He is drawn half see-through, as he would be outside. | open |
+| 4 | With two companions in the cave, order one to attack while the pointer is on the other. | The order is taken with that target, as it is outside. | open |

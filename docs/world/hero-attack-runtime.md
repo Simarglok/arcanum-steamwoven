@@ -553,6 +553,8 @@ A critter that dies leaves a pool of blood, as the original does (read in the ex
   as not open. Each pool is drawn flat from prototype 4048's art (`art\scenery\blood.ART`, 4 frames at 8 a second), offset by
   its critter's pixels, never hovered or picked; a pool this view left plays its frames, any other shows its last frame. The
   log says `ARC-RENDER-041 blood-pool critter=… disposition=… refusal=…` for each death and `blood-pool-art 0x…` once.
+  The deaths come from the session (`QueryCritterDeaths`), so a companion killed on a map it was carried to and a created critter leave a pool as an NPC of the map does (ARC-RENDER-5824, [entity lookup](entity-lookup.md));
+  a death on another map leaves none.
 - **Not ready**: the violence filter (no such
   setting); the weapon's own effect of the projectile speed (0x4377C0 kind 2) and the hit's second add (the hit's own effect and its veto of the blood are built, ARC-RENDER-1990; the begin and the swing effects of the weapon, ARC-RENDER-2011); the dead critter's own one-day decay; a visiting companion from another
   map's seed (such as Virgil in the cave) that dies on the shown map leaves no pool (the view reads the shown map's seed holders

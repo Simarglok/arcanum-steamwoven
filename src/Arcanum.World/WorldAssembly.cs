@@ -109,11 +109,15 @@ public static class WorldAssembly
 
     /// <summary>A script's combat read of an NPC: a companion's by identity through the record resolver (its home map's rows), any other NPC's as the shown map's.</summary>
     public static SessionCritterCombatBuild ScriptNpcBuild(AreaCombatHost combat, GameSessionOwner session, int shownMap, string npc, bool companion) =>
-        companion ? combat.Build(session, npc) : combat.Build(session, shownMap, npc);
+        companion || CarriedBody(combat, session, shownMap, npc) ? combat.Build(session, npc) : combat.Build(session, shownMap, npc);
 
     /// <summary>The worn items with their durability values that a script's damage wears on an NPC: a companion's by identity, any other NPC's as the shown map's (as <see cref="ScriptNpcBuild"/>).</summary>
     public static IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? ScriptNpcWorn(AreaCombatHost combat, GameSessionOwner session, int shownMap, string npc, bool companion) =>
-        companion ? combat.WornItems(session, npc) : combat.WornItems(session, shownMap, npc);
+        companion || CarriedBody(combat, session, shownMap, npc) ? combat.WornItems(session, npc) : combat.WornItems(session, shownMap, npc);
+
+    // ARC-WORLD-5877: a dead companion is no member of the group, but its body carried here is the same object.
+    private static bool CarriedBody(AreaCombatHost combat, GameSessionOwner session, int shownMap, string npc) =>
+        combat.RowKey(shownMap, npc) is null && combat.Known(session, shownMap).Place(npc) is not null;
 
     /// <summary>Whether a script's kill of <paramref name="obj"/> applies (the check before the run applies anything).</summary>
     public static bool CanKillByScript(int shownMap, ScrObjectRef obj, Func<string, SessionCritterCombat?> build) => obj.Map == shownMap && build(obj.Code) is not null;

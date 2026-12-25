@@ -53,7 +53,8 @@ public sealed partial class GameSessionOwner
         SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && _inventory.Objects.CreatedObject(entity) is null
         || PlacedDestroyed(entity);
 
-    private bool PlacedDestroyed(string entity) => _maps.Get(new SessionMapId(_actor.Map.RuntimeMap), MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1;
+    // ARC-WORLD-5877: found by identity: the record of a companion carried here is on its home map.
+    private bool PlacedDestroyed(string entity) => QueryObjectChange(_actor.Map, MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1;
 
     private readonly List<(SessionLifeTarget Target, LifeOutcome Outcome, LifeFacts Facts, int Map)> _pendingCritterStarts = [];
     private const int MaxPendingCritterStarts = 256;

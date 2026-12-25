@@ -23,7 +23,7 @@ public partial class ViewerToolsApp
         }
         SyncAreaInventory();
         var pool = session.QueryBloodPools(new SessionMapId(runtimeMap)).FirstOrDefault(p => p.Critter == npc);
-        var facts = NpcPoolPlace(_inventoryHost!.Maps.First(m => m.RuntimeMap == runtimeMap), npc);
+        var facts = NpcPoolPlace(npc);
         Require(facts is not null, "the dead NPC's place and flags read");
         // ARC-COMBAT-1928: the session lays the flags it wrote over the map data's, so the expected refusal does too.
         var written = session.QueryObjectFlags(npc);

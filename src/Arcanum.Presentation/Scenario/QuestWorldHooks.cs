@@ -19,8 +19,10 @@ public sealed partial class QuestWorld
 
     public int MapNumber => Area.Snapshot.RuntimeMap;
 
-    private Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) =>
-        Map.TryGetRow(npc, out var held) ? held : _bodies.Group?.Companions.FirstOrDefault(c => c.Entity == npc)?.Speaker.Row;
+    /// <summary>ARC-WORLD-5877: the lookup of a critter or an item by identity for the open map, the viewer's <c>KnownObjects</c>.</summary>
+    public IAreaKnownObjects Known => Inventory.Known(Session, MapNumber);
+
+    private Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) => Known.Critter(npc);
 
     // ARC-SCRIPT-4323: the four NPC script hooks are the shared AreaScriptHooks (Arcanum.World), the viewer's too; this world's side only notes what a scenario compares.
     private AreaScriptHooks? _scriptHooks;
@@ -39,7 +41,6 @@ public sealed partial class QuestWorld
         public int Map => world.MapNumber;
         public AreaUseScriptHost? Use => world.Use;
         public Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) => world.RowOf(npc);
-        public Arcanum.Data.Area.AreaObjectRecord? MapRowOf(string entity) => world.Map.TryGetRow(entity, out var row) ? row : null;
         public void QueueTalk(AreaScriptedUse ran) { } // the kit holds no use-script conversation
 
         public void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label) =>

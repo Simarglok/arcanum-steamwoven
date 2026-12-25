@@ -59,7 +59,7 @@ public sealed class AreaCreatedCritters
             return new(session.QueryCritterIndexedWrites(made.Entity).Stats.TryGetValue(CreatedObjectRows.AlignmentStat, out var written) ? written : session.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment));
         if (made.Summoner is not { } summoner || template?.Invoke(summoner, made.Map.RuntimeMap) is not { Type: CreatedObjectRows.NpcType } row || Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields is not { Critter: { } critter, Npc: { } npc }) return new(null);
         int? alignment = critter.BaseStats.Count > CreatedObjectRows.AlignmentStat ? critter.BaseStats[CreatedObjectRows.AlignmentStat] : null;
-        var faction = session.QueryMapChange(made.Map, MapChangeKey.ForEntity(summoner, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : npc.Faction;
+        var faction = session.QueryObjectChange(made.Map, MapChangeKey.ForEntity(summoner, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : npc.Faction;
         return new(alignment, faction);
     }
 

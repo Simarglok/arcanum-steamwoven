@@ -426,3 +426,5 @@ Slice E1-c4 of the [missing systems plan](../project/missing-systems-plan.md): w
 - A queried item of a map that is not attached, and not taken or placed by the session, answers null (it is not a destroyed object); so does an item marked taken that no list holds, which no move of the session leaves.
 - Whether B01 (items turning into other models after a window move) comes from per-kind keys is an inference of the [smoke plan](../research/open-bugs.md),
   not confirmed; MIG6a removes one possible cause (a reused junk or pool id) and nothing else of it. B02 is MIG6b's; B04 is MIG6c's: the one destroy closes the paths that left a pile with one item or none standing, whose reported case (an emptied pile staying after Take all, window still open) is the window's own rule (JP5) that `CloseJunkPile` ends, so the `junk` stage on the ruins decides whether the player's report is gone.
+
+Who looks a critter or an item up by its entity, on the shown map or away from it, asks the one query of [entity lookup](../world/entity-lookup.md) (ARC-WORLD-5877).

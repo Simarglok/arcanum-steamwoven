@@ -147,12 +147,12 @@ public static class AreaCompanionOrders
     }
 
     /// <summary>ARC-WORLD-117: the attack order's target, the highlighted object <paramref name="key"/> (0x43C570) as its session
-    /// entity on the shown map; null without one (the order then does nothing, FO3).</summary>
+    /// entity on the shown map, ARC-WORLD-5877: also of a critter its data does not list (a companion carried here, a created one); null without one (the order then does nothing, FO3).</summary>
     [OriginalFunction(0x43C570, OriginalFunctionScope.Partial)]
-    public static SessionCombatant? Target(AreaCombatHost combat, int runtimeMap, AreaObjectKey? key)
+    public static SessionCombatant? Target(AreaCombatHost combat, GameSessionOwner session, int runtimeMap, AreaObjectKey? key)
     {
         ArgumentNullException.ThrowIfNull(combat);
-        return key is { } k && combat.Entity(runtimeMap, k) is { } entity ? SessionCombatant.Critter(entity) : null;
+        return key is { } k && (combat.Entity(runtimeMap, k) ?? combat.Known(session, runtimeMap).CritterOf(k)) is { } entity ? SessionCombatant.Critter(entity) : null;
     }
 
     /// <summary>The cell <see cref="SpreadStep"/> cells farther from <paramref name="pc"/> along each axis the companion stands off it
