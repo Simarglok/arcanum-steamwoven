@@ -135,7 +135,7 @@ public partial class ViewerToolsApp
                 await SaveListArtForSmoke(Require);
                 EndSaveList(); // inspect only; the temporary auto-save is the only save written
             }
-            // ARC-UI-062: Load Game shows the load window in the original's look with the auto-save listed; a press on its row selects
+            // ARC-UI-062: Load Game shows the load window in the original's look with the auto-save listed; a click on its row selects
             // it, and Previous Screen pressed and released over itself gives the menu back.
             OpenMainMenu(texts);
             Choose(10); Choose(51);
