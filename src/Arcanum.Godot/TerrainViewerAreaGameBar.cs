@@ -53,6 +53,7 @@ public partial class TerrainViewerApp
         SyncMaintainClosing();
         // ARC-UI-1364: the buttons' lights follow the session whether the bars show or not (the original's art words live on).
         SyncBarLights();
+        SyncSpellCollege();
         // ARC-UI-1111: the clock's chain runs under the session whether the bars show or not (the original's interface stays made).
         SyncGameClock();
         // ARC-UI-3741: a spell pane left open when F10 hid the bar is not drawn (the original draws it into the hidden strip).

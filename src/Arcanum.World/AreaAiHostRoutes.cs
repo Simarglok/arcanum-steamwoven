@@ -159,6 +159,7 @@ public sealed partial class AreaAiHost
     /// retargeted in place, else goal 7, or goal 55 for the run, through the generic starter at its own level 2, the 3 in the range slot the nodes never read). The run to turns the run flag on (0x40) on the run it found or
     /// started when the NPC's encumbrance is below 4, even for the same tile (GT161). The answer of the starter is never seen by the script; the text says what happened. A follower the hero leads is the party's to order and is refused; a companion no longer led walks as any NPC (ARC-SCRIPT-4165).
     /// </summary>
+    [OriginalFunction(0x434400, OriginalFunctionScope.Partial)]
     public string ScriptWalk(string npc, CellCoord cell, bool run)
     {
         // ARC-SCRIPT-4165: a companion the host runs is the party's only while the hero leads it; one a script has just disbanded takes the walk (ledger DOC3).

@@ -12,15 +12,30 @@ namespace Arcanum.TerrainViewer;
 // known spells as icon buttons. A college is selected on its button's press (0x54BE1F) and its spells replace the old college's (0x550C60);
 // a spell is activated on the release over its button (0x54BAF5: the latest recent action first, then 0x57BC70); a right press on a spell
 // starts the hotkey drag (ARC-UI-027); the pointer entering a button writes its college's or spell's name in the mode's text area (0x550860,
-// 0x5507E0). The selection starts on college 0 and lasts the run (the original keeps it in the save, not done). Without the bars or the
-// pane's art the diagnostic pane lists the spells as before; the weapon's pane is the strip's mode 8 since ARC-UI-2304 (TerrainViewerWeaponBar.cs).
+// 0x5507E0). The selection starts on college 0 with the program and is saved with the game (0x54A1C4, 0x54A252; ARC-MAGIC-5785); a new
+// game keeps the one the program has, as the original's reset 0x549F00 does. Without the bars or the pane's art the diagnostic pane lists the spells as before; the weapon's pane is the strip's mode 8 since ARC-UI-2304 (TerrainViewerWeaponBar.cs).
 public partial class TerrainViewerApp
 {
     private protected AreaSpellBarView? _spellBarView;
     // The selected college (0x64C530): the original's interface init sets it to 0.
     private protected int _spellCollege;
+    private GameSessionOwner? _spellCollegeSession;
     private (GameSessionOwner Session, GameSessionVersion Version, int College, object? Data)? _spellBarShown;
     private protected int _spellBarPressesForSelfTest;
+
+    /// <summary>ARC-MAGIC-5785, per frame and before a save: a loaded session's saved college becomes the chosen one (0x54A220); a new session has none
+    /// and keeps the program's (0x549F00 does not touch it). The choice is handed to the session, so a save holds it.</summary>
+    private void SyncSpellCollege()
+    {
+        // No session between two maps of a transfer: the carried session comes back as the same one.
+        if (_areaSession is not { } session) return;
+        if (!ReferenceEquals(session, _spellCollegeSession))
+        {
+            _spellCollegeSession = session;
+            if (session.QuerySpellCollege() is { } saved) _spellCollege = saved;
+        }
+        session.RecordSpellCollege(_spellCollege);
+    }
 
     /// <summary>Per frame while the bars show (after the hotkey bar, whose art the pane shares): the view on the bottom strip, shown in bar
     /// mode 1, redrawn when the session, the selection or the spell data changed.</summary>

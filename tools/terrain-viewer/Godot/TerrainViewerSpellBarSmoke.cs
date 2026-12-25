@@ -37,6 +37,14 @@ public partial class ViewerToolsApp
         Require(colleges.All(c => view!.CollegeArtForSelfTest(c) is { } art && Art(SpellPaneRules.CollegeButtonArt(c)!.Value) is { } frames3 && frames3.Contains(art)),
             "every college button draws its art");
         Require(view!.ShownSpellsForSelfTest().SequenceEqual(SpellPaneRules.ShownSpells(ranks, _spellCollege)), "the other college's known spells show");
+        // ARC-MAGIC-5785: a chosen college the hero has no rank in (a save may name one) shows the colleges and no spell, none drawn down.
+        if (Enumerable.Range(0, SpellPaneRules.Colleges).Except(colleges).ToArray() is [var unknown, ..])
+        {
+            _spellCollege = unknown;
+            await frames(2);
+            Require(session.QuerySpellCollege() == unknown && view!.ShownSpellsForSelfTest().Count == 0 && view!.ShownCollegesForSelfTest().SequenceEqual(colleges),
+                $"the unknown college {unknown} shows no spell");
+        }
 
         _gameBarSoundsForSelfTest.Clear();
         await click(view!.CollegeCentreForSelfTest(college)!.Value);
