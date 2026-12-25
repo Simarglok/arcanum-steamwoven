@@ -106,6 +106,11 @@ public static class AreaKitRoundParts
         // ARC-UI-5671: the options arrows, the same plate, over the kit's option plates; no shadow (owner 2026-12-25, #3324).
         [AreaMenuArtLayout.LessArt] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
         [AreaMenuArtLayout.MoreArt] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
+        // ARC-UI-3352 (#3269, <c>ring_button_kit.RINGED</c>, <c>DOME</c>): the schematic window's two list tabs (6), with the shadow of the rule, and the assemble button's dome (357), which stands in the brass cup of
+        // `fixture.schem_channel`: no shadow of its own (the original paints none beside it). The tab's master circle (18.6 units) is wider than its art and comes out flat at the left and the top; the cut here is the largest circle inside
+        // the art (17.9), so the ring is a whole circle.
+        [AreaSchematicWindowLayout.ListTabArt] = new(37, 36, 18.2f, 17.9f, 17.5f),
+        [AreaSchematicWindowLayout.AssembleArt] = new Part(51, 51, 25.5f, 25.5f, 25.0f) with { Shadowless = true },
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>

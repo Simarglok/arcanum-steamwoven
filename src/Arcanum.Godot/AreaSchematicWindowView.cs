@@ -82,6 +82,10 @@ public partial class AreaSchematicWindowView : Control
     // ARC-UI-4230: the sheet's layers, bottom to top, each a child drawn behind the window's own draw: the kit's paper (mix), the record's ink (multiply) and the ruling (subtract); the arrows, slots and texts lie over all three.
     internal readonly AreaKitBlendLayer _paper = new("SheetPaper", CanvasItemMaterial.BlendModeEnum.Mix), _recordInk = new("RecordInk", CanvasItemMaterial.BlendModeEnum.Mul), _ruling = new("SheetRuling", CanvasItemMaterial.BlendModeEnum.Sub);
     internal readonly AreaKitFaceLayer _kitFaces = new();
+    // ARC-UI-3352: the kit's list tabs and assemble dome (cut and shadow of the round parts), and the wells whose cells are point-sampled; true while the last draw took these controls from the kit.
+    internal readonly AreaKitRoundPartsLayer _rings = new();
+    internal readonly AreaKitFaceLayer _kitCells = new(TextureFilterEnum.Nearest) { Name = "KitCells" };
+    internal bool _kitControls;
     private readonly AreaKitLensRingView _lensRing = new();
 
     internal readonly List<int> _ownFaceArts = [];
@@ -111,6 +115,7 @@ public partial class AreaSchematicWindowView : Control
         AreaArtTextDraw.Prepare(this);
         AddChild(_paper); AddChild(_recordInk); AddChild(_ruling);
         AddChild(_kitFaces);
+        AddChild(_rings); AddChild(_kitCells);
         AddChild(_lensRing);
     }
 
@@ -266,6 +271,26 @@ public partial class AreaSchematicWindowView : Control
         }
     }
 
+    /// <summary>
+    /// ARC-UI-3352: the kit's dome is drawn this many units larger than the art on every side (2 %, about its own centre): the hole of `fixture.schem_channel` has the stepped outline of the original art and reaches past the dome's circle (up to
+    /// 25.9 units against 25.36), so without it black dashes show round the dome.
+    /// </summary>
+    internal const float DomeOverlap = 0.6f;
+
+    /// <summary>ARC-UI-3352: a list tab or the assemble dome: the kit's face of its state through the round-part layer (the arts have no hover frame), else the art's own frame.</summary>
+    private void DrawRound(Hit hit, AreaKitSchematicFaces? controls, List<AreaKitRoundPartsLayer.Item> rings)
+    {
+        var (art, place) = Place(hit);
+        var frame = Frame(art, hit);
+        if (controls is not null && AreaKitRoundPartsLayer.KitItem(art, controls.Buttons[(art, frame == 1 ? 1 : 0)], place) is { } ring) 
+        {
+            rings.Add(hit.Kind == Kind.Assemble ? ring with { Rect = ring.Rect.Grow(DomeOverlap) } : ring);
+            return;
+        }
+        DrawArt(art, place, frame);
+        _ownFaceArts.Add(art);
+    }
+
     private void DrawText(AreaArtFontFace face, string text, int x, int y)
     {
         if (text.Length > 0) AreaArtTextDraw.Text(this, face, text, x, y, Black);
@@ -282,14 +307,17 @@ public partial class AreaSchematicWindowView : Control
         // ARC-UI-4331: over the kit's background a discipline tab is the kit's face of its frame (the tab's outline cut analytically, no baked wood), else the art's own frame.
         for (var discipline = 0; discipline < AreaSchematicWindowLayout.Disciplines; discipline++)
             DrawPageArrow(AreaSchematicWindowLayout.DisciplineArt(discipline), AreaSchematicWindowLayout.DisciplineTab(discipline), new(Kind.Discipline, discipline), faces, selected: discipline == view.Discipline, overlap: TabFaceOverlap, overlapY: TabFaceOverlapY);
+        // ARC-UI-3352: over the kit's background the list tabs, the assemble dome and its wells are the kit's together, or all the arts' own frames.
+        var controls = KitBackgroundShown ? AreaKitSchematicFaces.All(GetViewportRect().Size) : null;
+        _kitControls = controls is not null;
+        var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var found in new[] { false, true })
         {
             // The list tabs are plain buttons: the exe presses no list tab, only the discipline group (0x56D530).
-            DrawArt(AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.ListTab(found), Frame(AreaSchematicWindowLayout.ListTabArt, new(Kind.ListTab, found ? 1 : 0)));
+            DrawRound(new(Kind.ListTab, found ? 1 : 0), controls, rings);
         }
         if (PreviousShown) DrawPageArrow(AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.Previous, new(Kind.Previous, 0), faces);
         if (NextShown) DrawPageArrow(AreaSchematicWindowLayout.NextArt, AreaSchematicWindowLayout.Next, new(Kind.Next, 0), faces);
-        _kitFaces.Show(faces);
 
         // The record: its art at its natural size, the discipline glyph of its product, the name and the wrapped description.
         // ARC-UI-4230: a record with a constructor layer is the ink layer under the ruling (see ShowSheetLayers); any other is its original art, opaque with its own paper and ruling, as before.
@@ -302,8 +330,15 @@ public partial class AreaSchematicWindowView : Control
         for (var slot = 0; slot < 2; slot++) if (SlotOf(slot) is { } component) DrawSlot(fonts, slot, component);
 
         // The assemble button's art and its face by state (0x56DDC0: the face is the page draw's, the button the build's).
-        DrawArt(AreaSchematicWindowLayout.AssembleArt, AreaSchematicWindowLayout.Assemble, Frame(AreaSchematicWindowLayout.AssembleArt, new(Kind.Assemble, 0)));
-        DrawArt(AreaSchematicWindowLayout.FaceArt(view.Button), AreaSchematicWindowLayout.AssembleFaceAt);
+        DrawRound(new(Kind.Assemble, 0), controls, rings);
+        var cells = new List<AreaKitFaceLayer.Item>();
+        var well = AreaSchematicWindowLayout.FaceArt(view.Button);
+        if (controls is not null && Art(well) is { } wellArt)
+            (SteamwovenKitTable.IsPointSampled(well) ? cells : faces).Add(new(well, controls.Wells[well], new Rect2(AreaSchematicWindowLayout.AssembleFaceAt.X, AreaSchematicWindowLayout.AssembleFaceAt.Y, wellArt.GetWidth(), wellArt.GetHeight())));
+        else DrawArt(well, AreaSchematicWindowLayout.AssembleFaceAt);
+        _kitFaces.Show(faces);
+        _rings.Show(rings);
+        _kitCells.Show(cells);
         // ARC-UI-3296: the kit's ring part replaces the lens art where the set holds it.
         var (lensX, lensY, _, _) = AreaSchematicWindowLayout.RoundView;
         if (!_lensRing.Show(AreaSchematicWindowLayout.RoundViewArt, lensX, lensY) && Art(AreaSchematicWindowLayout.RoundViewArt) is { } lens)

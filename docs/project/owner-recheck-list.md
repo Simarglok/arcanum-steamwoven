@@ -2078,3 +2078,13 @@ a companion that is already loaded keeps its Speed until an item changes its lev
 | 1 | Give a companion heavy items (Sogg Mead Mug: more than 1125 in all; Magnus 750; Gar 825) and look at Speed on its sheet. | Speed is 2 lower with each level passed, and it walks slower. Magnus loses nothing at his first level. | open |
 | 2 | Take the items back. | Speed returns to its value from before. | open |
 | 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |
+
+## ARC-UI-3352 — the schematic window's round buttons and lamps (2026-12-25)
+
+With HD on, the schematic window's two list buttons, the big assemble dome and the lamps beside it are the redrawn parts (issue #3352).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the schematics and look at the two round buttons at the left. | Each has one whole round brass ring and a soft shadow at the lower right. | open |
+| 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
+| 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |

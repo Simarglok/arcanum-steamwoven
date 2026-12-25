@@ -639,6 +639,26 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
+    public void The_schematic_windows_tabs_dome_and_wells_are_the_kit_s_together_or_not_at_all()
+    {
+        // ARC-UI-3352: a set without any one of the seven parts, or with a well of another size, keeps every art.
+        SteamwovenKitPart[] whole = [new("plate.bgrn_but", 66, 66), new("plate.bgrn_but_pressed", 66, 66), new("plate.combinebutt", 93, 93), new("plate.combinebutt_pressed", 93, 93),
+            .. Enumerable.Range(1, 3).Select(n => new SteamwovenKitPart($"picture.combineindicator{n}", 210, 39))];
+        static bool Shown(IEnumerable<SteamwovenKitPart> parts) => SteamwovenKitComposer.SchematicControls(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [.. parts]));
+        Assert.IsTrue(Shown(whole));
+        foreach (var part in whole)
+        {
+            Assert.IsFalse(Shown(whole.Where(other => other.Id != part.Id)), "without " + part.Id);
+            if (part.Id.StartsWith("picture.", StringComparison.Ordinal) || part.Id.EndsWith("_pressed", StringComparison.Ordinal))
+                Assert.IsFalse(Shown(whole.Select(other => other.Id == part.Id ? other with { Width = 30, Height = 30 } : other)), "odd " + part.Id);
+        }
+        CollectionAssert.AreEqual(new[] { 6, 357 }, SteamwovenKitTable.SchematicButtonArts.ToArray());
+        CollectionAssert.AreEqual(new[] { 358, 359, 360 }, SteamwovenKitTable.SchematicWellArts.ToArray());
+        // The cells of the two arrows keep both colours (owner 2026-11-26, #3269); the lamp and the buttons are sampled linearly.
+        CollectionAssert.AreEqual(new[] { 359, 360 }, SteamwovenKitTable.SchematicWellArts.Where(SteamwovenKitTable.IsPointSampled).ToArray());
+    }
+
+    [TestMethod]
     public void The_menu_strip_buttons_are_round_parts_cut_on_the_originals_face_circle()
     {
         // ARC-UI-5203: plate.nextbut / plate.backbut are cut on the original's face circle (centre 28.50, 28.05 of 61 units); the rings stand on that dome, -2.00, -2.45 from the art's middle, for both buttons.
@@ -663,8 +683,10 @@ public sealed class SteamwovenKitTests
     {
         // ARC-UI-3347: the manifest rows of #3270 (tools/steamwoven_ui/ring_kit.py), plate.<name> by art; the sheet's plus and minus are not among them (#3321 draws them into the sheet's sockets).
         // ARC-UI-5204 adds the world map's Travel 813 and compass 139, the weapon button 563 and Take all 808 (big_button_kit.py, #3271).
-        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 813, 139, 563, 808, 321, 323 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
-        Assert.AreEqual(12 + 4 + 2, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
+        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 813, 139, 563, 808, 321, 323, 6, 357 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
+        // ARC-UI-3352: the schematic window's list tab 6 and assemble dome 357 (tools/steamwoven_ui/ring_button_kit.py).
+        Assert.AreEqual(("plate.bgrn_but", "plate.combinebutt"), (SteamwovenKitTable.RingFaces[6], SteamwovenKitTable.RingFaces[357]));
+        Assert.AreEqual(12 + 4 + 2 + 2, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
         Assert.AreEqual("plate.maptravelbut", SteamwovenKitTable.RingFaces[813]);
         Assert.AreEqual("plate.navbutton", SteamwovenKitTable.RingFaces[139]);
         Assert.AreEqual("plate.magickweapon_butt", SteamwovenKitTable.RingFaces[563]);
@@ -789,7 +811,9 @@ public sealed class SteamwovenKitTests
         int[] boxes = [224, 225, 348, 342, 343, 347, 345, 344, 346];
         // ARC-UI-5671 (#3279): the options controls' plates, one look each.
         int[] plates = [671, 688];
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        // ARC-UI-3352 (#3269): the wells of the schematic window's assemble button, one look each.
+        int[] wells = [358, 359, 360];
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-5389: the plain hexed icon is a curse's message icon as well.
         Assert.AreEqual("picture.hexedicon", SteamwovenKitTable.FlatFaces[AreaMessageLayout.Icon(AreaMessageKind.Curse)].Part);
@@ -801,7 +825,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box or an options plate none");
+            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate or a well none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));

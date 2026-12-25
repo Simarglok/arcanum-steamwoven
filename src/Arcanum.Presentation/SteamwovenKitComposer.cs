@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
+using Arcanum.Simulation.Technology;
 using Arcanum.World;
 
 namespace Arcanum.Presentation;
@@ -622,7 +623,20 @@ public static class SteamwovenKitTable
         [813] = "plate.maptravelbut", [139] = "plate.navbutton", [563] = "plate.magickweapon_butt", [808] = "plate.takeallbutt",
         // ARC-UI-5203 (#3271, big_button_kit.py): the two round buttons of the menu screens' bottom strip, drawn over their rings (they are no socket domes: the face carries its own black outline and the round-part shadow).
         [321] = "plate.nextbut", [323] = "plate.backbut",
+        // ARC-UI-3352 (#3269, ring_button_kit.py): the schematic window's list tabs and the dome of its assemble button; only together with the wells (SteamwovenKitComposer.SchematicControls).
+        [AreaSchematicWindowLayout.ListTabArt] = "plate.bgrn_but", [AreaSchematicWindowLayout.AssembleArt] = "plate.combinebutt",
     };
+
+    /// <summary>ARC-UI-3352: the round buttons of the schematic window (<see cref="RingFaces"/>) that come from the kit together with <see cref="SchematicWellArts"/> or not at all.</summary>
+    public static IReadOnlyList<int> SchematicButtonArts { get; } = [AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.AssembleArt];
+
+    /// <summary>ARC-UI-3352: the assemble button's faces (<see cref="FlatFaces"/>), two wells in one picture: the red lamps 358, the yellow arrows 359, the green arrows 360.</summary>
+    public static IReadOnlyList<int> SchematicWellArts { get; } = [.. Enum.GetValues<AssemblyButton>().Select(AreaSchematicWindowLayout.FaceArt).Distinct().Order()];
+
+    /// <summary>
+    /// ARC-UI-3352 (owner 2026-11-26, #3269): true for the wells whose sign is the original's cells (359 and 360), drawn point-sampled: a linear filter blends the two colours of neighbouring cells and dulls the sign. The lamp 358 is sampled linearly.
+    /// </summary>
+    public static bool IsPointSampled(int art) => art == AreaSchematicWindowLayout.FaceArt(AssemblyButton.ItemMissing) || art == AreaSchematicWindowLayout.FaceArt(AssemblyButton.CanAssemble);
 
     /// <summary>
     /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625) and the
@@ -707,6 +721,10 @@ public static class SteamwovenKitTable
         // ARC-UI-5671 (#3279, popup_kit.py): the plates of the options controls, 213 x 56 units, a list's and a slider's, one look each; only together with the kit's arrows (SteamwovenKitComposer.OptionControls).
         [AreaMenuArtLayout.ListArt] = new("hardware.optionmultichoice", 768, 204),
         [AreaMenuArtLayout.SliderArt] = new("hardware.optionslider", 768, 204),
+        // ARC-UI-3352 (#3269, ring_button_kit.py): the wells of the schematic window's assemble button, 117 x 22 units, one look each; only together with its dome and the list tabs (SteamwovenKitComposer.SchematicControls).
+        [358] = new("picture.combineindicator1", 420, 78),
+        [359] = new("picture.combineindicator2", 420, 78),
+        [360] = new("picture.combineindicator3", 420, 78),
     };
 
     /// <summary>
@@ -1166,6 +1184,14 @@ public static class SteamwovenKitComposer
     public static bool OptionControls(SteamwovenKitSet set) =>
         SteamwovenKitTable.OptionPlateArts.All(art => FlatFace(set, art) is not null)
         && SteamwovenKitTable.OptionArrowArts.All(art => LayeredFace(set, art, AreaBarButtonLook.Hovered).Count == 3 && LayeredFace(set, art, AreaBarButtonLook.Down).Count == 3);
+
+    /// <summary>
+    /// ARC-UI-3352: true when the set holds every part of the schematic window's controls: the idle and pressed faces of the list tabs and of the assemble button's dome and all three pictures of its wells. With one missing the window keeps the arts'
+    /// own frames for all of them.
+    /// </summary>
+    public static bool SchematicControls(SteamwovenKitSet set) =>
+        SteamwovenKitTable.SchematicButtonArts.All(art => RoundFace(set, art) is { Pressed: not null })
+        && SteamwovenKitTable.SchematicWellArts.All(art => FlatFace(set, art) is not null);
 
     private static IReadOnlyList<SteamwovenKitPart> Layers(SteamwovenKitSet set, string face, SteamwovenKitPart plate, string glyphId, AreaBarButtonLook look)
     {
