@@ -523,7 +523,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
     }
 
     /// <summary>ARC-DEV-1762 (smoke only): lends the item the given combat fields in place of its object row's (a null <paramref name="fields"/> gives the row's own back), so a smoke can make a seed
-    /// item of a real NPC another kind of weapon (the throwing dagger) without any item the session added, which the AI host does not throw. Every cache of worn sets and builds is dropped.</summary>
+    /// item of a real NPC another kind of weapon (the throwing dagger) without any item the session added. Every cache of worn sets and builds is dropped.</summary>
     public void LendItemFieldsForSmoke(string entity, CombatFields? fields)
     {
         ArgumentNullException.ThrowIfNull(entity);
