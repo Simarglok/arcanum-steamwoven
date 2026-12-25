@@ -128,6 +128,14 @@ class FrameTests(unittest.TestCase):
             self.assertGreater(light[y0 - 1, middle], 0.7 * light[y0 - 2, middle])
             self.assertGreater(light[middle, x1], 15)
 
+    def test_on_screen_no_metal_reads_a_pixel_a_black_edge_crosses(self) -> None:
+        kx, ky = ff.SIZE[0] / ff.UNITS[0], ff.SIZE[1] / ff.UNITS[1]
+        marked = np.zeros((ff.SIZE[1], ff.SIZE[0], 3))
+        for x0, y0, x1, y1 in (ff.BLACK_LINE, *ff.SLOTS):
+            marked[int(np.floor(y0 * ky + 1e-9)):int(np.ceil(y1 * ky - 1e-9)), int(np.floor(x0 * kx + 1e-9)):int(np.ceil(x1 * kx - 1e-9))] = 1
+        for scale in [2.4, 1.8, 1.28, *np.arange(1.0, 4.0, 0.13)]:
+            self.assertEqual(ff.on_screen(marked, scale)[0].max(), 0, scale)
+
     def test_the_manifest_row(self) -> None:
         part = next(p for p in json.loads((Path(__file__).resolve().parent / "kit.json").read_text(encoding="utf-8"))["parts"] if p["id"] == ff.PART)
         self.assertEqual((part["status"], part["provenance"], part["size"]), ("master", "rule:follower_frame:" + ff.PART, list(ff.SIZE)))

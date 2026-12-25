@@ -294,7 +294,8 @@ def on_screen(picture: np.ndarray, scale: float) -> tuple[np.ndarray, dict]:
                 low, high = np.ceil(a - 1e-9) if touches[0] else a, np.floor(b + 1e-9) if touches[1] else b
                 return np.clip(read, low + 0.5 * touches[0], high - 0.5 * touches[1]) - 0.5
 
-            xs = source(columns, i, kx, ((i - 1, j) in black, (i + 1, j) in black))
+            # A side column keeps off the ring along its whole height: a piece that meets black at a corner alone would else mix it in.
+            xs = source(columns, i, kx, (i == 2, i == 0))
             ys = source(rows, j, ky, ((i, j - 1) in black, (i, j + 1) in black))
             grid = np.meshgrid(ys, xs, indexing="ij")
             piece = np.stack([ndi.map_coordinates(picture[..., c].astype(float), grid, order=1, mode="nearest") for c in range(3)], -1)
