@@ -60,6 +60,20 @@ class FamilyBackdropTests(unittest.TestCase):
         self.assertEqual((out[30, 0, 0], out[700, 0, 0]), (62, 100))
         self.assertEqual(numbers["seams_pass"], max(numbers["seams"].values()) <= f.SEAM_TARGET)
 
+    def test_every_piece_has_an_art_and_meets_only_pieces(self):
+        self.assertEqual(set(f.ARTS), set(f.PIECES))
+        for ident, edges in f.MEETS.items():
+            self.assertTrue({ident, *(other for _edge, other in edges)} <= set(f.PIECES), ident)
+
+    def test_a_piece_has_its_own_tone_and_leads_over_to_its_neighbours(self):
+        tones = {ident: np.full((2, 3), float(i)) for i, ident in enumerate(f.PIECES)}
+        left, cover = f.tone_field("backdrop.pdoll", tones)[..., 0, 0], f.tone_field("backdrop.loot_pd", tones)[..., 0, 0]
+        own = tones["backdrop.pdoll"][0, 0]
+        self.assertEqual((left[700, 0], left[700, -1 - f.LEAD], left[700, -1]), (own, own, tones["backdrop.inventor"][0, 0]))
+        self.assertEqual((cover[0, 300], cover[f.LEAD, 300]), (tones["backdrop.loot"][0, 0], tones["backdrop.loot_pd"][0, 0]))
+        self.assertLess(np.abs(np.diff(left[700])).max(), 0.05, "no step on the way")
+        self.assertEqual(np.ptp(f.tone_field("backdrop.inventor", tones)), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

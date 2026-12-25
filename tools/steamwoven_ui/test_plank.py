@@ -206,5 +206,44 @@ class PlaneTests(unittest.TestCase):
                 pk.detail_picture(Path(folder), "edges-photo")
 
 
+class ToneTests(unittest.TestCase):
+    """ARC-UI-5847: the tone of another art."""
+
+    def setUp(self) -> None:
+        noise = np.random.default_rng(5).normal(0, 1, (400, 800))
+        key = ndi.gaussian_filter(noise, (2, 8))
+        key = 52 + key / key.std() * 9
+        self.bare = np.dstack([key * 1.2, key, key * 0.75])
+        self.key = ndi.gaussian_filter(self.bare @ pk.LUMA, pk.TONE_SOFT)[..., None]
+        self.tone = np.array([[8.0, 14.0, 12.0], [-0.12, -0.2, -0.1]])
+        self.art = self.bare + self.tone[0] + self.key * self.tone[1]
+
+    def test_the_tone_is_found_beside_objects_and_shadows(self) -> None:
+        art = self.art[:, 358:].copy()
+        art[100:300, 100:300] = np.random.default_rng(6).uniform(0, 255, (200, 200, 3))
+        art[320:380, 20:200] *= 0.5
+        found = pk.art_tone(art, self.bare, 358)
+        np.testing.assert_allclose(found[0] + 52 * found[1], self.tone[0] + 52 * self.tone[1], atol=0.3)
+        np.testing.assert_allclose(found[1], self.tone[1], atol=0.03)
+
+    def test_an_art_that_shows_no_plank_is_refused(self) -> None:
+        with self.assertRaises(pk.PlankError):
+            pk.art_tone(np.random.default_rng(7).uniform(0, 255, (400, 358, 3)), self.bare)
+
+    def test_the_shift_is_broad_and_the_fine_detail_keeps_its_strength(self) -> None:
+        lines = np.zeros((60, 60, 3))
+        lines[:, ::2] = 12.0
+        plane = 50.0 + lines
+        out = pk.in_tone(plane, self.tone)
+        self.assertAlmostEqual(np.ptp(out[30, 20:40, 1]), 12.0, places=1)
+        self.assertAlmostEqual(out[30, 20:40, 1].mean() - plane[30, 20:40, 1].mean(), 14.0 - 0.2 * 56, places=1)
+
+    def test_a_field_gives_each_place_its_own_tone(self) -> None:
+        field = np.zeros((40, 40, 2, 3))
+        field[:, 20:, 0] = 5.0
+        out = pk.in_tone(np.full((40, 40, 3), 50.0), field)
+        self.assertEqual((out[20, 5, 0], out[20, 35, 0]), (50.0, 55.0))
+
+
 if __name__ == "__main__":
     unittest.main()
