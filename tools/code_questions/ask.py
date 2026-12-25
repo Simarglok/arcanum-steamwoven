@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Asks fresh agents where a behaviour is decided and records what the search cost (ARC-DEV-5905).
 
-    ask.py run --commit SHA --out FILE.json [--agents 3] [--only S1,S2] [--jobs 6]
+    ask.py run --commit SHA --out FILE.json [--agents 10] [--only S1,S2] [--jobs 6]
     ask.py table FILE.json [OTHER.json]
 
 Each answer is one new `claude -p` process: one stated model and effort, only Read, Grep and Glob, no user settings, no memory, no
@@ -88,7 +88,7 @@ def measure(lines):
 
 def copy_of(commit, folder):
     archive = Path(folder) / "tree.tar"
-    subprocess.run(["git", "archive", "-o", str(archive), commit], check=True, cwd=HERE)
+    subprocess.run(["git", "archive", "-o", str(archive), commit], check=True, cwd=HERE.parents[1])
     tree = Path(folder) / "repo"
     with tarfile.open(archive) as tar:
         tar.extractall(tree, members=[m for m in tar if not any(m.name == h or m.name.startswith(h + "/") for h in HIDDEN)], filter="data")
@@ -153,7 +153,7 @@ def main():
     asked = commands.add_parser("run")
     asked.add_argument("--commit", required=True)
     asked.add_argument("--out", required=True)
-    asked.add_argument("--agents", type=int, default=3)
+    asked.add_argument("--agents", type=int, default=10)
     asked.add_argument("--jobs", type=int, default=6)
     asked.add_argument("--only")
     asked.add_argument("--model", default=MODEL)
