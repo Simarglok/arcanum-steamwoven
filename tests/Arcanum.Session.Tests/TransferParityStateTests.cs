@@ -49,6 +49,19 @@ public sealed class TransferParityStateTests
         Assert.AreEqual(before, owner.Version);
     }
 
+    [TestMethod]
+    public void The_body_of_a_dead_follower_stays_where_it_died_ARC_WORLD_5729()
+    {
+        using var owner = Party(Virgil, Sogg);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Sogg, new Arcanum.Simulation.Combat.LifeFacts(), default)).Disposition);
+        // A dead critter has no fatigue left either: it is not ordered to wait.
+        var list = owner.QueryTransferMoveList(new() { NoFatigue = entity => entity == Sogg });
+        CollectionAssert.AreEqual(new[] { Virgil }, list.Travelling.ToArray());
+        CollectionAssert.AreEqual(new[] { Sogg }, list.Left.ToArray());
+        Assert.AreEqual(0, list.Waiting.Count);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, Inside, [], list).Disposition);
+    }
+
     // ARC-WORLD-2969 (ledger TQ30): a follower that carries the WAIT bit while it follows is skipped by the walk 0x4D3760 and stays on the closing map, in the hero's array.
     private static GameSessionOwner PartyWithFlagged(string flagged, params string[] others)
     {

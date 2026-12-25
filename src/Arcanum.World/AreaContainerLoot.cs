@@ -157,7 +157,8 @@ public static class AreaContainerLoot
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(row);
-        if (session.QueryMapHolder(new(runtimeMap), body) is not { Kind: SessionHolderKind.Npc, Dead: true } holder)
+        // ARC-WORLD-5729: a companion that died on a map of another number lies here with its list on its home map's seed.
+        if (AreaInventoryHost.HolderOn(session, runtimeMap, body) is not { Kind: SessionHolderKind.Npc, Dead: true } holder)
             return new(AreaContainerOpenOutcome.Unavailable, null, false, "not a dead NPC of the map") { Body = true };
         // ARC-UI-4260 (BU1, 0x57CB10): a stoned target first (nothing at all), then an empty one (line 2000, no window, no script).
         if (stoned) return new(AreaContainerOpenOutcome.StonedBody, null, false, "stoned body: nothing") { Body = true };

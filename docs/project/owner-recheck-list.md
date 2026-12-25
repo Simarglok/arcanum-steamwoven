@@ -964,7 +964,7 @@ The rules are in the [ledger BD1–BD7](../research/ledger/npc-ai.md#body-decay-
 Known differences (documented, not bugs):
 
 - The hero's own death queues no decay event here (the game is over); the original queues one for a PC too.
-- The items of a dead follower that died away from its home map stay with the destroyed critter (a seed other than the body's map is not read).
+- The body of a follower that died away from its home map does not decay: it stays there with its items (issue #5752).
 - Whether any installed creature carries the "no decay" critter flag (0x40 of critter flags 2) is read from the data when each creature is built: such a body is never removed, as in the original.
 
 ## ARC-INPUT-1123 — Lockpicks need 4 action points to start (2026-11-12)
@@ -2121,6 +2121,18 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 | 1 | Open the schematics and look at the two round buttons at the left. | Each has one whole round brass ring and a soft shadow at the lower right. | open |
 | 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
 | 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |
+
+## ARC-WORLD-5729 — the body of a companion that died away from its home map (2026-12-25)
+
+A companion that died in a cave or a house, away from the map you met it on, left a body that could not be looted and that moved along when you left the map. It now stays where it died and is looted like any other body, with both rule sets (issue #5729). Known difference: the body does not decay after a day (issue #5752).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into a cave or a house and let him die there. Click his body. | It lies where he fell; the loot window opens with what he carried. | open |
+| 2 | Take one item, leave the map and come back. | The body lies on the same spot; the item you took is not in it, everything else is. | open |
+| 3 | Save beside the body, load, and open it again. | The same body and list. | open |
+| 4 | Go to the place where you first met him. | No second body of him lies there. | open |
+| 5 | Raise him after you took his things. | He stands up where he lay, with only what you left. | open |
 
 ## ARC-UI-5209 — the logbook's side tabs (2026-12-25)
 

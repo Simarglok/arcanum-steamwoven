@@ -172,6 +172,10 @@ Only `follower-home` is cut by this slice (its homecoming and return trip are th
 | `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells; the other map is shown whole and the main map's arrival lies in the centre sector of its window (ARC-DEV-4446; the stage keeps the drawn window) |
 | `A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | `follower-home` | a visitor carried by the exit gets its teleport map and no mark; released, the forced pass asks for its change of place and the ping carries it out; its mark waits on the home map and the hero's return notifies it |
 
+## Body of a companion on another map (`QuestScenarioFallenCompanionRealDataTests`, ARC-WORLD-5729)
+
+A companion of the main map is taken through an exit and dies there. Its body is a loot target with its own list after the death, a loot in part, a save and load, the map left and entered again and a game day; the home map has no second body of it; raised, it holds what was left. The drawn body is the last part of the windowed stage `follower-home`.
+
 ## Window walk (`QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4445, viewer rules slice S2b-1)
 
 The hero's walk over the main map's windows runs in the kit through the viewer's own decisions. `AreaMapStreamPolicy` (`Arcanum.World`) holds when a window moves (`Decide`: the actor `StreamMargin` = 16 cells beyond the centre sector; a failed sector waits for the centre
