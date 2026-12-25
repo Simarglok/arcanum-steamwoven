@@ -2297,3 +2297,13 @@ With HD on, a filled red section of the strip under the hot-key slots is now the
 | 1 | Play with some experience toward the next level and look at the strip under the hot-key slots. | The filled sections glow red between their steel caps; there is no light or grey outline round any of them, nor between two of them. | open |
 | 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
 | 3 | Turn HD off. | The original's strip, as before. | open |
+
+## ARC-WORLD-5810 — the things of a companion in a cave look and sound like at home (2026-12-25)
+
+A thing taken from a companion away from its home map keeps its own description, icon and sound, and is seen when it lies on the ground (issue #5810). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, take one of his things and rest the pointer on it in your inventory. | The message window describes the thing as it does outside the cave. | open |
+| 2 | Put the thing on the hotkey bar, leave the cave, save and load. | The icon on the bar stays the same. | open |
+| 3 | In the cave, drop the thing on the ground and rest the pointer on it. | The thing is seen on the ground, with its name and the same description; you can pick it up again. | open |

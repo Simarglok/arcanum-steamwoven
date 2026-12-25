@@ -95,6 +95,7 @@ public sealed partial class QuestWorld
         public AreaProjectileHost? ProjectileHostOrNull => world._projectileHost;
         public AreaProjectileHost? ShownHost => world._projectileHost is { } host && ReferenceEquals(host.Session, world.Session) ? host : null;
         public AreaInventoryMap? MapRows => world.Inventory.Map(world.MapNumber);
+        public AreaObjectRecord? ItemRow(string item) => world.Inventory.KnownRow(item);
         public IReadOnlyList<AreaObjectRecord> Rows => world.Area.Snapshot.Objects;
         public AreaCombatHost? Combat => world.Combat;
         public AreaAiHost? Ai => world._ai;

@@ -51,6 +51,10 @@ public partial class TerrainViewerApp
         DescribeObject(hit, panel, pointer: true);
     }
 
+    // ARC-WORLD-5810: an item lying here without a row of this map is picked under a key of its own (PlacedKey); its examine script runs for the item itself (its own row and slot, or its prototype's), as in every other window.
+    private bool ExamineObjectAllows(AreaObjectKey hit, AreaObjectRecord row) =>
+        row.Type is >= 5 and <= 14 && _areaSession is { } session && _groundOnly.TryGetValue(hit, out var lying) ? ItemExamineAllows(session, lying.Entity, out _) : ExamineAllows(row);
+
     /// <summary>
     /// The object window of <paramref name="hit"/> (0x57CCF0 → 0x553BE0). <paramref name="panel"/> is null when the viewer draws no bars (the window is then only held in the message log, or drawn in the popup over a bar F10 hid, ARC-UI-3912); <paramref name="pointer"/> is the pointer entering the object (the bars' panel or the popup is then there): the window is
     /// remembered for the redraws and goes when the pointer leaves. ARC-UI-1411 (ledger XR4): an Identify that names a portal or scenery draws the same
@@ -64,7 +68,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-326 (B18, OH1): the pointer entering an object describes it for the hero (0x57CCF0 → 0x57CD60), whose first step is the object's
         // examine script; one that answers skip default leaves the window without a description (the highlight stays: it is drawn after, 0x43C270).
         // ARC-UI-1281: a follower the pointer rests on by his portrait was examined when it entered (once); the answer is kept for the redraws.
-        if (!(pointer && hit == _portraitHoverKey && _portraitAllows is { } examined ? examined : ExamineAllows(row))) return false;
+        if (!(pointer && hit == _portraitHoverKey && _portraitAllows is { } examined ? examined : ExamineObjectAllows(hit, row))) return false;
         var kind = AreaHoverWindow.Kind(row.Type);
         var name = index.Name(hit);
         if (kind == AreaHoverWindowKind.None || string.IsNullOrEmpty(name)) return false;

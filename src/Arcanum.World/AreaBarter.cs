@@ -584,8 +584,8 @@ public sealed class AreaBarter
     // An item's stored fields: its object row's (instance over prototype), else its kind's prototype.
     private CombatFields? Fields(string entity, SessionItemKind kind)
     {
-        foreach (var map in _inventory.Maps)
-            if (map.TryGetRow(entity, out var row)) return CombatFieldReader.Read(row).Fields;
+        // ARC-WORLD-5810: the item's own row, wherever its map is (a companion carried here from another map, an item taken there).
+        if (_inventory.KnownRow(entity) is { } row) return CombatFieldReader.Read(row).Fields;
         return _data.Prototype(kind.Prototype);
     }
 

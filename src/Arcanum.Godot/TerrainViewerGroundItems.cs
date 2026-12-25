@@ -189,7 +189,8 @@ public partial class TerrainViewerApp
                     && _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == origin.RuntimeMap) is { } home && home.TryGetRow(entity, out var taken)) row = taken;
                 // ARC-SCRIPT-4140 (CW9): an item of an NPC of another window (it dropped it, or it lay in its list) has its row among the rows the host added; the shown scene has no body for it,
                 // so it is drawn from that row's art and picked under its own key, whatever map number the other window has.
-                var foreign = row is null && _inventoryHost?.AddedRow(entity) is { } added && (row = added) is not null;
+                // ARC-WORLD-5810: so has an item taken from a companion carried here from another map, or carried from another window or map, that lies here now.
+                var foreign = row is null && (_inventoryHost?.AddedRow(entity) ?? _inventoryHost?.KnownRow(entity)) is { } added && (row = added) is not null;
                 // ARC-SCRIPT-1779 (ledger AN10): the ground art a script's change art number wrote for the item (object field 1, kept by the item's identity, so it follows the item from map to map and from holder to ground).
                 var written = session.QueryObjectArt(new SessionMapId(CurrentAreaMap), entity);
                 // A T0 body standing on the item's own cell already draws it, from the new art where a script changed it.

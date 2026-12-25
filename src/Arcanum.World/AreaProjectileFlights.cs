@@ -26,6 +26,8 @@ public interface IProjectileLive : IHeroAttackLive
     AreaProjectileHost? ShownHost { get; }
     /// <summary>The shown map's inventory map (its rows by entity); null while the inventory host is not built.</summary>
     AreaInventoryMap? MapRows { get; }
+    /// <summary>ARC-WORLD-5810: an item's own row wherever its map is (<see cref="AreaInventoryHost.KnownRow"/>: an NPC of the shown map throws an item that came from another map); null for an item with none.</summary>
+    AreaObjectRecord? ItemRow(string item);
     /// <summary>The shown map's objects, in row order.</summary>
     IReadOnlyList<AreaObjectRecord> Rows { get; }
     AreaCombatHost? Combat { get; }
@@ -183,13 +185,13 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// </summary>
     public bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination)
     {
-        if (live.Session is not { } owner || live.MapRows is not { } map || CritterRow(owner, thrower) is not { } row
+        if (live.Session is not { } owner || live.MapRows is null || CritterRow(owner, thrower) is not { } row
             || owner.QueryThrownShot(shot) is not { } thrown) return false;
         // ARC-COMBAT-2979: a critical miss's throw comes down on the thrower's own tile.
         if (owner.QueryShotTurnedBack(shot)) destination = from;
         var direction = ProjectileRules.Direction(from, destination);
-        // ARC-DEV-315, ARC-MAGIC-5723: an item with no row here (made, of the kit, from another map) is a copy of its prototype, so its art is the prototype's current art.
-        uint? art = map.TryGetRow(thrown.Item, out var itemRow) ? live.ItemArt(itemRow)
+        // ARC-DEV-315, ARC-MAGIC-5723: an item with no row (made, of the kit) is a copy of its prototype, so its art is the prototype's current art.
+        uint? art = live.ItemRow(thrown.Item) is { } itemRow ? live.ItemArt(itemRow)
             : AreaMadeItems.ThrownKind(owner, thrown.Item, thrower) is { } copied ? live.PrototypeItems()?.Item(copied.Prototype)?.Art : null;
         // ARC-SCRIPT-1779: the item's own art is the ground art a script's change art number wrote, if any.
         art = owner.QueryObjectArt(new SessionMapId(live.Map), thrown.Item) ?? art;
@@ -199,7 +201,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         var generic = decided is { Generic: true };
         var weapon = decided is not null;
         // An unchecked flight of a weapon (a throw at a location) is no size arc either: its parent item is a weapon (PF11).
-        var isWeapon = weapon && !generic || map.TryGetRow(thrown.Item, out var parent) && parent.Type == 5;
+        var isWeapon = weapon && !generic || live.ItemRow(thrown.Item) is { Type: 5 };
         var hit = decided is { Hit: true };
         // ARC-COMBAT-2523 (TW11): a thrown weapon decided a hit at a location names no struck critter: it flies to the location and strikes nothing (the targetless hit shot, ProjectileRules.Cross).
         var aimedId = hit && decided!.Value.Target != SessionNpcShotFacts.LocationTarget
@@ -219,7 +221,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             Shot = shot, Owner = owner, Map = live.Map, Target = aimed, TargetSeen = live.LiveCell(owner, aimed), Thrower = row, Shooter = weapon ? row : null, Destination = destination, Art = art,
             Flight = new(from, from, [(0, 0)], 1, from, 0, 0, 0), State = new(hit, targetless, thrown.Range), Thrown = thrown, Targetless = targetless, SizeArc = !isWeapon,
             // ARC-RENDER-2035 (PF4): a thrown weapon (type 5) flies at the pace of its own projectile-speed entry; any other thrown item at the default.
-            StepsPerTick = live.WeaponFlightSteps(!isWeapon ? null : map.TryGetRow(thrown.Item, out var paced) ? paced.Type == 5 ? paced.PrototypeNumber : null
+            StepsPerTick = live.WeaponFlightSteps(!isWeapon ? null : live.ItemRow(thrown.Item) is { } paced ? paced.Type == 5 ? paced.PrototypeNumber : null
                 : AreaMadeItems.ThrownKind(owner, thrown.Item, thrower) is { Type: SessionItemType.Weapon } made ? made.Prototype : null),
             Launched = new(aimedId ?? thrower, false, false, weapon ? thrower : null, thrower),
         };
