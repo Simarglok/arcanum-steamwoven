@@ -35,8 +35,6 @@ public sealed partial class GameSessionOwner
         // A refusal of the throw itself that no script can change is made before anything is lifted, so a refused throw leaves nothing applied and the AI's next try does not run the scripts again.
         var preflight = NpcThrowPreflight(request, generic, struck);
         if (preflight != GameSessionFailure.None) return Stop(Refused(preflight));
-        // ARC-MAGIC-5723: the row of an item brought from another map no host reads: its scripts are refused, never skipped.
-        if (RowUnread(request.Item, _actor.Map, scripts.Host)) return Stop(Refused(GameSessionFailure.ItemScriptUnsupported));
         // A declined throw's give-back adds the item to the NPC's list again: a full list would leave it on the tile, so it is refused before anything is lifted.
         if (facts.HasScript(SessionScriptPoint.Throw) && _inventory.NpcHeld >= _limits.MaxNpcItems) return Stop(Refused(GameSessionFailure.BudgetExceeded));
         var item = request.Item;

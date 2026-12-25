@@ -172,6 +172,11 @@ Only `follower-home` is cut by this slice (its homecoming and return trip are th
 | `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells; the other map is shown whole and the main map's arrival lies in the centre sector of its window (ARC-DEV-4446; the stage keeps the drawn window) |
 | `A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | `follower-home` | a visitor carried by the exit gets its teleport map and no mark; released, the forced pass asks for its change of place and the ping carries it out; its mark waits on the home map and the hero's return notifies it |
 
+## Light of a dominated NPC on another map (`QuestScenarioDominatedLightRealDataTests`, ARC-RENDER-5795)
+
+An NPC of a cave with a saved light is taken by the hero's Dominate Will (cast as a script casts it, with no resistance, by a pre-made hero whose willpower a made-up effect raises), follows through the exit to a map of
+another number and stands there with its own light: the light level of its cell, with a black ambient, is higher with the light than without. No pixel is drawn.
+
 ## Body of a companion on another map (`QuestScenarioFallenCompanionRealDataTests`, ARC-WORLD-5729)
 
 A companion of the main map is taken through an exit and dies there. Its body is a loot target with its own list after the death, a loot in part, a save and load, and the map left and entered again; the home map has no second body of it; raised, it holds what was left. A game day after its second death the body is gone and its items lie on its tile once, through a save, a load and a way home and back (ARC-WORLD-5752). The second test does the same for the one joinable companion that holds keys and picks its visible key up. The drawn body is the last part of the windowed stage `follower-home`.

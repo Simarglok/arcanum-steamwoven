@@ -494,6 +494,23 @@ public sealed class AreaInventoryHost
             .Select(added => (added.Key, Lying(session, runtimeMap, added.Key, added.Value)))];
     }
 
+    /// <summary>
+    /// ARC-RENDER-5795 (0x467E80, ledger RM3d): <see cref="FallenHere"/> as the lights of the shown map ask for them: each with the world cell its body lies on and the pixel offset it is drawn at there
+    /// (the recorded one, else its map data's). A death does not touch an object's light, so what the body wears lights the place it lies on.
+    /// </summary>
+    public IReadOnlyList<(AreaAiNpc Npc, int OffsetX, int OffsetY)> FallenStands(GameSessionOwner session, int runtimeMap)
+    {
+        var stands = new List<(AreaAiNpc, int, int)>();
+        foreach (var (entity, row) in FallenHere(session, runtimeMap))
+        {
+            if (row is not { WorldX: { } x, WorldY: { } y }) continue;
+            var npc = new AreaAiNpc(entity, row, new(checked((int)x), checked((int)y)));
+            var (offsetX, offsetY) = session.QueryNpcOffset(entity) ?? npc.MapOffset;
+            stands.Add((npc, offsetX, offsetY));
+        }
+        return stands;
+    }
+
     // A body a script destroyed (the mark is on the map that keeps its record) lies nowhere, though its list is attached for what it dropped (CW6).
     private static bool AddedLies(GameSessionOwner session, int runtimeMap, string entity) => LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, entity))
         && !AreaUseScriptHost.Destroyed(session, session.QueryNpcHolder(entity)?.Map.RuntimeMap ?? runtimeMap, entity);
