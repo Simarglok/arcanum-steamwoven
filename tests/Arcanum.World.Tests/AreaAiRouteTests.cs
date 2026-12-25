@@ -837,7 +837,7 @@ public sealed class AreaAiRouteTests
     [TestMethod]
     public void A_scripts_teleport_of_a_free_npc_to_another_map_records_it_there_and_names_that_map_as_its_away_change()
     {
-        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), mapListed: map => map is Map or 9);
+        var scene = Open(OffsetNpc(0, 0, 0x20000000 | 3 << 11), mapListed: map => map is Map or 9);
         var far = new CellCoord(500, 600);
         Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, 9, far));
         StringAssert.Contains(scene.Host.ScriptTeleportRefusal(scene.Npc, 8, far)!, "not one the viewer lists");
@@ -850,7 +850,7 @@ public sealed class AreaAiRouteTests
         var run = scene.Session.ProcessChangeOfPlace(new OtherMapPing(scene.Host));
         Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, run.Status, run.Failure.ToString());
         var there = new SessionMapId(9);
-        Assert.AreEqual(AreaCompanionPlacement.Encode(far, NeighborDirection.XPlus), scene.Session.QueryMapChange(there, AreaCompanionPlacement.Key(scene.Npc)));
+        Assert.AreEqual(AreaCompanionPlacement.Encode(far, NeighborDirection.YPlus), scene.Session.QueryMapChange(there, AreaCompanionPlacement.Key(scene.Npc)), "its map facing (art rotation 3) goes with it");
         Assert.AreEqual(9L, scene.Session.QueryMapChange(new SessionMapId(Map), AreaCompanionPlacement.MapKey(scene.Npc)), "the home map names where it stands");
         Assert.AreEqual((int?)Map, EntityHomes.HomeOf(scene.Session, scene.Npc));
         Assert.IsNotNull(scene.Session.QueryMapChange(there, SessionTeleportedMark.Key(scene.Npc)), "the open of that map notifies it");
