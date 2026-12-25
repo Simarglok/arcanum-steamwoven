@@ -1,3 +1,4 @@
+using Arcanum.Data.Written;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Simulation.Technology;
@@ -42,6 +43,7 @@ public enum SteamwovenKitWindow
     Loot,
     Character,
     Logbook,
+    Reading,
     WorldMap,
     Schematic,
     /// <summary>The barter window (census G03, mode 1) with the merchant's plain background (art 235): <c>backdrop.barter</c> 1290 + <c>backdrop.inventor</c> 1590 (ARC-UI-3033).</summary>
@@ -155,6 +157,7 @@ public static class SteamwovenKitTable
         [SteamwovenKitWindow.Loot] = new([("backdrop.loot", 1290), ("backdrop.inventor", 1590)]),
         [SteamwovenKitWindow.Character] = new([("backdrop.char_maint", 2880)]),
         [SteamwovenKitWindow.Logbook] = new([("backdrop.logbooks_side", 594), ("backdrop.book_main", 2286)]),
+        [SteamwovenKitWindow.Reading] = new([("backdrop.writensidebar", 474), ("backdrop.readingdesk", 2406)]),
         [SteamwovenKitWindow.WorldMap] = new([("backdrop.mapmain", 2880)]),
         [SteamwovenKitWindow.Schematic] = new([("backdrop.schematic_base", 2880)]),
         // ARC-UI-3033 (G03): the barter window, the merchant's side 1290 (art 235, or 825 with the follower's cycle buttons) and the hero's inventory 1590 (art 221).
@@ -529,11 +532,29 @@ public static class SteamwovenKitTable
         [AreaLogbookArtLayout.PageArt] = new("sheet.book_quests", 2022, 1278),
     };
 
-    /// <summary>The kit sheets a covered window lays over its background by the art each replaces: the character window's pages (<see cref="Sheets"/>), the logbook's page frame (<see cref="LogbookSheets"/>); empty for the others.</summary>
+    /// <summary>
+    /// ARC-UI-3034 (census G16): the kit sheets of the reading window by the subtype's background art: each is the whole right part of the window (668 x 400 units from unit 132, clear outside the paper and its shadow) and exactly one
+    /// lies on <c>backdrop.readingdesk</c>. The script-given pictures have none yet (#5793): their arts carry the original's wood over the whole right part, so under a picture the window keeps its own art whole.
+    /// </summary>
+    public static IReadOnlyDictionary<int, SteamwovenKitSheetSpec> ReadingSheets { get; } = new Dictionary<int, SteamwovenKitSheetSpec>
+    {
+        [477] = new("sheet.bookbackground", 2406, 1440),
+        [487] = new("sheet.newsbackground", 2406, 1440),
+        [489] = new("sheet.notebackground", 2406, 1440),
+        [491] = new("sheet.telebackground", 2406, 1440),
+        [633] = new("sheet.stone_plaque", 2406, 1440),
+        [WrittenTexts.NewspaperAlternateArt] = new("sheet.vendnewsback", 2406, 1440),
+    };
+
+    /// <summary>ARC-UI-3034: the size in window units a sheet is laid at (its master at 3.6 px a unit, the last half unit under the window's edge): the reading window's right part.</summary>
+    public static (int Width, int Height) ReadingSheetUnits { get; } = (668, 400);
+
+    /// <summary>The kit sheets a covered window lays over its background by the art each replaces: the character window's pages (<see cref="Sheets"/>), the logbook's page frame (<see cref="LogbookSheets"/>), the reading window's papers (<see cref="ReadingSheets"/>); empty for the others.</summary>
     public static IReadOnlyDictionary<int, SteamwovenKitSheetSpec> SheetsOf(SteamwovenKitWindow window) => window switch
     {
         SteamwovenKitWindow.Character => Sheets,
         SteamwovenKitWindow.Logbook => LogbookSheets,
+        SteamwovenKitWindow.Reading => ReadingSheets,
         _ => new Dictionary<int, SteamwovenKitSheetSpec>(),
     };
 
@@ -1069,7 +1090,9 @@ public static class SteamwovenKitComposer
 
     /// <summary>ARC-UI-3033: as <see cref="WindowOf(IReadOnlyList{InterfaceMode})"/>, told how the barter window stands: the merchant's background art (825 picks the follower's variant) and whether its frame lies in the window zone (the frame
     /// docked in the opening shop's screen, or the diagnostic look, is not in it, so it keeps the pack's look (the Legacy art where the pack lacks it) and has no kit background). Without <paramref name="barter"/> the barter window is the plain one.</summary>
-    public static SteamwovenKitWindow? WindowOf(IReadOnlyList<InterfaceMode> stack, SteamwovenKitBarterState? barter)
+    /// <remarks>ARC-UI-3034: <paramref name="reading"/> tells the background art the reading window shows in the original's look (null: a picture or the diagnostic look); an art without a sheet in <see cref="SteamwovenKitTable.ReadingSheets"/> has no
+    /// kit background, so the window keeps its own art whole.</remarks>
+    public static SteamwovenKitWindow? WindowOf(IReadOnlyList<InterfaceMode> stack, SteamwovenKitBarterState? barter, int? reading = null)
     {
         for (var i = stack.Count - 1; i >= 0; i--)
         {
@@ -1077,6 +1100,7 @@ public static class SteamwovenKitComposer
             {
                 if (window == SteamwovenKitWindow.Barter && barter is { } state)
                     return !state.InZone ? null : AreaBarterArtLayout.CycleShown(state.Background) ? SteamwovenKitWindow.BarterFollower : SteamwovenKitWindow.Barter;
+                if (window == SteamwovenKitWindow.Reading && !(reading is { } art && SteamwovenKitTable.ReadingSheets.ContainsKey(art))) return null;
                 return window;
             }
             if (SteamwovenBackdrops.FamilyOf(stack[i]) is not null || stack[i] is InterfaceMode.Dialog or InterfaceMode.Sleep) return null;
@@ -1092,6 +1116,7 @@ public static class SteamwovenKitComposer
         InterfaceMode.Inventory or InterfaceMode.InventoryKind5 or InterfaceMode.InventoryKind6 => SteamwovenKitWindow.Inventory,
         InterfaceMode.Character => SteamwovenKitWindow.Character,
         InterfaceMode.Logbook => SteamwovenKitWindow.Logbook,
+        InterfaceMode.Book => SteamwovenKitWindow.Reading,
         InterfaceMode.WorldMap => SteamwovenKitWindow.WorldMap,
         InterfaceMode.Schematic => SteamwovenKitWindow.Schematic,
         InterfaceMode.Barter => SteamwovenKitWindow.Barter,
@@ -1130,11 +1155,11 @@ public static class SteamwovenKitComposer
     public static IReadOnlyList<int> LootBackgroundArts(bool kitBackground) => kitBackground ? [] : [AreaLootArtLayout.LootArt, AreaInventoryArtLayout.PackArt];
 
     /// <summary>
-    /// ARC-UI-3035 (AC2): the kit sheet that replaces the character sheet page's own panel art <paramref name="art"/> (29, 30, 31, 567) or the logbook's page frame (261, ARC-UI-2930): the part of the set when it is the table's size at the step, else null (the page keeps its art).
+    /// ARC-UI-3035 (AC2): the kit sheet that replaces the character sheet page's own panel art <paramref name="art"/> (29, 30, 31, 567) or the logbook's page frame (261, ARC-UI-2930) or the reading window's paper (ARC-UI-3034): the part of the set when it is the table's size at the step, else null (the page keeps its art).
     /// It is asked for only while the kit background of the character window shows under the sheet (<see cref="WindowOf(InterfaceMode)"/>, the same for the hero's sheet and the NPC sheet of a dialog).
     /// </summary>
     public static SteamwovenKitPart? Sheet(SteamwovenKitSet set, int art) =>
-        SteamwovenKitTable.Sheets.TryGetValue(art, out var sheet) || SteamwovenKitTable.LogbookSheets.TryGetValue(art, out sheet) ? Held(set, sheet.Part, sheet.MasterWidth, sheet.MasterHeight) : null;
+        SteamwovenKitTable.Sheets.TryGetValue(art, out var sheet) || SteamwovenKitTable.LogbookSheets.TryGetValue(art, out sheet) || SteamwovenKitTable.ReadingSheets.TryGetValue(art, out sheet) ? Held(set, sheet.Part, sheet.MasterWidth, sheet.MasterHeight) : null;
 
     /// <summary>The kit plate of a full-screen menu's background art: the part of the set when it is the composition's size (2880 × 2160 at the step), else null (the pack's or the original's plate stays).</summary>
     public static SteamwovenKitPart? Plate(SteamwovenKitSet set, int art) =>

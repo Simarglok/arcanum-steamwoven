@@ -2192,13 +2192,15 @@ Needs two monitors attached to the Mac. Hold Shift while the game starts to open
 
 ## ARC-UI-2931 — the reading window's desk and sheets (2026-12-25)
 
-The parts are in the kit; the window draws them only after issue #3034, so check then.
+The window draws the parts since ARC-UI-3034 (#3034).
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
+| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit part is #5793). | open |
+| 5 | Switch HD off and read a book. | The original's picture, unchanged. | open |
 
 ## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)
 
@@ -2252,6 +2254,15 @@ The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
 | 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
 | 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
 | 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
+
+## ARC-WORLD-5697 — the hero's place inside its tile is saved (2026-12-25)
+
+A hero whose knockback was cut half way stands beside its tile's centre; a save now keeps that place (issue #5697).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In turn-based combat, let a grenade's blast or Unseen Force push the hero and stop half way (a stun or a round's start), press F7, walk off and press F8. | The hero stands where it stood at the save, not on the tile's centre. | open |
+| 2 | Load a save made before this change. | The game loads; the hero stands on its tile's centre. | open |
 
 ## ARC-DEV-5808 — the macOS disk image on another Mac (2026-12-25)
 

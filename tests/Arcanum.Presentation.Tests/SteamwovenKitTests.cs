@@ -40,7 +40,7 @@ public sealed class SteamwovenKitTests
         foreach (var window in SteamwovenKitTable.Windows.Values)
             foreach (var (id, width) in window.Pieces)
                 if (parts.All(part => part.Id != id)) parts.Add(new(id, B(width), B(1440))); // the inventory's right half is shared by the loot window
-        foreach (var sheet in SteamwovenKitTable.Sheets.Values.Concat(SteamwovenKitTable.LogbookSheets.Values)) parts.Add(new(sheet.Part, B(sheet.MasterWidth), B(sheet.MasterHeight)));
+        foreach (var sheet in SteamwovenKitTable.Sheets.Values.Concat(SteamwovenKitTable.LogbookSheets.Values).Concat(SteamwovenKitTable.ReadingSheets.Values)) parts.Add(new(sheet.Part, B(sheet.MasterWidth), B(sheet.MasterHeight)));
         // ARC-UI-3038: the two-strip screens' strips (provisional 150 / 570 master px) and bodies.
         foreach (var screen in SteamwovenKitTable.Screens.Values)
         {
@@ -518,7 +518,7 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
-    public void The_logbook_has_a_kit_sheet_for_its_page_frame_and_only_the_two_windows_have_sheets()
+    public void The_logbook_has_a_kit_sheet_for_its_page_frame_and_only_three_windows_have_sheets()
     {
         // ARC-UI-2930: art 261, 561 x 355 units at the book's cover, on the 6 px master grid.
         var (art, sheet) = SteamwovenKitTable.LogbookSheets.Single();
@@ -527,12 +527,49 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(355 * 3.6, sheet.MasterHeight, 3);
         Assert.AreEqual((0, 0), (sheet.MasterWidth % 6, sheet.MasterHeight % 6));
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
-            CollectionAssert.AreEquivalent(window switch { SteamwovenKitWindow.Character => new[] { 29, 30, 31, 567 }, SteamwovenKitWindow.Logbook => new[] { 261 }, _ => Array.Empty<int>() },
+            CollectionAssert.AreEquivalent(window switch { SteamwovenKitWindow.Character => new[] { 29, 30, 31, 567 }, SteamwovenKitWindow.Logbook => new[] { 261 }, SteamwovenKitWindow.Reading => new[] { 477, 487, 489, 491, 633, 817 }, _ => Array.Empty<int>() },
                 SteamwovenKitTable.SheetsOf(window).Keys.ToArray(), window.ToString());
         var full = Full(SteamwovenStep.TwoThirds);
         Assert.AreEqual("sheet.book_quests", SteamwovenKitComposer.Sheet(full, 261)?.Id);
         Assert.IsNull(SteamwovenKitComposer.Sheet(Full(SteamwovenStep.TwoThirds, "sheet.book_quests"), 261), "a set without the frame leaves the art");
         Assert.IsNull(SteamwovenKitComposer.Sheet(full, 262));
+    }
+
+    [TestMethod]
+    public void The_reading_window_has_a_kit_paper_for_every_background_art_and_its_right_part()
+    {
+        // ARC-UI-3034 (census G16): one paper of the desk's own size for each background art the window shows, at the parts' place (unit 132 is master px 474 of the side bar, within the half unit the two pieces round to).
+        CollectionAssert.AreEquivalent(AreaReadingArtLayout.BackgroundArts.ToArray(), SteamwovenKitTable.ReadingSheets.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { ("backdrop.writensidebar", 474), ("backdrop.readingdesk", 2406) }, SteamwovenKitTable.Windows[SteamwovenKitWindow.Reading].Pieces.ToArray());
+        Assert.AreEqual(AreaReadingArtLayout.Window.Width, AreaReadingArtLayout.BackgroundCorner.X + SteamwovenKitTable.ReadingSheetUnits.Width);
+        Assert.AreEqual(474, AreaReadingArtLayout.BackgroundCorner.X * SteamwovenKitTable.MasterPerUnit, 1.5);
+        foreach (var step in new[] { SteamwovenStep.One, SteamwovenStep.TwoThirds, SteamwovenStep.Half, SteamwovenStep.Third })
+            foreach (var (art, sheet) in SteamwovenKitTable.ReadingSheets)
+            {
+                Assert.AreEqual((2406, 1440), (sheet.MasterWidth, sheet.MasterHeight), sheet.Part);
+                Assert.AreEqual(sheet.Part, SteamwovenKitComposer.Sheet(Full(step), art)?.Id);
+                Assert.IsNull(SteamwovenKitComposer.Sheet(Full(step, sheet.Part), art), sheet.Part);
+            }
+    }
+
+    [TestMethod]
+    public void The_reading_window_has_a_kit_background_only_under_a_paper_of_the_table()
+    {
+        InterfaceMode[] stack = [InterfaceMode.Game, InterfaceMode.Book];
+        foreach (var art in AreaReadingArtLayout.BackgroundArts) Assert.AreEqual(SteamwovenKitWindow.Reading, SteamwovenKitComposer.WindowOf(stack, null, art), art.ToString());
+        // A script-given picture (its art has the original's wood over the whole right part), the diagnostic look (no art): the window's own art whole.
+        foreach (var art in new int?[] { null, 566, 626, 788, 829, -1 }) Assert.IsNull(SteamwovenKitComposer.WindowOf(stack, null, art), art.ToString());
+        Assert.IsNull(SteamwovenKitComposer.WindowOf([InterfaceMode.Book, InterfaceMode.Dialog], null, 477));
+        // The other windows do not ask for a paper.
+        Assert.AreEqual(SteamwovenKitWindow.Logbook, SteamwovenKitComposer.WindowOf([InterfaceMode.Logbook], null, null));
+        // The two pieces tile the zone; a set without either has no background.
+        var plan = Plan(2560, 1440);
+        var zone = SteamwovenWindowZone.ZoneOf(plan);
+        var draws = SteamwovenKitComposer.Background(plan, Full(plan.Layout.Step), SteamwovenKitWindow.Reading).Value!;
+        Assert.AreEqual((zone.X, zone.Right, 2), (draws[0].Rect.X, draws[1].Rect.Right, draws.Count));
+        Assert.AreEqual(draws[0].Rect.Right, draws[1].Rect.X);
+        foreach (var gone in new[] { "backdrop.writensidebar", "backdrop.readingdesk" })
+            Assert.IsNull(SteamwovenKitComposer.Background(plan, Full(plan.Layout.Step, gone), SteamwovenKitWindow.Reading).Value, gone);
     }
 
     [TestMethod]
@@ -1428,7 +1465,7 @@ public sealed class SteamwovenKitTests
     {
         var ids = SteamwovenKitTable.Strips.Values.SelectMany(strip => new[] { strip.Board, strip.ShadowLeft, strip.ShadowRight }.OfType<string>().Concat(strip.Layers.Select(layer => layer.Part)))
             .Concat(SteamwovenKitTable.Windows.Values.SelectMany(window => window.Pieces.Select(piece => piece.Part)))
-            .Concat(SteamwovenKitTable.Plates.Values).Concat(SteamwovenKitTable.ButtonFaces.Values).Concat(SteamwovenKitTable.Sheets.Values.Select(sheet => sheet.Part)).Concat(SteamwovenKitTable.Covers.Values.Select(cover => cover.Part))
+            .Concat(SteamwovenKitTable.Plates.Values).Concat(SteamwovenKitTable.ButtonFaces.Values).Concat(SteamwovenKitTable.Sheets.Values.Concat(SteamwovenKitTable.ReadingSheets.Values).Select(sheet => sheet.Part)).Concat(SteamwovenKitTable.Covers.Values.Select(cover => cover.Part))
             .Concat(SteamwovenKitTable.Screens.Values.SelectMany(screen => new[] { screen.TopStrip, screen.Body, screen.BottomStrip }.OfType<string>()))
             .Concat(SteamwovenKitTable.MenuTopLayers.Concat(SteamwovenKitTable.MenuBottomLayers).Select(layer => layer.Part)).ToList();
         Assert.IsTrue(ids.All(SteamwovenKitSet.ValidId));
