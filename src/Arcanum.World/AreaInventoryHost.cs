@@ -408,6 +408,7 @@ public sealed class AreaInventoryHost
     {
         ArgumentNullException.ThrowIfNull(session);
         AttachFallenWindowHolders(session, runtimeMap);
+        AttachLyingKeyHolders(session, runtimeMap);
         foreach (var (entity, home, _) in AreaVisitors.Here(session, new(runtimeMap), []))
         {
             if (home == runtimeMap || !session.QueryNpcKilled(entity) || _added.ContainsKey(entity) && session.QueryNpcHolder(entity) is not null) continue;
@@ -416,6 +417,16 @@ public sealed class AreaInventoryHost
             _added[entity] = found.Row;
             foreach (var item in found.Map.Seed.Holders.FirstOrDefault(holder => holder.Entity == entity)?.Items ?? [])
                 if (found.Map.TryGetRow(item, out var row)) _added[item] = row;
+        }
+    }
+
+    // ARC-WORLD-5752: a key of another map's data that lies here (the body of its holder decayed) is taken by the number of its row, so the list it came from is attached again: the body is gone and no other reader asks for it.
+    private void AttachLyingKeyHolders(GameSessionOwner session, int runtimeMap)
+    {
+        foreach (var key in session.QueryPlacedItems())
+        {
+            if (key is not { Kind.Type: SessionItemType.Key, Origin: { } origin } || key.Map.RuntimeMap != runtimeMap) continue;
+            if (_resolver.Resolve(key.Entity, origin.RuntimeMap).Record?.Map.Seed.Holders.FirstOrDefault(holder => holder.Items.Contains(key.Entity)) is { } from) AttachCompanionHome(session, from.Entity, origin.RuntimeMap);
         }
     }
 

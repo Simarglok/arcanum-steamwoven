@@ -164,18 +164,12 @@ public sealed partial class GameSessionOwner
     private void DropWalk(List<BodyItem> walk, SessionMapId map, CellCoord cell, bool worn)
     {
         var later = walk.Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
-        foreach (var (item, placed, seed, destroy) in walk)
+        foreach (var entry in walk)
         {
+            var (item, placed, _, destroy) = entry;
             later.Remove(item);
             if (destroy) { DestroyObject(item); continue; }
-            if (placed is not null)
-            {
-                // ARC-SCRIPT-4119: a seed item laid on another map than its holder's leaves the holder's list as a taken item does.
-                if (seed) { _inventory.Unwear(item); _inventory.ForgetSlot(item); _inventory.Taken.Add(item); }
-                _inventory.RemoveFromNpc(item);
-                _inventory.Hero.TakeGiven(item);
-                _inventory.Hero.AddPlaced(placed);
-            }
+            if (placed is not null) LayWalkItem(entry, placed);
             else if (worn) _inventory.Unwear(item);
             SettleDrop(item, map, cell, later);
             ScheduleDecay(item, map);
