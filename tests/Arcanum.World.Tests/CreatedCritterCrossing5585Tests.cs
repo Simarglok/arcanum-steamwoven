@@ -24,20 +24,25 @@ public sealed class CreatedCritterCrossing5585Tests
         internal AreaObjectRecord[] Rows = [];
         internal string? Companion;
         internal int ShownMap = Map;
+        internal AreaObjectTargets? Targets;
+        /// <summary>A companion that is no created critter: its row and the cell it stands on.</summary>
+        internal (AreaObjectRecord Row, CellCoord Cell)? Follower;
+        internal readonly Dictionary<AreaObjectKey, CellCoord> Walked = [];
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
         {
             "get_Session" => World.Session,
             "get_Map" => ShownMap,
             "get_Rows" => Rows,
             "LineOfFire" => World.Line(),
-            "IsCompanion" => Companion is { } led && World.Row(led).Key == (AreaObjectKey)args![0]!,
-            "CompanionsAt" => Companion is { } led && World.Cell(led) == (CellCoord)args![0]! ? new[] { World.Row(led) } : [],
-            "NpcCell" => args![0] is AreaObjectRecord row ? new CellCoord((int)row.WorldX!.Value, (int)row.WorldY!.Value) : default,
+            "get_ObjectTargets" => Targets,
+            "IsCompanion" => Follower is { } follower && follower.Row.Key == (AreaObjectKey)args![0]! || Companion is { } led && World.Row(led).Key == (AreaObjectKey)args![0]!,
+            "CompanionsAt" => Follower is { } follower ? follower.Cell == (CellCoord)args![0]! ? new[] { follower.Row } : [] : Companion is { } led && World.Cell(led) == (CellCoord)args![0]! ? new[] { World.Row(led) } : [],
+            "NpcCell" => args![0] is AreaObjectRecord row ? Walked.TryGetValue(row.Key, out var walked) ? walked : new CellCoord((int)row.WorldX!.Value, (int)row.WorldY!.Value) : default,
             _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
         };
     }
 
-    private sealed class Shot : IDisposable
+    internal sealed class Shot : IDisposable
     {
         public readonly CreatedCritterLine5547Tests.World World = new();
         public readonly CrossingLive Live;

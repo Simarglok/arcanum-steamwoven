@@ -898,6 +898,7 @@ public partial class TerrainViewerApp
     private void ShowFollowerRewields(SessionFollowerLevelResult result)
     {
         if (result.RewieldFailure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4021 follower-rewield refused entity={result.Record!.Entity} failure={result.RewieldFailure}");
+        if (result.EncumbranceFailure != GameSessionFailure.None) GD.Print($"ARC-COMBAT-5649 follower-encumbrance not recalculated entity={result.Record!.Entity} failure={result.EncumbranceFailure}");
         PostScriptLines(result.Messages);
         QueueScriptEyeCandies(result.EyeCandies);
     }

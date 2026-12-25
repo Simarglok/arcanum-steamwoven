@@ -106,17 +106,13 @@ public sealed partial class SessionSpellCaster
             }
         }
         // ARC-MAGIC-1506 (case 0 of the setter): strength reads the encumbrance level before the store and recalculates after it; the recalculation 0x45F820 acts only when the level changed.
-        SessionEffectDefinition? encumbrance = null;
-        var level = -1;
+        NpcEncumbranceChange? encumbrance = null;
         if (data.Index == 0 && next != current)
         {
-            if (_owner.QueryNpcCarry(map, critter.Combat.Target, stats, current) is not { } before || _owner.QueryNpcCarry(map, critter.Combat.Target, stats, next) is not { } after) return null;
-            if (before.Level != after.Level)
-            {
-                // Not ready: a level without the rule of effect 158 to add, and a level from 4 whose fatigue timer (ARC-MAGIC-1568) cannot be scheduled (the queue or the life record budget is full, or the NPC's other timers lie on another map).
-                if (_owner.EncumbranceRule() is not { } rule || CarryRules.DrainIntervalMs(after.Level) is not null && !_owner.CanScheduleNpcEncumbrance(critter.Combat.Target, map)) return null;
-                (encumbrance, level) = (rule, after.Level);
-            }
+            // Not ready: an unreadable level, a new level without the rule of effect 158 to add, and a level from 4 whose fatigue timer (ARC-MAGIC-1568) cannot be scheduled (the queue or the life record budget is full, or the NPC's other timers lie on another map).
+            var plan = _owner.PlanNpcStrengthWrite(critter.Combat.Target, map, stats, current, next);
+            if (plan.Failure != GameSessionFailure.None || plan.Change is { } change && CarryRules.DrainIntervalMs(change.Level) is not null && !_owner.CanScheduleNpcEncumbrance(critter.Combat.Target, map)) return null;
+            encumbrance = plan.Change;
         }
         // ARC-MAGIC-1509 (cases 2 and 3 of the setter, 0x4B0E74): gender and race remove the first innate entry of their cause before the store (0x4EA2E0) and add the new innate effect after it (0x4E9F70: race
         // 0x40 + race with the race cause; gender 0 effect 0x14A with the gender cause, gender 1 adds nothing). The rule of the effect to add is the host's: without it, nothing is written. A race beyond the character
@@ -152,7 +148,7 @@ public sealed partial class SessionSpellCaster
         }
         if (innate is not null && written.Disposition != GameSessionDisposition.Rejected && _owner.AddNpcInnate(critter.Combat.Target, innate, data.Index == 26) is { Disposition: GameSessionDisposition.Rejected } added)
             _log.Add(new(SpellCastEventKind.TraitIndexNotSaved, run.Id, (int)added.Failure, obj.Id));
-        if (encumbrance is not null && written.Disposition != GameSessionDisposition.Rejected && _owner.RecalculateNpcEncumbrance(critter.Combat.Target, map, encumbrance, level) is { Disposition: GameSessionDisposition.Rejected } failed)
+        if (encumbrance is not null && written.Disposition != GameSessionDisposition.Rejected && _owner.RecalculateNpcEncumbrance(critter.Combat.Target, map, encumbrance.Rule, encumbrance.Level) is { Disposition: GameSessionDisposition.Rejected } failed)
             _log.Add(new(SpellCastEventKind.TraitIndexNotSaved, run.Id, (int)failed.Failure, obj.Id));
         return outcome;
     }
