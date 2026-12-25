@@ -9,7 +9,7 @@ It continues the [architecture audit](../architecture/gap-register.md) (which se
 individual bugs; this document lists the **large parts of the game that are not built or only stubbed**, checks each against the code,
 and orders the work. It does not repeat bug fixes.
 
-Since 2026-11-11 a slice merges without waiting for the owner's in-game comparison. It adds its comparison steps to the [owner re-check list](owner-recheck-list.md) instead.
+Since 2026-11-11 a slice merges without waiting for the owner's in-game comparison. It adds its comparison steps to the [owner checks](owner-rechecks/README.md) instead.
 
 ## 1. Answer
 
