@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,7 +76,18 @@ RINGS = (Ring(DELETE, 745, 131.61, 372.10, 18.47),
 # the ring parts made here: the ring they are taken from, the reach of the brass and of the shadow beyond the inner edge (units)
 RING_PARTS = {DELETE: (RINGS[0], 2.4, 8.0), PORTRAIT: (RINGS[3], 1.9, 5.0), CHOICE: (RINGS[7], 2.1, 9.0), BAR: (RINGS[9], 1.7, 2.5)}
 FACES = ("big_grn_l", "big_grn_r", "cncl_big")     # the buttons in these sockets: `plate.<name>`, remade without the piece of ring painted into arts 283, 284 and 32
-SYMBOL_EDGE = 6                                  # px: how far a symbol's edge and glow reach beyond its red
+# The signs, units of the button's frame, read from the original's pixels: the outline, the lit sign's glow (middle and reach) and brighter red, and how far the sign sinks when pressed.
+ARROW = ((8.0, 15.5), (15.0, 8.5), (15.0, 12.0), (22.0, 12.0), (22.0, 19.0), (15.0, 19.0), (15.0, 22.5))
+BAR_LONG, BAR_WIDE = 5.75, 1.9                   # half the length and half the width of a bar of the cross along each axis
+CROSS = tuple((17.5 + x, 17.5 + y) for x, y in (
+    (-BAR_LONG + BAR_WIDE, -BAR_LONG - BAR_WIDE), (0, -2 * BAR_WIDE), (BAR_LONG - BAR_WIDE, -BAR_LONG - BAR_WIDE), (BAR_LONG + BAR_WIDE, -BAR_LONG + BAR_WIDE), (2 * BAR_WIDE, 0),
+    (BAR_LONG + BAR_WIDE, BAR_LONG - BAR_WIDE), (BAR_LONG - BAR_WIDE, BAR_LONG + BAR_WIDE), (0, 2 * BAR_WIDE), (-BAR_LONG + BAR_WIDE, BAR_LONG + BAR_WIDE),
+    (-BAR_LONG - BAR_WIDE, BAR_LONG - BAR_WIDE), (-2 * BAR_WIDE, 0), (-BAR_LONG - BAR_WIDE, -BAR_LONG + BAR_WIDE)))
+SIGNS = {"big_grn_l": ((ARROW, (15.5, 15.5, 4.6), (255, 0, 0)), 0.0), "big_grn_r": ((tuple((31.0 - x, y) for x, y in ARROW), (15.5, 15.5, 4.6), (255, 59, 59)), 0.0), "cncl_big": ((CROSS, (17.5, 17.5, 5.2), (255, 0, 0)), 1.0)}
+SIGN_EDGE, SIGN_MESH, SIGN_FINE = (0.35, 0.65), 0.75, 8     # units: how far the dark and the light edge reach, the mesh's step; the drawing's own scale
+SIGN_REDS = (((118, 0, 24), (154, 0, 31)), (152, 0, 20))     # at rest the two reds the original alternates; lit the darker one, the brighter is in `SIGNS`
+SIGN_GLOW = ((190, 70, 84), (255, 160, 160))
+SIGN_DARK, SIGN_LIGHT = {False: (5, 3, 0), True: (58, 0, 0)}, {False: (108, 104, 72), True: (160, 92, 73)}
 FACE_LIGHT, FACE_SOFT, FACE_WELL = 4.0, 0.12, 0.6   # degrees round the dome; units along the radius; units: the black rim of the face
 RING_LIGHT = 7.0                                 # degrees: the ring's light is smoothed this much round it
 BARS = (30, 226, 292, 384)                       # x0, y0, x1, y1: the three lower bars; art 766 has them without the domes and rings of art 765
@@ -545,46 +556,52 @@ def dome_face(fam: disc_kit.Family, plate: np.ndarray) -> np.ndarray:
     return np.dstack([face, np.clip((fam.radius - far) * width / fam.units[0] + 0.5, 0, 1) * 255])
 
 
-def symbol_only(layer: np.ndarray) -> np.ndarray:
-    """A layer without the crumbs of the gloss: only the pieces that hold the symbol's red."""
-    labels, _ = ndi.label(layer[..., 3] > 0, np.ones((3, 3)))
-    red = (layer[..., 0] > 90) & (layer[..., 0] > 2.5 * layer[..., 1]) & (layer[..., 3] > 128)
-    out = layer.copy()
-    out[~np.isin(labels, np.setdiff1d(np.unique(labels[red]), 0)) | ~ndi.binary_dilation(red, np.ones((3, 3)), iterations=SYMBOL_EDGE)] = 0
-    return out
+def sign(fam: disc_kit.Family, shape: tuple, down: float, lit: bool) -> np.ndarray:
+    """A sign sunk into the dome, RGBA on the plate's canvas, `down` units lower than idle: straight sides, one dark edge toward the light, one light edge away from it, the original's reds in a soft fine mesh."""
+    (width, height), (units_x, units_y) = fam.master, fam.units
+    points, glow, bright = shape
+    def cover(dx: float, dy: float) -> np.ndarray:
+        big = Image.new("L", (width * SIGN_FINE, height * SIGN_FINE))
+        ImageDraw.Draw(big).polygon([((x + dx) * width / units_x * SIGN_FINE, (y + dy + down) * height / units_y * SIGN_FINE) for x, y in points], fill=255)
+        return np.asarray(big.resize((width, height), Image.BOX), float) / 255
+    face, dark, light = cover(0, 0), cover(-SIGN_EDGE[0], -SIGN_EDGE[1]), cover(*SIGN_EDGE)
+    rows, columns = np.mgrid[:height, :width] + 0.5
+    x, y = columns * units_x / width - 0.5, rows * units_y / height - 0.5 - down
+    mesh = np.clip(0.5 + 0.8 * np.cos(np.pi * x / SIGN_MESH) * np.cos(np.pi * y / SIGN_MESH), 0, 1)[..., None]
+    low, high = (np.array(colour, float) for colour in ((SIGN_REDS[1], bright) if lit else SIGN_REDS[0]))
+    colour = low + (high - low) * mesh
+    if lit:                                      # the original's glow in the middle of the lit sign
+        near = np.clip(1 - np.hypot(x + 0.5 - glow[0], y + 0.5 - glow[1]) / glow[2], 0, 1)[..., None]
+        colour = colour * (1 - near) + (np.array(SIGN_GLOW[0]) + (np.array(SIGN_GLOW[1]) - SIGN_GLOW[0]) * mesh) * near
+    out = np.zeros((height, width, 4))
+    for ink, part in ((np.array(SIGN_LIGHT[lit], float), light), (np.array(SIGN_DARK[lit], float), dark), (colour, face)):
+        alpha = part + out[..., 3] * (1 - part)
+        out[..., :3] = (ink * part[..., None] + out[..., :3] * (out[..., 3] * (1 - part))[..., None]) / np.maximum(alpha, 1e-6)[..., None]
+        out[..., 3] = alpha
+    return out * (1, 1, 1, 255)
 
 
-def with_dark_edge(layer: np.ndarray, frame: np.ndarray) -> np.ndarray:
-    """The symbol over the whole dark edge the original draws round it: each black cell beside the red ones."""
-    red = (frame[..., 0] > 60) & (frame[..., 0] > 2.5 * frame[..., 1])
-    dark = ndi.binary_dilation(red, np.ones((3, 3))) & ~red & (frame[..., :3] @ LUMA < 12)
-    size = (layer.shape[1], layer.shape[0])
-    edge = np.clip((plank.resized(ndi.gaussian_filter((dark | red).astype(float), 0.35)[..., None], size)[..., 0] - 0.5) * 6 + 0.5, 0, 1)
-    under = np.clip((plank.resized(ndi.gaussian_filter(dark.astype(float), 0.35)[..., None], size)[..., 0] - 0.2) * 4, 0, 1) * edge
-    crumbs = (layer[..., :3] @ LUMA < 12)
-    over = layer[..., 3] / 255 * ~crumbs
-    alpha = over + under * (1 - over)
-    return np.dstack([layer[..., :3] * (over / np.maximum(alpha, 1e-6))[..., None], alpha * 255])
+def over(under: np.ndarray, layer: np.ndarray) -> np.ndarray:
+    a, b = under[..., 3:] / 255, layer[..., 3:] / 255
+    alpha = b + a * (1 - b)
+    return np.dstack([(layer[..., :3] * b + under[..., :3] * a * (1 - b)) / np.maximum(alpha, 1e-6), alpha * 255])
 
 
 def button_parts(local_root: Path, name: str) -> dict[str, np.ndarray]:
-    """The face, the symbol and the two states of a button, with no piece of the socket's ring in any of them."""
-    fam, disc = disc_kit.owner_of(name)
+    """The face, the sign and the two states of a button, with no piece of the socket's ring in any of them."""
+    fam, _ = disc_kit.owner_of(name)
     frames = local_root / "census" / "frames"
-    layers = {ident: array(image) for ident, image in disc_kit.family_parts(frames, fam, None, {name}).items()}
     idle = dome_face(fam, array(disc_kit.vote_template(fam, disc_kit.plate_frames(frames, fam))))
     down = dome_face(fam, np.median([array(disc_kit.read_frame(frames, fam, m.folder, 1)) for m in fam.members], axis=0))
-    lit = symbol_only(layers[f"plate.{name}_hover"])
-    rest, sunk = (disc_kit.read_frame(frames, fam, disc.folder, number) for number in (0, 1))
-    low = symbol_only(array(disc_kit.button_kit.render_crisp(sunk, rest, True, pixels=fam.master, owned_cell=disc_kit.own_cells(fam, rest, False))))      # pressed, the symbol may sink with the dome
-    glyph = with_dark_edge(symbol_only(layers[f"glyph.{name}"]), array(rest))
+    shape, sinks = SIGNS[name]
+    rest, lit, low = sign(fam, shape, 0, False), sign(fam, shape, 0, True), sign(fam, shape, sinks, True)
     rows, columns = np.mgrid[:fam.master[1], :fam.master[0]]
     far = np.hypot((columns + 0.5) * fam.units[0] / fam.master[0] - fam.centre[0], (rows + 0.5) * fam.units[1] / fam.master[1] - fam.centre[1])
-    dim = np.clip(1 - (down[..., :3] @ LUMA + 2) / (idle[..., :3] @ LUMA + 2), 0, 1) * np.clip((far - 0.5 * fam.radius) / 2, 0, 1) * idle[..., 3] / 255      # the gloss goes out; the middle is the symbol's
-    over = low[..., 3] / 255
-    alpha = over + dim * (1 - over)
-    pressed = np.dstack([low[..., :3] * (over / np.maximum(alpha, 1e-6))[..., None], alpha * 255])
-    return {f"plate.{name}": idle, f"glyph.{name}": glyph, f"plate.{name}_hover": lit, f"plate.{name}_pressed": pressed}
+    dim = np.clip(1 - (down[..., :3] @ LUMA + 2) / (idle[..., :3] @ LUMA + 2), 0, 1) * np.clip((far - 0.5 * fam.radius) / 2, 0, 1) * idle[..., 3]      # the gloss goes out; the middle is the sign's
+    pressed = np.dstack([np.zeros((*dim.shape, 3)), dim])
+    if sinks:                                    # the dome's own colour hides the sign at rest where the sunk one does not cover it
+        pressed = over(pressed, np.dstack([idle[..., :3], np.clip(ndi.maximum_filter(rest[..., 3], 3) * 1.2, 0, 255)]))
+    return {f"plate.{name}": idle, f"glyph.{name}": rest, f"plate.{name}_hover": lit, f"plate.{name}_pressed": over(pressed, low)}
 
 
 def laid(ground: np.ndarray, part: np.ndarray, x: float, y: float) -> np.ndarray:

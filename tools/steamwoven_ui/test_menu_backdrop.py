@@ -205,28 +205,30 @@ class FaceTests(unittest.TestCase):
         face = mb.dome_face(fam, art)
         self.assertLess(abs((face[..., :3] @ mb.LUMA).max() - 230), 12)
 
-    def test_a_symbol_has_its_whole_dark_edge(self):
-        frame = np.full((30, 30, 4), 255.0)
-        frame[..., :3] = 25
-        frame[9, 9:21, :3] = 0
-        frame[10:20, 10:20, :3] = (150, 0, 30)
-        layer = np.zeros((120, 120, 4))
-        layer[40:80, 40:80] = (150, 0, 30, 255)
-        done = mb.with_dark_edge(layer, frame)
-        self.assertGreater(done[37:39, 44:76, 3].min(), 128)
-        self.assertLess(done[37:39, 44:76, :3].max(), 12)
-        self.assertEqual(done[85:, :, 3].max(), 0)
-        self.assertTrue(np.allclose(done[45:75, 45:75], layer[45:75, 45:75]))
+    def test_a_sign_has_straight_sides_a_dark_edge_above_and_a_light_one_below(self):
+        fam, _ = mb.disc_kit.owner_of("big_grn_l")
+        shape, _ = mb.SIGNS["big_grn_l"]
+        rest = mb.sign(fam, shape, 0, False)
+        red = (rest[..., 0] > 90) & (rest[..., 1] < 20) & (rest[..., 3] > 250)
+        across, up = fam.master[0] / fam.units[0], fam.master[1] / fam.units[1]
+        shaft = [np.flatnonzero(red[:, column]) for column in range(round(16 * across), round(21 * across))]
+        self.assertEqual((len({rows[0] for rows in shaft}), len({rows[-1] for rows in shaft})), (1, 1))
+        self.assertAlmostEqual(shaft[0][0] / up, 12, delta=0.35)
+        columns = np.s_[round(16 * across):round(21 * across)]
+        self.assertLess((rest[round(11.6 * up), columns, :3] @ mb.LUMA).max(), 20)
+        self.assertGreater((rest[round(19.2 * up), columns, :3] @ mb.LUMA).min(), 60)
+        self.assertGreater(rest[[round(11.6 * up), round(19.2 * up)]][:, columns, 3].min(), 200)
 
-    def test_the_crumbs_of_the_gloss_leave_the_symbol(self):
-        layer = np.zeros((40, 40, 4))
-        layer[10:20, 10:20] = (160, 0, 30, 255)
-        layer[20, 10:20] = (0, 0, 0, 255)
-        layer[2:4, 2:4] = (200, 210, 170, 255)
-        clean = mb.symbol_only(layer)
-        self.assertEqual(clean[2:4, 2:4].max(), 0)
-        self.assertTrue(np.array_equal(clean[10:21, 10:20], layer[10:21, 10:20]))
-
+    def test_a_pressed_cross_sinks_and_the_signs_lie_at_the_originals_middle(self):
+        for name, (shape, sinks) in mb.SIGNS.items():
+            fam, _ = mb.disc_kit.owner_of(name)
+            middles = []
+            for down in (0, sinks):
+                part = mb.sign(fam, shape, down, True)
+                rows, columns = np.nonzero((part[..., 0] > 130) & (part[..., 3] > 250) & (part[..., 1] < part[..., 0] * 0.7))
+                middles.append((np.array([columns.min() + columns.max() + 1, rows.min() + rows.max() + 1]) / 2 * np.array(fam.units) / np.array(fam.master)))
+            self.assertAlmostEqual(middles[1][1] - middles[0][1], sinks, delta=0.3)
+            self.assertAlmostEqual(middles[0][1], shape[1][1], delta=0.4, msg=name)
 
 class OwnFigureTests(unittest.TestCase):
     def test_a_strand_runs_on_where_the_plank_is_made_up(self):
