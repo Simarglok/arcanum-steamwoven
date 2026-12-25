@@ -1,6 +1,7 @@
 using Arcanum.Simulation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Events;
 using Arcanum.Simulation.Items;
 
 namespace Arcanum.Session;
@@ -149,13 +150,30 @@ public sealed partial class GameSessionOwner
         return maps.RecordMap(MapChangeKey.ForEntity(npc, CompanionCellProperty));
     }
 
-    // ARC-COMBAT-5710: a build before it set a waiting follower's encumbrance timer on the hero's map, and the drain there left its recovery timer beside it. A load puts the life timers of a waiting follower on the map the records
-    // place it on, and those of one that follows again on the hero's map when the records place it there. Deadlines and values stay; a follower no record places keeps its timers as saved.
+    // ARC-COMBAT-5710: a build before it set a waiting follower's encumbrance timer on the hero's map, and the drain there left its recovery timer beside it. A load puts every timer of the one-map rule (OneMapKinds: the life, wait, decay
+    // and focus timers, always together, so a load never splits them) of a waiting follower on the map the records place it on, and those of one that follows again on the hero's map when the records place it there. Deadlines and
+    // values stay; a follower no record places keeps its timers as saved (ReturnWaitingTimers finds it by its list).
     private static SessionPendingEvent OnFollowersMap(SessionPendingEvent pending, PartyDomain party, SessionMapChanges maps, int actorMap)
     {
-        if (!NpcKinds.Contains(pending.Kind) || pending.Entities.IsDefault || pending.Entities.Length != 1 || pending.Entities[0] is not { Map: >= 1 } at || !SessionValidation.Entity(at.Code)) return pending;
+        if (!OneMapKinds.Contains(pending.Kind) || pending.Entities.IsDefault || pending.Entities.Length != 1 || pending.Entities[0] is not { Map: >= 1 } at || !SessionValidation.Entity(at.Code)) return pending;
         var standing = party.Get(at.Code).Standing;
         if (standing == CompanionStanding.Free || RecordedNpcMap(maps, at.Code) is not { } stands || stands.RuntimeMap == at.Map || standing == CompanionStanding.Following && stands.RuntimeMap != actorMap) return pending;
         return pending with { Entities = [at with { Map = stands.RuntimeMap }] };
+    }
+
+    // ARC-COMBAT-5710: before a pass: the timers of a waiting follower whose encumbrance timer is due on the hero's map although it waits on another go to the map it waits on, so nothing drains here.
+    private void ReturnWaitingTimers(long now)
+    {
+        if (!_events.HasPending(SessionEventKinds.NpcEncumbrance)) return;
+        var here = _actor.Map;
+        var moved = false;
+        foreach (var due in _events.QueryPending(SessionEventKinds.NpcEncumbrance))
+        {
+            var at = due.Payload.Entities[0];
+            if (due.DeadlineMs > now || at.Map != here.RuntimeMap || _party.Get(at.Code).Standing != CompanionStanding.Waiting) continue;
+            var stands = NpcTimerMap(at.Code, NpcCarryMap(here, at.Code));
+            if (stands != here && _events.Relocate(here.RuntimeMap, stands.RuntimeMap, e => e.Code == at.Code, OneMapKinds.Contains) is { Failure: GameEventFailure.None, Moved.Length: > 0 }) moved = true;
+        }
+        if (moved && _revision < long.MaxValue) Revise();
     }
 }

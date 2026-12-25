@@ -254,18 +254,48 @@ public sealed class FollowerEncumbranceTests
     }
 
     [TestMethod]
-    public void An_old_timer_whose_follower_no_record_places_drains_once_and_goes_on_where_it_waits()
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "with its recovery timer beside it")]
+    public void An_old_timer_whose_follower_no_record_places_goes_to_the_map_that_lists_it(bool recovery)
     {
-        // It waits on its home map on its data's cell: the save names no map for it, the attached list does.
+        // It waits on its home map on its data's cell: the save names no map for it, the attached list does, when the timer is due on the hero's map.
         var (owner, world) = WaitingAway(false, home: true);
         using var _ = owner;
         Level(owner, world, 61);
+        if (recovery)
+        {
+            Go(owner, Exterior);
+            owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 60_000, ClockAdvanceReason.OrdinaryAdvance);
+            owner.ProcessEvents(new StatsWorld(world));
+            Go(owner, Third);
+        }
         using var restored = OldSave(owner);
         CollectionAssert.AreEqual(new[] { Third.RuntimeMap }, TimerMaps(restored));
         Attach(restored, Exterior, 3700);
         restored.AdvanceGameTime(restored.QueryClockSnapshot().Token, 60_000, ClockAdvanceReason.OrdinaryAdvance);
-        Assert.AreEqual(1, restored.ProcessEvents(new StatsWorld(world)).Life.Count);
-        CollectionAssert.AreEqual(new[] { Exterior.RuntimeMap }, TimerMaps(restored));
+        Assert.AreEqual(0, restored.ProcessEvents(new StatsWorld(world)).Life.Count, "nothing drains on the hero's map");
+        Assert.AreEqual(recovery ? 2 : 1, FollowerTimers(restored).Length);
+        Assert.IsTrue(FollowerTimers(restored).All(e => e.Payload.Entities[0].Map == Exterior.RuntimeMap));
+    }
+
+    private static GameEvent[] FollowerTimers(GameSessionOwner owner) => [.. owner.QueryEvents().Where(e => SessionEventKinds.NamesNpc(e, Guard))];
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_load_moves_the_timers_a_life_change_took_to_the_heros_map_together(bool timer)
+    {
+        // An effect that changes the waiting follower's damage takes every timer of it to the hero's map, the wait timer too.
+        var (owner, world) = WaitingAway(timer);
+        using var _ = owner;
+        var strong = new SessionEffectDefinition(31, [new(EffectAttributeKind.Stat, (int)CharacterStat.Constitution, EffectChangeOperator.Add, 4), new(EffectAttributeKind.Stat, (int)CharacterStat.Strength, EffectChangeOperator.Add, 4)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, world.Target, strong, EffectCause.Item, 1).Disposition);
+        var before = FollowerTimers(owner);
+        Assert.IsTrue(before.Length > (timer ? 1 : 0) && before.All(e => e.Payload.Entities[0].Map == Third.RuntimeMap));
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions() with { AutoLevel = Rules(), Experience = ExperienceStateTests.Rules() });
+        var after = FollowerTimers(restored);
+        Assert.AreEqual(before.Length, after.Length);
+        Assert.IsTrue(after.All(e => e.Payload.Entities[0].Map == Exterior.RuntimeMap));
     }
 
     private sealed class StatsWorld(GuardWorld world) : ISessionNpcStatsWorld
