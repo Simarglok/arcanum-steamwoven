@@ -306,12 +306,13 @@ KX = KY = 3.6                                         # master px a unit: so the
 HEADS = ((217, 221.7), (236.8, 241), (256, 260.4), (275.2, 279.7), (295, 299), (315, 319), (334.3, 338.8), (354, 358), (373.3, 377.8), (393, 397), (407, 411), (428, 432), (446, 450), (466, 470), (484.5, 489), (505, 509), (523.4, 528), (544, 548), (562.4, 567), (583, 587))
 PINS = (244, 248, 252, 282, 286.4, 291, 322, 326, 330, 360, 364, 369, 434, 438, 443, 473, 477, 481, 511, 515, 520, 550, 554, 558.5)
 SCREWS = ((211, 215), (588, 592))
-ROW = dict(head=(40.1, 44.2), tube=(41.05, 45.0), pin=(41.1, 46.7), screw=(44.1, 48.1))
+ROW = dict(head=(39.95, 45.6), tube=(41.05, 45.0), pin=(41.1, 46.7), screw=(44.1, 48.1))
 RODS = (7.75, 11.9, 19.55, 31.6)                       # the middles of the four rods between the fifth and the sixth slot
 WIRE = ((386, 23.3), (390, 23.2), (392.5, 23.9), (395.5, 24.5), (398, 23.6), (399.6, 21.9), (401.5, 21.3), (403.2, 20.4), (404.6, 18.7), (406.5, 16.6), (408.3, 15.3), (409.7, 14.4), (410.8, 14.3), (412.2, 15.5), (413.7, 16.9), (415, 17.6), (417, 17.8))
 
 
 TUBE_GAP = 1.2                                        # units of dark between the left cap and its tube, as in the original
+RIVET = (42.05, 1.05)                                  # the row of the rivets' middle on the sleeves and their radius, units
 TUBE_EDGE = (66, 19, 19)                              # the dark red above and below a tube's stripe
 
 
@@ -343,45 +344,83 @@ class Plane:
         self.out = over(self.out, np.dstack([np.clip(colour, 0, 255), alpha]))
 
 
-def steel(plane: Plane, aim: np.ndarray, inside: np.ndarray, grain: np.ndarray, wide: float = 2.2) -> np.ndarray:
-    """A small steel piece: the original's tone, a lit bevel at the upper left, a dark one at the lower right."""
-    gy, gx = np.gradient(ndi.gaussian_filter(inside, 0.8))
-    edge = np.clip(1 - inside / wide, 0, 1)
-    lit = (gx + gy) / np.maximum(np.hypot(gx, gy), 0.3) / 1.414
-    return aim * (1 + 0.55 * edge * lit + 0.05 * grain)[..., None]
+def bead(plane: Plane, x: float, y: float, r: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A round piece: how far inside it (master px) and the offset from its middle in its radius."""
+    dx, dy = np.meshgrid((plane.x - x) / r, (plane.y - y) / r)
+    return (1 - np.hypot(dx, dy)) * r * KX, dx, dy
+
+
+def soft(inside: np.ndarray, wide: float = 0.5) -> np.ndarray:
+    return np.clip(inside / (2 * wide) + 0.5, 0, 1)
+
+
+def level(relief: np.ndarray, tone: np.ndarray, cover: np.ndarray) -> np.ndarray:
+    """A piece's relief in the original's tone: its mean over the piece is the original's."""
+    return tone * (relief * (cover.sum() / max((relief * cover).sum(), 1e-6)))[..., None]
 
 
 def lamps(plane: Plane, art: np.ndarray, grain: np.ndarray) -> None:
-    """The ten tubes between their steel caps, the pins and the two screws."""
+    """The ten glass tubes in their riveted steel sleeves, the pins and the two end screws."""
     y0, y1 = ROW["tube"]
     for (a, left), (right, b) in zip(HEADS[::2], HEADS[1::2]):
-        left += TUBE_GAP
-        inside = plane.box(left - 0.2, right + 0.5, y0, y1, 0.4)
+        inside = plane.box(left - 0.6, right + 0.6, y0, y1, 0.2)
         rows = np.arange(41, 44)
-        line = ndi.gaussian_filter1d(art[rows, int(left) + 2:int(right) - 1].mean(0), 2.5, axis=0, mode="nearest")
+        line = ndi.gaussian_filter1d(art[rows, int(left + TUBE_GAP) + 2:int(right) - 1].mean(0), 2.5, axis=0, mode="nearest")
         across = np.interp(plane.x, np.linspace(left + 1, right - 1, len(line)), np.arange(len(line)))
         mean = np.dstack([np.interp(across, np.arange(len(line)), line[:, c]) for c in range(3)])
         v = (plane.y - (y0 + y1) / 2) / ((y1 - y0) / 2)
-        core = np.interp(np.abs(v + 0.02), (0, 0.42, 0.62, 1), (1, 1, 0, 0))[:, None, None]       # a pale stripe between two dark red edges
-        glint = (0.30 * np.exp(-((v + 0.22) / 0.16) ** 2))[:, None, None]
-        round_ = np.interp(v, (-1, -0.75, 0.5, 1), (0.75, 1.1, 1.0, 0.75))[:, None, None]
-        ends = np.clip(np.minimum(plane.x - left, right - plane.x) / 1.2, 0, 1)[None, :, None] * 0.35 + 0.65
-        tube = ((mean * core * (1 + glint) + np.array(TUBE_EDGE) * (1 - core)) * round_ * (1 + 0.04 * grain)[..., None]) * ends
-        plane.put(tube, np.clip(inside + 0.5, 0, 1), 0.7)
-    pieces = [(x0, x1, *ROW["head"], 0.95) for x0, x1 in HEADS] + [(x0, x1, *ROW["screw"], 1.7) for x0, x1 in SCREWS]
-    for x0, x1, t, b, r in pieces:
+        core = np.interp(v, (-1, -0.72, -0.42, 0.30, 0.68, 1), (0, 0.12, 1.12, 0.92, 0.10, 0))[:, None, None]       # the pale red glass between its dark red walls
+        shine = np.exp(-((v + 0.36) / 0.115) ** 2)[:, None, None]                                            # one thin line of light along the upper part
+        back = 0.16 * np.exp(-((v - 0.52) / 0.12) ** 2)[:, None, None]                                      # the light come through, on the lower wall
+        reach = np.minimum(plane.x - left, right - plane.x)
+        shine = shine * np.clip((reach - 1.5) / 2.0, 0, 1)[None, :, None]
+        shade = np.interp(plane.x, (left, left + TUBE_GAP * 0.8, left + TUBE_GAP * 1.25, right - 0.9, right), (0.16, 0.26, 1, 1, 0.55))[None, :, None]      # the ends lie in the sleeves' shadow
+        body = mean * core * 0.90 + np.array(TUBE_EDGE) * (1 - core)
+        plane.put((body * (1 + back) + shine * (0.45 * mean + np.array((62, 58, 54)))) * shade, soft(inside), 0.7)
+    for x0, x1 in HEADS:
+        t, b = ROW["head"]
+        columns = slice(round(x0 + 0.2), round(x1 - 0.1))
+        inside = plane.box(x0, x1, t, b, 0.45)
+        cover = soft(inside)
+        down = art[39:48, columns].mean(1)            # the original's own rows: light above, the lower side in shade
+        down[0], down[6:] = down[1], down[5] * 0.8
+        tone = np.repeat(np.dstack([np.interp(plane.y, np.arange(39, 48) + 0.5, down[:, c]) for c in range(3)]).transpose(1, 0, 2), len(plane.x), 1)
+        u = np.interp(plane.x, (x0, x1), (-1, 1))
+        relief = np.repeat((1.06 - 0.16 * u)[None], len(plane.y), 0) * (1 + 0.07 * grain)
+        near = np.clip(1.5 - inside, 0, 1)
+        gy, gx = np.gradient(ndi.gaussian_filter(inside, 0.6))
+        relief *= 1 + 0.42 * near * np.clip(-(gx + gy), -1, 1) * -1
+        r, dx, dy = bead(plane, (x0 + x1) / 2, RIVET[0], RIVET[1])
+        seat, _, _ = bead(plane, (x0 + x1) / 2 + 0.10, RIVET[0] + 0.12, RIVET[1] + 0.32)
+        relief = relief * (1 - 0.55 * soft(seat))
+        dome = np.clip(0.98 - 0.42 * (dx + dy), 0.35, 2) + 0.50 * np.exp(-((dx + 0.36) ** 2 + (dy + 0.38) ** 2) / 0.07)
+        relief = relief * (1 - soft(r)) + dome * soft(r)
+        plane.put(level(relief, tone, cover), cover, 0.85)
+    for x0, x1 in SCREWS:
+        t, b = ROW["screw"]
         seen = np.zeros(art.shape[:2])
-        seen[round(t):round(b), round(x0 + 0.2):round(x1 - 0.1)] = 1
-        inside = plane.box(x0, x1, t, b, r)
-        dx, dy = (plane.x - (x0 + x1) / 2)[None] / (x1 - x0) * 2, (plane.y - (t + b) / 2)[:, None] / (b - t) * 2
-        bulge = 1.02 - 0.33 * (dx + dy) + 0.32 * np.exp(-((dx + 0.42) ** 2 + (dy + 0.42) ** 2) / 0.10) - 0.12       # a polished head: light falls off to the lower right, one small glint
-        tone = plane.aim(art, 1.4, seen) * np.clip(bulge, 0.35, 2)[..., None]
-        plane.put(steel(plane, tone, inside, 0.3 * grain, 1.8), np.clip(inside + 0.5, 0, 1), 0.85)
+        seen[round(t):round(b), x0:x1] = 1
+        r, dx, dy = bead(plane, (x0 + x1) / 2, (t + b) / 2, 2.15)
+        cover = soft(r)
+        rim = np.clip(0.85 - 0.42 * (dx + dy), 0.25, 1.6)                                                   # the flange
+        head, hx, hy = bead(plane, (x0 + x1) / 2, (t + b) / 2, 1.62)
+        dome = np.clip(1.08 - 0.34 * (hx + hy), 0.4, 1.8) + 0.45 * np.exp(-((hx + 0.45) ** 2 + (hy + 0.45) ** 2) / 0.08)
+        relief = rim * (1 - 0.45 * soft(1.0 - np.abs(head), 0.4))
+        relief = relief * (1 - soft(head - 0.6)) + dome * soft(head - 0.6)
+        across, along = (hx + hy) / 2 ** 0.5, (hx - hy) / 2 ** 0.5
+        slot = soft((0.20 - np.abs(across)) * 1.62 * KX, 0.4) * soft((0.80 - np.abs(along)) * 1.62 * KX)
+        lip = soft((0.13 - np.abs(across - 0.32)) * 1.62 * KX, 0.4) * soft((0.76 - np.abs(along)) * 1.62 * KX)
+        relief = (relief * (1 + 0.45 * lip) * (1 - 0.68 * slot)) * (1 + 0.06 * grain)
+        plane.put(level(relief, plane.aim(art, 1.4, seen), cover), cover, 0.85)
     for x in PINS:
         seen = np.zeros(art.shape[:2])
         seen[41:47, int(x)] = 1
-        inside = plane.box(int(x) - 0.05, int(x) + 1.05, *ROW["pin"], 0.5)
-        plane.put(steel(plane, plane.aim(art, 0.5, seen), inside, grain, 1.6), np.clip(inside + 0.5, 0, 1) * np.clip((47.2 - plane.y) / 1.6, 0, 1)[:, None], 0.75, (0.7, 0.35), 0.3)
+        x0, x1 = int(x) - 0.10, int(x) + 1.45
+        u = np.interp(plane.x, (x0, x1), (0, 1))
+        body = np.interp(u, (0, 0.14, 0.34, 0.55, 0.80, 1), (0.70, 1.35, 1.45, 0.85, 0.42, 0.30))              # a small rod: its lit line left of the middle, its dark side at the right
+        top = 1 + 0.35 * np.exp(-((plane.y - ROW["pin"][0] - 0.35) / 0.3) ** 2)
+        inside = plane.box(x0, x1, *ROW["pin"], 0.45)
+        plane.put(plane.aim(art, 0.5, seen) * (body[None] * top[:, None] * (1 + 0.05 * grain))[..., None], soft(inside) * np.clip((47.4 - plane.y) / 1.2, 0, 1)[:, None], 0.75, (0.6, 0.35), 0.3)
 
 
 def wires(art: np.ndarray, fibre: np.ndarray) -> np.ndarray:
@@ -432,9 +471,9 @@ PICTURE = f"outbox/{BATCH}/details.png"
 PICTURE_SHA = "bff36c1d0457c2de9e2da10af78180f2e04d60a4769bbf8a2c808dca0a81d951"
 RELIGHT = ((2.4, 2), (1.2, 2), (0.75, 1))                        # softness in units and passes: the tone is taken broadly, no pixel of the original shows
 GAIN = (0.30, 3.2)
-LAMP_SHIFT = (1.51, 0.83)                             # units: where the game still puts the lens against the original's place (SteamwovenKitTable.LampSocketX/Y, #5941); the housing goes with it until the code has the original's place
-LAMP_SOCKET = (64.23, 72.58)                          # master px in the housing's canvas: the same constants
 CANVAS = {"left": ((588, 204), (108, 330)), "right": ((2190, 204), (108, 330)), "dial": ((576, 0), (1566, 180)), "lamp": ((2184, 6), (138, 144))}
+LAMP_SOCKET = (64.23, 72.58)                          # master px in the housing's canvas: where the game puts the lens (LampSocketX/Y of SteamwovenKitComposer.cs; a test compares them)
+LAMP_SHIFT = tuple(round((CANVAS["lamp"][0][i] + LAMP_SOCKET[i]) / KX - (622.99, 20.995)[i], 2) for i in (0, 1))      # units off the lens's place in the original; the housing goes with the lens until the code has that place (#5941)
 SHADE = {"left": (0.75, (1.3, 1.3), 0.7), "right": (0.75, (1.3, 1.3), 0.7), "dial": (0.92, (0.9, 1.3), 0.7), "lamp": (0.80, (0.9, 1.1), 0.7)}
 
 
@@ -467,6 +506,91 @@ def whole_dial(picture: np.ndarray) -> np.ndarray:
     columns = slice(*DIAL_CLAMP[0])
     out[high:foot, columns] = np.dstack([ndi.map_coordinates(picture[:, columns, c], np.meshgrid(rows, np.arange(columns.stop - columns.start), indexing="ij"), order=1) for c in range(3)])
     return out
+
+
+DIAL_MIDDLE, DIAL_FACE = (180.0, 20.6), (5.6, 14.2)     # units in the strip: the dial's middle and the reach of its ribbed disc
+RIBS = 0.36                                           # how much of the drawn ribs stays: in the original they almost merge
+RIM = (14.3, 0.75, 195.9)                             # the open ring stands this much further out in the original than it was drawn; its right side ends at the slot's frame
+RIGHT = (-38, 80)                                     # degrees: here the disc goes over into the ring without a gap
+
+
+WORN = {"dial": (58893, 1.0), "lamp": (58894, 0.55)}   # the parts of dark iron, the seed and the strength of their wear
+
+
+CLAMP_ROOM = 0.4                                      # units: the drawn clamps reach this much past the original's boxes, away from the dial's middle
+
+
+def clamp_cover(ux: np.ndarray, uy: np.ndarray) -> np.ndarray:
+    """1 where one of the dial's clamps stands."""
+    out = np.zeros((len(uy), len(ux)))
+    for points in shapes("dial")[1:]:
+        (x0, y0), (x1, y1) = np.min(points, 0), np.max(points, 0)
+        up, down, before = (CLAMP_ROOM if y0 < 10 else 0.0), (1.2 if y0 > 28 else 0.1), (CLAMP_ROOM if x0 < 10 else 0.15)      # nothing toward the dial's middle
+        out = np.maximum(out, np.outer((uy > y0 - up) & (uy < y1 + down), (ux > x0 - before) & (ux < x1 + 0.05)))
+    return out
+
+
+def dial_polar(plane: Plane) -> tuple[np.ndarray, np.ndarray]:
+    gx, gy = np.meshgrid(plane.x - DIAL_MIDDLE[0], plane.y - DIAL_MIDDLE[1])
+    return np.hypot(gx, gy), np.degrees(np.arctan2(gy, gx))
+
+
+def quiet_dial(plane: Plane, picture: np.ndarray, clamps: np.ndarray, art: np.ndarray) -> np.ndarray:
+    """The drawn dial (RGBA, alpha 0..1) with its ring on the original's radius, its ribs almost merged and no black line at the right between disc and ring; in the black gaps between them no rib shows. The clamps stay."""
+    r, turn = dial_polar(plane)
+    east = np.clip((turn - RIGHT[0]) / 14, 0, 1) * np.clip((RIGHT[1] - turn) / 14, 0, 1)
+    source = r - RIM[1] * np.clip((r - RIM[0] + 1.6) / 1.6, 0, 1)
+    source = source + (np.where(r > RIM[0], RIM[0] + (r - RIM[0]) * 0.68, r) - source) * east        # at the right the ring is a wider band
+    solid = np.dstack([picture[..., :3] * picture[..., 3:], picture[..., 3]])
+    bare = 1 - np.clip(ndi.maximum_filter(clamps, 9) * 1.5, 0, 1)
+
+    def read(step):
+        way = np.radians(turn + step)
+        at = ((DIAL_MIDDLE[1] + source * np.sin(way) - plane.y[0]) * KY, (DIAL_MIDDLE[0] + source * np.cos(way) - plane.x[0]) * KX)
+        return np.dstack([ndi.map_coordinates(solid[..., c], at, order=1) for c in range(4)]), ndi.map_coordinates(bare, at, order=1)
+
+    def along(steps, width):                          # the tone along the dial's circles, without the clamps that stand over them
+        total, weight = np.zeros(solid.shape), np.zeros(r.shape)
+        for step in steps:
+            colour, w = read(step)
+            w = w * np.exp(-0.5 * (step / width) ** 2) + 1e-9
+            total, weight = total + colour * w[..., None], weight + w
+        return total / weight[..., None]
+    even, wide = along(range(-16, 17, 2), 8), along(range(-40, 41, 2), 11)
+    own, free = read(0)
+    ring = np.clip((r - RIM[0] + 0.4) / 0.4, 0, 1)
+    own = own * free[..., None] + wide * (1 - free[..., None])
+    even = np.where((free > 0.5)[..., None], even, wide)
+    disc = np.clip((r - DIAL_FACE[0]) / 0.4, 0, 1) * (1 - ring)
+    keep = RIBS * np.clip((even[..., :3] @ bs.LUMA - 16) / 26, 0.05, 1)
+    out = own + (even - own) * (disc * (1 - keep))[..., None]
+    colour, alpha = out[..., :3] / np.maximum(out[..., 3:], 1e-3), out[..., 3]
+    side = east * np.clip((r - 12.8) / 0.8, 0, 1) * np.clip((15.0 - r) / 0.5, 0, 1)
+    tone = plane.aim(art, 0.8)
+    colour = colour + np.clip(tone - colour, 0, None) * (0.85 * side)[..., None]
+    alpha = alpha * np.clip((RIM[2] - plane.x[None]) * KX + 0.5, 0, 1)
+    over_it = clamps * picture[..., 3]
+    return np.dstack([colour * (1 - over_it[..., None]) + picture[..., :3] * over_it[..., None], alpha * (1 - over_it) + over_it])
+
+
+def iron(image: np.ndarray, cover: np.ndarray, seed: int, strength: float = 1.0) -> np.ndarray:
+    """Fine wear of the dark iron: grain, small dark spots, thin scratches and a crisp glint on lit edges; the tone about every place stays."""
+    rng = np.random.default_rng(seed)
+    h, w = cover.shape
+    grain = ndi.gaussian_filter(rng.normal(size=(h, w)), 0.55)
+    blots = ndi.gaussian_filter(rng.normal(size=(h, w)), 1.3)
+    marks = Image.new("L", (w * 4, h * 4))
+    draw = ImageDraw.Draw(marks)
+    for x, y, a, n in zip(rng.uniform(0, w, h * w // 90), rng.uniform(0, h, h * w // 90), rng.normal(-0.7, 0.5, h * w // 90), rng.uniform(3, 10, h * w // 90)):
+        draw.line([x * 4, y * 4, (x + n * np.cos(a)) * 4, (y + n * np.sin(a)) * 4], fill=255, width=2)
+    lines = np.asarray(marks, float).reshape(h, 4, w, 4).mean((1, 3)) / 255
+    light = image @ bs.LUMA
+    glint = np.clip(light - ndi.gaussian_filter(light, 1.2), 0, 40) / 40
+    wear = 1 + strength * (0.07 * grain / grain.std() - 0.30 * np.clip(blots / blots.std() - 1.3, 0, 1) + 0.38 * lines + 0.45 * glint)
+    out = image * np.clip(wear, 0.4, 1.8)[..., None]
+    weight = ndi.gaussian_filter(cover, 3.0) + 1e-6
+    share = (ndi.gaussian_filter(light * cover, 3.0) + weight) / (ndi.gaussian_filter((out @ bs.LUMA) * cover, 3.0) + weight)
+    return np.clip(out * np.clip(share, 0.8, 1.25)[..., None], 0, 255)
 
 
 def bounds(alpha: np.ndarray) -> tuple[float, float, float, float]:
@@ -514,8 +638,18 @@ def housing(picture: np.ndarray, art: np.ndarray, name: str, plane: Plane, shift
     out = np.clip(out + CRISP * (out - np.dstack([ndi.gaussian_filter(out[..., c], 0.9) for c in range(3)])) * (ndi.minimum_filter(alpha, 3) > 0.98)[..., None], 0, 255)
     yellow = np.clip((out[..., 0] - out[..., 2] - 18) / 30, 0, 1) * alpha
     out = brass.worn(out, ndi.gaussian_filter(yellow, 0.7), at=(round(plane.x[0] * KX), round(plane.y[0] * KY)), strength=0.7, edge=0.5)
-    shade, drop, soft = SHADE[name]
-    plane.put(out, alpha, shade, drop, soft)
+    if name == "dial":
+        clamps = np.where(np.outer(*inside), 1.0, 0.0) * ndi.gaussian_filter(clamp_cover(ux, uy), 0.6)
+        done = quiet_dial(plane, np.dstack([out, alpha]), clamps, art)
+        out, alpha = done[..., :3], done[..., 3]
+        here = alpha * np.clip((17.3 - dial_polar(plane)[0]) * 2, 0, 1) * (plane.x < 195.4)          # and once more in the original's light, now that the ring is in its place
+        for _ in range(2):
+            want, have = (ndi.gaussian_filter((image @ bs.LUMA) * here, 0.75 * KX) + 1.5 * ndi.gaussian_filter(here, 0.75 * KX) + 1e-6 for image in (aim, out))
+            out = np.clip(out * np.where(here > 0.02, np.clip(want / have, 0.6, 1.6), 1)[..., None], 0, 255)
+    if name in WORN:
+        out = iron(out, alpha, *WORN[name])
+    shade, drop, blur = SHADE[name]
+    plane.put(out, alpha, shade, drop, blur)
     return {"drawn": [round(v, 2) for v in drawn], "original": [round(v, 2) for v in shape], "scale": [round(gx, 3), round(gy, 3)]}
 
 

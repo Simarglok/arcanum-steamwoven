@@ -25,6 +25,7 @@ from tools.steamwoven_ui import bake, button_kit, centring_check, disc_kit, pngi
 
 FULL_STEP = "x1"
 BOUND_UNITS = 0.01
+SIGN_LIMIT = 0.45                                     # units, ARC-UI-5889: the four signs of the bottom strip are drawn outlines under their own light, so their reading on the original's cells is looser (0.23 to 0.39 as built)
 FINE = 4                 # `finer`
 ERROR_LIMIT = 6.0        # mean absolute difference, 0 to 255: the rule's symbols read 1.7 to 3.4 against their frames
 REACH = 0.6              # units: how far a shift is looked for; a minimum on the border is an error
@@ -218,7 +219,7 @@ def paint(kit_root: Path, step: str, symbol: Symbol, frames: Path) -> tuple[tupl
     units = frame.shape[1], frame.shape[0]
     rule = rule_layer(frames, symbol)
     zero = symbol_shift(rule, plate, frame, own)
-    if math.hypot(*zero) > centring_check.LIMIT and symbol.glyph.removeprefix("glyph.") not in strip_details.SIGNS:
+    if math.hypot(*zero) > (SIGN_LIMIT if symbol.glyph.removeprefix("glyph.") in strip_details.SIGNS else centring_check.LIMIT):
         raise SymbolError(f"the kit's rule itself puts the symbol ({zero[0]:+.3f}, {zero[1]:+.3f}) units off the original's")
     painted, baked = layer_shift(rule, full, units[0]), layer_shift(reduced(kit_root / FULL_STEP / f"{symbol.glyph}.png", step), at_step, units[0])
     return (painted[0] + baked[0], painted[1] + baked[1]), centre, units

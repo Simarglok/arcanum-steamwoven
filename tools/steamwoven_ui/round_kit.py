@@ -478,6 +478,9 @@ def cmd_gloss(args: argparse.Namespace) -> int:
             raise RoundError(f"the {family} frames hold no lighter arc on their upper-left edge: nothing to lay")
     plan = []
     for name, family, pixels in [(b.name, "round", ROUND_MASTER) for b in ALL_ROUND]:  # every source is checked before anything is written
+        if args.out is None and f"plate.{name}" in fit.BOTTOM_STRIP_PARTS:
+            print(f"plate.{name}: passed by, {fit.BOTTOM_STRIP_PARTS[f'plate.{name}']}.py makes it (ARC-UI-5889)")
+            continue
         source = fitted / f"plate.{name}.png"
         if not source.is_file():
             raise RoundError(f"no fitted master {source} (run fit.py fit plate.{name} --masters {fitted} first)")
@@ -532,14 +535,16 @@ def cmd_build(args: argparse.Namespace) -> int:
         return 0
     out.mkdir(parents=True, exist_ok=True)
     records.mkdir(parents=True, exist_ok=True)
+    written = 0
     for ident, image in parts.items():
         if args.out is None and ident in fit.BOTTOM_STRIP_PARTS:
             print(f"{ident}: passed by, {fit.BOTTOM_STRIP_PARTS[ident]}.py makes it (ARC-UI-5889)")
             continue
         path = out / f"{ident}.png"
+        written += 1
         pngio.write(path, image)
         (records / f"{ident}.json").write_text(json.dumps(record_of(ident, frames, path, image), indent=2) + "\n", encoding="utf-8")
-    print(f"ROUND KIT build PASS ({len(parts)} parts written to {out})")
+    print(f"ROUND KIT build PASS ({written} parts written to {out})")
     return 0
 
 

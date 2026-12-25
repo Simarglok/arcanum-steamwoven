@@ -1848,14 +1848,16 @@ def cmd_build(args: argparse.Namespace) -> int:
         return 0
     out.mkdir(parents=True, exist_ok=True)
     records.mkdir(parents=True, exist_ok=True)
+    written = 0
     for ident, image in parts.items():
         if args.out is None and ident in fit.BOTTOM_STRIP_PARTS:
             print(f"{ident}: passed by, {fit.BOTTOM_STRIP_PARTS[ident]}.py makes it (ARC-UI-5889)")
             continue
         path = out / f"{ident}.png"
+        written += 1
         pngio.write(path, image)
         (records / f"{ident}.json").write_text(json.dumps(record_of(ident, owner_of(ident), sources.get(ident), path, args), indent=2) + "\n", encoding="utf-8")
-    print(f"SMALL KIT build PASS ({len(parts)} parts written to {out})")
+    print(f"SMALL KIT build PASS ({written} parts written to {out})")
     return 0
 
 

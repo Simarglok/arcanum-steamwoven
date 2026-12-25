@@ -1,6 +1,7 @@
 """Tests of strip_details.py on synthetic pictures (the private venv: numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,6 +92,44 @@ class LampRowTests(unittest.TestCase):
         self.assertEqual(0, alpha[: round(37 * sd.KY)].max())
 
 
+    def test_a_sleeve_has_a_rivet_and_a_dark_foot_and_a_tube_one_line_of_light(self) -> None:
+        art = np.full((159, 800, 3), 100.0)
+        art[44:] = 30
+        plane = sd.Plane(*sd.CANVAS["dial"])
+        sd.lamps(plane, art, np.zeros(plane.out.shape[:2]))
+        light = plane.out[..., :3].mean(2)
+        at = lambda x, y: light[int(y * sd.KY), int(x * sd.KX) - 576]
+        (left, right), (y, r) = sd.HEADS[2], sd.RIVET
+        middle = (left + right) / 2
+        self.assertGreater(at(middle - 0.4 * r, y - 0.4 * r), 1.5 * at(middle + 0.7 * r, y + 0.7 * r))
+        self.assertLess(at(left + 0.7, 45.0), 0.6 * at(left + 0.7, 41.0))
+        column = light[int(41.3 * sd.KY):int(44.7 * sd.KY), int(267 * sd.KX) - 576]
+        self.assertLess(column.argmax(), len(column) / 2)
+        self.assertLessEqual((column > 0.85 * column.max()).sum(), 2)
+
+
+class DialTests(unittest.TestCase):
+    def test_the_ring_is_a_circle_and_the_ribs_are_quiet(self) -> None:
+        plane = sd.Plane(sd.CANVAS["dial"][0], (150, 160))
+        r, turn = sd.dial_polar(plane)
+        light = np.where(r > 14.6, 90.0, 50.0 + 20 * np.sign(np.sin(np.radians(turn * 30))))
+        picture = np.dstack([light, light, light, np.clip((16.4 - r) * sd.KX + 0.5, 0, 1)])
+        done = sd.quiet_dial(plane, picture, np.zeros(r.shape), np.zeros((159, 800, 3)))
+        reach = [r[(np.abs(turn - a) < 2) & (done[..., 3] > 0.5)].max() for a in (-150, -120, -60, 120, 150)]
+        self.assertLess(max(reach) - min(reach), 0.35)
+        self.assertAlmostEqual(16.4 + sd.RIM[1], float(np.mean(reach)), delta=0.2)
+        band = (r > 8) & (r < 11)
+        self.assertLess(done[band][:, 0].std(), 0.5 * light[band].std())
+        self.assertLess(abs(done[band][:, 0].mean() - light[band].mean()), 2)
+
+    def test_wear_keeps_the_mean_and_nothing_else_is_touched(self) -> None:
+        image, cover = np.full((80, 90, 3), 90.0), np.zeros((80, 90))
+        cover[10:70, 10:80] = 1
+        done = sd.iron(image, cover, 1)
+        self.assertLess(abs(done[cover > 0].mean() - 90), 1.5)
+        self.assertGreater(done[cover > 0].std(), 3)
+
+
 class HousingTests(unittest.TestCase):
     def test_a_part_goes_to_the_originals_place_and_colour(self) -> None:
         for name in ("left", "right", "dial", "lamp"):
@@ -108,6 +147,13 @@ class HousingTests(unittest.TestCase):
                 self.assertLess(max(abs(a - b) for a, b in zip(record["drawn"], record["original"])), 0.7)
                 solid = plane.out[..., 3] > 0.99
                 self.assertLess(np.abs(np.median(plane.out[solid][:, :3], axis=0) - (150, 140, 130)).max(), 12)
+
+    def test_the_lamps_place_is_the_games(self) -> None:
+        text = (Path(sd.__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        x, y = re.search(r"LampSocketX = ([\d.]+), LampSocketY = ([\d.]+)", text).groups()
+        self.assertEqual((float(x), float(y)), sd.LAMP_SOCKET)
+        self.assertIn('new("hardware.hud_gem", %d, %d)' % sd.CANVAS["lamp"][0], text)
+        self.assertLess(max(abs(a - b) for a, b in zip(sd.LAMP_SHIFT, (1.51, 0.83))), 0.02)
 
     def test_the_two_brackets_are_no_mirror_of_each_other(self) -> None:
         self.assertGreater(np.abs(sd.mask("left") - sd.mask("right")[:, ::-1]).mean(), 0.02)
