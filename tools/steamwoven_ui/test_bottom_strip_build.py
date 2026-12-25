@@ -66,6 +66,11 @@ class StripTests(unittest.TestCase):
         self.assertGreater(rows.max(), 105)
         self.assertLess((rows > 60).sum(), 7)
 
+    def test_the_first_row_and_column_of_the_original_keep_their_width(self) -> None:
+        image = np.array([[200.0, 10, 10, 60], [10, 10, 10, 60], [90, 90, 90, 60]])
+        big = bs.crisp(image, (40, 30), scale=(10, 10))
+        self.assertEqual((200.0, 200.0, 60.0, 90.0), (big[0, 0], big[7, 7], big[0, 39], big[29, 0]))
+
     def test_the_curve_is_a_line_without_stairs(self) -> None:
         line = bs.curve(bs.LEFT_CURVE, 153.0, 183.0)
         turn = np.unwrap(np.arctan2(*np.diff(line, axis=0).T))

@@ -53,12 +53,21 @@ class StripError(ts.StripError):
     pass
 
 
-def crisp(image: np.ndarray, size: tuple[int, int] = SIZE) -> np.ndarray:
-    """Enlarged with each pixel kept whole and a step of about 1.6 master px between two."""
+def stepped(rows: np.ndarray, scale: float, count: int, start: float) -> np.ndarray:
+    """Rows of the original's pixels at master pixels: each keeps its whole width, the first and the last too, with a step of about 1.6 master px between two."""
+    at = (np.arange(count) + 0.5) / scale + start - 0.5
+    low = np.floor(at).astype(int)
+    share = np.clip((at - low - 0.5) * scale / 1.6 + 0.5, 0, 1)[:, None]
+    last = len(rows) - 1
+    return rows[np.clip(low, 0, last)] * (1 - share) + rows[np.clip(low + 1, 0, last)] * share
+
+
+def crisp(image: np.ndarray, size: tuple[int, int] = SIZE, start: tuple[float, float] = (0, 0), scale: tuple[float, float] = (KX, KY)) -> np.ndarray:
+    """Enlarged with each pixel kept whole; `start` is the pixel at the result's corner."""
     planes = image[..., None] if image.ndim == 2 else image
     h, w, c = planes.shape
-    out = ts.crisp(planes.reshape(h, -1).astype(float), size[1] / h, size[1], 0).reshape(size[1], w, c).transpose(1, 0, 2)
-    out = ts.crisp(out.reshape(w, -1), size[0] / w, size[0], 0).reshape(size[0], size[1], c).transpose(1, 0, 2)
+    out = stepped(planes.reshape(h, -1).astype(float), scale[1], size[1], start[1]).reshape(size[1], w, c).transpose(1, 0, 2)
+    out = stepped(out.reshape(w, -1), scale[0], size[0], start[0]).reshape(size[0], size[1], c).transpose(1, 0, 2)
     return out[..., 0] if image.ndim == 2 else out
 
 
@@ -286,8 +295,7 @@ def slot_frame(colour: np.ndarray) -> np.ndarray:
     w, h = SLOT_PART
     scale = (SLOT_HOLE[2] / wide, SLOT_HOLE[3] / high)
     at_x, at_y = before[0] - SLOT_HOLE[0] / scale[0], before[1] - SLOT_HOLE[1] / scale[1]     # the frame's unit at the part's first pixel
-    out = ts.crisp(whole.reshape(height, -1), scale[1], h, at_y).reshape(h, width, 3).transpose(1, 0, 2)
-    out = ts.crisp(out.reshape(width, -1), scale[0], w, at_x).reshape(w, h, 3).transpose(1, 0, 2)
+    out = crisp(whole, SLOT_PART, (at_x, at_y), scale)
     ux, uy = (np.arange(w) + 0.5) / scale[0] + at_x, (np.arange(h) + 0.5) / scale[1] + at_y
 
     def lit(v, a, b, k):
