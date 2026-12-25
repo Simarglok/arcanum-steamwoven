@@ -46,7 +46,7 @@ PACK_PANELS = "interface/logbook/panels"
 # --- places in units of art 260 (635 x 400), measured on the original -------------------------------------------------------------------------------------------------------------
 COVER = (7, 23, 568, 378)                        # the cover's rectangle; the page frame 261 lies exactly on it
 PAGES = ((50, 40, 270, 360), (295, 40, 520, 360))   # clear parchment of the left and the right page: the tone's measure
-BOOK_SHADOW = (Shadow(0.56, 1.2, polygon=book_outline(0)),)   # of art 260 over the bare plank: 0.44 of its light
+BOOK_SHADOW = (Shadow(0.56, 0.7, polygon=book_outline(0)),)   # of art 260 over the bare plank: 0.44 of its light
 
 
 class LogbookError(Exception):

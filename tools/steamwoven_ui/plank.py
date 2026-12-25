@@ -11,7 +11,7 @@ The original paints one and the same plank (800 x 400 units) into the arts of it
 - `CLEAR` names, per art, the rectangles where its wood is bare. The arts of the reading window are the measure of the tone; the others are brought to it (one gain and offset a channel, least
   noise first), then each place is the mean of the arts that agree on it. Every art has another palette, so the mean has the plank's own grain and no dither.
 - A place that no art shows is taken from the plank's own repeat (`REPEATS`: 189 units down, and 404 units across for x 40 to 240 only: the plank is not a pure tile), the last ones from the
-  wood beside them (the grain is level); these all lie under the sheet, the book, the page or the map.
+  wood beside them (the grain is level). These are the wood round the round view, and else what lies under the sheet, the book, the page or the map.
 - The plank is without the shade that the upper strip casts on it in most arts (`TOP_SHADE`); a window that has it asks for it with `shaded`.
 
 `build` makes the plane of 2880 x 1440 px (3.6 px a unit). Its fine detail comes from four pinned pictures made FROM `bare` (`DETAIL`): two runs of Real-ESRGAN (sharp edges of the figure) and two
@@ -69,7 +69,7 @@ CLEAR = {
 }
 REPEATS = ((0, 404, 40, 240), (0, -404, 444, 644), (189, 0, 0, 800), (-189, 0, 0, 800))   # rows down, columns right to the same wood, and the columns where that holds
 BESIDE = (24, -24, 48, -48)                      # units along the grain
-TOP_SHADE = ((0, 0.62), (13, 0.62), (14, 0.69), (15, 0.80), (16, 0.88), (17, 0.95), (18, 1.0))   # light left by row, units, under the upper strip (arts 260, 264, 477, 494, 817 over the plank)
+TOP_SHADE = ((0, 0.62), (13, 0.62), (14, 0.73), (15, 0.87), (16, 0.98), (17, 1.0))   # light left by row, units, under the upper strip (arts 260, 264, 477, 494, 817 over the plank)
 # the four pictures made from the bare plank, below the local folder: name -> (file, sha256)
 DETAIL = {
     "edges-photo": ("outbox/ARC-UI-5833-plank/realesrgan-x4plus.png", "64a109199cc28c4ff03a9e5a218e2377bd19ea5ca13a865d87af0ba830aee926"),
@@ -167,7 +167,11 @@ def detail_picture(local_root: Path, name: str) -> Image.Image:
         raise PlankError(f"{path} not found")
     if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
         raise PlankError(f"{path} is not the picture this rule was measured on (sha256 {sha[:12]}...)")
-    return Image.open(path).convert("RGB")
+    image = Image.open(path).convert("RGB")
+    width, height = UNITS if name.startswith("edges") else (FIBRE_CROP[0], FIBRE_CROP[2] - FIBRE_CROP[1])
+    if abs(image.width / image.height / (width / height) - 1) > 0.01:
+        raise PlankError(f"{path}: {image.width} x {image.height} has not the shape of {width} x {height} units")
+    return image
 
 
 def fibre(left: np.ndarray, right: np.ndarray) -> np.ndarray:

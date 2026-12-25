@@ -1,6 +1,7 @@
 """Tests of plank.py (ARC-UI-5833) on synthetic pictures; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import hashlib
 import sys
 import tempfile
 import unittest
@@ -80,7 +81,67 @@ class BareTests(unittest.TestCase):
         self.assertLess(np.abs(out[:, 620:] - own[:, 620:]).mean(), 1.0)
 
 
+    def test_the_repeat_across_fills_where_the_one_below_cannot(self):
+        full = wood()
+        full[:, 444:644] = full[:, 40:240]                                                      # no repeat down in this plank
+        holed = full.copy()
+        holed[:, 500:560] = np.nan
+        np.testing.assert_allclose(pk.filled(holed), full)
+
+    def test_a_shaded_art_does_not_darken_the_top_rows(self):
+        own = np.full((400, 800, 3), 80.0)
+        def art(path, x, cut, clear):
+            shown = own.copy()
+            if "Note" not in str(path) and "Tele" not in str(path) and "Vorman" not in str(path):
+                shown[:pk.SHADED_ROWS] *= 0.62
+            return shown
+        with mock.patch.object(pk, "window_art", side_effect=art):
+            np.testing.assert_allclose(pk.bare_plank(Path("none")), own)
+
+
 class PlaneTests(unittest.TestCase):
+    def test_the_built_plank_has_the_fibre_of_the_pictures_and_is_the_original_at_its_size(self):
+        bare = wood()
+        rng = np.random.default_rng(3)
+        with tempfile.TemporaryDirectory() as folder:
+            detail = {}
+            for name in pk.DETAIL:
+                edges = name.startswith("edges")
+                picture = pk.resized(bare, pk.ZONE) if edges else np.full((756, 1512, 3), 60.0) + rng.choice((-30, 30), (756, 1512, 1))
+                path = Path(folder) / f"{name}.png"
+                Image.fromarray(np.clip(np.rint(picture), 0, 255).astype(np.uint8)).save(path)
+                detail[name] = (path.name, hashlib.sha256(path.read_bytes()).hexdigest())
+            with mock.patch.object(pk, "DETAIL", detail):
+                plane = pk.load(Path(folder), bare)
+                with mock.patch.object(pk, "FIBRE_SHARE", 0.0):
+                    without = pk.load(Path(folder), bare)
+        numbers, own = pk.likeness(plane, bare), pk.likeness(bare, bare)
+        self.assertGreater(numbers["figure_match"], 0.95)
+        for colour in ("dark", "light"):
+            np.testing.assert_allclose(numbers[colour], own[colour], atol=1.0)
+        def step(image):
+            return np.abs(np.diff(image[..., 0], axis=1))[:, ::7]
+        self.assertGreater(step(plane).mean(), 3 * step(without).mean())                         # the fibre is there ...
+        self.assertGreater(step(plane)[:300].mean(), 0.8 * step(plane)[400:1000].mean())         # ... and laid again above and below its own rows
+        self.assertGreater(step(plane)[1150:].mean(), 0.8 * step(plane)[400:1000].mean())
+
+    def test_the_fibre_lies_on_its_own_rows_and_returns_with_the_figure(self):
+        picture = np.zeros((756, 1512, 3))
+        picture[300:304] = 90
+        plane = pk.fibre(picture, picture)
+        self.assertEqual(np.nonzero(plane[:, 0, 0] > 45)[0].tolist(), [*range(642, 646), *range(1322, 1326)])
+
+    def test_likeness_names_the_darker_wood_dark(self):
+        numbers = pk.likeness(wood(), wood())
+        self.assertLess(max(numbers["dark"]), max(numbers["light"]) - 10)
+
+    def test_a_detail_picture_of_another_shape_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.png"
+            Image.new("RGB", (30, 30)).save(path)
+            with mock.patch.object(pk, "DETAIL", {"fibre-left": ("a.png", hashlib.sha256(path.read_bytes()).hexdigest())}), self.assertRaises(pk.PlankError):
+                pk.detail_picture(Path(folder), "fibre-left")
+
     def test_the_plane_is_the_original_again_at_its_size(self):
         bare = wood()
         numbers = pk.likeness(pk.fitted(np.full((1440, 2880, 3), 60.0), bare), bare)

@@ -9,7 +9,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   the upper strip's shade, its outermost rows leaning to the HUD strips. No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
 - `sheet.bookbackground` (art 477), `.newsbackground` (487), `.notebackground` (489), `.telebackground` (491), `.stone_plaque` (633) and `.vendnewsback` (817), 2406 x 1440 px each (the
   art's 668 x 400 units): the sheet of the HD pack's frame (pack first, #3206) cut from the pack's own desk, in the original's tone (its slow light and stains included, `TONE_REACH`), and under it the shadow the original has there
-  (measured against the original's desk, which repeats every 188 rows) as black with alpha. Everything else is clear, so the one desk shows under each of them.
+  (measured against the original's desk, which repeats every 189 rows) as black with alpha. Everything else is clear, so the one desk shows under each of them.
 
 The original's own rules, boxes and seal of the newspapers and the telegram stay (they are in its art); the game draws every text. No original or derived pixel is in git: this file holds the
 rule and the places. Same inputs give the same bytes.
@@ -61,7 +61,7 @@ NEWS_SHADOW = (Shadow(0.29, 1.2, polygon=((600, 46), (616, 54), (622, 100), (627
                Shadow(0.45, 1.6, (2.5, 2.5)))
 PAPER_SHADOW = (Shadow(0.52, 0.8, (5.5, 5.5)),)
 SHEETS = {
-    "sheet.bookbackground": Sheet(477, "477-BookBackground", "logbook/panels/bookbackground", (80, 60, 200, 340), (Shadow(0.52, 0.9, polygon=book_outline(132)),), box=(40.4, 23.4, 599.6, 377.4), corner=3.0, move=(8, -6)),
+    "sheet.bookbackground": Sheet(477, "477-BookBackground", "logbook/panels/bookbackground", (80, 60, 200, 340), (Shadow(0.52, 0.7, polygon=book_outline(132)),), box=(40.4, 23.4, 599.6, 377.4), corner=3.0, move=(8, -6)),
     "sheet.newsbackground": Sheet(487, "487-NewsBackground", "barter-loot/panels/newsbackground", (60, 110, 180, 330), NEWS_SHADOW, floors=((39.7, 300, 600.5, 378.6),),
                                   stack=((598, 50), (609.7, 50), (609.4, 85), (608.4, 152), (607.3, 202), (606, 275), (604.4, 376), (598, 376)), fall=(601.6, 225, 345, 0.12)),
     "sheet.notebackground": Sheet(489, "489-NoteBackground", "logbook/panels/notebackground", (200, 60, 440, 340), PAPER_SHADOW, floors=((187.7, 26.5, 220, 50),)),
