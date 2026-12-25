@@ -742,6 +742,7 @@ ARC-WORLD-5698 (2026-12-25, one reader, F1, nothing run) read WO6 for the player
 Built: `HeroAdapter.PlanOwnWalk` over `FacingFirstRoute`, which the NPCs' `AreaAiHost.PlanFacingFirst` uses too, and the 0, 0 at a path's end and at a retarget on a turn (`IAiHeroWalkWorld.CentreOnTile`, `CentreAtTurn`). Original loses the
 click when the forced step is refused (`OffCentreWalkLosesClick`); Steamwoven plans the ordinary route then. Known differences: a refused walk spends no action points in a round, a critter on the tile ahead included (coordinator decision
 2026-12-25); an ordinary retargeted walk has no offset in ours, while the original's may keep a rest of its frame deltas at the centre and take one tile more (not measured, [#5747](https://github.com/Simarglok/arcanum-steamwoven/issues/5747)).
+
 ARC-WORLD-5697 (2026-12-25, one reader, F1, nothing run) read WO10 for the player character and built the hero's saved offset:
 
 - **Save** (0x40EE50, 0x410070, 0x410B20; records 0x406590, 0x409980, 0x40CBA0): the player character is written as any dynamic object, fields 3 and 4 with it. A save in the middle of a slide finds the last sample in them (0x42FA50 writes every sample
