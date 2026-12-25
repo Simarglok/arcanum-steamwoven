@@ -26,6 +26,7 @@ MIN_FREE_PERCENT = 35
 NORMAL_PRESSURE = 1  # kern.memorystatus_vm_pressure_level: 1 normal, 2 warning, 4 critical
 
 SHELLS = frozenset({"sh", "bash", "zsh"})
+SOLUTIONS = frozenset({".sln", ".slnx", ".slnf"})
 SHELL_SCRIPT = re.compile(r"-[a-z]*c")
 NAMED = re.compile(r"(?:^|[&(\s])(?:FullyQualifiedName|ClassName|Name)\s*[~=]")
 
@@ -54,8 +55,11 @@ def _parts(command: Sequence[str]) -> list[list[str]] | None:
 
 
 def _narrow(arguments: Sequence[str]) -> bool:
-    """`dotnet test` of one project with a filter that names tests in each of its alternatives."""
-    if not arguments or arguments[0].startswith("-") or arguments[0].endswith((".sln", ".slnx")):
+    """`dotnet test` of one project with a filter that names tests in each of its alternatives (how many it matches is not
+    known). A solution, or a folder that holds one, is not one project."""
+    if not arguments or arguments[0].startswith("-") or Path(arguments[0]).suffix in SOLUTIONS:
+        return False
+    if any(path.suffix in SOLUTIONS for path in Path(arguments[0]).glob("*.sln*")):
         return False
     for index, argument in enumerate(arguments):
         name, equals, value = argument.partition("=")

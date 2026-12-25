@@ -1114,14 +1114,14 @@ def in_short_place(ticket: dict[str, Any], now: float) -> bool:
 def takes_short_place(mine: dict[str, Any], live: Sequence[dict[str, Any]], waiting_for: dict[str, Any] | None) -> bool:
     """ARC-DEV-5840: whether a dotnet run that waits only for a dotnet place (`waiting_for`, from blocker) starts in the short one:
     it is known to be short, exactly the ordinary places are taken, no run known to be short is ahead of it, the owner does not
-    play and the memory allows it. With an ordinary place free it waits its turn for that one, so the short runs never keep a
-    wrapper from before this place, which counts every running dotnet run, waiting for more than the one that runs."""
+    play and the memory allows it. A run that started in the short place closes it until it ends, also when it counts as an
+    ordinary one by then: a wrapper from before this place, which counts every running dotnet run, so never waits for a second one."""
     if not mine.get("short") or waiting_for is None or waiting_for["kind"] != "dotnet":
         return False
     others = [ticket for ticket in live if ticket["seq"] != mine["seq"] and ticket["kind"] == "dotnet"]
     now, order = time.time(), order_of(live)
     running = [ticket for ticket in others if ticket.get("startedAt")]
-    if len(running) != DOTNET_SLOTS or any(in_short_place(ticket, now) for ticket in running):
+    if len(running) != DOTNET_SLOTS or any(ticket.get("shortPlace") for ticket in running):
         return False
     if any(ticket.get("short") and not ticket.get("startedAt") and order(ticket) < order(mine) for ticket in others):
         return False

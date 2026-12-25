@@ -54,6 +54,13 @@ class CommandKindTests(unittest.TestCase):
         self.assertEqual(self.kind("sh", "-c", f'dotnet build tests/A && dotnet test tests/A --filter "{FILTER}|Name=x" '
                                                '--logger "console;verbosity=minimal"'), "test")
 
+    def test_a_test_of_a_solution_is_of_no_kind(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(self.kind("dotnet", "test", folder, "--filter", FILTER), "test")
+            (Path(folder) / "All.sln").touch()
+            self.assertIsNone(self.kind("dotnet", "test", folder, "--filter", FILTER))
+        self.assertIsNone(self.kind("dotnet", "test", "A.slnf", "--filter", FILTER))
+
     def test_any_other_command_is_of_no_kind(self) -> None:
         for command in (("dotnet", "test", "tests/A"), ("dotnet", "test", "tests/A", "--filter", "TestCategory!=RealData"),
                         ("dotnet", "test", "A.sln", "--filter", FILTER), ("dotnet", "test", "--no-build", "--filter", FILTER),
@@ -143,7 +150,7 @@ class ShortPlaceTests(unittest.TestCase):
         long = dotnet(3, started=limit, short=True, place=True)
         self.assertIsNone(self.starts(dotnet(9), dotnet(1, started=90), long))  # no third long run
         self.assertIsNone(self.starts(dotnet(9, short=True), dotnet(1, started=90), dotnet(2, started=90), long))  # nor a fourth run
-        self.assertEqual(self.starts(dotnet(9, short=True), dotnet(1, started=90), long), "short")
+        self.assertIsNone(self.starts(dotnet(9, short=True), dotnet(1, started=90), long))  # the place stays closed until it ends
         self.assertEqual(self.starts(dotnet(9), dotnet(1, started=90), {**long, "startedAt": NOW - limit + 1}), "ordinary")
 
     def test_the_place_is_closed_on_low_memory_and_while_the_owner_plays(self) -> None:
@@ -222,6 +229,27 @@ class MixedWrappersTests(unittest.TestCase):
                     running.append(mine)
                     history.append(mine)
         self.assertEqual(len(history), 60)
+
+    def test_an_older_wrapper_waits_for_one_short_run_at_most(self) -> None:
+        for seconds in (20, 50, 70, 200):  # what the runs of the steady flow of short ones really take
+            with self.subTest(seconds=seconds):
+                clock, mine = [NOW], dotnet(3, at=NOW)
+                running = [dotnet(1, started=0), dotnet(2, started=0)]
+                ends, flow = {1: NOW + 100, 2: NOW + 250}, [dotnet(seq, at=NOW + 1, short=True) for seq in range(4, 44)]
+                with patch.object(run_queue.time, "time", lambda: clock[0]), patch.object(short_dotnet, "memory_allows", lambda: True):
+                    while not old_starts(mine, [*running, mine, *flow]):
+                        clock[0] += 1
+                        running = [item for item in running if ends[item["seq"]] > clock[0]]
+                        for item in list(flow):
+                            live = [*running, mine, *flow]
+                            waiting_for = run_queue.blocker(item, live)
+                            if waiting_for is None or run_queue.takes_short_place(item, live, waiting_for):
+                                self.assertIsNotNone(waiting_for, "it passed the older wrapper to an ordinary place")
+                                flow.remove(item)
+                                running.append({**item, "startedAt": clock[0], "shortPlace": True})
+                                ends[item["seq"]] = clock[0] + seconds
+                # the first ordinary run ends after 100 s; the short run beside it then is the only one it still waits for
+                self.assertLessEqual(clock[0] - NOW, 100 + seconds)
 
     def test_every_run_starts_in_order_and_never_more_than_three_run(self) -> None:
         for seed in range(4):
