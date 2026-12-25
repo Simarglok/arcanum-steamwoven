@@ -161,6 +161,11 @@ orca orchestration worker-start --environment local --spec-file FILE \
   it itself after its review and gives it back after the merge or a failed check. The
   coordinator hands out no turns and stops no lane by hand; `./arcanum merge-turn`
   shows the holder and the line.
+- A task spec does not ask for the root .NET tests, `smoke viewer-tests` or `docs_check.py`
+  on the Mac: they [run on GitHub](toolchain.md#tests-on-github-arc-dev-5855) for every push, the worker
+  waits with `./arcanum smoke github-tests`, and `verify-pr` requires that run. The spec
+  names the checks of the Mac: `run_tests.py` and the self-tests of the root block, the
+  smoke, original data.
 - At most four workers at once; Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
 - After the starts, end the turn: Orca wakes the coordinator. No polling, no

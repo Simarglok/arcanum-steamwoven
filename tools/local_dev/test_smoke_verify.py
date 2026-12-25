@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import merge_turn, smoke, smoke_history, smoke_verify, smoke_zones
+from tools.local_dev import github_tests, merge_turn, smoke, smoke_history, smoke_verify, smoke_zones
 
 KNOWN = ("map", "resources", "cast", "ai", "walk", "container-click", "census")
 CHECKOUT = "mine"
@@ -187,6 +187,8 @@ class RunTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("held by this checkout", text)
 
+    github = {check: github_tests.Answer("ok", "GitHub run 7") for check in github_tests.JOBS}
+
     def go(self, files: list[str], entries: list[dict], tree: str = "T1") -> tuple[int, str]:
         output = io.StringIO()
         with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", tuple(files))), \
@@ -194,21 +196,40 @@ class RunTests(unittest.TestCase):
                 mock.patch.object(smoke, "map_stages", return_value=KNOWN), \
                 mock.patch.object(smoke_history, "recent", return_value=entries), \
                 mock.patch.object(smoke_history, "work_tree", return_value=tree), \
+                mock.patch.object(github_tests, "Github", return_value=mock.Mock(answer=lambda check: self.github.get(check, github_tests.Answer("none", "no run")))), \
+                mock.patch.object(smoke_verify, "docs_check", return_value=True), \
                 mock.patch.object(smoke, "ROOT", Path("/x") / CHECKOUT), redirect_stdout(output):
             code = smoke.run(argparse.Namespace(target="verify-pr", base=None))
         return code, output.getvalue()
+
+    def test_the_root_tests_and_docs_come_from_github_else_from_the_mac(self) -> None:  # ARC-DEV-5855
+        files, root = ["tests/X.cs"], entry(4, step="root-tests")
+        code, text = self.go(files, [])
+        self.assertEqual(code, 0, text)
+        self.assertIn("root-tests             GitHub run 7", text)
+        red = {**self.github, "root-tests": github_tests.Answer("red", "failed at Test")}
+        with mock.patch.object(self, "github", red):
+            code, text = self.go(files, [root])
+            self.assertEqual(code, 1, "a green run on the Mac does not outweigh a red one on GitHub")
+            self.assertIn("MISSING root-tests             failed at Test", text)
+        with mock.patch.object(self, "github", {}):  # GitHub gives no answer
+            self.assertEqual(self.go(files, [root])[0], 0)
+            for other in ([], [dict(root, exit=1)], [dict(root, tree="T0")], [dict(root, checkout="other")], [entry(4, step="viewer-tests")]):
+                code, text = self.go(files, other)
+                self.assertEqual(code, 1, other)
+                self.assertIn("./arcanum smoke github-tests", text)
 
     def test_a_missing_stage_fails_with_exit_1_and_says_what_to_run(self) -> None:
         code, text = self.go(["tools/local_dev/smoke_zones.py"], [entry(1, "map")])
         self.assertEqual(code, 1)
         self.assertIn("MISSING resources", text)
-        self.assertIn("SMOKE verify-pr FAIL: 3 of 4 required units", text)
+        self.assertIn("SMOKE verify-pr FAIL: 3 of 6 required units", text)
         self.assertIn("./arcanum smoke pr --auto", text)
 
     def test_a_covered_diff_passes_and_a_document_diff_requires_nothing(self) -> None:
         code, text = self.go(["tools/local_dev/smoke_zones.py"], [entry(1, "map", "resources", "cast", "ai")])
         self.assertEqual(code, 0)
-        self.assertIn("SMOKE verify-pr PASS: 4 required units", text)
+        self.assertIn("SMOKE verify-pr PASS: 6 required units", text)
         code, text = self.go(["NOTES.md"], [])
         self.assertEqual(code, 0)
         self.assertIn("nothing is required", text)
