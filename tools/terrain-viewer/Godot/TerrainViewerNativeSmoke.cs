@@ -115,7 +115,7 @@ public partial class ViewerToolsApp
                         if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
                         if (only?.Contains("critter-light") == true) await RunWalkedNpcTintSmokeAsync();
                         // ARC-RENDER-5144: only when named, an NPC with a pixel offset in its map data stands on its tile's centre after a walk (AI on, --hero, a map with such an NPC).
-                        if (only?.Contains("walked-offset") == true) await RunWalkedNpcOffsetSmokeAsync();
+                        if (only?.Contains("walked-offset") == true) { await RunWalkedNpcOffsetSmokeAsync(); await RunWalkedLightSmokeAsync(); }
                         // ARC-RENDER-5382: and the blood on an NPC the AI walks keeps its body's anchor through the step.
                         if (only?.Contains("walked-offset") == true) await RunWalkedNpcEyeCandySmokeAsync(result);
                         // ARC-RENDER-5383: and its footsteps sound the ground under its body across a border of two ground kinds.
