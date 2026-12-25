@@ -59,9 +59,14 @@ type	Arcanum.Session.OldRow	Arcanum.Session.NewRow
 
 - `member`: a field, property, event or method. Its lambdas, iterators and the initialiser of a field go with it. The code must be the
   same after the move; its access (`private`, `internal`) may differ. A field may become a plain property.
-- `same`: a field the new class has beside the old one, which holds the same object. Both must be `readonly`; the report names each, and
-  you check in the constructor that it is given that object.
+- `same`: a field the new class has beside the old one, which holds the same object. You check in the constructor that it is given that object.
 - A line that names nothing is an error, not a pass.
+
+**An old reference kept.** The easiest mistake of a move: the new class takes an object in its constructor, the old class later sets its own field to
+another one (`_audio` after a restart of the sound), and the new class goes on with the first. The code of the moved methods is equal, so only the fields show
+it: when either field of a `same` line is not `readonly`, the report says `not always the same: NEW stands for OLD, and one of them is not a readonly field`.
+Without the `same` line each moved method that uses the field is `changed in its move`. The repair is to read the field when it is needed, through the port
+or the shared core or scene, not to keep it.
 
 What still stands at the old place must be a plain forwarder: it calls the new place with its own arguments in their order, reads or
 writes the field, and does nothing else. A method that reads a moved field through such a property counts as the same code (a trial with the

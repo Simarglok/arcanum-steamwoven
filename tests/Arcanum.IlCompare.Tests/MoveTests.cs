@@ -177,6 +177,19 @@ public sealed class MoveTests
         Assert.EndsWith("equal", report.Pins, string.Join('\n', report.Differences));
     }
 
+    /// <summary>The new class was given an object once, and the old one sets its field to another later: every moved body is equal, and the class works on the old object.</summary>
+    [TestMethod]
+    public void A_new_class_that_keeps_an_old_reference_is_reported()
+    {
+        const string sound = "private readonly Sound _sound = new();", reset = "public void Reset() { _status = null;";
+        var before = With(With(Before, sound, "private Sound _sound = new();"), reset, $"{reset} _sound = new();");
+        var after = With(With(With(After, $"private readonly Timer _timer;\n    {sound}", "private readonly Timer _timer;\n    private readonly Sound _sound;"), reset, $"{reset} _sound = new();"), "private int _count;", "private int _count; private Sound _sound = new();");
+        after = With(With(after, "Music(Core core, Timer timer) {", "Music(Core core, Timer timer, Sound sound) { _sound = sound;"), "new Music(_core, _timer)", "new Music(_core, _timer, _sound)");
+        string[] map = [.. Map.Where(l => !l.Contains("._sound", StringComparison.Ordinal))];
+        Assert.Contains("not always the same: Game.Music._sound stands for Game.App._sound", string.Join('\n', Compare(before, after, [.. map, "same\tGame.App._sound\tGame.Music._sound"]).Differences));
+        Assert.Contains("changed in its move: Game.App.PlayNext", string.Join('\n', Compare(before, after, map).Differences), "without the line of the map the body itself differs");
+    }
+
     [TestMethod]
     public void A_field_that_stands_for_another_must_be_readonly_on_both_sides()
     {
