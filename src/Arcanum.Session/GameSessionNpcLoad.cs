@@ -1,0 +1,104 @@
+using Arcanum.Simulation;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Items;
+
+namespace Arcanum.Session;
+
+/// <summary>ARC-COMBAT-5707: what the encumbrance of an NPC is read from beside its list: its life target and its 28 stored base stats (the session lays a follower's saved sheet over them).</summary>
+public sealed record SessionNpcLoadFacts(SessionLifeTarget Target, IReadOnlyList<int> Stored);
+
+/// <summary>
+/// ARC-COMBAT-5707 (the insertion 0x466640 and the removal 0x467860, ledger WE7): an item that enters or leaves an NPC's list recalculates its encumbrance as the hero's does (<see cref="GameSessionOwner.QueryHeroEncumbranceChange"/>).
+/// The inventory's stores tell the session the NPC before its list changes: the added lists (<see cref="InventoryDomain.NpcListChanging"/>), the taken map items (<see cref="TakenItems.Changing"/>) and the dropped ones
+/// (<see cref="SessionMapChanges.DropChanging"/>), so every way an item moves passes here, whichever call moved it. The first word in a revision keeps what the list held; the revision compares the levels.
+/// </summary>
+public sealed partial class GameSessionOwner
+{
+    // An NPC whose list changes in this revision: what it held before, whether an item entered or left, whether a held stack grew in place.
+    private sealed class NpcListMark(CarriedItem[] before)
+    {
+        internal CarriedItem[] Before { get; } = before;
+        internal bool Listed { get; set; }
+        internal bool Merged { get; set; }
+    }
+
+    private readonly SortedDictionary<string, NpcListMark> _npcListMarks = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The facts of an NPC the host can build, by identity, or null for one it has no combat values of. Asked only for an NPC whose load changed. Not state: set again after a restore; without it no item move recalculates an NPC.
+    /// </summary>
+    public Func<string, SessionNpcLoadFacts?>? NpcLoadFacts { get; set; }
+
+    private void WatchNpcLists()
+    {
+        _inventory.NpcListChanging = npc => MarkNpcList(npc, listed: true);
+        _inventory.Taken.Changing = MarkSeedHolder;
+        _maps.DropChanging = MarkSeedHolder;
+        _inventory.Ammo.Writing = stack =>
+        {
+            // Only a stack that grows: units spent or split off recalculate nothing (WEA1), as with the hero's.
+            if (NpcLoadFacts is not null && NpcHolding(stack.Entity) is { } npc && stack.Units > HeldUnits(stack.Entity)) MarkNpcList(npc, listed: false);
+        };
+    }
+
+    // The NPC whose list holds the item now (an added one's holder, else the seed's NPC it is still with), or null.
+    private string? NpcHolding(string item) =>
+        _inventory.NpcOf(item) is { } holder ? _inventory.Lists.IsContainer(holder) ? null : holder
+            : _inventory.Taken.Contains(item) ? null : SeedNpcOf(item);
+
+    // The units a stack holds: its record's, else the map data's; a stack just added has none yet and entered the list already.
+    private int HeldUnits(string stack) => _inventory.Ammo.TryGetValue(stack, out var record) ? record.Units
+        : _inventory.Seeds.Values.Select(seed => seed.Items.TryGetValue(stack, out var row) ? row.Facts.Quantity : null).FirstOrDefault(units => units is not null) ?? 0;
+
+    private string? SeedNpcOf(string item)
+    {
+        foreach (var seed in _inventory.Seeds.Values)
+            if (seed.HolderOf.TryGetValue(item, out var holder)) return seed.Holders[holder].Kind == SessionHolderKind.Npc ? holder : null;
+        return null;
+    }
+
+    private void MarkSeedHolder(string item)
+    {
+        if (NpcLoadFacts is not null && SeedNpcOf(item) is { } npc) MarkNpcList(npc, listed: true);
+    }
+
+    private void MarkNpcList(string npc, bool listed)
+    {
+        if (NpcLoadFacts is null) return;
+        if (!_npcListMarks.TryGetValue(npc, out var mark))
+        {
+            // A list the session cannot read (no attached seed has the NPC) has no level to compare.
+            if (NpcCarriedItems(NpcCarryMap(_actor.Map, npc), npc) is not { } held) return;
+            _npcListMarks.Add(npc, mark = new(held));
+        }
+        if (listed) mark.Listed = true; else mark.Merged = true;
+    }
+
+    /// <summary>
+    /// The recalculation of the NPCs whose list changed in this revision (0x45F820, WE5): the level of the list before against the level now, both by the NPC's stats now, and only a changed level writes. A stack that grew in place
+    /// counts as the hero's does (WEA1: not under the Original setting). No revision of its own. An NPC no attached seed lists, one the host has no facts of and a level without the rule of effect 158 stay as they are.
+    /// </summary>
+    private void SettleNpcEncumbrance()
+    {
+        if (_npcListMarks.Count == 0) return;
+        var marks = _npcListMarks.ToArray();
+        _npcListMarks.Clear();
+        foreach (var (npc, mark) in marks)
+        {
+            if (!mark.Listed && (!mark.Merged || _rules.Items.EncumbranceLagsOnStackMerge)) continue;
+            var listed = NpcCarryMap(_actor.Map, npc);
+            // Most moves change no weight (gold, a list put back as it was): the host is asked only when one did.
+            if (NpcCarriedItems(listed, npc) is not { } now || SameLoad(mark.Before, now) || NpcLoadFacts?.Invoke(npc) is not { } facts) continue;
+            var stored = NpcStatsOverSheet(npc, facts.Stored);
+            if (stored.Count == 0 || NpcCarryStats(facts.Target, stored, stored[0]) is not { } stats || NpcCarry(mark.Before, stats) is not { } before || NpcCarry(now, stats) is not { } after) continue;
+            if (before.Level != after.Level && EncumbranceRule() is { } rule) RecalculateNpcEncumbrance(facts.Target, NpcTimerMap(npc, listed), rule, after.Level, revise: false);
+        }
+    }
+
+    private static bool SameLoad(CarriedItem[] before, CarriedItem[] now) => before.Where(Weighs).SequenceEqual(now.Where(Weighs));
+
+    private static bool Weighs(CarriedItem item) => item.Type != CarryRules.GoldType && (item.Weight != 0 || item.MagicWeight != 0);
+
+    // The map an NPC's timer belongs to: the one it walks on, the hero's for a companion that came along, else the map that lists it.
+    private SessionMapId NpcTimerMap(string npc, SessionMapId listed) => _party.Order.Contains(npc) ? _actor.Map : listed;
+}

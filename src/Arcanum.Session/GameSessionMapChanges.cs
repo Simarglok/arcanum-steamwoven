@@ -123,6 +123,14 @@ internal sealed class SessionMapChanges
     /// <summary>ARC-WORLD-5470: counts the writes and removals of what makes an object a standing trap somebody knows: its trap state, its condition and its placed use script.</summary>
     internal long TrapWrites { get; private set; }
 
+    /// <summary>ARC-COMBAT-5707: told the item whose dropped cell (<see cref="GameSessionOwner.ItemDroppedProperty"/>) is written or removed, before it is: the write takes a map item out of its holder's list.</summary>
+    internal Action<string>? DropChanging { get; set; }
+
+    private void Changing(MapChangeKey key)
+    {
+        if (DropChanging is { } told && key.Property == GameSessionOwner.ItemDroppedProperty && key.Entity is { } item) told(item);
+    }
+
     /// <summary>The recorded value of the key on this map, or null at the loaded baseline.</summary>
     internal long? Get(SessionMapId map, MapChangeKey key)
     {
@@ -136,6 +144,7 @@ internal sealed class SessionMapChanges
     /// <summary>Records the key's value. A new key counts one; a routed key whose record sits on another map moves it here; the caller checked the budgets.</summary>
     internal void Set(SessionMapId map, MapChangeKey key, long value)
     {
+        Changing(key);
         Wrote(key);
         if (ObjectStateVocabulary.Static(key))
         {
@@ -159,6 +168,7 @@ internal sealed class SessionMapChanges
     /// <summary>Returns the key to its baseline on this map; false when it had no record there. A map left without per-map changes is dropped.</summary>
     internal bool Remove(SessionMapId map, MapChangeKey key)
     {
+        Changing(key);
         if (ObjectStateVocabulary.Static(key))
         {
             if (!_statics.Remove((map, key.Entity!, key.Property))) return false;
