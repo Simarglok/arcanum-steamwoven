@@ -2199,3 +2199,14 @@ The parts are in the kit; the window draws them only after issue #3034, so check
 | 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
+
+## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)
+
+With HD on, the Fate window, the Sleep window and the yes/no box are drawn from the interface kit and throw a soft shadow on what is behind them (issue #3335). The follower's order menu (#5802) and the panels in the bottom strip (#5803) are not changed yet.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the Fate window (F). | A dark plate with a soft shadow on its right and lower side; the twelve buttons fill their openings and the lines stand in their rows. | open |
+| 2 | Open the Sleep window. | The same plate and shadow; each line stands in its row. | open |
+| 3 | Press Cmd+Q and look at the question, then answer No. | The box with the brass frame throws a soft shadow; the two round buttons work as before. | open |
+| 4 | Turn HD off and open the three again. | The original's pictures, with no added shadow. | open |
