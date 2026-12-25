@@ -151,6 +151,10 @@ public partial class TerrainViewerApp
     /// shown map, which is where their objects are; without a cast host (a map mode with no spell data) there are no runs to end.</summary>
     private void EndSpellRunsLeavingMap(SessionMoveList moveList)
     {
+        // ARC-MAGIC-5821 (MG51): what Disintegrate was about to destroy goes now (Steamwoven), while the map's objects and scripts are still here.
+        // A goal 32 that ran in this very frame is taken here too, in both modes: its destroy is done, only the viewer's part waited for the end of the frame.
+        ShownEyeCandyHost?.FinishDestroysBeforeLeaving();
+        if (_areaSession is { } session) DestroyEyeCandyOwners(session);
         SpellCasterNow()?.EndRunsLeavingMap(moveList.Travelling);
         // ARC-MAGIC-5467 (ES10): the ended spells take their eye candy off here; an END eye candy put on a traveller plays on the new map.
         TakeUnpostedEyeCandy();

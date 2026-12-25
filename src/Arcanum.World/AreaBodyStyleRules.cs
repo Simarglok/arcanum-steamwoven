@@ -70,6 +70,12 @@ public static class AreaBodyStyleRules
         return style.Shrunk ? Shrink(result) : result;
     }
 
+    /// <summary>
+    /// ARC-INPUT-5724 (ledger SHP1–SHP3): the command the pick tests for a body drawn with <paramref name="style"/>. The original's screen pick (0x43D9F0) takes the object rectangle (0x43DFD0), halved for a shrunk object like the drawn
+    /// one, and reads the frame's pixel at twice the point's offset in it. It reads neither don't-draw nor invisible, so the rest of the style changes nothing here.
+    /// </summary>
+    public static AreaDrawCommand Picked(AreaDrawCommand command, AreaBodyStyle style) => style.Shrunk ? Shrink(command) : command;
+
     /// <summary>The frame rectangle of a shrunk body (0x443620): the frame width, height and hotspot are each shifted right by one, so the rectangle halves about the hotspot. A command without a hotspot (<see cref="AreaDrawCommand.Hot"/>) keeps its size.</summary>
     [OriginalFunction(0x443620, OriginalFunctionScope.Partial)]
     public static AreaDrawCommand Shrink(AreaDrawCommand command)

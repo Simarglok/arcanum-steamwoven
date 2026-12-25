@@ -66,10 +66,16 @@ public sealed partial class GameSessionOwner
 
     // ARC-MAGIC-1280: the overlay run as a save writes it: an eye candy whose spell run is gone (its slot is empty now, or reused) calls nobody back any more, so it is written with no tag (the host's stale mark of
     // the live game, ARC-DEV-352, which a load does not keep); the other frames and runs are written as they are.
-    private GoalRun SavedOverlayRun(GoalRun run) =>
-        AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) && run.Frames.Any(f => f.EyeCandy is { Tag: >= 0 } eye && _spellRuns[eye.Tag] is null)
-            ? run.WithFrames([.. run.Frames.Select(f => f.EyeCandy is { Tag: >= 0 } eye && _spellRuns[eye.Tag] is null ? f with { EyeCandy = eye with { Tag = -1 } } : f)])
-            : run;
+    // ARC-MAGIC-5821: so is the tag of a run the save cuts (<paramref name="spells"/> are those it writes) on an eye candy that destroys its object, which is saved all the same.
+    private GoalRun SavedOverlayRun(GoalRun run, HashSet<int> spells)
+    {
+        bool Untied(GoalFrame f) => f.EyeCandy is { Tag: >= 0 } eye && (_spellRuns[eye.Tag] is null || !spells.Contains(eye.Tag));
+        return AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) && run.Frames.Any(Untied)
+            ? run.WithFrames([.. run.Frames.Select(f => Untied(f) ? f with { EyeCandy = f.EyeCandy! with { Tag = -1 } } : f)]) : run;
+    }
+
+    // ARC-MAGIC-5821: an eye candy run with goal 32 at its bottom (play flag 0x4).
+    private static bool DestroysOwner(GoalRun run) => run.Bottom.Goal == GoalType.DestroyObject;
 
     // ARC-DEV-290 (MIG14 S9a): the hero's runs this build saves: its walk (goals 3 and 4 at the bottom; the step 5, the turn 53 and the pause the walk pushed above), its turn (53) and its states (the stun 57,
     // the knock-down 62, the get-up 63, dying 31), which the hero's host steps over the session and the viewer's body alone; ARC-DEV-317 (S9b): its attack and throw, whose viewer holders a load rebuilds from the run.
@@ -146,8 +152,8 @@ public sealed partial class GameSessionOwner
     private SessionGoalState CaptureGoals()
     {
         if (_goals.InUseCount == 0) return new(_goals.NextRunId, []);
-        var saved = SavedCasts().Goals;
-        return new(_goals.NextRunId, [.. _goals.Runs.Where(run => saved.Contains(run.Handle.Slot)).Select(run => SavedOverlayRun(SavedHeroWalk(run)))]);
+        var (spells, saved) = SavedCasts();
+        return new(_goals.NextRunId, [.. _goals.Runs.Where(run => saved.Contains(run.Handle.Slot)).Select(run => SavedOverlayRun(SavedHeroWalk(run), spells))]);
     }
 
     // Shapes the codec cannot know: the owners and entities are session entities, every goal has a descriptor (the run type guarantees it), the slots are

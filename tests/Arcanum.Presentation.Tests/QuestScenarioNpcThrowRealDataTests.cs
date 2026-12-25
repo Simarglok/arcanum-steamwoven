@@ -23,7 +23,7 @@ public sealed class QuestScenarioNpcThrowRealDataTests
 {
     private const string Map = QuestScenarioWindowWalkRealDataTests.Map;
     private const int DaggerPrototype = 6072;
-    private static readonly AreaSectorCoordinate Town = new(1409, 1314);
+    internal static readonly AreaSectorCoordinate Town = new(1409, 1314);
 
     private static string Root() => Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } root ? root : "";
 

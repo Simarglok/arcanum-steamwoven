@@ -157,6 +157,10 @@ orca orchestration worker-start --environment local --spec-file FILE \
   `--model opus --effort low` by default, `--model opus --effort medium` for a
   task that is an executable reading or audit. Always pass both.
 - `--keep-open` (task workers only) leaves the chat open for the owner after the worker reports.
+- Workers merge one after another by the [merge turn](tasks.md#merge-turn): each takes
+  it itself after its review and gives it back after the merge or a failed check. The
+  coordinator hands out no turns and stops no lane by hand; `./arcanum merge-turn`
+  shows the holder and the line.
 - At most four workers at once; Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
 - After the starts, end the turn: Orca wakes the coordinator. No polling, no

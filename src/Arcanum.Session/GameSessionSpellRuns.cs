@@ -432,7 +432,8 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-DEV-259 (B14): the destruction of an item lying on the ground, which the hero placed (thrown, dropped, made, kit) or an NPC's seed item
-    /// lying where it was dropped or thrown (ARC-DEV-262, <see cref="QueryDroppedItem"/>), by a spell's
+    /// lying where it was dropped or thrown (ARC-DEV-262, <see cref="QueryDroppedItem"/>), or since ARC-MAGIC-5821 any item the map's data or a
+    /// broken container's spill laid there, by a spell's
     /// Destroy component (0x451AF0 → 0x43CCA0): a thrown grenade destroys itself this way after its explosion. The item leaves the ground and is
     /// deleted, as a destroying break deletes an item. Refused for an invalid entity (<see cref="GameSessionFailure.InvalidItem"/>), a stale
     /// version, an item that is not on the ground (<see cref="GameSessionFailure.ItemNotAvailable"/>: a held, worn or already destroyed one is
@@ -445,7 +446,8 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(entity)) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem, Version);
         if (!IsCurrent(expected)) return new(GameSessionDisposition.Rejected, GameSessionFailure.StaleVersion, Version);
         // ARC-DEV-262: an NPC's seed item lying where a critical dropped it or its NPC threw it is on the ground too.
-        if (_inventory.PlacedItem(entity) is null && DroppedItemOf(entity) is null || _durability.Destroyed.Contains(entity))
+        // ARC-MAGIC-5821: so is an item the map's data lays on the ground and one a broken container spilled.
+        if (_inventory.PlacedItem(entity) is null && DroppedItemOf(entity) is null && !LiesInASeed(entity) || _durability.Destroyed.Contains(entity))
             return new(GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable, Version);
         if (NewDurabilityRecord(entity, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords)
             return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
@@ -454,6 +456,18 @@ public sealed partial class GameSessionOwner
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
+
+    /// <summary>ARC-MAGIC-5821 (AC4): whether the item lies on the ground of <paramref name="map"/>, whatever laid it there: placed by the session (the hero's drop, a made or a kit item), the map's data, a broken container's spill or an NPC's drop.
+    /// False for a held, taken, thrown (in flight) or destroyed item and for a map whose inventory is not attached.</summary>
+    public bool QueryItemLies(SessionMapId map, string entity)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        return !ItemInFlight(entity) && LiesLoose(map, entity) == true;
+    }
+
+    private bool LiesInASeed(string entity) =>
+        !_inventory.Taken.Contains(entity) && !ItemInFlight(entity) && _inventory.Seeds.Any(pair => LooseCell(pair.Key, pair.Value, entity) is not null);
 
     /// <summary>
     /// ARC-DEV-301: where the session tells a cast host that a critter's life step ended or detached its spell runs (set by <see cref="SessionSpellCaster"/>; none: nobody is told). The runs themselves are the host's to act on

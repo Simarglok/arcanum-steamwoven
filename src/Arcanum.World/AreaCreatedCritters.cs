@@ -50,11 +50,13 @@ public sealed class AreaCreatedCritters
 
     // ARC-MAGIC-053 (SUM5): a critter a Summon made (spell flag 0x4000) has its experience cleared and takes the alignment of its summoner (0x4B0490 / 0x4B0980, stat 19); ARC-MAGIC-1169 (E1-f): an NPC summoner's alignment is its
     // row's base stat 19 (the session keeps no NPC alignment and no stat effects are read here) and its faction (field 292: a script's set faction, else its row's) is copied too; a PC summoner leaves the prototype's faction.
-    // The row is built once, when the critter is first handed to the world, so the values are the summoner's of that moment (a load builds it again from the summoner's then).
+    // An NPC summoner's values are those of the moment the row is built (once, when the critter is first handed to the world, and again after a load). ARC-MAGIC-5751: a hero's effective alignment is the
+    // critter's written base stat 19 since its creation (GameSessionOwner.CreateSummonedCritter); a critter of an older save has none written and takes the hero's at each build.
     internal static CreatedCritterSummon? SummonOf(GameSessionOwner session, Func<string, int, AreaObjectRecord?>? template, SessionCreatedObject made)
     {
         if ((made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0) return null;
-        if (made.Summoner == SessionSpellCaster.Hero) return new(session.QueryHero()?.Alignment);
+        if (made.Summoner == SessionSpellCaster.Hero)
+            return new(session.QueryCritterIndexedWrites(made.Entity).Stats.TryGetValue(CreatedObjectRows.AlignmentStat, out var written) ? written : session.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment));
         if (made.Summoner is not { } summoner || template?.Invoke(summoner, made.Map.RuntimeMap) is not { Type: CreatedObjectRows.NpcType } row || Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields is not { Critter: { } critter, Npc: { } npc }) return new(null);
         int? alignment = critter.BaseStats.Count > CreatedObjectRows.AlignmentStat ? critter.BaseStats[CreatedObjectRows.AlignmentStat] : null;
         var faction = session.QueryMapChange(made.Map, MapChangeKey.ForEntity(summoner, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : npc.Faction;
