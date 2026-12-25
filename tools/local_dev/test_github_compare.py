@@ -24,21 +24,23 @@ VALUES = {  # what the keys that decide about security may say
 EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
 SCHEDULED = "windows.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, and by nothing else; it counts for no merge
 CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
-DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, checked in the next line
+DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, a line of its own, checked in the next one
 COMMANDS = tuple(map(re.compile, (  # the only commands a step runs, `&&` between them: whatever else could fetch something or hide a failure
     r"sudo apt-get update -q", r"sudo apt-get install -q -y --no-install-recommends (?:ffmpeg|imagemagick)",
-    r"dotnet (?:restore|build|test) [\w./-]+(?: (?:--?[\w-]+|q|3m|none|\"TestCategory!=RealData\"|\"console;verbosity=minimal\"))*",
-    r"python3 -B tools/[\w./-]+\.py(?: --[\w-]+(?: [\w-]+)?)?", DOWNLOAD.pattern, r'echo "[0-9a-f]{64}  \$RUNNER_TEMP/[\w.-]+" \| sha256sum -c -',
+    r"dotnet restore [\w./-]+ --locked-mode -v q", r"dotnet build [\w./-]+ --no-restore -v q",
+    r'dotnet test [\w./-]+ --no-build --filter "TestCategory!=RealData" --logger "console;verbosity=minimal" --blame-hang-timeout 3m --blame-hang-dump-type none',
+    r"python3 -B tools/(?:[\w-]+/)*\w+\.py(?: --[\w-]+(?: [\w-]+)?)?", r'echo "[0-9a-f]{64}  \$RUNNER_TEMP/[\w.-]+" \| sha256sum -c -',
     r'unzip -q "\$RUNNER_TEMP/[\w.-]+" -d "\$RUNNER_TEMP"', r'mv "\$RUNNER_TEMP/[\w./-]+" "\$RUNNER_TEMP/[\w./-]+"',
     r"""'"\$RUNNER_TEMP/godot/godot" --headless --path tools/terrain-viewer/Godot (?:--import|-- --self-test)'""")))
 HIDDEN = re.compile(r"\|\||\bexit 0\b|\bset \+|;\s*(?:true|:)")  # a script that passes although its command failed
 CLOSED = re.compile(r"'[^']*'|\[(?:[\w*-]+|'[^']*')(?:, (?:[\w*-]+|'[^']*'))*\]")  # a quoted value or list that ends on its line
-BLOCK = re.compile(r"[|>][-+]?")
+BLOCK = re.compile(r"\||>-")  # the other forms fold their lines in other ways
 
 
 def unchecked(script: list[str]) -> list[str]:
     """The commands of a step's script that are not on the list, and a download whose SHA-256 the next line does not check."""
-    found = [f"a command not on the list: {part}" for line in script for part in line.split(" && ") if not any(one.fullmatch(part) for one in COMMANDS)]
+    found = [f"a command not on the list: {part}" for line in script if not DOWNLOAD.fullmatch(line)
+             for part in line.split(" && ") if not any(one.fullmatch(part) for one in COMMANDS)]
     for index, line in enumerate(script):
         fetched = DOWNLOAD.fullmatch(line)
         target = fetched[1].strip('"') if fetched else ""
@@ -159,12 +161,16 @@ class WorkflowTests(unittest.TestCase):
         check = next(line for line in good.splitlines() if "sha256sum" in line)
         digest = re.search(r"[0-9a-f]{64}", check)[0]
         docs = "run: python3 -B tools/docs_check.py"
+        fetch, unpack = 'curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/x/y/a.zip', 'unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"'
         for old, new in ((check + "\n", ""), (check, check + " -"), (check, "          sleep 1\n" + check), (digest, digest[:-1]), ("$RUNNER_TEMP/godot.zip\" | sha", "$RUNNER_TEMP/other.zip\" | sha"),
                          (docs, "run: pip install x"), (docs, "run: curl -sSfL https://example.org/x -o x"), (docs, "run: python3 -m pip install x"),
                          (docs, "run: |\n          wget example.org/x"), *((docs, f"run: {command}") for command in (
                              "pipx run x", "uvx x", "docker run x/y", "git fetch git://x/y", "dotnet add package X", "yarn add x", "sudo apt-get install -y ./x.deb",
                              "sudo apt-get install -q -y --no-install-recommends ./x.deb", "python3 -B tools/docs_check.py &", "set -u +e", "python3 -B tools/docs_check.py | cat",
-                             "dotnet restore x --source https://x.org", "python3 -B tools/$(id).py")), (docs, "run: |\n          set +e\n          python3 -B tools/docs_check.py")):
+                             "dotnet restore x --source https://x.org", "python3 -B tools/$(id).py", "python3 -B tools/../../x.py", "dotnet restore Arcanum.Steamwoven.sln", "dotnet restore Arcanum.Steamwoven.sln --locked-mode --force-evaluate -v q",
+                             f"{fetch} && {unpack}", f"sudo apt-get update -q && {fetch}")),
+                         (docs, f"run: |\n          {fetch} && {unpack}"), (docs, f"run: >-\n          {fetch}\n          && {unpack}"),
+                         (check, f"{check}\n          {fetch} && {unpack}"), (docs, "run: >\n          python3 -B tools/docs_check.py\n          python3 -B tools/x.py"), (docs, "run: |\n          set +e\n          python3 -B tools/docs_check.py")):
             self.assertIn(old, good)
             self.assertNotEqual(findings(good.replace(old, new, 1)), [], new)
 
