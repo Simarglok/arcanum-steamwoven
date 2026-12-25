@@ -42,6 +42,8 @@ def call(*command: str) -> str:
         done = subprocess.run(command, capture_output=True, text=True, errors="replace", check=False, cwd=ROOT, timeout=CALL_SECONDS)
     except subprocess.TimeoutExpired:
         raise ValueError(f"{' '.join(command[:4])}: no answer in {CALL_SECONDS} s") from None
+    except OSError as error:  # the program is missing
+        raise ValueError(f"{command[0]}: {error}") from None
     if done.returncode != 0:
         raise ValueError(f"{' '.join(command[:4])}: {done.stderr.strip()[:200]}")
     return done.stdout

@@ -38,9 +38,11 @@ public static class AreaKitLens
         [SteamwovenKitWindow.Logbook] = (25, 23),
         [SteamwovenKitWindow.Reading] = (25, 23),
         [SteamwovenKitWindow.Schematic] = (50, 25),
+        // ARC-UI-2932: the world map's frame (its map, continent and town views), on the ring art 138 paints; the frame is plain wood there.
+        [SteamwovenKitWindow.WorldMap] = (25, 23),
     };
 
-    /// <summary>The corner of the lens square of the surface of <paramref name="window"/>, or null (no composed surface: the map background takes the common place, or no kit).</summary>
+    /// <summary>The corner of the lens square of the surface of <paramref name="window"/>, or null (no kit background).</summary>
     public static (int X, int Y)? CornerOf(SteamwovenKitWindow? window) => window is { } known && Corners.TryGetValue(known, out var corner) ? corner : null;
 
     /// <summary>The kit part that replaces the ring of the lens art <paramref name="art"/>.</summary>

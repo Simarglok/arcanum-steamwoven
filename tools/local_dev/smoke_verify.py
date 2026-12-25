@@ -20,6 +20,8 @@ needs no Godot: it reads git, the journal, GitHub and the merge turn.
 ARC-DEV-5855: for a diff that is not docs-only it also requires the root .NET tests and docs_check, and takes these two and the viewer tests
 from the finished green run of exactly HEAD on GitHub (github_tests.py). Where GitHub gives no answer a run on the Mac counts
 (`smoke root-tests` on these very files, `smoke viewer-tests`, docs_check run here); it never outweighs a red run on GitHub.
+ARC-DEV-5856: the same for the tooling tests and the headless self-test (`smoke tooling-tests`, `smoke self-test --headless`), and always the
+Mac's own half, `smoke mac-tests` on these very files.
 
 ARC-DEV-5841: it names the holder of the merge turn (merge_turn.py) and does not pass while another checkout holds it, nor
 after this checkout lost it, until it takes it again; a docs-only diff needs no turn.
@@ -37,11 +39,13 @@ import subprocess
 import sys
 from typing import Callable, Mapping, Sequence
 
-from . import github_tests, merge_turn, smoke_history, smoke_zones, viewer_tests
+from . import github_tests, merge_turn, root_tests, smoke_history, smoke_zones, tooling_places, viewer_tests
 
 STAGE, CRASH_SITE_STEP, SELF_TEST = "stage", "crash-site", "self-test"
 VIEWER_TESTS = viewer_tests.STEP  # ARC-DEV-4303
 MAP_STAGE = "map"
+# ARC-DEV-5856: the step whose run on the Mac stands in for a check of GitHub that has no answer
+STAND_IN = {github_tests.ROOT_TESTS: root_tests.STEP, github_tests.SELF_TEST: SELF_TEST, **dict.fromkeys(tooling_places.GITHUB, root_tests.TOOLING_TESTS)}
 
 
 @dataclass(frozen=True)
@@ -170,10 +174,17 @@ def docs_check() -> bool:
 
 def commit_results(entries: Sequence[Mapping[str, object]], checkout: str, tree: str | None, github: Callable[[str], github_tests.Answer],
                    docs: Callable[[], bool] = docs_check) -> list[Result]:
-    """ARC-DEV-5855: the root .NET tests and docs_check, from GitHub, else from the Mac: a `root-tests` step on exactly these files (a merge of
-    main changes what the tests see, so no older run stands), and docs_check run now, which takes seconds."""
+    """ARC-DEV-5855: every check of GitHub but the viewer tests, from GitHub, else from the Mac: its STAND_IN step on exactly these files (a merge
+    of main changes what the tests see, so no older run stands), and docs_check run now, which takes seconds. ARC-DEV-5856: then the tests that
+    run on the Mac only."""
+    def on_the_mac(*steps: str) -> Mapping[str, object] | None:
+        return next((entry for entry in reversed(entries) if entry.get("step") in steps and entry.get("exit") == 0 and not entry.get("custom")
+                     and entry.get("checkout") == checkout and tree is not None and entry.get("tree") == tree), None)
+
     results = []
-    for check in (github_tests.ROOT_TESTS, github_tests.DOCS):
+    for check in github_tests.JOBS:
+        if check == github_tests.VIEWER_TESTS:
+            continue  # required for some diffs only (viewer_needs)
         need, answer = Need(check, check, "every diff that is not docs-only (ARC-DEV-5855)"), github(check)
         if answer.state != github_tests.NONE:
             results.append(Result(need, "ok" if answer.state == github_tests.OK else "missing", answer.detail))
@@ -181,10 +192,12 @@ def commit_results(entries: Sequence[Mapping[str, object]], checkout: str, tree:
             good = docs()
             results.append(Result(need, "ok" if good else "missing", f"{answer.detail}; docs_check.py here: {'passed' if good else 'failed'}"))
         else:
-            run = next((entry for entry in reversed(entries) if entry.get("step") == check and entry.get("exit") == 0
-                        and entry.get("checkout") == checkout and tree is not None and entry.get("tree") == tree), None)
+            run = on_the_mac(STAND_IN[check])
             results.append(Result(need, "ok" if run else "missing", f"{answer.detail}; " + (
-                f"run #{run.get('seq')} on the Mac on these files" if run else "no passing root-tests run of these files on the Mac")))
+                f"run #{run.get('seq')} on the Mac on these files" if run else f"no passing {STAND_IN[check]} run of these files on the Mac")))
+    run = on_the_mac(root_tests.MAC_TESTS, root_tests.TOOLING_TESTS)
+    results.append(Result(Need(root_tests.MAC_TESTS, root_tests.MAC_TESTS, "every diff that is not docs-only (ARC-DEV-5856)"), "ok" if run else "missing",
+                          f"run #{run.get('seq')} on these files" if run else "no passing run of these files on the Mac"))
     return results
 
 
@@ -256,6 +269,9 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
             "`./arcanum smoke pr --auto`" if any(kind in (STAGE, CRASH_SITE_STEP) for kind in kinds) else "",
             "`./arcanum smoke self-test`" if SELF_TEST in kinds else "",
             "without an answer of GitHub `./arcanum smoke root-tests`" if github_tests.ROOT_TESTS in kinds else "",
+            "`./arcanum smoke tooling-tests`" if kinds & set(tooling_places.GITHUB) else "",
+            "`./arcanum smoke self-test --headless`" if github_tests.SELF_TEST in kinds else "",
+            "`./arcanum smoke mac-tests` (always the Mac's)" if root_tests.MAC_TESTS in kinds else "",
             "`./arcanum smoke viewer-tests`" if VIEWER_TESTS in kinds else ""))))
         + " and run this check again")
     return 1

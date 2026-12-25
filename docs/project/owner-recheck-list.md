@@ -2391,3 +2391,13 @@ With HD on, the wood of the bottom strip, the frames of the quick slots and the 
 | 3 | Look at an empty quick slot. | A thin brass frame and dark gaps between the slots. (The deep shadow inside comes with #5890.) | open |
 | 4 | Look at the wood round the brackets, right of the fatigue column and along the two curves. | One figure of the wood everywhere, no smeared streaks, no patch with a rounded outline, no stray light line. | open |
 | 5 | Turn HD off and on. | The same figure of the wood, the same shadows at the same places. | open |
+
+## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map, then the continent view and a town map, and switch HD off and on again in each. | The wood, the gilt lines, the compass rose, the two black readouts and the red route legend stay at the same places, only sharper with HD on. | open |
+| 2 | Look at the letters N E S W on the rose and at the red route legend. | The letters are cut into the badges with dark red paint inside; the legend is paint on the wood, its grain shows through the red. | open |
+| 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
+| 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
+| 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
