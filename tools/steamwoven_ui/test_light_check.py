@@ -70,7 +70,7 @@ class MeasureTests(unittest.TestCase):
 
 
 class CheckTests(unittest.TestCase):
-    def run_on(self, kit: dict[str, np.ndarray], arts: dict[str, np.ndarray], kind: str = "plate", known: dict[str, str] | None = None, more: list[dict[str, np.ndarray]] | None = None) -> tuple[int, str]:
+    def run_on(self, kit: dict[str, np.ndarray], arts: dict[str, np.ndarray], kind: str = "plate", known: dict[str, tuple[frozenset[str], str]] | None = None, more: list[dict[str, np.ndarray]] | None = None) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for number, art in arts.items():
@@ -112,11 +112,33 @@ class CheckTests(unittest.TestCase):
 
     def test_a_known_part_does_not_fail_and_a_candidate_goes_over_the_kit(self) -> None:
         art, wrong, right = {"1": button(30, 225)}, {"plate.a": button(30, 45, 3.6)}, {"plate.a": button(30, 225, 3.6)}
-        self.assertIn("1 known", self.run_on(wrong, art, known={"plate.a": "why"})[1])
+        self.assertIn("1 known", self.run_on(wrong, art, known={"plate.a": (frozenset({"light", "glint"}), "why")})[1])
+        self.assertIn("1 fail, 0 known", self.run_on(wrong, art, known={"plate.a": (frozenset({"shadow"}), "why")})[1])     # another finding of a known part still fails
         self.assertEqual(self.run_on(wrong, art, more=[right])[0], 0)
 
+    def test_an_opaque_rectangle_that_fills_its_picture_is_measured(self) -> None:
+        def plate(turned: bool, scale: float) -> np.ndarray:
+            w, h = round(24 * scale), round(12 * scale)
+            yy, xx = (np.mgrid[:h, :w] + 0.5) / scale
+            luma = np.full((h, w), 100.0)
+            luma[(xx > 22) | (yy > 10)] = 30 if not turned else 220
+            luma[(xx < 2) | (yy < 2)] = 220 if not turned else 30
+            return np.dstack([luma] * 3 + [np.full((h, w), 255.0)]).astype(np.uint8)
+        art = {"1": plate(False, 1)}
+        self.assertEqual(self.run_on({"plate.a": plate(False, 3.6)}, art)[0], 0)
+        self.assertRegex(self.run_on({"plate.a": plate(True, 3.6)}, art)[1], r"light edge turned by 1[78]\d degrees")
+
+    def test_a_part_without_an_original_is_counted_apart(self) -> None:
+        self.assertIn("0 pass, 0 fail, 0 known, 1 without an original", self.run_on({"plate.a": button(30, 225, 3.6)}, {"2": button(30, 225)})[1])
+
+    def test_only_a_state_of_another_part_is_an_overlay(self) -> None:
+        good = button(30, 225, 3.6)
+        text = self.run_on({"plate.a": good, "plate.a_off": good, "plate.b_off": good}, {"1": button(30, 225)})[1]
+        self.assertIn("2 pass", text)
+        self.assertIn("1 overlay", text)
+
     def test_nothing_to_measure_and_a_missing_folder_are_input_errors(self) -> None:
-        self.assertEqual(self.run_on({"plate.a_pressed": button(30, 225, 3.6)}, {"1": button(30, 225)})[0], 2)
+        self.assertEqual(self.run_on({"state.a": button(30, 225, 3.6)}, {"1": button(30, 225)}, kind="state")[0], 2)
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(lc.main(["check", "--local-root", "/nonexistent"]), 2)
 

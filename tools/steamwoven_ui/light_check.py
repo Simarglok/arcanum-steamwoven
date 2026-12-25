@@ -65,21 +65,28 @@ PLACES: dict[str, tuple[str, float, float]] = {
     "hardware.hud_dial": ("184", 160, 0), "hardware.hud_gem": ("184", 605, 1), "hardware.hud_plate_left": ("185", 0, 0), "hardware.hud_plate_right": ("185", 537, 0),
     "hardware.hud_ring": ("184", 79, 9), "hardware.hud_slot": ("184", 273, 0), "hardware.hud_top_clock": ("185", 645, 1), "hardware.hud_top_hourglass": ("185", 577, 0),
     "hardware.hud_top_infinity": ("185", 187, 3), "hardware.hud_top_ring": ("185", 601, 4), "hardware.hud_vial": ("184", 0, 2), "hardware.hud_vial_r": ("184", 740, 2),
-    "hardware.hud_wires": ("184", 386, 0), "hardware.lens_ring": ("22", 4, 1.5), "hardware.menu_plate_left": ("336", 0, 0), "hardware.menu_plate_right": ("336", 532, 0),
+    "hardware.hud_wires": ("184", 386, 0), "hardware.lens_ring": ("22", 4, 1.5), "hardware.lens_ring_filled": ("22", 4, 1.5), "hardware.menu_plate_left": ("336", 0, 0), "hardware.menu_plate_right": ("336", 532, 0),
     "hardware.menu_ring": ("335", 668, 49), "hardware.menu_window": ("335", 196, 51), "hardware.sheet_tab_ring": ("22", 587, 4), "plate.round_button": ("472", 0.5, 0.5),
     "plate.schematic_wide_button": ("365", 18, 301),
 }
 # Parts no window of the game draws any more: the lens arts' own squares hold the ring of `hardware.lens_ring`, cut by the square.
 UNDRAWN = {"hardware." + name for name in ("pcwincvr", "char_pcc", "lns_bart", "lns_loot", "lns_papr", "schm_pc_lens", "optionspclens", "saveloadpclens")}
-# Parts looked at that the numbers judge wrongly, and why (ARC-UI-5838).
-KNOWN = {
-    **{f"hardware.hkslt{n}": "a sunk slot: only its shade and lip, the wood shows through; the ten original woods differ" for n in range(10)},
-    **{f"plate.{name}_tab": "a page's tab: only its lower edge is free, so its shadow falls below it" for name in ("anatomical", "chemistry", "electrical", "explosives", "gunsmithy", "mechanical", "smithy", "theraputics")},
-    **{f"plate.mmb_{name}": "the original's art holds a piece of the socket's ring; the ring is a part of its own" for name in ("ques", "chest", "note", "skull")},
-    "hardware.hud_cylinder_r": "the original's ground beside it is dark from its neighbours", "hardware.hud_dial": "the original's ground beside it is dark from its neighbours",
-    "fixture.gear_scroll": "the original's ground beside it is dark from its neighbours", "hardware.menu_plate_left": "its dark foot is the board's", "hardware.menu_plate_right": "its dark foot is the board's",
-    "fixture.align_dial": "its shadow is drawn apart from it, in the game as dark as the original's", "fixture.holder_pit_loot": "a black pit in a thin frame: three degrees over the bound, the original is lit from neither side",
-    "plate.schm_larrow": "a line drawn on paper", "glyph.mm_note": "a drawn sheet of paper, no bevel", "fixture.arrange_legend": "many small cells, no edge of its own",
+# Parts looked at that the numbers judge wrongly (ARC-UI-5838): which findings, and why; any other finding of the part still fails.
+NEIGHBOURS = (frozenset({"shadow"}), "the original's ground beside it is dark from its neighbours")
+KNOWN: dict[str, tuple[frozenset[str], str]] = {
+    **{f"hardware.hkslt{n}": (frozenset({"light", "flat", "glint"}), "a sunk slot: only its shade and lip, the wood shows through; the ten original woods differ") for n in range(10)},
+    **{f"plate.{name}_tab": (frozenset({"shadow"}), "a page's tab: only its lower edge is free, so its shadow falls below it")
+       for name in ("anatomical", "chemistry", "electrical", "explosives", "gunsmithy", "mechanical", "smithy", "theraputics")},
+    **{f"plate.mmb_{name}": (frozenset({"glint"}), "the original's art holds a piece of the socket's ring; the ring is a part of its own") for name in ("ques", "chest", "note", "skull")},
+    "hardware.hud_cylinder_r": NEIGHBOURS, "hardware.hud_dial": NEIGHBOURS, "fixture.gear_scroll": NEIGHBOURS,
+    "hardware.menu_plate_left": (frozenset({"flat", "glint"}), "its dark foot and the wood's bright edge are the board's"),
+    "hardware.menu_plate_right": (frozenset({"flat", "glint"}), "its dark foot and the wood's bright edge are the board's"),
+    **{f"cap.{strip}_strip_right": (frozenset({"light"}), "a strip's end beyond the original's picture, seen from its left edge only") for strip in ("top", "bottom")},
+    "fixture.align_dial": (frozenset({"shadow"}), "its shadow is drawn apart from it, in the game as dark as the original's"),
+    "fixture.holder_pit_loot": (frozenset({"light"}), "a black pit in a thin frame, three degrees over the bound; the original is lit from neither side"),
+    "plate.schm_larrow": (frozenset({"flat"}), "a line drawn on paper"), "glyph.mm_note": (frozenset({"flat"}), "a drawn sheet of paper, no bevel"),
+    "fixture.arrange_legend": (frozenset({"flat"}), "many small cells, no edge of its own"),
+    "plate.fatebut": (frozenset({"flat"}), "the panel's brass round the button is part of the art; the button's own edge follows the original's (agreement 0.98)"),
 }
 GROUPS = (("top strip", ("H01", "H19")), ("bottom strip", ("H",)), ("inventory", ("G01", "G02", "G03", "G04", "G05", "G06", "G07", "G08", "G09", "G10", "G17")), ("maps, books, schematics", ("G",)), ("menus", ("M",)))
 
@@ -120,11 +127,13 @@ def group_of(part: dict) -> str:
 
 def outline(cover: np.ndarray, scale: float = 1.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The distance to the outline in units (inside positive) and the outward normal."""
-    body = ndi.binary_fill_holes(cover > 0.5)
+    margin = round(4 * scale) + 2                    # an opaque part ends at the picture's edge: there is ground beyond it
+    body = np.pad(ndi.binary_fill_holes(cover > 0.5), margin)
     away = (ndi.distance_transform_edt(body) - ndi.distance_transform_edt(~body)) / scale
     dy, dx = np.gradient(ndi.gaussian_filter(away, 1.0 * scale))
     length = np.maximum(np.hypot(dx, dy), 1e-6)
-    return away, -dx / length, -dy / length
+    inner = (slice(margin, -margin),) * 2
+    return away[inner], (-dx / length)[inner], (-dy / length)[inner]
 
 
 def vector(value: np.ndarray, weight: np.ndarray, nx: np.ndarray, ny: np.ndarray) -> Light:
@@ -176,46 +185,39 @@ def agreement(kit: np.ndarray, art: np.ndarray, cover: np.ndarray) -> float:
     return float((steps[0] * steps[1]).sum() / size) if size > 0 else 0.0
 
 
-def judge(kind: str, edge: tuple[Light, Light | None], shadow: tuple[Light, Light | None], agree: float | None, shine: tuple[float, float | None] = (0.0, None)) -> tuple[str, str]:
-    notes, failed = [], False
+def judge(kind: str, edge: tuple[Light, Light | None], shadow: tuple[Light, Light | None], agree: float | None, shine: tuple[float, float | None] = (0.0, None)) -> tuple[dict[str, str], str]:
+    """What is wrong, by its kind (`light`, `flat`, `glint`, `shadow`), and a remark."""
+    wrong: dict[str, str] = {}
     kit, art = edge
     if kind in SURFACES:
         if agree is not None and agree < AGREE:
-            return "fail", f"the light inside follows the original's by {agree:.2f} only"
-        return ("pass", "") if agree is not None else ("none", "no original to compare")
+            wrong["light"] = f"the light inside follows the original's by {agree:.2f} only"
+        return wrong, ""
+    remark = ""
     if art is None:
         if kit.strength >= WEAK and min(turn_between(kit.angle, UPPER_LEFT), turn_between(kit.angle, LOWER_RIGHT)) > OPEN:
-            return "fail", "light edge from neither side of the upper left light; no original to compare"
-        notes.append("no original to compare")
+            wrong["light"] = "light edge from neither side of the upper left light"
     elif art.strength >= WEAK:
-        otherwise = min(turn_between(art.angle, UPPER_LEFT), turn_between(art.angle, LOWER_RIGHT)) > OPEN
+        if min(turn_between(art.angle, UPPER_LEFT), turn_between(art.angle, LOWER_RIGHT)) > OPEN:
+            remark = "original lit otherwise"
         if kit.strength < max(FLAT * art.strength, WEAK / 2):
-            failed = True
-            notes.append("flat: no light edge")
+            wrong["flat"] = "flat: no light edge"
         elif turn_between(kit.angle, art.angle) > TURN:
-            failed = True
-            notes.append(f"light edge turned by {turn_between(kit.angle, art.angle):.0f} degrees")
-        if otherwise:
-            notes.append("original lit otherwise")
+            wrong["light"] = f"light edge turned by {turn_between(kit.angle, art.angle):.0f} degrees"
     elif kit.strength >= 2 * WEAK and min(turn_between(kit.angle, side) for side in ((UPPER_LEFT, LOWER_RIGHT) if kind == "glyph" else (UPPER_LEFT,))) > OPEN:
-        failed = True
-        notes.append("light edge where the original is even")
+        wrong["light"] = "light edge where the original is even"
     if kind in METAL and art is not None and shine[1] is not None and shine[1] >= GLINT[2] and shine[0] < GLINT[3] * shine[1] and turn_between(art.angle, UPPER_LEFT) <= OPEN:
-        failed = True
-        notes.append(f"no glint at the upper left: {shine[0]:.0f} against {shine[1]:.0f}")
+        wrong["glint"] = f"no glint at the upper left: {shine[0]:.0f} against {shine[1]:.0f}"
     dark, want = shadow
     if dark.strength >= WEAK_SHADOW:
         if want is not None and want.strength >= 2 * WEAK_SHADOW:
             if turn_between(dark.angle, want.angle) > TURN:
-                failed = True
-                notes.append(f"shadow turned by {turn_between(dark.angle, want.angle):.0f} degrees")
+                wrong["shadow"] = f"shadow turned by {turn_between(dark.angle, want.angle):.0f} degrees"
         elif turn_between(dark.angle, LOWER_RIGHT) > OPEN and not (kind == "glyph" and turn_between(dark.angle, UPPER_LEFT) <= OPEN):      # a sunk sign is shaded at the upper left
-            failed = True
-            notes.append("shadow not to the lower right")
+            wrong["shadow"] = "shadow not to the lower right"
     elif kind == "fixture" and want is not None and want.strength >= 4 * WEAK_SHADOW and turn_between(want.angle, LOWER_RIGHT) <= OPEN:
-        failed = True
-        notes.append("no shadow")
-    return "fail" if failed else "pass", "; ".join(notes)
+        wrong["shadow"] = "no shadow"
+    return wrong, remark
 
 
 class Kit:
@@ -285,9 +287,12 @@ class Kit:
                 shine = (glint(luma, both), glint(art_luma, both))
             if ident in PLACES:
                 shadow = (shadow[0], ground_shadow(art_luma, body))
-        verdict, why = judge(part["kind"], edge, shadow, agree, shine)
-        if verdict == "fail" and ident in KNOWN:
-            verdict, why = "known", f"{why} ({KNOWN[ident]})"
+        wrong, remark = judge(part["kind"], edge, shadow, agree, shine)
+        kinds, reason = KNOWN.get(ident, (frozenset(), ""))
+        verdict = "none" if art is None or edge[1] is None else "pass"
+        if wrong:
+            verdict = "known" if set(wrong) <= kinds else "fail"
+        why = "; ".join([*wrong.values(), *([remark] if remark else []), *([f"known: {reason}"] if verdict == "known" else [])])
         return Row(ident, group_of(part), edge, shadow, shine, agree, verdict, why)
 
 
@@ -301,7 +306,7 @@ def check(root: Path, masters: list[Path], only: set[str] | None = None) -> tupl
         if ident in UNDRAWN or (kind == "plate" and not kit.parts[ident]["used_by"] and not kit.parts[ident].get("source_arts")):
             left["undrawn"] += 1
             continue
-        if kind in SKIP or kind == "state" or ident.endswith(OVERLAYS):
+        if kind in SKIP or kind == "state" or any(ident.endswith(end) and ident.removesuffix(end) in kit.parts for end in OVERLAYS):
             left["overlay" if kind not in SKIP else kind] += 1
             continue
         rows.append(kit.measure(ident))
