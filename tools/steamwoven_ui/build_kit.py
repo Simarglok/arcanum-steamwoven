@@ -117,7 +117,7 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443"}  # the tools that cut a fixture, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that cut a fixture, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
@@ -129,6 +129,8 @@ def fixture_tool(fixture: fixtures.Fixture) -> str:
             return module.__name__.rsplit(".", 1)[-1]
     if fixture.ident == doll_rim.SMALL_ID:
         return "doll_rim"
+    if fixture.ident == "fixture.count_icons":  # the module itself needs the private venv
+        return "count_icons"
     raise ValueError(f"fixture {fixture.ident}: marked cut, but no cutting tool makes it")
 
 
