@@ -238,6 +238,58 @@ public sealed class AwayBodyDecay5752Tests
         Assert.AreEqual((1, Coins), (Places(owner, Key), AllCoins(owner)));
     }
 
+    // The guard holds on the home map too, where a seed item lies by its map change.
+    [TestMethod]
+    public void A_remove_script_that_destroys_an_item_of_a_body_at_home_leaves_nothing_and_the_save_loads()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, HomeSeed()).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, Target).Disposition);
+        var host = new NpcThrowScriptTests.Host(owner) { OnSlot = (item, _) => { if (!owner.IsItemDestroyed(item)) owner.DestroyObject(item); } };
+        Advance(owner);
+        Assert.AreEqual(SessionBodyDecayOutcome.Removed, owner.ProcessEvents(new HomeWorld(host)).BodyDecays.Single().Outcome);
+        Assert.IsTrue(owner.IsItemDestroyed(Sword));
+        Assert.IsFalse(Lying(owner, Exterior).Any(lying => lying.Item.Entity == Sword) || owner.QueryJunkPiles().Any(pile => pile.Items.Any(entry => entry.Entity == Sword)) || owner.QueryItemDecays().Any(decay => decay.Entity == Sword));
+        Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture()))).Dispose();
+    }
+
+    private sealed class HomeWorld(ISessionItemScriptHost host) : ISessionBodyWorld
+    {
+        public LifeFacts? CritterFacts(SessionMapId map, string entity) => Plain;
+        public CellCoord? BodyCell(SessionMapId map, string entity) => Spot;
+        public ISessionItemScriptHost? ItemScriptHost => host;
+    }
+
+    [TestMethod]
+    public void The_script_destroy_with_a_remove_script_keeps_the_units_of_a_stack_it_lays_on_another_map()
+    {
+        var seed = HomeSeed();
+        var items = seed.Items.Where(item => item.Entity is Sword or Darts).Select(item => item with { Facts = item.Facts with { Invulnerable = true } }).ToArray();
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        Attach(owner, new([new(Pal, SessionHolderKind.Npc, false, false, [], [Sword, Darts])], items));
+        var host = new NpcThrowScriptTests.Host(owner);
+        host.Carried[Sword] = [SessionScriptPoint.RemoveItem];
+        owner.NpcWearerScripts = npc => npc == Pal ? new(host, Target, new int[SessionCritterIndexedWrites.StatCount]) : null;
+        var result = owner.DestroyMapNpc(owner.Version, Cave, Pal, Spot, scripts: host, dropMap: Exterior);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+        Assert.AreEqual(Units, Lying(owner, Exterior).Single(lying => lying.Item.Entity == Darts).Item.Facts.Quantity);
+        Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture()))).Dispose();
+    }
+
+    [TestMethod]
+    public void With_no_made_number_left_for_the_coins_the_body_waits()
+    {
+        using var first = Dead();
+        var text = GameSessionSnapshotCodec.Encode(first.Capture());
+        var spent = System.Text.RegularExpressions.Regex.Replace(text, "\"lastDiscardedMade\":\\d+", "\"lastDiscardedMade\":2147483647");
+        Assert.AreNotEqual(text, spent);
+        using var owner = Restore(Decode(spent));
+        Attach(owner);
+        Advance(owner);
+        Assert.AreEqual(SessionBodyDecayOutcome.Postponed, owner.ProcessEvents(new World()).BodyDecays.Single().Outcome);
+        Assert.AreEqual((false, 0, Coins), (Destroyed(owner), owner.QueryPlacedItems().Count, AllCoins(owner)));
+    }
+
     [TestMethod]
     public void A_damaged_record_of_a_key_on_the_ground_is_refused()
     {

@@ -122,7 +122,7 @@ public sealed partial class GameSessionOwner
         // Away from home a seed gold pile becomes a made one (a coin record and a deleted-item record each), a seed ammunition stack takes a unit record.
         var coinPiles = held2.Count(item => item.Coins);
         var stacks = held2.Count(item => item is { Seed: true, Placed.Kind.Type: SessionItemType.Ammo } && !_inventory.Ammo.ContainsKey(item.Entity));
-        if (_durability.Count + destroyedItems.Length + coinPiles > _limits.MaxDurabilityRecords || (long)GoldRecordCount + coinPiles > _limits.MaxGoldRecords || (long)AmmoRecordCount + stacks > _limits.MaxAmmoRecords || (long)_inventory.Created + droppedCreated > _limits.MaxCreatedItems ||
+        if (_durability.Count + destroyedItems.Length + coinPiles > _limits.MaxDurabilityRecords || (long)GoldRecordCount + coinPiles > _limits.MaxGoldRecords || coinPiles > 0 && NextMadeNumber() + coinPiles - 1 > int.MaxValue || (long)AmmoRecordCount + stacks > _limits.MaxAmmoRecords || (long)_inventory.Created + droppedCreated > _limits.MaxCreatedItems ||
             (long)_inventory.Held + droppedHeld > _limits.MaxPcItems)
         {
             _passBodyDecays?.Add(Report(WaitAMinute() ? SessionBodyDecayOutcome.Postponed : SessionBodyDecayOutcome.Lost));
@@ -180,7 +180,7 @@ public sealed partial class GameSessionOwner
             if (destroy) { DestroyObject(entity); continue; }
             later.Remove(entity);
             // ARC-WORLD-5752: a line of the item's own scripts that destroyed it or gave it away leaves nothing to lay down.
-            if (placed is not null && (_durability.Destroyed.Contains(entity) || (item.Seed ? _inventory.Taken.Contains(entity) : _inventory.NpcOf(entity) != holderEntity))) continue;
+            if (_durability.Destroyed.Contains(entity) || (item.Seed ? _inventory.Taken.Contains(entity) : placed is not null && _inventory.NpcOf(entity) != holderEntity)) continue;
             var lies = entity;
             if (placed is not null) lies = LayWalkItem(item, placed);
             else _inventory.Unwear(entity);
