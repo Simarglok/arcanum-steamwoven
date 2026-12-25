@@ -101,7 +101,9 @@ BRACKET_PLATE = (330.0, 366.0, 465.0, 391.0)
 BRACKET_RING = (397.1, 369.0, 25.7)
 BRACKET_HOLE = (398.56, 369.2, 20.25)            # clear: the wood passes behind it, seen in the continent view, which has no compass button
 BRACKET_RIM = 1.0                                # units: the bright edge round the opening, in the original's colours along it
-BRACKET_PINS = ((294.1, 373.5, 298.8, 377.7, 1.7), (492.9, 374.0, 500.8, 377.4, 1.1))   # the small bright pins at its two ends, on the gilt line (window units, with the corner's radius)
+BRACKET_PINS = ((294.1, 373.5, 298.8, 377.7, 1.7), (492.9, 374.0, 500.8, 377.1, 1.1))   # the small bright pins at its two ends, on the gilt line (window units, with the corner's radius)
+SCRATCHED = (446.0, 372.0, 488.0, 382.0, 1.6)    # the pack's units, and how softly it ends: a level row of scratches across the right capsule, which the art does not have
+CAP_STEP = 526                                   # pack px from a place of the left capsule to the same place of the right one
 RAGGED_RING = (0.9, 2.2)                         # units: how far from the opening the pack's ring is ragged, at its right and at its left
 RUN_SOFT = 0.8                                   # units: how far brass run out over a ragged edge is softened
 RIM_JOIN = 6.0                                   # units above row 376 over which the cover's rim takes the lower half's colours
@@ -473,6 +475,20 @@ def edge_paint(original: np.ndarray, known: np.ndarray, depth_small: np.ndarray,
     return out
 
 
+def healed(frame: np.ndarray) -> np.ndarray:
+    """The pack's bracket (`crop` of BRACKET) with the scratched stretch of the right capsule in the fine grain of the left one's same place; its light from place to place stays."""
+    x0, y0, x1, y1, soft = SCRATCHED
+    left, top = BRACKET[0], BRACKET[1]
+    yy, xx = (np.mgrid[0:frame.shape[0], 0:frame.shape[1]] + 0.5) / PACK_K
+    away = np.hypot(np.maximum(np.maximum(x0 - left - xx, xx - x1 + left), 0), np.maximum(np.maximum(y0 - top - yy, yy - y1 + top), 0))
+    mix = np.clip(1 - away / (2 * soft), 0, 1)
+    mix = (mix * mix * (3 - 2 * mix))[..., None]
+    low = np.dstack([ndi.gaussian_filter(frame[..., c], (1.2 * PACK_K, 2 * PACK_K)) for c in range(3)])
+    level = np.dstack([ndi.gaussian_filter(frame[..., c], (3 * PACK_K, 2 * PACK_K)) for c in range(3)])
+    grain = np.roll(frame / np.maximum(low, 1), CAP_STEP, axis=1)
+    return frame * (1 - mix) + np.clip(level * grain, 0, 255) * mix
+
+
 def run_out(part: np.ndarray, known: np.ndarray) -> np.ndarray:
     """The clean brass run out over the ragged pixels round it, softened there so it leaves no streaks."""
     out, share = edge_colour(part, known), (known >= 0.98).astype(float)
@@ -543,10 +559,13 @@ def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: n
     record["travel_centre"] = [round(v, 2) for v in centre]
 
     line = line_layer(original, VIEW, (292, 506))
-    line[round(VIEW[3] * K):, round((BRACKET_HOLE[0] - BRACKET_HOLE[2] - 2) * K):round((BRACKET_HOLE[0] + BRACKET_HOLE[2] + 2) * K)] = 0     # none is seen through the bracket's ring
+    line[round(VIEW[3] * K):, round((BRACKET_HOLE[0] - BRACKET_HOLE[2] - 2) * K):round((BRACKET_HOLE[0] + BRACKET_HOLE[2] + 2) * K)] = 0     # none is seen through the bracket's ring,
+    for pin in BRACKET_PINS:
+        line[round(VIEW[3] * K):, round(pin[0] * K):round(pin[2] * K)] = 0          # nor under its pins
     plane = put(well(plane, VIEW), line)
     plane = well(plane, VIEW)
     part, x0, y0 = crop(colour, BRACKET)
+    part = healed(part)
     clear, _, _ = crop(alpha, BRACKET)
     cover = bracket_cover(part.shape[:2], x0, y0)
     painted = run_out(part, np.minimum(cover, clear) * ring_whole(part.shape[:2], x0, y0))

@@ -112,7 +112,7 @@ def target(frame_art: np.ndarray, cover_art: np.ndarray, depth: np.ndarray) -> t
 def compose(frame: np.ndarray, frame_art: np.ndarray, cover_art: np.ndarray) -> np.ndarray:
     """The cover's master, RGBA 0 to 255. `frame` the pack's 3200 x 1600 RGBA of art 138, the arts at their own size (`cover_art` RGBA)."""
     part, x0, y0 = mb.crop(frame[..., :3], mb.BRACKET)
-    painted = mb.run_out(part, clean(part.shape[:2], x0, y0).astype(float))
+    painted = mb.run_out(mb.healed(part), clean(part.shape[:2], x0, y0).astype(float))
     here = mb.Place(mb.BRACKET, mb.BRACKET[:2], (mb.BRACKET[0] + mb.BRACKET_MOVE[0], mb.BRACKET[1] + mb.BRACKET_MOVE[1]), (1.0, 1.0))
     laid = mb.lay(painted, np.ones(part.shape[:2]), x0, y0, here)[..., :3]
     cover, depth = window_cover()

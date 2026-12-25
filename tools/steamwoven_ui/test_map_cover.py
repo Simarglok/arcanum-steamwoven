@@ -84,6 +84,16 @@ class BrassTests(unittest.TestCase):
         part[:, :20], known[:, 20:] = BRASS, 1.0
         self.assertLess(np.abs(mb.run_out(part, known) - 200).max(), 1e-6)
 
+    def test_the_right_capsules_scratches_go_and_nothing_else_changes(self):
+        x0, y0, x1, y1 = mb.BRACKET
+        P = mb.PACK_K
+        frame = np.tile(np.array(BRASS), ((y1 - y0) * P, (x1 - x0) * P, 1))
+        scratch = (slice(int((376 - y0) * P), int((376 - y0) * P) + 2), slice(int((452 - x0) * P), int((480 - x0) * P)))
+        frame[scratch] *= 1.5
+        out = mb.healed(frame)
+        self.assertLess(np.abs(out[scratch] / BRASS - 1).max(), 0.12)
+        self.assertEqual(np.abs(out - frame)[:, :int((440 - x0) * P)].max(), 0)
+
     def test_an_edge_is_painted_in_the_colours_of_its_own_depth(self):
         art = np.zeros((mb.UNITS[1], mb.UNITS[0], 3))
         art[100], art[101] = 200, 50
