@@ -172,6 +172,25 @@ public sealed class ProjectileStateTests
         Assert.AreEqual((0, (SessionAmmoUse?)null), (owner.QueryShotsInFlight().Count, second.Ammunition));
     }
 
+    // ARC-MAGIC-5714 (PF16): the damage step asks nothing of the object flag off.
+    [TestMethod]
+    public void AnNpcKilledWhileSwitchedOffDiesOnceForBothArrows()
+    {
+        using var owner = Owner(training: SkillTraining.Master);
+        owner.SelectRules(RuleMode.Original);
+        var rat = Rat();
+        var hit = ShootUntil(owner, rat, hit: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, rat.Target, new LifeDamage { HitPoints = Hp(owner, rat) - 1 }).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteObjectFlag(owner.Version, "oid:rat", SessionObjectFlagField.Object, 0x2, true, dataHas: false).Disposition);
+        var dying = 0;
+        owner.DyingScript = _ => { dying++; return true; };
+        var first = owner.LandShot(owner.Version, hit.Shots[0], new(rat));
+        var second = owner.LandShot(owner.Version, hit.Shots[1], new(rat));
+        Assert.IsTrue(first.Life!.Events.HasFlag(LifeEvents.Died));
+        Assert.IsNotNull(first.KillAward);
+        Assert.AreEqual((AttackRefusal.TargetDead, true, 1), (second.Resolution!.Refusal, second.KillAward is null && second.HitAward is null, dying));
+    }
+
     [TestMethod]
     public void TheSecondArrowOnACorpseDoesNothingAndAMissFliesAsTwoStrays()
     {

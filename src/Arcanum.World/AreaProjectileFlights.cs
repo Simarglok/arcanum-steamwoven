@@ -273,6 +273,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             (min, max) => owner.Roll("combat.StrayStrike", min, max).Roll?.Value ?? throw new InvalidOperationException("AREA_STRAY_ROLL_REFUSED"));
         projectile.State = crossed.Shot;
         if (!crossed.Ends) return ProjectileCrossResult.Flies;
+        if (crossed.Strike == ProjectileStrikeKind.Target && crossed.Struck is { Type: 15 or 16 } gone
+            && PresenceOf(owner, live.Map, live.IsCompanion(gone.Key), gone) == CritterPresence.Destroyed) return EndOnDestroyed(projectile, gone);
         // ARC-TECHNOLOGY-1635 (TT15): a native trap's shot strikes through the cast host and ends there (no boomerang, no thrown item, no NPC shooter).
         if (owner.QueryTrapShot(projectile.Shot) is not null) return TrapShotEnd(projectile, crossed.Strike, crossed.Struck);
         // ARC-COMBAT-019: a returning boomerang leaving the tile it flies back to is back in the hero's hand.
@@ -636,19 +638,46 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         return end;
     }
 
+    /// <summary>
+    /// ARC-MAGIC-5714 (PF16; 0x4B4390 at 0x4B4491), Original only: the shot ends on a destroyed target. The weapon's hit scripts (7, and 34 for a critical) and the item event run, a thrown item lands and a boomerang turns back;
+    /// the damage step refuses, so nothing of the gone object is asked or written. Not built: the hit sound, and the points of the two critters (26 and 23).
+    /// </summary>
+    private ProjectileCrossResult EndOnDestroyed(AreaProjectile projectile, AreaObjectRecord struck)
+    {
+        var entity = AreaUseScriptHost.EntityId(struck);
+        var events = ShotEndEvents(projectile);
+        var scripts = projectile.Owner.QueryShotEndScripts(projectile.Shot);
+        Ended(projectile, ProjectileStrikeKind.Target, entity, "the target is destroyed: no damage");
+        var end = StruckEnd(projectile, hit: true, entity);
+        RunShotEndScripts(projectile, scripts, destination: true);
+        FireShotEnd(projectile, events);
+        RunThrownItemScriptAfterStrike();
+        return end;
+    }
+
     /// <summary>The shown map as a projectile crosses it: the shot's target where it stands, the living PCs and NPCs on a tile that are not gone (destroyed, switched off, on another map), and the obstruction of a free flight's step.</summary>
     private sealed class ProjectileMap(IProjectileLive live, GameSessionOwner owner, AreaProjectile projectile, AreaLineOfFire lineMap) : IProjectileMap<AreaObjectRecord>
     {
-        // ARC-MAGIC-5630: the hosts' test of a gone object knows the map's rows only; a created critter destroyed or switched off while the shot flies is on no tile either.
-        public CellCoord? TargetTile => projectile.Target.Key is { SourceSha256: Arcanum.Data.Objects.CreatedObjectRows.Source } && projectile.Target.Type is 15 or 16
-            && AreaCreatedCritters.Gone(owner, live.Map, AreaUseScriptHost.EntityId(projectile.Target), projectile.Target) ? null : live.LiveCell(owner, projectile.Target);
+        // ARC-MAGIC-5714 (PF16, 0x4B2870): the original compares the target's location only. Off or destroyed it keeps the location, away on another map it does not; Steamwoven lets the shot fly on past any of them.
+        public CellCoord? TargetTile
+        {
+            get
+            {
+                var target = projectile.Target;
+                if (target.Type is not (15 or 16)) return live.LiveCell(owner, target);
+                var presence = PresenceOf(owner, live.Map, live.IsCompanion(target.Key), target);
+                if (presence == CritterPresence.Here) return projectile.TargetSeen = live.LiveCell(owner, target);
+                if (presence == CritterPresence.Away || !owner.Rules.Combat.ShotStrikesGoneTarget) return null;
+                return presence == CritterPresence.Destroyed && projectile.TargetSeen is { } seen ? seen : live.NpcCell(target);
+            }
+        }
 
         public IEnumerable<AreaObjectRecord> LivingCritters(CellCoord tile)
         {
             if (live.HeroCell == tile) yield return HeroRow;
             // ARC-MAGIC-5632 (0x4407C0, ledger DC7): the list leaves out the destroyed and the switched-off. A companion may come from another map, whose rows the shown map's test does not know: its state is kept by its home map.
             foreach (var companion in live.CompanionsAt(tile))
-                if (!AreaCreatedCritters.Gone(owner, companion.Key.RuntimeMap, AreaUseScriptHost.EntityId(companion), companion)) yield return Same(companion);
+                if (PresenceOf(owner, live.Map, true, companion) == CritterPresence.Here) yield return Same(companion);
             var map = live.Map;
             var targets = live.ObjectTargets;
             foreach (var row in live.Rows)
