@@ -42,8 +42,7 @@ INSIDE = 0.9
 DEEP = (3.6, 3.0, 1.3)                          # units: how deep from the outline the edge is painted in the art's own colours: the plate behind, the collar, the capsules
 EDGE = (0.7, 0.24, 1.8)                     # units: how softly that ends, and the reach of each colour across and along the edge
 RAGGED = 0.45                                    # units: the art's pixels nearer the outline than this are mixed with an old map
-GRAIN = 0.035                                    # the edge's grain, the share of its light
-SMOOTH = (1.0, 0.45)                             # the plate behind is smooth in the art: of the pack's detail finer than this (units) there stays this share
+GRAIN = (308, 368, 356, 387, 0.8, 0.12)          # window units: the bracket's own brass on the left capsule, whose fine scratches and spots the edge takes; finer than this (units); at most this share of the light
 LIT = (150.0, 60.0, 0.45, 3)                     # the highlights: from this light of the art's on they are brought to the art's own, whole after so much more; the correction's softness, units; its rounds
 JOIN = 5.0                                       # units above row 376 over which the light goes over into the lower half's
 
@@ -116,7 +115,7 @@ def compose(frame: np.ndarray, frame_art: np.ndarray, cover_art: np.ndarray) -> 
     here = mb.Place(mb.BRACKET, mb.BRACKET[:2], (mb.BRACKET[0] + mb.BRACKET_MOVE[0], mb.BRACKET[1] + mb.BRACKET_MOVE[1]), (1.0, 1.0))
     laid = mb.lay(painted, np.ones(part.shape[:2]), x0, y0, here)[..., :3]
     cover, depth = window_cover()
-    laid = smoothed(laid)
+    grain = surface(laid)
     laid = np.dstack([laid * cover[..., None], cover])
     wanted, solid, deep = target(frame_art, cover_art, depth)
     whole = mb.followed(laid, wanted, solid, mb.BRACKET_SOFT)
@@ -130,8 +129,7 @@ def compose(frame: np.ndarray, frame_art: np.ndarray, cover_art: np.ndarray) -> 
     band = np.clip((reach - depth) / soft + 0.5, 0, 1) * (cover > 0)
     band[round(mb.VIEW[3] * mb.K) + 4:] = 0
     edge = mb.edge_paint(wanted, solid, deep, depth, band > 0, across, along)
-    noise = ndi.gaussian_filter(np.random.default_rng(5674).normal(size=cover.shape), 0.8)
-    edge = np.clip(edge * (1 + GRAIN * noise / noise.std())[..., None], 0, 255) * cover[..., None]
+    edge = np.clip(edge * grain[..., None], 0, 255) * cover[..., None]
     whole[..., :3] = whole[..., :3] * (1 - band[..., None]) + edge * band[..., None]
     whole = highlighted(whole, wanted, solid)
     rim = mb.rim_layer(wanted, *HOLE, above=True)
@@ -156,20 +154,13 @@ def highlighted(whole: np.ndarray, wanted: np.ndarray, solid: np.ndarray) -> np.
     return out
 
 
-def smoothed(laid: np.ndarray) -> np.ndarray:
-    """The plate behind the capsules without the pack's scratches, which the art does not have."""
-    yy, xx = (np.mgrid[0:laid.shape[0], 0:laid.shape[1]] + 0.5) / mb.K
-    plate = rounded(xx, yy, SHOULDER) & (np.hypot(xx - COLLAR[0], yy - COLLAR[1]) > COLLAR[2] + 0.5) & (yy < mb.VIEW[3])
-    for box in CAPS:
-        plate &= ~rounded(xx, yy, (box[0] - 0.5, box[1] - 0.5, box[2] + 0.5, box[3], 16, 16))
-    size, share = SMOOTH
-    weight = ndi.gaussian_filter(plate.astype(float), size * mb.K)
-    fade = np.clip((mb.VIEW[3] - yy) / JOIN, 0, 1) * ndi.gaussian_filter(plate.astype(float), 1.0) * plate
-    out = laid.copy()
-    for c in range(3):
-        mean = ndi.gaussian_filter(laid[..., c] * plate, size * mb.K) / np.maximum(weight, 1e-6)
-        out[..., c] += (mean - laid[..., c]) * (1 - share) * fade
-    return out
+def surface(laid: np.ndarray) -> np.ndarray:
+    """The fine scratches and spots of the bracket's brass (light against its surround) over the whole window plane, mirrored from the left capsule's face."""
+    x0, y0, x1, y1, size, most = GRAIN
+    light = laid @ mb.LUMA + 1
+    face = (light / ndi.gaussian_filter(light, size * mb.K))[round(y0 * mb.K):round(y1 * mb.K), round(x0 * mb.K):round(x1 * mb.K)]
+    rows, columns = (np.arange(n) % (2 * m) for n, m in zip(laid.shape[:2], face.shape))
+    return np.clip(face[np.minimum(rows, 2 * face.shape[0] - 1 - rows)][:, np.minimum(columns, 2 * face.shape[1] - 1 - columns)], 1 - most, 1 + most)
 
 
 def joined(whole: np.ndarray, laid: np.ndarray, frame_art: np.ndarray) -> np.ndarray:
