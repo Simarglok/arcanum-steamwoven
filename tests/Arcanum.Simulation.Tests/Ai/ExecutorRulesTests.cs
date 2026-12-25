@@ -1011,6 +1011,26 @@ public sealed class ExecutorRulesTests
         Assert.AreEqual(new CellCoord(2, 0), world.At[Npc]);
     }
 
+    // ARC-AI-5715 (GT213, GT231): a paralysed or stoned runner's step cannot start, so node 10 charges its 2 action points and the run near ends; nothing waits for the hold's end.
+    [TestMethod]
+    public void AHoldEndsARunNear()
+    {
+        var world = new World();
+        world.At[Npc] = new(0, 0);
+        world.At[Leader] = new(10, 0);
+        world.Round = true;
+        world.Actor = Npc;
+        world.Points[Npc] = 20;
+        var step = AiExecutorRules.Step(new GoalRun(Npc, default, new GoalFrame(GoalType.RunNear, Leader, range: 2)), world, Rolls, Steamwoven);
+        Assert.AreEqual(GoalType.AttemptMove, step.Run!.Top.Goal);
+        world.Held = true;
+        world.Calls.Clear();
+        for (var i = 0; i < 3 && step.Run is not null; i++) step = AiExecutorRules.Step(step.Run, world, Rolls, Steamwoven);
+        Assert.IsNull(step.Run);
+        Assert.AreEqual("ap -2", world.Calls[0]);
+        Assert.AreEqual(new CellCoord(1, 0), world.At[Npc]);
+    }
+
     // ARC-AI-5715: node 4 of goal 69 is goal 24's: the spread-out goal becomes the walk or run near, so a blocked step or the arrival leaves nothing of it.
     [TestMethod]
     [DataRow(GoalType.Follow, 4, GoalType.MoveNear)]

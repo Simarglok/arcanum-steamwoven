@@ -124,4 +124,4 @@ node (also without a play, with EX6, and a refused or unturnable start); readine
 gate and flags, its goal's running approach and use; every branch of the item use with its charge; the skill starter's pick-locks
 branch, the heal skill's walk and attempt with its action points, a blocked approach, the attempt's refusals; pickpocket and pick
 locks; the throw starter and the throw goal's charges on every path; the grenade's throw from combat perform; the pickup starter and
-goal; `EndRun` on a replaced cast; the choice's target; a spread-out run's walk near after a run near (AG16). `ExecutorRulesTests`: the attack goal's pop for a dead target (AG2) and the starters' throw of a default-throws weapon.
+goal; `EndRun` on a replaced cast; the choice's target; the walk near of a spread-out run that has the running flag (AG16). `ExecutorRulesTests`: the attack goal's pop for a dead target (AG2) and the starters' throw of a default-throws weapon.
