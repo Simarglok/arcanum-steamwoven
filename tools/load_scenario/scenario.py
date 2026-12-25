@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SUPPORT = Path.home() / "Library/Application Support"
 PLAYER, OWN = "Arcanum Steamwoven Game", "Arcanum Steamwoven Perf5905"
 APP, PROJECT = "TerrainViewerApp.cs", "src/Arcanum.Godot/project.godot"
-SCAFFOLD = "src/Arcanum.Godot/TerrainViewerPerfRun.cs"
+SCAFFOLD = PROJECT.replace("project.godot", "TerrainViewerPerfRun.cs")  # exists only in the local commit
 PHASES = "travel:60"
 SMALLER_IS_BETTER = ("median ms", "p95 ms", "cpu ms", "KiB/frame")
 
@@ -51,7 +51,7 @@ def scaffolded(commit, index):
         return subprocess.run(["git", "show", f"{commit}:{path}"], check=True, capture_output=True, cwd=ROOT).stdout.decode()
     frame = "        ProbeFrame(delta);\n        PaceFrames();\n"
     files = {
-        SCAFFOLD: (Path(__file__).parent / "TerrainViewerPerfRun.cs.txt").read_text(),
+        SCAFFOLD: (Path(__file__).parent / "measuring-code.txt").read_text(),
         app[0]: replaced(read(app[0]), frame, "        ProbeFrame(delta);\n        PerfRunTick();\n        PaceFrames();\n        PerfAfterPace();\n"),
         PROJECT: replaced(read(PROJECT), f'"{PLAYER}"', f'"{OWN}"'),
     }

@@ -124,7 +124,7 @@ python3 -B tools/load_scenario/scenario.py settings --delete
 - **Judging:** the table gives the mean difference inside the rounds with twice its standard error. "Over the limit" and "within the limit" are said only when the error allows it; otherwise more rounds are
   needed. The control must come out near zero and within its error. If it does not, the day's noise is larger than thought and the table decides nothing.
 - **A slow run** is not taken out by hand after its numbers are seen. Run the whole block again when the printed processes show a cause.
-- **The base can always be built again.** The measuring code is in the repository ([`TerrainViewerPerfRun.cs.txt`](../../tools/load_scenario/TerrainViewerPerfRun.cs.txt)); on `f796abcf0` the script
+- **The base can always be built again.** The measuring code is in the repository ([`measuring-code.txt`](../../tools/load_scenario/measuring-code.txt)); on `f796abcf0` the script
   makes exactly the source tree measured here (compared by its git tree). `settings` clones the player's own folder, so the save `slot0014` must still be the same file (SHA-256 begins `563e188916ae`).
 - **After the split** the measuring code may need new names: it reads private fields of the client. Such an edit must leave what it measures alone.
 
