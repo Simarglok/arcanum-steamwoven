@@ -5,8 +5,8 @@
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, eight masters and `reading.json`:
 
-- `backdrop.writensidebar` (art 494, 474 x 1440 px) and `backdrop.readingdesk` (2406 x 1440 px): crops of ONE plane of the window zone, the generated wood of batch `ARC-UI-2931-desk`
-  (method A: the original's desk with its objects taken off; pinned by hash) at the mean colour and lightness spread of the desk of the original's note (art 489), its outermost rows leaning to
+- `backdrop.writensidebar` (art 494, 474 x 1440 px) and `backdrop.readingdesk` (2406 x 1440 px): crops of ONE plane of the window zone, the wood of the accepted
+  schematic window (batch `BD-F`, picture `bd-schematic-wood.png`, method A, pinned by hash) in the tone of the logbook's wood (`LOGBOOK_WOOD`), its outermost rows leaning to
   the HUD strips. No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
 - `sheet.bookbackground` (art 477), `.newsbackground` (487), `.notebackground` (489), `.telebackground` (491), `.stone_plaque` (633) and `.vendnewsback` (817), 2406 x 1440 px each (the
   art's 668 x 400 units): the sheet of the HD pack's frame (pack first, #3206) cut from the pack's own desk, in the original's tone (its slow light and stains included, `TONE_REACH`), and under it the shadow the original has there
@@ -38,9 +38,9 @@ UNITS = (668, 400)                               # a sheet's art
 SIDE_PX = 474                                    # the side bar's 132 units on the 6 px grid (kit.json)
 SHEET_PX = (2406, 1440)
 PIECES = {"backdrop.writensidebar": (0, 0, SIDE_PX, 1440), "backdrop.readingdesk": (SIDE_PX, 0, SHEET_PX[0], 1440)}
-GENERATED = "outbox/ARC-UI-2931-desk/desk.png"
-GENERATED_SHA = "380610b4387f956218d11a047755aef3c3948dc438d81c64bbb15978b93e282f"
-CLEAR_DESK = ((8, 16, 150, 392), (480, 16, 660, 392))   # units of art 489: desk with no sheet and no shadow on it
+WOOD = "outbox/BD-F/bd-schematic-wood.png"        # the schematic window's own source: whole and clean, where its master has the drawer's shadows in it
+WOOD_SHA = "b6a8fc53eb926252af8546316cb89ed29041bd34040ef4c1fee86b0d431d5562"
+LOGBOOK_WOOD = {"L_mean": 19.95, "L_std": 8.27, "a_mean": 5.97, "b_mean": 10.03}   # measured on the bare wood of the accepted `backdrop.logbooks_side` and `backdrop.book_main` (CIE Lab)
 
 
 @dataclass(frozen=True)
@@ -216,24 +216,23 @@ def original_art(local_root: Path, folder: str) -> np.ndarray:
     return picture(local_root / "census" / "frames" / folder / "f0.png", UNITS)
 
 
-def desk_plane(wood: Image.Image, original: np.ndarray, strips: np.ndarray) -> tuple[np.ndarray, dict]:
+def desk_plane(wood: Image.Image, strips: np.ndarray) -> tuple[np.ndarray, dict]:
     if abs(wood.width / wood.height / (fb.ZONE[0] / fb.ZONE[1]) - 1) > 0.01:
         raise ReadingError(f"the wood is {wood.width} x {wood.height}, not 2:1")
-    target = ss.wood_stats(original, ss.unit_mask(original.shape[:2], CLEAR_DESK))
     plane = np.asarray(wood.convert("RGB").resize(fb.ZONE, Image.LANCZOS), float)
-    out = np.clip(np.rint(fb.ramp_edges(ss.fit_wood(plane, target), strips)), 0, 255)
+    out = np.clip(np.rint(fb.ramp_edges(ss.fit_wood(plane, LOGBOOK_WOOD), strips)), 0, 255)
     seams = ss.seams_in(strips, out)
-    return out, {"original_wood": target, "result_wood": ss.wood_stats(out, np.ones(out.shape[:2], bool)), "seams": seams, "seam_target": fb.SEAM_TARGET,
+    return out, {"logbook_wood": LOGBOOK_WOOD, "result_wood": ss.wood_stats(out, np.ones(out.shape[:2], bool)), "seams": seams, "seam_target": fb.SEAM_TARGET,
                  "seams_pass": max(seams.values()) <= fb.SEAM_TARGET}
 
 
 def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
-    wood = local_root / GENERATED
+    wood = local_root / WOOD
     if not wood.is_file():
         raise ReadingError(f"{wood} not found")
-    if ss.sha256(wood) != GENERATED_SHA:
-        raise ReadingError(f"{wood} is not the picture this rule was measured on (sha256 {GENERATED_SHA[:12]}...)")
-    plane, numbers = desk_plane(Image.open(wood), original_art(local_root, SHEETS["sheet.notebackground"].frame), ss.kit_screen(local_root))
+    if ss.sha256(wood) != WOOD_SHA:
+        raise ReadingError(f"{wood} is not the picture this rule was measured on (sha256 {WOOD_SHA[:12]}...)")
+    plane, numbers = desk_plane(Image.open(wood), ss.kit_screen(local_root))
     images = {ident: np.dstack([fb.crop_piece(plane, *place), np.full((place[3], place[2]), 255.0)]) for ident, place in PIECES.items()}
     cuts = {}
     for ident, sheet in SHEETS.items():
@@ -245,7 +244,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     for ident, image in images.items():
         Image.fromarray(image.astype(np.uint8), "RGBA").save(out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
-    record = {"schema": "steamwoven-reading-backdrop/1", "generated_sha256": GENERATED_SHA, **numbers, "sheets": cuts, "outputs": files}
+    record = {"schema": "steamwoven-reading-backdrop/1", "wood_sha256": WOOD_SHA, **numbers, "sheets": cuts, "outputs": files}
     (out / "reading.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 
@@ -278,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     except (ReadingError, lb.LogbookError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"reading_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("original_wood", "result_wood", "seams", "seams_pass", "sheets")}, indent=1))
+    print(json.dumps({k: record[k] for k in ("logbook_wood", "result_wood", "seams", "seams_pass", "sheets")}, indent=1))
     return 0 if record["seams_pass"] else 1
 
 

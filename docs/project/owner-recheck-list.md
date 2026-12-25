@@ -2154,6 +2154,6 @@ The parts are in the kit; the window draws them only after issue #3034, so check
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
+| 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |

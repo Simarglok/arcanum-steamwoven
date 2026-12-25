@@ -538,7 +538,7 @@ LOGBOOK_FRAME = "sheet.book_quests"
 # ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
 READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
-READING_WOOD = "method A: the generated bare desk of batch ARC-UI-2931-desk at the tone of the original's desk (reading_backdrop.py); no kit part and no lens ring shadow in it"
+READING_WOOD = "method A: the wood of the schematic window (batch BD-F, bd-schematic-wood) in the tone of the logbook's wood (reading_backdrop.py); no kit part and no lens ring shadow in it"
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:

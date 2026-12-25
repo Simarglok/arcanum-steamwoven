@@ -133,7 +133,7 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root, pack, out = Path(folder) / "local", Path(folder) / "pack", Path(folder) / "out"
             noise = np.random.default_rng(1).integers(20, 90, (100, 200, 3), dtype=np.uint8)
-            wood = root / rb.GENERATED
+            wood = root / rb.WOOD
             wood.parent.mkdir(parents=True)
             Image.fromarray(noise).save(wood)
             for name, size in (("board.inttop", (2880, 150)), ("board.intbotom", (2880, 570))):
@@ -146,7 +146,7 @@ class BuildTests(unittest.TestCase):
                     Image.fromarray(picture.astype(np.uint8)).save(path)
             with self.assertRaises(rb.ReadingError):
                 rb.build(root, pack, out)
-            with mock.patch.object(rb, "GENERATED_SHA", hashlib.sha256(wood.read_bytes()).hexdigest()):
+            with mock.patch.object(rb, "WOOD_SHA", hashlib.sha256(wood.read_bytes()).hexdigest()):
                 record = rb.build(root, pack, out)
             self.assertEqual(set(record["outputs"]), set(rb.PIECES) | set(rb.SHEETS))
             for ident in record["outputs"]:
