@@ -272,9 +272,9 @@ class NotchedCross:
     tip: tuple[float, float] = (3.50, 4.95)   # the arm's corner: (half width, distance)
     end: float = 4.50         # the distance of the arm's end on its axis: hollowed against the corners
     rim: float = 0.26         # the width of the dark red edge, outside the red
-    side: float = 3.78        # half the width of the black cross's end
-    notch: float = 6.55       # the notch's bottom: where |x| + |y| ends on the diagonal
-    round: float = 0.35       # the radius of the black cross's corners
+    side: float = 3.62        # half the width of the black cross's end
+    notch: float = 6.80       # the notch's bottom: where |x| + |y| ends on the diagonal
+    round: float = 0.25       # the radius of the black cross's corners
 
 
 CROSS = NotchedCross()
