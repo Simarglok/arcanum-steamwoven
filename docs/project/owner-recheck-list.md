@@ -2389,3 +2389,12 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
+
+## ARC-UI-5674 — the world map's bottom brass cover in the kit (2026-12-25)
+
+The cover itself shows in the game after [#5916](https://github.com/Simarglok/arcanum-steamwoven/issues/5916); until then the old HD pack's one is drawn there.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
+| 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |
