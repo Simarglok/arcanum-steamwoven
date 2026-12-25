@@ -64,13 +64,23 @@ def _block(source: str, start: str) -> str:
     return "\n".join(line for line in source[at:at + end.start()].splitlines() if not line.lstrip().startswith("//"))
 
 
+def _whole(what: str, found: int, named: int) -> None:
+    """A row the expressions here do not match must not drop out in silence."""
+    if found != named or not named:
+        raise SeamError(f"{COMPOSER.name}: {found} of {named} {what} understood")
+
+
 def _layers(block: str) -> tuple[Layer, ...]:
-    return tuple((part, int(x), int(y)) for part, x, y in re.findall(r'new\("(hardware\.\w+)", (\d+), (\d+)', block))
+    found = tuple((part, int(x), int(y)) for part, x, y in re.findall(r'new\("(hardware\.\w+)", (\d+), (\d+)', block))
+    _whole("strip layers", len(found), len(re.findall(r'new\((?!"board\.)', block)))
+    return found
 
 
 # The windows the table names in one piece, but the game covers in part (master px in the zone; the covers of the loot and barter windows and of the hero's doll).
-COVERS = (("Loot", "Loot, body's doll", ("backdrop.loot_pd", 0, 480)), ("Barter", "Barter, merchant's doll", ("backdrop.barter_pd", 0, 564)),
-          ("Barter", "Barter, hero's doll", ("backdrop.pd_cover4inven", 1300, 0)))
+HERO_DOLL, MERCHANT_DOLL = ("backdrop.pd_cover4inven", 1300, 0), ("backdrop.barter_pd", 0, 564)
+SHOP = "OpeningShop (two strips)"
+COVERS = (("Loot", "body's doll", ("backdrop.loot_pd", 0, 480)), ("Loot", "hero's doll", HERO_DOLL), ("Barter", "merchant's doll", MERCHANT_DOLL),
+          ("Barter", "hero's doll", HERO_DOLL), (SHOP, "merchant's doll", MERCHANT_DOLL), (SHOP, "hero's doll", HERO_DOLL))
 # Accepted backgrounds the viewer does not name yet (#3034 wires them); the composer's own row replaces this one.
 WAITING = {"Reading": (("backdrop.writensidebar", 0, 0), ("backdrop.readingdesk", 474, 0))}
 
@@ -81,26 +91,32 @@ def screens(source: str) -> list[Screen]:
     top = (("board.inttop", 0, 0), *_layers(top_text))
     bottom = (("board.intbotom", 0, 0), *_layers(bottom_text))
     windows: dict[str, tuple[Layer, ...]] = {}
-    for name, body in re.findall(r"\[SteamwovenKitWindow\.(\w+)\] = new\(\[(.*?)\]\)", _block(source, "SteamwovenKitWindowSpec> Windows")):
+    table = _block(source, "SteamwovenKitWindowSpec> Windows")
+    for name, body in re.findall(r"\[SteamwovenKitWindow\.(\w+)\] = new\(\[(.*?)\]\)", table):
         x, pieces = 0, []
         for part, width in re.findall(r'\("([\w.]+)", (\d+)\)', body):
             pieces.append((part, x, 0))
             x += int(width)
+        _whole(f"pieces of {name}", len(pieces), body.count("("))
+        if x != WIDTH:
+            raise SeamError(f"{COMPOSER.name}: the pieces of {name} are {x} px wide together, not {WIDTH}")
         windows[name] = tuple(pieces)
-    if not windows or len(top) == 1 or len(bottom) == 1:
-        raise SeamError(f"{COMPOSER.name}: the window or strip table was not understood")
+    _whole("windows", len(windows), table.count("[SteamwovenKitWindow."))
     for name, pieces in WAITING.items():
         windows.setdefault(name, pieces)
     out = [Screen(name, top, pieces, bottom) for name, pieces in windows.items()]
-    out += [Screen(label, top, (*windows[base], cover), bottom) for base, label, cover in COVERS if base in windows]
     menu_top, menu_bottom = _layers(_block(source, "MenuTopLayers { get; }")), _layers(_block(source, "MenuBottomLayers { get; }"))
-    rows = re.findall(r'\[SteamwovenKitScreen\.(\w+)\] = new\("([\w.]+)", (null|"[\w.]+"), "([\w.]+)",\s*\[[^\]]*\], (null|SteamwovenKitWindow\.\w+)',
-                      _block(source, "SteamwovenKitScreenSpec> Screens"))
-    if not rows:
-        raise SeamError(f"{COMPOSER.name}: the two-strip screens were not understood")
+    table = _block(source, "SteamwovenKitScreenSpec> Screens")
+    rows = re.findall(r'\[SteamwovenKitScreen\.(\w+)\] = new\("([\w.]+)", (null|"[\w.]+"), "([\w.]+)",\s*\[[^\]]*\], (null|SteamwovenKitWindow\.\w+)', table)
+    _whole("two-strip screens", len(rows), table.count("[SteamwovenKitScreen."))
     for name, top_part, part, bottom_part, window in rows:
         pieces = windows[window.split(".")[1]] if part == "null" else ((part.strip('"'), 0, 0),)
         out.append(Screen(f"{name} (two strips)", ((top_part, 0, 0), *menu_top), pieces, ((bottom_part, 0, 0), *menu_bottom)))
+    known = {s.name: s for s in out}
+    for base, label, cover in COVERS:
+        if base not in known:
+            raise SeamError(f"{COMPOSER.name}: no window {base} for its cover")
+        out.append(Screen(f"{base}, {label}", known[base].top, (*known[base].window, cover), known[base].bottom))
     return out
 
 

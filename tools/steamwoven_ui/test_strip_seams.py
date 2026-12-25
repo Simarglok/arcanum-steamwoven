@@ -49,6 +49,22 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaises(ss.SeamError):
             ss.screens("class Empty { }")
 
+    def test_a_row_in_another_form_is_an_error_not_a_gap(self) -> None:
+        for old, new in (('[SteamwovenKitWindow.Schematic] = new([(', '[SteamwovenKitWindow.Schematic] = new([\n('),
+                         ('("backdrop.loot", 1290)', '("backdrop.loot", LootWidth)'), ('("backdrop.loot", 1290)', '("backdrop.loot", 1200)'),
+                         ('[SteamwovenKitScreen.SaveLoad] = new("', '[SteamwovenKitScreen.SaveLoad] = new(\n"'),
+                         ('new("hardware.hud_wires", 1392, 0)', 'new("hardware.hud_wires", -6, 0)'), ('new("hardware.menu_window", 702', 'new("plate.menu_window", 702')):
+            with self.subTest(new):
+                self.assertIn(old, SOURCE)
+                with self.assertRaises(ss.SeamError):
+                    ss.screens(SOURCE.replace(old, new))
+
+    def test_the_doll_covers_lie_in_the_zone_and_reach_its_foot(self) -> None:
+        heights = {"backdrop.loot_pd": 960, "backdrop.barter_pd": 876, "backdrop.pd_cover4inven": 1440}
+        for base, label, (part, x, y) in ss.COVERS:
+            self.assertEqual((part, x, y), self.screens[f"{base}, {label}"].window[-1])
+            self.assertEqual(ss.WINDOW_H, y + heights[part])
+
 
 class MeasureTests(unittest.TestCase):
     def setUp(self) -> None:

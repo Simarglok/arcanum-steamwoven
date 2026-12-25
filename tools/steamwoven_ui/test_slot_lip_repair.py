@@ -57,6 +57,13 @@ class LipRepairTests(unittest.TestCase):
         for slot in (0, 4):
             self.assertEqual((100 + 4 * slot, 80, 50), fixed.pixel(slr.opening_x(slot) + 50, 134)[:3])
 
+    def test_the_copy_meets_the_slots_own_bars(self) -> None:
+        for piece in slr.PIECES:
+            moves = [slr.offset(piece, x) for x in range(-slr.LEFT, slr.OPENING_W + slr.RIGHT)]
+            self.assertEqual((piece.left, piece.right, 0), (moves[0], moves[-1], moves[slr.LEFT + slr.OPENING_W // 2]))
+            self.assertTrue(all(abs(b - a) <= 1 for a, b in zip(moves, moves[1:])))
+        self.assertEqual([(-2, 0), (0, 0), (0, 1)], [(p.left, p.right) for p in slr.PIECES])
+
     def test_another_shape_or_size_is_refused(self) -> None:
         image = strip()
         image.data[(140 * image.w + slr.opening_x(0) + 50) * 4 + 3] = 0
