@@ -2079,6 +2079,18 @@ a companion that is already loaded keeps its Speed until an item changes its lev
 | 2 | Take the items back. | Speed returns to its value from before. | open |
 | 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |
 
+## ARC-MAGIC-5723 — a companion throws the grenade or dagger you gave it (2026-12-25)
+
+An NPC now throws a grenade or a throwing dagger whatever brought it to the NPC: you handed it over, it picked it up, or it is its own thrown one taken up again; before, only an item it had from the start was thrown (issue #5723).
+It holds with both rule sets. A grenade needs points in Throwing and is thrown at most once per start of a fight, at a target outside the blast; a dagger is thrown while it is the weapon the companion wields.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Give Virgil a grenade (another companion if his Throwing has no points) and start a fight with an enemy some tiles away, standing away from it yourself. | He throws the grenade; it explodes where it lands and is gone from his pack. | open |
+| 2 | Give him a throwing dagger, take his other weapons and start a fight. | He throws the dagger, then fights with what he has left; the dagger lies on the ground. | open |
+| 3 | Pick the dagger up, give it back and fight again. | He throws it again; there is one dagger. | open |
+| 4 | Save while the dagger flies, then load. | The flight goes on, and one dagger lies where it lands. | open |
+
 ## ARC-UI-2930 — the logbook's background and cover (2026-12-24)
 
 The logbook's wood is the one it had, without the old second ring shadow and the dark red stains; the book is the HD pack's sharp one at the original's page colour. The logbook's note tabs are a separate task (issue #5209).
@@ -2109,6 +2121,32 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 | 1 | Open the schematics and look at the two round buttons at the left. | Each has one whole round brass ring and a soft shadow at the lower right. | open |
 | 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
 | 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |
+
+## ARC-UI-5209 — the logbook's side tabs (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the logbook and look at the seven tabs at the right edge. | Each tab is a sharp paper flag; between the tabs the page edge, the red cover and the wood run on with no tan or red strips. | open |
+| 2 | Click each of the seven tabs. | The clicked tab slides left and lies on the page with no seam; the other six stand out of the book. | open |
+
+## ARC-WORLD-5698 — a click while the hero is being pushed (2026-12-25)
+
+A hero knocked back (by Unseen Force or a grenade's blast) and sent off with a click in the middle of the slide first steps onto the tile it faces and then turns to the clicked place, as in the original (issue #5698).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Out of combat, throw a grenade close to the hero and click to a side while the hero still slides. | The hero takes one step the way it faces, turns and walks to the clicked place. | open |
+| 2 | Do the same with a wall or a person right in front of the hero. | With the Steamwoven rules the hero walks straight to the clicked place. With the Original rules that click can do nothing, and the next one works. | open |
+
+## ARC-COMBAT-5721 — the alignment line follows a worn helmet (2026-12-25)
+
+The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the character sheet for each effect it adds, up to four of them (20), fewer, or none, when the wearer's magick/tech aptitude weakens the helmet. Use a wearer with a neutral aptitude and, for whole steps of 5, an alignment above 20 on the sheet. Companions judge the hero by the lowered value too.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Note the alignment on the character sheet, put the Dark Helm on and open the sheet again. | The number is lower by 5, 10, 15 or 20. | open |
+| 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
+| 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |
 
 ## ARC-UI-4287 — Back and Next stand in the middle of their rings (2026-12-25)
 

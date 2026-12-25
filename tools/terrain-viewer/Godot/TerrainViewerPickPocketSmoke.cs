@@ -159,7 +159,7 @@ public partial class ViewerToolsApp
             var far = openedFar;
             Require(far == (HeroDistance() > AreaInventoryHost.Reach), "the window opened where the hero stands: " + HeroDistance());
             Fated();
-            var alignment = session.QueryHeroPartySide()!.Alignment;
+            var alignment = session.QueryHero()!.Alignment;
             _lastPickPocket = null;
             await Steal(item);
             // The victim may step on in the frame after the attempt (the world runs): one cell of slack, the attempt itself needs reach 1.

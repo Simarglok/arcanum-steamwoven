@@ -104,6 +104,15 @@ public sealed class NpcItemEncumbranceTests
         bench.Changed(bench.Owner.RemoveItemFromNpc(bench.Owner.Version, Guard, "anvil"));
         Assert.AreEqual(0, bench.Entries);
 
+        // ARC-MAGIC-5723: a thrown item leaves the list at the throw, whatever brought it there.
+        using var throwing = new Bench(held: "anvil");
+        throwing.Pick("brick");
+        foreach (var (item, level) in new[] { ("brick", 2), ("anvil", 0) })
+        {
+            var thrown = throwing.Owner.ThrowByNpc(throwing.Owner.Version, new(NpcThrowStateTests.Combat(Guard, armed: false), item, 15, new CellCoord(90, 200), new CellCoord(95, 200)));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, level), (thrown.Disposition, thrown.Failure, throwing.Entries), item);
+        }
+
         using var dropping = new Bench(held: "anvil");
         dropping.Pick("brick");
         var drop = new MapChangeEdit(Exterior, MapChangeKey.ForEntity("anvil", GameSessionOwner.ItemDroppedProperty), GameSessionOwner.ItemDroppedValue(new CellCoord(5, 5)));

@@ -179,7 +179,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// ARC-COMBAT-1717 (PF1, PF6, PF7, PF10, TW3): a thrown weapon whose check the session decided at the throw (<see cref="GameSessionOwner.QueryNpcShot"/>) flies as the NPC's arrow does: to the struck critter's
     /// tile when it hit (the AI host strikes where the flight meets it, <see cref="AreaAiHost.LandShot"/>), free to the scatter tile when it missed (a stray critter or object on the way takes a forced hit), drawn with the
     /// item's own art unfaced, not on the size arc (the parent item is a weapon); the item lands where it ends and its event goes off there. False when the thrower has no row (<see cref="CritterRow"/>), the item has no row and
-    /// is no item the session made (ARC-DEV-315: a made item's art is its prototype's), the struck critter has none, or the flight did not launch (the AI host then lands the item at once, a decided hit striking first).
+    /// is no item the session made or laid down for the flight (ARC-DEV-315, ARC-MAGIC-5723: its art is its prototype's), the struck critter has none, or the flight did not launch (the AI host then lands the item at once, a decided hit striking first).
     /// </summary>
     public bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination)
     {
@@ -188,9 +188,9 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         // ARC-COMBAT-2979: a critical miss's throw comes down on the thrower's own tile.
         if (owner.QueryShotTurnedBack(shot)) destination = from;
         var direction = ProjectileRules.Direction(from, destination);
-        // ARC-DEV-315: an item the session made has no row; it is a copy of its prototype, so its art is the prototype's current art.
+        // ARC-DEV-315, ARC-MAGIC-5723: an item with no row here (made, of the kit, from another map) is a copy of its prototype, so its art is the prototype's current art.
         uint? art = map.TryGetRow(thrown.Item, out var itemRow) ? live.ItemArt(itemRow)
-            : AreaMadeItems.Art(owner, thrown.Item, prototype => live.PrototypeItems()?.Item(prototype)?.Art, thrower);
+            : AreaMadeItems.ThrownKind(owner, thrown.Item, thrower) is { } copied ? live.PrototypeItems()?.Item(copied.Prototype)?.Art : null;
         // ARC-SCRIPT-1779: the item's own art is the ground art a script's change art number wrote, if any.
         art = owner.QueryObjectArt(new SessionMapId(live.Map), thrown.Item) ?? art;
         // ARC-COMBAT-1717: a thrown weapon carries the check decided at the throw; the hit's target is the struck critter (the hero, or an NPC of the shown map).
@@ -220,7 +220,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             Flight = new(from, from, [(0, 0)], 1, from, 0, 0, 0), State = new(hit, targetless, thrown.Range), Thrown = thrown, Targetless = targetless, SizeArc = !isWeapon,
             // ARC-RENDER-2035 (PF4): a thrown weapon (type 5) flies at the pace of its own projectile-speed entry; any other thrown item at the default.
             StepsPerTick = live.WeaponFlightSteps(!isWeapon ? null : map.TryGetRow(thrown.Item, out var paced) ? paced.Type == 5 ? paced.PrototypeNumber : null
-                : AreaMadeItems.Kind(owner, thrown.Item, thrower) is { Type: SessionItemType.Weapon } made ? made.Prototype : null),
+                : AreaMadeItems.ThrownKind(owner, thrown.Item, thrower) is { Type: SessionItemType.Weapon } made ? made.Prototype : null),
             Launched = new(aimedId ?? thrower, false, false, weapon ? thrower : null, thrower),
         };
         // A weapon's refused launch leaves its shot to the AI host (the hit strikes at once, the item lands); a generic item's ends it (the item stays on the thrower's cell).

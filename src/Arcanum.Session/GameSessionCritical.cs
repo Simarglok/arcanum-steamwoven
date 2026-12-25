@@ -112,8 +112,8 @@ public sealed partial class GameSessionOwner
         return null;
     }
 
-    /// <summary>Whether a critical dropped the NPC's seed item on any attached map: it left the NPC's list.</summary>
-    internal bool Dropped(string item) => _inventory.Seeds.Any(pair => DroppedCell(pair.Key, pair.Value, item) is not null);
+    /// <summary>Whether the NPC's seed item lies where a critical or a throw dropped it, on any attached map: it left the NPC's list and nobody took it up since (ARC-MAGIC-5723: the drop's map change stays when it is taken).</summary>
+    internal bool Dropped(string item) => !_inventory.Taken.Contains(item) && _inventory.Seeds.Any(pair => DroppedCell(pair.Key, pair.Value, item) is not null);
 
     /// <summary>Where a seed item lies loose on the ground: its own cell, its spilled container's (ARC-COMBAT-008) or the cell a
     /// critical dropped it on; null while a holder holds it.</summary>

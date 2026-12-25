@@ -101,6 +101,8 @@ public static class AreaCharacterSheet
         var primary = PrimaryOrder.Select(stat => new AreaSheetValue(Label(stat), stats.GetEffective(stat), Mark(stats, stat))).ToArray();
         // ARC-COMBAT-5702 (0x4B0490, ledger AP4): max followers is the party rules' own value, with the getter's follower at Persuasion training Expert or Master.
         var maxFollowers = session.QueryHeroPartySide()!.MaxFollowers;
+        // ARC-COMBAT-5721 (0x55EC90, ledger CS7, AP5): the alignment line reads the stat getter, the effects over the stored value, then divides.
+        var alignment = session.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment)!.Value;
         var secondary = SecondaryOrder.Select(stat => new AreaSheetValue(Label(stat), stat == CharacterStat.MaxFollowers ? maxFollowers : stats.GetEffective(stat))).ToArray();
         var worn = session.QueryHeroEquipmentCombat()!.Resistances;
         // object_get_resistance (0x43D6D0, ledger EQ8): the worn armour and the constitution bonus to poison (only when positive) under the durable effects' resistance changes
@@ -113,7 +115,7 @@ public static class AreaCharacterSheet
             Resistance("Poison", shown.Damage.Poison), Resistance("Electrical", shown.Damage.Electrical),
         };
         return new(AreaSheetRefusal.None, new(AreaStartingHero.Name(hero), hero.Race, hero.Gender, experience.Level, experience.Experience,
-            experience.ToNextLevel, experience.UnspentPoints, hero.Alignment / 10, Math.Max(0, aptitude), Math.Max(0, -aptitude),
+            experience.ToNextLevel, experience.UnspentPoints, alignment / 10, Math.Max(0, aptitude), Math.Max(0, -aptitude),
             life.Status.HitPoints, life.Status.MaxHitPoints, life.Status.Fatigue, life.Status.MaxFatigue, primary, secondary, resistances)
             { Age = session.QueryHeroEffectiveAge() });
     }

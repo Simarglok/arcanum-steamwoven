@@ -371,9 +371,11 @@ public sealed partial class GameSessionOwner
         var map = QueryActor().Map;
         var (failure, change) = PlanNpcStrengthWrite(wield.Target, map, NpcStatsOverSheet(written.Entity, wield.Stored), before, written.Sheet.Stats[0]);
         if (change is null) return failure;
+        // ARC-COMBAT-5710 (0x45E820 knows the object only, no map): the timer lies on the map the follower stands on, a waiting one's own.
         // A level that drains needs its fatigue timer: one that cannot be set (a full queue or life record budget, the NPC's other timers on another map) is reported, and the entries still follow the level.
-        var timer = Simulation.Items.CarryRules.DrainIntervalMs(change.Level) is null || CanScheduleNpcEncumbrance(wield.Target, map);
-        var result = RecalculateNpcEncumbrance(wield.Target, map, change.Rule, change.Level);
+        var stands = NpcTimerMap(written.Entity, NpcCarryMap(map, written.Entity));
+        var timer = Simulation.Items.CarryRules.DrainIntervalMs(change.Level) is null || CanScheduleNpcEncumbrance(wield.Target, stands);
+        var result = RecalculateNpcEncumbrance(wield.Target, stands, change.Rule, change.Level);
         return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : timer ? GameSessionFailure.None : GameSessionFailure.EventConflict;
     }
 
