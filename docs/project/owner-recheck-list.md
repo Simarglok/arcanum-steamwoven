@@ -2315,3 +2315,13 @@ A thing taken from a companion away from its home map keeps its own description,
 | 1 | Take Virgil into the cave at the Crash Site, take one of his things and rest the pointer on it in your inventory. | The message window describes the thing as it does outside the cave. | open |
 | 2 | Put the thing on the hotkey bar, leave the cave, save and load. | The icon on the bar stays the same. | open |
 | 3 | In the cave, drop the thing on the ground and rest the pointer on it. | The thing is seen on the ground, with its name and the same description; you can pick it up again. | open |
+
+## ARC-RENDER-5716 — a dead companion in a cave lies in what it wore (2026-12-25)
+
+The body of a companion that dies away from the map it comes from shows the body armour it wore (issue #5716). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Give Virgil other body armour or take his robe off, go into the cave at the Crash Site and let him die there. | He falls and lies in what he wore at that moment. | open |
+| 2 | Save and load in the cave, then leave it and come back. | The body looks the same each time. | open |
+| 3 | Take the body armour from a body that still wears it. | The body lies without the armour at once, and after a load too. | open |
