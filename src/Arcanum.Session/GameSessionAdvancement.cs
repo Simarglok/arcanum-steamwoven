@@ -155,7 +155,7 @@ public sealed record SessionFollowerLevelResult(GameSessionDisposition Dispositi
 {
     /// <summary>ARC-SCRIPT-4021: the first rewield (0x465530) of the scheme's magick and tech point writes that could not run (None when every one ran or there were none); the level stands either way.</summary>
     public GameSessionFailure RewieldFailure { get; init; }
-    /// <summary>ARC-COMBAT-5649: the first strength write of the scheme whose encumbrance recalculation (0x45F820) could not run, although the original's cannot fail (None when every one ran, none changed the level or there were none); the level stands either way.</summary>
+    /// <summary>ARC-COMBAT-5649: the first strength write of the scheme whose encumbrance recalculation (0x45F820) could not run whole, although the original's cannot fail (EventConflict: the entries follow the level, its fatigue timer could not be set; None when every one ran, none changed the level or there were none); the level stands either way.</summary>
     public GameSessionFailure EncumbranceFailure { get; init; }
     /// <summary>ARC-SCRIPT-4021: the lines the rewielded items' wield scripts printed, in order (the NPC triggerer's reading).</summary>
     public IReadOnlyList<SessionScriptMessage> Messages { get; init; } = [];
@@ -371,8 +371,10 @@ public sealed partial class GameSessionOwner
         var map = QueryActor().Map;
         var (failure, change) = PlanNpcStrengthWrite(wield.Target, map, NpcStatsOverSheet(written.Entity, wield.Stored), before, written.Sheet.Stats[0]);
         if (change is null) return failure;
+        // A level that drains needs its fatigue timer: one that cannot be set (a full queue or life record budget, the NPC's other timers on another map) is reported, and the entries still follow the level.
+        var timer = Simulation.Items.CarryRules.DrainIntervalMs(change.Level) is null || CanScheduleNpcEncumbrance(wield.Target, map);
         var result = RecalculateNpcEncumbrance(wield.Target, map, change.Rule, change.Level);
-        return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : GameSessionFailure.None;
+        return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : timer ? GameSessionFailure.None : GameSessionFailure.EventConflict;
     }
 
     /// <summary>A waiting follower's missed level steps, or null when it has none (ARC-WORLD-047). An invalid entity id throws.</summary>

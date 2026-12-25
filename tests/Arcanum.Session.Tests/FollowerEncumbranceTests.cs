@@ -107,6 +107,17 @@ public sealed class FollowerEncumbranceTests
     }
 
     [TestMethod]
+    public void A_fatigue_timer_that_cannot_be_set_is_reported_and_the_entries_follow_the_level()
+    {
+        // A timer of the follower on another map (the one-map rule of an NPC's timers).
+        var (owner, world) = Loaded(3700, 8);
+        using var _ = owner;
+        Assert.IsTrue(owner.ScheduleFocusWipe(Guard, Home.RuntimeMap, owner.QueryClockSnapshot().GameTimestampMs));
+        Assert.AreEqual(GameSessionFailure.EventConflict, Level(owner, world, 61).EncumbranceFailure);
+        Assert.AreEqual((5, 0), (Entries(owner, world), Timers(owner).Length));
+    }
+
+    [TestMethod]
     public void The_strength_the_session_saved_is_the_old_level_not_the_recruits()
     {
         // The saved sheet has strength 16 (8000: 1250 is 15.6 %, level 1), one point more is level 0. The recruit's 8 would be level 2.
