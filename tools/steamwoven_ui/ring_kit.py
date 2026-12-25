@@ -518,8 +518,8 @@ def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
 # fitted to the original's cells; the steps of the cells are not kept (straight edges, a soft outer end).
 WALL_LIGHT = (96, 90, 8)     # the lit wall next to the triangle, where it faces away from the light's side squarely (art 758's lower right side)
 WALLS = {
-    "mpcycleleftbutton": {"upper": (-1.0, 1.7, 2.2), "lower": (-1.0, 1.75, 1.2), "base": (0.5, 2.3, 2.3)},
-    "mpcyclerightbutton": {"upper": (-1.0, 0.65, 1.2), "lower": (0.9, 2.0, 2.4), "base": (-1.0, 1.25, 1.2)},
+    "mpcycleleftbutton": {"upper": (-1.0, 1.9, 2.7), "lower": (-1.0, 1.95, 1.3), "base": (0.5, 2.3, 2.3)},
+    "mpcyclerightbutton": {"upper": (-1.0, 0.7, 1.25), "lower": (0.95, 2.0, 2.4), "base": (-1.0, 1.4, 1.3)},
 }
 WALL_SIDES = {"upper": ("tip", "top"), "lower": ("tip", "bottom"), "base": ("top", "bottom")}
 WALL_SOFT = 0.25             # units: how far the shadow's outer end fades to each side of its width
