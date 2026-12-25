@@ -1,13 +1,14 @@
 # Owner re-check list
 
 Places where the behaviour was built from the original executable and the data, but the owner has not yet compared it with the original game. On 2026-11-11 the owner asked that
-slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps here. The owner works through this list in game later.
+slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps. The owner works through this list in game later.
 
-This list is the single source of the owner's manual checks: every check lives here once, and its status is set here. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
+This list and the folder [owner-rechecks](owner-rechecks/README.md) are the single source of the owner's manual checks: every check lives there once, and its status is set there. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
 
 Rules for this file:
 
-- One section per slice (task code, PR, date), newest last. Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
+- **This file is closed for new sections.** A task's checks go into a file of their own, `ARC-TYPE-NNN.md` in [owner-rechecks](owner-rechecks/README.md), so that two branches never add to one file. The sections below stay here, with their links; a status or a further step of one of them is written here. The owner reads both as one list with `./arcanum qa`.
+- One section per slice (task code, PR, date). Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
 - Each step has a status: **open** (not compared yet), **same** (the owner saw the original do the same), **differs** (with a link to the bug report or task that follows it) or **cannot-test** (the owner cannot run the step; the note says why). A note may follow in `(...)` or `[...]`.
 - A step id is `ARC-TYPE-NNN#k`: the section's task code, `#` and the number in the `#` column. Numbers are never reused, so an id names one check for good. The exact format, the parser and its command are in [owner checks](../workflow/owner-checks.md); `python3 -B tools/docs_check.py` fails on a row with a bad id, a missing column or an unknown status.
 - Known differences that are already documented go under the section's own heading, so they are not re-reported as bugs.
@@ -2368,14 +2369,6 @@ The body of a companion that dies away from the map it comes from still lights t
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
 
-## ARC-UI-5847 — the original's plank in the inventory, loot, barter and character windows (2026-12-25)
-
-| # | Step | Expected, as in the original | Status |
-| --- | --- | --- | --- |
-| 1 | With HD on, open the inventory, then switch HD off and on again. | The wood keeps its figure at the same places: dark burgundy streaks on olive brown, only sharper with HD on. | open |
-| 2 | Do the same with a chest, a trader (with and without a follower) and the character window. | The same plank as in the logbook, in each window's own slightly greyer or warmer tone; buttons, frames, grids and signs stand where they stood. | open |
-| 3 | In the loot and barter windows switch between the items and the doll. | The wood round the doll goes on without a seam. | open |
-
 ## ARC-UI-5869 — the round buttons of the bars on their rings (2026-12-25)
 
 [#5869](https://github.com/Simarglok/arcanum-steamwoven/issues/5869). Known difference: the ring of the Fate Points button is even all round; in the original it is one pixel wider on the right and thinner on the left.
@@ -2397,6 +2390,18 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Scroll the view away from a fight, then back. | The blows get quieter and come from the side of the fight, then loud again. | open |
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
+
+## ARC-UI-5836 — the board, the quick slots and the two columns of the bottom strip after the original (2026-12-25)
+
+With HD on, the wood of the bottom strip, the frames of the quick slots and the health and fatigue columns are made from the original's own picture (issue #5836). The round buttons, their rings, the brackets with glass tubes, the lamp and the dial are not redone yet.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the fatigue column at the right. | One short nozzle at its left, two at its right, the upper one dark; the light band on the glass is left of the middle, as on the health column. Nothing floats beside it. | open |
+| 2 | Lose some health or fatigue and look into the glass. | The wood is seen through the empty part of the glass. | open |
+| 3 | Look at an empty quick slot. | A thin brass frame and dark gaps between the slots. (The deep shadow inside comes with #5890.) | open |
+| 4 | Look at the wood round the brackets, right of the fatigue column and along the two curves. | One figure of the wood everywhere, no smeared streaks, no patch with a rounded outline, no stray light line. | open |
+| 5 | Turn HD off and on. | The same figure of the wood, the same shadows at the same places. | open |
 
 ## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
 

@@ -167,11 +167,18 @@ How the test reads the code: it reads the tracked `.cs` files under `src/`, `too
 declaration with a return type, a parameter list and a body that follows the doc comment and its attributes; types, constructors,
 properties, fields and interface or abstract declarations are left out) and looks in its `<summary>` for `0x` and six hex digits
 that are a function start in [`census.csv`](census.csv) (an address that is not a census start, such as a mid-function label or a
-global, does not count). A member name with overloads, or the same name in two types of one file, is one row and counts as marked only when every one is. Plain `//` comments and preprocessor lines between the doc comment and the declaration are skipped; an attribute may share the declaration's line. It fails when
+global, does not count). A row names a method by project (the name of the `.csproj` above the file, so the client is
+`Arcanum.TerrainViewer`; a folder of linked sources goes by its own name) and member, never by file. The `type` column is empty while
+one type of the project has such an unmarked method; where two or more have it, each gets its row with its type (`Outer.Inner` for a
+nested one). So moving a file, splitting a class into files or moving a method to another class of the project needs no edit, unless
+the row names the type; a move to another project does. A row may keep its type after the other types lost the method. The cost: a
+method that leaves one type while another type of the project gets an unmarked one of the same name reads as a move, and the row (or
+the script call-site name) passes to it; the PR that does both checks the row by hand. A member name with overloads is one row, also across the files of a class, and counts as marked only when every one is. Plain `//` comments and preprocessor lines between the doc comment and the declaration are skipped; an attribute may share the declaration's line. It fails when
 
 - an unmarked method naming a census function has no row (mark it and add its registry row, or add an `exempt` row with its class);
 - a row names a member that is marked now, no longer names a census function in its summary or no longer exists (remove the row);
-- the file is malformed (header `file,member,state,class`, rows sorted by file and member, one row per member, an existing file);
+- a row without a type meets two types with such a method, or stands beside a row that names a type (write one row for each type);
+- the file is malformed (header `project,member,type,state,class`, rows sorted by project, member and type, no double row);
 - the number of `pending` rows is not exactly `PendingCeiling` in the test. The constant only goes down, with the row that closes: a new method is marked or
   exempt, never pending. The first run (2026-11-12, 744 rows) recorded every unmarked method as pending, because telling a host
   from an unread implementation needs a reading of the function; V1 and V2 close the rows, and the PR that turns a row into marked
@@ -182,10 +189,11 @@ A new `.cs` file is read from the moment it is tracked (`git add`), like the mar
 ## Script call sites
 
 [`script-call-sites.csv`](script-call-sites.csv) (ARC-RES-4148): one row per call site of the original's script entry, interpreter
-and thin wrappers, with the Steamwoven method that runs the point (`file#Method>call`, `;`-separated), its status (`built`,
+and thin wrappers, with the Steamwoven method that runs the point (`project#Method>call`, `;`-separated, or
+`project/Type#Method>call` where two types of the project have the same method with the same call; project and type as in the section above), its status (`built`,
 `partial`, `missing`, `unreachable`), the issues of a gap and a short note; fields hold no commas. The readings are the
 [ledger section](../research/ledger/scripts.md#script-call-site-census-arc-res-4148). `ScriptCallSiteCensusTests` fails when a
-named method no longer makes its call (a counterpart without `>call` pins only that the method exists), or one of the dispatch
+named method no longer makes its call (a counterpart without `>call` pins only that the method exists) or two types answer to a name without a type, or one of the dispatch
 calls the test lists (the host entry names, `ScrDispatcher.Run*`, `Run(SessionScriptPoint.*`, `host.Run(row`) sits in a method no
 row names; a dispatch under a new name is not seen, so a new host entry is added to the test's list. A call is credited to the
 method that lexically encloses it, so a lambda counts under the method that wires it. A change that adds, moves or removes a

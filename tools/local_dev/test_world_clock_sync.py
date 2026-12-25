@@ -25,6 +25,12 @@ HOST_CALL = re.compile(r"\bTime\.GetTicks(?:Msec|Usec)\b")
 CODE_LINE = re.compile(r"^\s*(?!//)")
 
 
+def client_file(name: str) -> Path:
+    """The client's file of this name, in its topic folder."""
+    [path] = [*CLIENT.glob(name), *CLIENT.glob(f"[A-Z]*/{name}")]
+    return path
+
+
 def code_lines(path: Path):
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if CODE_LINE.match(line) and not line.lstrip().startswith(("///", "//")):
@@ -34,8 +40,7 @@ def code_lines(path: Path):
 class WorldClockSyncTests(unittest.TestCase):
     def test_rule_files_hold_no_host_time_call(self):
         for name in RULE_FILES:
-            path = CLIENT / name
-            self.assertTrue(path.is_file(), name)
+            path = client_file(name)
             hits = [f"{name}:{n}: {line.strip()}" for n, line in code_lines(path) if HOST_CALL.search(line)]
             self.assertEqual([], hits, "a rule reads the session's frame clocks (WorldMilliseconds), not Godot time")
 
@@ -48,11 +53,11 @@ class WorldClockSyncTests(unittest.TestCase):
                    "TerrainViewerRelightSmoke.cs", "TerrainViewerRelightCitySmoke.cs", "TerrainViewerRelightCycleSmoke.cs", "TerrainViewerSoak.cs",
                    "TerrainViewerPerfOverlay.cs",
                    "TerrainViewerWorldSmokeParts.cs"}
-        found = {p.name for p in (*CLIENT.glob("*.cs"), *GODOT.glob("*.cs")) if any(re.search(r"\bTime\.GetTicksUsec\b", line) for _, line in code_lines(p))}
+        found = {p.name for p in (*CLIENT.glob("*.cs"), *CLIENT.glob("[A-Z]*/*.cs"), *GODOT.glob("*.cs")) if any(re.search(r"\bTime\.GetTicksUsec\b", line) for _, line in code_lines(p))}
         self.assertEqual(set(), found - allowed, "the microsecond host clock is the world clock's fallback only")
 
     def test_the_frame_participant_is_registered_where_a_driver_is_bound(self):
-        lighting = (CLIENT / "TerrainViewerAreaLighting.cs").read_text(encoding="utf-8")
+        lighting = client_file("TerrainViewerAreaLighting.cs").read_text(encoding="utf-8")
         self.assertEqual(2, lighting.count("BindFrameParticipants(_areaAmbient);"), "every driver the viewer builds registers the frame tap")
         self.assertIn("frame.Register(_frameTap);", lighting)
         # ARC-DEV-124 (S5): the AI host is the other participant, registered with the tap, and a map drawn unlit binds its own frame driver the same way.
@@ -64,7 +69,7 @@ class WorldClockSyncTests(unittest.TestCase):
 
     def test_the_ai_host_runs_on_the_frame_clocks(self):
         # ARC-DEV-124 (S5): the host steps in the frame step on the frame's world milliseconds and the viewer draws its movers on the host's clock.
-        text = (CLIENT / "TerrainViewerAi.cs").read_text(encoding="utf-8")
+        text = client_file("TerrainViewerAi.cs").read_text(encoding="utf-8")
         self.assertNotIn("host.Pump(", text, "the frame step pumps the host (AreaAiFrameParticipant), not the viewer")
         self.assertNotIn("AiWorldMilliseconds", text)
         self.assertIn("host.NowMs", text)

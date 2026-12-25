@@ -146,7 +146,7 @@ class SourceTests(unittest.TestCase):
         data = json.loads(oc.to_json(parsed))
         self.assertEqual(["ARC-DEV-100#1"], [s["id"] for s in data["steps"]])
         self.assertEqual({"id", "code", "type", "task", "number", "step", "expected", "status", "note", "line",
-                          "section_title", "section_line"}, set(data["steps"][0]))
+                          "section_title", "section_line", "path"}, set(data["steps"][0]))
         self.assertEqual(1, len(data["problems"]))
         self.assertIn("1 steps", oc.summary(parsed))
 
@@ -181,6 +181,111 @@ class SourceTests(unittest.TestCase):
                 self.assertEqual(1, oc.main(["--file", str(bad)]))
                 self.assertEqual(2, oc.main(["--file", str(Path(tmp) / "missing.md")]))
             self.assertIn("bad.md:7: unknown status", out.getvalue())
+
+
+class PagesTests(unittest.TestCase):
+    """The list and the task files of the folder read as one."""
+
+    def test_the_task_files_follow_the_list_by_date_and_keep_their_place(self) -> None:
+        parsed = oc.parse_pages({
+            f"{oc.FOLDER}/README.md": "| not | a | check |\n",
+            f"{oc.FOLDER}/ARC-UI-20.md": section("ARC-UI-20", title="x (2026-12-29)"),
+            f"{oc.FOLDER}/ARC-DEV-30.md": section("ARC-DEV-30", title="x (2026-12-28)"),
+            f"{oc.FOLDER}/ARC-DEV-9.md": section("ARC-DEV-9", title="x (2026-12-29)"),
+            oc.LIST_PATH: section("ARC-DEV-100")})
+        self.assertEqual([], parsed.problems)
+        self.assertEqual(["ARC-DEV-100#1", "ARC-DEV-30#1", "ARC-DEV-9#1", "ARC-UI-20#1"], [s.id for s in parsed.steps])
+        self.assertEqual([oc.LIST_PATH, f"{oc.FOLDER}/ARC-DEV-30.md"], [s.path for s in parsed.steps[:2]])
+
+    def test_a_wrong_file_is_a_problem_with_its_path(self) -> None:
+        def messages(pages: dict[str, str]) -> list[str]:
+            return [problem.format() for problem in oc.parse_pages(pages).problems]
+
+        name = f"{oc.FOLDER}/ARC-DEV-2.md"
+        self.assertEqual([f"{name}:1: section ARC-DEV-3 in the file of ARC-DEV-2"], messages({name: section("ARC-DEV-3")}))
+        self.assertIn("no section", messages({name: "text\n"})[0])
+        self.assertIn("no step table", messages({name: "## ARC-DEV-2 — x (2026-12-28)\n\nText.\n"})[0])
+        self.assertIn("not a task code", messages({f"{oc.FOLDER}/checks.md": section()})[0])
+        self.assertIn(f"{name}:7: unknown status", messages({name: section("ARC-DEV-2", "| 1 | A. | B. | done |\n")})[0])
+        twice = oc.parse_pages({oc.LIST_PATH: section("ARC-DEV-2"), name: section("ARC-DEV-2")})
+        self.assertEqual([f"{name}:7: step id ARC-DEV-2#1 repeats the row at {oc.LIST_PATH}:7"], [p.format() for p in twice.problems])
+        self.assertEqual(1, len(twice.steps))
+
+    def test_the_list_takes_no_new_section(self) -> None:
+        self.assertEqual([], oc.parse_pages({oc.LIST_PATH: section(title=f"x ({oc.LIST_CLOSED})")}).problems)
+        late = oc.parse_pages({oc.LIST_PATH: section(title="x (2026-12-28, build 2026-12-20)")})
+        self.assertEqual(1, len(late.problems))
+        self.assertIn(f"{oc.FOLDER}/ARC-DEV-100.md", late.problems[0].message)
+
+
+class MergeTests(unittest.TestCase):
+    """What git makes of two branches that each add a check, in a scratch repository."""
+
+    def setUp(self) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.repo = Path(scratch.name)
+        self.git("init", "-q", "-b", "main")
+
+    def git(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                               "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", *arguments], capture_output=True, text=True, encoding="utf-8")
+
+    def commit(self, pages: dict[str, str]) -> None:
+        for path, text in pages.items():
+            (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / path).write_text(text, encoding="utf-8")
+        self.assertEqual(0, self.git("add", "-A").returncode)
+        self.assertEqual(0, self.git("commit", "-q", "-m", "x").returncode)
+
+    def merge(self, base: dict[str, str], ours: dict[str, str], theirs: dict[str, str]) -> bool:
+        """Commit base, then ours and theirs on two branches of it, and merge them; whether git had no conflict."""
+        self.commit(base)
+        self.git("switch", "-q", "-c", "other")
+        self.commit(theirs)
+        self.git("switch", "-q", "main")
+        self.commit(ours)
+        return self.git("merge", "-q", "--no-edit", "other").returncode == 0
+
+    def test_two_branches_that_each_add_a_file_merge_whole(self) -> None:
+        listed, one, two = section(), section("ARC-DEV-1"), section("ARC-DEV-2")
+        first, second = f"{oc.FOLDER}/ARC-DEV-1.md", f"{oc.FOLDER}/ARC-DEV-2.md"
+        self.assertTrue(self.merge({oc.LIST_PATH: listed}, {first: one}, {second: two}))
+        merged = {oc.LIST_PATH: listed, first: one, second: two}
+        self.assertEqual(merged, oc.read_checkout(self.repo))          # no line lost or doubled
+        self.assertEqual(merged, oc.read_ref_pages("main", self.repo))
+        parsed = oc.parse_ref("main", repo=self.repo)
+        self.assertEqual([], parsed.problems)
+        self.assertEqual(["ARC-DEV-100#1", "ARC-DEV-1#1", "ARC-DEV-2#1"], [s.id for s in parsed.steps])
+
+    def test_a_branch_that_still_appends_to_the_list_merges_with_the_changed_rules(self) -> None:
+        rules, old = "# List\n\nRules.\n\n", section()
+        added = f"{oc.FOLDER}/ARC-DEV-1.md"
+        self.assertTrue(self.merge({oc.LIST_PATH: rules + old}, {oc.LIST_PATH: rules.replace("Rules", "New rules") + old, added: section("ARC-DEV-1")},
+                                   {oc.LIST_PATH: rules + old + section("ARC-DEV-2")}))
+        self.assertEqual({oc.LIST_PATH: rules.replace("Rules", "New rules") + old + section("ARC-DEV-2"), added: section("ARC-DEV-1")},
+                         oc.read_checkout(self.repo))
+
+    def test_one_list_conflicts_and_a_union_merge_breaks_it(self) -> None:
+        """Why the checks are not one list: the reason stands in docs/workflow/owner-checks.md."""
+        old, one, two = section(), section("ARC-DEV-1", title="one"), section("ARC-DEV-2", title="two")
+        pages = ({oc.LIST_PATH: old}, {oc.LIST_PATH: old + one}, {oc.LIST_PATH: old + two})
+        self.assertFalse(self.merge(*pages))
+        self.git("merge", "--abort")
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "attributes").write_text("*.md merge=union\n", encoding="utf-8")
+        self.assertEqual(0, self.git("merge", "-q", "--no-edit", "other").returncode)
+        text = (self.repo / oc.LIST_PATH).read_text(encoding="utf-8")
+        self.assertNotIn(text, (old + one + two, old + two + one))
+        self.assertEqual(2, text.count("| # | Step |"))                # three sections, two table headers
+
+    def test_a_union_merge_doubles_a_row_both_sides_answer(self) -> None:
+        old = section()
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "attributes").write_text("*.md merge=union\n", encoding="utf-8")
+        self.assertTrue(self.merge({oc.LIST_PATH: old}, {oc.LIST_PATH: old.replace("| open |", "| same |")},
+                                   {oc.LIST_PATH: old.replace("| open |", "| differs |")}))
+        self.assertIn("repeats", oc.parse_ref("main", repo=self.repo).problems[0].message)
 
 
 if __name__ == "__main__":
