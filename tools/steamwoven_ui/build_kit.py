@@ -715,7 +715,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
                             "bracket from the old HD pack (map_backdrop.py, #3112, #5674); Travel dome kept (#5491)")
         if ident in SLOT_OVERLAYS:
             part["status"], part["provenance"] = "master", f"rule:slot_overlay:{ident}"
-            part["note"] = (f"the sheet's own paper dyed {SLOT_OVERLAYS[ident]}, opaque, no frame: fixture.schem_paper's fibres, the art's spots; under the item's picture; "
+            part["note"] = (f"the sheet's own paper dyed {SLOT_OVERLAYS[ident]}, opaque, no frame: the art's own specks with crisp irregular edges, thin fibres by rule; under the item's picture; "
                             "drawn at slot_overlay.DRAWN, up to 0.41 units past the art (slot_overlay.py, ARC-UI-5676)")
         if ident == MAP_COVER:
             part["status"], part["provenance"] = "master", f"rule:map_cover:{ident}"

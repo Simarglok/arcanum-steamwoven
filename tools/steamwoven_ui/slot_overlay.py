@@ -5,10 +5,10 @@
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the two masters (354 x 240 px, opaque) and `slot_overlay.json`.
 
-What they are in the original: no light, glass or frame, but the parchment of the lower component box itself (art 365 at (579, 277)), dyed. The same spots lie at the same pixels; each colour is a plain function of the
-paper's colour (`dye`). Both boxes get the same two pictures. They are opaque and lie under the item's picture; the box's lines are the window's.
-So the masters are the kit's own sheet `fixture.schem_paper`, dyed by the same function: the fibres of a plain stretch of it (`FIBRES_AT`; the box itself holds leftovers of its lines) under the
-arts' own light and dark spots over `BROAD` units.
+What they are in the original: no light, glass or frame, but the parchment of the lower component box itself (art 365 at (579, 277)), dyed: the same spots lie at the same pixels. Both boxes get the
+same two pictures. They are opaque and lie under the item's picture; the box's lines are the window's.
+So a master is the art's own specks and spots, each at its place and in its colour, drawn at the master's resolution: the edges between the art's pixels are bent irregularly and kept crisp
+(`specks`), as dye that settled into paper, with thin paper fibres over them (`fibres`). Neither the kit sheet's fibres (short curls the dye makes visible) nor the old pack's frames (ripple) are used.
 
 `DRAWN` is the place inside the drawn box: the kit sheet's lines lie up to 0.4 units outside the arts' 99 x 67 rectangle at the right and the bottom, so the part is drawn a little larger (units, from the slot's corner).
 No original or derived pixel is in git. Same inputs give the same bytes.
@@ -30,44 +30,70 @@ import family_backdrop as fb  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 
 PARTS = {"hardware.schem_no_item": "830-Schem_NO_Item", "hardware.schem_have_item": "831-Schem_Have_Item"}
-WINDOW = "365-Schematic_Base"
 SHEET = "fixture.schem_paper"
 SLOTS = ((579, 181), (579, 277))                 # AreaSchematicWindowLayout.Slot, window units
-PAPER_OF = SLOTS[1]                              # the box whose paper the arts are
 ART_SIZE = (99, 67)                              # units
 SIZE = (354, 240)                                # the masters, px (the manifest's 6 px grid)
 DRAWN = (0.0, 0.11, 99.41, 67.40)                # x0, y0, x1, y1 from the slot's corner, units: between the drawn lines (median of both boxes, `box_lines`)
-FIBRES_AT = (400, 240)                           # window units: the corner of the plain stretch of the sheet (under the record's picture) that gives the fibres
-BROAD = 1.2                                      # units (sigma): spots larger than this are the art's, finer grain is the kit paper's
-# the fibres' strength: the red dye raises the paper's contrast (x1.6 in the arts), the green one lowers it (x0.56); a quiet sheet stays quiet, a pale one is not soft
-GRAIN = {"hardware.schem_no_item": 0.7, "hardware.schem_have_item": 1.2}
-
-
-def terms(rgb: np.ndarray) -> np.ndarray:
-    """The dye's terms of a colour: constant, linear and square, 0 to 1."""
-    c = rgb.reshape(-1, 3) / 255.0
-    r, g, b = c.T
-    return np.stack([np.ones_like(r), r, g, b, r * r, g * g, b * b, r * g, r * b, g * b], 1)
-
-
-def dye(paper: np.ndarray, art: np.ndarray) -> np.ndarray:
-    """The function that turns the paper's colour into the art's, by least squares over the art's pixels."""
-    return np.linalg.lstsq(terms(paper), art.reshape(-1, 3), rcond=None)[0]
-
-
-def dyed(rgb: np.ndarray, function: np.ndarray) -> np.ndarray:
-    return (terms(rgb) @ function).reshape(rgb.shape)
+BROAD = 1.2                                      # units (sigma): the spots `SPREAD` leaves alone
+SAMPLES = 3                                      # each master pixel is the mean of 3 x 3 points
+BEND = 0.35                                      # units: how far the edges of the specks are bent
+BENDS = ((0.7, 0.55), (0.22, 0.5), (0.09, 0.3))  # the bends' sizes (sigma, units) and shares
+CRISP = 1.5                                      # the edge between two of the art's pixels takes 1 / CRISP of a pixel
+SPREAD = 1.2                                     # the specks' strength: gives back the spread of light the bent edges and the fibres take
+FIBRES = (700, 3.0, 11.0)                        # how many, the shortest and the longest, units
+FIBRE_COLOUR = {"hardware.schem_no_item": (0.1, 2.4, 2.5), "hardware.schem_have_item": (1.0, 0.9, 2.0)}   # levels a fibre of the usual strength takes or gives, RGB
+SEED = 5676
 
 
 def broad(plane: np.ndarray, sigma: tuple[float, float]) -> np.ndarray:
     return ndi.gaussian_filter(plane, (*sigma, 0), mode="nearest")
 
 
-def fibres(sheet: np.ndarray) -> np.ndarray:
-    """The kit sheet's plain stretch at the master's size."""
-    x0, y0 = (FIBRES_AT[0] - ss.PAGE_AT[0]) * ss.K, (FIBRES_AT[1] - ss.PAGE_AT[1]) * ss.K
-    box = (x0, y0, x0 + (DRAWN[2] - DRAWN[0]) * ss.K, y0 + (DRAWN[3] - DRAWN[1]) * ss.K)
-    return np.dstack([np.asarray(Image.fromarray(sheet[..., c].astype(np.float32), "F").resize(SIZE, Image.BICUBIC, box=box), float) for c in range(3)])
+def noise(rng: np.random.Generator, sigma: float, shape: tuple[int, int]) -> np.ndarray:
+    plane = ndi.gaussian_filter(rng.normal(size=shape), sigma, mode="wrap")
+    return plane / plane.std()
+
+
+def specks(art: np.ndarray) -> np.ndarray:
+    """The art's own pixels as specks with crisp, irregular edges, at the master's size."""
+    rng, height, width = np.random.default_rng(SEED), SIZE[1] * SAMPLES, SIZE[0] * SAMPLES
+    across, down = width / (DRAWN[2] - DRAWN[0]), height / (DRAWN[3] - DRAWN[1])          # points a unit
+    yy, xx = np.mgrid[0:height, 0:width] + 0.5
+
+    def bent(plane):
+        return plane + BEND * sum(share * noise(rng, size * across, (height, width)) for size, share in BENDS)
+
+    def pair(at, count):
+        at = np.clip(at, 0, count - 1.001)
+        low = at.astype(int)
+        t = np.clip((at - low - 0.5) * CRISP + 0.5, 0, 1)
+        return low, (t * t * (3 - 2 * t))[..., None]
+    (i, s), (j, t) = pair(bent(xx / across + DRAWN[0] - 0.5), art.shape[1]), pair(bent(yy / down + DRAWN[1] - 0.5), art.shape[0])
+    out = (art[j, i] * (1 - s) + art[j, i + 1] * s) * (1 - t) + (art[j + 1, i] * (1 - s) + art[j + 1, i + 1] * s) * t
+    return out.reshape(SIZE[1], SAMPLES, SIZE[0], SAMPLES, 3).mean((1, 3))
+
+
+def fibres() -> np.ndarray:
+    """Thin paper fibres by rule, lighter and darker, in every direction: mean near 0, spread 1, at most 3."""
+    rng, height, width = np.random.default_rng(SEED + 1), SIZE[1] * 2, SIZE[0] * 2
+    unit, out = width / (DRAWN[2] - DRAWN[0]), np.zeros((SIZE[1] * 2, SIZE[0] * 2))
+    count, shortest, longest = FIBRES
+    for _ in range(count):
+        n = int(rng.uniform(shortest, longest) * unit)
+        angle = rng.uniform(0, np.pi) + rng.normal(0, 0.5) / n * np.arange(n) + np.cumsum(rng.normal(0, 0.012, n))
+        x = rng.uniform(-9 * unit, width + 9 * unit) + np.cumsum(np.cos(angle))
+        y = rng.uniform(-9 * unit, height + 9 * unit) + np.cumsum(np.sin(angle))
+        value = rng.uniform(0.3, 1) * (1 if rng.random() < 0.55 else -1) * np.sin(np.linspace(0, np.pi, n)) ** 0.5
+        inside = (x > 1) & (x < width - 2) & (y > 1) & (y < height - 2)
+        x, y, value = x[inside], y[inside], value[inside]
+        i, j = x.astype(int), y.astype(int)
+        fx, fy = x - i, y - j
+        for dx, wx in ((0, 1 - fx), (1, fx)):
+            for dy, wy in ((0, 1 - fy), (1, fy)):
+                np.add.at(out, (j + dy, i + dx), value * wx * wy)
+    out = ndi.gaussian_filter(out, 0.7).reshape(SIZE[1], 2, SIZE[0], 2).mean((1, 3))
+    return np.clip(out / out.std(), -3, 3)
 
 
 def art_plane(art: np.ndarray) -> np.ndarray:
@@ -79,15 +105,10 @@ def art_plane(art: np.ndarray) -> np.ndarray:
     return np.dstack([ndi.map_coordinates(soft[..., c], at, order=3, mode="nearest") for c in range(3)])
 
 
-def compose(sheet: np.ndarray, window: np.ndarray, art: np.ndarray, grain: float) -> np.ndarray:
-    """One master, RGB 0 to 255: `sheet` the kit's 1920 x 1374 sheet, `window` art 365 and `art` the overlay at their own size."""
-    x, y = PAPER_OF
-    own = window[y:y + ART_SIZE[1], x:x + ART_SIZE[0]]
-    function = dye(own, art)
-    sigma = (BROAD * SIZE[1] / (DRAWN[3] - DRAWN[1]), BROAD * SIZE[0] / (DRAWN[2] - DRAWN[0]))
-    drawn, ground = fibres(sheet), art_plane(own)
-    dyed_ground = dyed(ground, function)
-    return np.clip(dyed(np.clip(ground + grain * (drawn - broad(drawn, sigma)), 0, 255), function) - dyed_ground + art_plane(art), 0, 255)
+def compose(art: np.ndarray, colour: tuple[float, float, float]) -> np.ndarray:
+    """One master, RGB 0 to 255, from the overlay's art at its own size."""
+    spots = art_plane(art)
+    return np.clip(spots + SPREAD * (specks(art) - spots) + fibres()[..., None] * np.array(colour), 0, 255)
 
 
 def box_lines(sheet: np.ndarray, slot: tuple[int, int]) -> tuple[float, float, float, float]:
@@ -132,12 +153,12 @@ def read(path: Path) -> np.ndarray:
 def build(local_root: Path, out: Path) -> dict:
     frames = local_root / "census" / "frames"
     sheet_path = local_root / "masters" / f"{SHEET}.png"
-    sheet, window = read(sheet_path), read(frames / WINDOW / "f0.png")
+    sheet = read(sheet_path)
     out.mkdir(parents=True, exist_ok=True)
     record = {"schema": "steamwoven-slot-overlay/1", "sheet_sha256": ss.sha256(sheet_path), "drawn": DRAWN, "boxes": [box_lines(sheet, slot) for slot in SLOTS], "parts": {}}
     for ident, name in PARTS.items():
         art = read(frames / name / "f0.png")
-        master = compose(sheet, window, art, GRAIN[ident])
+        master = compose(art, FIBRE_COLOUR[ident])
         target = out / f"{ident}.png"
         Image.fromarray(np.rint(master).astype(np.uint8)).convert("RGBA").save(target)
         record["parts"][ident] = {"sha256": hashlib.sha256(target.read_bytes()).hexdigest(), **likeness(master, art)}
