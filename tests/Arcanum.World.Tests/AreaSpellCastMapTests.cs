@@ -163,6 +163,17 @@ public sealed class AreaSpellCastMapTests
         listedVisitors = [];
         Assert.IsNotNull(listed.Row(companion.Entity), "the listed row stays when the companion leaves the visitors");
 
+        // ARC-MAGIC-5714: where the viewer's eye candy, held throw and shots find it: its live cell while it is there, nowhere while it is switched off.
+        var npc = companion.Speaker.Row with { Type = 16 };
+        Arcanum.Simulation.Movement.CellCoord? At() => AreaProjectileFlights.LiveCellOf(npc, group, () => null, () => AreaProjectileFlights.GoneNow(session, 1, null, true, npc), _ => default);
+        void Off(long? value) => Assert.AreEqual(GameSessionDisposition.Changed,
+            session.ApplyChanges(session.Version, null, [new(new SessionMapId(npc.Key.RuntimeMap), MapChangeKey.ForEntity(AreaUseScriptHost.EntityId(npc), AreaUseScriptHost.OffProperty), value)]).Disposition);
+        Assert.AreEqual(new Arcanum.Simulation.Movement.CellCoord((int)cell.X, (int)cell.Y), At());
+        Off(1);
+        Assert.IsNull(At());
+        Off(null);
+        Assert.IsNotNull(At());
+
         // Recorded on another map: the session's away change and its cell there.
         var elsewhere = new SessionMapId(2);
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,

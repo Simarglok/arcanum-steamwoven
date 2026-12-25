@@ -14,13 +14,13 @@ public sealed class ProjectileStateTests
 {
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
 
-    internal static GameSessionOwner Owner(int arrows = 40, SkillTraining training = SkillTraining.None)
+    internal static GameSessionOwner Owner(int arrows = 40, SkillTraining training = SkillTraining.None, bool experience = false)
     {
         // ARC-COMBAT-018: the bow's training is in the stored skill's training bits.
         int[] basic = new int[12];
         basic[(int)Arcanum.Simulation.Skills.Skill.Bow] = 4 | (int)training << 6;
         var hero = training == SkillTraining.None ? HalfElf() : HalfElf() with { Advancement = SessionHeroAdvancement.None with { BasicSkills = [.. basic] } };
-        var owner = GameSessionOwner.Create(Descriptor() with { Hero = hero }).Owner!;
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = hero, Experience = experience ? ExperienceStateTests.Rules() : null }).Owner!;
         var seed = new SessionMapInventorySeed([],
             [new SessionSeedItem("arrows", new(new(SessionItemType.Ammo, 7058, 100, 200), 1, 0, 0, arrows, []) { AmmoType = 0 }, new CellCoord(101, 200))]);
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed).Failure);
@@ -170,6 +170,25 @@ public sealed class ProjectileStateTests
             "both carry the hit decided at the shot");
         Assert.AreEqual(before - first.Life!.HitPointDamage - second.Life!.HitPointDamage, Hp(owner, rat), "each rolls its own damage");
         Assert.AreEqual((0, (SessionAmmoUse?)null), (owner.QueryShotsInFlight().Count, second.Ammunition));
+    }
+
+    // ARC-MAGIC-5714 (PF16): the damage step asks nothing of the object flag off.
+    [TestMethod]
+    public void AnNpcKilledWhileSwitchedOffDiesOnceForBothArrows()
+    {
+        using var owner = Owner(training: SkillTraining.Master, experience: true);
+        owner.SelectRules(RuleMode.Original);
+        var rat = Rat();
+        var hit = ShootUntil(owner, rat, hit: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, rat.Target, new LifeDamage { HitPoints = Hp(owner, rat) - 1 }).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteObjectFlag(owner.Version, "oid:rat", SessionObjectFlagField.Object, 0x2, true, dataHas: false).Disposition);
+        var dying = 0;
+        owner.DyingScript = _ => { dying++; return true; };
+        var first = owner.LandShot(owner.Version, hit.Shots[0], new(rat));
+        var second = owner.LandShot(owner.Version, hit.Shots[1], new(rat));
+        Assert.IsTrue(first.Life!.Events.HasFlag(LifeEvents.Died));
+        Assert.IsNotNull(first.KillAward);
+        Assert.AreEqual((AttackRefusal.TargetDead, true, 1), (second.Resolution!.Refusal, second.KillAward is null && second.HitAward is null, dying));
     }
 
     [TestMethod]
