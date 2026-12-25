@@ -93,6 +93,8 @@ public static partial class GameSessionSnapshotCodec
         [112] = _ => { },
         // ARC-MAGIC-5785 (schema 114): the spell pane's chosen college. An older save did not keep it: college 0, the one the original starts on.
         [113] = root => AddField(root, "$", "spellCollege", 0),
+        // ARC-WORLD-5697: a save without the hero's pixel offset stands the hero on its tile's centre, as it did.
+        [114] = root => AddField(root, "$", "heroOffset", null),
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from
@@ -146,7 +148,7 @@ public static partial class GameSessionSnapshotCodec
         return value;
     }
 
-    private static void AddField(JsonObject section, string path, string name, JsonNode value)
+    private static void AddField(JsonObject section, string path, string name, JsonNode? value)
     {
         if (section.ContainsKey(name)) throw new DecodeException(SnapshotDecodeFailure.UnknownField, $"{path}.{name}");
         section.Add(name, value);

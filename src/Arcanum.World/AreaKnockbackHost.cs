@@ -146,11 +146,16 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
         if (_slides.TryGetValue(end.Run.Owner, out var slide) && slide.Handle == end.Run.Handle) Interrupt(slide);
     }
 
+    /// <summary>ARC-WORLD-5697 (ledger WO9, WO10): the pixel offset from its tile's centre the slide of <paramref name="entity"/> has it at now; (0, 0) when it is not pushed.</summary>
+    public (int X, int Y) SlideOffset(string entity) => _slides.TryGetValue(entity, out var slide) ? SampleOf(slide) : (0, 0);
+
+    private (int X, int Y) SampleOf(Knockback slide) =>
+        !_outcome.ContainsKey(slide.Target) && slide.Flight is { } flight && _viewer.Tile(slide.Target) == flight.Tile ? KnockbackRules.TileOffset(flight) : (0, 0);
+
     // A slide whose last tick already ended it (a block, whose object is back on its tile's centre) leaves no offset; nor does one whose object was moved off the line's tile since.
     private void Interrupt(Knockback slide)
     {
-        if (!_outcome.ContainsKey(slide.Target) && slide.Flight is { } flight && KnockbackRules.TileOffset(flight) is var offset && offset != (0, 0) && _viewer.Tile(slide.Target) == flight.Tile)
-            _viewer.Interrupted(slide.Target, flight.Tile, offset);
+        if (SampleOf(slide) is var offset && offset != (0, 0)) _viewer.Interrupted(slide.Target, slide.Flight!.Tile, offset);
         Finish(slide, KnockbackOutcome.Interrupted, 0);
     }
 
