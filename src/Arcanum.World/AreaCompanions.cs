@@ -244,8 +244,11 @@ public sealed class AreaCompanion
     /// <summary>ARC-RENDER-2539: whether the step the AI host gave was the stealth walk (a concealed follower below prowling expert, 0x42EDC0). ARC-RENDER-2564: for a companion the host does not hold it is set at each
     /// <see cref="AreaCompanionGroup.Drive"/> from the follow decision's own walk (the group's <see cref="AreaCompanionGroup.ProwlingTraining"/> and the session's flag).</summary>
     public bool AiSneaking { get; internal set; }
-    /// <summary>ARC-RENDER-2564 (0x42EDC0): the concealment flag is set and the follow decision's run is not permitted (prowling training below master: it walks), set at each <see cref="AreaCompanionGroup.Drive"/>.</summary>
+    /// <summary>ARC-RENDER-2564 (0x42EDC0): the follow decision's run is not permitted, so it walks: the concealment flag is set and the prowling training is below master, or (ARC-COMBAT-5726, 0x42B940) the encumbrance level is 4 or more.
+    /// Set at each <see cref="AreaCompanionGroup.Drive"/>.</summary>
     public bool RunRefused { get; internal set; }
+    /// <summary>ARC-COMBAT-5726: whether the follow decision's walk runs now; in the Original setting a companion that becomes overloaded then runs on until this run ends.</summary>
+    internal bool FollowRunning { get; set; }
     /// <summary>ARC-RENDER-5384: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
     public (int X, int Y) MapOffset => _mapOffset ??= new AreaAiNpc(Entity, Speaker.Row, default).MapOffset;
     private (int X, int Y)? _mapOffset;
@@ -634,14 +637,19 @@ public sealed class AreaCompanionGroup
             if (heldOnly && !held) continue;
             var update = held ? new CompanionFollowUpdate(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null)
                 : FollowDecision(session, companion, record, pc.CommittedCell, frontier);
+            // ARC-COMBAT-5726: whether the companion ran up to this frame by its own follow decision (a run under way, for the Original setting).
+            var ran = companion.FollowRunning;
             companion.LastUpdate = update;
+            companion.FollowRunning = false;
             if (!held)
             {
                 // ARC-RENDER-2564 (0x42EDC0): the gait function reads the concealment flag and the prowling training for every critter, the AI host's or not.
                 var prowling = session.IsConcealed(SessionCombatant.Critter(companion.Entity));
-                var facts = new AiMoverFacts(Prowling: prowling, ProwlingTraining: prowling ? ProwlingTraining?.Invoke(companion.Entity) ?? SkillTraining.None : SkillTraining.None);
+                var facts = new AiMoverFacts(Prowling: prowling, ProwlingTraining: prowling ? ProwlingTraining?.Invoke(companion.Entity) ?? SkillTraining.None : SkillTraining.None,
+                    Encumbrance: update.Action == FollowAction.Run ? session.QueryNpcEncumbranceLevel(companion.Entity) : 0);
                 companion.AiSneaking = AiExecutorRules.Sneaks(facts);
-                companion.RunRefused = !AiExecutorRules.RunPermitted(facts);
+                companion.RunRefused = !AiExecutorRules.KeepsRunning(facts, ran && session.Rules.Navigation.OverloadedRunnerRunsOn);
+                companion.FollowRunning = update.Action == FollowAction.Run && !companion.RunRefused;
             }
             // ARC-WORLD-045: an approach starts the follow goal, which then lives until something interrupts it.
             // ARC-SCRIPT-1136 (CF9): a follower that carries the wait bit is waiting for the AI (the non-combat perform returns "waiting"), so it follows nobody.

@@ -72,6 +72,13 @@ public static class AreaExperienceStripLayout
         return (edge, edge, Math.Max(0, width - 2 * edge), Math.Max(0, height - edge));
     }
 
+    /// <summary>ARC-UI-5805: the red light on the strip at a piece's left and right edge, where <see cref="PackRegion"/> leaves the pack's frame out: the opacity of <see cref="EdgeLightRgb"/> at <paramref name="row"/> units
+    /// below the piece's top. Without it the joint of two lit pieces is a dark notch; the originals' light runs on over it.</summary>
+    public static float EdgeLight(float row) => 0.22f * MathF.Exp(-MathF.Pow((row - 6) / 3.5f, 2));
+
+    /// <summary>The colour of that light, 0xRRGGBB: the red of the lit pieces.</summary>
+    public const int EdgeLightRgb = 0xFF1010;
+
     /// <summary>The width of a piece cut to <paramref name="percent"/> of an art <paramref name="artWidth"/> wide: width × percent / 100
     /// truncated (0x556DD7, an unsigned product).</summary>
     public static int CutWidth(int artWidth, int percent) => (int)((long)artWidth * percent / 100);

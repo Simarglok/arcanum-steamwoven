@@ -248,7 +248,6 @@ Known differences (documented, not bugs):
 - "Under the influence of a spell" tests the run's target only; the original also looks in the run's two object lists (as ledger AC1).
 - Mastery for an NPC of another map, a PC-type row on the map, or an NPC whose map data gives no sheet is not applied; the run is left unapplied and the reason is logged.
 
-
 ## ARC-RES-119 — Function triage of the exe bands 0x50 to 0x54 (2026-11-11)
 
 [Ledger section](../research/ledger/census-triage-h1.md#function-triage-of-the-exe-bands-0x50-to-0x54-arc-res-119). The triage read 933 functions of the engine library and the interface of the executable and changed no behaviour; the one step below is where it found a visible difference from our held-item cursor. The reading is F1 (one reader).
@@ -320,7 +319,6 @@ Known differences (documented, not bugs):
 
 - Only the hero reads the ground. An NPC's aptitude does not follow its sector here, the weapon aptitude in a hero's attack reads the stat owner without the ground, and backgrounds 66–68 are not built.
 - The ground comes from the shown window of the map: at the very edge of a window move, or on a cell the window holds no tile for, the hero has the neutral ground until the window moves.
-
 
 ## ARC-DEV-358 — ObjFlag writer: spell flags on the hero and creatures (MA-1, 2026-11-11)
 
@@ -470,7 +468,6 @@ In both rule modes the click behaves the same.
 | 5 | In a town-map sector (kind 2) and in the continent view (button below the zoom), click the lens. | The map closes in every view. | open |
 | 6 | With the HD interface switch on, repeat step 1. | The same as in the original look: the click works in HD too. | open |
 
-
 ## ARC-MAGIC-035 — Social and AI flags: Charm, Dominate Will, Nightmare, Flash, Create Undead (MA-4, 2026-11-11)
 
 The rules are in [Social and AI flags](../world/spell-cast-host.md#social-and-ai-flags-arc-magic-035), read from the executable in [SO1 to SO8](../research/ledger/spell-runs.md#social-and-ai-flags-arc-magic-035). Compare them in both games with the same
@@ -582,7 +579,6 @@ Known differences (documented, not bugs):
 - The prototype's own list of inventory entries is not read, and the holder has no script points (a transfer script of the prototype is not checked).
 - A created creature has no conversation or barter (no dialog identity yet).
 
-
 ## ARC-MAGIC-036 — Spatial Distortion moves the caster along the route, at most eight tiles (PR pending, 2026-11-11)
 
 Read in the original executable (ledger [MV1–MV3](../research/ledger/spell-runs.md#movement-component-and-the-immediate-path-relocation-arc-magic-036)): the Movement component of Spatial Distortion (spell 3) is no teleport. It asks the same
@@ -618,7 +614,6 @@ English label, not the game's text; the view is not re-centred; an NPC cast of t
 | 9 | (ARC-MAGIC-1147) In the teleport map, look for the Travel button, press the town-map button and the `Z` key, and click the map while a companion travels with you. | No Travel button is shown; there is no town map (not even from a town, where `W` would open it); a click picks a discovered area or does nothing, it never adds a route point; the compass arrows scroll and the continent view works as usual. | open |
 | 10 | (ARC-MAGIC-1147) Join a companion, cast Teleportation and pick a far discovered area. | The companion arrives with you and stands next to you at the destination, whatever distance it was from you before the cast; a companion you had released earlier on a foreign map is not carried (it goes home). | open |
 
-
 ## ARC-RES-121 — Function audit wave 3, groups G and I (2026-11-11)
 
 The audit changes no behaviour. It first named two places where the original behaves in a way our code does not reproduce and the export showed no caller for ([ledger GI-5](../research/ledger/census-triage-gi.md#findings-of-wave-3)). Task T5 (ARC-RES-123) then searched the whole executable bytes and found no reference to either, so both are dead code as far as a static search shows: the typed-order garbling 0x4C3120 is not run (an order should arrive whole) and the bar hide toggle 0x54ACB0 is not what F10 runs. One confirmation of the live F10 path remains.
@@ -626,8 +621,6 @@ The audit changes no behaviour. It first named two places where the original beh
 | # | Step | Expected (from the original executable) | Status |
 | --- | --- | --- | --- |
 | 1 | Start the original game with `-fullscreen` and press F10 on a normal map (without that start option the toggle does nothing). | The interface hides or shows through the interface hide toggle 0x5578E0 (the main loop key handler's F10 branch; [UI ledger](../research/ledger/ui-audio.md) PA4). The older bar toggle 0x54ACB0 has no caller anywhere, so it is not what happens. Ours toggles the bar in every run (ARC-UI-3623). | open |
-
-
 
 ## ARC-DEV-387 — The start map loads only when a new game needs it (O1 of the performance diagnosis, 2026-11-11)
 
@@ -774,7 +767,6 @@ The world-map start check (0x565140) ends the hero's maintained spells ([ledger 
 Known differences (documented, not bugs):
 
 - Resting (the rest option click, 0x57B710) also ends the sleeper's maintained spells in the original; that is wired since ARC-MAGIC-1161 (section below).
-
 
 ## ARC-MAGIC-1161 — Spells end when the hero starts to rest (MT11, 2026-11-12)
 
@@ -1219,7 +1211,6 @@ Known differences (documented, not bugs):
 
 - The curved flourishes at the corners of the original's boxes are not drawn; the ring around the round view is three units wide, narrower than the original's.
 - The follower's plates keep a little of the old wood at their inner ends; the barter doll is built (ARC-UI-1917) and the doll cover is not.
-
 
 ## ARC-UI-1195 — Generated interface: the character sheet (S5, 2026-11-13)
 
@@ -2220,3 +2211,15 @@ With HD on, a filled red section of the strip under the hot-key slots is now the
 | 1 | Play with some experience toward the next level and look at the strip under the hot-key slots. | The filled sections glow red between their steel caps; there is no light or grey outline round any of them, nor between two of them. | open |
 | 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
 | 3 | Turn HD off. | The original's strip, as before. | open |
+
+## ARC-COMBAT-5726 — an overloaded companion no longer runs (2026-12-25)
+
+A companion that carries 60 % or more of what it can carry now walks after you, attacks and flees at a walk, as in the original (issue #5726). It holds with both rule sets; a companion you overload while it is already running
+finishes that run with the original rules and walks at once with ours.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Load a companion past 60 % (Sogg Mead Mug 4500, Magnus 3000, Gar 3300) and run away from it. | It walks after you and falls behind; when you stop, it comes up. If you get more than about 30 tiles ahead, it appears beside you. | open |
+| 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
+| 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
+

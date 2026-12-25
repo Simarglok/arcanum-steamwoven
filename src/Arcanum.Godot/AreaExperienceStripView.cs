@@ -108,6 +108,14 @@ public partial class AreaExperienceStripView : Control
                 _drawnDevice = AreaThinBarDraw.Device(this);
                 var region = AreaExperienceStripLayout.PackRegion(width, texture.GetHeight(), _drawnDevice.Scale.X);
                 DrawTextureRectRegion(texture, new Rect2(piece.X + region.X, piece.Y + region.Y, region.Width, region.Height), new Rect2(region.X, region.Y, region.Width, region.Height));
+                // The light runs on over the edges left out, one device row at a time, on the strip's own art.
+                var row = 1 / _drawnDevice.Scale.Y;
+                for (var y = region.Y; y < texture.GetHeight() - row / 2; y += row)
+                {
+                    var light = new Color(Color.Color8(AreaExperienceStripLayout.EdgeLightRgb >> 16, AreaExperienceStripLayout.EdgeLightRgb >> 8 & 0xFF, AreaExperienceStripLayout.EdgeLightRgb & 0xFF), AreaExperienceStripLayout.EdgeLight(y + row / 2));
+                    DrawRect(new Rect2(piece.X, piece.Y + y, region.X, row), light);
+                    DrawRect(new Rect2(piece.X + width - region.X, piece.Y + y, region.X, row), light);
+                }
                 drawn.Add((piece, width));
                 continue;
             }

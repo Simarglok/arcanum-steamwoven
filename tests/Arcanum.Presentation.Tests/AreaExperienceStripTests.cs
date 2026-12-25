@@ -146,5 +146,8 @@ public sealed class AreaExperienceStripTests
             Assert.IsTrue(x >= AreaExperienceStripLayout.PackEdge - 1e-3 && x < AreaExperienceStripLayout.PackEdge + 1 / scale, $"scale {scale}: {x}");
             Assert.AreEqual((x, 38 - 2 * x, 10 - x), (y, width, height));
         }
+        // The light over the edges left out is strongest beside the tube and weak at the piece's top.
+        Assert.AreEqual(0.22f, AreaExperienceStripLayout.EdgeLight(6), 1e-4);
+        Assert.IsTrue(AreaExperienceStripLayout.EdgeLight(0) < 0.02f && AreaExperienceStripLayout.EdgeLight(10) < 0.1f);
     }
 }

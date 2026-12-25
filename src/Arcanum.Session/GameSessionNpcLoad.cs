@@ -29,15 +29,62 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// The facts of an NPC the host can build, by identity, or null for one it has no combat values of. Asked only for an NPC whose load changed. Not state: set again after a restore; without it no item move recalculates an NPC.
     /// </summary>
-    public Func<string, SessionNpcLoadFacts?>? NpcLoadFacts { get; set; }
+    public Func<string, SessionNpcLoadFacts?>? NpcLoadFacts
+    {
+        get => _npcLoadFacts;
+        set { _npcLoadFacts = value; _npcLevels.Clear(); }
+    }
+
+    private Func<string, SessionNpcLoadFacts?>? _npcLoadFacts;
+
+    // ARC-COMBAT-5726: what an NPC's level is read from: the item moves (any list's: they are few), the seeds, the actor's map, the writes into stored stats, and the NPC's own effect list (by reference), sheet, poison and crippled legs.
+    private readonly record struct NpcLevelStamp(long ItemMoves, long Seeds, int Map, long StatWrites, object? Effects, AdvancementSheet? Sheet, bool Lives, int Poison, bool Crippled);
+
+    // No saved state. The aptitude is null for a list without magic weight, which no sector changes.
+    private readonly Dictionary<string, (NpcLevelStamp Stamp, int? Aptitude, int Level)> _npcLevels = new(StringComparer.Ordinal);
+    private long _itemMoves;
+
+    /// <summary>ARC-COMBAT-5726: how often <see cref="QueryNpcEncumbranceLevel"/> read a list instead of answering what it knew (tests).</summary>
+    internal long NpcLevelReads { get; private set; }
+
+    /// <summary>
+    /// ARC-COMBAT-5726: the encumbrance level of an NPC now, as <see cref="QueryNpcCarry"/> reads it from its list in the attached seeds and its stats (<see cref="NpcLoadFacts"/>), for the run decisions of a crowd: the level is kept until an
+    /// item moves or the NPC's stats change, so a call is a few lookups. 0 when it cannot be read (no attached seed lists the NPC, or the host has no facts of it).
+    /// </summary>
+    /// <remarks>The level 0x45F790.</remarks>
+    public int QueryNpcEncumbranceLevel(string npc)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(npc);
+        if (_npcLoadFacts is not { } ask || !NpcEffectEntity(npc)) return 0;
+        LifeState? life = _life.Critters.TryGetValue(npc, out var record) ? record.State : null;
+        var stamp = new NpcLevelStamp(_itemMoves, _inventory.SeedGeneration, _actor.Map.RuntimeMap, _maps.IndexedWriteCount, _effects.Critters.GetValueOrDefault(npc),
+            _advancement.Npcs.TryGetValue(npc, out var levelled) ? levelled.Sheet : null, life is not null, life?.PoisonLevel ?? 0, life?.Conditions.HasFlag(LifeConditions.CrippledLegsBoth) == true);
+        if (_npcLevels.TryGetValue(npc, out var known) && known.Stamp == stamp && (known.Aptitude is not { } at || at == (NpcSectorAptitude?.Invoke(npc) ?? 0))) return known.Level;
+        NpcLevelReads++;
+        // An unlisted NPC stays at 0 until a seed is attached; one the host cannot build now is asked again.
+        var level = 0;
+        int? aptitude = null;
+        if (NpcCarriedItems(NpcCarryMap(_actor.Map, npc), npc) is { } items)
+        {
+            if (ask(npc) is not { } facts) return 0;
+            var stored = NpcStatsOverSheet(npc, facts.Stored);
+            if (stored.Count > 0 && NpcCarryStats(facts.Target, stored, stored[0]) is { } stats && NpcCarry(items, stats) is { } carry) level = carry.Level;
+            if (items.Any(item => item.MagicWeight != 0)) aptitude = NpcSectorAptitude?.Invoke(npc) ?? 0;
+        }
+        _npcLevels[npc] = (stamp, aptitude, level);
+        return level;
+    }
 
     private void WatchNpcLists()
     {
-        _inventory.NpcListChanging = npc => MarkNpcList(npc, listed: true);
-        _inventory.Taken.Changing = MarkSeedHolder;
-        _maps.DropChanging = MarkSeedHolder;
+        _inventory.NpcListChanging = npc => { _itemMoves++; MarkNpcList(npc, listed: true); };
+        _inventory.Taken.Changing = item => { _itemMoves++; MarkSeedHolder(item); };
+        _maps.DropChanging = item => { _itemMoves++; MarkSeedHolder(item); };
         _inventory.Ammo.Writing = stack =>
         {
+            // The hero's own shots and stacks change no NPC's load.
+            if (NpcHolding(stack.Entity) is not null) _itemMoves++;
             // Only a stack that grows: units spent or split off recalculate nothing (WEA1), as with the hero's.
             if (NpcLoadFacts is not null && NpcHolding(stack.Entity) is { } npc && stack.Units > HeldUnits(stack.Entity)) MarkNpcList(npc, listed: false);
         };
