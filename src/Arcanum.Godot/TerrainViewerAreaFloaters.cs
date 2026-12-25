@@ -334,8 +334,8 @@ public partial class TerrainViewerApp
         var group = _areaCompanions is { } led && led.Map.RuntimeMap == CurrentAreaMap ? led : null;
         var ai = _aiHost is { } host && ReferenceEquals(host.Session, _areaSession) && host.Scene.RuntimeMap == CurrentAreaMap ? host : null;
         if (AreaBodyStand.Moved(owner, group, ai?.Movers, ai?.NowMs ?? 0) is { } moved) return (moved.CellX, moved.CellY, moved.OffsetX, moved.OffsetY);
-        if (_inventoryHost?.MapOf(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && row.WorldX is not null && row.WorldY is not null) return MapPlace(row);
-        if (SessionCreatedObject.KindOf(owner) is not null && _areaSession?.QueryCreatedObject(owner) is { } made && made.Map.RuntimeMap == CurrentAreaMap)
+        if (_inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && row.WorldX is not null && row.WorldY is not null) return MapPlace(row);
+        if (_areaSession?.QueryCreatedObject(owner) is { } made && made.Map.RuntimeMap == CurrentAreaMap)
             return (made.Cell.X, made.Cell.Y, made.OffsetX, made.OffsetY);
         return _floaterCells.TryGetValue(owner, out var kept) ? kept : null;
     }

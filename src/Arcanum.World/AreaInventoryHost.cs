@@ -221,8 +221,6 @@ public sealed class AreaInventoryHost
 
     public IReadOnlyCollection<AreaInventoryMap> Maps => _maps.Values;
     public SessionInsertCheck InsertCheck { get; }
-    /// <summary>The map of this number, or null; without the enumeration of <see cref="Maps"/>, for a caller of every frame.</summary>
-    public AreaInventoryMap? MapOf(int runtimeMap) => _maps.GetValueOrDefault(runtimeMap);
     public bool Covers(int runtimeMap) => _maps.ContainsKey(runtimeMap);
     /// <summary>ARC-WORLD-101: the inventory map of a runtime map, or null.</summary>
     public AreaInventoryMap? Map(int runtimeMap) => _maps.GetValueOrDefault(runtimeMap);
