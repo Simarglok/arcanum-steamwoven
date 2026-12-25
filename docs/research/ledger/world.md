@@ -737,6 +737,11 @@ writes 0, 0. The seven installed NPCs with a map offset have the AI rows 0 and 1
 An NPC that is pushed before it ever moved now keeps the facing of its map data (GT61); it was turned to +X before. Not modelled: the spread-out order (goal 69) runs goal 52
 without flag 0x400, so the original steps back onto a blocked tile untested, ours refuses the step and the run ends; on a refused first step the original has turned the body already, ours keeps its facing; the instant round move of an NPC ([#5628](https://github.com/Simarglok/arcanum-steamwoven/issues/5628)).
 
+ARC-RENDER-5654 (2026-12-25, a reading of the exports, F1, nothing run): the facing of a critter is the rotation of its current art, whatever asks. The push from the object's own tile steps opposite to it (UO3, 0x4514E0, 0x434E80), the
+ordinary move 0x43E770 writes the location and the pixel offsets and no art, and the facing test of sight and backstab 0x45EFF0 reads the art's rotation (0x502880). Steamwoven answered x plus for an NPC with no mover (it had not moved
+or turned since the map was made) and for every companion in the AI host's sight; `AreaAiHost.FacingOf` is now the one answer (the companion's own walk, the NPC's mover, else its map data's art) for the push, the sight and backstab
+tests, a relocation, a body pulled by the hero, a departure to another map and an attack effect on one tile. Both rule modes, no switch, nothing new saved.
+
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
 the AI walks, `AreaCompanionGroup.StandOf` for a companion. For the walking hero it is the grid actor's placement
