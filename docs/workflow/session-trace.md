@@ -8,8 +8,8 @@ every session of the tests still ends the same:
 ./arcanum session-trace --base REF --head REF    # two commits; the same one twice checks that equal runs give equal traces
 ```
 
-It prints `session-trace PASS` with the counts, or `session-trace FAIL` with every test whose sessions ended differently
-and the first different outcome of each side. Exit code 0 is no difference, 1 is a difference, anything else means that
+It prints `session-trace PASS` with the counts, or `session-trace FAIL` with every test whose sessions or result
+differ and the first different outcome of each side. Exit code 0 is no difference, 1 is a difference, anything else means that
 nothing was compared (a build or a test process did not finish), which is not a pass.
 
 - **What is run.** Both commits come from git (uncommitted changes are not compared and the command says so). The Session,
@@ -21,9 +21,13 @@ nothing was compared (a build or a test process did not finish), which is not a 
   or at the end of the run when its test never disposes it. The count of written sessions must equal the count of opened
   ones, or nothing is compared.
 - **What is left out of the hash.** The identities of the world and the module, which many tests make up anew in every run.
-- **Tests added and removed.** A test that has sessions only in the base is a difference, one only in the head is a note.
-  A renamed test is both.
-- **Failed tests** are named in a note and do not stop the comparison: whether tests pass is the root checks' question.
+- **What stops the comparison** (nothing is compared): a project without a session or without test results, a test run that
+  did not complete, and a session whose snapshot cannot be taken or encoded, apart from the test named below.
+- **Results of the tests** are compared too, by test method: one that passed on one side and failed, was skipped or did not run
+  on the other is a difference, so sessions that were never opened are not taken for equal ones. A test that fails on
+  both sides alike is a note with its name: whether tests pass is the root checks' question.
+- **Tests added and removed.** A test method that only the head has is a note, one that only the base has is a difference.
+  A renamed test is both. A new case of an old test method is a difference.
 
 On 2026-12-26 a run held 14,707 sessions (10,484 Session, 4,008 World, 215 Presentation), and two runs of one commit gave
 the same lines. Three faults planted one at a time were each seen: one more hit point for every critter in 56 tests, one more
@@ -42,7 +46,7 @@ folder: `tests/Shared/SessionTraceRecorder.cs` then writes one file per test pro
 | --- | --- |
 | `AreaLedMapNpcBodiesTests.A_forgotten_set_holds_no_session` | it checks that nothing holds its session, so the recorder does not either, and writes `collected` in place of the outcome |
 
-A test whose sessions differ between two runs of one commit is made repeatable, or gets a row here and is left out by name;
+A test whose sessions differ between two runs of one commit is made repeatable, or gets a row here and is left out by name in `session_trace.py`;
 the rows stay under 2 % of the sessions.
 
 ## What it cannot see

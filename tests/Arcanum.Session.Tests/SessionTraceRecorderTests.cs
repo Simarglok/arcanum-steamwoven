@@ -17,7 +17,7 @@ public sealed class SessionTraceRecorderTests
     public void Created_and_restored_sessions_reach_the_recorder_and_the_first_dispose_closes_them()
     {
         var before = GameSessionTrace.Recorder;
-        var seen = new Calls();
+        var seen = new Calls(before);
         GameSessionOwner created, restored;
         try
         {
@@ -84,10 +84,20 @@ public sealed class SessionTraceRecorderTests
         return recorder.End()[0];
     }
 
-    private sealed class Calls : IGameSessionRecorder
+    // The calls also reach the recorder of a traced run, which must not lose these sessions.
+    private sealed class Calls(IGameSessionRecorder? next) : IGameSessionRecorder
     {
         public List<(GameSessionOwner, string)> List { get; } = [];
-        public void Opened(GameSessionOwner session, bool restored) => List.Add((session, restored ? "restored" : "created"));
-        public void Closing(GameSessionOwner session) => List.Add((session, $"closing at {session.Version.Revision}"));
+        public void Opened(GameSessionOwner session, bool restored)
+        {
+            List.Add((session, restored ? "restored" : "created"));
+            next?.Opened(session, restored);
+        }
+
+        public void Closing(GameSessionOwner session)
+        {
+            List.Add((session, $"closing at {session.Version.Revision}"));
+            next?.Closing(session);
+        }
     }
 }
