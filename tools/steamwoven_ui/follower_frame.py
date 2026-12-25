@@ -10,9 +10,11 @@ art 504, has the second), each with a dark upper edge and a light lower and righ
 right, but its black recess ends almost one unit too far to the right (37.8 against 37), so the bars do not fill it; the light lower lips are thin brown lines
 about twice as light as the original's; the dark right and bottom bevel is lighter and browner (39 32 30 against 21 19 21).
 
-How: every band of the plate (BANDS, in original units) is read by itself, so no colour runs over an edge; along the band the original's figure goes on
-with a clear edge to each speck; the bands meet at crisp, slightly worn edges and in mitred corners; over it lies the grain of the kit's accepted iron (the
-kept plate of ARC-UI-3189, pinned by hash). `--size` renders the same rule at another size (for a capture through a copy of the HD pack).
+How: every band of the plate (BANDS, in original units) is read by itself, so no colour runs over an edge. The original gives each band's light, taken broadly
+along it, and one cool tint for all the metal: its single light and coloured pixels are palette noise and are not enlarged. The bands meet at straight crisp
+edges and in mitred corners. Over the quiet iron lie, placed by a fixed seed in units (so every size shows the same picture): fine engraved scratches lit from
+the upper left, a few nicks in the light bevel, a thin broken glint on the lit edges and the weak grain of the kit's accepted iron (the kept plate of
+ARC-UI-3189, pinned by hash). `--size` renders the same rule at another size (for a capture through a copy of the HD pack).
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,12 +41,13 @@ BLACK_LINE = (3, 3, 37, 37)                     # the black line round the openi
 RIDGES = {"over": (3, 37, 37, 38), "between_light": (3, 41, 37, 42), "between_dark": (3, 42, 37, 43), "under": (3, 46, 37, 47)}
 SIDE = (37, 38, 38, 47)                         # the light right edge of the recess
 FINE = 4                                        # samples a master pixel, each way
-FIGURE_SOFT = 0.50                              # units: how far one original pixel's colour reaches inside its band
-TINT_SOFT = 3.5                                 # how many times wider the tint is read than the light
-WEAR = 0.07                                     # units: how far a worn edge strays
-GRAIN = 5.0                                     # luma levels (sd) of the fine grain at luma 45
+TONE_SOFT = 4.0                                 # units: how broadly a band's light is read along it
+TINT = 0.6                                      # share of the metal's own mean tint; the rest is a plain cool grey
+SCRATCHES, NICKS = 170, 16
+GLINT = 0.32                                    # share of light the glint adds on the inner edge of a lit band
+GRAIN = 3.0                                     # luma levels (sd) of the fine grain at luma 45
 EDGE_LIMIT = 0.05                               # units: how far an edge may lie from its place
-DIFFERENCE_LIMIT = 6.0                          # luma levels, mean, at the original's size
+DIFFERENCE_LIMIT = 8.0                          # luma levels, mean, at the original's size: its single specks (about 5 levels) are left out on purpose
 LUMA = strip.LUMA
 
 
@@ -74,49 +77,68 @@ def bands(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     return out
 
 
-def noise(shape: tuple[int, int], soft: float, seed: int) -> np.ndarray:
-    plane = ndi.gaussian_filter(np.random.default_rng(seed).normal(0, 1, shape), soft)
-    return plane / plane.std()
-
-
-def band_colour(art: np.ndarray, mask: np.ndarray, size: tuple[int, int], rough: np.ndarray) -> np.ndarray:
-    """One band's own colours at the master's size: the pixels of the original inside the band only, each speck with a clear uneven edge."""
+def band_light(light: np.ndarray, mask: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """One band's own light at the master's size, broad along the band: only the original's pixels inside it are read."""
+    weight = mask.astype(float)
+    cover = ndi.gaussian_filter(weight, TONE_SOFT, mode="constant")
+    broad = ndi.gaussian_filter(light * weight, TONE_SOFT, mode="constant") / np.maximum(cover, 1e-12)
     kx, ky = size[0] / UNITS[0], size[1] / UNITS[1]
-    index = np.ix_(((np.arange(size[1]) + 0.5) / ky).astype(int), ((np.arange(size[0]) + 0.5) / kx).astype(int))
-    weight = mask[index].astype(float)
-    soft = (FIGURE_SOFT * ky, FIGURE_SOFT * kx)
-    cover = ndi.gaussian_filter(weight, soft)
-    out = np.stack([ndi.gaussian_filter(art[..., c][index] * weight, soft) for c in range(3)], -1) / np.maximum(cover, 1e-12)[..., None]
-    far = cover < 1e-6
-    if far.any():                                # away from the band: the nearest colour of it (only the worn edge ever reads one)
-        at = ndi.distance_transform_edt(far, return_distances=False, return_indices=True)
-        out = np.where(far[..., None], out[tuple(at)], out)
-    light = out @ LUMA
-    # The original's single lilac, blue and red pixels are its palette's noise: the tint is taken broadly, the light of each speck locally.
-    broad = [TINT_SOFT * v for v in soft]
-    tint = np.stack([ndi.gaussian_filter(art[..., c][index] * weight, broad) for c in range(3)], -1) / np.maximum(ndi.gaussian_filter(weight, broad), 1e-12)[..., None]
-    tint = np.where((ndi.gaussian_filter(weight, broad) < 1e-6)[..., None], out, tint)
-    out = tint * (light / np.maximum(tint @ LUMA, 1e-6))[..., None]
-    reach = (round(3 * ky) | 1, round(3 * kx) | 1)
-    low = ndi.gaussian_filter(ndi.minimum_filter(light, reach), 2)
-    span = np.maximum(ndi.gaussian_filter(ndi.maximum_filter(light, reach), 2) - low, 1e-6)
-    steep = np.clip(((light - low) / span + 0.16 * rough - 0.5) * 2.6 + 0.5, 0, 1)
-    share = np.clip((span - 5) / 12, 0, 1)
-    new = light + (low + steep * span - light) * share
-    return out * (np.maximum(new, 0) / np.maximum(light, 2))[..., None]
+    at = np.meshgrid((np.arange(size[1]) + 0.5) / ky - 0.5, (np.arange(size[0]) + 0.5) / kx - 0.5, indexing="ij")
+    nearest = ndi.distance_transform_edt(~mask, return_distances=False, return_indices=True)     # beside the band: its nearest pixel's light
+    return ndi.map_coordinates(broad[tuple(nearest)], at, order=1, mode="nearest")
 
 
-def crown(x: np.ndarray, y: np.ndarray, band: np.ndarray) -> np.ndarray:
-    """The roundness of a narrow band across its one unit, light from the upper left: mean 1, so the original's tone stays."""
+def metal_tint(art: np.ndarray, metal: np.ndarray) -> np.ndarray:
+    """The one tint of all the metal, of luma 1."""
+    mean = art[..., :3][metal].mean(0)
+    cool = np.array([1.0, 1.0, 1.05])
+    tint = TINT * mean / (mean @ LUMA) + (1 - TINT) * cool / (cool @ LUMA)
+    return tint / (tint @ LUMA)
+
+
+def wear(size: tuple[int, int]) -> np.ndarray:
+    """The marks on the metal as a share of light, at FINE samples a pixel: scratches cut into the iron and nicks in the light bevel. Placed in units by a fixed seed."""
+    dice = np.random.default_rng(5677)
+    kx, ky = size[0] / UNITS[0] * FINE, size[1] / UNITS[1] * FINE
+    shape = (size[1] * FINE, size[0] * FINE)
+
+    def layer(marks: list, wide: float) -> np.ndarray:
+        image = Image.new("F", shape[::-1], 0.0)
+        pen = ImageDraw.Draw(image)
+        for x, y, dx, dy, strength in marks:
+            pen.line(((x * kx, y * ky), ((x + dx) * kx, (y + dy) * ky)), fill=strength, width=max(round(wide * kx), 1))
+        return np.asarray(image, float)
+
+    cuts = []
+    for _ in range(SCRATCHES):
+        angle = dice.normal(-0.75, 0.30) if dice.random() < 0.8 else dice.uniform(0, np.pi)
+        length = dice.uniform(0.7, 3.4)
+        cuts.append((dice.uniform(0, UNITS[0]), dice.uniform(0, UNITS[1]), length * np.cos(angle), length * np.sin(angle), dice.uniform(0.15, 0.95)))
+    # A cut lit from the upper left: its far (lower right) lip shines, its near side is dark.
+    out = layer(cuts, 0.20) - 0.55 * np.roll(layer(cuts, 0.20), (-round(0.20 * ky), -round(0.20 * kx)), (0, 1))
+    nicks = []
+    for i in range(NICKS):
+        along, deep = dice.uniform(2, 38 if i % 2 else 47), dice.uniform(0.3, 0.6)
+        place = (along, 0.7 + dice.uniform(0, 0.3)) if i % 2 else (0.7 + dice.uniform(0, 0.3), along)
+        nicks.append((*place, deep * 0.5, -deep * 0.6, -dice.uniform(0.25, 0.45)))
+    return out + layer(nicks, 0.26)
+
+
+def glint(x: np.ndarray, y: np.ndarray, band: np.ndarray) -> np.ndarray:
+    """The thin light on the lit edges: where the light bevel meets the face, and on the slots' light lips. Broken along its length; the band's mean light stays."""
+    dice = np.random.default_rng(5678)
+    along = np.interp(np.arange(0, 60, 0.05), np.arange(0, 60, 0.9), dice.uniform(0.35, 1.0, 67))
+
+    def line(across: np.ndarray, run: np.ndarray, start: float) -> np.ndarray:
+        on = (across > start) & (across < start + 0.34)
+        return GLINT * (on * along[np.clip(run / 0.05, 0, len(along) - 1).astype(int)] - 0.34 * 0.675)
+
     out = np.ones(band.shape)
-    near = np.minimum(x, y)
-    far = np.minimum(UNITS[0] - x, UNITS[1] - y)
-    out = np.where(band == 1, 1 + 0.06 * np.cos(np.pi * np.clip((near - 0.05) / 0.95, 0, 1)), out)
-    out = np.where(band == 2, 1 + 0.08 * np.cos(np.pi * np.clip(1 - far, 0, 1)), out)
-    for number, box in enumerate(RIDGES.values(), 5):
-        across = np.clip(y - box[1], 0, 1)
-        out = np.where(band == number, 1 + 0.08 * np.cos(np.pi * across), out)
-    return np.where(band == 9, 1 + 0.08 * np.cos(np.pi * np.clip(x - SIDE[0], 0, 1)), out)
+    left = x < y
+    out = np.where(band == 1, 1 + line(np.where(left, x, y), np.where(left, y, x), 0.62), out)
+    for number in (6, 8):
+        out = np.where(band == number, 1 + line(y - list(RIDGES.values())[number - 5][1], x + 7 * number % 13, 0.0), out)
+    return np.where(band == 9, 1 + line(x - SIDE[0], y, 0.0), out)
 
 
 def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE) -> np.ndarray:
@@ -132,29 +154,27 @@ def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE) -> 
     kx, ky = w / UNITS[0], h / UNITS[1]
     ys, xs = np.mgrid[0:h * FINE, 0:w * FINE]
     x, y = (xs + 0.5) / (kx * FINE), (ys + 0.5) / (ky * FINE)
-    plain = bands(x, y)
-    # A worn edge strays a little; the opening, the slots and the outer edge do not: the portrait and the bars lie in them.
-    stray = [np.clip(noise(plain.shape, 1.1 * kx * FINE / 2, seed), -2, 2) * WEAR for seed in (5677, 5678)]
-    worn = bands(np.clip(x + stray[0], 0.001, UNITS[0] - 0.001), np.clip(y + stray[1], 0.001, UNITS[1] - 0.001))
-    fixed = np.isin(plain, (3, 4, 10)) | np.isin(worn, (3, 4, 10))
-    band = np.where(fixed, plain, worn)
+    band = bands(x, y)
     small = bands(*np.meshgrid(np.arange(UNITS[0]) + 0.5, np.arange(UNITS[1]) + 0.5))
-    rough = np.clip(noise((h, w), 0.9, 5679), -2, 2)
-    colour = np.zeros((h, w, 3))
-    shape = crown(x, y, band)
+    metal = ~np.isin(small, (3, 4, 10))
+    tint = metal_tint(art, metal)
+    light = np.zeros((h, w))
+    shape = np.maximum(glint(x, y, band) + wear(size), 0.3)
 
     def shrink(plane: np.ndarray) -> np.ndarray:
         return plane.reshape(h, FINE, w, FINE).mean((1, 3))
 
     solid = shrink((band != 10).astype(float))
     for number in range(10):
-        colour += band_colour(art[..., :3], small == number, size, rough) * shrink((band == number) * shape)[..., None]
-    colour /= np.maximum(solid, 1e-6)[..., None]
-    light = colour @ LUMA
+        inside = band == number
+        shaped = inside * shape if number not in (3, 4) else inside.astype(float)
+        light += band_light(art[..., :3] @ LUMA, small == number, size) * shrink(shaped)
+    light /= np.maximum(solid, 1e-6)
     base = np.maximum(ndi.gaussian_filter(light, 1.5), 6)
     fine = np.clip(grain / max(float(grain.std()), 1e-6), -2.5, 2.5)
-    metal = 1 - shrink(np.isin(band, (3, 4, 10)).astype(float))
-    colour *= (1 + metal * fine * GRAIN * np.sqrt(base / 45) / base)[..., None]
+    iron = 1 - shrink(np.isin(band, (3, 4, 10)).astype(float))
+    light *= 1 + iron * fine * GRAIN * np.sqrt(base / 45) / base
+    colour = light[..., None] * tint
     colour[solid <= 0] = 0
     return np.dstack((np.clip(colour, 0, 255), 255 * solid))
 

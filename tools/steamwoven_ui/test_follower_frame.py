@@ -65,6 +65,22 @@ class FrameTests(unittest.TestCase):
         metal = (self.art[..., 3] > 0) & (self.art[..., 0] > 8)
         self.assertLess(np.abs(self.small[..., :3] - self.art[..., :3])[metal].mean(), 7)
 
+    def test_the_light_bevel_is_one_edge_with_a_clear_step(self) -> None:
+        light = self.part[..., :3] @ ff.LUMA
+        rows = light[20:120].mean(0)
+        self.assertGreater(rows[:3].min(), 0.85 * rows[:3].max())
+        self.assertGreater(rows[2] - rows[4], 0.7 * (120 - 50))
+
+    def test_a_single_speck_is_not_enlarged(self) -> None:
+        plain = self.art.copy()
+        plain[10, 1, :3] = plain[14, 1, :3]
+        self.assertLess(np.abs(ff.render(plain, self.grain) - self.part).max(), 5)
+
+    def test_the_metal_has_one_tint(self) -> None:
+        light = self.part[..., :3] @ ff.LUMA
+        ratio = (self.part[..., 0] / np.maximum(light, 1))[light > 20]
+        self.assertLess(ratio.max() - ratio.min(), 0.01)
+
     def test_the_opening_is_clear_and_the_plate_solid(self) -> None:
         alpha = self.part[..., 3]
         self.assertEqual(alpha[60, 72], 0)
