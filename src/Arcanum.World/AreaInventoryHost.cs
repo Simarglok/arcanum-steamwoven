@@ -700,7 +700,7 @@ public sealed class AreaInventoryHost
     /// ARC-SCRIPT-2346 (IV10): whether the item is switched off (object flag 0x2: the record of a script's toggle state, else the row's data bit). The original's inventory window leaves such an item out of what it draws and offers (ledger IV10)
     /// while it still fills its cells and counts in the weight and the room, so the view drops it from what the window draws and offers and keeps the session's lists as they are.
     /// </summary>
-    internal bool IsOff(GameSessionOwner session, int runtimeMap, string entity)
+    public bool IsOff(GameSessionOwner session, int runtimeMap, string entity)
     {
         var dataOff = !entity.StartsWith("made:", StringComparison.Ordinal) && HeldRow(entity) is { } row
             && row.EffectiveFields.FirstOrDefault(field => field.Slot == 18) is { Presence: Arcanum.Data.Area.AreaPresence.Value, Number: { } flags } && (flags & AreaUseScriptHost.OffObjectFlagBit) != 0;

@@ -175,6 +175,40 @@ public sealed class FloaterField<TKey> where TKey : notnull
         return true;
     }
 
+    /// <summary>ARC-UI-5728 (ledger TB34): the kill of <paramref name="owner"/> (0x4D5620): its first line at <see cref="FloaterRules.BoxLines"/> line heights or more (still queued below the box) and every later one go. A line made at
+    /// 4 heights always stays. True when a line went.</summary>
+    [OriginalFunction(0x4D5620, OriginalFunctionScope.Full)]
+    public bool DropQueued(TKey owner)
+    {
+        if (!_lines.TryGetValue(owner, out var lines)) return false;
+        var first = lines.FindIndex(line => line.Offset >= FloaterRules.BoxLines * LineHeight);
+        if (first < 0) return false;
+        if (first == 0) return Remove(owner);
+        Count -= lines.Count - first;
+        lines.RemoveRange(first, lines.Count - first);
+        return true;
+    }
+
+    /// <summary>ARC-UI-5728 (ledger TB34): every line of <paramref name="owner"/> goes at once, as when its object is destroyed or switched off (0x4D56C0). True when it had one.</summary>
+    [OriginalFunction(0x4D56C0, OriginalFunctionScope.Partial)]
+    public bool Remove(TKey owner)
+    {
+        if (!_lines.Remove(owner, out var lines)) return false;
+        Count -= lines.Count;
+        _order.Remove(owner);
+        return true;
+    }
+
+    /// <summary>Removes the lines of every owner <paramref name="gone"/> names; true when a line went.</summary>
+    public bool RemoveGone(Func<TKey, bool> gone)
+    {
+        ArgumentNullException.ThrowIfNull(gone);
+        var removed = false;
+        for (var i = _order.Count - 1; i >= 0; i--)
+            if (gone(_order[i])) removed |= Remove(_order[i]);
+        return removed;
+    }
+
     /// <summary>Removes every line (a new scene).</summary>
     public void Clear()
     {

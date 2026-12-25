@@ -137,7 +137,8 @@ SOURCES: dict[str, tuple[str, ...]] = {
                 "DisciplineArts = [355, 356, 361, 362, 363, 364, 368, 369]"),
     WORLD_MAP: ("(ZoomArt, 20, 165)", "(WholeArt, 19, 267)", "(TravelArt, 698, 312)", "(CompassArt, 375, 347)", "ZoomArt = 811, WholeArt = 812, TravelArt = 813, CompassArt = 139"),
     KIT_LENS: ("[SteamwovenKitWindow.Inventory] = (11, 8)", "[SteamwovenKitWindow.Loot] = (11, 8)", "[SteamwovenKitWindow.Barter] = (11, 8)", "[SteamwovenKitWindow.BarterFollower] = (11, 8)",
-               "[SteamwovenKitWindow.Character] = (12, 9)", "[SteamwovenKitWindow.Logbook] = (25, 23)", "[SteamwovenKitWindow.Schematic] = (50, 25)"),
+               "[SteamwovenKitWindow.Character] = (12, 9)", "[SteamwovenKitWindow.Logbook] = (25, 23)", "[SteamwovenKitWindow.Schematic] = (50, 25)",
+               "[SteamwovenKitWindow.Reading] = (25, 23)", "[SteamwovenKitWindow.WorldMap] = (25, 23)"),
     LENS_PLACE: ("X = 11, Y = 9", "Side = 89"),
     COMPOSER: ("Tab(tab).Y), (0.5, 0.0))", "FollowerPlateX = 145, FollowerPlateY = 26", "DollCornerY = 311.04f", '("fixture.name_pit", 403.8f, 24.2f)', '("fixture.weapon_frame", 369f, DollCornerY)', '("fixture.shield_frame", 594f, DollCornerY)'),
     STAND_INS: ('"fixture.name_pit", 113, 21', '"fixture.weapon_frame", 21, SteamwovenKitTable.DollCornerY', '"fixture.shield_frame", 246, SteamwovenKitTable.DollCornerY', '"fixture.holder_frame_loot", 181f, 31f',
@@ -181,7 +182,7 @@ WINDOWS: dict[str, list[Control]] = {
                 + _lens(25, 23)),
     "reading": _controls((18, 22), (495, "wrtnbooklarro", 213, 36), (496, "wrtnbookrarro", 675, 36)) + _lens(25, 23),
     "world map": (_controls((111, 56), (811, "mapzoombut", 20, 165)) + _controls((106, 56), (812, "mapwholebut", 19, 267)) + _controls((57, 57), (813, "maptravelbut", 698, 312))
-                  + _controls((45, 45), (139, "navbutton", 375, 347)) + _lens(11, 9)),
+                  + _controls((45, 45), (139, "navbutton", 375, 347)) + _lens(25, 23)),
     "schematic": (_controls((18, 22), (372, "schm_larrow", 204, 16), (373, "schm_rarrow", 687, 16)) + _controls((51, 51), (357, "combinebutt", 76, 324))
                   + _controls((37, 36), (6, "bgrn_but", 29, 160), (6, "bgrn_but", 29, 248))
                   + _controls((27, 40), *[(art, f"{name}_tab", 707, 17 + 45 * i) for i, (art, name) in enumerate(zip((355, 356, 361, 362, 363, 364, 368, 369), _DISCIPLINES))])
