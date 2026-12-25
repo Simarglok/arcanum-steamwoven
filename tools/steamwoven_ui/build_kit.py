@@ -571,6 +571,7 @@ READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 
 # ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
 MAP_FRAME = "backdrop.mapmain"
+SLOT_OVERLAYS = {"hardware.schem_no_item": "red", "hardware.schem_have_item": "green"}   # ARC-UI-5676: the schematic window's component overlays (slot_overlay.py)
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
 
 
@@ -712,6 +713,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "
                             "bracket from the old HD pack (map_backdrop.py, #3112, #5674); Travel dome kept (#5491)")
+        if ident in SLOT_OVERLAYS:
+            part["status"], part["provenance"] = "master", f"rule:slot_overlay:{ident}"
+            part["note"] = (f"the sheet's own paper dyed {SLOT_OVERLAYS[ident]}, opaque, no frame: fixture.schem_paper's fibres, the art's spots; under the item's picture; "
+                            "drawn at slot_overlay.DRAWN, up to 0.41 units past the art (slot_overlay.py, ARC-UI-5676)")
         if ident == MAP_COVER:
             part["status"], part["provenance"] = "master", f"rule:map_cover:{ident}"
             part["note"] = ("the upper half of backdrop.mapmain's bracket: the same brass (the old HD pack's art 138), place and light, its outline fitted to art 217, "

@@ -55,7 +55,7 @@ MANUAL_TESTS: dict[str, str] = {
 # (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
     "bottom_strip_build", "clock_fresco", "column_kit", "family_backdrop", "logbook_backdrop", "map_backdrop", "map_cover", "painted_controls", "plank", "pressed_centre",
-    "reading_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "symbol_centre", "tab_fit", "tab_render_check", "top_round_build", "top_strip_build",
+    "reading_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "slot_overlay", "symbol_centre", "tab_fit", "tab_render_check", "top_round_build", "top_strip_build",
     "top_strip_parts")) | frozenset((
     "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
