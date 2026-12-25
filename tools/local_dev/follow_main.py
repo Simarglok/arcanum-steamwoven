@@ -150,14 +150,6 @@ def _folders(pids: list[int]) -> dict[int, str]:
     return found
 
 
-def _lives(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except OSError:  # gone, or another user's
-        return False
-    return True
-
-
 def _runs_in(workspace: Path) -> str | None:
     """The launcher, dotnet, Godot or tool command that runs in the workspace. The launch queue knows only the runs that have a ticket: a
     smoke between two of its tickets, or a test started by hand, is found here. What cannot be read counts as running."""
@@ -175,7 +167,7 @@ def _runs_in(workspace: Path) -> str | None:
     for pid, (command, line) in commands.items():
         if inside in line or f"{os.path.realpath(folders[pid]) if pid in folders else ''}{os.sep}".startswith(inside):
             return f"{command} (process {pid})"
-        if pid not in folders and _lives(pid):
+        if pid not in folders and run_queue._alive(pid, None):
             return f"unknown: the folder of {command} (process {pid}) cannot be read"
     return None
 
