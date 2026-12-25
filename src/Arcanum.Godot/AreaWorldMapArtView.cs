@@ -13,6 +13,9 @@ public sealed record AreaWorldMapArtLook(IReadOnlyDictionary<int, Texture2D[]> A
 {
     /// <summary>ARC-UI-2795: the font of the window's status note (art 229 <c>Flare12Font</c>, white: the original's message font, exe 0x64C498), null when it did not read.</summary>
     public AreaArtFontFace? MessageFont { get; init; }
+
+    /// <summary>ARC-UI-2932: the font of the compass letters over the kit's rose (art 490), null when it did not read: the readouts' font writes them then.</summary>
+    public AreaArtFontFace? CompassFont { get; init; }
 }
 
 /// <summary>ARC-UI-084: the town map the window shows (kind 2): its files, its plan, the party's location and which tiles are revealed. A whole map
@@ -39,6 +42,9 @@ public sealed record AreaTownMapShow(AreaTownMapSource Source, AreaTownMapPlan P
 /// </summary>
 public partial class AreaWorldMapArtView : Control
 {
+    /// <summary>ARC-UI-2932: the smoke's look A of the compass letters, the readouts' font instead of <see cref="AreaWorldMapArtLook.CompassFont"/>.</summary>
+    internal bool CompassInReadoutFont { get; set; }
+
     internal AreaWorldMapArtLook? _look;
     internal AreaWorldMap? _map;
     private Func<int, bool>? _known;
@@ -1186,16 +1192,24 @@ public partial class AreaWorldMapArtView : Control
         // ARC-UI-3036: the kit's frame has no compass letters (census: drawn by font on the redrawn frame), so they are written at the places of the original's.
         if (KitBackgroundShown)
         {
-            foreach (var (letter, (cx, cy)) in AreaWorldMapArtLayout.CompassLetters)
-            {
-                var (width, height) = _look.Font.Font.Measure(letter);
-                const float scale = (float)AreaWorldMapArtLayout.CompassLetterScale;
-                foreach (var side in new[] { -0.5, 0.5 })   // written twice, half the added weight to each side
+            if (_look.CompassFont is { } plain && !CompassInReadoutFont)
+                foreach (var (letter, centre, ink) in AreaWorldMapArtLayout.CompassPlainLetters)
                 {
-                    canvas.DrawSetTransform(new Vector2((float)(cx + side * AreaWorldMapArtLayout.CompassLetterWeight) - width * scale / 2, (float)cy - height * scale / 2), 0, new Vector2(scale, scale));
-                    AreaArtTextDraw.Text(canvas, _look.Font, letter, 0, 0, AreaWorldMapArtLayout.CompassLetterColour, drawSetScale: scale);
+                    const float size = (float)AreaWorldMapArtLayout.CompassPlainScale;
+                    canvas.DrawSetTransform(new Vector2((float)(centre.X - ink.X * size), (float)(centre.Y - ink.Y * size)), 0, new Vector2(size, size));
+                    AreaArtTextDraw.Text(canvas, plain, letter, 0, 0, AreaWorldMapArtLayout.CompassLetterColour, drawSetScale: size);
                 }
-            }
+            else
+                foreach (var (letter, (cx, cy)) in AreaWorldMapArtLayout.CompassLetters)
+                {
+                    var (width, height) = _look.Font.Font.Measure(letter);
+                    const float scale = (float)AreaWorldMapArtLayout.CompassLetterScale;
+                    foreach (var side in new[] { -0.5, 0.5 })   // written twice, half the added weight to each side
+                    {
+                        canvas.DrawSetTransform(new Vector2((float)(cx + side * AreaWorldMapArtLayout.CompassLetterWeight) - width * scale / 2, (float)cy - height * scale / 2), 0, new Vector2(scale, scale));
+                        AreaArtTextDraw.Text(canvas, _look.Font, letter, 0, 0, AreaWorldMapArtLayout.CompassLetterColour, drawSetScale: scale);
+                    }
+                }
             canvas.DrawSetTransform(Vector2.Zero);
         }
         // WM51: each box is filled black and its text written at its corner, in the white of the type 0 font with the shadow.

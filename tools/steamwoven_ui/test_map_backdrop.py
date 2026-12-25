@@ -19,7 +19,7 @@ K, P = mb.K, mb.PACK_K
 
 
 def pack_frame() -> np.ndarray:
-    """A pack frame of flat colours: a rose of badges, disc and arms with red letters, the legend, the Travel ring, the bracket."""
+    """A pack frame of flat colours: a rose of badges, disc and arms, the Travel ring, the bracket."""
     frame = np.zeros((mb.UNITS[1] * P, mb.UNITS[0] * P, 4))
     frame[..., :3], frame[..., 3] = WOOD, 255
     yy, xx = (np.mgrid[0:frame.shape[0], 0:frame.shape[1]] + 0.5) / P
@@ -34,8 +34,6 @@ def pack_frame() -> np.ndarray:
         frame[round(y0 * P):round(y1 * P), round(x0 * P):round(x1 * P), :3] = BRASS
     for x, y, r in mb.BADGES.values():
         round_(x, y, r, BRASS)
-        frame[round((y - 4) * P):round((y + 4) * P), round((x - 1) * P):round((x + 1) * P), :3] = (110, 20, 15)
-    frame[round(280 * P):round(284 * P), round(690 * P):round(760 * P), :3] = RED
     round_(*mb.RING, BRASS)
     for x0, y0, x1, y1 in (*mb.BRACKET_CAPS, mb.BRACKET_PLATE):
         frame[round(y0 * P):round(y1 * P), round(x0 * P):round(x1 * P), :3] = BRASS
@@ -47,12 +45,11 @@ def original_art() -> np.ndarray:
     for x0, y0, x1, y1 in (mb.VIEW, *mb.READOUTS):
         art[y0 - 2:y1 + 2, x0 - 2:x1 + 2] = (150, 110, 60)
         art[y0:y1, x0:x1] = 0
-    art[280:284, 688:758] = RED
+    art[266:310, 672:785] = RED                                                                         # the legend's red is read under its shapes
     yy, xx = np.mgrid[0:mb.UNITS[1], 0:mb.UNITS[0]] + 0.5
     art[np.hypot(xx - mb.RING_AT[0], yy - mb.RING_AT[1]) <= 35] = GOLD
     art[380:392, 296:372] = GOLD
     art[377:391, 374:421] = GOLD
-    art[8:153, 666:794] = GOLD                                                                          # the rose's metal, wherever the part lies
     return art
 
 
@@ -63,7 +60,7 @@ class ComposeTests(unittest.TestCase):
         yy, xx = np.mgrid[0:204, 0:204] + 0.5
         plate[np.hypot(xx - 102, yy - 102) <= 100] = (40, 60, 10, 255)
         plane = np.tile(np.array(WOOD), (1440, 2880, 1))
-        cls.image, cls.record = mb.compose(plane, pack_frame(), original_art(), plate)
+        cls.image, cls.record = mb.compose(plane, pack_frame(), pack_frame()[..., :3], original_art(), plate)
 
     def at(self, x: float, y: float) -> np.ndarray:
         return self.image[int(y * K), int(x * K)]
@@ -83,15 +80,15 @@ class ComposeTests(unittest.TestCase):
         for name, (x, y) in self.record["badges"].items():
             patch = self.image[int((y - 5) * K):int((y + 5) * K), int((x - 5) * K):int((x + 5) * K)].reshape(-1, 3)
             self.assertTrue((patch[:, 0] < 2.2 * patch[:, 1]).all(), f"red is left on the badge {name}")
-            self.assertLess(np.abs(patch.mean(0) - GOLD).max(), 25, name)
+            self.assertLess(np.abs(patch.mean(0) - BRASS).max(), 25, name)
         measured = {"N": (727.46, 36.72), "W": (693.69, 74.24), "E": (761.12, 74.21), "S": (727.5, 108.41)}   # circles fitted to art 138
         for name, place in measured.items():
             self.assertLess(max(abs(a - b) for a, b in zip(self.record["badges"][name], place)), 0.2, name)
 
-    def test_the_legend_is_red_at_the_originals_place(self):
-        colour = self.at(723, 282)
-        self.assertGreater(colour[0], 5 * colour[1])
-        self.assertLess(self.at(723, 292)[0], 62)
+    def test_the_legend_is_drawn_whole_in_the_originals_red(self):
+        for x, y in [d[:2] for d in mb.LEGEND_DOTS] + [((a + c) / 2, (b + d) / 2) for a, b, c, d, _ in mb.LEGEND_LINES] + [(x0 + 3, row) for x0, _, _, row, _, _ in mb.LEGEND_ARROWS] + [mb.LEGEND_CROSS[:2]]:
+            self.assertLess(np.abs(self.at(x, y) - RED).max(), 3, (x, y))
+        self.assertLess(self.at(700, 296)[0], WOOD[0])                                                    # its halo darkens the wood
 
     def test_the_ring_stands_at_the_originals_place_round_the_dome(self):
         x, y = mb.RING_AT
@@ -125,15 +122,26 @@ class PinTests(unittest.TestCase):
         letters = {m[0]: (float(m[1]), float(m[2])) for m in re.findall(r'\("([NEWS])", \(([\d.]+), ([\d.]+)\)\)', source)}
         self.assertEqual(set(letters), set(mb.BADGES))
         for name, place in letters.items():
-            badge = [mb.ROSE.at[i] + (mb.BADGES[name][i] - mb.ROSE.centre[i]) * mb.ROSE.scale[i] for i in (0, 1)]
+            badge = mb.BADGES[name][:2]
             self.assertLess(max(abs(a - b) for a, b in zip(badge, place)), 0.65, name)
 
     def test_the_kit_knows_the_part(self):
         self.assertEqual(mb.IDENT, build_kit.MAP_FRAME)
 
-    def test_the_same_inputs_give_the_same_picture(self):
-        part = np.tile(np.array(BRASS), (80, 80, 1))
-        self.assertTrue(np.array_equal(mb.bare_badge(part, 40, 40, 30), mb.bare_badge(part, 40, 40, 30)))
+    def test_a_letter_goes_from_the_picture_that_is_enlarged(self):
+        art = np.tile(np.array(BRASS), (mb.UNITS[1], mb.UNITS[0], 1))
+        x, y, _ = mb.BADGES["N"]
+        art[int(y) - 4:int(y) + 5, int(x) - 3:int(x) + 4] = (105, 0, 0)
+        bare = mb.upscale_input(art)
+        self.assertEqual(bare.shape, (mb.SIGNS[3], mb.SIGNS[2] - mb.SIGNS[0], 3))
+        self.assertLess(np.abs(bare - BRASS).max(), 2)
+
+    def test_the_enlarged_crop_is_brought_to_the_originals_pixels(self):
+        x0, y0, x1, y1 = mb.SIGNS
+        small = np.random.default_rng(3).uniform(40, 200, (y1 - y0, x1 - x0, 3))
+        big = np.full(((y1 - y0) * P, (x1 - x0) * P, 3), 120.0)
+        out = mb.signs(big, small)[y0 * P:y1 * P, x0 * P:x1 * P].reshape(y1 - y0, P, x1 - x0, P, 3).mean((1, 3))
+        self.assertLess(np.abs(out - small).mean(), 0.6 * np.abs(120 - small).mean())
 
 
 if __name__ == "__main__":

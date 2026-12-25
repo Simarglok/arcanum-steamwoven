@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
     private const double CompassInkStep = 0.25;
 
     /// <summary>ARC-UI-2932: the centres of the four badges of the kit's compass rose, window units (map_backdrop.py lays them there; the original's lie within 0.13 unit).</summary>
-    private static readonly IReadOnlyDictionary<string, (double X, double Y)> CompassBadges = new Dictionary<string, (double, double)> { ["N"] = (727.6, 36.7), ["W"] = (693.6, 74.1), ["E"] = (761.0, 74.2), ["S"] = (727.6, 108.4) };
+    private static readonly IReadOnlyDictionary<string, (double X, double Y)> CompassBadges = new Dictionary<string, (double, double)> { ["N"] = (727.5, 36.7), ["W"] = (693.7, 74.2), ["E"] = (761.1, 74.2), ["S"] = (727.6, 108.4) };
 
     /// <summary>
     /// ARC-UI-2932, ARC-UI-3112: the variant "worldmap" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): the map window alone, in its three views with a route and the readouts, at each size of ARC_STEAMWOVEN_SIZES, over the kit the run was
@@ -90,6 +90,12 @@ public partial class ViewerToolsApp
                 await WaitFramesResampledAsync(frames);
                 await CaptureHudAsync($"steamwoven-{tag}-{name}", frames);
                 if (!kit) continue;
+                if (kind == AreaWorldMapKind.Map)
+                {
+                    view.CompassInReadoutFont = true; view.Redraw(); await frames(4);
+                    await CaptureHudAsync($"steamwoven-{tag}-{name}-letters-a", frames);
+                    view.CompassInReadoutFont = false; view.Redraw(); await frames(4);
+                }
                 require(view.ReadoutForSelfTest() is not null, $"[{tag}] the {name} view writes the readouts");
                 using var image = GetViewport().GetTexture().GetImage();
                 Color Pixel(double x, double y) { var at = view.WindowPointForSelfTest(x, y); return image.GetPixel(Math.Clamp((int)at.X, 0, image.GetWidth() - 1), Math.Clamp((int)at.Y, 0, image.GetHeight() - 1)); }

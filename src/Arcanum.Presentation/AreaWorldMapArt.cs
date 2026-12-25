@@ -60,6 +60,13 @@ public static class AreaWorldMapArtLayout
     /// <summary>ARC-UI-2932: how much wider, in window units, each stroke of a compass letter is written: the original's letters are bolder than the font's.</summary>
     public const double CompassLetterWeight = 0.5;
 
+    /// <summary>ARC-UI-2932: the compass letters in the game's own plain font without serifs (art 490 <c>Swiss921Font</c>), the nearest to the letters painted in art 138, at the size that makes its capitals 9 units high.</summary>
+    public const int CompassFontArt = 490;
+    public const double CompassPlainScale = 0.395;
+    /// <summary>The letters of <see cref="CompassFontArt"/>: the badge's centre in window units and the middle of the letter's ink in its glyph, font units.</summary>
+    public static readonly IReadOnlyList<(string Letter, (double X, double Y) Centre, (double X, double Y) Ink)> CompassPlainLetters =
+        [("N", (727.46, 36.72), (8.1, 17.6)), ("E", (761.12, 74.21), (6.6, 17.6)), ("W", (693.69, 74.24), (12.0, 17.6)), ("S", (727.5, 108.41), (6.75, 17.6))];
+
     public const int WindowWidth = 800, WindowHeight = 400;
     /// <summary>The map view's rectangle in the window: the executable's (150, 52, 501, 365) of the screen minus the window's 41 rows (WM14);
     /// it is the hole of the background art.</summary>
@@ -82,8 +89,8 @@ public static class AreaWorldMapArtLayout
     /// the art reads (the logbook's lens does the same, LB23).</summary>
     public const int LensArt = 198;
 
-    /// <summary>Every art number the window reads: <see cref="ArtNumbers"/> and the lens's art.</summary>
-    public static IReadOnlyList<int> LoadedArtNumbers { get; } = [.. ArtNumbers, LensArt];
+    /// <summary>Every art number the window reads: <see cref="ArtNumbers"/>, the compass letters' font and the lens's art.</summary>
+    public static IReadOnlyList<int> LoadedArtNumbers { get; } = [.. ArtNumbers, CompassFontArt, LensArt];
 
     /// <summary>A button's art and its top-left in the window (WM9).</summary>
     public static (int Art, int X, int Y) Button(AreaWorldMapArtButton button) => button switch

@@ -7,9 +7,9 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 
 - the original's one plank (`plank.py`, ARC-UI-5833, owner 2026-12-25: one wood under all these windows), under the upper strip's shade;
 - the map view's hole (150, 11, 501 x 365 units) as a black well, and round it and round the two readout wells the original's gilt lines, 2 units wide, drawn by rule in the original's own colours along them;
-- the compass rose, the route legend, the Travel button's ring and the bracket at the lower edge, cut from the HD pack's frame (pack first, #3206), laid on the original's places; the brass of the rose and the ring takes the original's
-  spread of light, and every shadow is fitted to the original's;
-- the rose's four badges bare: the pack's letters are filled in from the brass round them, the window writes N E S W by font;
+- the compass rose is the original's own, enlarged by Real-ESRGAN without its letters (a pinned picture, `SIGNS_PICTURE`) and corrected to the art's pixels, on the bare wood; the window writes N E S W by font;
+- the route legend is drawn by its shapes, fitted to the art, in the art's own red;
+- the Travel button's ring and the bracket at the lower edge are cut from the HD pack's frame (pack first, #3206) and take the original's place and light; every shadow is fitted to the original's;
 - the Travel button's dome, painted in as in the original (owner 2026-12-24, #5491): the live button's own plate at its own place.
 
 No lens ring, zoom button or view button is in it: those are live parts. No original or derived pixel is in git. Same inputs give the same bytes.
@@ -56,14 +56,24 @@ class Place:
     scale: tuple[float, float]
 
 
-# Fitted on circles: the rose's four badges and hub lie within 0.13 unit of the original's after it, the pack's own frame is 1.9 units off.
-ROSE = Place((666, 8, 794, 153), (729.4, 73.21), (727.5, 74.08), (0.995, 0.9914))
-BADGES = {"N": (729.5, 35.53, 10.33), "W": (695.32, 73.19, 8.2), "E": (763.09, 73.29, 8.29), "S": (729.5, 107.84, 8.3)}   # pack: centre and radius, units
-HUB = (729.36, 73.21, 20.2)                      # pack: the toothed disc behind the hub, dull enough in its shaded part to pass for wood
-ARMS = (((726.6, 44.5), (732.4, 44.5), (733.0, 49.0), (726.0, 49.0)), ((729.95, 12.0), (731.9, 26.5), (728.2, 26.5)), ((727.4, 115.5), (732.9, 115.5), (730.2, 148.6)), ((669.5, 73.75), (688.0, 71.3), (688.0, 75.9)), ((789.8, 73.75), (771.5, 71.3), (771.5, 75.9)),
-        ((702.5, 70.2), (719.0, 68.8), (719.0, 79.0), (702.5, 75.6)), ((740.5, 68.8), (755.8, 70.2), (755.8, 75.6), (740.5, 79.0)))   # pack: the upright arm's end, the four needles and the two level arms, whose shaded lower halves pass for wood
-BADGE_FACE = 0.80                                # the share of a badge's radius that is face: all of the letter, none of the rim
-LEGEND = Place((672, 266, 788, 312), (678.0, 271.75), (676.0, 272.0), (0.9952, 1.014))
+# The rose is art 138's own, enlarged four times (`upscale_input`, Real-ESRGAN, pinned) and corrected to the art's pixels: places are the original's.
+SIGNS = (656, 0, 800, 316)                       # units: the crop of the pinned picture
+SIGNS_PICTURE = ("outbox/ARC-UI-2932-signs/realesrgan-x4plus.png", "d1f768f3dfc7c45ff38cae75c655ed94d676c101df84bc3853e271bce95f322e")
+SIGNS_ROUNDS = 3                                 # corrections of the enlarged crop toward the original
+ROSE = (664, 8, 794, 154)
+BADGES = {"N": (727.46, 36.72, 10.3), "W": (693.69, 74.24, 8.2), "E": (761.12, 74.21, 8.2), "S": (727.5, 108.41, 8.3)}   # centre and radius, circles fitted to art 138
+HUB = (727.5, 74.2, 19.8)
+ARMS = (((723.3, 46.0), (732.0, 46.0), (732.0, 62.0), (723.3, 62.0)), ((723.0, 84.0), (732.0, 84.0), (732.0, 101.0), (723.0, 101.0)), ((727.4, 13.0), (729.1, 27.0), (725.7, 27.0)),
+        ((725.0, 116.0), (730.0, 116.0), (727.5, 150.8)), ((667.8, 74.5), (686.5, 72.7), (686.5, 76.2)), ((789.0, 74.5), (768.5, 72.7), (768.5, 76.2)),
+        ((700.5, 70.2), (716.0, 70.2), (716.0, 79.0), (700.5, 79.0)), ((738.5, 70.2), (754.0, 70.2), (754.0, 79.0), (738.5, 79.0)),   # the level arms with their black lower side
+        ((717.3, 27.6), (726.0, 30.2), (719.6, 36.4)), ((737.6, 27.6), (735.3, 36.4), (728.9, 30.2)), ((717.7, 47.0), (719.6, 37.6), (726.0, 43.8)), ((737.4, 47.0), (728.9, 43.8), (735.3, 37.6)))   # the four corners of the plate behind N
+BADGE_FACE = 0.78                                # the share of a badge's radius that is face: all of the letter, none of the rim
+# The route legend's shapes, units, fitted to the red of art 138: the cross (centre, reach, half width inside and at the ends, how late it widens), the dots, the arrows (left, head, tip, middle row, half
+# height of the body and of the head) and the lines (two ends, width).
+LEGEND_CROSS = (683.99, 279.92, 7.6, 0.8, 4.56, 3.8)
+LEGEND_DOTS = ((710.27, 296.06, 3.5), (745.67, 277.99, 3.7), (776.06, 303.21, 3.6))
+LEGEND_ARROWS = ((706.41, 713.43, 719.75, 279.76, 2.8, 6.51), (765.48, 772.48, 779.38, 282.48, 2.88, 6.61), (737.67, 744.7, 751.13, 295.64, 2.95, 6.41))
+LEGEND_LINES = ((690.6, 284.45, 706.4, 293.5, 1.7), (714.4, 293.9, 741.4, 280.0, 1.7), (749.2, 280.8, 773.2, 300.8, 1.7))
 RING = (728.08, 340.76, 35.98)                   # pack: the Travel button's ring
 RING_SCALE = 0.975                               # to the original's outer radius, 35.1
 RING_AT = (726.1, 340.99)                        # the original's ring, a little lower than the dome in it: the gap is wider below
@@ -72,7 +82,6 @@ DOME = "plate.maptravelbut"
 DOME_AT = (698, 312)                             # AreaWorldMapArtLayout.Button(Travel)
 BRACKET = (290, 338, 508, 398)                   # the lower edge's bracket (the live cover 217 is its upper half)
 BRACKET_MOVE = (-1.06, 0.45)                     # units: from the pack's place to the original's, fitted on both capsules
-ROSE_HOLES = ((729.3, 84.9, 3.3), (729.6, 94.6, 2.4))   # pack: two small holes in the lower arm that the original has not
 BRACKET_CAPS = ((298.9, 360.1, 365.2, 391.1), (430.5, 360.1, 496.2, 391.1))   # the two capsules, units
 BRACKET_PLATE = (330.0, 366.0, 465.0, 391.0)
 BRACKET_RING = (397.1, 369.0, 25.7)
@@ -83,9 +92,8 @@ GRAIN = 0.03                                     # a bare badge's grain, the sha
 # Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
 SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 2.05),), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((6.2, 4.2, 1.1, 0.42), (1.2, 2.4, 0.3, 0.95))}
 LEGEND_TINT = (0.75, 1.08, 1.5)                  # the legend's halo is a warm brown
-RING_SOFT, BRACKET_SOFT = 1.6, 1.2               # units: how closely their light follows the original's from place to place
-TONE_STEPS = (5, 15, 30, 50, 70, 85, 95)         # percentiles of its light that part a metal into the bands it takes the original's colour by
-POINT = (734.0, 23.0, 742.0, 34.0)               # pack: the N badge's upper right point; the left one, lost in the pack's wood, is its mirror
+RING_SOFT, BRACKET_SOFT = 0.7, 1.2               # units: how closely their light follows the original's from place to place
+
 
 
 class MapError(Exception):
@@ -121,10 +129,22 @@ def brass_cover(part: np.ndarray, low: float, high: float, known: np.ndarray | N
     return np.where(core, 1.0, soft * ndi.binary_dilation(body, iterations=1))
 
 
-def red_cover(part: np.ndarray) -> np.ndarray:
-    """The legend: its red over the wood's grey-brown."""
-    red = part[..., 0] - np.maximum(part[..., 1], part[..., 2])
-    return np.clip((red - 26) / 44, 0, 1)
+def legend_cover() -> np.ndarray:
+    """The route legend at the master's size, by its shapes."""
+    x, y, reach, inner, outer, late = LEGEND_CROSS
+    side = [(-inner - (outer - inner) * t ** late, -inner - (reach - inner) * t) for t in np.linspace(0, 1, 12)]
+    arm, cross = side + [(-u, v) for u, v in side[::-1]], []
+    for _ in range(4):
+        cross += [(x + u, y + v) for u, v in arm]
+        arm = [(-v, u) for u, v in arm]
+    shapes = [cross]
+    for x0, head, tip, row, body, wing in LEGEND_ARROWS:
+        shapes.append([(x0, row - body), (head, row - body), (head, row - wing), (tip, row), (head, row + wing), (head, row + body), (x0, row + body)])
+    for ax, ay, bx, by, width in LEGEND_LINES:
+        nx, ny = np.array([ay - by, bx - ax]) / np.hypot(bx - ax, by - ay) * width / 2
+        shapes.append([(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)])
+    size = ss.ZONE[::-1]
+    return np.maximum.reduce([rb.polygon_cover(shape, K, size) for shape in shapes] + [disc(size, x * K, y * K, r * K) for x, y, r in LEGEND_DOTS])
 
 
 def edge_colour(part: np.ndarray, cover: np.ndarray) -> np.ndarray:
@@ -133,34 +153,52 @@ def edge_colour(part: np.ndarray, cover: np.ndarray) -> np.ndarray:
     return part[rows, columns]
 
 
-def bare_badge(part: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
-    """A badge's face without its letter: the light of the brass just inside the rim carried smoothly over it, with a fine grain of the same strength."""
+def letters(original: np.ndarray) -> np.ndarray:
+    """The original's pixels that its painted letters N E S W colour red."""
+    yy, xx = np.mgrid[0:UNITS[1], 0:UNITS[0]] + 0.5
+    face = np.zeros((UNITS[1], UNITS[0]), bool)
+    for x, y, r in BADGES.values():
+        face |= np.hypot(xx - x, yy - y) < r * 0.85
+    red = (original[..., 0] > 60) & (original[..., 1:].max(-1) < original[..., 0] * 0.42)
+    return ndi.binary_dilation(red & face) & face
+
+
+def upscale_input(original: np.ndarray) -> np.ndarray:
+    """Art 138's right part without its letters: each letter pixel takes the brass round it. This is what the pinned picture was made from."""
+    out, stain = original.copy(), letters(original)
+    free = (~stain).astype(float)
+    weight = np.maximum(ndi.gaussian_filter(free, 1.6), 1e-6)
+    for c in range(3):
+        out[..., c][stain] = (ndi.gaussian_filter(original[..., c] * free, 1.6) / weight)[stain]
+    x0, y0, x1, y1 = SIGNS
+    return np.rint(out[y0:y1, x0:x1])
+
+
+def signs(big: np.ndarray, small: np.ndarray) -> np.ndarray:
+    """The enlarged crop corrected to the original's pixels, on a frame of the pack's size."""
+    size = (small.shape[1], small.shape[0])
+    def to(image: np.ndarray, new: tuple[int, int], how) -> np.ndarray:
+        return np.dstack([np.asarray(Image.fromarray(image[..., c].astype(np.float32), "F").resize(new, how), float) for c in range(3)])
+    out = big
+    for _ in range(SIGNS_ROUNDS):
+        miss = to(small - to(out, size, Image.BOX), (big.shape[1], big.shape[0]), Image.BICUBIC)
+        out = np.clip(out + np.dstack([ndi.gaussian_filter(miss[..., c], 1.6) for c in range(3)]), 0, 255)
+    frame = np.zeros((UNITS[1] * PACK_K, UNITS[0] * PACK_K, 3))
+    x0, y0, x1, y1 = (v * PACK_K for v in SIGNS)
+    frame[y0:y1, x0:x1] = out
+    return frame
+
+
+def smooth_face(part: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
+    """A badge's face without the last traces of its letter: its own light softened, with a fine grain."""
     yy, xx = np.mgrid[0:part.shape[0], 0:part.shape[1]] + 0.5
     away = np.hypot(xx - x, yy - y)
-    known = (away <= r) & (away > r * 0.88) & (part[..., 0] - part[..., 1] < 60)
-    reach = r * 0.45
-    weight = np.maximum(ndi.gaussian_filter(known.astype(float), reach, truncate=5), 1e-9)
-    smooth = np.dstack([ndi.gaussian_filter(part[..., c] * known, reach, truncate=5) for c in range(3)]) / weight[..., None]
+    inside = (away <= r).astype(float)
+    weight = np.maximum(ndi.gaussian_filter(inside, r * 0.3), 1e-6)
     noise = ndi.gaussian_filter(np.random.default_rng(2932).normal(size=part.shape[:2]), (0.7, 1.6))
-    fill = np.clip(smooth * (1 + GRAIN * noise / noise.std())[..., None], 0, 255)
-    mix = np.clip((r - away) / (r * 0.12), 0, 1)[..., None]
-    stain = np.clip((part[..., 0] - 1.75 * part[..., 1] - 4) / 12, 0, 1) * (away <= r * 1.25)     # a letter's red on the rim takes the brass's hue at its own light
-    hue = smooth / np.maximum(smooth @ LUMA, 1e-6)[..., None]
-    part = part * (1 - stain[..., None]) + hue * np.maximum(part @ LUMA, 0.6 * (smooth @ LUMA))[..., None] * stain[..., None]
-    return part * (1 - mix) + fill * mix
-
-
-def with_left_point(part: np.ndarray, x0: int, y0: int) -> np.ndarray:
-    """The rose with the N badge's upper left point, the right one's mirror, outside the badge itself."""
-    x, y, r = BADGES["N"]
-    a, b, c, d = (round(v * PACK_K) for v in POINT)
-    left = round(2 * x * PACK_K) - c
-    out = part.copy()
-    rows, columns = np.mgrid[b:d, left:left + c - a] + 0.5
-    free = np.hypot(columns - x * PACK_K, rows - y * PACK_K) > (r + 0.3) * PACK_K
-    target = np.s_[b - y0:d - y0, left - x0:left - x0 + c - a]
-    out[target] = np.where(free[..., None], part[b - y0:d - y0, a - x0:c - x0][:, ::-1], out[target])
-    return out
+    soft = np.dstack([ndi.gaussian_filter(part[..., c] * inside, r * 0.3) for c in range(3)]) / weight[..., None] * (1 + GRAIN * noise / noise.std())[..., None]
+    mix = np.clip((r - away) / (r * 0.15), 0, 1)[..., None]
+    return part * (1 - mix) + soft * mix
 
 
 def bracket_cover(shape: tuple[int, int], x0: int, y0: int, brass: np.ndarray) -> np.ndarray:
@@ -173,6 +211,11 @@ def bracket_cover(shape: tuple[int, int], x0: int, y0: int, brass: np.ndarray) -
     ends = np.maximum(box(*BRACKET_ENDS[0], 0), box(*BRACKET_ENDS[1], 0)) * brass
     cover = np.maximum.reduce([box(*BRACKET_CAPS[0], 15.5), box(*BRACKET_CAPS[1], 15.5), box(*BRACKET_PLATE, 0), round_(*BRACKET_RING), ends])
     return cover * (1 - round_(*BRACKET_HOLE))
+
+
+def own(box) -> Place:
+    """A part that already lies at its place."""
+    return Place(box, box[:2], box[:2], (1.0, 1.0))
 
 
 def lay(colour: np.ndarray, cover: np.ndarray, x0: int, y0: int, place: Place) -> np.ndarray:
@@ -202,25 +245,6 @@ def put(plane: np.ndarray, part: np.ndarray, layers=(), clip: np.ndarray | None 
     return plane * (1 - part[..., 3:]) + part[..., :3]
 
 
-def ramp(pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The mean light and colour of a metal's pixels in the bands of its light between TONE_STEPS, darkest first."""
-    light = pixels @ LUMA
-    edges = np.percentile(light, (0, *TONE_STEPS, 100))
-    bands = [pixels[(light >= low) & (light <= high)].mean(0) for low, high in zip(edges, edges[1:])]
-    return np.array([band @ LUMA for band in bands]), np.array(bands)
-
-
-def toned(part: np.ndarray, original: np.ndarray, where: np.ndarray) -> np.ndarray:
-    """A laid part (premultiplied) with the original's light and colour, band by band of its light; `where` marks, at the original's pixels, the metal that both are read on."""
-    small = np.dstack([np.asarray(Image.fromarray(part[..., c].astype(np.float32), "F").resize(UNITS, Image.BOX), float) for c in range(4)])
-    where = where & (small[..., 3] > 0.98)
-    light, have = ramp(small[..., :3][where])
-    _, want = ramp(original[where])
-    value = part[..., :3] / np.maximum(part[..., 3:], 1e-6)
-    gain = np.dstack([np.interp(value @ LUMA, light, want[:, c] / np.maximum(have[:, c], 1)) for c in range(3)])
-    return np.dstack([np.clip(value * gain, 0, 255) * part[..., 3:], part[..., 3]])
-
-
 def followed(part: np.ndarray, original: np.ndarray, where: np.ndarray, soft: float) -> np.ndarray:
     """A laid part (premultiplied) whose light and colour follow the original's from place to place, softened over `soft` units; its own finer detail stays."""
     small = np.dstack([np.asarray(Image.fromarray(part[..., c].astype(np.float32), "F").resize(UNITS, Image.BOX), float) for c in range(4)])
@@ -231,32 +255,10 @@ def followed(part: np.ndarray, original: np.ndarray, where: np.ndarray, soft: fl
     rows, columns = ndi.distance_transform_edt(~known, return_distances=False, return_indices=True)
     out = part.copy()
     for c in range(3):
-        gain = np.clip(near[2 * c] / np.maximum(near[2 * c + 1], 1e-3), 0.4, 2.5)[rows, columns]
+        gain = np.clip(near[2 * c] / np.maximum(near[2 * c + 1], 1e-3), 0.3, 4.0)[rows, columns]
         big = np.asarray(Image.fromarray(gain.astype(np.float32), "F").resize((ss.ZONE[0], ss.ZONE[1]), Image.BICUBIC), float)
         out[..., c] = np.clip(part[..., c] * big, 0, 255 * part[..., 3])
     return out
-
-
-def toned_faces(part: np.ndarray, original: np.ndarray, places: dict) -> tuple[np.ndarray, dict]:
-    """The badges' faces with the original's mean colour of each, read beside its red letter."""
-    out, gains = part.copy(), {}
-    for name, (x, y, r) in places.items():
-        face = (disc((UNITS[1], UNITS[0]), x, y, r * 0.72) > 0.98) & (original[..., 1] > original[..., 0] * 0.5)
-        here = disc(part.shape[:2], x * K, y * K, r * 0.72 * K) > 0.98
-        if not face.any():
-            raise MapError(f"the original's badge {name} shows no brass")
-        gain = original[face].mean(0) / np.maximum(out[here][:, :3].mean(0), 1)
-        share = ndi.gaussian_filter(disc(part.shape[:2], x * K, y * K, r * BADGE_FACE * K), 0.4 * K)[..., None]
-        out[..., :3] = np.minimum(out[..., :3] * (1 + (gain - 1) * share), 255 * out[..., 3:])
-        gains[name] = [round(float(v), 3) for v in gain]
-    return out, gains
-
-
-def gain_to(colour: np.ndarray, cover: np.ndarray, original: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, list[float]]:
-    """The part's mean colour made the original's."""
-    whole = cover > 0.9
-    gain = original[mask].mean(0) / np.maximum(colour[whole].mean(0), 1e-6)
-    return np.clip(colour * gain, 0, 255), [round(float(v), 3) for v in gain]
 
 
 def line_layer(original: np.ndarray, inner: tuple[int, int, int, int], skip: tuple[int, int] | None = None) -> np.ndarray:
@@ -323,36 +325,27 @@ def rim_layer(original: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
     return np.dstack([np.interp(turn, steps, colours[:, c]) * cover for c in range(3)] + [cover])
 
 
-def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: np.ndarray) -> tuple[np.ndarray, dict]:
-    """The frame on the wood. `frame` the pack's 3200 x 1600 RGBA, `original` art 138's 800 x 400 RGB, `plate` the Travel dome's RGBA master."""
+def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: np.ndarray, plate: np.ndarray) -> tuple[np.ndarray, dict]:
+    """The frame on the wood. `frame` the pack's 3200 x 1600 RGBA, `drawn` the rose at the same size (`signs`), `original` art 138's 800 x 400 RGB, `plate` the Travel dome's RGBA master."""
     colour, alpha = frame[..., :3], frame[..., 3] / 255
     record: dict = {}
     for box in READOUTS:
         plane = put(well(plane, box), line_layer(original, box))
 
-    part, x0, y0 = crop(colour, ROSE.box)
-    part = with_left_point(part, x0, y0)
+    part, x0, y0 = crop(drawn, ROSE)
     rounds = {n: (x * PACK_K - x0, y * PACK_K - y0, r * PACK_K) for n, (x, y, r) in BADGES.items()}
-    cover = brass_cover(part, 42, 74, np.maximum.reduce([disc(part.shape[:2], *place) for place in (*rounds.values(), (HUB[0] * PACK_K - x0, HUB[1] * PACK_K - y0, HUB[2] * PACK_K))]
+    cover = brass_cover(part, 62, 96, np.maximum.reduce([disc(part.shape[:2], *place) for place in (*rounds.values(), (HUB[0] * PACK_K - x0, HUB[1] * PACK_K - y0, HUB[2] * PACK_K))]
                                                        + [rb.polygon_cover([(x - x0 / PACK_K, y - y0 / PACK_K) for x, y in arm], PACK_K, part.shape[:2]) for arm in ARMS]))
     for x, y, r in rounds.values():
-        part = bare_badge(part, x, y, r * BADGE_FACE)
-    for x, y, r in ROSE_HOLES:
-        part = bare_badge(part, x * PACK_K - x0, y * PACK_K - y0, r * PACK_K)
-    places = {n: (*(ROSE.at[i] + (b[i] - ROSE.centre[i]) * ROSE.scale[i] for i in (0, 1)), b[2]) for n, b in BADGES.items()}
-    faces = np.maximum.reduce([disc((UNITS[1], UNITS[0]), *place) for place in places.values()])
-    rose = toned(lay(edge_colour(part, cover), cover, x0, y0, ROSE), original, faces == 0)
-    rose, record["face_gain"] = toned_faces(rose, original, places)
-    plane = put(plane, rose, SHADOWS["rose"])
-    record["badges"] = {n: [round(x, 2), round(y, 2)] for n, (x, y, _) in places.items()}
+        part = smooth_face(part, x, y, r * BADGE_FACE)
+    plane = put(plane, lay(edge_colour(part, cover), cover, x0, y0, own(ROSE)), SHADOWS["rose"])
+    record["badges"] = {n: [x, y] for n, (x, y, _) in BADGES.items()}
 
-    part, x0, y0 = crop(colour, LEGEND.box)
-    cover = red_cover(part)
-    lx0, ly0, lx1, ly1 = (int(v) for v in LEGEND.box)
-    ground = original[ly0:ly1, lx0 - 2:lx1 - 2]
-    red = (ground[..., 0] > 100) & (ground[..., 1] < ground[..., 0] * 0.3)
-    tinted, record["legend_gain"] = gain_to(edge_colour(part, cover), cover, ground, red)
-    plane = put(plane, lay(tinted, cover, x0, y0, LEGEND), SHADOWS["legend"], tint=LEGEND_TINT)
+    cover = legend_cover()
+    whole = np.asarray(Image.fromarray(cover.astype(np.float32), "F").resize(UNITS, Image.BOX), float) > 0.98
+    red = np.percentile(original[whole], 75, axis=0)       # its clear red, not the dithered pixels between
+    record["legend_red"] = [round(float(v), 1) for v in red]
+    plane = put(plane, np.dstack([cover[..., None] * red, cover]), SHADOWS["legend"], tint=LEGEND_TINT)
 
     centre = dome_centre(plate)
     ring_box = (RING[0] - 38, RING[1] - 38, RING[0] + 38, RING[1] + 38)
@@ -406,7 +399,14 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     original = rgba(frames / ART / "f0.png", UNITS)[..., :3]
     frame = rgba(pack_dir / PACK_FRAME, (UNITS[0] * PACK_K, UNITS[1] * PACK_K))
     plate = rgba(local_root / "masters" / f"{DOME}.png", (204, 204))
-    image, record = compose(plane, frame, original, plate)
+    enlarged = local_root / SIGNS_PICTURE[0]
+    if not enlarged.is_file():
+        raise MapError(f"{enlarged} not found")
+    if ss.sha256(enlarged) != SIGNS_PICTURE[1]:
+        raise MapError(f"{enlarged} is not the picture this rule was measured on (sha256 {SIGNS_PICTURE[1][:12]}...)")
+    size = tuple((SIGNS[i + 2] - SIGNS[i]) * PACK_K for i in (0, 1))
+    drawn = signs(rgba(enlarged, size)[..., :3], upscale_input(original))
+    image, record = compose(plane, frame, drawn, original, plate)
     seams = ss.seams_in(strips, image)
     out.mkdir(parents=True, exist_ok=True)
     fb.save_rgba(image, out / f"{IDENT}.png")
@@ -444,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
     except (MapError, rb.ReadingError, pk.PlankError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"map_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass", "badges", "travel_centre", "legend_gain")}, indent=1))
+    print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass", "badges", "travel_centre", "legend_red")}, indent=1))
     return 0 if record["seams_pass"] else 1
 
 
