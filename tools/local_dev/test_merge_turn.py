@@ -198,8 +198,8 @@ class MergeTurnTests(unittest.TestCase):
         self.assertIsNone(self.refuse("b"))  # free: a lane that does not take the turn yet works as before
         self.take("a")
         self.assertIn("held by ARC-DEV-97 (lane-a)", self.refuse("b") or "")
-        self.assertIsNone(self.refuse("b", "docs/x.md"))
-        self.assertIsNotNone(self.refuse("b", "docs/x.md", "x.py"))
+        self.assertIsNone(self.refuse("b", "NOTES.md"))
+        self.assertIsNotNone(self.refuse("b", "NOTES.md", "x.py"))
         self.assertIsNone(self.refuse("a"))
 
     def test_the_file_is_no_ticket_for_the_queue_and_a_broken_one_holds_nobody(self) -> None:
