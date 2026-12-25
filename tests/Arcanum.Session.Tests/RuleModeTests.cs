@@ -99,6 +99,9 @@ public sealed class RuleModeTests
         // ARC-RENDER-5552: WO11, a flight off the tile's centre begins with a step opposite the facing under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.OffCentreFlightStepsBack);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.OffCentreFlightStepsBack);
+        // ARC-WORLD-5698: WO6, the hero's walk off the tile's centre loses its click before a refused forced step under Original only.
+        Assert.IsTrue(GameRules.Original.Navigation.OffCentreWalkLosesClick);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.OffCentreWalkLosesClick);
         Assert.IsTrue(GameRules.Original.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsTrue(GameRules.Original.Navigation.PolymorphedPcMeetsPortalsAsWalls);

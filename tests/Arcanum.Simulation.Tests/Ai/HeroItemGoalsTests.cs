@@ -24,6 +24,9 @@ public sealed class HeroItemGoalsTests
         int IAiHeroWalkWorld.Encumbrance => 0;
         bool IAiHeroWalkWorld.Down => false;
         bool IAiHeroWalkWorld.InRound => false;
+        // ARC-WORLD-5698: only the hero's own walk (goal 3 or 4 at the bottom) asks for the forced first step.
+        public int OwnPlans;
+        public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight) { OwnPlans++; return PlanWalk(destination, running, straight); }
         public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight)
         {
             var cells = new List<CellCoord>();
@@ -66,6 +69,7 @@ public sealed class HeroItemGoalsTests
         Assert.IsNull(run);
         CollectionAssert.AreEqual(new[] { 11, 12, 13 }, w.Untested);
         Assert.AreEqual(new CellCoord(10, 14), w.Hero);
+        Assert.AreEqual(0, w.OwnPlans, "an approach's walk plans without the forced step");
     }
 
     [TestMethod]

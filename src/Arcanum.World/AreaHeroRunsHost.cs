@@ -17,6 +17,8 @@ public interface IAreaHeroRunsViewer
     bool Walking(CellCoord destination);
     /// <summary>ARC-RENDER-5593 (WO7): an end node of the hero's run writes its pixel offset 0, 0.</summary>
     void HeroCentres() { }
+    /// <summary>ARC-WORLD-5698: <see cref="IAiHeroWalkWorld.CentreAtTurn"/>.</summary>
+    void HeroCentresAtTurn(CellCoord at, CellCoord next) { }
     /// <summary>ARC-DEV-187: the stun goal's end node: the hero's stunned bit is cleared (idempotent).</summary>
     void HeroStunEnds();
     /// <summary>ARC-COMBAT-1741: one step of the hero's stun run over the stun nodes (the AI host's ports, which read the hero body's stunned ART); null when the viewer has none (the stun then ends at its first step).</summary>
@@ -57,6 +59,8 @@ public interface IAreaHeroRunsViewer
     bool InRound { get; }
     /// <summary>ARC-DEV-149: the planner for the walk to <paramref name="destination"/> (node 0x426040): the walk's budget, the PC's straight-line retry, or a far goal the route follower takes.</summary>
     AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight);
+    /// <summary>ARC-WORLD-5698: <see cref="IAiHeroWalkWorld.PlanOwnWalk"/>.</summary>
+    AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight) => PlanWalk(destination, running, straight);
     /// <summary>ARC-DEV-149: whether the step <paramref name="from"/> → <paramref name="next"/> is blocked beyond the grid's own refusal (the Original setting's critter test before a segment's last step).</summary>
     AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment);
     /// <summary>ARC-DEV-149: the walk's step on the hero's body (the route follower issues it at the exact step end): the milliseconds it takes, or 0 when it cannot be taken.</summary>
@@ -966,6 +970,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         public CellCoord? Tile() => host._viewer.HeroTile;
         public void CentreOnTile() => host._viewer.HeroCentres();
+        public void CentreAtTurn(CellCoord at, CellCoord next) => host._viewer.HeroCentresAtTurn(at, next);
         public int Encumbrance => host._viewer.HeroEncumbrance;
         public bool OverloadedRunsOn => host._session.Rules.Navigation.OverloadedRunnerRunsOn;
         public bool OutOfFatigue => host._viewer.HeroOutOfFatigue;
@@ -974,6 +979,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public bool HeldOnly => host._viewer.HeroHeldOnly;
         public bool InRound => host._viewer.InRound;
         public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight) => host._viewer.PlanWalk(destination, running, straight);
+        public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight) => host._viewer.PlanOwnWalk(destination, running, straight);
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => host._viewer.StepBlocked(from, next, lastOfSegment);
         public bool StepUnpaid => host._viewer.StepUnpaid;
         public bool FastWalk => host.HeroFastTurn();
