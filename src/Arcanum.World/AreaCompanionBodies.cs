@@ -69,6 +69,13 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     public static IReadOnlyList<AreaCompanionTemplate> Included(GameSessionOwner session, IEnumerable<AreaCompanionTemplate> templates, Func<AreaSpeaker, bool> speakerDead) =>
         templates.Where(t => AreaCompanionPlacement.Included(session, t) && !speakerDead(t.Speaker)).ToArray();
 
+    /// <summary>The stand body of <paramref name="template"/> on its home cell with the visual it draws; null for a template without a drawn body.</summary>
+    public static (AreaDrawCommand Command, AreaVisualRecord Visual)? BodyOf(AreaCompanionTemplate template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        return template.Commands.FirstOrDefault(c => c.Identity == template.Key) is { } command && template.Visuals.TryGetValue(command.Visual, out var visual) ? (command, visual) : null;
+    }
+
     /// <summary>
     /// ARC-SCRIPT-4864: the stand body of <paramref name="template"/> moved from its home cell to <paramref name="world"/> on <paramref name="chart"/>, by the shift the companion group gives a moving body
     /// (<see cref="AreaCompanionGroup.Commands"/>: charts share one projection), with the visual it draws; null for a template without a drawn body.
@@ -77,7 +84,7 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     public static (AreaDrawCommand Command, AreaVisualRecord Visual)? PlacedBody(AreaCompanionTemplate template, AreaChart chart, CellCoord world, (int X, int Y)? rest = null)
     {
         ArgumentNullException.ThrowIfNull(template); ArgumentNullException.ThrowIfNull(chart);
-        if (template.Commands.FirstOrDefault(c => c.Identity == template.Key) is not { } command || !template.Visuals.TryGetValue(command.Visual, out var visual)) return null;
+        if (BodyOf(template) is not var (command, visual)) return null;
         var at = chart.ToChart(new AreaStepCell(world.X, world.Y));
         double du = at.X - template.HomeOrigin.X, dv = at.Y - template.HomeOrigin.Y;
         int px = (int)Math.Round(40 * (dv - du), MidpointRounding.AwayFromZero), py = (int)Math.Round(20 * (du + dv), MidpointRounding.AwayFromZero);
