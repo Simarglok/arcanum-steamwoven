@@ -13,7 +13,7 @@ namespace Arcanum.Presentation.Tests;
 [TestClass]
 public sealed class QuestScenarioNpcEncumbranceRealDataTests
 {
-    private sealed class Offscreen : IAreaRestockScreen
+    internal sealed class Offscreen : IAreaRestockScreen
     {
         public int? ShownMap => null;
         public AreaPixelRect? GameWindow => null;

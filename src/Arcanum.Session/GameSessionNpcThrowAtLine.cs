@@ -35,16 +35,18 @@ public sealed partial class GameSessionOwner
         // A refusal of the throw itself that no script can change is made before anything is lifted, so a refused throw leaves nothing applied and the AI's next try does not run the scripts again.
         var preflight = NpcThrowPreflight(request, generic, struck);
         if (preflight != GameSessionFailure.None) return Stop(Refused(preflight));
+        // ARC-MAGIC-5723: the row of an item brought from another map no host reads: its scripts are refused, never skipped.
+        if (RowUnread(request.Item, _actor.Map, scripts.Host)) return Stop(Refused(GameSessionFailure.ItemScriptUnsupported));
         // A declined throw's give-back adds the item to the NPC's list again: a full list would leave it on the tile, so it is refused before anything is lifted.
         if (facts.HasScript(SessionScriptPoint.Throw) && _inventory.NpcHeld >= _limits.MaxNpcItems) return Stop(Refused(GameSessionFailure.BudgetExceeded));
         var item = request.Item;
         var map = _actor.Map;
-        var failure = LandNpcItem(item, request.ThrowerCell);
+        var failure = LandNpcItem(npc, item, request.ThrowerCell);
         if (failure != GameSessionFailure.None) return Stop(Refused(failure));
         _liftedNpcThrow = item;
         var moved = _revision;
         var runs = new ItemScriptRuns(this, scripts.Host, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true };
-        bool Over() => IsItemDestroyed(item) || !Dropped(item) || _actor.Map != map;
+        bool Over() => IsItemDestroyed(item) || !(Dropped(item) || _inventory.PlacedItem(item) is not null) || _actor.Map != map;
         if (worn && facts.HasScript(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, item, npc, null);
         if (runs.Failure == GameSessionFailure.None && facts.HasScript(SessionScriptPoint.RemoveItem) && !Over()) runs.Run(SessionScriptPoint.RemoveItem, item, npc, null);
         ScrRunResult? answer = null;

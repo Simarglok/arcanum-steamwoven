@@ -168,23 +168,25 @@ public sealed partial class GameSessionOwner
             request.StruckCell is { } at && !DropCellFits(at) || struck != request.StruckCell.HasValue || request.StruckHero && request.Struck is not null ||
             request.Weight is < 0 or > ThrowRules.MaxWeight || request.LineOfFire is { Cost: < 0 or > AttackResolver.MaxMagnitude } || request.TargetLight is < 0 or > AttackRules.MaxLightLevel)
             return Refused(GameSessionFailure.InvalidAttack);
-        // An item a critical or an earlier throw dropped, or one destroyed, is no longer the NPC's.
-        if (NpcItemSeed(request.Thrower.Entity, request.Item) is not { } listed || Gone(request.Item)) return Refused(GameSessionFailure.ItemNotAvailable);
+        // ARC-MAGIC-5723: what the NPC holds now, whatever brought it there. An item a critical or an earlier throw dropped, or one destroyed, is no longer the NPC's.
+        if (request.Thrower.Entity is not { } thrower || NpcThrownFacts(thrower, request.Item, request.Scripts?.Host) is not { } listed || Gone(request.Item)) return Refused(GameSessionFailure.ItemNotAvailable);
         // ARC-SCRIPT-2397 (IV15, IV18; throw node 0x42AB90): an item whose flags & 3 is not 0 is refused: a script's toggle or the map data's own off bit (a thrown item in flight is not in a list). Nothing is removed (the grenade path's item stays in the list).
-        if (QueryItemOff(_actor.Map, request.Item, listed.Facts.OffInData)) return Refused(GameSessionFailure.ItemNotAvailable);
+        if (QueryItemOff(_actor.Map, request.Item, listed.OffInData)) return Refused(GameSessionFailure.ItemNotAvailable);
         // ARC-COMBAT-1761: the scripts the throw runs (the removal's wield off 25 and remove-item 28, the throw's own 6) are run below under a host; a script point the session does not model on a throw (get, drop, hit, insert-item ...) stays refused.
         // ARC-SCRIPT-4451 (IAT31): with a script host a declined throw's give-back runs the item's get (4) and insert-item (21) scripts too.
         var givesBack = request.Scripts is not null;
-        if (listed.Facts.ScriptPoints.Any(point => point is not (SessionScriptPoint.Throw or SessionScriptPoint.RemoveItem or SessionScriptPoint.WieldOff) && !(givesBack && point is SessionScriptPoint.Get or SessionScriptPoint.InsertItem))) return Refused(GameSessionFailure.ItemScriptUnsupported);
+        if (listed.ScriptPoints.Any(point => point is not (SessionScriptPoint.Throw or SessionScriptPoint.RemoveItem or SessionScriptPoint.WieldOff) && !(givesBack && point is SessionScriptPoint.Get or SessionScriptPoint.InsertItem))) return Refused(GameSessionFailure.ItemScriptUnsupported);
         // ARC-DEV-258 (MIG13 S14n): a generic item (a grenade) is not a wielded weapon: it flies to the location as a projectile.
-        var generic = listed.Facts.Kind.Type == SessionItemType.Generic;
+        var generic = listed.Kind.Type == SessionItemType.Generic;
         if (!generic)
         {
-            if (listed.Facts.Kind.Type != SessionItemType.Weapon || request.ThrowerWorn?.GetValueOrDefault(EquipmentSlot.Weapon) is not { } wielded ||
+            if (listed.Kind.Type != SessionItemType.Weapon || request.ThrowerWorn?.GetValueOrDefault(EquipmentSlot.Weapon) is not { } wielded ||
                 wielded.Entity != request.Item) return Refused(GameSessionFailure.AttackUnsupported);
             // The remove check (0x466DA0) keeps a no-drop item: the attack starter never throws it.
             if (wielded.NoDrop) return Refused(GameSessionFailure.InvalidAttack);
         }
+        // ARC-MAGIC-5723: an item no seed of this map lists for the thrower gets a ground record of the session's; one that cannot have it stays with the NPC, before any roll or script.
+        if (NpcItemSeed(thrower, request.Item) is null && GroundRecordOf(thrower, request.Item, listed, request.ThrowerCell, out _) is { } unfit) return Refused(unfit);
         var worn = request.ThrowerWorn?.Values.Any(item => item.Entity == request.Item) == true;
         ItemScriptRuns? runs = null;
         var applied = false;
@@ -193,9 +195,9 @@ public sealed partial class GameSessionOwner
         SessionNpcThrowResult result;
         try
         {
-            if (listed.Facts.HasScript(SessionScriptPoint.Throw) || listed.Facts.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.Facts.HasScript(SessionScriptPoint.WieldOff))
+            if (listed.HasScript(SessionScriptPoint.Throw) || listed.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.HasScript(SessionScriptPoint.WieldOff))
             {
-                var scripted = RunNpcThrowScripts(expected, request, listed.Facts, worn, generic, struck);
+                var scripted = RunNpcThrowScripts(expected, request, listed, worn, generic, struck);
                 if (scripted.Done is { } done) return done;
                 (runs, applied) = (scripted.Runs, scripted.Applied);
                 expected = Version;
@@ -257,7 +259,7 @@ public sealed partial class GameSessionOwner
     private SessionNpcThrowResult NpcThrowRefusedForAmmunition(SessionNpcThrow request, SessionAttackResult? attack)
     {
         if (_revision >= long.MaxValue - 1) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, null, null, Version);
-        var leaving = LandNpcItem(request.Item, request.ThrowerCell);
+        var leaving = LandNpcItem(request.Thrower.Entity!, request.Item, request.ThrowerCell);
         if (leaving != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, leaving, null, null, Version);
         var off = ApplyChanges(Version, null, [new(_actor.Map, SessionItemOff.Key(request.Item), 1)]);
         return new(GameSessionDisposition.Changed, off.Disposition == GameSessionDisposition.Rejected ? off.Failure : GameSessionFailure.None, attack, null, Version) { AmmunitionShort = true };
@@ -297,7 +299,7 @@ public sealed partial class GameSessionOwner
         if (ShotsInFlight > MaxShotsInFlight - 1) return Refused(GameSessionFailure.BudgetExceeded);
         if (!IsCurrent(expected)) return Refused(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Refused(GameSessionFailure.RevisionExhausted);
-        var failure = LandNpcItem(request.Item, request.ThrowerCell);
+        var failure = LandNpcItem(request.Thrower.Entity!, request.Item, request.ThrowerCell);
         if (failure != GameSessionFailure.None) return Refused(failure);
         var range = ThrowRules.Range(thrower.Strength, training, request.Weight);
         var shot = new SessionShot(++_nextShot);
@@ -305,14 +307,57 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version) { Shots = [shot], Destination = request.Target };
     }
 
-    // ARC-WORLD-113: the NPC's thrown seed item lies on the cell (the map change a critical's drop writes), worn no more; TW6: moved
-    // there (0x4EDF20 → 0x43E770), not placed by the drop, so it settles into no junk pile and schedules no decay. One revision.
-    private GameSessionFailure LandNpcItem(string item, CellCoord cell)
+    // ARC-WORLD-113, ARC-MAGIC-5723: the NPC's thrown item lies on the cell, worn no more, whatever brought it to the NPC: its own item of this map by the map change a critical's drop writes, any other (handed over, picked up, made, a companion's own
+    // of another map) by a ground record of the session's, which the landing then moves. TW6: moved there (0x4EDF20 → 0x43E770), not placed by the drop, so it settles into no junk pile and schedules no decay. The removal asks the NPC to wield
+    // again (0x467860, VP1). One revision; none when it lies there already.
+    private GameSessionFailure LandNpcItem(string npc, string item, CellCoord cell)
     {
+        if (_inventory.PlacedItem(item) is { } placed)
+        {
+            if (placed.Cell == cell) return GameSessionFailure.None;
+            if (_revision == long.MaxValue) return GameSessionFailure.RevisionExhausted;
+            _inventory.Hero.ReplacePlaced(placed with { Cell = cell });
+            Revise();
+            return GameSessionFailure.None;
+        }
+        var own = NpcItemSeed(npc, item) is not null;
+        if (!own && QueryHolderItems(npc)?.FirstOrDefault(held => held.Entity == item) is { Entity: not null } held)
+        {
+            if (_revision == long.MaxValue) return GameSessionFailure.RevisionExhausted;
+            if (GroundRecordOf(npc, item, held.Facts, cell, out var ground) is { } unfit) return unfit;
+            LayNpcItem(npc, held.Facts, ground!);
+            MarkCheckWield(npc);
+            Revise();
+            return GameSessionFailure.None;
+        }
+        // Neither lying nor held: a script took it on in the flight.
+        if (_inventory.Taken.Contains(item) || SessionMadeItem.Number(item) is not null) return GameSessionFailure.ItemNotAvailable;
+        var leaves = own && !Dropped(item);
         var written = ApplyChanges(Version, null, [new(_actor.Map, MapChangeKey.ForEntity(item, ItemDroppedProperty), DroppedValue(cell))]);
         if (written.Disposition == GameSessionDisposition.Rejected) return written.Failure;
         _inventory.Unwear(item);
+        if (leaves) MarkCheckWield(npc);
         return GameSessionFailure.None;
+    }
+
+    /// <summary>ARC-MAGIC-5723: whether the item <paramref name="npc"/> holds can lie on the ground, as a throw needs: false for one it does not hold and for one the ground store has no room for (<see cref="ThrowByNpc"/> refuses its throw, every time).</summary>
+    public bool QueryNpcItemCanLie(string npc, string item)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(npc) || !SessionValidation.Entity(item)) return false;
+        return NpcItemSeed(npc, item) is not null ? !Gone(item)
+            : QueryHolderItems(npc)?.FirstOrDefault(held => held.Entity == item) is { Entity: not null } held && GroundRecordOf(npc, item, held.Facts, _actor.Cell, out _) is null;
+    }
+
+    // ARC-MAGIC-5723: the facts of an item the NPC holds now, for its throw, or null for one it does not hold: the row of its own item of this map, else its list's entry with the script points of the row it came from or the slots it kept (an added entry names none).
+    private SessionItemFacts? NpcThrownFacts(string npc, string item, ISessionItemScriptHost? scripts)
+    {
+        if (NpcItemSeed(npc, item) is { } listed) return listed.Facts;
+        if (QueryHolderItems(npc)?.FirstOrDefault(held => held.Entity == item) is not { Entity: not null } held) return null;
+        var row = MadeKind(item) is null ? AttachedItemRow(item) : null;
+        var points = scripts?.CarriedRowPoints(item) ?? row?.ScriptPoints ?? [];
+        var known = KnownScriptPoints(item, held.Facts with { ScriptPoints = [.. points.Where(point => QueryItemScriptSlot(item, point) is not { Script: <= 0 })] });
+        return held.Facts with { ScriptPoints = known, OffInData = row?.OffInData ?? held.Facts.OffInData };
     }
 
     /// <summary>
@@ -537,7 +582,7 @@ public sealed partial class GameSessionOwner
             // ARC-COMBAT-1717 (0x4B3C00: 0x4415C0, no decay): the thrown weapon leaves the NPC's hand and lies hidden on its cell while it flies; a miss's scatter tile is the flight's destination.
             scatter = resolution.Outcome == AttackOutcome.CriticalMiss ? throwing!.From
                 : scatterRotation is { } rotation ? ScatterThrow(throwing!.Target, values.SkillLevel, rotation, attack.DropMap, throwing.From) : null;
-            var leaving = LandNpcItem(throwing!.Item, throwing.From);
+            var leaving = LandNpcItem(attacker.Entity!, throwing!.Item, throwing.From);
             if (leaving != GameSessionFailure.None) return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, leaving, Version);
             attackerSide = attackerSide with { Worn = attack.AttackerWorn?.Where(pair => pair.Key != EquipmentSlot.Weapon).ToDictionary(pair => pair.Key, pair => pair.Value) };
         }
@@ -566,7 +611,7 @@ public sealed partial class GameSessionOwner
         {
             landed = resolution.Outcome == AttackOutcome.CriticalMiss ? throwing!.From : scatterRotation is { } rotation
                 ? ScatterThrow(throwing!.Target, values.SkillLevel, rotation, attack.DropMap, throwing.From) : throwing!.Struck;
-            var landing = LandNpcItem(throwing.Item, landed.Value);
+            var landing = LandNpcItem(attacker.Entity!, throwing.Item, landed.Value);
             if (landing != GameSessionFailure.None)
             {
                 landed = null;

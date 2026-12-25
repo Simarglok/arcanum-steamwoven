@@ -190,7 +190,7 @@ public sealed partial class GameSessionOwner
                 if (!hero && Dropped(item.Entity) && item.Entity != _liftedNpcThrow) return false;
                 // An NPC never wears an item of the hero's.
                 if (!hero && (_equipment.SlotOf(item.Entity) is not null || _inventory.Hero.InPack(item.Entity) ||
-                        _inventory.PlacedItem(item.Entity) is not null)) return false;
+                        _inventory.PlacedItem(item.Entity) is not null && item.Entity != _liftedNpcThrow)) return false;
             }
             if (hero && (_hero is null || worn.Count != _equipment.Worn.Count ||
                     _equipment.Worn.Any(pair => !worn.TryGetValue(pair.Key, out var item) || item.Entity != pair.Value.Entity))) return false;

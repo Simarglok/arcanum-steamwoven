@@ -71,7 +71,7 @@ public sealed class AreaAiThrowTests
             Field(59, genericFlags), Field(60, 0), Field(61, 1),
         ], true, true, true);
 
-    private sealed record Scene(GameSessionOwner Session, AreaAiHost Host, string Npc, string Item) { public AreaCombatHost? Combat { get; init; } }
+    private sealed record Scene(GameSessionOwner Session, AreaAiHost Host, string Npc, string Item) { public AreaCombatHost? Combat { get; init; } public AreaInventoryHost? Inventory { get; init; } }
 
     // ARC-COMBAT-2425: a line-of-fire map whose only object is the victim NPC standing on the line from the thrower to the hero's tile: the original names the critter a throw is launched at only as the line's
     // blocker on an earlier tile (TW10), never the critter on the target tile.
@@ -85,12 +85,12 @@ public sealed class AreaAiThrowTests
     }
 
     private static Scene Open(uint weaponFlags = 0x200, bool grenade = false, long grenadeFlags = 0x1, Func<string, SessionShot, CellCoord, CellCoord, bool>? launch = null, ulong seed = 0, long weight = 15,
-        ISessionItemScriptHost? itemScripts = null, int[]? daggerScripts = null, bool victim = false, long grenadeWeight = 3, (int X, int Y)? shooterOffset = null, Func<ILineOfFireMap<AreaObjectRecord>>? lineOf = null)
+        ISessionItemScriptHost? itemScripts = null, int[]? daggerScripts = null, bool victim = false, long grenadeWeight = 3, (int X, int Y)? shooterOffset = null, Func<ILineOfFireMap<AreaObjectRecord>>? lineOf = null, GameSessionLimits? limits = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
-            new(new(1), HeroCell, NeighborDirection.XPlus), Hero: hero) { RandomSeed = seed });
+            new(new(1), HeroCell, NeighborDirection.XPlus), Hero: hero, Limits: limits) { RandomSeed = seed });
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
         var victimRow = Npc(3, VictimCell);
         var shooterRow = Npc(0, null, shooterOffset);
@@ -115,7 +115,7 @@ public sealed class AreaAiThrowTests
             NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null, itemScripts: () => itemScripts), new AreaCombatWorld(1, () => [], _ => null));
-        return new(session, host, Entity(0), Entity(1)) { Combat = combat };
+        return new(session, host, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory };
     }
 
     // Steps the host frame by frame (50 ms) until the NPC's run ends; the notices it gave.
@@ -158,6 +158,58 @@ public sealed class AreaAiThrowTests
         Assert.IsNull(host.ThrowableWeapon(npc), "the dagger left the NPC");
         Assert.IsTrue(host.DrainNotices().Count == 0 && host.TraceOf(npc)!.Throw!.StartsWith("throw ", StringComparison.Ordinal));
         Assert.AreEqual(AiExecutorReason.Thrown, host.TraceOf(npc)!.Reason, "the goal ends through the end step after the throw");
+    }
+
+    private sealed class Offscreen : IAreaRestockScreen
+    {
+        public int? ShownMap => 1;
+        public AreaPixelRect? GameWindow => null;
+        public (double Width, double Height) WindowSize => (0, 0);
+        public AreaPixelRect? BodyRect(AreaObjectKey key) => null;
+    }
+
+    // ARC-MAGIC-5723 (TW1, TW3, TW6): the NPC throws what it holds now: its own thrown dagger and grenade it took up again, which the session lists as added items.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_thrown_item_the_npc_picked_up_again_is_thrown_again(bool generic)
+    {
+        var scene = Open(grenade: true);
+        var (session, host, npc, dagger) = scene;
+        var item = generic ? Entity(2) : dagger;
+        var restock = new AreaRestockHost(session, scene.Inventory!, null, new Offscreen());
+        var world = new AreaEventWorld(() => scene.Combat, () => null, restock: () => restock);
+        for (var throws = 1; throws <= 3; throws++)
+        {
+            if (!generic) Assert.AreEqual(dagger, host.ThrowableWeapon(npc), $"throw {throws}: the wielded dagger default-throws");
+            Assert.IsTrue(host.ThrowItem(npc, item, HeroCell), $"throw {throws}: {host.TraceOf(npc)?.Throw}");
+            Assert.IsFalse(session.QueryHolderItems(npc)!.Any(held => held.Entity == item), $"throw {throws}: it left the list");
+            Assert.IsNotNull(session.QueryMapInventory(new(1))!.Ground.SingleOrDefault(ground => ground.Item.Entity == item), $"throw {throws}: one item on the ground");
+            Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItemByNpc(session.Version, npc, item, _ => SessionInsertVerdict.Accepted).Disposition);
+            Assert.AreEqual(GameSessionFailure.None, session.RewieldNpc(session.Version, npc, true, world).Failure);
+        }
+    }
+
+    // ARC-MAGIC-5723: a throw the ground store has no room for would fail every time, so the NPC attacks with the dagger instead.
+    [TestMethod]
+    public void A_dagger_the_ground_store_has_no_room_for_is_an_attack()
+    {
+        var scene = Open(grenade: true, limits: new GameSessionLimits(maxPcItems: 1));
+        var (session, host, npc, dagger) = scene;
+        var restock = new AreaRestockHost(session, scene.Inventory!, null, new Offscreen());
+        var world = new AreaEventWorld(() => scene.Combat, () => null, restock: () => restock);
+        void Take(string item) => Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItemByNpc(session.Version, npc, item, _ => SessionInsertVerdict.Accepted).Disposition);
+        Assert.IsTrue(host.ThrowItem(npc, dagger, HeroCell));
+        Take(dagger);
+        Assert.AreEqual(GameSessionFailure.None, session.RewieldNpc(session.Version, npc, true, world).Failure);
+        Assert.AreEqual(dagger, host.ThrowableWeapon(npc), "there is room for one item");
+        // The grenade taken up again and thrown again is the one ground record the bound allows.
+        Assert.IsTrue(host.ThrowItem(npc, Entity(2), HeroCell));
+        Take(Entity(2));
+        Assert.IsTrue(host.ThrowItem(npc, Entity(2), HeroCell), host.TraceOf(npc)?.Throw);
+        Assert.IsNull(host.ThrowableWeapon(npc));
+        host.PerformAttack(npc, AiSchedulerRules.Pc);
+        Assert.AreEqual(GoalType.Attack, (host.RunOf(npc) ?? throw new AssertFailedException($"no run: {host.TraceOf(npc)?.Perform}")).Bottom.Goal, "an attack, not a throw");
     }
 
     // ARC-SCRIPT-2397 (IV21, IV22): a switched-off default-throws weapon is refused by the throw node, so the starter attacks with it instead of repeating a throw that always fails.

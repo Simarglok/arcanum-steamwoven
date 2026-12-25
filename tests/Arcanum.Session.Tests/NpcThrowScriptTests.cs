@@ -267,4 +267,26 @@ public sealed class NpcThrowScriptTests
         Assert.AreEqual((0, false), (host.Asked.Count, ReadFlag(owner, 3) ?? false), "no script ran, nothing was applied");
         Assert.AreEqual(0, result.Messages.Count);
     }
+
+    // ARC-MAGIC-5723: a handed-over item runs the scripts of the row it came from, in the same order, and a declined throw gives it back.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AHandedOverDaggerRunsItsScriptsAndADeclinedThrowGivesItBack(bool declines)
+    {
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        using var _ = owner;
+        var facts = InventoryStateTests.Facts(SessionItemType.Weapon, 2001, location: -1, scripts: [SessionScriptPoint.WieldOff, SessionScriptPoint.Throw]);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([new(Thrower, SessionHolderKind.Npc, false, false, [], [])], [new(Dagger, facts, new CellCoord(101, 200))])).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, Dagger, item => SessionInsertVerdict.Accepted).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveItemToNpc(owner.Version, Thrower, Dagger, item => SessionInsertVerdict.Accepted).Disposition);
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.ThrowByNpc(owner.Version, AtHero()).Failure, "no host: refused, never skipped");
+        CollectionAssert.Contains(Listed(owner), Dagger);
+        var host = new Host(owner);
+        if (declines) host.Programs[ThrowScript] = Skips;
+        var result = owner.ThrowByNpc(owner.Version, AtHero() with { Scripts = Wearer(host) });
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, declines, !declines), (result.Disposition, result.Failure, result.ScriptDeclined, result.Attack is not null));
+        CollectionAssert.AreEqual(new[] { SessionScriptPoint.WieldOff, SessionScriptPoint.Throw }, result.Scripts.Select(run => run.Point).ToArray());
+        Assert.AreEqual((declines, !declines), (Listed(owner).Contains(Dagger), Lying(owner, Dagger) is not null));
+    }
 }

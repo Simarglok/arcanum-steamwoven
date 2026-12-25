@@ -1130,6 +1130,9 @@ public sealed class AreaInventoryHost
             return SessionItemSpells.FromCombatFields(entity, entity, placedFields);
         if (RowOf(entity) is { } spellRow && CombatFieldReader.Read(spellRow).Fields is { } fields)
             return SessionItemSpells.FromCombatFields(entity, onMap ? entity : SessionSpellCaster.Hero, fields);
+        // ARC-MAGIC-5723: a thrown item with no row in a held map (a kit item, one brought from a map no longer held) is a copy of its prototype.
+        if (onMap && _prototypeFields?.Invoke(session.QueryPlacedItems().First(item => item.Entity == entity).Kind.Prototype) is { } copied)
+            return SessionItemSpells.FromCombatFields(entity, entity, copied);
         return null;
     }
 
