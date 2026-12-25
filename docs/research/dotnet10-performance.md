@@ -5,8 +5,8 @@ Slice 5 of epic [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 
 **Answer: for the player .NET 10 is as fast as .NET 8.** The frame rate is equal, the slow frames of a walk and of scrolling are slightly
 shorter, and garbage collection takes less time. It costs 0.2-0.4 GB more memory. Three runs on .NET 10 also ended with an abort inside
-Godot's managed bridge and none on .NET 8 did; the counts are too small to blame the runtime
-([#5686](https://github.com/Simarglok/arcanum-steamwoven/issues/5686)).
+Godot's managed bridge and none on .NET 8 did. ARC-DEV-5686 later found the cause of the two in play: a race that aborts on both runtimes
+([an image disposed under the rendering thread](../workflow/toolchain.md#an-image-disposed-under-the-rendering-thread-arc-dev-5686)).
 
 ## What was compared
 
@@ -153,7 +153,8 @@ the game should use on .NET 10 is open ([#5693](https://github.com/Simarglok/arc
 All three: `SIGABRT`, `mutex lock failed: Invalid argument`, below a managed call into the engine. Counting every start of the measurement, warm-ups
 and pilots included, that is 3 of 21 on .NET 10 and 0 of 23 on .NET 8. Ten of the .NET 8 starts and one of the .NET 10 ones lasted about a minute instead of two to three, and chance alone
 would put all three on the .NET 10 side in about one such split of ten (a hypergeometric count of the starts). Counting only the long
-runs (20 on .NET 10, 13 on .NET 8) it is about one of five. So the runtime can be neither blamed nor cleared. The cause is open in #5686. This is not the evidence of ten daily runs that #3134 needs.
+runs (20 on .NET 10, 13 on .NET 8) it is about one of five. So these counts neither blame nor clear the runtime. ARC-DEV-5686 cleared it for the two aborts in play
+([the race](../workflow/toolchain.md#an-image-disposed-under-the-rendering-thread-arc-dev-5686)); the one at process end stays open in #2680. This is not the evidence of ten daily runs that #3134 needs.
 
 ## Method
 

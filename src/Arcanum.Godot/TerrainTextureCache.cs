@@ -63,7 +63,7 @@ public sealed class TerrainTextureCache : IDisposable
             foreach (var item in decoded)
             {
                 if (_textures.ContainsKey(item.Key)) continue;
-                using var image = Image.CreateFromData(item.Value.Width, item.Value.Height, false, Image.Format.Rgba8, item.Value.Rgba);
+                using HeldImage image = Image.CreateFromData(item.Value.Width, item.Value.Height, false, Image.Format.Rgba8, item.Value.Rgba);
                 var texture = _createTexture(image);
                 CreatedCount++;
                 _textures.Add(item.Key, texture);
@@ -129,7 +129,7 @@ public sealed class TerrainTextureCache : IDisposable
                 if (_areaTextures.ContainsKey(key)) continue;
                 var frame = frames[key];
                 if (frame.Rgba.Length != checked(frame.Width * frame.Height * 4)) throw new InvalidOperationException("AREA_RGBA_LENGTH");
-                using var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, frame.Rgba);
+                using HeldImage image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, frame.Rgba);
                 var texture = _createTexture(image); CreatedCount++;
                 _areaTextures.Add(key, texture); uploaded.Add(key);
             }
@@ -182,7 +182,7 @@ public sealed class TerrainTextureCache : IDisposable
             foreach (var item in decoded)
             {
                 if (_staticTextures.ContainsKey(item.Key)) continue;
-                using var image = Image.CreateFromData(item.Value.Width, item.Value.Height, false, Image.Format.Rgba8, item.Value.Rgba);
+                using HeldImage image = Image.CreateFromData(item.Value.Width, item.Value.Height, false, Image.Format.Rgba8, item.Value.Rgba);
                 var texture = _createTexture(image);
                 CreatedCount++;
                 _staticTextures.Add(item.Key, texture);
@@ -207,7 +207,7 @@ public sealed class TerrainTextureCache : IDisposable
             {
                 if (_actorTextures.ContainsKey(item.Key)) continue;
                 if (TakeCarried(item.Key, item.Value)) { uploaded.Add(item.Key); continue; }
-                using var image = Image.CreateFromData(item.Value.Width, item.Value.Height, false, Image.Format.Rgba8, item.Value.Rgba);
+                using HeldImage image = Image.CreateFromData(item.Value.Width, item.Value.Height, false, Image.Format.Rgba8, item.Value.Rgba);
                 var texture = _createTexture(image);
                 CreatedCount++; ActorCreatedCount++;
                 _actorTextures.Add(item.Key, texture);
