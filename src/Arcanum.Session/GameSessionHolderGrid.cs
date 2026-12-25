@@ -15,7 +15,7 @@ public sealed partial class GameSessionOwner
     /// places in an order of its own take the sorted one. When an item finds no place nothing changes (<see cref="SessionGridArrangement.NoRoom"/>, the
     /// original writes nothing). The slots are written straight (no insert check, no weight, no script event, no action points, IW40): a seed holder's in
     /// the inventory's map of holder slots (saved with the inventory section, ARC-RES-1441; at most <c>MaxHolderSlots</c> holders, past that nothing is written), a junk
-    /// pile's in its record. Refused before any effect: an invalid entity or a holder the actor's map does not have (<see cref="GameSessionFailure.UnknownHolder"/>),
+    /// pile's in its record. Refused before any effect: an invalid entity or a holder the actor's map does not have, unless it is an NPC another attached map lists (<see cref="GameSessionFailure.UnknownHolder"/>),
     /// a stale version, the revision bound. One revision when some slot changed. PROJECT: the list order is the session's list order (the seed's, then the
     /// made items added); the multiplayer branch (0x4EDE80) is not built; the open table test (no other window on the object) always passes in a single-player
     /// session, so it is not modelled. ARC-UI-3198 (IW38): the barter window's arrange button runs the same function on the hero's follower (the shown object, when the
@@ -41,7 +41,8 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            if (QueryMapInventory(map)?.Holders.FirstOrDefault(listed => listed.Entity == holder) is not { } found) return Rejected(GameSessionFailure.UnknownHolder);
+            // ARC-SCRIPT-5708: a companion carried here lists on its home map's seed, as the barter window shows it (QueryNpcHolder).
+            if ((QueryMapHolder(map, holder) ?? QueryNpcHolder(holder)?.Holder) is not { } found) return Rejected(GameSessionFailure.UnknownHolder);
             rows = found.Kind == SessionHolderKind.Container ? InventoryGridRules.ContainerRows : InventoryGridRules.CritterRows;
             list = [];
             foreach (var item in found.Items)
