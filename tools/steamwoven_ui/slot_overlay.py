@@ -39,7 +39,8 @@ SIZE = (354, 240)                                # the masters, px (the manifest
 DRAWN = (0.0, 0.11, 99.41, 67.40)                # x0, y0, x1, y1 from the slot's corner, units: between the drawn lines (median of both boxes, `box_lines`)
 FIBRES_AT = (400, 240)                           # window units: the corner of the plain stretch of the sheet (under the record's picture) that gives the fibres
 BROAD = 1.2                                      # units (sigma): spots larger than this are the art's, finer grain is the kit paper's
-GRAIN = 0.7                                      # the fibres' strength: the dye doubles the paper's contrast, a quiet sheet stays quiet
+# the fibres' strength: the red dye raises the paper's contrast (x1.6 in the arts), the green one lowers it (x0.56); a quiet sheet stays quiet, a pale one is not soft
+GRAIN = {"hardware.schem_no_item": 0.7, "hardware.schem_have_item": 1.2}
 
 
 def terms(rgb: np.ndarray) -> np.ndarray:
@@ -78,7 +79,7 @@ def art_plane(art: np.ndarray) -> np.ndarray:
     return np.dstack([ndi.map_coordinates(soft[..., c], at, order=3, mode="nearest") for c in range(3)])
 
 
-def compose(sheet: np.ndarray, window: np.ndarray, art: np.ndarray) -> np.ndarray:
+def compose(sheet: np.ndarray, window: np.ndarray, art: np.ndarray, grain: float) -> np.ndarray:
     """One master, RGB 0 to 255: `sheet` the kit's 1920 x 1374 sheet, `window` art 365 and `art` the overlay at their own size."""
     x, y = PAPER_OF
     own = window[y:y + ART_SIZE[1], x:x + ART_SIZE[0]]
@@ -86,7 +87,7 @@ def compose(sheet: np.ndarray, window: np.ndarray, art: np.ndarray) -> np.ndarra
     sigma = (BROAD * SIZE[1] / (DRAWN[3] - DRAWN[1]), BROAD * SIZE[0] / (DRAWN[2] - DRAWN[0]))
     drawn, ground = fibres(sheet), art_plane(own)
     dyed_ground = dyed(ground, function)
-    return np.clip(dyed(np.clip(ground + GRAIN * (drawn - broad(drawn, sigma)), 0, 255), function) - dyed_ground + art_plane(art), 0, 255)
+    return np.clip(dyed(np.clip(ground + grain * (drawn - broad(drawn, sigma)), 0, 255), function) - dyed_ground + art_plane(art), 0, 255)
 
 
 def box_lines(sheet: np.ndarray, slot: tuple[int, int]) -> tuple[float, float, float, float]:
@@ -136,7 +137,7 @@ def build(local_root: Path, out: Path) -> dict:
     record = {"schema": "steamwoven-slot-overlay/1", "sheet_sha256": ss.sha256(sheet_path), "drawn": DRAWN, "boxes": [box_lines(sheet, slot) for slot in SLOTS], "parts": {}}
     for ident, name in PARTS.items():
         art = read(frames / name / "f0.png")
-        master = compose(sheet, window, art)
+        master = compose(sheet, window, art, GRAIN[ident])
         target = out / f"{ident}.png"
         Image.fromarray(np.rint(master).astype(np.uint8)).convert("RGBA").save(target)
         record["parts"][ident] = {"sha256": hashlib.sha256(target.read_bytes()).hexdigest(), **likeness(master, art)}

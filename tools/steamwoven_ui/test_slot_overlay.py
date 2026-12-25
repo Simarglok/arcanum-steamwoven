@@ -47,7 +47,7 @@ class SlotOverlayTests(unittest.TestCase):
         cls.window, cls.sheet = window_art(), sheet()
         x, y = so.PAPER_OF
         cls.art = red_of(cls.window[y:y + so.ART_SIZE[1], x:x + so.ART_SIZE[0]])
-        cls.master = so.compose(cls.sheet, cls.window, cls.art)
+        cls.master = so.compose(cls.sheet, cls.window, cls.art, so.GRAIN["hardware.schem_no_item"])
 
     def test_the_dye_is_found_from_the_paper_and_the_art(self):
         x, y = so.PAPER_OF
