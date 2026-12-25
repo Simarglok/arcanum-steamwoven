@@ -1,7 +1,7 @@
 import sys; sys.path.insert(0,'tools/steamwoven_ui')
 import numpy as np, reading_picture as rp, plank as pk
 from pathlib import Path; from PIL import Image; from scipy import ndimage as ndi
-W,HD,KEY=sys.argv[1:4]; SIG=float(sys.argv[4]) if len(sys.argv)>4 else 2.6; L=rp.LUMA; S=2406/668; OUT=(1440,2406); g=ndi.gaussian_filter
+W,HD,KEY=sys.argv[1:4]; import os; TAG=os.environ.get('TAG',''); SIG=float(sys.argv[4]) if len(sys.argv)>4 else 2.6; L=rp.LUMA; S=2406/668; OUT=(1440,2406); g=ndi.gaussian_filter
 R=Path(W).parents[1]; pic=next(p for p in rp.PICTURES.values() if p.art==int(KEY)) if hasattr(next(iter(rp.PICTURES.values())),'art') else rp.PICTURES[KEY]
 rgb=lambda p:np.asarray(Image.open(p).convert('RGB'),float); o=rgb(f'{W}/in/{KEY}.png')
 NAME={'566':'world-map/panels/tarantsewer','763':'world-map/panels/saltysmap','764':'world-map/panels/tollosmap','788':'world-map/panels/tullamural','806':'world-map/panels/musicboxmap','816':'character-sheet/panels/bloodstone','829':'world-map/panels/vorman'}
@@ -172,7 +172,7 @@ if KEY in('763','806'):      # cut from the original's world map: its ink on pap
     sys.path.insert(0,W+'/tmp')
     if KEY=='806':
         import streams; bridge=g(((uu>560)&(uu<602)&(vv>143.5)&(vv<173)).astype(float),2); new=streams.draw(new,o,flat,cover,uu,vv,bridge)*(1-rim*.6)+new*rim*.6
-    import relief as RL; rp_=RL.parts(new,o,mask,cover,uu,vv,T,spectrum=np.load(W+'/tmp/relief_spec.npy')); new=RL.laid(new,rp_,RL.STRENGTH,0,0)
+    import relief as RL; rp_=RL.parts(new,o,mask,cover,uu,vv,T,spectrum=np.load(W+'/tmp/relief_spec.npy')); new=RL.laid(new,rp_,RL.STRENGTH,0,0) if RL.STRENGTH<.2 else RL.strong(new,o,mask,cover,uu,vv,T,RL.STRENGTH)
     if KEY=='763': s_=g(((uu>94)&(uu<108)&(vv<25)).astype(float),2)*np.clip((new[...,0]/np.maximum(new[...,2],1)-2.2)/.5,0,1); new=new*(1-s_[...,None])+(new@L)[...,None]*np.array([.75,.62,.45])*s_[...,None]      # no orange spark in the strait's ink
     if KEY=='763':
         O_=(o@L)*mp; 
@@ -187,16 +187,16 @@ if KEY=='803':
 if KEY in('803','764'):      # one even fine grain: where the enlargement left the paper smooth, the paper's own grain is made up
     rng=np.random.default_rng(int(KEY)); nn=lambda sg:(lambda q_:q_/q_.std())(g(rng.normal(size=OUT),sg)); l_=new@L; hi=l_-g(l_,2.2); plain=((np.abs(hi)<16)&(cover>.9)).astype(float); loc=np.sqrt(g(hi**2*plain,16)/(g(plain,16)+1e-3)); want=np.percentile(loc[cover>.9],70)*(.8 if KEY=='803' else 1); add=np.sqrt(np.clip(want**2-loc**2,0,None))*np.clip((l_-70)/50,0,1)*cover; tx=.75*nn(.75)+.65*nn(1.5); print('grain',loc[cover>.9].min().round(1),want.round(1)); new=np.clip(new*(1+(add*tx/np.maximum(l_,40)))[...,None],0,255)
 if KEY=='803': new=new
-np.savez(f'{W}/tmp/pre{KEY}.npz',new=new.astype('f4'),tone=(T if KEY in('763','806') else pack).astype('f4'),cover=cover.astype('f4'))
+np.savez(f'{W}/tmp/pre{KEY}{TAG}.npz',new=new.astype('f4'),tone=(T if KEY in('763','806') else pack).astype('f4'),cover=cover.astype('f4'))
 import os
-if os.path.exists(W+'/tmp/finish.py'): sys.path.insert(0,W+'/tmp'); import finish; new=finish.done(KEY,new,np.load(f'{W}/tmp/pre{KEY}.npz')['tone'].astype(float),o,cover,uu,vv)
+if os.path.exists(W+'/tmp/finish.py'): sys.path.insert(0,W+'/tmp'); import finish; new=finish.done(KEY,new,np.load(f'{W}/tmp/pre{KEY}{TAG}.npz')['tone'].astype(float),o,cover,uu,vv)
 if KEY in('764','788','816'):
     import surface; cu_=surface.down(cover)>.5; new=surface.stone(o,cu_,cover,uu,vv,W)[0] if KEY=='816' else surface.wall(new,o,cover,uu,vv,W)[0] if KEY=='788' else surface.sheet764(new,o,cu_,cover,uu,vv)
 n2=rp.resized(new,(668,400),Image.BOX); pq=rp.resized(pack,(668,400),Image.BOX); q=m>0; hf=lambda a:(a@L-g(a@L,3))[q].std(); print('mean',n2[q].mean(0).round(),'orig',o[q].mean(0).round(),'relief new/orig/pack',hf(n2).round(1),hf(o).round(1),hf(pq).round(1))
-shade=rp.shade_field(o,wood,mask,(OUT[1],OUT[0])); al=cover+(1-cover)*shade; sheet=Image.fromarray(np.dstack([new*(cover/np.maximum(al,1e-6))[...,None],al*255]).clip(0,255).astype('uint8'),'RGBA'); sheet.save(f'{W}/tmp/n{KEY}.png')
-desk=Image.open(R/'masters/backdrop.readingdesk.png').convert('RGBA'); N=Image.alpha_composite(desk,sheet).convert('RGB'); N.save(f'{W}/tmp/n{KEY}_desk.png')
+shade=rp.shade_field(o,wood,mask,(OUT[1],OUT[0])); al=cover+(1-cover)*shade; sheet=Image.fromarray(np.dstack([new*(cover/np.maximum(al,1e-6))[...,None],al*255]).clip(0,255).astype('uint8'),'RGBA'); sheet.save(f'{W}/tmp/n{KEY}{TAG}.png')
+desk=Image.open(R/'masters/backdrop.readingdesk.png').convert('RGBA'); N=Image.alpha_composite(desk,sheet).convert('RGB'); N.save(f'{W}/tmp/n{KEY}{TAG}_desk.png')
 Oi=Image.open(f'{W}/in/{KEY}.png').convert('RGB'); K=Image.fromarray(b4.astype('uint8')); V=Image.new('RGB',(2410,1340),'white')
 for i,(p,k) in enumerate(((Oi,1),(K,4),(N,S))):
     V.paste(p.resize((800,479),3),(i*805,0)); 
     for j,(x,y) in enumerate({'566':((60,20),(420,300)),'763':((90,10),(270,250)),'764':((230,100),(300,230)),'788':((280,150),(20,0)),'803':((390,20),(60,190)),'806':((250,100),(70,260)),'816':((250,30),(170,230)),'829':((300,20),(280,160))}[KEY]): V.paste(p.resize((800,425),3,box=(x*k,y*k,(x+160)*k,(y+85)*k)),(i*805,484+j*428))
-V.save(f'{W}/tmp/v{KEY}.png')
+V.save(f'{W}/tmp/v{KEY}{TAG}.png')

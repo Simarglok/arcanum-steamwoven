@@ -33,6 +33,33 @@ def painted(new,uu,vv,keep):
         for dx in range(-R,R+1,3):
             sh=lambda z:np.roll(z,(dy,dx),(0,1)); w=np.exp(-(dy*dy+dx*dx)/(2*5.5**2)-((sh(lum)-lum)/17)**2/2-((sh(ch)-ch)**2).sum(2)/(2*.022**2)); num+=w[...,None]*sh(a); den+=w
     a=num/den[...,None]; return new*keep[...,None]+a*(1-keep[...,None])
+def marks(want):
+    """the plaster's real ridges: the original's own long dark marks, each with its places, length and depth; what is short is only grain"""
+    a=g(want,.55); bars=np.min([np.mean([ndi.shift(a,(-t*k,-k),order=1,mode='nearest') for k in range(-6,7)],0) for t in(-.7,-.45,-.22,0,.22,.45,.7)],0); full=np.arange(668)>14
+    lb,_=ndi.label(ndi.binary_propagation((bars<np.percentile(bars,3))&full,mask=(bars<np.percentile(bars,9))&full),np.ones((3,3))); out=[]
+    for k,b in enumerate(ndi.find_objects(lb),1):
+        course=b[1].start>446 and b[1].stop<542 and 236<b[0].start<314      # the castle's masonry: short courses between upright joints
+        if b[1].stop-b[1].start<=(9 if course else 19): continue
+        v=np.where(lb[b]==k,bars[b],0); xs=np.arange(b[1].start,b[1].stop)+.5; w_=-np.minimum(v,0)**3+1e-12*0; w_=np.maximum(-v,0)**3+1e-12; ys=(w_*(np.arange(b[0].start,b[0].stop)+.5)[:,None]).sum(0)/w_.sum(0); out.append((xs,ndi.gaussian_filter1d(ys,1.6,mode='nearest'),ndi.gaussian_filter1d(-v.min(0),2.5,mode='nearest')))
+    out.sort(key=lambda l:l[0][0]); joined=True
+    while joined:                       # a ridge the paint interrupts goes on behind it
+        joined=False
+        for i in range(len(out)):
+            for j in range(len(out)):
+                if i==j: continue
+                A,B=out[i],out[j]; gap=B[0][0]-A[0][-1]
+                if 0<gap<17 and not(445<A[0][-1]<542 and 236<A[1][-1]<316) and abs(B[1][0]-A[1][-1])<1.2+gap*.22 and len(A[0])+len(B[0])<330:
+                    x=np.arange(A[0][-1]+1,B[0][0]); t=(x-A[0][-1])/gap; mid=(x,A[1][-1]*(1-t)+B[1][0]*t,(A[2][-1]*(1-t)+B[2][0]*t)*.55); out[i]=tuple(ndi.gaussian_filter1d(np.concatenate(q),1.2,mode='nearest') if n else np.concatenate(q) for n,q in enumerate(zip(A,mid,B))); del out[j]; joined=True; break
+            if joined: break
+    return out
+def strokes(lines,shape):
+    import finish as FN
+    big=(shape[0]+80,shape[1]+80); q=40/S; pen=lambda pts,w,k:FN.pen([([(u+q,v+q) for u,v in pts],w)],big,k)[40:-40,40:-40,0]      # a ridge may run out over the edge
+    rng=np.random.default_rng(7); print('ridges',len(lines),'lengths',sorted((int(np.ptp(l[0])) for l in lines),reverse=True)[:12]); dark=np.zeros(shape); lip=np.zeros(shape)
+    for x,y,d in lines:
+        n=len(x); taper=np.clip(np.minimum(np.arange(n),np.arange(n)[::-1])/min(7,n/4),0,1); f=np.clip((d-.045)/.10,.12,1); wob=ndi.gaussian_filter1d(rng.normal(size=n),1.2)*.35; wd=(.28+.62*f)*(.35+.65*taper)*np.clip(1+.5*ndi.gaussian_filter1d(rng.normal(size=n),2.)*2,.5,1.5); pts=list(zip(x,y+wob)); a=float(np.median(f)); m=pen(pts,wd,2)
+        dark=np.maximum(dark,m*(.42+.5*a)); lip=np.maximum(lip,pen([(u,v+.85) for u,v in pts],wd*1.3,2)*(.4+.6*a))
+    tone=1+.25*g(rng.normal(size=shape),6)/.047; return np.maximum(g(dark,.7),.55*g(dark,3.))*tone.clip(.4,1.3),g(lip,1.6)
 def wall(new,o,cover,uu,vv,W):
     up=lambda a,n=1:ndi.map_coordinates(a,[vv-.5,uu-.5],order=n,mode='nearest'); box=lambda a,b,c,d,s=2.:g(((uu>a)&(uu<c)&(vv>b)&(vv<d)).astype(float),s*S)
     keep=np.zeros(uu.shape)
@@ -42,14 +69,12 @@ def wall(new,o,cover,uu,vv,W):
     nl=g(new@L,1.); brown=(new[...,0]/np.maximum(new[...,1],1)>1.32)&(nl<125)&(nl<g(new@L,14)-22); brown=ndi.binary_opening(brown,iterations=1); lb,_=ndi.label(brown); brown=(np.bincount(lb.ravel())>220)[lb]&brown
     crisp=np.clip(g(ndi.binary_dilation((ed_>1)|brown,iterations=4).astype(float),1.5)*1.3,0,1)*(1-keep); clear=np.dstack([ndi.median_filter(new[...,c],size=3) for c in range(3)]); own=ndi.binary_dilation(brown,iterations=5); cap=np.minimum(1,(P@L)*1.07/np.maximum(clear@L,1)); clear=clear*np.where(own,1,cap)[...,None]; o3=[up(g(o[...,c],1.)) for c in range(3)]; fleck=g(((o3[2]>o3[0]+6)&(clear[...,0]>clear[...,2]-4)&~own).astype(float),1.)[...,None]; clear=clear*(1-fleck)+P*fleck; P=P*(1-crisp[...,None])+clear*crisp[...,None]; pd=np.dstack([down(P[...,c]) for c in range(3)]); f=np.dstack([g(o[...,c],3.)/np.maximum(g(pd[...,c],3.),4) for c in range(3)]).clip(.7,1.4); P=P*np.dstack([up(f[...,c]) for c in range(3)]); pd=np.dstack([down(P[...,c]) for c in range(3)])
     l=o@L; p=pd@L; ed=np.hypot(ndi.sobel(p,0),ndi.sobel(p,1))/np.maximum(p,20); wt=np.clip(1.2-ed*1.6,.05,1)*(1-.75*down(keep)); want=(l/np.maximum(p,12)-1); want-=g(want*wt,8)/(g(wt,8)+1e-3); want=want.clip(-.5,.45)*wt
-    rng=np.random.default_rng(788); nz=lambda k:(lambda q:q/q.std())(g(rng.normal(size=uu.shape),k)); bars=[]      # long marks, level or slanting a little; the short ones are only grain
-    for sl in(-.55,-.28,0,.28,.55):
-        a_=g(want,.6); bars.append(np.mean([ndi.shift(a_,(-sl*k,-k),order=1,mode='nearest') for k in range(-7,8)],0))
-    bars=np.min(bars,0); lm=bars<-.042; lb,_=ndi.label(ndi.binary_closing(lm,structure=np.ones((3,5))),np.ones((3,3))); ok=np.array([False]+[a_[1].stop-a_[1].start>=17 for a_ in ndi.find_objects(lb)]); real=ndi.binary_dilation(ok[lb],iterations=1)
-    line=np.clip((-up(g(want*real,(.45,1.4)),3)-.035)/.07,0,1)*np.clip(up(g(real.astype(float),.7))*1.6-.2,0,1)
+    rng=np.random.default_rng(788); nz=lambda k:(lambda q:q/q.std())(g(rng.normal(size=uu.shape),k)); lines=marks(want*(1-down(keep)*.8)); ink_,lip=strokes(lines,uu.shape)
     jw=(uu>453)&(uu<537)&(vv>238)&(vv<314); jt=up(g(want,(3.,.45))-g(want,(3.,3.)),3); P=P*(1+(np.clip(jt*3.4-.055,0,.20)*g(jw.astype(float),6))[...,None])      # the light upright joints of the wall
-    tame=lambda r:(lambda r:r-np.minimum(r+.75,0)*(1-line)*.95-1.5*line**2+.16*nz(2.2)+.2*nz(1.1))(r/r.std())
-    r=lay(want,wt,W,'plaster',(.36,.5),uu,vv,seed=788,tame=tame,fine=(.95,.9),step=12,size=30,blur=2.,sg=22.); r=r*(1-.55*keep); return P*np.clip(1+r,.25,1.6)[...,None],P,want
+    tame=lambda r:(lambda r:(lambda r:r-.85*g(r,(2.2,9)))(r-np.minimum(r+.70,0)*.97+.10*nz(2.2)+.2*nz(1.1)))(r/r.std())
+    ink_=ink_*(1-np.clip(jt*9-.1,0,.9)*g(jw.astype(float),4))
+    r=lay(want,wt,W,'plaster',(.36,.5),uu,vv,seed=788,tame=tame,fine=(1.5,.36),step=12,size=30,blur=2.,sg=22.); r=r*.72*(1-.85*keep); quiet=1-.7*keep; out=P*np.clip(1+r,.25,1.6)[...,None]
+    return out*(1-(ink_*quiet)[...,None]*np.array([.50,.60,.70]))*(1+.13*(lip*quiet)[...,None]),P,want
 def sheet764(new,o,mask,cover,uu,vv):
     """crumpled paper: the original's folds and tones, an even soft grain, only the ink from the enlargement"""
     import relief as RL
