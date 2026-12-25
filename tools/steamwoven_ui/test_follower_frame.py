@@ -1,0 +1,78 @@
+"""Tests of follower_frame.py (ARC-UI-5677) on a synthetic frame; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import follower_frame as ff  # noqa: E402
+
+PLACES = {"window": ff.WINDOW, "slot 1": ff.SLOTS[0], "slot 2": ff.SLOTS[1]}
+
+
+def synthetic() -> np.ndarray:
+    """A plate with a light upper left bevel, a dark lower right one, a black line round the opening, two slots, their light lips and one speck."""
+    x, y = np.meshgrid(np.arange(ff.UNITS[0]) + 0.5, np.arange(ff.UNITS[1]) + 0.5)
+    band = ff.bands(x, y)
+    light = np.array([50, 120, 18, 3, 0, 28, 75, 30, 62, 60, 0], float)[band]
+    light[10, 1] = 100
+    return np.dstack((light, light * 0.95, light, np.where(band == 10, 0, 255)))
+
+
+class FrameTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.art = synthetic()
+        cls.grain = np.random.default_rng(3).normal(0, 4, ff.SIZE[::-1])
+        cls.part = ff.render(cls.art, cls.grain)
+        cls.small = ff.shrunk(cls.part)
+
+    def test_openings_are_the_originals_places_within_the_limit(self) -> None:
+        for name, found in ff.openings().items():
+            for got, want in zip(found, PLACES[name]):
+                self.assertLessEqual(abs(got - want), 0.05, name)
+
+    def test_the_viewers_portrait_and_bars_lie_in_the_openings(self) -> None:
+        source = (Path(__file__).resolve().parents[2] / "src/Arcanum.Presentation/AreaPanelArt.cs").read_text(encoding="utf-8")
+        for line in ("ImageX = 4, ImageY = 4, PortraitSize = 32", "BarX = 3, HealthBarY = 39, FatigueBarY = 44", "BarWidth = 34, BarHeight = 3"):
+            self.assertIn(line, source)      # the bars stand one unit below the slots' tops, as the original's draw call has them (0x56B290)
+        self.assertEqual([s[0] for s in ff.SLOTS], [3, 3])
+        self.assertEqual([s[1] + 1 for s in ff.SLOTS], [39, 44])
+
+    def test_light_comes_from_the_upper_left(self) -> None:
+        light = self.small[..., :3] @ ff.LUMA
+        self.assertGreater(light[5:35, 0].mean(), 2 * light[5:35, 1].mean())
+        self.assertGreater(light[0, 5:35].mean(), 2 * light[1, 5:35].mean())
+        self.assertLess(light[5:35, 39].mean(), light[5:35, 38].mean())
+        self.assertGreater(light[41, 5:35].mean(), light[37, 5:35].mean())     # a recess: dark above, light below
+
+    def test_brought_down_it_is_the_original(self) -> None:
+        metal = (self.art[..., 3] > 0) & (self.art[..., 0] > 8)
+        self.assertLess(np.abs(self.small[..., :3] - self.art[..., :3])[metal].mean(), 7)
+
+    def test_the_opening_is_clear_and_the_plate_solid(self) -> None:
+        alpha = self.part[..., 3]
+        self.assertEqual(alpha[60, 72], 0)
+        self.assertEqual(alpha[:10].min(), 255)
+        self.assertEqual(alpha[136:].min(), 255)
+
+    def test_same_inputs_same_picture(self) -> None:
+        self.assertTrue(np.array_equal(self.part, ff.render(self.art, self.grain)))
+
+    def test_another_opening_is_refused(self) -> None:
+        art = self.art.copy()
+        art[4, 4, 3] = 255
+        with self.assertRaises(ff.FrameError):
+            ff.render(art, self.grain)
+
+    def test_the_manifest_row(self) -> None:
+        part = next(p for p in json.loads((Path(__file__).resolve().parent / "kit.json").read_text(encoding="utf-8"))["parts"] if p["id"] == ff.PART)
+        self.assertEqual((part["status"], part["provenance"], part["size"]), ("master", "rule:follower_frame:" + ff.PART, list(ff.SIZE)))
+
+
+if __name__ == "__main__":
+    unittest.main()
