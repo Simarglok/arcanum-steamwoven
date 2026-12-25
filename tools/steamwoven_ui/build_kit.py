@@ -533,7 +533,7 @@ TOP_ROUND_NOTES = {
     "hardware.hud_top_ring": "the brass ring of the top strip's round sockets (two of them), round about the canvas middle, lit as the original's (top_round_build.py, ARC-UI-5869); a layer over the strip art; open size",
 }
 TOP_STRIP_NOTE = "a cut of the one plane top_strip_build.py makes from art 185 with 188 to 192 and 628 to 632 (ARC-UI-3189): the original's figure, light and shadow enlarged, no Codex"
-FOLLOWER_FRAME = "hardware.followerframe"
+FOLLOWER_FRAME = fit.FOLLOWER_FRAME
 FOLLOWER_FRAME_NOTE = "the iron frame of a follower's portrait with its opening and two bar slots (health and poison share the first), from the original's own picture with the kit's iron grain (follower_frame.py, ARC-UI-5677), no Codex"
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)

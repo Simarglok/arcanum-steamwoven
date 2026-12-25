@@ -6,8 +6,9 @@
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). Writes `hardware.followerframe`. The original is the measure of form, place, light and
 colour (TRD SWI-KIT-8, look rules L1 to L6): a flat iron plate with a light bevel on its left and top edge and a dark one on the right and bottom edge,
 a thin black line round the open portrait window (it runs on a little under the portrait, so no ground shows between them), and TWO recessed bar slots (health and poisoned health, arts 505 and 616, share the first one; fatigue,
-art 504, has the second), each with a dark upper edge and a light lower and right one. The old HD pack's frame was tried first (rule P): it is a brown
-frame of even light lines without the bevel, its window has no opening, so it gives nothing here.
+art 504, has the second), each with a dark upper edge and a light lower and right one. The old HD pack's frame was tried first (rule P): its opening is
+right, but its black recess ends almost one unit too far to the right (37.8 against 37), so the bars do not fill it; the light lower lips are thin brown lines
+about twice as light as the original's; the dark right and bottom bevel is lighter and browner (39 32 30 against 21 19 21).
 
 How: every band of the plate (BANDS, in original units) is read by itself, so no colour runs over an edge; along the band the original's figure goes on
 with a clear edge to each speck; the bands meet at crisp, slightly worn edges and in mitred corners; over it lies the grain of the kit's accepted iron (the
@@ -42,6 +43,8 @@ FIGURE_SOFT = 0.50                              # units: how far one original pi
 TINT_SOFT = 3.5                                 # how many times wider the tint is read than the light
 WEAR = 0.07                                     # units: how far a worn edge strays
 GRAIN = 5.0                                     # luma levels (sd) of the fine grain at luma 45
+EDGE_LIMIT = 0.05                               # units: how far an edge may lie from its place
+DIFFERENCE_LIMIT = 6.0                          # luma levels, mean, at the original's size
 LUMA = strip.LUMA
 
 
@@ -168,10 +171,14 @@ def build(local_root: Path, out: Path, size: tuple[int, int] = SIZE) -> dict:
     art = strip.rgba(original(local_root), UNITS)
     picture = np.rint(render(art, grain_plane(strip.rgba(iron, (strip.PLATE_W, strip.SIZE[1])), size), size)).astype(np.uint8)
     picture[picture[..., 3] == 0] = 0
+    report = likeness(picture, art)
+    failures = gates(report)
+    if failures:
+        raise FrameError("nothing is written: " + "; ".join(failures))
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{PART}.png"
     Image.fromarray(picture, "RGBA").save(path)
-    return {"file": path, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), **likeness(picture, art)}
+    return {"file": path, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), **report}
 
 
 def original(local_root: Path) -> Path:
@@ -222,6 +229,17 @@ def likeness(picture: np.ndarray, art: np.ndarray) -> dict:
     cut = lambda v: tuple(round(float(np.percentile(v, q)), 1) for q in (10, 50, 90))  # noqa: E731
     return {"original": cut(a), "part": cut(b), "difference": round(float(np.abs(a - b).mean()), 2), "correlation": round(float(np.corrcoef(a, b)[0, 1]), 3),
             "colour": tuple(np.round(small[..., :3][metal].mean(0) - art[..., :3][metal].mean(0), 1).tolist()), "edges": openings((picture.shape[1], picture.shape[0]))}
+
+
+def gates(report: dict) -> list[str]:
+    """What keeps the part from being written: an edge off its place, or a picture that is not the original's when brought down to its size."""
+    x0, y0, x1, y1 = WINDOW
+    wanted = {"window": (x0 + UNDER, y0 + UNDER, x1 - UNDER, y1 - UNDER), "slot 1": SLOTS[0], "slot 2": SLOTS[1]}
+    failures = [f"{name} ends at {report['edges'][name]}, {place} is wanted within {EDGE_LIMIT}" for name, place in wanted.items()
+                if max(abs(a - b) for a, b in zip(report["edges"][name], place)) > EDGE_LIMIT]
+    if report["difference"] > DIFFERENCE_LIMIT:
+        failures.append(f"mean difference from the original {report['difference']}, limit {DIFFERENCE_LIMIT}")
+    return failures
 
 
 def main(argv: list[str] | None = None) -> int:

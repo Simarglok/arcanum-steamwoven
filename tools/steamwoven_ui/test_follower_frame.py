@@ -1,6 +1,7 @@
 """Tests of follower_frame.py (ARC-UI-5677) on a synthetic frame; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import unittest
@@ -9,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fit  # noqa: E402
 import follower_frame as ff  # noqa: E402
 
 PLACES = {"window": (ff.WINDOW[0] + ff.UNDER, ff.WINDOW[1] + ff.UNDER, ff.WINDOW[2] - ff.UNDER, ff.WINDOW[3] - ff.UNDER), "slot 1": ff.SLOTS[0], "slot 2": ff.SLOTS[1]}
@@ -77,6 +79,16 @@ class FrameTests(unittest.TestCase):
         art[4, 4, 3] = 255
         with self.assertRaises(ff.FrameError):
             ff.render(art, self.grain)
+
+    def test_a_part_off_its_place_or_unlike_the_original_is_refused(self) -> None:
+        good = {"edges": PLACES, "difference": 3.0}
+        self.assertEqual(ff.gates(good), [])
+        self.assertEqual(len(ff.gates({**good, "difference": 9.0})), 1)
+        self.assertEqual(len(ff.gates({**good, "edges": {**PLACES, "slot 1": (3.0, 38.1, 37.0, 41.0)}})), 1)
+
+    def test_fit_does_not_overwrite_it(self) -> None:
+        with self.assertRaisesRegex(fit.FitError, "follower_frame.py alone"):
+            fit.run_fit(argparse.Namespace(part=ff.PART, manifest=None, local_root="."))
 
     def test_the_manifest_row(self) -> None:
         part = next(p for p in json.loads((Path(__file__).resolve().parent / "kit.json").read_text(encoding="utf-8"))["parts"] if p["id"] == ff.PART)
