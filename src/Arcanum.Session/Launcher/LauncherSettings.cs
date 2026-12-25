@@ -10,18 +10,13 @@ public enum GameSource { Other, Gog }
 
 public enum LauncherWindowMode { Windowed, Fullscreen }
 
-/// <summary>The display the game starts with (stored only; the launcher screen applies it, ARC-RES-074 task 2):
-/// window or fullscreen (fullscreen by default, ARC-UI-2771), the monitor (<see cref="CurrentMonitor"/> is the one the system picks) and the UI scale in percent.</summary>
-public sealed record LauncherDisplay(LauncherWindowMode WindowMode, int Monitor, int UiScalePercent)
+/// <summary>The display the game starts with: window or fullscreen (fullscreen by default, ARC-UI-2771) and the monitor
+/// (<see cref="LauncherMonitor.System"/> by default, ARC-UI-5789). A UI scale was stored here until ARC-UI-5789; nothing read it.</summary>
+public sealed record LauncherDisplay(LauncherWindowMode WindowMode, LauncherMonitor Monitor)
 {
-    public const int CurrentMonitor = -1;
-    public const int MaxMonitor = 15;
-    public const int MinUiScalePercent = 50;
-    public const int MaxUiScalePercent = 300;
-    public static readonly LauncherDisplay Default = new(LauncherWindowMode.Fullscreen, CurrentMonitor, 100);
+    public static readonly LauncherDisplay Default = new(LauncherWindowMode.Fullscreen, LauncherMonitor.System);
 
-    public bool Valid => Enum.IsDefined(WindowMode) && Monitor is >= CurrentMonitor and <= MaxMonitor
-                         && UiScalePercent is >= MinUiScalePercent and <= MaxUiScalePercent;
+    public bool Valid => Enum.IsDefined(WindowMode) && Monitor is { Valid: true };
 }
 
 /// <summary>ARC-DEV-046: the launcher's settings (research ARC-RES-074, "Configuration file"), stored as the <c>launcher</c> line of the one settings file (<c>arcanum.cfg</c>, ARC-UI-1130; <c>launcher_v1.json</c> before it):
@@ -33,6 +28,10 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
     RuleMode Rules, LauncherDisplay Display)
 {
     public static readonly LauncherSettings Defaults = new(null, GameSource.Other, null, false, RuleMode.Steamwoven, LauncherDisplay.Default);
+
+    /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk.</summary>
+    public static LauncherSettings DefaultsKeeping(LauncherMonitor? monitor)
+        => monitor is null ? Defaults : Defaults with { Display = LauncherDisplay.Default with { Monitor = monitor } };
 
     /// <summary>ARC-DEV-050: the debug mode (off by default): every world-map area listed and open to an instant teleport, a
     /// development aid, never gameplay. Stored so that it stays on until it is turned off on the launcher screen.</summary>
@@ -84,8 +83,8 @@ public sealed record LauncherSettingsRead(LauncherSettingsReadStatus Status, Lau
 /// <summary>The text of the <c>launcher</c> line (once <c>launcher_v1.json</c>): a JSON object with <c>schema</c> 1, <c>gameRoot</c> (a path or null),
 /// <c>gameSource</c> (<c>gog</c>, <c>other</c>), <c>gameIdentity</c> (null or <c>version</c>, <c>exeBytes</c>, <c>exeSha256</c>,
 /// <c>gog</c>, <c>archives</c>: <c>[{"name","bytes"}]</c> in mount order), <c>showAtStart</c>, <c>rules</c>
-/// (<c>{"active":"steamwoven"|"original"}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>monitor</c>,
-/// <c>uiScale</c>) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) <c>skipStartupMovies</c> (ARC-UI-3453; absent is off) and <c>hdTextFont</c> (ARC-UI-4332: <c>alegreya</c>, <c>cantora</c>, <c>yrsa</c>, <c>gentium</c>, <c>grenze</c>, <c>old</c>; absent or unknown is <c>alegreya</c>). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
+/// (<c>{"active":"steamwoven"|"original"}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>monitor</c>: -1 for the system's
+/// choice, else the number with <c>monitorName</c>, <c>monitorX</c> and <c>monitorY</c>, ARC-UI-5789; an older file's <c>uiScale</c> is ignored and not written again) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) <c>skipStartupMovies</c> (ARC-UI-3453; absent is off) and <c>hdTextFont</c> (ARC-UI-4332: <c>alegreya</c>, <c>cantora</c>, <c>yrsa</c>, <c>gentium</c>, <c>grenze</c>, <c>old</c>; absent or unknown is <c>alegreya</c>). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
 public static class LauncherSettingsCodec
 {
     public const int Schema = 1;
@@ -96,7 +95,7 @@ public static class LauncherSettingsCodec
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
     private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont"];
-    private static readonly string[] DisplayKeys = ["window", "monitor", "uiScale"];
+    private static readonly string[] DisplayKeys = ["window", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
     {
@@ -170,7 +169,11 @@ public static class LauncherSettingsCodec
             var unknownDisplay = new JsonObject();
             if (root.TryGetPropertyValue("display", out var display))
             {
-                if (Display(display) is { } read) settings = settings with { Display = read };
+                if (Display(display) is { } read)
+                {
+                    settings = settings with { Display = read };
+                    if (read.Monitor.IsSystem && Integer(display!["monitor"]) != LauncherMonitor.SystemNumber) defaulted.Add("display.monitor");
+                }
                 else defaulted.Add("display");
                 if (display is JsonObject kept)
                     foreach (var property in kept.Where(property => !DisplayKeys.Contains(property.Key, StringComparer.Ordinal))) unknownDisplay[property.Key] = property.Value?.DeepClone();
@@ -220,8 +223,7 @@ public static class LauncherSettingsCodec
             ["display"] = new JsonObject
             {
                 ["window"] = settings.Display.WindowMode == LauncherWindowMode.Fullscreen ? "fullscreen" : "windowed",
-                ["monitor"] = settings.Display.Monitor,
-                ["uiScale"] = settings.Display.UiScalePercent,
+                ["monitor"] = settings.Display.Monitor.Number,
             },
             ["debugMode"] = settings.DebugMode,
             ["holdToQuit"] = settings.HoldToQuit,
@@ -229,6 +231,11 @@ public static class LauncherSettingsCodec
             ["skipStartupMovies"] = settings.SkipStartupMovies,
             ["hdTextFont"] = HdTextFontChoices.Name(settings.HdTextFont),
         };
+        if (settings.Display.Monitor is { IsSystem: false } monitor)
+        {
+            root["display"]!["monitorName"] = monitor.Name;
+            if (monitor.X is { } x && monitor.Y is { } y) (root["display"]!["monitorX"], root["display"]!["monitorY"]) = (x, y);
+        }
         if (kept?["display"] is JsonObject unknownDisplay)
             foreach (var property in unknownDisplay) root["display"]![property.Key] = property.Value?.DeepClone();
         if (kept is not null)
@@ -251,9 +258,27 @@ public static class LauncherSettingsCodec
     {
         if (node is not JsonObject display) return null;
         var mode = Text(display["window"]) switch { "windowed" => LauncherWindowMode.Windowed, "fullscreen" => LauncherWindowMode.Fullscreen, _ => (LauncherWindowMode?)null };
-        if (mode is null || Integer(display["monitor"]) is not { } monitor || Integer(display["uiScale"]) is not { } scale
-            || monitor is < LauncherDisplay.CurrentMonitor or > LauncherDisplay.MaxMonitor || scale is < LauncherDisplay.MinUiScalePercent or > LauncherDisplay.MaxUiScalePercent) return null;
-        return new(mode.Value, (int)monitor, (int)scale);
+        if (mode is null || Integer(display["monitor"]) is not (>= LauncherMonitor.SystemNumber and <= LauncherMonitor.MaxNumber and var number)) return null;
+        return new(mode.Value, Monitor(display, (int)number) ?? LauncherMonitor.System);
+    }
+
+    /// <summary>The stored monitor; null for a name or a place that cannot be one (the window mode beside it still counts).</summary>
+    private static LauncherMonitor? Monitor(JsonObject display, int number)
+    {
+        if (number == LauncherMonitor.SystemNumber) return LauncherMonitor.System;
+        var name = display["monitorName"] is null ? "" : Text(display["monitorName"]);
+        if (name is null || !Place("monitorX", out var x) || !Place("monitorY", out var y)) return null;
+        var monitor = new LauncherMonitor(number, name, x, y);
+        return monitor.Valid ? monitor : null;
+
+        bool Place(string key, out int? value)
+        {
+            value = null;
+            if (display[key] is not { } node) return true;
+            if (Integer(node) is not (>= -LauncherMonitor.MaxPlace and <= LauncherMonitor.MaxPlace and var place)) return false;
+            value = (int)place;
+            return true;
+        }
     }
 
     private static GameFolderIdentity? Identity(JsonNode node)

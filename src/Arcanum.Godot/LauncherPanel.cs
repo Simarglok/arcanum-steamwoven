@@ -43,6 +43,9 @@ public partial class LauncherPanel : CanvasLayer
     internal OptionButton _hdTextFont = null!;
     private Label _hdTextFontLabel = null!;
     internal HBoxContainer _hdPack = null!;
+    internal OptionButton _monitor = null!;
+    private Label _monitorLabel = null!;
+    private LauncherMonitorList _monitors = LauncherMonitorList.Empty;
     internal Label _hdNote = null!;
     private LauncherHdLines _hd = new(false, HdPackSourceMode.Auto, "");
     private Button _play = null!;
@@ -72,6 +75,8 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<int>? HdWorldZoomRequested;
     /// <summary>ARC-UI-4332: the HD text font line asked for a face (stored by Play, used from that start on).</summary>
     public event Action<HdTextFontChoice>? HdTextFontRequested;
+    /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
+    public event Action<LauncherMonitor>? MonitorRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
     public event Action? InstallRequested;
     /// <summary>The installer file and the empty folder to unpack into were picked.</summary>
@@ -92,6 +97,7 @@ public partial class LauncherPanel : CanvasLayer
     public event Action? QuitRequested;
     public bool IsOpen => Visible;
     internal void HdTextFontForSelfTest(HdTextFontChoice choice) => HdTextFontRequested?.Invoke(choice);
+    internal void MonitorForSelfTest(int index) => MonitorRequested?.Invoke(_monitors.Lines[index].Choice);
     internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button.ButtonPressed)?.Text ?? "none";
     internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
     internal void HdForSelfTest(bool on) => HdRequested?.Invoke(on);
@@ -186,6 +192,17 @@ public partial class LauncherPanel : CanvasLayer
         _hdPack.AddThemeConstantOverride("separation", 4);
         _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(32, 0) });
         _hdPack.AddChild(_hdTextFontLabel); _hdPack.AddChild(_hdTextFont);
+        // ARC-UI-5789: the monitor, a drop-down at the end of the HD row (a row of its own does not fit 1280x800 with HD On); hidden with one monitor.
+        _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
+        _monitor = new OptionButton
+        {
+            Name = "Monitor", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(300, 30), ClipText = true, FitToLongestItem = false,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, TooltipText = "The monitor the game opens on.",
+        };
+        _monitor.ItemSelected += index => { if (!_rendering) MonitorRequested?.Invoke(_monitors.Lines[(int)index].Choice); };
+        _hd1.AddThemeConstantOverride("separation", 4);
+        _hd1.AddChild(new Control { Name = "MonitorGap", CustomMinimumSize = new Vector2(32, 0) });
+        _hd1.AddChild(_monitorLabel); _hd1.AddChild(_monitor);
         _hdNote = Line(new Color(.3f, .3f, .3f));
         // ARC-UI-3453: the two start options share one row, so the screen still fits 1280x800 with HD On (ARC-UI-3432).
         var startRow = new HBoxContainer { Name = "StartRow" };
@@ -274,6 +291,20 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>The HD lines to show; the next <see cref="Render"/> (or <see cref="RenderHd"/>) draws them.</summary>
     public LauncherHdLines Hd { get => _hd; set { _hd = value; RenderHd(); } }
 
+    /// <summary>ARC-UI-5789: the monitor list to show; not touched while it stays the same, so an open drop-down keeps.</summary>
+    public LauncherMonitorList Monitors
+    {
+        get => _monitors;
+        set
+        {
+            var same = _monitors.Lines.SequenceEqual(value.Lines);
+            _monitors = value;
+            if (!same) { _monitor.Clear(); foreach (var line in value.Lines) _monitor.AddItem(line.Text); }
+            if (value.Shown) _monitor.Select(value.Chosen);
+            _monitor.Visible = _monitorLabel.Visible = value.Shown;
+        }
+    }
+
     private void RenderHd()
     {
         if (_hd1 is null) return;
@@ -331,7 +362,7 @@ public partial class LauncherPanel : CanvasLayer
             _holdToQuit.ButtonPressed = screen.Settings.HoldToQuit;
             _renderThread.ButtonPressed = screen.Settings.SeparateRenderThread;
             _skipStartupMovies.ButtonPressed = screen.Settings.SkipStartupMovies;
-            _hdTextFont.Select((int)screen.Settings.HdTextFont); _hdTextFont.Disabled = screen.Busy;
+            _hdTextFont.Select((int)screen.Settings.HdTextFont); _hdTextFont.Disabled = _monitor.Disabled = screen.Busy;
             _debugMode.ButtonPressed = screen.Settings.DebugMode;
             _busy = screen.Busy;
             _play.Disabled = !screen.CanPlay;
