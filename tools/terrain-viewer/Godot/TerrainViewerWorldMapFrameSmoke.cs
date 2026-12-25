@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
 
     /// <summary>The boxes, in window units, of the red pixels of the letters painted in art 138.</summary>
     private static readonly IReadOnlyDictionary<string, (double X0, double Y0, double X1, double Y1)> CompassLetterBoxes =
-        new Dictionary<string, (double, double, double, double)> { ["N"] = (724, 32, 731, 41), ["W"] = (689, 70, 698, 79), ["E"] = (759, 70, 763, 79), ["S"] = (726, 105, 730, 114) };
+        new Dictionary<string, (double, double, double, double)> { ["N"] = (724, 32, 731, 41), ["W"] = (689, 70, 699, 79), ["E"] = (759, 70, 763, 79), ["S"] = (726, 105, 730, 114) };
 
     /// <summary>
     /// ARC-UI-2932, ARC-UI-3112: the variant "worldmap" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): the map window alone, in its three views with a route and the readouts, at each size of ARC_STEAMWOVEN_SIZES, over the kit the run was

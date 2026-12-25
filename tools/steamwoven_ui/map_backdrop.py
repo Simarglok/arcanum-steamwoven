@@ -73,15 +73,15 @@ ARMS = (((723.3, 46.0), (732.0, 46.0), (732.0, 62.0), (723.3, 62.0)), ((723.0, 8
 # The letters' strokes, units, along the middle of the one-pixel lines painted in art 138: straight pieces, and S as a smooth curve through its points.
 LETTERS = {
     "N": (((724.5, 32.0), (724.5, 41.0)), ((724.7, 32.2), (730.3, 40.8)), ((730.5, 32.0), (730.5, 41.0))),
-    "W": (((689.4, 70.0), (691.5, 78.7), (693.6, 71.0), (695.7, 78.7), (697.9, 70.0)),),
-    "E": (((759.5, 70.0), (759.5, 79.0)), ((759.0, 70.5), (763.0, 70.5)), ((759.0, 74.5), (763.0, 74.5)), ((759.0, 78.5), (763.0, 78.5))),
+    "W": (((689.2, 70.0), (691.4, 78.8), (693.6, 71.0), (695.7, 78.8), (698.4, 70.0)),),
+    "E": (((759.5, 70.0), (759.5, 79.0)), ((759.0, 70.5), (763.2, 70.5)), ((759.0, 74.5), (763.2, 74.5)), ((759.0, 78.5), (763.2, 78.5))),
     "S": (((730.0, 105.5), (728.4, 105.45), (727.0, 105.8), (726.5, 107.0), (726.9, 108.4), (728.2, 109.4), (729.3, 110.4), (729.5, 111.8), (728.9, 113.0), (727.5, 113.5), (726.0, 113.0)),),
 }
 LETTER_STROKE = 1.05                             # units
 LETTER_RED = (105, 0, 0)                         # the art's
 LETTER_WALL = ((0.85, 0.28), (0.40, 0.33, 0.26)) # the shaded wall: how far it reaches left and up of the paint, units, and its share of the metal's light (the art's pixels left of a stroke are 49, 33, 12 on metal of 115, 82, 33)
 LETTER_LIP = ((0.36, 0.30), 1.28)                # the lit slope at the right and the bottom, and its light
-LETTER_DEPTH = (0.35, 0.45, 1.06)                # the wall's shadow on the paint: how far it reaches in, units; the paint's light at the wall and at the lit side (the mean stays the art's)
+LETTER_DEPTH = (0.22, 0.60, 1.03)                # the wall's shadow on the paint: how far it reaches in, units; the paint's light at the wall and at the lit side (the mean stays the art's)
 LETTER_EDGE = 0.05                               # units: how soft the cut's outer edge is
 BADGE_FACE = 0.78                                # the share of a badge's radius that is face: all of the letter, none of the rim
 # The route legend's shapes, units, fitted to the red of art 138: the cross (centre, reach, half width inside and at the ends, how late it widens), the dots, the arrows (left, head, tip, middle row, half
@@ -89,7 +89,7 @@ BADGE_FACE = 0.78                                # the share of a badge's radius
 LEGEND_CROSS = (683.99, 279.92, 7.7, 1.0, 4.5, 6.0)
 LEGEND_DOTS = ((710.27, 296.06, 3.5), (745.67, 277.99, 3.7), (776.06, 303.21, 3.6))
 LEGEND_ARROWS = ((706.41, 713.43, 719.75, 279.76, 2.8, 6.51), (765.48, 772.48, 779.38, 282.48, 2.88, 6.61), (737.67, 744.7, 751.13, 295.64, 2.95, 6.41))
-LEGEND_LINES = ((690.6, 284.45, 706.4, 293.5, 1.7), (714.4, 293.9, 741.4, 280.0, 1.7), (749.2, 280.8, 773.2, 300.8, 1.7))
+LEGEND_LINES = ((690.6, 284.45, 706.4, 293.5, 1.7), (714.4, 293.9, 741.4, 280.0, 1.7), (748.5, 280.2, 773.2, 300.8, 1.7))
 RING_AT, RING_RADIUS = (726.1, 340.99), 35.0       # the original's ring, a little lower than the dome in it: the gap is wider below
 RING_HOLE = 28.6                                 # units: black inside the ring's metal
 DOME = "plate.maptravelbut"
@@ -110,8 +110,9 @@ LEGEND_TINT = (0.75, 1.08, 1.5)                  # the legend's halo is a warm b
 LEGEND_CHAR = ((0.0, -0.3, 1.9, 2.1), (0.5, 1.0, 1.1))   # the darker, nearly black red scorch close round the cross, half as strong round the dots, and the share each channel takes of it
 LEGEND_RELIEF = 2.2                              # units: the plank's furrows and ridges are its light against the mean of this surround
 LEGEND_PAINT = (0.55, 0.9)                       # how strongly the paint and the scorched wood follow that relief
-LEGEND_LINE_GRAIN = 1.9                          # the thin route lines cross the grain: how much more strongly they follow the relief
-LEGEND_SOAK = ((0.4, 0.16), 0.37, 3.2, 0.14)         # the paint's edge: softened along and across the grain, units; moved by the relief; how sharp it is then; how far it runs out, which keeps the tips
+LEGEND_CORE = 0.35                               # units: from this depth inside its outline a sign is whole
+LEGEND_LINE_GRAIN = 1.7                          # the thin route lines cross the grain: how much more strongly they follow the relief
+LEGEND_SOAK = ((0.3, 0.13), 0.2, 3.2, 0.12)         # the paint's edge: softened along and across the grain, units; moved by the relief; how sharp it is then; how far it runs out, which keeps the tips
 BRACKET_SOFT = 1.2                               # units: how closely its light follows the original's from place to place
 
 
@@ -193,11 +194,12 @@ def painted_legend(plane: np.ndarray, original: np.ndarray) -> tuple[np.ndarray,
     rows, columns = ndi.distance_transform_edt(weight < 0.05, return_distances=False, return_indices=True)
     stripes = (ndi.gaussian_filter(original[..., 0] * red, (0.35, 0.5)) / np.maximum(weight, 1e-6))[rows, columns]
     tone = np.asarray(Image.fromarray(stripes.astype(np.float32), "F").resize(ss.ZONE, Image.BICUBIC), float) * grain ** (LEGEND_PAINT[0] * more)
-    tone = np.clip(tone, 0.45 * levels[0], levels[-1])
+    tone = np.clip(tone, 0.8 * levels[0], levels[-1])
     paint = np.dstack([tone] + [np.interp(tone, levels, colours[:, c]) for c in range(2)])
     (along, across), push, sharp, run = LEGEND_SOAK
     soaked = ndi.gaussian_filter(cover, (across * K, along * K)) - 0.5 + run + push * more * (ndi.gaussian_filter(grain, (0.1 * K, 0.5 * K)) - 1)
     soaked = np.clip(soaked * sharp + 0.5, 0, 1) * (ndi.gaussian_filter(cover, 0.6 * K) > 0.12)
+    soaked = np.maximum(soaked, np.clip((ndi.distance_transform_edt(cover > 0.5) / K - LEGEND_CORE) * K, 0, 1))      # no furrow breaks a sign
     x, y, reach = LEGEND_CROSS[:3]
     near = np.zeros(cover.shape)
     for cx, cy, r, share in ((x, y, reach + 3, 1), *((a, b, c + 2.5, 0.5) for a, b, c in LEGEND_DOTS)):

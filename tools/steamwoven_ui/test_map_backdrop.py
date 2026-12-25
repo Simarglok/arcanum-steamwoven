@@ -82,7 +82,7 @@ class ComposeTests(unittest.TestCase):
             self.assertLess(max(abs(a - b) for a, b in zip(self.record["badges"][name], place)), 0.2, name)
 
     def test_the_letters_are_sunk_into_the_badges_with_red_paint_on_the_floor(self):
-        boxes = {"N": (724, 32, 731, 41), "W": (689, 70, 698, 79), "E": (759, 70, 763, 79), "S": (726, 105, 730, 114)}   # the red pixels of art 138
+        boxes = {"N": (724, 32, 731, 41), "W": (689, 70, 699, 79), "E": (759, 70, 763, 79), "S": (726, 105, 730, 114)}   # the red pixels of art 138
         for name, box in boxes.items():
             x, y, r = mb.BADGES[name]
             y0, x0, half = int(y * K), int(x * K), int(r * 0.8 * K)
