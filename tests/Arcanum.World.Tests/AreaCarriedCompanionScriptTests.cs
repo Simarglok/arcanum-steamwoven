@@ -68,6 +68,9 @@ public sealed class AreaCarriedCompanionScriptTests
             Write("scr/00925items.scr", Program(
                 If(new(ScrCatalogue.Condition.HasItemNamed, (AttacheeRole, 0), N(ItemName)), new(ScrCatalogue.Action.Assign, (GlobalFlag, RanFlag), N(1)), new(ScrCatalogue.Action.DoNothing)),
                 If(new(ScrCatalogue.Condition.IsWieldingItem, (AttacheeRole, 0), N(ItemName)), new(ScrCatalogue.Action.Assign, (GlobalFlag, WieldsFlag), N(1)), new(ScrCatalogue.Action.DoNothing))));
+            // 926, 927: ARC-WORLD-5730: a catching-thief script that runs and ends on run default, or on skip default.
+            Write("scr/00926caught.scr", Program(Do(new(ScrCatalogue.Action.Assign, (GlobalFlag, RanFlag), N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00927caught.scr", Program(Do(new(ScrCatalogue.Action.Assign, (GlobalFlag, RanFlag), N(1))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -208,6 +211,30 @@ public sealed class AreaCarriedCompanionScriptTests
         Check(first);
         using var loaded = ConversationSessionFixture.SaveAndLoad(first);
         Check(loaded);
+    }
+
+    [TestMethod]
+    [DataRow(926, false, true)]
+    [DataRow(926, true, false)]
+    [DataRow(927, false, false)]
+    [DataRow(927, true, false)]
+    public void A_carried_victims_catching_thief_script_runs_and_its_answer_decides(int script, bool led, bool attacked)
+    {
+        // ARC-WORLD-5730 (PP7): run default goes on to the leader test and then the attack event; skip default stops before both.
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            var record = Record(template, AreaUseScriptHost.CatchingThiefPoint, script);
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            if (led) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            var uses = Uses(session, content, template, record);
+            var attacks = new List<string>();
+            var caught = AreaPickPocket.Caught(session, record, template.Entity, row => uses.RunCatchingThief(row, session.Rules.Scripts), attacks.Add);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, caught.Script?.Outcome, caught.Detail);
+            Assert.IsTrue(Flag(session, RanFlag), "the script ran on the visited map");
+            Assert.AreEqual((attacked, attacked ? 1 : 0), (caught.AttackEvent, attacks.Count), caught.Detail);
+            Assert.AreEqual(led, session.QueryCompanion(template.Entity).LedByPc, "the party is as before");
+        });
     }
 
     private sealed class HomeMap(AreaInventoryMap home) : IMapRecordSource

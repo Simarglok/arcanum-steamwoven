@@ -40,7 +40,7 @@ Requirements: [FR-ITEM-015](../requirements/items-economy.md#fr-item-015) (steal
 (the NPC, its effective perception ±1,000, its alignment, its state for the check's awareness term, whether it is unaware of the hero,
 whether the hero summoned it), the direction, the item (a listed item of the victim for a steal, one of the hero's for a plant) and,
 for ammunition, the kind of a new stack. Refused before anything is charged or rolled: no hero or a dead one (`PickPocketUnavailable`),
-victim facts out of bounds or a victim that is no living NPC of the actor's map seed (`InvalidPickPocketVictim`), the version, no seed
+victim facts out of bounds or a victim that is no living NPC standing on the actor's map (`InvalidPickPocketVictim`), the version, no seed
 (`InventoryUnavailable`), an item the side does not hold (`ItemNotAvailable`; the hero's coins too, a count and not a pile), a gold pile
 with an insert-item script (`ItemScriptUnsupported`), ammunition without a stack kind (`InvalidAmmo`), a key or key ring (`ItemTypeUnsupported`). With a world in a turn-based round, another's subturn or an inactive
 hero is `PickPocketOutOfTurn`; in the hero's subturn it charges 4 action points first (its own revision), and a charge the hero
@@ -57,7 +57,7 @@ moved, the move's own result, the die, whether the failure was noticed, the new 
 ## Viewer
 
 The palette's **Pick pocket (then press an NPC)** stands for the skill bar's pick-pocket button (the bar's button is a later task)
-and needs the map's AI host (normal play has it; the smokes turn it on). The next left press on an NPC of the map's seed runs the start
+and needs the map's AI host (normal play has it; the smokes turn it on). The next left press on an NPC of the map's seed, or on a companion standing here (ARC-WORLD-5730), runs the start
 at once, at sight distance (ARC-DEV-186: no walk; each Steal or Plant walks the hero to reach 1) with the start's rules (`AreaPickPocket.Start`): the hero's sight of the target (0x4AF260 through the AI host) is taken with the
 hero turned toward it, as the viewer does not track the hero's facing; a press anywhere else, a walk or another click cancels it. A
 dead target is looted as any body: the click's use goal 81 walks the hero to reach 1 and opens the loot window. The steal window lists the victim's current items with **Steal:** buttons (no Take
@@ -70,6 +70,15 @@ the AI host's attack event of the hero on the victim, then the window closes. Si
 window with the game's art (the loot frame without Take all; [steal window](../rendering/terrain-viewer.md#inventory-window-pickup-and-loot-arc-ui-004)):
 there each drag across the two grids, or a right release on an item, is the attempt, and the Steal and Plant buttons stay in the
 debug mode's diagnostic view (ARC-UI-2764; Ctrl+Shift+J, ARC-UI-2615).
+
+### A companion carried to another map (ARC-WORLD-5730)
+
+The original keeps one object wherever it stands, so a follower is a victim on every map (PP1). Here a companion carried to a map of another number keeps its list on its home map's seed: the attempt finds it
+through the one lookup of a companion's list (`GameSessionOwner.QueryNpcHolder`: the actor's map first, then the other attached maps), and a stolen item keeps that map as its origin. A victim another map lists must stand
+on the actor's map (its `npc.map` change), else the attempt is `InvalidPickPocketVictim`. The press, the walk of the skill goal and the caught thief's step find the companion by its identity (`AreaPickPocket.Pressed`, `RowOf`: the shown
+map's row, else the companion group's), and the window names it and its items from the row the record resolver holds. A noticed failure changes no reaction and ends at the leader test (PP7), so the companion stays in the party.
+An item whose scripts would run needs its row read by the item script host (`CarriedRowPoints`), as every other move from a carried companion. Tests: `CarriedCompanionPickPocketStateTests` (each case at home and away), `AreaCarriedCompanionScriptTests` (the catching-thief script's two answers),
+`AreaCarriedCompanionPickPocketTests`, the opt-in `QuestScenarioCompanionCarryRealDataTests`; smoke stage `follower-home` (`ARC-WORLD-5730 native-smoke visitor-steal PASS`).
 
 ## Boundaries (NOT READY)
 

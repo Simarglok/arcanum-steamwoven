@@ -2222,6 +2222,17 @@ finishes that run with the original rules and walks at once with ours.
 | 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
 | 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
 
+## ARC-WORLD-5730 — the pocket of a companion in a cave (2026-12-25)
+
+A companion can be robbed on every map, not only on the map it comes from (issue #5730). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, choose Pick Pocket on the skill bar and click him. | The steal window opens with his portrait and his own things. | open |
+| 2 | Drag one of his things to your side, try again if it fails. | On a success the thing is yours and is gone from him. He stays with you, also when he notices the attempt. | open |
+| 3 | Drag one of your things to his side. | On a success he has it: his inventory shows it in the cave and after you leave the cave. | open |
+| 4 | Save, load and look at both inventories. | Each thing is in one place only, as before the save. | open |
+
 ## ARC-MAGIC-5785 — the spell pane keeps its college after a load (2026-12-25)
 
 The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
