@@ -105,6 +105,9 @@ def compare(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., i
     try:
         for side, commit in zip(SIDES, (base, head)):
             package.extract(root, commit, work / side)
+            # Some tests ask git which files are tracked: an index of its own, so that they do not fail for want of a repository.
+            package.git(work / side, "init", "-q")
+            package.git(work / side, "add", "-A", "-f")
         code = runner("dotnet", ["/bin/sh", "-c", SCRIPT, str(work), viewer_tests.FILTER, *dotnets, *PROJECTS],
                       label="session-trace", quiet=True, log_sink=logs.append)
         where = f"; the log of the tests: {logs[-1]}" if logs else ""

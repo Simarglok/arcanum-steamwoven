@@ -52,6 +52,8 @@ class SessionTraceTests(unittest.TestCase):
             work = Path(command[3])
             for side, lines in (("base", base), ("head", head)):
                 self.sources[side] = (work / side / "a.txt").read_text()
+                tracked = subprocess.run(["git", "-C", str(work / side), "ls-files", "global.json"], check=True, capture_output=True, text=True).stdout
+                self.assertEqual("global.json\n", tracked, "the tests that read the tracked files find them")
                 (work / f"trace-{side}").mkdir()
                 for number, project in enumerate(session_trace.PROJECTS):
                     written = lines if number == 0 else [line("T.Same")]

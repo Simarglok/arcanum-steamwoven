@@ -26,13 +26,14 @@ nothing was compared (a build or a test process did not finish), which is not a 
 - **Failed tests** are named in a note and do not stop the comparison: whether tests pass is the root checks' question.
 
 On 2026-12-26 a run held 14,707 sessions (10,484 Session, 4,008 World, 215 Presentation), and two runs of one commit gave
-the same lines.
+the same lines. Three faults planted one at a time were each seen: one more hit point for every critter in 56 tests, one more
+draw before the gambling roll in 37, a body's decay event that is never queued in 234.
 
 ## The recorder
 
 `GameSessionOwner` tells `GameSessionTrace.Recorder` about a session at the end of `Create` and `Restore` and at the start
 of the first `Dispose`. The property is null in the game and in a normal test run, so a session costs three checks for null
-in its life at most and nothing per change. The tests set it when the environment variable `ARCANUM_SESSION_TRACE` names a
+in its life at most and nothing per change (0.35 ns each, of about 8,000 ns for a `Create` and a `Dispose`, Release build). The tests set it when the environment variable `ARCANUM_SESSION_TRACE` names a
 folder: `tests/Shared/SessionTraceRecorder.cs` then writes one file per test process into it.
 
 ## Sessions that are not compared
