@@ -71,7 +71,7 @@ class ButtonTests(unittest.TestCase):
 
 class LampRowTests(unittest.TestCase):
     def test_the_lit_sections_burn_between_the_caps(self) -> None:
-        between = [(left[1], right[0]) for left, right in zip(sd.HEADS[::2], sd.HEADS[1::2])]
+        between = [(left[1] + sd.TUBE_GAP, right[0]) for left, right in zip(sd.HEADS[::2], sd.HEADS[1::2])]
         self.assertEqual(10, len(between))
         for (left, right), tube in zip(between, gauge_kit.RAIL_TUBES):
             self.assertEqual((round(left * sd.KX), round(right * sd.KX)), tube)

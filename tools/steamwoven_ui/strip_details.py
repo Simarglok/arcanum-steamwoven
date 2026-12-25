@@ -311,6 +311,7 @@ RODS = (7.75, 11.9, 19.55, 31.6)                       # the middles of the four
 WIRE = ((386, 23.3), (390, 23.2), (392.5, 23.9), (395.5, 24.5), (398, 23.6), (399.6, 21.9), (401.5, 21.3), (403.2, 20.4), (404.6, 18.7), (406.5, 16.6), (408.3, 15.3), (409.7, 14.4), (410.8, 14.3), (412.2, 15.5), (413.7, 16.9), (415, 17.6), (417, 17.8))
 
 
+TUBE_GAP = 1.2                                        # units of dark between the left cap and its tube, as in the original
 TUBE_EDGE = (66, 19, 19)                              # the dark red above and below a tube's stripe
 
 
@@ -354,7 +355,8 @@ def lamps(plane: Plane, art: np.ndarray, grain: np.ndarray) -> None:
     """The ten tubes between their steel caps, the pins and the two screws."""
     y0, y1 = ROW["tube"]
     for (a, left), (right, b) in zip(HEADS[::2], HEADS[1::2]):
-        inside = plane.box(left - 0.5, right + 0.5, y0, y1, 0.4)
+        left += TUBE_GAP
+        inside = plane.box(left - 0.2, right + 0.5, y0, y1, 0.4)
         rows = np.arange(41, 44)
         line = ndi.gaussian_filter1d(art[rows, int(left) + 2:int(right) - 1].mean(0), 2.5, axis=0, mode="nearest")
         across = np.interp(plane.x, np.linspace(left + 1, right - 1, len(line)), np.arange(len(line)))
@@ -366,13 +368,13 @@ def lamps(plane: Plane, art: np.ndarray, grain: np.ndarray) -> None:
         ends = np.clip(np.minimum(plane.x - left, right - plane.x) / 1.2, 0, 1)[None, :, None] * 0.35 + 0.65
         tube = ((mean * core * (1 + glint) + np.array(TUBE_EDGE) * (1 - core)) * round_ * (1 + 0.04 * grain)[..., None]) * ends
         plane.put(tube, np.clip(inside + 0.5, 0, 1), 0.7)
-    pieces = [(x0, x1, *ROW["head"], 1.15) for x0, x1 in HEADS] + [(x0, x1, *ROW["screw"], 1.7) for x0, x1 in SCREWS]
+    pieces = [(x0, x1, *ROW["head"], 0.95) for x0, x1 in HEADS] + [(x0, x1, *ROW["screw"], 1.7) for x0, x1 in SCREWS]
     for x0, x1, t, b, r in pieces:
         seen = np.zeros(art.shape[:2])
         seen[round(t):round(b), round(x0 + 0.2):round(x1 - 0.1)] = 1
         inside = plane.box(x0, x1, t, b, r)
         dx, dy = (plane.x - (x0 + x1) / 2)[None] / (x1 - x0) * 2, (plane.y - (t + b) / 2)[:, None] / (b - t) * 2
-        bulge = 1.02 - 0.33 * (dx + dy) + 0.45 * np.exp(-((dx + 0.42) ** 2 + (dy + 0.42) ** 2) / 0.10) - 0.12       # a polished head: light falls off to the lower right, one small glint
+        bulge = 1.02 - 0.33 * (dx + dy) + 0.32 * np.exp(-((dx + 0.42) ** 2 + (dy + 0.42) ** 2) / 0.10) - 0.12       # a polished head: light falls off to the lower right, one small glint
         tone = plane.aim(art, 1.4, seen) * np.clip(bulge, 0.35, 2)[..., None]
         plane.put(steel(plane, tone, inside, 0.3 * grain, 1.8), np.clip(inside + 0.5, 0, 1), 0.85)
     for x in PINS:
