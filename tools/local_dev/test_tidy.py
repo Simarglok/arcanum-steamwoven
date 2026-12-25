@@ -115,6 +115,11 @@ class TidyTests(unittest.TestCase):
         for rel in ["src/H/.godot/y", "local/original-oracle/other/keep.txt", "local/hd-font/venv-not/keep", "local/ffmpeg-notes/keep", "src/G/project.godot"]:
             self.assertTrue((self.wt / rel).exists(), rel)
 
+    def test_an_ffmpeg_folder_without_the_builds_file_is_kept(self):
+        put(self.wt / "local/ffmpeg/out/mac/ffmpeg")
+        tidy.tidy(self.wt, True)
+        self.assertTrue((self.wt / "local/ffmpeg/out/mac/ffmpeg").exists())
+
     def test_dry_run_keeps_caches(self):
         self._caches()
         tidy.tidy(self.wt, False)

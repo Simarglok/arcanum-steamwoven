@@ -67,6 +67,8 @@ COMPILER = Download(
     "b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c", f"llvm-mingw-{COMPILER_VERSION}-ucrt-macos-universal")
 
 LICENSE_TEXT = "LGPL version 2.1 or later"
+# The first line of each program's help tells the two apart (the linker merges the shorter name away).
+PROGRAM_WORDS = {"ffmpeg": b"Universal media converter", "ffprobe": b"Simple multimedia streams analyzer"}
 FORBIDDEN_OPTIONS = ("--enable-gpl", "--enable-nonfree", "--enable-version3")
 
 # What FfmpegMovieSource asks for: read a .bik file, write raw RGBA frames and 16-bit PCM to a pipe.
@@ -117,6 +119,11 @@ PLATFORMS = {
 WINDOWS_DLLS = frozenset({"advapi32.dll", "bcrypt.dll", "kernel32.dll", "ole32.dll", "psapi.dll", "shell32.dll", "user32.dll"})
 UCRT_PREFIX = "api-ms-win-crt-"
 SOURCE_LICENSES = ("COPYING.LGPLv2.1", "LICENSE.md")
+LICENSE_SHA256 = {
+    "COPYING.LGPLv2.1": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30", "LICENSE.md": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af",
+    "COPYING.MinGW-w64-runtime.txt": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f",
+    "LICENSE.llvm.txt": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+}
 # The Windows programs hold a few statically linked parts of the compiler's runtime, whose notices go with them.
 COMPILER_LICENSES = {"LICENSE.TXT": "LICENSE.llvm.txt", "x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt": "COPYING.MinGW-w64-runtime.txt"}
 
@@ -137,8 +144,20 @@ def checked_root(path: Path) -> Path:
     return resolved
 
 
+def claim_root(root: Path) -> None:
+    """Marks the folder as this script's own before anything in it is replaced. A folder with something else in it is refused."""
+    root.mkdir(parents=True, exist_ok=True)
+    if not (root / MARKER).is_file() and any(root.iterdir()):
+        raise BuildError(f"{root} is not empty and has no {MARKER}: name a new folder")
+    (root / MARKER).write_text("Everything here comes back with tools/local_dev/ffmpeg_build.py build (docs/workflow/toolchain.md).\n", encoding="utf-8")
+
+
 def configure_line(platform: Platform) -> str:
-    return " ".join(f"'{option}'" if " " in option else option for option in platform.configure)
+    """The options as FFmpeg's configure writes them into the programs: a value with another character than these is quoted."""
+    def quoted(option: str) -> str:
+        name, equals, value = option.partition("=")
+        return f"{name}='{value}'" if re.search(r"[^A-Za-z0-9_/.+-]", value) else name + equals + value
+    return " ".join(map(quoted, platform.configure))
 
 
 def sha256(path: Path) -> str:
@@ -223,9 +242,12 @@ def check_members(members: Iterable[tarfile.TarInfo], top: str) -> None:
             raise BuildError(f"archive holds a special file: {member.name!r}")
 
 
-def unpack(item: Download, archive: Path, folder: Path) -> Path:
-    """Unpacks into a new folder named by the archive's SHA-256; a finished one is used again."""
+def unpack(item: Download, archive: Path, folder: Path, *, fresh: bool = False) -> Path:
+    """Unpacks into a folder named by the archive's SHA-256. `fresh` replaces an earlier one: the programs must come from the very source
+    that is published with them, not from a tree someone edited. Without it a finished folder is used again."""
     target = folder / item.sha256[:16]
+    if fresh:
+        shutil.rmtree(target, ignore_errors=True)
     if not target.is_dir():
         part = folder / (item.sha256[:16] + ".part")
         shutil.rmtree(part, ignore_errors=True)
@@ -278,7 +300,8 @@ def source_note(platform: Platform) -> str:
             f"(COPYING.LGPLv2.1). FFmpeg is a trademark of Fabrice Bellard; its authors own it, see https://ffmpeg.org/.\n\n"
             f"Source archive: {SOURCE.name}\nPublished at: {SOURCE.url}\nSHA-256: {SOURCE.sha256}\n\n"
             f"Configured in an empty folder beside the unpacked source, then `make ffmpeg{platform.suffix} ffprobe{platform.suffix}`:\n\n"
-            f"configure {configure_line(platform)}\n")
+            f"configure {configure_line(platform)}\n\n"
+            f"Compiler: {f'{COMPILER.top} ({COMPILER.url})' if platform.suffix else 'Apple clang'}. The programs were then stripped of their symbols.\n")
 
 
 def build_platform(platform: Platform, root: Path, source: Path, compiler: Path | None, signature: str, jobs: int, say: Callable[[str], None]) -> Path:
@@ -330,14 +353,13 @@ def build_platform(platform: Platform, root: Path, source: Path, compiler: Path 
 def build(names: Sequence[str], root: Path, jobs: int, say: Callable[[str], None] = print) -> None:
     if sys.platform != "darwin":
         raise BuildError("the build runs on the owner's Mac")
-    root.mkdir(parents=True, exist_ok=True)
-    (root / MARKER).write_text("Everything here comes back with tools/local_dev/ffmpeg_build.py build (docs/workflow/toolchain.md).\n", encoding="utf-8")
+    claim_root(root)
     downloads, unpacked = root / "downloads", root / "unpacked"
     wanted = [SOURCE] + ([COMPILER] if "win" in names else [])
     with ThreadPoolExecutor(2) as pool:
         archives = list(pool.map(lambda item: fetch(item, downloads), wanted))
         signature = check_signature(archives[0], downloads)
-        folders = list(pool.map(lambda pair: unpack(pair[0], pair[1], unpacked), zip(wanted, archives)))
+        folders = list(pool.map(lambda pair: unpack(pair[0], pair[1], unpacked, fresh=pair[0] is SOURCE), zip(wanted, archives)))
         compiler = folders[1] if "win" in names else None
         # Both platforms side by side share the job count: configure is one process each.
         share = max(1, jobs // len(names))
@@ -429,12 +451,19 @@ def verify_output(folder: Path, name: str) -> dict[str, object]:
     for file, (size, digest) in files.items():
         if (folder / file).stat().st_size != size or sha256(folder / file) != digest:
             raise BuildError(f"{folder / file} is not the file of {MANIFEST}")
+    if (folder / "SOURCE.txt").read_text(encoding="utf-8") != source_note(platform):
+        raise BuildError(f"{folder}: SOURCE.txt is not the one of this script")
+    for file, digest in LICENSE_SHA256.items():
+        if file in needed and files[file][1] != digest:
+            raise BuildError(f"{folder / file} is not the licence text of the pinned archive")
     for program in platform.programs:
         data = (folder / program).read_bytes()
         if b"/Users/" in data or os.fsencode(Path.home()) in data:
             raise BuildError(f"{program} holds a path of this machine")
-        if LICENSE_TEXT.encode() not in data or " ".join(platform.configure[:4]).encode() not in data or any(option.encode() in data for option in FORBIDDEN_OPTIONS):
+        if LICENSE_TEXT.encode() not in data or configure_line(platform).encode() + b"\0" not in data or any(option.encode() in data for option in FORBIDDEN_OPTIONS):
             raise BuildError(f"{program}: its licence or configure text is not that of this script")
+        if [words for words in PROGRAM_WORDS.values() if words in data] != [PROGRAM_WORDS[Path(program).stem]] or VERSION.encode() + b"\0" not in data:
+            raise BuildError(f"{program} is another program or another version than FFmpeg {VERSION}")
         check_windows_program(data) if name == "win" else check_mac_program(folder / program)
     return manifest
 

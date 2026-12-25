@@ -110,6 +110,28 @@ class ArchiveTests(unittest.TestCase):
             with mock.patch.object(fb, "run", download):
                 self.assertEqual(fb.fetch(item, folder).read_bytes(), b"good")
 
+    def test_the_source_is_unpacked_afresh_so_an_edited_tree_is_never_built(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            with tarfile.open(folder / "a.tar.xz", "w:xz") as tar:
+                info = member("a/file.c")
+                info.size = 4
+                tar.addfile(info, io.BytesIO(b"good"))
+            item = fb.Download("a.tar.xz", "", "0" * 64, "a")
+            file = fb.unpack(item, folder / "a.tar.xz", folder / "unpacked") / "file.c"
+            file.write_bytes(b"edit")
+            self.assertEqual((fb.unpack(item, folder / "a.tar.xz", folder / "unpacked", fresh=True) / "file.c").read_bytes(), b"good")
+
+    def test_a_folder_with_something_else_in_it_is_not_taken(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name) / "new"
+            fb.claim_root(root)
+            (root / "out").mkdir()
+            fb.claim_root(root)
+            (root / fb.MARKER).unlink()
+            with self.assertRaisesRegex(fb.BuildError, "not empty"):
+                fb.claim_root(root)
+
     def test_tidy_knows_the_folder_by_the_file_the_build_writes(self):
         self.assertEqual(tidy.MARKERS["local/ffmpeg"], fb.MARKER)
 
@@ -128,12 +150,16 @@ class ProgramTests(unittest.TestCase):
             with self.assertRaises(fb.BuildError):
                 fb.check_windows_program(bad)
 
+    def words(self, program: str) -> bytes:
+        return b"\0".join((b"", fb.LICENSE_TEXT.encode(), fb.configure_line(fb.PLATFORMS["win"]).encode(), fb.VERSION.encode(), fb.PROGRAM_WORDS[Path(program).stem], b""))
+
     def output(self, folder: Path) -> None:
         platform = fb.PLATFORMS["win"]
         for program in platform.programs:
-            (folder / program).write_bytes(pe(["KERNEL32.dll"]) + fb.LICENSE_TEXT.encode() + b"\0" + " ".join(platform.configure).encode())
-        for name in (*fb.SOURCE_LICENSES, *fb.COMPILER_LICENSES.values(), "SOURCE.txt"):
+            (folder / program).write_bytes(pe(["KERNEL32.dll"]) + self.words(program))
+        for name in fb.LICENSE_SHA256:
             (folder / name).write_text(name)
+        (folder / "SOURCE.txt").write_text(fb.source_note(platform))
         self.manifest(folder)
 
     def manifest(self, folder: Path, **changes) -> None:
@@ -144,7 +170,8 @@ class ProgramTests(unittest.TestCase):
         (folder / fb.MANIFEST).write_text(json.dumps(document | changes))
 
     def test_an_output_folder_is_accepted_only_whole_and_of_this_build(self):
-        with tempfile.TemporaryDirectory() as name:
+        texts = {name: hashlib.sha256(name.encode()).hexdigest() for name in fb.LICENSE_SHA256}
+        with mock.patch.object(fb, "LICENSE_SHA256", texts), tempfile.TemporaryDirectory() as name:
             folder = Path(name)
             self.output(folder)
             self.assertEqual(fb.verify_output(folder, "win")["version"], fb.VERSION)
@@ -162,11 +189,22 @@ class ProgramTests(unittest.TestCase):
             program.write_bytes(whole[:-1] + b"?")
             with self.assertRaisesRegex(fb.BuildError, "is not the file"):
                 fb.verify_output(folder, "win")
-            for bad in (whole + b"/Users/someone/x", whole + b"--enable-gpl", whole.replace(b"LGPL", b"GPLx")):
+            for bad in (whole + b"/Users/someone/x", whole + b"--enable-gpl", whole.replace(b"LGPL", b"GPLx"), whole.replace(*fb.PROGRAM_WORDS.values()),
+                        whole.replace(fb.VERSION.encode() + b"\0", b"9.0.2\0"), whole.replace(b"--enable-w32threads", b"--enable-w32threads --enable-decoder=h264")):
                 program.write_bytes(bad)
                 self.manifest(folder)
                 with self.assertRaises(fb.BuildError):
                     fb.verify_output(folder, "win")
+            program.write_bytes(whole)
+            for file in ("SOURCE.txt", "COPYING.LGPLv2.1"):
+                text = (folder / file).read_bytes()
+                (folder / file).write_bytes(b"")
+                self.manifest(folder)
+                with self.assertRaises(fb.BuildError, msg=file):
+                    fb.verify_output(folder, "win")
+                (folder / file).write_bytes(text)
+            self.manifest(folder)
+            fb.verify_output(folder, "win")
             program.unlink()
             with self.assertRaises(fb.BuildError):
                 fb.verify_output(folder, "win")

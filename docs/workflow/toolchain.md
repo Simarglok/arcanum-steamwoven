@@ -2493,8 +2493,9 @@ python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOL
   that key are there (this Mac has no `gpg`), and `build.json` says which. The Windows compiler is llvm-mingw 20261215 from its GitHub
   release page, `llvm-mingw-20261215-ucrt-macos-universal.tar.xz`, SHA-256 `b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c`. Every path and link of an archive is checked before it is unpacked. A new version is a change of
   the pins in the script and here.
-- **Where.** The ignored folder `local/ffmpeg` of the checkout that runs it (`--root` or `ARCANUM_FFMPEG_ROOT` name another one): `downloads/` 141 MB, `unpacked/`
-  884 MB (nearly all of it the compiler), `build/` the logs, `out/` 11 MB. Nothing is installed and no shared tool changes. `./arcanum tidy` removes the folder from a finished worktree (it knows it by the file `made-by-ffmpeg_build.txt`).
+- **Where.** The ignored folder `local/ffmpeg` of the checkout that runs it (`--root` or `ARCANUM_FFMPEG_ROOT` name another one): `downloads/` 137 MB, `unpacked/`
+  884 MB (nearly all of it the compiler), `build/` the logs, `out/` 12 MB. A folder that is not empty and not its own is refused, and
+  the FFmpeg source is unpacked afresh for every build. Nothing is installed and no shared tool changes. `./arcanum tidy` removes the folder from a finished worktree (it knows it by the file `made-by-ffmpeg_build.txt`).
 - **Output.** `out/mac` and `out/win` are each complete: the two programs, `COPYING.LGPLv2.1`, FFmpeg's `LICENSE.md`, `SOURCE.txt` (version, source
   archive, configure line), for Windows the two notices of the compiler's runtime, and `build.json` (version, licence, configure line, components, compiler, SHA-256 of
   the source archive and of every file). A package step calls `verify_output(folder, "mac" | "win")`, copies the folder whole and takes its manifest rows from the returned
@@ -2508,8 +2509,8 @@ python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOL
 The configure lines (the prefix is fixed, because FFmpeg writes it and the line into the programs):
 
 ```text
-mac: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder=bink,binkaudio_dct,binkaudio_rdft --enable-encoder=pcm_s16le,rawvideo --enable-muxer=pcm_s16le,rawvideo --enable-protocol=file,pipe --enable-filter=aresample,scale --arch=arm64 --cc=clang --enable-pthreads --extra-cflags=-mmacosx-version-min=13.0 --extra-ldflags=-mmacosx-version-min=13.0
-win: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder=bink,binkaudio_dct,binkaudio_rdft --enable-encoder=pcm_s16le,rawvideo --enable-muxer=pcm_s16le,rawvideo --enable-protocol=file,pipe --enable-filter=aresample,scale --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads '--extra-ldflags=-static -Wl,--no-insert-timestamp'
+mac: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --arch=arm64 --cc=clang --enable-pthreads --extra-cflags='-mmacosx-version-min=13.0' --extra-ldflags='-mmacosx-version-min=13.0'
+win: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads --extra-ldflags='-static -Wl,--no-insert-timestamp'
 ```
 
 ## Function oracle

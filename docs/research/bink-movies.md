@@ -240,11 +240,13 @@ our own build: [Own FFmpeg build](../workflow/toolchain.md#own-ffmpeg-build-arc-
 `aresample` filters, and the eleven small filters the `ffmpeg` program selects for itself. `ffmpeg` and `ffprobe` are 2.96 and 2.77 MB for macOS, 3.16 and 2.96 MB for Windows.
 
 **Checked on the player's ten movies (2026-12-25, macOS program against the installed 9.0.2, with the arguments of `FfmpegMovieSource`):** the header fields, the number of
-frames, every frame and every sound track are the same. The longest movie (2,432 frames, 162 s) decodes in 1.1 s, about 2,150 frames a second where 15 are needed.
+frames, every frame and every sound track are the same. The longest movie (2,432 frames, 162 s) decodes in 1.1 to 1.7 s (two runs, other work on the Mac),
+at least 1,400 frames a second where 15 are needed.
 
-The Windows program cannot run here. Its nearest stand-in on the Mac is the same build without any assembly code (`--disable-asm`): 1.7 s for the longest movie, 2.2 s on one
+The Windows program cannot run here. Its nearest stand-in on the Mac is the same build without any assembly code: the macOS configure line plus `--disable-asm`, made by hand once on
+2026-12-25 and not kept, run with the arguments of `FfmpegMovieSource` (the thread number by `-threads 1`) and compared value by value with a throwaway script: 1.7 s for the longest movie, 2.2 s on one
 thread. That is no measurement of a Windows PC, but it leaves a wide margin. The stand-in also shows what may differ: it decodes every movie to the same video as the Mac program, and only the
-last conversions round differently: colour values to RGBA by at most 3 of 255 (in the twelve frames per movie that were compared), and about 1 to 5 of 10,000 sound samples (first track) by 1 of 32,768.
+last conversions round differently: colour values to RGBA by at most 3 of 255 (every seventh byte of twelve frames per movie, from frame 100), and about 1 to 5 of 10,000 sound samples (first track) by 1 of 32,768.
 So RGBA or PCM hashes of the Windows program need not equal those of the Mac, and that is no fault.
 
 **What the licence asks of us when we ship it.** Read on 2026-12-25: FFmpeg's [legal page](https://www.ffmpeg.org/legal.html), the `LICENSE.md` of the 9.0.3 source and the
@@ -257,7 +259,8 @@ So RGBA or PCM hashes of the Windows program need not equal those of the Mac, an
 - **Source.** Whoever gets the programs must get the exact source they were built from: in the package, or from the same place the package is downloaded from (section 4). A
   link to ffmpeg.org alone is not that. The plain way is to publish `ffmpeg-9.0.3.tar.xz` beside the packages (12 MB) or put it in them. We change nothing in
   it; a change of ours would have to be published and marked too.
-- **How it was built.** The checklist asks for the configure line in a text file with the source: `SOURCE.txt` of the output folder holds it.
+- **How it was built.** The checklist asks for the configure line in a text file with the source: `SOURCE.txt` of the output folder holds it, and a copy of it
+  belongs beside the published archive.
 - **Licence text and notices.** The LGPL text (`COPYING.LGPLv2.1`) goes with the programs, and FFmpeg's notices stay. The checklist asks for the sentence "This software uses
   libraries from the FFmpeg project under the LGPLv2.1" in the about box and a sentence with a link to the source on the download page; `THIRD-PARTY-NOTICES.md` changes with the packages.
 - **No further restriction.** Our texts may not forbid replacing, changing or examining the program (section 10; the checklist adds reverse engineering), and may not claim to own
