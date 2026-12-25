@@ -35,6 +35,7 @@ public partial class AreaDialogBoxView : Control
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_kitPanel);
         AddChild(_rings);
     }
 
@@ -48,6 +49,8 @@ public partial class AreaDialogBoxView : Control
 
     // ARC-UI-3347: the accept and cancel buttons of the kit, through the round-part layer.
     internal readonly AreaKitRoundPartsLayer _rings = new();
+    // ARC-UI-3335: the box's panel of the kit and its soft shadow, behind the text and the buttons.
+    internal readonly AreaKitPanelLayer _kitPanel = new();
 
     public void SetArt(AreaDialogBoxArt art)
     {
@@ -125,7 +128,8 @@ public partial class AreaDialogBoxView : Control
     {
         if (_art is not { } art) return;
         ClaimScale();
-        DrawTextureRect(art.Background, new Rect2(0, 0, AreaDialogBoxLayout.Width, AreaDialogBoxLayout.Height), false);
+        var box = new Vector2(AreaDialogBoxLayout.Width, AreaDialogBoxLayout.Height);
+        if (!_kitPanel.Show(AreaDialogBoxLayout.BackgroundArt, box)) DrawTextureRect(art.Background, new Rect2(Vector2.Zero, box), false);
         var (x, y, _, _) = AreaDialogBoxLayout.Text;
         for (var line = 0; line < _lines.Count; line++)
             AreaArtTextDraw.Glyphs(this, art.Font, _lines[line], x, y + line * art.LineHeight, AreaDialogBoxLayout.Face);
