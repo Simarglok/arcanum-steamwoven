@@ -43,7 +43,7 @@ SIDE = (37, 38, 38, 47)                         # the light right edge of the re
 FINE = 4                                        # samples a master pixel, each way
 TONE_SOFT = 4.0                                 # units: how broadly a band's light is read along it
 TINT = 0.6                                      # share of the metal's own mean tint; the rest is a plain cool grey
-SCRATCHES, NICKS = 170, 16
+SCRATCHES, DEEP, NICKS = 170, 60, 16           # fine scratches, wider ones that still show at the game's size, nicks
 GLINT = 0.32                                    # share of light the glint adds on the inner edge of a lit band
 GRAIN = 3.0                                     # luma levels (sd) of the fine grain at luma 45
 EDGE_LIMIT = 0.05                               # units: how far an edge may lie from its place
@@ -116,6 +116,11 @@ def wear(size: tuple[int, int]) -> np.ndarray:
         cuts.append((dice.uniform(0, UNITS[0]), dice.uniform(0, UNITS[1]), length * np.cos(angle), length * np.sin(angle), dice.uniform(0.15, 0.95)))
     # A cut lit from the upper left: its far (lower right) lip shines, its near side is dark.
     out = layer(cuts, 0.20) - 0.55 * np.roll(layer(cuts, 0.20), (-round(0.20 * ky), -round(0.20 * kx)), (0, 1))
+    deep = []
+    for _ in range(DEEP):
+        angle, length = dice.normal(-0.65, 0.35), dice.uniform(1.0, 3.6)
+        deep.append((dice.uniform(0, UNITS[0]), dice.uniform(0, UNITS[1]), length * np.cos(angle), length * np.sin(angle), dice.uniform(0.25, 0.75)))
+    out = out + layer(deep, 0.42) - 0.55 * np.roll(layer(deep, 0.42), (-round(0.42 * ky), -round(0.42 * kx)), (0, 1))
     nicks = []
     for i in range(NICKS):
         along, deep = dice.uniform(2, 38 if i % 2 else 47), dice.uniform(0.3, 0.6)
@@ -160,6 +165,8 @@ def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE, mar
     tint = metal_tint(art, metal)
     light = np.zeros((h, w))
     shape = np.maximum(glint(x, y, band) + wear(size), 0.3) if marks else np.ones(band.shape)
+    for number in np.unique(band):               # the marks change a band's drawing, not its mean light
+        shape[band == number] /= shape[band == number].mean()
 
     def shrink(plane: np.ndarray) -> np.ndarray:
         return plane.reshape(h, FINE, w, FINE).mean((1, 3))
