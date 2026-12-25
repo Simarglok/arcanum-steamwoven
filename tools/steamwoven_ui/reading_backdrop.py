@@ -5,9 +5,8 @@
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, eight masters and `reading.json`:
 
-- `backdrop.writensidebar` (art 494, 474 x 1440 px) and `backdrop.readingdesk` (2406 x 1440 px): crops of ONE plane of the window zone, the wood of the accepted
-  schematic window (batch `BD-F`, picture `bd-schematic-wood.png`, method A, pinned by hash) in the tone of the logbook's wood (`LOGBOOK_WOOD`), its outermost rows leaning to
-  the HUD strips. No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
+- `backdrop.writensidebar` (art 494, 474 x 1440 px) and `backdrop.readingdesk` (2406 x 1440 px): crops of ONE plane of the window zone, the original's own plank (`plank.py`, ARC-UI-5833) under
+  the upper strip's shade, its outermost rows leaning to the HUD strips. No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
 - `sheet.bookbackground` (art 477), `.newsbackground` (487), `.notebackground` (489), `.telebackground` (491), `.stone_plaque` (633) and `.vendnewsback` (817), 2406 x 1440 px each (the
   art's 668 x 400 units): the sheet of the HD pack's frame (pack first, #3206) cut from the pack's own desk, in the original's tone (its slow light and stains included, `TONE_REACH`), and under it the shadow the original has there
   (measured against the original's desk, which repeats every 188 rows) as black with alpha. Everything else is clear, so the one desk shows under each of them.
@@ -25,31 +24,21 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
 import logbook_backdrop as lb  # noqa: E402
+import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
+from cast_shadow import Shadow, polygon_cover, shadow_of  # noqa: E402
 
 PACK_K = 4                                       # the HD pack's px per unit
 UNITS = (668, 400)                               # a sheet's art
 SIDE_PX = 474                                    # the side bar's 132 units on the 6 px grid (kit.json)
 SHEET_PX = (2406, 1440)
 PIECES = {"backdrop.writensidebar": (0, 0, SIDE_PX, 1440), "backdrop.readingdesk": (SIDE_PX, 0, SHEET_PX[0], 1440)}
-WOOD = "outbox/BD-F/bd-schematic-wood.png"        # the schematic window's own source: whole and clean, where its master has the drawer's shadows in it
-WOOD_SHA = "b6a8fc53eb926252af8546316cb89ed29041bd34040ef4c1fee86b0d431d5562"
-LOGBOOK_WOOD = {"L_mean": 19.95, "L_std": 7.8, "a_mean": 5.97, "b_mean": 10.03}   # CIE Lab: the mean of the bare wood of the accepted `backdrop.logbooks_side` and `backdrop.book_main`; the spread lies between theirs (8.27) and the schematic window's (7.59)
-
-
-@dataclass(frozen=True)
-class Shadow:
-    """The original's cast shadow: the outline moved along (dx, dy) and everything it sweeps, or an own polygon (units of the art); how dark (0..1) and how soft (units)."""
-    dark: float
-    soft: float
-    move: tuple[float, float] = (0.0, 0.0)
-    polygon: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,13 +91,6 @@ def box_cover(box, corner: float, scale: float, shape: tuple[int, int]) -> np.nd
     return np.clip(0.5 - away, 0, 1)
 
 
-def polygon_cover(polygon, scale: float, shape: tuple[int, int]) -> np.ndarray:
-    """The coverage of a polygon, anti-aliased by drawing it four times as large."""
-    picture = Image.new("L", (shape[1] * 4, shape[0] * 4))
-    ImageDraw.Draw(picture).polygon([(x * scale * 4, y * scale * 4) for x, y in polygon], fill=255)
-    return np.asarray(picture.resize((shape[1], shape[0]), Image.BOX), float) / 255
-
-
 def paper_cover(frame: np.ndarray, floors=(), stack=()) -> np.ndarray:
     """The coverage of a light sheet on dark wood: by its luma at the edge, whole inside (rules and stains do not open it), the largest piece alone."""
     luma = frame @ np.array([0.299, 0.587, 0.114])
@@ -132,22 +114,6 @@ def clean_edge(frame: np.ndarray, cover: np.ndarray) -> np.ndarray:
     inside = ndi.binary_erosion(cover > 0.99, iterations=max(1, round(EDGE_IN * PACK_K)))
     rows, columns = ndi.distance_transform_edt(~inside, return_distances=False, return_indices=True)
     return frame[rows, columns]
-
-
-def shadow_of(cover: np.ndarray, shadows: tuple[Shadow, ...], scale: float) -> np.ndarray:
-    """How dark (0..1) the shadows make the desk; the darkest of them counts at each place."""
-    out = np.zeros(cover.shape)
-    for shadow in shadows:
-        if shadow.polygon:
-            cast = polygon_cover(shadow.polygon, scale, cover.shape)
-        else:
-            steps = max(1, int(np.ceil(max(abs(v) for v in shadow.move) * scale / 2)))
-            cast = np.zeros(cover.shape)
-            for i in range(steps + 1):
-                dx, dy = (round(v * scale * i / steps) for v in shadow.move)
-                cast[max(dy, 0):, max(dx, 0):] = np.maximum(cast[max(dy, 0):, max(dx, 0):], cover[:cover.shape[0] - dy, :cover.shape[1] - dx])
-        out = np.maximum(out, shadow.dark * ndi.gaussian_filter(cast, shadow.soft * scale, mode="nearest"))
-    return out
 
 
 def region_mean(image: np.ndarray, box, scale: int) -> np.ndarray:
@@ -216,23 +182,17 @@ def original_art(local_root: Path, folder: str) -> np.ndarray:
     return picture(local_root / "census" / "frames" / folder / "f0.png", UNITS)
 
 
-def desk_plane(wood: Image.Image, strips: np.ndarray) -> tuple[np.ndarray, dict]:
-    if abs(wood.width / wood.height / (fb.ZONE[0] / fb.ZONE[1]) - 1) > 0.01:
-        raise ReadingError(f"the wood is {wood.width} x {wood.height}, not 2:1")
-    plane = np.asarray(wood.convert("RGB").resize(fb.ZONE, Image.LANCZOS), float)
-    out = np.clip(np.rint(fb.ramp_edges(ss.fit_wood(plane, LOGBOOK_WOOD), strips)), 0, 255)
+def desk_plane(plank: np.ndarray, strips: np.ndarray) -> tuple[np.ndarray, dict]:
+    """The plank under the upper strip's shade, its outermost rows leaning to the strips, and the numbers of the joins."""
+    out = np.clip(np.rint(fb.ramp_edges(pk.shaded(plank), strips)), 0, 255)
     seams = ss.seams_in(strips, out)
-    return out, {"logbook_wood": LOGBOOK_WOOD, "result_wood": ss.wood_stats(out, np.ones(out.shape[:2], bool)), "seams": seams, "seam_target": fb.SEAM_TARGET,
-                 "seams_pass": max(seams.values()) <= fb.SEAM_TARGET}
+    return out, {"seams": seams, "seam_target": fb.SEAM_TARGET, "seams_pass": max(seams.values()) <= fb.SEAM_TARGET}
 
 
 def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
-    wood = local_root / WOOD
-    if not wood.is_file():
-        raise ReadingError(f"{wood} not found")
-    if ss.sha256(wood) != WOOD_SHA:
-        raise ReadingError(f"{wood} is not the picture this rule was measured on (sha256 {WOOD_SHA[:12]}...)")
-    plane, numbers = desk_plane(Image.open(wood), ss.kit_screen(local_root))
+    bare = pk.bare_plank(local_root)
+    wood = pk.load(local_root, bare)
+    plane, numbers = desk_plane(wood, ss.kit_screen(local_root))
     images = {ident: np.dstack([fb.crop_piece(plane, *place), np.full((place[3], place[2]), 255.0)]) for ident, place in PIECES.items()}
     cuts = {}
     for ident, sheet in SHEETS.items():
@@ -244,7 +204,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     for ident, image in images.items():
         Image.fromarray(image.astype(np.uint8), "RGBA").save(out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
-    record = {"schema": "steamwoven-reading-backdrop/1", "wood_sha256": WOOD_SHA, **numbers, "sheets": cuts, "outputs": files}
+    record = {"schema": "steamwoven-reading-backdrop/1", "likeness": {"original": pk.likeness(bare, bare), "plank": pk.likeness(wood, bare)}, **numbers, "sheets": cuts, "outputs": files}
     (out / "reading.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 
@@ -267,17 +227,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "self-test":
         return self_test()
     root = args.local_root or fb.default_local_root()
-    out = args.out or root / "work" / "ARC-UI-2931" / "candidate"
+    out = args.out or root / "work" / "ARC-UI-5833" / "candidate"
     if root.resolve() not in out.resolve().parents:
         print("the output folder must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
     pack = args.pack or Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"
     try:
         record = build(root, pack, out)
-    except (ReadingError, lb.LogbookError, fb.FamilyError, ss.SurfaceError) as error:
+    except (ReadingError, pk.PlankError, lb.LogbookError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"reading_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("logbook_wood", "result_wood", "seams", "seams_pass", "sheets")}, indent=1))
+    print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass", "sheets")}, indent=1))
     return 0 if record["seams_pass"] else 1
 
 

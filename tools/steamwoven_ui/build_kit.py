@@ -538,7 +538,9 @@ LOGBOOK_FRAME = "sheet.book_quests"
 # ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
 READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
-READING_WOOD = "method A: the wood of the schematic window (batch BD-F, bd-schematic-wood) in the tone of the logbook's wood (reading_backdrop.py); no kit part and no lens ring shadow in it"
+# ARC-UI-5833: the reading window, the logbook and the schematic window have one wood, the original's own plank in high resolution (plank.py)
+PLANK = "the original's own plank in high resolution (plank.py, ARC-UI-5833), one for the reading window, the logbook and the schematic window"
+READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
@@ -652,7 +654,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = hardware_kit.note_of(ident)
         if ident == "backdrop.schematic_base":  # ARC-UI-2933: the bare wood of the schematic window, no part in it
             part["status"], part["provenance"] = "master", f"codex:schematic_surface:{ident}"
-            part["note"] = "method A (batch BD-F): the Codex wood alone, tone fitted to art 365 by schematic_surface.py (ARC-UI-2933); no part and no page in it, the lens a plain stretch of wood the viewer opens; the discipline tabs' cast shadow baked in (ARC-UI-4352)"
+            part["note"] = f"{PLANK} (schematic.py plank); no part and no page in it, the lens a plain stretch of wood the viewer opens; the discipline tabs' cast shadow baked in (ARC-UI-4352)"
         if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of one generated wood (family_backdrop.py)
             part["status"], part["provenance"] = "master", f"codex:family_backdrop:{ident}"
             part["note"] = "method A (ARC-UI-2928): the family's one generated wood, tone fitted by family_backdrop.py; no kit part in it, the lens a plain stretch of wood the viewer opens"
@@ -665,8 +667,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
                             "at the original's centres where the page has any (sheet_backdrop.py, ARC-UI-2929)")
         if ident in LOGBOOK_PIECES:  # ARC-UI-2930 (BD-C): the logbook's wood with the book on it
             part["status"], part["provenance"] = "master", f"codex:logbook_backdrop:{ident}"
-            part["note"] = ("method A: the generated wood of batch surface-3100-logbook in the original's tone, mended round the lens, and the HD pack's book on it (logbook_backdrop.py); "
-                            "no lens ring shadow in it")
+            part["note"] = f"{PLANK}, and the HD pack's book with the original's cast shadow on it (logbook_backdrop.py); no lens ring shadow in it"
         if ident == LOGBOOK_FRAME:  # ARC-UI-2930 (BD-C): the cloth cover round the pages
             part["status"], part["provenance"] = "master", f"rule:logbook_backdrop:{ident}"
             part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master, the pages' hole open (logbook_backdrop.py, ARC-UI-2930)"

@@ -1,7 +1,6 @@
 """Tests of reading_backdrop.py (ARC-UI-2931) on synthetic pictures; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 import tempfile
@@ -129,28 +128,29 @@ class TableTests(unittest.TestCase):
 
 
 class BuildTests(unittest.TestCase):
-    def test_a_build_writes_the_eight_masters_and_refuses_another_wood(self):
+    def test_a_build_writes_the_eight_masters_and_the_desk_is_the_plank_without_a_seam(self):
         with tempfile.TemporaryDirectory() as folder:
             root, pack, out = Path(folder) / "local", Path(folder) / "pack", Path(folder) / "out"
-            noise = np.random.default_rng(1).integers(20, 90, (100, 200, 3), dtype=np.uint8)
-            wood = root / rb.WOOD
-            wood.parent.mkdir(parents=True)
-            Image.fromarray(noise).save(wood)
             for name, size in (("board.inttop", (2880, 150)), ("board.intbotom", (2880, 570))):
-                (root / "masters").mkdir(exist_ok=True)
+                (root / "masters").mkdir(parents=True, exist_ok=True)
                 Image.new("RGB", size, (50, 40, 30)).save(root / "masters" / f"{name}.png")
             for sheet in rb.SHEETS.values():
                 art, frame = root / "census" / "frames" / sheet.frame / "f0.png", pack / "interface" / f"{sheet.pack}-f000.png"
                 for path, picture in ((art, frame_with((180, 30, 460, 370), 1)), (frame, frame_with((180, 30, 460, 370)))):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     Image.fromarray(picture.astype(np.uint8)).save(path)
-            with self.assertRaises(rb.ReadingError):
+            with self.assertRaises(rb.pk.PlankError):                                          # no original art to take the plank from
                 rb.build(root, pack, out)
-            with mock.patch.object(rb, "WOOD_SHA", hashlib.sha256(wood.read_bytes()).hexdigest()):
+            self.assertFalse(out.exists())
+            rng = np.random.default_rng(1)
+            bare, wood = rng.uniform(20, 90, (400, 800, 3)), rng.integers(20, 90, (1440, 2880, 3)).astype(float)
+            with mock.patch.object(rb.pk, "bare_plank", return_value=bare), mock.patch.object(rb.pk, "load", return_value=wood):
                 record = rb.build(root, pack, out)
             self.assertEqual(set(record["outputs"]), set(rb.PIECES) | set(rb.SHEETS))
             for ident in record["outputs"]:
                 self.assertEqual(Image.open(out / f"{ident}.png").size, rb.PIECES[ident][2:] if ident in rb.PIECES else rb.SHEET_PX, ident)
+            pieces = [np.asarray(Image.open(out / f"{ident}.png"))[..., :3] for ident in rb.PIECES]
+            np.testing.assert_array_equal(np.concatenate(pieces, 1)[100:1400], wood[100:1400])
 
 
 if __name__ == "__main__":

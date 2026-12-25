@@ -2307,3 +2307,11 @@ A thing taken from a companion away from its home map keeps its own description,
 | 1 | Take Virgil into the cave at the Crash Site, take one of his things and rest the pointer on it in your inventory. | The message window describes the thing as it does outside the cave. | open |
 | 2 | Put the thing on the hotkey bar, leave the cave, save and load. | The icon on the bar stays the same. | open |
 | 3 | In the cave, drop the thing on the ground and rest the pointer on it. | The thing is seen on the ground, with its name and the same description; you can pick it up again. | open |
+
+## ARC-UI-5833 — the original's plank in the reading window, the logbook and the schematics (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, read a letter and a book, then switch HD off and on again. | The wood keeps its figure at the same places: dark burgundy streaks on olive brown, rough, only sharper with HD on. | open |
+| 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
+| 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |

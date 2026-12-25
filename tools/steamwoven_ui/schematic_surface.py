@@ -4,7 +4,7 @@
 
 Writes, only into an ignored `local/` folder:
 
-- `backdrop.schematic_base.png` (2880 x 1440): the generated wood alone, its Lab mean and lightness spread fitted to the wood of the window's own art 365; the outermost
+- `backdrop.schematic_base.png` (2880 x 1440; since ARC-UI-5833 the kit's own is made by `schematic.py plank` from the original's plank, `plank_background`): the generated wood alone, its Lab mean and lightness spread fitted to the wood of the window's own art 365; the outermost
   4 px at the top and bottom lean to the HUD strips' adjacent rows; the seam ratios with the kit's strips are in `surface.json`. No part is in it.
 - `fixture.schem_paper.png` (1920 x 1374, at the window's 193, 6): the generated blank sheet without a ruling, its low frequencies fitted to the original page, cut by
   the alpha of the accepted `fixture.schem_page` (outline and cast shadow), with that part's two component boxes and bracket put back.
@@ -260,6 +260,22 @@ def backdrop(wood: Image.Image, window: np.ndarray, window_alpha: np.ndarray, st
     seams = seams_in(strips, out)
     return out, {"original_wood": original, "result_wood": wood_stats(out, np.ones(out.shape[:2], bool)),
                  "seams": seams, "seam_target": SEAM_TARGET, "seams_pass": max(seams.values()) <= SEAM_TARGET}
+
+
+def plank_background(local_root: Path, out: Path) -> dict:
+    """ARC-UI-5833: `backdrop.schematic_base` of the original's own plank (`plank.py`) under the upper strip's shade, its edges leaning to the strips, with the tabs' cast shadow of `tab_shadow`."""
+    import family_backdrop as fb
+    import plank
+    strips = kit_screen(local_root)
+    zone = np.clip(np.rint(fb.ramp_edges(plank.shaded(plank.load(local_root)), strips)), 0, 255)
+    seams = seams_in(strips, zone)
+    shaded, _page = tab_shadow(np.dstack([zone, np.full(zone.shape[:2], 255.0)]), np.zeros((PAGE_MASTER[1], PAGE_MASTER[0], 4)))
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "backdrop.schematic_base.png"
+    save(shaded, path)
+    record = {"schema": "steamwoven-schematic-plank/1", "seams": seams, "seam_target": SEAM_TARGET, "seams_pass": max(seams.values()) <= SEAM_TARGET, "outputs": {path.name: sha256(path)}}
+    (out / "schematic_plank.json").write_text(json.dumps(record, indent=1) + "\n")
+    return record
 
 
 def lowpass(values: np.ndarray, mask: np.ndarray, sigma: float) -> np.ndarray:
