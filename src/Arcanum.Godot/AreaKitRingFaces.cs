@@ -64,6 +64,33 @@ internal sealed record AreaKitOptionFaces(IReadOnlyDictionary<int, Texture2D> Pl
 }
 
 /// <summary>
+/// ARC-UI-3352: the kit's faces of the schematic window's list tabs, assemble dome and wells (<see cref="SteamwovenKitTable.SchematicButtonArts"/>, <see cref="SteamwovenKitTable.SchematicWellArts"/>): the buttons' textures by art and frame
+/// (0 idle, 1 pressed; the arts have no hover frame) and the wells' by art. All of them or none (<see cref="All"/>).
+/// </summary>
+internal sealed record AreaKitSchematicFaces(IReadOnlyDictionary<(int Art, int Frame), Texture2D> Buttons, IReadOnlyDictionary<int, Texture2D> Wells)
+{
+    /// <summary>The faces for a window of <paramref name="viewport"/> pixels, or null when the Steamwoven look is off, or the set lacks a part or one does not load.</summary>
+    internal static AreaKitSchematicFaces? All(Vector2 viewport)
+    {
+        if (AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set || !SteamwovenKitComposer.SchematicControls(set)) return null;
+        var buttons = new Dictionary<(int, int), Texture2D>();
+        foreach (var art in SteamwovenKitTable.SchematicButtonArts)
+        {
+            // A pressed face that does not load would be the idle one: the group is then not whole.
+            if (AreaKitRingFaces.Face(art, 0, viewport) is not { } idle || AreaKitRingFaces.Face(art, 1, viewport) is not { } pressed || ReferenceEquals(idle, pressed)) return null;
+            (buttons[(art, 0)], buttons[(art, 1)]) = (idle, pressed);
+        }
+        var wells = new Dictionary<int, Texture2D>();
+        foreach (var art in SteamwovenKitTable.SchematicWellArts)
+        {
+            if (AreaKitFlatFaces.Face(art, 0, viewport) is not { } well) return null;
+            wells[art] = well;
+        }
+        return new(buttons, wells);
+    }
+}
+
+/// <summary>
 /// ARC-UI-3347: a button that is a <see cref="TextureRect"/> of its own (the strip's panes) with its kit face over it: the face goes to the view's round-part layer and the rect keeps its texture (the hit area is its size) but draws nothing.
 /// </summary>
 internal static class AreaKitRingButtonRect
