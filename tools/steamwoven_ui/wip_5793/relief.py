@@ -10,17 +10,24 @@ def field(o,mask,shape,uu,vv,seed=62):
     m1=g(l*free,3.2)/(g(free,3.2)+1e-3); d=(l-m1)/np.maximum(m1,30)*free; f=d.copy(); w=free.copy()
     for dy,dx in ((0,17),(0,-17),(15,0),(-15,0),(23,29),(-23,29),(29,-23),(-31,-19),(47,5),(-5,53),(61,-37),(-67,41)):      # paper under ink: the relief of paper near by
         sh=lambda a:np.roll(a,(dy,dx),(0,1)); take=(w<.5)&(sh(free)>.5); f[take]=sh(d)[take]; w[take]=1
-    f-=g(f,3.2); return f,speck&(free>.5),m1
+    f-=g(f,3.2); field.free=free; return f,speck&(free>.5),m1
 def parts(new,o,mask,cover,uu,vv,tone,seed=62):
     f,speck,m1=field(o,mask,new.shape[:2],uu,vv,seed); rng=np.random.default_rng(seed); n=lambda k:(lambda q:q/q.std())(g(rng.normal(size=uu.shape),k))
-    a,b=[.30*n(2.6)+.30*n(6) for _ in(0,1)]                          # the places are kept, the pixel grid of the original is not
-    # the original's light and dark is the lit slope of its paper: back to the height, along the light from the upper left
-    F=np.fft.fft2(np.pad(f,64,mode='reflect')); ky,kx=[2*np.pi*k for k in np.meshgrid(np.fft.fftfreq(F.shape[0]),np.fft.fftfreq(F.shape[1]),indexing='ij')]; D=1j*(kx+ky); H=np.fft.ifft2(F*np.conj(D)/(np.abs(D)**2+.12)).real[64:-64,64:-64]; H=g(H,.65); H-=g(H,3.2)
-    h=ndi.map_coordinates(H,[vv+a-.5,uu+b-.5],order=3,mode='nearest'); h/=h.std(); h=h+.34*n(2.4)+.12*n(1.2)
-    for _ in range(5):                                               # each bump gets a rim: a shock filter gathers its slope into an edge
-        s_=g(h,.7); gy,gx=np.gradient(s_); lap=ndi.laplace(g(h,1.0)); h=h-.42*np.sign(lap)*np.clip(np.abs(lap)*8,0,1)*np.hypot(gy,gx)
-    gy,gx=np.gradient(g(h,.55)); lit=gx+gy; lit/=lit.std(); lit=np.sign(lit)*np.clip(np.abs(lit)-.30,0,2.1); lit*=np.clip(.62+.62*n(4.5),0,1.7); fine=lit/lit.std()       # bright towards the light, dark behind; between the rims the paper is left alone
-    coarse=g(np.tanh(h*.7),3); coarse-=g(coarse,9); coarse/=coarse.std()
+    # one continuous field of round bumps and hollows side by side: a random field with the original's own spectrum (sizes, direction, light from the upper left), half of it tied to the original's places
+    N=48; win=np.outer(np.hanning(N),np.hanning(N)); clean=field.free; P=np.zeros((N,N)); used=0
+    for y in range(0,o.shape[0]-N,12):
+        for x in range(0,o.shape[1]-N,12):
+            if clean[y:y+N,x:x+N].mean()>.93: P+=np.abs(np.fft.fft2(f[y:y+N,x:x+N]*win))**2; used+=1
+    P=np.fft.fftshift(P/used); 
+    yy,xx=np.mgrid[0:N,0:N]-N//2; rr=np.hypot(yy,xx); th=np.arctan2(yy,xx); Q=np.zeros((N,N))                # size and leaning of the bumps at each scale, without the peaks of the linen's weave
+    for r in range(0,36):
+        w=np.exp(-((rr-r)/1.3)**2); m=(w*P).sum()/w.sum(); c2=2*(w*P*np.cos(2*th)).sum()/w.sum()/max(m,1e-9); s2=2*(w*P*np.sin(2*th)).sum()/w.sum()/max(m,1e-9); q=np.hypot(c2,s2); lim2=min(1,.85/max(q,1e-9)); t=np.clip(1-np.abs(rr-r),0,1); Q+=t*m*(1+lim2*(c2*np.cos(2*th)+s2*np.sin(2*th)))
+    P=Q; fr=(np.arange(N)-N//2)/N                                             # cycles a unit
+    R,C=uu.shape; ky=np.fft.fftfreq(R)*S; kx=np.fft.fftfreq(C)*S; KY,KX=np.meshgrid(ky,kx,indexing='ij'); K=np.hypot(KY,KX); ang=np.maximum(K,1e-9); lim=.40; k_=np.minimum(K,lim)
+    pw=ndi.map_coordinates(P,[KY/ang*k_*N+N//2,KX/ang*k_*N+N//2],order=1,mode='nearest'); pw*=np.where(K>lim,np.exp(-((K-lim)/.22)**2*.5),1); pw[0,0]=0      # above the original's own finest size it only fades out
+    syn=np.fft.ifft2(np.fft.fft2(rng.normal(size=uu.shape))*np.sqrt(pw)).real; syn/=syn.std()
+    own=ndi.map_coordinates(g(f,.8),[vv+.25*n(6)-.5,uu+.25*n(6)-.5],order=3,mode='nearest'); own=g(own,1.2); own/=own.std()
+    fine=.42*own+.91*syn; fine/=fine.std(); coarse=np.zeros(uu.shape); print('patches of plain paper',used)
     q=np.clip((new@L)/np.maximum(tone@L,1),0,1); through=.35+.65*np.clip((q-.45)/.4,0,1); edge=np.clip((cover-.9)*10,0,1)
     ys,xs=np.nonzero(speck); s=np.zeros(uu.shape)
     taken=[]
