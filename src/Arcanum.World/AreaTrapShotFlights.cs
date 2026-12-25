@@ -36,7 +36,7 @@ public sealed partial class AreaProjectileFlights
         var faced = ProjectileRules.FacedArt(TrapShotArt, direction);
         var projectile = new AreaProjectile
         {
-            Shot = launch.Shot, Owner = owner, Map = live.Map, Target = victim, Shooter = shooter, Destination = launch.Destination, Art = faced,
+            Shot = launch.Shot, Owner = owner, Map = live.Map, Target = victim, TargetSeen = live.LiveCell(owner, victim), Shooter = shooter, Destination = launch.Destination, Art = faced,
             Flight = new(launch.From, launch.From, [(0, 0)], 1, launch.From, 0, 0, 0), State = new(true, false, TrapShotRange),
             Launched = new(launch.Victim, false, false, launch.Shooter, null),
         };
