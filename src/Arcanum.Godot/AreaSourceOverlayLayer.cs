@@ -74,7 +74,7 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
             windows.Add(UiSourceReport.Strip(plan, set, AreaBarStrip.Bottom, state.Bottom));
             if (state.Window is { } window)
             {
-                windows.Add(menu = UiSourceReport.Window(plan, set, window, state.WindowShown, SteamwovenKitStore.SkipReason));
+                windows.Add(menu = UiSourceReport.Window(plan, set, window, state.WindowShown, SteamwovenKitStore.SkipReason, state.Sheet));
                 zone = SteamwovenWindowZone.ZoneOf(plan);
             }
         }

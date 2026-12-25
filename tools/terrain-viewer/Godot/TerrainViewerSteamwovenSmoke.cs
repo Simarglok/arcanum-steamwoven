@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "schematic" or "roundcentres" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, sheetcycle, roundshadow, hexed, skillsigns, logbook, schematic or roundcentres");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic or roundcentres");
             list.Add((name, options));
         }
         return list;
@@ -107,6 +107,13 @@ public partial class ViewerToolsApp
                 {
                     // ARC-UI-3348: only the pictures of the round parts' shadow, over the kit the run was given.
                     await CaptureRoundShadowLooksAsync(panel, window, frames, Require);
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
+                if (variant == "reading")
+                {
+                    // ARC-UI-3034: only the pictures of the reading window's papers and a script-given picture, over the kit the run was given.
+                    await CaptureReadingLooksAsync(panel, window, frames, Require);
                     SteamwovenHud.Options = options;
                     continue;
                 }

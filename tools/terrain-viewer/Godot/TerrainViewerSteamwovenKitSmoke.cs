@@ -25,6 +25,7 @@ public partial class ViewerToolsApp
         KitLoot = new(0.45f, 0.35f, 0.1f), KitLootDoll = new(0.1f, 0.3f, 0.75f), KitDollCover = new(0.75f, 0.1f, 0.4f),
         KitCharacter = new(0.3f, 0.3f, 0.3f), KitSkillsSheet = new(0.8f, 0.2f, 0.2f), KitTechSheet = new(0.2f, 0.8f, 0.2f), KitSpellsSheet = new(0.2f, 0.2f, 0.8f), KitSchemesSheet = new(0.8f, 0.8f, 0.2f),
         KitLogSide = new(0.1f, 0.3f, 0.7f), KitLogBook = new(0.7f, 0.4f, 0.1f), KitLogFrame = new(0.55f, 0.1f, 0.35f), KitSchematic = new(0.1f, 0.5f, 0.3f),
+        KitReadSide = new(0.15f, 0.7f, 0.75f), KitReadDesk = new(0.75f, 0.15f, 0.6f), KitReadPaper = new(0.35f, 0.75f, 0.15f),
         // ARC-UI-4230: the schematic sheet's synthetic layers: the paper, a record's ink (the left half multiplies the paper by 0.5, the right half is white: no darkening) and the ruling's drop (the levels the lines take away).
         KitPaper = new(0.8f, 0.7f, 0.5f), KitInk = new(0.5f, 0.5f, 0.5f), KitRuleDrop = new(0.2f, 0.2f, 0.2f),
         KitSaveTop = new(0.85f, 0.45f, 0.65f), KitSaveBody = new(0.35f, 0.65f, 0.25f), KitSaveBottom = new(0.25f, 0.35f, 0.75f), KitPremadeBody = new(0.6f, 0.25f, 0.55f), KitNewCharBody = new(0.25f, 0.6f, 0.6f),
@@ -64,6 +65,9 @@ public partial class ViewerToolsApp
         ("sheet.char_spells", 846, 1170, KitSpellsSheet), ("sheet.scheme_rot", 846, 1170, KitSchemesSheet),
         // ARC-UI-3037: the logbook's two pieces and the schematic window's backdrop.
         ("backdrop.logbooks_side", 594, 1440, KitLogSide), ("backdrop.book_main", 2286, 1440, KitLogBook), ("sheet.book_quests", 2022, 1278, KitLogFrame), ("backdrop.schematic_base", 2880, 1440, KitSchematic),
+        // ARC-UI-3034: the reading window's side bar, desk and six papers.
+        ("backdrop.writensidebar", 474, 1440, KitReadSide), ("backdrop.readingdesk", 2406, 1440, KitReadDesk),
+        .. SteamwovenKitTable.ReadingSheets.Values.Select(sheet => (sheet.Part, sheet.MasterWidth, sheet.MasterHeight, KitReadPaper)),
         // ARC-UI-3038: the save and load screen's two strips (the decided 150 and 570 px) and its body.
         ("board.charcreatetopbar", 2880, 150, KitSaveTop), ("backdrop.saveloadbackground", 2880, 1440, KitSaveBody), ("board.charcreatebottombar", 2880, 570, KitSaveBottom),
         // ARC-UI-3039: the pre-made browser's body (its strips are the save screen's).
@@ -2020,6 +2024,17 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitWindowBackgroundsAsync(panel, plan, tag, frames, require, kit: true);
                 await CheckKitSchematicLayersAsync(tag, frames, require); // ARC-UI-4230
+                // ARC-UI-3034: the reading window is the kit's whole or its own art whole.
+                await CheckKitReadingAsync(panel, plan, tag, frames, require);
+                foreach (var lacking in new[] { "sheet.bookbackground", "backdrop.readingdesk", "backdrop.writensidebar" })
+                {
+                    var partless = System.IO.Path.Combine(root, "without-" + lacking);
+                    Ensure("without " + lacking, partless, step, lacking);
+                    SteamwovenKitStore.UseRoot(partless);
+                    panel.Relayout();
+                    await frames(4);
+                    await CheckKitReadingAsync(panel, plan, tag, frames, require, lacking);
+                }
                 // ARC-UI-3296: a set without the lens ring part keeps the kit's background and every window draws the old lens art's ring.
                 Ensure("lensless", lenslessRoot, step, AreaKitLens.RingPart);
                 SteamwovenKitStore.UseRoot(lenslessRoot);
