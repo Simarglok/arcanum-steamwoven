@@ -1,13 +1,14 @@
 # Owner re-check list
 
 Places where the behaviour was built from the original executable and the data, but the owner has not yet compared it with the original game. On 2026-11-11 the owner asked that
-slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps here. The owner works through this list in game later.
+slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps. The owner works through this list in game later.
 
-This list is the single source of the owner's manual checks: every check lives here once, and its status is set here. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
+This list and the folder [owner-rechecks](owner-rechecks/README.md) are the single source of the owner's manual checks: every check lives there once, and its status is set there. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
 
 Rules for this file:
 
-- One section per slice (task code, PR, date), newest last. Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
+- **This file is closed for new sections.** A task's checks go into a file of their own, `ARC-TYPE-NNN.md` in [owner-rechecks](owner-rechecks/README.md), so that two branches never add to one file. The sections below stay here, with their links; a status or a further step of one of them is written here. The owner reads both as one list with `./arcanum qa`.
+- One section per slice (task code, PR, date). Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
 - Each step has a status: **open** (not compared yet), **same** (the owner saw the original do the same), **differs** (with a link to the bug report or task that follows it) or **cannot-test** (the owner cannot run the step; the note says why). A note may follow in `(...)` or `[...]`.
 - A step id is `ARC-TYPE-NNN#k`: the section's task code, `#` and the number in the `#` column. Numbers are never reused, so an id names one check for good. The exact format, the parser and its command are in [owner checks](../workflow/owner-checks.md); `python3 -B tools/docs_check.py` fails on a row with a bad id, a missing column or an unknown status.
 - Known differences that are already documented go under the section's own heading, so they are not re-reported as bugs.
@@ -2431,15 +2432,3 @@ The cover itself shows in the game after [#5916](https://github.com/Simarglok/ar
 | --- | --- | --- | --- |
 | 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
 | 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |
-
-## ARC-UI-5889 — the round buttons and the small metal parts of the bottom strip after the original (2026-12-25)
-
-With HD on, the four round buttons, the two brackets with glass tubes, the dial, the lamp, the row of lamps under the quick slots and the wires are made after the original's own picture (issue #5889). The brass rings round the buttons are #5881.
-
-| # | Step | Expected, as in the original | Status |
-| --- | --- | --- | --- |
-| 1 | With HD on, look at the four round buttons, move the pointer over each and hold each down. | A round dark green dome with a thin light arc at the upper left; the sign is sunk into it, lights up under the pointer, and the dome darkens while it is held. | open |
-| 2 | Compare the left and the right bracket beside the message window. | Both are lit from the upper left; the right one is brighter and has no steel rod; the left one's lower plate lies in shade. | open |
-| 3 | Look at the row under the quick slots and gain some experience. | Small bright caps, thin red tubes and pins straight on the dark bar, one screw at each end; a lit section burns exactly between its two caps. | open |
-| 4 | Hold Shift or open a window that takes the hot keys, so that the red lamp changes. | The round red glass lights up and goes out, in the middle of its steel housing. | open |
-| 5 | Turn HD off and on. | The same parts at the same places (the lamp stands about one and a half units further right with HD on, a known difference). | open |

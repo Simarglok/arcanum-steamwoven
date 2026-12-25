@@ -980,7 +980,7 @@ and count; the game counts `dialog-without-node` as one row (the first line's de
 `./arcanum qa` is the owner's local check page (slice 2a of epic #2185; `tools/local_dev/qa.py` and `qa_page.html`, Python standard
 library only). It lists the steps of [the owner re-check list](owner-checks.md) and records the owner's result per step.
 
-- **Start.** `./arcanum qa` fetches `origin main`, reads the list with `git show origin/main:docs/project/owner-recheck-list.md`
+- **Start.** `./arcanum qa` fetches `origin main`, reads the list and the task files of `docs/project/owner-rechecks/` from `origin/main`
   through the parser of ARC-DEV-2186 (no checkout is written: run from any checkout, also a worktree), binds `127.0.0.1` only on a
   free port (`--port N`), answers one ping through its own socket, prints `qa: started: URL` and opens the page (`--no-open`
   prints the URL only). `--check` does the start and the ping and stops (the start check: it must print `qa: started` and
@@ -1923,7 +1923,7 @@ python3 -B tools/docs_check.py
 
 `tools/docs_check.py` (ARC-DEV-406) needs only Python and the tracked files: it fails on a relative Markdown link whose file
 or heading does not exist, on a `docs/...` path that code, tests, tables or a page name and that does not exist, and on a page
-under `docs/` that no page links to, and on a row of the [owner re-check list](owner-checks.md) with a bad step id, a missing column or an
+under `docs/` that no page links to, and on a row of the [owner checks](owner-checks.md) with a bad step id, a missing column or an
 unknown status (ARC-DEV-2186); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
 page runs it and fixes every finding in the same PR.
 
@@ -2602,6 +2602,11 @@ The configure lines (the prefix is fixed, because FFmpeg writes it and the line 
 mac arm64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --arch=arm64 --cc=clang --enable-pthreads --extra-cflags='-mmacosx-version-min=13.0' --extra-ldflags='-mmacosx-version-min=13.0'
 win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads --extra-ldflags='-static -Wl,--no-insert-timestamp'
 ```
+
+## Compiled code of two commits (ARC-DEV-5899)
+
+`./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
+code: [what it tolerates and cannot see](il-compare.md).
 
 ## Function oracle
 
