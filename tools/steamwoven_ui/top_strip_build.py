@@ -36,7 +36,7 @@ UNITS = (800, 41)
 SIZE = (2880, 150)
 KX, KY = SIZE[0] / UNITS[0], SIZE[1] / UNITS[1]
 LUMA = np.array([0.299, 0.587, 0.114])
-LIP = 1.35                                            # a lip is one unit wide, so the drawing at a screen's size dims it: its light over the plank is raised by this
+LIP = 1.5                                             # a lip is one unit wide, so the drawing at a screen's size dims it: its light over the plank is raised by this
 SLOT_X, SLOT_Y, SLOT_STEP, SLOT = 281, 3, 50, 32      # units: AreaMaintainBarLayout
 RIM = 3                                               # units round a slot that belong to its shadow lines and lip
 FOOT = 39                                             # the first of the two dark rows
@@ -56,7 +56,7 @@ TIPS = {"left": (264.0, 3.4), "right": (531.0, 3.2)}  # the corner under the iro
 BAND = (-3.4, 4.6)                                    # units across a curve that are read along it (iron side, wood side)
 # Parts that lie on the iron (units: x0, y0, x1, y1): other masters draw them, the iron goes on under them.
 PARTS = ((0, 0, 151, 39), (154, 5, 183, 35), (186, 1, 219, 34), (235, 0, 244, 9), (217, 29, 227, 38.5), (552, 0, 562, 9), (569, 29, 579, 38.5), (576, 0, 600, 38.5), (601, 5, 630, 35), (643, 2, 780, 38))
-SLOW = ((265.4, 0, 276, 11, 0.7), (553, 12, 566, 23, 0.9))   # units: x0, y0, x1, y1 and the softness of the light read there
+SLOW = ((265.4, 0, 276, 11, 0.7), (254, 5.4, 270, 12, 0.8), (553, 12, 566, 23, 0.9))   # units: x0, y0, x1, y1 and the softness of the light read there
 
 BUTTONS, BUTTONS_DARK = (2.0, 0.0, 151.0, 38.0), (4.0, 3.0, 3.0)   # the black bed round the four window buttons' frames
 
@@ -184,7 +184,7 @@ def slot_light(opened: np.ndarray, plugged: np.ndarray, slot: int) -> tuple[np.n
     for k in (*range(RIM - 1), *range(RIM + SLOT + 2, n)):                      # beyond the shadow line and the lip the plank is untouched
         side[k] = down[k] = own[k] = own[:, k] = 1
     for lip in (side, down):
-        edge = lip[RIM + SLOT:RIM + SLOT + 2]
+        edge = lip[RIM + SLOT + 1:RIM + SLOT + 2]
         edge[:] = np.where(edge > 1, 1 + (edge - 1) * LIP, edge)
     left, top = round(x0 * KX), round(y0 * KY)
     w, h = round((x0 + n) * KX) - left, round((y0 + n) * KY) - top
@@ -199,7 +199,7 @@ def slot_light(opened: np.ndarray, plugged: np.ndarray, slot: int) -> tuple[np.n
     pixels = crisp(crisp(own.reshape(n, -1), KY, h, top / KY - y0).reshape(h, n, 3).transpose(1, 0, 2).reshape(n, -1), KX, w, left / KX - x0).reshape(w, h, 3).transpose(1, 0, 2)
     corner = ((1 - lit(ys, near, far))[:, None] * (1 - lit(xs, near, far))[None])[..., None]
     gain = gain * (1 - corner) + pixels * corner
-    end = n - 1.2                                                               # the plug covers all but the last unit: no light of the lip stands beside it
+    end = n - 1.05                                                              # the plug covers all but the last unit: no light of the lip stands beside it
     rim = (lit(ys, 0.6, end)[:, None] * lit(xs, 0.6, end)[None])[..., None]
     gain = 1 + (gain - 1) * rim
     inside = (lit(ys, RIM, n - RIM)[:, None] * lit(xs, RIM, n - RIM)[None])[..., None]
