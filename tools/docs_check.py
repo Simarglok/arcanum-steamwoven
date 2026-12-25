@@ -14,9 +14,10 @@ Findings (each is an error, the exit code is 1 when there is one):
 * ``path``    a ``docs/...`` path named in a code, test, script or table file, or in backticks in a page, that does not
               exist (a path with a placeholder such as ``<area>`` or ``*`` is skipped).
 * ``orphan``  a page under ``docs/`` that no other page links to and no code file names (a path in backticks does not
-              count as a link).
-* ``owner``   a row of the owner re-check list (``docs/project/owner-recheck-list.md``) with a bad step id, a missing
-              column or an unknown status (the parser is ``tools/local_dev/owner_checks.py``, ARC-DEV-2186).
+              count as a link). A task file of the owner's checks counts as linked when its folder is.
+* ``owner``   a row of the owner's checks (``docs/project/owner-recheck-list.md`` and the task files in
+              ``docs/project/owner-rechecks/``) with a bad step id, a missing column or an unknown status, a task file
+              with another task's name, or a new section in the closed list (the parser is ``tools/local_dev/owner_checks.py``, ARC-DEV-2186).
 * ``conflict`` a line of a page that starts with a merge-conflict marker (``<<<<<<<`` or ``>>>>>>>`` plus a space or the
               line end), outside fenced code (ARC-DEV-3220).
 * ``stale``   an entry of ``KNOWN_ORPHANS`` that no longer exists or is no longer an orphan.
@@ -55,6 +56,7 @@ SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check
 
 
 OWNER_LIST = "docs/project/owner-recheck-list.md"
+OWNER_FOLDER = "docs/project/owner-rechecks"
 CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?: |$)")
 OWNER_PARSER = Path(__file__).resolve().parent / "local_dev" / "owner_checks.py"
 # the pages that hold a copy of the root check block, each with the text its ```sh block follows in the same section
@@ -62,8 +64,8 @@ ROOT_CHECK_BLOCKS = {"AGENTS.md": r"accepted task's checks and the root checks",
                      "docs/workflow/toolchain.md": r"(?m)^## Root solution synthetic checks$"}
 
 
-def owner_list_problems(page: str, text: str) -> list[str]:
-    """The rows of the owner re-check list that the shared parser cannot read, as ``page:line: owner: message``."""
+def owner_check_problems(pages: dict[str, str]) -> list[str]:
+    """What the shared parser cannot read in the owner's checks (repository path -> text), as ``page:line: owner: message``."""
     spec = importlib.util.spec_from_file_location("owner_checks_for_docs_check", OWNER_PARSER)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module      # the parser's dataclasses look their module up here
@@ -71,7 +73,7 @@ def owner_list_problems(page: str, text: str) -> list[str]:
         spec.loader.exec_module(module)
     finally:
         sys.modules.pop(spec.name, None)
-    return [f"{page}:{problem.line}: owner: {problem.message}" for problem in module.parse(text).problems]
+    return [f"{problem.path}:{problem.line}: owner: {problem.message}" for problem in module.parse_pages(pages).problems]
 
 
 def daily_root_checks() -> list[str]:
@@ -209,8 +211,10 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
             anchor_cache[path] = anchors_of(texts.get(path, ""))
         return anchor_cache[path]
 
-    if OWNER_LIST in present and OWNER_LIST in texts:
-        problems.extend(owner_list_problems(OWNER_LIST, texts[OWNER_LIST]))
+    owner_pages = {page: texts[page] for page in pages
+                   if page in texts and (page == OWNER_LIST or page.startswith(OWNER_FOLDER + "/"))}
+    if owner_pages:
+        problems.extend(owner_check_problems(owner_pages))
 
     for page in pages:
         for number, line in enumerate(strip_fences(texts.get(page, "")).split("\n"), 1):
@@ -253,7 +257,8 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
     for page in pages:
         if not page.startswith("docs/") or page == "docs/README.md":
             continue
-        orphan = inbound.get(page, 0) == 0 and page not in named_by_code
+        in_linked_folder = Path(page).parent.as_posix() == OWNER_FOLDER and OWNER_FOLDER in inbound
+        orphan = inbound.get(page, 0) == 0 and page not in named_by_code and not in_linked_folder
         if orphan and page not in known:
             problems.append(f"{page}: orphan: no page links to it")
         if not orphan and page in known:
@@ -337,11 +342,11 @@ def self_test() -> int:
             return 1
     good_list = ("## ARC-DEV-1 — x\n\n| # | Step | Expected | Status |\n| --- | --- | --- | --- |\n"
                  "| 1 | A. | B. | open |\n| 2 | C. | D. | same (note) |\n")
-    if owner_list_problems(OWNER_LIST, good_list):
+    if owner_check_problems({OWNER_LIST: good_list}):
         print("self-test: a clean owner list reported problems")
         return 1
     bad_list = good_list + "| x | A. | B. | open |\n| 3 | A. |  | open |\n| 4 | A. | B. | done |\n"
-    found = owner_list_problems(OWNER_LIST, bad_list)
+    found = owner_check_problems({OWNER_LIST: bad_list})
     if [line.split(": owner:")[0] for line in found] != [f"{OWNER_LIST}:{n}" for n in (7, 8, 9)]:
         print("self-test: owner list findings are wrong:", found)
         return 1
@@ -350,6 +355,20 @@ def self_test() -> int:
         _write(root, {OWNER_LIST: bad_list, "docs/README.md": "# Index\n\n[l](project/owner-recheck-list.md)\n"})
         if sum(": owner:" in line for line in check(root, walk_files(root), ())) != 3:
             print("self-test: check() does not report the owner list")
+            return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        task = good_list.replace("ARC-DEV-1", "ARC-DEV-2")
+        _write(root, {OWNER_LIST: good_list, f"{OWNER_FOLDER}/README.md": "# Checks\n", f"{OWNER_FOLDER}/ARC-DEV-2.md": task,
+                      "docs/README.md": "# Index\n\n[l](project/owner-recheck-list.md) [f](project/owner-rechecks/)\n"})
+        if check(root, walk_files(root), ()):
+            print("self-test: a clean task file reported problems:", check(root, walk_files(root), ()))
+            return 1
+        _write(root, {f"{OWNER_FOLDER}/ARC-DEV-3.md": task,
+                      "docs/README.md": "# Index\n\n[l](project/owner-recheck-list.md)\n"})
+        text = "\n".join(check(root, walk_files(root), ()))
+        if f"{OWNER_FOLDER}/ARC-DEV-3.md:1: owner:" not in text or f"{OWNER_FOLDER}/ARC-DEV-2.md: orphan" not in text:
+            print("self-test: task file findings are wrong:", text)
             return 1
     if slug("A `title` with [code](x.md) and link, 1") != "a-title-with-code-and-link-1":
         print("self-test: slug")
