@@ -2368,6 +2368,16 @@ The body of a companion that dies away from the map it comes from still lights t
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
 
+## ARC-UI-5869 — the round buttons of the bars on their rings (2026-12-25)
+
+[#5869](https://github.com/Simarglok/arcanum-steamwoven/issues/5869). Known difference: the ring of the Fate Points button is even all round; in the original it is one pixel wider on the right and thinner on the left.
+
+| # | Step | Expected (original) | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the Fate Points and Sleep buttons of the top strip, then switch HD off and on again. | The dark dome stands in the middle of its ring and both stay at the same place; one ring, bright above and at the upper left, dark at the lower right. | open |
+| 2 | Hold each of the two buttons down. | The dome darkens at the upper left and the ring's inner edge lights up at the lower right; nothing moves. | open |
+| 3 | Look at the four round buttons of the bottom strip at rest, under the pointer and held. | Each stands in the middle of its ring in every state. | open |
+
 ## ARC-UI-5858 — the hits and misses of NPCs and hits on objects are heard (2026-12-25)
 
 Every attack sounds with its result, whoever strikes and whatever is struck (issue #5858). The sound comes from the attacker and gets quieter with its distance from the middle of the screen. Save the game first, turn the music down.

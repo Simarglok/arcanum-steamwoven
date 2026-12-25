@@ -43,6 +43,8 @@ public partial class AreaGameBarPanel : CanvasLayer
     // ARC-UI-2461: the kit's strip art (null of a kit-less strip: the pack's strip art stands, SWI-RUN-3), the window whose kit background the open menu takes, and what was composed last (for the self-test).
     internal SteamwovenKitView _kitBoards = null!, _kitShadows = null!;
     internal readonly Dictionary<AreaBarStrip, SteamwovenKitStripPlan?> _kitStrips = new() { [AreaBarStrip.Top] = null, [AreaBarStrip.Bottom] = null };
+    /// <summary>ARC-UI-5869: the faces of the round bar buttons (the top strip's two and the bottom strip's four), in window pixels over the strips' rings: a button's own node is snapped to whole pixels by itself, so a face drawn there does not stay on its ring.</summary>
+    internal readonly AreaKitFaceLayer _kitRounds = new() { Name = "KitRounds" };
     /// <summary>ARC-UI-5240: the centre of the hot key lamp's socket in window pixels, or null while the kit does not draw the bottom strip.</summary>
     internal Vector2? KitLampSocket => SteamwovenKitComposer.LampSocketCentre(_kitStrips[AreaBarStrip.Bottom]) is { } at ? new Vector2((float)at.X, (float)at.Y) : null;
     private SteamwovenKitWindow? _kitWindow;
@@ -275,8 +277,10 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void ApplyKitButtons()
     {
         var set = _plan is { } plan && Visible ? SteamwovenKitStore.SetFor(plan.Layout.Step) : null;
+        var rounds = new List<AreaKitFaceLayer.Item>();
         foreach (var (button, rect) in _buttons)
         {
+            rect.SelfModulate = Colors.White;
             var glyph = rect.GetNodeOrNull<TextureRect>("KitGlyph");
             var overlay = rect.GetNodeOrNull<TextureRect>("KitOverlay");
             List<Texture2D>? textures = null;
@@ -291,6 +295,16 @@ public partial class AreaGameBarPanel : CanvasLayer
                 var size = (Vector2)rect.GetMeta(UnitSizeMeta);
                 rect.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize; rect.StretchMode = TextureRect.StretchModeEnum.Scale;
                 rect.Texture = textures[0]; rect.Size = size; rect.SetMeta(KitMeta, true);
+                if (SteamwovenKitComposer.RingedFace(_kitStrips[AreaGameBarLayout.Spec(button).Strip], button) is { } seat)
+                {
+                    // ARC-UI-5869: drawn on its ring by the layer over the boards; the node keeps the texture, the pointer's area and the look, and draws nothing.
+                    rect.SelfModulate = Colors.Transparent;
+                    if (glyph is not null) glyph.Visible = false;
+                    if (overlay is not null) overlay.Visible = false;
+                    var place = new Rect2((float)seat.X, (float)seat.Y, (float)seat.Side, (float)seat.Side);
+                    rounds.AddRange(textures.Select(texture => new AreaKitFaceLayer.Item((int)rect.GetMeta(ArtMeta), texture, place)));
+                    continue;
+                }
                 glyph = KitLayer(rect, glyph, "KitGlyph", textures[1], size);
                 // The glyph comes before the overlay among the children, so the look's overlay lies over the symbol.
                 if (textures.Count > 2) { overlay = KitLayer(rect, overlay, "KitOverlay", textures[2], size); rect.MoveChild(overlay, rect.GetChildCount() - 1); }
@@ -309,6 +323,7 @@ public partial class AreaGameBarPanel : CanvasLayer
                 rect.Texture = frame; rect.Size = frame.GetSize();
             }
         }
+        _kitRounds.Show(rounds);
     }
 
     /// <summary>ARC-UI-3096: one stretched kit layer over a button's face, made on first use and shown with <paramref name="texture"/> at <paramref name="size"/>.</summary>
@@ -358,6 +373,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         // ARC-UI-2461: the kit's strip art, under the strip roots (so the buttons and gauges stay over it).
         _kitBoards = new SteamwovenKitView { Name = "KitBoards" };
         AddChild(_kitBoards); MoveChild(_kitBoards, 0);
+        AddChild(_kitRounds); MoveChild(_kitRounds, 1);
         // Under the buttons: the message window's scroll areas lie between them (ARC-UI-023).
         _messageLog = new AreaMessageLogView();
         _strips[AreaBarStrip.Bottom].AddChild(_messageLog);
