@@ -2166,3 +2166,13 @@ A light item a companion wears lights the ground around it on every map, not onl
 | 1 | Take Virgil into the cave at the Crash Site, open his inventory there and give him a lamp or another light item he can wear, then close the window. | Once he wears it, the ground around him is lit, and the light goes with him as he walks. | open |
 | 2 | Leave the cave and enter it again. | He is still lit on both maps. | open |
 | 3 | Take the light item back. | The light around him goes out. | open |
+
+## ARC-MAGIC-5785 — the spell pane keeps its college after a load (2026-12-25)
+
+The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
+| 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
+| 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
