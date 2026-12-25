@@ -620,9 +620,6 @@ public partial class HdInterfaceTexture : Texture2D
         return _areaCanvas;
     }
 
-    /// <summary>ARC-UI-5805: whether the texture draws the pack's redraw now (false: the Legacy pixels, the HD option off or no usable frame in the pack).</summary>
-    internal bool DrawsPack => Active() is not null;
-
     private Texture2D Source() => Active() is { } hd ? hd : _legacy;
 
     // ARC-RENDER-3095: after Active(): the mip chain draws in place of a copy that is not ready.
