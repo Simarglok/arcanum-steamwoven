@@ -549,6 +549,12 @@ On the screen its fine grain is stronger than the enlarged original's: about 15 
 
 Another window takes it with `plank.load(local_root)`, then `plank.shaded` (the upper strip's shade: 0.62 of the light on the first 14 units, as most arts have it; the arts of the note, the telegram, the portrait and the Tollos map lack it, and art 365 lacks it over units 530 to 710), its own cast shadows (`cast_shadow.py`; light from the upper left) and `family_backdrop.ramp_edges`; `reading_backdrop.desk_plane` is the shortest example. The figure repeats every 189 units, as the original's does. The inventory, loot, barter and character windows show the same plank in the original too; their masters keep the family's generated wood until the owner decides.
 
+**Round brass of the schematic window as built (ARC-UI-5743, ARC-UI-5742).** `tools/steamwoven_ui/schem_rounds.py` ([commands](../workflow/toolchain.md#steamwoven-round-brass-of-the-schematic-window-arc-ui-5743-arc-ui-5742)) makes these parts from the original:
+
+- The list tab (art 6): the ring is one whole circle of 17.9 units, all that the viewer's cut lets through; the original's is 18.4. Pressed, the ring's shadow covers the upper left of the dome up to a round edge.
+- The bar of the assemble button: round holes of 25.0 and 10.6 units on the middles of the dome and the wells, each smaller than its part, and one soft short shadow to the lower right.
+- The assemble dome (art 357) keeps its face; its rim is turned from the original, because the pack's was jagged.
+
 **Two-strip menu backgrounds as built (ARC-UI-2934, batch BD-G; not installed).** `tools/steamwoven_ui/menu_backdrop.py` (private venv, [commands](../workflow/toolchain.md#steamwoven-two-strip-menu-backgrounds-arc-ui-2934)) makes the five backgrounds of arts 745, 765, 766, 322 and 333 (2880 x 1440), `hardware.saveshotcover` (art 748) and four socket rings. No new Codex picture was made for them; the plank's fine detail has two (below).
 
 - The wood is the [original's own plank](#one-plank-of-the-original-arc-ui-5833); each art's shadows are measured on it and laid at their own place, shape and depth, the upper strip's shade included.

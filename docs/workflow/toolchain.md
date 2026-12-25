@@ -2240,6 +2240,16 @@ python3 -B tools/steamwoven_ui/ring_button_kit.py sheet --out FILE [--only NAME,
 python3 -B tools/steamwoven_ui/ring_button_kit.py self-test
 ```
 
+## Steamwoven round brass of the schematic window (ARC-UI-5743, ARC-UI-5742)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py build --local-root local/steamwoven-ui --out DIR        # five masters, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py check --local-root local/steamwoven-ui --masters DIR    # circles, middles, light against the original
+```
+
+`tools/steamwoven_ui/schem_rounds.py` (private venv of `schematic.py`) makes the list tab (art 6, at rest and pressed), the rim of the assemble dome (357) and the bar under it (`fixture.schem_channel`) from the original's window.
+Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`.
+
 ## Steamwoven square HUD buttons, batch B-BUTTONS slice 1 (ARC-UI-2482)
 
 Production of the kit parts of the five square buttons of the top strip (Character 169, Inventory 186, Logbook 187, Map of the town 193, World map 194; lit arts 561, 559, 560, 558, 195), the first slice of batch B-BUTTONS
