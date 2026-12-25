@@ -1,0 +1,160 @@
+using Arcanum.Presentation;
+using Arcanum.Simulation.Technology;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    // ARC-UI-3352: the schematic window's two list tabs (art 6), its assemble button's dome (357) and the button's wells (358 to 360), from the kit together or not at all (SteamwovenKitTable.SchematicButtonArts, SchematicWellArts).
+
+    /// <summary>The window's three round buttons: a name, the art and the art's place.</summary>
+    private static IEnumerable<(string Name, int Art, (int X, int Y) Place)> SchematicRounds() =>
+    [
+        ("learned", AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.ListTab(false)), ("found", AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.ListTab(true)),
+        ("assemble", AreaSchematicWindowLayout.AssembleArt, AreaSchematicWindowLayout.Assemble),
+    ];
+
+    /// <summary>
+    /// ARC-UI-3352: the schematic window over the synthetic kit: the tabs and the dome are the kit's in every look at the arts' places (the arts have no hover frame, so a hovered button keeps its rest face), the tabs alone cast the shadow, and each
+    /// state of the assemble button draws its wells, 359 and 360 through the point-sampled layer. With <paramref name="withoutPart"/> (a set lacking the named part) every one of them is the art's own frame; <paramref name="restore"/> brings the set back.
+    /// </summary>
+    private async Task CheckKitSchematicControlsAsync(string tag, Action<string> withoutPart, Action restore, Func<int, Task> frames, Action<bool, string> require)
+    {
+        OpenSchematics(); await frames(6);
+        require(SchematicsOpen && _schematicsPanel?.View is not null, $"[{tag}] the schematic window opens for the check of its controls");
+        var window = _schematicsPanel!._artView;
+        var view = _schematicsPanel.View!;
+        async Task<Color> PixelAsync(float x, float y)
+        {
+            window.QueueRedraw();
+            await frames(3);
+            using var shot = GetViewport().GetTexture().GetImage();
+            var at = window.PointForSelfTest(x, y) * (new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size);
+            return shot.GetPixel(Math.Clamp((int)at.X, 0, shot.GetWidth() - 1), Math.Clamp((int)at.Y, 0, shot.GetHeight() - 1));
+        }
+        var rounds = SchematicRounds().ToArray();
+        var away = new Vector2(300, 200);
+        window._GuiInput(BigMotion(away));
+        await frames(3);
+        var parts = window._rings.PartsForSelfTest();
+        require(window._kitControls && parts.Select(part => part.Art).SequenceEqual(rounds.Select(round => round.Art)), $"[{tag}] the list tabs and the assemble dome are the kit's (got {string.Join(",", parts.Select(part => part.Art))})");
+        require(!window.OwnFaceArtsForSelfTest().Intersect(SteamwovenKitTable.SchematicButtonArts).Any(), $"[{tag}] no list tab and no dome is drawn from its art");
+        for (var i = 0; i < rounds.Length; i++)
+        {
+            var part = AreaKitRoundParts.Of(rounds[i].Art)!.Value;
+            require(parts[i].Rect.IsEqualApprox(new Rect2(rounds[i].Place.X, rounds[i].Place.Y, part.Width, part.Height).Grow(rounds[i].Art == AreaSchematicWindowLayout.AssembleArt ? AreaSchematicWindowView.DomeOverlap : 0)), $"[{tag}] the {rounds[i].Name} button stands at its art's place (got {parts[i].Rect})");
+        }
+        require(window._rings.ShadowsForSelfTest().Select(shadow => shadow.Art).SequenceEqual([AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.ListTabArt]), $"[{tag}] the two list tabs alone cast a shadow");
+        foreach (var (name, art, place) in rounds)
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            var middle = new Vector2(place.X + part.Cx, place.Y + part.Cy);
+            foreach (var look in new[] { "idle", "hover", "pressed" })
+            {
+                window._GuiInput(BigMotion(look == "idle" ? away : middle));
+                if (look == "pressed")
+                {
+                    // A list tab acts on its press and the window renders again, with the hover of the real pointer: the motion puts the check's pointer back.
+                    window._GuiInput(BigClick(middle, true));
+                    await frames(2);
+                    window._GuiInput(BigMotion(middle));
+                }
+                // The synthetic picture of the wells is flat over its whole band, the dome's middle too: the dome is read above the band.
+                var got = await PixelAsync(middle.X, middle.Y - (art == AreaSchematicWindowLayout.AssembleArt ? 17 : 0));
+                require(KitLookCapture || Near(got, look == "pressed" ? KitRingPressed : KitRing), $"[{tag}] the {name} button in the look {look} is the kit's face (got {got})");
+            }
+            window._GuiInput(BigMotion(away));
+            window._GuiInput(BigClick(away, false));
+        }
+        foreach (var button in Enum.GetValues<AssemblyButton>())
+        {
+            window.Render(view with { Button = button });
+            var well = AreaSchematicWindowLayout.FaceArt(button);
+            // The middle of the left well.
+            var got = await PixelAsync(AreaSchematicWindowLayout.AssembleFaceAt.X + 11, AreaSchematicWindowLayout.AssembleFaceAt.Y + 11);
+            var (cells, faces) = (window._kitCells.ShownForSelfTest(), window.KitFacesForSelfTest().Where(face => SteamwovenKitTable.SchematicWellArts.Contains(face.Art)).ToList());
+            var item = cells.Concat(faces).ToList();
+            require(item.Count == 1 && item[0].Art == well && cells.Count == (SteamwovenKitTable.IsPointSampled(well) ? 1 : 0), $"[{tag}] the wells of {button} are art {well}'s kit face in the layer of its filter (got {string.Join(",", item.Select(face => face.Art))}, point-sampled {cells.Count})");
+            require(item[0].Rect == new Rect2(AreaSchematicWindowLayout.AssembleFaceAt.X, AreaSchematicWindowLayout.AssembleFaceAt.Y, 117, 22), $"[{tag}] the wells of {button} stand at the art's place (got {item[0].Rect})");
+            require(KitLookCapture || Near(got, KitFace), $"[{tag}] the wells of {button} are the kit part's colour (got {got})");
+        }
+        require(window._kitCells.TextureFilter == CanvasItem.TextureFilterEnum.Nearest && window._kitFaces.TextureFilter == CanvasItem.TextureFilterEnum.Linear, $"[{tag}] the cells are point-sampled, the other faces linear");
+        foreach (var gone in new[] { "plate.bgrn_but", "plate.bgrn_but_pressed", "plate.combinebutt_pressed", "picture.combineindicator1", "picture.combineindicator3" })
+        {
+            withoutPart(gone);
+            window.Render(view with { Button = AssemblyButton.ItemMissing });
+            var got = await PixelAsync(AreaSchematicWindowLayout.Assemble.X + 25.5f, AreaSchematicWindowLayout.Assemble.Y + 8.5f);
+            require(!window._kitControls && window._rings.PartsForSelfTest().Count == 0 && window._kitCells.ShownForSelfTest().Count == 0 && !Near(got, KitRing)
+                && SteamwovenKitTable.SchematicButtonArts.All(window.OwnFaceArtsForSelfTest().Contains), $"[{tag}] without {gone} the window draws the arts of all its controls (dome {got})");
+        }
+        restore();
+        await PixelAsync(0, 0);
+        require(window._kitControls, $"[{tag}] the whole set back, the controls are the kit's again");
+        CloseSchematicsByPlayer(); await frames(4);
+        GD.Print($"ARC-UI-3352 steamwoven {tag} schematic controls checked");
+    }
+
+    /// <summary>
+    /// The variant "schematic" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS), with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE: the list tabs and the assemble dome in the three states and the three pictures of the wells at each size
+    /// of ARC_STEAMWOVEN_SIZES, "now" = the arts' own frames; the look "shadow" of the dome is the kit's with the round-part shadow of the rule, which the table leaves out, and the look "smooth" of the wells 359 and 360 is the linear filter. Whole windows with the wells.
+    /// </summary>
+    private async Task CaptureSchematicControlsAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
+    {
+        require(BigButtonsOn && _areaSession is not null, "the variant schematic needs ARC_STEAMWOVEN_BIGBUTTONS=1 and a session");
+        var hudWasShown = _hud?.Visible ?? false;
+        if (_hud is not null) _hud.Visible = false;
+        try
+        {
+            foreach (var size in SteamwovenSizes())
+            {
+                window.ContentScaleSize = size;
+                await FitWindowToRenderTargetAsync(panel, window, size, frames, require);
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
+                panel.Relayout();
+                OpenSchematics(); await frames(6);
+                require(SchematicsOpen && _schematicsPanel?.View is not null, "the schematic window opened");
+                var view = _schematicsPanel!._artView;
+                var shown = _schematicsPanel.View! with { Page = 1, Pages = 3 };
+                BigButtonTarget Target(string name, int art, Rect2 units, string[] looks) =>
+                    new("schematic", name, art, units, point => view.GetGlobalTransformWithCanvas() * point, at => view._GuiInput(BigMotion(at)), (at, on) => { view._GuiInput(BigClick(at, on)); view._GuiInput(BigMotion(at)); }, () => { view.Place(); view.QueueRedraw(); })
+                    {
+                        Looks = looks, Margin = 14,
+                        Posed = async look =>
+                        {
+                            if (look == "original") { view._kitCells.TextureFilter = CanvasItem.TextureFilterEnum.Nearest; return; }
+                            require(view._kitControls == (look != "now"), $"the schematic window's controls are {(look == "now" ? "the arts' own frames" : "the kit's")} in the look {look}");
+                            // The look "smooth": the point-sampled wells with the linear filter of the other faces.
+                            view._kitCells.TextureFilter = look == "smooth" ? CanvasItem.TextureFilterEnum.Linear : CanvasItem.TextureFilterEnum.Nearest;
+                            if (look == "smooth") await frames(2);
+                            if (look != "shadow") return;
+                            bool Cast() => view._rings.ShadowsForSelfTest().Any(shadow => shadow.Art == art);
+                            async Task PutAsync() { view._rings.CastShadowsForSelfTest([art]); await frames(2); }
+                            await PutAsync();
+                            for (long until = 0; !Cast() && SmokeWaiting(ref until);) await PutAsync();
+                            require(Cast(), "the dome casts the shadow of the choice");
+                        },
+                    };
+                string[] three = ["after", "now", "original"];
+                // Rendered once a target: a render finds the part under the real pointer again and would drop the hover and the press of the picture.
+                view.Render(shown with { Button = AssemblyButton.CanAssemble });
+                foreach (var (name, art, place) in SchematicRounds())
+                {
+                    var part = AreaKitRoundParts.Of(art)!.Value;
+                    await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, panel, Target(name, art, new Rect2(place.X, place.Y, part.Width, part.Height), name == "assemble" ? ["after", "shadow", "now", "original"] : three), frames, require);
+                }
+                foreach (var button in Enum.GetValues<AssemblyButton>())
+                {
+                    var art = AreaSchematicWindowLayout.FaceArt(button);
+                    var units = new Rect2(AreaSchematicWindowLayout.AssembleFaceAt.X, AreaSchematicWindowLayout.AssembleFaceAt.Y, 117, 22);
+                    view.Render(shown with { Button = button });
+                    await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, panel, Target($"wells{art}", art, units, SteamwovenKitTable.IsPointSampled(art) ? ["after", "smooth", "now", "original"] : three), frames, require, ["idle"], whole: true);
+                }
+                CloseSchematicsByPlayer();
+                await frames(3);
+            }
+        }
+        finally { if (_hud is not null) _hud.Visible = hudWasShown; }
+    }
+}
