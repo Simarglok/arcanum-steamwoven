@@ -108,12 +108,12 @@ def crown(x: np.ndarray, y: np.ndarray, band: np.ndarray) -> np.ndarray:
     out = np.ones(band.shape)
     near = np.minimum(x, y)
     far = np.minimum(UNITS[0] - x, UNITS[1] - y)
-    out = np.where(band == 1, 1 + 0.22 * np.cos(np.pi * np.clip((near - 0.05) / 0.95, 0, 1)), out)
-    out = np.where(band == 2, 1 + 0.18 * np.cos(np.pi * np.clip(1 - far, 0, 1)), out)
+    out = np.where(band == 1, 1 + 0.06 * np.cos(np.pi * np.clip((near - 0.05) / 0.95, 0, 1)), out)
+    out = np.where(band == 2, 1 + 0.08 * np.cos(np.pi * np.clip(1 - far, 0, 1)), out)
     for number, box in enumerate(RIDGES.values(), 5):
         across = np.clip(y - box[1], 0, 1)
-        out = np.where(band == number, 1 + (0.18 if number in (6, 8) else 0.10) * np.cos(np.pi * across), out)
-    return np.where(band == 9, 1 + 0.15 * np.cos(np.pi * np.clip(x - SIDE[0], 0, 1)), out)
+        out = np.where(band == number, 1 + 0.08 * np.cos(np.pi * across), out)
+    return np.where(band == 9, 1 + 0.08 * np.cos(np.pi * np.clip(x - SIDE[0], 0, 1)), out)
 
 
 def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE) -> np.ndarray:
