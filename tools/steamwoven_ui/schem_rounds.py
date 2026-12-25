@@ -361,6 +361,20 @@ def check(local_root: Path, found: dict[str, np.ndarray]) -> list[str]:
         a, b = old[where].mean(0), new[where].mean(0)
         print(f"fixture.schem_channel {name}: original {np.round(a)}, new {np.round(b)}")
         held(f"bar {name}, light against the original", abs(b @ LUMA / (a @ LUMA) - 1) * 100, 15)
+    rim = (cup > 22.5) & (cup < 24.5)
+    for down, ident in enumerate(IDENTS[3:]):
+        x, y, radius, off = rim_of(found[ident][..., 3], ASSEMBLE_UNITS, 25.5, 25.5, 20.0, 25.5)
+        print(f"{ident}: circle {x:.2f}, {y:.2f} radius {radius:.2f}, off the circle by at most {off:.3f}")
+        held(f"{ident} middle", np.hypot(x - 25.5, y - 25.5), 0.05)
+        held(f"{ident} roundness", off, 0.25)     # under a master pixel: the circle reaches the canvas's last pixel (the alpha of #3269; the viewer cuts at 25.4)
+        new = np.zeros((400, 800, 3))
+        window = frame(local_root, "365-Schematic_Base/f0.png")
+        window.alpha_composite(frame(local_root, f"357-CombineButt/f{down}.png"), ASSEMBLE_AT)
+        old = np.asarray(window.convert("RGB"), float)
+        new[ASSEMBLE_AT[1]:ASSEMBLE_AT[1] + 51, ASSEMBLE_AT[0]:ASSEMBLE_AT[0] + 51] = small(found[ident], ASSEMBLE_UNITS)
+        a, b = old[rim].mean(0), new[rim].mean(0)
+        print(f"{ident} rim: original {np.round(a)}, new {np.round(b)}")
+        held(f"{ident} rim, light against the original", abs(b @ LUMA - a @ LUMA), 6)
     return problems
 
 
@@ -388,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.masters is None:
             raise RoundsError("--masters DIR")
-        problems = check(args.local_root, {name: read(args.masters / f"{name}.png") for name in IDENTS[:3]})
+        problems = check(args.local_root, {name: read(args.masters / f"{name}.png") for name in IDENTS})
     except RoundsError as error:
         print(f"SCHEM ROUNDS: {error}")
         return 2

@@ -5,6 +5,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.steamwoven_ui import build_kit, fixtures, pngio, window_parts
 
@@ -28,6 +29,15 @@ class WindowPartTests(unittest.TestCase):
             self.assertIn("window_parts.py", row["note"])
             with self.assertRaises(KeyError):
                 fixtures.draw(part.ident)
+
+    def test_a_build_into_the_shared_masters_leaves_the_assemble_bar_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            shared, own = Path(folder) / "masters", Path(folder) / "own"
+            with mock.patch.object(window_parts, "read_frame"), mock.patch.object(window_parts, "build_part", return_value=pngio.Image(1, 1, bytearray(4))), \
+                    mock.patch.object(window_parts.fixtures, "default_out", return_value=shared):
+                self.assertNotIn(window_parts.MOVED, window_parts.build(Path("pack"), shared))
+                self.assertFalse((shared / f"{window_parts.MOVED}.png").exists())
+                self.assertIn(window_parts.MOVED, window_parts.build(Path("pack"), own))
 
     def test_a_moved_right_rim_leaves_the_rest_in_place(self) -> None:
         # ARC-UI-5483: dark ground, a 6 px rim at 540, a shadow fading to the box edge at 560

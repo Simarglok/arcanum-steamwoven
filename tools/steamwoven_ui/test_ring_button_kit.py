@@ -340,6 +340,11 @@ class BuildTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(rk.main(["check", "--local-root", str(root)]), 0)
                 self.assertEqual(rk.main(["build", "--local-root", str(root), "--out", str(out)]), 0)
+                self.assertEqual(rk.main(["build", "--local-root", str(root)]), 0)
+            for ident in rk.MOVED:                       # the kit's come from schem_rounds.py: a build into the shared masters leaves them alone
+                self.assertTrue((out / f"{ident}.png").is_file(), ident)
+                self.assertFalse((root / "masters" / f"{ident}.png").exists(), ident)
+            self.assertTrue((root / "masters" / "plate.m_dnbut.png").is_file())
             b = rk.RINGED[1]
             part = pngio.read(out / "plate.m_dnbut.png")
             self.assertEqual(at(part, part.w // 2, part.h // 2)[:3], (230, 180, 40))
