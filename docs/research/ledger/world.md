@@ -714,6 +714,18 @@ is ended from outside, and `AreaAiHost.PushInterrupted` adds it to the NPC's or 
 (the push itself is Unseen Force's or a grenade's), a round's start by the hero's switch to turn-based combat or by a fight that begins, and a starter of level 3 or more by a script's animation (62) or a second push (a script's walk starts at level 2 and does not cut it). The offset is at most
 half a tile, and the body, its light, its order and its pick move with it, so no picture is wrong and no rule mode switch exists: a stun, a get-up, an attack or a fidget ends it, a dead NPC lies where the slide was cut.
 Kept as before: a push the host itself gives up (a window move, a quick load) leaves the object on its tile's centre, and an NPC with an offset from its map data is still pushed by the line's tiles alone.
+
+ARC-RENDER-5593 (2026-12-25, one reader, F1, nothing run) read WO1 to WO10 for the player character and built the interrupted slide for the hero. No player-character branch in 0x42FA50, 0x43E770, 0x4423E0, 0x444270 or the interrupts
+(0x423560, 0x44E2C0, 0x423D10) writes or skips the offset, so the hero keeps the last sample as any critter (WO9). The end nodes of WO7 hold for it too; the fidget event 0x4300D0 can pick the player character, so an idle hero loses the
+offset at its first fidget, a stunned one at the stun's end; a knock-down, a death, a turn in place and a round's start keep it. The body, shadow, hover ring, mouse pick, text bubble and floaters read the offset; the centring of the
+view (0x4B8CE0, 0x4B8940) reads the tile alone. Built: `DiagnosticGridActor.Rest` (the drawn placement, so the order, the light, the eye candy and the pick; the sight line and the blood pool read it too), `IAreaHeroPush.LeaveOffCentre` and
+`Centre`, and the end nodes in the hero's goal stepper (`IAiHeroWalkWorld.CentreOnTile`, `IAreaHeroRunsViewer.HeroCentres`). A window move of the main map keeps it. Known differences:
+
+- **Not saved** (beside WO10): the original saves the player character's offset; ours has no field for it, so a load puts the hero on the centre of its tile, at most half a tile away. The offset lasts until a walk, an action, a stun's end,
+  a get-up or a fidget (the event comes every 4 s and picks one critter in view): on a dead hero for good, in combat mode or a round until the next such action. Coordinator decision 2026-12-25, [#5697](https://github.com/Simarglok/arcanum-steamwoven/issues/5697).
+- The forced first step of WO6 is not built for the hero, whose plan also has a second try that ignores critters on the forced tile (0x426040 with run flag 0x400 and path flags 0x78): [#5698](https://github.com/Simarglok/arcanum-steamwoven/issues/5698). The offset is carried over the
+  straight steps of the plain route and dropped at its first turn.
+- Text bubbles and floaters stand at the tile of any critter: [#5699](https://github.com/Simarglok/arcanum-steamwoven/issues/5699).
 **Not built**: the hero's interrupted slide ([#5593](https://github.com/Simarglok/arcanum-steamwoven/issues/5593); the hero's body has no pixel offset of its own).
 
 ARC-RENDER-5552 (2026-12-24, one reader of the exports, F1, the reads of byte 0 and of the index checked a second time, nothing run) added WO11 and WO12. Built: `AreaAiHost.StepsBack`. Reached by a push cut half way, shown by host tests

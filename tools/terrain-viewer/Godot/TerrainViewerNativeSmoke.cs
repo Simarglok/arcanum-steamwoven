@@ -122,6 +122,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("walked-offset") == true) await RunWalkedNpcFootstepSmokeAsync(result);
                         // ARC-RENDER-5551: and an NPC stunned in the middle of a knockback's slide stays at the slide's last sample.
                         if (only?.Contains("walked-offset") == true) await RunInterruptedPushSmokeAsync(result);
+                        // ARC-RENDER-5593: and so does the hero.
+                        if (only?.Contains("walked-offset") == true) await RunInterruptedHeroPushSmokeAsync(result);
                         // ARC-RENDER-5421: and the blood on the walking hero.
                         if (only?.Contains("walked-offset") == true) await RunWalkedHeroEyeCandySmokeAsync(result);
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").

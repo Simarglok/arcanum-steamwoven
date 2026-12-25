@@ -93,6 +93,10 @@ public sealed class AreaHeroPushTests
         public bool Refuse;
         public readonly List<CellCoord> Slides = [];
         public int Rotation => Facing;
+        public (int X, int Y) Rest;
+        public int Centres;
+        public void LeaveOffCentre((int X, int Y) offset) => Rest = (Rest.X + offset.X, Rest.Y + offset.Y);
+        public void Centre() { Rest = (0, 0); Centres++; }
         public bool Slide(CellCoord tile) { if (Refuse) return false; At = tile; Slides.Add(tile); return true; }
     }
 
@@ -140,6 +144,7 @@ public sealed class AreaHeroPushTests
         Assert.AreEqual(KnockbackOutcome.Exhausted, f.Ends.Single().Outcome);
         Assert.AreEqual(new CellCoord(18, 20), f.Scene.Host.Tile(Pc));
         Assert.AreEqual((0, 0), (f.HitPointDamage, f.FatigueDamage), "no collision");
+        Assert.AreEqual(((0, 0), 0), (f.Body.Rest, f.Body.Centres), "a finished push leaves no offset");
         Assert.AreEqual(0, f.Scene.Session.QueryGoals().InUseCount, "no run is left");
     }
 
@@ -164,6 +169,7 @@ public sealed class AreaHeroPushTests
         var end = f.Ends.Single();
         Assert.AreEqual(KnockbackOutcome.Blocked, end.Outcome);
         Assert.AreEqual(new CellCoord(11, 20), end.Tile, "the hero stands on the tile it left");
+        Assert.AreEqual((0, 0), f.Body.Rest, "on its centre");
         Assert.IsTrue(f.HitPointDamage > 0 || f.FatigueDamage > 0, "the hero took the collision damage");
     }
 
@@ -196,6 +202,103 @@ public sealed class AreaHeroPushTests
         foreach (var end in again.Ended) f.Host.EndNodes(end);
         Assert.AreEqual(KnockbackOutcome.Interrupted, f.Ends.Single().Outcome);
         Assert.AreEqual(f.Body.Slides[^1], f.Scene.Host.Tile(Pc), "the hero stays where the slide had put it");
+    }
+
+    // ---- ARC-RENDER-5593 (0x42FA50, ledger WO9): the pixel offset an interrupted slide leaves ----
+
+    [TestMethod]
+    public void ASlideInterruptedHalfWayLeavesTheOffsetOfItsLastSampleOnTheHero()
+    {
+        using var f = new Fixture();
+        Assert.IsTrue(f.Host.Start(Pc, new(13, 20)));
+        (int X, int Y) sample = (0, 0);
+        for (var i = 0; i < 100 && sample == (0, 0) && f.Host.Owns(Pc); i++)
+        {
+            f.Run(20);
+            if (f.Host.Active.FirstOrDefault() is { Path.Count: > 0, Flight: { } flight }) sample = KnockbackRules.TileOffset(flight);
+        }
+        Assert.AreNotEqual((0, 0), sample, "the slide is between two tiles");
+        var change = f.Scene.Session.InterruptGoals(Pc, GoalInterruptRules.OrdinaryActions);
+        foreach (var step in change.Steps) if (step.Ended is { } end) f.Host.EndNodes(end);
+        Assert.AreEqual(KnockbackOutcome.Interrupted, f.Ends.Single().Outcome);
+        Assert.AreEqual(sample, f.Body.Rest);
+        f.Scene.Host.CentreOnTile(Pc);
+        Assert.AreEqual((0, 0), f.Body.Rest, "an action's end node writes 0, 0");
+    }
+
+    private static DiagnosticGridActor OffCentreActor((int X, int Y) offset)
+    {
+        var actor = new DiagnosticGridActor();
+        actor.Configure(OpenSteps(), SimulationTime.At(0), StepDuration.Of(1, 2), chart: new AreaChart(0, 0, new(5, 5), "TEST"), start: new(5, 5));
+        actor.LeaveOffCentre(offset);
+        return actor;
+    }
+
+    [TestMethod]
+    public void TheHeroIsDrawnAtItsOffsetAndTheCameraAnchorStaysOnTheTile()
+    {
+        var actor = OffCentreActor((20, -10));
+        Assert.AreEqual((20, -10), (actor.Placement().InstanceOffsetX, actor.Placement().InstanceOffsetY));
+        var anchor = actor.FootAnchor;
+        actor.Centre();
+        Assert.AreEqual((0, 0), (actor.Placement().InstanceOffsetX, actor.Placement().InstanceOffsetY));
+        Assert.AreEqual(anchor, actor.FootAnchor, "the view is centred by the tile (0x4B8CE0)");
+    }
+
+    [TestMethod]
+    public void AWalkCarriesTheOffsetStraightOnAndDropsItAtTheFirstTurn()
+    {
+        var actor = OffCentreActor((20, -10));
+        void Walk(int from, NeighborDirection direction) =>
+            actor.Advance(SimulationTime.At(from + 1), [new InputBatch(SimulationTime.At(from), [MovementInput.Set(from, ActorIntent.Toward(direction))])]);
+        Walk(0, NeighborDirection.XPlus);
+        Assert.AreNotEqual(new CellCoord(5, 5), ((AreaGridSession)actor.Session!).State.CommittedCell, "it walked");
+        Assert.AreEqual((20, -10), actor.Rest, "straight on (WO2)");
+        Walk(1, NeighborDirection.YPlus);
+        Walk(2, NeighborDirection.YPlus);
+        Assert.AreEqual((0, 0), actor.Rest, "a step in another direction starts from the centre (WO3)");
+    }
+
+    [TestMethod]
+    public void AWindowMoveKeepsTheOffsetAndTheDirectionOfTheWalkThatCarriesIt()
+    {
+        var actor = OffCentreActor((20, -10));
+        void Walk(int from, NeighborDirection direction) =>
+            actor.Advance(SimulationTime.At(from + 1), [new InputBatch(SimulationTime.At(from), [MovementInput.Set(from, ActorIntent.Toward(direction))])]);
+        Walk(0, NeighborDirection.XPlus);
+        var stand = actor.OffCentreStand;
+        actor.Configure(OpenSteps(), SimulationTime.At(0), StepDuration.Of(1, 2), chart: new AreaChart(0, 0, new(9, 9), "TEST"), start: new(9, 9));
+        Assert.AreEqual((0, 0), actor.Rest, "a new grid starts on the centre");
+        actor.OffCentreStand = stand;
+        Assert.AreEqual((20, -10), actor.Rest);
+        Walk(0, NeighborDirection.YPlus);
+        Assert.AreEqual((0, 0), actor.Rest, "the first step after the move turns");
+    }
+
+    [TestMethod]
+    public void APushKeepsTheOffsetAndAnyOtherRelocationWritesZero()
+    {
+        var actor = OffCentreActor((20, -10));
+        Assert.IsTrue(actor.Relocate(new(6, 5), keepOffset: true));
+        Assert.AreEqual((20, -10), actor.Rest);
+        Assert.IsTrue(actor.Relocate(new(7, 5)));
+        Assert.AreEqual((0, 0), actor.Rest);
+    }
+
+    [TestMethod]
+    public void ALoadAfterAnInterruptedSlidePutsTheHeroOnTheCentreOfItsTile()
+    {
+        // The offset is not saved (the known difference beside ledger WO10): the save keeps the hero's tile only.
+        var actor = OffCentreActor((20, -10));
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var at = ((AreaGridSession)actor.Session!).State.CommittedCell;
+        session.PlaceActor(session.Version, new ActorPlacement(session.QueryActor().Map, at, NeighborDirection.XPlus));
+        using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+        var placed = loaded.QueryActor();
+        Assert.AreEqual(at, placed.Cell, "the tile it had");
+        actor.Configure(OpenSteps(), SimulationTime.At(0), StepDuration.Of(1, 2), chart: new AreaChart(0, 0, new(5, 5), "TEST"), start: placed.Cell);
+        Assert.AreEqual((0, 0), actor.Rest);
+        Assert.AreEqual((0, 0), (actor.Placement().InstanceOffsetX, actor.Placement().InstanceOffsetY));
     }
 
     private sealed class HeroStartPorts : IGoalStartPorts

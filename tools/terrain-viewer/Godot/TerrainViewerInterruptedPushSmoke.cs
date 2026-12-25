@@ -123,4 +123,109 @@ public partial class ViewerToolsApp
         }
     }
 
+    // ARC-RENDER-5593 (part of stage "walked-offset"): the hero stunned in the middle of a knockback's slide is drawn, ordered and lit at the slide's last sample while the camera's anchor stays on its tile, and the stun's end
+    // puts it back on the centre. ARC_WALKED_OFFSET_CAPTURE keeps two PNGs of it (local only).
+    private async Task RunInterruptedHeroPushSmokeAsync(TerrainLoadResult? mapMode)
+    {
+        const string Name = "ARC-RENDER-5593 native-smoke interrupted-hero-push ";
+        if (_areaSession?.QueryHero() is null || _canvas is null || _worldActor.Session is not AreaGridSession)
+        { GD.Print(Name + "NONE (needs --hero and an area session)"); return; }
+        static void Require(bool value, string why)
+        {
+            if (value) return;
+            GD.Print("ARC-RENDER-5593 interrupted-hero-push smoke FAIL: " + why);
+            throw new InvalidOperationException("AREA_INTERRUPTED_HERO_PUSH_SMOKE_FAILED");
+        }
+        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
+        _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
+        AreaSmokePlace(mapMode is { Area: { } loaded, AreaStepSnapshot: { } steps } ? new AreaMapRuntime(loaded.Snapshot, steps, loaded.Plan.Chart) : _areaTransitions!.Current,
+            ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
+        _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+        _aiForSmoke = true;
+        AreaAiHost? host = null;
+        for (long until = 0; _areaSession?.QueryHero() is not null && (host = AreaAiHostNow()) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var session = _areaSession!;
+        var capture = OS.GetEnvironment("ARC_WALKED_OFFSET_CAPTURE");
+        var hudWas = _hud is not null && _hud.Visible;
+        var pc = Arcanum.Simulation.Ai.AiSchedulerRules.Pc;
+        CellCoord? start = null;
+        async Task Frame() { TechSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async Task Shot(string name)
+        {
+            if (capture.Length == 0) return;
+            await WithAreaSmokeCameraHeld(async () =>
+            {
+                _camera!.ResetWorld(WorldAnchor, WorldViewport, 2);
+                if (_hud is not null) _hud.Visible = false;
+                for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(capture, "interrupted-hero-push-" + name + ".png"));
+                if (_hud is not null) _hud.Visible = hudWas;
+                return true;
+            });
+        }
+        try
+        {
+            if (host is null || !ReferenceEquals(host.Session, session) || !host.CanBePushed(pc)) { GD.Print(Name + "NONE (no AI host)"); return; }
+            for (var i = 0; i < 5; i++) await Frame();
+            var offset = (X: 0, Y: 0); var tried = "";
+            // The hero can stand hemmed in: the nearest open tile with free tiles in a row across the screen takes it (80 pixels a tile and 40 a tick, so every second tick ends half way; along the other sides the ticks
+            // end near the centres). Two free tiles are enough, since the stun cuts the slide before the third.
+            var stood = host.Tile(pc)!.Value; start = stood;
+            bool Free(CellCoord at, int dx, int dy, int steps) => Enumerable.Range(0, steps).All(i => host.PushBlock(pc, new(at.X - i * dx, at.Y - i * dy), new(at.X - (i + 1) * dx, at.Y - (i + 1) * dy)) == KnockbackBlock.None);
+            foreach (var (at, dx, dy) in new[] { (-1, 1), (1, -1) }.SelectMany(d => Enumerable.Range(-20, 41).SelectMany(x => Enumerable.Range(-20, 41).Select(y => (Cell: new CellCoord(stood.X + x, stood.Y + y), d.Item1, d.Item2))))
+                .Where(p => host.OnMap(p.Cell) && Free(p.Cell, p.Item2, p.Item3, 2)).OrderBy(p => Arcanum.Simulation.Ai.AiExecutorRules.Distance(stood, p.Cell)).Take(4).ToArray())
+            {
+                if (at != host.Tile(pc) && !host.Scene.HeroPush!.Slide(at)) { tried += $" {at} not reached"; continue; }
+                if (!KnockbackHost().Start(pc, new CellCoord(at.X + dx, at.Y + dy))) { tried += $" ({dx},{dy}) refused"; continue; }
+                tried += $" ({dx},{dy}) started";
+                // frames: a slide is at most eight ticks of 35 ms on the smoke clock, which each frame moves by 50 ms.
+                for (var i = 0; i < 40 && KnockbackHost().Owns(pc); i++)
+                {
+                    if (KnockbackHost().Active.First(p => p.Target == pc) is { Path.Count: > 0, Flight: { } flight } && KnockbackRules.TileOffset(flight) is var sample && Math.Abs(sample.X) + Math.Abs(sample.Y) >= 20)
+                    {
+                        offset = sample;
+                        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 1, Effects = CriticalHitEffects.Stun });
+                        Require(session.QueryGoals().RunsOf(pc).Any(r => r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.AnimateStunned), "the hit started no stun");
+                        break;
+                    }
+                    await Frame();
+                }
+                if (offset != (0, 0)) break;
+                tried += $" reached {host.Tile(pc)} from {at}";
+            }
+            if (offset == (0, 0)) { GD.Print(Name + $"NONE map={_readyMapName} (the hero could not be pushed half way:{tried})"); return; }
+            await Frame();
+            Require(!KnockbackHost().Owns(pc) && _worldActor.Rest == offset, $"the stunned hero stands at {_worldActor.Rest}, not at the slide's sample {offset}");
+            var cell = HeroWorldCell();
+            var (drawn, anchor) = (_readyActor!, WorldAnchor);
+            Require((_readyActorInput!.InstanceOffsetX, _readyActorInput.InstanceOffsetY) == (offset.X, offset.Y), "the light and the order read another offset than the body's");
+            await Shot("offset");
+            var frames = 0;
+            // frames: the stun plays its frames out on the smoke clock, which each frame moves by 50 ms.
+            for (; frames < 400 && session.QueryGoals().RunsOf(pc).Any(r => r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.AnimateStunned); frames++)
+            {
+                Require(_worldActor.Rest == offset, "the offset was dropped while the stun plays");
+                await Frame();
+            }
+            await Frame();
+            Require(_worldActor.Rest == (0, 0) && HeroWorldCell() == cell, $"after the stun the hero stands at {_worldActor.Rest} on {HeroWorldCell()}");
+            Require((drawn.AnchorX - _readyActor!.AnchorX, drawn.AnchorY - _readyActor.AnchorY) == ((long)offset.X, (long)offset.Y), $"the body was drawn at {drawn.AnchorX},{drawn.AnchorY}, its centre is {_readyActor.AnchorX},{_readyActor.AnchorY}");
+            Require(anchor.X == WorldAnchor.X && anchor.Y == WorldAnchor.Y, "the camera's anchor followed the offset");
+            await Shot("centre");
+            GD.Print("ARC-RENDER-5593 native-smoke interrupted-hero-push PASS " + $"{_readyMapName} offset={offset} cell={cell} stunFrames={frames}");
+        }
+        finally
+        {
+            if (_hud is not null) _hud.Visible = hudWas;
+            KnockbackHost().LoseAll();
+            if (start is { } back && host?.Tile(pc) != back) host?.Scene.HeroPush?.Slide(back);
+            _worldActor.Centre();
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
+            _areaSmokeTime = (_areaSmokeTime + 19) / 20;
+            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime);
+            _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();
+        }
+    }
 }

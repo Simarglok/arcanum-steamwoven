@@ -8,11 +8,12 @@ public sealed partial class AreaAiHost
 {
     /// <summary>
     /// The push of <paramref name="id"/> was interrupted on <paramref name="tile"/>, <paramref name="offset"/> pixels off its centre: neither goal has an end node, so the body keeps that offset until an end node, a walk or a
-    /// relocation writes 0, 0. Nothing for a body that no longer stands on that tile (it was moved on since) and for the hero, whose body the viewer moves from tile to tile.
+    /// relocation writes 0, 0. Nothing for a body that no longer stands on that tile (it was moved on since). ARC-RENDER-5593: the hero's body keeps it the same way (the tick has no test for a player character).
     /// </summary>
     public void PushInterrupted(string id, CellCoord tile, (int X, int Y) offset)
     {
-        if (id == Pc || offset == (0, 0) || !CanBePushed(id) || Tile(id) != tile) return;
+        if (offset == (0, 0) || !CanBePushed(id) || Tile(id) != tile) return;
+        if (id == Pc) { _scene.HeroPush?.LeaveOffCentre(offset); return; }
         if (!_npcs.TryGetValue(id, out var npc)) { _scene.Followers?.LeaveOffCentre(id, offset); return; }
         Movers.LeaveOffCentre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset, offset);
         RecordPlace(id);

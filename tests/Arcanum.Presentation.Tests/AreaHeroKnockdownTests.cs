@@ -48,6 +48,44 @@ public sealed class AreaHeroKnockdownTests
         Assert.AreEqual((AreaKnockdownStage.Standing, false), (knockdown.Stage, knockdown.Lying));
     }
 
+    private sealed class Live(Arcanum.Session.GameSessionOwner session, ActorDiagnosticProfile profile) : IHeroKnockdownLive
+    {
+        public int GotUps;
+        public long Ms;
+        public Arcanum.Session.GameSessionOwner? Session => session;
+        public AreaKnockdownBody? Body => new(1, profile, true, 4, 4);
+        public long Milliseconds => Ms;
+        public bool ViolenceFilter => false;
+        public Arcanum.Simulation.Goals.GoalRun? DownRun => null;
+        public (int Animation, int Frame)? HeroArt => null;
+        public bool InTurnBasedRound => false;
+        public bool ChargeGetUp(int actionPoints) => true;
+        public void StopHeroForKnockdown() { }
+        public void ClearHeroArt() { }
+        public void GotUp() => GotUps++;
+        public void Log(string line) { }
+    }
+
+    // ARC-RENDER-5593 (ledger WO7): a conscious hero gets up with no goal 63 on the table, so the host tells the get-up's end (the pixel offset 0, 0); a body without a get-up ART stands up at once.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TheHostTellsTheEndOfTheGetUpOnceWithOrWithoutItsArt(bool arts)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var profile = Profile(arts, arts);
+        var live = new Live(session, profile);
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick() { live.Ms += 60_000; host.Tick(); }
+        Tick();
+        host.ForceDown(true);
+        Tick(); Tick();
+        Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.GotUps));
+        host.ForceDown(false);
+        Tick(); Tick(); Tick();
+        Assert.AreEqual((AreaKnockdownStage.Standing, 1), (host.Stage, live.GotUps));
+    }
+
     [TestMethod]
     public void AHeroDownAgainWhileGettingUpFallsFromTheStart()
     {
