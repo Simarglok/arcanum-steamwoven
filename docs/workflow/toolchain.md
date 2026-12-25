@@ -2091,7 +2091,7 @@ python3 -B tools/steamwoven_ui/board_build.py strips [--dry-run]      # compose 
 python3 -B tools/steamwoven_ui/board_build.py caps --variant plain    # the cap bars keyed from the sheet, the soft shadow, mirror, fit (--soft-shadow)
 ```
 
-Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them.
+Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them. Since ARC-UI-5836 the same holds for `board.intbotom` and [`bottom_strip_build.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836).
 
 The strip heights are the grid ones, 150 and 570 px (decided by this batch, [TRD](../ui/steamwoven-interface-trd.md#open-questions)). Each strip is one Codex item at the generator's size (method A); the generator draws a 19.2:1 strip at about 20:1 inside a
 padded canvas (the play screen's top strip is therefore asked at 2880 x 144 and resized back to 150 px), so the band is cropped and stretched by a recorded few percent (only the wood is taken from it). `surface_compose.py build` puts the generated wood into the original's wood, every other pixel (metal, rails, sockets, the
@@ -2119,6 +2119,7 @@ python3 -B tools/steamwoven_ui/hardware_build.py art                       # fit
 ```
 
 Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them.
+Since ARC-UI-5836 the same holds for `board.intbotom`, the slot frame, the dial, the wires, both cylinders and both vials: they come from [`bottom_strip_build.py` and `column_kit.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836) alone.
 
 Each part is generated once, on a sheet of details on a transparent ground (the original's muted dusty tone, brass trim, no added ornament, no synthetic stains), and is cut out by the original's own shape; a part that repeats is one master laid at several places, and
 the right vial and cylinder are mirrored in the build (`mirror_of`) and relit: each pixel is multiplied by the slow light (alpha-weighted luminance, box radius 10 px) of the left part over that of its mirror, limited to 0.65 to 1.5, so the light still falls from the top left while the form and the sharp detail stay the mirrored ones. Per-part flags tune a redraw to the original after the tone fit: `gain` (a luminance multiplier), `squeeze` (a nine-slice that thins a frame's border to the original's width) and `solid` with `darken_neutral` (an opaque dark body and a dark rim under a glass that the redraw made pale, as the hourglass). `placements.json` gives each place on the 6 px master grid (the part's canvas corner, up to ±3 px from the original's place); the runtime table `SteamwovenKitTable.Strips` lists the same places in the same draw order
@@ -2602,6 +2603,11 @@ mac arm64: configure --prefix=/usr/local --disable-everything --disable-autodete
 win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads --extra-ldflags='-static -Wl,--no-insert-timestamp'
 ```
 
+## Compiled code of two commits (ARC-DEV-5899)
+
+`./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
+code: [what it tolerates and cannot see](il-compare.md).
+
 ## Function oracle
 
 ARC-DEV-007, [`tools/original-oracle`](../../tools/original-oracle/README.md), method in the
@@ -2821,6 +2827,15 @@ python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json O
 ```
 
 Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
+
+## Steamwoven bottom strip board and columns (ARC-UI-5836)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/bottom_strip_build.py --out DIR     # the bottom strip's board, slot frame, dial, wires and brackets, about 25 s
+"$SCHEM_PY" -B tools/steamwoven_ui/column_kit.py --out DIR             # the health and the fatigue column, about 5 s; reads the new board in DIR, so it runs second
+```
+
+They write eight masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F, the dial, the wires and the two brackets of before (`archive/ARC-UI-5836/master/`) and the Codex picture `outbox/ARC-UI-5836-columns/columns.png`. Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_bottom_strip_build tools.steamwoven_ui.test_column_kit`.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

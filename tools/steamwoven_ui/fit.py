@@ -120,6 +120,10 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 
 
 # The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
+# The bottom strip's board, slot frame, two columns and the slots' two neighbours likewise (ARC-UI-5836): part -> its one writer.
+BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_dial": "bottom_strip_build", "hardware.hud_wires": "bottom_strip_build",
+                      "hardware.hud_cylinder": "bottom_strip_build", "hardware.hud_cylinder_r": "bottom_strip_build",
+                      "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit"}
 # ARC-UI-5869: the ball of the top strip's two round buttons, its pressed part and their ring are made together from the original's picture by top_round_build.py; no other tool writes them.
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
@@ -1080,6 +1084,8 @@ def run_fit(args: argparse.Namespace) -> dict:
     part = find_part(args.part, Path(args.manifest) if args.manifest else MANIFEST)
     if part["id"] in TOP_STRIP_PARTS:
         raise FitError(f"{part['id']} is made by top_strip_build.py alone (ARC-UI-3189)")
+    if part["id"] in BOTTOM_STRIP_PARTS:
+        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836)")
     if part["id"] in TOP_ROUND_PARTS:
         raise FitError(f"{part['id']} is made by top_round_build.py alone (ARC-UI-5869)")
     if part["id"] == HUD_RING:

@@ -800,6 +800,9 @@ def cmd_fit(args) -> int:
         if part_id in kit_fit.TOP_STRIP_PARTS:
             print(f"FIT {part_id}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
             continue
+        if part_id in kit_fit.BOTTOM_STRIP_PARTS:
+            print(f"FIT {part_id}: passed by, {kit_fit.BOTTOM_STRIP_PARTS[part_id]}.py makes it (ARC-UI-5836)")
+            continue
         if part_id in kit_fit.TOP_ROUND_PARTS:
             print(f"FIT {part_id}: passed by, top_round_build.py makes it (ARC-UI-5869)")
             continue
@@ -834,6 +837,9 @@ def cmd_art(args) -> int:
     for strip, (folder, _, height) in STRIPS.items():
         if strip in kit_fit.TOP_STRIP_PARTS:
             print(f"FIT {strip}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
+            continue
+        if strip in kit_fit.BOTTOM_STRIP_PARTS:
+            print(f"FIT {strip}: passed by, {kit_fit.BOTTOM_STRIP_PARTS[strip]}.py makes it (ARC-UI-5836)")
             continue
         art = work / "strips" / f"{pid(strip)}-art.png"
         base_record = root / "work" / "B-BOARD" / folder / f"master-{pid(strip)}.provenance.json"

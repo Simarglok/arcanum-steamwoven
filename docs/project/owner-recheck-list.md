@@ -2390,6 +2390,18 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
 
+## ARC-UI-5836 — the board, the quick slots and the two columns of the bottom strip after the original (2026-12-25)
+
+With HD on, the wood of the bottom strip, the frames of the quick slots and the health and fatigue columns are made from the original's own picture (issue #5836). The round buttons, their rings, the brackets with glass tubes, the lamp and the dial are not redone yet.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the fatigue column at the right. | One short nozzle at its left, two at its right, the upper one dark; the light band on the glass is left of the middle, as on the health column. Nothing floats beside it. | open |
+| 2 | Lose some health or fatigue and look into the glass. | The wood is seen through the empty part of the glass. | open |
+| 3 | Look at an empty quick slot. | A thin brass frame and dark gaps between the slots. (The deep shadow inside comes with #5890.) | open |
+| 4 | Look at the wood round the brackets, right of the fatigue column and along the two curves. | One figure of the wood everywhere, no smeared streaks, no patch with a rounded outline, no stray light line. | open |
+| 5 | Turn HD off and on. | The same figure of the wood, the same shadows at the same places. | open |
+
 ## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
 
 | # | Step | Expected, as in the original | Status |
