@@ -138,6 +138,7 @@ public partial class TerrainViewerApp
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
         var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)cell.X), checked((int)cell.Y)), grid.State.Facing);
         if (!RecordAreaCompanions("bug report save")) return (null, "the companions could not be placed: " + _companionNotice);
+        AreaHeroOffset.Record(_areaSession!, _worldActor, ShownKnockbackHost); // ARC-WORLD-5697
         var description = "Bug report " + takenLocal.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
         return BugReportCapture.Save(_areaSession!, placement, session => AreaSaveList.Summary(session, description, SaveLocation()), thumbnail);
     }

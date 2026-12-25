@@ -279,6 +279,9 @@ public partial class ViewerToolsApp
                 Require(_worldActor.Rest == (0, 0), "the walk's end left the offset");
                 forced = $"{ahead} plain={plain}";
             }
+            // ARC-WORLD-5697 (ledger WO10): a save holds the offset, and its load brings it back over a running game whose hero stands elsewhere.
+            if (AiHostForPushSmoke() is { } saver && saver.Scene.HeroPush!.Slide(cell!.Value)) await RunHeroOffsetSaveAsync(offset, cell.Value, Shot, Frame, Require);
+            else Require(false, "the hero could not be put on the save's tile");
             GD.Print("ARC-RENDER-5593 native-smoke interrupted-hero-push PASS " + $"{_readyMapName} offset={offset} cell={cell} stunFrames={frames} forced={forced}");
         }
         finally
@@ -287,11 +290,50 @@ public partial class ViewerToolsApp
             KnockbackHost().LoseAll();
             if (start is { } back && host?.Tile(pc) != back) host?.Scene.HeroPush?.Slide(back);
             _worldActor.Centre();
-            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            _areaSession!.Heal(_areaSession.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 }); // a load of the save replaced the session
             _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
             _areaSmokeTime = (_areaSmokeTime + 19) / 20;
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime);
             _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();
         }
     }
+
+    private async Task RunHeroOffsetSaveAsync((int X, int Y) offset, CellCoord cell, Func<string, Task> shot, Func<Task> frame, Action<bool, string> require)
+    {
+        var directory = System.IO.Directory.CreateTempSubdirectory("arc-world-5697-").FullName;
+        var library = _saveLibraryForSelfTest;
+        _saveLibraryForSelfTest = new(directory);
+        try
+        {
+            _worldActor.Centre(); _worldActor.LeaveOffCentre(offset);
+            var facing = _worldActor.State.Facing;
+            await frame();
+            require(_worldActor.Rest == offset && HeroWorldCell() == cell, $"the hero to save stands at {_worldActor.Rest} on {HeroWorldCell()}");
+            var drawn = _readyActor!;
+            await shot("before-save");
+            var name = SaveGame(null, "ARC-WORLD-5697", null, "Smoke ");
+            require(name is not null, "the save was refused: " + _quickSaveStatus);
+            // The game runs on with the hero on another tile's centre.
+            _worldActor.Centre();
+            var away = Enumerable.Range(-3, 7).SelectMany(x => Enumerable.Range(-3, 7).Select(y => new CellCoord(cell.X + x, cell.Y + y))).FirstOrDefault(t => t != cell && AiHostForPushSmoke()!.OnMap(t) && AiHostForPushSmoke()!.Scene.HeroPush!.Slide(t));
+            await frame();
+            require(HeroWorldCell() is { } now && now != cell && now == away, $"the running game's hero did not leave the tile: {HeroWorldCell()}");
+            var replaced = _areaSession;
+            require(LoadGame(SaveLibrary.Slot(name!), "Smoke "), "the load was refused: " + _quickSaveStatus);
+            require(!ReferenceEquals(replaced, _areaSession) && HeroWorldCell() == cell && _worldActor.State.Facing == facing && _worldActor.Rest == offset, $"after the load the hero stands at {_worldActor.Rest} on {HeroWorldCell()}, saved {offset} on {cell}");
+            await frame();
+            require(_worldActor.Rest == offset && (_readyActorInput!.InstanceOffsetX, _readyActorInput.InstanceOffsetY) == (offset.X, offset.Y), "the loaded hero is drawn at another offset");
+            require((drawn.AnchorX, drawn.AnchorY) == (_readyActor!.AnchorX, _readyActor.AnchorY), $"the body was drawn at {drawn.AnchorX},{drawn.AnchorY}, after the load at {_readyActor.AnchorX},{_readyActor.AnchorY}");
+            await shot("after-load");
+            GD.Print($"ARC-WORLD-5697 native-smoke hero-offset-save PASS {_readyMapName} offset={offset} cell={cell} away={away}");
+        }
+        finally
+        {
+            _saveLibraryForSelfTest = library;
+            System.IO.Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // The AI host was retired for the walks above: this one is built for the shown session.
+    private AreaAiHost? AiHostForPushSmoke() { _aiForSmoke = true; return AreaAiHostNow(); }
 }

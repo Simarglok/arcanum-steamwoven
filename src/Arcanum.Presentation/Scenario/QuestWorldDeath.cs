@@ -24,6 +24,7 @@ public sealed partial class QuestWorld
     {
         var cell = HeroCell;
         var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);
+        AreaHeroOffset.Record(Session, Hero, Knockbacks);
         var saved = AreaQuickSave.Save(Session, placement, library, null, summary ?? (session => AreaSaveList.Summary(session, "scenario", "")));
         return saved.Saved ? saved.Library?.Name : null;
     }
