@@ -169,6 +169,17 @@ public sealed class AreaLocalLightingTests
     }
 
     [TestMethod]
+    public void A_light_reaches_the_tile_range_of_its_widened_rectangle()
+    {
+        // ARC-RENDER-5680 (ledger WO14), by hand: a 100 x 100 rectangle at 0, 0 widened by 40, 20 has the corners -40, -20 and 140, 120. In tiles (x from 2Y - (X - 40), y from 2Y + (X - 40), 80 a tile):
+        // x from floor(-140 / 80) = -2 to floor(320 / 80) = 4, y from floor(-120 / 80) = -2 to floor(340 / 80) = 4.
+        var rect = new TerrainRect(0, 0, 100, 100);
+        for (var x = -5; x <= 7; x++)
+            for (var y = -5; y <= 7; y++)
+                Assert.AreEqual(x is >= -2 and <= 4 && y is >= -2 and <= 4, StationaryLightField.HoldsTile(rect, new TerrainPoint(40 * (y - x), 20 * (x + y))), $"tile {x},{y}");
+    }
+
+    [TestMethod]
     public void An_animated_lamp_samples_the_body_at_every_frame_of_it()
     {
         // ARC-RENDER-5680 (ledger WO14, LT6): two frames of one size, so only the frame number tells them apart.

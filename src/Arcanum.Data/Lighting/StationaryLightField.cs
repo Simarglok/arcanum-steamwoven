@@ -70,6 +70,7 @@ public sealed class StationaryLightField
         // ARC-RENDER-031 (ledger LT6): a light animates when its ART has more than one frame and it does not carry 0x20.
         Animated = Array.AsReadOnly(Enumerable.Range(0, _placements.Length)
             .Where(i => source.Frames[_placements[i].Light.ArtNumber].Animated && (_placements[i].Light.Flags & StationaryLightFlags.NoAnimation) == 0).ToArray());
+        _animated = [.. Animated];
         var buckets = new Dictionary<(long, long), List<int>>();
         for (var index = 0; index < _placements.Length; index++)
         {
@@ -191,27 +192,43 @@ public sealed class StationaryLightField
     }
 
     /// <summary>
-    /// ARC-RENDER-5680: a key of the lights that are on and whose rectangle, widened by <paramref name="padX"/> and <paramref name="padY"/>, touches <paramref name="area"/>, with
-    /// what each shows and where it stands relative to the area; 0 without any. The key changes when such a light moves, takes its next frame, goes on or off, comes near or leaves.
+    /// ARC-RENDER-5680 (ledger WO14): a key of the lights that are on and whose change asks for a new colour of the objects on the tile whose screen point is <paramref name="tile"/>, with what each
+    /// shows and where it stands relative to the tile; 0 without any. It changes when such a light moves, takes its next frame, goes on or off, comes near or leaves.
     /// </summary>
-    public int NearKey(TerrainRect area, int padX, int padY, IReadOnlyDictionary<int, LightPose>? poses = null)
+    public int NearKey(TerrainPoint tile, IReadOnlyDictionary<int, LightPose>? poses = null)
     {
-        long left = (long)area.X - padX, top = (long)area.Y - padY, right = (long)area.X + area.Width + padX, bottom = (long)area.Y + area.Height + padY;
-        var seen = new HashSet<int>();
-        for (var by = Floor(top); by <= Floor(bottom - 1); by++)
-            for (var bx = Floor(left); bx <= Floor(right - 1); bx++)
-                if (_buckets.TryGetValue((bx, by), out var near)) foreach (var index in near) if (poses is null || !poses.ContainsKey(index)) seen.Add(index);
-        if (poses is not null) seen.UnionWith(poses.Keys);
-        var key = 0;
-        foreach (var index in seen)
+        // The lights without an animation never change in this field, so their part is kept for each tile asked for.
+        if (!_stillKeys.TryGetValue(tile, out var key))
         {
-            var (light, _, rect) = Posed(index, poses);
-            if ((light.Flags & StationaryLightFlags.Off) != 0 || rect.X >= right || rect.Y >= bottom || (long)rect.X + rect.Width <= left || (long)rect.Y + rect.Height <= top) continue;
-            var frame = poses is not null && poses.TryGetValue(index, out var pose) ? pose.Frame : light.Frame;
-            // A sum: the order of the lights does not matter.
-            key = unchecked(key + HashCode.Combine(light, frame, (long)rect.X - area.X, (long)rect.Y - area.Y));
+            key = 0;
+            for (var index = 0; index < _placements.Length; index++) if (!_animated.Contains(index)) key = unchecked(key + LightKey(index, tile, null));
+            _stillKeys.TryAdd(tile, key);
         }
+        foreach (var index in Animated) key = unchecked(key + LightKey(index, tile, poses));
         return key;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<TerrainPoint, int> _stillKeys = new();
+    private readonly HashSet<int> _animated;
+
+    // One light's part of a tile's key (a sum: the order of the lights does not matter), 0 when it is off or its tiles do not hold the tile.
+    private int LightKey(int index, TerrainPoint tile, IReadOnlyDictionary<int, LightPose>? poses)
+    {
+        var (light, _, rect) = Posed(index, poses);
+        if ((light.Flags & StationaryLightFlags.Off) != 0 || !HoldsTile(rect, tile)) return 0;
+        var frame = poses is not null && poses.TryGetValue(index, out var pose) ? pose.Frame : light.Frame;
+        return HashCode.Combine(light, frame, (long)rect.X - tile.X, (long)rect.Y - tile.Y);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5680 (ledger WO14): whether the tile whose screen point is <paramref name="tile"/> is among those the original goes through for a light's <paramref name="rect"/>: widened by 40 and 20
+    /// pixels (0x4DF310), its corners give the first and last tile x and y (0x4B9130) and every tile of that range counts (0x43A6D0): on the screen a diamond around the rectangle.
+    /// </summary>
+    public static bool HoldsTile(TerrainRect rect, TerrainPoint tile)
+    {
+        // From the tile's top corner, which is 40 pixels right of its screen point; a tile further along x is 40 left and 20 down, one along y 40 right and 20 down (80 units a tile below).
+        long left = (long)rect.X - 40 - tile.X - 40, right = (long)rect.X + rect.Width + 40 - tile.X - 40, top = (long)rect.Y - 20 - tile.Y, bottom = (long)rect.Y + rect.Height + 20 - tile.Y;
+        return 2 * top - right < 80 && 2 * bottom - left >= 0 && 2 * top + left < 80 && 2 * bottom + right >= 0;
     }
 
     /// <summary>The terrain lattice over the union of the active lights' rectangles, or null when no

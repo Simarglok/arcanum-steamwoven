@@ -5,8 +5,8 @@ using Arcanum.Simulation;
 namespace Arcanum.World;
 
 /// <summary>
-/// ARC-RENDER-5680 (ledger WO5, WO11): the pixel offsets a moved body's light was last sampled at. The original keeps an object's colour (flag 0x2000000) while a walk only writes its
-/// offsets (0x444270 mode 0 with the setting "object lighting" at its default 1) and samples it again at the first draw after a change of tile, after a light that reaches its tile moved,
+/// ARC-RENDER-5680 (ledger WO13, WO14): the pixel offsets a moved body's light was last sampled at. The original keeps an object's colour (flag 0x2000000) while a walk only writes its
+/// offsets (0x444270 mode 0 with the setting "object lighting" at its default 1) and samples it again at the first draw after a change of tile, after a light whose tiles hold its tile moved,
 /// took its next frame or was switched (0x43A6D0), and after a change of the ambient (0x4DDD90). So a walking critter has the colour of the edge it entered its tile at, also when it stops
 /// in the tile. The colour itself is not kept: with the same tile, lights and ambient the same offsets give the same colour.
 /// </summary>
@@ -21,7 +21,6 @@ public sealed class AreaHeldLight
 
     /// <summary>The offsets the body is lit at now, standing on the world cell with <paramref name="offsetX"/> and <paramref name="offsetY"/>: these when something asked for a new
     /// colour since the last call (or the body is new), else the ones of the last sample.</summary>
-    [OriginalFunction(0x444270, OriginalFunctionScope.Partial)]
     public (int X, int Y) Offsets(AreaObjectKey body, long cellX, long cellY, int offsetX, int offsetY, AreaLocalLighting lighting, AmbientPair pair)
     {
         ArgumentNullException.ThrowIfNull(lighting);

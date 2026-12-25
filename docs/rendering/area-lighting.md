@@ -553,10 +553,11 @@ keeps its map data's own offset only while its first walk goes straight; the fir
 
 **How often a walking body is lit** (ARC-RENDER-5680, ledger WO13 and WO14; both rule modes, no switch). By default the original keeps a critter's colour while a walk only writes pixel offsets, so it is lit once a tile, at the edge it
 came in by, and keeps that light through the centre, a stop and up to the next border: steps of light beside a standing lamp, not a smooth change. `AreaHeldLight` keeps, for each moved body and for the hero, the offsets its colour was last
-sampled at; the canvas (`TerrainCanvas.HeldLight`) lights the body there. New offsets are taken on a change of tile, when a light that reaches the tile (its rectangle widened by 40 and 20 pixels) moves, takes its next frame, comes, goes or
+sampled at; the canvas (`TerrainCanvas.HeldLight`) lights the body there. New offsets are taken on a change of tile, when a light whose tiles hold the body's (the tile range of its rectangle widened by 40 and 20 pixels, `StationaryLightField.HoldsTile`) moves, takes its next frame, comes, goes or
 is switched (`StationaryLightField.NearKey`: a torch carrier and an animated lamp light bodies anew inside the tile), and when the ambient changes. The hero, companions, NPCs and created critters go one way. The relit HD look draws this same
 colour (and weighs its night by it without the carried lights) and adds its own per-pixel light on top, which still follows the body smoothly and is not changed. A map's start and a load forget all. Differences: the original's moved light takes effect one frame later (its
-map ping runs before the walk), ours in the same frame; it takes the union of a light's old and new rectangle and the tiles under it, ours the lights that touch the tile's 80 x 40 box before or after; ours samples at the first rebuilt view after the border, so the
+map ping runs before the walk), ours in the same frame; it takes the tiles of the union of a light's old and new rectangle, ours those of either; a critter that starts or stops
+sneaking inside a tile is lit anew there in the original, ours at the next tile (the draw command does not tell the gait, and the light differs by less than a tile's step); ours samples at the first rebuilt view after the border, so the
 offsets are those of our frame, not of the original's animation step. `AreaLocalLighting.LightLevel` (the light a check reads, LL1) stays at the tile's centre. The object shadows, kept the same way in the original, are not drawn yet.
 Check: `AreaLocalLightingTests` (the edge, a changed light, an animated lamp) and the last part of stage `walked-offset`, which stands an NPC at six moments of a walk beside a lamp.
 

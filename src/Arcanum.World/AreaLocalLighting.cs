@@ -293,13 +293,12 @@ public sealed class AreaLocalLighting
         return new(color, color);
     }
 
-    /// <summary>ARC-RENDER-5680: a key of the sector's and the carried lights that reach the cell's tile (<see cref="StationaryLightField.NearKey"/>): the original asks for a new
-    /// colour of every object on the tiles under a changed light's rectangle, widened by one half tile (0x4DF310, 0x43A6D0).</summary>
+    /// <summary>ARC-RENDER-5680 (ledger WO14): a key of the sector's and the carried lights whose change asks for a new colour of the objects on the cell's tile
+    /// (<see cref="StationaryLightField.NearKey"/>).</summary>
     public int LightsNear(long worldX, long worldY)
     {
         var tile = TileScreen(worldX, worldY);
-        var area = new TerrainRect(tile.X, tile.Y, 80, 40);
-        return HashCode.Combine(Field.NearKey(area, 40, 20, _poses), _carried?.NearKey(area, 40, 20) ?? 0);
+        return HashCode.Combine(Field.NearKey(tile, _poses), _carried?.NearKey(tile) ?? 0);
     }
 
     /// <summary>The source's non-wall object colour: tile-class ambient plus the lights at the anchor.</summary>
