@@ -120,10 +120,10 @@ class PartTests(unittest.TestCase):
     def test_every_part_of_the_slice_is_built_at_the_face_size(self):
         parts = rk.build_parts(self.frames, None)
         want = {f"{kind}.{b.name}{suffix}" for b in rk.ALL_ROUND for kind, suffix in (("glyph", ""), ("plate", "_hover"), ("plate", "_pressed"))}
-        want |= {"glyph.fate_but", "glyph.sleep_but", "plate.lilgrnbut_pressed"}
+        want |= {"glyph.fate_but", "glyph.sleep_but"}   # the ball and its pressed part are top_round_build.py's (ARC-UI-5869)
         self.assertEqual(set(parts), want)
         for ident, image in parts.items():
-            self.assertEqual((image.w, image.h), (rk.BALL_MASTER,) * 2 if ident.endswith(("fate_but", "sleep_but", "lilgrnbut_pressed")) else (M, M), ident)
+            self.assertEqual((image.w, image.h), (rk.BALL_MASTER,) * 2 if ident.endswith(("fate_but", "sleep_but")) else (M, M), ident)
         self.assertNotIn("plate.lilgrnbut_hover", parts)  # a two-frame art has no hover look
 
     def test_the_glyph_is_the_idle_symbol_in_its_own_colours_and_the_plate_stays_clear(self):
@@ -271,8 +271,6 @@ class GlossTests(unittest.TestCase):
             for b in rk.ALL_ROUND:
                 pngio.write(fitted / f"plate.{b.name}.png", rk.upscaled(disc(), M))
                 (records / f"plate.{b.name}.json").write_text(json.dumps({"record": f"fit:plate.{b.name}", "master": {"sha256": "old"}, "limits": {"halo_mean_de": 15.0}}))
-            pngio.write(fitted / "plate.lilgrnbut.png", rk.upscaled(disc(rk.BALL_UNITS), rk.BALL_MASTER))
-            (records / "plate.lilgrnbut.json").write_text(json.dumps({"record": "fit:plate.lilgrnbut", "master": {"sha256": "old"}, "limits": {"halo_mean_de": 20.0}}))
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(rk.main(["gloss", "--local-root", str(local), "--dry-run"]), 0)
                 self.assertFalse((local / "masters").exists())
@@ -376,14 +374,12 @@ class CentreTests(unittest.TestCase):
             records.mkdir(parents=True)
             for b in rk.ALL_ROUND:
                 pngio.write(fitted / f"plate.{b.name}.png", self.soft_disc(M / 2, M / 2 - 0.25, radius=68.0))
-            ball = self.soft_disc(rk.BALL_MASTER / 2, rk.BALL_MASTER / 2 - 0.1, radius=40.0, size=rk.BALL_MASTER)
-            pngio.write(fitted / "plate.lilgrnbut.png", ball)
             (records / "plate.combat_button.json").write_text(json.dumps({"master": {"sha256": "old"}}))
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(rk.main(["gloss", "--local-root", str(local)]), 0)
             for b in rk.ALL_ROUND:
                 self.assertLessEqual(abs(rk.alpha_centre(pngio.read(local / "masters" / f"plate.{b.name}.png"))[1]), 2 * rk.CENTRE_TOLERANCE)
-            self.assertLess(rk.alpha_centre(pngio.read(local / "masters" / "plate.lilgrnbut.png"))[1], -0.05)  # the ball is not moved
+            self.assertFalse((local / "masters" / "plate.lilgrnbut.png").exists())  # the ball is made by top_round_build.py alone (ARC-UI-5869)
             self.assertAlmostEqual(json.loads((records / "plate.combat_button.json").read_text())["centre"]["shift_px"][1], 0.25, delta=0.03)
 
 
