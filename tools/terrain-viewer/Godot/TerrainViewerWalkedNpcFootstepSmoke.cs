@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 {
     // ARC-RENDER-5383 (part of stage "walked-offset", only when named; ledger HL3): an NPC the AI walks over a border of two ground kinds sounds the ground it leaves before the half-step
     // and the ground it enters after it, on the tile under its body. ARC-UI-5670: the same walk is silent while the NPC is monstrous
-    // now: an NPC whose data says so (the crematorium's zombies) has its bits cleared by the session for the sounding walk and back for the silent one; another gets the undead bit for the silent one.
+    // now: an NPC whose data says so (the crematorium's animals) has its bits cleared by the session for the sounding walk and back for the silent one; another gets the undead bit for the silent one.
     private async Task RunWalkedNpcFootstepSmokeAsync(TerrainLoadResult? mapMode)
     {
         const string Name = "ARC-RENDER-5383 native-smoke walked-footstep ";
