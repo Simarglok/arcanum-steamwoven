@@ -11,7 +11,7 @@ frames, or of finished masters (`--masters`; with `--limit` an offset above it f
 * from there to the dome's edge the picture is moved along the radius, more and more, until the edge is round;
 * the dark groove, from the dome's edge to the gold's, and the ring's band, from there to its outer edge, are laid evenly between the round edges and the cut.
 
-Colours are the frame's own (one cubic resampling, no tone change). One set of edges serves the three states, so nothing moves when the button is pointed at or pressed. Standard library only.
+Colours are the frame's own (one cubic resampling); one factor per button keeps the ring's mean lightness. One set of edges serves the three states, so nothing moves when the button is pointed at or pressed. Standard library only.
 Exit 0 = done, 1 = an offset above `--limit`, 2 = an input could not be used.
 """
 from __future__ import annotations
@@ -353,7 +353,32 @@ def aligned_states(frames: dict[str, Image], circle: school_kit.Circle, master: 
             off_gold, off_dome = _shift_course(inner.offset), _shift_course(left.offset)
         gold = tuple(r + e for r, e in zip(found.inner.radii, off_gold))
         found = Courses(Edge(tuple(min(r + e, g - GROOVE_LEAST) for r, e, g in zip(found.dome.radii, off_dome, gold))), Edge(gold), found.outer)
-    return {state: aligned_part(frame, circle, master, found, dome, ring) for state, frame in opaque.items()}
+    out = {state: aligned_part(frame, circle, master, found, dome, ring) for state, frame in opaque.items()}
+    idle = next(iter(frames))
+    gain = _band_light(school_kit.round_part(opaque[idle], circle, master), circle, ring) / _band_light(out[idle], circle, ring)
+    for part in out.values():
+        _toned(part, circle, dome, ring, gain)
+    return out
+
+
+def _band_light(part: Image, circle: school_kit.Circle, ring: float) -> float:
+    """The mean lightness of the ring's band."""
+    total = weight = 0.0
+    for k in range(part.w * part.h):
+        if ring <= math.hypot((k % part.w + 0.5) * circle.width / part.w - circle.cx, (k // part.w + 0.5) * circle.height / part.h - circle.cy) <= circle.cut:
+            r, g, b, a = part.data[k * 4:k * 4 + 4]
+            total += (0.299 * r + 0.587 * g + 0.114 * b) * a
+            weight += a
+    return total / weight
+
+
+def _toned(part: Image, circle: school_kit.Circle, dome: float, ring: float, gain: float) -> None:
+    """One factor on the whole ring, fading out over the groove: laid evenly, the ring lost the frame's dark nicks and its highlights fill more of it, and its mean tone must stay the frame's."""
+    for k in range(part.w * part.h):
+        r = math.hypot((k % part.w + 0.5) * circle.width / part.w - circle.cx, (k // part.w + 0.5) * circle.height / part.h - circle.cy)
+        if r > dome and part.data[k * 4 + 3]:
+            factor = 1 + (gain - 1) * min(1.0, (r - dome) / (ring - dome))
+            part.data[k * 4:k * 4 + 3] = bytes(min(255, round(v * factor)) for v in part.data[k * 4:k * 4 + 3])
 
 
 def _measure(job: tuple[str, str, str | None]) -> tuple[str, list[tuple[str, Edge]]]:

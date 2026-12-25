@@ -81,6 +81,10 @@ class AlignTests(unittest.TestCase):
             middle = (MASTER[1] // 2 * MASTER[0] + MASTER[0] // 2) * 4
             self.assertEqual(part.data[middle:middle + 3], flat.data[middle:middle + 3])
 
+    def test_the_rings_mean_lightness_stays(self):
+        flat = sk.round_part(self.frames["idle"], CIRCLE, MASTER)
+        self.assertAlmostEqual(sa._band_light(self.parts["idle"], CIRCLE, 10.2) / sa._band_light(flat, CIRCLE, 10.2), 1.0, delta=0.02)
+
     def test_the_middle_of_the_dome_stays_where_it_was(self):
         """A dot off the middle (a symbol) keeps its place although the ring round it moves."""
         dotted = {state: pngio.Image(HD, HD, bytearray(image.data)) for state, image in self.frames.items()}
