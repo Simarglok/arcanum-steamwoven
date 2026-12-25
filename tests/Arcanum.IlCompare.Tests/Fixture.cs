@@ -2,6 +2,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
 
+[assembly: Parallelize(Scope = ExecutionScope.MethodLevel)]
+
 namespace Arcanum.IlCompare.Tests;
 
 /// <summary>A small program in several files, compiled in memory like the project's Debug build, with one of every kind of code the comparison must see.</summary>
@@ -116,16 +118,24 @@ internal static class Fixture
         return (assembly.ToArray(), pdb.ToArray());
     }
 
-    public static Report Compare(IEnumerable<KeyValuePair<string, string>> before, IEnumerable<KeyValuePair<string, string>> after, IReadOnlyDictionary<string, string>? scripts = null, OptimizationLevel level = OptimizationLevel.Debug)
+    public static Report Compare(IEnumerable<KeyValuePair<string, string>> before, IEnumerable<KeyValuePair<string, string>> after, IReadOnlyDictionary<string, string>? scripts = null, OptimizationLevel level = OptimizationLevel.Debug,
+        MoveMap? map = null, PinRoots? roots = null)
     {
-        using var left = Open(before, scripts, level);
-        using var right = Open(after, null, level);
-        return Comparison.Compare(left, right);
+        map ??= new MoveMap([]);
+        using var left = Open(before, scripts, level, map, isBase: true);
+        using var right = Open(after, null, level, map, isBase: false);
+        if (!map.IsEmpty)
+        {
+            map.Check(left.AllNames().ToHashSet(), right.AllNames().ToHashSet());
+            left.Fill();
+            right.Fill();
+        }
+        return Comparison.Compare(left, right, map, roots);
     }
 
-    private static AssemblyCode Open(IEnumerable<KeyValuePair<string, string>> files, IReadOnlyDictionary<string, string>? scripts, OptimizationLevel level)
+    private static AssemblyCode Open(IEnumerable<KeyValuePair<string, string>> files, IReadOnlyDictionary<string, string>? scripts, OptimizationLevel level, MoveMap map, bool isBase)
     {
         var (assembly, pdb) = Build(files, level);
-        return new(new MemoryStream(assembly), new MemoryStream(pdb), scripts);
+        return new(new MemoryStream(assembly), new MemoryStream(pdb), scripts, map, isBase);
     }
 }

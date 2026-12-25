@@ -2608,7 +2608,7 @@ win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodet
 ## Compiled code of two commits (ARC-DEV-5899)
 
 `./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
-code: [what it tolerates and cannot see](il-compare.md).
+code, also into another class (`--move-map`); it pins the client's order of calls, its resets and its event subscriptions: [what it tolerates and cannot see](il-compare.md).
 
 ## Function oracle
 
