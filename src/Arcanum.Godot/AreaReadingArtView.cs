@@ -56,6 +56,24 @@ public partial class AreaReadingArtView : Control
         set { if (_lensCut == value) return; _lensCut = value; QueueRedraw(); }
     }
 
+    public override void _EnterTree()
+    {
+        AreaGameBarPanel.KitBackgroundChanged += QueueRedraw;
+        AreaKitSheets.Changed += QueueRedraw;
+    }
+
+    public override void _ExitTree()
+    {
+        AreaGameBarPanel.KitBackgroundChanged -= QueueRedraw;
+        AreaKitSheets.Changed -= QueueRedraw;
+    }
+
+    /// <summary>ARC-UI-3034: the background art of the document on show, or null for a picture (its art is the written item's own and has no kit sheet, #5793) or no document.</summary>
+    internal int? PaperArt => _view?.Art is { } document && document.Subtype != WrittenSubtype.Picture ? document.BackgroundArt : null;
+
+    /// <summary>ARC-UI-3034: the frame art and the paper art the last draw drew itself (none over the kit's background), for the self-test.</summary>
+    internal readonly List<int> _ownArts = [];
+
     public override void _Ready()
     {
         Name = "ReadingArt";
@@ -64,6 +82,8 @@ public partial class AreaReadingArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         ClipContents = true;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_kitSheet);
+        AddChild(_lensRing);
         AddChild(_kitFaces);
         AddChild(_text);
         _text.Size = Size;
@@ -146,6 +166,7 @@ public partial class AreaReadingArtView : Control
 
     public void CloseView()
     {
+        _kitSheet.Set(-1, Vector2.Zero); // no kit texture held by a closed window
         Visible = false; _view = null; _lensCut = false; _pages = []; _single = []; _spread = 0; _picture = null;
         (_hoverPage, _pressedPage) = (-2, -2);
     }
@@ -218,13 +239,18 @@ public partial class AreaReadingArtView : Control
     {
         if (_view?.Art is not { } document) { _text.Show(null); return; }
         _drawnScale = DeviceScale();
-        if (Texture(AreaReadingArtLayout.FrameArt) is { } frame) Frame(frame);
+        _ownArts.Clear();
         var corner = AreaReadingArtLayout.BackgroundCorner;
-        var background = document.Subtype == WrittenSubtype.Picture ? _picture : Texture(document.BackgroundArt);
-        if (background is not null) DrawTextureRect(background, new Rect2(corner.X, corner.Y, background.GetWidth(), background.GetHeight()), false);
+        // ARC-UI-3034: over the kit's side bar and desk the window lays the kit's sheet and draws neither the frame art nor the paper's art; the bar panel publishes the three together or none.
+        var (width, height) = SteamwovenKitTable.ReadingSheetUnits;
+        _kitSheet.Set(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Reading && PaperArt is { } paper ? paper : -1, new Vector2(width, height), new Vector2(corner.X, corner.Y));
+        if (!_kitSheet.Shown) OwnBackground(document, corner);
         // The lens's art over the copy of the game view (the view-window mode's copy, then the art, as in the logbook).
-        if (Texture(AreaReadingArtLayout.LensArt) is { } lens)
+        if (!_lensRing.Show(AreaReadingArtLayout.LensArt, AreaReadingArtLayout.Lens.X, AreaReadingArtLayout.Lens.Y) && Texture(AreaReadingArtLayout.LensArt) is { } lens)
+        {
             DrawTextureRect(lens, new Rect2(AreaReadingArtLayout.Lens.X, AreaReadingArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
+            _lensRing.UseArt();
+        }
         var faces = new List<AreaKitFaceLayer.Item>();
         if (HasPrevious) PageArrow(AreaReadingArtLayout.PreviousArt, AreaReadingArtLayout.PreviousCorner, -1, faces);
         if (HasNext) PageArrow(AreaReadingArtLayout.NextArt, AreaReadingArtLayout.NextCorner, 1, faces);
@@ -234,9 +260,20 @@ public partial class AreaReadingArtView : Control
         _text.Show(canvas => { foreach (var line in Lines()) AreaArtTextDraw.Glyphs(canvas, Face(line.Font), line.Glyphs, line.X, line.Y, colour, scale: line.Scale); });
     }
 
-    // ARC-UI-5216: the book arrows of the kit (plate.wrtnbooklarro and _rarro) over the art's rectangles, through the face layer, whatever the window's background (the kit's reading background, #2931, is not built).
+    // ARC-UI-5216: the book arrows of the kit (plate.wrtnbooklarro and _rarro) over the art's rectangles, through the face layer, whatever the window's background.
     internal readonly AreaKitFaceLayer _kitFaces = new();
+    internal readonly AreaKitSheetView _kitSheet = new();
+    private readonly AreaKitLensRingView _lensRing = new();
     private readonly AreaTextOverlay _text = new();
+
+    // The window's own look: the frame art, then the paper's or the picture's art over its right part.
+    private void OwnBackground(AreaReadingArtDocument document, (int X, int Y) corner)
+    {
+        if (Texture(AreaReadingArtLayout.FrameArt) is { } frame) { Frame(frame); _ownArts.Add(AreaReadingArtLayout.FrameArt); }
+        if ((document.Subtype == WrittenSubtype.Picture ? _picture : Texture(document.BackgroundArt)) is not { } background) return;
+        DrawTextureRect(background, new Rect2(corner.X, corner.Y, background.GetWidth(), background.GetHeight()), false);
+        _ownArts.Add(document.BackgroundArt);
+    }
 
     private void PageArrow(int art, (int X, int Y) corner, int page, List<AreaKitFaceLayer.Item> faces)
     {

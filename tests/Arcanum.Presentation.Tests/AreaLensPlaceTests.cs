@@ -46,7 +46,7 @@ public sealed class AreaLensPlaceTests
     [TestMethod]
     public void A_composed_surface_puts_the_lens_where_its_spec_opens_the_circle()
     {
-        foreach (var (window, spec) in new[] { (SteamwovenKitWindow.Inventory, "ctx-inventory"), (SteamwovenKitWindow.Loot, "ctx-inventory"), (SteamwovenKitWindow.Barter, "ctx-inventory"), (SteamwovenKitWindow.BarterFollower, "ctx-inventory"), (SteamwovenKitWindow.Character, "ctx-character"), (SteamwovenKitWindow.Logbook, "ctx-logbook"), (SteamwovenKitWindow.Schematic, "ctx-schematic") })
+        foreach (var (window, spec) in new[] { (SteamwovenKitWindow.Inventory, "ctx-inventory"), (SteamwovenKitWindow.Loot, "ctx-inventory"), (SteamwovenKitWindow.Barter, "ctx-inventory"), (SteamwovenKitWindow.BarterFollower, "ctx-inventory"), (SteamwovenKitWindow.Character, "ctx-character"), (SteamwovenKitWindow.Logbook, "ctx-logbook"), (SteamwovenKitWindow.Reading, "ctx-reading"), (SteamwovenKitWindow.Schematic, "ctx-schematic") })
         {
             var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
             using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "steamwoven_ui", "zone_specs", spec + ".json")));
