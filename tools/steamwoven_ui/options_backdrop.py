@@ -9,7 +9,7 @@ The original is the measure. Every fitting stands at the original's own place, 3
 
 - The light wood is the original's one plank (`plank.py`): art 556 shows the same figure at the same place, 41 units down, in a slightly paler palette, so the plank is brought to the art's tone.
   The shadows on it are the art's own, measured as the light the art leaves on the plank (`shade_of`).
-- The eight sunk fields are one and the same in the original: the light it takes from the wood (`field_shade`) is the mean of all eight, a channel at a time, and their lit lower and right edge is a line of one unit.
+- The eight sunk fields are one and the same in the original: the light it takes from the wood (`field_shade`) is the mean of all eight, a channel at a time, and their lit lower and right edge is a line of one unit in the art's own light.
 - The iron plates, brass frames, message window, dark wood and the two lower knots come from the art enlarged by Real-ESRGAN (`realesrgan-ncnn-vulkan -s 4 -n realesrgan-x4plus`, pinned by hash),
   corrected toward the art's tone (`toned`). The dark wood takes a fine grain from the plank, so it is not flat.
 - The upper knot is too small for the enlarger. It is the lower left knot, 1.2 times smaller (`KNOT_FIT`): its relief is taken from there and laid into the light wood, then toned to the art.
@@ -41,11 +41,14 @@ TOP, BOTTOM = 41, 441                            # rows of the art that hold the
 FIELDS = tuple((x, y) for x in (261, 531) for y in (122, 197, 272, 347))     # corners of the sunk fields
 FIELD = (213, 56)                                # units, the lit last row and column included
 FRAMES = ((350, 48, 636, 116), (30, 190, 234, 410))      # x0, y0, x1, y1: the boxes of the title's and the menu's brass frame, their shadows included
-KNOT, KNOT_R, KNOT_DEPTH = (129.46, 110.63), 42.2, 0.85     # the upper knot's middle, its reach, and its depth against the lower one's
+KNOT, KNOT_R, KNOT_DEPTH, KNOT_RIM = (129.46, 110.63), 44.4, 0.85, 0.5     # the upper knot's middle, its reach, its depth against the lower one's, and the depth of its outer groove
+KNOT_GRAIN = 0.45                                # share of the plank's grain that crosses the upper knot
+IRON = ((0, 0, 262, 39), (538, 0, 800, 39))      # the iron plates' boxes
+MENDS = ((210, 491, 218, 495), (599, 489, 608, 495), (591, 587, 602, 597))     # places of the message window where the enlarger misreads a pixel: the art itself, smoothed
 KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower left knot, and its size against the upper one
 LOWER = ((93.92, 522.54, 51.5), (702.02, 518.72, 51.5))  # the lower knots: middle and outer groove
 RING = (128.0, 109.83, 47.13)                    # the ring's middle and the radius of its ridge, fitted on the art
-RING_IN, RING_OUT = 44.6, 49.0
+RING_IN, RING_OUT = 45.8, 48.9
 RIVETS = ((239.85, 4.2, 3.0), (221.15, 33.25, 2.9), (556.55, 4.15, 3.0), (573.9, 35.0, 2.9))     # middle and radius
 GRAIN = 0.35                                     # share of the plank's fine grain the dark wood takes
 ROUNDS = 3
@@ -131,8 +134,8 @@ def shade_of(art: np.ndarray, small: np.ndarray, hidden: np.ndarray) -> np.ndarr
     return np.clip(out, 0, 1.0)
 
 
-def field_shade(art: np.ndarray, small: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """What a sunk field's shade takes from the wood (levels a unit, a channel at a time: the original subtracts, so its dark figure goes red and black) and the colours of its lit lower and right line, as the mean of the eight."""
+def field_shade(art: np.ndarray, small: np.ndarray) -> tuple[np.ndarray, list[np.ndarray], list[np.ndarray]]:
+    """What a sunk field's shade takes from the wood (levels a unit, a channel at a time: the original subtracts, so its dark figure goes red and black) as the mean of the eight, and the colours of each field's lit lower and right line, smoothed along it."""
     width, height = FIELD
     cuts = [np.s_[y:y + height, x:x + width] for x, y in FIELDS]
     colours, ground = np.mean([art[c] for c in cuts], 0), np.mean([small[c] for c in cuts], 0)
@@ -140,20 +143,22 @@ def field_shade(art: np.ndarray, small: np.ndarray) -> tuple[np.ndarray, np.ndar
     along = np.dstack([ndi.gaussian_filter(taken[..., c], (0.4, 12), mode="nearest") for c in range(3)])
     down = np.dstack([ndi.gaussian_filter(taken[..., c], (8, 0.4), mode="nearest") for c in range(3)])
     wide = np.dstack([ndi.gaussian_filter(taken[..., c], (8, 12), mode="nearest") for c in range(3)])
-    return along + down - wide, ndi.gaussian_filter1d(colours[-1], 6, axis=0, mode="nearest"), ndi.gaussian_filter1d(colours[:, -1], 6, axis=0, mode="nearest")
+    def line(run: np.ndarray) -> np.ndarray:     # without the palette's stray yellow pixels
+        return ndi.gaussian_filter1d(ndi.median_filter(run, (7, 1), mode="nearest"), 2.5, axis=0, mode="nearest")
+    return along + down - wide, [line(art[c][-1]) for c in cuts], [line(art[c][:, -1]) for c in cuts]
 
 
-def lay_fields(plane: np.ndarray, wood: np.ndarray, taken: np.ndarray, below: np.ndarray, right: np.ndarray) -> None:
+def lay_fields(plane: np.ndarray, wood: np.ndarray, taken: np.ndarray, below: list[np.ndarray], right: list[np.ndarray]) -> None:
     width, height = FIELD
-    for x, y in FIELDS:
+    for (x, y), low, side in zip(FIELDS, below, right):
         x0, y0, x1, y1 = (round(v * K) for v in (x, y, x + width, y + height))
         yy, xx = np.meshgrid((np.arange(y0, y1) + 0.5) / K - y - 0.5, (np.arange(x0, x1) + 0.5) / K - x - 0.5, indexing="ij")
         for c in range(3):
             shade = ndi.map_coordinates(taken[..., c], [yy, xx], order=1, mode="nearest")
             plane[y0:y1, x0:x1, c] = np.maximum(wood[y0:y1, x0:x1, c] - shade, 0)
         line = round(K)
-        plane[y1 - line:y1, x0:x1] = np.stack([np.interp(xx[0], np.arange(width), below[:, c]) for c in range(3)], 1)[None]
-        plane[y0:y1, x1 - line:x1] = np.stack([np.interp(yy[:, 0], np.arange(height), right[:, c]) for c in range(3)], 1)[:, None]
+        plane[y1 - line:y1, x0:x1] = np.stack([np.interp(xx[0], np.arange(width), low[:, c]) for c in range(3)], 1)[None]
+        plane[y0:y1, x1 - line:x1] = np.stack([np.interp(yy[:, 0], np.arange(height), side[:, c]) for c in range(3)], 1)[:, None]
 
 
 def relief(picture: np.ndarray) -> np.ndarray:
@@ -164,7 +169,7 @@ def relief(picture: np.ndarray) -> np.ndarray:
     yy, xx = np.mgrid[0:SIZE[1], 0:SIZE[0]].astype(np.float32) + 0.5
     at = [((yy / K - KNOT[1]) * times + y) * K - 0.5, ((xx / K - KNOT[0]) * times + x) * K - 0.5]
     out = ndi.map_coordinates(ndi.gaussian_filter(light, 0.6), at, order=1, mode="nearest")
-    share = KNOT_DEPTH * np.clip((KNOT_R - distance(*KNOT)) / 0.8, 0, 1)      # the lower knot's outer groove is not in the upper one
+    share = np.interp(distance(*KNOT), (40.5, 42.0, KNOT_R - 0.8, KNOT_R), (KNOT_DEPTH, KNOT_RIM, KNOT_RIM, 0))      # the outer groove is fainter in the upper one
     return np.clip(1 + (out - 1) * share, 0.05, 2.6)
 
 
@@ -215,11 +220,24 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     lay_fields(ground, large, *field_shade(art, small))
     picture = toned(enlarged, art)
     light = picture @ LUMA
+    for x0, y0, x1, y1 in IRON:                  # the enlarger makes sparks of the iron's dull wear: no place is lighter than the art round it
+        place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
+        most = sized(ndi.maximum_filter(art[y0:y1, x0:x1], (3, 3, 1)), (place[1].stop - place[1].start, place[0].stop - place[0].start))
+        picture[place] = np.minimum(picture[place], most)
+    plain = sized(soft(art, 0.35), SIZE)
+    for x0, y0, x1, y1 in MENDS:
+        yy, xx = np.ogrid[0:SIZE[1], 0:SIZE[0]]
+        inside = np.minimum(np.minimum((xx + 0.5) / K - x0, x1 - (xx + 0.5) / K), np.minimum((yy + 0.5) / K - y0, y1 - (yy + 0.5) / K))
+        share = np.clip(inside, 0, 1)[..., None]
+        picture = picture * (1 - share) + plain * share
     rivets(picture, art)
     dark_wood = np.clip((60 - light) / 20, 0, 1) * np.clip((light - 8) / 10, 0, 1) * np.clip((picture[..., 0] - picture[..., 2] - 4) / 8, 0, 1)
     picture = np.clip(picture * (1 + GRAIN * fibre(wood) * dark_wood)[..., None], 0, 255)
     far = distance(*RING[:2])
-    knot = large * relief(picture)[..., None]
+    x0, y0, x1, y1 = (round(v * K) for v in (70, 50, 190, 170))
+    ground_wood = large.copy()
+    ground_wood[y0:y1, x0:x1] = large[y0:y1, x0:x1] * KNOT_GRAIN + soft(large[y0:y1, x0:x1], (4, 8)) * (1 - KNOT_GRAIN)
+    knot = ground_wood * relief(picture)[..., None]
     knot = toned(np.where((far < RING_IN)[..., None], knot, picture), art, 1.1)
     ring = np.clip((far - RING_IN) * K + 0.5, 0, 1) * np.clip((RING_OUT - far) * K + 0.5, 0, 1)
     rolled = turned_ring(picture)

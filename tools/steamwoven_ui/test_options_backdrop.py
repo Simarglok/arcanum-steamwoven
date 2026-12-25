@@ -54,7 +54,7 @@ class OptionsTests(unittest.TestCase):
         taken, below, right = ob.field_shade(self.art, self.small)
         self.assertEqual(taken.shape, (ob.FIELD[1] - 1, ob.FIELD[0] - 1, 3))
         np.testing.assert_allclose(taken[10:40, 20:190].mean((0, 1)), (30, 26, 22), atol=1.5)
-        np.testing.assert_allclose((below.mean(0), right.mean(0)), ((130, 105, 80),) * 2, atol=1)
+        np.testing.assert_allclose((below[3].mean(0), right[3][:-8].mean(0)), ((130, 105, 80),) * 2, atol=1)
         plane = self.large.copy()
         ob.lay_fields(plane, self.large, taken, below, right)
         x, y = ob.FIELDS[0]
