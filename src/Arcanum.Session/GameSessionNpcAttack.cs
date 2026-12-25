@@ -190,7 +190,7 @@ public sealed partial class GameSessionOwner
         var worn = request.ThrowerWorn?.Values.Any(item => item.Entity == request.Item) == true;
         var scripts = listed.HasScript(SessionScriptPoint.Throw) || listed.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.HasScript(SessionScriptPoint.WieldOff);
         // ARC-MAGIC-5723, ARC-WORLD-5815: the scripts of an item brought from another map whose row no host reads are refused, never skipped, before any roll or lift.
-        if (NpcItemRowUnread(thrower, request.Item, request.Scripts?.Host, scripts)) return Refused(GameSessionFailure.ItemScriptUnsupported);
+        if (NpcItemRowUnread(thrower, request.Item, () => request.Scripts?.Host, scripts)) return Refused(GameSessionFailure.ItemScriptUnsupported);
         ItemScriptRuns? runs = null;
         var applied = false;
         // ARC-SCRIPT-4451: the lifted item the throw's wear checks accept lives only inside this throw, whatever it came to (a nested throw leaves the outer one's as it was).

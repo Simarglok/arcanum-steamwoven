@@ -246,7 +246,7 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-5733: an NPC's item with no row of this map's seed gets a ground record of the session's (as a throw's); one that cannot have it stays with the NPC.
         if (!hero && !QueryNpcItemCanLie(side.Life.Entity!, item.Entity)) { Skip(SessionCriticalStepOutcome.ItemCannotLie); return side; }
         // Scripts of a row nobody reads are refused, never skipped, and before the drop script and the unwear executor ran anything.
-        if (!hero && !item.NoDrop && NpcItemRowUnread(side.Life.Entity!, item.Entity, NpcWearerHost(side.Life.Entity!), held!.HasScript(SessionScriptPoint.Drop) || held.HasScript(SessionScriptPoint.WieldOff) || held.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
+        if (!hero && !item.NoDrop && NpcItemRowUnread(side.Life.Entity!, item.Entity, () => NpcWearerHost(side.Life.Entity!), held!.HasScript(SessionScriptPoint.Drop) || held.HasScript(SessionScriptPoint.WieldOff) || held.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
         if (script && hero && _equipment.Worn[slot].ItemSpells) { Skip(SessionCriticalStepOutcome.ItemSpellsUnsupported); return side; }
         if (script)
         {
@@ -437,12 +437,12 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-WORLD-5733, ARC-WORLD-5815: whether the drop or the throw of an NPC's item needs scripts (runsScripts: a point it runs is known) of another map's row that the host does not read, or the item came from a map whose seed is not attached and nobody reads
-    // its row, so its scripts are unknown.
-    private bool NpcItemRowUnread(string npc, string item, ISessionItemScriptHost? host, bool runsScripts)
+    // its row, so its scripts are unknown. The host is asked only for an item with no row of this map's seed.
+    private bool NpcItemRowUnread(string npc, string item, Func<ISessionItemScriptHost?> host, bool runsScripts)
     {
         if (NpcItemSeed(npc, item) is not null) return false;
-        if (_inventory.NpcOf(item) is not null && _inventory.Hero.GivenOf(item)?.Origin is { } origin && !_inventory.Seeds.ContainsKey(origin)) return !ReadsCarriedRow(item, host);
-        return runsScripts && RowUnread(item, _actor.Map, host);
+        if (_inventory.NpcOf(item) is not null && _inventory.Hero.GivenOf(item)?.Origin is { } origin && !_inventory.Seeds.ContainsKey(origin)) return !ReadsCarriedRow(item, host());
+        return runsScripts && RowUnread(item, _actor.Map, host());
     }
 
     // The map whose seed row an NPC's item is: this map's, the one a handed-over item came from, else the one that lists the NPC; an item the session made has none (this map).
