@@ -19,7 +19,11 @@ internal sealed class InstalledCompanions
 {
     /// <param name="Build">The recruit's combat values, or null with <paramref name="Input"/> when its fields give no sheet.</param>
     /// <param name="Own">The weapon prototypes it has: its own and its inventory source's lines.</param>
-    internal sealed record Companion(string Who, SessionCritterCombat? Build, CombatFields? Fields, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers) Input, int[] Own);
+    internal sealed record Companion(string Who, SessionCritterCombat? Build, CombatFields? Fields, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers) Input, int[] Own)
+    {
+        /// <summary>ARC-COMBAT-5649: what it holds as placed (every item whose parent it is), for the weight of its list.</summary>
+        public IReadOnlyList<SessionSeedItem> Load { get; init; } = [];
+    }
 
     private const int DialogPoint = 9, ParentSlot = 37;
 
@@ -83,10 +87,22 @@ internal sealed class InstalledCompanions
                 var own = held[o.OwnIdSha256].Where(item => item.PrototypeNumber is not null).Select(item => item.PrototypeNumber!.Value)
                     .Concat(critter.InventorySource == 0 ? [] : (Arcanum.Data.Characters.InventorySourceRules.Read(barter.Sources, barter.Buy, critter.InventorySource, barter.Existing.Contains).Set?.Items ?? []).Select(item => item.BasicPrototype + 20))
                     .Where(all.ContainsKey).Distinct().Order().ToArray();
-                companions.Add(new(who, build, fields, input, own));
+                var load = mobiles.Select((item, at) => (Item: item, At: at)).Where(held => Enum.IsDefined((SessionItemType)held.Item.Type) && held.Item.PrototypeNumber is { } number && prototypes.ContainsKey(number)
+                        && held.Item.Fields.GetValueOrDefault(ParentSlot)?.Fingerprint is { } parent && parent == o.OwnIdSha256)
+                    .Select(held => LoadItem($"oid:load:{companions.Count}:{held.At}", held.Item, prototypes[held.Item.PrototypeNumber!.Value], held.At)).ToArray();
+                companions.Add(new(who, build, fields, input, own) { Load = load });
             }
         }
         return new() { Hero = hero, Weapons = all, WeaponFields = weaponFields, All = companions };
+    }
+
+    // The weight facts of a held item, by the slots of the inventory view (AreaInventoryReader: weight 38, magic adjustment 39, complexity 45, the count of gold and ammunition 60).
+    private static SessionSeedItem LoadItem(string entity, WorldObject item, WorldObject prototype, int index)
+    {
+        var fields = Effective(item, prototype, index).EffectiveFields.ToDictionary(field => field.Slot, field => (int)(field.Number ?? 0));
+        var type = (SessionItemType)item.Type;
+        return new(entity, new(new(type, item.PrototypeNumber!.Value, 0, 0), fields.GetValueOrDefault(38), fields.GetValueOrDefault(45), 0,
+            type is SessionItemType.Gold or SessionItemType.Ammo ? fields.GetValueOrDefault(60) : null, []) { MagicWeight = fields.GetValueOrDefault(39), AmmoType = type == SessionItemType.Ammo ? fields.GetValueOrDefault(61) : null }, null);
     }
 
     private static SessionWearableItem? Weapon(int number, CombatFields fields) =>
