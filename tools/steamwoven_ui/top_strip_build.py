@@ -10,8 +10,9 @@ ONE plane, so no edge between them can show:
   enlarged, and between its pixels stands the fibre of a drawn wood as strong as the original's own grain there (the rule of `map_backdrop.py`, #2932);
 - slots: the original's shadow lines, soft inner shadow and brass lips, as the light of the open slot over the same wood under the plug, read along each side;
 - the two curves: a line fitted to the original's stairs; its black line, its steel bevel and its shadow on the wood are read along that line and drawn along it;
-- iron: the original's figure and specks the same way, with the grain of the iron plate of before (a kept copy, pinned by hash); where a part of the strip lies (rivets, rings, hourglass,
-  counter, clock, slot frames: other masters, #5835) the iron goes on under it;
+- iron: the original's figure with a clear, slightly uneven edge to each speck and a grain finer than its pixel, taken from the iron plate of before (a kept copy, pinned by
+  hash) and weaker than there; brought down to the original's size it is the original's iron. Where a part of the strip lies (rivets, rings, hourglass, counter, clock, slot
+  frames: other masters, #5835) the iron goes on under it;
 - where a curve ends (the shadow beside the left end, the start of the right bevel) the original's slow light is read from its own pixels;
 - foot: the original's last two rows, black under the iron and dark brown under the wood, with a sharp edge.
 
@@ -45,6 +46,8 @@ WOOD_SHA = "b6a8fc53eb926252af8546316cb89ed29041bd34040ef4c1fee86b0d431d5562"
 IRON = "archive/ARC-UI-3189/master/iron-grain-source.png"   # the right plate of before this rule, kept for its grain: the rule never reads its own iron
 IRON_SHA = "fbb2ae2b3b190296de6540b37b8923c1788b23b2816ced1336959115b8611416"
 STRETCH = 2.0
+IRON_REACH, IRON_ROUNDS, IRON_GRAIN, IRON_ROUGH = 1.7, 4, 3.4, 0.08     # units round a pixel that hold both sides of a speck's edge; passes; levels of grain at a luma of 45; its share in the edges
+FOOT_RIGHT = 1.05                                     # units: under the right curve the black foot starts below the middle of the bevel
 PLATE_W = 948
 PLATE_KY = 3.6                                        # the viewer lays a hardware layer at 3.6 px a unit, the board's 150 px over 41 units (3.66)
 PLATE_X = {"left": 0, "right": 1938}
@@ -95,6 +98,29 @@ def enlarge(bare: np.ndarray, known: np.ndarray, fine: np.ndarray, figure_soft, 
     fine = fine / np.maximum(np.sqrt(ndi.gaussian_filter(fine ** 2, 22)), 0.5) * strength
     base = resized(figure)
     return base * (1 + fine / np.maximum(base @ LUMA, 6))[..., None] + own * resized(grain)
+
+
+def sharp_iron(bare: np.ndarray, known: np.ndarray, fine: np.ndarray) -> np.ndarray:
+    """The original's iron at the master's size: each speck with a clear edge and a grain finer than the original's pixel. Brought down to the original's size it is the original again."""
+    whole = np.where(known[..., None], bare, spread(bare, known, 0.3))
+    grain = fine - resized(resized(fine, UNITS, Image.BOX))        # nothing of it is left at the original's size
+    grain = np.clip(grain / max(float(grain.std()), 1e-6), -2.5, 2.5)
+    size = (round(IRON_REACH * KY) | 1, round(IRON_REACH * KX) | 1)
+    aim = whole
+    for _ in range(IRON_ROUNDS):
+        smooth = resized(aim)
+        light = smooth @ LUMA
+        low, high = ndi.minimum_filter(light, size), ndi.maximum_filter(light, size)
+        low, high = ndi.gaussian_filter(low, 2), ndi.gaussian_filter(high, 2)
+        span = np.maximum(high - low, 1e-6)
+        at = (light - low) / span
+        steep = np.clip((at + grain * IRON_ROUGH - 0.5) * 2.4 + 0.5, 0, 1)     # the grain makes a speck's edge uneven, as rust and wear do
+        share = np.clip((span - 4) / 8, 0, 1)                      # only a speck has an edge; the even iron keeps its slow tone
+        new = light + (low + steep * span - light) * share
+        out = smooth * (np.maximum(new, 0) / np.maximum(light, 2))[..., None]
+        aim = aim + 0.7 * (whole - resized(out, UNITS, Image.BOX))  # what the edges took from the original's pixels goes back in before the edges are drawn
+    base = np.maximum(ndi.gaussian_filter(out @ LUMA, 3), 6)
+    return np.maximum(out * (1 + grain * IRON_GRAIN * np.sqrt(base / 45) / base)[..., None], 0)
 
 
 # ---- the curves
@@ -183,6 +209,13 @@ def slot_light(opened: np.ndarray, plugged: np.ndarray, slot: int) -> tuple[np.n
     own = a / b / face
     for k in (*range(RIM - 1), *range(RIM + SLOT + 2, n)):                      # beyond the shadow line and the lip the plank is untouched
         side[k] = down[k] = own[k] = own[:, k] = 1
+    k = np.arange(n)
+    deep = np.clip((np.minimum(k - RIM, RIM + SLOT - 1 - k) - 3) / 3, 0, 1)[:, None]    # away from the sides only the slow shadow: a column's own grain would stand as a line down the slot
+    for profile in (side, down):
+        face_ = profile[RIM:RIM + SLOT]
+        slow = profile.copy()
+        slow[RIM:RIM + SLOT] = ndi.gaussian_filter1d(face_, 3.5, axis=0, mode="nearest")
+        profile[:] = profile * (1 - deep) + slow * deep
     for lip in (side, down):
         edge = lip[RIM + SLOT + 1:RIM + SLOT + 2]
         edge[:] = np.where(edge > 1, 1 + (edge - 1) * LIP, edge)
@@ -310,7 +343,7 @@ def strip_plane(strip: np.ndarray, opened: np.ndarray, plugged: np.ndarray, wood
     for half in (gx < 400, gx >= 400):
         part = under_parts(opened[..., :3], iron_known & half, rows & (inner < -1.2) & half)
         metal[half] = part[half]
-    iron = enlarge(metal, rows & (inner < -1.2), iron_fine, 0.38, 0.6)
+    iron = sharp_iron(metal, rows & (inner < -1.2), iron_fine)
 
     x0, y0, x1, y1 = BUTTONS
     dark = np.clip((ux - x0) * KX + 0.5, 0, 1) * np.clip((x1 - ux) * KX + 0.5, 0, 1) * np.clip((uy - y0) * KY + 0.5, 0, 1) * np.clip((y1 - uy) * KY + 0.5, 0, 1)
@@ -352,7 +385,7 @@ def strip_plane(strip: np.ndarray, opened: np.ndarray, plugged: np.ndarray, wood
 
     # The foot: its own two rows, sharp above, black under the iron and the dark brown of the original under the wood.
     dark = [np.median(opened[y, 330:500, :3], axis=0) for y in (FOOT, FOOT + 1)]
-    foot = np.array(dark)[np.clip(uy.astype(int) - FOOT, 0, 1)] * (1 - np.clip(0.5 - np.minimum(a, b) * KX, 0, 1))[..., None]
+    foot = np.array(dark)[np.clip(uy.astype(int) - FOOT, 0, 1)] * (1 - np.clip(0.5 - np.minimum(a, b + FOOT_RIGHT) * KX, 0, 1))[..., None]
     foot *= np.clip((a - 0.5) / 4.0, 0, 1)[..., None]             # the left curve's black line runs down through the foot
     fibre = wood_fine / max(float(wood_fine.std()), 1e-6) * 1.5
     foot = foot * (1 + fibre / 25)[..., None]
@@ -415,7 +448,7 @@ def build(local_root: Path, masters: Path, out: Path) -> dict:
         # The plate's own openings, and the new curve in place of its old outer edge.
         own = np.arange(PLATE_W) < OPENINGS if side == "left" else np.arange(PLATE_W) >= PLATE_W - OPENINGS
         iron_ = at_layer_scale(np.dstack((open_[:, columns], cover[:, columns])))
-        save(f"hardware.hud_plate_{side}", iron_[..., :3], np.where(own[None], hole, 255) * iron_[..., 3])
+        save(f"hardware.hud_plate_{side}", iron_[..., :3], np.minimum(np.where(own[None], hole, 255), 255 * iron_[..., 3]))
     for i in range(5):
         for name, plane, corner, size in (("splslt", open_, (SLOT_X + SLOT_STEP * i, SLOT_Y), 114), ("sp_plugged", shut, (SLOT_X + SLOT_STEP * i - 1, SLOT_Y - 1), 126)):
             units = 32 if name == "splslt" else 35

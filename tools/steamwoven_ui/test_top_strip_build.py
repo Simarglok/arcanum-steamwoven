@@ -107,6 +107,23 @@ class LayerScaleTests(unittest.TestCase):
         self.assertTrue((laid[rows < ts.UNITS[1] - 0.2, :, 3] == 1).all())
 
 
+class IronTests(unittest.TestCase):
+    def test_the_iron_is_sharper_than_an_enlargement_and_the_original_at_its_size(self) -> None:
+        dice = np.random.default_rng(7)
+        bare = np.full((*ts.UNITS[::-1], 3), 45.0)
+        bare[10:20, 300:330] = 85.0                            # one speck
+        known = np.ones(bare.shape[:2], bool)
+        iron = ts.sharp_iron(bare, known, dice.normal(0, 1, ts.SIZE[::-1]))
+        small = ts.resized(iron, ts.UNITS, ts.Image.BOX)
+        self.assertLess(np.abs(small - bare).mean(), 0.5)
+        self.assertLess(np.abs(small[8:22, 298:332] - bare[8:22, 298:332]).max(), 14)
+        across = iron[round(12 * ts.KY):round(18 * ts.KY), :, 0].mean(0)
+        smooth = ts.resized(bare)[round(12 * ts.KY):round(18 * ts.KY), :, 0].mean(0)
+        self.assertGreater(np.abs(np.diff(across)).max(), 1.2 * np.abs(np.diff(smooth)).max())
+        self.assertGreater(iron[:20, :200, 0].std(), 1.5)       # the grain
+        self.assertLess(iron[:20, :200, 0].std(), 6)
+
+
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
         self.assertEqual(13, len(build_kit.TOP_STRIP_PARTS))
