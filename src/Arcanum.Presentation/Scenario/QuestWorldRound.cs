@@ -36,7 +36,7 @@ public sealed partial class QuestWorld
     {
         if (_ai is not null) throw new InvalidOperationException("QUEST_ROUND_BEFORE_AI");
         if (_round is not null) return _round;
-        var round = _round = new(new QuestCombatLive(this));
+        var round = _round = new(new QuestCombatLive(this), _sectorEntries);
         Hero.AreaStepCharge = round.StepCharge;
         ((AreaGridSession)Hero.Session!).StepCharge = round.StepCharge;
         WireRealSteps();
@@ -62,7 +62,16 @@ public sealed partial class QuestWorld
     private AreaCombatWorld RoundWorld() => new(MapNumber, ScanCritters, CombatantFacts);
 
     private IReadOnlyList<AreaScanCritter> ScanCritters() =>
-        AreaRoundScan.Critters((AreaGridSession)Hero.Session!, Map, PcOverlay.Removed(), _bodies.Group, _ai, _round!.SectorEntries);
+        AreaRoundScan.Critters((AreaGridSession)Hero.Session!, Map, PcOverlay.Removed(), _bodies.Group, _ai, SectorEntriesNow());
+
+    // The viewer's HeroCombat.SectorEntries, kept by the world so that a scenario without a round has the record too (ARC-MAGIC-5646).
+    private readonly AreaSectorEntries _sectorEntries = new();
+
+    private AreaSectorEntries SectorEntriesNow()
+    {
+        _sectorEntries.Sync(Session, MapNumber, HeroCell, _bodies?.Group is { } group ? AreaRoundScan.Companions((AreaGridSession)Hero.Session!, group).Select(c => (c.Entity, c.World)) : [], _ai);
+        return _sectorEntries;
+    }
 
     private SessionCombatantFacts? CombatantFacts(string entity) => AreaRoundScan.Facts(Session, Combat, Map, PcOverlay.IsRemoved, entity);
 

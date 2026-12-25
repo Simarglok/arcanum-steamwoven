@@ -68,9 +68,9 @@ public sealed class AreaCombatRoundTests
         entries.Observe(null, new(1, 1));
         entries.Observe("oid:virgil", new(2, 2));
         entries.Observe(null, new(63, 63));
-        Assert.AreEqual((1L, 2L), (entries.Of(null), entries.Of("oid:virgil")), "a step inside the sector is no new entry");
+        Assert.AreEqual((2L, 3L), (entries.Of(null), entries.Of("oid:virgil")), "a step inside the sector is no new entry");
         entries.Observe(null, new(64, 63));
-        Assert.AreEqual(3, entries.Of(null));
+        Assert.AreEqual(4, entries.Of(null));
         entries.Clear();
         Assert.AreEqual(0, entries.Of("oid:virgil"));
     }

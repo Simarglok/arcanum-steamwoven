@@ -1727,7 +1727,7 @@ internal sealed class ScrInterpreter
         // ARC-SCRIPT-2440: around the object a transform made (not made yet while the run is read) is not answerable; the line fails rather than loop over nobody.
         if (ScrTransformedObject.Is(centre) && !_host.AnswersTransformedVicinity) throw new UnansweredStop();
         var list = (kind is ScrFocusKind.EverySceneryInVicinity or ScrFocusKind.AnySceneryInVicinity ? World.SceneryInVicinity(centre) : kind == ScrFocusKind.EveryPortalInVicinity ? Portals.PortalsInVicinity(centre) : kind is ScrFocusKind.EveryContainerInVicinity or ScrFocusKind.AnyContainerInVicinity ? Containers.ContainersInVicinity(centre) :
-            kind == ScrFocusKind.EveryItemInVicinity ? Lying.ItemsInVicinity(centre) : World.CrittersInVicinity(centre))
+            kind == ScrFocusKind.EveryItemInVicinity ? Lying.ItemsInVicinity(centre) : _options.PcFirstInVicinity ? World.CrittersInVicinityPcFirst(centre) : World.CrittersInVicinity(centre))
             ?? throw new InvalidOperationException("SCR_WORLD_VICINITY_NULL");
         return _options.Rules.VicinityListCapped && list.Count > ScrWorld.VicinityListCap ? list.Take(ScrWorld.VicinityListCap).ToArray() : list;
     }

@@ -89,17 +89,21 @@ public interface IHeroCombatLive
 public sealed class AreaHeroCombatHost
 {
     private readonly IHeroCombatLive _live;
-    private readonly AreaSectorEntries _sectorEntries = new();
-    private int? _sectorEntriesMap;
+    private readonly AreaSectorEntries _sectorEntries;
     private long _seenSubturns = -1;
     // The session's refused requests for the turn-based event already answered by a frame pass, and the session they were counted in.
     private long _seenTurnBasedRefusals;
     private WeakReference<GameSessionOwner>? _seenRefusalsOf;
 
-    public AreaHeroCombatHost(IHeroCombatLive live) => _live = live ?? throw new ArgumentNullException(nameof(live));
+    /// <param name="entries">The world's record of sector entries when another owner keeps it (the quest kit), else this host's own.</param>
+    public AreaHeroCombatHost(IHeroCombatLive live, AreaSectorEntries? entries = null)
+    {
+        _live = live ?? throw new ArgumentNullException(nameof(live));
+        _sectorEntries = entries ?? new();
+    }
 
-    /// <summary>When the hero and the companions entered their sectors, for the round's scan order.</summary>
-    public AreaSectorEntries SectorEntries => _sectorEntries;
+    /// <summary>ARC-MAGIC-5646: when the shown map's critters entered their sectors, brought up to now, for the order of the round's scan and of a script's critters in vicinity.</summary>
+    public AreaSectorEntries SectorEntries { get { ObserveSectorEntries(); return _sectorEntries; } }
 
     public bool HeroInCombatMode => _live.Session is { } session && session.QueryHero() is not null && session.QueryCombatMode(SessionCombatant.Hero);
 
@@ -406,14 +410,12 @@ public sealed class AreaHeroCombatHost
         return charge;
     }
 
-    /// <summary>Where the hero and the companions stand, for the scan's in-sector order; cleared with a map change.</summary>
+    /// <summary>Where the shown map's critters stand, for the scan's in-sector order; cleared with a map change.</summary>
     private void ObserveSectorEntries()
     {
-        if (!_live.Active || _live.Grid is not { } grid) return;
-        if (_sectorEntriesMap != _live.Map) { _sectorEntries.Clear(); _sectorEntriesMap = _live.Map; }
+        if (!_live.Active || _live.Grid is not { } grid || _live.Session is not { } session) return;
         var hero = grid.Chart.ToWorld(grid.State.CommittedCell);
-        _sectorEntries.Observe(null, new(checked((int)hero.X), checked((int)hero.Y)));
-        foreach (var (entity, cell) in _live.Companions()) _sectorEntries.Observe(entity, cell);
+        _sectorEntries.Sync(session, _live.Map, new(checked((int)hero.X), checked((int)hero.Y)), _live.Companions(), _live.BuiltAi);
     }
 
     /// <summary>A replaced session (a quick load) keeps the setting, and a round it brings turns the setting on (and the saved
@@ -422,7 +424,7 @@ public sealed class AreaHeroCombatHost
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryCombatRound() is not null) { _live.TurnBasedSetting = true; _live.SaveTurnBasedSetting(true); }
-        _sectorEntries.Clear(); _sectorEntriesMap = null;
+        _sectorEntries.Clear();
     }
 
     // ---- combat mode ----

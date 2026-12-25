@@ -138,7 +138,7 @@ public sealed partial class QuestWorld
                 CreationNotices.Add((entity, new(made.Cell.X, made.Cell.Y)));
                 _npcTiles.Queue(entity, null, new(made.Cell.X, made.Cell.Y), held: true);
             },
-            Attack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}", CritterRow: ScriptCritterRow, CritterTile: entity => ai.Tile(entity));
+            Attack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}", CritterRow: ScriptCritterRow, CritterTile: entity => ai.Tile(entity), SectorEntries: SectorEntriesNow);
         var ran = new AreaThrownItemScripts(Session, items, world, Use).Run(point, item, tile, target);
         if (ran.Outcome == AreaThrownItemOutcome.NoScript) return;
         ThrownItemRuns.Add(ran);

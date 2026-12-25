@@ -98,6 +98,7 @@ public sealed partial class QuestWorld
         public bool ChargeGetUp(int actionPoints) => world._round?.ChargeAction(actionPoints, "get up") ?? true;
         public void StopHeroForKnockdown() { Stops++; world.Actions.StopRoute("HERO_DOWN"); }
         public void ClearHeroArt() => world._ai?.ClearHeroArt();
+        public void GotUp() => world.Hero.Centre();
         public void Log(string line) => world.Note(new("knockdown", "pc", line));
     }
 }

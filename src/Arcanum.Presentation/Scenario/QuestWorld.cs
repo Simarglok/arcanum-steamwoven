@@ -223,7 +223,7 @@ public sealed partial class QuestWorld : IDisposable
             Critter: number => ScriptCritterRow(number) is not null,
             CritterMade: entity => QueuedInventories.Add(entity),
             TransformMade: _ => SyncCreatedCritters(),
-            CritterCell: critter => CellOf(critter.Code),
+            CritterCell: critter => CellOf(critter.Code), SectorEntries: SectorEntriesNow,
             ScriptWalk: (npc, cell, run) =>
             {
                 var result = aiHooks.Walk(npc, cell, run);
@@ -422,6 +422,7 @@ public sealed partial class QuestWorld : IDisposable
             _fidgets?.Sync(Session); // the viewer's ProcessAreaAi arms the timed fidget's chain in every frame a game is played
             var report = Driver.Tick(_hostMs += 50, menuOpen: false);
             GoalStepsRun += report.GoalSteps.Count; GoalStepsRefused += report.GoalStepsRefused; GoalStepsUnhandled += report.GoalStepsUnhandled;
+            if (_round is null) SectorEntriesNow();
             _round?.Frame(); // the viewer's ProcessTurnBasedRound, before the hero moves
             Actions.Frame(++FrameCount);
             _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
