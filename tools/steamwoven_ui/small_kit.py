@@ -168,8 +168,12 @@ def button_named(name: str) -> Small:
     raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)]}")
 
 
+# ARC-UI-3356: `stone_sign.py` makes the kit's plates of these; here they are built only when named (`--only`), for a comparison with the old look
+SIGNED = ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off")
+
+
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS]
+    return [button_named(n) for n in only.split(",")] if only else [b for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS) if b.name not in SIGNED]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
