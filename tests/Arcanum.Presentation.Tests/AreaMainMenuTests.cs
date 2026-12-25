@@ -26,9 +26,9 @@ public sealed class AreaMainMenuTests
         var command = menu.Activate(3);
         Assert.AreEqual(AreaMenuCommandKind.ViewIntro, command.Kind);
         Assert.AreEqual(AreaMenuWindow.SinglePlayer, menu.Window, "the menu stays on its window; the host shows it again after the movies");
-        menu.IntroRefusal = "movies need ffmpeg (install it or set ARC_FFMPEG)";
+        menu.IntroRefusal = "movies need ffmpeg (unpack or copy the game again, install it or set ARC_FFMPEG)";
         CollectionAssert.AreEqual(new[] { "New Game", "Load Game", "Last Save", "Cancel" }, Labels(menu));
-        CollectionAssert.AreEqual(new[] { "View Intro: movies need ffmpeg (install it or set ARC_FFMPEG)" }, menu.HiddenNotes.ToArray());
+        CollectionAssert.AreEqual(new[] { "View Intro: movies need ffmpeg (unpack or copy the game again, install it or set ARC_FFMPEG)" }, menu.HiddenNotes.ToArray());
         Assert.AreEqual(AreaMenuCommandKind.None, menu.Activate(3).Kind, "with the intro hidden the fourth shown button is Cancel, not the intro");
     }
 

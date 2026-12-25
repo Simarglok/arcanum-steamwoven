@@ -7,11 +7,11 @@ using System.Text.Json;
 namespace Arcanum.Presentation.Movies;
 
 /// <summary>
-/// ARC-RENDER-1170 (owner decision 2026-11-12, option O1 of docs/research/bink-movies.md): the movie decoder is FFmpeg run as a separate
-/// program on the player's machine. Nothing of FFmpeg is linked or shipped and no decoded frame or sound is written to disk: the frames
-/// come over one pipe and the audio over another process's pipe. The program is found through the <c>ARC_FFMPEG</c> environment variable
-/// (the path of the <c>ffmpeg</c> binary), the search path and the usual install folders of Homebrew and Linux; <c>ffprobe</c> is looked
-/// for beside it, then the same way.
+/// ARC-RENDER-1170 (option O1 of docs/research/bink-movies.md): the movie decoder is FFmpeg run as a separate program. Nothing of FFmpeg is
+/// linked and no decoded frame or sound is written to disk: the frames come over one pipe and the audio over another process's pipe.
+/// ARC-DEV-5788 (owner decision 2026-12-25): the packages carry the project's own build of it. The program is the one the
+/// <c>ARC_FFMPEG</c> environment variable names (the path of the <c>ffmpeg</c> binary, for development), else the package's, else one on the
+/// search path or in the usual install folders of Homebrew and Linux; <c>ffprobe</c> is looked for beside it, then on the search path.
 /// </summary>
 public static class FfmpegLocator
 {
@@ -20,20 +20,39 @@ public static class FfmpegLocator
     private static readonly string[] Folders = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/snap/bin"];
 
     /// <summary>The <c>ffmpeg</c> and <c>ffprobe</c> programs, or null when either is missing.</summary>
-    public static FfmpegTools? Find(string? configured = null, string? pathVariable = null)
+    /// <param name="packageFolder">The package's FFmpeg folder; null asks <see cref="PackageFolder"/> for this process, empty is none.</param>
+    public static FfmpegTools? Find(string? configured = null, string? pathVariable = null, string? packageFolder = null)
     {
         configured ??= Environment.GetEnvironmentVariable(EnvironmentVariable);
         pathVariable ??= Environment.GetEnvironmentVariable("PATH");
+        packageFolder ??= PackageFolder(Environment.ProcessPath) ?? "";
+        if (string.IsNullOrWhiteSpace(configured) && packageFolder.Length > 0)
+        {
+            var packaged = new FfmpegTools(Path.Combine(packageFolder, Program("ffmpeg")), Path.Combine(packageFolder, Program("ffprobe")));
+            if (File.Exists(packaged.Ffmpeg) && File.Exists(packaged.Ffprobe)) return packaged;
+        }
         var ffmpeg = !string.IsNullOrWhiteSpace(configured) ? (File.Exists(configured) ? configured : null) : Search("ffmpeg", pathVariable);
         if (ffmpeg is null) return null;
-        var beside = Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+        var beside = Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", Program("ffprobe"));
         var ffprobe = File.Exists(beside) ? beside : Search("ffprobe", pathVariable);
         return ffprobe is null ? null : new FfmpegTools(ffmpeg, ffprobe);
     }
 
+    /// <summary>Where a package whose game program is <paramref name="processPath"/> holds FFmpeg (tools/local_dev/package.py puts it there):
+    /// the bundle's <c>Contents/Resources/ffmpeg</c> on macOS, the folder <c>ffmpeg</c> beside the program elsewhere.</summary>
+    public static string? PackageFolder(string? processPath)
+    {
+        if (Path.GetDirectoryName(processPath) is not { Length: > 0 } folder) return null;
+        if (!OperatingSystem.IsMacOS()) return Path.Combine(folder, "ffmpeg");
+        return Path.GetFileName(folder) == "MacOS" && Path.GetDirectoryName(Path.GetDirectoryName(folder)) is { Length: > 0 } bundle
+            ? Path.Combine(bundle, "Contents", "Resources", "ffmpeg") : null;
+    }
+
+    private static string Program(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
+
     private static string? Search(string name, string? pathVariable)
     {
-        var exe = OperatingSystem.IsWindows() ? name + ".exe" : name;
+        var exe = Program(name);
         var folders = (pathVariable ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Concat(Folders);
         foreach (var folder in folders)
         {

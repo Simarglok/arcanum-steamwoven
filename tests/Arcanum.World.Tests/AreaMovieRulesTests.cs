@@ -20,7 +20,7 @@ public sealed class AreaMovieRulesTests
     {
         AreaMovieTable Unasked() => throw new AssertFailedException("the table is not asked");
         Assert.AreEqual(AreaMovieRules.NotGameBuildRefusal, AreaMovieRules.Refusal(false, () => throw new AssertFailedException("decoder"), "X", Unasked));
-        Assert.AreEqual("movies need ffmpeg (install it or set X)", AreaMovieRules.Refusal(true, () => true, "X", Unasked));
+        Assert.AreEqual("movies need ffmpeg (unpack or copy the game again, install it or set X)", AreaMovieRules.Refusal(true, () => true, "X", Unasked));
         Assert.AreEqual("the movie table is not read: no game folder", AreaMovieRules.Refusal(true, () => false, "X", () => AreaMovieTable.None("no game folder")));
     }
 
