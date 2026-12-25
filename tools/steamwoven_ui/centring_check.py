@@ -139,7 +139,7 @@ class Row:
     placement: tuple[float, float] | None
     note: str = ""
     count: int = 1                            # instances of the part in the window; the numbers are the worst one's
-    pixels: tuple[float, float] | None = None # the same in device px, for a face that stands on its ring (`SEATED_PLATES`)
+    pixels: tuple[float, float] | None = None # the placement in device px, for a face that stands on its ring (`SEATED_PLATES`)
 
     @property
     def distance(self) -> float:
@@ -147,8 +147,8 @@ class Row:
 
     @property
     def grid(self) -> bool:
-        """A seated face goes with its ring, which is whole px: half a device pixel off the original's place on each axis is the pixel grid (the ring rows judge the face against the ring)."""
-        return self.pixels is not None and self.distance > LIMIT and all(abs(v) <= GRID_PX + GRID_SLACK_PX for v in self.pixels)
+        """A seated face goes with its ring, which is whole px: half a device pixel off the original's place on each axis is the pixel grid (the ring rows judge the face against the ring). The face itself has to stand in its canvas within `LIMIT`."""
+        return self.pixels is not None and self.distance > LIMIT and math.dist(self.offset, self.placement) <= LIMIT and all(abs(v) <= GRID_PX + GRID_SLACK_PX for v in self.pixels)
 
     @property
     def passed(self) -> bool:
@@ -637,7 +637,7 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
             elif (found := measure(part, image, kit, original, tuple(element.get("shift", (0, 0))), dome)) is None:
                 keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
             else:
-                seated = (found[0][0] * original.w / part.units[0], found[0][1] * original.h / part.units[1]) if part.name in SEATED_PLATES else None
+                seated = (found[1][0] * original.w / part.units[0], found[1][1] * original.h / part.units[1]) if part.name in SEATED_PLATES else None
                 keep(Row(window, part.name, state, size, *found, pixels=seated))
     drawn_names = {part.name for part, _ in drawn.values()}
     for name in expected_parts(window):

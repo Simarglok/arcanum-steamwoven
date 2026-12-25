@@ -917,7 +917,9 @@ public static class SteamwovenKitComposer
                 (width, height) = (Device(plan, masterW), Device(plan, masterH));
                 // The button stands at the strip's corner plus its place in units at the strip's own scale (rect.Width / 800 px a unit), and the engine snaps its top left to whole pixels; the layer's opening is put on its centre.
                 var unit = (double)rect.Width / AreaGameBarLayout.ScreenWidth;
-                var (buttonX, buttonY) = (Math.Floor(rect.X + button.X * unit + 0.5), Math.Floor(rect.Y + button.Y * unit + 0.5));
+                // ARC-UI-5869: a round button's face goes with its ring (RingedFace), so the ring is rounded once, from the original's own place; a hotkey slot's icon stands on its snapped corner, and its frame with it.
+                var (placeX, placeY) = (rect.X + button.X * unit, rect.Y + button.Y * unit);
+                var (buttonX, buttonY) = layer.Part == "hardware.hud_slot" ? (Math.Floor(placeX + 0.5), Math.Floor(placeY + 0.5)) : (placeX, placeY);
                 var ring = RingOf(layer.Part);
                 (laidLeft, laidTop) = AnchoredAt(buttonX, buttonY, unit, ring, layer.Disc, masterW, masterH, width, height);
             }

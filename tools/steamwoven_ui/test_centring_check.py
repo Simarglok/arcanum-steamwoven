@@ -72,6 +72,17 @@ class CentringTest(unittest.TestCase):
                 self.assertTrue(row.passed, row)
                 self.assertAlmostEqual(0.0, row.distance, places=6)
 
+    def test_a_seated_face_may_stand_half_a_pixel_off_with_its_ring_but_not_in_its_canvas(self):
+        """ARC-UI-5869: the ring is whole px and the bar's round face goes with it."""
+        self.capture(2.4, kit_dx_units=0.2)
+        self.assertTrue(self.rows()["idle"].passed and self.rows()["idle"].grid)
+        self.capture(2.4, kit_dx_units=0.3)
+        self.assertFalse(self.rows()["idle"].passed)
+        self.faces({"idle": 4})
+        self.capture(2.4)
+        self.assertFalse(self.rows()["idle"].passed)
+
+    @unittest.mock.patch.object(centring_check, "SEATED_PLATES", frozenset())
     def test_006_units_off_fails_and_004_passes_at_both_scales(self):
         for scale in (1.0, 1.8):
             self.capture(scale, kit_dx_units=0.06)
@@ -190,6 +201,7 @@ class CentringTest(unittest.TestCase):
         self.assertAlmostEqual(0.0, rows[0].placement[0], places=6)
         self.assertAlmostEqual(0.1, rows[0].placement[1], places=6)
 
+    @unittest.mock.patch.object(centring_check, "SEATED_PLATES", frozenset())
     @unittest.mock.patch.object(centring_check, "expected_parts", lambda window: ())   # one made-up part stands for every window here
     def test_main_writes_the_table_and_exits_by_the_result(self):
         arguments = [str(self.root / "captures"), "--kit", str(self.root / "baked"), "--out", str(self.root / "table.md")]

@@ -211,7 +211,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
             var draw = composed.Layers[rings[k]].Rect;
             var (openX, openY) = (draw.X + SteamwovenKitComposer.RingOpeningX / 198 * draw.Width, draw.Y + SteamwovenKitComposer.RingOpeningY / 192 * draw.Height);
-            var (centreX, centreY) = (Math.Floor(rect.X + buttons[k].X * unit + 0.5) + 39 * unit / 2, Math.Floor(rect.Y + buttons[k].Y * unit + 0.5) + 39 * unit / 2);
+            var (centreX, centreY) = (rect.X + buttons[k].X * unit + 39 * unit / 2, rect.Y + buttons[k].Y * unit + 39 * unit / 2);
             Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
         }
     }
@@ -266,7 +266,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
             var draw = composed.Layers[rings[k]].Rect;
             var (openX, openY) = (draw.X + SteamwovenKitComposer.TopRingOpeningX / 108 * draw.Width, draw.Y + SteamwovenKitComposer.TopRingOpeningY / 108 * draw.Height);
-            var (centreX, centreY) = (Math.Floor(rect.X + buttons[k].X * unit + 0.5) + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftX) * unit, Math.Floor(rect.Y + buttons[k].Y * unit + 0.5) + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftY) * unit);   // the dark disc of the plate, not its alpha circle
+            var (centreX, centreY) = (rect.X + buttons[k].X * unit + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftX) * unit, rect.Y + buttons[k].Y * unit + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftY) * unit);   // the dark disc of the plate, not its alpha circle
             Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
             Assert.AreEqual(draw.Width, draw.Height, $"ring {k} at {width}x{height} is round");
             var face = SteamwovenKitComposer.RingedFace(composed, k == 0 ? AreaBarButton.FatePoints : AreaBarButton.Sleep)!.Value;

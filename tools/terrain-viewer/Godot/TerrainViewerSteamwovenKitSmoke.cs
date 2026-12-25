@@ -62,6 +62,8 @@ public partial class ViewerToolsApp
         ("plate.char_but", 120, 120, KitPlate), ("plate.char_but_hover", 120, 120, KitHover),
         // ARC-UI-3096: the Character button's glyph, a symbol (the middle half of the part) on a transparent background at the plate's size.
         ("glyph.char_but", 120, 120, KitGlyph),
+        // ARC-UI-5869: the ball of the Fate Points and Sleep buttons, its pressed part and its two (here not empty) glyphs. Without them a look capture (ARC_STEAMWOVEN_KIT_LOOK) laid the HD pack's button into the kit's ring and showed a defect the game does not have.
+        ("plate.lilgrnbut", 84, 84, KitPlate), ("plate.lilgrnbut_pressed", 84, 84, KitRingPressed), ("glyph.fate_but", 84, 84, KitGlyph), ("glyph.sleep_but", 84, 84, KitGlyph),
         // ARC-UI-3035: the character window's backdrop and the sheets of its four pages (846 x 1170 master px each).
         ("backdrop.char_maint", 2880, 1440, KitCharacter), ("sheet.skills_window", 846, 1170, KitSkillsSheet), ("sheet.disciplines_window", 846, 1170, KitTechSheet),
         ("sheet.char_spells", 846, 1170, KitSpellsSheet), ("sheet.scheme_rot", 846, 1170, KitSchemesSheet),

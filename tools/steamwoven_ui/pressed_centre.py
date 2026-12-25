@@ -133,7 +133,7 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
 
     if plate.circle is not None:
         picture = _unshaded(picture, plate, (rect.x - ox + dx, rect.y - oy + dy), (rect.w, rect.h))
-    if cover > radius + 1.0:
+    if cover > radius + 0.5:
         # ARC-UI-5869: the pressed part covers the ring but for a hair, so the ring counts where it is laid (whole px); `top_round_measure.py` reads both in the picture, the ring from the idle one.
         ring_x, ring_y = ring_rect.x - ox, ring_rect.y - oy
     else:
