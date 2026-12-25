@@ -43,11 +43,11 @@ public static class LauncherSettingsFile
     }
 
     /// <summary>ARC-UI-014: the player's "reset settings" of the launcher: the defaults replace the launcher line, one of another schema or
-    /// a file that cannot be read included (the only write that does), and keep none of its keys. The other settings of the file stay, unless the file cannot be read at all: then the file is replaced, holding the launcher line alone.</summary>
-    public static LauncherSettingsSaveStatus Reset(string path)
+    /// a file that cannot be read included (the only write that does), and keep none of its keys. The other settings of the file stay (ARC-UI-5789: and the chosen <paramref name="monitor"/>), unless the file cannot be read at all: then the file is replaced, holding the launcher line alone.</summary>
+    public static LauncherSettingsSaveStatus Reset(string path, LauncherMonitor? monitor = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        return Write(path, LauncherSettingsCodec.Serialize(LauncherSettings.Defaults, indented: false), replaceUnreadable: true);
+        return Write(path, LauncherSettingsCodec.Serialize(LauncherSettings.DefaultsKeeping(monitor), indented: false), replaceUnreadable: true);
     }
 
     private static LauncherSettingsSaveStatus Write(string path, string text, bool replaceUnreadable)

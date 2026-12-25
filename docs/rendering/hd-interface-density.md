@@ -29,8 +29,7 @@ pinned by the toolchain) and the `GodotSharp.xml` API reference of the installed
 - **Today the interface size follows the window, not the density (code fact).** The window runs with
   `ContentScaleMode = Disabled` (1 viewport pixel = 1 window pixel, `TerrainViewerWorld.cs`), and every window computes its
   own factor from the window size: `AreaGameBarPanel.ScreenFactor` = `floor(min(w / 800, h / 600))` (at least 1), a
-  fractional fit only for HD art (`FittedWindow`). The launcher's `uiScale` setting (50–300 %, `LauncherSettings.cs`) is
-  stored but never read. Nothing reads the OS scale or DPI, and nothing reacts to a DPI change. So a 27" 1440p monitor and a
+  fractional fit only for HD art (`FittedWindow`). The launcher's `uiScale` setting was never applied and is removed (ARC-UI-5789). Nothing reads the OS scale or DPI, and nothing reacts to a DPI change. So a 27" 1440p monitor and a
   14" laptop both show the interface at full screen height.
 - **Godot 4.7.2 gives a usable scale only on macOS and Wayland (source fact).** `DisplayServer.screen_get_scale` returns the
   backing scale on macOS (2.0 or 1.0) and the window's fractional scale on Wayland; on Windows and X11 it returns 1.0.
@@ -69,7 +68,7 @@ pinned by the toolchain) and the `GodotSharp.xml` API reference of the installed
 | --- | --- |
 | Window scaling | `project.godot` has `stretch/mode="canvas_items"` with a 1280 × 800 base, but the area viewer switches the window to `ContentScaleMode.Disabled` at start (`TerrainViewerWorld.cs`); the automated observation and smoke paths force the same (`TerrainViewerArea.cs`, `TerrainViewerAreaMap.cs`). `display/window/dpi/allow_hidpi` is not set, so Godot's default `true` applies (source fact, `main/main.cpp`). |
 | Interface scale | per window, from the window size: `ScreenFactor` (`AreaGameBarPanel.cs`) whole, `FittedWindow` fractional for HD art; applied as `Control.Scale` on art views (`AreaMenuArtView.PlateFit`, `AreaWorldMapArtView.Place`); re-layout on `Viewport.SizeChanged`. |
-| User scale | `LauncherDisplay.UiScalePercent` (`uiScale`, 50–300, default 100) is stored, validated and written, never applied. |
+| User scale | None: the never applied `uiScale` of the launcher settings was removed (ARC-UI-5789). |
 | OS scale and DPI | not read anywhere outside `experiments/display-ui-lab` (which shows them in a diagnostic overlay). No `dpi_changed` handler, no screen-change handler. |
 | Interface art | `InterfaceHd` / `HdInterfaceTexture` draw the pack's 4× frame in place of the Legacy frame, hit tests and layout in Legacy sizes; HD frames trilinear with mipmaps (ARC-UI-112), Legacy frames Nearest. |
 | Procedural drawing | already present but plain: `StyleBoxFlat` panel backgrounds of the main menu forms, character sheet rows, launcher and diagnostic panels; Godot `Label`/`Button`/containers; no `NinePatchRect` or `Theme` in the viewer; shaders exist only for object blending (`AreaDrawItem`) and the round-view hole (`AreaRoundView`), none for interface chrome. |
