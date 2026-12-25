@@ -350,7 +350,7 @@ def dome_hud_parts(plates: dict[str, dict]) -> list[dict]:
                                           (f"plate.{name}_hover", "plate", ["hover"], f"overlay of art {art}'s hover frame over its idle frame (" + ("the pack's hover frame in full, over the idle face" if pack else "the symbol lights up and glows") + ")"),
                                           (f"plate.{name}_pressed", "plate", ["pressed"], f"overlay of art {art}'s pressed frame over its idle frame (" + ("the pack's pressed frame in full, over the idle face" if pack else "the lit symbol, and the plate darkened where the original darkens it") + ")")):
             parts.append(new_part(ident, kind, plate["anchor"], list(plate["used_by"]), None, "B-BUTTONS",
-                                  f"{what}; {tool} " + (("writes it, " if ident.startswith("glyph.") else "cuts it from the HD pack's frame, ") + "no Codex" if pack else "draws it from the original frames (no Codex)") + f", {canvas}, so the size is open", states=states, master=True, provenance=f"rule:{rule}:{ident}"))
+                                  f"{what}; {tool} " + (("writes it, " if ident.startswith("glyph.") else "cuts it from the HD pack's frame, ") + "no Codex" if pack else "draws its sign as a shape (no Codex)" if tool == "menu_backdrop.py" else "draws it from the original frames (no Codex)") + f", {canvas}, so the size is open", states=states, master=True, provenance=f"rule:{rule}:{ident}"))
     return parts
 
 

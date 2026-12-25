@@ -228,7 +228,19 @@ class FaceTests(unittest.TestCase):
                 rows, columns = np.nonzero((part[..., 0] > 130) & (part[..., 3] > 250) & (part[..., 1] < part[..., 0] * 0.7))
                 middles.append((np.array([columns.min() + columns.max() + 1, rows.min() + rows.max() + 1]) / 2 * np.array(fam.units) / np.array(fam.master)))
             self.assertAlmostEqual(middles[1][1] - middles[0][1], sinks, delta=0.3)
-            self.assertAlmostEqual(middles[0][1], shape[1][1], delta=0.4, msg=name)
+            across, up, sunk = {"cncl_big": (17.5, 17.5, 1.0)}.get(name, (15.5, 15.5, 0.0))      # read from the original's frames
+            self.assertEqual(sinks, sunk)
+            self.assertAlmostEqual(middles[0][0], across, delta=0.7, msg=name)
+            self.assertAlmostEqual(middles[0][1], up, delta=0.4, msg=name)
+
+    def test_the_sign_at_rest_is_hidden_under_the_sunk_one(self):
+        fam, _ = mb.disc_kit.owner_of("cncl_big")
+        shape, sinks = mb.SIGNS["cncl_big"]
+        dome = np.dstack([np.full(fam.master[::-1], 20.0)] * 3 + [np.full(fam.master[::-1], 255.0)])
+        rest, low = mb.sign(fam, shape, 0, False), mb.sign(fam, shape, sinks, True)
+        shown = mb.over(mb.over(dome, rest), mb.pressed_part(fam, dome, dome, rest, low, sinks))
+        self.assertLess(abs(shown - mb.over(dome, low)).max(), 6)
+
 
 class OwnFigureTests(unittest.TestCase):
     def test_a_strand_runs_on_where_the_plank_is_made_up(self):

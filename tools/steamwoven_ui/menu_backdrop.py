@@ -85,7 +85,7 @@ CROSS = tuple((17.5 + x, 17.5 + y) for x, y in (
     (-BAR_LONG - BAR_WIDE, BAR_LONG - BAR_WIDE), (-2 * BAR_WIDE, 0), (-BAR_LONG - BAR_WIDE, -BAR_LONG + BAR_WIDE)))
 SIGNS = {"big_grn_l": ((ARROW, (15.5, 15.5, 4.6), (255, 0, 0)), 0.0), "big_grn_r": ((tuple((31.0 - x, y) for x, y in ARROW), (15.5, 15.5, 4.6), (255, 59, 59)), 0.0), "cncl_big": ((CROSS, (17.5, 17.5, 5.2), (255, 0, 0)), 1.0)}
 SIGN_EDGE, SIGN_MESH, SIGN_FINE = (0.35, 0.65), 0.75, 8     # units: how far the dark and the light edge reach, the mesh's step; the drawing's own scale
-SIGN_REDS = (((118, 0, 24), (154, 0, 31)), (152, 0, 20))     # at rest the two reds the original alternates; lit the darker one, the brighter is in `SIGNS`
+SIGN_REDS = (((118, 0, 24), (154, 0, 31)), (152, 0, 20))     # at rest two reds with the mean of the original's two; lit the darker one, the brighter is in `SIGNS`
 SIGN_GLOW = ((190, 70, 84), (255, 160, 160))
 SIGN_DARK, SIGN_LIGHT = {False: (5, 3, 0), True: (58, 0, 0)}, {False: (108, 104, 72), True: (160, 92, 73)}
 FACE_LIGHT, FACE_SOFT, FACE_WELL = 4.0, 0.12, 0.6   # degrees round the dome; units along the radius; units: the black rim of the face
@@ -587,6 +587,17 @@ def over(under: np.ndarray, layer: np.ndarray) -> np.ndarray:
     return np.dstack([(layer[..., :3] * b + under[..., :3] * a * (1 - b)) / np.maximum(alpha, 1e-6), alpha * 255])
 
 
+def pressed_part(fam: disc_kit.Family, idle: np.ndarray, down: np.ndarray, rest: np.ndarray, low: np.ndarray, sinks: float) -> np.ndarray:
+    """The overlay of a pressed button: the gloss goes out, the lit sign `low` lies over it, and where the sign sinks the sign at rest is hidden."""
+    rows, columns = np.mgrid[:fam.master[1], :fam.master[0]]
+    far = np.hypot((columns + 0.5) * fam.units[0] / fam.master[0] - fam.centre[0], (rows + 0.5) * fam.units[1] / fam.master[1] - fam.centre[1])
+    dim = np.clip(1 - (down[..., :3] @ LUMA + 2) / (idle[..., :3] @ LUMA + 2), 0, 1) * np.clip((far - 0.5 * fam.radius) / 2, 0, 1) * idle[..., 3]      # the middle is the sign's
+    pressed = np.dstack([np.zeros((*dim.shape, 3)), dim])
+    if sinks:                                    # the dome's own colour hides the sign at rest where the sunk one does not cover it
+        pressed = over(pressed, np.dstack([idle[..., :3], np.clip(ndi.maximum_filter(rest[..., 3], 3) * 1.2, 0, 255)]))
+    return over(pressed, low)
+
+
 def button_parts(local_root: Path, name: str) -> dict[str, np.ndarray]:
     """The face, the sign and the two states of a button, with no piece of the socket's ring in any of them."""
     fam, _ = disc_kit.owner_of(name)
@@ -595,13 +606,7 @@ def button_parts(local_root: Path, name: str) -> dict[str, np.ndarray]:
     down = dome_face(fam, np.median([array(disc_kit.read_frame(frames, fam, m.folder, 1)) for m in fam.members], axis=0))
     shape, sinks = SIGNS[name]
     rest, lit, low = sign(fam, shape, 0, False), sign(fam, shape, 0, True), sign(fam, shape, sinks, True)
-    rows, columns = np.mgrid[:fam.master[1], :fam.master[0]]
-    far = np.hypot((columns + 0.5) * fam.units[0] / fam.master[0] - fam.centre[0], (rows + 0.5) * fam.units[1] / fam.master[1] - fam.centre[1])
-    dim = np.clip(1 - (down[..., :3] @ LUMA + 2) / (idle[..., :3] @ LUMA + 2), 0, 1) * np.clip((far - 0.5 * fam.radius) / 2, 0, 1) * idle[..., 3]      # the gloss goes out; the middle is the sign's
-    pressed = np.dstack([np.zeros((*dim.shape, 3)), dim])
-    if sinks:                                    # the dome's own colour hides the sign at rest where the sunk one does not cover it
-        pressed = over(pressed, np.dstack([idle[..., :3], np.clip(ndi.maximum_filter(rest[..., 3], 3) * 1.2, 0, 255)]))
-    return {f"plate.{name}": idle, f"glyph.{name}": rest, f"plate.{name}_hover": lit, f"plate.{name}_pressed": over(pressed, low)}
+    return {f"plate.{name}": idle, f"glyph.{name}": rest, f"plate.{name}_hover": lit, f"plate.{name}_pressed": pressed_part(fam, idle, down, rest, low, sinks)}
 
 
 def laid(ground: np.ndarray, part: np.ndarray, x: float, y: float) -> np.ndarray:
