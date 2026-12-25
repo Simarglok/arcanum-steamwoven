@@ -18,7 +18,7 @@ public sealed partial class AreaScriptHooks
     /// <summary>ARC-DEV-246 (GT208): the victim's catching-thief script (point 11) of a noticed NPC pick pocket, the NPC thief as the triggerer; true when the consequences go on (run default, or no script), false when the script's answer stopped them or the run could not finish.</summary>
     public bool CatchingThief(string victim, string thief)
     {
-        if (victim == AiSchedulerRules.Pc || live.Session is not { } session || live.Use is not { } host || live.MapRowOf(victim) is not { } row
+        if (victim == AiSchedulerRules.Pc || live.Session is not { } session || live.Use is not { } host || live.RowOf(victim) is not { } row
             || host.Slot(new(live.Map, victim), AreaUseScriptHost.CatchingThiefPoint) is not { Script: > 0 }) return true;
         var ran = live.Awarded(host, host.RunCatchingThief(row, session.Rules.Scripts, new(live.Map, thief)));
         live.Trace(null, $"ARC-DEV-246 catching-thief victim={victim} thief={thief} outcome={ran.Outcome} run={ran.Run?.Outcome} detail={ran.Detail}");
@@ -29,7 +29,7 @@ public sealed partial class AreaScriptHooks
     /// <summary>ARC-AI-2084: a guard witness's catching-thief script (point 11) at an act on <paramref name="guarded"/>: the witness is the attachee, the actor the triggerer (the hero when it is the actor) and the guarded object the extra object. True when the witness goes on.</summary>
     public bool GuardCatchingThief(string witness, string actor, string guarded)
     {
-        if (live.Session is not { } session || live.Use is not { } host || live.MapRowOf(witness) is not { } row
+        if (live.Session is not { } session || live.Use is not { } host || live.RowOf(witness) is not { } row
             || host.Slot(new(live.Map, witness), AreaUseScriptHost.CatchingThiefPoint) is not { Script: > 0 }) return true;
         ScrObjectRef? thief = actor == AiSchedulerRules.Pc ? null : new(live.Map, actor);
         var ran = live.Awarded(host, host.RunCatchingThief(row, session.Rules.Scripts, thief, new ScrObjectRef(live.Map, guarded)));

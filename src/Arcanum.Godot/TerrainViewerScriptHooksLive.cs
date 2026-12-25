@@ -25,13 +25,8 @@ public partial class TerrainViewerApp
         public bool ConversationOpen => app.ConversationOpen;
         public string CastCode(string castId) => app.ScriptCodeOfCast(castId);
 
-        // ARC-DEV-371: a critter created at run time runs its prototype's heartbeat too (its row is the session's, the map holds none).
-        public Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) =>
-            app._inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == app.CurrentAreaMap) is not { } map ? null
-                : map.TryGetRow(npc, out var held) ? held : app.CreatedCrittersRow(npc) ?? app.CompanionRow(npc);
-
-        public AreaObjectRecord? MapRowOf(string entity) =>
-            app._inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == app.CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row) ? row : null;
+        // ARC-DEV-371, ARC-WORLD-5877: by identity: a critter created at run time and a companion carried here run their scripts too.
+        public Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) => app.KnownObjects()?.Critter(npc);
 
         public void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label)
         {

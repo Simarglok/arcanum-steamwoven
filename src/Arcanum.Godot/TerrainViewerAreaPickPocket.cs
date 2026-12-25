@@ -60,7 +60,7 @@ public partial class TerrainViewerApp
     /// <summary>The row of the victim a "pp:" target names (the steal window's holder; ARC-WORLD-5730: a companion carried here too), or null.</summary>
     internal AreaObjectRecord? PickPocketRowOf(string target) => target.StartsWith("pp:", StringComparison.Ordinal) ? PickPocketVictimRow(target[3..]) : null;
 
-    private AreaObjectRecord? PickPocketVictimRow(string npc) => _inventoryHost?.Map(CurrentAreaMap) is { } map ? AreaPickPocket.RowOf(map, _areaCompanions, npc) : null;
+    private AreaObjectRecord? PickPocketVictimRow(string npc) => KnownObjects()?.Critter(npc);
 
     /// <summary>The cell of a skill goal's target: a pick pocket's victim ("pp:") or a lock pick's door, window (the portal's session entity) or container (a loot target string, ARC-UI-1127).</summary>
     private CellCoord? SkillTargetCell(string target)
@@ -108,8 +108,7 @@ public partial class TerrainViewerApp
     {
         // The press leaves the skill's target mode (SA51: pick pocket leaves it and opens the steal window).
         if (PickPocketArmed) CloseTargetMode(InterfaceMode.SkillTarget);
-        if (InventoryOpen || ActorCell() is null || found is not { } key || _inventoryHost?.Map(CurrentAreaMap) is not { } map
-            || AreaPickPocket.Pressed(map, _areaCompanions, key) is not var (npc, _))
+        if (InventoryOpen || ActorCell() is null || found is not { } key || KnownObjects()?.CritterOf(key) is not { } npc)
         {
             _inventoryStatus = "pick pocket cancelled: not an NPC"; RefreshAreaStatus(); return;
         }

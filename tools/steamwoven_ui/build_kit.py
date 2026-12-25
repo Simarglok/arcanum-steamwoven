@@ -537,6 +537,11 @@ BOTTOM_STRIP_NOTES = {
     "hardware.hud_vial": "the health column's housing with its nozzles and its glass; a layer over the strip art (drawn once); one Codex picture relit to the original's light, the glass the original's own (column_kit.py, ARC-UI-5836); open size",
     "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
 }
+TOP_ROUND_NOTES = {
+    "plate.lilgrnbut": "the ball of the Fate Points and Sleep buttons: a dome with no rim of its own about the canvas middle, the original's own light enlarged (top_round_build.py, ARC-UI-5869), no Codex",
+    "plate.lilgrnbut_pressed": "the ball pressed: the pressed frame's dome and the ring's inner side with the light it takes, a whole disc about the canvas middle (top_round_build.py, ARC-UI-5869); 84 x 84, size open",
+    "hardware.hud_top_ring": "the brass ring of the top strip's round sockets (two of them), round about the canvas middle, lit as the original's (top_round_build.py, ARC-UI-5869); a layer over the strip art; open size",
+}
 TOP_STRIP_NOTE = "a cut of the one plane top_strip_build.py makes from art 185 with 188 to 192 and 628 to 632 (ARC-UI-3189): the original's figure, light and shadow enlarged, no Codex"
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
@@ -726,6 +731,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
             part["status"], part["provenance"] = "master", f"rule:{fit.BOTTOM_STRIP_PARTS[part['id']]}:{part['id']}"
             part["note"] = BOTTOM_STRIP_NOTES[part["id"]]
+        if part["id"] in TOP_ROUND_NOTES:
+            part["status"], part["provenance"], part["note"] = "master", f"rule:top_round_build:{part['id']}", TOP_ROUND_NOTES[part["id"]]
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},

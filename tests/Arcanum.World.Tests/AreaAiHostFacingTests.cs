@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
@@ -88,6 +89,36 @@ public sealed class AreaAiHostFacingTests
         Assert.AreEqual(GameSessionDisposition.Changed, pulled.Session.Kill(pulled.Session.Version, pulled.Combat!.Build(pulled.Session, pulled.Npc).Combat!.Target).Disposition);
         Assert.IsTrue(pulled.Host.PlaceBody(pulled.Npc, AreaAiRouteTests.HeroCell));
         Assert.AreEqual(NeighborDirection.XMinus, pulled.Host.Movers.Of(pulled.Npc)!.Facing);
+    }
+
+    // ARC-RENDER-5735: a follower the group holds no body for keeps the facing it leaves with, on the same map and on another one.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_follower_without_a_body_arrives_in_the_facing_it_had(bool hosted)
+    {
+        const int There = 9;
+        SessionMapId here = new(AreaAiRouteTests.Map), there = new(There);
+        foreach (var turned in new[] { false, true })
+        {
+            var row = Row() with { Type = 16, WorldX = Home.X, WorldY = Home.Y };
+            var scene = AreaAiRouteTests.Open(row);
+            var npc = scene.Host.Scene.Npcs.Single();
+            var expected = turned ? NeighborDirection.YPlus : NeighborDirection.XMinus;
+            if (turned && hosted) scene.Host.Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, new(Home.X, Home.Y + 1));
+            if (turned && !hosted) Assert.AreEqual(GameSessionFailure.None, scene.Session.RecordNpcPlace(scene.Session.Version, here, scene.Npc, Home, NeighborDirection.YPlus).Failure);
+            var map = new AreaInventoryMap(here.RuntimeMap, new([new(scene.Npc, SessionHolderKind.Npc, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [scene.Npc] = row });
+            var live = new AreaAiRouteTests.Live(scene.Session, hosted ? scene.Host : null, new AreaInventoryHost([map]));
+            var moveList = new SessionMoveList([], [scene.Npc]);
+
+            var request = new ChangeOfPlaceRequest(SessionEventKinds.PlayerEntity, ChangeOfPlaceCaller.Script, here.RuntimeMap, new(5, 5), ChangeOfPlaceFlags.None, 0, false, false);
+            var sameMap = new AreaMapChange.ChangeHost(live, _ => true, NeighborDirection.YMinus, null).Arrive(request, here, moveList).Changes;
+            Assert.AreEqual((new CellCoord(5, 5), expected), AreaCompanionPlacement.Decode(sameMap.Single(e => e.Key == AreaCompanionPlacement.Key(scene.Npc)).Value!.Value), $"the same map, turned {turned}");
+
+            var carry = new AreaMapChangeCarry(here.RuntimeMap, NeighborDirection.YMinus, false, [], AreaMapChange.BodylessFollowers(live, moveList));
+            Assert.AreEqual(GameSessionDisposition.Changed, AreaMapChange.PlaceArrival(scene.Session, carry, null, there, new(6, 6)).Disposition);
+            Assert.AreEqual(new AreaCompanionWhere(there, (new(6, 6), expected), null), AreaCompanionPlacement.Where(scene.Session, here, scene.Npc), $"another map, turned {turned}");
+        }
     }
 
     private sealed class OpenMap : ILineOfFireMap<AreaObjectRecord>
