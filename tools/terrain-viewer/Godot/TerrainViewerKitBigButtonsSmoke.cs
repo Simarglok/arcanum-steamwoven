@@ -190,6 +190,8 @@ public partial class ViewerToolsApp
             await frames(4);
             var (bx, by) = (Arcanum.Presentation.Hud.MagickWeaponPaneRules.ButtonX, Arcanum.Presentation.Hud.MagickWeaponPaneRules.ButtonY - AreaGameBarLayout.BottomTop);
             require(view._rings._shown.Contains(Arcanum.Presentation.Hud.MagickWeaponPaneRules.ButtonArt), $"[{tag}] the weapon button (art 563) is the kit's face (the layer shows {string.Join(",", view._rings._shown)})");
+            await MeasureRoundCentresAsync("weapon", size, frames, require, view);
+            if (!BigButtonsOn) return;
             var (hover, held) = (false, false);
             var units = new Rect2(bx, by, 35, 36);
             var target = new BigButtonTarget("strip", "weapon", Arcanum.Presentation.Hud.MagickWeaponPaneRules.ButtonArt, units, point => view.GetGlobalTransform() * point,
