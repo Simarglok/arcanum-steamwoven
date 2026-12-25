@@ -731,6 +731,9 @@ public partial class AreaGameBarPanel : CanvasLayer
             foreach (var name in new[] { "Black", "Art", "Sides" }) root.GetNode<CanvasItem>(name).Visible = kit is null;
         }
         var size = GetViewport().GetVisibleRect().Size;
+        // ARC-UI-5805: the lit sections of the experience strip go with the strip under them: the kit's over the kit's, their own arts over the pack's.
+        _experience.Kit = set is not null && _kitStrips[AreaBarStrip.Bottom] is not null && SteamwovenKitComposer.ExperienceSections(plan, set).Value is { } sections
+            && LoadKit(set, sections.Values) is { } lit ? sections.Keys.Zip(lit).ToDictionary(pair => pair.First, pair => pair.Second) : null;
         _kitBoards.Visible = boards.Count > 0; _kitBoards.Set(boards, size);
         _kitShadows.Visible = shadows.Count > 0; _kitShadows.Set(shadows, size);
         return (_kitStrips[AreaBarStrip.Top] is not null, _kitStrips[AreaBarStrip.Bottom] is not null);
@@ -813,6 +816,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             _kitStrips[strip] = null;
             foreach (var name in new[] { "Black", "Art", "Sides" }) _strips[strip].GetNode<CanvasItem>(name).Visible = true;
         }
+        _experience.Kit = null;
         _kitBoards.Visible = false; _kitShadows.Visible = false; _kitBackground = []; _kitOverlays.Clear(); _kitWindowBackdrop = null;
         PublishKitBackground(null, null);
         AreaKitSheets.Publish(null);
