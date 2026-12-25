@@ -396,7 +396,7 @@ def _git(*arguments: str) -> str | None:
         return None
 
 
-LOCAL_REBUILDABLE = (Path("local/original-oracle/venv"),)  # ignored local folders a tool rebuilds from its lock
+LOCAL_REBUILDABLE = (Path("local/original-oracle/venv"), Path("local/ffmpeg"))  # ignored local folders a tool rebuilds from its lock
 GH_TIMEOUT_SECONDS = 20
 
 

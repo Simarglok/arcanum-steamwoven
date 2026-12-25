@@ -2,7 +2,7 @@
 
 Dry run by default. Removed with --apply, each only when git reports it ignored, it holds no tracked file and it lies
 inside the worktree: .NET build outputs (bin/, obj/ beside a project file), Godot .godot/ beside a project.godot,
-__pycache__/ and .pytest_cache/, the two worktree-local tool virtual environments (REGENERABLE_PATHS) and
+__pycache__/ and .pytest_cache/, the worktree-local tool folders a command rebuilds (REGENERABLE_PATHS) and
 .claude/settings.json when byte-identical to the main checkout's copy. Every other ignored path is reported with its size
 as "blocks Orca cleanup" (--strict: exit 1). Never the main checkout; never artifacts/, research-private/, toolkit/,
 .worktrees/ or the rest of local/.
@@ -33,7 +33,10 @@ PROJECT_SUFFIXES = (".csproj", ".fsproj", ".vbproj", ".sln")
 REGENERABLE_PATHS = {
     "local/original-oracle/venv": "./arcanum oracle ... (tools/original-oracle/oracle.py rebuilds it from its lock)",
     "local/hd-font/venv": "python3 tools/hd_font/hd_font.py ... (rebuilds it from its lock)",
+    "local/ffmpeg": "./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py build (from its pinned archives)",
 }
+# The file that shows a REGENERABLE_PATHS folder is the tool's own; a virtual environment has pyvenv.cfg.
+MARKERS = {"local/ffmpeg": "made-by-ffmpeg_build.txt"}
 CACHE_NAMES = {"__pycache__": "python bytecode (recreated by any python run)", ".pytest_cache": "pytest cache"}
 SETTINGS = ".claude/settings.json"
 
@@ -155,7 +158,7 @@ def regenerable(root: Path) -> dict[Path, str]:
             _walk_named(path, found)
     for rel, how in REGENERABLE_PATHS.items():
         path = root / rel
-        if path.is_dir() and not path.is_symlink() and (path / "pyvenv.cfg").is_file() and _is_ignored_untracked(root, rel + "/"):
+        if path.is_dir() and not path.is_symlink() and (path / MARKERS.get(rel, "pyvenv.cfg")).is_file() and _is_ignored_untracked(root, rel + "/"):
             found[path] = how
     result = []
     for path in sorted(found):
