@@ -99,6 +99,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("docs/", _NONE, "documents"), ("*.md", _NONE, "documents"), ("tests/", _NONE, "unit tests"),
     ("experiments/", _NONE, "labs"), (".gitattributes", _NONE, "repository settings"),
     (".gitignore", _NONE, "repository settings"),
+    (".github/", _NONE, "issue forms and the workflows on GitHub (ARC-DEV-5845)"),
     (".worktreeinclude", _NONE, "files copied into a new worktree"), ("LICENSE", _NONE, "licence"),
     ("tools/research/", _NONE, "research probes"), ("tools/hd_pack/", _NONE, "HD pack tool"),
     ("tools/hd-interface-import/", _NONE, "HD import tool"), ("tools/hd_font/", _NONE, "font tool"),
