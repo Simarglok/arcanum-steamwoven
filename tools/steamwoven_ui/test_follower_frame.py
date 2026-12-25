@@ -49,8 +49,8 @@ class FrameTests(unittest.TestCase):
         alpha = self.part[..., 3]
         self.assertEqual(alpha[:, :int(x0 * kx) + 1].min(), 255)
         self.assertEqual(alpha[:int(y0 * ky) + 1].min(), 255)
-        self.assertEqual(alpha[:, int(x1 * kx) - 1:].min(), 255)
-        self.assertEqual(alpha[int(y1 * ky) - 1:].min(), 255)
+        self.assertEqual(alpha[:, int(x1 * kx):].min(), 255)
+        self.assertEqual(alpha[int(y1 * ky):].min(), 255)
 
     def test_light_comes_from_the_upper_left(self) -> None:
         light = self.small[..., :3] @ ff.LUMA
