@@ -368,11 +368,11 @@ def rivet(strip: np.ndarray) -> np.ndarray:
     size = RIVET * SS
     yy, xx = (np.mgrid[0:size, 0:size] + 0.5) / (K * SS)
     middle = RIVET / K / 2
-    x, y = (xx - middle) / 2.65, (yy - (middle - 0.62)) / 2.75
+    x, y = (xx - middle) / 2.95, (yy - (middle - 0.62)) / 2.95
     far = np.hypot(x, y)
     z = np.sqrt(np.clip(1 - far ** 2, 0, 1))
     light = np.clip(-0.50 * x - 0.62 * y + 0.60 * z, 0, 1)
-    stops = np.array([[0.0, 16, 8, 1], [0.25, 40, 22, 9], [0.55, 74, 46, 27], [0.76, 134, 96, 54], [0.88, 200, 156, 96], [0.94, 253, 240, 190], [1.0, 255, 254, 246]])
+    stops = np.array([[0.0, 16, 8, 1], [0.25, 40, 22, 9], [0.55, 80, 52, 28], [0.76, 146, 106, 54], [0.88, 206, 164, 94], [0.94, 253, 240, 190], [1.0, 255, 254, 246]])
     colour = np.dstack([np.interp(light, stops[:, 0], stops[:, c]) for c in (1, 2, 3)])
     bounce = np.clip((x * 0.85 + y * 0.1 - 0.55) * 2.2, 0, 1) * np.clip((1 - far) * 6, 0, 1)
     colour = colour + bounce[..., None] * np.array((40, 24, 14))
@@ -432,6 +432,22 @@ def pinned(path: Path, digest: str) -> np.ndarray:
     return np.asarray(Image.open(path).convert("RGB")).astype(float)
 
 
+def chips(specks: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """The original's light and dark specks as chips and scratches of the plaster with a clear, uneven edge: drawn larger, cut where the speck is half as strong as its middle, brought down."""
+    width, height = size
+    light = sized(specks @ LUMA, (width * 3, height * 3))
+    unit = width * 3 / specks.shape[1]
+    rough = grain(light.shape, 2070, (1.6, 1.6))
+    out = np.zeros_like(light)
+    for sign in (1, -1):
+        part = np.maximum(sign * light, 0)
+        top = ndi.gaussian_filter(ndi.maximum_filter(part, round(1.3 * unit) | 1), 0.25 * unit)
+        chip = np.clip((part - top * (0.52 + 0.07 * rough)) * 1.2 + 0.5, 0, 1) * np.clip((top - 5) / 5, 0, 1)
+        out += sign * chip * top * 1.15
+    out = out.reshape(height, 3, width, 3).mean((1, 3))
+    return out[..., None] * np.array((1.0, 1.0, 0.92))
+
+
 def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
     """The day strip: the painted figures of `painted`, on the sky of the original. The long cracks the painter put into the plaster go, the original's own light and dark specks come back, and the slow
     colour is the original's everywhere."""
@@ -446,10 +462,9 @@ def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
     gold = (painted[..., 0] - painted[..., 2]) - (clean[..., 0] - clean[..., 2]) > 18
     gold = ndi.binary_dilation(ndi.binary_opening(gold, np.ones((2, 2))), iterations=3)
     sky = sky * (1 - ndi.gaussian_filter(gold.astype(float), 1.0))
-    fibre = grain((height, width), 207, (0.6, 0.7))[..., None] * 0.035
+    fibre = grain((height, width), 207, (0.5, 0.5))[..., None] * 0.022
     specks = original - np.dstack([ndi.gaussian_filter(original[..., c], 1.1) for c in range(3)])
-    relief = sized(np.clip(specks, -40, 40), size)
-    relief = 0.75 * relief + 0.6 * (relief - np.dstack([ndi.gaussian_filter(relief[..., c], 2.0) for c in range(3)]))      # each speck with a clear edge
+    relief = chips(specks, size)
     own = clean * (1 + fibre) + relief
     out = painted * (1 - sky[..., None]) + own * sky[..., None]
     for soft in (3.0, 1.4):
