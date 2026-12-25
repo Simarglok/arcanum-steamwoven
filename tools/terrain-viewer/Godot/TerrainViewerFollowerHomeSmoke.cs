@@ -28,6 +28,8 @@ public partial class ViewerToolsApp
         // (A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping, which also takes the hero back and checks the notice); the windowed stage keeps the visitor's barter window.
         CheckVisitorBubbleSmoke(entity, Require);
         CheckVisitorBarterSmoke(entity, session, Require);
+        await CheckVisitorLightSmokeAsync(entity, session, Require);
+        companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
         await CheckVisitorStunSmokeAsync(companion, session, Require);
     }
 
