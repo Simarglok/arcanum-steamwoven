@@ -63,7 +63,7 @@ public partial class TerrainViewerApp
         foreach (var record in records)
         {
             if (host!.Scene.Npcs.FirstOrDefault(n => n.Entity == record.Entity) is not { } npc) continue;
-            if (npc.Row.WorldX is not { } x || npc.Row.WorldY is not { } y || Number(npc.Row, CurrentArtSlot) is not { } own) continue;
+            if (npc.Row.WorldX is null || npc.Row.WorldY is null || Number(npc.Row, CurrentArtSlot) is not { } own) continue;
             var aid = TraitArtId(own, record.Art);
             if (!_traitArtLoads.TryGetValue(aid, out var load))
             {
@@ -74,8 +74,8 @@ public partial class TerrainViewerApp
             frames.Add(pose.Key, pose.Frame);
             _extraVisuals[visual.Key] = visual;
             var key = npc.Row.Key;
-            // ARC-RENDER-5610: the apply writes the art, not the blit flags (but for the elemental species, whose 0x10 the body styles add), so the NPC's own blend stays on its new body.
-            bodies[key] = RowBlend(AreaScenePlan.Place(shown.Plan.Chart, key, visual, x, y, false), npc.Row) with { Frame = pose.Key };
+            // ARC-RENDER-5610: the apply writes the art, not the blit flags (but for the elemental species, whose 0x10 the body styles add), so the NPC's own blend stays on its new body, and so do its scale and shrunk flag (ARC-RENDER-5700).
+            bodies[key] = AreaScenePlan.PlaceRow(shown.Plan.Chart, npc.Row, visual) with { Frame = pose.Key };
         }
         var changed = bodies.Count != _traitBodies.Count || bodies.Any(pair => !_traitBodies.TryGetValue(pair.Key, out var was) || was != pair.Value);
         // A mover's gait cycle is of the body it was read for: only the NPCs whose body changed (a body added, removed or replaced) start theirs again.

@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Objects;
+using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -388,5 +389,26 @@ public sealed class AreaCreatedCrittersTests
         Assert.AreEqual(Map + 1, created.Maps(new(Map + 1)).Single().RuntimeMap);
         Assert.IsNotNull(created.Row(new(Map + 1), critter.Entity));
         Assert.IsNull(created.Row(new(Map), critter.Entity));
+    }
+
+    // ARC-RENDER-5700: the save keeps the object, not its body: a loaded critter's row is built again, and its stand is placed from the same scale and flags before any animation.
+    [TestMethod]
+    public void A_loaded_critter_stands_at_the_size_it_had()
+    {
+        static CreatedObjectRowResult Small(SessionCreatedObject made)
+        {
+            var row = Row(made).Row!;
+            AreaFieldValue Own(int slot, long number) => new(slot, AreaPresence.Value, AreaValueOrigin.Prototype, number, [], null);
+            return new(CreatedRowFailure.None, row with { EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot is not (11 or 18)), Own(11, 60), Own(18, AreaBodyStyleRules.Shrunk)] });
+        }
+        using var f = AreaAiHostRebindTests.Open();
+        var critter = Make(f, Spot);
+        var visual = new AreaVisualRecord(default!, 0xC0000000, 0, new(new(AreaSourceRole.Resource2), 1, 0, 100, 100, 0, new('a', 64)), new('a', 64), 100, 0, 0, 0, 0, 0, 0, false, 100, 200, 50, 180, 0, 0, 0, 0, 100, 1, 80_000,
+            new('a', 64), "synthetic");
+        AreaDrawCommand Stand(GameSessionOwner session) => AreaScenePlan.PlaceRow(AreaChart.Exterior, new AreaCreatedCritters(session, Small).Npcs(new(Map)).Single(n => n.Entity == critter.Entity).Row, visual);
+        var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(f.Session.Capture())).Snapshot ?? throw new AssertFailedException("the save decodes");
+        using var back = GameSessionOwner.Restore(decoded, new(decoded.Identity, decoded.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner ?? throw new AssertFailedException("the session loads");
+        Assert.AreEqual((30, 60), (Stand(f.Session).Destination.Width, Stand(f.Session).Destination.Height));
+        Assert.AreEqual(Stand(f.Session).Destination, Stand(back).Destination);
     }
 }

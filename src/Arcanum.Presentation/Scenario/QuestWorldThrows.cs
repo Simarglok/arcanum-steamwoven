@@ -113,7 +113,7 @@ public sealed partial class QuestWorld
                 if (npc.Row.EffectiveFields.FirstOrDefault(f => f.Slot == CurrentArtSlot && f.Presence == AreaPresence.Value)?.Number is not { } aid) return null;
                 _extraArt ??= new(_stack);
                 if (AreaCreatedCritterArt.Load(unchecked((uint)aid), Area.ArtSources, _extraArt.MappedName) is not { Visual: { } visual, Pose: { } pose }) return null;
-                return (AreaScenePlan.Place(Area.Plan.Chart, npc.Row.Key, visual, npc.Row.WorldX!.Value, npc.Row.WorldY!.Value, false) with { Frame = pose.Key }, visual);
+                return (AreaScenePlan.PlaceRow(Area.Plan.Chart, npc.Row, visual) with { Frame = pose.Key }, visual);
             }, speaker => _companions.Facts(speaker, out _, Session), map, grid.Chart, speaker => Inventory.IsDeadNpc(Session, MapNumber, speaker.Row.Key));
     }
 
