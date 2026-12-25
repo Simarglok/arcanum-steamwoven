@@ -2338,3 +2338,11 @@ The body of a companion that dies away from the map it comes from shows the body
 | 1 | Give Virgil other body armour or take his robe off, go into the cave at the Crash Site and let him die there. | He falls and lies in what he wore at that moment. | open |
 | 2 | Save and load in the cave, then leave it and come back. | The body looks the same each time. | open |
 | 3 | Take the body armour from a body that still wears it. | The body lies without the armour at once, and after a load too. | open |
+
+## ARC-UI-5833 — the original's plank in the reading window, the logbook and the schematics (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, read a letter and a book, then switch HD off and on again. | The wood keeps its figure at the same places: dark burgundy streaks on olive brown, rough, only sharper with HD on. | open |
+| 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
+| 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |

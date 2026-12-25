@@ -26,62 +26,25 @@ class LogbookBackdropTests(unittest.TestCase):
         self.assertEqual(set(b.PIECES), set(build_kit.LOGBOOK_PIECES))
         self.assertEqual(b.FRAME, build_kit.LOGBOOK_FRAME)
 
-    @staticmethod
-    def _wood():
-        return np.repeat(np.linspace(60, 100, b.ZONE[1])[:, None, None], b.ZONE[0], 1) * np.ones(3)
+    def test_the_book_casts_its_shadow_to_the_right_and_below_only(self):
+        wood = np.full((b.ZONE[1], b.ZONE[0], 3), 100.0)
+        out = b.desk(wood, np.full((2160, b.ZONE[0], 3), 100.0))[..., 0]
+        x0, y0, x1, y1 = (round(v * b.K) for v in (b.COVER[0] + b.BOOK_X, b.COVER[1], b.COVER[2] + b.BOOK_X, b.COVER[3]))
+        self.assertAlmostEqual(out[700, x1 + 25], 44, delta=1)                                  # beside the cover
+        self.assertAlmostEqual(out[y1 + 25, 1500], 44, delta=1)                                 # below it
+        self.assertAlmostEqual(out[y1 + 25, x0 + 60], 100, delta=1)                             # the narrow strip at the lower left corner ...
+        self.assertLess(out[y1 + 4, x0 + 60], 80)
+        self.assertAlmostEqual(out[y0 + 80, x1 + 30], 100, delta=1)                             # ... and at the upper right one
+        self.assertLess(out[y0 + 80, x1 + 6], 80)
+        for row, column in ((700, x0 - 30), (700, x1 + 90), (y1 + 25, x0 - 10), (y0 + 5, x1 + 50)):
+            self.assertAlmostEqual(out[row, column], 100, delta=1)
 
-    def _generated(self, wood):
-        source = (wood - np.array([o for _, o in b.TONE])) / np.array([g for g, _ in b.TONE])
-        return np.concatenate([source[:b.GENERATED_DOWN], source[:-b.GENERATED_DOWN]], 0)
-
-    def test_mending_clean_wood_changes_nothing_but_the_lens_and_its_ring_band(self):
-        wood = self._wood()
-        out = b.mend_wood(wood, self._generated(wood))
-        change = np.abs(out - wood).max(2)
-        yy, xx = np.mgrid[0:b.ZONE[1], 0:b.ZONE[0]]
-        near = np.hypot(xx - b.LENS[0], yy - b.LENS[1]) < sum(b.RING_BAND) + b.RING_FEATHER + 1
-        self.assertLess(change[~near].max(), 1.0)
-
-    def test_mending_takes_the_ring_shadow_and_the_spoiled_places_away(self):
-        wood = self._wood()
-        spoiled = wood.copy()
-        spoiled[5:30, 400:490] = (40, 5, 5)                                                     # a remnant at the top strip
-        yy, xx = np.mgrid[0:b.ZONE[1], 0:b.ZONE[0]]
-        distance = np.hypot(xx - b.LENS[0], yy - b.LENS[1])
-        spoiled[distance < 240] *= 0.4                                                          # the old shadow
-        generated = self._generated(wood)
-        generated[(distance > 160) & (distance < 172)] = (200, 150, 40)                         # the picture's own ring
-        out = b.mend_wood(spoiled, generated)
-        self.assertLess(np.abs(out - wood)[5:30, 400:490].max(), 1.0)
-        outside = (distance > sum(b.RING_BAND) + b.RING_FEATHER + 1) & (distance < 300)
-        self.assertLess(np.abs(out - wood).max(2)[outside].max(), 1.0)
-        self.assertLess(out[distance < 300].max(), 110)                                         # no gold
-
-    def test_old_cloth_beside_the_cover_is_covered_with_wood(self):
-        wood = self._wood()
-        spoiled, generated = wood.copy(), self._generated(wood)
-        top, bottom = int(b.COVER[1] * b.K), int(np.ceil(b.COVER[3] * b.K))
-        x0, x1, rows = b.CORNER
-        rows -= b.FEATHER // 2 + 1                                                              # the last rows of the patch fade
-        spoiled[bottom:bottom + rows - 1, x0 + 20:x1 - 20] = (120, 5, 5)                        # under the cover's right end, where only the masters' wood is used
-        generated[top - 2 + b.GENERATED_DOWN:top + b.GENERATED_DOWN, 700:2500] = (120, 5, 5)    # the picture's cloth reaches above the new cover
-        out = b.mend_wood(spoiled, generated)
-        self.assertLess(np.abs(out - wood)[bottom:bottom + rows - 1, x0 + 20:x1 - 20].max(), 2.0)
-        self.assertLess(np.abs(out - wood)[top - 2:top, 700:2500].max(), 2.0)
-
-    def test_the_wood_away_from_the_mended_places_is_the_masters_own(self):
+    def test_the_wood_beside_the_book_is_the_plank(self):
         wood = np.random.default_rng(5).integers(0, 255, (b.ZONE[1], b.ZONE[0], 3)).astype(float)
-        out = b.compose(b.mend_wood(wood, np.zeros_like(wood)), np.full((1440, 2286, 3), 200.0))
-        self.assertTrue((out[520:, :b.SIDE_PX] == wood[520:, :b.SIDE_PX]).all())
-        self.assertTrue((out[100:1430, 2770:] == wood[100:1430, 2770:]).all())
+        out = b.compose(b.desk(wood, np.zeros((2160, b.ZONE[0], 3))), np.full((1440, 2286, 3), 200.0))
+        self.assertTrue((out[100:1400, :b.SIDE_PX] == wood[100:1400, :b.SIDE_PX]).all())
+        self.assertTrue((out[100:1400, 2770:] == wood[100:1400, 2770:]).all())
         self.assertTrue((out[700, b.SIDE_PX + 100] == 200).all())
-
-    def test_an_input_that_is_not_the_pinned_one_is_refused(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "a.png"
-            b.Image.new("RGB", (4, 4)).save(path)
-            with self.assertRaises(b.LogbookError):
-                b.pinned(path, b.GENERATED_SHA)
 
     def test_the_cover_covers_exactly_its_rectangle(self):
         mask = b.cover_mask()
@@ -113,7 +76,7 @@ class LogbookBackdropTests(unittest.TestCase):
     def test_a_missing_input_is_an_error_not_a_picture(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(b.LogbookError):
-                b.build(Path(folder), Path(folder), Path(folder) / "previous", Path(folder) / "out")
+                b.build(Path(folder), Path(folder), Path(folder) / "out")
             self.assertFalse((Path(folder) / "out").exists())
 
 
