@@ -246,8 +246,8 @@ def unpack(item: Download, archive: Path, folder: Path, *, fresh: bool = False) 
     """Unpacks into a folder named by the archive's SHA-256. `fresh` replaces an earlier one: the programs must come from the very source
     that is published with them, not from a tree someone edited. Without it a finished folder is used again."""
     target = folder / item.sha256[:16]
-    if fresh:
-        shutil.rmtree(target, ignore_errors=True)
+    if fresh and target.exists():
+        shutil.rmtree(target)  # a removal that fails ends the build: the old tree must not be used
     if not target.is_dir():
         part = folder / (item.sha256[:16] + ".part")
         shutil.rmtree(part, ignore_errors=True)

@@ -121,6 +121,8 @@ class ArchiveTests(unittest.TestCase):
             file = fb.unpack(item, folder / "a.tar.xz", folder / "unpacked") / "file.c"
             file.write_bytes(b"edit")
             self.assertEqual((fb.unpack(item, folder / "a.tar.xz", folder / "unpacked", fresh=True) / "file.c").read_bytes(), b"good")
+            with mock.patch.object(fb.shutil, "rmtree", side_effect=PermissionError), self.assertRaises(PermissionError):
+                fb.unpack(item, folder / "a.tar.xz", folder / "unpacked", fresh=True)
 
     def test_a_folder_with_something_else_in_it_is_not_taken(self):
         with tempfile.TemporaryDirectory() as name:
