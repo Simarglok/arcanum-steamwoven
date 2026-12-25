@@ -91,6 +91,7 @@ STRAIGHTS[765] = STRAIGHTS[766]
 SCROLLS = {766: ((306, 6, 352, 62), (742, 6, 790, 62), (306, 100, 352, 200), (742, 100, 790, 200), (306, 345, 352, 392), (742, 345, 790, 392)), 322: ((424, 2, 480, 70), (662, 2, 716, 70), (424, 335, 480, 396), (662, 335, 716, 396))}
 SCROLLS[765] = SCROLLS[766]
 CELL, JOIN = 6, 24                                 # units: the cell in which the wood's colour is measured, and the rows beside each strip left out
+OWN_SOFT = 4.0                                    # px: how softly a window's own figure passes into the plank
 SCROLL_GAP = 7                                    # units: the widest gap closed there
 WHOLE = {333: ((469, 38, 486, 368),), 322: ((197, 263, 326, 322),)}      # no plank in a shadow, whatever the colour says: the slate of the slider's track, the black field
 FLOW_WIDE, FLOW_STEPS, FLOW_EDGE = 6.0, 14, 40.0  # px: how wide the direction of a line is measured; steps of 2 px to each side along it; the slope (Sobel, luma) from which a place is a line
@@ -348,6 +349,34 @@ def mended(ground: np.ndarray, clean: np.ndarray, found: np.ndarray) -> np.ndarr
     return ground + np.dstack([ndi.gaussian_filter(miss[..., c], plank.SMOOTH) for c in range(3)])
 
 
+def unseen(local_root: Path) -> np.ndarray:
+    """1 where no art of the plank's rule shows the wood bare: the plank is made up there, and its figure can end at a straight cut."""
+    known = np.zeros(UNITS[::-1], bool)
+    for number, (name, (x, cut, clear)) in enumerate(plank.CLEAR.items()):
+        art = ~np.isnan(plank.window_art(local_root / "census" / "frames" / name / "f0.png", x, cut, clear)[..., 0])
+        if number >= plank.MEASURE:
+            art[:plank.SHADED_ROWS] = False
+        known |= art
+    return ~known
+
+
+def fibres(local_root: Path) -> np.ndarray:
+    """The plank's fine detail alone, as `plank.load` lays it."""
+    crop = (round(plank.FIBRE_CROP[0] * K), round((plank.FIBRE_CROP[2] - plank.FIBRE_CROP[1]) * K))
+    return plank.fibre(*(plank.resized(np.asarray(plank.detail_picture(local_root, name), float), crop, Image.LANCZOS) for name in ("fibre-left", "fibre-right")))
+
+
+def own_figure(ground: np.ndarray, picture: np.ndarray, detail: np.ndarray, clean: np.ndarray, found: np.ndarray, where: np.ndarray) -> np.ndarray:
+    """The wood with this window's own figure at `where`: its enlarged art under the plank's fine detail, corrected to the art as the plank is to the plank."""
+    wood = ~ndi.binary_dilation(found, np.ones((3, 3)))
+    mine = picture * (1 - plank.FIBRE_SHARE) + detail * plank.FIBRE_SHARE
+    for _ in range(plank.ROUNDS):
+        miss = plank.resized((clean - plank.at_original_size(mine)) * wood[..., None], ZONE)
+        mine = mine + np.dstack([ndi.gaussian_filter(miss[..., c], plank.SMOOTH) for c in range(3)])
+    share = ndi.gaussian_filter(plank.resized(ndi.binary_dilation(where, np.ones((3, 3))).astype(float)[..., None], ZONE, Image.NEAREST)[..., 0], OWN_SOFT)[..., None]
+    return ground * (1 - share) + mine * share
+
+
 def cells(image: np.ndarray) -> np.ndarray:
     """Means over cells of `CELL` units: the wood's tones without its grain."""
     rows, columns = image.shape[0] // CELL, image.shape[1] // CELL
@@ -382,12 +411,14 @@ def tinted(wood: np.ndarray, light: np.ndarray, clean: np.ndarray, found: np.nda
     return wood
 
 
-def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, art: np.ndarray) -> np.ndarray:
+def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, art: np.ndarray, detail: np.ndarray, made_up: np.ndarray) -> np.ndarray:
     """One background on the master's grid: the plank in the original's shadows, the fittings over it."""
     found = fittings_of(number, clean, bare)
     light = plank.resized(shade_of(clean, bare, found)[..., None], ZONE)
     cover = ndi.gaussian_filter(plank.resized(ndi.binary_dilation(found, np.ones((3, 3))).astype(float)[..., None], ZONE, Image.NEAREST)[..., 0], 1.6)
-    picture = flowed(toned(art, clean), cover > 0)
+    picture = toned(art, clean)
+    ground = own_figure(mended(tinted(wood, light, clean, found) * light, clean, found), picture, detail * light, clean, found, made_up)
+    picture = flowed(picture, cover > 0)
     straightened(picture, STRAIGHTS.get(number, ()))
     picture = grained(picture)
     for x0, y0, x1, y1 in PICTURES.get(number, ()):
@@ -396,7 +427,7 @@ def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, a
     for x, y, radius in RIVETS.get(number, ()):
         dome(picture, clean, x, y, radius)
     trimmed(picture, cover, clean, TRIMS.get(number, ()))
-    return np.clip(mended(tinted(wood, light, clean, found) * light, clean, found) * (1 - cover[..., None]) + picture * cover[..., None], 0, 255)
+    return np.clip(ground * (1 - cover[..., None]) + picture * cover[..., None], 0, 255)
 
 
 def strips(local_root: Path) -> np.ndarray:
@@ -487,14 +518,14 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
     bare = plank.bare_plank(local_root)
     wood, clean, edge = plank.load(local_root, bare), cleaned(local_root, bare), strips(local_root)
     record: dict = {"schema": "steamwoven-menu-backdrop/1", "outputs": {}, "seams": {}, "likeness": {}}
-    rings = {}
+    rings, detail, made_up = {}, fibres(local_root), unseen(local_root)
     for name, (ring, brass, reach) in RING_PARTS.items():
         whole = with_rings(local_root, ring.art)
         picture = toned(enlarged(local_root, f"{ring.art}-rings", ZONE), whole)
         rings[name] = ring_part(ring, brass, reach, whole, clean[ring.art] if name != BAR else None, picture)
         record["outputs"][name] = save(rings[name], out / f"{name}.png")
     for number, name in MASTERS.items():
-        plane = window(number, clean[number], bare, wood, enlarged(local_root, f"{number}", ZONE))
+        plane = window(number, clean[number], bare, wood, enlarged(local_root, f"{number}", ZONE), detail, made_up)
         if number == 745:
             record["outputs"][COVER] = save(cover_part(plane, enlarged(local_root, "oval", ZONE)[..., 0]), out / f"{COVER}.png")
         plane = np.clip(np.rint(fb.ramp_edges(plane, edge)), 0, 255)
