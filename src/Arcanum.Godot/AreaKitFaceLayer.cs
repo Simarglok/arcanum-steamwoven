@@ -14,11 +14,14 @@ internal sealed partial class AreaKitFaceLayer : Control
 
     internal Item[] _items = [];
 
-    internal AreaKitFaceLayer()
+    internal AreaKitFaceLayer() : this(TextureFilterEnum.Linear) { }
+
+    /// <summary>ARC-UI-3352: a layer of another filter: nearest for faces whose cells must keep their colours (<see cref="SteamwovenKitTable.IsPointSampled"/>).</summary>
+    internal AreaKitFaceLayer(TextureFilterEnum filter)
     {
         Name = "KitFaces";
         MouseFilter = MouseFilterEnum.Ignore;
-        TextureFilter = TextureFilterEnum.Linear;
+        TextureFilter = filter;
     }
 
     /// <summary>Shows exactly <paramref name="items"/> (none: the layer draws nothing).</summary>

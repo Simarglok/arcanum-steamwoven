@@ -2111,3 +2111,13 @@ Use a list with at least three saves. Nothing is loaded, saved or deleted by the
 | 2 | Press on a row, move off the list and release. | The selected row stays as it was. | open |
 | 3 | Press on the Load button, move onto a row and release there. | The game is not loaded; the row under the pointer is selected. | open |
 | 4 | The same three steps in the save window. | The same. | open |
+
+## ARC-UI-3352 — the schematic window's round buttons and lamps (2026-12-25)
+
+With HD on, the schematic window's two list buttons, the big assemble dome and the lamps beside it are the redrawn parts (issue #3352).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the schematics and look at the two round buttons at the left. | Each has one whole round brass ring and a soft shadow at the lower right. | open |
+| 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
+| 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |
