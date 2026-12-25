@@ -98,6 +98,49 @@ public sealed class NpcAutoLevelRewieldTests
         CollectionAssert.AreEqual(new[] { 7, 7 }, up.EyeCandies.Select(candy => candy.Number).ToArray(), "one rewield after each of the two point writes");
     }
 
+    // The hero and the guard went to the cave: the guard's list stays on its home map's seed, which is still attached; the cave's seed does not list it.
+    private static (GameSessionOwner Owner, GuardWorld World) Away()
+    {
+        var (owner, world) = Wearing();
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, new([], [])).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start with { Map = Cave }).Disposition);
+        return (owner, world);
+    }
+
+    [TestMethod]
+    public void AFollowerAwayFromItsHomeMapIsRewieldedByThePointsItsSchemeBuys_ARC_SCRIPT_5708()
+    {
+        var (owner, world) = Away();
+        using var session = owner;
+        world.Scripts.Carried["helm"] = [SessionScriptPoint.WieldOff];
+        var up = owner.LevelFollower(owner.Version, Follower(61), AdvancementModifiers.None, new(1, 2), world.NpcWieldScripts(Cave, Guard));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 2), (up.Disposition, up.RewieldFailure, up.Messages.Count), "wield off after each of the two point writes");
+        Assert.AreEqual(up.Version, owner.Version);
+    }
+
+    [TestMethod]
+    public void AFollowerAwayFromItsHomeMapWithNoWieldScriptReportsNothing_ARC_SCRIPT_5708()
+    {
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf(), Experience = ExperienceStateTests.Rules(),
+            AutoLevel = SessionAutoLevelRules.Create(new Dictionary<int, AutoLevelScheme> { [61] = Scheme("fire 2") }, AutoLevelRules.DefaultSpellWillpower)! }).Owner!;
+        using var session = owner;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([new(Guard, SessionHolderKind.Npc, false, false, [], ["helm"])],
+            [new("helm", Facts(SessionItemType.Armor, 3800, 1000), null)])).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, new([], [])).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start with { Map = Cave }).Disposition);
+        var up = owner.LevelFollower(owner.Version, Follower(61), AdvancementModifiers.None, new(1, 2), new GuardWorld().NpcWieldScripts(Cave, Guard));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (up.Disposition, up.RewieldFailure, up.Messages.Count));
+    }
+
+    [TestMethod]
+    public void AFollowerAwayWhoseItemRowTheHostCannotReadIsStillReported_ARC_SCRIPT_5708()
+    {
+        var (owner, world) = Away();
+        using var session = owner;
+        var up = owner.LevelFollower(owner.Version, Follower(61), AdvancementModifiers.None, new(1, 2), world.NpcWieldScripts(Cave, Guard));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (up.Disposition, up.RewieldFailure, up.Messages.Count));
+    }
+
     [TestMethod]
     public void ASchemeThatWritesNoPointRewieldsNothing()
     {

@@ -122,10 +122,11 @@ public sealed partial class GameSessionOwner
         NpcScriptStat(npc, ScriptStatAptitude, entries, definitions) is { } aptitude ? Math.Clamp(aptitude, EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude) : null;
 
     // The NPC's worn items of the rewield walk (slots 1000 to 1008 in order, with the wield scripts the session reads for them) and those with a wield script. ItemScriptUnsupported when the session does not list the NPC or a scripted item's row
-    // cannot be read (no host); the scripted list is empty when no worn item has a wield script.
+    // cannot be read (no host); the scripted list is empty when no worn item has a wield script. ARC-SCRIPT-5708: the list is the one of the attached map that lists the NPC (NpcHolderSeed: the shown map's first, else a companion's home map's);
+    // map is the map the runs are made on (the shown one), for which the host must read each scripted row.
     private (GameSessionFailure Failure, SessionInventoryItem[] Worn, SessionInventoryItem[] Scripted) NpcRewieldWorn(SessionMapId map, string npc, ISessionItemScriptHost? host)
     {
-        if (QueryMapInventory(map)?.Holders.FirstOrDefault(holder => holder.Entity == npc && holder.Kind == SessionHolderKind.Npc) is not { } listed) return (GameSessionFailure.ItemScriptUnsupported, [], []);
+        if (QueryNpcHolder(npc)?.Holder is not { } listed) return (GameSessionFailure.ItemScriptUnsupported, [], []);
         var worn = listed.Items.Where(item => item.Facts.Worn && item.Facts.InventoryLocation is >= (int)EquipmentSlot.Helmet and <= (int)EquipmentSlot.Boots)
             .OrderBy(item => item.Facts.InventoryLocation).Select(item => item with { Facts = WithWieldScripts(item.Entity, item.Facts, host) }).ToArray();
         var scripted = worn.Where(item => item.Facts.HasScript(SessionScriptPoint.WieldOn) || item.Facts.HasScript(SessionScriptPoint.WieldOff)).ToArray();
