@@ -113,14 +113,7 @@ public sealed partial class GameSessionOwner
                 if (!IsItemDestroyed(item)) DestroyObject(item);
                 continue;
             }
-            if (placed is not null)
-            {
-                // ARC-SCRIPT-4119: a seed item laid on another map than its holder's leaves the holder's list as a taken item does.
-                if (seed) { _inventory.Unwear(item); _inventory.ForgetSlot(item); _inventory.Taken.Add(item); }
-                _inventory.RemoveFromNpc(item);
-                _inventory.Hero.TakeGiven(item);
-                _inventory.Hero.AddPlaced(placed);
-            }
+            if (placed is not null) LayWalkItem(line.Item, placed);
             else if (seed)
             {
                 var lifted = ApplyChanges(Version, null, [new(map, MapChangeKey.ForEntity(item, ItemDroppedProperty), DroppedValue(cell))]);
