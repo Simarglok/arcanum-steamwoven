@@ -132,7 +132,7 @@ mode the exterior and the cave, map mode the shown map or window only.
 | --- | --- | --- | --- | --- | --- | --- |
 | V1 | `AreaInventoryMap`, `AreaInventoryHost` (`AreaInventoryHost.cs`) | Each covered map's seed, rows by entity, substitute containers, restock seeds | Map, entity | D1 of each covered map | Rebuilt on every map load | H1+ |
 | V2 | `AreaCombatHost` (`AreaCombat.cs`) | Combat field and build caches, worn-set caches | (Map, entity) | D1 of covered maps, D2 fallback; `HomeMap` searches covered maps only | Rebuilt on map change | H1+, H9+ |
-| V3 | `AreaCombatWorld`, `AreaSectorEntries` (`AreaCombatRound.cs`) | Round scan of the shown map's critters | Entity on one runtime map | Shown map | Per map | H7+ |
+| V3 | `AreaCombatWorld`, `AreaSectorEntries` (`AreaCombatRound.cs`, `AreaSectorEntries.cs`) | Round scan of the shown map's critters | Entity on one runtime map | Shown map | Per map | H7+ |
 | V4 | `AreaAiHost` (`AreaAiHost.cs`) | The NPC goal runs `_runs` (`AiGoalRun`, due time), pass choices, used items, casts, attack plays, traces, its own `_nowMs` | Entity, shown map | `AreaAiScene` from the shown map's seed holders; `Stranger` keeps a visitor out of the rules | Rebuilt when the session, map, loaded area, the non-group follower set or the group's companion entities change | H1+, H4+, H5+, H7+, H9+ |
 | V5 | `AreaAiMovers` (`AreaAiMovers.cs`) | Cells of NPCs the AI moved | Entity | — | Run-local: a load or map change stands every NPC on its T0 cell | H7+, H9+ |
 | V6 | `AreaCompanionGroup`, `AreaVisitors` (`AreaCompanions.cs`) | Companions of the shown map, absent ones, walks | Entity, `AreaObjectKey` | Shown map's speakers + bodies (L1) | Per map | H1+ |

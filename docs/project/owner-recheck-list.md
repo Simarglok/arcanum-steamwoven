@@ -2021,3 +2021,12 @@ An elf man in chain mail with an axe and no shield was drawn with another body i
 | --- | --- | --- | --- |
 | 1 | As an elf man wear chain mail, wield an axe without a shield and enter combat mode. | He stands in his chain mail with the axe in hand, as in the original. | open |
 | 2 | Attack a standing human-sized target. | Steamwoven rules: the blow can hit at the end of the swing. In the original, and with the Original rules, it never does damage. | open |
+
+## ARC-MAGIC-5646 — whom a script or a round meets first (2026-12-25)
+
+The critters near are now taken in the order the original has: who entered the sector last comes first, whether it walked in or was just created (issue #5646). A follower behind the hero therefore stands before the hero.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bedokaan Village, with a follower: free the lost elven hunter for Mr. Winde's quest and let him walk out of the village with you near. | Steamwoven rules: the quest is completed. With the Original rules a follower who came in behind the hero keeps it from being completed, as in the original. | open |
+| 2 | Summon a creature, let it fight beside the hero and play a turn-based round. | A creature made after the hero came takes its place before the critters that were there. | open |
