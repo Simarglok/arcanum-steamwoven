@@ -106,6 +106,28 @@ class FrameTests(unittest.TestCase):
         with self.assertRaisesRegex(fit.FitError, "follower_frame.py alone"):
             fit.run_fit(argparse.Namespace(part=ff.PART, manifest=None, local_root="."))
 
+    def test_on_screen_the_black_line_is_even_at_every_scale(self) -> None:
+        for scale in [2.4, 1.8, 1.28, *np.arange(1.0, 4.0, 0.07)]:
+            place = ff.screen_layout(scale)
+            (x0, y0, x1, y1), ring = place["portrait"], place["ring"]
+            self.assertEqual(len({x0 - ring[0], y0 - ring[1], ring[2] - x1, ring[3] - y1}), 1, scale)
+            self.assertEqual(len({slot[3] - slot[1] for slot in place["slots"]}), 1, scale)
+            self.assertEqual(len({bar[1] - slot[1] for bar, slot in zip(place["bars"], place["slots"])}), 1, scale)
+            self.assertLessEqual(place["bars"][1][3], place["size"][1])
+
+    def test_on_screen_no_pixel_at_the_black_line_is_half_dark(self) -> None:
+        for scale in (2.4, 1.8, 1.28):
+            picture, place = ff.on_screen(self.part, scale)
+            light = picture @ ff.LUMA
+            x0, y0, x1, y1 = place["ring"]
+            self.assertEqual(light[y0:y1, x0:x1].max(), 0)
+            for top, bottom in ((s[1], s[3]) for s in place["slots"]):
+                self.assertEqual(light[top:bottom, x0:x1].max(), 0)
+            middle = (y0 + y1) // 2
+            self.assertGreater(light[middle, x0 - 1], 0.7 * light[middle, x0 - 2])
+            self.assertGreater(light[y0 - 1, middle], 0.7 * light[y0 - 2, middle])
+            self.assertGreater(light[middle, x1], 15)
+
     def test_the_manifest_row(self) -> None:
         part = next(p for p in json.loads((Path(__file__).resolve().parent / "kit.json").read_text(encoding="utf-8"))["parts"] if p["id"] == ff.PART)
         self.assertEqual((part["status"], part["provenance"], part["size"]), ("master", "rule:follower_frame:" + ff.PART, list(ff.SIZE)))

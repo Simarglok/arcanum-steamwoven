@@ -249,6 +249,60 @@ def openings(size: tuple[int, int] = SIZE) -> dict:
     return {"window": ends(picture[..., 3], WINDOW), **{f"slot {i}": ends(light, box) for i, box in enumerate(SLOTS, 1)}}
 
 
+def whole(value: float) -> int:
+    """Rounded half up, as the viewer's `AreaThinBarCode.SnapSpan` rounds."""
+    return int(np.floor(value + 0.5))
+
+
+def screen_layout(scale: float) -> dict:
+    """The rule the game must lay the portrait entry by (#5940), in whole screen pixels from the entry's own origin, itself rounded to a whole pixel.
+
+    One picture stretched as a whole cannot do it: its edges fall between pixels, at each place of the column otherwise. So the black line is as wide on all four
+    sides (one unit, rounded), both slots are alike and the bars lie alike in both. Boxes are x0, y0, x1, y1."""
+    one, tall = max(whole(scale), 1), max(whole(3 * scale), 3)
+    x0, y0, x1, y1 = (whole(edge * scale) for edge in WINDOW)
+    ring = (x0 - one, y0 - one, x1 + one, y1 + one)
+    first = max(whole(SLOTS[0][1] * scale), ring[3] + one)
+    tops = (first, first + whole((SLOTS[1][1] - SLOTS[0][1]) * scale))
+    slots = tuple((ring[0], top, ring[2], top + tall) for top in tops)
+    return {"size": (whole(UNITS[0] * scale), whole(UNITS[1] * scale)), "portrait": (x0, y0, x1, y1), "ring": ring, "slots": slots,
+            "bars": tuple((ring[0], top + one, ring[2], top + one + tall) for top in tops)}
+
+
+def on_screen(picture: np.ndarray, scale: float) -> tuple[np.ndarray, dict]:
+    """The frame as that rule draws it: (RGB, layout). The metal is drawn in pieces between the edges and reads no picture pixel that a black edge crosses; the ring and the slots are plain black."""
+    place = screen_layout(scale)
+    w, h = place["size"]
+    ring, slots = place["ring"], place["slots"]
+    kx, ky = picture.shape[1] / UNITS[0], picture.shape[0] / UNITS[1]
+    columns = ((0, 3, 37, 40), (0, ring[0], ring[2], w))
+    rows = ((0, 3, 37, 38, 41, 43, 46, 49), (0, ring[1], ring[3], slots[0][1], slots[0][3], slots[1][1], slots[1][3], h))
+    black = {(1, 1), (1, 3), (1, 5)}                                       # (column, row) of the pieces that are black
+    out = np.zeros((h, w, 3))
+    fine = 4
+    for i in range(3):
+        for j in range(7):
+            if (i, j) in black:
+                continue
+
+            def source(knots: tuple, at: int, k: float, touches: tuple[bool, bool]) -> np.ndarray:
+                """Where the piece's fine samples read the picture, in its pixels, kept off the pixels a black edge crosses."""
+                units, pixels = knots
+                a, b = units[at] * k, units[at + 1] * k
+                count = (pixels[at + 1] - pixels[at]) * fine
+                read = a + (np.arange(count) + 0.5) / count * (b - a)
+                low, high = np.ceil(a - 1e-9) if touches[0] else a, np.floor(b + 1e-9) if touches[1] else b
+                return np.clip(read, low + 0.5 * touches[0], high - 0.5 * touches[1]) - 0.5
+
+            xs = source(columns, i, kx, ((i - 1, j) in black, (i + 1, j) in black))
+            ys = source(rows, j, ky, ((i, j - 1) in black, (i, j + 1) in black))
+            grid = np.meshgrid(ys, xs, indexing="ij")
+            piece = np.stack([ndi.map_coordinates(picture[..., c].astype(float), grid, order=1, mode="nearest") for c in range(3)], -1)
+            piece = piece.reshape(len(ys) // fine, fine, len(xs) // fine, fine, 3).mean((1, 3))
+            out[rows[1][j]:rows[1][j + 1], columns[1][i]:columns[1][i + 1]] = piece
+    return out, place
+
+
 def likeness(picture: np.ndarray, art: np.ndarray) -> dict:
     """How the part, brought down to the original's size, differs from it: dark tenth, middle and light tenth of the metal, mean difference and correlation."""
     small = shrunk(picture.astype(float))
