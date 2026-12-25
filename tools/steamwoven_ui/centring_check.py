@@ -83,7 +83,8 @@ BAND_RINGS = frozenset({"hardware.cycle_ring"})
 BAND_CUT = 0.3           # share of a ray's brightest brass where the band ends: low, so near the metal's own edge and not its lit ridge (0.25 to 0.35 agree within 0.07 unit on the master, the half cut follows the ridge towards the light)
 BAND_MIN_PEAK = 40.0     # luma: a ray whose brightest sample is darker has no brass
 # ARC-UI-5869: rings round about the middle of their canvas by construction, with a clean circle for the inner edge of their alpha: the opening is that circle. The brass is lit from the upper left like the original's, so a colour threshold would follow the light.
-POCKET_RINGS = frozenset({"hardware.hud_top_ring"})
+# ARC-UI-5881: the same for the bottom strip's ring, whose brass is as dark at the lower right as the original's (the innermost bright brass reads 0.38, 0.33 unit off); its two edges are tested on the master in `test_hud_ring_build`.
+POCKET_RINGS = frozenset({"hardware.hud_top_ring", "hardware.hud_ring"})
 # ARC-UI-5869: the round bar buttons' faces are laid on their rings by a layer of the panel's own, between pixels: their corner is not snapped (`SteamwovenKitComposer.RingedFace`).
 SEATED_PLATES = frozenset({"plate.lilgrnbut", "plate.skills_button", "plate.spells_button", "plate.combat_button", "plate.schematics_button"})
 # ARC-UI-5018: screens named as not drawing a ring over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in the sockets that the original's backdrop (art 765) paints; the kit has no

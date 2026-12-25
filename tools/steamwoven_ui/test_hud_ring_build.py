@@ -63,6 +63,10 @@ class RingTests(unittest.TestCase):
         far = np.hypot(xx - hr.OPENING[0], yy - hr.OPENING[1]) / hr.PER_UNIT
         self.assertEqual(0, self.part[far < hr.GAP[0] - 0.05, 3].max())
         self.assertEqual(255, self.part[(far > hr.GAP[1]) & (far < hr.OUTER - 0.2), 3].min())
+        turn = np.arctan2(yy - hr.OPENING[1], xx - hr.OPENING[0])
+        edge = [np.abs(far[(np.abs(turn - angle) < 0.1) & (self.part[..., 3] > 250)]).min() for angle in np.arange(-3, 3.1, 0.25)]
+        self.assertLess(max(edge) - min(edge), 0.12)                    # the inner edge is as far from the opening's middle on every side
+        self.assertIn(hr.PART, centring_check.POCKET_RINGS)
         self.assertLess(self.part[(far > hr.OUTER + 0.2) & (xx < hr.OPENING[0]) & (yy < hr.OPENING[1]), 3].max(), 2)
 
     def test_the_light_has_the_originals_glint_and_groove(self):
