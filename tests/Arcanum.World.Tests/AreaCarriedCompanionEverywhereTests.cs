@@ -59,11 +59,38 @@ public sealed class AreaCarriedCompanionEverywhereTests
             yield return $"{when}: row {known.Critter(Companion)?.PrototypeNumber} item {known.Item(Torch)?.PrototypeNumber} pressed {known.CritterOf(NpcRow.Key)} here {known.StandsHere(Companion)} gone {known.Gone(Companion)}";
             yield return $"{when}: order target {AreaCompanionOrders.Target(Combat, Session, Shown, NpcRow.Key)}";
             yield return $"{when}: round {facts is not null}";
+            // The attachee of an item script carries the shown map's number, whatever map lists the item.
+            var scripts = new AreaItemScriptHost(Session, [Contents], null) { CarriedRows = entity => Inventory.CarriedItemRow(Session, entity) };
+            yield return $"{when}: identified {scripts.IsIdentified(new(Shown, Torch))}";
             yield return $"{when}: look {string.Join(" ", AreaBodyStyleChanges.Of(Session, known, entity => Combat.Fields(entity)?.Object.Flags, false).Select(one => $"{one.Key == NpcRow.Key} {one.Value}"))}";
             yield return $"{when}: deaths {string.Join(" ", Session.QueryCritterDeaths().Where(one => known.StandsHere(one.Entity)).Select(one => one.Entity))}";
             yield return $"{when}: holds {string.Join(" ", Inventory.View(Session, null, Shown, Companion).Loot.Select(line => line.Text))}";
             yield return $"{when}: hero holds {string.Join(" ", Inventory.View(Session, null, Shown).Pc.Select(line => line.Text))}";
         }
+    }
+
+    private sealed class Screen : IAreaRestockScreen
+    {
+        public int? ShownMap => null;
+        public AreaPixelRect? GameWindow => null;
+        public (double Width, double Height) WindowSize => (800, 600);
+        public AreaPixelRect? BodyRect(AreaObjectKey key) => null;
+    }
+
+    [TestMethod]
+    public void An_item_picked_up_on_another_map_is_judged_by_its_own_row()
+    {
+        const string found = "oid:9999999999999999999999999999999999999999999999999999999999999999";
+        var row = TorchRow with { Key = TorchRow.Key with { ObjectIdSha256 = new string('9', 64), SourceIndex = 9 } };
+        var item = new SessionSeedItem(found, new(new(SessionItemType.Generic, 15199, 6000, 6001), 7, 0, 0, null, []), Stood);
+        using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+        var inventory = new AreaInventoryHost([new AreaInventoryMap(Visited.RuntimeMap, new([], [item]), new Dictionary<string, AreaObjectRecord> { [found] = row })], records: new HomeRecords());
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        inventory.AttachCompanionHome(session, Companion, Home.RuntimeMap);
+        var combat = new AreaCombatHost(inventory, session: () => session);
+        var wielder = new AreaRestockHost(session, inventory, null, new Screen()).Wielder(Home, Companion, combat.Critter(Companion))!;
+        Assert.IsNotNull(wielder.Items(new SessionInventoryItem(Torch, item.Facts)), "its own torch");
+        Assert.IsNotNull(wielder.Items(new SessionInventoryItem(found, item.Facts)), "the one of the visited map, without a prototype to fall back to");
     }
 
     private static void Done(GameSessionDisposition disposition) => Assert.AreEqual(GameSessionDisposition.Changed, disposition);
@@ -114,6 +141,7 @@ public sealed class AreaCarriedCompanionEverywhereTests
         string Line(string start) => home.Single(line => line.StartsWith(start, StringComparison.Ordinal));
         Assert.AreEqual($"joined: row 28359 item 15199 pressed {Companion} here True gone False", Line("joined: row"));
         Assert.AreEqual($"joined: order target {SessionCombatant.Critter(Companion)}", Line("joined: order"));
+        Assert.AreEqual("joined: identified True", Line("joined: identified"));
         Assert.AreEqual("joined: look ", Line("joined: look"));
         StringAssert.Contains(Line("translucent: look"), "True ");
         Assert.AreEqual("joined: deaths ", Line("joined: deaths"));

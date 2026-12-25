@@ -4,6 +4,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Simulation.Party;
+using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -50,6 +51,7 @@ public sealed class AreaFollowerLineVoiceTests
         using var f = Fixture.Create();
         Assert.AreEqual(DialogPcGender.Female, f.Host.SayFollowerLine(f.Speaker, Taunt, f.FemaleLeaderEntity)!.ListenerGender, "a map NPC that is no dialog speaker (the leader of the near-death line)");
         Assert.AreEqual(f.Host.Profile.Pc.Gender, f.Host.SayFollowerLine(f.Speaker, Taunt, "oid:critter:9")!.ListenerGender, "an object the map does not hold: the hero's gender");
+        Assert.AreEqual(DialogPcGender.Female, f.Host.SayFollowerLine(f.Speaker, Taunt, f.CarriedEntity)!.ListenerGender, "ARC-WORLD-5877: a companion carried from another map: its own");
     }
 
     private sealed class Fixture : IDisposable
@@ -62,6 +64,7 @@ public sealed class AreaFollowerLineVoiceTests
         public string MaleEntity { get; private set; } = "";
         public string FemaleEntity { get; private set; } = "";
         public string FemaleLeaderEntity { get; private set; } = "";
+        public string CarriedEntity { get; private set; } = "";
         private Arcanum.Session.GameSessionOwner? _session;
 
         public static Fixture Create()
@@ -104,10 +107,13 @@ public sealed class AreaFollowerLineVoiceTests
             fixture.MaleEntity = AreaConversationState.EntityId(male);
             fixture.FemaleEntity = AreaConversationState.EntityId(female);
             fixture.FemaleLeaderEntity = AreaConversationState.EntityId(leader);
+            var carried = Npc(4, 0, false);
+            fixture.CarriedEntity = AreaConversationState.EntityId(carried);
+            var elsewhere = new AreaInventoryMap(area.RuntimeMap + 1, new([new(fixture.CarriedEntity, SessionHolderKind.Npc, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [fixture.CarriedEntity] = carried });
             var plan = new AreaSourcePlan(area.CatalogueMap, area.RuntimeMap, new(1452, 1290), 2, "maps/test", area.Inputs, []);
             var snapshot = new AreaSnapshot(new object(), 1, plan, area.Sectors, area.Terrain, [speakerRow, male, female, leader], area.Visuals, area.Reconciliation, area.Endpoints);
             fixture._session = ConversationSessionFixture.Create(area.RuntimeMap);
-            fixture.Host = new AreaConversationHost(snapshot, [fixture.Speaker, Of(1, male), Of(2, female)], content, fixture._session);
+            fixture.Host = new AreaConversationHost(snapshot, new(area.RuntimeMap), [fixture.Speaker, Of(1, male), Of(2, female)], content, fixture._session, false, inventory: new AreaInventoryHost([elsewhere]));
             return fixture;
         }
 

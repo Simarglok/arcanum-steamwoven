@@ -56,5 +56,5 @@ Not repaired here: the flights of arrows and throws ([#5823](https://github.com/
 ## Tests
 
 `AreaCarriedCompanionEverywhereTests` takes one companion through joining, an order, a changed look, a hit, its death, the map entered again, a load, a loot and its decay, once at home and once on another map, and compares every answer.
-`CreatedCritterRound5586Tests` asks for a created critter, `AreaCarriedCompanionPickPocketTests` for the press of the pick pocket. Opt-in: `QuestScenarioFallenCompanionRealDataTests`, `QuestScenarioCompanionCarryRealDataTests`.
+`AreaFollowerLineVoiceTests` says a line to a carried companion, `CreatedCritterRound5586Tests` asks for a created critter, `AreaCarriedCompanionPickPocketTests` for the press of the pick pocket. Opt-in: `QuestScenarioFallenCompanionRealDataTests`, `QuestScenarioCompanionCarryRealDataTests`.
 Smoke stage `follower-home`: `ARC-WORLD-5877 native-smoke visitor-known PASS`, `ARC-RENDER-5824 native-smoke visitor-pool PASS`.
