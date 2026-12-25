@@ -1190,8 +1190,11 @@ public partial class AreaWorldMapArtView : Control
             {
                 var (width, height) = _look.Font.Font.Measure(letter);
                 const float scale = (float)AreaWorldMapArtLayout.CompassLetterScale;
-                canvas.DrawSetTransform(new Vector2((float)cx - width * scale / 2, (float)cy - height * scale / 2), 0, new Vector2(scale, scale));
-                AreaArtTextDraw.Text(canvas, _look.Font, letter, 0, 0, AreaWorldMapArtLayout.CompassLetterColour, drawSetScale: scale);
+                foreach (var side in new[] { -0.5, 0.5 })   // written twice, half the added weight to each side
+                {
+                    canvas.DrawSetTransform(new Vector2((float)(cx + side * AreaWorldMapArtLayout.CompassLetterWeight) - width * scale / 2, (float)cy - height * scale / 2), 0, new Vector2(scale, scale));
+                    AreaArtTextDraw.Text(canvas, _look.Font, letter, 0, 0, AreaWorldMapArtLayout.CompassLetterColour, drawSetScale: scale);
+                }
             }
             canvas.DrawSetTransform(Vector2.Zero);
         }

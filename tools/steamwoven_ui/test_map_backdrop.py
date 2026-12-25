@@ -49,7 +49,8 @@ def original_art() -> np.ndarray:
         art[y0:y1, x0:x1] = 0
     art[280:284, 688:758] = RED
     yy, xx = np.mgrid[0:mb.UNITS[1], 0:mb.UNITS[0]] + 0.5
-    art[np.hypot(xx - 725.6, yy - 339.9) <= 35] = GOLD
+    art[np.hypot(xx - mb.RING_AT[0], yy - mb.RING_AT[1]) <= 35] = GOLD
+    art[380:392, 296:372] = GOLD
     art[8:153, 666:794] = GOLD                                                                          # the rose's metal, wherever the part lies
     return art
 
@@ -91,10 +92,10 @@ class ComposeTests(unittest.TestCase):
         self.assertGreater(colour[0], 5 * colour[1])
         self.assertLess(self.at(723, 292)[0], 62)
 
-    def test_the_ring_stands_round_the_live_dome(self):
-        x, y = self.record["travel_centre"]
+    def test_the_ring_stands_at_the_originals_place_round_the_dome(self):
+        x, y = mb.RING_AT
         self.assertGreater(self.at(x + 31.5, y)[0], 150)
-        self.assertEqual(self.at(x + 28.2, y).max(), 0)
+        self.assertEqual(self.at(x, y + 28.1).max(), 0)
         self.assertLess(self.at(x + 28, y + 28)[0], 0.5 * WOOD[0])                                        # light from the upper left: the shadow lies right and below
         self.assertGreater(self.at(x - 28, y - 28)[0], 0.95 * WOOD[0])
         self.assertGreater(self.at(x, y)[1], self.at(x, y)[0])
@@ -102,6 +103,7 @@ class ComposeTests(unittest.TestCase):
     def test_the_wood_passes_behind_the_brackets_ring(self):
         x, y = mb.BRACKET_HOLE[0], 384.0
         self.assertLess(np.abs(self.at(x, y) - WOOD).max(), 45)
+        self.assertLess(self.at(x, mb.VIEW[3] + 1.4)[0], 1.05 * WOOD[0])                                  # no gilt line is seen through it
         self.assertGreater(self.at(332, 385)[0], 150)
 
 

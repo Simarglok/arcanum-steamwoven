@@ -66,17 +66,23 @@ BADGE_FACE = 0.80                                # the share of a badge's radius
 LEGEND = Place((672, 266, 788, 312), (678.0, 271.75), (676.0, 272.0), (0.9952, 1.014))
 RING = (728.08, 340.76, 35.98)                   # pack: the Travel button's ring
 RING_SCALE = 0.975                               # to the original's outer radius, 35.1
+RING_AT = (726.1, 340.99)                        # the original's ring, a little lower than the dome in it: the gap is wider below
+RING_HOLE = 28.6                                 # units: black inside the ring's metal
 DOME = "plate.maptravelbut"
 DOME_AT = (698, 312)                             # AreaWorldMapArtLayout.Button(Travel)
-BRACKET = (292, 338, 506, 398)                   # the lower edge's bracket, where the pack's frame already lies on the original's place (the live cover 217 is its upper half)
+BRACKET = (290, 338, 508, 398)                   # the lower edge's bracket (the live cover 217 is its upper half)
+BRACKET_MOVE = (-1.06, 0.45)                     # units: from the pack's place to the original's, fitted on both capsules
+ROSE_HOLES = ((729.3, 84.9, 3.3), (729.6, 94.6, 2.4))   # pack: two small holes in the lower arm that the original has not
 BRACKET_CAPS = ((298.9, 360.1, 365.2, 391.1), (430.5, 360.1, 496.2, 391.1))   # the two capsules, units
 BRACKET_PLATE = (330.0, 366.0, 465.0, 391.0)
 BRACKET_RING = (397.1, 369.0, 25.7)
-BRACKET_HOLE = (397.55, 369.45, 21.2)            # clear: the gilt line and the wood pass behind it, seen in the continent view, which has no compass button
+BRACKET_HOLE = (397.55, 369.45, 21.2)            # clear: the wood passes behind it, seen in the continent view, which has no compass button
 BRACKET_ENDS = ((293.0, 373.0, 300.0, 380.5), (494.5, 373.0, 502.0, 380.5))
 GRAIN = 0.03                                     # a bare badge's grain, the share of its light
 # Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
-SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 2.05),), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((5.0, 4.7, 1.1, 0.44), (0.0, 2.9, 0.4, 0.9))}
+SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 2.05),), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((6.2, 4.2, 1.1, 0.42), (1.2, 2.4, 0.3, 0.95))}
+LEGEND_TINT = (0.75, 1.08, 1.5)                  # the legend's halo is a warm brown
+RING_SOFT, BRACKET_SOFT = 1.6, 1.2               # units: how closely their light follows the original's from place to place
 TONE_STEPS = (5, 15, 30, 50, 70, 85, 95)         # percentiles of its light that part a metal into the bands it takes the original's colour by
 POINT = (734.0, 23.0, 742.0, 34.0)               # pack: the N badge's upper right point; the left one, lost in the pack's wood, is its mirror
 
@@ -185,13 +191,13 @@ def lay(colour: np.ndarray, cover: np.ndarray, x0: int, y0: int, place: Place) -
     return out
 
 
-def put(plane: np.ndarray, part: np.ndarray, layers=(), clip: np.ndarray | None = None, caster: np.ndarray | None = None) -> np.ndarray:
-    """The part over the plane with its shadow on the plane alone; `clip` bounds where the shadow may fall, `caster` is the shape that casts it when that is more than the part."""
+def put(plane: np.ndarray, part: np.ndarray, layers=(), clip: np.ndarray | None = None, caster: np.ndarray | None = None, tint=(1.0, 1.0, 1.0)) -> np.ndarray:
+    """The part over the plane with its shadow on the plane alone; `clip` bounds where the shadow may fall, `caster` is the shape that casts it when that is more than the part; `tint` how much of the shadow each channel takes."""
     shape = part[..., 3] if caster is None else caster
     for dx, dy, soft, strength in layers:
         moved = ndi.shift(shape, (dy * K, dx * K), order=1)
         cast = np.clip(ndi.gaussian_filter(moved, soft * K, truncate=3) * strength, 0, 1)
-        plane = plane * (1 - (cast if clip is None else cast * clip))[..., None]
+        plane = plane * (1 - np.minimum((cast if clip is None else cast * clip)[..., None] * np.asarray(tint), 1))
     return plane * (1 - part[..., 3:]) + part[..., :3]
 
 
@@ -212,6 +218,22 @@ def toned(part: np.ndarray, original: np.ndarray, where: np.ndarray) -> np.ndarr
     value = part[..., :3] / np.maximum(part[..., 3:], 1e-6)
     gain = np.dstack([np.interp(value @ LUMA, light, want[:, c] / np.maximum(have[:, c], 1)) for c in range(3)])
     return np.dstack([np.clip(value * gain, 0, 255) * part[..., 3:], part[..., 3]])
+
+
+def followed(part: np.ndarray, original: np.ndarray, where: np.ndarray, soft: float) -> np.ndarray:
+    """A laid part (premultiplied) whose light and colour follow the original's from place to place, softened over `soft` units; its own finer detail stays."""
+    small = np.dstack([np.asarray(Image.fromarray(part[..., c].astype(np.float32), "F").resize(UNITS, Image.BOX), float) for c in range(4)])
+    where = where & (small[..., 3] > 0.98)
+    near = [ndi.gaussian_filter(np.where(where, plane, 0), soft) for c in range(3) for plane in (original[..., c], small[..., c])]
+    share = ndi.gaussian_filter(where.astype(float), soft)
+    known = share > 0.02
+    rows, columns = ndi.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    out = part.copy()
+    for c in range(3):
+        gain = np.clip(near[2 * c] / np.maximum(near[2 * c + 1], 1e-3), 0.4, 2.5)[rows, columns]
+        big = np.asarray(Image.fromarray(gain.astype(np.float32), "F").resize((ss.ZONE[0], ss.ZONE[1]), Image.BICUBIC), float)
+        out[..., c] = np.clip(part[..., c] * big, 0, 255 * part[..., 3])
+    return out
 
 
 def toned_faces(part: np.ndarray, original: np.ndarray, places: dict) -> tuple[np.ndarray, dict]:
@@ -300,6 +322,8 @@ def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: n
                                                        + [rb.polygon_cover([(x - x0 / PACK_K, y - y0 / PACK_K) for x, y in arm], PACK_K, part.shape[:2]) for arm in ARMS]))
     for x, y, r in rounds.values():
         part = bare_badge(part, x, y, r * BADGE_FACE)
+    for x, y, r in ROSE_HOLES:
+        part = bare_badge(part, x * PACK_K - x0, y * PACK_K - y0, r * PACK_K)
     places = {n: (*(ROSE.at[i] + (b[i] - ROSE.centre[i]) * ROSE.scale[i] for i in (0, 1)), b[2]) for n, b in BADGES.items()}
     faces = np.maximum.reduce([disc((UNITS[1], UNITS[0]), *place) for place in places.values()])
     rose = toned(lay(edge_colour(part, cover), cover, x0, y0, ROSE), original, faces == 0)
@@ -313,18 +337,16 @@ def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: n
     ground = original[ly0:ly1, lx0 - 2:lx1 - 2]
     red = (ground[..., 0] > 100) & (ground[..., 1] < ground[..., 0] * 0.3)
     tinted, record["legend_gain"] = gain_to(edge_colour(part, cover), cover, ground, red)
-    plane = put(plane, lay(tinted, cover, x0, y0, LEGEND), SHADOWS["legend"])
+    plane = put(plane, lay(tinted, cover, x0, y0, LEGEND), SHADOWS["legend"], tint=LEGEND_TINT)
 
     centre = dome_centre(plate)
     ring_box = (RING[0] - 38, RING[1] - 38, RING[0] + 38, RING[1] + 38)
-    place = Place(ring_box, RING[:2], centre, (RING_SCALE, RING_SCALE))
+    place = Place(ring_box, RING[:2], RING_AT, (RING_SCALE, RING_SCALE))
     part, x0, y0 = crop(colour, ring_box)
     cover = disc(part.shape[:2], RING[0] * PACK_K - x0, RING[1] * PACK_K - y0, RING[2] * PACK_K - 1)
-    band = disc((UNITS[1], UNITS[0]), *centre, 34) * (1 - disc((UNITS[1], UNITS[0]), *centre, 30.5)) > 0.98
-    plane = put(plane, toned(lay(part, cover, x0, y0, place), original, band), SHADOWS["ring"])
-    well_r = 28.7 * K                            # the original's gap between ring and dome: black under the plate's edge
-    hole = disc(plane.shape[:2], centre[0] * K, centre[1] * K, well_r)[..., None]
-    plane = plane * (1 - hole)
+    band = disc((UNITS[1], UNITS[0]), *RING_AT, 34.8) * (1 - disc((UNITS[1], UNITS[0]), *RING_AT, 29)) > 0.98
+    plane = put(plane, followed(lay(part, cover, x0, y0, place), original, band, RING_SOFT), SHADOWS["ring"])
+    plane = plane * (1 - disc(plane.shape[:2], RING_AT[0] * K, RING_AT[1] * K, RING_HOLE * K))[..., None]
     dome = np.zeros((*plane.shape[:2], 4))
     dx, dy = round(DOME_AT[0] * K), round(DOME_AT[1] * K)
     share = plate[..., 3:] / 255
@@ -332,18 +354,20 @@ def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: n
     plane = plane * (1 - dome[..., 3:]) + dome[..., :3]
     record["travel_centre"] = [round(v, 2) for v in centre]
 
-    plane = put(well(plane, VIEW), line_layer(original, VIEW, (292, 506)))
+    line = line_layer(original, VIEW, (292, 506))
+    line[round(VIEW[3] * K):, round((BRACKET_HOLE[0] - BRACKET_HOLE[2] - 2) * K):round((BRACKET_HOLE[0] + BRACKET_HOLE[2] + 2) * K)] = 0     # none is seen through the bracket's ring
+    plane = put(well(plane, VIEW), line)
     plane = well(plane, VIEW)
     part, x0, y0 = crop(colour, BRACKET)
     clear, _, _ = crop(alpha, BRACKET)
     cover = bracket_cover(part.shape[:2], x0, y0, brass_cover(part, 60, 90))
     painted = edge_colour(part, np.minimum(cover, clear))
     below = cover.copy()
-    below[:round((VIEW[3] - 0.5) * PACK_K) - y0] = 0             # its upper half is the live cover's (art 217), but casts its shadow here
-    here = Place(BRACKET, BRACKET[:2], BRACKET[:2], (1.0, 1.0))
+    below[:round((VIEW[3] - 0.5 - BRACKET_MOVE[1]) * PACK_K) - y0] = 0             # its upper half is the live cover's (art 217), but casts its shadow here
+    here = Place(BRACKET, BRACKET[:2], (BRACKET[0] + BRACKET_MOVE[0], BRACKET[1] + BRACKET_MOVE[1]), (1.0, 1.0))
     floor = np.zeros(plane.shape[:2])
     floor[round((VIEW[3] + LINE) * K):] = 1
-    plane = put(plane, lay(painted, below, x0, y0, here), SHADOWS["bracket"], floor, lay(painted, cover, x0, y0, here)[..., 3])
+    plane = put(plane, followed(lay(painted, below, x0, y0, here), original, np.ones((UNITS[1], UNITS[0]), bool), BRACKET_SOFT), SHADOWS["bracket"], floor, lay(painted, cover, x0, y0, here)[..., 3])
     return np.clip(np.rint(plane), 0, 255), record
 
 

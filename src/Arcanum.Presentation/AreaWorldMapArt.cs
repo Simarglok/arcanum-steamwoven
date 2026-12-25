@@ -57,6 +57,9 @@ public static class AreaWorldMapArtLayout
     /// <summary>The letters' size against the window's font 840: the art's capitals are 9 units high, the font's 12.5, wider than the badge's face.</summary>
     public const double CompassLetterScale = 0.72;
 
+    /// <summary>ARC-UI-2932: how much wider, in window units, each stroke of a compass letter is written: the original's letters are bolder than the font's.</summary>
+    public const double CompassLetterWeight = 0.5;
+
     public const int WindowWidth = 800, WindowHeight = 400;
     /// <summary>The map view's rectangle in the window: the executable's (150, 52, 501, 365) of the screen minus the window's 41 rows (WM14);
     /// it is the hole of the background art.</summary>
