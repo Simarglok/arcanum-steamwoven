@@ -105,6 +105,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("tools/hd-interface-import/", _NONE, "HD import tool"), ("tools/hd_font/", _NONE, "font tool"),
     ("tools/font_pilot/", _NONE, "font trial tool"),
     ("tools/code_questions/", _NONE, "questions of the code-finding baseline"),
+    ("tools/load_scenario/", _NONE, "frame time comparison of two commits"),
     ("tools/steamwoven_ui/", _NONE, "Steamwoven kit tools"),
     ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"), ("tools/input/", _NONE, "input evidence summary"),
     ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"), ("*.uid", _NONE, "Godot ids"),

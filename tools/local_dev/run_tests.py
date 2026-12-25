@@ -42,7 +42,7 @@ from tools.local_dev import own_home, tooling_places  # noqa: E402
 from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
 from tools.steamwoven_ui import venv_guard  # noqa: E402
 
-TEST_FOLDERS = ("tools/code_questions", "tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
+TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
 # ARC-DEV-4806: the hostfxr validator test lives in a folder that is no package ("terrain-viewer") and imports its script as a top-level module.
 HOSTFXR_TEST = "tools.terrain-viewer.Godot.tools.test_hostfxr_validate"

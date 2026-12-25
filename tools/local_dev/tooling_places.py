@@ -43,6 +43,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     TOOLING: (
         "tools.code_questions.test_code_questions",
         "tools.font_pilot.test_font_pilot",
+        "tools.load_scenario.test_scenario",
         "tools.hd_font.test_hd_font",
         "tools.hd_pack.res095.test_fit_guard",
         "tools.hd_pack.res095.test_hd_paths",
