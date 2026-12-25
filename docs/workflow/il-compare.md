@@ -54,7 +54,8 @@ These differences are tolerated. Those that change something at run time are pri
 - **Native code.** What ReadyToRun or the JIT makes of the same instructions, and native libraries.
 - **Some effects of the order of initialisers.** Seen are static fields of the same assembly through direct calls,
   iterators, async methods, lambdas and static constructors. Not seen are a
-  delegate from elsewhere or an override that is called, the content of a shared list or dictionary, another assembly and files on disk. A lambda counts as run where it is made, so a swap may be reported that does no harm.
+  delegate from elsewhere or an override that is called, the content of a shared list or dictionary, another assembly and files on disk. A swap may also be reported that does no harm:
+  a lambda counts as run where it is made, and two initialisers that fill one cache through a method count as dependent.
 - **The order of members** apart from the table above, and the other branches of `#if`.
 - **What a package holds.** The name and version of each referenced assembly are compared, not its content.
 - **Code that is not built:** tests, probes, labs and Python tools.

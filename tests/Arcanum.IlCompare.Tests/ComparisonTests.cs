@@ -151,6 +151,18 @@ public sealed class ComparisonTests
     }
 
     [TestMethod]
+    public void A_read_only_field_can_be_written_by_reference_in_its_own_static_constructor()
+    {
+        const string count = "System.Threading.Interlocked.Increment(ref s_next)";
+        KeyValuePair<string, string>[] files =
+        [
+            new("A.cs", $"public static partial class Pair {{ private static readonly int s_next; public static readonly int First = {count}; }}"),
+            new("B.cs", $"public static partial class Pair {{ public static readonly int Second = {count}; }}"),
+        ];
+        Assert.Contains("Pair..cctor", Fixture.Compare(files, files.Reverse()).Differences.Single());
+    }
+
+    [TestMethod]
     public void A_script_path_must_be_the_one_the_map_gives()
     {
         var files = Fixture.With(O, "ScriptPath(\"res://Node.cs\")", "ScriptPath(\"res://Ui/Node.cs\")");
@@ -188,6 +200,11 @@ public sealed class ComparisonTests
         const string method = "public static int Moved() => Helper.V();";
         Assert.IsEmpty(Fixture.Compare(Files(method, ""), Files(method, "")).Differences);
         Assert.Contains("Game.Use.Moved", Fixture.Compare(Files(method, ""), Files("", method)).Differences.Single());
+
+        // Records have themselves in their signatures; the order of the files is no difference.
+        KeyValuePair<string, string>[] records = [new("A.cs", "file sealed record H(int X); class A { object O() => new H(1); }"), new("B.cs", "file sealed record H(string Y); class B { object O() => new H(\"\"); }")];
+        var report = Fixture.Compare(records, records.Reverse());
+        Assert.IsEmpty(report.Differences, string.Join('\n', report.Differences));
     }
 
     [TestMethod]

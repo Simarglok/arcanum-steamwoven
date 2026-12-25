@@ -83,7 +83,7 @@ internal sealed class AssemblyCode : IDisposable
     private List<Member> Read()
     {
         var members = new List<Member>();
-        void Add(string key, Action<StringBuilder> write, MethodDefinitionHandle method = default) => members.Add(new(key, Text(write), method));
+        void Add(string key, Action<StringBuilder> write, MethodDefinitionHandle method = default) => members.Add(new(GeneratedNames.WithoutPlaces(key), Text(write), method));
         Add("assembly", text =>
         {
             text.AppendJoin('\n', _md.AssemblyReferences.Select(_md.GetAssemblyReference).Select(r => $"reference {S(r.Name)} {r.Version}").Order(StringComparer.Ordinal));
@@ -421,12 +421,13 @@ internal sealed class AssemblyCode : IDisposable
         {
             var file = points.LastOrDefault(p => p.At <= from).File ?? points.FirstOrDefault(p => p.At < to).File;
             var part = code.Il[from..to];
-            return new(Text(text => Instructions(code, from, to, text, [], last)), file, method.GetDeclaringType(), Touch(part));
+            return new(Text(text => Instructions(code, from, to, text, [], last)), file, method.GetDeclaringType(), Touch(part, name == ".cctor" ? method.GetDeclaringType() : default));
         }
     }
 
     /// <summary>What the instructions touch. A delegate made here counts as run here, and so does the static constructor of every type used.</summary>
-    private Touched Touch(IEnumerable<Instruction> il)
+    /// <param name="constructed">The type whose static constructor this is: there its read-only fields can be written by reference.</param>
+    private Touched Touch(IEnumerable<Instruction> il, TypeDefinitionHandle constructed)
     {
         var touched = new Touched([], [], []);
         void Use(TypeDefinitionHandle type) => touched.Runs.UnionWith(_md.GetTypeDefinition(type).GetMethods().Where(m => _md.StringComparer.Equals(_md.GetMethodDefinition(m).Name, ".cctor")));
@@ -444,8 +445,8 @@ internal sealed class AssemblyCode : IDisposable
                 Use(definition.GetDeclaringType());
                 if (S(definition.Name) is ['<', ..] name && !name.EndsWith(">k__BackingField", StringComparison.Ordinal)) continue; // the compiler's cached delegates
                 if (op != OpCodes.Stsfld) touched.Reads.Add(field);
-                // A reference to a field may be written through, unless the field is read-only.
-                if (op == OpCodes.Stsfld || (op == OpCodes.Ldsflda && (definition.Attributes & FieldAttributes.InitOnly) == 0)) touched.Writes.Add(field);
+                // A reference to a field may be written through, unless the field is read-only here.
+                if (op == OpCodes.Stsfld || (op == OpCodes.Ldsflda && ((definition.Attributes & FieldAttributes.InitOnly) == 0 || definition.GetDeclaringType() == constructed))) touched.Writes.Add(field);
             }
         }
         return touched;
@@ -455,7 +456,7 @@ internal sealed class AssemblyCode : IDisposable
     {
         if (_touched.TryGetValue(handle, out var touched)) return touched;
         var method = _md.GetMethodDefinition(handle);
-        touched = method.RelativeVirtualAddress == 0 ? new([], [], []) : Touch(Decode(handle).Il);
+        touched = method.RelativeVirtualAddress == 0 ? new([], [], []) : Touch(Decode(handle).Il, S(method.Name) == ".cctor" ? method.GetDeclaringType() : default);
         // The body of an iterator or an async method is in its state machine.
         foreach (var attribute in _attributes[handle].Select(_md.GetCustomAttribute).Where(a => _names.Member(a.Constructor).Contains("StateMachineAttribute::", StringComparison.Ordinal)))
         {
