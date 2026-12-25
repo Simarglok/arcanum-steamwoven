@@ -150,7 +150,7 @@ public sealed partial class GameSessionOwner
     /// (<see cref="GameSessionFailure.AttackUnavailable"/>), a cell outside 0 .. 2^24 − 1, a weight outside 0 ..
     /// <see cref="ThrowRules.MaxWeight"/>, a struck critter without its cell or both struck kinds, a no-drop item
     /// (<see cref="GameSessionFailure.InvalidAttack"/>), an item not in the NPC's seed list (<see cref="GameSessionFailure.ItemNotAvailable"/>),
-    /// an item with a script the session does not run (<see cref="GameSessionFailure.ItemScriptUnsupported"/>: another point, or a removal or throw script without a host or one it cannot apply), an item that is not the wielded weapon, or one the NPC attack does not support (a throwing-skill weapon)
+    /// an item with a script the session does not run (<see cref="GameSessionFailure.ItemScriptUnsupported"/>: another point, a removal or throw script without a host or one it cannot apply, or a row of another map nobody reads), an item that is not the wielded weapon, or one the NPC attack does not support (a throwing-skill weapon)
     /// (<see cref="GameSessionFailure.AttackUnsupported"/>), then <see cref="AttackByNpc"/>'s refusals (without a struck critter the
     /// thrower's: its life record, its worn items), the version, the revision. A resolver refusal throws nothing (NoChange, as the
     /// hero's), as does an inactive thrower without a struck critter.
@@ -188,6 +188,9 @@ public sealed partial class GameSessionOwner
         // ARC-MAGIC-5723: an item no seed of this map lists for the thrower gets a ground record of the session's; one that cannot have it stays with the NPC, before any roll or script.
         if (NpcItemSeed(thrower, request.Item) is null && GroundRecordOf(thrower, request.Item, listed, request.ThrowerCell, out _) is { } unfit) return Refused(unfit);
         var worn = request.ThrowerWorn?.Values.Any(item => item.Entity == request.Item) == true;
+        var scripts = listed.HasScript(SessionScriptPoint.Throw) || listed.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.HasScript(SessionScriptPoint.WieldOff);
+        // ARC-MAGIC-5723, ARC-WORLD-5815: the scripts of an item brought from another map whose row no host reads are refused, never skipped, before any roll or lift.
+        if (NpcItemRowUnread(thrower, request.Item, request.Scripts?.Host, scripts)) return Refused(GameSessionFailure.ItemScriptUnsupported);
         ItemScriptRuns? runs = null;
         var applied = false;
         // ARC-SCRIPT-4451: the lifted item the throw's wear checks accept lives only inside this throw, whatever it came to (a nested throw leaves the outer one's as it was).
@@ -195,7 +198,7 @@ public sealed partial class GameSessionOwner
         SessionNpcThrowResult result;
         try
         {
-            if (listed.HasScript(SessionScriptPoint.Throw) || listed.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.HasScript(SessionScriptPoint.WieldOff))
+            if (scripts)
             {
                 var scripted = RunNpcThrowScripts(expected, request, listed, worn, generic, struck);
                 if (scripted.Done is { } done) return done;
