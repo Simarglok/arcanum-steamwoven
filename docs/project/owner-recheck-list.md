@@ -2231,3 +2231,13 @@ A companion you took to another map now loses the things it came with there as i
 | 1 | Take a companion with its own weapon to another map and fight until a critical hit makes it drop the weapon (or cast Disarm on it). | The weapon lies on the ground near it and is no longer in its list. | open |
 | 2 | Save, load, and look again; then pick the weapon up yourself. | It lies where it fell; after the pickup it is in your pack only. | open |
 | 3 | Give it back and look at the companion's inventory, then go to its home map. | The companion has one such weapon; none lies on the ground or appears a second time. | open |
+
+## ARC-MAGIC-5785 — the spell pane keeps its college after a load (2026-12-25)
+
+The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
+| 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
+| 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |

@@ -44,7 +44,7 @@ public static partial class GameSessionSnapshotCodec
     /// it at the policy maxima with the longest keys, and saving it is then a typed <c>TooLarge</c>.</summary>
     public const int MaxEncodedCharacters = 96 * 1024 * 1024;
 
-    private static readonly string[] RootFields = ["format", "schemaVersion", "world", "module", "revision", "clock", "flags", "actor", "maps", "story", "party", "hero", "inventory", "objects", "equipment", "durability", "schematics", "effects", "experience", "advancement", "random", "life", "reactions", "combat", "combatMode", "concealment", "danger", "sound", "events", "hotkeys", "scripts", "residency", "goals", "spells", "newspaper", "generators", "flights", "encounters", "barLights", "gamblingRoll", "lighting"];
+    private static readonly string[] RootFields = ["format", "schemaVersion", "world", "module", "revision", "clock", "flags", "actor", "maps", "story", "party", "hero", "inventory", "objects", "equipment", "durability", "schematics", "effects", "experience", "advancement", "random", "life", "reactions", "combat", "combatMode", "concealment", "danger", "sound", "events", "hotkeys", "scripts", "residency", "goals", "spells", "newspaper", "generators", "flights", "encounters", "barLights", "gamblingRoll", "spellCollege", "lighting"];
     private static readonly string[] ClockFields = ["schemaVersion", "policyId", "sourceRevision", "sourceDataSha256",
         "startupResourceSha256", "startYear", "startHour", "timestampMs", "paused", "pauseReason", "revision", "realMs", "animationMs"];
     private static readonly string[] FlagsFields = ["revision", "entries"];
@@ -1121,6 +1121,10 @@ public static partial class GameSessionSnapshotCodec
             if (snapshot.GamblingRoll is { } gamblingRoll) w.WriteNumber("gamblingRoll", gamblingRoll);
             else w.WriteNull("gamblingRoll");
 
+            // ARC-MAGIC-5785 (schema 114): the spell pane's chosen college, or null when the host recorded none.
+            if (snapshot.SpellCollege is { } spellCollege) w.WriteNumber("spellCollege", spellCollege);
+            else w.WriteNull("spellCollege");
+
             if (snapshot.Lighting is { } lighting)
             {
                 w.WriteStartObject("lighting");
@@ -1328,7 +1332,7 @@ public static partial class GameSessionSnapshotCodec
         return new(GameSessionSnapshot.CurrentSchemaVersion, identity, revision,
             Clock(f["clock"]), Flags(f["flags"]), Actor(f["actor"]), Maps(f["maps"]), Story(f["story"]), Party(f["party"]),
             Hero(f["hero"]), Inventory(f["inventory"]), Equipment(f["equipment"]), Durability(f["durability"]), Schematics(f["schematics"]), Effects(f["effects"]), Experience(f["experience"]), Advancement(f["advancement"]), Random(f["random"]), Life(f["life"]), Reactions(f["reactions"]), Combat(f["combat"]), CombatMode(f["combatMode"]), Concealment(f["concealment"]), Danger(f["danger"]), Events(f["events"]), Lighting(f["lighting"]), Sound(f["sound"]),
-            Hotkeys(f["hotkeys"]), Objects(f["objects"]), Scripts(f["scripts"], f["hero"]), Residency(f["residency"]), Goals(f["goals"]), Spells(f["spells"]), Newspaper(f["newspaper"]), Flights(f["flights"]), Generators(f["generators"]), Encounters(f["encounters"]), BarLights(f["barLights"]), GamblingRoll(f["gamblingRoll"]));
+            Hotkeys(f["hotkeys"]), Objects(f["objects"]), Scripts(f["scripts"], f["hero"]), Residency(f["residency"]), Goals(f["goals"]), Spells(f["spells"]), Newspaper(f["newspaper"]), Flights(f["flights"]), Generators(f["generators"]), Encounters(f["encounters"]), BarLights(f["barLights"]), GamblingRoll(f["gamblingRoll"]), SpellCollege(f["spellCollege"]));
     }
 
     // Shapes and ordinal order; the values' ranges and the budget are Restore's.
@@ -1587,6 +1591,10 @@ public static partial class GameSessionSnapshotCodec
     // Shape and range: 1..100, or null for a save of a session that threw no roll yet.
     private static int? GamblingRoll(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? null : Int(element, "$.gamblingRoll", 1, 100);
+
+    // Shape and range: one of the sixteen colleges, or null for a save whose host recorded none.
+    private static int? SpellCollege(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Null ? null : Int(element, "$.spellCollege", 0, 15);
 
     private static SessionClockState Clock(JsonElement element)
     {

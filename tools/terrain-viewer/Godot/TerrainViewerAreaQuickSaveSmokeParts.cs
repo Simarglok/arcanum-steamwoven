@@ -48,7 +48,12 @@ public partial class ViewerToolsApp
             Require(_gameBar.Lights.IsLit(AreaLightSlot.Logbook) && _gameBar.Lights.MapMode == savedFace && savedMask == (litBefore | 1 << (int)AreaLightSlot.Logbook),
                 $"the quest lit the Logbook button: before {litBefore}, now {savedMask}");
             Require(_areaSession!.QueryBarLights() == new SessionBarLightsState(savedMask, (int)savedFace), "the session holds the lit state for the save: " + _areaSession.QueryBarLights());
+            // ARC-MAGIC-5785: the spell pane's chosen college is part of the save; another is chosen before the load.
+            var collegeBefore = _spellCollege; const int savedCollege = 5, otherCollege = 9;
+            _spellCollege = savedCollege;
             QuickKey(Key.F7);
+            Require(_areaSession!.QuerySpellCollege() == savedCollege, "the session holds the chosen college for the save: " + _areaSession.QuerySpellCollege());
+            _spellCollege = otherCollege;
             var slot = _saveLibraryForSelfTest.AutoSlot;
             Require(slot.Exists && _quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved: " + _quickSaveStatus);
             Require(_messageLog.Count == 0 && _messageLog.Shown is { Kind: AreaMessageKind.Hover } saved && saved.Title == messages.Text(AreaSaveMessages.SaveCompleted),
@@ -74,6 +79,7 @@ public partial class ViewerToolsApp
             Require(_areaTransitions.CurrentMap == 79 && InCave, "the entrance took the actor into the cave");
             var caveSession = _areaSession;
             for (var i = 0; i < 3; i++) AreaSmokeFrame();
+            Require(_spellCollege == otherCollege, "a map change keeps the chosen college: " + _spellCollege);
             // ARC-UI-1504: the load of the shown map (a cave to its exterior is one map's load) shows the screen first and runs on a later frame.
             DeferredQuickLoadForSelfTest(Require, "F8 from the cave");
             Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
@@ -98,6 +104,8 @@ public partial class ViewerToolsApp
                 "the loaded session holds the saved lights: " + _areaSession.QueryBarLights());
             Require(_gameBar.Lights.LitMask == savedMask && _gameBar.Lights.ArtOf(AreaBarButton.Logbook) == 560 && _gameBar.Lights.MapMode == savedFace,
                 $"F8 brought back the lit buttons {savedMask} (the Logbook among them) and the Map face {savedFace}: lit {_gameBar.Lights.LitMask}, face {_gameBar.Lights.MapMode}");
+            Require(_spellCollege == savedCollege && _areaSession!.QuerySpellCollege() == savedCollege, $"F8 chose the saved college {savedCollege} again: {_spellCollege}, session {_areaSession!.QuerySpellCollege()}");
+            _spellCollege = collegeBefore;
             _gameBar.Lights.Light(AreaLightSlot.Logbook, false, true); _gameBar.Lights.SetMapMode(faceBefore); RecordBarLights(_areaSession!); _gameBarPanel?.Render();
 
             // A damaged slot: F8 fails, the running session and map stay.

@@ -82,7 +82,7 @@ public sealed class NpcPlacementStateTests
         using var owner = Create();
         Changed(owner.RecordNpcPlace(owner.Version, Exterior, Guard, new CellCoord(1410, 1314), NeighborDirection.YPlus), owner, 1);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, "\"schemaVersion\":113,");
+        StringAssert.Contains(text, "\"schemaVersion\":114,");
         StringAssert.Contains(text, "\"state\":[{\"entity\":\"oid:guard\",\"property\":\"npc.pos\",\"map\":79,\"value\":");
         Assert.AreEqual(0, owner.Capture().Maps.Count, "the place is an object field, not a map change");
         using var restored = Restore(Decode(text));
@@ -123,10 +123,10 @@ public sealed class NpcPlacementStateTests
     {
         using var owner = Create();
         Changed(owner.RecordNpcPlace(owner.Version, Exterior, Guard, new CellCoord(1410, 1314), NeighborDirection.YPlus), owner, 1);
-        var older = GameSessionSnapshotCodec.Encode(owner.Capture()).Replace("\"schemaVersion\":113,", "\"schemaVersion\":112,");
+        var older = GameSessionSnapshotCodec.Encode(owner.Capture()).Replace("\"schemaVersion\":114,", "\"schemaVersion\":112,").Replace(NoSpellCollege, "");
         using var restored = Restore(Decode(older));
         Assert.AreEqual(new SessionNpcPlace(Guard, Exterior, new CellCoord(1410, 1314), NeighborDirection.YPlus), restored.QueryNpcPlace(Guard));
-        StringAssert.Contains(GameSessionSnapshotCodec.Encode(restored.Capture()), "\"schemaVersion\":113,");
+        StringAssert.Contains(GameSessionSnapshotCodec.Encode(restored.Capture()), "\"schemaVersion\":114,");
     }
 
     [TestMethod]
