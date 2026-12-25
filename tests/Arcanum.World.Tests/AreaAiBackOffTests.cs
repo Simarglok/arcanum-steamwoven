@@ -123,6 +123,26 @@ public sealed class AreaAiBackOffTests
         Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) != 0);
     }
 
+    // ARC-COMBAT-5726 (0x433C80): on a run found the original turns the run flag on whatever the load (its test is dead code); Steamwoven tests the load.
+    [TestMethod]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void An_overloaded_back_off_turns_a_walk_into_a_run_in_the_original_only(RuleMode rules, bool runs)
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var host = Fighting(f);
+        f.Session.SelectRules(rules);
+        WorldAssembly.LinkNpcLives(f.Session, () => f.Combat);
+        f.Session.AttachItemWeights(prototype => new(prototype));
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.AddItemToNpc(f.Session.Version, f.A, new(SessionItemType.Generic, 6000, 5, 6), _ => SessionInsertVerdict.Accepted).Disposition);
+        Assert.AreEqual(4, host.Mover(f.A).Encumbrance);
+        OwnRun(host, f.A, new CellCoord(60, 10));
+        Assert.IsTrue(f.Session.StartBackOff(f.Session.Version, f.A).Disposition == GameSessionDisposition.Changed);
+        host.Perform(f.A);
+        StringAssert.Contains(host.TraceOf(f.A)!.Perform, "BackOffRun retarget");
+        Assert.AreEqual(runs, (host.RunOf(f.A)!.Flags & GoalRunFlags.Running) != 0);
+    }
+
     [TestMethod]
     public void The_pass_that_finds_the_range_reached_clears_the_bit_and_starts_no_run()
     {

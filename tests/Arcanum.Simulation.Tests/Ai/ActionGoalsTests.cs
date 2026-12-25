@@ -325,6 +325,13 @@ public sealed class ActionGoalsTests
             (started.Run!.Bottom.Goal, started.Run.Bottom.Target, started.Run.Bottom.Item, started.Run.Flags));
         world.Movers[Npc] = new(Fatigue: 8, MaxFatigue: 20);
         Assert.AreEqual(GoalRunFlags.NearOccupied, AiExecutorRules.StartUseItem(world, Npc, Foe, Kit, null).Run!.Flags, "running only above 8");
+        // ARC-COMBAT-5726 (0x436AB0): and only below encumbrance 4.
+        foreach (var (level, flags) in new[] { (3, GoalRunFlags.NearOccupied | GoalRunFlags.Running), (4, GoalRunFlags.NearOccupied) })
+        {
+            world.Movers[Npc] = new(Encumbrance: level, Fatigue: 20, MaxFatigue: 20);
+            Assert.AreEqual(flags, AiExecutorRules.StartUseItem(world, Npc, Foe, Kit, null).Run!.Flags, $"level {level}");
+        }
+        world.Movers[Npc] = new(Fatigue: 8, MaxFatigue: 20);
         InRound(world, 3);
         Assert.IsTrue(AiExecutorRules.StartUseItem(world, Npc, Foe, Kit, null).Started, "fatigue 8 of 20 is above 35 %");
         world.Movers[Npc] = new(Fatigue: 7, MaxFatigue: 20);

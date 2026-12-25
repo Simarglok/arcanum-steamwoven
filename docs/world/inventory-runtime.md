@@ -909,6 +909,11 @@ modes have it. The host gives the session an NPC's life target and stored stats 
 - **Effects.** An add or a removal compares the effective strength, then the level. An effect on the carry weight or the aptitude alone recalculates nothing.
 - **Cost.** An item move reads the host once per NPC and revision, and only when the weight of the list changed; an effect that touches the strength reads it before and after. Restocking all of a Shrouded Hills window at once (68 NPCs, 30 containers) reads 32 NPCs, slows none and takes
   92 ms with the restock itself (`QuestScenarioNpcEncumbranceRealDataTests`). A container, a merchant's substitute among them, has no encumbrance.
+- **Running (ARC-COMBAT-5726, WE9).** From level 4 on (60 % of the carry weight and more) an NPC or a companion begins no run: it follows, attacks, flees, backs off and goes where a script sends it at a walk. One that
+  becomes overloaded during a run runs on until that run ends in Original and walks from its next step in Steamwoven (`OverloadedRunnerRunsOn`, as the hero). A companion left behind walks on after the hero and, more than 30 tiles away, is moved to it as before.
+  The hosts read `GameSessionOwner.QueryNpcEncumbranceLevel`, which keeps the level of each NPC and reads the list again only when an item moved anywhere (ammunition units: in an NPC's stack), a seed was attached, the hero changed the map or the NPC's stored stats, sheet,
+  effects, poison or crippled legs changed; a list with magic weight also compares the sector's aptitude. An NPC whose load cannot be read counts as level 0.
+  In a Shrouded Hills window (68 NPCs, all at level 0 as the map data loads them) the first read of all takes about 5 ms once, each later call about 0.5 µs in a debug build and allocates nothing (`QuestScenarioNpcEncumbranceRealDataTests`).
 - **Old saves.** A load recalculates nothing, as in the original, and no field is saved for it. A companion that was loaded in an older build keeps its full speed until a move, a strength point or an effect changes its
   level; then it gets every entry that is due. A move within the level writes nothing: the original compares the levels, not the entries.
 
