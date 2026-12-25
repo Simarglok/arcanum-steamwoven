@@ -18,7 +18,7 @@ The parts (TRD SWI-KIT-5; the runtime's convention `SteamwovenKitComposer.Button
 * `plate.<name>_pressed` what the pressed frame shows over the idle frame: the lit symbol as in the hover frame, and the plate DARKENED where the original darkens it (the ring and the upper-left of the dome): a soft black layer
   with alpha = the share the original loses, smooth, so the generated plate's own texture shows through instead of being repainted in the original's flat cells.
 * Art 137 has no symbol in the original (the infinity sign and the hourglass are painted into the strip art 185 beside the balls, the strip's hardware layer, #2481): `glyph.fate_but` and `glyph.sleep_but` are
-  therefore empty layers at the plate's size (the runtime composes a face only with a glyph of the face's size), `plate.lilgrnbut_pressed` is its pressed frame over the idle one (the shine moves, the ring brightens).
+  therefore empty layers at the plate's size (the runtime composes a face only with a glyph of the face's size), `plate.lilgrnbut` and `plate.lilgrnbut_pressed` are made by `top_round_build.py` (ARC-UI-5869).
   A two-frame art has no hover look (the original wraps the hover frame to frame 0), so the ball has no `_hover`.
 
 An overlay never leaves the plate: when the plate master is at hand its alpha clips the layer (else the disc of the frame's own circle). Nothing here holds art: every picture is read from and written to the ignored

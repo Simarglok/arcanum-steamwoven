@@ -5,7 +5,7 @@
 Three masters: `hardware.hud_top_ring` (108 x 108, the ring alone), `plate.lilgrnbut` (84 x 84, the dome alone, no rim of its own) and `plate.lilgrnbut_pressed` (84 x 84, what a press changes: the dome darkens, the ring's inner edge lights up).
 
 One canvas middle, one scale. Both parts are 3.6 master px a unit and round about the middle of their own canvas, so the dome is concentric with the ring when the middles meet; the viewer lays the dome on the ring as it is drawn
-(`SteamwovenKitComposer.TopRoundFace`), and 54 - 42 = 12 master px is whole at the steps 2/3, 1/2 and 1/3. Before, the dome had a brown rim of its own over the ring (a second contour, thick at the lower right) and each part was rounded by itself.
+(`SteamwovenKitComposer.RingedFace`), and 54 - 42 = 12 master px is whole at the steps 2/3, 1/2 and 1/3. Before, the dome had a brown rim of its own over the ring (a second contour, thick at the lower right) and each part was rounded by itself.
 
 The picture. The original's button is about 22 px wide, so it is read as samples about the fitted centre of its circles (`CENTRE`, both edges of the Sleep ring agree within 0.05 unit; the Fate Points ring is the same but for a brass one pixel wider on the
 right) and each master pixel is the mean of the samples near it (`near`): along the radius narrowly, along the arc widely, so the steps of the original's pixels go and its light stays: bright at the top and the upper left, dark at the lower right.

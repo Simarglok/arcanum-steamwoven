@@ -78,6 +78,20 @@ class CentringTest(unittest.TestCase):
         self.assertTrue(self.rows()["idle"].passed and self.rows()["idle"].grid)
         self.capture(2.4, kit_dx_units=0.3)
         self.assertFalse(self.rows()["idle"].passed)
+
+    def test_of_two_seated_faces_the_failing_one_is_kept_not_the_farther_one_inside_the_grid(self):
+        self.capture(1.28)
+        path = next((self.root / "captures").glob("*.json"))
+        capture = json.loads(path.read_text())
+        face, art = capture["kit"][0], capture["art"][0]
+        far = {"x": art["x"] + 300}
+        capture["art"].append(art | far)
+        for order in (1, -1):
+            pair = [face | {"x": art["x"] + 0.5, "y": art["y"] + 0.5}, face | {"x": far["x"] + 0.65, "y": art["y"]}]    # 0.55 unit inside the grid, 0.51 unit outside
+            path.write_text(json.dumps(capture | {"kit": pair[::order] + capture["kit"][1:]}))
+            row = self.rows()["idle"]
+            self.assertFalse(row.passed, row)
+            self.assertAlmostEqual(0.65, row.pixels[0], places=3)
         self.faces({"idle": 4})
         self.capture(2.4)
         self.assertFalse(self.rows()["idle"].passed)

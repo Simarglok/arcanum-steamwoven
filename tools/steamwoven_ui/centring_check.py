@@ -606,7 +606,8 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
     def keep(row: Row) -> None:
         key = row.part, row.state
         count[key] = count.get(key, 0) + 1
-        if key not in worst or row.distance > worst[key].distance:
+        # A failed row over any that passed: a seated face inside the pixel grid may stand farther off than one that fails.
+        if key not in worst or (not row.passed, row.distance) > (not worst[key].passed, worst[key].distance):
             worst[key] = row
 
     for part, element in drawn.values():
