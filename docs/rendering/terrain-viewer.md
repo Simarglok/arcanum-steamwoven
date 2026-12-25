@@ -69,8 +69,8 @@ is never replaced and each such start says so again. A folder is ready when the 
 `GameFolderStatus` with the missing name. The start is map mode on `Arcanum1-024-fixed` with the main menu and the
 folder's own inputs, the same as `./arcanum area` (`test_launcher_sync.py` keeps the two in step). The log prints
 `ARC-DEV-046` lines: the settings read, each folder checked, the save and the folder used (GOG marker, verified
-1.0.7.4 executable, changed identity, whether the launcher screen shows). Not built: applying the stored display's
-monitor and UI scale (stored, not edited or applied); the window mode applies at start (below); the candidate paths are F0 until a
+1.0.7.4 executable, changed identity, whether the launcher screen shows). The stored window mode
+and monitor apply at start (below). Not built: the candidate paths are F0 until a
 packaging task checks them on Windows and in Wine wrappers.
 
 ### Installed Steam copy (ARC-DEV-3517)
@@ -228,8 +228,24 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   at start" and the debug mode (`debugMode`, which turns the run's debug mode on, as `--debug-mode` does), then starts map mode on the main map with the main menu from that folder, as a start without the screen
   does. A save the file refuses (a newer build's or an unreadable file) does not stop the start: the choices apply to
   it and the file is kept.
+- **Monitor** (ARC-UI-5789): with two or more monitors attached the HD row ends in a list of "The system's choice" (the
+  default) and the monitors by name; with one it is hidden, there is nothing to choose. The number of a monitor is not
+  stable, so the `display` object stores `monitor` (the number, -1 for the system's choice), `monitorName` and
+  `monitorX`/`monitorY` (its place divided by the largest scale factor, by which macOS multiplies all places).
+  `LauncherMonitors.Find` looks by name; of several with one name it takes the one at the stored place, else with the
+  stored number, else the first. A monitor without a name is found by its place only. The engine gives no names: on
+  macOS they come from `NSScreen`, in the engine's order; elsewhere the list says "Monitor N"
+  ([#5796](https://github.com/Simarglok/arcanum-steamwoven/issues/5796)). The macOS name is in the
+  system's language, so after a language change a built-in display has to be chosen again.
+  Play stores the choice and moves the window; every start does so before the window mode: a window goes to the middle of
+  the usable area and is made smaller if it does not fit. A monitor that is not attached is listed as "(not attached)",
+  stays stored, and the window stays where the system put it. F11, Escape, a window dragged to another monitor and the
+  restart for the rendering thread leave the stored choice alone. The log line is `ARC-UI-5789 monitor attached=… chosen=…`.
+  An automated run never moves its window. The `uiScale` of older files is ignored and no longer written; an older
+  build that reads a file without it takes its default for the whole `display` object (fullscreen, the system's monitor)
+  and keeps every other setting.
 - **Reset settings** writes the defaults over the file (`LauncherSettingsFile.Reset`, the one write that replaces a
-  newer build's or an unreadable file); the shown folder stays, for Play to store again.
+  newer build's or an unreadable file), except the chosen monitor, which stays; the shown folder stays, for Play to store again.
 - **Rule mode.** Every ordinary run, with inputs or without, starts in `rules.active` of the `launcher` line of `arcanum.cfg`
   (`LauncherSettings.Rules`); the options window's Rules line writes it there through the same store (one owner per
   file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. An
@@ -252,7 +268,7 @@ The real tool runs only in the opt-in `The_real_installer_unpacks_into_the_verif
 `--launcher`) prints `ARC-UI-014 native-smoke launcher PASS` (the detected or stored folder
 ready, an empty folder refused, Original chosen, Play storing it and starting under Original), then
 `ARC-UI-011 native-smoke main menu PASS`; with `FILE` holding a stored folder and no `--launcher` the log says
-`launcher reason=None` and the menu smoke runs at once. Not done: applying the display's monitor and UI scale at start, keyboard and
+`launcher reason=None` and the menu smoke runs at once. Not done: keyboard and
 controller use of the screen (mouse only), the candidate paths and the folder dialog on Windows and with wrappers (F0).
 
 ARC-DEV-047: the launcher and the main menu show the build in their bottom right corner (`ViewerBuildInfo`):

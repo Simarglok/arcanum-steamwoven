@@ -137,6 +137,10 @@ folder and rules. The launcher also has the **HD** (Off/On: the HD interface art
 rows for an HD pack you have built or copied yourself, and with HD On a **World zoom** row (they are not in the
 Options window); each choice is saved at once, and the pack source applies from the next start.
 
+**Monitor** shows on the HD row when two or more monitors are attached. Pick the one the game should open on and press
+**Play**; "The system's choice" is the default. If that monitor is not attached at a later start, the game opens where the
+system puts it and uses your monitor again once it is back. **Reset settings** keeps this choice.
+
 **Skip the three start-up movies before the main menu** is off by default, so the two company logos and the movie after
 them play as in the original (a key ends each one). Tick it and press **Play** to skip them. The "Loading Arcanum..."
 picture between them shows either way, for 3 seconds, and each start shows the next of its three pictures. The other

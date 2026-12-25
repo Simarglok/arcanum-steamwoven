@@ -2147,3 +2147,14 @@ The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the ch
 | 1 | Note the alignment on the character sheet, put the Dark Helm on and open the sheet again. | The number is lower by 5, 10, 15 or 20. | open |
 | 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
 | 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |
+
+## ARC-UI-5789 — the launcher chooses the monitor (2026-12-25)
+
+Needs two monitors attached to the Mac. Hold Shift while the game starts to open the launcher. With one monitor the list is not shown.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the launcher with both monitors attached and look at the right end of the HD row. | "Monitor:" with a list of "The system's choice" and both monitors by name. | open |
+| 2 | Choose the other monitor and press Play. Quit and start the game again. | Both times the game opens in fullscreen on the chosen monitor. | open |
+| 3 | Press F11, quit in the window and start again. | The window opens in the middle of the chosen monitor, its title bar below the menu bar. | open |
+| 4 | Quit, unplug the chosen monitor and start the game; then plug it in again and start once more. | Without it the game opens on the other monitor with no error; with it back the game opens on the chosen one again. | open |
