@@ -54,6 +54,24 @@ public sealed class DyingScriptTests
     }
 
     [TestMethod]
+    public void The_kill_is_told_before_the_dying_script_whatever_it_answers_and_only_for_a_kill()
+    {
+        foreach (var goesOn in new[] { true, false })
+        {
+            using var owner = Seeded();
+            var calls = new List<string>();
+            owner.KillStarted = victim => { calls.Add("kill " + victim); throw new InvalidOperationException("a host's fault changes nothing"); };
+            owner.DyingScript = _ => { calls.Add("script"); return goesOn; };
+            owner.ApplyDamage(owner.Version, Npc(), new() { HitPoints = 1 });
+            Assert.IsEmpty(calls);
+            Assert.AreEqual(!goesOn, owner.ApplyDamage(owner.Version, Npc(), Lethal).DeathStopped);
+            CollectionAssert.AreEqual(new[] { "kill oid:wolf", "script" }, calls);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, Npc("oid:bear")).Disposition);
+            CollectionAssert.AreEqual(new[] { "kill oid:wolf", "script", "kill oid:bear", "script" }, calls);
+        }
+    }
+
+    [TestMethod]
     public void Skip_default_stops_the_death_processing_and_leaves_the_hit_points_written()
     {
         using var owner = Seeded();

@@ -213,7 +213,7 @@ All non-font arts that a window draws (and the extra arts without a window row) 
 | Art | Windows | Text in the picture | Consequence |
 | --- | --- | --- | --- |
 | 22 `char_maint` | G05, G10, M09 | the eight stat abbreviations (ST CN DX BE IN WP PE CH), the gauge caption `E&G`, the alignment scale digits (75 50 25 0 25 50 75) | redrawn without letters and digits; fonts draw them (SWI-LAY-15) from `stat.mes`, with the scale numbers as text; the earlier ledger row CHW1 also lists Health and Fatigue as baked: the art has heart and cross symbols there, no words |
-| 138 `mapmain` | G12, G13, G14 | the compass letters N E S W | drawn by font on the redrawn frame |
+| 138 `mapmain` | G12, G13, G14 | the compass letters N E S W | part of the redrawn frame, sunk into its badges as in the art (ARC-UI-2932; no language changes them) |
 | 566, 626, 627, 687, 749, 763, 764, 806 (written-object map pictures) | G16 | place names (regions, islands and towns of the world), numerals on 764 | these are the player's maps: kept as pictures in the original language or redrawn with text removed and labels drawn; decided in batch [BD-D](#production-batches) |
 | 816 `BloodStone`, 788 `TullaMural` | G16 | in-world script, unreadable (816); rune-like decoration (788, unclear) | picture only |
 | 429 `Note_Icon`, 430 `Telegram_Icon`, 462 `Schematic_Icon`, 586 `Pen_MSR` | H21 | unclear: line pattern or a tiny label at icon size | redrawn as pictures; no text to move |
