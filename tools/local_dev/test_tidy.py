@@ -101,6 +101,7 @@ class TidyTests(unittest.TestCase):
     def _caches(self):
         for rel in ["src/G/project.godot", "src/G/.godot/imported/x", "src/H/.godot/y", "tools/p/__pycache__/m.pyc", ".pytest_cache/v",
                     "local/original-oracle/venv/pyvenv.cfg", "local/original-oracle/venv/bin/python3", "local/hd-font/venv/pyvenv.cfg",
+                    "local/ffmpeg/out/mac/ffmpeg", "local/ffmpeg/made-by-ffmpeg_build.txt", "local/ffmpeg-notes/keep",
                     "local/original-oracle/other/keep.txt", "local/hd-font/venv-not/keep"]:
             put(self.wt / rel)
         (self.wt / ".claude").mkdir(exist_ok=True)
@@ -109,10 +110,15 @@ class TidyTests(unittest.TestCase):
         self._caches()
         code, _ = tidy.tidy(self.wt, True)
         self.assertEqual(code, 0)
-        for rel in ["src/G/.godot", "tools/p/__pycache__", ".pytest_cache", "local/original-oracle/venv", "local/hd-font/venv"]:
+        for rel in ["src/G/.godot", "tools/p/__pycache__", ".pytest_cache", "local/original-oracle/venv", "local/hd-font/venv", "local/ffmpeg"]:
             self.assertFalse((self.wt / rel).exists(), rel)
-        for rel in ["src/H/.godot/y", "local/original-oracle/other/keep.txt", "local/hd-font/venv-not/keep", "src/G/project.godot"]:
+        for rel in ["src/H/.godot/y", "local/original-oracle/other/keep.txt", "local/hd-font/venv-not/keep", "local/ffmpeg-notes/keep", "src/G/project.godot"]:
             self.assertTrue((self.wt / rel).exists(), rel)
+
+    def test_an_ffmpeg_folder_without_the_builds_file_is_kept(self):
+        put(self.wt / "local/ffmpeg/out/mac/ffmpeg")
+        tidy.tidy(self.wt, True)
+        self.assertTrue((self.wt / "local/ffmpeg/out/mac/ffmpeg").exists())
 
     def test_dry_run_keeps_caches(self):
         self._caches()
