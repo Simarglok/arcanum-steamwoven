@@ -1,4 +1,4 @@
-"""ARC-UI-4287: where the kit's round parts are drawn against their sockets, read from rendered frames (TRD SWI-VER-10).
+"""ARC-UI-4287: where the kit's round parts are drawn against their sockets, read from rendered frames (TRD SWI-VER-13).
 
     python3 -B tools/steamwoven_ui/round_centres.py FOLDER [--before FOLDER] [--sizes WxH,...] [--out TABLE.md]
 

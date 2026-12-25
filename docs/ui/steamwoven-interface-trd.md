@@ -622,6 +622,8 @@ Baseline of 2026-12-08 over the 555 installed masters: 52 socketed parts, 148 fa
   Finding of 2026-12-25: the engine's snap of node origins moves no round part, because the windows stand on whole pixels. What stood off were the two-strip screens' buttons: their rings and body are drawn on whole pixels and the buttons at the
   layout's fraction (up to 0.26 units for 321 and 323, up to 0.38 for 757 and 758 over a kit body of the new character screen, which the installed kit does not hold yet). `SteamwovenKitSeat` draws them where the kit's parts are drawn. The 0.07 to 0.12
   units #3370 found for art 340 are not an offset in its window: it stands within 0.01 there. That number compared the frame with the Original look's capture, whose window has another scale and place; this is the likely cause and was not measured on its own.
+  The capture of SWI-VER-10 carries that move as part of the shift, so only this check judges it. For 321 and 323 it proves that the button is drawn at the ring part's declared opening (`MenuRingOpeningX/Y`); that the numbers match the painted brass is the ring rows' measure
+  (SWI-VER-10, #4391).
   Command: [toolchain](../workflow/toolchain.md#steamwoven-drawn-centres-of-the-round-parts-arc-ui-4287).
 - **SWI-VER-10** (ARC-DEV-4216, `tools/steamwoven_ui/centring_check.py` over the kit smoke's capture) In-game centring: every state of every socketed part the viewer draws has its centre within **0.05 original units** of the original art's socket, at
   2560 × 1440 and 1920 × 1080. The parts, centres and limit are SWI-VER-8's; a socket dome's shift is the run time's `SocketShift`, carried in the capture. The socket is placed on the rectangle in which the viewer draws the same original art with no kit
