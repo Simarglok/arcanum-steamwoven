@@ -1776,7 +1776,7 @@ A newer push to a branch cancels its older run; a run on `main` is never cancell
 packages an earlier run left. The `.trx` files stay 7 days as artifacts.
 
 ```sh
-python3 -B tools/local_dev/github_tests.py 10    # the last 10 tested commits: GitHub beside the Mac
+python3 -B tools/local_dev/github_compare.py 10    # the last 10 tested commits: GitHub beside the Mac
 ```
 
 The script prints both results, the run and waiting times and every project whose passed, skipped or failed numbers differ. A Mac run belongs to the git tree

@@ -1,4 +1,4 @@
-"""ARC-DEV-5845: the security points of the workflow files and the comparison of the GitHub pilot (tools/local_dev/github_tests.py).
+"""ARC-DEV-5845: the security points of the workflow files and the comparison of the GitHub pilot (tools/local_dev/github_compare.py).
 
 The standard library has no YAML reader, so `findings` accepts only the plain spelling and the keys the workflows use now: any other key,
 quoted or flow spelling, value form or expression is a finding, never a pass. A new key or expression is added to the lists below on purpose."""
@@ -10,9 +10,9 @@ import re
 import tempfile
 import unittest
 
-from tools.local_dev import github_tests
+from tools.local_dev import github_compare
 
-FOLDER = github_tests.ROOT / ".github" / "workflows"
+FOLDER = github_compare.ROOT / ".github" / "workflows"
 KEYS = frozenset("""name on push branches permissions contents concurrency group cancel-in-progress env defaults run shell jobs runs-on
     timeout-minutes steps uses with persist-credentials global-json-file path retention-days if""".split())
 SETTING = re.compile(r"DOTNET_[A-Z_]+")  # the only variables a workflow sets
@@ -123,24 +123,24 @@ def log(**projects: tuple[int, int, int]) -> str:
 class CompareTests(unittest.TestCase):
     def test_the_counts_come_from_the_fullest_line_and_keep_a_failure(self) -> None:
         text = log(World=(0, 3, 0), Data=(1, 1, 0)) + "\n" + log(World=(0, 30, 2), Data=(0, 7, 0))
-        self.assertEqual(github_tests.counts(text), {"Arcanum.World.Tests": [0, 30, 2], "Arcanum.Data.Tests": [1, 7, 0]})
+        self.assertEqual(github_compare.counts(text), {"Arcanum.World.Tests": [0, 30, 2], "Arcanum.Data.Tests": [1, 7, 0]})
 
     def test_the_solution_names_its_test_projects(self) -> None:
-        projects = github_tests.solution_projects()
+        projects = github_compare.solution_projects()
         self.assertIn("Arcanum.World.Tests", projects)
-        self.assertNotIn(github_tests.VIEWER, projects)
+        self.assertNotIn(github_compare.VIEWER, projects)
 
     def test_the_reflog_gives_the_files_at_the_start_of_a_run(self) -> None:
         def git(*_: str) -> str:
             return "c HEAD@{300}\nb HEAD@{200}\na HEAD@{100}\n"
 
-        self.assertEqual([github_tests.head_tree("x", when, git) for when in (99, 100, 250, 300)], [None, "a", "b", "c"])
+        self.assertEqual([github_compare.head_tree("x", when, git) for when in (99, 100, 250, 300)], [None, "a", "b", "c"])
 
     def test_a_removed_checkout_has_no_tree(self) -> None:
         def git(*_: str) -> str:
             raise ValueError("no such folder")
 
-        self.assertIsNone(github_tests.head_tree("x", 1, git))
+        self.assertIsNone(github_compare.head_tree("x", 1, git))
 
     def test_the_mac_runs_are_root_and_viewer_runs_with_a_log(self) -> None:
         projects = ("Arcanum.Data.Tests", "Arcanum.Session.Tests", "Arcanum.World.Tests")
@@ -150,7 +150,7 @@ class CompareTests(unittest.TestCase):
                 (Path(folder) / f"run-{seq:012d}-dotnet.log").write_text(text)
             history = [{"seq": seq, "label": label, "cwd": "x", "enqueuedAt": 5.0, "startedAt": 10.0, "endedAt": 70.0, "exit": 0}
                        for seq, label in ((1, "root"), (2, "viewer-tests"), (3, "narrow"), (4, "data-checks"), (5, "known"), (6, "no log"))]
-            found = github_tests.mac_runs(history, Path(folder), [{"seq": 2, "step": "viewer-tests", "tree": "V"}], projects, {5}, lambda *_: "R")
+            found = github_compare.mac_runs(history, Path(folder), [{"seq": 2, "step": "viewer-tests", "tree": "V"}], projects, {5}, lambda *_: "R")
         self.assertEqual([(run["seq"], run["what"], run["tree"], run["waited"], run["ran"]) for run in found],
                          [(1, "root", "R", 5.0, 60.0), (2, "viewer", "V", 5.0, 60.0)])
 
@@ -164,7 +164,7 @@ class CompareTests(unittest.TestCase):
                 return json.dumps({"jobs": jobs})
             return log(World=(0, 3, 0)) if command[-1].endswith("/1/logs") else log(Data=(1, 2, 0))
 
-        run = github_tests.github_run({"databaseId": 9, "attempt": 1, "conclusion": "failure", "startedAt": "2026-12-25T12:00:00Z"}, gh)
+        run = github_compare.github_run({"databaseId": 9, "attempt": 1, "conclusion": "failure", "startedAt": "2026-12-25T12:00:00Z"}, gh)
         self.assertEqual((run["waited"], run["ran"], run["counts"]), (10.0, 240.0, {"Arcanum.World.Tests": [0, 3, 0], "Arcanum.Data.Tests": [1, 2, 0]}))
 
     def test_the_block_names_every_difference(self) -> None:
@@ -173,15 +173,15 @@ class CompareTests(unittest.TestCase):
         github = {"conclusion": "success", "ran": 60.0, "waited": 1.0, "counts": {**both, "Arcanum.Data.Tests": [0, 1, 1]}}
         filtered = {"seq": 8, "what": "root", "tree": "T", "exit": 1, "ran": 5.0, "waited": 0.0, "counts": {"Arcanum.World.Tests": [0, 1, 0]}}
         mac = [{**filtered, "seq": 7, "counts": both}, filtered]
-        text = "\n".join(github_tests.block(run, github, mac, "T", tuple(both)))
+        text = "\n".join(github_compare.block(run, github, mac, "T", tuple(both)))
         self.assertIn("Mac root: success, ran 0m05s, waited 0m00s (#7, exit 1 of the whole run)", text)
         self.assertIn("differs: Arcanum.Data.Tests: GitHub 1 passed, 1 skipped, 0 failed; Mac 2 passed, 0 skipped, 0 failed", text)
         self.assertNotIn("differs: Arcanum.World.Tests", text)
-        lost = "\n".join(github_tests.block(run, {**github, "counts": {}}, [{**filtered, "counts": {}}], "T", ("Arcanum.World.Tests",)))
+        lost = "\n".join(github_compare.block(run, {**github, "counts": {}}, [{**filtered, "counts": {}}], "T", ("Arcanum.World.Tests",)))
         self.assertIn("Mac root: failure", lost)
         self.assertIn("differs: Arcanum.World.Tests: GitHub no result; Mac no result", lost)
         self.assertIn("Mac viewer: no run of these files found", text)
-        self.assertIn("no run of these files", "\n".join(github_tests.block(run, None, mac, None, tuple(both))))
+        self.assertIn("no run of these files", "\n".join(github_compare.block(run, None, mac, None, tuple(both))))
 
 
 if __name__ == "__main__":

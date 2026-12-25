@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARC-DEV-5845: the .NET tests of the GitHub pilot beside the runs on the owner's Mac, for the last N tested commits.
 
-    python3 -B tools/local_dev/github_tests.py [N]    (default 10)
+    python3 -B tools/local_dev/github_compare.py [N]    (default 10)
 
 GitHub: the runs of `.github/workflows/tests.yml` (through `gh`), with the passed and skipped tests per project read from the job logs.
 Mac: the finished dotnet runs of the launch queue (`history.jsonl`) and their logs. The queue keeps the logs of about 200 runs only, so
@@ -212,4 +212,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
     except ValueError as error:
-        sys.exit(f"github_tests: {error}")
+        sys.exit(f"github_compare: {error}")
