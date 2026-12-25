@@ -143,7 +143,9 @@ public sealed partial class GameSessionOwner
     /// <see cref="SessionCreatedObject.SpellFlags"/> keeps and the written spell flags too, so the flag tests and the cast host read it), with the run that made it and its summoner, and written the flags the NPC branch of the
     /// effect sets: the object flag <c>OF_DONTDRAW</c> (the records' CALLBACK line clears it when the summoning animation reaches its callback frame) and <c>OCF2_NO_PICKPOCKET</c>; all in one revision. It does not
     /// carry the encounter flag (the script action's, 0x20000, is not the summon's). The session reads no game data, so the prototype being a critter is the host's to have checked. Refused before any effect: an invalid
-    /// input, the bounds of <see cref="SessionCreatedObject.MaxObjects"/> and of the critters with written flags, the version, a tile outside the ground store's range, the revision bound.
+    /// input, the bounds of <see cref="SessionCreatedObject.MaxObjects"/> and of the critters with written flags, the version, a tile outside the ground store's range, the revision bound, the map-change budget.
+    /// ARC-MAGIC-5751 (SUM23, SO13): a hero summoner's alignment as the stat getter gives it (<see cref="QueryHeroScriptStat"/>, effects included) is written once as the critter's base stat 19
+    /// (<see cref="SessionCritterIndexedWrites"/>, saved), so neither a later change of the hero's nor a load moves it.
     /// </summary>
     [OriginalFunction(0x450C40, OriginalFunctionScope.Partial)]
     public SessionCreatedObjectResult CreateSummonedCritter(GameSessionVersion expected, int prototype, SessionMapId map, CellCoord cell, string? summoner, int? run)
@@ -153,7 +155,13 @@ public sealed partial class GameSessionOwner
         if (CreateCritterRefusal(prototype, map, cell, 1, summoner, run) is { } refused) return Reject(refused);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        var critter = NextObjectEntity(SessionObjectOrigin.Critter)!;
+        var alignment = summoner == SessionSpellCaster.Hero && QueryHeroScriptStat(ScriptStatAlignment) is { } effective
+            ? EffectiveChanges([new(map, MapChangeKey.ForEntity(critter, SessionCritterIndexedWrites.StatProperty(ScriptStatAlignment)), effective)]) : [];
+        if (!ChangesFit(alignment)) return Reject(GameSessionFailure.BudgetExceeded);
         var made = CreateCreatedObject(SessionCreatedKind.Critter, prototype, map, cell, 0, 0, _clock.QueryClockSnapshot().GameTimestampMs, SessionCreatedObject.SummonedFlag, summoner, run);
+        System.Diagnostics.Debug.Assert(made.Entity == critter, "the predicted entity is the allocated one");
+        foreach (var change in alignment) _maps.Set(change.Map, change.Key, change.Value!.Value);
         PutObjectFlags(made.Entity, new SessionObjectFlags(unchecked((int)SessionCreatedObject.SummonedFlag), 0, 0, 0, ObjectSet: SummonedDontDrawFlag, Critter2Set: SummonedNoPickpocketFlag2));
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, made, new(_identity, _revision));

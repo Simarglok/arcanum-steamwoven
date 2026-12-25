@@ -198,4 +198,21 @@ public sealed class SessionSpellSummonCritterTests
         Assert.AreEqual(GameSessionFailure.StaleVersion, owner.CreateSummonedCritter(stale, File, SessionFixtures.Exterior, new(6, 5), null, null).Failure);
         Assert.AreEqual(1, owner.QueryCreatedObjects(SessionFixtures.Exterior).Count);
     }
+
+    // ARC-MAGIC-5751: the hero's alignment is written on the critter it summons (npc.stat.19); without room for the record the creation is refused before anything changes.
+    [TestMethod]
+    public void A_heros_summon_without_room_for_its_alignment_record_is_refused_and_leaves_no_trace()
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf(), new GameSessionLimits(maxChangesPerMap: 1));
+        var first = owner.CreateSummonedCritter(owner.Version, File, SessionFixtures.Exterior, new(5, 5), SessionSpellCaster.Hero, 3).Object!;
+        var before = owner.Version;
+        var refused = owner.CreateSummonedCritter(before, File, SessionFixtures.Exterior, new(6, 5), SessionSpellCaster.Hero, 4);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded), (refused.Disposition, refused.Failure));
+        Assert.AreEqual(before, owner.Version);
+        Assert.AreEqual(first.Entity, owner.QueryCreatedObjects(SessionFixtures.Exterior).Single().Entity);
+        // The destroy gives the room back, and the refused creation took no number.
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyCreatedObject(owner.Version, first.Entity).Disposition);
+        var next = owner.CreateSummonedCritter(owner.Version, File, SessionFixtures.Exterior, new(6, 5), SessionSpellCaster.Hero, 4).Object!;
+        Assert.AreEqual(SessionCreatedObject.Number(first.Entity) + 1, SessionCreatedObject.Number(next.Entity));
+    }
 }
