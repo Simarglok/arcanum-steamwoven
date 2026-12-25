@@ -2315,6 +2315,8 @@ Tests: `python3 -B -m unittest tools.steamwoven_ui.test_round_kit` (about 7 s, i
 
 ## Steamwoven dark-dome buttons, batch B-BUTTONS slice 3 (ARC-UI-3203)
 
+All these buttons have since moved to [`menu_backdrop.py`](#steamwoven-two-strip-menu-backgrounds-arc-ui-2934) (`buttons`; ARC-UI-2934, ARC-UI-5932): `gloss` and `build` of `disc_kit.py` write nothing for them; the module keeps the families and the vote of the empty plate.
+
 Part one of the third slice of B-BUTTONS (the rest of #3203 is split into issues by plate family): the character sheet's three skill-group buttons (arts 34, 35, 36), which stand on the round plate of [slice 2](#steamwoven-round-hud-buttons-and-the-ball-batch-b-buttons-slice-2-arc-ui-3202), and the crescent family, dark domes with a brass crescent at the lower right in frames that are not square (Cancel / Done 32 and 33 with their twins 202 and 203, Clear 201: 38 x 37 units, 138 x 132 px; Big Green Left / Right 283 and 284: 34 x 33 units, 120 x 120 px).
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
@@ -2327,8 +2329,6 @@ python3 -B tools/steamwoven_ui/disc_kit.py place                               #
 fit.py fit plate.cncl_big|done_big|cler_big  --source work/B-BUTTONS/plate-dome-hud-placed.png --provenance ...-placed.provenance.json     # as slice 2, through the relaxed-limit wrapper
 fit.py fit plate.big_grn_l|big_grn_r         --source work/B-BUTTONS/plate-dome-small-hud-placed.png --provenance ...-placed.provenance.json
 python3 -B tools/steamwoven_ui/round_kit.py gloss && python3 -B tools/steamwoven_ui/round_kit.py build --only char_common_skills,char_tech_skills,char_spells_skills
-python3 -B tools/steamwoven_ui/disc_kit.py gloss [--dry-run] [--ring FILE]      # the original's gloss arc and the brass crescent (the strip's ring, masters/hardware.hud_ring.png) over the five fitted domes -> masters/, noted in each fit record
-python3 -B tools/steamwoven_ui/disc_kit.py build [--dry-run] [--family crescent-big|crescent-small] [--only cncl_big,...]   # glyphs and overlays -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/disc_kit.py sheet --out FILE [--zoom N] [--family KEY] [--only NAME,...]                 # the before / after composite (English labels)
 ```
 
@@ -2781,6 +2781,31 @@ python3 -B tools/steamwoven_ui/round_centres.py <dir> --out <table.md>     # --b
 ```
 
 The second run uses the synthetic kit, because the installed one has no body for the new character, pre-made and save screens yet. With `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and no synthetic kit the `menu` stage also saves the creation editor's Back and Next (`strip-back`, `strip-next`) in the three looks; `now` is the button at the layout's place.
+
+## Steamwoven two-strip menu backgrounds (ARC-UI-2934)
+
+```sh
+python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
+python3 -B tools/steamwoven_ui/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings and the kit's lens ring laid on
+python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>                   # only the faces, signs and states of Cancel, Done, Clear and the two green arrows, and hardware.delete_ring
+python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
+```
+
+Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the joins with the menu strips and the likeness to the original, and fails when a join is over 1.5.
+`--shown` is for captures only: its backgrounds have the socket rings, and the save window the kit's lens ring over a black lens, painted in; they are never masters.
+
+## Steamwoven common brass (ARC-UI-2934)
+
+`tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
+
+## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py build --out <dir>                  # hardware.hud_ring from the original's art 184, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py compare <picture> <x> <y> <scale>     # mean luma by sector and radius against the original; the ring's middle in px, px a unit
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Captures: the variant `toprounds` of the section below. Tests: `tools.steamwoven_ui.test_hud_ring_build`.
 
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 
