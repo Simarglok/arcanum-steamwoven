@@ -145,6 +145,35 @@ public sealed class AreaScenePlanTests
     }
 
     [TestMethod]
+    public void A_critters_stand_placed_from_its_row_has_the_size_of_a_map_body_and_keeps_it_on_its_first_frame_ARC_RENDER_5700()
+    {
+        var tile = TerrainKey(100, 0);
+        var chart = AreaScenePlan.Create([new AreaTerrainRecord(tile, 0, 0, 92928, 82560, 0, 0, AreaScope.Core, tile)], [], [Visual(tile)]).Chart;
+        foreach (var (scale, flags) in new[] { (100, 0u), (60, 0u), (75, 0x80u), (100, 0x80u), (130, 0u), (33, 0x80u) })
+            foreach (var (hotX, hotY) in new[] { (60, 220), (-7, 41) })
+            {
+                var name = $"scale {scale} flags 0x{flags:X} hotspot {hotX},{hotY}";
+                var body = Body(1, flags: flags, scale: scale, type: 16);
+                var visual = BodyVisual(body, 121, 241, hotX, hotY);
+                var map = AreaScenePlan.Create([], [body], [visual], chart).Commands.Single();
+                var placed = AreaScenePlan.PlaceRow(chart, body, visual);
+                Assert.AreEqual((map.Destination, map.Hot), (placed.Destination, placed.Hot), name);
+                // The first animation frame, of the same picture: neither the size nor the place moves.
+                var first = AreaScenePlan.Repose(placed, body, visual, placed.Frame, visual.Width, visual.Height, hotX, hotY);
+                Assert.AreEqual((placed.Destination, placed.Hot), (first.Destination, first.Hot), name + ": the first animation frame");
+                // A shrink a spell writes later halves the drawn body once; one the row already stores is not applied twice.
+                var delta = AreaBodyStyleRules.Delta(AreaBodyStyleRules.Of((int)flags, 0, true), AreaBodyStyleRules.Of((int)flags | AreaBodyStyleRules.Shrunk, 0, true));
+                Assert.AreEqual(flags == 0 ? placed.Destination.Width >> 1 : placed.Destination.Width, AreaBodyStyleRules.Apply(placed, delta).Destination.Width, name + ": a Shrink on it");
+            }
+        // A row without the fields, or with a scale the plan refuses, is drawn at full size.
+        var plain = Body(1, type: 16);
+        var full = AreaScenePlan.Place(chart, plain.Key, BodyVisual(plain), 92928, 82560, false).Destination;
+        Assert.AreEqual(full, AreaScenePlan.PlaceRow(chart, plain with { EffectiveFields = [] }, BodyVisual(plain)).Destination);
+        Assert.AreEqual(full, AreaScenePlan.PlaceRow(chart, Body(1, scale: 0, type: 16), BodyVisual(plain)).Destination);
+        Assert.ThrowsExactly<ArgumentException>(() => AreaScenePlan.PlaceRow(chart, plain with { WorldX = null }, BodyVisual(plain)));
+    }
+
+    [TestMethod]
     public void A_placed_body_takes_the_blend_of_its_blit_flags_as_a_map_body_does_ARC_MAGIC_054()
     {
         var tile = TerrainKey(100, 0);
