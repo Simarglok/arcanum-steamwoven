@@ -2390,7 +2390,16 @@ python3 -B tools/steamwoven_ui/school_kit.py sheet --out FILE [--only NAME,...] 
 ```
 
 `plate.<name>` is the pack's idle frame, `plate.<name>_hover` and `_pressed` the hover and pressed frames in full, `glyph.<name>` an empty layer (for the three Codex-redrawn buttons the frames are the generated images registered onto the pack frames' geometry, all three states or none). The circle of every art (the ring's gold circle and the cut's half unit) and the shadow's numbers are read from the viewer's `src/Arcanum.Presentation/AreaKitRoundParts.cs`, one source for the part's edge and the run-time shadow; the alpha is analytic (one pixel wide), the colour outside the circle is carried inward before the stretch to the master's size, so no old background reaches the edge. Each part's provenance record (`provenance/rule/<id>.json`) names the pack frame's sha256 and the index's sha12; the three symbols the pack reads wrongly (art 74, 86, 56: `CODEX_SYMBOLS`) are redrawn by Codex on the pack frame (source `codex` in the record, with the generation record and the placed frame's hash).
-Tests: `python3 -B -m unittest tools.steamwoven_ui.test_school_kit` (in the batched `tools/local_dev/run_tests.py`).
+The ring and dome painted in the frames (ARC-UI-4224, [#4224](https://github.com/Simarglok/arcanum-steamwoven/issues/4224)) are measured, and with `build --align` brought onto the button's circle, by `tools/steamwoven_ui/school_align.py` (about a minute for the 28 buttons, four processes):
+
+```sh
+python3 -B tools/steamwoven_ui/school_align.py measure [--only NAME,...]                              # the pack frames: the centre, radius and roundness of the gold's inner edge (per state) and of the dome's edge, in original units
+python3 -B tools/steamwoven_ui/school_align.py measure --masters DIR --limit 0.05                     # finished masters; an offset above the limit fails
+python3 -B tools/steamwoven_ui/school_kit.py build --align --out DIR                                  # the parts with both edges true circles on the button's centre
+```
+
+Inside 0.7 of the dome's radius nothing moves (the symbol and the highlight stay where the frame has them); from there to the cut the picture is moved along the radius only, by one set of edges for the three states.
+Tests: `python3 -B -m unittest tools.steamwoven_ui.test_school_kit tools.steamwoven_ui.test_school_align` (in the batched `tools/local_dev/run_tests.py`).
 
 Viewer (ARC-UI-3320): the kit smoke (`./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440`) writes the 28 plates, their two overlays and the empty glyphs flat into its synthetic kit, reads back the idle and pressed face on the three pages' round buttons and the circle cut, and repeats the pages with a set that has no round plate (the art's own frames through the layer). A look capture adds `--env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_KIT_LOOK=<folder with plate.<name>[_hover|_pressed].png masters>` (the colour reads are skipped); the pages' captures are `<prefix>-hud-steamwoven-kit-2560x1440-sheet-<page>.png` (kit parts), `...-roundless.png` (kit sheet, the art's own buttons) and `...-own.png` (no kit sheet). ARC-UI-3368: the same smoke hovers and presses a + and a − sheet button and reads back that its hover or pressed overlay is laid over its face and the other overlay is not; the root test pins all 16 layers of the four sheet buttons in `kit.json`.
 
