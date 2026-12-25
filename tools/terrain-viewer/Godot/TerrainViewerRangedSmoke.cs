@@ -194,6 +194,7 @@ public partial class ViewerToolsApp
                     session.SelectRules(mode);
                     // The hosts of the other mode are built again before an attack starts.
                     for (var f = 0; f < 4; f++) Frame();
+                    // frames: counts shots, not time; a miss or a critical hit is shot again, and each flight runs on the smoke's own clock
                     for (var attempt = 0; attempt < 30; attempt++)
                     {
                         if (!session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity)) return "NONE (a critical miss took the lent weapon)";
