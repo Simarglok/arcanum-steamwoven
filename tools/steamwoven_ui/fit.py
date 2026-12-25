@@ -123,7 +123,8 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 # The bottom strip's board, slot frame, two columns and the slots' two neighbours likewise (ARC-UI-5836): part -> its one writer.
 BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_dial": "bottom_strip_build", "hardware.hud_wires": "bottom_strip_build",
                       "hardware.hud_cylinder": "bottom_strip_build", "hardware.hud_cylinder_r": "bottom_strip_build",
-                      "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit"}
+                      "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit",
+                      "hardware.dialoguewindow": "message_frame_build"}     # ARC-UI-5834: the message window's frame
 # ARC-UI-5869: the ball of the top strip's two round buttons, its pressed part and their ring are made together from the original's picture by top_round_build.py; no other tool writes them.
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))

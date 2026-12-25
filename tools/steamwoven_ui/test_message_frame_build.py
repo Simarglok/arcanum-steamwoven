@@ -1,0 +1,85 @@
+"""Tests of message_frame_build.py (ARC-UI-5834) on a synthetic frame; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fit  # noqa: E402
+import message_frame_build as mf  # noqa: E402
+import popup_kit  # noqa: E402
+
+IRON, SIZE = np.array([60.0, 58.0, 60.0]), mf.SIZES["hardware.dialoguewindow"]
+TONES = np.array([[140.0, 108, 46], [240, 205, 100], [135, 105, 45], [190, 152, 68], [220, 180, 80]])     # from the outer edge inward
+
+
+def synthetic() -> np.ndarray:
+    art = np.zeros((*mf.UNITS[::-1], 4))
+    art[..., :3], art[..., 3] = IRON, 255
+    art[0, 0, 3] = 0
+    x0, y0, x1, y1 = (int(v) for v in mf.OUTER)
+    for n, tone in enumerate(TONES):
+        art[y0 + n:y1 - n, x0 + n:x1 - n, :3] = tone
+    x0, y0, x1, y1 = (int(v) for v in mf.FIELD)
+    art[y0:y1, x0:x1, :3] = mf.BLACK
+    art[104, 5:, :3] = art[106, 5:, :3] = art[:, 409, :3] = mf.BLACK
+    return art
+
+
+class FrameTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.art = synthetic()
+        cls.picture = mf.frame(cls.art, np.random.default_rng(1).normal(0, 4, SIZE[::-1]), SIZE)
+        cls.light = cls.picture[..., :3] @ mf.ts.LUMA
+        cls.kx, cls.ky = SIZE[0] / mf.UNITS[0], SIZE[1] / mf.UNITS[1]
+
+    def test_the_field_is_the_originals_within_a_tenth_of_a_unit(self) -> None:
+        row, column = self.light[SIZE[1] // 2], self.light[:, SIZE[0] // 2]
+        for line, scale, near, far in ((row, self.kx, mf.FIELD[0], mf.FIELD[2]), (column, self.ky, mf.FIELD[1], mf.FIELD[3])):
+            dark = np.flatnonzero(line < 40)
+            middle = len(line) // 2
+            run = next(r for r in np.split(dark, np.flatnonzero(np.diff(dark) > 1) + 1) if middle in r)
+            self.assertLess(abs(run[0] / scale - near), 0.2)
+            self.assertLess(abs((run[-1] + 1) / scale - far), 0.2)
+
+    def test_there_is_one_frame(self) -> None:
+        """From the field outward: the brass's five units, then iron to the edge, no second brass."""
+        colour = self.picture[..., 0] - self.picture[..., 2]
+        for line, scale in ((colour[SIZE[1] // 2], self.kx), (colour[:, SIZE[0] // 2], self.ky)):
+            brass = np.flatnonzero(line > 30)
+            runs = np.split(brass, np.flatnonzero(np.diff(brass) > 2) + 1)
+            self.assertEqual(len(runs), 2)
+            for run in runs:
+                self.assertAlmostEqual(len(run) / scale, mf.WIDE, delta=0.4)
+
+    def test_the_brass_keeps_the_originals_mean_colour_and_its_lines(self) -> None:
+        small = mf.boxed(self.picture[..., :3], mf.UNITS)
+        sides = np.stack([small[20:90, 5 + n].mean(0) for n in range(5)])
+        self.assertLess(np.abs(sides.mean(0) - TONES.mean(0)).max(), 12)
+        light = sides @ mf.ts.LUMA
+        self.assertGreater(light[1], light[0] + 40)
+        self.assertGreater(light[1], light[2] + 40)
+        self.assertGreater(light[4], light[2] + 30)
+
+    def test_only_the_upper_left_corner_is_open(self) -> None:
+        alpha = self.picture[..., 3]
+        self.assertEqual(alpha[0, 0], 0)
+        self.assertEqual(alpha[8:, 8:].min(), 255)
+        self.assertEqual(alpha[0, -1], 255)
+
+    def test_a_missing_or_wrong_original_stops_the_build(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(mf.FrameError):
+            mf.original(Path(folder))
+
+    def test_the_part_has_one_writer(self) -> None:
+        self.assertEqual(fit.BOTTOM_STRIP_PARTS["hardware.dialoguewindow"], "message_frame_build")
+        self.assertNotIn("hardware.dialoguewindow", popup_kit.BY_ID)
+
+
+if __name__ == "__main__":
+    unittest.main()

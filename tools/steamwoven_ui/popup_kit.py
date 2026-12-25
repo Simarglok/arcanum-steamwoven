@@ -166,11 +166,6 @@ SPECS: tuple[Spec, ...] = (
          Piece(M7, (0, 0, 60, 107), (0, 0, 60, 107)), Piece(M7, (60, 0, 335, 107), (60, 0, 350, 107)),      # the left tab and corner, then the bars stretched to the wider window
          Piece(M7, (0, 0, 64, 107), (344, 0, 408, 107), flip_x=True, fade=(8.0, 0.0, 0.0, 0.0)), Piece(M7, (0, 0, 1, 107), (408, 0, 410, 107), flip_x=True)),   # the right tab: the left one mirrored
          note="the big window with the riveted side tabs; pack mess_rot, the left tab mirrored to the right"),
-    Spec("hardware.dialoguewindow", "354", "DialogueWindow", "rot", compose=(
-         iron(0, 0, 410, 10), iron(0, 97, 410, 107), iron(0, 10, 15, 97), iron(393, 10, 410, 97),                                                             # the iron of the margins: the menu plaque's stone
-         Piece(M7, (100, 1, 200, 16), (0, 3, 15, 103), transpose=True), Piece(M7, (100, 88, 200, 105), (393, 3, 410, 103), transpose=True),                        # the side bars: the top and bottom bars turned
-         Piece(M7, (30, 3, 340, 12.5), (5, 0, 403, 9.5)), Piece(M7, (30, 93, 340, 102), (5, 98, 403, 107))),                                                      # the top and bottom bars: square corners
-         note="the big window in a brass frame: pack mess_rot bars (the sides turned bars) over the plaque's stone"),
     Spec("hardware.magickweapon_rot", "564", "MagickWeapon_Rot", "rot", pack="logbook/buttons/magickweapon_rot", force_w=((32, 58, 128, 95),), wells=((155, 48, 191, 84), (204, 48, 240, 84), (253, 48, 289, 84), (303, 48, 339, 84), (352, 48, 388, 84)), stone_wells=True, note="a window, a picture field, a text window and five recessed slots"),
     Spec("hardware.privmes_window", "642", "PrivMes_Window", "rot", force_w=((90, 68, 366, 94),), rings=((391.5, 28.4, 11.9),), copies=(face(391.5, 28.4, 11.9),), fills=((95, 74, 363, 93, (2, 0, 116)),), compose=(
          iron(0, 0, 410, 10), iron(0, 97, 410, 107), iron(0, 10, 15, 97), iron(362, 10, 410, 97),                                                             # the iron: the menu plaque's stone
