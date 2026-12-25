@@ -191,6 +191,37 @@ class PopupKitTests(unittest.TestCase):
         self.assertEqual(popup_kit.gates(spec, moved, (908, 608), original, rule_build=False), ["size 908x608 is not on the 6 px grid"])
         self.assertEqual(sum("the left edge of the recessed row" in f for f in popup_kit.gates(spec, frame, (908, 608), original, rule_build=False)), count)
 
+    def test_the_follower_menu_is_the_sleep_frames_right_end_with_its_rims(self):
+        """#5802: 826 comes from the pack's Sleep frame unsqueezed: the rows on the original's places, the iron 1:1 from 91 px further right, the bottom rim 4 px higher, the left rim at the left and, turned, along the top."""
+        spec = popup_kit.BY_ID["hardware.follwercomandmenu"]
+        x0, x1, y0, pitch, count, height = popup_kit.SLEEP_ROWS
+        rim, dark, light, low = (80, 76, 70, 255), (14, 14, 14, 255), (127, 127, 127, 255), (16, 16, 16, 255)
+        off = (0.25, 0.0, 0.0, 0.25)
+        frame = pngio.Image.blank(908, 608, (44, 42, 40, 255))
+        for y in range(608):
+            for x in range(908):                       # the iron of every place is its own
+                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(low if y >= 600 else light if x < 7 else (40 + x // 4 % 8, 42, 38 + y // 4 % 8, 255))
+        for r in range(count):
+            left, top, right, bottom = (round(v * 4) for v in (x0 + 3, y0 + r * pitch - off[r], x1, y0 + r * pitch + height - off[r]))
+            for y in range(top - 3, bottom + 3):
+                for x in range(left - 3, right + 3):
+                    frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(dark if left <= x < right and top <= y < bottom else rim)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "interface" / "world-map" / "panels"
+            folder.mkdir(parents=True)
+            pngio.write(folder / "sleep_base-f000.png", frame)
+            menu = popup_kit.compose_frame(spec, Path(tmp), pngio.Image.blank(136, 148, (40, 40, 40, 255)))
+        self.assertEqual((menu.w, menu.h), (544, 592))
+        mx0, mx1 = spec.rows[0][:2]
+        for r, edges in enumerate(popup_kit.recess_edges(menu, (136, 148), spec.rows[0])):
+            top = y0 + r * pitch
+            for got, want in zip(edges, (mx0, top, mx1, top + height)):
+                self.assertAlmostEqual(got, want, delta=0.2)
+        outside = [(x, y) for y in range(12, 576, 5) for x in range(60, 544, 5) if not any(y0 + r * pitch - 2.5 <= y / 4 < y0 + r * pitch + height + 2.5 for r in range(count))]
+        self.assertTrue(all(menu.pixel(x, y) == frame.pixel(x + 91 * 4, y) for x, y in outside))
+        self.assertEqual(menu.pixel(300, 590), low)
+        self.assertEqual((menu.pixel(2, 300), menu.pixel(300, 2), menu.pixel(542, 2)[:3] == light[:3]), (light, light, False))
+
     def test_an_opening_beside_a_recess_is_not_read_as_its_dark_inside(self):
         """#5806: the openings of art 292 end 1 px before the recess's right edge; read as black they hid an edge that stood too far out."""
         rows = (6, 242, 20, 36, 1, 16)

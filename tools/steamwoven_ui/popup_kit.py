@@ -136,32 +136,48 @@ def iron(x0: float, y0: float, x1: float, y1: float) -> Piece:
     return Piece(MQ, (10 + x0 * k, 20 + y0, 10 + x1 * k, 20 + y1), (x0, y0, x1, y1))
 
 
-def row_ends(pack: str, rows: tuple, left: float, right: float, lifts: tuple) -> tuple:
+def row_ends(pack: str, rows: tuple, left: float, right: float, lifts: tuple, base: tuple = (), shift: float = 0.0) -> tuple:
     """The pack frame of a list panel with its recessed rows moved to the original's places (#5806): the pack drew the rows' left ends `left` px too far right, their right ends `right` px too far
     left and row i `lifts[i]` px too high. The frame itself first; then each row that sits too high, laid lower; then each row's left end (rim, corner and shadow, 12 px of it in full, then an 8 px fade along the row) laid further
     left, and its right end (4 px, a 2 px fade) laid further right. Moves are whole pixels of the pack frame
-    (steps of 0.25), so nothing is resampled and the iron keeps its grain."""
+    (steps of 0.25), so nothing is resampled and the iron keeps its grain. `base` are other pieces than the whole frame to start from, their rows cut `shift` px further right in the pack frame than they lie here (`menu_frame`)."""
     x0, x1, y0, pitch, count, height = rows
     ow, oh = PACK_SIZE[pack]
-    pieces = [Piece(pack, (0, 0, ow, oh), (0, 0, ow, oh))]
+    pieces = list(base) or [Piece(pack, (0, 0, ow, oh), (0, 0, ow, oh))]
+    start = x0 + 2.0 if base else 3.0             # a spliced frame's left margin comes from another place of the pack frame than its rows: the lift stays inside the row
     for i in range(count):
         top, bottom, lift = y0 + i * pitch - 2.0, y0 + i * pitch + height + 2.0, lifts[i]
         if lift:
-            pieces.append(Piece(pack, (3.0, top - lift, x1 + 2.5, bottom - lift), (3.0, top, x1 + 2.5, bottom), fade=(1.0, 0.5, 1.0, 0.5)))
+            pieces.append(Piece(pack, (start + shift, top - lift, x1 + 2.5 + shift, bottom - lift), (start, top, x1 + 2.5, bottom), fade=(1.0, 0.5, 1.0, 0.5)))
         a, b = x0 - 1.5, x0 + 20.0
         pieces.append(Piece(pack, (a + left, top - lift, b + left, bottom - lift), (a, top, b, bottom), fade=(0.5, 0.5, 8.0, 0.5)))
         if right:
             a, b = x1 - 4.0, x1 + 2.5
-            pieces.append(Piece(pack, (a - right, top - lift, b - right, bottom - lift), (a, top, b, bottom), fade=(2.0, 0.5, 1.0, 0.5)))
+            pieces.append(Piece(pack, (a - right + shift, top - lift, b - right + shift, bottom - lift), (a, top, b, bottom), fade=(2.0, 0.5, 1.0, 0.5)))
     return tuple(pieces)
 
 
 FB = "character-sheet/panels/fate_base"
 PACK_SIZE = {SB: (227, 152), FB: (250, 237)}      # original px
+MENU_ROWS = (6, 130, 20, 36, 4, 16)
 FATE_ROWS = (6, 242, 20, 36, 6, 16)
 SLEEP_ROWS = (6, 221, 20, 36, 4, 16)
 RECESS_TOLERANCE = 0.5                          # original px: how far a recess's edge may lie from the original's
-RECESS_CHECKED = ("hardware.fate_base", "hardware.sleep_base")    # the follower menu (826) joins with its new master (#5802)
+RECESS_CHECKED = ("hardware.fate_base", "hardware.follwercomandmenu", "hardware.sleep_base")
+
+
+def menu_frame() -> tuple:
+    """The follower menu (826, 136 x 148) from the pack's Sleep frame (227 x 152), nothing squeezed (#5802). The original's 826 is the right end of its 565 (the same iron at 91 px, measured), so the pack's right end is taken 1:1; the last 3 px, the
+    bottom rim, are laid 4 px higher (the iron under the last row is 4 px shorter here), the left rim and the rows' left ends come from the pack's left end, and the rows go to the original's places as in 565. Unlike 565
+    the original's 826 has the light rim along its top too: the left rim turned."""
+    ow, oh = PACK_SIZE[SB]
+    w, h, shift = 136, 148, 91
+    base = (Piece(SB, (shift, 0, ow, h), (0, 0, w, h)),
+            Piece(SB, (0, 0, 14, h), (0, 0, 14, h), fade=(0.0, 0.0, 9.0, 0.0)),
+            Piece(SB, (shift, oh - 3, ow, oh), (0, h - 3, w, h), fade=(0.0, 1.0, 0.0, 0.0)),
+            Piece(SB, (0, oh - 3, 14, oh), (0, h - 3, 14, h), fade=(0.0, 1.0, 9.0, 0.0)),
+            Piece(SB, (0, 6, 2.25, 6 + w - 0.75), (0, 0, w - 0.75, 2.25), transpose=True, fade=(0.0, 0.0, 0.5, 0.25)))
+    return row_ends(SB, MENU_ROWS, 3.0, 0.0, (0.25, 0, 0, 0.25), base=base, shift=shift)
 
 
 OM = "menus/panels/optionminibackground"
@@ -211,9 +227,8 @@ SPECS: tuple[Spec, ...] = (
     Spec("hardware.multimove_base", "298", "MultiMove_Base", "frame", pack="hud-bar/panels/multimove_base", rings=((179.2, 67.4, 12.0), (365.7, 31.3, 19.3), (365.7, 82.2, 19.3)),
          copies=(face(179.2, 67.4, 12.0), face(365.7, 31.3, 19.3), face(365.7, 82.2, 19.3), ("rect", 207, 56, 283, 75), ("rect", 283, 55, 295, 76)),
          force_i=((70, 42, 155, 90),), wells=((71, 43, 154, 89),), fills=((72, 44, 153, 88, (3, 3, 10)),), note="the dark window, the counter and two round sockets"),
-    Spec("hardware.follwercomandmenu", "826", "FollwerComandMenu", "list", rows=((6, 125, 20, 36, 4, 16),), compose=(
-         Piece(SB, (0, 0, 122, 152), (0, 0, 122, 148)), Piece(SB, (205, 0, 227, 152), (114, 0, 136, 148), fade=(8.0, 0.0, 0.0, 0.0))),                            # the rows' start, then their right end
-         note="the follower command menu: recessed list rows; the pack's sleep_base frame spliced narrower"),
+    Spec("hardware.follwercomandmenu", "826", "FollwerComandMenu", "list", rows=(MENU_ROWS,), compose=menu_frame(),
+         note="the follower command menu: recessed list rows on the original's places; the right end of the pack's sleep_base frame, with its left rim (#5802)"),
     Spec("hardware.fate_base", "292", "Fate_Base", "list", compose=row_ends(FB, FATE_ROWS, 1.25, 0.75, (0, 0, 0, 0.25, 0, 0.5)), rows=(FATE_ROWS,), note="the fate list: recessed rows, moved to the original's places (#5806); the square openings at the right are transparent as in the original"),
     Spec("hardware.sleep_base", "565", "Sleep_Base", "list", compose=row_ends(SB, SLEEP_ROWS, 3.0, 0.0, (0.25, 0, 0, 0.25)), rows=(SLEEP_ROWS,), note="the sleep list: recessed rows, moved to the original's places (#5806)"),
     Spec("hardware.menuplaque", "328", "MenuPlaque", "frame", pack="menus/panels/menuplaque", fills=((34, 242, 201, 309, (30, 30, 32)),), note="the plain iron plaque with a thin brass-framed box"),
@@ -1091,7 +1106,7 @@ def recess_edges(image: pngio.Image, original: tuple[int, int], rows: tuple) -> 
     for r in range(count):
         top = y0 + r * pitch
         ys = range(int((top + 4) * k), int((top + height - 3) * k))
-        xs = range(int((x0 + 24) * k), int((x0 + 194) * k), 2)
+        xs = range(int((x0 + 24) * k), int(min(x0 + 194, x1 - 8) * k), 2)
 
         def column(x: int) -> float | None:
             return mean((x, y) for y in ys)
@@ -1105,7 +1120,7 @@ def recess_edges(image: pngio.Image, original: tuple[int, int], rows: tuple) -> 
 
 def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio.Image, rule_build: bool = True) -> list[str]:
     """Size on the manifest's and the 6 px grid; the transparent places are the original's (at most 2 % of the pixels differ from the original's holes, enlarged as blocks); at most 1.2 % translucent
-    pixels; no magenta fringe and, in a rule build, no black border pixel (an unshaded edge; a pack frame has its own dark outline); the edge halo gate of `fit.py` on the translucent band; the recessed rows of 292 and 565 lie within RECESS_TOLERANCE of the original's (#5806)."""
+    pixels; no magenta fringe and, in a rule build, no black border pixel (an unshaded edge; a pack frame has its own dark outline); the edge halo gate of `fit.py` on the translucent band; the recessed rows of 292, 565 and 826 lie within RECESS_TOLERANCE of the original's (#5806, #5802)."""
     failures = []
     w, h = image.w, image.h
     if (w, h) != size:
