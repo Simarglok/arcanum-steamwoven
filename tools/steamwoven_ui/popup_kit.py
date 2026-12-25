@@ -1020,7 +1020,8 @@ BAND_TOLERANCE = 6.0                            # levels: the same for a px of a
 TONE_ROUNDS = 4                                 # the shifts are corrected this often, a px in the middle gets a share of both
 TONE_TOLERANCE = 3.0                            # levels: how far a half's mean may lie from the original's (#5962)
 BAND_SHARE = 0.8                                # an edge darker than this share of the iron is a dark band
-RIM_SHARE = 1.4                                 # a px of the left rim lighter than this is the light rim
+RIM_SHARE = 1.4                                 # a top edge lighter than this share of the iron is a light rim
+RIM_FOOT = 0.6                                  # the left rim ends where it is darker than this share of its own mean
 RIM = 2.2                                       # original px: the light rim at the left (and, in 826, at the top) with its soft inner side
 
 
@@ -1053,8 +1054,8 @@ def tone_halves(means: dict, original: pngio.Image, rows: tuple) -> dict[str, tu
     return found
 
 
-def tone_edges(want_means: dict, original: pngio.Image, iron: float) -> tuple[list, list, list[int]]:
-    """What the original has at its edges: the colours of the dark bands at the right and at the bottom (at most 2 px each, from the edge inwards; `iron` = the mean brightness of its iron) and, for each of the left rim's two px, the row where it ends."""
+def tone_edges(want_means: dict, original: pngio.Image, iron: float) -> tuple[list, list, list[tuple[int, float]]]:
+    """What the original has at its edges: the colours of the dark bands at the right and at the bottom (at most 2 px each, from the edge inwards; `iron` = the mean brightness of its iron) and, for each of the left rim's two px, the row where it ends and the brightness it is told by (RIM_FOOT of its own mean)."""
     ow, oh = original.w, original.h
 
     def line(cells) -> list[float]:
@@ -1064,7 +1065,8 @@ def tone_edges(want_means: dict, original: pngio.Image, iron: float) -> tuple[li
     right = [line((ow - 1 - i, y) for y in range(10, oh - 10)) for i in range(2)]
     bottom = [line((x, oh - 1 - i) for x in range(20, ow - 20)) for i in range(2)]
     right, bottom = ([c for i, c in enumerate(band) if all(sum(v) / 3 < BAND_SHARE * iron for v in band[:i + 1])] for band in (right, bottom))
-    feet = [max((y + 1 for y in range(oh) if sum(want_means.get((x, y), (0, 0, 0))) / 3 > RIM_SHARE * iron), default=0) for x in range(2)]
+    levels = [RIM_FOOT * sum(line((x, y) for y in range(10, oh - 10))) / 3 for x in range(2)]
+    feet = [(max((y + 1 for y in range(oh) if sum(want_means.get((x, y), (0, 0, 0))) / 3 > level), default=0), level) for x, level in enumerate(levels)]
     return right, bottom, feet
 
 
@@ -1112,7 +1114,7 @@ def original_tone(image: pngio.Image, original: pngio.Image, rows: tuple) -> Non
             u, i = (x + 0.5) / kx, (y * w + x) * 4
             if d[i + 3] == 0:
                 continue
-            if u < RIM and v < feet[0 if u < 1 else 1]:
+            if u < RIM and v < feet[0 if u < 1 else 1][0]:
                 if fades and v > oh - 8:
                     j = (int((v - 8) * ky) * w + x) * 4
                     d[i:i + 3] = source[j:j + 3]
@@ -1295,8 +1297,8 @@ def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio
                 off = max(abs(sum(c[k] for c in got) / len(got) - colour[k]) for k in range(3))
                 if off > BAND_TOLERANCE:
                     failures.append(f"px {i + 1} of the dark {side} edge is {off:.1f} levels off the original's (more than {BAND_TOLERANCE:g})")
-        for x, foot in enumerate(feet):
-            wrong = [y for y in range(original.h - 6, original.h) if (sum(means.get((x, y), (0, 0, 0))) / 3 > RIM_SHARE * iron) != (y < foot)]
+        for x, (foot, level) in enumerate(feet):
+            wrong = [y for y in range(original.h - 6, original.h) if (sum(means.get((x, y), (0, 0, 0))) / 3 > level) != (y < foot)]
             if wrong:
                 failures.append(f"px {x + 1} of the left rim does not end at row {foot} as in the original (rows {wrong})")
     if hole_share:
