@@ -498,6 +498,12 @@ public sealed partial class GameSessionOwner
     public Func<SessionDyingRequest, bool>? DyingScript { get; set; }
 
     /// <summary>
+    /// ARC-UI-5728 (ledger TB34): the start of the kill 0x45DA20, told for every critter a life step killed (its entity, or <see cref="SessionSpellCaster.Hero"/>), before the dying script is asked and whatever it answers: the
+    /// host drops the damage lines the victim still has queued (0x4D5620). It runs inside the life step, so it must not write the session. None set: nothing is told.
+    /// </summary>
+    public Action<string>? KillStarted { get; set; }
+
+    /// <summary>
     /// ARC-SCRIPT-2859 (exe read 2026-11-19, LK1–LK3): the host's leader-killing script (attachment point 20, 0x14) of one follower of the killer's PC leader, asked in the kill step (0x45DA20) after the kill's experience award (and, on the attack paths, the kill log; the session has no kill alignment step): for each direct follower of the hero, in array order, when an NPC the hero or a follower the hero leads killed has died and its death was processed (a death the dying script stopped asks nothing). The request names the dead NPC
     /// (the triggerer), the map the step ran on and the follower (the attachee); the PC leader is the extra object, always the hero. The answer is ignored, so the host returns nothing; a host that throws is not asked again for the other
     /// followers of that death. None set: nothing runs. The host runs inside the damage step: it may write the session (the script's own stores) but not apply the same victim's life again.

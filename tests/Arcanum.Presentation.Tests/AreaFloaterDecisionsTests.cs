@@ -2,6 +2,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -35,6 +36,51 @@ public sealed class AreaFloaterDecisionsTests
         Assert.IsFalse(AreaFloaterDecisions.OwnerGone(critter, _ => true, _ => true));
         Assert.IsTrue(AreaFloaterDecisions.OwnerGone("a", _ => true, _ => true));
         Assert.IsFalse(AreaFloaterDecisions.OwnerGone("a", _ => false, _ => false));
+    }
+
+    // ARC-UI-5728 (ledger TB34).
+    [TestMethod]
+    public void A_killing_hit_keeps_its_first_line_and_the_attackers_wear()
+    {
+        var hit = new CombatFloaterHit { CritterStep = true, Critical = FloaterCritical.Hit, HitPoints = 9, AttackerWeapon = FloaterItem.Damaged };
+        string[] Texts(FloaterField<string> field, string owner) => [.. field.Lines(owner).Select(l => l.Text)];
+        FloaterField<string> Made(bool killed, string attacker = "attacker")
+        {
+            var field = new FloaterField<string>(16);
+            var line = new AreaFloat(hit, attacker, "struck", killed);
+            Assert.IsTrue(AreaFloaterDecisions.AddLines(field, line, AreaFloaterDecisions.Lines(line, FloaterRules.Numbers, number => $"m{number}")));
+            return field;
+        }
+        CollectionAssert.AreEqual(new[] { "m12", "9 m1" }, Texts(Made(false), "struck"));
+        CollectionAssert.AreEqual(new[] { "m12" }, Texts(Made(true), "struck"));
+        CollectionAssert.AreEqual(new[] { "m8" }, Texts(Made(true), "attacker"));
+        CollectionAssert.AreEqual(new[] { "m12", "m8" }, Texts(Made(true, "struck"), "struck"), "the wear's line is made after the kill");
+    }
+
+    [TestMethod]
+    public void A_step_that_kills_says_so_for_whoever_it_struck()
+    {
+        SessionSpellDamageStep Step(string victim, LifeEvents events) => new(victim, new AttackDamage(DamageRecipient.Target, DamageByType.Zero, DamageByType.Zero, 5, 0, 0, DamageMultiplier.None, false, default, default, false, DamagePrevention.None), new LifeOutcome(default, default, events, 5, DeathAnimation.None), null);
+        var spell = AreaFloaterDecisions.CasterStep(Step("npc", LifeEvents.Died), _ => FloaterSide.Other);
+        Assert.AreEqual(("npc", true), (spell.Struck, spell.Killed));
+        Assert.IsFalse(AreaFloaterDecisions.CasterStep(Step("npc", LifeEvents.Stunned), _ => FloaterSide.Other).Killed);
+        var hero = AreaFloaterDecisions.CasterStep(Step(SessionSpellCaster.Hero, LifeEvents.Died), _ => FloaterSide.Pc);
+        Assert.AreEqual((Hero, true), (hero.Struck, hero.Killed));
+    }
+
+    [TestMethod]
+    public void The_lines_go_with_a_gone_row_a_deleted_item_or_a_created_object_and_never_with_the_hero()
+    {
+        foreach (var created in new[] { SessionCreatedObject.CritterPrefix + "1", SessionCreatedObject.SceneryPrefix + "1" })
+        {
+            Assert.IsTrue(AreaFloaterDecisions.LinesGone(created, _ => false, _ => false, _ => false), created);
+            Assert.IsFalse(AreaFloaterDecisions.LinesGone(created, _ => true, _ => false, _ => false), created);
+            Assert.IsTrue(AreaFloaterDecisions.LinesGone(created, _ => true, _ => false, _ => true), "held but switched off");
+        }
+        Assert.IsFalse(AreaFloaterDecisions.LinesGone(Hero, _ => false, _ => true, _ => true));
+        Assert.IsFalse(AreaFloaterDecisions.LinesGone("oid:a", _ => false, _ => false, _ => false));
+        Assert.IsTrue(AreaFloaterDecisions.LinesGone("oid:a", _ => false, _ => true, _ => false));
+        Assert.IsTrue(AreaFloaterDecisions.LinesGone("oid:a", _ => false, _ => false, _ => true));
     }
 
     [TestMethod]

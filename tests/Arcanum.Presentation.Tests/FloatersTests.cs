@@ -156,4 +156,41 @@ public sealed class FloatersTests
         Assert.AreEqual(0, CombatFloaters.Of(new CombatFloaterHit { AttackerHands = 2 }, 1, Message).Count, "the hands' loss only at level 2");
         Assert.Throws<ArgumentOutOfRangeException>(() => CombatFloaters.Of(new CombatFloaterHit(), 3, Message));
     }
+
+    // ARC-UI-5728 (ledger TB34).
+    [TestMethod]
+    public void A_kill_drops_the_lines_at_five_heights_or_lower_and_keeps_the_others()
+    {
+        var field = new FloaterField<string>(16);
+        foreach (var text in new[] { "a", "b", "c" }) field.Add("npc", text, FloaterColor.White);
+        field.Add("other", "x", FloaterColor.White); field.Add("other", "y", FloaterColor.White);
+        Assert.IsTrue(field.DropQueued("npc"));
+        CollectionAssert.AreEqual(new[] { new FloaterLine("a", FloaterColor.White, 64) }, field.Lines("npc").ToArray(), "80 is 5h: it goes with everything after it");
+        Assert.AreEqual(2, field.Lines("other").Count);
+        Assert.AreEqual(3, field.Count);
+        Assert.IsFalse(field.DropQueued("npc"), "nothing is queued any more");
+        Assert.IsFalse(field.DropQueued("nobody"));
+        field.Add("npc", "after", FloaterColor.White);
+        Assert.AreEqual(80, field.Lines("npc")[1].Offset, "a line made after the kill queues as usual");
+
+        var risen = new FloaterField<string>(16);
+        foreach (var text in new[] { "a", "b", "c" }) risen.Add("npc", text, FloaterColor.White);
+        risen.Advance(0, 0);
+        risen.DropQueued("npc");
+        CollectionAssert.AreEqual(new[] { 63, 79 }, risen.Lines("npc").Select(l => l.Offset).ToArray(), "a line that has risen above 5h stays");
+    }
+
+    [TestMethod]
+    public void The_lines_of_a_gone_object_go_at_once_and_only_its()
+    {
+        var field = new FloaterField<string>(16);
+        foreach (var owner in new[] { "a", "b", "b", "c" }) field.Add(owner, "x", FloaterColor.White);
+        Assert.IsFalse(field.RemoveGone(_ => false));
+        Assert.IsTrue(field.RemoveGone(owner => owner is "a" or "b"));
+        CollectionAssert.AreEqual(new[] { "c" }, field.Owners.ToArray());
+        Assert.AreEqual(1, field.Count);
+        Assert.IsFalse(field.Remove("a"));
+        Assert.IsTrue(field.Remove("c"));
+        Assert.AreEqual(0, field.Count);
+    }
 }

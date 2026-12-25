@@ -3026,6 +3026,12 @@ public sealed partial class GameSessionOwner : IDisposable
         TellCritterRunEnds(target, outcome, facts!, killRuns: !dying);
         // ARC-DEV-312 (exe read 2026-11-10, DY1–DY3, GT34): the dying script of the NPC with the killer as its triggerer; skip default stops the whole death processing.
         // A host that throws counts as run default: the commit below must still happen.
+        // ARC-UI-5728 (TB34): the kill's first call comes before the script. The hit points are committed: a host that throws changes nothing here.
+        if (KillStarted is { } killStarted && outcome.Events.HasFlag(LifeEvents.Died))
+        {
+            try { killStarted(target.IsHero ? SessionSpellCaster.Hero : target.Entity!); }
+            catch (Exception) { }
+        }
         var deathStopped = false;
         if (dying)
         {
