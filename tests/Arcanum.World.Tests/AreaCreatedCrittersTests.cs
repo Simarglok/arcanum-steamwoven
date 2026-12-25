@@ -1,7 +1,9 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Characters;
 using Arcanum.Data.Objects;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -410,5 +412,77 @@ public sealed class AreaCreatedCrittersTests
         using var back = GameSessionOwner.Restore(decoded, new(decoded.Identity, decoded.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner ?? throw new AssertFailedException("the session loads");
         Assert.AreEqual((30, 60), (Stand(f.Session).Destination.Width, Stand(f.Session).Destination.Height));
         Assert.AreEqual(Stand(f.Session).Destination, Stand(back).Destination);
+    }
+
+    // ARC-MAGIC-5751 (0x450C40 reads the parent's stat 19 through 0x4B0490, SUM23, SO13): the hero's alignment under its effects is copied once, at the cast, into the summoned critter's base stat; neither the
+    // helmet taken off nor a load moves it, and a script's write and an effect on the critter work over it.
+    [TestMethod]
+    public void A_critter_the_hero_summons_keeps_the_effective_alignment_of_the_cast_through_a_load()
+    {
+        using var f = AreaAiHostRebindTests.Open(heroEdit: hero => hero with { Alignment = 255 });
+        var helmet = new SessionEffectDefinition(216, [AlignmentChange(-50)]);
+        Assert.AreEqual(GameSessionFailure.None, f.Session.AddHeroEffect(f.Session.Version, helmet, EffectCause.Item, 4).Failure);
+        var before = f.Session.Version.Revision;
+        var critter = Summon(f, Spot);
+        Assert.AreEqual(before + 1, f.Session.Version.Revision, "the creation and the copy are one step");
+        Assert.AreEqual((55, 55), Alignments(f.Session, critter), "255 with four entries of -50: the getter's value, not the stored one");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.RemoveHeroEffectsCausedBy(f.Session.Version, EffectCause.Item, all: true).Disposition);
+        Assert.AreEqual(255, f.Session.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment), "the helmet is off");
+        Assert.AreEqual((55, 55), Alignments(f.Session, critter), "no live link to the hero");
+        using (var back = Load(f.Session))
+        {
+            Assert.AreEqual(255, back.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment));
+            Assert.AreEqual((55, 55), Alignments(back, critter), "the row built again by the load has the value of the cast");
+        }
+
+        // A later write (a script's adjust stat, a TraitIdx spell) replaces the value, and an effect on the critter lies over it.
+        var created = new AreaCreatedCritters(f.Session, Row);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
+        host.SyncCreated(created.Npcs(new(Map)));
+        Assert.AreEqual(55, host.AlignmentOf(critter.Entity));
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteCritterStat(f.Session.Version, new(Map), critter.Entity, CreatedObjectRows.AlignmentStat, 25).Disposition);
+        Assert.AreEqual(25, host.AlignmentOf(critter.Entity), "the write replaces the copied base");
+        Assert.AreEqual(GameSessionFailure.None, f.Session.AddNpcEffect(f.Session.Version, f.Combat.Critter(critter.Entity)!.Target, new(217, [AlignmentChange(-40)]), EffectCause.Spell).Failure);
+        Assert.AreEqual(-15, host.AlignmentOf(critter.Entity), "the effect lies over the written base");
+        using (var back = Load(f.Session)) Assert.AreEqual((25, 25), Alignments(back, critter), "the later write is what the load keeps");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, critter.Entity).Disposition);
+        Assert.IsTrue(f.Session.QueryCritterIndexedWrites(critter.Entity).IsEmpty, "the record goes with the critter");
+    }
+
+    // ARC-MAGIC-5751: a save made before the copy was written holds a summoned critter with no written stat: it loads, and its row takes the hero's alignment of the load, as it did.
+    [TestMethod]
+    public void A_summoned_critter_of_an_older_save_takes_the_heros_alignment_at_the_load()
+    {
+        using var f = AreaAiHostRebindTests.Open(heroEdit: hero => hero with { Alignment = 255 });
+        var critter = Summon(f, Spot);
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyChanges(f.Session.Version, null,
+            [new(new(Map), MapChangeKey.ForEntity(critter.Entity, SessionCritterIndexedWrites.StatProperty(CreatedObjectRows.AlignmentStat)), null)]).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ChangeHeroAlignment(f.Session.Version, 100).Disposition);
+        using var back = Load(f.Session);
+        Assert.IsTrue(back.QueryCritterIndexedWrites(critter.Entity).IsEmpty, "nothing is written by the load");
+        Assert.AreEqual(100, AreaCreatedCritters.SummonOf(back, null, back.QueryCreatedObject(critter.Entity)!)!.Alignment);
+    }
+
+    private static EffectChange AlignmentChange(int value) => new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatAlignment, EffectChangeOperator.Add, value);
+
+    private static SessionCreatedObject Summon(AreaAiHostRebindTests.Fixture f, CellCoord cell)
+    {
+        var made = f.Session.CreateSummonedCritter(f.Session.Version, Prototype, new(Map), cell, SessionSpellCaster.Hero, null);
+        Assert.AreEqual(GameSessionFailure.None, made.Failure);
+        return made.Object!;
+    }
+
+    // The alignment the row is built with, and the stored one the readers see (the written stats over the row's fields).
+    private static (int? Row, int? Stored) Alignments(GameSessionOwner session, SessionCreatedObject critter) =>
+        (AreaCreatedCritters.SummonOf(session, null, session.QueryCreatedObject(critter.Entity)!)!.Alignment,
+            AreaWrittenCritterFields.Read(session, Row(critter).Row!)!.Critter!.BaseStats[CreatedObjectRows.AlignmentStat]);
+
+    private static GameSessionOwner Load(GameSessionOwner session)
+    {
+        var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(session.Capture())).Snapshot ?? throw new AssertFailedException("the save decodes");
+        return GameSessionOwner.Restore(decoded, new(decoded.Identity, decoded.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner ?? throw new AssertFailedException("the session loads");
     }
 }
