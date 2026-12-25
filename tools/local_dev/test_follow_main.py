@@ -108,6 +108,23 @@ class FollowMainTests(unittest.TestCase):
         git(self.one, "commit", "-q", "--allow-empty", "-m", "own")
         self.stays("is not in origin/main")
 
+    def test_a_commit_made_during_the_sync_stays(self) -> None:
+        self.merge("other.txt", "2")
+        made: list[str] = []
+
+        def look(workspace: Path) -> None:  # the last look before the queue lock
+            git(workspace, "commit", "-q", "--allow-empty", "-m", "own")
+            made.append(self.head(workspace))
+
+        with patch.object(follow_main, "_runs_in", look):
+            self.assertIn("its commit changed during the sync", follow_main.sync(self.main)[0])
+        self.assertEqual([self.head(self.one)], made)
+
+    def test_a_bisect_stays(self) -> None:
+        self.merge("code.txt", "2")
+        git(self.one, "bisect", "start")
+        self.stays("a git bisect runs in it")
+
     def test_a_changed_tracked_file_stays_staged_or_not(self) -> None:
         self.merge("other.txt", "2")
         (self.one / "code.txt").write_text("mine")
@@ -148,6 +165,8 @@ class FollowMainTests(unittest.TestCase):
                 (python, f"{python} -B -X utf8 ./arcanum smoke pr --auto", "arcanum smoke pr"),
                 ("python3", "/usr/bin/python3 -B tools/local_dev/run_tests.py", "run_tests.py"),
                 (python, f"{python} -m tools.local_dev.smoke_pair {{}}", "tools.local_dev.smoke_pair {}"),
+                (python, f"{python} -B -m unittest tools.local_dev.test_smoke", "unittest tools.local_dev.test_smoke"),
+                (python, f"{python} unittest", None),
                 (python, f"{python} -B /w/arcanum follow-main sync", None),
                 (python, f"{python} -c import arcanum", None),
                 (python, f"{python} server.py arcanum", None),

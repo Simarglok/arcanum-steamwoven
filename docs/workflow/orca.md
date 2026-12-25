@@ -140,8 +140,8 @@ git fetch origin main && git switch --detach origin/main
   handed out, and read that diff. Asking marks it as seen, for the workspace that
   asks only.
 - A workspace stays where it is, and the list says why, when it is on a branch, its
-  commit is not in `origin/main`, a tracked file is changed, or a launcher, `dotnet`,
-  Godot or `tools/` command runs in it. Untracked files do not matter and are not
+  commit is not in `origin/main`, a tracked file is changed, a `git bisect` is under
+  way, or a launcher, `dotnet`, Godot, `tools/` or `python -m unittest` command runs in it. Untracked files do not matter and are not
   touched; when `main` brings a file of the same name, git refuses the move.
 - What it does not do: nothing moves between merges, and a docs-only merge without a
   turn is caught at the next `return`. A workspace that stayed is tried again then

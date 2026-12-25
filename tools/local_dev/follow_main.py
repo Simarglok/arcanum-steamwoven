@@ -112,12 +112,13 @@ def _command_of(program: str, arguments: str) -> str | None:
         if words[0] == "-c":
             return None
         del words[:2 if words[0] in ("-X", "-W") else 1]
-    if words and words[0] == "-m":
+    module = words[:1] == ["-m"]
+    if module:
         del words[0]
     if not words or "follow-main" in words[1:2]:  # this command: another sync that waits for its turn
         return None
     script = os.path.basename(words[0])
-    if script in ("arcanum", "arcanum-local") or words[0].startswith("tools.") or "/tools/" in f"/{words[0]}":
+    if script in ("arcanum", "arcanum-local") or module and script in ("unittest", "pytest") or words[0].startswith("tools.") or "/tools/" in f"/{words[0]}":
         return " ".join([script, *words[1:3]])
     return None
 
@@ -179,13 +180,15 @@ def _runs_in(workspace: Path) -> str | None:
     return None
 
 
-def _why_stay(workspace: Path, head: str, target: str) -> str | None:
-    """Why the workspace is not moved from `head` to `target`; None when it may be. `_move` looks at the queue and the branch once more."""
+def _why_stay(workspace: Path, folder: Path, head: str, target: str) -> str | None:
+    """Why the workspace (its git folder is `folder`) is not moved from `head` to `target`; None when it may be. `_move` looks at the queue, the branch and the commit once more."""
     branch = run_queue.checkout_branch(str(workspace))
     if branch is not None:
         return f"it is on the branch {branch}"
     if _git(workspace, "merge-base", "--is-ancestor", head, target).returncode != 0:
         return f"its commit {head[:9]} is not in origin/main"
+    if (folder / "BISECT_LOG").exists():  # git itself refuses during a merge or a rebase, not here
+        return "a git bisect runs in it"
     changed = _read(workspace, "status", "--porcelain", "--untracked-files=no").splitlines()
     if changed:
         return f"changed tracked files: {changed[0].split(maxsplit=1)[-1]}" + (f" and {len(changed) - 1} more" if len(changed) > 1 else "")
@@ -196,7 +199,7 @@ def _why_stay(workspace: Path, head: str, target: str) -> str | None:
 def _move(workspace: Path, mark: Path, target: str) -> str:
     """Move one workspace, or keep why not. The result as a line."""
     head = _read(workspace, "rev-parse", "HEAD")
-    why = None if head == target else _why_stay(workspace, head, target)
+    why = None if head == target else _why_stay(workspace, mark.parent, head, target)
     with run_queue._QueueLock():  # no run gets a ticket between the last look and the move, which takes a fraction of a second
         if _load(mark) is None:
             return "no longer marked"
@@ -206,6 +209,8 @@ def _move(workspace: Path, mark: Path, target: str) -> str:
                 why = "a run of it is in the launch queue"
             elif branch is not None:
                 why = f"it is on the branch {branch}"
+            elif _read(workspace, "rev-parse", "HEAD") != head:
+                why = "its commit changed during the sync"
             else:
                 done = _git(workspace, "switch", "--quiet", "--no-overwrite-ignore", "--detach", target)
                 if done.returncode != 0:
