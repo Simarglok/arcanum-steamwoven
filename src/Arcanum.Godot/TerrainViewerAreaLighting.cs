@@ -319,34 +319,44 @@ public partial class TerrainViewerApp
     // ARC-MAGIC-1561 (ledger RM3c, IE5): the carried light of an NPC whose worn items the session recalculated (its best-items wield, a magick or tech point write): the size the recalculation
     // 0x467E80 gives (None: no light), at the NPC's T0 cell with the offsets of its row, where the AI host's step or the companion group stands it elsewhere. Read again when the session changes.
     // ARC-RENDER-5731: the companions carried here are asked too (their list lies on their home map's seed); a group built again or a list attached moves no revision, so both are part of what was read.
-    private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY);
+    // ARC-RENDER-5795: Lies: the body of a companion that died away from its home map, which neither the scene nor the group lists: the light stands where the body lies, no pose moves it.
+    private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY, bool Lies = false);
 
     private (GameSessionOwner? Session, AreaAiHost? Host, AreaAiScene Scene, IReadOnlyList<AreaAiNpc> Npcs, GameSessionVersion Version, AreaCompanionGroup? Group, long Seeds)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
+    // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead.
+    private IReadOnlyList<(ObjectLight Light, bool Lies)> _visitorLights = [];
 
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
     {
-        if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
+        if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
         var read = (session, ai, ai.Scene, ai.Scene.Npcs, session.Version, _areaCompanions, session.QueryInventorySeedGeneration());
         if (_npcLightRead is { } known && ReferenceEquals(known.Session, session) && ReferenceEquals(known.Host, ai) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
             && ReferenceEquals(known.Group, read._areaCompanions) && known.Seeds == read.Item7) return (_npcLights, _npcLightsKey);
         var npcs = AreaCompanionGroup.WithCarried(ai.Scene.Npcs, _areaCompanions);
         // The restock host still loading: nothing is known, nothing is kept (the saved lights stand) and the next frame asks again.
-        var found = AreaEvents.NpcLights(npcs.Select(npc => npc.Entity));
-        if (found is null) { _npcLightRead = null; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
+        var fallen = _inventoryHost?.FallenStands(session, CurrentAreaMap) ?? [];
+        var found = AreaEvents.NpcLights(npcs.Select(npc => npc.Entity).Concat(fallen.Select(body => body.Npc.Entity)));
+        if (found is null) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
         _npcLightRead = read;
         var lights = new Dictionary<AreaObjectKey, NpcCarried>();
         var hash = new HashCode();
         foreach (var npc in npcs)
         {
             if (!found.TryGetValue(npc.Entity, out var size)) continue;
-            int Offset(int slot) => npc.Row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } n && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
-            lights[npc.Row.Key] = new(size, npc.Origin.X, npc.Origin.Y, Offset(2), Offset(3));
-            hash.Add(npc.Row.Key); hash.Add(size);
+            var (offsetX, offsetY) = npc.MapOffset;
+            lights[npc.Row.Key] = new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY);
         }
+        foreach (var (npc, offsetX, offsetY) in fallen)
+            if (found.TryGetValue(npc.Entity, out var size)) lights.TryAdd(npc.Row.Key, new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY, Lies: true));
+        var saved = AreaCritterLights.Visitors(ai.Scene.Npcs, npcs, fallen, found.Keys);
+        _visitorLights = saved;
+        // The canvas keeps the source it was given with these places: a companion that dies, is raised or whose body is pulled is another key.
+        foreach (var (key, carried) in lights) { hash.Add(key); hash.Add(carried); }
+        foreach (var one in saved) hash.Add(one);
         _npcLights = lights;
-        _npcLightsKey = lights.Count == 0 ? 0 : hash.ToHashCode() | 1;
+        _npcLightsKey = lights.Count == 0 && saved.Count == 0 ? 0 : hash.ToHashCode() | 1;
         return (_npcLights, _npcLightsKey);
     }
 
@@ -424,7 +434,8 @@ public partial class TerrainViewerApp
         var hero = size != CarriedLightSize.None && lighting.CarriedFrame is not null;
         // ARC-MAGIC-1229: a lit eye candy's glow is a carried light as well (it moves with its object).
         var recalculated = NpcCarriedLights().Lights;
-        if (!hero && local.CritterLights.Count == 0 && EyeCandyLightCount() == 0 && recalculated.Count == 0) return null;
+        var visitors = _visitorLights;
+        if (!hero && local.CritterLights.Count == 0 && EyeCandyLightCount() == 0 && recalculated.Count == 0 && visitors.Count == 0) return null;
         return (placement, reach) =>
         {
             // A source made for another map's lighting (a map change this frame) draws nothing until the tick gives the canvas the new one.
@@ -468,11 +479,21 @@ public partial class TerrainViewerApp
             foreach (var (key, carried) in recalculated)
             {
                 if (carried.Size == CarriedLightSize.None || lighting.CarriedFrame is null || absent?.Contains(key) == true) continue;
-                poses.TryGetValue(key, out var pose);
-                var (cellX, cellY, offsetX, offsetY) = AreaCritterLights.Stand(carried.X, carried.Y, carried.OffsetX, carried.OffsetY, poses.ContainsKey(key) ? pose : null);
+                var (cellX, cellY, offsetX, offsetY) = AreaCritterLights.Stand(carried.X, carried.Y, carried.OffsetX, carried.OffsetY, !carried.Lies && poses.TryGetValue(key, out var pose) ? pose : null);
                 if (!Near(cellX, cellY, offsetX, offsetY)) continue;
                 lights.Add(CarriedLightRules.ToLight(new CarriedLight(cellX, cellY, offsetX, offsetY, carried.Size)));
                 frames.TryAdd(CarriedLightRules.ArtNumber, lighting.CarriedFrame);
+            }
+            // ARC-RENDER-5795: the saved light of a visitor stands on its body; one whose light ART the shown map did not load is left out.
+            foreach (var (light, lies) in visitors)
+            {
+                if (absent?.Contains(light.Object) == true || local.CritterLights.Any(own => own.Object == light.Object)) continue;
+                var frame = local.CritterFrames.GetValueOrDefault(light.ArtNumber) ?? (light.ArtNumber == CarriedLightRules.ArtNumber ? lighting.CarriedFrame : null) ?? local.Field.Source.Frames.GetValueOrDefault(light.ArtNumber);
+                if (frame is null || light.Frame >= frame.Frames.Count) continue;
+                var stood = AreaCritterLights.Place(light, !lies && poses.TryGetValue(light.Object, out var pose) ? pose : null);
+                if (!Near(stood.X, stood.Y, stood.OffsetX, stood.OffsetY)) continue;
+                lights.Add(stood);
+                frames.TryAdd(light.ArtNumber, frame);
             }
             AddEyeCandyLights(lighting, local, placement, poses, absent, frames, lights, Near);
             return LightsNow(local, driver)?.WithCarried(frames, lights);

@@ -181,7 +181,7 @@ the largest of the worn items' light sizes, each shrinking with its effective po
   that put the light the pose's shift away from where it was built, before any walk frame changes the drawn body's rectangle). A
   companion standing on another map takes its light with it (the home map's light is not drawn for a body that is not drawn). Only the lights
   within reach of the view (its rectangle widened by the largest light frame) are built each submission, so a map's far lights stay out of the
-  carried lattice. A dead or fallen critter keeps its light where it lies (what the original does is not read, NOT_VERIFIED). A critter's light
+  carried lattice. A dead or fallen critter keeps its light where it lies (ARC-RENDER-5795: the kill 0x45DA20 moves no item of a critter that no spell summoned and calls none of the light setters for the victim). A critter's light
   keeps its saved flags and frame (a dark light subtracts, on terrain through the carried lattice's darker sums too); the carried lights are
   not posed by the animation clock, so a critter light whose ART has several frames shows its saved frame (as the hero's ART 1 frame 0).
   A critter light whose saved frame is not in its ART is refused at load like a fixed object light (the map keeps its other lights).
@@ -198,7 +198,12 @@ the largest of the worn items' light sizes, each shrinking with its effective po
 - **A companion on another map (ARC-RENDER-5731).** The light belongs to the object (0x467E80 takes only the holder and the item), so a companion carried to a map of another number, or to another window of its own, is asked
   too (`AreaCompanionGroup.WithCarried`). Its worn items are read from the attached map that lists it, the shown map's first (`GameSessionOwner.QueryNpcHolder`), and the light stands on its body, never on its home cell.
   The stage `follower-home` hands the visitor a light item of the installed data, walks with it and takes the item back (`visitor-light`): the carried light is not bound again and no worn item is read while it walks.
-- **Not drawn yet:** the saved light of a visiting companion the session never dressed, a companion that died away from its home map, shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
+- **The dead and the undressed away from home (ARC-RENDER-5795).** The body of a companion that died away from its home map is in neither the AI scene nor the group; it is asked by the list attached for its loot
+  (`AreaInventoryHost.FallenStands`), and its light stands where the body lies, with the body's recorded pixel offset, until the item is looted or the body decays. The saved primary light of a visitor whose worn items the session never
+  recalculated comes from its own row (`ObjectLightReader.CritterPrimary`, `AreaCritterLights.Visitors`) and stands on its body, alive or dead. Census of the installed data: 57 placed NPCs have a saved light and none of them can be
+  joined by a dialog; such an NPC follows the hero to another map under Dominate Will (the original takes it along with its spell run and its light, RM3d; `QuestScenarioDominatedLightRealDataTests` casts the spell on one and takes it through a real exit). A light whose ART the shown map did not load is left out (ART 1, the carried lights' own, is always there).
+  The stage `follower-home` kills the visitor with a lamp in its hand and loots it (`fallen-light`); the saved light has headless checks only.
+- **Not drawn yet:** the saved light of a created critter (#5857), shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
 
 ### Live light of a lit eye candy (ARC-MAGIC-1229, FR-LIGHT-011, ledger IW2–IW6)
 

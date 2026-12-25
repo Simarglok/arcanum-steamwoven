@@ -2350,6 +2350,16 @@ The body of a companion that dies away from the map it comes from shows the body
 | 2 | Save and load in the cave, then leave it and come back. | The body looks the same each time. | open |
 | 3 | Take the body armour from a body that still wears it. | The body lies without the armour at once, and after a load too. | open |
 
+## ARC-RENDER-5795 — the lamp of a companion that died in a cave (2026-12-25)
+
+The body of a companion that dies away from the map it comes from still lights the ground with the light item it wears (issue #5795). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, give him a lamp or another light item he can wear and let him die there. | The ground around his body stays lit. | open |
+| 2 | Save and load in the cave, then leave it and come back. | The ground around the body is lit each time. | open |
+| 3 | Take the light item from the body. | The light around the body goes out. | open |
+
 ## ARC-UI-5833 — the original's plank in the reading window, the logbook and the schematics (2026-12-25)
 
 | # | Step | Expected, as in the original | Status |
@@ -2369,3 +2379,13 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Scroll the view away from a fight, then back. | The blows get quieter and come from the side of the fight, then loud again. | open |
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
+
+## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map, then the continent view and a town map, and switch HD off and on again in each. | The wood, the gilt lines, the compass rose, the two black readouts and the red route legend stay at the same places, only sharper with HD on. | open |
+| 2 | Look at the letters N E S W on the rose and at the red route legend. | The letters are cut into the badges with dark red paint inside; the legend is paint on the wood, its grain shows through the red. | open |
+| 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
+| 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
+| 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
