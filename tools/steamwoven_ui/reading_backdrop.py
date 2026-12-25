@@ -40,7 +40,7 @@ SHEET_PX = (2406, 1440)
 PIECES = {"backdrop.writensidebar": (0, 0, SIDE_PX, 1440), "backdrop.readingdesk": (SIDE_PX, 0, SHEET_PX[0], 1440)}
 WOOD = "outbox/BD-F/bd-schematic-wood.png"        # the schematic window's own source: whole and clean, where its master has the drawer's shadows in it
 WOOD_SHA = "b6a8fc53eb926252af8546316cb89ed29041bd34040ef4c1fee86b0d431d5562"
-LOGBOOK_WOOD = {"L_mean": 19.95, "L_std": 8.27, "a_mean": 5.97, "b_mean": 10.03}   # measured on the bare wood of the accepted `backdrop.logbooks_side` and `backdrop.book_main` (CIE Lab)
+LOGBOOK_WOOD = {"L_mean": 19.95, "L_std": 7.8, "a_mean": 5.97, "b_mean": 10.03}   # CIE Lab: the mean of the bare wood of the accepted `backdrop.logbooks_side` and `backdrop.book_main`; the spread lies between theirs (8.27) and the schematic window's (7.59)
 
 
 @dataclass(frozen=True)
