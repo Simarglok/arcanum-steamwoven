@@ -71,9 +71,9 @@ public sealed class AreaArtFontFace
     {
         if (_hdTextTextures.TryGetValue((frame, blend), out var known)) return known;
         var (width, height) = (glyph.Metrics.CellWidth * AreaHdTextFont.Raster, glyph.Height * AreaHdTextFont.Raster);
-        using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, AreaArtTextRules.LayerPixels(glyph.Rgba!, blend));
+        using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, AreaArtTextRules.LayerPixels(glyph.Rgba!, blend));
         // Drawn only where the layout is not the Steamwoven one (the area copy below draws the Steamwoven one): a mip chain keeps the tenfold picture from aliasing.
-        image.GenerateMipmaps();
+        image.Value.GenerateMipmaps();
         Texture2D texture = new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
         _hdTextTextures[(frame, blend)] = texture;
         return texture;
@@ -91,7 +91,7 @@ public sealed class AreaArtFontFace
         Texture2D? texture = null;
         if (HdLayer(pack, frame, blend) is { } layer)
         {
-            using var image = Image.CreateFromData(layer.Width, layer.Height, false, Image.Format.Rgba8, layer.Pixels);
+            using HeldImage image = Image.CreateFromData(layer.Width, layer.Height, false, Image.Format.Rgba8, layer.Pixels);
             // ARC-UI-145: bilinear, no mipmaps. The mip chain of a 4× glyph blurred the edge at the sheet's and the windows' scales (2.5-3.5 here),
             // where one level down is a quarter of the detail; the owner chose this over trilinear, nearest and a sharper trace by comparing them on screen.
             texture = new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.Linear };
@@ -158,7 +158,7 @@ public sealed class AreaArtFontFace
             var (width, height) = InterfaceResample.PixelSize(art.Width, art.Height, milli / 1000.0);
             if (width >= 1 && height >= 1)
             {
-                using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, AreaArtTextRules.AreaAverage(layer.Pixels, layer.Width, layer.Height, width, height));
+                using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, AreaArtTextRules.AreaAverage(layer.Pixels, layer.Width, layer.Height, width, height));
                 // Drawn 1:1, so the filter only decides a sub-pixel offset of the window's origin: linear, not nearest (as the direct frames' copies at a fractional device scale).
                 copy = new AreaGlyphCopy(new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.Linear }, width, height);
             }
@@ -190,7 +190,7 @@ public sealed class AreaArtFontFace
         if (width >= 1 && height >= 1)
         {
             var layer = AreaArtTextRules.LayerPixels(glyph.Rgba!, blend);
-            using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8,
+            using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8,
                 AreaArtTextRules.AreaAverage(layer, cellWidth * AreaHdTextFont.Raster, cellHeight * AreaHdTextFont.Raster, width, height));
             copy = new AreaGlyphCopy(new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.Linear }, width, height);
         }

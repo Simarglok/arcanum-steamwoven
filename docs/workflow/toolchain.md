@@ -1591,6 +1591,45 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   change keeps the old behaviour: print it again from an up-to-date checkout, then `bootout` (if loaded) and `bootstrap`
   it.
 
+### An image disposed under the rendering thread (ARC-DEV-5686)
+
+With `--render-thread separate` (the launcher's rendering-thread option) the release game aborted twice in play with
+`libc++abi: terminating ... mutex lock failed: Invalid argument`. It is a race in Godot 4.7.2, set off by our code, and not
+a fault of .NET 10.
+
+- **The functions**, from the arm64 code of the official release template (the same image UUID as in the reports) against
+  the public 4.7.2 source. The lock is in `Object::get_instance_binding` (image offset 0x35d1740), reached through
+  `CSharpLanguage::get_existing_instance_binding` (0x1124d48). The two reports in play return into
+  `godotsharp_internal_refcounted_disposed` (0x1134254): `GodotObject.Dispose(bool)` of a reference-counted wrapper. The one at
+  process end returns into `godotsharp_internal_object_get_associated_gchandle` (0x1134068), the first call of the same `Dispose`.
+- **The race.** `ImageTexture.Update(image)` queues the upload and the queue holds a reference to the image. `image.Dispose()`
+  drops the wrapper's reference, is told that others remain and then reads the object again. When the rendering thread
+  drops the last reference in between, the object is freed and its mutex destroyed.
+- **Our calls.** On Metal `CreateFromImage` uploads on the calling thread, so only `Update` races there: the area's view
+  state, written whenever the view moves, and the light lattices. The managed frames of the reports have no names. Both
+  reports in play hold nine, as many as the engine bridge's two, `TerrainCanvas._Process`, `RebuildAreaView`,
+  `UpdateAreaVisible`, `AreaViewState.Write`, the two `Dispose` methods and the runtime's stub for the native call (the
+  finalizer report shows that stub too: three frames for two methods). The lattices' paths are longer. So the view state is
+  the likely caller, by count only: the compiler may have inlined a method. All three calls are corrected. On the
+  compatibility renderer creation is queued as well.
+- **Numbers.** A scratch project that only updates a 3 x 1 texture and disposes the image, headless, debug engine:
+
+  | Case | Runtime 10.0.16 | Runtime 8.0.31 |
+  | --- | --- | --- |
+  | separate thread, plain `Dispose` | 10 of 10 runs aborted within 30,000 updates or so | 5 of 6 aborted, the sixth hung in a damaged heap |
+  | safe thread, plain `Dispose` | 0 aborts in 3.9 million | 0 aborts in 1.9 million |
+  | separate thread, released by the rule below | 0 aborts in 2.8 million | 0 aborts in 3.1 million |
+
+  By the rule of three the last row excludes, at 95 %, more than about one abort in a million updates per runtime.
+- **The rule.** An image that goes to a texture and is let go is a `HeldImage` (`using HeldImage image = ...`), never a plain
+  `using` or `Dispose()`. It is disposed when only its wrapper holds it, else in a later frame. `SoleOwnerReleaseTests` fails on a
+  client member that both hands an image to a texture (or to the transition panel's `SetStill`) and releases it plainly; an
+  image handed on through another method it does not see. An image left to the finalizer is safe from this race: the engine keeps its wrapper
+  alive while anything else holds it.
+- **Not explained:** the abort at process end, on the finalizer thread during the teardown's `WaitForPendingFinalizers`. The
+  same race can damage the heap before (the hung run above), but that it did so there is not shown; the case stays with
+  [#2680](https://github.com/Simarglok/arcanum-steamwoven/issues/2680).
+
 ### Quiet output (ARC-DEV-037)
 
 Owner decision 2026-10-27 (token audit item 4): every tool output stays in an agent session's context and is re-read
@@ -1636,7 +1675,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   SIGABRT and the smoke's own exit code was lost. A worker thread still inside an engine call at quit does the same.
   The main app now ends its `_ExitTree` by waiting (at most 5 s) for the background tasks that call into the engine
   (`ViewerEngineTeardown.Work`: a new such task is started through its `Track`) and by running every pending finalizer;
-  the log says `ARC-DEV-3304 engine teardown background=N left=0 ms=T`. This fix does not explain a signal after that
+  the log says `ARC-DEV-3304 engine teardown background=N left=0 images=0 ms=T` (`images`: [below](#an-image-disposed-under-the-rendering-thread-arc-dev-5686)). This fix does not explain a signal after that
   line: read the crash report (`~/Library/Logs/DiagnosticReports/Godot-*.ips`) and the thread beside the main one.
 - **Godot finalizer-thread crash (ARC-DEV-2412).** Godot 4.7.2 .NET sometimes dies on the .NET finalizer thread inside a
   Godot type's `Finalize` (the log's C# backtrace ends `Godot.StringName.Dispose` / `Godot.StringName.Finalize`, once with
