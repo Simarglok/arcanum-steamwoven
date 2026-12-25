@@ -8,7 +8,7 @@ How each is made (owner decisions of 2026-11-26 in the issue's thread; every par
   the generated stroke was too thin): one stroke, `SIGN_LENGTH` and `SIGN_THICKNESS` of the dome's diameter, in the original's colour of the state (`SIGN`; the idle stroke has a soft relief, a little darker towards its lower edge, and its slot's thin shade above it); hover only lights the sign, pressed also darkens the dome and keeps the original's narrow red halo tight to the sign.
 * `marker` 145 to 148: the symbol cut from the generated marker sheet of the map markers 141 to 144 (#3207, one source for both places), on the socket dome (below), at the original symbol's extent; the idle symbol is
   dimmed as the original's frame 0 is dimmer than frame 1.
-* `wedge`  757, 758: the socket dome, a straight-edged triangle by rule fitted to the original's red cells (the method of arts 827 and 828, #3272).
+* `wedge`  757, 758: the socket dome, a straight-edged triangle by rule fitted to the original's red cells (the method of arts 827 and 828, #3272), solid in every state, lying in a cut of the dome whose walls are dark on the light's side and lit across from it (`WALLS`, #4290).
 
 The socket dome (145 to 148, 757, 758; owner 2026-11-26, #3347): these arts have no ring of their own. Each stands in a socket the screen paints, whose gold ring is 22.2 units inside and 26.0 outside (crest 23.9) on all three screens, so a ring of
 the kit's own showed as a second ring. The face is the same glossy dome without any ring, as wide as the socket's inside (`SOCKET_DOME_CUT`), centred in the art's box; the symbol keeps its place relative to the original's dome (`ORIGINAL_DOME`). The
@@ -511,12 +511,82 @@ def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
     return 255, g, g
 
 
+# The recess of the cycle arrows (ARC-UI-4290; arts 757 and 758, the same in all three frames): the red triangle is no flat sign on the dome but lies in a cut. The light comes from the upper left, so the cut's walls on the upper
+# and left sides are in shadow (black cells, 1 to 2 units wide) and the wall on the lower right side catches the light (olive cells two to three times as bright as the dome, fading over two units). The pressed frame
+# holds the same cut one unit lower. Each side of the triangle has its wall here: (tone, width in units at the side's first end, at its second end; the ends of `WALL_SIDES`); tone below 0 is shadow (its opacity), above 0 the light's first colour as a share of `WALL_LIGHT`. Widths and tones are
+# fitted to the original's cells; the steps of the cells are not kept (straight edges, a soft outer end).
+WALL_LIGHT = (96, 90, 8)     # the lit wall next to the triangle, where it faces away from the light's side squarely (art 758's lower right side)
+WALLS = {
+    "mpcycleleftbutton": {"upper": (-1.0, 2.0, 1.75), "lower": (-1.0, 1.7, 1.05), "base": (0.42, 2.2, 2.2)},
+    "mpcyclerightbutton": {"upper": (-1.0, 0.5, 1.05), "lower": (0.85, 2.0, 2.4), "base": (-1.0, 1.05, 0.95)},
+}
+WALL_SIDES = {"upper": ("tip", "top"), "lower": ("tip", "bottom"), "base": ("top", "bottom")}
+WALL_SOFT = 0.35             # units: how far the shadow's outer end fades to each side of its width
+
+
+def wall_at(wedge: Wedge, walls: dict[str, tuple[float, float, float]], x: float, y: float) -> tuple[float, float]:
+    """(tone, width share) of the cut's wall at a point (cell units): the tone of the wall and how far out in it the point lies (0 at the triangle, 1 at the wall's outer end). Round a corner the walls of the two sides pass into each other by the direction from the corner."""
+    corners = {"tip": (wedge.tip, wedge.axis), "top": (wedge.base, wedge.axis - wedge.half), "bottom": (wedge.base, wedge.axis + wedge.half)}
+    middle = ((wedge.tip + 2 * wedge.base) / 3, wedge.axis)
+    sides = {}
+    for name, (a, b) in WALL_SIDES.items():
+        (ax, ay), (bx, by) = corners[a], corners[b]
+        length = math.hypot(bx - ax, by - ay)
+        nx, ny = (by - ay) / length, -(bx - ax) / length
+        if (middle[0] - ax) * nx + (middle[1] - ay) * ny > 0:
+            nx, ny = -nx, -ny
+        sides[name] = (nx, ny, (x - ax) * nx + (y - ay) * ny, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length ** 2)
+    name = max(sides, key=lambda key: sides[key][2])
+    if sides[name][2] <= 0:                                  # under the triangle: the nearest side's wall, so no dome shows through the triangle's soft edge
+        return walls[name][0], 0.0
+    for key, (_, _, distance, along) in sides.items():
+        if distance > 0 and 0 <= along <= 1:
+            return walls[key][0], distance / (walls[key][1] * (1 - along) + walls[key][2] * along)
+    corner = min(corners, key=lambda key: math.hypot(x - corners[key][0], y - corners[key][1]))
+    first, second = {"tip": ("upper", "lower"), "top": ("upper", "base"), "bottom": ("lower", "base")}[corner]
+    dx, dy = x - corners[corner][0], y - corners[corner][1]
+    distance = math.hypot(dx, dy)
+    turn = [math.acos(max(-1.0, min(1.0, (dx * sides[key][0] + dy * sides[key][1]) / distance))) for key in (first, second)]
+    share = turn[0] / (turn[0] + turn[1])
+    ends = [walls[key][1 + WALL_SIDES[key].index(corner)] for key in (first, second)]
+    return walls[first][0] * (1 - share) + walls[second][0] * share, distance / (ends[0] * (1 - share) + ends[1] * share)
+
+
+def wall_layer(ring: Ring, wedge: Wedge, dx: float, dy: float) -> Image:
+    """The cut's walls round the triangle as a layer of the master's size: black in the shadow, `WALL_LIGHT` in the light; the opacity is the tone's, with a soft outer end."""
+    walls = WALLS[ring.name]
+    mw, mh = ring.master
+    out = Image(mw, mh, bytearray(mw * mh * 4))
+    ux, uy = ring.circle.width / mw, ring.circle.height / mh
+    reach = max(max(side[1:]) for side in walls.values()) * (1 + WALL_SOFT) + 0.5   # units: no wall lies further out
+    x0, x1 = sorted((wedge.tip + dx, wedge.base + dx))
+    y0, y1 = wedge.axis - wedge.half + dy, wedge.axis + wedge.half + dy
+    for py in range(max(0, int((y0 - reach) / uy)), min(mh, math.ceil((y1 + reach) / uy))):
+        for px in range(max(0, int((x0 - reach) / ux)), min(mw, math.ceil((x1 + reach) / ux))):
+            dark = light = 0.0
+            for j in range(SAMPLES):
+                for i in range(SAMPLES):
+                    tone, out_share = wall_at(wedge, walls, (px + (i + 0.5) / SAMPLES) * ux - dx, (py + (j + 0.5) / SAMPLES) * uy - dy)
+                    if tone < 0:
+                        edge = min(1.0, max(0.0, (1.0 + WALL_SOFT - out_share) / (2 * WALL_SOFT)))
+                        dark += -tone * edge * edge * (3 - 2 * edge)
+                    else:
+                        light += tone * max(0.0, 1.0 - out_share) ** 1.3
+            dark, light = dark / SAMPLES ** 2, light / SAMPLES ** 2
+            alpha = dark + light
+            if alpha > 0:
+                o = (py * mw + px) * 4
+                out.data[o:o + 4] = bytes((*(round(c * light / alpha) for c in WALL_LIGHT), round(255 * min(1.0, alpha))))
+    return out
+
+
 def wedge_face(local_root: Path, ring: Ring, frame: Image, state: str = "idle", gain: float | None = None) -> Image:
     wedge = fit_wedge(frame)
     face = dome_plate(local_root, ring)
     scale_reflection(face, ring, REFLECTION_GAIN[state] if gain is None else gain)
     dx, dy = symbol_shift(ring)
     lit = state != "idle"
+    over(face, wall_layer(ring, wedge, dx, dy))
     over(face, drawn(ring, lambda x, y: (glow_colour(wedge.axis, x - dx, y - dy) if lit else wedge.colour) if wedge.holds(x - dx, y - dy) else None))
     return face
 
