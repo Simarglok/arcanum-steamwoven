@@ -972,7 +972,7 @@ LABEL_FIELD = (38.0, 176.0)                                 # original px: the f
 LABEL_FADE = (15.0, 24.8)                                   # original px: beside the field the tone fades out over these rows, above the brass rails at the sides
 LABEL_BOX = (60, 5, 154, 18)                                # original px: where the options' names stand; the tone is measured there
 LABEL_QUANTILES = (0.25, 0.5, 0.75)
-LABEL_LIGHT = 0.9                                           # the mean light of the box against the original's: under it, for the pack's hue is a little greener and so lighter to the eye at the same tone
+LABEL_LIGHT = 0.9                                           # the mean light of the box against the original's: a margin under it, for a name covers another part of the machinery on every option
 LABEL_SHOULDER = 0.45                                       # the slope above the last quantile: gentler than below it, steep enough that the dial and the pipes keep their modelling
 
 
@@ -989,8 +989,8 @@ def label_weight(x: float, y: float, w: int) -> float:
 
 def label_tone(image: pngio.Image, original: pngio.Image) -> list[list[float]]:
     """The machinery behind the option's label takes the original's tone (#5701): the pack painted it three times as bright, so the red label of the chosen option was lost on it. One curve of the luminance for the
-    whole band, from the quantiles of the plate in the label's box to those of the original there: the dark and the light parts both land on the original's, every edge stays where and as sharp as it is, the hue stays.
-    The whole curve is then scaled so that the mean light in that box is not above the original's (`LABEL_LIGHT`). Returns the curve's points."""
+    whole band, from the quantiles of the plate in the label's box to those of the original there: the dark and the light parts both come near the original's, every edge stays where and as sharp as it is, the hue stays.
+    The whole curve is then scaled so that the mean light in that box is not above the original's (`LABEL_LIGHT`), which leaves both about a fifth under it. Returns the curve's points."""
     points = [[0.0, 0.0]]
     levels = []
     for img in (image, original):
@@ -1014,6 +1014,8 @@ def label_tone(image: pngio.Image, original: pngio.Image) -> list[list[float]]:
     curved, want, scale = [curve(v) for v in levels[0]], mean_light(levels[1]) * LABEL_LIGHT, 1.0
     while scale > 0.5 and mean_light([v * scale for v in curved]) > want:
         scale -= 0.01
+    if mean_light([v * scale for v in curved]) > want:
+        raise KitError("the plate behind the label stays brighter than the original's: its highlights are too strong for the curve")
     d, w, h = image.data, image.w, image.h
     kx, ky = original.w / w, original.h / h
     for y in range(min(h, int(LABEL_FADE[1] / ky) + 1)):

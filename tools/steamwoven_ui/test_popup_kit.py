@@ -191,6 +191,25 @@ class PopupKitTests(unittest.TestCase):
         popup_kit.label_tone(darker, original)
         self.assertLessEqual(max(abs(a - b) for a, b in zip(same, darker.data)), 1, "never lighter")
 
+    def test_highlights_behind_the_label_do_not_lift_its_light_over_the_originals(self):
+        def light(image, k):
+            total = [((c + 0.055) / 1.055) ** 2.4 if c > 0.04045 else c / 12.92 for y in range(5 * k, 18 * k) for x in range(60 * k, 154 * k) for c in (image.pixel(x, y)[0] / 255,)]
+            return sum(total) / len(total)
+
+        def plate(every, bright):
+            image = pngio.Image.blank(852, 224, (40, 40, 40, 255))
+            for y in range(224):
+                for x in range(0, 852, every):
+                    image.data[(y * 852 + x) * 4:(y * 852 + x) * 4 + 3] = bytes((bright,) * 3)
+            return image
+        original = pngio.Image.blank(213, 56, (12, 12, 12, 255))
+        streaked = plate(10, 70)
+        popup_kit.label_tone(streaked, original)
+        self.assertLessEqual(light(streaked, 4), light(original, 1), "the scale takes the highlights' light away")
+        self.assertGreater(streaked.pixel(400, 40)[0], streaked.pixel(405, 40)[0] + 5, "and the highlights stay highlights")
+        with self.assertRaises(popup_kit.KitError):
+            popup_kit.label_tone(plate(5, 255), pngio.Image.blank(213, 56, (5, 5, 5, 255)))
+
     def test_a_piece_keeps_its_clip_and_gain(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
