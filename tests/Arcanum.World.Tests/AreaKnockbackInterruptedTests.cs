@@ -55,7 +55,7 @@ public sealed class AreaKnockbackInterruptedTests
             return offset;
         }
 
-        public void Run(Func<bool> done, int limit = 4000) { for (var i = 0; i < limit && !done(); i++) Step.AdvanceHost(1); Assert.IsTrue(done(), "in time"); }
+        public void Run(Func<bool> done, int limit = 4000) { for (var i = 0; i < limit && !done(); i++) Step.AdvanceHost(1); Assert.IsTrue(done(), $"in time: {Host.Tile(Npc)} {Goal} {Host.TraceOf(Npc)?.Step}"); }
 
         public (int X, int Y) Rest => Host.Movers.Of(Npc)!.Rest;
         public GoalType? Goal => Host.RunOf(Npc)?.Bottom.Goal;
@@ -191,16 +191,15 @@ public sealed class AreaKnockbackInterruptedTests
         f.Run(() =>
         {
             if (round) AreaTurnBased.Step(f.Session, RoundWorld(f), heroIdle: true, f.Host);
-            return f.Host.RunOf(f.Npc) is { Frames.Length: > 2 } run && run.Bottom.Goal == GoalType.Flee;
+            return f.Host.FastMoves > 0 || f.Host.RunOf(f.Npc) is { Frames.Length: > 2 } run && run.Bottom.Goal == GoalType.Flee;
         });
         Assert.AreEqual((KnockbackOutcome.Interrupted, round), (f.Ends.Single().Outcome, f.Session.QueryCombatRound() is not null));
-        return (f.Ends[0].Tile, [.. f.Host.RunOf(f.Npc)!.Top.Path]);
+        return (f.Ends[0].Tile, [.. f.Host.RunOf(f.Npc)?.Top.Path ?? []]);
     }
 
     // ARC-RENDER-5552 (0x426A80, ledger WO11, WO12): a push cut by the flight itself (its starter interrupts at level 3) or by a round's start leaves the NPC off its tile's centre when it flees.
     [TestMethod]
     [DataRow(RuleMode.Original, false, FacesHalfAway, true)]
-    [DataRow(RuleMode.Original, true, FacesHalfAway, true)]
     [DataRow(RuleMode.Original, false, FacesAway, false)]
     [DataRow(RuleMode.Steamwoven, false, FacesHalfAway, false)]
     [DataRow(RuleMode.Steamwoven, true, FacesHalfAway, false)]
@@ -212,8 +211,21 @@ public sealed class AreaKnockbackInterruptedTests
         CellCoord first = back ? new(from.X - 1, from.Y + 1) : new(from.X, from.Y - 1);
         CollectionAssert.AreEqual(Enumerable.Range(0, path.Length).Select(i => new CellCoord(first.X, first.Y - i)).ToArray(), path);
         Assert.IsTrue(path.Length > 2);
-        f.Run(() => f.Host.Tile(f.Npc) == first, 2_000);
+        // ARC-COMBAT-5628: it never fought, so in its own turn of a round it covers the row of that path at once.
+        f.Run(() => round ? f.Host.Tile(f.Npc) != from : f.Host.Tile(f.Npc) == first, 2_000);
+        if (round) Assert.IsTrue(Array.IndexOf(path, f.Host.Tile(f.Npc)!.Value) > 0, $"{from} -> {f.Host.Tile(f.Npc)}");
         f.Run(() => f.Rest == (0, 0), 20_000);
+    }
+
+    // ARC-COMBAT-5628: in its own turn of a round the same flight is one jump in Original, so its run is over with it: the first tile opposite the facing, then straight away from the source.
+    [TestMethod]
+    public void A_flight_off_the_centre_is_one_jump_in_a_round_under_Original()
+    {
+        using var f = new Fixture(rules: RuleMode.Original, art: FacesHalfAway, ai: true);
+        var (from, _) = FleesOffCentre(f, round: true);
+        var fled = f.Host.Tile(f.Npc)!.Value;
+        Assert.AreEqual((1, from.X - 1, (0, 0)), (f.Host.FastMoves, fled.X, f.Rest));
+        Assert.IsTrue(fled.Y < from.Y, $"{from} -> {fled}");
     }
 
     // The blocked tile ends the start of the flight (2 action points in a round, EX20) on the tile's centre; the NPC, surrendered by then, flees from the next attack along the plain path.
@@ -237,7 +249,9 @@ public sealed class AreaKnockbackInterruptedTests
             if (round) AreaTurnBased.Step(f.Session, RoundWorld(f), heroIdle: true, f.Host);
             return f.Host.Tile(f.Npc) != from;
         }, 20_000);
-        Assert.AreEqual(new CellCoord(from.X, from.Y - 1), f.Host.Tile(f.Npc));
+        // ARC-COMBAT-5628: it never fought, so in its own turn of a round it covers its row at once.
+        var fled = f.Host.Tile(f.Npc)!.Value;
+        Assert.IsTrue(fled.X == from.X && (round ? fled.Y < from.Y - 1 : fled.Y == from.Y - 1), $"{from} -> {fled}");
     }
 
     [TestMethod]

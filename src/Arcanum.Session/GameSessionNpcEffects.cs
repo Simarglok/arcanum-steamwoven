@@ -269,6 +269,7 @@ public sealed partial class GameSessionOwner
         var entity = target.Entity!;
         if (!LifeRules.IsValid(target.Facts)) return RejectEffect(GameSessionFailure.InvalidLifeFacts);
         if (!LifeRules.IsValid(target.Loaded)) return RejectEffect(GameSessionFailure.InvalidLifeState);
+        if (!dryRun && IsCurrent(expected)) SettleNpcListBeforeEffects(entity);
         var held = _effects.Critters.TryGetValue(entity, out var list);
         var entries = new List<SessionEffect>();
         var definitions = new Dictionary<int, SessionEffectDefinition>();
@@ -346,6 +347,7 @@ public sealed partial class GameSessionOwner
             };
             facts = next;
         }
+        var definitionsBefore = new Dictionary<int, SessionEffectDefinition>(definitions);
         var used = entries.Select(e => e.Number).ToHashSet();
         foreach (var number in definitions.Keys.Where(n => !used.Contains(n)).ToArray()) definitions.Remove(number);
         // Bounded for any subset of the entries, over the largest base maximum this NPC's facts give (not the hero's ceiling): no later removal can be refused for the maxima.
@@ -368,6 +370,8 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectEffect(GameSessionFailure.RevisionExhausted);
         if (dryRun) return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, null, Version);
 
+        // ARC-COMBAT-5707 (0x4E9F70, 0x4EA520): the strength and the level before the change, read only when an entry that comes or goes touches the strength.
+        var load = steps.Count > 0 && ops.Any(op => TouchesStrength(op, definitionsBefore)) ? NpcStrengthLoad(target) : null;
         // ARC-WORLD-4635: a changed list is a new instance (the life stamp compares it by reference).
         var record = new CritterEffectList();
         record.Entries.AddRange(entries);
@@ -381,6 +385,7 @@ public sealed partial class GameSessionOwner
         foreach (var (kind, payload) in timers)
             if (_events.ScheduleAfter(kind, payload, SessionEventKinds.Delay(TimerOf(kind)), EventClocks(now)).Disposition != GameEventScheduleDisposition.Added)
                 throw new InvalidOperationException("Timer scheduling failed after admission.");
+        if (load is { } strengthBefore) SettleNpcStrength(target, strengthBefore);
         if (revise) Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, lifeChanged ? next2 : null, new(_identity, _revision));
 

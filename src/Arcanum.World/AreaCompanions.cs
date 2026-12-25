@@ -510,12 +510,13 @@ public sealed class AreaCompanionGroup
     /// <paramref name="entity"/> onto the chart cell <paramref name="cell"/> (the PC's cell): its grid stands settled there at its own time with
     /// its facing, as a follow jump does. False for a companion not here or a cell outside the step evidence.</summary>
     /// <param name="keepOffset">ARC-RENDER-5384: a push, which keeps the pixel offset; every other move at once writes it 0, 0.</param>
-    public bool JumpTo(string entity, CellCoord cell, bool keepOffset = false)
+    /// <param name="facing">ARC-COMBAT-5628: the facing it takes (a fast walk); null keeps its own.</param>
+    public bool JumpTo(string entity, CellCoord cell, bool keepOffset = false, NeighborDirection? facing = null)
     {
         if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion || !Admitted(_steps, _chart, cell)) return false;
         var grid = companion.Grid;
         companion.Follow.Interrupt(grid.State.Time);
-        companion.Grid = Rebuilt(grid, grid.State.Time, cell, grid.State.Facing);
+        companion.Grid = Rebuilt(grid, grid.State.Time, cell, facing ?? grid.State.Facing);
         if (!keepOffset) companion.Centre();
         companion.Jumps++;
         return true;
