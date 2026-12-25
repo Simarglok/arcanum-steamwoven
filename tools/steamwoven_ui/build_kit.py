@@ -117,7 +117,7 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that cut a fixture, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
@@ -135,7 +135,7 @@ def fixture_tool(fixture: fixtures.Fixture) -> str:
 
 
 def fixture_part(fixture: fixtures.Fixture) -> dict:
-    """ARC-UI-3098: a required detail the old window arts painted into themselves, a part of its own at the size of its place in the original (cut from the player's HD pack, one drawn by rule by `fixtures.py`)."""
+    """ARC-UI-3098: a required detail the old window arts painted into themselves, a part of its own at the size of its place in the original (cut from the player's HD pack; the item cell by rule, `fixtures.py`; the count signs from Codex sheets, `count_icons.py`)."""
     batch = FIXTURE_BATCH.get(fixture.windows[0], "BD-A")
     kind = "grid" if fixture.ident.startswith("grid.") else "fixture"
     tool = fixture_tool(fixture)
@@ -146,6 +146,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
+    if tool == "count_icons":
+        how = "two Codex sheets, place, light, hue and shadow by art 221"
     part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
                     master=True, provenance=f"rule:{tool}:{fixture.ident}")
     part["size"], part["size_basis"] = list(fixture.master), "placed"

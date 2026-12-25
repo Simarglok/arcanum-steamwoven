@@ -67,7 +67,7 @@ KEY = (0.10, 0.75)                               # share of magenta: solid below
 SMOOTH = 0.7                                     # units: the softness of the brightness correction
 ROUNDS = 4
 HUE = (0.75, 1.33)                               # the most a paint's channel is moved
-SHADOW = (1.9, 0.86, 0.11, 0.03)                    # units of softness, strength, shift right and down
+SHADOW = (1.9, 0.86, 0.11, 0.03)                    # units of softness, strength, shift right and down (kept from the first fit; `fit` gives the same within 0.1)
 LUMA = np.array([0.299, 0.587, 0.114])
 
 
@@ -260,6 +260,8 @@ def build(local_root: Path) -> Image.Image:
 def measure(image: Image.Image, local_root: Path) -> dict[str, dict]:
     """Each sign of a master on the original's wood at the original's size: box, dark and light colour against the original's, and the likeness of the drawing."""
     original, wood = ground(local_root)
+    if image.size != fixtures.BY_ID[IDENT].master:
+        raise IconError(f"the master is {image.width} x {image.height}, not {fixtures.BY_ID[IDENT].master}")
     rgba = np.asarray(image.convert("RGBA"), float)
     premultiplied = np.dstack([rgba[..., :3] * rgba[..., 3:] / 255, rgba[..., 3]])
     low = plank.resized(premultiplied, (BOX[2], BOX[3]), Image.BOX)
@@ -293,7 +295,7 @@ def false_hue(rgba: np.ndarray, name: str) -> int:
 
 
 def box_of(change: np.ndarray, left: int, first: int, level: float = 30.0) -> list[float]:
-    """Left, top, right, bottom (units of the part) where the picture leaves the wood, between the pixels by the strength of the last one."""
+    """Left, top, right, bottom (units of the part) where the picture leaves the wood; its rows reach a little into the next sign's, so a place is judged by `fit`, not by this."""
     out = []
     for line in (change.max(0), change.max(1)):
         at = np.nonzero(line > level)[0]
@@ -329,6 +331,8 @@ def main(argv: list[str] | None = None) -> int:
             build(options.local_root).save(options.out / f"{IDENT}.png")
             print(f"COUNT-ICONS {IDENT} -> {options.out}")
         else:
+            if options.command == "measure" and not options.master.is_file():
+                raise IconError(f"{options.master} not found")
             table = fit(options.local_root) if options.command == "fit" else measure(Image.open(options.master), options.local_root)
             for name, row in table.items():
                 print(name, row)

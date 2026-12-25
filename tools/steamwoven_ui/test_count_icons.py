@@ -1,6 +1,7 @@
 """Tests of count_icons.py (ARC-UI-3315) on synthetic pictures; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import io
 import sys
 import tempfile
 import unittest
@@ -78,15 +79,23 @@ class ToneTests(unittest.TestCase):
         self.assertTrue(solid.any())
         self.assertLess(np.abs(near - aim)[solid].max(), 3)
 
-    def test_no_colour_spills_from_one_paint_to_the_next(self):
-        picture = drawing((60, 60, 60))
-        picture[10:30, 28:32] = (200, 180, 20)
+    def test_every_paint_takes_its_own_hue_only(self):
+        picture = drawing((90, 90, 90))
+        picture[10:30, 30:40] = (150, 135, 20)
         plane = ci.placed(ci.keyed(picture), (0.2, 0.2, 0.0, 0.0), (12, 8))
-        aim = ci.reduced(ci.over(np.dstack([plane[..., :3] * (0.8, 0.7, 1.0), plane[..., 3]]), self.shade, self.wood))
+        cast = np.ones(plane.shape[:2] + (3,))
+        cast[:, :6 * ci.FINE] = (1.2, 1.0, 0.8)       # the grey is warmer in the original, the yellow is as it was
+        aim = ci.reduced(ci.over(np.dstack([plane[..., :3] * cast, plane[..., 3]]), self.shade, self.wood))
         out = ci.corrected(plane, aim, self.wood, self.shade)
-        grey = out[4 * ci.FINE, int(5.0 * ci.FINE), :3]
-        before = np.array((0.8, 0.7, 1.0)) * 60
-        np.testing.assert_allclose(grey / (grey @ ci.LUMA), before / (before @ ci.LUMA), atol=0.12)
+        for x, wish in ((4.7, np.array((108, 90, 72))), (7.3, np.array((150, 135, 20)))):
+            got = out[4 * ci.FINE, int(x * ci.FINE), :3]
+            np.testing.assert_allclose(got / (got @ ci.LUMA), wish / (wish @ ci.LUMA), atol=0.05)
+
+    def test_the_brightness_moves_softly(self):
+        aim = ci.reduced(ci.over(self.plane, self.shade, self.wood))
+        aim[4, 5] *= 1.4                               # one bright pixel of the original
+        row = ci.corrected(self.plane, aim, self.wood, self.shade)[int(4.5 * ci.FINE), 4 * ci.FINE + 4:7 * ci.FINE - 4] @ np.append(ci.LUMA, 0)
+        self.assertLess(np.abs(np.diff(row)).max(), 0.12 * (row.max() - row.min()))   # no step at the pixel's edge
 
     def test_a_false_blue_is_counted(self):
         rgba = np.zeros((426, 138, 4))
@@ -99,6 +108,13 @@ class ToneTests(unittest.TestCase):
         shade = ci.reduced(self.shade[..., None])[..., 0]
         self.assertGreater(shade[4, 8], shade[4, 10])
         self.assertLess(shade[0, 11], 0.05)
+
+    def test_the_shadow_moves_right_and_down(self):
+        alpha = np.zeros((10 * ci.FINE, 10 * ci.FINE))
+        alpha[4 * ci.FINE:6 * ci.FINE, 4 * ci.FINE:6 * ci.FINE] = 1
+        shade = ci.reduced(ci.shadow_of(alpha, (1.0, 1.0, 1.0, 0.5))[..., None])[..., 0]
+        self.assertGreater(shade[4, 7], 2 * shade[4, 2])
+        self.assertGreater(shade[7, 5], 1.5 * shade[2, 5])
 
     def test_the_master_has_the_kit_size_and_a_clear_corner(self):
         plane = np.zeros((ci.BOX[3] * ci.FINE, ci.BOX[2] * ci.FINE, 4))
@@ -118,8 +134,18 @@ class InputTests(unittest.TestCase):
                 Image.new("RGB", (8, 8)).save(root / file)
             with self.assertRaisesRegex(ci.IconError, "not the sheet"):
                 ci.sheet(root, "set")
-            with mock.patch("sys.stderr"):
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as said, mock.patch.object(ci, "build") as built:
                 self.assertEqual(ci.main(["build", "--local-root", str(root / "outbox"), "--out", folder]), 1)
+            built.assert_not_called()
+            self.assertIn("must lie below", said.getvalue())
+
+    def test_a_master_that_is_not_there_or_of_another_size_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as said:
+                self.assertEqual(ci.main(["measure", str(Path(folder) / "none.png"), "--local-root", folder]), 1)
+            self.assertIn("not found", said.getvalue())
+            with mock.patch.object(ci, "ground", return_value=(None, None)), self.assertRaisesRegex(ci.IconError, "the master is"):
+                ci.measure(Image.new("RGBA", (8, 8)), Path(folder))
 
 
 if __name__ == "__main__":
