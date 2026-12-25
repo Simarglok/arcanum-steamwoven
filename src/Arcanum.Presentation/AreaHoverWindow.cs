@@ -2,6 +2,7 @@ using System.Globalization;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Reaction;
 using Arcanum.World;
@@ -52,19 +53,40 @@ public static class AreaHoverWindow
     /// <summary>The object type of an NPC (field 0x14F = 16): only an NPC has the left part of the second line.</summary>
     public const int NpcType = CombatFieldReader.NpcType;
 
-    /// <summary>The original's stat numbers a hovered critter's window reads from its stored base stats: level (17), alignment (19) and race (27, the image).</summary>
+    /// <summary>The original's stat numbers a hovered critter's window reads through the stat getter: level (17), alignment (19) and race (27, the image).</summary>
     public const int LevelStat = 17, AlignmentStat = 19, RaceStat = 27;
+    // The race's range in the getter's tables (0x5B5194, 0x5B5204).
+    private const int RaceMinimum = 0, RaceMaximum = 11;
 
     /// <summary>
-    /// ARC-MAGIC-1551: a hovered critter's level, alignment and race from its fields (the stored base stats, which a caller lays the entries a TraitIdx spell wrote over: <see cref="AreaWrittenCritterFields"/>);
-    /// <paramref name="savedLevel"/> (a follower's saved sheet) replaces the stored level. A stat the fields do not hold reads 0, the race -1 (no race image).
+    /// ARC-UI-5750: a hovered critter's level, alignment and race now, or null when the row holds no critter fields. The entries a TraitIdx spell wrote lie over the row's stored stats
+    /// (<see cref="AreaWrittenCritterFields"/>, ARC-MAGIC-1551), the level the session's advancement record holds replaces the stored one, and the effect list the session holds for the critter, else the one its map
+    /// data stores, lies over them. All is found by the row's own identity, so a companion on another map than its own and a created critter read the same way.
     /// </summary>
-    public static (int Level, int Alignment, int Race) CritterStats(CombatFields fields, int? savedLevel)
+    public static (int Level, int Alignment, int Race)? CritterStats(GameSessionOwner? session, AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (AreaWrittenCritterFields.Read(session, row) is not { Critter: not null } fields) return null;
+        if (session is null) return CritterStats(fields, null, null);
+        var entity = AreaConversationState.EntityId(row);
+        // A critter the combat cannot build has no life target: only a list the session holds is known for it.
+        var effects = SessionCritterCombat.From(entity, fields).Combat is { } built ? session.QueryNpcEffects(built.Target) : session.QueryHeldNpcEffects(entity);
+        return CritterStats(fields, session.QueryNpcAdvancement(entity)?.Sheet.Level, effects);
+    }
+
+    /// <summary>
+    /// The values as the stat getter gives them (0x4B0490, called by 0x553F70 for stats 17 and 19 and by 0x553D10 for stat 27; ledger OH11, AP5): the base of <paramref name="fields"/>
+    /// (<paramref name="savedLevel"/>, a follower's saved sheet, replaces the stored level), every change of the stat in <paramref name="effects"/>, then the stat's range. A stat the fields do not hold has the base 0;
+    /// a race they do not hold is -1 (no race image).
+    /// </summary>
+    internal static (int Level, int Alignment, int Race) CritterStats(CombatFields fields, int? savedLevel, SessionNpcEffectsView? effects)
     {
         ArgumentNullException.ThrowIfNull(fields);
-        var stats = fields.Critter?.BaseStats;
-        return (savedLevel ?? (stats is not null && stats.Count > LevelStat ? stats[LevelStat] : 0), stats is not null && stats.Count > AlignmentStat ? stats[AlignmentStat] : 0,
-            stats is not null && stats.Count > RaceStat ? stats[RaceStat] : -1);
+        if (fields.Critter is not { } critter) return (0, 0, -1);
+        var stats = critter.BaseStats;
+        int Under(int stored, int stat, int minimum, int maximum) => Math.Clamp(EffectModifiers.Apply(stored, AreaAiHost.EffectChangesOf(effects, stat)), minimum, maximum);
+        return (Under(savedLevel ?? (stats.Count > LevelStat ? stats[LevelStat] : 0), LevelStat, AreaCompanionData.MinLevel, AreaCompanionData.MaxLevel), AreaAiHost.AlignmentUnder(critter, effects),
+            stats.Count > RaceStat ? Under(stats[RaceStat], RaceStat, RaceMinimum, RaceMaximum) : -1);
     }
     /// <summary>The alignment stat's range (stat 19, the minimum table 0x5B5194 and the maximum table 0x5B5204: −1000..1000) cut into six bands
     /// (<see cref="AlignmentBands"/>) the alignment image follows; its arts by band (table 0x5C6FCC), evil to good.</summary>

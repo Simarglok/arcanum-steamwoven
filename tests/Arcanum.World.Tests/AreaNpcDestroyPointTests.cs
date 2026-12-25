@@ -1,9 +1,12 @@
 using System.Buffers.Binary;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Data.Objects;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -97,6 +100,144 @@ public sealed class AreaNpcDestroyPointTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(FlagKeeps), "the point ran first");
             Assert.IsFalse(AreaUseScriptHost.Destroyed(session, 1, AreaUseScriptHost.EntityId(npc)), "answer skip default: the NPC stays");
+        });
+    }
+
+    // ARC-MAGIC-5821 (DZ4, MG49): goal 32 on a living NPC, in both modes; on a dead one Steamwoven destroys too.
+    [TestMethod]
+    public void Goal_32_destroys_the_dead_and_only_in_the_original_the_living()
+    {
+        foreach (var (mode, dead, expected) in new[] { (RuleMode.Steamwoven, false, AreaGoalDestroyOutcome.Alive), (RuleMode.Steamwoven, true, AreaGoalDestroyOutcome.Destroyed),
+            (RuleMode.Original, false, AreaGoalDestroyOutcome.Destroyed), (RuleMode.Original, true, AreaGoalDestroyOutcome.Destroyed) })
+            WithContent(content =>
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                session.SelectRules(mode);
+                var npc = Npc(1, PointGoes);
+                var id = AreaUseScriptHost.EntityId(npc);
+                var host = new AreaUseScriptHost(session, 1, [npc], [], content, World());
+                if (dead) Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(id, new() { HitPointPoints = 10, FatiguePoints = 10 }, LifeState.Unharmed)).Disposition);
+                Assert.AreEqual(expected, host.DestroyByGoal(id).Outcome, $"{mode} dead={dead}");
+                Assert.AreEqual(expected == AreaGoalDestroyOutcome.Destroyed, AreaUseScriptHost.Destroyed(session, 1, id));
+                Assert.AreEqual(expected == AreaGoalDestroyOutcome.Destroyed, host.GlobalFlag(FlagGoes), "the destroy point runs with the destroy");
+                if (expected == AreaGoalDestroyOutcome.Destroyed) Assert.AreEqual(AreaGoalDestroyOutcome.Gone, host.DestroyByGoal(id).Outcome, "a second time finds it gone");
+            });
+    }
+
+    [TestMethod]
+    public void Goal_32_leaves_an_npc_whose_destroy_point_answers_0_switched_off()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            session.SelectRules(RuleMode.Original);
+            var npc = Npc(1, PointKeeps);
+            var id = AreaUseScriptHost.EntityId(npc);
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, World());
+            Assert.AreEqual(AreaGoalDestroyOutcome.Kept, host.DestroyByGoal(id).Outcome);
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(session, 1, id));
+            Assert.IsTrue(AreaUseScriptHost.SwitchedOff(session, 1, id));
+        });
+    }
+
+    [TestMethod]
+    public void Goal_32_destroys_a_door_a_scenery_a_container_and_a_trap()
+    {
+        WithContent(content =>
+        {
+            foreach (var (type, kind) in new[] { (1, DamageableObjectKind.Portal), (2, DamageableObjectKind.Container), (3, DamageableObjectKind.Scenery), (17, DamageableObjectKind.Trap) })
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                var row = Npc(1, 0) with { Type = type };
+                var id = AreaUseScriptHost.EntityId(row);
+                var host = new AreaUseScriptHost(session, 1, [row], [], content, World());
+                Assert.AreEqual(AreaGoalDestroyOutcome.Destroyed, host.DestroyByGoal(id).Outcome, $"type {type}");
+                Assert.AreEqual(SessionObjectCondition.Destroyed, session.QueryObjectCondition(new(1), id, kind), $"type {type}");
+                Assert.AreEqual(AreaGoalDestroyOutcome.Gone, host.DestroyByGoal(id).Outcome, $"type {type}");
+            }
+        });
+    }
+
+    // ARC-MAGIC-5821 (AC4): every item that lies on the ground goes, whatever laid it there; a held one does not.
+    [TestMethod]
+    public void Goal_32_destroys_an_item_on_the_ground_whatever_laid_it_there()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var map = new SessionMapId(1);
+            var kind = new SessionItemKind(SessionItemType.Generic, 15172, 7001, 15172);
+            var facts = new SessionItemFacts(kind, 5, 0, -1, null, []);
+            AreaObjectRecord[] rows = [.. new[] { 1, 2, 3, 4, 5, 6 }.Select(i => Npc(i, i == 5 ? PointKeeps : i == 1 ? PointGoes : 0) with { Type = 14 })];
+            var ids = rows.Select(AreaUseScriptHost.EntityId).ToArray();
+            string laid = ids[0], spilled = ids[1], dropped = ids[2], held = ids[3], vetoes = ids[4], taken = ids[5];
+            Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(map, new(
+                [new("chest", SessionHolderKind.Container, false, false, [], [spilled]), new("npc:1", SessionHolderKind.Npc, false, false, [], [dropped, held])],
+                [new(laid, facts, new(11, 20)), new(spilled, facts, null), new(dropped, facts, null), new(held, facts, null), new(vetoes, facts, new(12, 20)), new(taken, facts, new(13, 20))])).Failure);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.DamageObject(session.Version, new(map, "chest", new() { Kind = DamageableObjectKind.Container, Points = 10, Cell = new(14, 20) }), 30000).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, map, MapChangeKey.ForEntity(dropped, GameSessionOwner.ItemDroppedProperty), GameSessionOwner.ItemDroppedValue(new(15, 20))).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, taken, _ => SessionInsertVerdict.Accepted).Disposition);
+            var made = session.CreateGroundItem(session.Version, kind, map, new CellCoord(16, 20), new OpenGround()).Item!;
+            var host = new AreaUseScriptHost(session, 1, rows, [], content, World());
+
+            foreach (var (item, how) in new[] { (laid, "laid by the map"), (spilled, "spilled by a broken container"), (dropped, "dropped by an NPC"), (made, "made by the session, with no row") })
+            {
+                Assert.AreEqual(AreaGoalDestroyOutcome.Destroyed, host.DestroyByGoal(item).Outcome, how);
+                Assert.IsTrue(session.IsItemDestroyed(item), how);
+                Assert.IsFalse(session.QueryMapInventory(map)!.Ground.Any(g => g.Item.Entity == item), how + ": off the ground");
+                Assert.AreEqual(AreaGoalDestroyOutcome.Gone, host.DestroyByGoal(item).Outcome, how + ": a second time");
+            }
+            Assert.IsTrue(host.GlobalFlag(FlagGoes), "the item's destroy point ran");
+            Assert.AreEqual(AreaGoalDestroyOutcome.Kept, host.DestroyByGoal(vetoes).Outcome);
+            Assert.IsFalse(session.IsItemDestroyed(vetoes), "the point answered 0");
+            foreach (var item in new[] { held, taken })
+            {
+                Assert.AreNotEqual(AreaGoalDestroyOutcome.Destroyed, host.DestroyByGoal(item).Outcome);
+                Assert.IsFalse(session.IsItemDestroyed(item), "an item somebody holds is not on the ground");
+            }
+        });
+    }
+
+    private sealed class OpenGround : Arcanum.Simulation.Items.IDropMap
+    {
+        public CellCoord? Step(CellCoord from, int rotation) => from;
+        public Arcanum.Simulation.Items.DropPath Path(CellCoord from, CellCoord to, Arcanum.Simulation.Items.DropOwner who) => new(0, 0, []);
+        public bool HasCritter(CellCoord cell) => false;
+    }
+
+    // ARC-MAGIC-5821 (AC2): a companion of the hero on its home map and on another one, and a critter the session created.
+    [TestMethod]
+    public void Goal_32_destroys_a_companion_at_home_and_away_and_a_created_critter()
+    {
+        WithContent(content =>
+        {
+            foreach (var home in new[] { 1, 2 })
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                var npc = Npc(1, 0) with { Key = Key(1) with { RuntimeMap = home } };
+                var id = AreaUseScriptHost.EntityId(npc);
+                var gone = new List<ScrObjectRef>();
+                var facts = new SessionItemFacts(new(SessionItemType.Generic, 15172, 7001, 15172), 5, 0, -1, null, []);
+                Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(home), new([new(id, SessionHolderKind.Npc, false, false, [], ["bread", "relic"])], [new("bread", facts, null), new("relic", facts with { Invulnerable = true }, null)])).Failure);
+                Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, id, "npc:chief").Disposition);
+                var world = World() with { Companions = () => [new(id, npc, home)], ObjectDestroyed = gone.Add, CritterCell = _ => new CellCoord(13, 21) };
+                var host = new AreaUseScriptHost(session, 1, home == 1 ? [npc] : [], [], content, world);
+                Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(id, new() { HitPointPoints = 10, FatiguePoints = 10 }, LifeState.Unharmed)).Disposition);
+                Assert.AreEqual(AreaGoalDestroyOutcome.Destroyed, host.DestroyByGoal(id).Outcome, $"home {home}");
+                Assert.IsTrue(AreaUseScriptHost.Destroyed(session, home, id), $"home {home}: destroyed in the records of its home map");
+                Assert.IsNull(session.QueryLeader(id), $"home {home}: it left its leader");
+                Assert.AreEqual(1, gone.Count, $"home {home}: the hosts are told once");
+                Assert.IsTrue(session.QueryItemLies(new(1), "relic"), $"home {home}: the invulnerable thing lies on the shown map");
+                Assert.IsFalse(session.QueryItemLies(new(1), "bread"), $"home {home}: the other went with it");
+            }
+            using var own = ConversationSessionFixture.CreateWithHero();
+            var made = own.CreateObject(own.Version, SessionCreatedKind.Critter, 28359, new(1), new(12, 21)).Object!.Entity;
+            var row = Npc(2, 0) with { WorldX = 12, WorldY = 21 };
+            var created = new AreaUseScriptHost(own, 1, [], [], content, World() with { CreatedRow = entity => entity == made && own.QueryCreatedObject(made) is not null
+                ? row with { Key = row.Key with { ObjectIdSha256 = CreatedObjectRows.KeyId(made) } } : null });
+            Assert.AreEqual(GameSessionDisposition.Changed, own.Kill(own.Version, SessionLifeTarget.Critter(made, new(), default)).Disposition);
+            Assert.AreEqual(AreaGoalDestroyOutcome.Destroyed, created.DestroyByGoal(made).Outcome);
+            Assert.IsNull(own.QueryCreatedObject(made), "the created critter is deleted");
         });
     }
 

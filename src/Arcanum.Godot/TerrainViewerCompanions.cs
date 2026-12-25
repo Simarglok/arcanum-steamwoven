@@ -43,7 +43,7 @@ public partial class TerrainViewerApp
         lap.Step("fallen");
         NoteFallenCompanions();
         lap.Step("unbind");
-        CompanionBodies.Unbind(); ForgetWornCompanions(); _unreadVisitors = [];
+        CompanionBodies.Unbind(); RecheckWornCompanions(); _unreadVisitors = [];
         CancelPendingOrder("the companions were rebuilt");
         lap.Step("portraits");
         RefreshFollowerPortraits();

@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-MAGIC-045 (ledger OD1–OD6): the bodies a spell's object-flag writes hide, shrink or make translucent. The session keeps the flags a run wrote over the value the map data stores
 // (invisible, translucent, shrunk, don't-draw); the draw-list builder, the blit set-up and the frame rectangle of the original read them (AreaBodyStyleRules). The scene plan already places a
-// body the data hides or shrinks; ARC-RENDER-5610: nor does it know the additive blit flag Body of Air, Fire and Water write (0x452B00). This applies the change since, by body, to the final view (the canvas drops an undrawn body, so it is not picked either).
+// body the data hides or shrinks; ARC-RENDER-5610: nor does it know the additive blit flag Body of Air, Fire and Water write (0x452B00). This applies the change since, by body, to the final view (the canvas drops an undrawn body; the pick still finds it, SHP2).
 public partial class TerrainViewerApp
 {
     private protected object? _bodyStyleStamp;

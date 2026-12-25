@@ -12,6 +12,7 @@ public sealed partial class QuestWorld
     private readonly AreaArtArchives _bodyArchives = new();
     private readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _bodyMoves = [];
     private readonly Dictionary<(AreaEntryIdentity Entry, int Palette, int Weapon), AreaBodyArt?> _armedWalks = [];
+    private Dictionary<AreaObjectKey, AreaVisualRecord?>? _bodyVisuals;
 
     private AreaBodyMoves BodyMovesOf(AreaVisualRecord visual)
     {
@@ -36,12 +37,25 @@ public sealed partial class QuestWorld
         return BodyMovesOf(visual).Timing(visual.RawArt, armed);
     }
 
-    private AreaVisualRecord? BodyVisualOf(string entity)
+    // ARC-DEV-5579: the shown map's bodies by their object, read once: the kit's area never changes, and every step of every NPC asks. An object's first body command names its visual, null when the area does not hold it.
+    private Dictionary<AreaObjectKey, AreaVisualRecord?> BodyVisuals()
+    {
+        if (_bodyVisuals is { } known) return known;
+        var visuals = new Dictionary<AreaVisualKey, AreaVisualRecord>();
+        foreach (var visual in Area.Snapshot.Visuals)
+            if (visual.Key.Layer == AreaLayerKind.Body) visuals.TryAdd(visual.Key, visual);
+        var bodies = new Dictionary<AreaObjectKey, AreaVisualRecord?>();
+        foreach (var command in Area.Plan.Commands)
+            if (command.Identity is { } key && command.Visual.Layer == AreaLayerKind.Body) bodies.TryAdd(key, visuals.GetValueOrDefault(command.Visual));
+        return _bodyVisuals = bodies;
+    }
+
+    internal AreaVisualRecord? BodyVisualOf(string entity)
     {
         if (_bodies.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion)
             return companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body ? companion.Template.Visuals.GetValueOrDefault(body.Visual) : null;
         if (Map.TryGetRow(entity, out var row))
-            return Area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Visual.Layer == AreaLayerKind.Body) is { } command ? Area.Snapshot.Visuals.FirstOrDefault(v => v.Key == command.Visual) : null;
+            return BodyVisuals().GetValueOrDefault(row.Key);
         // ARC-COMBAT-5673: a companion of another window that died here, which the group dropped, keeps its home map's body (the viewer's BodyVisualOf).
         return _homes.Reads.Select(read => read.Template(entity)).FirstOrDefault(t => t is not null) is { } fallen ? AreaCompanionBodies.BodyOf(fallen)?.Visual : null;
     }

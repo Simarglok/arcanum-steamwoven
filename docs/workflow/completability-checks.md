@@ -85,9 +85,16 @@ What the run does about it, with no check, limit or assertion changed:
 - **One archive index per process.** `InstalledDataSharing` turns on `ContentStack` sharing, as the viewer does at its start, when `DAT_ROOT` is set. Only the immutable index and the facts kept with it are shared, never a world, a session or a host.
 - **One dialog walk.** `DialogWalkRealDataTests` and `DeadEndsRealDataTests` read one immutable report, so they go to the same part (`TOGETHER` in `data_checks.py`).
 - **Dropped worlds are collected.** The process-wide script refusal record held every `QuestWorld` a scenario did not dispose, with its map; it now holds it weakly.
-- **Balance.** `SECONDS` in `data_checks.py` holds the measured seconds of the slow classes; a class without a row counts 2 s. Update the rows when one part runs much longer than the others.
+- **Balance.** `SECONDS` in `data_checks.py` holds the measured seconds of the classes from 5 s on; a class without a row counts 2 s. Every run prints the seconds of its three parts. When the longest took more than 1.5 times the shortest it also
+  prints `DATA-CHECKS UNBALANCED` with the measured seconds of every class from 5 s on: copy them into `SECONDS` (ARC-DEV-5844). `./arcanum daily` repeats both lines in its report. The warning does not fail the run, because the load of the Mac moves the seconds.
 
-The longest single test (`NpcThrow`) bounds the run. `AreaObjectTargets.Gone` took 27 to 47 % of its frame, in the game too, until ARC-DEV-5515 ([kept sets](../world/object-damage-runtime.md)).
+Until ARC-DEV-5515 `AreaObjectTargets.Gone` took 27 to 47 % of the `NpcThrow` frame, in the game too ([kept sets](../world/object-damage-runtime.md)).
+
+On 2026-12-25 (.NET 10) `NpcThrow` takes about 6 s and no longer bounds the run: the longest single test is the full route of `WindowWalk`, 34 s, and the three parts take 74, 168 and 153 s. In the frame-heavy scenarios
+the largest cost was the kit's own scan for a walking body's visual, 13 to 14 % of `AiCastPass` and `ShroudedHills`; since ARC-DEV-5579 `QuestWorld` keeps the bodies of its area by object, and it is 0.1 % or less.
+
+Since ARC-DEV-5844 the table holds the seconds of that day: the three parts took 68, 192 and 164 s with the old rows and 161, 156 and 163 s with the new ones (one run each, other lanes beside both). The whole command took 236 s, the first build
+of a new worktree included, and then 171 s with an up-to-date build, so only the longest part (192 to 163 s) compares directly. The 208 tests are the same.
 
 ## Quest states (ARC-SCRIPT-5362)
 

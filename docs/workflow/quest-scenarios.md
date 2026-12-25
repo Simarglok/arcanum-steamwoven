@@ -174,7 +174,7 @@ Only `follower-home` is cut by this slice (its homecoming and return trip are th
 
 ## Body of a companion on another map (`QuestScenarioFallenCompanionRealDataTests`, ARC-WORLD-5729)
 
-A companion of the main map is taken through an exit and dies there. Its body is a loot target with its own list after the death, a loot in part, a save and load, the map left and entered again and a game day; the home map has no second body of it; raised, it holds what was left. The drawn body is the last part of the windowed stage `follower-home`.
+A companion of the main map is taken through an exit and dies there. Its body is a loot target with its own list after the death, a loot in part, a save and load, and the map left and entered again; the home map has no second body of it; raised, it holds what was left. A game day after its second death the body is gone and its items lie on its tile once, through a save, a load and a way home and back (ARC-WORLD-5752). The second test does the same for the one joinable companion that holds keys and picks its visible key up. The drawn body is the last part of the windowed stage `follower-home`.
 
 ## Window walk (`QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4445, viewer rules slice S2b-1)
 

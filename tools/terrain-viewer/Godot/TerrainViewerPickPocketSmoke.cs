@@ -261,7 +261,7 @@ public partial class ViewerToolsApp
         if (!InventoryActive || _inventoryHost is not { } inventory || _canvas is null || _worldActor.Session is not AreaGridSession)
         { GD.Print("ARC-WORLD-5730 native-smoke visitor-steal NONE (no inventory)"); return; }
         var (entity, key) = (companion.Entity, companion.Key);
-        var (aiBefore, focused, simulated) = (_aiForSmoke, _worldFocused, _worldFocusSimulationForSelfTest);
+        var (aiBefore, focused, simulated, barBefore) = (_aiForSmoke, _worldFocused, _worldFocusSimulationForSelfTest, _gameBarForSelfTest);
         var capture = System.Environment.GetEnvironmentVariable("ARC_VISITOR_STEAL_CAPTURE");
         async Task Shot(string name)
         {
@@ -302,7 +302,23 @@ public partial class ViewerToolsApp
             require(_lastPickPocket is { Result: { Disposition: GameSessionDisposition.Changed, Moved: 1, Noticed: false } }, "the fated theft from the visitor: " + _inventoryStatus);
             require(session.QueryPcInventory().Any(i => i.Entity == item && i.Origin == listed.Value.Map) && session.QueryNpcHolder(entity)!.Value.Holder.Items.All(i => i.Entity != item), "the item left the visitor and keeps its home map as its origin");
             require(InventoryOpen && _inventoryPanel.ViewForSelfTest!.Pc.Single(line => line.Entity == item).Text.Contains("[unknown object]", StringComparison.Ordinal) == false, "the window stays and names the stolen item in the hero's list");
+            // ARC-WORLD-5810: the stolen item has its own row, icon and, laid down here, its own ground art and name.
+            require(ItemMapRow(item) is { } stolen && stolen.Key.RuntimeMap == listed.Value.Map.RuntimeMap && Number(stolen, CurrentArtSlot) is not null, "the stolen item reads its home row");
+            require(inventory.GridMoveItem(session, item, _areaKitGridMove) is { } facts && session.DropHeroItem(session.Version, item, facts, inventory.ItemScripts(session), ItemTriggersNow()).Disposition == GameSessionDisposition.Changed, "the stolen item is laid down");
             EndInventory();
+            SyncAreaGroundBodies();
+            await Shot("ground");
+            var lying = PlacedKey(CurrentAreaMap, item);
+            require(_groundBodies.TryGetValue(lying, out var lyingBody) && lyingBody.Frame == ExtraArt()!.Load(Number(ItemMapRow(item)!, CurrentArtSlot)!.Value).Frame!.Key, "the item on the ground is drawn from its own art");
+            require(_hoverIndex is not { } names || names.Name(lying) == inventory.Name(item, _hoverNames?.Catalog), "the item on the ground has its name");
+            require(await HoverPointAsync(this, lyingBody!) is not null, "the item on the ground is picked where it is drawn");
+            require(session.PickUpItem(session.Version, item, inventory.InsertCheck, inventory.ItemScripts(session), ItemTriggersNow()).Disposition == GameSessionDisposition.Changed, "the item is taken again");
+            // The hotkey icons are read when the bars show.
+            _gameBarForSelfTest = true;
+            // frames: the bar's content loads on its first frame
+            for (var frame = 0; frame < 120 && HotkeyItemIcon(item).Icon is null; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(HotkeyItemIcon(item).Icon is { Length: > 0 }, "the stolen item has a hotkey icon: " + HotkeyItemIcon(item).Detail);
+            GD.Print($"ARC-WORLD-5810 native-smoke visitor-item PASS item={item} icon={HotkeyItemIcon(item).Detail}");
             require(session.GiveItemToNpc(session.Version, entity, item, inventory.InsertCheck, ItemTriggersNow(), inventory.ItemScripts(session)).Disposition == GameSessionDisposition.Changed, "the item goes back");
             GD.Print($"ARC-WORLD-5730 native-smoke visitor-steal PASS visitor={entity} map={CurrentAreaMap} home={listed.Value.Map.RuntimeMap} items={items.Count}");
         }
@@ -310,7 +326,7 @@ public partial class ViewerToolsApp
         {
             if (InventoryOpen) EndInventory();
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
-            (_worldFocusSimulationForSelfTest, _worldFocused, _aiForSmoke) = (simulated, focused, aiBefore);
+            (_worldFocusSimulationForSelfTest, _worldFocused, _aiForSmoke, _gameBarForSelfTest) = (simulated, focused, aiBefore, barBefore);
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
     }

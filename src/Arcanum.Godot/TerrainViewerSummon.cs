@@ -98,6 +98,24 @@ public partial class TerrainViewerApp
         acted |= AreaSpellCasterHost.CallOrphans(caster, session, run => host?.AwaitsCallback(run) == true, _orphanCallbacks,
             (run, phase, result) => GD.Print($"ARC-DEV-352 eye-candy-orphan run={run} phase={phase} acted={result?.Disposition.ToString() ?? "no"}"));
         if (acted) FlushSpellLog(null);
+        DestroyEyeCandyOwners(session);
+    }
+
+    /// <summary>ARC-MAGIC-5821 (ledger DZ2): the objects whose eye candy ended with goal 32 since the last frame (Disintegrate) are destroyed, after the callbacks of the same frame (a slow frame may bring both).</summary>
+    private void DestroyEyeCandyOwners(GameSessionOwner session)
+    {
+        if (ShownEyeCandyHost is not { Destroys.Count: > 0 } shown || !ReferenceEquals(shown.Session, session)) return;
+        var owners = shown.Destroys.ToArray();
+        shown.Destroys.Clear();
+        if (_readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
+        foreach (var owner in owners)
+        {
+            var entity = _spellCastMap?.Row(owner) is { } row ? AreaUseScriptHost.EntityId(row) : owner;
+            var result = host.DestroyByGoal(entity);
+            ShowDestroyPointRuns(host, entity);
+            PostScriptLines(result.Messages);
+            GD.Print($"ARC-MAGIC-5821 goal-destroy object={entity} outcome={result.Outcome}");
+        }
     }
 
     // The runs seen waiting for a callback with no overlay run to give it, and for how many frames.

@@ -10,13 +10,13 @@
   "differences": 0,
   "otherMode": {
     "mode": "steamwoven",
-    "ledger": "MG25",
-    "ledgerInputs": 1549,
+    "ledger": "MG25 and MG50",
+    "ledgerInputs": 1691,
     "differ": 13,
     "outsideLedger": 0
   },
   "result": "pass",
   "exeSha256": "9bd80511f8663a41a25a20a701959e394e0065e4ffc68a8dc69fe19c23678d52",
-  "ilSha256": "7f07016ea006766f014b076ae349bc9591dfa30a15d78e473e0aba4fa04b1cd1",
+  "ilSha256": "0dbed1c7e2fc82085f43fbaa59b6ef3f829b74b6aa48e4f2cf9fde213501d231",
   "configuration": "Debug"
 }

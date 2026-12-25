@@ -248,6 +248,9 @@ public partial class TerrainCanvas
     private AreaBodyStyle? BodyStyleOf(AreaDrawCommand command) =>
         command.Identity is not { } key ? null : key == ActorSentinel ? _actorBodyStyle : _areaBodyStyles is { } styles && styles.TryGetValue(key, out var style) ? style : null;
 
+    /// <summary>ARC-INPUT-5724: a body's command in the rectangle its run-time style draws it in, for the pick (<see cref="AreaBodyStyleRules.Picked"/>).</summary>
+    internal AreaDrawCommand AreaPickedBody(AreaDrawCommand command) => BodyStyleOf(command) is { } style ? AreaBodyStyleRules.Picked(command, style) : command;
+
     /// <summary>ARC-WORLD-017: this map's companions that stand on another map, from the next submission (null = none).</summary>
     public void SetAreaAbsent(IReadOnlySet<AreaObjectKey>? absent)
     {
@@ -535,7 +538,7 @@ public partial class TerrainCanvas
         var flatCommands = flat.Select(index => _areaFlat[index]);
         var ordered = (_areaMoving is { Count: > 0 } ? AreaScenePlan.WithMovingFlat(flatCommands, _areaMoving, _areaMovingKeys) : flatCommands).Concat(upright);
         var visible = ordered.Where(command => Intersects(command) && (command.Identity == ActorSentinel ? _showActor : command.Identity is null || (_showStatics && !AreaHiddenOf(command) && !(HideCritters && command.ArtClass is 2 or 12 or 13 or 14)))).ToArray();
-        // ARC-MAGIC-045: a body a spell hid (don't-draw, invisible to the player) is not drawn nor picked; a translucent or shrunk one is drawn so (the original's draw list builder and blit set-up).
+        // ARC-MAGIC-045: a body a spell hid (don't-draw, invisible to the player) is not drawn; a translucent or shrunk one is drawn so (the original's draw list builder and blit set-up).
         if (_areaBodyStyles is not null || _actorBodyStyle is not null)
             visible = visible.Where(command => BodyStyleOf(command) is not { Drawn: false }).Select(command => BodyStyleOf(command) is { } style ? AreaBodyStyleRules.Apply(command, style) : command).ToArray();
         if (visible.Length > _area.Commands.Count + 1 + (_areaMoving?.Count ?? 0)) throw new InvalidOperationException("AREA_SUBMISSION_BUDGET");

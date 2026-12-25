@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from datetime import datetime
 import itertools
 import json
 import os
@@ -45,33 +46,39 @@ REPO = Path(__file__).resolve().parents[2]
 KNOWN = Path(__file__).with_name("data_checks_known.json")
 PASS, FAIL, NOT_RUN_EXIT = 0, 1, 3
 PARTS = 3  # test processes side by side; each held up to 2.2 GB on 2026-12-24
-# Seconds of the slow classes (2026-12-24, ARC-DEV-5510), only to balance the parts; a class without a row counts DEFAULT_SECONDS.
+# Seconds of the slow classes (2026-12-25, ARC-DEV-5844), only to balance the parts; a class without a row counts DEFAULT_SECONDS. A run whose parts
+# are out of balance prints the new rows.
 SECONDS: dict[str, float] = {
-    "QuestScenarioNpcThrowRealDataTests": 110,
-    "QuestScenarioWindowWalkRealDataTests": 48,
-    "QuestScenarioShroudedHillsRealDataTests": 22,
-    "QuestScenarioMapChangeRealDataTests": 15,
+    "QuestScenarioWindowWalkRealDataTests": 50,
+    "DeadEndsRealDataTests": 28,
+    "QuestScenarioCompanionCarryRealDataTests": 23,
+    "QuestScenarioAiCastPassRealDataTests": 20,
+    "QuestScenarioShroudedHillsRealDataTests": 18,
+    "QuestScenarioHeroKnockdownRealDataTests": 16,
     "QuestScenarioFallenCompanionRealDataTests": 15,
-    "QuestScenarioAiCastPassRealDataTests": 15,
-    "QuestScenarioCompanionCarryRealDataTests": 15,
+    "QuestScenarioMapChangeRealDataTests": 14,
+    "QuestScenarioAiFollowerRealDataTests": 14,
+    "QuestScenarioTurnBasedRealDataTests": 13,
     "QuestScenarioInventoryRealDataTests": 12,
-    "QuestScenarioItemAimRealDataTests": 11,
-    "QuestScenarioHalflingRealDataTests": 10,
-    "QuestScenarioCastRealDataTests": 8,
-    "QuestScenarioHeroShotRealDataTests": 8,
-    "QuestScenarioNpcShotRealDataTests": 7,
-    "QuestScenarioHerbalistRealDataTests": 7,
+    "QuestScenarioItemAimRealDataTests": 12,
+    "QuestScenarioCastRealDataTests": 11,
+    "QuestScenarioAiCastRealDataTests": 11,
+    "QuestScenarioSavedRunsRealDataTests": 11,
+    "QuestScenarioHeroShotRealDataTests": 9,
+    "QuestScenarioNpcShotRealDataTests": 8,
+    "QuestScenarioHalflingRealDataTests": 7,
     "QuestScenarioFidgetRealDataTests": 7,
-    "QuestScenarioSavedRunsRealDataTests": 7,
-    "QuestScenarioHeroKnockdownRealDataTests": 7,
-    "QuestScenarioWallsBlockRealDataTests": 5,
+    "QuestScenarioNpcFastWalkRealDataTests": 7,
+    "QuestScenarioWallsBlockRealDataTests": 6,
+    "QuestScenarioWallBreaksRealDataTests": 6,
+    "QuestScenarioDebugTravelRealDataTests": 6,
+    "QuestScenarioHerbalistRealDataTests": 5,
     "QuestScenarioAiReactRealDataTests": 5,
-    "QuestScenarioTalkRealDataTests": 5,
-    "QuestScenarioNpcDoorRealDataTests": 5,
-    "DialogWalkRealDataTests": 18,
-    "DeadEndsRealDataTests": 2,
+    "QuestScenarioDefaultThrowRealDataTests": 5,
 }
 DEFAULT_SECONDS = 2.0
+ROW_SECONDS = 5.0  # a class from here on gets a row
+UNBALANCED = 1.5  # the longest quest part over the shortest, from which the run asks for new rows
 # Classes that share a result inside one test process: apart, each would make it again.
 TOGETHER = (("DialogWalkRealDataTests", "DeadEndsRealDataTests"),)  # the walk of every dialog file
 DETAIL_CHARACTERS = 300
@@ -134,6 +141,7 @@ class Result:
     test: str  # Class.Method, with the data row's name when there is one
     outcome: str
     message: str
+    seconds: float = 0.0
 
 
 def parse_known(raw: object) -> tuple[Known, ...]:
@@ -232,7 +240,8 @@ def read_results(path: Path) -> tuple[list[Result], str | None]:
     results = []
     for entry in tree.iterfind(".//t:UnitTestResult", space):
         message = entry.findtext(".//t:ErrorInfo/t:Message", "", space)
-        results.append(Result(f"{owner.get(entry.get('testId'), '?')}.{entry.get('testName', '?')}", entry.get("outcome", "?"), message))
+        results.append(Result(f"{owner.get(entry.get('testId'), '?')}.{entry.get('testName', '?')}", entry.get("outcome", "?"), message,
+                              clock(entry.get("duration", ""))))
     # A failed assertion leaves no run error, so any (an abort, a crash, a lost adapter), in whatever language, means a cut-off part.
     for info in tree.iterfind(".//t:RunInfo", space):
         if info.get("outcome") == "Error":
@@ -240,6 +249,39 @@ def read_results(path: Path) -> tuple[list[Result], str | None]:
     summary = tree.find("t:ResultSummary", space)
     ended = summary.get("outcome", "none") if summary is not None else "none"
     return results, None if ended in ("Completed", "Failed") else f"the result file's summary is {ended}"
+
+
+def clock(text: str) -> float:
+    """The seconds of a result file's duration (HH:MM:SS.fffffff); 0 when it has none."""
+    found = re.match(r"^(\d+):(\d+):(\d+(?:\.\d+)?)$", text)
+    return int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3]) if found else 0.0
+
+
+def part_seconds(path: Path) -> float | None:
+    """How long the part's test process ran, by its result file; None when that cannot be read."""
+    try:
+        times = ElementTree.parse(path).getroot().find("{*}Times")
+        # Seven digits of a second, which datetime reads from Python 3.11 on only.
+        start, finish = (datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", times.get(name, ""))) for name in ("start", "finish"))
+        return (finish - start).total_seconds()
+    except (OSError, ElementTree.ParseError, AttributeError, ValueError, TypeError):
+        return None
+
+
+def balance(quests: Sequence[float | None], results: Sequence[Result]) -> list[str]:
+    """The measured seconds of the quest parts, and when they are out of balance the measured rows for SECONDS. Never a finding: the load of the Mac moves them."""
+    if not quests or None in quests:
+        return []
+    lines = ["the parts took " + ", ".join(f"{value:.0f}" for value in quests) + " s"]
+    if max(quests) > UNBALANCED * min(quests):
+        spent: dict[str, float] = {}
+        for result in results:
+            name = result.test.split(".", 1)[0]
+            spent[name] = spent.get(name, 0.0) + result.seconds
+        rows = sorted(((name, value) for name, value in spent.items() if value >= ROW_SECONDS), key=lambda row: (-row[1], row[0]))
+        lines.append(f"UNBALANCED: the longest part took more than {UNBALANCED} times the shortest; update SECONDS in {Path(__file__).name}, measured now: "
+                     + ", ".join(f"{name} {value:.0f}" for name, value in rows))
+    return lines
 
 
 def part_exit(path: Path) -> str:
@@ -328,15 +370,20 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
             return code
         results: list[Result] = []
         findings = [f"the installed game has no {name}" for name in area_environment(root)[1]]
+        took = [part_seconds(out / f"part{number}.trx") for number in range(1, len(quests) + 1)]
+        measured: list[Result] = []
         for number, job in enumerate(jobs, 1):
             found, broken = read_results(out / f"part{number}.trx")
             results += found
+            measured += found if number <= len(quests) else []
             ended = part_exit(out / f"part{number}.exit")
             expected = "1" if any(result.outcome == "Failed" for result in found) else "0"  # `dotnet test`: 1 only for failed tests
             if not broken and ended != expected:
                 broken = f"its test process ended with exit {ended}, its results say {expected}"
             if broken:
                 findings.append(f"part {number} ({job.project}, {len(job.classes)} classes) is not complete: {broken}")
+                if number <= len(quests):
+                    took[number - 1] = None  # a cut-off part's seconds would give wrong rows
     finally:
         shutil.rmtree(out, ignore_errors=True)
     if not results:
@@ -344,7 +391,7 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
         return FAIL
     judged, notes = judge(results, wanted, known, is_open)
     findings += judged
-    for note in notes:
+    for note in (*balance(took, measured), *notes):
         say(note)
     for finding in findings:
         say(f"FINDING {finding}")
