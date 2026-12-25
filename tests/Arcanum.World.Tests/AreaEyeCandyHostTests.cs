@@ -117,6 +117,24 @@ public sealed class AreaEyeCandyHostTests
         }
     }
 
+    // ARC-MAGIC-5821: goal 32 ran in the frame of the map change, before the viewer took it: both modes still hand the owner out at the leaving, and the next map never sees it.
+    [TestMethod]
+    public void A_destroy_that_ran_in_the_frame_of_the_map_change_is_still_handed_out_and_not_kept_for_the_next_map()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            using var f = new Fixture();
+            f.Session.SelectRules(mode);
+            Assert.IsTrue(f.Host.Play("npc:a", 10, AiExecutorRules.PlayDestroy, 7));
+            f.Run(700);
+            Assert.AreEqual(0, f.Runs);
+            Assert.AreEqual(0, f.Host.FinishDestroysBeforeLeaving());
+            CollectionAssert.AreEqual(new[] { "npc:a" }, f.Host.Destroys, $"{mode}");
+            f.Host.LeaveMap();
+            Assert.AreEqual(0, f.Host.Destroys.Count, $"{mode}");
+        }
+    }
+
     [TestMethod]
     public void An_add_with_a_rotation_writes_it_into_the_runs_art_and_a_rotation_of_0_leaves_the_entrys_art()
     {

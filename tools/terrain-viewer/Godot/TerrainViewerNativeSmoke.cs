@@ -85,8 +85,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("ai-turn-based") == true) await RunAreaAiTurnBasedSmokeAsync(result);
                         // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
-                        // ARC-MAGIC-5821: only when named, Disintegrate destroys an NPC with its things; the pool of blood stays (AI on, --hero, a process of its own).
-                        if (only?.Contains("disintegrate") == true) await RunAreaDisintegrateSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
                         if (only?.Contains("fidget") == true) await RunAreaTimedFidgetSmokeAsync();
                         // ARC-COMBAT-5605: only when named, a stunned NPC whose body has no stunned ART is drawn with its stand's frames (AI on, --hero; it makes a lizard man).
@@ -226,6 +224,8 @@ public partial class ViewerToolsApp
                         if (Stage("report")) { await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
                         // ARC-WORLD-2792: only when named, the roof covers an AI-walked NPC by the tile it stands on now (main map, --sector 1450,1323).
                         if (only?.Contains("npc-roof") == true) await RunAreaNpcRoofSmokeAsync();
+                        // ARC-MAGIC-5821: only when named, Disintegrate destroys an NPC with its things; the pool of blood stays (AI on, --hero, the last of its block as the NPC is gone afterwards).
+                        if (only?.Contains("disintegrate") == true) await RunAreaDisintegrateSmokeAsync(result);
                         // ARC-WORLD-1159 (E2-c): last of this block (ARC-DEV-5513: it ends with the hero landed elsewhere), only when named, the world journey's random encounters on the start map (--hero, the wilderness sector): a forced roll makes critters on the ring spots, closes an open rest window and an open world map (which then refuses to open for 4 s), and ends a journey in a landing where the marker stood.
                         if (only?.Contains("encounters") == true) await RunAreaEncountersSmokeAsync();
                     }

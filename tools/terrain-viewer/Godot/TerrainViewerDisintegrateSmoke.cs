@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
     private const int DisintegrateSpell = 34;
 
     /// <summary>
-    /// ARC-MAGIC-5821 native observation (stage "disintegrate", only when named, map mode with --hero, AI on, a process of its own as it destroys an NPC of the map): the hero's own run of Disintegrate of the module's record, started free
+    /// ARC-MAGIC-5821 native observation (stage "disintegrate", only when named, map mode with --hero, AI on; it destroys an NPC of the map): the hero's own run of Disintegrate of the module's record, started free
     /// through the session and begun through the cast host, on a living NPC of the map that holds things. The damage kills it (experience and the kill count as at any kill), its body lies while the eye candy plays, the pool of blood comes with
     /// the end of the fall, and at the end of the eye candy the body goes: destroyed in the session, drawn and picked no more, its things neither on the ground nor with the hero, the pool still there. A capture in the middle holds the
     /// eye candy with goal 32 under it. <c>ARC_DISINTEGRATE_CAPTURE</c> names a path prefix for the three pictures of the composite (-before, -during, -after).
@@ -113,6 +113,7 @@ public partial class ViewerToolsApp
         Require(overlay is { Top.Goal: GoalType.EyeCandyCallback }, "the eye candy plays with goal 32 under it");
 
         var frames = 0; var during = false; var poolAt = -1;
+        // frames: the effect's length counted in the stage's own steps of 50 ms
         for (; frames < 120 && !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity); frames++)
         {
             Frame();
@@ -134,7 +135,7 @@ public partial class ViewerToolsApp
         var expected = things.Where(item => inventory.Seed.Items.Any(i => i.Entity == item && i.Facts is { Invulnerable: true })).ToArray();
         Require(lying.ToHashSet().SetEquals(expected), $"only invulnerable things lie on the ground: {string.Join(",", lying)} of {things.Length}");
         await Picture("after");
-        GD.Print($"{stage} PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50,
+        GD.Print("ARC-MAGIC-5821 native-smoke disintegrate PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50,
             PoolAfterMs = poolAt < 0 ? (int?)null : poolAt * 50, PoolStays = Pool() is not null, Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
     }
 }

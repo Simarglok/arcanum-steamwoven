@@ -445,7 +445,8 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(entity)) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem, Version);
         if (!IsCurrent(expected)) return new(GameSessionDisposition.Rejected, GameSessionFailure.StaleVersion, Version);
         // ARC-DEV-262: an NPC's seed item lying where a critical dropped it or its NPC threw it is on the ground too.
-        if (_inventory.PlacedItem(entity) is null && DroppedItemOf(entity) is null || _durability.Destroyed.Contains(entity))
+        // ARC-MAGIC-5821: so is an item the map's data lays on the ground and one a broken container spilled.
+        if (_inventory.PlacedItem(entity) is null && DroppedItemOf(entity) is null && !LiesInASeed(entity) || _durability.Destroyed.Contains(entity))
             return new(GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable, Version);
         if (NewDurabilityRecord(entity, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords)
             return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
@@ -454,6 +455,18 @@ public sealed partial class GameSessionOwner
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
+
+    /// <summary>ARC-MAGIC-5821 (AC4): whether the item lies on the ground of <paramref name="map"/>, whatever laid it there: placed by the session (the hero's drop, a made or a kit item), the map's data, a broken container's spill or an NPC's drop.
+    /// False for a held, taken, thrown (in flight) or destroyed item and for a map whose inventory is not attached.</summary>
+    public bool QueryItemLies(SessionMapId map, string entity)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        return !ItemInFlight(entity) && LiesLoose(map, entity) == true;
+    }
+
+    private bool LiesInASeed(string entity) =>
+        !_inventory.Taken.Contains(entity) && !ItemInFlight(entity) && _inventory.Seeds.Any(pair => LooseCell(pair.Key, pair.Value, entity) is not null);
 
     /// <summary>
     /// ARC-DEV-301: where the session tells a cast host that a critter's life step ended or detached its spell runs (set by <see cref="SessionSpellCaster"/>; none: nobody is told). The runs themselves are the host's to act on

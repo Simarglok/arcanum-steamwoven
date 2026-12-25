@@ -2549,6 +2549,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         ArgumentNullException.ThrowIfNull(entity);
         var obj = new ScrObjectRef(_shownMap, entity);
+        if (_session.IsItemDestroyed(obj.Code)) return new(AreaGoalDestroyOutcome.Gone);
+        if (!IsPc(obj) && _session.QueryItemLies(new SessionMapId(_shownMap), obj.Code)) return DestroyLyingByGoal(obj);
         if (IsPc(obj) || Row(obj) is not { } row) return new(AreaGoalDestroyOutcome.NoObject);
         obj = new ScrObjectRef(_shownMap, EntityId(row));
         if (AlreadyDestroyed(obj) || _session.IsItemDestroyed(obj.Code) || _nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return new(AreaGoalDestroyOutcome.Gone);
@@ -2567,12 +2569,34 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (AlreadyDestroyed(obj) || _session.IsItemDestroyed(obj.Code)) return new(AreaGoalDestroyOutcome.Destroyed);
         }
         var mark = _removalMessages.Count;
-        var destroyed = LyingScriptItem(obj) ? DestroyLying(obj)
-            : row.Type is PortalObjectType or ContainerObjectType or Arcanum.Data.Combat.CombatFieldReader.SceneryType or Arcanum.Data.Combat.CombatFieldReader.TrapType ? DestroyStanding(obj)
+        var destroyed = row.Type is PortalObjectType or ContainerObjectType or Arcanum.Data.Combat.CombatFieldReader.SceneryType or Arcanum.Data.Combat.CombatFieldReader.TrapType ? DestroyStanding(obj)
             : row.Type == NpcType && (CreatedCritter(obj) ? RemoveCreatedCritter(obj, Place(obj)) : DestroyNpcByGoal(obj, away));
         var lines = _removalMessages.GetRange(mark, _removalMessages.Count - mark);
         _removalMessages.RemoveRange(mark, lines.Count);
         return new(destroyed ? AreaGoalDestroyOutcome.Destroyed : AreaGoalDestroyOutcome.Refused) { Messages = lines };
+    }
+
+    // An item on the ground, whatever laid it there. One made at run time or of the hero's kit has no row (and no destroy point); one brought from another map reads its origin's row, which stands as the row of the run (as in ItemMayDestroy).
+    private AreaGoalDestroy DestroyLyingByGoal(ScrObjectRef item)
+    {
+        if (_nesting.IsRunning(ScrPoint.Destroy, item.Code)) return new(AreaGoalDestroyOutcome.Gone);
+        var carried = Row(item) is null ? CarriedItemRow(item) : null;
+        if ((carried ?? Row(item)) is { } row)
+        {
+            var previous = _clicked;
+            if (carried is not null) _clicked = (item.Code, carried);
+            DestroyPointFate fate;
+            try { fate = RunDestroyPointGate(item, true); }
+            finally { _clicked = previous; }
+            if (fate == DestroyPointFate.Failed) return new(AreaGoalDestroyOutcome.Refused);
+            if (fate == DestroyPointFate.Kept)
+            {
+                SwitchOffByGoal(item, row);
+                return new(AreaGoalDestroyOutcome.Kept);
+            }
+            if (_session.IsItemDestroyed(item.Code)) return new(AreaGoalDestroyOutcome.Destroyed);
+        }
+        return new(DestroyLying(item) ? AreaGoalDestroyOutcome.Destroyed : AreaGoalDestroyOutcome.Refused);
     }
 
     private bool DestroyLying(ScrObjectRef item)

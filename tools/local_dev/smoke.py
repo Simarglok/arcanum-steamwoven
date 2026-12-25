@@ -292,7 +292,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "fire-order": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, also_sectors=(FIRE,)),
     "indoor-fade": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
     "critter-fall": _needs(),
-    "disintegrate": _needs(own=True),  # ARC-MAGIC-5821: destroys an NPC of the map with its things
+    "disintegrate": _needs(),  # ARC-MAGIC-5821: destroys an NPC of the map with its things
     "fidget": _needs(**_MAIN_ONLY),  # ARC-COMBAT-3979: gives the hero a Wine run and ends other critters' runs
     "guard-witness": _needs(map=GUARD_MAP, only_map=True, own=True),  # ARC-AI-2113: a blow on an object beside a guard; the witness reaction changes the NPC
     "companion-click": _needs(), "sheet-cycle": _needs(sector=TOWN), "sheet-tabs": _needs(portable=True), "npc-shot": _needs(sector=TOWN), "npc-throw": _needs(sector=TOWN), "please-move": _needs(),
