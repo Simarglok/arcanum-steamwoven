@@ -110,7 +110,7 @@ public partial class TerrainViewerApp
     /// <summary>
     /// A moving body drew frame <paramref name="frame"/> of its <paramref name="action"/> cycle at the world cell <paramref name="cell"/>: on frames 3 and 8 of a
     /// walk or run its footsteps sound (SN26; the frame number is the cycle's, not the ART's action frame), once per frame change, for a critter that is not
-    /// monstrous (critter flags undead, animal, monster or mechanical, 0x45F730), by the ground tile's class and the armour its art shows; no sound while the
+    /// monstrous now (critter flags undead, animal, monster or mechanical, 0x45F730; <see cref="AreaCritterFlags"/>), by the ground tile's class and the armour its art shows; no sound while the
     /// local PC is absent or off.
     /// </summary>
     private void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell)
@@ -119,7 +119,7 @@ public partial class TerrainViewerApp
         var now = (action, frame);
         if (_gaitFrames.TryGetValue(key, out var last) && last == now) return;
         _gaitFrames[key] = now;
-        if (!SoundCueRules.FootstepFrame(frame) || SoundCueRules.IsMonstrous(CritterFlagsOf(row)) || _audio is null) return;
+        if (_audio is null || !AreaCritterFlags.FootstepSounds(_areaSession, row, frame)) return;
         if (ObjectSoundReader.Read(row).Fields is not { } fields) return;
         var cue = SoundCueRules.Critter(CritterSoundAction.Footsteps, SessionSoundCues.Critter(fields, TileSoundAt(cell.X, cell.Y)), SessionSoundCues.LocalPc(HeroSounds()));
         if (cue is null) return;
@@ -128,12 +128,6 @@ public partial class TerrainViewerApp
         _npcFootsteps++;
         if (_observeStealthDraws) { _npcFootstepsOf[key] = _npcFootstepsOf.GetValueOrDefault(key) + 1; _npcFootstepAt[key] = (cell, played.Id); }
     }
-
-    private const int CritterFlagsSlot = 218;
-
-    /// <summary>The critter flags (field 0xDA) of a map row: the instance's own over its prototype's, 0 when it has none.</summary>
-    private protected static uint CritterFlagsOf(AreaObjectRecord row) =>
-        row.EffectiveFields.FirstOrDefault(f => f.Slot == CritterFlagsSlot && f.Presence == AreaPresence.Value)?.Number is { } value ? unchecked((uint)value) : 0;
 
     // ---- barks of the AI (0x42CF40, 0x432700, 0x4296D0) ----
 

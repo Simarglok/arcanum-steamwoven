@@ -11,10 +11,11 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // ARC-RENDER-5383 (part of stage "walked-offset", only when named; ledger HL3): an NPC the AI walks over a border of two ground kinds sounds the ground it leaves before the half-step
-    // and the ground it enters after it, on the tile under its body.
+    // and the ground it enters after it, on the tile under its body. ARC-UI-5670: the same walk is silent while the NPC's critter flags hold the undead bit.
     private async Task RunWalkedNpcFootstepSmokeAsync(TerrainLoadResult? mapMode)
     {
         const string Name = "ARC-RENDER-5383 native-smoke walked-footstep ";
+        const int UndeadFlag = 0x4;
         const int StepMs = 3200; // two walk cycles or more, so frames 3 and 8 come in both halves
         if (_areaSession?.QueryHero() is null || _canvas is null || _readyArea is not { } area || _worldActor.Session is not AreaGridSession)
         { GD.Print(Name + "NONE (needs --hero and an area session)"); return; }
@@ -45,7 +46,7 @@ public partial class ViewerToolsApp
             SoundCueRules.Critter(CritterSoundAction.Footsteps, SessionSoundCues.Critter(fields, TileSoundAt(cell.X, cell.Y)), SoundLocalPc.Present);
         (AreaAiNpc Npc, ObjectSoundFields Fields, CellCoord From, CellCoord To)? Find()
         {
-            foreach (var npc in host.Scene.Npcs.Where(n => NpcT0Body(n.Row.Key) is not null && !SoundCueRules.IsMonstrous(CritterFlagsOf(n.Row))))
+            foreach (var npc in host.Scene.Npcs.Where(n => NpcT0Body(n.Row.Key) is not null && !SoundCueRules.IsMonstrous(AreaCritterFlags.Of(_areaSession, n.Row))))
             {
                 if (ObjectSoundReader.Read(npc.Row).Fields is not { } fields) continue;
                 var border = area.Snapshot.Terrain.Select(t => (From: new CellCoord((int)t.WorldX, (int)t.WorldY), To: new CellCoord((int)t.WorldX + 1, (int)t.WorldY)))
@@ -55,7 +56,12 @@ public partial class ViewerToolsApp
             }
             return null;
         }
-        AreaAiMover? before = null; AreaAiNpc? npc = null;
+        AreaAiMover? before = null; AreaAiNpc? npc = null; var undead = false;
+        void WriteUndead(bool on)
+        {
+            Require(_areaSession!.WriteObjectFlag(_areaSession.Version, npc!.Entity, SessionObjectFlagField.Critter, UndeadFlag, on, dataHas: false).Disposition == GameSessionDisposition.Changed, "the undead bit is written: " + on);
+            undead = on;
+        }
         // The session's place of the NPC, which the host's own step records with the mover's.
         void Place(CellCoord cell, NeighborDirection facing)
         {
@@ -96,16 +102,30 @@ public partial class ViewerToolsApp
                     Require(cell == expected && id >= cue.Id && id < cue.Id + 4, $"at {now:0.00} of the step from {from} to {to} the footstep {id} sounded on {cell}, not one of {cue.Id}+0..3 on {expected}");
                     if (now < 0.5) first++; else second++;
                 }
+                WriteUndead(true);
+                Place(from, NeighborDirection.XPlus);
+                host.Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, from, NeighborDirection.XPlus);
+                host.Movers.Step(npc.Entity, npc.Row.Key, npc.Origin, to, host.NowMs, StepMs);
+                Place(to, NeighborDirection.XPlus);
+                var silent = _npcFootstepsOf.GetValueOrDefault(npc.Row.Key); var walked = 0;
+                for (long until = 0; host.Movers.Of(npc.Entity) is { From: not null } mover && mover.Cell == to && mover.Stepping(host.NowMs) && SmokeWaiting(ref until); walked++)
+                {
+                    TechSmokeFrame();
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+                Require(walked > 1 && _npcFootstepsOf.GetValueOrDefault(npc.Row.Key) == silent, $"no footstep sounded while the NPC was undead ({_npcFootstepsOf.GetValueOrDefault(npc.Row.Key) - silent} in {walked} frames)");
+                WriteUndead(false);
                 return true;
             });
             Require(first > 0 && second > 0, $"footsteps sounded in both halves of the step ({first} and {second}; {_cueNotice}; mover {host.Movers.Of(npc.Entity)}, clock {host.NowMs})");
-            GD.Print("ARC-RENDER-5383 native-smoke walked-footstep PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} border={from}->{to} sounds={CueOn(fields, from)!.Id}->{CueOn(fields, to)!.Id} footsteps={first}+{second}");
+            GD.Print("ARC-RENDER-5383 native-smoke walked-footstep PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} border={from}->{to} sounds={CueOn(fields, from)!.Id}->{CueOn(fields, to)!.Id} footsteps={first}+{second} undead=0");
         }
         finally
         {
             _observeStealthDraws = observed; _npcFootstepAt.Clear();
             if (npc is not null)
             {
+                if (undead) WriteUndead(false);
                 if (before is { } was) host.Movers.Restore(npc.Entity, npc.Row.Key, was.Origin, was.Cell, was.Facing, was.MapOffset, was.Rest == was.MapOffset);
                 else host.Movers.Remove(npc.Entity);
                 Place(before?.Cell ?? npc.Origin, before?.Facing ?? NeighborDirection.XPlus);
