@@ -109,8 +109,8 @@ Every art that a window draws, or that the family rows below name, is assigned o
 | Kind | Arts | What the original arts of this kind are |
 | --- | ---: | --- |
 | board | 4 | the four strips (top and bottom of the HUD, top and bottom of the two-strip menus); the id names the strip art of the 4:3 composition (TRD asset kit) |
-| backdrop | 29 | window backgrounds (2880 x 1440) and full-screen plates (2880 x 2160), doll and cover layers of the inventory family, pop-up bases that are full panels |
-| sheet | 28 | reading-window papers, book pages, the iron right panels of the character sheet, script-given pictures (maps, murals) |
+| backdrop | 28 | window backgrounds (2880 x 1440) and full-screen plates (2880 x 2160), doll and cover layers of the inventory family, pop-up bases that are full panels |
+| sheet | 29 | reading-window papers, book pages, the iron right panels of the character sheet, script-given pictures (maps, murals) |
 | hardware | 63 | slot and socket housings, lens rings, pop-up and pane frames, option control plates, covers |
 | plate | 157 | button bodies with their frames (the original's idle, pressed and hover frames; no disabled frame): the kit splits each into plate, ring, glyph and states (SWI-KIT-5) |
 | glyph | 17 | map markers and the silhouettes that cover empty worn slots |
