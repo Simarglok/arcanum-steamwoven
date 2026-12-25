@@ -2156,3 +2156,13 @@ With HD on, the round Back and Next buttons of the creation screens are drawn in
 | --- | --- | --- | --- |
 | 1 | Start a new game up to the skills screen and look at the round Back and Next buttons at the bottom. | The dark gap at the left and the right of the Back dome is the same. The gap of Next is narrower at the left: that is its picture, issue #4481. | open |
 | 2 | Point at each button, then hold it down. | The button lights up and darkens in its ring and its shadow stays with it. | open |
+
+## ARC-RENDER-5731 — the lamp of a companion in a cave (2026-12-25)
+
+A light item a companion wears lights the ground around it on every map, not only on the map the companion comes from (issue #5731).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, open his inventory there and give him a lamp or another light item he can wear, then close the window. | Once he wears it, the ground around him is lit, and the light goes with him as he walks. | open |
+| 2 | Leave the cave and enter it again. | He is still lit on both maps. | open |
+| 3 | Take the light item back. | The light around him goes out. | open |
