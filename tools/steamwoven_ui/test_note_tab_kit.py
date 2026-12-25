@@ -44,7 +44,7 @@ class OutlineTests(unittest.TestCase):
             s, off = nk.slide(index), nk.TABS[index][3]
             self.assertEqual(s, 3.0 * (index + 1))
             self.assertTrue(nk.in_flag(index, False, s + off + 10, 5))
-            self.assertFalse(nk.in_flag(index, False, s + off + 1, 5), "left of the rim is the cover strip")
+            self.assertFalse(nk.in_flag(index, False, s + off - 1, 5), "left of the slide is the page edge")
             self.assertFalse(nk.in_flag(index, False, nk.RIGHT_U + s + off + 0.5, 5), "right of the right edge is the shadow")
             self.assertFalse(nk.in_flag(index, False, s + off + 12, 40), "under the slanted edge is the cover strip")
 
@@ -92,6 +92,23 @@ class BuildTests(unittest.TestCase):
             a, b = nk.paper_mean(idle, index, False), nk.paper_mean(lit, index, True)
             for k in range(3):
                 self.assertGreater(b[k], a[k] * 1.05, "the lit paper is lifted")
+
+    def test_the_idle_flag_starts_at_its_slide_and_ink_in_the_shade_reaches_both_faces(self):
+        """ARC-UI-5209: the first 3 units of the idle flag are its shaded paper, not the cover: a symbol that starts there (the masks) is cut in neither face."""
+        index = 2
+        s, off = nk.slide(index), nk.TABS[index][3]
+        self.assertTrue(nk.in_flag(index, False, s + off + 0.1, 5))
+        self.assertFalse(nk.in_flag(index, False, s + off - 0.1, 5))
+        pack = synthetic_pack(index)
+        w = nk.PACK_SIZE[0]
+        for y in range(40, 60):
+            for x in range(int(4 * (s + off + 1.25)), int(4 * (s + off + 2.5))):
+                pack.data[(y * w + x) * 4:(y * w + x) * 4 + 3] = bytes((18, 14, 8))
+        idle, lit = nk.build_pair(pack, index)
+        for face, left in ((idle, s + off), (lit, off)):
+            o = (int(12.5 * nk.PPU[1]) * face.w + int((left + 1.9) * nk.PPU[0])) * 4
+            self.assertEqual(face.data[o + 3], 255)
+            self.assertLess(nk.lum(list(face.data[o:o + 3])), 60, "the ink in the shade is drawn")
 
     def test_lit_rim_is_undone_no_dark_vertical_band(self):
         index = 1

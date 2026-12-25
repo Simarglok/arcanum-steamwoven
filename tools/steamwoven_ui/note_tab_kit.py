@@ -6,15 +6,15 @@
 
 What the original's frames hold (measured, all seven): a paper flag with a painted symbol, and under and beside it the book's own cover strip and the table's shadow, the same pixels in both frames of a tab. Only the flag
 is the tab: so the part is the FLAG alone (paper, shaded left edge, symbol), cut by an analytic outline with a tent-filtered alpha, and the cover strip and the shadow are the kit background's. The flag is cut by a top edge
-(the frame's top row), a right edge (x = 25 units), a slanted bottom edge (x = 54.29 - 1.1925 y, fit of the stair of the seven lit frames, worst residual 0.5 px) and, in the idle frame, a left edge where the flag's shaded rim
+(the frame's top row), a right edge (x = 25 units), a slanted bottom edge (x = 54.29 - 1.1925 y, fit of the stair of the seven lit frames, worst residual 0.5 px) and, in the idle frame, a left edge where the page's full shade on the flag
 starts; the flag of the tab with index i (the order of the logbook's list) is slid right by `3 (i + 1)` units in the idle frame (the tab stands out of the book) and, in the lit frame, drawn at the same place for every tab with its
 left side open: the selected tab lies on the page (its paper is the page's, 124 against the kit page's 127, no seam). The Blesscurse art (266) has its whole flag one unit further right (the viewer draws it at x 695, the rest at 696).
 
 * Idle (frame 0): the old HD pack's frame (4x, rule P: its paper and its symbols are good; the frame's holes, the pixels the original leaves transparent in the sword hilts, are filled from their neighbours), the right and slanted edges
   with their last 8 pack px mirrored from inside (the pack's soft dark rim goes), the paper's own gain unchanged (the pack's paper matches the original's mean to within 2 levels).
 * Lit (frame 1, `_pressed`): the pack's frame 1 shows a ghost of the symbol (a second faint outline to the right), so it is not used. The original's lit frame is its idle frame with the flag slid left and lifted in tone (mean
-  paper 1.10 times lighter, ink unchanged): the part is the idle flag slid left by the same `3 (i + 1)` units, its shaded rim undone (divided by the rim's measured profile) and the open left side filled with the paper (row tone
-  plus the paper's own grain), then the lift by a paper-weighted gain.
+  paper 1.10 times lighter, the darkest ink 1.31 times): the part is the idle flag slid left by the same `3 (i + 1)` units, its shaded rim undone (divided by the rim's measured profile) and the open left side filled with the paper (row tone
+  plus the paper's own grain), then the lift by the gain measured for the luminance.
 
 Each face is 168 x 150 master px (the census size on the 6 px grid; 46 and 41 units). The face sits at the art's place; nothing is drawn outside the flag (rule: backgrounds carry no parts, the cover strip and the shadow stay the
 background's). Everything stays under the ignored `local/steamwoven-ui/`; nothing here holds art: only measured numbers. Standard library only (`pngio`). Exit 0 = done, 1 = a check failed or an input could not be used.
@@ -38,7 +38,7 @@ except ImportError:  # run as a script
     import prompt_library  # type: ignore
     import tab_kit  # type: ignore
 
-TOOL_VERSION = 1
+TOOL_VERSION = 2               # 2: the nudge table corrected, the idle flag's full shade kept (ARC-UI-5209)
 PACK_NAME = "interface-redraw-4x"
 # the tabs in the logbook's list order (the tab index), each: (key, art, pack file stem, the flag's offset in art units: Blesscurse is drawn one unit left by the viewer, its art holds the flag one unit right)
 TABS = (("note", 265, "tab_note", 0), ("quest", 267, "tab_quest", 0), ("rep", 271, "tab_rep", 0), ("blesscurse", 266, "tab_blesscurse", 1),
@@ -55,20 +55,22 @@ RIGHT_U = 25.0                 # the flag's right edge (hard in the original: pi
 RIGHT_ADJ = {"note": 0.3}       # the Note art's right edge is 0.3 unit further right (a partly covered pixel 25 in all its rows)
 DIAG = (54.292, -1.1925)       # the slanted bottom edge: x = DIAG[0] + DIAG[1] * y (y = row centre)
 SLIDE_U = 3.0                  # per tab index + 1: how far the idle flag stands out
-LEFT_U = 3.0                   # idle frame: the flag's shaded rim starts this far right of the slide (3 pixels wide)
-RIM_U = 3.0                    # the rim's width
+LEFT_U = 0.0                   # idle frame: the flag starts at the slide itself (ARC-UI-5209: its first 3 pixels lie in the page's full shade, a flat 56 with a spread of 1, and hold the left edge of the masks' ink)
+RIM_U = 6.0                    # the shaded rim's width: 3 pixels of full shade, 3 of its fall-off
 BAND = 8.0                     # pack px mirrored from inside along each cut edge
 TENT = 1.5                     # master px, the half width of the edge's tent filter
 SUBS = 8
 # measured on the originals' frames (mean over the seven; paper = pixels brighter than 95 in the flag's own box): the lit frame's paper against the idle frame's, per channel (R, G, B)
 LIT_GAIN = (1.098, 1.108, 1.134)
-INK_LOW, INK_HIGH = 55.0, 105.0   # luminance: the gain is zero at 55 and full at 105 (ink stays, paper lifts)
+# ARC-UI-5209: the ink lifts more than the paper (measured per luminance band over the seven tabs): INK_GAIN at a luminance of 30 and below, falling evenly to the paper's gain at 110
+INK_GAIN = (1.31, 1.33, 1.45)
+INK_LOW, INK_HIGH = 30.0, 110.0
 PAPER_IDLE = (119.2, 110.9, 97.9)  # the original's idle paper mean (R, G, B) in the glyph's box, for the gate
 PAPER_TOL = 4.0
-# the content's sub-pixel nudge in original units (x, y) per (tab index, lit): measured as the offset of the master's symbol from the original's by template matching on the darkness map (ARC-UI-3309); the pack's 4x frames sit up to 0.14 unit off the original's pixels
-NUDGE_U = {(0, False): (-0.05, 0.08), (0, True): (-0.08, 0.08), (1, False): (0.0, 0.03), (1, True): (-0.05, 0.05), (2, False): (0.08, -0.03), (2, True): (0.05, -0.03),
-           (3, False): (-0.05, 0.03), (3, True): (-0.14, 0.05), (4, False): (-0.03, -0.03), (4, True): (-0.03, -0.03), (5, False): (0.03, 0.05), (5, True): (0.03, 0.05),
-           (6, False): (-0.05, 0.03), (6, True): (-0.11, 0.0)}
+# the content's sub-pixel nudge in original units (x, y) per (tab index, lit). ARC-UI-5209: the pack's frames hold the symbols within 0.05 unit of the original's place; the table of ARC-UI-3309 moved them off it by its own values (up to
+# 0.14 unit). These small ones were measured by a least-squares fit of the cell means at every baked step, with a known shift as the check; with them every symbol is within 0.05 at every step.
+_NUDGE = {0: (0.0, 0.02), 2: (0.02, 0.0), 3: (-0.03, 0.01), 5: (0.03, 0.05), 6: (0.01, 0.0)}
+NUDGE_U = {(index, lit): value for index, value in _NUDGE.items() for lit in (False, True)}
 
 
 class KitError(Exception):
@@ -268,7 +270,7 @@ def lum(p: list[float]) -> float:
 
 
 def lit_from_idle(arr: list[list[list[float]]], index: int) -> list[list[list[float]]]:
-    """The lit frame's flag: the (cleaned) idle flag slid left by its stand-out, its shaded rim undone, the open left side filled with paper, then the paper-weighted lift."""
+    """The lit frame's flag: the (cleaned) idle flag slid left by its stand-out, its shaded rim undone, the open left side filled with paper, then the measured lift (`LIT_GAIN`, `INK_GAIN`)."""
     h, w = len(arr), len(arr[0])
     off = TABS[index][3]
     s4 = int(round(4 * slide(index)))
@@ -336,15 +338,18 @@ def lit_from_idle(arr: list[list[list[float]]], index: int) -> list[list[list[fl
     for y in range(h):
         for x in range(w):
             src = x + s4
-            if x < left4 - 4 or src >= w:
-                if src >= w:
-                    out[y][x] = list(arr[y][w - 1])
-                    continue
-                gx = band_cols[(x + y) % len(band_cols)]
-                grain = [arr[y % band_rows][gx + s4][k] - mean_band[k] for k in range(3)]
-                out[y][x] = [smooth[y][k] + grain[k] for k in range(3)]
+            if src >= w:
+                out[y][x] = list(arr[y][w - 1])
+                continue
+            gx = band_cols[(x + y) % len(band_cols)]
+            paper = [smooth[y][k] + arr[y % band_rows][gx + s4][k] - mean_band[k] for k in range(3)]     # the row's tone with the paper's own grain
+            if x < left4 - 4:
+                out[y][x] = paper
             elif x < end4 + 10:
                 q = unshaded(x, y)
+                # undoing the full shade also doubles its noise (upright streaks): where no ink stands the paper takes its place, fading out over the rim's last 10 px
+                clear = min(1.0, max(0.0, (lum(q) / max(1.0, lum(smooth[y])) - 0.62) / 0.2)) * min(1.0, (end4 + 10 - x) / 10.0)
+                q = [q[k] * (1 - clear) + paper[k] * clear for k in range(3)]
                 if x < left4 + 4:
                     # the rim's first columns: the filled paper cross-faded into the rim undone, so no step shows
                     t = (x - (left4 - 4)) / 8.0
@@ -357,9 +362,8 @@ def lit_from_idle(arr: list[list[list[float]]], index: int) -> list[list[list[fl
     for y in range(h):
         for x in range(w):
             p = out[y][x]
-            wgt = min(1.0, max(0.0, (lum(p) - INK_LOW) / (INK_HIGH - INK_LOW)))
-            wgt = wgt * wgt * (3 - 2 * wgt)
-            out[y][x] = [min(255.0, p[k] * (1 + (LIT_GAIN[k] - 1) * wgt)) for k in range(3)]
+            paper_share = min(1.0, max(0.0, (lum(p) - INK_LOW) / (INK_HIGH - INK_LOW)))
+            out[y][x] = [min(255.0, p[k] * (INK_GAIN[k] + (LIT_GAIN[k] - INK_GAIN[k]) * paper_share)) for k in range(3)]
     return out
 
 
@@ -468,7 +472,7 @@ def provenance_record(part: str, key: str, frame_note: str, src: Path, blob: byt
     return {"part": part, "rule": "note_tab_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(),
             "source": f"pack-first: the old HD pack's 4x idle frame of the {key} tab, analytic outline, mirrored edge band, holes filled; {frame_note}",
             "pack": PACK_NAME, "frame": f"interface/logbook/tabs/{src.name}", "sources_sha256": {src.name: sha256_bytes(src.read_bytes())},
-            "geometry": {"right_u": RIGHT_U, "diag": list(DIAG), "slide_u": SLIDE_U, "left_u": LEFT_U, "rim_u": RIM_U, "band_px": BAND, "tent_px": TENT, "lit_gain": list(LIT_GAIN)},
+            "geometry": {"right_u": RIGHT_U, "diag": list(DIAG), "slide_u": SLIDE_U, "left_u": LEFT_U, "rim_u": RIM_U, "band_px": BAND, "tent_px": TENT, "lit_gain": list(LIT_GAIN), "ink_gain": list(INK_GAIN), "ink_range": [INK_LOW, INK_HIGH], "nudge_u": {f"{TABS[index][0]}{'_pressed' if lit else ''}": list(v) for (index, lit), v in NUDGE_U.items()}},
             "image_size": list(MASTER), "image_sha256": sha256_bytes(blob), "run_by": "agent"}
 
 

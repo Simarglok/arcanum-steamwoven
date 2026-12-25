@@ -2121,3 +2121,10 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 | 1 | Open the schematics and look at the two round buttons at the left. | Each has one whole round brass ring and a soft shadow at the lower right. | open |
 | 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
 | 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |
+
+## ARC-UI-5209 — the logbook's side tabs (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the logbook and look at the seven tabs at the right edge. | Each tab is a sharp paper flag; between the tabs the page edge, the red cover and the wood run on with no tan or red strips. | open |
+| 2 | Click each of the seven tabs. | The clicked tab slides left and lies on the page with no seam; the other six stand out of the book. | open |

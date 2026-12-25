@@ -1540,6 +1540,74 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
+    /// ARC-UI-5209: the logbook's seven note tabs draw the kit's faces in the arts' places, the shown and the pressed one its pressed face, while the set holds all seven in both states (<paramref name="kitFaces"/>), and the arts' own frames
+    /// otherwise, none from the kit. Every tab is shown once and pressed once from another tab through the view's input (released beside it, so the page stays). The captures (<c>-notetabs-*</c>) are the look pictures; with
+    /// ARC_STEAMWOVEN_KIT_LOOK the colour reads are skipped.
+    /// </summary>
+    private async Task CheckKitLogbookTabsAsync(string tag, Func<int, Task> frames, Action<bool, string> require, bool kitFaces, string variant)
+    {
+        var tabs = AreaLogbookArtLayout.Tabs;
+        var beside = new Vector2(400, 380);
+        if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
+        var kept = _logbookTab;
+        _logbookTab = AreaLogbookTab.Rumors;
+        OpenLogbook(); await frames(6);
+        require(LogbookOpen && _logbookPanel?._artView is { ArtSet: true, Visible: true }, $"[{tag}] the logbook opened in the original's look for the note tabs");
+        if (LogbookOpen && _logbookPanel?._artView is { } book)
+        {
+            void Check(string what, Func<int, bool> down)
+            {
+                var shown = book.KitFacesForSelfTest();
+                for (var i = 0; i < tabs.Count; i++)
+                {
+                    var (art, x, y) = tabs[i];
+                    var items = shown.Where(face => face.Art == art).ToList();
+                    require(kitFaces
+                        ? items.Count == (down(i) && x > AreaLogbookArtLayout.PageEnd ? 2 : 1) && items.All(item => ReferenceEquals(item.Texture, AreaKitSheets.Face(art, down(i) ? 1 : 0))) && items[0].Rect == new Rect2(x, y, 46, 41)
+                            && items.Skip(1).All(item => item.Rect == new Rect2(AreaLogbookArtLayout.PageEnd, y, x - AreaLogbookArtLayout.PageEnd, 41)) && !book.OwnFaceArtsForSelfTest().Contains(art)
+                        : items.Count == 0 && book.OwnFaceArtsForSelfTest().Contains(art),
+                        $"[{tag}] {what}: tab {art} draws {(kitFaces ? $"the kit's {(down(i) ? "pressed" : "idle")} face in the art's place" : "the art's own frame")} (faces {items.Count})");
+                }
+                if (KitLookCapture) return;
+                using var shot = GetViewport().GetTexture().GetImage();
+                var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+                for (var i = 0; i < tabs.Count; i++)
+                {
+                    var at = book.GetGlobalTransformWithCanvas() * new Vector2(tabs[i].X + 23, tabs[i].Y + 20);
+                    var pixel = shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
+                    require(kitFaces ? Near(pixel, down(i) ? KitFacePressed : KitFace) : !Near(pixel, KitFacePressed) && !Near(pixel, KitFace), $"[{tag}] {what}: tab {tabs[i].Art} is {(kitFaces ? "" : "not ")}the kit part's colour (got {pixel})");
+                }
+            }
+            for (var i = 0; i < tabs.Count; i++)
+            {
+                var own = i;
+                var name = ((AreaLogbookTab)i).ToString().ToLowerInvariant();
+                SelectLogbookTab((AreaLogbookTab)i);
+                book._GuiInput(new InputEventMouseMotion { Position = beside, GlobalPosition = beside });
+                await frames(4);
+                Check($"the {name} page", tab => tab == own);
+                await CaptureHudAsync($"steamwoven-{tag}-notetabs-{name}-{variant}", frames);
+                // The next tab hovered (its idle look: the arts have no hover frame), then pressed from this page.
+                var other = (i + 1) % tabs.Count;
+                var at = new Vector2(tabs[other].X + 23, tabs[other].Y + 20);
+                book._GuiInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+                await frames(3);
+                Check($"tab {tabs[other].Art} hovered on the {name} page", tab => tab == own);
+                book._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left });
+                await frames(3);
+                Check($"tab {tabs[other].Art} pressed on the {name} page", tab => tab == own || tab == other);
+                book._GuiInput(new InputEventMouseMotion { Position = beside, GlobalPosition = beside });
+                book._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = beside, GlobalPosition = beside });
+                await frames(3);
+                require(_logbookPanel._view?.Tab == (AreaLogbookTab)own, $"[{tag}] the release beside tab {tabs[other].Art} keeps the {name} page");
+            }
+        }
+        if (LogbookOpen) CloseLogbookByPlayer();
+        _logbookTab = kept;
+        await frames(3);
+    }
+
+    /// <summary>
     /// ARC-UI-3341: the sheet's schematics tab and the schematic window's two page arrows draw the kit's face of their state (idle, hover, pressed; the shown tab the pressed face) in the art's place while the set holds the faces
     /// (<paramref name="kitFaces"/>), and the art's own frame otherwise. The arrows show only with more than one page, so the window is given a middle page of three to draw; the pointer is moved and pressed over each control and released
     /// beside it (no page is turned). The captures are the look pictures of the task (with ARC_STEAMWOVEN_KIT_LOOK the real masters; the colour reads are then skipped).
@@ -1724,6 +1792,7 @@ public partial class ViewerToolsApp
         var markerlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-markerless-").FullName; // ARC-UI-3338
         var fixturelessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-fixtureless-").FullName;
         var facelessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-faceless-").FullName;
+        var oneTablessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-onetabless-").FullName;
         var caplessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-capless-").FullName;
         var noGlyphRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-noglyph-").FullName;
         var ringlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-ringless-").FullName;
@@ -1980,6 +2049,7 @@ public partial class ViewerToolsApp
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
                 await CheckKitLampAsync(tag, frames, require, kitFaces: true);
                 await CheckKitPageArrowsAsync(tag, frames, require, kitFaces: true);
+                await CheckKitLogbookTabsAsync(tag, frames, require, kitFaces: true, "kit");
                 await CheckKitSchematicControlsAsync(tag, part =>
                 {
                     var partless = System.IO.Path.Combine(root, "without-" + part);
@@ -1995,6 +2065,16 @@ public partial class ViewerToolsApp
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
                 await CheckKitLampAsync(tag, frames, require, kitFaces: false);
                 await CheckKitPageArrowsAsync(tag, frames, require, kitFaces: false);
+                await CheckKitLogbookTabsAsync(tag, frames, require, kitFaces: false, "own");
+                // ARC-UI-5209: a set without one tab's pressed face draws none of the seven from the kit.
+                Ensure("onetabless", oneTablessRoot, step, "plate.tab_keys_pressed");
+                SteamwovenKitStore.UseRoot(oneTablessRoot);
+                panel.Relayout();
+                await frames(4);
+                await CheckKitLogbookTabsAsync(tag, frames, require, kitFaces: false, "one-missing");
+                SteamwovenKitStore.UseRoot(facelessRoot);
+                panel.Relayout();
+                await frames(4);
                 await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: false);
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
@@ -2091,7 +2171,7 @@ public partial class ViewerToolsApp
             panel.Relayout();
             await frames(3);
             DeleteCentringKits();
-            foreach (var folder in new[] { root, fallbackRoot, sheetlessRoot, roundlessRoot, noMapRoot, markerlessRoot, backdroplessRoot, caplessRoot, noGlyphRoot, fixturelessRoot, socketlessRoot, ringlessRoot, facelessRoot, lenslessRoot, sourcesRoot, noDollRoot })
+            foreach (var folder in new[] { root, fallbackRoot, sheetlessRoot, roundlessRoot, noMapRoot, markerlessRoot, backdroplessRoot, caplessRoot, noGlyphRoot, fixturelessRoot, socketlessRoot, ringlessRoot, facelessRoot, oneTablessRoot, lenslessRoot, sourcesRoot, noDollRoot })
                 try { System.IO.Directory.Delete(folder, true); } catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException) { GD.Print("ARC-UI-2461 synthetic kit not removed: " + folder); }
         }
     }
