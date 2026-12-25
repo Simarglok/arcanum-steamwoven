@@ -103,7 +103,7 @@ public partial class AreaExperienceStripView : Control
                 continue;
             }
             // ARC-UI-5805: the pack's frames of the sections have a grey line along their edges; it stays off the strip.
-            if (AreaThinBarDraw.Active && piece.WidthPercent >= 100)
+            if (piece.WidthPercent >= 100 && texture is HdInterfaceTexture { DrawsPack: true })
             {
                 _drawnDevice = AreaThinBarDraw.Device(this);
                 var region = AreaExperienceStripLayout.PackRegion(width, texture.GetHeight(), _drawnDevice.Scale.X);

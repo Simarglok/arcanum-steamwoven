@@ -94,7 +94,7 @@ public partial class ViewerToolsApp
         GD.Print("ARC-UI-5805 native-smoke experience PASS");
     }
 
-    /// <summary>For each two whole pieces side by side, how much less the red light adds within <see cref="AreaExperienceStripLayout.PackEdge"/> of their joint than in the columns next to that, the weaker of the two sides.</summary>
+    /// <summary>For each two whole pieces side by side, how much less the red light adds within <see cref="AreaExperienceStripLayout.PackEdge"/> of their joint than in the columns next to that, the mean of the two sides.</summary>
     private static List<(int Art, double Drop)> ExperienceNotches(AreaGameBarPanel panel, Image unlit, Image lit, IReadOnlyList<AreaExperiencePiece> pieces)
     {
         var strip = panel.StripRectForSelfTest(AreaBarStrip.Bottom);
@@ -106,7 +106,7 @@ public partial class ViewerToolsApp
             var (joint, edge) = ((int)MathF.Round(strip.Position.X + whole[i + 1].X * scale), (int)MathF.Ceiling(AreaExperienceStripLayout.PackEdge * scale - 0.001f));
             var (top, bottom) = ((int)MathF.Round(strip.Position.Y + whole[i].Y * scale), (int)MathF.Round(strip.Position.Y + (whole[i].Y + panel.ArtFrame(whole[i].Art)!.GetHeight()) * scale));
             double Red(int x) => Enumerable.Range(top, bottom - top).Average(y => (double)(lit.GetPixel(x, y).R - unlit.GetPixel(x, y).R)) * 255;
-            notches.Add((whole[i].Art, Math.Min(Red(joint - edge - 1), Red(joint + edge)) - Enumerable.Range(joint - edge, 2 * edge).Min(Red)));
+            notches.Add((whole[i].Art, (Red(joint - edge - 1) + Red(joint + edge)) / 2 - Enumerable.Range(joint - edge, 2 * edge).Min(Red)));
         }
         return notches;
     }
