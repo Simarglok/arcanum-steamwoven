@@ -479,11 +479,12 @@ def scale_reflection(face: Image, ring: Ring, gain: float) -> None:
 # Per-size reflection gain of the cycle arrows (ARC-UI-4905). The master carries `REFLECTION_GAIN`, but the brightest pixel of the arc a screen shows also depends on where the baked step's pixels fall on the screen's pixel grid (a
 # thin arc is about one pixel wide), which differs by size and by arrow (the original's own arc is a fixed cell in an art of 23 x 23 units). So the bake takes, for the steps listed here, a picture of the part's own of the step (`bake.STEP_PICTURES`),
 # made from the same face with this gain: STEP_REFLECTION_GAIN[step][arrow name][state]; a step or state not listed keeps the master's gain. Set so that the brightest `round(s)` pixel square of the arc on kit-drawn frames
-# matches the original's on the same screen (s = the screen's pixels per unit: 2560 x 1440 -> step x2-3, 1920 x 1080 -> x1-2, 1024 x 768 -> x1-3; the measure and the numbers are in the ARC-UI-4905 composite).
+# matches the original's on the same screen (s = the screen's pixels per unit: 2560 x 1440 -> step x2-3, 1920 x 1080 -> x1-2, 1024 x 768 -> x1-3; the measure and the numbers are in the ARC-UI-4905 composite). ARC-UI-4290 set 1024 x 768 again: the game now draws the original's frame there
+# with a dimmer arc (185 and 180 of 255, where 4905 read 197 and 199).
 STEP_REFLECTION_GAIN: dict[str, dict[str, dict[str, float]]] = {
     "x2-3": {"mpcycleleftbutton": {"idle": 1.44, "hover": 1.44}, "mpcyclerightbutton": {"idle": 1.41, "hover": 1.41}},
     "x1-2": {"mpcycleleftbutton": {"idle": 1.47, "hover": 1.47}, "mpcyclerightbutton": {"idle": 1.29, "hover": 1.29}},
-    "x1-3": {"mpcycleleftbutton": {"idle": 1.53, "hover": 1.53, "pressed": 0.26}, "mpcyclerightbutton": {"idle": 1.66, "hover": 1.66, "pressed": 0.30}},
+    "x1-3": {"mpcycleleftbutton": {"idle": 1.38, "hover": 1.38, "pressed": 0.26}, "mpcyclerightbutton": {"idle": 1.44, "hover": 1.44, "pressed": 0.30}},
 }
 
 
@@ -517,11 +518,11 @@ def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
 # fitted to the original's cells; the steps of the cells are not kept (straight edges, a soft outer end).
 WALL_LIGHT = (96, 90, 8)     # the lit wall next to the triangle, where it faces away from the light's side squarely (art 758's lower right side)
 WALLS = {
-    "mpcycleleftbutton": {"upper": (-1.0, 2.0, 1.75), "lower": (-1.0, 1.7, 1.05), "base": (0.42, 2.2, 2.2)},
-    "mpcyclerightbutton": {"upper": (-1.0, 0.5, 1.05), "lower": (0.85, 2.0, 2.4), "base": (-1.0, 1.05, 0.95)},
+    "mpcycleleftbutton": {"upper": (-1.0, 1.7, 2.2), "lower": (-1.0, 1.75, 1.2), "base": (0.5, 2.3, 2.3)},
+    "mpcyclerightbutton": {"upper": (-1.0, 0.65, 1.2), "lower": (0.9, 2.0, 2.4), "base": (-1.0, 1.25, 1.2)},
 }
 WALL_SIDES = {"upper": ("tip", "top"), "lower": ("tip", "bottom"), "base": ("top", "bottom")}
-WALL_SOFT = 0.35             # units: how far the shadow's outer end fades to each side of its width
+WALL_SOFT = 0.25             # units: how far the shadow's outer end fades to each side of its width
 
 
 def wall_at(wedge: Wedge, walls: dict[str, tuple[float, float, float]], x: float, y: float) -> tuple[float, float]:
