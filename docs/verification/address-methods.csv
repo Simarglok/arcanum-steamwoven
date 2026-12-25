@@ -1021,6 +1021,7 @@ src/Arcanum.World/AreaConversation.cs,PickLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,SayFollowerLine,exempt,host
 src/Arcanum.World/AreaCreatedPieces.cs,Blocks,exempt,host
 src/Arcanum.World/AreaCritterFlags.cs,FootstepSounds,exempt,host
+src/Arcanum.World/AreaCritterLights.cs,Visitors,exempt,reference
 src/Arcanum.World/AreaDialogFlow.cs,BeginConversation,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,BeginDeadTalk,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,CannotSpeak,exempt,host
@@ -1083,6 +1084,7 @@ src/Arcanum.World/AreaHeroRunsHost.cs,UseItemOnTile,pending,
 src/Arcanum.World/AreaHeroRunsHost.cs,UseObject,pending,
 src/Arcanum.World/AreaHoverDecision.cs,Spared,exempt,host
 src/Arcanum.World/AreaInventoryArtLayout.cs,Place,pending,
+src/Arcanum.World/AreaInventoryHost.cs,FallenStands,exempt,reference
 src/Arcanum.World/AreaInventoryHost.cs,FirstLockpicks,exempt,reference
 src/Arcanum.World/AreaInventoryHost.cs,HolderPortrait,exempt,host
 src/Arcanum.World/AreaInventoryHost.cs,Name,pending,

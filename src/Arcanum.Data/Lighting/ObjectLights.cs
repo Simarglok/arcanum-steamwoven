@@ -152,16 +152,10 @@ public static class ObjectLightReader
                 return LightingFailure.LightRecordMalformed;
             LightingFailure Add(int slot, long? art, long? flags, long? color)
             {
-                if (art is not { } value || (uint)value == uint.MaxValue) return LightingFailure.None;
-                var id = (uint)value;
-                if (id >> 28 != 9 || (id & 0xFFF) != 0) return LightingFailure.LightArtUnsupported;
-                // LT6: a light saved while animating (0x4) does not start animating again, as one with 0x20.
-                var bits = (uint)(flags ?? 0) & ~RuntimeBits | (((uint)(flags ?? 0) & 0x4) != 0 ? (uint)StationaryLightFlags.NoAnimation : 0);
-                if ((bits & ~(uint)(StationaryLightReader.KnownFlags | StationaryLightFlags.NoAnimation)) != 0) return LightingFailure.LightFlagsUnsupported;
+                var failure = Word(art, flags, out var id, out var bits);
+                if (failure != LightingFailure.None || id is not { } light) return failure;
                 if (found.Count == MaxLights) return LightingFailure.LimitExceeded;
-                var packed = (uint)(color ?? 0);
-                found.Add(new(o.Key, o.Type, slot, x, y, offsetX, offsetY, (StationaryLightFlags)bits,
-                    id, new((byte)(packed >> 16), (byte)(packed >> 8), (byte)packed), (objectFlags & ObjectOffFlag) != 0, nocturnal, outdoor));
+                found.Add(new(o.Key, o.Type, slot, x, y, offsetX, offsetY, bits, light, Rgb(color), (objectFlags & ObjectOffFlag) != 0, nocturnal, outdoor));
                 return LightingFailure.None;
             }
             var failure = Add(-1, Number(ArtSlot), Number(FlagsSlot), Number(ColorSlot));
@@ -173,6 +167,40 @@ public static class ObjectLightReader
             }
         }
         return LightingFailure.None;
+    }
+
+    // The light ART id and the flags of one saved light (LT1, LT6): no id for ART -1.
+    private static LightingFailure Word(long? art, long? flags, out uint? id, out StationaryLightFlags lightFlags)
+    {
+        (id, lightFlags) = (null, default);
+        if (art is not { } value || (uint)value == uint.MaxValue) return LightingFailure.None;
+        if ((uint)value >> 28 != 9 || ((uint)value & 0xFFF) != 0) return LightingFailure.LightArtUnsupported;
+        // LT6: a light saved while animating (0x4) does not start animating again, as one with 0x20.
+        var bits = (uint)(flags ?? 0) & ~RuntimeBits | (((uint)(flags ?? 0) & 0x4) != 0 ? (uint)StationaryLightFlags.NoAnimation : 0);
+        if ((bits & ~(uint)(StationaryLightReader.KnownFlags | StationaryLightFlags.NoAnimation)) != 0) return LightingFailure.LightFlagsUnsupported;
+        (id, lightFlags) = ((uint)value, (StationaryLightFlags)bits);
+        return LightingFailure.None;
+    }
+
+    private static AmbientColor Rgb(long? color)
+    {
+        var packed = (uint)(color ?? 0);
+        return new((byte)(packed >> 16), (byte)(packed >> 8), (byte)packed);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5795: the saved primary light of one critter's row, for a critter no snapshot of the shown map lists (a companion carried from another map): the light <see cref="Describe"/> gives for it on its home
+    /// map, at the row's cell with the row's offsets. Null for any other object, one without a cell or a light, and a light the reader refuses.
+    /// </summary>
+    public static ObjectLight? CritterPrimary(AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (row.Type != CritterType || row.WorldX is not { } x || row.WorldY is not { } y) return null;
+        long? Number(int slot) => row.EffectiveFields.LastOrDefault(field => field.Slot == slot) is { Presence: AreaPresence.Value } value ? value.Number : null;
+        if (Word(Number(ArtSlot), Number(FlagsSlot), out var id, out var flags) != LightingFailure.None || id is not { } light) return null;
+        var (offsetX, offsetY) = (Number(OffsetXSlot) ?? 0, Number(OffsetYSlot) ?? 0);
+        if (offsetX is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset || offsetY is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset) return null;
+        return new(row.Key, row.Type, -1, x, y, (int)offsetX, (int)offsetY, flags, light, Rgb(Number(ColorSlot)), ((uint)(Number(ObjectFlagsSlot) ?? 0) & ObjectOffFlag) != 0, false, false);
     }
 
     // 0x5038C0: the indoor/outdoor flag of a tile (type 0: bit 8) or facade (type 11: bit 25) ART; 0 for any other type.
