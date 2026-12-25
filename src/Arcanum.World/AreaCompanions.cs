@@ -920,6 +920,26 @@ public sealed class AreaCompanionGroup
     public IReadOnlyList<AreaCritterPose> Poses() => _companions.Select(PoseOf).ToArray();
 
     /// <summary>
+    /// ARC-RENDER-5731: the companions as NPCs of the shown map: their row, and the world cell their home cell has on this group's chart. That cell is the base the shift of <see cref="Poses"/> is counted from, also for a companion
+    /// of another map, so <see cref="AreaCritterLights.Stand"/> of the two gives where its body stands (never a place of its home map).
+    /// </summary>
+    public IReadOnlyList<AreaAiNpc> Npcs() => _companions.Select(c =>
+    {
+        var home = _chart.ToWorld(c.Origin);
+        return new AreaAiNpc(c.Entity, c.Speaker.Row, new(checked((int)home.X), checked((int)home.Y)));
+    }).ToArray();
+
+    /// <summary>ARC-RENDER-5731: <paramref name="scene"/> (the shown map's own NPCs) and the companions of <paramref name="group"/> it does not list: those carried here from another map, or from another window of this one.</summary>
+    public static IReadOnlyList<AreaAiNpc> WithCarried(IReadOnlyList<AreaAiNpc> scene, AreaCompanionGroup? group)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (group is not { _companions.Length: > 0 }) return scene;
+        var companions = group.Npcs().ToDictionary(npc => npc.Entity, StringComparer.Ordinal);
+        foreach (var npc in scene) companions.Remove(npc.Entity);
+        return companions.Count == 0 ? scene : [.. scene, .. companions.Values];
+    }
+
+    /// <summary>
     /// ARC-RENDER-5382: the anchor what is drawn on a companion's body shares with it (0x43B390, ledger WO5), as <see cref="AreaAiMovers.StandOf"/>: its committed world cell and the pixel offsets there, with
     /// <paramref name="mapOffset"/> (the map data's offset its T0 body is drawn at). Taken from the body's own pose, so both round alike. Null for a key that is no companion of this group.
     /// </summary>

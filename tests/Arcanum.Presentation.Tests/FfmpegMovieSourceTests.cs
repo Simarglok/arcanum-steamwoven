@@ -43,6 +43,61 @@ public sealed class FfmpegMovieSourceTests
         Assert.IsNull(FfmpegLocator.Find(Path.Combine(Path.GetTempPath(), "arc-no-such-ffmpeg"), ""), "a configured path that is not a file finds nothing");
     }
 
+    /// <summary>ARC-DEV-5788: the configured program, then the package's, then the search path; a package without both programs is passed over.</summary>
+    [TestMethod]
+    public void The_locator_takes_the_configured_program_then_the_packages_then_the_search_path()
+    {
+        var root = Directory.CreateTempSubdirectory("arc-ffmpeg-order-").FullName;
+        try
+        {
+            FfmpegTools Place(string name)
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+                var suffix = OperatingSystem.IsWindows() ? ".exe" : "";
+                var tools = new FfmpegTools(Path.Combine(folder, "ffmpeg" + suffix), Path.Combine(folder, "ffprobe" + suffix));
+                File.WriteAllText(tools.Ffmpeg, "x"); File.WriteAllText(tools.Ffprobe, "x");
+                return tools;
+            }
+            var (configured, packaged, searched) = (Place("configured"), Place("packaged"), Place("searched"));
+            var (package, path) = (Path.GetDirectoryName(packaged.Ffmpeg)!, Path.GetDirectoryName(searched.Ffmpeg)!);
+            Assert.AreEqual(configured, FfmpegLocator.Find(configured.Ffmpeg, path, package));
+            Assert.AreEqual(packaged, FfmpegLocator.Find(" ", path, package));
+            Assert.AreEqual(searched, FfmpegLocator.Find(" ", path, ""));
+            File.Delete(packaged.Ffprobe);
+            Assert.AreEqual(searched, FfmpegLocator.Find(" ", path, package), "half a package is none");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
+    public void The_packages_folder_is_named_from_the_games_own_program()
+    {
+        Assert.IsNull(FfmpegLocator.PackageFolder(null));
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.AreEqual("/x/Game.app/Contents/Resources/ffmpeg", FfmpegLocator.PackageFolder("/x/Game.app/Contents/MacOS/Game"));
+            Assert.IsNull(FfmpegLocator.PackageFolder("/usr/local/bin/dotnet"), "no bundle");
+        }
+        else Assert.AreEqual(Path.Combine(Path.GetTempPath(), "ffmpeg"), FfmpegLocator.PackageFolder(Path.Combine(Path.GetTempPath(), "Game.exe")));
+    }
+
+    /// <summary>ARC-DEV-5788: programs that are there but cannot run open no movie, throw nothing and leave nothing waiting.</summary>
+    [TestMethod]
+    public void Damaged_programs_open_no_movie_and_nothing_throws()
+    {
+        var folder = Directory.CreateTempSubdirectory("arc-ffmpeg-damaged-").FullName;
+        try
+        {
+            var (tools, movie) = (new FfmpegTools(Path.Combine(folder, "ffmpeg"), Path.Combine(folder, "ffprobe")), Path.Combine(folder, "movie.bik"));
+            foreach (var file in new[] { tools.Ffmpeg, tools.Ffprobe, movie }) File.WriteAllBytes(file, [0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 9]);
+            Assert.AreEqual(MovieOpenStatus.Unreadable, new FfmpegMovieSource(tools).Open(movie, 0).Status, "not a program the system may start");
+            if (OperatingSystem.IsWindows()) return;
+            foreach (var file in new[] { tools.Ffmpeg, tools.Ffprobe }) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            Assert.AreEqual(MovieOpenStatus.Unreadable, new FfmpegMovieSource(tools).Open(movie, 0).Status, "a damaged program");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [TestMethod]
     public void The_real_decoder_streams_the_frames_and_the_chosen_audio_track_of_a_generated_movie()
     {

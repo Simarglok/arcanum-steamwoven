@@ -12,7 +12,8 @@ public partial class ViewerToolsApp
     private const string MoviesCode = "ARC-RENDER-1170";
 
     // ARC-RENDER-1170 native observation (stage "movies", only when named, with --hero; it needs ffmpeg and no game movie): ffmpeg generates two
-    // short test movies (a pattern and a tone, no game data) and the movie player plays them as movies 1 and 7: the screen covers the game, the
+    // short test movies (a pattern and a tone, no game data; ARC-DEV-5788: the project's own build, which reads Bink only and writes no movie, plays two
+    // installed ones in place instead) and the movie player plays them as movies 1 and 7: the screen covers the game, the
     // frames and the audio start, the session's clocks stand still (a frozen frame, TL25), a key press ends the first, the second runs to its
     // last frame, and the continuation runs once. Then the failures that must not hang: a movie with no file, and a viewer without a decoder
     // (nothing plays and the caller goes on at once). The real installed movies are probed by the opt-in real-data tests, not here.
@@ -45,8 +46,11 @@ public partial class ViewerToolsApp
                 Require(process.ExitCode == 0, "ffmpeg made the test movie: " + error);
                 return path;
             }
-            var first = Make("first.mkv", "160x120", 8, 440);
-            var second = Make("second.mkv", "64x48", 1, 880);
+            var own = OwnFfmpegBuild(tools);
+            var first = own ? InstalledMovie("01138.bik") : Make("first.mkv", "160x120", 8, 440);
+            var second = own ? InstalledMovie("50000.bik") : Make("second.mkv", "64x48", 1, 880);
+            var (firstSize, secondSize) = own ? (new Vector2I(720, 346), new Vector2I(800, 600)) : (new Vector2I(160, 120), new Vector2I(64, 48));
+            GD.Print($"ARC-DEV-5788 movies program={(own ? "own build, installed movies" : "full ffmpeg, generated movies")}");
             _moviesForSelfTest = true; _movieSourceForSelfTest = null;
             _movieTableForSelfTest = AreaMovieTable.From(_ => "00000.bik", "synthetic table");
             _moviePathForSelfTest = (number, path) => path is not null ? second : number == 1 ? first : number is 7 or 8 ? second : null;
@@ -71,15 +75,15 @@ public partial class ViewerToolsApp
             Require(_moviePanel is { IsOpen: true } && WorldModal && WorldFrozenFrame, "the movie screen covers the game and the world is a frozen frame");
             Require(Pump(() => _moviePanel!.FramesDrawn >= 3, 15), "frames of the first movie were drawn");
             var size = _moviePanel!.FrameSize;
-            Require(size == new Vector2I(160, 120), $"the first movie's frame is 160 x 120 ({size})");
+            Require(size == firstSize, $"the first movie's frame is {firstSize} ({size})");
             Require(_moviePanel.AudioPlaying, "the first movie's audio plays");
             Require(game.QueryClockSnapshot().GameTimestampMs == gameBefore && game.QueryFrameClocks().RealMs == realBefore && _frameTap is { Flags.Frozen: true },
                 $"no clock of the session moved while the movie played (game {game.QueryClockSnapshot().GameTimestampMs - gameBefore} ms, real {game.QueryFrameClocks().RealMs - realBefore} ms)");
             Require(HandleMovieInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true }) && _moviePlayback!.Running, "a mouse press is taken and does not end the movie");
             // A key press ends the first movie (8 s long, so this is not its end) and the second one starts.
             Require(HandleMovieInput(new InputEventKey { Pressed = true, Keycode = Key.Space }), "the key was taken");
-            Require(Pump(() => _moviesSkipped == 1 && _moviePlayback is { } next && next.FramesShown >= 1 && next.Info.Width == 64, 15), $"the key ended the first movie and the second one started (skipped {_moviesSkipped})");
-            Require(!_moviePanel.AudioPlaying || _moviePanel.FrameSize == new Vector2I(64, 48), "the first movie's audio stopped with it");
+            Require(Pump(() => _moviesSkipped == 1 && _moviePlayback is { } next && next.FramesShown >= 1 && next.Info.Width == secondSize.X, 15), $"the key ended the first movie and the second one started (skipped {_moviesSkipped})");
+            Require(!_moviePanel.AudioPlaying || _moviePanel.FrameSize == secondSize, "the first movie's audio stopped with it");
             Require(game.QuerySound().LockDepth == 1, "the lock holds from the first movie of the queue to the second");
             Require(Pump(() => !MovieCovering, 20), "the second movie ran to its end");
             var after = game.QuerySound();
@@ -179,6 +183,26 @@ public partial class ViewerToolsApp
             (_startupPictureForSelfTest, _startupPictureNext) = (pictureFor, null);
             try { Directory.Delete(folder, recursive: true); } catch (IOException) { }
         }
+    }
+
+    /// <summary>ARC-DEV-5788: whether the program is the project's own build: only that one is configured from nothing up, and it says so itself.</summary>
+    private static bool OwnFfmpegBuild(FfmpegTools tools)
+    {
+        var start = new ProcessStartInfo(tools.Ffmpeg) { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-v", "quiet", "-buildconf" }) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var text = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return text.Contains("--disable-everything", StringComparison.Ordinal);
+    }
+
+    /// <summary>A movie of the installed game, played where it lies.</summary>
+    private string InstalledMovie(string name)
+    {
+        var path = System.IO.Path.Combine(_arguments!.GameRoot!, "modules", "Arcanum", "movies", name);
+        if (File.Exists(path)) return path;
+        GD.Print($"{MoviesCode} movies smoke FAIL: the installed game has no {name}");
+        throw new InvalidOperationException("AREA_MOVIES_SMOKE_FAILED");
     }
 
     // ARC-UI-3501: the splash line from file to picture and back: the next start reads what this one saved, and the other settings lines stay.

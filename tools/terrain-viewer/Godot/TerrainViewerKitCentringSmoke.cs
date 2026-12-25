@@ -63,7 +63,8 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task DumpKitCentringAsync(string window, Vector2I size, SteamwovenStep step, Action refresh, Action restore, Func<int, Task> frames, Action<bool, string> require)
     {
-        var folder = CentringFolder!;
+        await MeasureRoundCentresAsync(window, size, frames, require);
+        if (CentringFolder is not { } folder) return;
         var tag = $"centring {window} {size.X}x{size.Y}";
         require(_sourceOverlay is null, $"[{tag}] the source overlay is off before the capture");
         async Task<IReadOnlyList<(UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift)>> ReadAsync()
@@ -306,8 +307,11 @@ public partial class ViewerToolsApp
         Task Dump(string window, Action? refresh = null) => DumpKitCentringAsync(window, size, step, refresh ?? (() => { }), () => SteamwovenKitStore.UseRoot(root), frames, require);
         _smokeKitBackdrop = null;
         await Dump("play");
-        await DumpBarLightsCentringAsync(Dump, frames, require);
-        await DumpPressedCentringAsync(size, step, root, frames, require);
+        if (CentringFolder is not null)
+        {
+            await DumpBarLightsCentringAsync(Dump, frames, require);
+            await DumpPressedCentringAsync(size, step, root, frames, require);
+        }
 
         OpenInventory(); await frames(5);
         require(InventoryOpen, "[centring] the inventory opens");

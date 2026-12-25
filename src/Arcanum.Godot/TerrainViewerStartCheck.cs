@@ -1,3 +1,5 @@
+using Arcanum.Presentation.Movies;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -36,7 +38,39 @@ public partial class TerrainViewerApp
             return;
         }
         GD.Print("ARC-DEV-4710 start check main menu PASS");
+        if (await PackagedMovieProblemAsync() is { } problem)
+        {
+            FailStartCheck("movie", problem);
+            return;
+        }
         GetTree().Quit(0);
+    }
+
+    /// <summary>ARC-DEV-5788: in a package that carries FFmpeg, the game finds that program before any other, and it opens the installed start-up
+    /// movie (movie 8) with its sound and gives its first frame. Nothing is shown. Null: it did, or this build carries no program (then
+    /// no PASS line is printed, which tools/local_dev/package.py asks for).</summary>
+    private async Task<string?> PackagedMovieProblemAsync()
+    {
+        if (FfmpegLocator.PackageFolder(System.Environment.ProcessPath) is not { } folder || !Directory.Exists(folder)) return null;
+        if (FfmpegLocator.Find() is not { } tools || System.IO.Path.GetDirectoryName(tools.Ffmpeg) != folder) return "the game does not use the package's FFmpeg";
+        var cache = Directory.CreateTempSubdirectory("arc-start-movie-").FullName;
+        try
+        {
+            if (MovieTable() is not { Loaded: true } table || _soundContent?.Stack is not { } stack
+                || table.Path(stack, AreaMovieTable.StartupMovie, cache) is not { } path) return "the installed game has no movie 8";
+            var opened = new FfmpegMovieSource(tools).Open(path, 0);
+            if (!opened.Opened) return $"movie 8 did not open ({opened.Status}: {opened.Detail})";
+            using var stream = opened.Stream!;
+            if (stream.Audio is null) return "movie 8 gave no sound";
+            var frame = new byte[stream.Info.FrameBytes];
+            var end = DateTime.UtcNow.AddSeconds(20);
+            MovieFramePoll poll;
+            while ((poll = stream.PollFrame(frame)) == MovieFramePoll.NotYet && DateTime.UtcNow < end) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (poll != MovieFramePoll.Frame) return $"movie 8 gave no frame ({poll})";
+            GD.Print($"ARC-DEV-5788 start check movie PASS program=package frame={stream.Info.Width}x{stream.Info.Height}");
+            return null;
+        }
+        finally { try { Directory.Delete(cache, recursive: true); } catch (IOException) { } }
     }
 
     private void FailStartCheck(string part, string why)

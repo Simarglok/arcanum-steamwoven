@@ -16,7 +16,7 @@ public static class AreaMovieRules
         ArgumentNullException.ThrowIfNull(decoderMissing);
         ArgumentNullException.ThrowIfNull(table);
         if (!enabled) return NotGameBuildRefusal;
-        if (decoderMissing()) return $"movies need ffmpeg (install it or set {decoderVariable})";
+        if (decoderMissing()) return $"movies need ffmpeg (unpack or copy the game again, install it or set {decoderVariable})";
         var read = table();
         return read.Loaded ? null : "the movie table is not read: " + read.Detail;
     }
