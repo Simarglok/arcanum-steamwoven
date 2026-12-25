@@ -10,7 +10,7 @@ a generated plate per family and size, and the glyph, the state overlays BY RULE
     python3 -B tools/steamwoven_ui/disc_kit.py sheet  --out FILE [--family KEY,...] [--zoom N] [--plate-dir DIR] ...   (before / after composite with English labels, needs ImageMagick)
     python3 -B tools/steamwoven_ui/disc_kit.py self-test
 
-The parts of arts 32, 283 and 284 are made by `menu_backdrop.py` (`Disc.here`, owner 2026-12-25, ARC-UI-2934): the piece of ring painted into them is one pixel off the ring it covers, a slip of the pixels
+The parts of arts 32, 33, 201, 283 and 284, so of every button here (ARC-UI-5932), are made by `menu_backdrop.py` (`Disc.here`, owner 2026-12-25, ARC-UI-2934): the piece of ring painted into them is one pixel off the ring it covers, a slip of the pixels
 and no shape. Their faces are clean domes, and the even ring under them is a part of its own (`hardware.delete_ring`, `hardware.portrait_ring`).
 
 The parts of a button (TRD SWI-KIT-5; the runtime's convention `SteamwovenKitComposer.ButtonLayers`: the face, over it the glyph, over both the overlay `<face>_hover` or `<face>_pressed`; all parts of a button are at the face's size):
@@ -98,7 +98,7 @@ class Family:
 
 FAMILIES = (
     Family("crescent-big", "plate-dome-hud", (38, 37), (138, 132), (17.4, 17.7), 17.65, (1014, 1014),
-           (Disc(32, "32-cncl_big", "cncl_big", "202-cncl_big", here=False), Disc(33, "33-done_big", "done_big", "203-done_big"), Disc(201, "201-Cler_Big", "cler_big"))),
+           (Disc(32, "32-cncl_big", "cncl_big", "202-cncl_big", here=False), Disc(33, "33-done_big", "done_big", "203-done_big", here=False), Disc(201, "201-Cler_Big", "cler_big", here=False))),
     Family("crescent-small", "plate-dome-small-hud", (34, 33), (120, 120), (15.9, 15.3), 15.88, (1014, 1014),
            (Disc(283, "283-Big_Grn_L", "big_grn_l", here=False), Disc(284, "284-Big_Grn_R", "big_grn_r", here=False))),
 )
@@ -602,7 +602,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     parts = build_parts(frames, plate_dir, fams, only)
     parts = {ident: image for ident, image in parts.items() if owner_of(ident.split(".")[1].removesuffix("_hover").removesuffix("_pressed"))[1].here}
     if not parts:
-        raise DiscError("nothing to build: arts 32, 283 and 284 are made by menu_backdrop.py")
+        raise DiscError("nothing to build: these buttons are made by menu_backdrop.py (its command `buttons`)")
     for ident, image in parts.items():
         covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)
         print(f"{ident:30s} {image.w} x {image.h}  covered {covered * 100:5.1f} %")

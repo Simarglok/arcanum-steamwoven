@@ -120,13 +120,16 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 
 
 # The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
-# The bottom strip's board, slot frame, two columns and the slots' two neighbours likewise (ARC-UI-5836): part -> its one writer.
-BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_dial": "bottom_strip_build", "hardware.hud_wires": "bottom_strip_build",
-                      "hardware.hud_cylinder": "bottom_strip_build", "hardware.hud_cylinder_r": "bottom_strip_build",
-                      "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit"}
+# The bottom strip's board, slot frame and columns (ARC-UI-5836), its brackets, dial with the lamps under the slots, lamp, wires and four round buttons (ARC-UI-5889): part -> its one writer.
+BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit",
+                      **{f"hardware.{name}": "strip_details" for name in ("hud_cylinder", "hud_cylinder_r", "hud_dial", "hud_gem", "hud_rail", "hud_wires")},
+                      **{f"{part}_button{state}": "strip_details" for name in ("combat", "schematics", "skills", "spells")
+                         for part, state in ((f"plate.{name}", ""), (f"plate.{name}", "_hover"), (f"plate.{name}", "_pressed"), (f"glyph.{name}", ""))},
+                      "plate.hktshoff": "strip_details", "plate.hktshon": "strip_details"}
 # ARC-UI-5869: the ball of the top strip's two round buttons, its pressed part and their ring are made together from the original's picture by top_round_build.py; no other tool writes them.
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 FOLLOWER_FRAME = "hardware.followerframe"
+HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 # ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
 TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet",
@@ -1096,11 +1099,13 @@ def run_fit(args: argparse.Namespace) -> dict:
     if part["id"] in CLOCK_SKY:
         raise FitError(f"{part['id']} is made by clock_fresco.py alone (ARC-UI-5921)")
     if part["id"] in BOTTOM_STRIP_PARTS:
-        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836)")
+        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836, ARC-UI-5889)")
     if part["id"] in TOP_ROUND_PARTS:
         raise FitError(f"{part['id']} is made by top_round_build.py alone (ARC-UI-5869)")
     if part["id"] == FOLLOWER_FRAME:
         raise FitError(f"{part['id']} is made by follower_frame.py alone (ARC-UI-5677)")
+    if part["id"] == HUD_RING:
+        raise FitError(f"{part['id']} is made by hud_ring_build.py alone (ARC-UI-5881)")
     want = master_size(part, parse_size(args.size) if args.size else None)
     source_path, source, generator = load_source(args, local_root)
     try:
