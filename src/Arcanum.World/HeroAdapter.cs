@@ -516,10 +516,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     {
         if (_live.Push?.OffCentre != true || Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled) return PlanWalk(destination, running, straight);
         var (from, to, facing) = (Chart(grid, here), Chart(grid, destination), (NeighborDirection)_live.ActorFacing);
-        var source = _live.RouteSource(grid);
-        var critter = source.StepEntersCritter(from, facing);
+        var (open, critter) = _live.RouteSource(grid).StepPastCritters(from, facing);
         var line = false;
-        if ((!critter || LosesClick) && FacingFirstRoute.Steps(from, to, facing, _ => source.StepOpenPastCritters(from, facing), ahead =>
+        if ((!critter || LosesClick) && FacingFirstRoute.Steps(from, to, facing, _ => open, ahead =>
             {
                 var plan = route.PlanWalk(ahead, to, straight || critter);
                 line = plan.Straight;

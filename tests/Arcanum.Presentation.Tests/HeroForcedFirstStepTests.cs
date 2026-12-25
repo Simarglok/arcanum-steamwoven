@@ -24,7 +24,7 @@ public sealed class HeroForcedFirstStepTests
     private static AreaStepSnapshot Steps(CellCoord? blocked)
     {
         var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
-        for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++)
+        for (var x = 0; x < 64; x++) for (var y = 0; y < 64; y++)
             terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, blocked == new CellCoord(x, y) ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
         return new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
@@ -40,13 +40,13 @@ public sealed class HeroForcedFirstStepTests
         private readonly FrameStep _step;
         private int _frame;
 
-        public Fixture(RuleMode rules, (int X, int Y) offset, CellCoord? wall = null, CellCoord? critter = null)
+        public Fixture(RuleMode rules, (int X, int Y) offset, CellCoord? wall = null, CellCoord? critter = null, NeighborDirection facing = NeighborDirection.YPlus, CellCoord? start = null)
         {
             Session.SelectRules(rules);
             Critter = critter;
             Actor.AreaOccupancy = () => new AreaOccupancy([], Critter is { } at ? [at] : []);
             Actor.AreaCrittersPass = () => true;
-            Actor.Configure(Steps(wall), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, Start, "TEST"), start: Start, facing: NeighborDirection.YPlus);
+            Actor.Configure(Steps(wall), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, start ?? Start, "TEST"), start: start ?? Start, facing: facing);
             Live = new QuestHeroLive(Session, Actor, _ => null, _ => false, _ => { if (Trail.Count == 0 ? At != Start : Trail[^1] != At) Trail.Add(At); }) { Push = new AreaHeroPush(this) };
             _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => Live.Runs) };
             if (offset != (0, 0)) Actor.LeaveOffCentre(offset);
@@ -176,15 +176,29 @@ public sealed class HeroForcedFirstStepTests
         Assert.AreEqual((0, 0), f.Actor.Rest);
     }
 
+    // A diagonal step also meets the critters on the two tiles beside it.
+    [TestMethod]
+    [DataRow(11, 10)]
+    [DataRow(10, 11)]
+    [DataRow(11, 11)]
+    public void ACritterBesideADiagonalForcedStepRefusesItToo(int x, int y)
+    {
+        var goal = new CellCoord(10, 4);
+        using var free = new Fixture(RuleMode.Original, (20, -10), facing: NeighborDirection.XPlusYPlus);
+        Assert.AreEqual(new CellCoord(11, 11), free.Plan(goal).Steps[0]);
+        using var original = new Fixture(RuleMode.Original, (20, -10), critter: new(x, y), facing: NeighborDirection.XPlusYPlus);
+        Assert.AreEqual(AiHeroPlanOutcome.StepRefused, original.Plan(goal).Outcome);
+        using var ours = new Fixture(RuleMode.Steamwoven, (20, -10), critter: new(x, y), facing: NeighborDirection.XPlusYPlus);
+        CollectionAssert.AreEqual(ours.Live.Adapter.PlanWalk(goal, false, false).Steps.ToArray(), ours.Plan(goal).Steps.ToArray());
+    }
+
     [TestMethod]
     public void TheMapsEdgeRefusesTheForcedStep()
     {
-        foreach (var rules in new[] { RuleMode.Original, RuleMode.Steamwoven })
-        {
-            using var f = new Fixture(rules, (0, 0));
-            Assert.IsTrue(f.Actor.Relocate(new(10, 63), NeighborDirection.YPlus));
-            f.Actor.LeaveOffCentre((20, -10));
-            Assert.IsFalse(f.Live.RouteSource((AreaGridSession)f.Actor.Session!).StepOpenPastCritters(new(10, 63), NeighborDirection.YPlus));
-        }
+        CellCoord edge = new(10, 63), goal = new(16, 63);
+        using var original = new Fixture(RuleMode.Original, (20, -10), facing: NeighborDirection.YPlus, start: edge);
+        Assert.AreEqual(AiHeroPlanOutcome.NoPath, original.Plan(goal).Outcome);
+        using var ours = new Fixture(RuleMode.Steamwoven, (20, -10), facing: NeighborDirection.YPlus, start: edge);
+        Assert.AreEqual(new CellCoord(11, 63), ours.Plan(goal).Steps[0]);
     }
 }

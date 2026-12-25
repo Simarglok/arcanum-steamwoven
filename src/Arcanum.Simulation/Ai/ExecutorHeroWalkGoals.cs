@@ -413,7 +413,7 @@ public static partial class AiExecutorRules
             if ((state.PathFlags & GoalPathFlags.Replan) != 0)
             {
                 // ARC-WORLD-5041: a far walk has no goal 5 on its stack, so its retarget pays the original's one step cost (0x425430 node 5) here, through the same charge; a load's replan pays nothing.
-                if ((state.PathFlags & GoalPathFlags.LoadReplan) == 0 && !world.ChargeReplanStep(at, HeroRunning(state, world))) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+                if ((state.PathFlags & GoalPathFlags.LoadReplan) == 0 && !world.ChargeReplanStep(at, HeroRunning(state, world))) return Unpaid(world);
                 var handed = (state.PathFlags & GoalPathFlags.LoadReplan) == 0 ? world.RunSteps : goal.RunSteps;
                 return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow, RunSteps = handed });
             }
@@ -479,6 +479,13 @@ public static partial class AiExecutorRules
         }
     }
 
+    // ARC-WORLD-5698 (ledger WO4): the run stopped for want of action points runs its end nodes, which write the pixel offset 0, 0.
+    private static Transition Unpaid(IAiHeroWalkWorld world)
+    {
+        world.CentreOnTile();
+        return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+    }
+
     // Goal 5: the step walk over the planned segment.
     private static Transition HeroStepNode(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
     {
@@ -490,12 +497,12 @@ public static partial class AiExecutorRules
         if ((state.PathFlags & GoalPathFlags.Replan) != 0)
         {
             if ((state.PathFlags & GoalPathFlags.LoadReplan) != 0) return new(Move.Pop);
-            if (!world.ChargeReplanStep(at, HeroRunning(state, world))) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
             // ARC-WORLD-5698 (ledger WO3): the step that ended here ended the path, or the old path turned here: the new plan starts from the centre. Straight on the offset stays and the plan forces one more step along the facing.
             if (index > 0 && goal.Path[index - 1] == at)
             {
                 if (index >= goal.Path.Length) world.CentreOnTile(); else world.CentreAtTurn(at, goal.Path[index]);
             }
+            if (!world.ChargeReplanStep(at, HeroRunning(state, world))) return Unpaid(world);
             state.HandedRunSteps = world.RunSteps;
             return new(Move.Pop);
         }

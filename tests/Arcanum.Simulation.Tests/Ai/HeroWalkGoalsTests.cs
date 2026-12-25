@@ -341,6 +341,7 @@ public sealed class HeroWalkGoalsTests
         var after = AiExecutorRules.StepHeroWalk(retargeted, w);
         Assert.AreEqual(AiExecutorReason.Unpaid, after.Reason);
         Assert.AreEqual(1, w.Plans.Count, "no new plan");
+        Assert.AreEqual(1, w.Centres, "ARC-WORLD-5698: the stopped run leaves no offset");
     }
 
     [TestMethod]

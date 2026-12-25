@@ -729,7 +729,7 @@ view (0x4B8CE0, 0x4B8940) reads the tile alone. Built: `DiagnosticGridActor.Rest
 
 ARC-WORLD-5698 (2026-12-25, one reader, F1, nothing run) read WO6 for the player character and built the forced first step for the hero's own walk (goals 3 and 4; the approaches have none):
 
-- **First try** (0x426560 through 0x41F570 and 0x43FE00): the tile ahead refuses for terrain, a wall, a blocking object, a door the hero cannot open, the map's edge, the walk's own goal, or any living PC or NPC, in combat and out of it: the
+- **First try** (0x426560 through 0x41F570 and 0x43FE00): the tile ahead refuses for terrain, a wall, a blocking object, a door the hero cannot open, the map's edge, the walk's own goal, or any living PC or NPC on it or beside a diagonal step, in combat and out of it: the
   bit that ignores critters (0x10 by 0x425BF0) is added after this test and holds only for the route beyond the tile. 0x4257E0 is not on the planner's path: it serves the step tests 0x425760 and 0x425840 and sets no bit for critters.
 - **Second try** (0x426040, run flag 0x400, path flags 0x78): the forced step stays, only critters are forgiven on its tile, and the route from there is the untested straight line. A living critter there therefore passes the plan, and the step
   start 0x42E9B0 (0x425760) refuses: the run ends at once with 0, 0 and no wait. The step start asks 0x4B7790 for 2 action points before that test in a round (0x4B7790 not opened).
