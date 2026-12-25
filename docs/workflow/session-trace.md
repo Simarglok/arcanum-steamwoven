@@ -21,8 +21,9 @@ nothing was compared (a build or a test process did not finish), which is not a 
   or at the end of the run when its test never disposes it. The count of written sessions must equal the count of opened
   ones, or nothing is compared.
 - **What is left out of the hash.** The identities of the world and the module, which many tests make up anew in every run.
-- **What stops the comparison** (nothing is compared): a project without a session or without test results, a test run that
-  did not complete, and a session whose snapshot cannot be taken or encoded, apart from the test named below.
+- **What stops the comparison** (nothing is compared): a project without a session or without test results, a session whose
+  test is not among the results of its side, a test run that did not complete, and
+  a session whose snapshot cannot be taken or encoded, apart from the test named below.
 - **Results of the tests** are compared too, by test method: one that passed on one side and failed, was skipped or did not run
   on the other is a difference, so sessions that were never opened are not taken for equal ones. A test that fails on
   both sides alike is a note with its name: whether tests pass is the root checks' question.

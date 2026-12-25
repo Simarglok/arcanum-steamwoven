@@ -30,6 +30,7 @@ SHOWN_LINES = 60
 PASS, DIFFERENT, NOT_COMPARED = 0, 1, 2
 # The test whose session the recorder does not hold (NotHeld there): it has no outcome to compare.
 NOT_HELD = "Arcanum.World.Tests: Arcanum.World.Tests.AreaLedMapNpcBodiesTests.A_forgotten_set_holds_no_session"
+OUTSIDE = "(outside a test)"  # OutsideTests there: a session opened by no test
 # $0 the work folder, $1 the test filter, then dotnet of the base and of the head, then the projects. A failed test does not end the run: its
 # result and its sessions are compared. A build that fails leaves no files, which the comparison reports.
 SCRIPT = f"""work="$0"; filter="$1"; base="$2"; head="$3"; shift 3
@@ -94,6 +95,22 @@ def results(folder: Path) -> Results:
     return dict(found)
 
 
+def method_of(test: str) -> str:
+    """The test method ("project: class.method") of a test of the trace, whose name may go on with the values of its case."""
+    project, name = test.split(": ", 1)
+    return f"{project}: {name.split(' ', 1)[0]}"
+
+
+def check_results(trace: Trace, found: Results) -> None:
+    """ValueError when a side's result files lack a project or a test that has a session: they would not tell what ran."""
+    for project in PROJECTS:
+        if not any(method.startswith(f"{project}: ") for method in found):
+            raise ValueError(f"the test results of {project} name no test")
+    for test in sorted(trace):
+        if not test.endswith(f": {OUTSIDE}") and method_of(test) not in found:
+            raise ValueError(f"{test} has a session but no test result")
+
+
 def describe(outcomes: Counter) -> str:
     """The first of the outcomes that one side has alone."""
     if not outcomes:
@@ -104,17 +121,13 @@ def describe(outcomes: Counter) -> str:
 
 
 def differences(base: Trace, head: Trace, before: Results, after: Results) -> tuple[list[str], list[str]]:
-    """The entries of the tests that differ, in sessions or in results, and the tests that are new in the head. A test is new only when
+    """The entries of the tests that differ, in sessions or in results, and the test methods that are new in the head. A test is new only when
     the base did not run its method: one that ran there without a session (it failed before, say) differs."""
     changed = {}
-    added = []
+    added = sorted(after.keys() - before.keys())
     for test in sorted(base.keys() | head.keys()):
         old, new = base.get(test, Counter()), head.get(test, Counter())
-        project, name = test.split(": ", 1)
-        method = f"{project}: {name.split(' ', 1)[0]}"
-        if not old and method in after and method not in before:
-            added.append(test)
-        elif old != new:
+        if old != new and method_of(test) not in added:
             changed[test] = f"  changed: {test}\n    base: {describe(old - new)}\n    head: {describe(new - old)}"
     for method in sorted(before):
         if before[method] != after.get(method):
@@ -151,6 +164,8 @@ def compare(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., i
         try:
             ran, runs = (results(work / f"results-{side}") for side in SIDES)
             (old, before), (new, after) = (read(work / f"trace-{side}") for side in SIDES)
+            check_results(old, ran)
+            check_results(new, runs)
         except ValueError as error:
             say(f"session-trace NOT COMPARED: {error} (exit {code}){where}")
             return NOT_COMPARED
@@ -166,7 +181,7 @@ def compare(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., i
     if len(lines) > SHOWN_LINES:
         say(f"... {len(lines) - SHOWN_LINES} more lines; the tests: " + ", ".join(entry.split("\n")[0].split(": ", 2)[2] for entry in changed))
     if added:
-        say(f"note: {len(added)} tests with sessions are new in the head: {', '.join(added[:5])}{' ...' if len(added) > 5 else ''}")
+        say(f"note: {len(added)} tests are new in the head: {', '.join(added[:5])}{' ...' if len(added) > 5 else ''}")
     counts = f"{before} sessions of {len(old)} tests on the base, {after} of {len(new)} on the head"
     say(f"session-trace {'FAIL: ' + str(len(changed)) + ' differences' if changed else 'PASS: no difference'}; {counts}{where}")
     return DIFFERENT if changed else PASS

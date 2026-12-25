@@ -50,7 +50,7 @@ class SessionTraceTests(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def compare(self, base: list[str], head: list[str], *arguments: str, end: str | None = None, without: str = "", code: int = 0,
-                ran: tuple[dict[str, str], dict[str, str]] = ({}, {}), run: str = "Completed", no_results: str = "") -> int:
+                ran: tuple[dict[str, str], dict[str, str]] = ({}, {}), run: str = "Completed", no_results: str = "", empty: str = "", unlisted: str = "") -> int:
         """Compares with the given lines in the trace of the first project; the other projects have one session each. `ran` holds results of
         the first project's tests on each side; every test with a session passes unless it says otherwise."""
         parser = argparse.ArgumentParser()
@@ -73,7 +73,12 @@ class SessionTraceTests(unittest.TestCase):
                         (work / f"trace-{side}" / f"{project}-1-x.tsv").write_text("\n".join([*written, last]) + "\n")
                     passed = {entry.split("\t")[1].split(" ")[0]: "Passed" for entry in written if "outside" not in entry}
                     if not (side == "head" and project == no_results):
-                        text = trx({**passed, **(told if number == 0 else {})}, run if side == "head" and number == 0 else "Completed")
+                        listed = {**passed, **(told if number == 0 else {})}
+                        if side == "base" and project == empty:
+                            listed = {}
+                        if side == "base":
+                            listed.pop(unlisted, None)
+                        text = trx(listed, run if side == "head" and number == 0 else "Completed")
                         (work / f"results-{side}" / f"{project}.trx").write_text(text)
             options["log_sink"](Path("/logs/run-1.log"))
             return code
@@ -108,7 +113,17 @@ class SessionTraceTests(unittest.TestCase):
         self.assertIn("  changed: Arcanum.Session.Tests: T.B", self.said)
         self.assertIn("  result: Arcanum.Session.Tests: T.B", self.said)
         self.assertEqual(0, self.compare([line("T.A")], [line("T.A"), line("T.B")]))
-        self.assertIn("note: 1 tests with sessions are new in the head: Arcanum.Session.Tests: T.B", self.said)
+        self.assertIn("note: 1 tests are new in the head: Arcanum.Session.Tests: T.B", self.said)
+
+    def test_a_new_test_without_a_session_is_a_note_too(self) -> None:
+        self.assertEqual(0, self.compare([line("T.A")], [line("T.A")], ran=({}, {"T.B": "Passed"})))
+        self.assertIn("note: 1 tests are new in the head: Arcanum.Session.Tests: T.B", self.said)
+
+    def test_result_files_that_do_not_tell_what_ran_are_no_comparison(self) -> None:
+        self.assertEqual(session_trace.NOT_COMPARED, self.compare([line("T.A")], [line("T.A"), line("T.B")], empty="Arcanum.Session.Tests"))
+        self.assertIn("the test results of Arcanum.Session.Tests name no test", self.said[-1])
+        self.assertEqual(session_trace.NOT_COMPARED, self.compare([line("T.A"), line("T.C")], [line("T.A"), line("T.C")], unlisted="T.C"))
+        self.assertIn("Arcanum.Session.Tests: T.C has a session but no test result", self.said[-1])
 
     def test_a_test_that_ran_on_the_base_without_a_session_is_not_new(self) -> None:
         for result in ("Failed", "NotExecuted", "Passed"):
@@ -174,6 +189,7 @@ class SessionTraceTests(unittest.TestCase):
     def test_the_projects_and_the_variable_are_those_of_the_tests(self) -> None:
         source = (session_trace.ROOT / session_trace.RECORDER).read_text(encoding="utf-8")
         self.assertIn(f'Variable = "{session_trace.VARIABLE}"', source)
+        self.assertIn(f'OutsideTests = "{session_trace.OUTSIDE}"', source)
         for project in session_trace.PROJECTS:
             self.assertTrue((session_trace.ROOT / "tests" / project / f"{project}.csproj").is_file())
 
