@@ -19,11 +19,11 @@ def draw(new,o,T,cover,uu,vv,bridge,seed=806):
     for k,p in dict(main=MAIN,lower=LOWER,left=LEFT,right=RIGHT,corner=CORNER).items():
         t=CO.trace(1-(1-g(dk,6.))*1.7,p,cover>.5,11.); im=Image.new('L',(OUT[1]*2,OUT[0]*2),0); ImageDraw.Draw(im).line([tuple(x) for x in t*2],fill=255,width=1); d=(ndi.distance_transform_edt(np.asarray(im)<128)/2)[::2,::2]
         h=np.full(OUT,WIDTH[k]*S/2)
-        if k in('corner','left'): e=p[-1] if k=='corner' else p[0]; h=h*np.clip(.5+np.hypot(uu-e[0],vv-e[1])/WIDTH[k]/2.2,0,1)      # a free end narrows
+        if k in('corner','left'): e=p[-1] if k=='corner' else p[0]; h=h*np.clip(.22+np.hypot(uu-e[0],vv-e[1])/WIDTH[k]/2.0,0,1)      # a free end narrows
         at=d-h<far-half; far=np.where(at,d,far); half=np.where(at,h,half); pen=np.where(at,LINE[k],pen)
     h=half+.5*nz(14)+.25*nz(5); line=g(pen,4)*(1+.16*nz(11)+.08*nz(4)); aa=lambda a:np.clip(a+.5,0,1); body=aa(h-far); water=aa(h-line-far)
     pick=lambda pc:np.dstack([ndi.map_coordinates(g(ndi.percentile_filter(o[...,c],pc,size=(5,5)),1.2),[vv-.5,uu-.5],order=1,mode='nearest') for c in range(3)])
-    ink=np.minimum(pick(4)*.5,46); wet=pick(62); wet=wet*np.clip(1-.10*np.clip(1-(h-line-far)/3,0,1),0,1)[...,None]; free=1-bridge; gone=np.clip((h+15-far)/4,0,1)*free
+    streak=np.clip(.86+.10*nz(1.3)+.07*nz(3),.6,1.12)[...,None]; ink=np.minimum(pick(4)*.5,46); wet=pick(62); wet=((wet@L)[...,None]*.35+wet*.65)*streak; wet=wet*np.clip(1-.10*np.clip(1-(h-line-far)/3,0,1),0,1)[...,None]; free=1-bridge; gone=np.clip((h+15-far)/4,0,1)*free
     paper=T*(1+0*uu)[...,None]; wash=1-.10*np.exp(-np.clip(far-h,0,None)/7)[...,None]*np.array([1.2,.6,.8]); keep=np.clip(1-(new@L)/np.maximum(T@L,1),0,1)
     out=new*(1-gone[...,None])+paper*wash*gone[...,None]; b,w=(body*free)[...,None],(water*free)[...,None]
     return out*(1-b)+(ink*(1-w)+wet*(1+.05*nz(3)[...,None])*w)*b

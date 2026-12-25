@@ -322,6 +322,7 @@ assert gap>.6,gap; assert rp.TARANT_NAMES[6].text.startswith('As ')
 for name in (*rp.TARANT_NAMES[:6],*words,*rp.TARANT_NAMES[7:]):
     c=rp.cover_of_letters(name,face,(OUT[1],OUT[0]),(0,0),2); c=np.clip(g(c,.45)*1.55,0,1)[...,None]; new=new*(1-c)+(np.array(rp.INK)+.28*(new-tone))*c
 rp.PACK_K=K
+import finish; np.savez(W+'/tmp/pre626.npz',new=new.astype('f4'),tone=tone.astype('f4'),cover=cover.astype('f4')); new=finish.done('626',new,tone,o,cover,uu,vv); cover=finish.edge(cover,uu,vv)
 np.savez(W+'/tmp/stage'+KIND+'.npz',new=new.astype('f4'),tone=tone.astype('f4'),cover=cover.astype('f4'),hl=hl,vl=vl,at=np.array(at,'f4'))
 dark=rp.shade_field(o,wood,mask,(OUT[1],OUT[0])); al=cover+(1-cover)*dark; Image.fromarray(np.dstack([(new.clip(0,255)*(cover/np.maximum(al,1e-6))[...,None]),al*255]).astype('uint8'),'RGBA').save(W+'/tmp/stage'+KIND+'.png')
 desk=Image.open(W+'/../../masters/backdrop.readingdesk.png').convert('RGBA'); Image.alpha_composite(desk,Image.open(W+'/tmp/stage'+KIND+'.png')).convert('RGB').save(W+'/tmp/stage'+KIND+'_desk.png')

@@ -8,12 +8,12 @@ RINGS=(((440.6,322.02),((26.25,76),(28.25,81),(30.5,87)),(24.7,32.4),((-11,5),(1
 CURVES=(((301.5,132.6),(308,130.3),(316,127.4),(323,125.9),(331,125.6)),((381,140.2),(390,145.8),(398,153.2),(405,163),(410,172.5),(412,179)),((279,172),(281,182),(285.5,197),(294,211)),((325,240),(340,251.5),(360,267),(375,278.5),(390,290.2),(410,304)))
 def draw(new,o,uu,vv):
     L=np.array([.299,.587,.114]); ol=o@L; rng=np.random.default_rng(803)
-    paper=ndi.median_filter(ol,15); ink=np.array([30.,17.,9.])
+    paper=ndi.median_filter(ol,15); ink=np.array([40.,23.,11.])
     for (cx,cy),rings,(r0,r1),keep in RINGS:
         x0,x1=int((cx-36)*S),int((cx+36)*S); y0,y1=int((cy-36)*S),int((cy+36)*S)
         u=uu[y0:y1,x0:x1]-cx; v=vv[y0:y1,x0:x1]-cy; r=np.hypot(u,v); a=np.degrees(np.arctan2(v,u)); box=new[y0:y1,x0:x1]
         keepw=np.zeros_like(r)
-        for k,w in keep: keepw=np.maximum(keepw,np.clip((w-np.abs((a-k+180)%360-180))/2+.5,0,1))
+        for k,w in keep: keepw=np.maximum(keepw,np.clip((w*.46-np.abs((a-k+180)%360-180))+.5,0,1))
         th=np.linspace(-np.pi,np.pi,720,endpoint=False)
         def at(rad): return np.stack([ndi.gaussian_filter1d(ndi.percentile_filter(np.mean([ndi.map_coordinates(new[...,c],[(cy+q*np.sin(th))*S-.5,(cx+q*np.cos(th))*S-.5],order=1) for q in(rad-.25,rad,rad+.25)],0),60,41,mode='wrap'),8,mode='wrap') for c in range(3)],-1)
         A,B=at(r0),at(r1); t=np.clip((r-r0)/(r1-r0),0,1)[...,None]; ai=(np.radians(a)+np.pi)/(2*np.pi)*720
@@ -24,11 +24,11 @@ def draw(new,o,uu,vv):
         for rad,n in rings:
             line=ndi.map_coordinates(ol,[cy+rad*np.sin(th)-.5,cx+rad*np.cos(th)-.5],order=1); f=(np.exp(-1j*n*th)*(255-line)).sum(); ph=np.angle(f)
             # dark where cos(n*theta+ph) peaks
-            tone=ndi.gaussian_filter1d(line,40,mode='wrap'); dark=np.clip((185-tone)/105,.55,1.02); dk=ndi.map_coordinates(dark,[ai],order=1,mode='grid-wrap')
+            tone=ndi.gaussian_filter1d(line,40,mode='wrap'); dark=np.clip((195-tone)/105,.68,1.02); dk=ndi.map_coordinates(dark,[ai],order=1,mode='grid-wrap')
             k=(n*np.radians(a)+ph)/(2*np.pi); d=(k-np.round(k))*2*np.pi*rad/n
             ki=np.round(k).astype(int)%n; sz=(.66+.05*rng.normal(size=n).clip(-1.5,1.5))[ki]; of=(.05*rng.normal(size=n).clip(-1.5,1.5))[ki]; bead=np.clip((sz-np.hypot(d*.88,r-rad-of))*S+.5,0,1); thread=np.clip((.36-np.abs(r-rad))*S+.5,0,1)*.72
             cov=np.maximum(cov,np.maximum(bead,thread)*dk*.96)
-        cov=ndi.gaussian_filter(cov,.45)*(1-keepw); new[y0:y1,x0:x1]=out*(1-cov[...,None])+ink*cov[...,None]
+        cov=ndi.gaussian_filter(cov,.45); new[y0:y1,x0:x1]=out*(1-cov[...,None])+ink*cov[...,None]
     # the dotted axis: one step, each dot settled on the original's own
     p=np.array([334.0,159.8]); step=np.array([1.32,4.93]); dots=[]
     def settle(q):
