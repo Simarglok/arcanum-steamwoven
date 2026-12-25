@@ -1,14 +1,17 @@
 """Tests of reading_picture.py (ARC-UI-5793) on synthetic pictures; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import contextlib
 import csv
+import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFont
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -113,7 +116,137 @@ class SheetTests(unittest.TestCase):
         self.assertTrue(np.allclose(got[5], bare[5, rp.WINDOW_X:rp.WINDOW_X + rp.UNITS[0]] * 0.62))
 
 
+class StepTests(unittest.TestCase):
+    """Each step of the sheet leaves its mark: a sheet made without it fails here. The window is made small, so that a sheet takes no time."""
+    BOX = (30, 20, 100, 70)
+
+    def setUp(self):
+        self.enterContext(mock.patch.object(rp, "UNITS", (160, 100)))
+        self.bare = wood(size=(rp.WINDOW_X + 170, 100))
+        self.original = picture_on(self.bare[:, rp.WINDOW_X:rp.WINDOW_X + 160].copy(), self.BOX, PAPER + np.random.default_rng(4).uniform(-1, 1, (50, 70, 1)))
+        self.base = rp.resized(self.original, (640, 400), Image.BICUBIC)
+
+    def made(self, base=None, original=None, enlarged=None, **steps):
+        return rp.sheet_of(rp.Picture(1, "", None, **steps), self.base if base is None else base, self.original if original is None else original, self.bare, None, enlarged)
+
+    def sheet(self, **steps):
+        return self.made(**steps)[0]
+
+    def striped(self):
+        """The same picture at the art's size, with a stripe finer than the art's pixel: the correction leaves it, so it tells which base was taken."""
+        return self.base + np.where(np.arange(640) % 2, -12.0, 12.0)[:, None]
+
+    @staticmethod
+    def stripe(image, x, y):
+        return float(np.abs(np.diff(image[y * 4 - 4:y * 4 + 4, x * 4 - 4:x * 4 + 4, 0], axis=1)).mean())
+
+    def test_a_base_of_another_tone_gets_the_originals(self):
+        self.assertTrue(np.allclose(self.sheet(base=self.base * 0.8 + 10)[180, 260, :3], PAPER, atol=2))
+
+    def test_the_shadow_is_in_the_sheet(self):
+        image = self.sheet()
+        self.assertAlmostEqual(image[50 * 4, 102 * 4, 3] / 255, 0.6, delta=0.08)
+        self.assertLess(image[50 * 4, 103 * 4, :3].max(), 5)
+        self.assertEqual(image[50 * 4, 25 * 4, 3], 0)
+
+    def test_the_enlarged_art_is_the_base_at_the_edge_and_in_the_drift_boxes_only(self):
+        image = self.sheet(enlarged=self.striped(), drift=((50, 35, 12, 12),))
+        self.assertGreater(self.stripe(image, 56, 41), 15)
+        self.assertGreater(self.stripe(image, 65, 23), 10)
+        self.assertLess(self.stripe(image, 80, 45), 2)
+        self.assertLess(self.stripe(self.sheet(enlarged=self.striped(), rim=0.0), 65, 24), 5)
+
+    def test_a_straight_edged_picture_is_its_box(self):
+        cover = self.sheet(box=(36, 26, 94, 64))[..., 3]
+        self.assertTrue((cover[27 * 4:63 * 4, 37 * 4:93 * 4] == 255).all())
+        self.assertLess(cover[45 * 4, 32 * 4], 255)
+
+    def test_the_objects_own_black_side_belongs_to_it(self):
+        original = self.original.copy()
+        original[30:60, 100:130] = 1.0
+        mask = np.zeros((100, 160), bool)
+        mask[20:70, 30:104] = True
+        with mock.patch.object(rp, "object_mask", return_value=mask):
+            self.assertEqual(self.made(original=original)[1]["object_units"][2], 104)
+            self.assertGreater(self.made(original=original, black=0.3)[1]["object_units"][2], 125)
+
+    def test_the_outermost_ring_takes_the_colour_inside_it(self):
+        def ring(sheet):
+            return sheet[45 * 4, 30 * 4 + 1, :3].mean()
+        original = self.original.copy()
+        original[20:70, 30] = self.bare[20:70, rp.WINDOW_X + 30]                         # wood left in the rim
+        base = rp.resized(original, (640, 400), Image.BICUBIC)
+        mask = np.zeros((100, 160), bool)
+        mask[20:70, 30:100] = True
+        with mock.patch.object(rp, "object_mask", return_value=mask), mock.patch.object(rp, "matte", return_value=mask.astype(float)):
+            cleaned = ring(self.sheet(base=base, original=original))
+            with mock.patch.object(rp, "clean_edge", side_effect=lambda image, cover: image):
+                self.assertGreater(cleaned, ring(self.sheet(base=base, original=original)) + 20)
+
+    def test_a_crumb_beside_the_object_is_left_out(self):
+        share = np.zeros((100, 160))
+        share[20:70, 30:100] = 1
+        share[84:90, 130:136] = 1
+        with mock.patch.object(rp, "matte", return_value=share):
+            self.assertEqual(self.sheet()[87 * 4, 133 * 4, 3], 0)
+
+    def test_the_names_are_written(self):
+        with mock.patch.object(rp, "written", side_effect=lambda base, names, face: base) as call:
+            self.sheet(names=(rp.Name("A", 60, 45, 10, 10),))
+        call.assert_called_once()
+
+
+class NameTests(unittest.TestCase):
+    """With Pillow's own face, so that no local file is needed."""
+
+    def write(self, base, *names):
+        with mock.patch.object(rp.ImageFont, "truetype", return_value=ImageFont.load_default(160)):
+            return rp.written(base, names, Path("face"))
+
+    def test_the_bases_ink_goes_and_the_name_comes(self):
+        base = np.full((400, 800, 3), 180.0)
+        base[134:138, 240:270] = 20                                                      # the pack's stroke in the name's box
+        out = self.write(base, rp.Name("l            l", 50, 40, 10, 10)).mean(-1)
+        self.assertGreater(out[130:142, 235:275].min(), 150)
+        self.assertLess(out[120:160, 200:215].min(), 60)
+
+    def test_a_spaced_name_stands_letter_by_letter_and_turned(self):
+        base = np.full((400, 800, 3), 180.0)
+        base[180:190, 240:250] = 20                                                      # a drawing between the letters stays
+        flat = self.write(base, rp.Name("l l", 40, 50, 12, 12, ((40, 50), (80, 50))))
+        dark = flat.mean(-1) < 100
+        self.assertTrue(dark[160:200, 160:175].any() and dark[160:200, 320:335].any())
+        self.assertFalse(dark[160:200, 190:240].any() or dark[160:200, 250:310].any())
+        self.assertTrue((flat[182:188, 242:248] < 30).all())
+        turned = self.write(np.full((400, 800, 3), 180.0), rp.Name("l", 100, 50, 12, 12, ((100, 50),), turn=90)).mean(-1) < 100
+        rows, columns = np.nonzero(turned[:290])
+        self.assertGreater(np.ptp(columns), 3 * np.ptp(rows))                              # an upright stroke lies down
+        self.assertLessEqual(columns.max(), 402)                                         # to the left of its origin: it reads upward
+
+    def test_a_place_for_every_letter(self):
+        for picture in rp.PICTURES.values():
+            for name in picture.names:
+                if name.letters:
+                    self.assertEqual(len(name.letters), len(name.text.replace(" ", "")))
+        with self.assertRaises(ValueError):
+            self.write(np.full((400, 800, 3), 180.0), rp.Name("ll", 40, 50, 12, 12, ((40, 50),)))
+
+
 class InputTests(unittest.TestCase):
+    def test_the_output_stays_in_the_local_folder(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(rp.main(["build", "--local-root", f"{folder}/a", "--out", f"{folder}/b"]), 2)
+            self.assertIn("must lie below the ignored", said.getvalue())
+            self.assertFalse((Path(folder) / "b").exists())
+
+    def test_another_face_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(rp.pk, "bare_plank", return_value=None):
+            face = Path(folder) / rp.FACE[0]
+            face.parent.mkdir(parents=True)
+            face.write_bytes(b"another")
+            with self.assertRaisesRegex(rp.PictureError, "not the pinned file"):
+                rp.build(Path(folder), Path(folder), Path(folder) / "out")
+
     def test_a_file_that_is_not_the_pinned_one_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.png"

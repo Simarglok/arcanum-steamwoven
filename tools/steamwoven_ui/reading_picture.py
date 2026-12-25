@@ -7,8 +7,9 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 
 - The original art is the measure. A base four times its size gives only what is finer than its pixel: the HD pack's frame of the same art, or (art 803, which the pack lacks) the art enlarged by
   Real-ESRGAN, pinned by hash; so enlarged it is also the base at every torn edge and where the pack drew a name or a line beside its place (`drift`). The base is corrected until, brought down to the art's size, it is the art again (`corrected`), so drawing, tone, light and every written name are the original's.
-- The pack misspells names on art 626. There its ink is taken out and the original's words are written in a face of the same cut, each placed by fitting it to the original's own pixels (`Name`);
-  the correction then lays the original's strokes over it. The cartouche's lowest line is too small in the original to be read with certainty, so no word of it is guessed: it stays the art's own pixels, enlarged.
+- The pack misspells names on art 626. There the base's ink is taken out and the original's words are written in a face of the same cut, each placed by fitting it to the original's own pixels (`Name`),
+  a spaced name letter by letter; the correction then lays the original's strokes over it. The cartouche's lowest line is too small in art 626 to be read; its words come from the same cartouche on the
+  original's world map (`worldmap/smallmapchunks055` and `056`), five times larger there.
 - The original paints these pictures over the very plank of `plank.py`, pixel for pixel. The object is what is not that plank (`object_mask`), and its cast shadow is the art divided by the plank,
   so its shape, softness and depth are the original's (`shade_field`). Round the object the sheet is clear and `backdrop.readingdesk` shows.
 
@@ -52,12 +53,14 @@ EDGE_IN = 0.7                                    # units: the object's outermost
 
 @dataclass(frozen=True)
 class Name:
-    """One line of writing: its text, its left end and baseline and its size across and down (units), all fitted to the original's pixels."""
+    """One line of writing: its text, its left end and baseline and its size across and down (units), all fitted to the original's pixels. A spaced name has the place of every letter instead."""
     text: str
     x: float
     y: float
     across: float
     down: float
+    letters: tuple[tuple[float, float], ...] = ()   # the origin of every letter, spaces left out
+    turn: float = 0.0                            # degrees the baseline of each letter turns to the left
 
 
 @dataclass(frozen=True)
@@ -66,7 +69,6 @@ class Picture:
     frame: str                                   # the census frame's folder
     pack: str | None                             # the pack's file below interface/, or None: the pinned enlargement
     names: tuple[Name, ...] = ()
-    own: tuple[tuple[int, int, int, int], ...] = ()   # units: where the art itself, enlarged, stands instead of the pack's invented writing
     drift: tuple[tuple[int, int, int, int], ...] = ()   # units: where the pack drew a line or a name beside the original's place: the art enlarged by Real-ESRGAN is the base there
     rim: float = 4.0                             # units: this near the outline the base is the art enlarged, for the pack tears and frays the edge its own way
     fades: bool = False                          # the paper's edge fades into its shadow over some units instead of ending at a line
@@ -79,12 +81,19 @@ class Picture:
 
 
 LOWER = ((-188, 1), ((280, 0.0), (282, 0.07), (284, 0.16), (286, 0.34), (288, 0.65), (290, 0.81), (292, 0.9), (294, 1.0)))   # rows up and columns right to that stretch, and its share by row
-# The names of art 626 that the pack spells otherwise, and one it only blurs (Isle of Thanatos). The fit's agreement with the original (correlation of the strokes) is in the TRD.
+# The names of art 626 that the pack spells otherwise, blurs or draws beside their place. The fit's agreement with the original (correlation of the strokes) is in the TRD.
 TARANT_NAMES = (Name("Vendigroth Wastes", 458.07, 57.32, 8.37, 8.78), Name("Isle of Despair", 491.15, 122.63, 8.32, 8.26), Name("Morbihan Plains", 356.23, 155.37, 9.83, 9.77),
-                Name("Isle of Thanatos", 373.33, 355.76, 8.43, 8.02), Name("The", 502.26, 318.46, 5.79, 5.55), Name("World of", 496.87, 325.93, 5.38, 5.60))
+                Name("Isle of Thanatos", 373.33, 355.76, 8.43, 8.02), Name("The", 502.26, 318.46, 5.79, 5.55), Name("World of", 496.87, 325.93, 5.38, 5.60),
+                Name("As Presented by Troika Cartography Associates", 472.48, 348.39, 4.21, 4.18),
+                Name("Grey Mountains", 281.63, 63.0, 11.26, 11.44, (
+                    (281.63, 62.97), (290.48, 62.96), (296.51, 62.9), (302.93, 63.08), (314.94, 63.12), (326.78, 63.12), (333.59, 62.88), (341.13, 62.98), (348.49, 62.96), (354.56, 62.91),
+                    (361.86, 63.12), (366.99, 63.02), (374.61, 63.03))),
+                Name("Stonewall Range", 175.91, 256.17, 11.46, 11.47, (
+                    (175.91, 256.17), (177.78, 249.22), (179.78, 243.18), (181.46, 236.79), (183.6, 229.8), (185.13, 223.64), (188.49, 214.07), (190.27, 207.08), (191.99, 202.32), (194.77, 192.82),
+                    (197.37, 184.35), (199.4, 177.63), (201.99, 170.53), (203.38, 163.76)), turn=72.3))
 PICTURES = {
     "sheet.tarantsewer": Picture(566, "566-TarantSewer", "world-map/panels/tarantsewer", drift=((84, 33, 500, 3), (84, 33, 3, 335), (581, 33, 3, 335), (84, 365, 500, 3)), rim=1.0, lower_wood=True),
-    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, own=((470, 343, 76, 8),), drift=((276, 48, 112, 21), (164, 150, 48, 110), (494, 312, 28, 17)), lower_wood=True),
+    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, drift=((276, 48, 112, 21), (164, 150, 48, 110), (494, 312, 28, 17)), lower_wood=True),
     "sheet.saltysmap": Picture(763, "763-SaltysMap", "world-map/panels/saltysmap", fades=True),
     "sheet.tollosmap": Picture(764, "764-TollosMap", "world-map/panels/tollosmap", near=15.0, rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "world-map/panels/tullamural", box=(13, 0, 668, 400)),
@@ -130,32 +139,47 @@ def corrected(base: np.ndarray, original: np.ndarray, rounds: int = ROUNDS, nois
     return out
 
 
+def cover_of_letters(name: Name, font, size: tuple[int, int], corner: tuple[int, int], fine: int = 4) -> np.ndarray:
+    """How much of each base pixel (0..1) the name's strokes cover in a window of this size at this corner (base px)."""
+    em, out = font.size, np.zeros((size[1] * fine, size[0] * fine))
+    parts = zip(name.text.replace(" ", ""), name.letters, strict=True) if name.letters else [(name.text, (name.x, name.y))]
+    c, s = np.cos(np.radians(name.turn)), np.sin(np.radians(name.turn))
+    across, down = em / name.across / PACK_K / fine, em / name.down / PACK_K / fine
+    for text, (x, y) in parts:
+        sheet = Image.new("L", (int(font.getlength(text)) + 2 * em, 2 * em))
+        ImageDraw.Draw(sheet).text((em // 2, em * 5 // 4), text, font=font, fill=255, anchor="ls")
+        px, py = (x * PACK_K - corner[0]) * fine, (y * PACK_K - corner[1]) * fine
+        turned = (across * c, -across * s, em // 2 - across * (c * px - s * py), down * s, down * c, em * 5 // 4 - down * (s * px + c * py))
+        out = np.maximum(out, np.asarray(sheet.transform((out.shape[1], out.shape[0]), Image.AFFINE, turned, Image.BICUBIC), float))
+    return resized(out / 255, size, Image.BOX)
+
+
 def written(base: np.ndarray, names: tuple[Name, ...], face: Path) -> np.ndarray:
-    """The base with its own ink taken out round each name and the name written there."""
+    """The base with its own ink taken out round each name (round each letter, where the letters have places) and the name written there."""
     out = base.astype(float).copy()
-    em, fine = 160, 4
-    font = ImageFont.truetype(str(face), em)
+    font = ImageFont.truetype(str(face), 160)
     for name in names:
-        width = font.getlength(name.text) / em * name.across
-        x0, y0, x1, y1 = (int(v * PACK_K) for v in (name.x - 2, name.y - name.down * 0.9, name.x + width + 2, name.y + name.down * 0.4))
+        if name.letters:
+            xs, ys = zip(*name.letters)
+            edges = (min(xs) - name.across, min(ys) - name.across, max(xs) + name.across, max(ys) + name.across)
+        else:
+            edges = (name.x - 2, name.y - name.down * 0.9, name.x + font.getlength(name.text) / font.size * name.across + 2, name.y + name.down * 0.4)
+        x0, y0, x1, y1 = (int(v * PACK_K) for v in edges)
+        cover = cover_of_letters(name, font, (x1 - x0, y1 - y0), (x0, y0))
         part = out[y0:y1, x0:x1]
         light = part @ LUMA
         ink = ndi.binary_dilation(light < ndi.percentile_filter(light, 70, size=33) - 22, iterations=3)
+        if name.letters:
+            ink &= ndi.binary_dilation(cover > 0.2, iterations=5)
         free = (~ink).astype(float)
         weight = np.maximum(ndi.gaussian_filter(free, 5), 1e-6)
         fill = np.dstack([ndi.gaussian_filter(part[..., c] * free, 5) / weight for c in range(3)])
-        grain = np.random.default_rng(5793).permutation((part @ LUMA - ndi.gaussian_filter(light, 3))[~ink])
+        grain = np.random.default_rng(5793).permutation((light - ndi.gaussian_filter(light, 3))[~ink])
         noise = ndi.gaussian_filter(np.resize(grain, light.shape), 0.8)
         rim = np.minimum.outer(*(np.minimum(np.arange(n) + 0.5, n - 0.5 - np.arange(n)) for n in light.shape))
         soft = (np.clip(ndi.gaussian_filter(ink.astype(float), 1.0), 0, 1) * np.clip(rim / 5, 0, 1))[..., None]
         ground = part * (1 - soft) + (fill + noise[..., None]) * soft
-        sheet = Image.new("L", (int(font.getlength(name.text)) + 2 * em, 2 * em))
-        ImageDraw.Draw(sheet).text((em // 2, em * 5 // 4), name.text, font=font, fill=255, anchor="ls")
-        size = ((x1 - x0) * fine, (y1 - y0) * fine)
-        across, down = em / name.across / PACK_K / fine, em / name.down / PACK_K / fine
-        cover = sheet.transform(size, Image.AFFINE, (across, 0, em // 2 - (name.x * PACK_K - x0) * fine * across, 0, down, em * 5 // 4 - (name.y * PACK_K - y0) * fine * down), Image.BICUBIC)
-        cover = np.asarray(cover.resize((x1 - x0, y1 - y0), Image.BOX), float)[..., None] / 255
-        out[y0:y1, x0:x1] = ground * (1 - cover) + np.array(INK) * cover
+        out[y0:y1, x0:x1] = ground * (1 - cover[..., None]) + np.array(INK) * cover[..., None]
     return out
 
 
@@ -305,9 +329,6 @@ def sheet_of(picture: Picture, base: np.ndarray, original: np.ndarray, bare: np.
             share = resized(np.clip((picture.rim + 1.5 - deep) / 1.5, 0, 1), size, Image.BICUBIC)[..., None]
             rim = ndi.gaussian_filter(enlarged, (2, 2, 0)) if picture.fades else enlarged
             base = base * (1 - share) + rim * share
-    if picture.own:
-        share = boxes_soft(picture.own, base.shape[:2], 3)
-        base = base * (1 - share) + resized(original, size, Image.BICUBIC) * share
     if picture.names:
         base = written(base, picture.names, face)
     drawn = corrected(base, original)
@@ -343,15 +364,20 @@ def build(local_root: Path, pack_dir: Path, out: Path, only: set[int] | None = N
         ident, picture = item
         big = (UNITS[0] * PACK_K, UNITS[1] * PACK_K)
         enlarged = loaded(local_root / ENLARGED_IN / f"{picture.art}-realesrgan-x4plus.png", big, ENLARGED[picture.art]) if picture.art in ENLARGED else None
-        base = loaded(pack_dir / "interface" / f"{picture.pack}-f000.png", big) if picture.pack else enlarged
-        original = loaded(local_root / "census" / "frames" / picture.frame / "f0.png", UNITS)
+        used = {"original": local_root / "census" / "frames" / picture.frame / "f0.png"}
+        original = loaded(used["original"], UNITS)
+        if picture.pack:
+            used["pack"] = pack_dir / "interface" / f"{picture.pack}-f000.png"
+        base = loaded(used["pack"], big) if picture.pack else enlarged
         image, record = sheet_of(picture, base, original, bare, face, enlarged)
         Image.fromarray(lb.scale_to(image, SHEET_PX).astype(np.uint8), "RGBA").save(out / f"{ident}.png")
-        return ident, record | {"sha256": hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()}
+        return ident, record | {"inputs": {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in used.items()}, "sha256": hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()}
 
     wanted = [(i, p) for i, p in PICTURES.items() if only is None or p.art in only]
     with ThreadPoolExecutor(3) as pool:
         result = {"schema": "steamwoven-reading-picture/1", "sheets": dict(pool.map(one, wanted))}
+    kept = json.loads((out / "pictures.json").read_text())["sheets"] if only and (out / "pictures.json").is_file() else {}   # the others' rows stay
+    result["sheets"] = {i: (kept | result["sheets"])[i] for i in PICTURES if i in kept or i in result["sheets"]}
     (out / "pictures.json").write_text(json.dumps(result, indent=1) + "\n")
     return result
 
