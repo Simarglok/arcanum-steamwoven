@@ -240,6 +240,8 @@ def drawn_ring(ground: np.ndarray, art: np.ndarray, surface: np.ndarray) -> np.n
     depth = (far - RING_IN) / (RING_OUT - RING_IN)
     ridge = np.exp(-(((depth - 0.5 - 0.12 * toward) / 0.21) ** 2))
     form = 0.60 + 0.62 * ridge
+    rims = [np.exp(-(((depth - at) / 0.09) ** 2)) for at in (0.97, 0.03)]      # a crisp light edge on the side to the light, a dark lip on the other
+    form = form * (1 + 0.40 * (rims[0] * np.clip(toward, 0, 1) + rims[1] * np.clip(-toward, 0, 1)) - 0.40 * (rims[0] * np.clip(-toward, 0, 1) + rims[1] * np.clip(toward, 0, 1)))
     metal = np.dstack([pick(gold[:, c]) for c in range(3)]) * form[..., None]
     shine = (pick(white) * np.exp(-(((depth - 0.62) / 0.24) ** 2)))[..., None]
     metal = common_wear(metal, surface)
