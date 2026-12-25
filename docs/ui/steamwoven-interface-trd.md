@@ -554,7 +554,7 @@ On it lie six sheets of 2406 x 1440 px at the place of their arts (window x 132)
 
 The smoke variant `worldmap` (`ARC_STEAMWOVEN_VARIANTS`) shows the map, continent and town views with a route and the coordinates in both looks and checks the wells, the gilt line, the letters' places and dark wall, the lens's place, its black fill on a journey and the click that closes the window.
 
-**Options plate as built (ARC-UI-2935, batch BD-H).** `tools/steamwoven_ui/options_backdrop.py build` (private venv) makes `backdrop.optionsmenuback` (art 556, 2880 x 2160), the one plate of the batch that the game shows with HD on and that had only the old HD pack's frame. No picture model draws anything in it:
+**Options plate as built (ARC-UI-2935, batch BD-H).** `tools/steamwoven_ui/options_backdrop.py build` (private venv) makes `backdrop.optionsmenuback` (art 556, 2880 x 2160), the one plate of the batch that the game shows with HD on and that had only the old HD pack's frame. No new picture was generated for it (the shared plank already carries its own Codex fibre):
 
 - The light wood is the [original's own plank](#one-plank-of-the-original-arc-ui-5833), 41 units down, brought to the art's own paler palette; the shadows on it are the light art 556 leaves on the plank.
 - The eight sunk fields share one shade, the mean of the original's eight; the original subtracts it from the wood, so the dark figure goes red and black; the lit line below and on the right keeps each field's own light. The option plates of the game cover a field whole; an unused one stays visible.

@@ -46,7 +46,6 @@ KNOT_GRAIN = 0.45                                # share of the plank's grain th
 IRON = ((0, 0, 262, 39), (538, 0, 800, 39))      # the iron plates' boxes
 MENDS = ((210, 491, 218, 495), (599, 489, 608, 495), (591, 587, 602, 597))     # places of the message window where the enlarger misreads a pixel: the art itself, smoothed
 KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower left knot, and its size against the upper one
-LOWER = ((93.92, 522.54, 51.5), (702.02, 518.72, 51.5))  # the lower knots: middle and outer groove
 RING = (128.0, 109.83, 47.13)                    # the ring's middle and the radius of its ridge, fitted on the art
 RING_IN, RING_OUT = 45.8, 48.9
 RIVETS = ((239.85, 4.2, 3.0), (221.15, 33.25, 2.9), (556.55, 4.15, 3.0), (573.9, 35.0, 2.9))     # middle and radius
@@ -261,7 +260,10 @@ def inputs(local_root: Path) -> tuple[np.ndarray, np.ndarray]:
             raise OptionsError(f"{path} not found")
     if hashlib.sha256(enlarged.read_bytes()).hexdigest() != ENLARGED[1]:
         raise OptionsError(f"{enlarged} is not the picture this rule was measured on")
-    return np.asarray(Image.open(art).convert("RGB"), float), sized(np.asarray(Image.open(enlarged).convert("RGB"), float), SIZE, Image.LANCZOS)
+    picture = Image.open(art).convert("RGB")
+    if picture.size != UNITS:
+        raise OptionsError(f"{art} is {picture.width} x {picture.height}, not {UNITS[0]} x {UNITS[1]}")
+    return np.asarray(picture, float), sized(np.asarray(Image.open(enlarged).convert("RGB"), float), SIZE, Image.LANCZOS)
 
 
 def tones(image: np.ndarray, art: np.ndarray) -> dict:

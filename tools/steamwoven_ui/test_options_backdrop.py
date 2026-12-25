@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -108,7 +110,10 @@ class OptionsTests(unittest.TestCase):
             for name in (f"census/frames/{ob.ART}/f0.png", ob.ENLARGED[0]):
                 (root / name).parent.mkdir(parents=True)
                 ob.Image.new("RGB", (8, 6)).save(root / name)
-            with self.assertRaises(ob.OptionsError):
+            with self.assertRaisesRegex(ob.OptionsError, "not the picture"):
+                ob.inputs(root)
+            pinned = (ob.ENLARGED[0], hashlib.sha256((root / ob.ENLARGED[0]).read_bytes()).hexdigest())
+            with mock.patch.object(ob, "ENLARGED", pinned), self.assertRaisesRegex(ob.OptionsError, "8 x 6"):
                 ob.inputs(root)
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(ob.main(["build", "--local-root", str(root / "a"), "--out", str(root / "b")]), 2)
