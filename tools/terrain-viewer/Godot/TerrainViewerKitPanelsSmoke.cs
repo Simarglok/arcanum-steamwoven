@@ -73,7 +73,10 @@ public partial class ViewerToolsApp
             kit._shadow.Visible = true;
             var toScreen = view.GetGlobalTransformWithCanvas();
             var ratios = new List<float>();
+            // The engine puts a canvas item's origin on a whole pixel, and a pixel shows the shadow at its centre: the rule is read there.
+            toScreen.Origin = toScreen.Origin.Round();
             var y = units.Size.Y + 2f;
+            var read = (toScreen.AffineInverse() * ((toScreen * new Vector2(units.Size.X / 2, y)).Floor() + new Vector2(.5f, .5f))).Y;
             for (var x = units.Size.X * .3f; x < units.Size.X * .8f; x += 2f)
             {
                 var at = (Vector2I)(toScreen * new Vector2(x, y)).Floor();
@@ -82,10 +85,10 @@ public partial class ViewerToolsApp
                 if (b.R + b.G + b.B > .3f) ratios.Add((a.R + a.G + a.B) / (b.R + b.G + b.B));
             }
             ratios.Sort();
-            var share = 1f - AreaKitPanels.ShadowAt(units.Size.X, units.Size.Y, units.Size.X / 2, y);
+            var share = 1f - AreaKitPanels.ShadowAt(units.Size.X, units.Size.Y, units.Size.X / 2, read);
             require(ratios.Count >= 10, $"[{tag}] the {name} panel's shadow is measured at 10 points or more (got {ratios.Count})");
-            require(Math.Abs(ratios[ratios.Count / 2] - share) < .03f, $"[{tag}] the {name} panel's shadow leaves {share:F3} of the picture 2 units under it (got {ratios[ratios.Count / 2]:F3} of {ratios.Count} points)");
-            GD.Print($"ARC-UI-3335 {tag} {name} shadow share={share:F3} measured={ratios[ratios.Count / 2]:F3} points={ratios.Count}");
+            require(Math.Abs(ratios[ratios.Count / 2] - share) < .03f, $"[{tag}] the {name} panel's shadow leaves {share:F3} of the picture {read - units.Size.Y:F2} units under it (got {ratios[ratios.Count / 2]:F3} of {ratios.Count} points)");
+            GD.Print($"ARC-UI-3335 {tag} {name} shadow at={read - units.Size.Y:F2} share={share:F3} measured={ratios[ratios.Count / 2]:F3} points={ratios.Count}");
         }
         sheet.QueueFree();
 
