@@ -2807,6 +2807,14 @@ Run the first for a new or changed strip or window background, before its compos
 
 It needs the census frames, the kept drawing of the old HD pack's hourglass `archive/ARC-UI-5835/master/hourglass-pack-source.png`, pinned by hash, and the `hardware.hud_plate_left` there is, whose pixels outside the four frames it keeps. Run it after `top_strip_build.py`, which writes that plate without the frames. The tool refuses the kit's `masters/` as `--out`. `fit.py` refuses these parts and `button_kit.py build` needs `--out`. A new run of `popup_kit.py` would take its brass tone from the new `hardware.hud_top_clock`: compare its result before installing it. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_top_strip_parts`.
 
+## Steamwoven clock window sky (ARC-UI-5921)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/clock_fresco.py --out DIR [--check]     # the day strip and the eight night pieces, about 5 s; --check measures both joins for all eight moons at three window sizes, exit 1 on a step
+```
+
+It needs the census frames of arts 207 to 215, the owner's day picture in the image archive (`archive/ARC-UI-5835/master/fresco-full.png`, `day-strip-b2.png`) and the Codex pictures of the batches `ARC-UI-5921-night` and `ARC-UI-5921-crescents`; the five pictures are pinned by hash, the census frames are not. The check fails on one shift of light or colour over 1 level at a join, or on a change over 1.3 times the usual one beside it. The nine parts have this one writer: `fit.py` refuses them and `gauge_kit.py cut` passes them by.
+
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
 No window background of the kit may have a button, an arrow, a tab, a lens or socket ring or another brass fitting painted in ([TRD SWI-VER-12](../ui/steamwoven-interface-trd.md#verification)). The check lays every face of a window's controls (the kit's parts and the original's

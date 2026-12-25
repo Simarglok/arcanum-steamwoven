@@ -128,6 +128,8 @@ TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity
                              *(f"{kind}.{name}_but{state}" for name in ("char", "log", "tmap", "invn", "wmap")
                                for kind, state in (("plate", ""), ("plate", "_hover"), ("plate", "_pressed"), ("glyph", ""), ("glyph", "_lit"))),
                              *(f"state.{name}_on" for name in ("char", "log", "tmap", "invn", "wmap")), *(f"state.{name}_on_pressed" for name in ("log", "tmap", "invn", "wmap"))))
+# ARC-UI-5921: the clock window's sky, day and eight nights, is one picture with one writer, clock_fresco.py.
+CLOCK_SKY = frozenset(("gauge.clk_timestrip", *(f"gauge.clk_moon{n}" for n in range(1, 9))))
 
 
 class FitError(Exception):
@@ -1086,6 +1088,8 @@ def run_fit(args: argparse.Namespace) -> dict:
         raise FitError(f"{part['id']} is made by top_strip_build.py alone (ARC-UI-3189)")
     if part["id"] in TOP_STRIP_SMALL:
         raise FitError(f"{part['id']} is made by top_strip_parts.py alone (ARC-UI-5835)")
+    if part["id"] in CLOCK_SKY:
+        raise FitError(f"{part['id']} is made by clock_fresco.py alone (ARC-UI-5921)")
     if part["id"] in TOP_ROUND_PARTS:
         raise FitError(f"{part['id']} is made by top_round_build.py alone (ARC-UI-5869)")
     want = master_size(part, parse_size(args.size) if args.size else None)
