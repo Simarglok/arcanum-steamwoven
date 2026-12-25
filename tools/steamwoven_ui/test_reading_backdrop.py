@@ -132,6 +132,20 @@ class TableTests(unittest.TestCase):
         self.assertEqual((side[0] + side[2], desk[0] + desk[2]), (desk[0], rb.fb.ZONE[0]))
 
 
+class StripShadeTests(unittest.TestCase):
+    def test_it_darkens_the_clear_desk_and_the_shadow_and_leaves_the_object(self):
+        sheet = np.zeros((1440, 4, 4))
+        sheet[:, 1] = (200, 150, 100, 255)                                                     # the object
+        sheet[:, 2, 3] = 0.5 * 255                                                             # its cast shadow
+        out = rb.strip_shade(sheet)
+        self.assertEqual([round(v / 255, 2) for v in out[10, (0, 2), 3]], [0.38, 0.69])         # 1 - 0.62 and 1 - 0.62 * 0.5
+        np.testing.assert_array_equal(out[:, 1], sheet[:, 1])
+        np.testing.assert_array_equal(out[70:], sheet[70:])
+
+    def test_the_arts_that_have_it(self):
+        self.assertEqual({s.art for s in rb.SHEETS.values() if s.strip}, {477, 487, 633, 817})
+
+
 class BuildTests(unittest.TestCase):
     def test_a_build_writes_the_eight_masters_and_the_desk_is_the_plank_without_a_seam(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -156,6 +170,11 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(Image.open(out / f"{ident}.png").size, rb.PIECES[ident][2:] if ident in rb.PIECES else rb.SHEET_PX, ident)
             pieces = [np.asarray(Image.open(out / f"{ident}.png"))[..., :3] for ident in rb.PIECES]
             np.testing.assert_array_equal(np.concatenate(pieces, 1)[100:1400], wood[100:1400])
+            np.testing.assert_array_equal(pieces[1], wood[:, rb.SIDE_PX:])                     # the desk is the bare wood to its first and last row (ARC-UI-5964)
+            self.assertLess(pieces[0][:40].mean(), 0.7 * wood[:40, :rb.SIDE_PX].mean())        # the side bar lies in the upper strip's shade
+            for ident, sheet in rb.SHEETS.items():
+                corner = np.asarray(Image.open(out / f"{ident}.png"))[10, 10, 3]
+                self.assertAlmostEqual(corner, 0.38 * 255 if sheet.strip else 0, delta=1, msg=ident)
 
 
 if __name__ == "__main__":
