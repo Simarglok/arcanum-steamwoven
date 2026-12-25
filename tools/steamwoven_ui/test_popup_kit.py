@@ -196,11 +196,12 @@ class PopupKitTests(unittest.TestCase):
         spec = popup_kit.BY_ID["hardware.follwercomandmenu"]
         x0, x1, y0, pitch, count, height = popup_kit.SLEEP_ROWS
         rim, dark, light, low, corner = (80, 76, 70, 255), (14, 14, 14, 255), (127, 127, 127, 255), (16, 16, 16, 255), (70, 90, 70, 255)
+        inner, end = (30, 60, 30, 255), (110, 127, 110, 255)               # the left rim's inner px and its lower end
         off = (0.25, 0.0, 0.0, 0.25)
         frame = pngio.Image.blank(908, 608, (44, 42, 40, 255))
         for y in range(608):
             for x in range(908):                       # the iron of every place is its own
-                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(corner if y >= 600 and x < 7 else low if y >= 600 else light if x < 7 else (40 + x // 4 % 8, 42, 38 + y // 4 % 8, 255))
+                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(corner if y >= 600 and x < 56 else low if y >= 600 else end if y >= 572 and x < 7 else light if x < 6 else inner if x < 9 else (40 + x // 4 % 8, 42, 38 + y // 4 % 8, 255))
         for r in range(count):
             left, top, right, bottom = (round(v * 4) for v in (x0 + 3, y0 + r * pitch - off[r], x1, y0 + r * pitch + height - off[r]))
             for y in range(top - 3, bottom + 3):
@@ -219,9 +220,11 @@ class PopupKitTests(unittest.TestCase):
                 self.assertAlmostEqual(got, want, delta=0.2)
         outside = [(x, y) for y in range(12, 576, 5) for x in range(60, 544, 5) if not any(y0 + r * pitch - 2.5 <= y / 4 < y0 + r * pitch + height + 2.5 for r in range(count))]
         self.assertTrue(all(menu.pixel(x, y) == frame.pixel(x + 91 * 4, y) for x, y in outside))
-        self.assertEqual((menu.pixel(300, 590), menu.pixel(2, 590)), (low, corner))
-        top = (*(round(v * popup_kit.TOP_RIM) for v in light[:3]), 255)
-        self.assertEqual((menu.pixel(2, 300), menu.pixel(300, 2), menu.pixel(542, 2), menu.pixel(542, 6)[:3] == top[:3]), (light, top, top, False))
+        self.assertEqual((menu.pixel(300, 590), menu.pixel(2, 590), menu.pixel(14, 590)), (low, corner, corner))
+        self.assertEqual((menu.pixel(2, 300), menu.pixel(2, 562)), (light, end))
+        top, under = (117, 117, 117, 255), (28, 55, 28, 255)               # 0.92 of the left rim and of its inner px
+        self.assertEqual((menu.pixel(300, 2), menu.pixel(542, 2), menu.pixel(300, 6)), (top, top, under))
+        self.assertNotEqual(menu.pixel(542, 6), under)
 
     def test_an_opening_beside_a_recess_is_not_read_as_its_dark_inside(self):
         """#5806: the openings of art 292 end 1 px before the recess's right edge; read as black they hid an edge that stood too far out."""
