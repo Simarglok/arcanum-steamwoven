@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import daily, focus_guard, own_home, package, run_queue
+from tools.local_dev import daily, focus_guard, mac_image, own_home, package, run_queue
 
 own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
@@ -34,10 +34,14 @@ class PackageTests(unittest.TestCase):
             subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True, env=environment)
         git("init", "-q", "-b", "main")
         (self.repo / package.INSTRUCTION).parent.mkdir(parents=True)
-        (self.repo / package.INSTRUCTION).write_text("instruction\n")
+        self.instruction = f"instruction\n{mac_image.README_START}\nDrag **it**.\n{mac_image.README_END}\n"
+        (self.repo / package.INSTRUCTION).write_text(self.instruction)
+        presets = self.repo / package.PROJECT / "export_presets.cfg"
+        presets.parent.mkdir(parents=True)
+        presets.write_text((package.ROOT / package.PROJECT / "export_presets.cfg").read_text())
         (self.repo / "untracked-later.txt").write_text("x")
         (self.repo / "global.json").write_text('{"sdk": {"version": "10.0.405"}}')
-        git("add", str(package.INSTRUCTION), "global.json"); git("commit", "-qm", "c")
+        git("add", str(package.INSTRUCTION), str(package.PROJECT), "global.json"); git("commit", "-qm", "c")
         self.commit = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         self.base = {"DOTNET_ROOT": "/sdk", "PATH": "/opt/homebrew/bin:/usr/bin", "HOME": str(self.root), "DAT_ROOT": "/d",
                      "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_HD_PACK": "x", "ARCANUM_QUEUE_TICKET": "7",
@@ -48,7 +52,7 @@ class PackageTests(unittest.TestCase):
         self.signature = "Signature=adhoc\n"
         self.entitlements = ('Executable=/x\n<?xml version="1.0"?><plist><dict><key>com.apple.security.cs.allow-jit</key><true/>'
                              '<key>com.apple.security.get-task-allow</key><true/></dict></plist>\n')
-        self.runtimes = {"macos_arm64": "10.0.16", "macos_x86_64": "10.0.16", "windows_x86_64": "10.0.16"}
+        self.runtimes = {"macos_arm64": "10.0.16", "windows_x86_64": "10.0.16"}
         self.worktree: Path | None = None  # where a candidate run is called from (None: the main checkout)
         self.lost: tuple[str, str] | None = None  # (architecture, file) the export loses
         self.windows = {"machine": 0x8664, "subsystem": 2, "name": package.PLAYER_NAME, "description": "Arcanum Steamwoven alpha",
@@ -59,6 +63,11 @@ class PackageTests(unittest.TestCase):
         (self.programs / "ffmpeg").write_text("program")
         for name, fake in (("stored", lambda key, _say: (self.programs, {})), ("verify_output", self.verify_programs)):
             patch = mock.patch.object(package.ffmpeg_build, name, fake); patch.start(); self.addCleanup(patch.stop)
+        # ARC-DEV-5808: no template and no image of this Mac; the real ones are test_mac_image's.
+        self.architectures, self.image_error = "arm64\n", None
+        self.templates: list[str] = []
+        for name, fake in (("arm_template", self.arm_template), ("make", self.make_image), ("check", self.check_image)):
+            patch = mock.patch.object(package.mac_image, name, fake); patch.start(); self.addCleanup(patch.stop)
         quiet = mock.patch.object(package, "say"); quiet.start(); self.addCleanup(quiet.stop)
 
     def tearDown(self) -> None:
@@ -70,6 +79,19 @@ class PackageTests(unittest.TestCase):
             raise package.ffmpeg_build.BuildError("not the pinned build")
         return {"version": "9", "license": "LGPL", "configure": {"arm64": "--x"}, "programs": ["ffmpeg"], "source": {"name": "s.tar.xz"},
                 "files": {"ffmpeg": {"sha256": "aa"}, "s.tar.xz": {"sha256": "bb"}}}
+
+    def arm_template(self, _template: Path, target: Path, kind: str, _work: Path) -> None:
+        target.write_text("template")
+        self.templates.append(kind)
+
+    def make_image(self, app: Path, text: str, image: Path, _work: Path, _step) -> None:
+        self.assertTrue((app / "Contents/Resources/ffmpeg").is_dir(), "the finished app")
+        image.write_text(text)
+
+    def check_image(self, image: Path, _app: Path, text: str, _mount: Path, _step) -> None:
+        self.assertEqual(image.read_text(), text)
+        if self.image_error is not None:
+            raise self.image_error
 
     def runner(self, command, cwd, environment, log, minutes) -> int:
         command = list(command)
@@ -88,12 +110,15 @@ class PackageTests(unittest.TestCase):
             executable = product / platform.executable
             self.project = (cwd / package.PROJECT / "project.godot")
             self.project_text = self.project.read_text() if self.project.is_file() else ""
+            self.presets_text = (cwd / package.PROJECT / "export_presets.cfg").read_text()
             executable.parent.mkdir(parents=True)
             executable.write_text("#!/bin/sh\n"); executable.chmod(0o755)
             for name in package.DATA_FOLDERS["mac"]:
                 if name in self.runtimes:
                     self.write_runtime(product / "Contents" / "Resources" / f"data_Arcanum.TerrainViewer_{name}", name)
             text = self.export_text
+        elif command[0] == "/usr/bin/lipo":
+            text = self.architectures
         elif command[:2] == ["/usr/bin/codesign", "-d"] and "--entitlements" in command:
             text = self.entitlements
         elif command[:2] == ["/usr/bin/codesign", "-d"]:
@@ -144,10 +169,10 @@ class PackageTests(unittest.TestCase):
     def test_steps_build_from_the_archive_with_the_pinned_toolchain_and_stamp(self) -> None:
         installed = self.run_package()
         names = [Path(command[0]).name for command, _ in self.calls]
-        self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign"])
+        self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign", "lipo"])
         export = self.calls[3][0]
         self.assertIn("macOS package", export)
-        self.assertEqual(self.source_files, ["alpha-build.md", "global.json"])  # the commit's tracked files only
+        self.assertEqual(self.source_files, ["alpha-build.md", "export_presets.cfg", "global.json"])  # the commit's tracked files only
         environment = self.calls[0][1]
         self.assertEqual(environment["ArcanumPackageCommit"], self.commit)
         self.assertEqual(environment["ArcanumPackageDate"], "2026-10-28")
@@ -163,7 +188,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn(f"commit {self.commit}", build)
         self.assertIn("smoke SKIPPED", build)
         self.assertIn(f"map-smoke {package.MAP_SMOKE_NOT_RUN}\n", build)
-        self.assertEqual((self.root / "out" / "macos" / "README.md").read_text(), "instruction\n")
+        self.assertEqual((self.root / "out" / "macos" / "README.md").read_text(), self.instruction)
         self.assertFalse(Path(export[export.index("--path") + 1]).parents[len(package.PROJECT.parts)].exists())  # the work folder is removed
 
     def test_both_packages_carry_the_stored_ffmpeg_and_build_txt_names_it(self) -> None:  # ARC-DEV-5788
@@ -213,7 +238,8 @@ class PackageTests(unittest.TestCase):
         self.assertTrue((self.root / "out" / "macos" / "previous" / "BUILD.txt").is_file())
         self.assertTrue((self.root / "out" / "macos" / "previous" / "README.md").is_file())
         self.assertEqual(sorted(path.name for path in (self.root / "out" / "macos").iterdir()),
-                         ["Arcanum Steamwoven.app", "BUILD.txt", "README.md", "previous"])
+                         ["Arcanum Steamwoven macOS Apple Silicon.dmg", "Arcanum Steamwoven.app", "BUILD.txt", "README.md", "previous"])
+        self.assertTrue((self.root / "out" / "macos" / "previous" / "Arcanum Steamwoven macOS Apple Silicon.dmg").is_file())
 
     def test_a_build_is_not_replaced_while_the_owner_plays_when_asked_to_hold(self) -> None:  # ARC-DEV-3949
         self.run_package()
@@ -294,22 +320,21 @@ class PackageTests(unittest.TestCase):
     def test_build_txt_names_the_runtime_of_every_architecture(self) -> None:  # ARC-DEV-3856
         self.run_package()
         self.run_package(platform="win")
-        self.assertIn("runtime .NET 10.0.16 (macos_arm64, macos_x86_64)\n", (self.root / "out" / "macos" / "BUILD.txt").read_text())
+        self.assertIn("runtime .NET 10.0.16 (macos_arm64)\n", (self.root / "out" / "macos" / "BUILD.txt").read_text())
         self.assertIn("runtime .NET 10.0.16 (windows_x86_64)\n", (self.root / "out" / "windows" / "BUILD.txt").read_text())
 
     def test_an_export_with_a_wrong_or_incomplete_runtime_is_refused(self) -> None:  # ARC-DEV-3856
         good = dict(self.runtimes)
         for platform, change, lost, error in (
-                ("mac", {"macos_arm64": "8.0.31", "macos_x86_64": "8.0.31"}, None, "not one runtime of the pinned SDK 10.0.405"),
-                ("mac", {"macos_x86_64": "10.0.15"}, None, "not one runtime"),
+                ("mac", {"macos_arm64": "8.0.31"}, None, "not one runtime of the pinned SDK 10.0.405"),
                 ("win", {"windows_x86_64": "8.0.31"}, None, "not one runtime"),
                 ("win", {}, ("windows_x86_64", "System.Runtime.dll"), "lacks 1 files of its deps.json: System.Runtime.dll"),
-                ("mac", {}, ("macos_x86_64", "coreclr"), "macos_x86_64 lacks 1 files")):
+                ("mac", {}, ("macos_arm64", "coreclr"), "macos_arm64 lacks 1 files")):
             self.runtimes, self.lost = {**good, **change}, lost
             with self.subTest(error=error, platform=platform), self.assertRaisesRegex(package.PackageError, error):
                 self.run_package(platform=platform)
-        self.runtimes, self.lost = {"macos_arm64": "10.0.16"}, None
-        with self.assertRaisesRegex(package.PackageError, "0 .NET data folders data_\\*_macos_x86_64"):
+        self.runtimes, self.lost = {}, None
+        with self.assertRaisesRegex(package.PackageError, "0 .NET data folders data_\\*_macos_arm64"):
             self.run_package()
         self.assertFalse((self.root / "out" / "macos").exists())
 
@@ -381,10 +406,75 @@ class PackageTests(unittest.TestCase):
             with mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
                 package.main(["mac", "--candidate", "x", option])
 
-    def test_the_macos_presets_ask_for_the_system_the_runtime_needs(self) -> None:  # ARC-DEV-3856
-        # .NET 10's own libraries are built for macOS 12; Godot's default for Intel is 11, where the app would open without a runtime.
+    def test_the_macos_exports_take_the_arm64_half_of_godots_template(self) -> None:  # ARC-DEV-5808
         presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
-        self.assertEqual(presets.count('application/min_macos_version_x86_64="12.00"\n'), 2)
+        self.assertEqual(presets.count('binary_format/architecture="arm64"\n'), 2)
+        self.assertNotIn("macos_version_x86_64", presets)
+        self.commit_viewer_files()
+        for build, preset, kind in ((self.run_package, "macOS package", "release"), (self.run_profiling, "macOS profiling", "debug")):
+            build()
+            before, *after = self.presets_text.split(f'custom_template/{kind}="/')
+            self.assertEqual((len(after), self.templates[-1]), (1, kind))
+            self.assertTrue(before.rsplit("\nname=", 1)[1].startswith(f'"{preset}"'), "the template of its own preset only")
+        self.templates.clear()
+        self.run_package(platform="win")
+        self.assertEqual(self.templates, [])
+
+    def test_a_commit_with_a_universal_preset_is_refused_before_the_build(self) -> None:  # ARC-DEV-5808
+        presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
+        self.commit_viewer_files(presets=presets.replace('binary_format/architecture="arm64"\n', "", 1))
+        with self.assertRaisesRegex(package.PackageError, "'macOS package' is not for Apple Silicon only.*worktree"):
+            self.run_package()
+        self.assertEqual(self.calls, [])
+
+    def test_an_app_with_an_intel_part_is_refused(self) -> None:  # ARC-DEV-5808
+        self.architectures = "x86_64 arm64\n"
+        with self.assertRaisesRegex(package.PackageError, "lipo -archs says 'x86_64 arm64'"):
+            self.run_package()
+        self.architectures = "arm64\n"
+        (self.programs / "ffprobe").write_bytes(b"\xcf\xfa\xed\xfe" + struct.pack("<I", 0x01000007) + bytes(56))
+        with self.assertRaisesRegex(package.PackageError, "Apple Silicon only, 1 parts: Contents/Resources/ffmpeg/ffprobe"):
+            self.run_package()
+        self.assertFalse((self.root / "out" / "macos").exists())
+
+    def test_the_disk_image_is_installed_beside_the_app_with_the_instructions_readme(self) -> None:  # ARC-DEV-5808
+        folder = self.run_package().parent
+        self.assertTrue((folder / "Arcanum Steamwoven macOS Apple Silicon.dmg").read_text().endswith("\nDrag it.\n"))
+        self.assertIn("product Arcanum Steamwoven.app\n", (folder / "BUILD.txt").read_text())
+        self.assertIn(f"image Arcanum Steamwoven macOS Apple Silicon.dmg ({mac_image.FORMAT}, ", (folder / "BUILD.txt").read_text())
+        self.commit_viewer_files()
+        self.assertEqual([path.name for path in self.run_profiling().parent.glob("*.dmg")], [])  # never handed on
+
+    def test_a_failed_image_leaves_the_last_packages_as_they_were(self) -> None:  # ARC-DEV-5808
+        folder = self.run_package().parent
+        (folder / "Arcanum Steamwoven.app" / "marker").write_text("last")
+
+        def state() -> dict[str, bytes]:
+            return {str(path.relative_to(folder)): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+        before = state()
+        for error in (mac_image.ImageError("still mounted"), OSError("disk full"), package.PackageError("step image-verify FAILED")):
+            self.image_error = error
+            with self.assertRaisesRegex(package.PackageError, str(error)):
+                self.run_package()
+            self.assertEqual(state(), before)
+        self.image_error = None
+        moves = iter([None, OSError("no space")])
+        real = package.shutil.move
+
+        def move(*arguments):
+            if (error := next(moves)) is not None:
+                raise error
+            return real(*arguments)
+        with mock.patch.object(package.shutil, "move", move), self.assertRaisesRegex(package.PackageError, "no space"):
+            self.run_package()
+        self.assertEqual(state(), before, "the app's .incoming- goes too")
+
+    def test_an_instruction_without_the_marked_part_is_refused_before_the_build(self) -> None:  # ARC-DEV-5808
+        (self.repo / package.INSTRUCTION).write_text("instruction\n")
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "old"], cwd=self.repo, check=True)
+        with self.assertRaisesRegex(package.PackageError, "no part marked"):
+            self.run_package()
+        self.assertEqual(self.calls, [])
 
     def test_a_bundle_that_is_not_ad_hoc_signed_is_refused(self) -> None:
         self.signature = "Signature=size=9000\n"
@@ -469,7 +559,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn('config/name.steamwoven_package="Arcanum Steamwoven Profiling"\n', self.project_text)
         self.assertIn('config/custom_user_dir_name.steamwoven_package="Arcanum Steamwoven Profiling"\n', self.project_text)
         self.assertEqual([Path(command[0]).name for command, _ in self.calls],
-                         ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign", "codesign"])
+                         ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign", "codesign", "lipo"])
         self.assertEqual(installed, self.root / "out" / "macos-profiling" / "Arcanum Steamwoven Profiling.app")
         self.assertTrue((installed / "Contents/MacOS/Arcanum Steamwoven Profiling").is_file())
         build = (self.root / "out" / "macos-profiling" / "BUILD.txt").read_text()
@@ -583,8 +673,9 @@ class PackageTests(unittest.TestCase):
         self.assertFalse((self.root / "out" / "macos-profiling").exists())
 
     def test_the_profiling_package_needs_its_preset_and_the_package_name_settings(self) -> None:
+        self.commit_viewer_files(presets='[preset.0]\nname="macOS package"\n')
         with self.assertRaisesRegex(package.PackageError, "older than the profiling package"):
-            self.run_profiling()  # the synthetic commit has no presets, as a commit from before ARC-DEV-3379 has no such one
+            self.run_profiling()  # a commit from before ARC-DEV-3379 has no such preset
         self.commit_viewer_files(project='[application]\nconfig/name.steamwoven_package="Other"\n')
         with self.assertRaisesRegex(package.PackageError, "exactly once"):
             self.run_profiling()
