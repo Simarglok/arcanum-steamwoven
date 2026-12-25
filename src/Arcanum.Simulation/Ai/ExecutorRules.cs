@@ -869,8 +869,8 @@ public static partial class AiExecutorRules
         var walk = distance <= range + FollowWalkMargin;
         var near = new GoalFrame(walk ? GoalType.MoveNear : GoalType.RunNear, leader, range: range);
         var reason = walk ? AiExecutorReason.FollowWalk : AiExecutorReason.FollowRun;
-        // The follow goal becomes the walk or run near; the spread-out goal keeps itself under it (inference).
-        return goal.Goal == GoalType.Follow ? new(Move.Replace, Frame: near, Reason: reason) : new(Move.Push, Frame: near, Reason: reason);
+        // ARC-AI-5715 (goal table 0x5B03D0, node 4 of goals 24 and 69): both become the walk or run near, so nothing of them is left under it and its arrival ends the run.
+        return new(Move.Replace, Frame: near, Reason: reason);
     }
 
     private static Transition MoveNearNode(string owner, GoalFrame goal, GoalRunFlags flags, IAiGoalWorld world)
@@ -885,7 +885,10 @@ public static partial class AiExecutorRules
         var gait = runNear ? running ? flags | GoalRunFlags.Running : flags & ~GoalRunFlags.Running : flags;
         var path = Plan(world, owner, new(AiPathKind.Near, leader, null, goal.Range, false, running) { NearOccupied = (flags & GoalRunFlags.NearOccupied) != 0 });
         if (path is null) return NoPath(owner, world, AiExecutorReason.NoPath);
-        return new(Move.Push, Frame: Child(GoalType.MeleeApproach, goal) with { Path = path.Steps, PlannedTargetTile = there }, Flags: gait,
+        // ARC-AI-5715 (goal table 0x5B03D0): the run near walks with goal 5, which asks nothing of the leader before its segment ends and ends the whole run at a blocked step; the walk near walks with goal 61, which
+        // plans again at the next step when the leader moved and after a blocked step.
+        var walk = runNear ? Child(GoalType.AttemptMove, goal) with { Path = path.Steps } : Child(GoalType.MeleeApproach, goal) with { Path = path.Steps, PlannedTargetTile = there };
+        return new(Move.Push, Frame: walk, Flags: gait,
             Reason: running ? AiExecutorReason.FollowRun : AiExecutorReason.FollowWalk);
     }
 

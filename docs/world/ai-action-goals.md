@@ -60,8 +60,7 @@ approach may end beside an occupied tile") is passed to the planners; running is
 | Throw (37) | The turn to the tile, the art (14) and the start (the original tests the art before the turn: without the art the thrower here still turns); at the action frame the throw (`ThrowItem`, 0x4B3C00 inside). Every path, refusals included, charges 2 and takes the end step (AG10). |
 | Pickup (15, 16) | On the item's tile the attempt (16), else range 0 and the walk near (8) onto it; the attempt picks it up unless it is destroyed or off (`PickUp`; an item from a junk pile costs 1 action point there), then the end step either way (AG11). |
 
-The walk near (8) keeps the run's gait, so an item-use approach of a running run runs (AG16), and a spread-out run whose run near
-(56) turned running on walks near running afterwards; the slice I7 code walked. A pickup run never runs (its starter sets no
+The walk near (8) keeps the run's gait, so an item-use approach of a running run runs (AG16); the slice I7 code walked. A pickup run never runs (its starter sets no
 running), and the skill goal walks through goal 5. The attack
 goal's first node now pops for a gone or dead target instead of taking the end step, so no EX6 charge follows (AG2).
 
