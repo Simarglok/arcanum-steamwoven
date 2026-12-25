@@ -612,6 +612,9 @@ committed files. Do not copy the game or the full vault into each worktree.
   independent review still applies: it confirms that the diff is docs-only (no
   changed file name appears in `tests/` or `tools/`). Such a PR can run in a cloud checkout
   without .NET or Godot.
+- A code change merges in its [merge turn](#merge-turn): take it after the review
+  passed and before the last merge of `origin/main`, give it back after the merge
+  or when a check fails.
 - Before the merge of a code change, after updating the branch from a fresh
   `origin/main`, run `./arcanum smoke verify-pr`: it must print `SMOKE verify-pr
   PASS` (the smoke the diff requires, [PR floor](#smoke-scope)); on a FAIL run the
@@ -684,7 +687,7 @@ committed files. Do not copy the game or the full vault into each worktree.
 - Stage files by name; never `git add -A`. A new Godot script is staged with its
   [`.cs.uid`](toolchain.md#godot-script-ids-arc-dev-3837). Never force-push; after the first push take new
   work from `main` by merging `origin/main`, not by rebasing.
-- Before the merge, merge a fresh `origin/main` into the branch and check that
+- Before the merge, in the [merge turn](#merge-turn) (code changes), merge a fresh `origin/main` into the branch and check that
   `git diff origin/main...HEAD --stat` lists only the task's files. After a clean
   update (no conflict, the task's diff unchanged) the pushed merge commit counts
   as the reviewed head.
@@ -693,6 +696,50 @@ committed files. Do not copy the game or the full vault into each worktree.
   and no question to the owner is open; the final report lists each planned item
   with its status. A session that ends earlier (a PR left for the owner's review)
   reports the task as not done, with each open item and its issue.
+
+### Merge turn
+
+Owner request 2026-12-25 (ARC-DEV-5841): lanes merge one after another, so that
+`main` does not move under the final checks of the lane whose turn it is. One
+turn is shared by every checkout of the Mac, those of the HD lanes too
+(`tools/local_dev/merge_turn.py`, kept in the launch queue's folder):
+
+```text
+./arcanum merge-turn          # the holder, then who waits in order
+./arcanum merge-turn take     # blocks until this checkout holds the turn, in arrival order
+./arcanum merge-turn return   # gives it back, or leaves the line
+```
+
+1. **Take it** when the review has passed and its findings are fixed and
+   re-reviewed, before the last merge of `origin/main`. It is one blocking command:
+   run it in the background with a long limit and end the turn of the chat, never
+   poll. If the command is cut off, run it again within 10 minutes: the place in
+   the line is kept.
+2. **While it waits**, a lane does what no later merge repeats: the review, the
+   composite, the PR text, the report. It starts no full run (root checks, smoke,
+   `smoke data-checks`): the merge of `main` in its turn would repeat it.
+3. **In the turn**: merge a fresh `origin/main`, run the final checks on that head
+   (none is dropped or shortened because of the turn), push,
+   `./arcanum smoke verify-pr`, then the merge as a command of its own.
+4. **Give it back** right after the merge is read back as MERGED, and as soon as a
+   check fails or the update needs a new review (a conflict): fix it, then take the
+   turn again at the end of the line. Only the rerun of a run that was cut off or
+   of a known flake keeps the turn.
+
+**A silent holder loses it.** A holder whose checkout has no queued or running run in
+the launch queue and gives no `merge-turn` or `verify-pr` command for **10 minutes** loses the turn
+as soon as another checkout asks for it or waits; time the Mac slept does not
+count. The former holder is told at its next `merge-turn` command, and its
+`smoke verify-pr` fails until it takes the turn again (or gives it up with
+`return`). The limit is measured: in the 63 merges the queue history of 2026-12-24
+and 2026-12-25 holds, the longest silence between the last merge of `main` and the merge was 2.1
+minutes (median 0.4, 95th percentile 1.2).
+
+`./arcanum smoke verify-pr` names the holder and does not pass while another
+checkout holds the turn. When the turn is free it passes as before and says that
+this checkout did not take it. A checkout without the command (its branch has not
+merged ARC-DEV-5841 yet) works as before, so `main` can still move because of it. A
+docs-only PR needs no turn.
 
 ### Stacked PRs
 
@@ -732,7 +779,7 @@ above.
    deleted; else run `gh pr edit <url> --base main`. Check it with
    `gh pr view <url> --json baseRefName`. Never change the base to `main` while
    the lower PR is unmerged.
-2. Merge a fresh `origin/main` into the branch and check that
+2. Take the [merge turn](#merge-turn) (code changes), merge a fresh `origin/main` into the branch and check that
    `git diff origin/main...HEAD --stat` lists only the slice's files
    ([delivery checks](#delivery-checks)).
 3. Rerun what the update touches, push, and run `./arcanum smoke verify-pr`
