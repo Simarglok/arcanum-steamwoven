@@ -545,6 +545,7 @@ On it lie six sheets of 2406 x 1440 px at the place of their arts (window x 132)
 
 - The wood is the [original's own plank](#one-plank-of-the-original-arc-ui-5833) under the upper strip's shade. The map view (150, 11, 501 x 365 units) and the two readout wells (682, 159 and 682, 191, 90 x 18 units) are black; round each runs the original's gilt line, 2 units wide, in its own colours along it.
 - The compass rose and the Travel button's ring are art 138's own, enlarged four times by Real-ESRGAN (`realesrgan-x4plus`, from `upscale_input`: the crop with its letter pixels filled from the brass round them; the picture is pinned by hash) and corrected to the art's pixels. Its badges are bare: the window writes N E S W by font (`AreaWorldMapArtLayout.CompassPlainLetters`, Cantora One; without its file the readouts' font).
+- The lens stands at (25, 23) in all three views, over plain wood (`AreaKitLens`): the ring art 138 paints has its centre at (69.51, 67.67). The journey's black lens and the click that closes the window follow it.
 - The red route legend is drawn by its shapes (cross, dots, arrows, lines), fitted to the art's red pixels, in the art's own red.
 - The lower bracket is cut from the HD pack's frame, laid on the original's place and follows the original's light from place to place, so it meets its live upper half.
 - Every shadow is fitted to art 138 divided by the bare plank (offset, softness, strength), light from the upper left; the gilt lines cast none, as in the original.

@@ -637,7 +637,7 @@ public partial class ViewerToolsApp
         await frames(2);
         var zone = SteamwovenWindowZone.ZoneOf(plan);
         require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap && panel.KitForSelfTest().Background.Count == 1 && view.KitBackgroundShown, $"[{tag}] the open world map takes the kit's map background (window {AreaGameBarPanel.KitBackgroundWindow}, pieces {panel.KitForSelfTest().Background.Count})");
-        require(AreaLensPlace.Unified, $"[{tag}] with the kit's map background published the lenses stand at the kit's common place (ARC-UI-2714, ARC-UI-3143)");
+        require(AreaLensPlace.Surface == AreaKitLens.CornerOf(SteamwovenKitWindow.WorldMap) && AreaWorldMapArtLayout.Lens is (25, 23, _), $"[{tag}] with the kit's map background published the lens stands at the original's ring (ARC-UI-2932; got {AreaWorldMapArtLayout.Lens})");
         RequireOneLensRing(tag, "world map", true, require);
         var piece = panel.KitForSelfTest().Background.Single();
         require(piece.Rect.X == zone.X && piece.Rect.Right == zone.Right && piece.Rect.Y == zone.Y && piece.Rect.Bottom == zone.Bottom, $"[{tag}] the map background tiles the zone {zone}, got {piece.Rect}");

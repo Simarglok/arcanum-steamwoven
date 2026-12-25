@@ -2366,3 +2366,4 @@ The body of a companion that dies away from the map it comes from shows the body
 | 2 | Look at the letters N E S W on the rose. | Dark red letters in the middle of their round badges. | open |
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
+| 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |

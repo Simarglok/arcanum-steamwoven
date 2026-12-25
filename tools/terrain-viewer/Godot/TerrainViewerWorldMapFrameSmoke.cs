@@ -96,6 +96,7 @@ public partial class ViewerToolsApp
                     await CaptureHudAsync($"steamwoven-{tag}-{name}-letters-a", frames);
                     view.CompassInReadoutFont = false; view.Redraw(); await frames(4);
                 }
+                RequireLensPlace(tag, name, view, require);
                 require(view.ReadoutForSelfTest() is not null, $"[{tag}] the {name} view writes the readouts");
                 using var image = GetViewport().GetTexture().GetImage();
                 Color Pixel(double x, double y) { var at = view.WindowPointForSelfTest(x, y); return image.GetPixel(Math.Clamp((int)at.X, 0, image.GetWidth() - 1), Math.Clamp((int)at.Y, 0, image.GetHeight() - 1)); }
@@ -126,6 +127,22 @@ public partial class ViewerToolsApp
                     require(Math.Max(Math.Abs(offX), Math.Abs(offY)) <= allowed, $"[{tag}] the letter {letter} is centred on its badge within {allowed:F2} unit (off {offX:F2}, {offY:F2})");
                 }
             }
+            if (kit)
+            {
+                view.SetKind(AreaWorldMapKind.Map);
+                require(map.Start() == AreaWorldMapRefusal.None, $"[{tag}] the check's journey starts");
+                await frames(4);
+                await CaptureHudAsync($"steamwoven-{tag}-travel", frames);
+                require(view.LensFrozen && !_worldMapPanel!.RoundViewShown, $"[{tag}] the journey blackens the lens");
+                using (var image = GetViewport().GetTexture().GetImage())
+                    foreach (var (x, y) in new[] { (69.5, 67.5), (69.5, 27.0), (69.5, 108.0), (29.0, 67.5), (110.0, 67.5) })
+                    {
+                        var at = view.WindowPointForSelfTest(x, y);
+                        var c = image.GetPixel((int)at.X, (int)at.Y);
+                        require(c.V < 0.03f, $"[{tag}] the travel lens is black at window ({x}, {y}) (got {c})");
+                    }
+                map.Cancel();
+            }
         }
         finally
         {
@@ -133,5 +150,34 @@ public partial class ViewerToolsApp
             CloseWorldMapByPlayer();
             await frames(4);
         }
+        if (kit) await CheckWorldMapLensClickAsync(tag, frames, require);
+    }
+
+    /// <summary>The live lens stands on the ring the original paints in art 138: its square's corner at (25, 23) of the window, 89 units wide.</summary>
+    private static void RequireLensPlace(string tag, string name, AreaWorldMapArtView view, Action<bool, string> require)
+    {
+        var (from, to) = (view.WindowPointForSelfTest(25, 23), view.WindowPointForSelfTest(114, 112));
+        var shown = AreaRoundView.VisibleRects();
+        require(shown.Count == 1 && shown[0].Position.DistanceTo(from) < 1.5f && shown[0].End.DistanceTo(to) < 1.5f, $"[{tag}] the {name} view's lens stands at (25, 23) of the window (expected {from} to {to}, got {string.Join(", ", shown)})");
+    }
+
+    /// <summary>A left click in the lens at its place closes the window; one on the wood left of it, inside the kit's former common place (11, 9), does not.</summary>
+    private async Task CheckWorldMapLensClickAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
+    {
+        for (long until = 0; !WorldMapOpen && SmokeWaiting(ref until);) { OpenWorldMap(); await frames(2); }
+        var view = _worldMapPanel!._artView!;
+        for (long until = 0; !view.KitBackgroundShown && SmokeWaiting(ref until);) await frames(1);
+        await frames(2);
+        // No frame runs between a press and its release (ARC-UI-3902).
+        void Click(double x, double y)
+        {
+            var at = view.WindowPointForSelfTest(x, y);
+            foreach (var pressed in new[] { true, false })
+                GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 }, inLocalCoords: true);
+        }
+        Click(18, 50); await frames(2);
+        require(WorldMapOpen, $"[{tag}] a click on the wood left of the lens leaves the map open");
+        Click(69.5, 105); await frames(2);
+        require(!WorldMapOpen, $"[{tag}] a click in the lower part of the lens closes the map");
     }
 }
