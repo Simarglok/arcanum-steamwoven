@@ -47,5 +47,5 @@ def strong(new,o,mask,cover,uu,vv,tone,share,**kw):
     for _ in range(3): out=laid(new,p,a,0,0,1.); s=spread(out,free); a*=np.sqrt(max(want**2-base**2,1e-6)/max(s**2-base**2,1e-6))
     out=laid(new,p,a,0,0,1.); print('bare paper',int(free.sum()),'original',round(spread(o,free),4),'before',round(base,4),'now',round(spread(out,free),4),'amount',round(a,4)); return out
 def laid(new,p,fine,coarse,specks,brown=0.):
-    x=((fine*p[0]+coarse*p[1])*p[2])[...,None]; x=np.where(x<0,x*(1+brown*np.array([-.10,0,.16])),x)      # the hollows are brown, not grey
+    x=((fine*p[0]+coarse*p[1])*p[2])[...,None]; x=np.where(x<0,x*(1+brown*np.array([-.20,0,.24])),x*(1+brown*np.array([-.12,0,.30])))      # the hollows are brown, not grey
     return new*(1+x)*(1-specks*p[3][...,None]*np.array([.62,.75,.9]))

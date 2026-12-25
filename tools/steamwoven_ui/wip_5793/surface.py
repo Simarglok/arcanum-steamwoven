@@ -38,8 +38,8 @@ def marks(want):
     a=g(want,.55); bars=np.min([np.mean([ndi.shift(a,(-t*k,-k),order=1,mode='nearest') for k in range(-6,7)],0) for t in(-.7,-.45,-.22,0,.22,.45,.7)],0); full=np.arange(668)>14
     lb,_=ndi.label(ndi.binary_propagation((bars<np.percentile(bars,3))&full,mask=(bars<np.percentile(bars,9))&full),np.ones((3,3))); out=[]
     for k,b in enumerate(ndi.find_objects(lb),1):
-        course=b[1].start>446 and b[1].stop<542 and 236<b[0].start<314      # the castle's masonry: short courses between upright joints
-        if b[1].stop-b[1].start<=(9 if course else 19): continue
+        at=((b[1].start+b[1].stop)/2,(b[0].start+b[0].stop)/2)
+        if b[1].stop-b[1].start<=19 or (448<at[0]<540 and 238<at[1]<315) or (636<at[0] and 170<at[1]<186): continue      # the castle's masonry is laid apart, below
         v=np.where(lb[b]==k,bars[b],0); xs=np.arange(b[1].start,b[1].stop)+.5; w_=-np.minimum(v,0)**3+1e-12*0; w_=np.maximum(-v,0)**3+1e-12; ys=(w_*(np.arange(b[0].start,b[0].stop)+.5)[:,None]).sum(0)/w_.sum(0); out.append((xs,ndi.gaussian_filter1d(ys,1.6,mode='nearest'),ndi.gaussian_filter1d(-v.min(0),2.5,mode='nearest')))
     out.sort(key=lambda l:l[0][0]); joined=True
     while joined:                       # a ridge the paint interrupts goes on behind it
@@ -70,10 +70,11 @@ def wall(new,o,cover,uu,vv,W):
     crisp=np.clip(g(ndi.binary_dilation((ed_>1)|brown,iterations=4).astype(float),1.5)*1.3,0,1)*(1-keep); clear=np.dstack([ndi.median_filter(new[...,c],size=3) for c in range(3)]); own=ndi.binary_dilation(brown,iterations=5); cap=np.minimum(1,(P@L)*1.07/np.maximum(clear@L,1)); clear=clear*np.where(own,1,cap)[...,None]; o3=[up(g(o[...,c],1.)) for c in range(3)]; fleck=g(((o3[2]>o3[0]+6)&(clear[...,0]>clear[...,2]-4)&~own).astype(float),1.)[...,None]; clear=clear*(1-fleck)+P*fleck; P=P*(1-crisp[...,None])+clear*crisp[...,None]; pd=np.dstack([down(P[...,c]) for c in range(3)]); f=np.dstack([g(o[...,c],3.)/np.maximum(g(pd[...,c],3.),4) for c in range(3)]).clip(.7,1.4); P=P*np.dstack([up(f[...,c]) for c in range(3)]); pd=np.dstack([down(P[...,c]) for c in range(3)])
     l=o@L; p=pd@L; ed=np.hypot(ndi.sobel(p,0),ndi.sobel(p,1))/np.maximum(p,20); wt=np.clip(1.2-ed*1.6,.05,1)*(1-.75*down(keep)); want=(l/np.maximum(p,12)-1); want-=g(want*wt,8)/(g(wt,8)+1e-3); want=want.clip(-.5,.45)*wt
     rng=np.random.default_rng(788); nz=lambda k:(lambda q:q/q.std())(g(rng.normal(size=uu.shape),k)); lines=marks(want*(1-down(keep)*.8)); ink_,lip=strokes(lines,uu.shape)
-    jw=(uu>453)&(uu<537)&(vv>238)&(vv<314); jt=up(g(want,(3.,.45))-g(want,(3.,3.)),3); P=P*(1+(np.clip(jt*3.4-.055,0,.20)*g(jw.astype(float),6))[...,None])      # the light upright joints of the wall
-    tame=lambda r:(lambda r:(lambda r:r-.85*g(r,(2.2,9)))(r-np.minimum(r+.70,0)*.97+.10*nz(2.2)+.2*nz(1.1)))(r/r.std())
-    ink_=ink_*(1-np.clip(jt*9-.1,0,.9)*g(jw.astype(float),4))
-    r=lay(want,wt,W,'plaster',(.36,.5),uu,vv,seed=788,tame=tame,fine=(1.5,.36),step=12,size=30,blur=2.,sg=22.); r=r*.72*(1-.85*keep); quiet=1-.7*keep; out=P*np.clip(1+r,.25,1.6)[...,None]
+    jw=(uu>453)&(uu<537)&(vv>238)&(vv<314); jt=up(g(want,(3.,.45))-g(want,(3.,3.)),3); P=P*(1+(np.clip(jt*4.2-.05,0,.28)*g(jw.astype(float),6))[...,None])      # the light upright joints of the wall
+    tame=lambda r:(lambda r:(lambda r:r-.85*g(r,(2.2,9)))(r-np.minimum(r+.70,0)*.97-np.maximum(r-.75,0)*.85-.6*np.clip(g(r,(1.2,14)),.25,9)+.15+.10*nz(2.2)+.2*nz(1.1)))(r/r.std())
+    jz=g(jw.astype(float),4); course=np.clip((-up(g(want,(.38,1.)),3)-.075)/.17,0,1)**1.15*(1-np.clip(jt*9-.1,0,1)); ink_=ink_*(1-jz)+course*jz*.80; lip=lip*(1-jz)      # the castle's masonry: the original's own short courses, cut by the light joints
+    wt=wt*np.where((np.arange(668)[None]<31)&(np.arange(400)[:,None]>209)&(np.arange(400)[:,None]<227),.25,1)
+    r=lay(want,wt,W,'plaster',(.36,.5),uu,vv,seed=788,tame=tame,fine=(1.5,.36),step=12,size=30,blur=2.,sg=22.); r=r*.67*(1-.85*keep); quiet=1-.7*keep; out=P*np.clip(1+r,.25,1.6)[...,None]
     return out*(1-(ink_*quiet)[...,None]*np.array([.50,.60,.70]))*(1+.13*(lip*quiet)[...,None]),P,want
 def sheet764(new,o,mask,cover,uu,vv):
     """crumpled paper: the original's folds and tones, an even soft grain, only the ink from the enlargement"""
