@@ -2318,6 +2318,8 @@ Tests: `python3 -B -m unittest tools.steamwoven_ui.test_round_kit` (about 7 s, i
 
 ## Steamwoven dark-dome buttons, batch B-BUTTONS slice 3 (ARC-UI-3203)
 
+Arts 32, 283 and 284 have since moved to [`menu_backdrop.py`](#steamwoven-two-strip-menu-backgrounds-arc-ui-2934) (ARC-UI-2934): `gloss` and `build` of `disc_kit.py` leave them alone, and the commands below hold for the others.
+
 Part one of the third slice of B-BUTTONS (the rest of #3203 is split into issues by plate family): the character sheet's three skill-group buttons (arts 34, 35, 36), which stand on the round plate of [slice 2](#steamwoven-round-hud-buttons-and-the-ball-batch-b-buttons-slice-2-arc-ui-3202), and the crescent family, dark domes with a brass crescent at the lower right in frames that are not square (Cancel / Done 32 and 33 with their twins 202 and 203, Clear 201: 38 x 37 units, 138 x 132 px; Big Green Left / Right 283 and 284: 34 x 33 units, 120 x 120 px).
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
@@ -2759,6 +2761,8 @@ Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of th
 
 World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click. The masters: `tools/steamwoven_ui/map_backdrop.py build` and, for the bottom cover, `map_cover.py build` (ARC-UI-5674).
 
+Options window looks (ARC-UI-2935): `./arcanum smoke pr --stages menu --main-menu` with `ARC_AREA_MENU_COLUMN=1`, `ARC_AREA_MENU_CAPTURE=PATH.png`, `ARC_STEAMWOVEN_SIZES`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>` writes `PATH-column-options-WxH.png`. The master: `"$SCHEM_PY" -B tools/steamwoven_ui/options_backdrop.py build`.
+
 Reading window looks (ARC-UI-3034): the variant `ARC_STEAMWOVEN_VARIANTS=reading` of the `bar` stage, with the same switches, writes the whole window (`-whole.png`) with each of the six papers and a script-given picture (art 626) at every size, looks `original` and `after`. The synthetic kit of the `kit` variant checks every paper and that a set without the side bar, the desk or the book's sheet leaves the window its own art whole.
 
 Round-part shadow (ARC-UI-3348): the variant `ARC_STEAMWOVEN_VARIANTS=roundshadow` of the `bar` stage, with the two switches above, writes the same pictures and the whole window (`-whole.png`) for one button of every size that casts the shared shadow (`spells-college`, `skills-tab`, `tech-tab`, `inventory-arrange`, `map-travel`, `map-compass`, `quantity-all`, `dialog-accept`); its look `now` is the kit with the one shadow of before the rule. The `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same switches adds the new character screen's Back (`newcharacter-back`).
@@ -2784,6 +2788,21 @@ python3 -B tools/steamwoven_ui/round_centres.py <dir> --out <table.md>     # --b
 ```
 
 The second run uses the synthetic kit, because the installed one has no body for the new character, pre-made and save screens yet. With `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and no synthetic kit the `menu` stage also saves the creation editor's Back and Next (`strip-back`, `strip-next`) in the three looks; `now` is the button at the layout's place.
+
+## Steamwoven two-strip menu backgrounds (ARC-UI-2934)
+
+```sh
+python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
+python3 -B tools/steamwoven_ui/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings and the kit's lens ring laid on
+python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
+```
+
+Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the joins with the menu strips and the likeness to the original, and fails when a join is over 1.5.
+`--shown` is for captures only: its backgrounds have the socket rings, and the save window the kit's lens ring over a black lens, painted in; they are never masters.
+
+## Steamwoven common brass (ARC-UI-2934)
+
+`tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
 
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 
