@@ -128,6 +128,15 @@ class OptionsTests(unittest.TestCase):
         self.assertGreater(np.abs(np.diff(out[30, :, 0])).max(), 1.3 * np.abs(np.diff(image[30, :, 0])).max())
         self.assertTrue(out.min() >= 40 * 0.93 and out.max() <= 120 * 1.06)
 
+    def test_only_plain_iron_takes_the_wear(self):
+        iron = np.full((140, 2880, 3), 50.0) + (np.arange(2880) // 2 % 2)[None, :, None] * 12
+        picture = np.full((2160, 2880, 3), 46.0)
+        ob.worn(picture, iron)
+        self.assertGreater(picture[40:100, 100:600].std(), 2)
+        x, y, _ = ob.RIVETS[1]
+        for place in (np.s_[20:120, 960:1900], np.s_[round(y * ob.K) - 6:round(y * ob.K) + 6, round(x * ob.K) - 6:round(x * ob.K) + 6], np.s_[140:]):
+            np.testing.assert_allclose(picture[place], 46)
+
     def test_the_ring_is_round(self):
         far = ob.distance(*ob.RING[:2])
         picture = np.repeat((np.exp(-((far - ob.RING[2]) ** 2)) * 200)[..., None], 3, 2)

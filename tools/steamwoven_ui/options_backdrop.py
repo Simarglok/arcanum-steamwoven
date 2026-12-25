@@ -12,7 +12,7 @@ The original is the measure. Every fitting stands at the original's own place, 3
 - The eight sunk fields are one and the same in the original: the light it takes from the wood (`field_shade`) is the mean of all eight, a channel at a time, and their lit lower and right edge is a line of one unit in the art's own light.
 - The iron plates, brass frames, message window, dark wood and the two lower knots come from the art enlarged by Real-ESRGAN (`realesrgan-ncnn-vulkan -s 4 -n realesrgan-x4plus`, pinned by hash),
   corrected toward the art's tone (`toned`); the frames' straight bars are smoothed along their length and four misread places of the message window are mended. The dark wood takes a fine grain from the plank, so it is not flat.
-- The original gives form, places, light and colour, not the sharpness (owner 2026-12-25): the enlarged picture is made crisp again after the correction (`crisped`), and the iron takes the fine wear of
+- The original gives form, places, light and colour, not the sharpness (owner 2026-12-25): the enlarged picture is made crisp again after the correction (`crisped`; not the message window, whose lines are hard already), and the iron takes the fine wear of
   the old HD pack's iron (`worn`).
 - All brass has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and, by rule, a crisp light edge to the upper left and a dark one to the lower right; its form and tone are the art's.
 - The upper knot is too small for the enlarger. It is the lower left knot, 1.2 times smaller (`KNOT_FIT`): its relief is taken from there and laid into the light wood, then toned to the art.
@@ -246,7 +246,7 @@ def straighten(picture: np.ndarray) -> None:
 
 
 def crisped(image: np.ndarray) -> np.ndarray:
-    """The picture with its own fine drawing made stronger, never lighter or darker than its own neighbourhood: crisp edges without a halo."""
+    """The picture with its own fine drawing made stronger, within about 5 % of the lightest and darkest of its own neighbourhood: crisp edges without a halo."""
     out = image.copy()
     for sigma, strength in CRISP:
         out += (image - soft(image, sigma)) * strength
@@ -310,7 +310,7 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     lay_fields(ground, large, *field_shade(art, small))
     picture = toned(enlarged, art)
     light = picture @ LUMA
-    for x0, y0, x1, y1 in IRON:                  # the enlarger makes sparks of the iron's dull wear: no place is lighter than the art round it
+    for x0, y0, x1, y1 in IRON:                  # the enlarger makes sparks of the iron's dull wear: brought down to the art round it, before the fine wear is laid on
         place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
         most = sized(ndi.maximum_filter(art[y0:y1, x0:x1], (3, 3, 1)), (place[1].stop - place[1].start, place[0].stop - place[0].start))
         picture[place] = np.minimum(picture[place], most)
