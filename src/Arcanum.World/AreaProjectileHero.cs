@@ -161,7 +161,7 @@ public sealed partial class AreaProjectileFlights
         ArgumentNullException.ThrowIfNull(thrown);
         var result = thrown.Result!;
         // A critical miss's result is the attack's at once (ARC-COMBAT-2979: it hurts nobody); a strike waits for the flight. ARC-AI-1639: a held throw has weapon kind none for the self-hit taunt.
-        if (thrown.Aimed is { } aimed && result.Attack is { } attack && (result.Shots.Count == 0 || attack.Life is not null)) live.CritterHit(aimed, attack, aimed: true, selfHitReachesTaunt: false, ValueTuple.Create(weaponPrototype));
+        if (thrown.Aimed is { } aimed && result.Attack is { } attack && (result.Shots.Count == 0 || attack.Life is not null)) live.CritterHit(aimed, attack, aimed: true, selfHitReachesTaunt: false, ValueTuple.Create(weaponPrototype), null);
     }
 
     /// <summary>The entity a save keeps for a projectile's row: the hero's <c>pc</c>, an NPC's or item's of the shown map, a created critter's, an attackable object's; null for a row the session names by no entity (a wall).</summary>
@@ -218,6 +218,8 @@ public sealed partial class AreaProjectileFlights
     private ProjectileCrossResult HeroStrike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck)
     {
         var owner = projectile.Owner;
+        // ARC-UI-5858: what the shot was made with, read before it lands (its strike's sound).
+        AreaStrikeWeapon? strikeWeapon = owner.QueryShotEndScripts(projectile.Shot) is { } made ? new(made.Weapon, projectile.Weapon?.Item1) : null;
         static bool Landed(GameSessionDisposition disposition, AttackOutcome? outcome) =>
             disposition != GameSessionDisposition.Rejected && outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
         // ARC-COMBAT-2568 (RH6, 0x4B2F60): a companion the shot meets is struck like any critter (its identity, its live cell).
@@ -236,7 +238,7 @@ public sealed partial class AreaProjectileFlights
             if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None && aimedCritter is null) live.AiBuilt?.HeroStrayAttacked(entity);
             if (result.Disposition != GameSessionDisposition.Rejected) live.CritterHit(goal.Target, result, aimedCritter is not null, false,
                 // A flight restored from a save keeps no weapon: a thrown item is read again (the original keeps it on the projectile), a shot reads the wielded weapon.
-                projectile.Weapon ?? (projectile.Thrown is { } restored ? ValueTuple.Create(ThrownWeaponPrototype(owner, restored.Item)) : null));
+                projectile.Weapon ?? (projectile.Thrown is { } restored ? ValueTuple.Create(ThrownWeaponPrototype(owner, restored.Item)) : null), strikeWeapon);
             return end;
         }
         if (!live.IsCompanion(struck.Key) && (struck.Key == projectile.Target.Key && projectile.Object is { } aimedObject ? aimedObject
@@ -250,7 +252,7 @@ public sealed partial class AreaProjectileFlights
                 });
             Ended(projectile, kind, target.Entity, $"disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome} damage={result.Object?.Damage}");
             var end = StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), target.Entity);
-            if (result.Disposition != GameSessionDisposition.Rejected) live.ObjectHit(target, result);
+            if (result.Disposition != GameSessionDisposition.Rejected) live.ObjectHit(target, result, strikeWeapon);
             return end;
         }
         if (struck.Type == 0)
@@ -266,7 +268,7 @@ public sealed partial class AreaProjectileFlights
             Ended(projectile, kind, $"wall:{struck.Key.SourceIndex}", $"disposition={result.Disposition} failure={result.Failure} prevented={result.Resolution?.Damage?.Prevented}");
             // ARC-COMBAT-1973 (RH5): a wall is hit without a roll, so a thrown item's hit script (not its miss script) ends the flight, with the wall as the target.
             var end = StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), id);
-            if (result.Disposition != GameSessionDisposition.Rejected) live.WallHit(struck, result);
+            if (result.Disposition != GameSessionDisposition.Rejected) live.WallHit(struck, result, strikeWeapon);
             live.RefreshStatus();
             return end;
         }

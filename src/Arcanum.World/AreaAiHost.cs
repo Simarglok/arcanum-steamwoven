@@ -205,7 +205,7 @@ public sealed record AreaAiScene
     public Func<string, AreaObjectRecord, SessionShot, CellCoord, CellCoord, bool>? LaunchShotAtObject { get; init; }
     /// <summary>ARC-COMBAT-1140: an NPC's shot decided and landed at once on an object or wall (the shot did not fly): the shooter, the blocker's row, its target (null for a wall) as it was before the hit, and the session's result, for what the viewer does after an object hit
     /// (the floaters, the trap and BUST script, the sounds, the redraw). A shot that flew is landed by the viewer itself.</summary>
-    public Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult>? ObjectStruck { get; init; }
+    public Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult, AreaStrikeWeapon?>? ObjectStruck { get; init; }
     /// <summary>ARC-DEV-261 (MIG13 S14m, GT198–GT199): a victim's taking-damage script (point 0x17) asked by an NPC's damage: the victim and the damage's attacker (null: none) in, whether the damage goes on out (false: the script skipped the default, which cancels the whole damage step). The hero has no script data and is not asked. Null: the damage goes on.</summary>
     public Func<string, string?, bool>? TakingDamage { get; init; }
     /// <summary>ARC-SCRIPT-1483 (CP1–CP3): the combat-point scripts (hit 7, critter hits 26, critical hit 34) of an NPC's hit, asked before its damage step: the attacker, the victim (the hero is <c>"pc"</c>) and the session's hit event in. Null: none run.</summary>
@@ -314,6 +314,8 @@ public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Tar
     /// <summary>ARC-MAGIC-1830 (<see cref="AreaAiNoticeKind.Rewield"/>): the eye candy requests of the scripts of the items a re-wield moved, in order, for the viewer to play.</summary>
     public IReadOnlyList<Arcanum.Scripting.Scr.ScrEyeCandy> EyeCandies { get; init; } = [];
     public SessionAttackResult? Result { get; init; }
+    /// <summary>ARC-UI-5858 (<see cref="AreaAiNoticeKind.Hit"/>, audio study SN41): the weapon the hit was made with, read before the strike (a critical may drop or break it), for its result sound; null for bare hands or a natural attack.</summary>
+    public AreaStrikeWeapon? StrikeWeapon { get; init; }
     public int Sound { get; init; }
     public AiAttackSwing Swing { get; init; }
     /// <summary>ARC-RENDER-1126 (0x432700): the attacker's roll of 1..4 for its attacking bark came up 1 (<see cref="AreaAiNoticeKind.Swing"/>); the roll is the original's, made at the swing's start whatever plays it.</summary>
@@ -3148,9 +3150,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-COMBAT-1930 (0x4B2810): the loudness is the context weapon's, read before the roll (a critical may drop or break the weapon).
         var noise = AwarenessRules.WeaponLoudness(Wielded(id).Flags);
         var weapon = WieldedPrototype(id); // the context's weapon, read before the strike (a critical may drop or break it)
+        var strikeWeapon = StrikeWeaponOf(id);
         var result = _session.AttackByNpc(_session.Version, attack);
         Trace(id).Hit = $"{result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}" + (target == aimed ? "" : $" (the line of fire struck {target} instead of {aimed})");
-        _notices.Add(new(AreaAiNoticeKind.Hit, id, target) { Result = result });
+        _notices.Add(new(AreaAiNoticeKind.Hit, id, target) { Result = result, StrikeWeapon = strikeWeapon });
         NeedsAmmunition(id, result.Resolution);
         if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None)
         {
@@ -3206,6 +3209,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>The weapon the strike of <paramref name="shot"/> asks for its own hit effect: the one registered at the shot, else the shooter's wielded weapon now.</summary>
     internal int? ShotWeapon(string shooter, SessionShot shot) => _shotWeapons.TryGetValue(shot.Id, out var atShot) ? atShot : WieldedPrototype(shooter);
+
+    /// <summary>ARC-UI-5858 (audio study SN41): the item in the NPC's weapon slot now, for the sound of the strike it is about to make; null for bare hands or a natural attack.</summary>
+    private AreaStrikeWeapon? StrikeWeaponOf(string id) =>
+        _scene.Combat.Worn(_session, id)?.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon) is { Entity: { } entity } ? new(entity, WieldedPrototype(id)) : null;
+
+    /// <summary>ARC-UI-5858: the item <paramref name="shot"/> of <paramref name="shooter"/> was made with (the launcher of an arrow, the thrown item), for the sound of its strike; ask before the shot lands.</summary>
+    internal AreaStrikeWeapon? StrikeWeaponOfShot(string shooter, SessionShot shot) =>
+        _session.QueryShotEndScripts(shot) is { Weapon: { } entity } ? new(entity, ShotWeapon(shooter, shot)) : null;
 
     private const int WeaponObjectType = 5;
 
@@ -3278,6 +3289,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-RENDER-2013 (RH8): the weapon asked is the one the shot was made with (the projectile's field 0x50, set at the shot: the launcher of an arrow, the thrown item of a throw when it is a weapon object); a shot the host
         // did not register (a flight restored from a save, which keeps no weapon) reads the shooter's wielded weapon as it stands at the strike.
         var strikeWeapon = shotFacts is { Generic: true } ? null : ShotWeapon(shooter, shot);
+        var sounding = StrikeWeaponOfShot(shooter, shot);
         if (NpcAttackOf(shooter, struck, flight: false) is not { } attack) { EndStruckShot(shot); return null; }
         // The strike is a distance-1 hit with no line of its own (the carried check holds the cover); the shooter's worn items are what it wears now.
         var result = _session.LandNpcShot(_session.Version, shot, attack with { Distance = 1, LineOfFire = null });
@@ -3285,7 +3297,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (_session.QueryNpcShot(shot) is null) _shotWeapons.Remove(shot.Id);
         Trace(shooter).Hit = $"shot {result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}";
         if (result.Disposition == GameSessionDisposition.Rejected) return result;
-        _notices.Add(new(AreaAiNoticeKind.Hit, shooter, struck) { Result = result });
+        _notices.Add(new(AreaAiNoticeKind.Hit, shooter, struck) { Result = result, StrikeWeapon = sounding });
         if (result.Resolution?.Refusal == AttackRefusal.None)
         {
             // ARC-AI-1516 (EX14, VBG5): a missile that met an object other than its target raises the event with the accidental bit.
@@ -3328,6 +3340,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var struck = info?.Object;
         if (Build(id) is not { } attacker) return null;
         var weapon = WieldedPrototype(id);
+        var strikeWeapon = StrikeWeaponOf(id);
         // ARC-COMBAT-2538 (RH5): the victim a script names: the object's entity, or a wall's row (a wall's scripts are offered like any struck object's).
         var victim = struck?.Entity ?? (info is null ? AreaUseScriptHost.EntityId(blocker) : null);
         var result = _session.AttackObjectByNpc(_session.Version, new SessionNpcObjectAttack(attacker)
@@ -3341,7 +3354,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (result.Disposition == GameSessionDisposition.Rejected) return result;
         // ARC-RENDER-2011 (0x4B3170): the swing effect of an attack on an object or a wall too, unless the attack was refused (out of ammunition).
         if (result.Resolution?.Refusal == AttackRefusal.None) WeaponAttackEffect(id, WeaponHitEffectRules.Swing, weapon, to);
-        if ((result.Shots.Count == 0 || result.Life is not null) && result.Resolution?.Refusal == AttackRefusal.None) _scene.ObjectStruck?.Invoke(id, blocker, info, result);
+        if ((result.Shots.Count == 0 || result.Life is not null) && result.Resolution?.Refusal == AttackRefusal.None) _scene.ObjectStruck?.Invoke(id, blocker, info, result, strikeWeapon);
         // The arrows leave the shooter's tile for the aimed target's; one the viewer cannot fly strikes the blocker at once.
         LaunchingWeapon = (id, weapon);
         try
@@ -3349,7 +3362,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             foreach (var shot in result.Shots)
                 if (_scene.LaunchShotAtObject?.Invoke(id, blocker, shot, from, to) != true)
                 {
-                    if (LandShotOnObject(id, shot, struck, struck is null, blocker) is { } landed && landed.Disposition != GameSessionDisposition.Rejected) _scene.ObjectStruck?.Invoke(id, blocker, info, landed);
+                    if (LandShotOnObject(id, shot, struck, struck is null, blocker) is { } landed && landed.Disposition != GameSessionDisposition.Rejected) _scene.ObjectStruck?.Invoke(id, blocker, info, landed, strikeWeapon);
                     _session.EndShot(shot);
                 }
         }

@@ -51,25 +51,56 @@ public sealed class SoundCueTests
         Assert.AreEqual(2, SessionSoundCues.HitTarget(Object(2, material: 2), Object(7, material: 5)).Material, "only a critter wears armour");
     }
 
+    private static readonly ObjectSoundFields Sword = Weapon(7300, 3000), Archer = Object(16, 4600, 4), Plate = Object(7, 0, 2);
+
+    private static (int Id, SoundCueSource Source)[] Cues(AttackResolution? resolution, ObjectSoundFields? weapon, ObjectSoundFields? target, ObjectSoundFields? armor = null, bool flies = false) =>
+        SessionSoundCues.Result(resolution, flies, weapon, target, armor, Archer, null, SoundLocalPc.Present).Select(c => (c.Cue.Id, c.Source)).ToArray();
+
+    // ARC-UI-5858 (SN41; 0x4B3770, 0x4B2F60): the same for the hero, an NPC and a companion, which the rule does not ask.
     [TestMethod]
-    public void An_attack_result_gives_the_use_sound_then_its_outcome_sounds()
+    public void A_strike_on_a_critter_gives_its_outcomes_sounds()
     {
-        var sword = Weapon(7300, 3000);
         var target = Object(16, 4500, 4);
-        var armor = Object(7, 0, 2);
-        CollectionAssert.AreEqual(new[] { (7300, SoundCueSource.Attacker), (4500, SoundCueSource.Target), (7306, SoundCueSource.Attacker) },
-            SessionSoundCues.Attack(Resolution(AttackOutcome.CriticalHit), sword, target, armor, SoundLocalPc.Present).Select(c => (c.Cue.Id, c.Source)).ToArray());
-        var hit = SessionSoundCues.Attack(Resolution(AttackOutcome.Hit), sword, target, armor, SoundLocalPc.Present);
-        Assert.AreEqual((7304, 7000 + 20 * 2 + 3 * 4), (hit[1].Cue.Id, hit[1].Cue.Unresolved!.Id), "heavy metal on the worn wooden armour");
-        Assert.AreEqual(7303, SessionSoundCues.Attack(Resolution(AttackOutcome.CriticalMiss), sword, target, null, SoundLocalPc.Present)[1].Cue.Id, "a critical miss is a miss");
-        var unarmed = SessionSoundCues.Attack(Resolution(AttackOutcome.Hit), null, target, null, SoundLocalPc.Present);
-        Assert.AreEqual((7000 + 3 * 0, 2), (unarmed.Single().Cue.Id, unarmed.Single().Cue.Variants), "fists on flesh, no use sound");
-        Assert.AreEqual(0, SessionSoundCues.Attack(Resolution(AttackOutcome.Refused), sword, target, null, SoundLocalPc.Present).Count);
-        Assert.AreEqual(0, SessionSoundCues.Attack(null, sword, target, null, SoundLocalPc.Present).Count);
-        var chest = Object(2, 3100, 2);
-        CollectionAssert.AreEqual(new[] { 7300, 7306 }, SessionSoundCues.Attack(Resolution(AttackOutcome.CriticalHit), sword, chest, armor, SoundLocalPc.Present)
-            .Select(c => c.Cue.Id).ToArray(), "no bark from an object; its own material, not the armour, is hit");
-        Assert.AreEqual(7000 + 20 * 2 + 3 * 4, SessionSoundCues.Attack(Resolution(AttackOutcome.CriticalHit), sword, chest, armor, SoundLocalPc.Present)[1].Cue.Unresolved!.Id);
+        CollectionAssert.AreEqual(new[] { (4500, SoundCueSource.Target), (7306, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.CriticalHit), Sword, target, Plate));
+        CollectionAssert.AreEqual(new[] { (7303, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.Miss), Sword, target, Plate));
+        var hit = SessionSoundCues.Result(Resolution(AttackOutcome.Hit), false, Sword, target, Plate, Archer, null, SoundLocalPc.Present).Single();
+        Assert.AreEqual((7304, 7000 + 20 * 2 + 3 * 4, SoundCueSource.Attacker), (hit.Cue.Id, hit.Cue.Unresolved!.Id, hit.Source), "heavy metal on the worn wooden armour");
+        // Bare hands and a creature's natural attack are alike: flesh on the target, 4010 for a miss.
+        CollectionAssert.AreEqual(new[] { (7000, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.Hit), null, target));
+        CollectionAssert.AreEqual(new[] { (4010, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.Miss), null, target));
+        Assert.AreEqual(0, Cues(Resolution(AttackOutcome.Refused), Sword, target).Length);
+        Assert.AreEqual(0, Cues(null, Sword, target).Length);
+    }
+
+    [TestMethod]
+    public void A_strike_on_an_object_or_a_wall_sounds_on_its_own_material_without_a_bark()
+    {
+        foreach (var type in new[] { 0, 1, 2, 3, 10 })
+        {
+            var struck = Object(type, 3100, 2);
+            CollectionAssert.AreEqual(new[] { (7306, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.CriticalHit), Sword, struck, Object(7, 0, 5)), $"type {type}");
+            CollectionAssert.AreEqual(new[] { (7304, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.Hit), Sword, struck), $"type {type}");
+            CollectionAssert.AreEqual(new[] { (7000 + 3 * 4, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.Hit), null, struck), $"type {type}: fists on wood");
+        }
+    }
+
+    [TestMethod]
+    public void An_attack_that_flies_is_silent_until_its_projectile_strikes()
+    {
+        foreach (var outcome in new[] { AttackOutcome.Hit, AttackOutcome.CriticalHit, AttackOutcome.Miss, AttackOutcome.CriticalMiss })
+            Assert.AreEqual(0, Cues(Resolution(outcome), Sword, Object(16, 4500, 4), flies: true).Length, $"{outcome}");
+    }
+
+    [TestMethod]
+    public void A_critical_miss_sounds_as_a_hit_on_the_attacker_never_as_a_miss()
+    {
+        // 0x4B6410: the attacker becomes the target; the critical is rolled again.
+        var target = Object(2, 3100, 2);
+        CollectionAssert.AreEqual(new[] { (7304, SoundCueSource.Attacker) }, Cues(Resolution(AttackOutcome.CriticalMiss), Sword, target));
+        var barked = SessionSoundCues.Result(Resolution(AttackOutcome.CriticalMiss) with { CriticalSelfHit = true }, false, Sword, target, null, Archer, null, SoundLocalPc.Present);
+        CollectionAssert.AreEqual(new[] { (4600, SoundCueSource.Attacker), (7306, SoundCueSource.Attacker) }, barked.Select(c => (c.Cue.Id, c.Source)).ToArray(), "its own bark, on itself");
+        var fists = SessionSoundCues.Result(Resolution(AttackOutcome.CriticalMiss), false, null, target, null, Archer, Plate, SoundLocalPc.Present).Single();
+        Assert.AreEqual(7000 + 3 * 4, fists.Cue.Id, "the attacker's own armour is hit");
     }
 
     [TestMethod]
@@ -84,7 +115,7 @@ public sealed class SoundCueTests
         Assert.IsNull(SessionSoundCues.AmmunitionRefusal(AttackRefusal.TargetDead, bow));
         Assert.IsNull(SessionSoundCues.AmmunitionRefusal(AttackRefusal.None, bow));
         Assert.IsNull(SessionSoundCues.AmmunitionRefusal(null, bow));
-        Assert.AreEqual(7300, SessionSoundCues.Attack(Resolution(AttackOutcome.Hit), bow, Object(16, 4500, 4), null, SoundLocalPc.Present)[0].Cue.Id, "the use sound of a served attack stays");
+        Assert.AreEqual(7300, SessionSoundCues.AttackStart(bow)!.Cue.Id, "the use sound of a served attack stays");
     }
 
     [TestMethod]

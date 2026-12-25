@@ -147,7 +147,7 @@ public sealed class AreaAiShotTests
 
     private static Scene Open(Func<string, string, SessionShot, CellCoord, CellCoord, bool>? launch, bool bystander = false, AreaObjectRecord? blockerRow = null,
         Func<AreaObjectRecord, AreaObjectAttackTarget?>? objectTarget = null, Func<string, AreaObjectRecord, SessionShot, CellCoord, CellCoord, bool>? launchAtObject = null,
-        Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult>? struck = null,
+        Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult, AreaStrikeWeapon?>? struck = null,
         IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)>? ground = null, string? junkPiles = null, long bowUseArt = 0x60000000, long faction = 0, bool bystanderOnLine = true,
         bool npcHome2 = false, int bowWeight = 15, Func<bool>? lootWindowOpen = null, ISessionItemScriptHost? itemScripts = null, (int Index, CellCoord At, IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)> Items)? mapPile = null,
         int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0, (int X, int Y)? shooterOffset = null,
@@ -471,8 +471,13 @@ public sealed class AreaAiShotTests
         Assert.IsNull(session.QueryDanger(struck).HitBy, "no event yet");
         var landed = host.LandShot(npc, launched[0], struck);
         Assert.IsNotNull(landed, host.TraceOf(npc)?.Hit);
-        host.DrainNotices();
+        // ARC-UI-5858 (SN41): the strike's notice names the launcher the shot was made with, for its hit sound, and no shot in the air.
+        var strike = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Hit);
+        Assert.AreEqual((WeaponOf(session, host, npc), 0), (strike.StrikeWeapon?.Entity, strike.Result!.Shots.Count));
     }
+
+    private static string? WeaponOf(GameSessionOwner session, AreaAiHost host, string npc) =>
+        host.Scene.Combat.Worn(session, npc)!.First(item => item.Slot == EquipmentSlot.Weapon).Entity;
 
     [TestMethod]
     public void A_stray_arrow_on_an_ally_records_nobody_who_hit_it()
@@ -630,9 +635,10 @@ public sealed class AreaAiShotTests
         internal AreaAiHost Ai = null!;
         internal AreaObjectTargets? Objects;
         internal readonly List<SessionObjectAttackResult> Struck = [];
+        internal readonly List<AreaStrikeWeapon?> Weapons = [];
         protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
         {
-            if (method!.Name == "NpcObjectHit") Struck.Add((SessionObjectAttackResult)args![3]!);
+            if (method!.Name == "NpcObjectHit") { Struck.Add((SessionObjectAttackResult)args![3]!); Weapons.Add((AreaStrikeWeapon?)args[4]); }
             return method.Name switch
             {
                 "get_Session" => Session, "get_Ai" or "get_AiBuilt" => Ai, "get_ObjectTargets" => Objects, "get_Map" => 1,
@@ -671,6 +677,7 @@ public sealed class AreaAiShotTests
             Assert.IsNull(live.Objects.Target(session, row.Key));
         }
         CollectionAssert.AreEqual(new[] { ObjectBreak.SceneryRespawns, ObjectBreak.SceneryRespawns }, live.Struck.Select(r => r.Object!.Break).ToArray());
+        Assert.IsTrue(live.Weapons.All(weapon => weapon?.Entity == WeaponOf(session, host, npc)), "ARC-UI-5858: both arrows sound as the bow's hit");
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);
     }
 
@@ -718,10 +725,12 @@ public sealed class AreaAiShotTests
         var chest = Chest();
         var target = ChestTarget(chest);
         var struck = new List<(string Shooter, AreaObjectRecord Row, AreaObjectAttackTarget? Target, SessionObjectAttackResult Result)>();
+        var weapons = new List<string?>();
         var (session, host, npc, _) = Open((_, _, _, _, _) => true, blockerRow: chest, objectTarget: row => row.Key == chest.Key ? target : null,
-            launchAtObject: (_, _, _, _, _) => false, struck: (who, row, info, result) => struck.Add((who, row, info, result)));
+            launchAtObject: (_, _, _, _, _) => false, struck: (who, row, info, result, weapon) => { weapons.Add(weapon?.Entity); struck.Add((who, row, info, result)); });
         for (var attempt = 0; attempt < 5 && struck.Count == 0; attempt++) host.Hit(npc, AiSchedulerRules.Pc);
         Assert.AreEqual(1, struck.Count, host.TraceOf(npc)?.Hit);
+        Assert.AreEqual(WeaponOf(session, host, npc), weapons.Single(), "ARC-UI-5858: the launcher sounds");
         Assert.AreEqual((npc, chest.Key, target.Entity), (struck[0].Shooter, struck[0].Row.Key, struck[0].Target!.Entity));
         Assert.IsTrue(struck[0].Result.Object is { Damage: > 0 }, "it landed on the chest");
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);

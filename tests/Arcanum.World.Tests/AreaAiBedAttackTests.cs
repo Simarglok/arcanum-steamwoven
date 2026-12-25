@@ -35,7 +35,7 @@ public sealed class AreaAiBedAttackTests
                 HeroCell = heroAt is { } near ? () => near : plain.HeroCell,
                 ObjectFacts = id => id == Bed ? facts ?? new AreaAiObjectFacts(3, BedCell) : null,
                 ObjectAttackTarget = id => id == Bed ? target : null,
-                ObjectStruck = (_, _, hit, _) => struck.Add(hit!.Entity),
+                ObjectStruck = (_, _, hit, _, _) => struck.Add(hit!.Entity),
                 Beds = new AreaAiBeds(occupancy, () => [(BedRow.Key, BedCell)]),
             };
         var host = f.Build(scene);

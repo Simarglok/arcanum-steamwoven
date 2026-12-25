@@ -238,34 +238,41 @@ public partial class TerrainViewerApp
         PlayAmmunitionRefusalSound(EntitySounds(weapon, npc), x, y);
     }
 
-    /// <summary>The attack's result sounds (critical bark on the target, hit, critical or miss on the hero) and the target's
-    /// dying bark when it died.</summary>
-    private void PlayAttackResultSounds(SessionAttackResult result, AreaObjectRecord targetRow, string targetEntity)
+    /// <summary>
+    /// ARC-UI-5858 (audio study SN41; 0x4B3770, 0x4B2F60 → 0x4F0BF0, 0x4F0ED0): the result sounds of an attack of the hero (<paramref name="attacker"/> null) or of an NPC, a companion included, on a critter, an object or a wall
+    /// (<see cref="SessionSoundCues.Result"/>): on the attacker, a critical hit's bark on the target. One that <paramref name="flies"/> sounds when its projectile strikes. <paramref name="target"/> is null for the hero.
+    /// </summary>
+    private void PlayStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord? target, string targetEntity, AttackResolution? resolution, bool flies)
     {
-        if (ActorCell() is not { } cell || ObjectSoundReader.Read(targetRow).Fields is not { } target || targetRow.WorldX is not { } tx || targetRow.WorldY is not { } ty) return;
-        AttackSoundOutcome? outcome = result.Resolution?.Refusal == Arcanum.Simulation.Combat.AttackRefusal.None ? result.Resolution.Outcome switch
-        {
-            Arcanum.Simulation.Combat.AttackOutcome.Hit => AttackSoundOutcome.Hit,
-            Arcanum.Simulation.Combat.AttackOutcome.CriticalHit => AttackSoundOutcome.CriticalHit,
-            Arcanum.Simulation.Combat.AttackOutcome.Miss or Arcanum.Simulation.Combat.AttackOutcome.CriticalMiss => AttackSoundOutcome.Miss,
-            _ => null,
-        } : null;
-        if (outcome is not { } kind) return;
-        var weapon = HeroWeaponSounds();
-        // ARC-DEV-315: the armour by entity, so a made armour (no row) sounds through its prototype too.
-        var armorEntity = _areaSession is { } armorSession ? _combatHost?.WornArmorEntity(armorSession, targetEntity) : null;
-        var armorRow = _areaSession is { } rowSession && armorEntity is not null ? _combatHost?.WornArmor(rowSession, targetEntity) : null;
-        var armor = armorRow is not null ? ObjectSoundReader.Read(armorRow).Fields : armorEntity is null ? null : EntitySounds(armorEntity, targetEntity);
-        var local = SessionSoundCues.LocalPc(HeroSounds());
-        foreach (var placed in SoundCueRules.AttackResult(kind, weapon is null ? null : SessionSoundCues.Item(weapon), SessionSoundCues.Critter(target),
-            SessionSoundCues.HitTarget(target, armor), local))
-        {
-            var (x, y) = placed.Source == SoundCueSource.Target ? (tx, ty) : (cell.X, cell.Y);
-            PlayCueAt(placed.Cue, x, y, PositionalSize.Large, "attack");
-        }
-        // ARC-RENDER-042: a death of an NPC lying in its fall (knocked out before the killing blow) plays no dying animation (0x45D730), so no bark either.
-        if (result.Life?.Events.HasFlag(Arcanum.Simulation.Combat.LifeEvents.Died) == true && result.Recipient != Arcanum.Simulation.Combat.DamageRecipient.Attacker && !LyingInFall(targetEntity))
-            PlayDyingBark(targetEntity, targetRow, DeathAnimationOf(result.Life.Death), _areaSession?.QueryLifeRecord(targetEntity)?.DeathTimeMs);
+        if (_audio is null || flies || resolution is not { Refusal: AttackRefusal.None }) return;
+        var attackerRow = attacker is null ? null : EntityRow(attacker);
+        if (StrikeCell(attacker is null, attackerRow) is not { } from) return;
+        var cues = SessionSoundCues.Result(resolution, flies,
+            weapon is null ? null : EntitySounds(weapon.Entity, attacker) ?? (weapon.Prototype is { } prototype ? PrototypeSounds(prototype) : null),
+            StrikeFields(target), WornArmorSounds(target is null ? null : targetEntity), StrikeFields(attackerRow), WornArmorSounds(attacker), SessionSoundCues.LocalPc(HeroSounds()));
+        var played = new List<int>();
+        foreach (var placed in cues)
+            if ((placed.Source == SoundCueSource.Target ? StrikeCell(target is null, target) : from) is { } at)
+                played.Add(PlayCueAt(placed.Cue, at.X, at.Y, PositionalSize.Large, attacker is null ? "attack" : "npc attack").Id);
+        GD.Print($"ARC-UI-5858 strike-sound attacker={attacker ?? "hero"} target={targetEntity} weapon={weapon?.Entity ?? "none"} outcome={resolution.Outcome} ids={string.Join(",", played)}");
+    }
+
+    private void PlayObjectStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord struck, SessionObjectAttackResult result) =>
+        PlayStrikeSounds(attacker, weapon, struck, $"{struck.Type}:{struck.Key.SourceIndex}", result.Resolution, result.Shots.Count > 0);
+
+    // The live cell and the sound fields of an attack's side: the hero's for no row.
+    private (long X, long Y)? StrikeCell(bool hero, AreaObjectRecord? row) =>
+        hero ? ActorCell() is { } cell ? (cell.X, cell.Y) : null : row is { WorldX: not null, WorldY: not null } ? LiveWorldCell(row) : null;
+
+    private ObjectSoundFields? StrikeFields(AreaObjectRecord? row) => row is null ? HeroSounds() : ObjectSoundReader.Read(row).Fields;
+
+    /// <summary>The body armour the hero (null) or a critter wears, which a hit on it sounds on; ARC-DEV-315: by entity, so a made armour (no row) sounds through its prototype too.</summary>
+    private ObjectSoundFields? WornArmorSounds(string? critter)
+    {
+        if (_areaSession is not { } session) return null;
+        if (critter is null) return session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Armor) is { Entity: { } worn } ? EntitySounds(worn) : null;
+        if (_combatHost?.WornArmorEntity(session, critter) is not { } armor) return null;
+        return _combatHost.WornArmor(session, critter) is { } row ? ObjectSoundReader.Read(row).Fields : EntitySounds(armor, critter);
     }
 
     // The deaths whose bark played (by death time), so the attack's own call and the dying animation's start (any killer) play it once.

@@ -72,6 +72,7 @@ public partial class ViewerToolsApp
             session.Heal(session.Version, shooter.Target.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             host!.HeroAttacked(entity);
             _npcShotLaunchesForSelfTest.Clear();
+            var hitSounds = _cuePlays.GetValueOrDefault("npc attack");
 
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             var hostMs = 30_000_000L;
@@ -91,8 +92,12 @@ public partial class ViewerToolsApp
             bool Flying() => _projectiles.Any(p => p.Shot.Id == first.Shot) || session.QueryShotsInFlight().Contains(new SessionShot(first.Shot));
             for (var f = 0; f < 3000 && Flying(); f++) Frame();
             Require(!Flying(), "the arrow's flight ended and the session holds no shot");
+            // ARC-UI-5858 (SN41): an arrow that struck sounds as its bow's hit on the archer.
+            var struck = Flights.NpcShotStrikes.Any(strike => strike.Shot == first.Shot && strike.Disposition != GameSessionDisposition.Rejected);
+            var sounded = _cuePlays.GetValueOrDefault("npc attack") - hitSounds;
+            Require(_audio is null || !struck || sounded > 0, "the arrow's strike played its sound: " + _cueNotice);
             GD.Print("ARC-DEV-282 native-smoke npc-shot PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                RuntimeMap = runtime, Archer = shooter.Row.PrototypeNumber, Shots = _npcShotLaunchesForSelfTest.Count, Hit = first.Hit, Drawn = drawn }));
+                RuntimeMap = runtime, Archer = shooter.Row.PrototypeNumber, Shots = _npcShotLaunchesForSelfTest.Count, Hit = first.Hit, Drawn = drawn, Struck = struck, Sounded = sounded }));
         }
         finally
         {
