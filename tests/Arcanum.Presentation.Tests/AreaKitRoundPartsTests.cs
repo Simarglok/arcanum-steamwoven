@@ -13,7 +13,7 @@ public sealed class AreaKitRoundPartsTests
     {
         // The sixteen colleges, the four skill group buttons, the eight discipline buttons and the twelve small ringed buttons (ARC-UI-3347): nothing else, nothing twice (the lens rings are not round parts of the pages).
         var arts = AreaKitRoundParts.ArtNumbers;
-        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2 + 2 + 2, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203), the skills page's 624, 625 (ARC-UI-5666), the options arrows 667, 668 (ARC-UI-5671)
+        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2 + 2 + 2 + 2, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203), the skills page's 624, 625 (ARC-UI-5666), the options arrows 667, 668 (ARC-UI-5671), the schematic window's list tab 6 and dome 357 (ARC-UI-3352)
         foreach (var ring in new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824 }) Assert.IsNotNull(AreaKitRoundParts.Of(ring), $"ringed button {ring}");
         // The character sheet's plus and minus stand in the sheet's sockets, not as round parts.
         foreach (var socket in new[] { 23, 24, 770, 771 }) Assert.IsNull(AreaKitRoundParts.Of(socket), $"sheet button {socket}");
@@ -106,6 +106,24 @@ public sealed class AreaKitRoundPartsTests
         // Far from the part nothing is left; the node of a shadow reaches the offset and three sigma beyond the disc.
         Assert.IsTrue(AreaKitRoundParts.ShadowAt(button, button.Cx + button.CutRadius + button.ShadowReach + 5, button.Cy, pixel) < .01f);
         Assert.AreEqual(button.ShadowOffset + 3 * button.ShadowSigma, button.ShadowReach, 1e-5f);
+    }
+
+    [TestMethod]
+    public void The_schematic_windows_list_tab_casts_the_shadow_and_its_dome_does_not()
+    {
+        // ARC-UI-3352: the centres of ring_button_kit.py (RINGED, DOME) and the dome's circle.
+        var tab = AreaKitRoundParts.Of(AreaSchematicWindowLayout.ListTabArt)!.Value;
+        Assert.AreEqual((37, 36, 18.2f, 17.9f), (tab.Width, tab.Height, tab.Cx, tab.Cy));
+        Assert.IsFalse(tab.Uncut || tab.Shadowless);
+        Assert.AreEqual(Math.Min(tab.Cx, tab.Cy), tab.CutRadius, 1e-4f, "the largest circle inside the art: the master's own 18.6 units is flat at the left and the top");
+        var dome = AreaKitRoundParts.Of(AreaSchematicWindowLayout.AssembleArt)!.Value;
+        Assert.AreEqual((51, 51, 25.5f, 25.5f, 25.0f), (dome.Width, dome.Height, dome.Cx, dome.Cy, dome.Radius));
+        Assert.IsTrue(dome is { Uncut: false, Shadowless: true }, "the dome stands in the brass cup of its channel");
+        foreach (var art in new[] { AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.AssembleArt })
+        {
+            Assert.IsFalse(AreaKitRoundParts.IsSocketDome(art));
+            Assert.AreEqual((0f, 0f), AreaKitRoundParts.SocketShift(art, 29, 160));
+        }
     }
 
     [TestMethod]

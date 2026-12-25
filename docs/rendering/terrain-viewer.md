@@ -2179,13 +2179,13 @@ window's frame, buttons and list are the original's with the game's art (below),
   game's art both windows draw over the 800 × 600 screen (the bars' whole factor) the strips 336 and 335 and the background 745
   between them; Save or Load (321) and Previous Screen (323) on the bottom strip, Delete (32) under the list, each idle, lit under
   the pointer and down while held, acting on a release over it with 3000 / 3001; the list's eleven rows in the art font 229 from the
-  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls three rows and the original's scroll bar (arrows, thumb, track; ARC-UI-3511, [MW35](../research/ledger/ui-audio.md)) stands beside it, a press on a row selects it; no double press),
+  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls three rows and the original's scroll bar (arrows, thumb, track; ARC-UI-3511, [MW35](../research/ledger/ui-audio.md)) stands beside it, a left release over the list selects the row under it, wherever the press in the window began (ARC-UI-5653); no double press),
   each the save's description, "..." when too wide, the selected one gold; the save window's first row "New" (MainMenu.mes 5055) or
   the description being typed into it (only spaces: "New"; a description wider than the row shows its start and "...", and
   characters the font lacks are not drawn, though they are saved). PROJECT: a notice of the viewer's stands in the bottom strip's
   middle box, and while a question (the dialog box) is open the art buttons, the toggle and the rows do nothing. Not drawn yet: the live view in the lens ([#3510](https://github.com/Simarglok/arcanum-steamwoven/issues/3510)) and the scroll bar ([#3511](https://github.com/Simarglok/arcanum-steamwoven/issues/3511)). The synthetic self-tests (no game folder) keep the
   diagnostic window. The menu stage (`ARC-UI-062 native-smoke save window art PASS`, Load Game from the single-player window with
-  the F7 auto-save listed and its hints in the message window, a press on its row selecting it, Previous Screen clicked back to the menu) and the scene stage (the in-play Save Game window, row "New") check it:
+  the F7 auto-save listed and its hints in the message window, a click on its row selecting it, Previous Screen clicked back to the menu) and the scene stage (the in-play Save Game window, row "New") check it:
   the art read, the rows as drawn, the selected row shown, the pointer lighting the confirm button; `ARC_AREA_SAVE_CAPTURE=PATH`
   saves each window's picture to an ignored path (`-load` / `-save` added to the name). `ARC_SAVE_HD_VERIFY=1` (with `ARC_HD_PACK`; ARC-UI-115, ARC-DEV-2293)
   runs each window's checks with the HD interface on, so these pictures are HD, and it also opens the save window after the F7 auto-save

@@ -1591,6 +1591,45 @@ It is `tools/local_dev/main_smoke.py` (the flag: `red_flag.py`; tests `tools.loc
   change keeps the old behaviour: print it again from an up-to-date checkout, then `bootout` (if loaded) and `bootstrap`
   it.
 
+### An image disposed under the rendering thread (ARC-DEV-5686)
+
+With `--render-thread separate` (the launcher's rendering-thread option) the release game aborted twice in play with
+`libc++abi: terminating ... mutex lock failed: Invalid argument`. It is a race in Godot 4.7.2, set off by our code, and not
+a fault of .NET 10.
+
+- **The functions**, from the arm64 code of the official release template (the same image UUID as in the reports) against
+  the public 4.7.2 source. The lock is in `Object::get_instance_binding` (image offset 0x35d1740), reached through
+  `CSharpLanguage::get_existing_instance_binding` (0x1124d48). The two reports in play return into
+  `godotsharp_internal_refcounted_disposed` (0x1134254): `GodotObject.Dispose(bool)` of a reference-counted wrapper. The one at
+  process end returns into `godotsharp_internal_object_get_associated_gchandle` (0x1134068), the first call of the same `Dispose`.
+- **The race.** `ImageTexture.Update(image)` queues the upload and the queue holds a reference to the image. `image.Dispose()`
+  drops the wrapper's reference, is told that others remain and then reads the object again. When the rendering thread
+  drops the last reference in between, the object is freed and its mutex destroyed.
+- **Our calls.** On Metal `CreateFromImage` uploads on the calling thread, so only `Update` races there: the area's view
+  state, written whenever the view moves, and the light lattices. The managed frames of the reports have no names. Both
+  reports in play hold nine, as many as the engine bridge's two, `TerrainCanvas._Process`, `RebuildAreaView`,
+  `UpdateAreaVisible`, `AreaViewState.Write`, the two `Dispose` methods and the runtime's stub for the native call (the
+  finalizer report shows that stub too: three frames for two methods). The lattices' paths are longer. So the view state is
+  the likely caller, by count only: the compiler may have inlined a method. All three calls are corrected. On the
+  compatibility renderer creation is queued as well.
+- **Numbers.** A scratch project that only updates a 3 x 1 texture and disposes the image, headless, debug engine:
+
+  | Case | Runtime 10.0.16 | Runtime 8.0.31 |
+  | --- | --- | --- |
+  | separate thread, plain `Dispose` | 10 of 10 runs aborted within 30,000 updates or so | 5 of 6 aborted, the sixth hung in a damaged heap |
+  | safe thread, plain `Dispose` | 0 aborts in 3.9 million | 0 aborts in 1.9 million |
+  | separate thread, released by the rule below | 0 aborts in 2.8 million | 0 aborts in 3.1 million |
+
+  By the rule of three the last row excludes, at 95 %, more than about one abort in a million updates per runtime.
+- **The rule.** An image that goes to a texture and is let go is a `HeldImage` (`using HeldImage image = ...`), never a plain
+  `using` or `Dispose()`. It is disposed when only its wrapper holds it, else in a later frame. `SoleOwnerReleaseTests` fails on a
+  client member that both hands an image to a texture (or to the transition panel's `SetStill`) and releases it plainly; an
+  image handed on through another method it does not see. An image left to the finalizer is safe from this race: the engine keeps its wrapper
+  alive while anything else holds it.
+- **Not explained:** the abort at process end, on the finalizer thread during the teardown's `WaitForPendingFinalizers`. The
+  same race can damage the heap before (the hung run above), but that it did so there is not shown; the case stays with
+  [#2680](https://github.com/Simarglok/arcanum-steamwoven/issues/2680).
+
 ### Quiet output (ARC-DEV-037)
 
 Owner decision 2026-10-27 (token audit item 4): every tool output stays in an agent session's context and is re-read
@@ -1636,7 +1675,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   SIGABRT and the smoke's own exit code was lost. A worker thread still inside an engine call at quit does the same.
   The main app now ends its `_ExitTree` by waiting (at most 5 s) for the background tasks that call into the engine
   (`ViewerEngineTeardown.Work`: a new such task is started through its `Track`) and by running every pending finalizer;
-  the log says `ARC-DEV-3304 engine teardown background=N left=0 ms=T`. This fix does not explain a signal after that
+  the log says `ARC-DEV-3304 engine teardown background=N left=0 images=0 ms=T` (`images`: [below](#an-image-disposed-under-the-rendering-thread-arc-dev-5686)). This fix does not explain a signal after that
   line: read the crash report (`~/Library/Logs/DiagnosticReports/Godot-*.ips`) and the thread beside the main one.
 - **Godot finalizer-thread crash (ARC-DEV-2412).** Godot 4.7.2 .NET sometimes dies on the .NET finalizer thread inside a
   Godot type's `Finalize` (the log's C# backtrace ends `Godot.StringName.Dispose` / `Godot.StringName.Finalize`, once with
@@ -2586,6 +2625,8 @@ Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of th
 Round-part shadow (ARC-UI-3348): the variant `ARC_STEAMWOVEN_VARIANTS=roundshadow` of the `bar` stage, with the two switches above, writes the same pictures and the whole window (`-whole.png`) for one button of every size that casts the shared shadow (`spells-college`, `skills-tab`, `tech-tab`, `inventory-arrange`, `map-travel`, `map-compass`, `quantity-all`, `dialog-accept`); its look `now` is the kit with the one shadow of before the rule. The `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same switches adds the new character screen's Back (`newcharacter-back`).
 
 Round buttons of layers (ARC-UI-5666, arts 624, 625): the variant `ARC_STEAMWOVEN_VARIANTS=skillsigns` of the `bar` stage, with the two switches above, writes the same pictures and the whole window for `skills-plus` and `skills-minus`, with a fourth look `shadow`: the kit's layers over the round-part shadow of the rule, which the game does not draw (owner 2026-12-24, [#3324](https://github.com/Simarglok/arcanum-steamwoven/issues/3324)). The synthetic kit of the `kit` variant checks the layers of each look by pixel and the sockets of the skills page. The options controls (ARC-UI-5671: plates 671, 688, arrows 667, 668) are captured by the `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same switches: `optionsgame-less`, `-more` (a list's plate), `optionsvideo-less`, `-more` (a slider's) in the three states and `optionssound-less` at rest, `now` = the old plates with the old arrows, each page whole; with `ARC_STEAMWOVEN_KIT_SYNTHETIC=1` it checks the three pages, the looks of both arrows and, at the first size, that a set without any one of five parts draws none of them.
+
+Schematic window controls (ARC-UI-3352, arts 6, 357, 358 to 360): the variant `ARC_STEAMWOVEN_VARIANTS=schematic` of the `bar` stage, with the two switches above, `ARC_STEAMWOVEN_KIT=<kit>` and no `ARC_STEAMWOVEN_KIT_LOOK`, writes `schematic-learned`, `-found` and `-assemble` in the three states and `schematic-wells358` to `-wells360` with the whole window; `shadow` = the dome with the rule's shadow, `smooth` = the wells 359 and 360 with the linear filter (neither is drawn by the game). The synthetic kit of the `kit` variant checks the faces of each look by pixel, the layer and filter of the wells and that a set without any one of five parts draws none of them.
 
 The first run captures the play screen, the top strip's light buttons, the inventory, loot, barter and follower's barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen and, as `creation-skills`, `creation-tech`, `creation-spells` and `creation-schemes`, the four sheet pages of the creation editor (their tabs and rings, ARC-UI-4995). The bar run needs `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step of the size>` at 1920x1080 and 1024x768 (one run per size, #4575), else its colour checks stop it before the capture. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. The table has a second section for the rings laid over buttons (`hardware.hud_ring`, `hud_top_ring`, `menu_ring`, ARC-DEV-4295: opening centre against the button and its socket, `grid` = the half-pixel exception). A screen can be named as drawing no ring (`NO_RING_SCREENS`, result `named`, ARC-UI-5018): the new character screen's cycle buttons (arts 757 and 758) stand in the sockets of the original's backdrop (art 765), the kit has no `backdrop.createcharacterbase` master yet, so no `hardware.cycle_ring` is drawn there; the entry goes when that backdrop is in the kit and its sockets are painted out (#3373). Exit 0 = pass, 1 = a part or a ring failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_centring_check tools.steamwoven_ui.test_reflection_meter`. The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853) stand on the socket of the ring in art 22, half a unit right of their art's middle, and are measured against that socket by the dome the eye sees (the idle face's visible dome, the dark disc rule; the hover and pressed layers only add a glow). Three sizes are read: 2560x1440, 1920x1080 and 1024x768.
 

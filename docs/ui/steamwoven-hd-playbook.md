@@ -179,7 +179,7 @@ unfinished or fallback art, and the summary says which windows still lack their 
 6. **Shadows.** Present, of the right kind, strength matched to the original (a needle shadow must not read
    as a second needle).
 7. **Runtime.** All-or-nothing per window; missing-part log lines; no nearest filter at a fractional scale
-   (uneven cells: prefer the kit's smoothing with compensated cell brightness, decided in #3352).
+   (uneven cells), except the two arrow wells 359 and 360 (owner 2026-11-26, accepted in the game 2026-12-25, #3352).
 8. **Scope.** A defect outside the task is a new issue, not a wider PR; a fix that changes an accepted part
    marks the old `final/` image as superseded.
 

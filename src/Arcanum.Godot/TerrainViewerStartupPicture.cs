@@ -56,7 +56,7 @@ public partial class TerrainViewerApp
         if (hd is not null) texture = hd;
         else
         {
-            using var image = Image.CreateFromData(AreaStartupPicture.ScreenWidth, AreaStartupPicture.ScreenHeight, false, Image.Format.Rgba8, screen);
+            using HeldImage image = Image.CreateFromData(AreaStartupPicture.ScreenWidth, AreaStartupPicture.ScreenHeight, false, Image.Format.Rgba8, screen);
             texture = ImageTexture.CreateFromImage(image);
         }
         // The original look draws its art at a whole factor (nearest) and the window reduces it; every other size is sampled linear.
@@ -77,8 +77,8 @@ public partial class TerrainViewerApp
         // The file is named by the pack's own relative name (no local path).
         GD.Print($"ARC-UI-3501 start-up picture hd file={Arcanum.Data.Hd.HdPack.StartupPictureFile(stem) ?? "none"} status={read.Status} sha12={read.Sha12 ?? "none"} size={read.Width}x{read.Height} pack={pack.Id}");
         if (read.Image is not { } picture) return null;
-        using var image = Image.CreateFromData(picture.Width, picture.Height, false, Image.Format.Rgba8, picture.Rgba);
-        image.GenerateMipmaps();
+        using HeldImage image = Image.CreateFromData(picture.Width, picture.Height, false, Image.Format.Rgba8, picture.Rgba);
+        image.Value.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
     }
 

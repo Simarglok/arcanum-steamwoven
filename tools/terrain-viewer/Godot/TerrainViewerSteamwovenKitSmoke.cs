@@ -2050,6 +2050,12 @@ public partial class ViewerToolsApp
                 await CheckKitLampAsync(tag, frames, require, kitFaces: true);
                 await CheckKitPageArrowsAsync(tag, frames, require, kitFaces: true);
                 await CheckKitLogbookTabsAsync(tag, frames, require, kitFaces: true, "kit");
+                await CheckKitSchematicControlsAsync(tag, part =>
+                {
+                    var partless = System.IO.Path.Combine(root, "without-" + part);
+                    Ensure("without " + part, partless, step, part);
+                    SteamwovenKitStore.UseRoot(partless);
+                }, () => SteamwovenKitStore.UseRoot(root), frames, require); // ARC-UI-3352
                 await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: true);
                 Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" }), .. SteamwovenKitTable.LampFaces.Values.Select(lamp => lamp.Part)]);
                 SteamwovenKitStore.UseRoot(facelessRoot);

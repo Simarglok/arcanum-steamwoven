@@ -227,13 +227,13 @@ public partial class ViewerToolsApp
             {
                 var castId = ObjectTargets()!.KeyOfEntity(t!.Object!.Entity) is { } key ? _spellCastMap?.IdOf(key) : null;
                 if (castId is null || _spellCastMap?.Row(castId) is not { WorldX: not null, WorldY: not null } candidate) return false;
-                _floaterCells[castId] = LiveWorldCell(candidate);
+                _floaterCells[castId] = MapPlace(candidate);
                 return FloaterAnchor(castId) is { } point && objectView.HasPoint(point - new Vector2(0, FloaterRules.BoxRise * layer.DrawScale));
             }) ?? damageables.FirstOrDefault();
             if (damageable?.Object is { } doomed && ObjectTargets()!.KeyOfEntity(doomed.Entity) is { } doomedKey && _spellCastMap?.IdOf(doomedKey) is { } doomedId)
             {
                 var objectBefore = session.QueryObject(doomed);
-                if (FloaterCell(doomedId) is null && _spellCastMap?.Row(doomedId) is { WorldX: not null, WorldY: not null } doomedRow) _floaterCells[doomedId] = LiveWorldCell(doomedRow);
+                if (FloaterCell(doomedId) is null && _spellCastMap?.Row(doomedId) is { WorldX: not null, WorldY: not null } doomedRow) _floaterCells[doomedId] = MapPlace(doomedRow);
                 // The diagnostic HUD covers the top of the window: hidden for the two captures only.
                 if (!string.IsNullOrWhiteSpace(capture)) _hud!.Visible = false;
                 try

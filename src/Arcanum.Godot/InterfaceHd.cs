@@ -548,7 +548,7 @@ public partial class HdInterfaceTexture : Texture2D
             {
                 if (prepared.Image is { } ready)
                 {
-                    using (ready) _hd = ImageTexture.CreateFromImage(ready);
+                    using (HeldImage held = ready) _hd = ImageTexture.CreateFromImage(held);
                     _hdCanvas = new CanvasTexture { DiffuseTexture = _hd, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
                 }
                 else _failed = true;
@@ -559,7 +559,7 @@ public partial class HdInterfaceTexture : Texture2D
             if (cached is not null)
             {
                 if (_areaPending) InterfaceHd.NoteMainDecode(_frame); // the cache's file is read and checked here, on the main thread
-                using (cached) _hd = ImageTexture.CreateFromImage(cached);
+                using (HeldImage held = cached) _hd = ImageTexture.CreateFromImage(held);
                 _hdCanvas = new CanvasTexture { DiffuseTexture = _hd, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
                 return _hdCanvas;
             }
@@ -567,11 +567,11 @@ public partial class HdInterfaceTexture : Texture2D
             var result = pack.ResolveSprite(query, _frame.Rgba);
             if (result.Status == HdFrameStatus.Hd && result.Rgba is { } rgba)
             {
-                using var image = Image.CreateFromData(result.Width, result.Height, false, Image.Format.Rgba8, rgba);
+                using HeldImage image = Image.CreateFromData(result.Width, result.Height, false, Image.Format.Rgba8, rgba);
                 if (_greyscale) InterfaceHd.GreyImage(image);
                 // Art-font canvases use PremultAlpha; straight RGB in transparent texels would add a square background.
-                if (_premultipliedAlpha) image.PremultiplyAlpha();
-                image.GenerateMipmaps();
+                if (_premultipliedAlpha) image.Value.PremultiplyAlpha();
+                image.Value.GenerateMipmaps();
                 _hd = ImageTexture.CreateFromImage(image);
                 _hdCanvas = new CanvasTexture { DiffuseTexture = _hd, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
             }
@@ -607,7 +607,7 @@ public partial class HdInterfaceTexture : Texture2D
         }
         else if (!ReferenceEquals(_areaFrom, entry) || _areaCanvas is null)
         {
-            using var image = Image.CreateFromData(entry.Width, entry.Height, false, Image.Format.Rgba8, _greyscale ? InterfaceHd.GreyBytes(pixels) : pixels);
+            using HeldImage image = Image.CreateFromData(entry.Width, entry.Height, false, Image.Format.Rgba8, _greyscale ? InterfaceHd.GreyBytes(pixels) : pixels);
             _area = ImageTexture.CreateFromImage(image);
             _areaFrom = entry;
             // One texel per device pixel (Nearest) only when the copy is exactly what the view shows; otherwise Linear on an almost 1:1 sample.

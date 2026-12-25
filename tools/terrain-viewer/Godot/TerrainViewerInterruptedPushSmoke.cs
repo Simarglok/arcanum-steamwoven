@@ -80,10 +80,15 @@ public partial class ViewerToolsApp
             Require(session.QueryNpcOffset(npc.Entity) == offset, "the offset is not recorded");
             var cell = host.Tile(npc.Entity)!.Value;
             var tile = TerrainGeometry.Project(checked((int)(cell.X - area.Plan.Chart.OriginX)), checked((int)(cell.Y - area.Plan.Chart.OriginY)));
+            using var text = WithTextClockHeld();
             async Task<AreaDrawCommand> Drawn(string name)
             {
-                _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 2);
+                _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 1);
                 _canvas.SetAreaMovingBodies(AreaMovingCommands());
+                // ARC-UI-5699: the damage text stands over the body, off its tile's centre too.
+                var shown = AiMoverCommands().First(c => c.Identity == npc.Row.Key); var hot = shown.Hot ?? (0, 0);
+                var off = TextOffBody(npc.Entity, shown.Destination.X + hot.X, shown.Destination.Y + hot.Y);
+                Require(off is null, off ?? "");
                 if (capture.Length > 0)
                 {
                     if (_hud is not null) _hud.Visible = false;
@@ -155,7 +160,7 @@ public partial class ViewerToolsApp
             if (capture.Length == 0) return;
             await WithAreaSmokeCameraHeld(async () =>
             {
-                _camera!.ResetWorld(WorldAnchor, WorldViewport, 2);
+                _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 if (_hud is not null) _hud.Visible = false;
                 for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -200,6 +205,11 @@ public partial class ViewerToolsApp
             var cell = HeroWorldCell();
             var (drawn, anchor) = (_readyActor!, WorldAnchor);
             Require((_readyActorInput!.InstanceOffsetX, _readyActorInput.InstanceOffsetY) == (offset.X, offset.Y), "the light and the order read another offset than the body's");
+            // ARC-UI-5699: the damage text stands over the body, off its tile's centre too.
+            using var text = WithTextClockHeld();
+            await Frame();
+            var off = TextOffBody(HeroFloater, _readyActor!.AnchorX, _readyActor.AnchorY);
+            Require(off is null, off ?? "");
             await Shot("offset");
             var frames = 0;
             // frames: the stun plays its frames out on the smoke clock, which each frame moves by 50 ms.
