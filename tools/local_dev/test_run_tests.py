@@ -156,6 +156,16 @@ class RunTestsTests(unittest.TestCase):
         with mock.patch.dict(tooling_places.PLACES, {tooling_places.MAC: (*tooling_places.PLACES[tooling_places.MAC], names[0])}):
             self.assertEqual(tooling_places.problems(names), [f"{names[0]} is in two places"])
 
+    def test_the_skips_are_counted_whatever_the_callers_colours(self) -> None:
+        with mock.patch.dict(os.environ, {"FORCE_COLOR": "1"}):
+            output = self.skip_one()
+        self.assertEqual(run_tests.skipped(output), 1)
+
+    def skip_one(self) -> str:
+        code = "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('x')\n    def test_a(self): pass\nunittest.main()"
+        with mock.patch.object(run_tests, "command_for", return_value=([sys.executable, "-B", "-c", code], run_tests.ROOT)):
+            return run_tests.run_module("m", sys.executable)[2]
+
     def test_no_place_runs_while_a_module_has_none(self) -> None:
         with mock.patch.object(run_tests, "modules", return_value=[*run_tests.modules(), "tools.local_dev.test_new"]), redirect_stderr(io.StringIO()) as said:
             with self.assertRaises(SystemExit) as stopped:
@@ -173,6 +183,8 @@ class RunTestsTests(unittest.TestCase):
             self.assertIn("LOCAL_DEV TESTS FAIL: 0/1", text)
             with mock.patch.dict(tooling_places.SKIPS, {"tools.local_dev.test_menubar": (2, "a reason")}):
                 self.assertEqual(self.run_main("--on", "mac")[0], 0)
+            with mock.patch.object(run_tests, "modules", return_value=["tools.local_dev.test_menubar"]):
+                self.assertEqual(self.run_main("--on", "all")[0], 1)
             self.assertEqual(self.run_main("test_menubar")[0], 0, "a run by hand only shows the count")
 
 

@@ -163,7 +163,8 @@ def run_module(name: str, python: str, tests: Sequence[str] = ()) -> tuple[int, 
         python = font_pilot_venv()
     command, cwd = command_for(name, python, tests)
     with tempfile.TemporaryDirectory(prefix="arcanum-test-home-", ignore_cleanup_errors=True) as home:  # ARC-DEV-5658: never the machine's own
-        environment = {**own_home.environment(Path(home), os.environ), "PYTHONDONTWRITEBYTECODE": "1"}
+        environment = {**own_home.environment(Path(home), os.environ), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1"}
+        environment.pop("FORCE_COLOR", None)  # skipped() reads the plain last line
         done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env=environment)  # hd_font picks its venv from its own lock read and the inherited override
     code, output = done.returncode, done.stdout + done.stderr
     if tests and code == 0 and not re.search(rf"^Ran {len(tests)} tests? in ", output, re.MULTILINE):
@@ -188,14 +189,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", type=int, default=min(DEFAULT_JOBS, os.cpu_count() or 1))
     parser.add_argument("names", nargs="*", help="test modules (default: all of them)")
-    parser.add_argument("--on", choices=tuple(tooling_places.PLACES), help="the modules of this place; a skipped test that has no reason there fails")
+    parser.add_argument("--on", choices=(*tooling_places.PLACES, tooling_places.ALL), help="the modules of this place, or of all; a skipped test that has no reason there fails")
     args = parser.parse_args(argv)
     if args.on:
         wrong = tooling_places.problems(modules())
         if wrong or args.names:
             parser.error("; ".join(wrong) or "--on takes no module names")
         os.environ.setdefault("TMPDIR", tempfile.gettempdir())  # macOS always sets it, and some tests hand it on
-    names = list(tooling_places.PLACES[args.on]) if args.on else [resolve(n) for n in args.names] or modules()
+    names = modules() if args.on == tooling_places.ALL else list(tooling_places.PLACES[args.on]) if args.on else [resolve(n) for n in args.names] or modules()
     started = time.monotonic()
     failed: list[str] = []
     skips: Counter[str] = Counter()

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 TOOLING, UI, MAC = "tooling", "tooling-ui", "mac"
+ALL = "all"  # every place, for the time GitHub gives no answer (`smoke tooling-tests`)
 GITHUB = (TOOLING, UI)  # each is also the name of its job in .github/workflows/tests.yml; both on Linux
 
 

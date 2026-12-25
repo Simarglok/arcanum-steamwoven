@@ -24,21 +24,26 @@ VALUES = {  # what the keys that decide about security may say
 EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
 SCHEDULED = "windows.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, and by nothing else; it counts for no merge
 CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
-FETCH = re.compile(r"\b(?:curl|wget|pip3?|npm|npx|gh|git\s+clone|dotnet\s+tool)\b|https?:")  # a script that brings something from outside
 DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, checked in the next line
+COMMANDS = tuple(map(re.compile, (  # the only commands a step runs, `&&` between them: whatever else could fetch something or hide a failure
+    r"sudo apt-get update -q", r"sudo apt-get install -q -y --no-install-recommends (?:ffmpeg|imagemagick)",
+    r"dotnet (?:restore|build|test) [\w./-]+(?: (?:--?[\w-]+|q|3m|none|\"TestCategory!=RealData\"|\"console;verbosity=minimal\"))*",
+    r"python3 -B tools/[\w./-]+\.py(?: --[\w-]+(?: [\w-]+)?)?", DOWNLOAD.pattern, r'echo "[0-9a-f]{64}  \$RUNNER_TEMP/[\w.-]+" \| sha256sum -c -',
+    r'unzip -q "\$RUNNER_TEMP/[\w.-]+" -d "\$RUNNER_TEMP"', r'mv "\$RUNNER_TEMP/[\w./-]+" "\$RUNNER_TEMP/[\w./-]+"',
+    r"""'"\$RUNNER_TEMP/godot/godot" --headless --path tools/terrain-viewer/Godot (?:--import|-- --self-test)'""")))
 HIDDEN = re.compile(r"\|\||\bexit 0\b|\bset \+|;\s*(?:true|:)")  # a script that passes although its command failed
 CLOSED = re.compile(r"'[^']*'|\[(?:[\w*-]+|'[^']*')(?:, (?:[\w*-]+|'[^']*'))*\]")  # a quoted value or list that ends on its line
 BLOCK = re.compile(r"[|>][-+]?")
 
 
 def unchecked(script: list[str]) -> list[str]:
-    """The lines of a step's script that fetch something whose SHA-256 the next line does not check."""
-    found = []
+    """The commands of a step's script that are not on the list, and a download whose SHA-256 the next line does not check."""
+    found = [f"a command not on the list: {part}" for line in script for part in line.split(" && ") if not any(one.fullmatch(part) for one in COMMANDS)]
     for index, line in enumerate(script):
         fetched = DOWNLOAD.fullmatch(line)
         target = fetched[1].strip('"') if fetched else ""
         following = script[index + 1] if index + 1 < len(script) else ""
-        if FETCH.search(line) and not (fetched and re.fullmatch(rf'echo "[0-9a-f]{{64}}  {re.escape(target)}" \| sha256sum -c -', following)):
+        if fetched and not re.fullmatch(rf'echo "[0-9a-f]{{64}}  {re.escape(target)}" \| sha256sum -c -', following):
             found.append(f"a download without its checked hash: {line}")
     return found
 
@@ -71,7 +76,7 @@ def findings(text: str, name: str = "tests.yml") -> list[str]:
             found.append(f"a key not on the list: {key}")
         if value is not None and BLOCK.fullmatch(value):
             block = indent
-            scripts.append([])
+            scripts.append([value] if value == ">-" else [])
             if key != "run":
                 found.append(f"a text block outside run: {key}")
         elif value is not None and (value[0] in "{&*!|>\"" or value[0] == "[" and key != "branches"
@@ -93,7 +98,7 @@ def findings(text: str, name: str = "tests.yml") -> list[str]:
         return rest[:next((index for index, entry in enumerate(rest) if entry[0] == 0), len(rest))]
 
     for script in scripts:
-        found += unchecked(script)
+        found += unchecked([" ".join(script[1:])] if script[:1] == [">-"] else script)
     if clock:
         if [entry[:2] for entry in under("on")] != [(2, "schedule"), (6, "cron")] or not CRON.fullmatch(under("on")[1][2] or ""):
             found.append("the only trigger must be one schedule, once a day")
@@ -156,7 +161,10 @@ class WorkflowTests(unittest.TestCase):
         docs = "run: python3 -B tools/docs_check.py"
         for old, new in ((check + "\n", ""), (check, check + " -"), (check, "          sleep 1\n" + check), (digest, digest[:-1]), ("$RUNNER_TEMP/godot.zip\" | sha", "$RUNNER_TEMP/other.zip\" | sha"),
                          (docs, "run: pip install x"), (docs, "run: curl -sSfL https://example.org/x -o x"), (docs, "run: python3 -m pip install x"),
-                         (docs, "run: |\n          wget example.org/x")):
+                         (docs, "run: |\n          wget example.org/x"), *((docs, f"run: {command}") for command in (
+                             "pipx run x", "uvx x", "docker run x/y", "git fetch git://x/y", "dotnet add package X", "yarn add x", "sudo apt-get install -y ./x.deb",
+                             "sudo apt-get install -q -y --no-install-recommends ./x.deb", "python3 -B tools/docs_check.py &", "set -u +e", "python3 -B tools/docs_check.py | cat",
+                             "dotnet restore x --source https://x.org", "python3 -B tools/$(id).py")), (docs, "run: |\n          set +e\n          python3 -B tools/docs_check.py")):
             self.assertIn(old, good)
             self.assertNotEqual(findings(good.replace(old, new, 1)), [], new)
 

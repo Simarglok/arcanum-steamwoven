@@ -1845,7 +1845,8 @@ a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test 
 The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`windows.yml` only a daily `schedule`), `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
 `requirements.lock` files with their hashes, .NET packages through the lock files; FFmpeg and ImageMagick are the signed packages of the runner's Ubuntu.
-`tools.local_dev.test_github_compare` fails for a workflow file that breaks one of these. Never print the environment in a step.
+A step runs only the commands `tools.local_dev.test_github_compare` lists; it
+fails for a workflow file that breaks one of these. Never print the environment in a step.
 
 ## Godot script ids (ARC-DEV-3837)
 

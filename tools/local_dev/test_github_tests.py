@@ -29,7 +29,7 @@ def ends(check: str, *without: str) -> str:
     return "\n".join(f"2026-12-25T12:00:00Z {text}" for name, text in lines.items() if name not in without)
 
 
-NEW = {"tooling": "3", "tooling-ui": "4", "headless-self-test": "2"}  # check -> its job's number
+NEW = {"docs": "3", "tooling": "3", "tooling-ui": "4", "headless-self-test": "2"}  # check -> its job's number
 
 
 def job(name: str, number: int, conclusion: str | None = "success", step: str = "Test", sha: str = SHA) -> dict:
@@ -43,7 +43,7 @@ class Hub:
     def __init__(self) -> None:
         self.runs = [self.a_run(7)]
         self.jobs = [job("dotnet", 1), job("dotnet-viewer", 2), job("tooling", 3), job("tooling-ui", 4)]
-        self.logs = {"1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests") + "\n" + ends("headless-self-test"), "3": ends("tooling"), "4": ends("tooling-ui")}
+        self.logs = {"1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests") + "\n" + ends("headless-self-test"), "3": ends("docs") + "\n" + ends("tooling"), "4": ends("tooling-ui")}
         self.blobs = {"HEAD": "W", "origin/main": "W"}
         self.other: dict[tuple[int, int], list[dict]] = {}  # (run, attempt) -> its jobs, where they are not self.jobs
         self.body: str | None = None
@@ -132,12 +132,13 @@ class AnswerTests(unittest.TestCase):
                          sum(map(len, tooling_places.PLACES.values())))
         for check, number in NEW.items():
             for name in (github_tests.wanted_results(check)[0], github_tests.wanted_results(check)[-1]):
-                with mock.patch.dict(self.hub.logs, {number: line("Arcanum.TerrainViewer.Tests") + "\n" + ends(check, name)}):
+                with mock.patch.dict(self.hub.logs, {number: "\n".join([line("Arcanum.TerrainViewer.Tests"), *(ends(other, name) for other in NEW)])}):
                     self.assertEqual(self.states(), {**dict.fromkeys(github_tests.JOBS, "ok"), check: "red"})
                     self.assertIn(name, self.detail(check))
         name = tooling_places.PLACES["tooling"][0]
         self.assertEqual(github_tests.missing_modules(f"ok   {name}[1/2] 1s\nFAIL {name}[2/2] 1s", [name]), [f"{name}: failed"])
         self.assertEqual(github_tests.missing_modules(f"ok   {name}_more 1s", [name]), [f"{name}: did not run"])
+        self.assertEqual(github_tests.missing_modules(f"{name}_x and\n{name} blah", [name]), [f"{name}: did not run"])
 
     def test_an_older_red_run_or_attempt_stands_until_a_newer_one_is_green(self) -> None:
         red = [job("dotnet", 1, "failure"), *self.hub.jobs[1:]]
@@ -195,6 +196,10 @@ class WindowsTests(unittest.TestCase):  # ARC-DEV-5856
         self.assertIn("no scheduled run yet", self.line(hub))
         hub.down = True
         self.assertIn("did not answer", self.line(hub))
+        hub.down, hub.runs = False, [hub.a_run(7, path=None)]
+        self.assertIn("did not answer", self.line(hub))
+        with mock.patch.dict(os.environ, {"PATH": "/nowhere"}):  # no gh
+            self.assertIn("did not answer", github_tests.windows_line())
 
 
 class CallTests(unittest.TestCase):
@@ -304,6 +309,7 @@ class RootTests(unittest.TestCase):
                 log.write_text(strip(text))
                 self.assertEqual(root_tests.complete(log, step) is None, good, step)
         self.assertEqual(root_tests.command("mac-tests")[-2:], ["--on", "mac"])
+        self.assertTrue(root_tests.command("tooling-tests")[2].endswith("run_tests.py --on all"), "the skips are judged there too")
 
     def test_the_targets_are_in_the_parser(self) -> None:
         parser = argparse.ArgumentParser()

@@ -30,7 +30,7 @@ STEPS = frozenset(("Restore", "Build", "Test", "Documentation check", "Probe sel
                    "Restore the viewer", "Build the viewer", "Import", "Self-test"))  # the steps whose failure says something about the commit
 # The lines a self-test ends with when it passed (ARC-DEV-5856); a green job without them did not run it.
 PROBE, ORACLE, VIEWER_END = "self-test: PASS", "oracle self-test: PASS", "ARC-WORLD-001 self-test PASS combined scene/control/lifecycle"
-ENDS = {tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,)}
+ENDS = {DOCS: ("docs_check: 0 problem(s)",), tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,)}
 PUSHED = "is it pushed, on a branch whose name begins with ARC- or arc-?"
 OK, RED, NONE = "ok", "red", "none"  # none: GitHub has no answer (no run, running, cancelled, unreachable), so a run on the Mac may stand in
 PR_LINE = re.compile(r"^Workflow-Change: *\S", re.MULTILINE)  # the line of a PR body that says why its workflow file differs from main's
@@ -85,7 +85,7 @@ def missing_modules(text: str, wanted: Sequence[str]) -> list[str]:
     lines = re.findall(r"^(ok  |FAIL) (tools\.[\w.-]+)", text, re.MULTILINE)
     passed, failed = ({name for state, name in lines if state == one} for one in ("ok  ", "FAIL"))
     return [f"{name}: {'failed' if name in failed else 'did not run'}" if name.startswith("tools.") else f"no line `{name}`" for name in wanted
-            if name in failed or name not in passed and not re.search(rf"^{re.escape(name)}", text, re.MULTILINE)]
+            if name in failed or name not in passed and (name.startswith("tools.") or not re.search(rf"^{re.escape(name)}", text, re.MULTILINE))]
 
 
 def log_text(run: Run, check: str, call: Call = github_compare.call) -> str:
@@ -246,7 +246,7 @@ def windows_line(call: Call = github_compare.call, now: Callable[[], float] = ti
         run = next(attempts(last["head_sha"], call, WINDOWS))
         answers = [judge(run, check, projects(check), call) for check in (ROOT_TESTS, VIEWER_TESTS)]
         hours = (now() - datetime.fromisoformat(last["run_started_at"]).timestamp()) / 3600
-    except (ValueError, KeyError, TypeError, StopIteration) as error:
+    except Exception as error:  # noqa: BLE001  a line of the report, which must never stop a day
         return f"windows-tests NONE: GitHub did not answer: {error!r}"
     states = {answer.state for answer in answers}
     state = "FAIL" if RED in states else "PASS" if states == {OK} else "NONE"

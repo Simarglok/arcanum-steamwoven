@@ -25,7 +25,7 @@ def command(step: str = STEP) -> list[str]:
         return [sys.executable, "-B", "tools/local_dev/run_tests.py", "--on", tooling_places.MAC]
     if step == TOOLING_TESTS:
         script = ('"$0" -B tools/research/dat_probe.py --self-test && "$0" -B tools/original-oracle/oracle.py --self-test && '
-                  '"$0" -B tools/local_dev/run_tests.py')
+                  f'"$0" -B tools/local_dev/run_tests.py --on {tooling_places.ALL}')
         return ["/bin/sh", "-c", script, sys.executable]
     script = (f'"$0" restore {SOLUTION} --locked-mode -v q && "$0" build {SOLUTION} --no-restore -v q --nologo && '
               f'"$0" test {SOLUTION} --no-build --filter "{viewer_tests.FILTER}" -v q --nologo --logger "console;verbosity=minimal"')
