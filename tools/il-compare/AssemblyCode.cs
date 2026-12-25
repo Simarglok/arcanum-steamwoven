@@ -10,8 +10,11 @@ using System.Text;
 
 namespace Arcanum.IlCompare;
 
-/// <summary>One statement of a constructor's initialisers or of a Godot member table: its text, its source file and what it runs.</summary>
-internal sealed record Statement(string Text, string? File, IReadOnlyList<MethodDefinitionHandle> Calls, IReadOnlySet<FieldDefinitionHandle> Reads, IReadOnlySet<FieldDefinitionHandle> Writes);
+/// <summary>The static fields of its assembly that a piece of code reads and writes, and the methods of it that may run with it.</summary>
+internal sealed record Touched(HashSet<FieldDefinitionHandle> Reads, HashSet<FieldDefinitionHandle> Writes, HashSet<MethodDefinitionHandle> Runs);
+
+/// <summary>One statement of a constructor's initialisers or of a Godot member table: its text, its source file and what it touches.</summary>
+internal sealed record Statement(string Text, string? File, TypeDefinitionHandle Type, Touched Touched);
 
 /// <summary>A type, field, property or method as text. Two members with equal text are the same code.</summary>
 internal sealed record Member(string Key, string Text, MethodDefinitionHandle Method = default);
@@ -33,7 +36,8 @@ internal sealed class AssemblyCode : IDisposable
     private readonly Dictionary<string, TypeDefinitionHandle> _typesByReflectionName = [];
     private readonly ILookup<EntityHandle, CustomAttributeHandle> _attributes;
     private readonly HashSet<EntityHandle> _written = [];
-    private readonly Dictionary<MethodDefinitionHandle, (HashSet<FieldDefinitionHandle> Reads, HashSet<FieldDefinitionHandle> Writes)> _effects = [];
+    private readonly HashSet<TypeDefinitionHandle> _ambiguous;
+    private readonly Dictionary<MethodDefinitionHandle, Touched> _touched = [];
     private Walk _walk = new();
 
     /// <summary>The generated types, methods and fields one text refers to, in the order of use.</summary>
@@ -60,6 +64,8 @@ internal sealed class AssemblyCode : IDisposable
         _names = new Names(this);
         _attributes = _md.CustomAttributes.ToLookup(h => _md.GetCustomAttribute(h).Parent);
         foreach (var handle in _md.TypeDefinitions) _typesByReflectionName[ReflectionName(handle)] = handle;
+        // File-local types of one name in several files: the name does not say which one is meant.
+        _ambiguous = [.. _md.TypeDefinitions.Where(h => GeneratedNames.IsFileLocal(S(_md.GetTypeDefinition(h).Name)) && !Numbered(h)).GroupBy(_names.Definition).Where(g => g.Count() > 1).SelectMany(g => g)];
         Members = Read();
     }
 
@@ -78,7 +84,11 @@ internal sealed class AssemblyCode : IDisposable
     {
         var members = new List<Member>();
         void Add(string key, Action<StringBuilder> write, MethodDefinitionHandle method = default) => members.Add(new(key, Text(write), method));
-        Add("assembly", text => Attributes(EntityHandle.AssemblyDefinition, text));
+        Add("assembly", text =>
+        {
+            text.AppendJoin('\n', _md.AssemblyReferences.Select(_md.GetAssemblyReference).Select(r => $"reference {S(r.Name)} {r.Version}").Order(StringComparer.Ordinal));
+            Attributes(EntityHandle.AssemblyDefinition, text);
+        });
         Add("module", text => Attributes(EntityHandle.ModuleDefinition, text));
         var numbered = new List<MethodDefinitionHandle>();
         foreach (var handle in _md.TypeDefinitions)
@@ -134,6 +144,9 @@ internal sealed class AssemblyCode : IDisposable
         var type = _md.GetTypeDefinition(handle);
         return GeneratedNames.IsNumberedType(S(type.Name)) || (type.GetDeclaringType() is { IsNil: false } outer && Numbered(outer));
     }
+
+    private bool Ambiguous(TypeDefinitionHandle handle) =>
+        _ambiguous.Contains(handle) || (_ambiguous.Count > 0 && _md.GetTypeDefinition(handle).GetDeclaringType() is { IsNil: false } outer && Ambiguous(outer));
 
     private bool Shared(TypeDefinitionHandle handle) => GeneratedNames.IsSharedContainer(S(_md.GetTypeDefinition(handle).Name));
 
@@ -408,28 +421,67 @@ internal sealed class AssemblyCode : IDisposable
         {
             var file = points.LastOrDefault(p => p.At <= from).File ?? points.FirstOrDefault(p => p.At < to).File;
             var part = code.Il[from..to];
-            var calls = part.Where(i => i.Op == OpCodes.Call || i.Op == OpCodes.Callvirt || i.Op == OpCodes.Newobj).Select(i => _names.OwnMethod((EntityHandle)i.Operand!)).OfType<MethodDefinitionHandle>().ToArray();
-            return new(Text(text => Instructions(code, from, to, text, [], last)), file, calls, Statics(part, OpCodes.Ldsfld, OpCodes.Ldsflda), Statics(part, OpCodes.Stsfld, OpCodes.Stsfld));
+            return new(Text(text => Instructions(code, from, to, text, [], last)), file, method.GetDeclaringType(), Touch(part));
         }
     }
 
-    private HashSet<FieldDefinitionHandle> Statics(IEnumerable<Instruction> il, OpCode one, OpCode other) =>
-        [.. il.Where(i => i.Op == one || i.Op == other).Select(i => _names.OwnField((EntityHandle)i.Operand!)).OfType<FieldDefinitionHandle>().Where(f => S(_md.GetFieldDefinition(f).Name)[0] != '<' || S(_md.GetFieldDefinition(f).Name).EndsWith(">k__BackingField", StringComparison.Ordinal))];
+    /// <summary>What the instructions touch. A delegate made here counts as run here, and so does the static constructor of every type used.</summary>
+    private Touched Touch(IEnumerable<Instruction> il)
+    {
+        var touched = new Touched([], [], []);
+        void Use(TypeDefinitionHandle type) => touched.Runs.UnionWith(_md.GetTypeDefinition(type).GetMethods().Where(m => _md.StringComparer.Equals(_md.GetMethodDefinition(m).Name, ".cctor")));
+        foreach (var (_, op, operand) in il)
+        {
+            if (operand is not EntityHandle handle) continue;
+            if (op.OperandType == OperandType.InlineMethod && _names.OwnMethod(handle) is { } method)
+            {
+                touched.Runs.Add(method);
+                Use(_md.GetMethodDefinition(method).GetDeclaringType());
+            }
+            else if ((op == OpCodes.Ldsfld || op == OpCodes.Ldsflda || op == OpCodes.Stsfld) && _names.OwnField(handle) is { } field)
+            {
+                var definition = _md.GetFieldDefinition(field);
+                Use(definition.GetDeclaringType());
+                if (S(definition.Name) is ['<', ..] name && !name.EndsWith(">k__BackingField", StringComparison.Ordinal)) continue; // the compiler's cached delegates
+                if (op != OpCodes.Stsfld) touched.Reads.Add(field);
+                // A reference to a field may be written through, unless the field is read-only.
+                if (op == OpCodes.Stsfld || (op == OpCodes.Ldsflda && (definition.Attributes & FieldAttributes.InitOnly) == 0)) touched.Writes.Add(field);
+            }
+        }
+        return touched;
+    }
 
-    /// <summary>The static fields of this assembly that a statement reads and writes, itself or through the methods it calls (a virtual call: the named one).</summary>
+    private Touched Touch(MethodDefinitionHandle handle)
+    {
+        if (_touched.TryGetValue(handle, out var touched)) return touched;
+        var method = _md.GetMethodDefinition(handle);
+        touched = method.RelativeVirtualAddress == 0 ? new([], [], []) : Touch(Decode(handle).Il);
+        // The body of an iterator or an async method is in its state machine.
+        foreach (var attribute in _attributes[handle].Select(_md.GetCustomAttribute).Where(a => _names.Member(a.Constructor).Contains("StateMachineAttribute::", StringComparison.Ordinal)))
+        {
+            var value = _md.GetBlobReader(attribute.Value);
+            value.ReadUInt16();
+            if (_typesByReflectionName.TryGetValue(value.ReadSerializedString() ?? "", out var machine)) touched.Runs.UnionWith(_md.GetTypeDefinition(machine).GetMethods());
+        }
+        // A static constructor runs once, whoever comes first: that it sets its own type's fields makes no two users depend on each other.
+        if (S(method.Name) == ".cctor") touched.Writes.RemoveWhere(f => _md.GetFieldDefinition(f).GetDeclaringType() == method.GetDeclaringType());
+        return _touched[handle] = touched;
+    }
+
+    /// <summary>The static fields of this assembly that a statement reads and writes, itself or through what it runs (a virtual call: the named method).
+    /// The static constructor of the statement's own type is left out: it is the one that runs, or it has run.</summary>
     public (HashSet<FieldDefinitionHandle> Reads, HashSet<FieldDefinitionHandle> Writes) Effects(Statement statement)
     {
-        var (reads, writes) = (new HashSet<FieldDefinitionHandle>(statement.Reads), new HashSet<FieldDefinitionHandle>(statement.Writes));
-        var (seen, todo) = (new HashSet<MethodDefinitionHandle>(), new Stack<MethodDefinitionHandle>(statement.Calls));
+        var (reads, writes) = (new HashSet<FieldDefinitionHandle>(statement.Touched.Reads), new HashSet<FieldDefinitionHandle>(statement.Touched.Writes));
+        var (seen, todo) = (new HashSet<MethodDefinitionHandle>(), new Stack<MethodDefinitionHandle>(statement.Touched.Runs));
         while (todo.TryPop(out var handle))
         {
-            if (!seen.Add(handle) || _md.GetMethodDefinition(handle).RelativeVirtualAddress == 0) continue;
-            var il = Decode(handle).Il;
-            if (!_effects.TryGetValue(handle, out var own)) _effects[handle] = own = (Statics(il, OpCodes.Ldsfld, OpCodes.Ldsflda), Statics(il, OpCodes.Stsfld, OpCodes.Stsfld));
-            reads.UnionWith(own.Reads);
-            writes.UnionWith(own.Writes);
-            foreach (var call in il.Where(i => i.Op == OpCodes.Call || i.Op == OpCodes.Callvirt || i.Op == OpCodes.Newobj))
-                if (_names.OwnMethod((EntityHandle)call.Operand!) is { } callee) todo.Push(callee);
+            var method = _md.GetMethodDefinition(handle);
+            if (!seen.Add(handle) || (method.GetDeclaringType() == statement.Type && _md.StringComparer.Equals(method.Name, ".cctor"))) continue;
+            var touched = Touch(handle);
+            reads.UnionWith(touched.Reads);
+            writes.UnionWith(touched.Writes);
+            foreach (var next in touched.Runs) todo.Push(next);
         }
         return (reads, writes);
     }
@@ -568,6 +620,7 @@ internal sealed class AssemblyCode : IDisposable
 
         public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind)
         {
+            if (owner.Ambiguous(handle)) return $"{Definition(handle)}#{owner._walk.Reach(handle)}";
             if (!owner.Numbered(handle)) return Definition(handle);
             return $"{GeneratedNames.WithoutNumbers(Md.GetString(Md.GetTypeDefinition(handle).Name))}#{owner._walk.Reach(handle)}";
         }

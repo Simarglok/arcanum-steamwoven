@@ -37,6 +37,8 @@ internal static partial class GeneratedNames
 
     public static bool IsSharedContainer(string name) => name[0] == '<' && SharedContainer().IsMatch(name);
 
+    public static bool IsFileLocal(string name) => name[0] == '<' && FileLocal().IsMatch(name);
+
     /// <summary>The name without its running numbers.</summary>
     public static string WithoutNumbers(string name) => FileScoped(Number().Replace(name, "#"));
 

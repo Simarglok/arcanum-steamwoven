@@ -31,7 +31,7 @@ type. The order of the files, the folder of the checkout and line numbers are no
 
 Lambdas, closures, local functions, iterators, async methods, anonymous types and generated regular expressions have names
 with a running number that changes when a neighbour moves. They are written out at the member that uses them and compared by
-content. Generated code that no member uses is compared as members of its own.
+content. So is a file-local type when several files have one of that name. Generated code that no member uses is compared as members of its own.
 
 These differences are tolerated. Those that change something at run time are printed, so read them:
 
@@ -51,8 +51,10 @@ These differences are tolerated. Those that change something at run time are pri
 - **Resources and project files.** Scenes, `project.godot`, `.uid` files, embedded files and what a project copies or packs. A
   scene that still names the old path of a moved script passes here and fails in Godot.
 - **Native code.** What ReadyToRun or the JIT makes of the same instructions, and native libraries.
-- **Some effects of the order of initialisers.** Seen are static fields of the same assembly through direct calls. Not seen are a
-  delegate or an override that is called, the content of a shared list or dictionary, another assembly and files on disk.
+- **Some effects of the order of initialisers.** Seen are static fields of the same assembly through direct calls,
+  iterators, async methods, lambdas and static constructors. Not seen are a
+  delegate from elsewhere or an override that is called, the content of a shared list or dictionary, another assembly and files on disk. A lambda counts as run where it is made, so a swap may be reported that does no harm.
 - **The order of members** apart from the table above, and the other branches of `#if`.
+- **What a package holds.** The name and version of each referenced assembly are compared, not its content.
 - **Code that is not built:** tests, probes, labs and Python tools.
 - **Moves between types or assemblies** are reported as a missing and a new member: this command has no type map.

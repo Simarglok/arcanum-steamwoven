@@ -7,7 +7,7 @@ namespace Arcanum.IlCompare.Tests;
 [TestClass]
 public sealed class ComparisonTests
 {
-    private const string M = Fixture.Main, O = Fixture.Other;
+    private const string M = Fixture.Main, O = Fixture.Other, Greeting = "private static readonly string Greeting = \"hail\"";
 
     /// <summary>One change of behaviour each: the file, the text, what it becomes, and the member that must be reported.</summary>
     private static readonly (string Name, string File, string Old, string New, string Member)[] Seeds =
@@ -122,14 +122,32 @@ public sealed class ComparisonTests
     }
 
     [TestMethod]
-    [DataRow("private static readonly string Greeting = \"hail\"", "private static readonly int Greeting = Base + 1", "World..cctor", DisplayName = "a static field of the other file, read directly")]
-    [DataRow("private static readonly string Greeting = \"hail\"", "private static readonly int Greeting = Of(); private static int Of() => Base", "World..cctor", DisplayName = "a static field of the other file, read in a method")]
+    [DataRow(Greeting, "private static readonly int Greeting = Base + 1", "World..cctor", DisplayName = "a static field of the other file, read directly")]
+    [DataRow(Greeting, "private static readonly int Greeting = Of(); private static int Of() => Base", "World..cctor", DisplayName = "a static field of the other file, read in a method")]
+    [DataRow(Greeting, "private static readonly int Greeting = Later.Value; private static class Later { public static readonly int Value = Base + 1; }", "World..cctor", DisplayName = "a static field of the other file, read in another type's static constructor")]
+    [DataRow(Greeting, "private static System.Collections.Generic.IEnumerable<int> Rows() { yield return Base; } private static readonly int Greeting = System.Linq.Enumerable.Sum(Rows())", "World..cctor", DisplayName = "a static field of the other file, read in an iterator")]
+    [DataRow(Greeting, "private static async System.Threading.Tasks.Task<int> Later() { await System.Threading.Tasks.Task.Yield(); return Base; } private static readonly int Greeting = Later().Result", "World..cctor", DisplayName = "a static field of the other file, read in an async method")]
+    [DataRow(Greeting, "private static readonly int Greeting = Run(() => Base); private static int Run(Func<int> f) => f()", "World..cctor", DisplayName = "a static field of the other file, read in a lambda")]
     [DataRow("_third = \"third\".Length", "_third = Log.Next(\"third\")", "World..ctor", DisplayName = "a counter both files count up")]
     public void Initialisers_of_different_files_that_depend_on_each_other_may_not(string old, string now, string member)
     {
         var files = Fixture.With(Fixture.Second, old, now);
         var report = Fixture.Compare(files, Order(Fixture.Second, M, files));
         Assert.IsTrue(report.Differences.Any(d => d.Contains($"{member}(", StringComparison.Ordinal) && d.Contains("uses a static field the other one sets", StringComparison.Ordinal)), string.Join('\n', report.Differences));
+    }
+
+    [TestMethod]
+    [DataRow("System.Threading.Interlocked.Increment(ref Shared.Counter)", true, DisplayName = "both count the same field up by reference")]
+    [DataRow("Shared.Table.Length", false, DisplayName = "both only read a type whose static constructor sets its fields")]
+    public void Two_initialisers_with_the_same_code_in_two_files(string code, bool reported)
+    {
+        KeyValuePair<string, string>[] files =
+        [
+            new("A.cs", $"public partial class Pair {{ public readonly int First = {code}; }} public static class Shared {{ public static int Counter; public static readonly int[] Table = new int[Counter + 2]; }}"),
+            new("B.cs", $"public partial class Pair {{ public readonly int Second = {code}; }}"),
+        ];
+        var report = Fixture.Compare(files, files.Reverse());
+        Assert.AreEqual((reported ? 1 : 0, reported ? 0 : 1), (report.Differences.Count, report.Tolerated.Count(t => t.StartsWith("initialisers", StringComparison.Ordinal))));
     }
 
     [TestMethod]
@@ -157,6 +175,19 @@ public sealed class ComparisonTests
         // The same two statements in a file of our own are code.
         static Dictionary<string, string> Own(Dictionary<string, string> of) => of.ToDictionary(f => f.Key == Fixture.Table ? "Node.Table.cs" : f.Key, f => f.Value);
         Assert.HasCount(2, Fixture.Compare(Own(new(Fixture.Files)), Own(files)).Differences);
+    }
+
+    [TestMethod]
+    public void A_file_local_type_is_known_by_its_content_when_two_files_have_one_of_its_name()
+    {
+        static KeyValuePair<string, string>[] Files(string first, string second) =>
+        [
+            new("A.cs", $"namespace Game; file static class Helper {{ public static int V() => 1; }} public static partial class Use {{ public static int One() => Helper.V(); {first} }}"),
+            new("B.cs", $"namespace Game; file static class Helper {{ public static int V() => 2; }} public static partial class Use {{ public static int Two() => Helper.V(); {second} }}"),
+        ];
+        const string method = "public static int Moved() => Helper.V();";
+        Assert.IsEmpty(Fixture.Compare(Files(method, ""), Files(method, "")).Differences);
+        Assert.Contains("Game.Use.Moved", Fixture.Compare(Files(method, ""), Files("", method)).Differences.Single());
     }
 
     [TestMethod]
