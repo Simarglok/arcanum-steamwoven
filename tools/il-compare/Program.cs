@@ -5,8 +5,12 @@ using Arcanum.IlCompare;
 //   FILE has one moved Godot script per line: the old and the new res:// path, with a tab between them.
 //   The move map names what went to another class (MoveMap). A method, Namespace.Type.Name, is one whose steps, or the fields written from it, stay.
 //   A required assembly that is missing on both sides is an error. Exit code: 0 the same code, 1 differences, 2 not compared.
+//
+// Arcanum.IlCompare ports BUILD PLAN SOURCE [NAME ...]
+//   Says how much the planned slices and the classes of the file PLAN reach back (Ports); names pick some of its lines. Exit code: 0 said, 2 not measured.
 try
 {
+    if (args is ["ports", var build, var plan, var source, .. var chosen]) return PortReport(build, plan, source, chosen);
     if (args.Length < 2) throw new ArgumentException("give the folders of the base and the head build");
     string? Option(string name) => Array.IndexOf(args, name) is var at and >= 0 ? at + 1 < args.Length ? args[at + 1] : throw new ArgumentException($"{name} needs a value") : null;
     var scripts = Option("--script-map") is { } file
@@ -35,6 +39,29 @@ catch (Exception error) when (error is ArgumentException or IOException or Inval
 {
     Console.Error.WriteLine($"il-compare: not compared: {(error is AggregateException { InnerException: { } inner } ? inner : error).Message}");
     return 2;
+}
+
+static int PortReport(string build, string plan, string source, string[] chosen)
+{
+    var all = Directory.EnumerateFiles(build, "Arcanum.*.dll").Order(StringComparer.Ordinal).Select(file => new AssemblyCode(File.OpenRead(file), File.OpenRead(Path.ChangeExtension(file, ".pdb")))).ToArray();
+    try
+    {
+        var ports = new Ports(all, source);
+        var rows = File.ReadLines(plan).Where(l => l.Trim().Length > 0 && l[0] != '#').Select(l => l.Split('\t')).ToArray();
+        if (chosen.FirstOrDefault(name => rows.All(r => r[1] != name)) is { } unknown) throw new InvalidDataException($"{plan} has no line for {unknown}");
+        var shared = rows.Where(r => r[0] == "core").ToDictionary(r => r[1], r => r[2].Split(' ').ToHashSet());
+        foreach (var row in rows.Where(r => chosen.Length == 0 || chosen.Contains(r[1])))
+            foreach (var line in row switch
+            {
+                ["slice", var name, var owner, var limit, var files] => ports.Report(new(name, owner, int.Parse(limit), files.Split(' '), shared.GetValueOrDefault(owner, []))),
+                ["class", var type, var limit] => ports.Report(type, int.Parse(limit)),
+                ["shared", var type] => [ports.Size(type)],
+                ["core", ..] => [],
+                _ => throw new InvalidDataException($"{plan}: a line is not slice, class, shared or core: {string.Join(' ', row)}"),
+            }) Console.WriteLine(line);
+        return 0;
+    }
+    finally { foreach (var code in all) code.Dispose(); }
 }
 
 static int Say((string Name, Report Report)[] reports)
