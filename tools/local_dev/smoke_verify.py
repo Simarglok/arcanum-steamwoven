@@ -15,7 +15,11 @@ passing run of this checkout on the files as they are now:
 A path no zone row names selects `complete` (fail closed) and is named in the output. A run counts when its recorded
 working-tree hash (taken when the step started) equals the current one, or when no file that chose a zone differs between the two (a later merge of main, a
 rebase, or an edit of a document does not void a smoke; a change to a file of the diff does). It never starts a smoke and
-needs no Godot: it reads git, the journal and the merge turn.
+needs no Godot: it reads git, the journal, GitHub and the merge turn.
+
+ARC-DEV-5855: for a diff that is not docs-only it also requires the root .NET tests and docs_check, and takes these two and the viewer tests
+from the finished green run of exactly HEAD on GitHub (github_tests.py). Where GitHub gives no answer a run on the Mac counts
+(`smoke root-tests` on these very files, `smoke viewer-tests`, docs_check run here); it never outweighs a red run on GitHub.
 
 ARC-DEV-5841: it names the holder of the merge turn (merge_turn.py) and does not pass while another checkout holds it, nor
 after this checkout lost it, until it takes it again; a docs-only diff needs no turn.
@@ -29,9 +33,11 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from pathlib import Path
+import subprocess
+import sys
 from typing import Callable, Mapping, Sequence
 
-from . import merge_turn, smoke_history, smoke_zones, viewer_tests
+from . import github_tests, merge_turn, smoke_history, smoke_zones, viewer_tests
 
 STAGE, CRASH_SITE_STEP, SELF_TEST = "stage", "crash-site", "self-test"
 VIEWER_TESTS = viewer_tests.STEP  # ARC-DEV-4303
@@ -117,17 +123,21 @@ class Report:
 
 def verify(selection: smoke_zones.Selection, known: Sequence[str], entries: Sequence[Mapping[str, object]],
            checkout: str, tree: str | None, differing: Callable[[str, str], set[str] | None],
-           files: Sequence[str] = ()) -> Report:
+           files: Sequence[str] = (), github: Callable[[str], github_tests.Answer] | None = None) -> Report:
     """Each required unit against the journal. `tree` is the working-tree hash now; `differing(a, b)` the files that differ
-    between two recorded trees (None when git cannot tell: the run is then not counted). Only the files that chose a zone
+    between two recorded trees (None when git cannot tell: the run is then not counted), `github(check)` what GitHub says of the viewer tests. Only the files that chose a zone
     void a run when they change; a document or a test of the diff does not."""
     mine = [entry for entry in entries if entry.get("checkout") == checkout]
     touched = {path for paths in selection.because.values() for path in paths} | set(viewer_tests.gated_files(files))
     results = []
     for need in needs(selection, known) + viewer_needs(files):
+        answer = github(github_tests.VIEWER_TESTS) if github and need.kind == VIEWER_TESTS else None
+        if answer and answer.state != github_tests.NONE:
+            results.append(Result(need, "ok" if answer.state == github_tests.OK else "missing", answer.detail))
+            continue
         passed = [entry for entry in mine if ran(need, entry)]
         if not passed:
-            results.append(Result(need, "missing", f"no passing run in this checkout's journal ({need.why})"))
+            results.append(Result(need, "missing", (f"{answer.detail}; " if answer else "") + f"no passing run in this checkout's journal ({need.why})"))
             continue
         why = ""
         for entry in reversed(passed):  # the newest run first
@@ -151,6 +161,31 @@ def verify(selection: smoke_zones.Selection, known: Sequence[str], entries: Sequ
         else:
             results.append(Result(need, "stale", why))
     return Report(tuple(results))
+
+
+def docs_check() -> bool:
+    done = subprocess.run((sys.executable, "-B", "tools/docs_check.py"), cwd=smoke_history.ROOT, capture_output=True, check=False)
+    return done.returncode == 0
+
+
+def commit_results(entries: Sequence[Mapping[str, object]], checkout: str, tree: str | None, github: Callable[[str], github_tests.Answer],
+                   docs: Callable[[], bool] = docs_check) -> list[Result]:
+    """ARC-DEV-5855: the root .NET tests and docs_check, from GitHub, else from the Mac: a `root-tests` step on exactly these files (a merge of
+    main changes what the tests see, so no older run stands), and docs_check run now, which takes seconds."""
+    results = []
+    for check in (github_tests.ROOT_TESTS, github_tests.DOCS):
+        need, answer = Need(check, check, "every diff that is not docs-only (ARC-DEV-5855)"), github(check)
+        if answer.state != github_tests.NONE:
+            results.append(Result(need, "ok" if answer.state == github_tests.OK else "missing", answer.detail))
+        elif check == github_tests.DOCS:
+            good = docs()
+            results.append(Result(need, "ok" if good else "missing", f"{answer.detail}; docs_check.py here: {'passed' if good else 'failed'}"))
+        else:
+            run = next((entry for entry in reversed(entries) if entry.get("step") == check and entry.get("exit") == 0
+                        and entry.get("checkout") == checkout and tree is not None and entry.get("tree") == tree), None)
+            results.append(Result(need, "ok" if run else "missing", f"{answer.detail}; " + (
+                f"run #{run.get('seq')} on the Mac on these files" if run else "no passing root-tests run of these files on the Mac")))
+    return results
 
 
 def tree_differences(a: str, b: str, root: Path | None = None) -> set[str] | None:
@@ -196,20 +231,31 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
         say(f"SMOKE verify-pr FAIL: {refused}; run `./arcanum merge-turn take`, merge a fresh origin/main, rerun what it touches "
             "and run this check again")
         return 1
-    if not needs(selection, known) and not viewer_needs(files):
-        say("SMOKE verify-pr PASS: no smoke zone covers this diff, nothing is required")
+    if merge_turn.docs_only(files):
+        say("SMOKE verify-pr PASS: a docs-only diff, nothing is required but docs_check.py")
         return 0
-    report = verify(selection, known, smoke_history.recent(smoke_history.FILE_KEEP), smoke.ROOT.name,
-                    smoke_history.work_tree(), tree_differences, files)
+    entries, tree = smoke_history.recent(smoke_history.FILE_KEEP), smoke_history.work_tree()
+    github = github_tests.Github(tree, base).answer
+    report = verify(selection, known, entries, smoke.ROOT.name, tree, tree_differences, files, github)
+    ours = commit_results(entries, smoke.ROOT.name, tree, github)
+    for result in [*ours, *(one for one in report.results if one.need.kind == VIEWER_TESTS)]:
+        if result.status == "ok":
+            say(f"  ok      {result.need.label():<22} {result.detail}")
+    report = Report((*ours, *report.results))
     for line in lines(report):
         say(line)
     if report.ok:
         say(f"SMOKE verify-pr PASS: {len(report.results)} required units have a passing run on these files")
         return 0
     bad = [result.need.label() for result in report.results if result.status != "ok"]
+    kinds = {result.need.kind for result in report.results if result.status != "ok"}
     say(f"SMOKE verify-pr FAIL: {len(bad)} of {len(report.results)} required units have no passing run on these files "
-        f"({', '.join(bad[:6])}{', ...' if len(bad) > 6 else ''}); run `./arcanum smoke pr --auto` "
-        + ("and `./arcanum smoke self-test` " if any(result.need.kind == SELF_TEST for result in report.results) else "")
-        + ("and `./arcanum smoke viewer-tests` " if any(result.need.kind == VIEWER_TESTS for result in report.results) else "")
-        + "and report it again")
+        f"({', '.join(bad[:6])}{', ...' if len(bad) > 6 else ''}); run "
+        + (", ".join(filter(None, (
+            "`./arcanum smoke github-tests` (waits for GitHub's run of HEAD)" if any(kind in github_tests.JOBS for kind in kinds) else "",
+            "`./arcanum smoke pr --auto`" if any(kind in (STAGE, CRASH_SITE_STEP) for kind in kinds) else "",
+            "`./arcanum smoke self-test`" if SELF_TEST in kinds else "",
+            "without an answer of GitHub `./arcanum smoke root-tests`" if github_tests.ROOT_TESTS in kinds else "",
+            "`./arcanum smoke viewer-tests`" if VIEWER_TESTS in kinds else ""))))
+        + " and run this check again")
     return 1

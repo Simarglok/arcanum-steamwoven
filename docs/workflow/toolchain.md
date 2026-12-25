@@ -509,14 +509,15 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   `complete`) asked for `map` and `resources`, so it counts for those two. A step of the journal without `tree` (older lines) does not count. A path no `TRIGGERS` row names selects `complete` (fail closed) and
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
   (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
-  holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+  holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841), and
+  requires the root .NET tests, the viewer tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
 `./arcanum smoke viewer-tests` (`tools/local_dev/viewer_tests.py`) runs `dotnet test` with `--filter "TestCategory!=RealData"` over `tests/Arcanum.World.Tests`,
 `tests/Arcanum.Presentation.Tests` and `tests/Arcanum.TerrainViewer.Tests` through the `dotnet` queue (about 2 min, build included) and writes one line to the same journal as the smoke
 steps (step `viewer-tests`, with the working-tree hash it started on). `smoke verify-pr` then also requires, for a diff that touches
-a project folder the three test projects reference (derived, ARC-DEV-4306: `viewer_tests.project_folders` parses the `ProjectReference` items of their `.csproj` files, transitively, so today `Arcanum.Data`, `Simulation`, `Scripting`, `Session`, `Input`, `Executable`, `World`, `Presentation` and the tool code), one of the three test projects, `src/Arcanum.Godot/` or `tools/terrain-viewer/` (the last two are listed by hand, the tests do not reference them), or a shared build input (`global.json`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`; the `packages.lock.json` files sit in the project folders), a passing line of this
+a project folder the three test projects reference (derived, ARC-DEV-4306: `viewer_tests.project_folders` parses the `ProjectReference` items of their `.csproj` files, transitively, so today `Arcanum.Data`, `Simulation`, `Scripting`, `Session`, `Input`, `Executable`, `World`, `Presentation` and the tool code), one of the three test projects, `src/Arcanum.Godot/` or `tools/terrain-viewer/` (the last two are listed by hand, the tests do not reference them), or a shared build input (`global.json`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`; the `packages.lock.json` files sit in the project folders), GitHub's green run of HEAD ([tests on GitHub](#tests-on-github-arc-dev-5855), the normal way since ARC-DEV-5855) or a passing line of this
 checkout on the files as they are (a run stands until one of those gated files or a file that chose a smoke zone changes, like a smoke run; a failed run never counts
 and the known-failure list does not apply). The cost per PR is that one run, only when those paths change; a docs-only or `tools/local_dev` PR does not trigger it. A new project reference widens the trigger by itself. A reference that does not resolve fails closed: every diff then requires the run and `verify-pr` names the broken reference. Why: five viewer tests
 failed on main after a change to `AreaScriptFloat` because their project was then outside the root solution (#4301, #4303; ARC-DEV-4426 moved
@@ -1759,7 +1760,8 @@ smoke runner, the queue tests and the self-test reached `main` while no PR ran t
 `./arcanum run --kind dotnet -- sh -c '... && python3 -B tools/local_dev/run_tests.py'` step and passes inside it (a test that
 calls `smoke.run` clears the queue ticket variable, the guard itself stays). The smoke self-test cannot be nested in
 `./arcanum run` (`smoke` refuses a ticket variable; each smoke takes its own `quick` place and checks its own start), so it is a
-second command beside the batch. Added time per PR: about 3 min for the tests and about 15 s for the self-test (plus the viewer
+second command beside the batch. The `dotnet` line and `docs_check.py` of the block come from [GitHub](#tests-on-github-arc-dev-5855) for a merge
+(ARC-DEV-5855); the batch on the Mac is then `run_tests.py` and the two self-tests. Added time per PR: about 3 min for the tests and about 15 s for the self-test (plus the viewer
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
 instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
 ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
@@ -1767,25 +1769,56 @@ unqueued step of its own there, so the report names it). `tools/docs_check.py` f
 copy and the block in AGENTS.md or the one under [root solution synthetic checks](#root-solution-synthetic-checks) differ,
 so a docs-only PR cannot change a block alone; `tools.local_dev.test_daily` holds the same comparison for code changes.
 
-## Tests on GitHub, pilot (ARC-DEV-5845)
+## Tests on GitHub (ARC-DEV-5855)
 
-**These results count for no merge.** The checks on the Mac stay as they are until the owner decides after the comparison
-(owner decision 2026-12-25). `.github/workflows/tests.yml` runs on GitHub's own `ubuntu-latest` for every push to `main` and to a task branch
-(`ARC-*`, `arc-*`), in three parallel jobs: the restore, build and `TestCategory!=RealData` tests of the root solution; the tool code's tests
-(`tests/Arcanum.TerrainViewer.Tests`, the third project of the [viewer tests gate](#viewer-tests-gate-arc-dev-4303)); `tools/docs_check.py`.
-A newer push to a branch cancels its older run; a run on `main` is never cancelled. No cache is used, so a build never passes on
-packages an earlier run left. The `.trx` files stay 7 days as artifacts.
+Owner decision 2026-12-25 ([decisions](../architecture/decisions.md)): what GitHub can test, GitHub tests for a merge, after a trial with faults made on
+purpose (its table is in the PR of [#5855](https://github.com/Simarglok/arcanum-steamwoven/issues/5855)). `.github/workflows/tests.yml` runs on GitHub's own
+`ubuntu-latest` for every push to `main` and to a task branch (`ARC-*`, `arc-*`), in three parallel jobs, 3 to 5 minutes together:
+
+| Job | Check of `verify-pr` | What it runs |
+| --- | --- | --- |
+| `dotnet` | `root-tests` | locked restore, build and `TestCategory!=RealData` tests of the root solution, with FFmpeg installed |
+| `dotnet-viewer` | `viewer-tests` | the same for `tests/Arcanum.TerrainViewer.Tests`, the third project of the [viewer tests gate](#viewer-tests-gate-arc-dev-4303) |
+| `docs` | `docs` | `tools/docs_check.py` |
+
+Everything else stays on the Mac: smoke, the oracle and `dat_probe.py` self-tests, `run_tests.py`, original data, Godot, packages.
 
 ```sh
-python3 -B tools/local_dev/github_compare.py 10    # the last 10 tested commits: GitHub beside the Mac
+git push && ./arcanum smoke github-tests   # one blocking command: waits for the run of HEAD, prints each job and the failing tests
+./arcanum smoke root-tests                 # only when GitHub gives no answer: the root .NET tests on the Mac, recorded for verify-pr
+./arcanum smoke viewer-tests               # the same for the viewer tests
+python3 -B tools/local_dev/github_compare.py 10    # the last 10 tested commits: GitHub beside the Mac, with run and waiting times
 ```
 
-The script prints both results, the run and waiting times and every project whose passed, skipped or failed numbers differ. A Mac run belongs to the git tree
-its checkout had at its start, so a merge commit finds the run of the same files on its branch; uncommitted edits at a root run's start are not seen. The queue keeps
-only about 200 logs, so run it a few times a day during the comparison: each call copies what it finds into `github-tests.jsonl` in the queue folder.
+`github-tests` ends as soon as one job failed, after 3 minutes without a run (not pushed, or a branch name that begins with neither `ARC-` nor `arc-`) and after 45 minutes in any case. While it waits it keeps the
+[merge turn](tasks.md#merge-turn) of its checkout. Run it in the background; do not poll `gh`.
 
-Expected differences on Linux (same tests, no original data): the three `FfmpegMovieSourceTests` skip (no ffmpeg on the runner), and
+**What `./arcanum smoke verify-pr` accepts** (`tools/local_dev/github_tests.py`), for every diff that is not docs-only:
+
+- the newest run of the workflow whose commit hash is exactly HEAD, and in it a finished, green job for the check.
+  A run that is missing, running or cancelled, or of another commit, does not count. A checkout whose files differ from HEAD is refused: the commit is what merges;
+- a run whose workflow file is `origin/main`'s. A PR that changes the file says so in its body with a line `Workflow-Change: <what and why>`;
+- a job whose log holds passed tests and no failed ones for **every** test project under `tests/`. The list comes from the folders, not from the solution: in the
+  trial a project taken out of the solution was green on GitHub and on the Mac alike. A filter that matches no test is refused the same way.
+
+A green attempt or run after a red one of the same commit counts; `verify-pr` prints the earlier failure and the PR names it. While the newer one is running or was
+cancelled, the red one stands. A job cut off at its 20 minutes is red too.
+
+**When GitHub gives no answer** (an outage, a run that does not start or was cancelled, a job that failed in a step that is not ours, such as the FFmpeg
+installation; for that last one first try `gh run rerun ID --failed`), the runs on the Mac count: `root-tests` on exactly the files as they are,
+`viewer-tests` as before, and `verify-pr` runs `docs_check.py` itself. The Mac never outweighs a red run on GitHub: a test that fails there and passes here is a finding.
+
+**Nothing is lost.** The players' systems are macOS and Windows, so `./arcanum daily` runs the whole root set and `smoke viewer-tests` on the Mac once a day
+when `main` changed ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)). Known difference on Linux:
 `ContentStackTests.Discover_refuses_names_that_differ_only_in_case` runs there and is skipped on the Mac, whose file system ignores case.
+
+A test that hangs is stopped after 3 minutes without a finished test and named (`--blame-hang-timeout`); without that option the job was cancelled after its
+20 minutes and named nothing. A newer push to a branch cancels its older run; a run on `main` is never cancelled. No cache is used, so a build never passes on
+packages an earlier run left.
+
+**Limits** ([GitHub's page](https://docs.github.com/en/actions/reference/limits), read 2026-12-25): a free account has 20 jobs at once, so six runs of three jobs, and 500 MB for artifacts; whether
+the latter holds for a public repository the page does not say. The workflow uploads no artifact: the failing tests are in the logs, which do not count against that storage
+and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
 Windows is no job of the workflow; ARC-DEV-5850 ran the same tests on `windows-latest` from its branch. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
@@ -2037,6 +2070,8 @@ python3 -B tools/steamwoven_ui/board_build.py strips [--dry-run]      # compose 
 python3 -B tools/steamwoven_ui/board_build.py caps --variant plain    # the cap bars keyed from the sheet, the soft shadow, mirror, fit (--soft-shadow)
 ```
 
+Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them.
+
 The strip heights are the grid ones, 150 and 570 px (decided by this batch, [TRD](../ui/steamwoven-interface-trd.md#open-questions)). Each strip is one Codex item at the generator's size (method A); the generator draws a 19.2:1 strip at about 20:1 inside a
 padded canvas (the play screen's top strip is therefore asked at 2880 x 144 and resized back to 150 px), so the band is cropped and stretched by a recorded few percent (only the wood is taken from it). `surface_compose.py build` puts the generated wood into the original's wood, every other pixel (metal, rails, sockets, the
 original's rows of dots) stayed the original's as the stand-in of the hardware batch ([#2481](https://github.com/Simarglok/arcanum-steamwoven/issues/2481); the two play-screen strips lost it to the hardware parts, see below), and the original's transparent openings (sockets, portrait holes) stay transparent (alpha of the original frame).
@@ -2061,6 +2096,8 @@ python3 -B tools/steamwoven_ui/hardware_build.py fit                       # fit
 python3 -B tools/steamwoven_ui/hardware_build.py strips                    # the strip arts without the original's metal (the erase mask filled with the wood beside it) and the preview with the parts laid
 python3 -B tools/steamwoven_ui/hardware_build.py art                       # fit.py on the two strip arts -> masters/board.inttop.png, board.intbotom.png
 ```
+
+Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them.
 
 Each part is generated once, on a sheet of details on a transparent ground (the original's muted dusty tone, brass trim, no added ornament, no synthetic stains), and is cut out by the original's own shape; a part that repeats is one master laid at several places, and
 the right vial and cylinder are mirrored in the build (`mirror_of`) and relit: each pixel is multiplied by the slow light (alpha-weighted luminance, box radius 10 px) of the left part over that of its mirror, limited to 0.65 to 1.5, so the light still falls from the top left while the form and the sharp detail stay the mirrored ones. Per-part flags tune a redraw to the original after the tone fit: `gain` (a luminance multiplier), `squeeze` (a nine-slice that thins a frame's border to the original's width) and `solid` with `darken_neutral` (an opaque dark body and a dark rim under a glass that the redraw made pale, as the hourglass). `placements.json` gives each place on the 6 px master grid (the part's canvas corner, up to ±3 px from the original's place); the runtime table `SteamwovenKitTable.Strips` lists the same places in the same draw order
@@ -2103,7 +2140,7 @@ The build needs the approved HUD ring, clock frame and menu window masters (`loc
 
 ## Steamwoven hardware: rings, slots and small frames, batch B-HARDWARE slice 3 (ARC-UI-3261)
 
-33 small hardware parts made BY RULE from the original's own frames by `tools/steamwoven_ui/hardware_kit.py` (no Codex; [TRD](../ui/steamwoven-interface-trd.md), SWI-KIT): the eight lens rings (arts 198, 222, 231, 232, 233, 367, 670, 746), the ten hotkey slot insets (172 to 181), the five maintain slot woods (188 to 192) and plugs (628 to 632), the portrait highlight (646), the portrait select (332) and the roller template (314). Local only (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for the composite, no Godot and no `dotnet`, so no launch queue:
+33 small hardware parts made BY RULE from the original's own frames by `tools/steamwoven_ui/hardware_kit.py` (since ARC-UI-3189 the slots' wood and the plugs come from `top_strip_build.py` and this tool leaves them alone; no Codex; [TRD](../ui/steamwoven-interface-trd.md), SWI-KIT): the eight lens rings (arts 198, 222, 231, 232, 233, 367, 670, 746), the ten hotkey slot insets (172 to 181), the five maintain slot woods (188 to 192) and plugs (628 to 632), the portrait highlight (646), the portrait select (332) and the roller template (314). Local only (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for the composite, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
 python3 -B tools/steamwoven_ui/hardware_kit.py plan                                  # the parts and their manifest sizes
@@ -2716,6 +2753,15 @@ python3 -B tools/steamwoven_ui/round_centres.py <dir> --out <table.md>     # --b
 ```
 
 The second run uses the synthetic kit, because the installed one has no body for the new character, pre-made and save screens yet. With `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and no synthetic kit the `menu` stage also saves the creation editor's Back and Next (`strip-back`, `strip-next`) in the three looks; `now` is the button at the layout's place.
+
+## Steamwoven strip seams and top strip board (ARC-UI-3189)
+
+```sh
+python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json OUT]     # SWI-VER-5 at both strip joins of every kit window and two-strip screen, about 10 s; exit 1 while a join fails
+"$SCHEM_PY" -B tools/steamwoven_ui/top_strip_build.py --out DIR [--masters DIR]         # the top strip's board, iron ends, slots and plugs from the original's strip, about 6 s (SCHEM_PY: the private venv of schematic.py)
+```
+
+Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

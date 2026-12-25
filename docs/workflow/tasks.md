@@ -412,7 +412,7 @@ narrowed the same day in ARC-DEV-061):
   `container-click` rows), and a path no zone row names selects `complete`
   (fail closed): the output names it, and the fix is a row in `TRIGGERS`
   (`tools/local_dev/smoke_zones.py`), not a narrower run. A diff no zone covers
-  (documents, tests, research tools) requires nothing and the check passes. A
+  (tests, research tools) requires no smoke. A
   docs-only PR needs no smoke and no check.
 - Zones (owner decision 2026-11-11, ARC-DEV-396): `./arcanum smoke pr --auto`
   reads the diff against `origin/main` and runs the zones it selects (`core`,
@@ -620,9 +620,13 @@ committed files. Do not copy the game or the full vault into each worktree.
   PASS` (the smoke the diff requires, [PR floor](#smoke-scope)); on a FAIL run the
   named smoke, never a narrower one, and run the check again. A docs-only PR is
   exempt.
+- `verify-pr` takes the root .NET tests, the viewer tests and `docs_check.py` from
+  GitHub's run of exactly the pushed head: `./arcanum smoke github-tests` waits for it.
+  Do not run them on the Mac for the merge too; the Mac's runs count when GitHub gives
+  no answer ([tests on GitHub](toolchain.md#tests-on-github-arc-dev-5855), ARC-DEV-5855).
 - A diff that touches a project the viewer test projects reference (derived from
   their project references, transitively, ARC-DEV-4306), `src/Arcanum.Godot`,
-  `tools/terrain-viewer` or one of those test projects also needs `./arcanum smoke viewer-tests` (about 2 min) passed
+  `tools/terrain-viewer` or one of those test projects also needs passing viewer tests, from that run or `./arcanum smoke viewer-tests`
   on the current files: `smoke verify-pr` fails without it
   ([viewer tests gate](toolchain.md#viewer-tests-gate-arc-dev-4303), ARC-DEV-4303).
 - An agent merge uses a merge commit for the exact reviewed head, for example
@@ -676,7 +680,8 @@ committed files. Do not copy the game or the full vault into each worktree.
 
 - Run the task's checks and all
   [root checks](../../AGENTS.md#implementation-and-evidence) (a docs-only change:
-  only `docs_check.py`) before calling the work done, and report every command
+  only `docs_check.py`), those that [run on GitHub](toolchain.md#tests-on-github-arc-dev-5855) there,
+  before calling the work done, and report every command
   with its result. A check that
   cannot run is a failed check, never a silent skip: for example an oracle
   self-test that cannot install Unicorn. A failure that also happens on a clean
@@ -719,7 +724,8 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    composite, the PR text, the report. It starts no full run (root checks, smoke,
    `smoke data-checks`): the merge of `main` in its turn would repeat it.
 3. **In the turn**: merge a fresh `origin/main`, run the final checks on that head
-   (none is dropped or shortened because of the turn), push,
+   (none is dropped or shortened because of the turn), push, wait with
+   `./arcanum smoke github-tests` while the Mac's checks run,
    `./arcanum smoke verify-pr`, then the merge as a command of its own.
 4. **Give it back** right after the merge is read back as MERGED, and as soon as a
    check fails or the update needs a new review (a conflict): fix it, then take the
@@ -727,7 +733,7 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    of a known flake keeps the turn.
 
 **A silent holder loses it.** A holder whose checkout has no queued or running run in
-the launch queue and gives no `merge-turn take` or `verify-pr` command for **10 minutes** loses the turn
+the launch queue, waits with no `smoke github-tests` (a lane that waits for GitHub keeps the turn, ARC-DEV-5855) and gives no `merge-turn take` or `verify-pr` command for **10 minutes** loses the turn
 to the next waiter. The 10 minutes count only while another checkout waits (they
 start when the first one asks), and time the Mac slept does not count. So give the
 turn back: a forgotten one costs the next lane 10 minutes. The former holder is told at its next `merge-turn` command, and its

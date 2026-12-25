@@ -238,6 +238,19 @@ def give_back(checkout: Path | str | None = None) -> int:
     return 0
 
 
+def keep(checkout: Path | str | None = None) -> bool:
+    """ARC-DEV-5855: a sign of life of a checkout that holds the turn and waits for something outside the launch queue (its run on
+    GitHub, github_tests.py). It takes no turn and joins no line. Whether the checkout holds the turn."""
+    me = _me(checkout)
+    with run_queue._QueueLock():
+        state = _load()
+        if state["holder"] is None or state["holder"]["checkout"] != me:
+            return False
+        settle(state, me, time.time())
+        _save(state)
+    return True
+
+
 def status(checkout: Path | str | None = None) -> list[str]:
     me, now = _me(checkout), time.time()
     with run_queue._QueueLock():
@@ -261,10 +274,14 @@ def status(checkout: Path | str | None = None) -> list[str]:
     return lines
 
 
+def docs_only(files: Sequence[str]) -> bool:
+    return all(name.endswith(".md") for name in files)
+
+
 def refusal(files: Sequence[str], checkout: Path | str | None = None) -> tuple[str | None, str]:
     """For `smoke verify-pr`: why this checkout may not merge now (None: it may), and a line for the output. A docs-only
     diff (every file `*.md`) needs no turn. A free turn does not refuse, so a lane that does not use the turn yet works."""
-    if all(name.endswith(".md") for name in files):
+    if docs_only(files):
         return None, "merge turn: not needed (docs-only)"
     me, now = _me(checkout), time.time()
     with run_queue._QueueLock():

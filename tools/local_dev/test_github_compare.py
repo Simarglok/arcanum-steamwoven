@@ -1,4 +1,4 @@
-"""ARC-DEV-5845: the security points of the workflow files and the comparison of the GitHub pilot (tools/local_dev/github_compare.py).
+"""ARC-DEV-5845: the security points of the workflow files and the comparison of GitHub with the Mac (tools/local_dev/github_compare.py).
 
 The standard library has no YAML reader, so `findings` accepts only the plain spelling and the keys the workflows use now: any other key,
 quoted or flow spelling, value form or expression is a finding, never a pass. A new key or expression is added to the lists below on purpose."""
@@ -14,14 +14,14 @@ from tools.local_dev import github_compare
 
 FOLDER = github_compare.ROOT / ".github" / "workflows"
 KEYS = frozenset("""name on push branches permissions contents concurrency group cancel-in-progress env defaults run shell jobs runs-on
-    timeout-minutes steps uses with persist-credentials global-json-file path retention-days if""".split())
+    timeout-minutes steps uses with persist-credentials global-json-file""".split())
 SETTING = re.compile(r"DOTNET_[A-Z_]+")  # the only variables a workflow sets
 LINE = re.compile(r"( *)(- )?([A-Za-z][\w-]*):(?: (.+))?")
 VALUES = {  # what the keys that decide about security may say
     "contents": re.compile(r"read"), "runs-on": re.compile(r"(?:ubuntu|windows|macos)-latest"), "persist-credentials": re.compile(r"false"),
-    "uses": re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+"), "shell": re.compile(r"bash"), "if": re.compile(r"\$\{\{ !cancelled\(\) \}\}"),
+    "uses": re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+"), "shell": re.compile(r"bash"),
 }
-EXPRESSIONS = frozenset(("if: ${{ !cancelled() }}", "group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}"))
+EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
 HIDDEN = re.compile(r"\|\||\bexit 0\b|\bset \+|;\s*(?:true|:)")  # a script that passes although its command failed
 CLOSED = re.compile(r"'[^']*'|\[(?:[\w*-]+|'[^']*')(?:, (?:[\w*-]+|'[^']*'))*\]")  # a quoted value or list that ends on its line
 BLOCK = re.compile(r"[|>][-+]?")
