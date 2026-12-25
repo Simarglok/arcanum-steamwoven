@@ -39,6 +39,9 @@ FINE = 3                  # steps on either side of the path the edge's middle i
 STEP = 0.05               # units: the radial step the edges are looked for with
 INNER_REACH = (3.6, 0.2)  # units inside the ring's gold radius: where the inner edge is looked for
 OUTER_REACH = 0.8         # units: the ring is at least this wide
+NOTCH = 5                 # directions to either side over which the nearest dark step of the ring's outer edge holds the course back
+NEAR_EDGE = 0.35          # units inside the outer edge's course from which a dark step counts as the edge's
+DIM = 0.4                 # brass under this share of the ring's mean is a dark step, not brass
 OUTER_LIMIT = 1.2         # units outside the gold radius: where the outer edge is looked for at most
 ORDER = 5                 # harmonics kept of an edge's course (the ring of a frame waves slowly; anything finer is a pit or a streak of the brass)
 STRAY = 0.1               # units: a direction further from the smooth course is a streak the search ran along; it is held at this distance
@@ -52,7 +55,7 @@ GROOVE_LEAST = 0.2        # units: the least width of the groove once the course
 CORRECTION = 0.15         # units: the most one correction moves an edge
 BEND = 0.4                # the cost, per frame, of a step of the edge between neighbouring directions: a course does not leave the ring's edge for a streak beside it
 RIGID = 0.70              # share of the dome's radius inside which nothing moves
-SQUEEZE = (0.6, 1.3)      # the band of the frame laid over the ring, in shares of the ring's width
+SQUEEZE = (0.5, 1.3)      # the band of the frame laid over the ring, in shares of the ring's width
 SUPER = 2                 # samples per master pixel and axis
 WAVES = 2                 # corrections of an edge's whole course by the part drawn with it
 CENTRINGS = 1             # further corrections, of the edges' centres alone
@@ -229,10 +232,25 @@ def frame_reach(circle: school_kit.Circle, n: int) -> float:
 
 
 def outer_edge(frames: list[Image], circle: school_kit.Circle, inner: Edge) -> Edge:
-    """The ring's outer edge (brass against what is outside it), never beyond the frame."""
+    """The ring's outer edge (brass against what is outside it), never beyond the frame nor over the dark steps the frame's own edge has there."""
     radii = [circle.radius - 2.4 + STEP * i for i in range(int((2.4 + OUTER_LIMIT) / STEP) + 1)]
+    sharp = [_polar(_signals(frame)[1], frame.w, frame.h, circle, radii, STEP) for frame in frames]
     scores = [_brass_score(_polar(_signals(frame)[1], frame.w, frame.h, circle, radii), radii, -1, lambda i, r: r >= inner.radii[i] + OUTER_REACH) for frame in frames]
-    return Edge(smoothed([min(r, frame_reach(circle, i)) for i, r in enumerate(_course(_summed(scores), radii, len(frames)))]))
+    course = smoothed([min(r, frame_reach(circle, i)) for i, r in enumerate(_course(_summed(scores), radii, len(frames)))])
+    solid = [min(_solid(lines[i], radii, inner.radii[i], course[i] - NEAR_EDGE) for lines in sharp) for i in range(ANGLES)]
+    near = [min(solid[(i + k) % ANGLES] for k in range(-NOTCH, NOTCH + 1)) for i in range(ANGLES)]
+    held = [min(c, n - STEP) for c, n in zip(course, near)]
+    return Edge(tuple(sum(held[(i + k) % ANGLES] for k in range(-NOTCH, NOTCH + 1)) / (2 * NOTCH + 1) for i in range(ANGLES)))
+
+
+def _solid(line: list[float], radii: list[float], gold: float, least: float) -> float:
+    """How far out the brass of one direction is unbroken: the first radius from `least` on (a pit further in belongs to the brass) where it falls under `DIM` of the ring's mean."""
+    band = [v for v, r in zip(line, radii) if gold + 0.1 <= r <= gold + 0.7]
+    floor = DIM * sum(band) / len(band)
+    for v, r in zip(line, radii):
+        if r > max(least, gold + 0.5) and v < floor:
+            return r
+    return radii[-1]
 
 
 def _cubic(t: float) -> tuple[float, float, float, float]:
