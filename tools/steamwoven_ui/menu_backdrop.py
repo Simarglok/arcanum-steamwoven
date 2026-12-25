@@ -460,6 +460,8 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
                     plane = laid(plane, rings[ring.part], ring.x, ring.y)
             lens = local_root / "masters" / f"{LENS_RING[0]}.png"
             if number == 745 and lens.is_file():
+                rows, columns = np.mgrid[:plane.shape[0], :plane.shape[1]]
+                plane = np.where((np.hypot((columns + .5) / K - LENS_RING[1], (rows + .5) / K - LENS_RING[2]) < 46)[..., None], 0, plane)       # the black of the lens reaches under its ring
                 plane = laid(plane, np.asarray(Image.open(lens).convert("RGBA"), float), *LENS_RING[1:])
             save(plane, shown / f"{name}.png")
     (out / "menu.json").write_text(json.dumps(record, indent=1) + "\n")
