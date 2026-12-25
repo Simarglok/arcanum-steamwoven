@@ -49,9 +49,17 @@ public partial class TerrainViewerApp
             found.Add(entity);
             if (_wornCompanions.TryGetValue(entity, out var held) && held.Art == aid && ReferenceEquals(held.Visual, visual)) continue;
             _wornCompanions[entity] = new(aid, visual, pose);
+            ForgetFallenPoses(entity);
             GD.Print($"ARC-RENDER-4174 worn-companion entity={entity} art=0x{aid:X8}");
         }
-        foreach (var gone in _wornCompanions.Keys.Where(entity => !found.Contains(entity)).ToArray()) _wornCompanions.Remove(gone);
+        foreach (var gone in _wornCompanions.Keys.Where(entity => !found.Contains(entity)).ToArray()) { _wornCompanions.Remove(gone); ForgetFallenPoses(gone); }
+    }
+
+    // ARC-COMBAT-5673: the poses of a companion were read from the art it wore before (as RedrawBody does for a map NPC).
+    private void ForgetFallenPoses(string entity)
+    {
+        foreach (var stale in _fallenPoses.Keys.Where(k => k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
+        _fallenStamp = null;
     }
 
     /// <summary>The body of <paramref name="companion"/> with the art of what it wears now, in place of its template's one (<paramref name="command"/>, of the visual <paramref name="was"/>); null when its body stands as the template draws it.</summary>

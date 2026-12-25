@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
@@ -242,6 +243,60 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         Assert.AreEqual((ActorDiagnosticAction.Idle, profile.Idle), profile.StunArt);
         scene.World.Frames(10);
         StunPlays(scene);
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-5673 (AC1, AC2): a companion carried to a map that is not its home is stunned for its countdown, falls, gets up and dies with its body's own ARTs, read through its home map's body (the shown map has no
+    /// row for it), as on its home map.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_companion_away_from_its_home_map_plays_its_stun_fall_get_up_and_death_with_its_own_arts()
+    {
+        if (Root() is not { } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var start = QuestWorld.Open(root, Map, Start);
+        start.StartKnockdown();
+        // A follower without a dialog: a speaker's own heartbeat conversation interrupts its stun, as a talk does.
+        var entity = start.JoinLedNpc("") ?? throw new AssertFailedException("the Crash Site has an NPC without a dialog to lead");
+        start.StartAi();
+        start.Frames(1);
+        int[] animations = [AreaFallenPoses.Stunned, AreaFallenPoses.FallDown, AreaFallenPoses.GetUp, AreaFallenPoses.Decapitation, AreaFallenPoses.BlownOutChunk, AreaFallenPoses.SeveredLeg];
+        var atHome = animations.Select(a => start.Ai.Clip(entity, a)).ToArray();
+        Assert.IsTrue(atHome.All(c => c is { Frames: > 1, FramesPerSecond: > 0 }), "its ARTs read at home: " + string.Join(", ", atHome));
+        var homeMap = start.MapNumber;
+
+        var world = QuestScenarioMapChangeRealDataTests.UseExit(start, site => site.DestinationRuntime != homeMap) ?? throw new AssertFailedException("the Crash Site window has an exit");
+        using var scene = new Scene(world, world.StartKnockdown(), world.HeroCell, world.HeroCell);
+        world.StartAi();
+        world.Frames(1);
+        Assert.IsFalse(world.Map.TryGetRow(entity, out _), "the shown map has no row for the companion");
+        var combat = world.Combat.Build(scene.Session, entity).Combat!;
+        CollectionAssert.AreEqual(atHome, animations.Select(a => world.Ai.Clip(entity, a)).ToArray(), "the ARTs of its body time it here as at home");
+        NpcStunLasts(scene, entity, combat);
+
+        // Knocked out: the fall and, once the fatigue is back, the get-up; then the death. Each shows more than its first and last frame and lasts its ART.
+        GoalRun? Lying() => scene.Session.QueryGoals().RunsOf(entity).FirstOrDefault();
+        void Plays(int animation, AiAnimationClip clip, string what)
+        {
+            var drawn = new HashSet<int>(); var frames = 0;
+            scene.Until(() => drawn.Contains(clip.Frames - 1), 600, $"{what} plays to its last frame (run {Lying()?.Bottom.Goal}, art {world.Ai.ArtOf(entity)}, drawn {string.Join(' ', drawn)})", () =>
+            {
+                if (world.Ai.ArtOf(entity) is not { } art || art.Animation != animation) return;
+                frames++; drawn.Add(art.Frame);
+            });
+            var least = (clip.Frames - 1) * (1000 / clip.FramesPerSecond) / 50;
+            Assert.IsTrue(drawn.Count > 2 && frames >= least - 2 && frames <= least + clip.Frames + 2, $"{what} at its ART's rate: {frames} frames for {clip.Frames}f@{clip.FramesPerSecond}, about {least}");
+        }
+        var down = scene.Session.ApplyDamage(scene.Session.Version, combat.Target, new LifeDamage { Fatigue = 1000 });
+        Assert.AreEqual(GameSessionDisposition.Changed, down.Disposition, $"the knock-out landed: {down.Failure}");
+        Plays(AreaFallenPoses.FallDown, atHome[1]!.Value, "the fall");
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, scene.Session.Heal(scene.Session.Version, combat.Target, new LifeHeal { Fatigue = 1000 }).Disposition);
+        Plays(AreaFallenPoses.GetUp, atHome[2]!.Value, "the get-up");
+        scene.Until(() => world.Ai.ArtOf(entity) is null, 200, "the companion stands");
+        var killed = scene.Session.ApplyDamage(scene.Session.Version, combat.Target, new LifeDamage { HitPoints = 1000 });
+        Assert.IsTrue(killed.Outcome?.Events.HasFlag(LifeEvents.Died) == true, $"the kill landed: {killed.Disposition} {killed.Failure}");
+        world.Frames(1);
+        var dying = world.Ai.ArtOf(entity)?.Animation ?? AreaFallenPoses.FallDown;
+        Plays(dying, atHome[Array.IndexOf(animations, dying)]!.Value, "the dying animation");
     }
 
     private static void StunPlays(Scene scene)

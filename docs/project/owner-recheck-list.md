@@ -2030,3 +2030,12 @@ The critters near are now taken in the order the original has: who entered the s
 | --- | --- | --- | --- |
 | 1 | Bedokaan Village, with a follower: free the lost elven hunter for Mr. Winde's quest and let him walk out of the village with you near. | Steamwoven rules: the quest is completed. With the Original rules a follower who came in behind the hero keeps it from being completed, as in the original. | open |
 | 2 | Summon a creature, let it fight beside the hero and play a turn-based round. | A creature made after the hero came takes its place before the critters that were there. | open |
+
+## ARC-COMBAT-5673 — a companion's stun away from its home map (2026-12-25)
+
+A follower stunned on another map than its own shook the stun off at once; it is now stunned for as long as on its home map, with its animation (issue #5673). Fights are a little harder for the hero's side.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the Crash Site cave or a later dungeon and fight until a critical hit stuns him. | He sways in his stunned pose and does nothing for some seconds, then fights on. | open |
+| 2 | Let a follower fall unconscious or die in a dungeon. | The fall, the get-up and the death play at their natural speed. | open |
