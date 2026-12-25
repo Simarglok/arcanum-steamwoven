@@ -35,6 +35,9 @@ public static class AreaLogbookArtLayout
         (265, 696, 42), (267, 696, 88), (271, 696, 134), (266, 695, 180), (270, 696, 226), (268, 696, 272), (269, 696, 318),
     ];
 
+    /// <summary>ARC-UI-5209: the window x the right page ends at. The original's shown tab goes over from the page without a line; the kit's page has a dark edge in its last unit, so a kit tab's pressed face reaches back to here.</summary>
+    public const int PageEnd = 695;
+
     /// <summary>The previous-page and next-page buttons' arts and corners in the window: the table entries 0x5C3428 and 0x5C3438 hold the screen's
     /// (213, 77) and (675, 77), the creator 0x54AA60 subtracts the window's (0, 41). They stand beside the title line and end above the columns.</summary>
     public const int PreviousArt = 272, NextArt = 273;
