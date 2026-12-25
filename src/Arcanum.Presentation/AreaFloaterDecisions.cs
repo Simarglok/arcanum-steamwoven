@@ -103,17 +103,17 @@ public static class AreaFloaterDecisions
     }
 
     /// <summary>
-    /// ARC-UI-5728 (ledger TB34): whether the object a damage line floats over is destroyed or switched off, so its lines go: a created object the session no longer holds, a deleted item, or one whose map row is gone
+    /// ARC-UI-5728 (ledger TB34): whether the object a damage line floats over is destroyed or switched off, so its lines go: a created object the session no longer holds, an item deleted or switched off (<paramref name="itemGone"/>), or one whose map row is gone
     /// (<paramref name="rowGone"/>). Never the hero. Unlike a bubble's (<see cref="OwnerGone"/> with its watch) it asks no change: a hit's lines are made here after the break the hit made, where the original makes them before it.
     /// </summary>
-    public static bool LinesGone(string owner, Func<string, bool> createdHeld, Func<string, bool> itemDestroyed, Func<string, bool> rowGone)
+    public static bool LinesGone(string owner, Func<string, bool> createdHeld, Func<string, bool> itemGone, Func<string, bool> rowGone)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(createdHeld);
-        ArgumentNullException.ThrowIfNull(itemDestroyed);
+        ArgumentNullException.ThrowIfNull(itemGone);
         ArgumentNullException.ThrowIfNull(rowGone);
         if (owner == Hero) return false;
-        return SessionCreatedObject.KindOf(owner) is not null && !createdHeld(owner) || itemDestroyed(owner) || rowGone(owner);
+        return SessionCreatedObject.KindOf(owner) is not null && !createdHeld(owner) || itemGone(owner) || rowGone(owner);
     }
 
     /// <summary>The floater lines of one hit at the "text floaters" level, each with its owner.</summary>
@@ -125,8 +125,16 @@ public static class AreaFloaterDecisions
     {
         ArgumentNullException.ThrowIfNull(live);
         if (!live.CasterCurrent) return;
-        foreach (var step in live.TakeDamageSteps()) live.Float(CasterStep(step, live.SideOf));
+        FloatCasterSteps(live);
         foreach (var award in live.TakeExperienceAwards()) live.LevelFollowers(award);
+    }
+
+    /// <summary>ARC-UI-5728 (ledger TB34): floats the damage steps still waiting for the frame's drain and leaves the awards, so that a kill inside the frame drops the queued lines of the steps before it.</summary>
+    public static void FloatCasterSteps(IAreaCasterDamageLive live)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        if (!live.CasterCurrent) return;
+        foreach (var step in live.TakeDamageSteps()) live.Float(CasterStep(step, live.SideOf));
     }
 
     /// <summary>ARC-AI-1638: whether a landed step asks the victim's near-death line. A script's step asked it already in its answer; the hero has none.</summary>

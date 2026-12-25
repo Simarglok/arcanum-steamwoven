@@ -69,6 +69,17 @@ public sealed class AreaFloaterDecisionsTests
     }
 
     [TestMethod]
+    public void The_steps_before_a_kill_float_without_the_awards()
+    {
+        var live = new Casters();
+        AreaFloaterDecisions.FloatCasterSteps(live);
+        CollectionAssert.AreEqual(new[] { "steps" }, live.Calls);
+        var stale = new Casters { CasterCurrent = false };
+        AreaFloaterDecisions.FloatCasterSteps(stale);
+        Assert.IsEmpty(stale.Calls);
+    }
+
+    [TestMethod]
     public void The_lines_go_with_a_gone_row_a_deleted_item_or_a_created_object_and_never_with_the_hero()
     {
         foreach (var created in new[] { SessionCreatedObject.CritterPrefix + "1", SessionCreatedObject.SceneryPrefix + "1" })

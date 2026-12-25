@@ -45,6 +45,19 @@ public partial class ViewerToolsApp
             var raised = session.Heal(session.Version, combat.Target, new LifeHeal { HitPoints = 1_000_000, Resurrect = true });
             require(raised.Outcome?.Events.HasFlag(LifeEvents.Resurrected) == true, $"the NPC was raised again ({raised.Disposition} {raised.Failure} {raised.Outcome?.Events})");
 
+            // Two script hits still wait for the frame's drain when the kill comes: their lines are made before it, so the second goes.
+            layer.Field.Clear();
+            var caster = SpellCasterNow();
+            require(caster is not null, "the cast host exists for the pending steps");
+            caster!.TakeDamageSteps();
+            for (var i = 0; i < 2; i++) require(caster.ApplyScriptDamage(entity, 1, 0, unresistable: true).Applied, "a script hit before the kill");
+            require(Offsets(entity).Length == 0, "the hits wait for the drain");
+            require(session.Kill(session.Version, combat.Target).Outcome?.Events.HasFlag(LifeEvents.Died) == true, "the NPC was killed after two pending hits");
+            require(Offsets(entity).SequenceEqual([4 * h]), "the pending hits floated before the kill, which dropped the second: " + string.Join(",", Offsets(entity)));
+            TickCasterDamage();
+            require(Offsets(entity).Length == 1, "the drain adds none of them again");
+            require(session.Heal(session.Version, combat.Target, new LifeHeal { HitPoints = 1_000_000, Resurrect = true }).Outcome?.Events.HasFlag(LifeEvents.Resurrected) == true, "the NPC was raised a second time");
+
             layer.Field.Clear(); Lines();
             var all = layer.Field.Lines(entity).ToArray();
             require(all.Length > 1, "the critical hit makes more than one line");

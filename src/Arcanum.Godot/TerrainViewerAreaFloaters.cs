@@ -205,6 +205,8 @@ public partial class TerrainViewerApp
     private void DropQueuedFloaters(string victim)
     {
         var owner = victim == SessionSpellCaster.Hero ? HeroFloater : victim;
+        // The cast host's steps before this kill wait for the frame's drain: their lines were made before it.
+        AreaFloaterDecisions.FloatCasterSteps(new CasterDamageLive(this));
         if (_floaters is not { } layer || !layer.Field.DropQueued(owner)) return;
         layer.Redraw();
         GD.Print($"ARC-UI-5728 floaters queued lines dropped at the kill owner={owner}");
@@ -212,11 +214,15 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-5728 (TB34): <see cref="AreaFloaterDecisions.LinesGone"/> over the session, with the row the line was made over or the critter's own (a companion's by its home map).</summary>
     private protected bool FloaterOwnerGone(string owner) => _areaSession is { } session && AreaFloaterDecisions.LinesGone(owner,
-        created => session.QueryCreatedObject(created) is not null, session.IsItemDestroyed, named =>
+        created => session.QueryCreatedObject(created) is not null, item => session.IsItemDestroyed(item) || FloaterItemOff(session, item), named =>
         {
             var companion = CompanionRow(named);
             return (_floaterRows.GetValueOrDefault(named) ?? companion ?? EntityRow(named)) is { } row && AreaProjectileFlights.GoneNow(session, CurrentAreaMap, ObjectTargets(), companion is not null, row);
         });
+
+    // An item lying on the map that a script switched off or that was thrown (types 5 to 14; any other object's off flag is its row's test).
+    private bool FloaterItemOff(GameSessionOwner session, string item) =>
+        _inventoryHost is { } host && (_floaterRows.GetValueOrDefault(item) ?? EntityRow(item)) is { Type: >= 5 and <= 14 } && host.IsOff(session, CurrentAreaMap, item);
 
     /// <summary>ARC-UI-5728 (TB34; 0x43CFF0 and 0x43D0E0 → 0x4D56C0): an object destroyed or switched off loses its damage lines at once.</summary>
     private void RemoveFloatersOfGoneObjects(AreaFloaterLayer layer)
