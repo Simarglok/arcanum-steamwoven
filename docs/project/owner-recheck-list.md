@@ -2154,5 +2154,5 @@ With HD on, the round Back and Next buttons of the creation screens are drawn in
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | Start a new game up to the skills screen and look at the round Back and Next buttons at the bottom. | The dark gap between the dome and the brass ring is even all round. | open |
+| 1 | Start a new game up to the skills screen and look at the round Back and Next buttons at the bottom. | The dark gap at the left and the right of the Back dome is the same. The gap of Next is narrower at the left: that is its picture, issue #4481. | open |
 | 2 | Point at each button, then hold it down. | The button lights up and darkens in its ring and its shadow stays with it. | open |
