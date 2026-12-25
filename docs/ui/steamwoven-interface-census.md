@@ -244,7 +244,7 @@ One issue per batch, created by this census ([FR-UI-007](../requirements/ui-medi
 | BD-A | [#2928](https://github.com/Simarglok/arcanum-steamwoven/issues/2928) | inventory family window background | 8 |
 | BD-B | [#2929](https://github.com/Simarglok/arcanum-steamwoven/issues/2929) | character sheet window background and right panels | 5 |
 | BD-C | [#2930](https://github.com/Simarglok/arcanum-steamwoven/issues/2930) | logbook window background and page frame (arts 259, 262 and 263, which nothing draws, are census status `unused`) | 3 |
-| BD-D | [#2931](https://github.com/Simarglok/arcanum-steamwoven/issues/2931) | reading desk and written-object pictures (art 500, a second number of 477, is census status `unused`) | 19 |
+| BD-D | [#2931](https://github.com/Simarglok/arcanum-steamwoven/issues/2931), [#5793](https://github.com/Simarglok/arcanum-steamwoven/issues/5793) | reading desk and written-object pictures (art 500, a second number of 477, is census status `unused`) | 19 |
 | BD-E | [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) | world map frame | 1 |
 | BD-F | [#2933](https://github.com/Simarglok/arcanum-steamwoven/issues/2933) | schematic parchment window background | 1 |
 | BD-G | [#2934](https://github.com/Simarglok/arcanum-steamwoven/issues/2934) | two-strip menu backgrounds | 5 |
