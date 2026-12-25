@@ -2276,3 +2276,13 @@ The body of a companion that died in a cave or a house stayed there for good. It
 | 3 | Load the save, let him die there again, leave the cave, wait more than a day outside and go in. | The body is gone and his things lie there, once. | open |
 | 4 | Save, load and look at the ground again. | The same things, once. | open |
 | 5 | Load the save, let him die, raise him with a spell within the day and wait more than a day. | He lives and keeps his things. | open |
+
+## ARC-UI-5805 — the lit sections of the experience strip (2026-12-25)
+
+With HD on, a filled red section of the strip under the hot-key slots is now the strip's own lamp burning, with a red light round it, and no longer a piece with its own ground and a grey line round it (issue #5805). The unlit strip is not changed.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Play with some experience toward the next level and look at the strip under the hot-key slots. | The filled sections glow red between their steel caps; there is no light or grey outline round any of them, nor between two of them. | open |
+| 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
+| 3 | Turn HD off. | The original's strip, as before. | open |
