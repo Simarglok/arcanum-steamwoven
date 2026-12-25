@@ -2031,6 +2031,14 @@ The critters near are now taken in the order the original has: who entered the s
 | 1 | Bedokaan Village, with a follower: free the lost elven hunter for Mr. Winde's quest and let him walk out of the village with you near. | Steamwoven rules: the quest is completed. With the Original rules a follower who came in behind the hero keeps it from being completed, as in the original. | open |
 | 2 | Summon a creature, let it fight beside the hero and play a turn-based round. | A creature made after the hero came takes its place before the critters that were there. | open |
 
+## ARC-UI-5670 — animals, undead and monsters walk without footsteps (2026-12-25)
+
+A walking animal, undead, monster or machine no longer makes the footstep of a person; the original leaves it out and plays nothing instead (issue #5670). It holds with both rule sets.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bessie Toone's mine (ailing wolves), the Tarant sewers (sewer rats) or the Black Mountain Clan caves (kites): let the creature walk up to you, then listen to a human follower walk. | The creature's steps are silent, its barks sound; the human's steps are heard. | open |
+
 ## ARC-COMBAT-5673 — a companion's stun away from its home map (2026-12-25)
 
 A follower stunned on another map than its own shook the stun off at once; it is now stunned for as long as on its home map, with its animation (issue #5673). Fights are a little harder for the hero's side.
