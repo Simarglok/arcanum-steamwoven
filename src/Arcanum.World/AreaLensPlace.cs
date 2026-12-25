@@ -9,7 +9,7 @@ namespace Arcanum.World;
 /// Every other window's lens only moves toward the corner, into wood that holds nothing (the loot and barter windows 5, 8 units; the sheet 1, 1; the logbook, the map and the
 /// reading window 14, 15; the schematics 39, 17), so no window's content moves. <see cref="Unified"/> follows the kit background in use (the art drawn is then the kit's);
 /// the pack's art keeps every window's own place.
-/// ARC-UI-3101, ARC-UI-3296: four windows have a composed kit surface (the inventory, the character sheet, the logbook and the schematic window) whose lens circle stands where it was measured, not at the common place: while such a
+/// ARC-UI-3101, ARC-UI-3296: the covered windows have a composed kit surface (the inventory, the character sheet, the logbook, the schematic and reading windows, the world map) whose lens circle stands where it was measured, not at the common place: while such a
 /// surface shows (<see cref="Surface"/>) the lens is there. The surfaces carry no ring; the ring is one kit part laid over the game view by the viewer (<c>AreaKitLens</c>), and the lens is <see cref="Side"/> units wide everywhere. Godot-free.
 /// </summary>
 public static class AreaLensPlace
