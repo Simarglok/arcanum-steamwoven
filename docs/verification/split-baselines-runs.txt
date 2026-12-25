@@ -127,3 +127,6 @@ SMOKE FAIL 32 of 33 steps passed - ruins: the stage it stopped in is not known; 
 DATA-CHECKS the parts took 351, 360, 346 s
 DATA-CHECKS SKIPPED AreaOriginalTests.Complete_original_owner_matches_independent_full_area_oracle_and_repeats: needs ARC_AREA_ORACLE, a private numeric manifest (docs/world/area-loader.md)
 DATA-CHECKS PASS 208 of 209 tests passed in 93 classes, 0 known, 1 skipped, 0 findings
+
+== ./arcanum smoke map "elven ruins", once more
+SMOKE FAIL 1 of 2 steps passed - map: the stage it stopped in is not known; not run: resources | ARC-COMBAT-015 ranged smoke FAIL: the target died before the arrow arrived, without blood | ARC-COMBAT-016 projectile-end shot=3 strike=None struck=none at=123,134 steps=4 the smoke ended
