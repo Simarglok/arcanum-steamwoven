@@ -1,7 +1,7 @@
 """626: the original's own dents, bumps and specks as a light relief on the finished sheet. parts() once, then laid(new, parts, amounts)"""
 import numpy as np
 from scipy import ndimage as ndi
-S=2406/668; g=ndi.gaussian_filter; L=np.array([.299,.587,.114])
+import os; SIZE=float(os.environ.get('SIZE','.30')); S=2406/668; g=ndi.gaussian_filter; L=np.array([.299,.587,.114])
 def field(o,mask,shape,uu,vv,seed=62):
     """the paper's light and dark at the original's places, one number a pixel, ink left out and filled from paper beside it; and the specks"""
     rng=np.random.default_rng(seed); l=o@L; base=ndi.percentile_filter(l,60,size=15); base=g(base,3); ink=(l<g(ndi.percentile_filter(l,70,size=13),2)*.78); sat=np.zeros(l.shape,bool)
@@ -24,9 +24,9 @@ def parts(new,o,mask,cover,uu,vv,tone,seed=62):
         w=np.exp(-((rr-r)/1.3)**2); m=(w*P).sum()/w.sum(); c2=2*(w*P*np.cos(2*th)).sum()/w.sum()/max(m,1e-9); s2=2*(w*P*np.sin(2*th)).sum()/w.sum()/max(m,1e-9); q=np.hypot(c2,s2); lim2=min(1,.85/max(q,1e-9)); t=np.clip(1-np.abs(rr-r),0,1); Q+=t*m*(1+lim2*(c2*np.cos(2*th)+s2*np.sin(2*th)))
     P=Q; fr=(np.arange(N)-N//2)/N                                             # cycles a unit
     R,C=uu.shape; ky=np.fft.fftfreq(R)*S; kx=np.fft.fftfreq(C)*S; KY,KX=np.meshgrid(ky,kx,indexing='ij'); K=np.hypot(KY,KX); ang=np.maximum(K,1e-9); lim=.40; k_=np.minimum(K,lim)
-    pw=ndi.map_coordinates(P,[KY/ang*k_*N+N//2,KX/ang*k_*N+N//2],order=1,mode='nearest'); pw*=np.where(K>lim,np.exp(-((K-lim)/.22)**2*.5),1); pw[0,0]=0      # above the original's own finest size it only fades out
+    pw=ndi.map_coordinates(P,[KY/ang*k_*N+N//2,KX/ang*k_*N+N//2],order=1,mode='nearest'); pw*=np.where(K>lim,np.exp(-((K-lim)/.22)**2*.5),1); pw*=np.exp(-(K/SIZE)**2); pw[0,0]=0      # above the original's own finest size it only fades out
     syn=np.fft.ifft2(np.fft.fft2(rng.normal(size=uu.shape))*np.sqrt(pw)).real; syn/=syn.std()
-    own=ndi.map_coordinates(g(f,.8),[vv+.25*n(6)-.5,uu+.25*n(6)-.5],order=3,mode='nearest'); own=g(own,1.2); own/=own.std()
+    own=ndi.map_coordinates(g(f,.8),[vv+.25*n(6)-.5,uu+.25*n(6)-.5],order=3,mode='nearest'); own=g(own,1.6); own/=own.std()
     fine=.42*own+.91*syn; fine/=fine.std(); coarse=np.zeros(uu.shape); print('patches of plain paper',used)
     q=np.clip((new@L)/np.maximum(tone@L,1),0,1); through=.35+.65*np.clip((q-.45)/.4,0,1); edge=np.clip((cover-.9)*10,0,1)
     ys,xs=np.nonzero(speck); s=np.zeros(uu.shape)

@@ -83,11 +83,11 @@ pack=warp(base)
 # 3 the paper's crisp outline
 l=g(p4@L,.6); sat=g(p4[...,0]-p4[...,2],1.0); lab,_=ndi.label((l<66)&(sat<30)|(l<26)); edge=np.unique(np.r_[lab[0],lab[-1],lab[:,0],lab[:,-1]]); far=ndi.binary_erosion(np.pad(mask,8,mode='constant'),iterations=6)[8:-8,8:-8].repeat(4,0).repeat(4,1); out=np.isin(lab,edge[edge>0])&~far; body=ndi.binary_fill_holes(rp.largest(~out|notch)); np.save(W+'/tmp/body.npy',body)
 cover=ndi.map_coordinates(g(body.astype(float),.7),at,order=1); cover=np.clip((cover-.5)*1.5+.5,0,1)
-UE=np.array([(0,0),(60,0),(61,585.8),(66,589.2),(70,590),(78.5,590.1),(79.8,592),(81.3,590.1),(142,590),(144,588.5),(148,588.8),(152,589.8),(163,589.7),(166,588.4),(169.5,585.6),(170.5,0),(176,0),(177,585.6),(180,587.2),(187,588),(190,587),(193,585.6),(194,0),(206,0),(207.5,585.6),(211,587),(215,588),(222,588.3),(226,589.8),(231,589.3),(236,587),(238,0),(268,0),(269,585.8),(277,589.5),(355,589.7),(358.5,588.3),(361.8,585.6),(362.5,0),(400,0)],float)
+UE=np.array([(0,0),(60,0),(61,585.8),(66,589.2),(70,590),(74,590.4),(79.8,590.6),(86,590.1),(142,590),(144,588.5),(148,588.8),(152,589.8),(163,589.7),(166,588.4),(169.5,585.6),(170.5,0),(176,0),(177,585.6),(180,587.2),(187,588),(190,587),(193,585.6),(194,0),(206,0),(207.5,585.6),(211,587),(215,588),(222,588.3),(226,589.8),(230,588.9),(233,587.8),(236,586.3),(237.4,585.6),(238,0),(268,0),(269,585.8),(277,589.5),(355,589.7),(358.5,588.3),(361.8,585.6),(362.5,0),(400,0)],float)
 ys_=np.arange(OUT[0])/S; ue=np.interp(ys_,*UE.T)+np.where(np.interp(ys_,*UE.T)>580,wob(OUT[0],(.13,.10),11,1.6),0); me=585.75+wob(OUT[0],(.10,.07),14,2)-1.6*np.clip((ys_-366)/5,0,1)**2
 band=((vv>42)&(vv<374)); main=np.clip((me[:,None]-uu)*S+.5,0,1); under=np.clip((ue[:,None]-uu)*S+.5,0,1)*(uu>580)*np.clip((vv-55)/2,0,1)
 cover=np.where(band,cover*main,cover); FIX=((291.5,302.5,29.4,40),(413.5,419.6,29.0,39))
-for a_,b_,c_,d_ in FIX: cover=np.maximum(cover,((uu>a_)&(uu<b_))*np.clip((vv-c_-.35*np.sin(uu*1.9)-.2*np.sin(uu*4.3))*S+.5,0,1)*(vv<d_))
+for a_,b_,c_,d_ in FIX: cover=np.maximum(cover,((uu>a_)&(uu<b_))*np.clip((vv-c_-.34*np.sin(uu*.83)-.16*np.sin(uu*2.1+1)-.05*np.sin(uu*5.3))*S+.5,0,1)*(vv<d_))
 r9=np.random.default_rng(9); w9=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(r9.normal(size=OUT[1]),k)); lowb=np.interp(uu[0],(366,374,383,392,402,412),(371.2,370.8,370.6,370.8,371.0,371.4))+0*wob(OUT[1],(.10,),2.2)+.30*w9(26)+.24*w9(8)+.17*w9(2.6)+.10*w9(1); HB=np.clip(np.minimum(uu-366,412-uu)/2,0,1)*(vv>360); cover=cover*(1-HB)+np.clip((lowb[None]-vv)*S+.5,0,1)*HB; under=under*band*(1-cover)*~((vv>195)&(vv<224)&(uu<585.2)); cover_main=cover.copy(); cover=np.clip(cover+under,0,1)
 cu=rp.resized(cover,(668,400),Image.BOX)>.5
 f=lambda z,ax:(z.argmax(ax),z.shape[ax]-1-np.flip(z,ax).argmax(ax))
@@ -145,7 +145,7 @@ if KIND:
         ln=np.hypot(b[0].stop-b[0].start,b[1].stop-b[1].start); ok_[i]=ln>26 and (gl[b]==i).sum()<ln*9
     gold=ok_[gl]
     ink_&=~((sea&((uu<135)|((uu>255)&(uu<330)&(vv>335))))|((uu>560)&(uu<571.4)&(vv<295))|((uu>567.5)&(uu<571.4))|((uu>576.3)&(uu<586)&~((uu>577.4)&(uu<583)&(((vv>149.5)&(vv<158.8))|((vv>286.5)&(vv<296)))))|((uu>275.6)&(uu<281)&(vv>50.5)&(vv<56))|((uu>488)&(uu<525)&(vv>266)&(vv<299.3))|((uu>520)&(uu<533)&(vv>266)&(vv<288))|((np.abs(uu-284)<2.6)&((np.abs(vv-142)<2.6)|(np.abs(vv-180)<2.6)))|((uu>258)&(uu<290)&(vv>268)&(vv<285)))
-    riv2,ENDS=CO.rivers(g(dark,1.),cover>.5); riv1=riv2[::2,::2]; ink_&=riv1>5.5; l4,_n=ndi.label(ink_); sz=np.bincount(l4.ravel()); nr=np.bincount(l4.ravel(),weights=(riv1<24).ravel()); ink_&=~((sz<1500)&(nr>.7*sz))[l4]; mouth=ndi.binary_dilation(ink0&(riv1<20),iterations=1)&~ink_
+    riv2,ENDS,FREE=CO.rivers(g(dark,1.),cover>.5,np.concatenate(list(COAST.values()))); riv1=riv2[::2,::2]; ink_&=riv1>5.5; l4,_n=ndi.label(ink_); sz=np.bincount(l4.ravel()); nr=np.bincount(l4.ravel(),weights=(riv1<24).ravel()); ink_&=~((sz<1500)&(nr>.7*sz))[l4]; mouth=ndi.binary_dilation(ink0&(riv1<20),iterations=1)&~ink_
     keep=ndi.binary_dilation(small_holes(ndi.binary_closing(ink_,iterations=3)&~(near_&~thick))|ink_,iterations=2); keep|=False
     keep|=(uu>449)&(uu<570)&(vv>300)&(vv<374)&big_of((np.abs(hue-1)+np.abs(red-1)*2>.25)&(dark<.9)&(uu>449)&(vv>300),900)     # the cartouche's coloured scrolls
     K_=g(keep.astype(float),.9)[...,None]
@@ -218,8 +218,8 @@ if KIND:
     lines_*=np.clip(.72+.22*nz_(3),0,1)*(~wall); flat=flat*(1-lines_[...,None])+flat*np.array([.70,.60,.30])*lines_[...,None]; drawn_=lit_*(1-toP)+flat*toP; inky=lit_*obj+drawn_*(1-obj)
     # the coast as one clean pen line, from its own core; beside it nothing of the pack is left
     core2=far1<1.5; half=(2.15+.42*nz_(16)+.30*nz_(5)).clip(1.25,3.4)*np.where((uu>480)&(uu<521)&(vv>105)&(vv<142),.72,1); pen=np.clip((half.repeat(2,0).repeat(2,1)-far2)*2+.5,0,1).reshape(OUT[0],2,OUT[1],2).mean((1,3)); beside=np.clip((13-ndi.distance_transform_edt(~core2))/2,0,1)*(1-g((obj[...,0]>.5).astype(float),1))
-    K_=K_*(1-beside[...,None]*(1-g(good[lb].astype(float)*(~ndi.binary_dilation(core2,iterations=12)),1)[...,None])); K_=K_*np.clip((riv1-5)/2,0,1)[...,None]; K_=K_*(1-.5*((uu>345)&(uu<395)&(vv>280)&(vv<310)))[...,None]; new=flat*(1-K_)+inky*K_; hr=(3.25+.38*nz_(12)+.22*nz_(4)).repeat(2,0).repeat(2,1); dn=lambda a_:np.clip(a_*2+.5,0,1).reshape(OUT[0],2,OUT[1],2).mean((1,3)); body=dn(hr-riv2)*(1-pen)*(land0|(far1<3)); core_=dn((1.25+.28*nz_(7)).clip(.4,2).repeat(2,0).repeat(2,1)-riv2)*(far1>3)*np.clip(.86+.22*nz_(10),0,1); core_=g(core_.astype(float),.35)
-    new=new*(1-body[...,None]*.97)+(np.array((8,9,4))*(1-core_[...,None])+np.array((146,142,112))*core_[...,None])*body[...,None]*.97; pt=(pen*np.clip(.965+.03*nz_(4),0,1))[...,None]; new=new*(1-pt)+np.array((6,6,2))*(1+.4*grain[...,None])*pt; new=new*(1-rim_)+old_rim*rim_ if False else new*(1-rim_)+(tone*q[...,None])*rim_; tone=calm
+    K_=K_*(1-beside[...,None]*(1-g(good[lb].astype(float)*(~ndi.binary_dilation(core2,iterations=12)),1)[...,None])); K_=K_*np.clip((riv1-6.5)/2,0,1)[...,None]*(1-g((((uu>443)&(uu<456)&(vv>43)&(vv<97)&land0&(far1>3))|(((uu>569)&(uu<571.3))|((uu>576)&(uu<579)))&(vv>60)&(vv<85)).astype(float),.8))[...,None]; K_=K_*(1-.5*((uu>345)&(uu<395)&(vv>280)&(vv<310)))[...,None]; new=flat*(1-K_)+inky*K_; hr=(5.0+.42*nz_(12)+.28*nz_(4)).repeat(2,0).repeat(2,1)*np.clip(.62+FREE/22,0,1); dn=lambda a_:np.clip(a_*2+.5,0,1).reshape(OUT[0],2,OUT[1],2).mean((1,3)); body=dn(hr-riv2)*(1-pen)*(land0|((far1<3)&~((uu>279)&(uu<287)&(np.abs(vv-278.6)<3)))); core_=dn((1.8+.50*nz_(7)).clip(.5,2.6).repeat(2,0).repeat(2,1)*np.clip((FREE-20)/34,0,1)-riv2)*np.clip(.80+.26*nz_(10),.25,1); core_=g(core_.astype(float),.35); at_mouth=(uu>275.5)&(uu<285.5)&(np.abs(vv-278.7)<2.2); far_=(far1>3)|at_mouth; wash=np.exp(-(riv1/13)**2)*land0*np.clip(FREE[::2,::2]/30,.25,1); new=new*(1-wash[...,None]*np.array([.19,.09,.13])); core_=core_*far_
+    new=new*(1-body[...,None]*.97)+(np.array((8,9,4))*(1-core_[...,None])+flat*.86*core_[...,None])*body[...,None]*.97; pen=pen*(1-core_*at_mouth); pt=(pen*np.clip(.965+.03*nz_(4),0,1))[...,None]; new=new*(1-pt)+np.array((6,6,2))*(1+.4*grain[...,None])*pt; new=new*(1-rim_)+old_rim*rim_ if False else new*(1-rim_)+(tone*q[...,None])*rim_; tone=calm
     # places where the pack lost or cut a tree or a pebble: another one of the same drawing
     e_=1-ndi.distance_transform_edt(cover>.5)/S/1.1
     for a_,b_,c_,d_ in FIX: w_=g(((uu>a_-.5)&(uu<b_+.5)&(vv<d_-1)).astype(float),3)[...,None]; new=new*(1-w_)+flat*(1+.22*np.clip(e_,0,1)[...,None])*w_
@@ -271,6 +271,9 @@ sh_=np.clip((uu-585.6)/2.2,0,1)**.8; edge_=np.clip(1-np.abs(ue[:,None]-uu-.35)/.
 strip=uo*1.12*(1+.10*gr[...,None])*(.42+.58*sh_[...,None])*(1+.30*edge_[...,None])
 z=np.where(cover>0,under/np.maximum(cover,1e-6),0)[...,None]; new=new*(1-z)+strip*z
 burn=np.exp(-np.clip(me[:,None]-uu,0,None)/.55)*band*(cover_main>.3)*(uu>583); new=new*(1-.55*burn[...,None]*(1-z))
+w1=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(np.random.default_rng(k).normal(size=OUT[0]),k)); bn=np.median(o[66:350,584:586].reshape(-1,3),axis=0); print('brown of the right edge',bn.round())
+br_=(np.clip((uu-583.4-.12*w1(9)[:,None]-.08*w1(3)[:,None])/.8,0,1)*np.clip(.94+.05*gr,0,1)*band*(cover_main>.3))[...,None]*(1-z); new=new*(1-br_)+bn*(1+.09*gr[...,None])*br_
+lip=((np.clip((uu-290)/2,0,1)*np.clip((304-uu)/2,0,1)+np.clip((uu-412)/2,0,1)*np.clip((421-uu)/2,0,1))*np.clip(e_*1.5,0,1)*(vv<32)*np.clip(.65+.35*gr,0,1.3))[...,None]; new=new*(1+.34*lip)
 # the cross: two strokes of a broad brush in the original's red, ink in this paper
 n_l=lambda sg:(lambda q_:q_/q_.std())(g(rng.normal(size=OUT),sg)); jit=.13*n_l(3)+.10*n_l(1.2); BX=np.s_[int(140*S):int(176*S),int(300*S):int(340*S)]; k0=(300,140); 
 def brush(p0,p1,wd): return strokes([(p0[0]-k0[0],p0[1]-k0[1]),((p0[0]+p1[0])/2-k0[0]+.12,(p0[1]+p1[1])/2-k0[1]-.1),(p1[0]-k0[0],p1[1]-k0[1])],wd,new[BX].shape[:2],S,jit[BX])
@@ -307,6 +310,7 @@ ridge(dv,(np.clip(.6+AV/22,0,1.5)*below)[:,None],False,.075,np.clip((vv-262)/8,.
 qv=np.clip(.55+.5*ns(14,3),.1,1)*np.clip(1-3*below,0,1)[:,None]; new*=(1-.30*np.exp(-(dv/.17)**2)*qv+.07*np.exp(-((dv-.55)/.35)**2)*qv)[...,None]
 new*=(1-.065*np.exp(-np.clip(-dv,0,None)/4.5)*(dv<0)*np.clip((below[:,None]-.55)/.3,0,1))[...,None]
 spot=np.hypot(uu-315,vv-194.5)+.5*ns(2,2); sp=np.clip((3.4-spot)/1.2,0,1)[...,None]*.6; new=new*(1-sp)+tone*(1.10+.07*ns(.8,.8)[...,None])*sp
+foot=((uu>311)&(uu<322)&(vv>366))[...,None]; new=np.where(foot,np.minimum(new,tone*1.16),new); f2=g(((uu>313)&(uu<317.8)&(vv>369.2)).astype(float),1)[...,None]; new=new*(1-f2)+tone*(1.08+.05*gr[...,None])*f2
 ck('after folds')
 # 7 the names, crisp ink on the finished paper
 K=rp.PACK_K; rp.PACK_K=S

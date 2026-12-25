@@ -14,6 +14,6 @@ al_=lambda t:next(f for f in np.arange(.002,.09,.0005) if bands(small(f,0),sb)[1
 cut=lambda a:a[PB[1]:PB[3],PB[0]:PB[2]]; st=lambda v:(round(float(((v-v.mean())**4).mean()/v.var()**2-3),2),round(float((np.abs(v-v.mean())<.25*v.std()).mean()),3)); base=lay(new); bd=lambda a:g(a,1.2)-g(a,12)
 oo=np.asarray(Image.fromarray(o.astype('uint8')).resize((2406,1440),3),float)@L; ob=bd(oo); print('original   kurtosis, flat share',st(cut(ob)),'std',cut(ob).std().round(2))
 for k,t in {'R1':4.4,'R2':5.0,'R3':5.6}.items():
-    f=al_(t); n=lay(RL.laid(new,p,f,0,.8)); res[k]=bands(n); Image.fromarray(n.astype('uint8')).save(f'{W}/tmp/{k}.png'); d=bd((lay(RL.laid(new,p,f,0,0))-base)@L); print(k,'amount',round(f,4),res[k].round(2),'relief alone: kurtosis, flat share',st(cut(d)),'std',cut(d).std().round(2)); np.save(f'{W}/tmp/rel{k}.npy',d.astype('f4'))
+    f=al_(t); n=lay(RL.laid(new,p,f,0,.45)); res[k]=bands(n); Image.fromarray(n.astype('uint8')).save(f'{W}/tmp/{k}.png'); d=bd((lay(RL.laid(new,p,f,0,0))-base)@L); print(k,'amount',round(f,4),res[k].round(2),'relief alone: kurtosis, flat share',st(cut(d)),'std',cut(d).std().round(2)); np.save(f'{W}/tmp/rel{k}.npy',d.astype('f4'))
 np.save(W+'/tmp/relO.npy',ob.astype('f4'))
 Image.fromarray(lay(new).astype('uint8')).save(W+'/tmp/R0.png'); np.save(W+'/tmp/reached.npy',np.array([res[k] for k in('R1','R2','R3')]))
