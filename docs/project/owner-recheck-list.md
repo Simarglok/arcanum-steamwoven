@@ -2242,3 +2242,13 @@ The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
 | 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
 | 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
 | 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
+
+## ARC-RENDER-5716 — a dead companion in a cave lies in what it wore (2026-12-25)
+
+The body of a companion that dies away from the map it comes from shows the body armour it wore (issue #5716). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Give Virgil other body armour or take his robe off, go into the cave at the Crash Site and let him die there. | He falls and lies in what he wore at that moment. | open |
+| 2 | Save and load in the cave, then leave it and come back. | The body looks the same each time. | open |
+| 3 | Take the body armour from a body that still wears it. | The body lies without the armour at once, and after a load too. | open |

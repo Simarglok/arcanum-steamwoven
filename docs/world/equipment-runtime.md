@@ -207,6 +207,11 @@ not run for it). Tests: `AreaNpcSessionWearTests`; native smoke `loot-worn` (`AR
 
 **Companion bodies (ARC-RENDER-4174, ledger BA1, BA7).** A companion is drawn from its template (the T0 body of its home map), so the same rule (`AreaNpcWornArt`, no second art rule) gives the art its body shows once the hero takes, gives or breaks its body armour: the viewer substitutes the template's body and visual at the drawing (`RefreshWornCompanions`, once per session revision, map and group), so the stand, walk, armed, fidget and attack art are read from the worn art. A companion of the shown window and a visitor of another window go through the same rule (the session answers by identity from the home map's seed). The session saves no art, so a loaded game or a new map derives it again. Not ready: the fallen pose of a companion (its own command wins over a fallen body; by code reading a down companion is not drawn lying, #4181). Tests: `AreaNpcSessionWearTests`, opt-in `AreaFollowerGivenWieldOriginalTests` (Virgil, both windows); native smoke `follow` (`ARC-RENDER-4174`, also after a quick save and load).
 
+**The corpse of a companion away from its home map (ARC-RENDER-5716, ledger [BA7, BA8](../research/ledger/items.md#a-looted-body-arc-render-4167)).** The original keeps one object with one current art, alive or dead, and
+rewrites it whenever the body armour is put on or taken off, a corpse's too. The companion group drops a dead companion, so the viewer asks the same rule (`AreaNpcWornArt`) for the fallen visitors it draws from a template
+(`FallenVisitorsHere`: another main-map window, or a map of another number): such a body falls and lies in what it wears, turns bare when its armour is looted, and is the same after a load, which derives the art again.
+A dead companion on its home map is a body of the shown map and goes through the rule above. No save schema change. Native smoke: stage `follower-home` (`ARC-RENDER-5716 native-smoke visitor-worn PASS`).
+
 ## Backgrounds (ARC-WORLD-069)
 
 The hero carries its background id in the session (`SessionHeroState.Background`, snapshot schema 36; a pre-made hero's comes from

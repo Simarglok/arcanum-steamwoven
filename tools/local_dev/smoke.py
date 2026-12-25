@@ -143,7 +143,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {"transfer": ("ARC-WORLD-037 native-smoke carry PASS",),
-                   "follower-home": ("ARC-COMBAT-5673 native-smoke visitor-stun PASS", "ARC-WORLD-5729 native-smoke visitor-body PASS",
+                   "follower-home": ("ARC-COMBAT-5673 native-smoke visitor-stun PASS", "ARC-WORLD-5729 native-smoke visitor-body PASS", "ARC-RENDER-5716 native-smoke visitor-worn PASS",
                                      "ARC-RENDER-5731 native-smoke visitor-light PASS", "ARC-WORLD-5730 native-smoke visitor-steal PASS"),
                    "stream": ("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=stream",),
                    "roundtrip": ("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip",),
