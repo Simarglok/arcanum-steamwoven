@@ -205,7 +205,7 @@ def over(target: Image, layer: Image, ox: int = 0, oy: int = 0) -> None:
 # --- the accepted brass -----------------------------------------------------------------------------------------------------------
 
 BRASS = (50.0, 32.0, 78.0)   # L*, C*, hue of the accepted brass: the target `hardware_build.py` gives the menu window to match the HUD strips' rings (#3259, #3260)
-THIN_RING = 0.89             # the plus and minus take the generated ring only up to this share of the disc's radius: its inner band, one convex ring like the original's; the outer lip is left out (ARC-UI-4567)
+THIN_RING = 0.83             # the plus and minus take the generated ring only up to this share of the disc's radius: its inner band before the dark groove, one convex ring like the original's; the groove and the outer lip are left out (ARC-UI-4567)
 THIN_DOME = 0.81             # the dome's share of the thin ring's radius: the original's (half height of the ring's inner edge: 5.65 of 7.1 on arts 23 and 24, 6.35 of 7.7 on 770 and 771); the generated band is spread over the rest
 INNER = {"codex": 0.74, "thin": THIN_DOME, "pack": 0.79}   # where the ring begins, as a share of the cut's radius: inside it nothing is recoloured
 
@@ -316,25 +316,68 @@ def thin_ringed(frame: Image, circle: school_kit.Circle) -> Image:
     return out
 
 
-THIN_LIGHT, THIN_LIGHT_SLOPE = 0.86, 0.26   # the thin ring's light from the upper left (SWI-KIT-8): each pixel times THIN_LIGHT + THIN_LIGHT_SLOPE x the cosine of its direction from the upper left; the original's ring is 1.7 times as bright there as at the lower right
+THIN_LIGHT = (66, 54, 50, 72, 79, 97, 107, 94)   # the thin ring's mean luma by direction, from the right clockwise in steps of 45 degrees (right, lower right, lower, ...), measured on the original (frame 0 of arts 23, 24, 770 and 771): light from the upper left (SWI-KIT-8)
+THIN_WEAR = 0.2              # the fine wear the thin ring keeps: a pixel's luma against the band's own mean round it, at most this share either way
+THIN_BANDS = 5               # the band's own mean luma across its width is taken in so many steps, blended between them
+THIN_SECTORS, THIN_SMOOTH = 72, 5   # the generated band's own broad light is its mean luma in so many directions, averaged over this many neighbours to each side (25 degrees), and is divided out first
 THIN_REFLECTION = 1.35   # the dome's pale arc, weaker than the original's on the generated dome, lifted as on the cycle arrows (the pressed face dims it, `codex_face`)
 
 
+THIN_PROFILE = ((0.81, 0.90), (0.86, 1.10), (0.91, 1.14), (0.955, 0.95), (1.0, 0.78))   # the thin ring's mean luma across its width (share of the cut's radius, factor of the ring's mean), measured on the same frames: a rounded ring whose crest lies nearer the dome and which falls off to the brass round it
+
+
+def thin_profile(share: float) -> float:
+    if share <= THIN_PROFILE[0][0]:
+        return THIN_PROFILE[0][1]
+    for (a, fa), (b, fb) in zip(THIN_PROFILE, THIN_PROFILE[1:]):
+        if share <= b:
+            return fa + (fb - fa) * (share - a) / (b - a)
+    return THIN_PROFILE[-1][1]
+
+
+def thin_light(degrees: float) -> float:
+    """The original ring's luma in a direction (degrees clockwise from the right), a soft step between the measured ones."""
+    at = (degrees % 360.0) / 45.0
+    first, part = int(at) % 8, at - int(at)
+    soft = (1.0 - math.cos(math.pi * part)) / 2.0
+    return THIN_LIGHT[first] * (1.0 - soft) + THIN_LIGHT[(first + 1) % 8] * soft
+
+
 def thin_lit(plate: Image, ring: Ring) -> Image:
-    """The thin-ringed plate with the original's broad light: the dome's reflection lifted, the ring lighter at the upper left and darker at the lower right. Only broad factors, so the ring keeps its own fine drawing."""
+    """The thin-ringed plate with the original's broad light: the dome's reflection lifted, the ring's own broad light (its mean luma by direction and across its width) replaced by the original's. What is left of the generated band is its fine wear, at most `THIN_WEAR` either way."""
     c = ring.circle
     out = Image(plate.w, plate.h, bytearray(plate.data))
     scale_reflection(out, ring, THIN_REFLECTION)
+    total, count, places = [[0.0] * THIN_BANDS for _ in range(THIN_SECTORS)], [[0.0] * THIN_BANDS for _ in range(THIN_SECTORS)], []
+
+    def split(at: float) -> tuple[int, float]:
+        return math.floor(at), at - math.floor(at)
+
     for y in range(plate.h):
         for x in range(plate.w):
             weight = ring_weight(c, plate.w, plate.h, x, y, INNER["thin"])
-            if weight <= 0:
+            k = (y * plate.w + x) * 4
+            if weight <= 0 or plate.data[k + 3] == 0:
                 continue
             u, v = (x + 0.5) * c.width / plate.w - c.cx, (y + 0.5) * c.height / plate.h - c.cy
-            light = THIN_LIGHT - THIN_LIGHT_SLOPE * (u + v) / (math.sqrt(2.0) * math.hypot(u, v))
-            k = (y * plate.w + x) * 4
-            for i in range(3):
-                out.data[k + i] = max(0, min(255, int(round(plate.data[k + i] * light * weight + out.data[k + i] * (1 - weight)))))
+            angle, share = math.degrees(math.atan2(v, u)) % 360.0, math.hypot(u, v) / c.cut
+            luma = 0.3 * plate.data[k] + 0.59 * plate.data[k + 1] + 0.11 * plate.data[k + 2]
+            (sector, turn), (band, step) = split(angle * THIN_SECTORS / 360.0 - 0.5), split(min(THIN_BANDS - 1.0, max(0.0, (share - THIN_DOME) / (1.0 - THIN_DOME) * (THIN_BANDS - 1))))
+            corners = [((sector + i) % THIN_SECTORS, min(THIN_BANDS - 1, band + j), (turn if i else 1.0 - turn) * (step if j else 1.0 - step)) for i in (0, 1) for j in (0, 1)]
+            places.append((k, weight, angle, share, luma, corners))
+            for i, j, part in corners:
+                total[i][j] += part * plate.data[k + 3] * luma
+                count[i][j] += part * plate.data[k + 3]
+    near = range(-THIN_SMOOTH, THIN_SMOOTH + 1)
+    own = [[sum(total[(i + n) % THIN_SECTORS][j] for n in near) / max(1e-6, sum(count[(i + n) % THIN_SECTORS][j] for n in near)) for j in range(THIN_BANDS)] for i in range(THIN_SECTORS)]
+    solid = [k for k, weight, *_ in places if weight >= 1.0] or [k for k, *_ in places]
+    brass = [sum(plate.data[k + i] for k in solid) / len(solid) for i in range(3)]      # one brass for the whole ring: the dome's olive next to it never shows in it
+    brass_luma = max(1.0, 0.3 * brass[0] + 0.59 * brass[1] + 0.11 * brass[2])
+    for k, weight, angle, share, luma, corners in places:
+        wear = luma / max(1.0, sum(own[i][j] * part for i, j, part in corners))
+        light = thin_light(angle) * thin_profile(share) * max(1.0 - THIN_WEAR, min(1.0 + THIN_WEAR, wear)) / brass_luma
+        for i in range(3):
+            out.data[k + i] = max(0, min(255, int(round(brass[i] * light * weight + out.data[k + i] * (1 - weight)))))
     return out
 
 
