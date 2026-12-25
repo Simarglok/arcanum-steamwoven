@@ -115,7 +115,7 @@ public static partial class TerrainViewerSelfTest
             var (picked, acted) = (new List<int>(), 0);
             sounds = [];
             save.SoundRequested += sounds.Add;
-            save.RowPressed += picked.Add;
+            save.RowPicked += picked.Add;
             save.ButtonPressed += _ => acted++;
             save.Render(AreaSaveListMode.Load, [.. Enumerable.Range(0, 40).Select(row => "save " + row)], -1, null, false);
 
@@ -287,7 +287,7 @@ public static partial class TerrainViewerSelfTest
                     Button(save, Place(button), false);
                     Require(actions.SequenceEqual([button]), $"a press on {button} that leaves and comes back acts once on the release, Original={mode}");
                 }
-            Require(picked.Count == 2 * buttons.Length, "a press on a save row picks it once");
+            Require(picked.Count == 0, "a press on a save row released over a button picks no row");
             foreach (var mode in new[] { false, true })
             {
                 original = mode;
@@ -304,15 +304,109 @@ public static partial class TerrainViewerSelfTest
             (original, acted) = (false, 0);
             chosen.Clear();
 
-            // The save window's own buttons and rows are as before: a row on its press, a button on its release.
-            var (rowX, rowY, _, _) = AreaSaveListArtLayout.Row(2);
-            Button(save, new Vector2(rowX + 3, rowY + 3), true);
-            save.PollHeld(Due());
-            Button(save, new Vector2(rowX + 3, rowY + 3), false);
+            // ARC-UI-5653: a row is picked on the release over the list, never by the press or its repeats; a button acts on its release.
+            Vector2 SaveRow(int slot) { var (x, y, _, _) = AreaSaveListArtLayout.Row(slot); return new(x + 3, y + 3); }
+            void Rows(int count, AreaSaveListMode mode = AreaSaveListMode.Load, bool blocked = false) => save.Render(mode, [.. Enumerable.Range(0, count).Select(row => "save " + row)], -1, null, blocked);
+            void Expect(int[] rows, string why) { Require(picked.SequenceEqual(rows) && actions.Count == 0, $"{why}, Original={original}: rows {string.Join(",", picked)}, actions {string.Join(",", actions)}"); picked.Clear(); }
+            foreach (var mode in new[] { false, true })
+            {
+                original = mode;
+                actions.Clear(); picked.Clear(); sounds.Clear();
+                Require(save._top == 0, "the list stands at its top");
+                Button(save, SaveRow(2), true);
+                save.PollHeld(Due());
+                foreach (var slot in new[] { 3, 4, 5 }) { Move(save, SaveRow(slot)); save.PollHeld(Due()); }
+                Expect([], "a press on a row, its repeats and a drag along the list pick nothing");
+                Button(save, SaveRow(6), false);
+                Expect([6], "the release picks the row under it, once");
+                save.PollHeld(Due());
+                Button(save, SaveRow(1), false);
+                Expect([], "a release with no press behind it picks nothing");
+                Require(sounds.Count == 0, "a picked row is silent");
+                // The list's edges: its last pixels pick the last shown row, one further is outside; so is the empty strip above.
+                var (listX, listY, listWidth, listHeight) = AreaSaveListArtLayout.List;
+                Button(save, SaveRow(2), true); Button(save, new(listX + listWidth - 1, listY + listHeight - 1), false);
+                Expect([AreaSaveListArtLayout.ShownRows - 1], "a release on the list's last pixel");
+                foreach (var outside in new[] { new Vector2(listX + listWidth, listY + 5), new(listX + 5, listY + listHeight), new(listX - 1, listY + 5), new(listX + 5, listY - 1), nowhere })
+                {
+                    Button(save, SaveRow(2), true); save.PollHeld(Due()); Move(save, outside); Button(save, outside, false);
+                    Expect([], $"a release at {outside}, outside the list");
+                }
+                // A press that began on Load (Save), Delete or Back, on an empty place or on the info toggle.
+                foreach (var windowMode in new[] { AreaSaveListMode.Load, AreaSaveListMode.Save })
+                {
+                    Rows(40, windowMode);
+                    foreach (var from in buttons.Select(Place).Append(new Vector2(400, 5)).Append(In((AreaSaveListArtLayout.Toggle.X, AreaSaveListArtLayout.Toggle.Y))))
+                    {
+                        sounds.Clear();
+                        Button(save, from, true);
+                        var pressSounds = sounds.ToArray();
+                        Move(save, SaveRow(4)); save.PollHeld(Due()); save.PollHeld(Due());
+                        Expect([], $"{windowMode}: a press at {from} dragged over the list");
+                        Button(save, SaveRow(4), false);
+                        Expect([4], $"{windowMode}: a press at {from} released over the list");
+                        Require(sounds.SequenceEqual(pressSounds), "the drag and the release over the list are silent");
+                    }
+                }
+                Rows(40);
+                // The scroll bar: an arrow and the track scroll on their press, and the release picks from the new top.
+                Button(save, In(save._bar!.DownArrow), true); Move(save, SaveRow(4)); save.PollHeld(Due()); Button(save, SaveRow(4), false);
+                Expect([5], "a press on the scroll arrow released over the list");
+                Button(save, new(save._bar!.X + save._bar.Width / 2, save._bar.Y + save._bar.Height - save._bar.Arrows.BottomHeight - 2), true); Move(save, SaveRow(4)); save.PollHeld(Due()); Button(save, SaveRow(4), false);
+                Expect([1 + AreaSheetScrollBar.DefaultPage + 4], "a press on the track released over the list");
+                // The thumb: the drag ends on that release and no thumb stays with the pointer (the original's slip is not repeated).
+                Button(save, Thumb(save._bar!), true);
+                Require(save._bar!.Dragging, "the thumb is grabbed");
+                Move(save, SaveRow(8)); save.PollHeld(Due());
+                Expect([], "a thumb drag over the list");
+                var dragged = save._top;
+                Button(save, SaveRow(8), false);
+                Expect([dragged + 8], "a thumb drag released over the list");
+                Move(save, SaveRow(1));
+                Require(!save._bar!.Dragging && save._top == dragged, "the thumb does not follow the pointer after the release");
+                Button(save, In(save._bar!.UpArrow), true);
+                foreach (var _ in Enumerable.Range(0, 45)) save.PollHeld(Due());
+                Button(save, In(save._bar!.UpArrow), false);
+                Expect([], "the arrow released over itself");
+                // Fewer saves than rows: past the end the load window picks nothing (PROJECT: it keeps the selection) and the save window its last row.
+                foreach (var (windowMode, past) in new (AreaSaveListMode, int[])[] { (AreaSaveListMode.Load, []), (AreaSaveListMode.Save, [2]) })
+                {
+                    Rows(3, windowMode);
+                    Button(save, SaveRow(1), true); Move(save, SaveRow(7)); save.PollHeld(Due()); Button(save, SaveRow(7), false);
+                    Expect(past, $"{windowMode}: a release past the last of three rows");
+                    Button(save, SaveRow(7), true); Button(save, SaveRow(2), false);
+                    Expect([2], $"{windowMode}: a press past the end released on the last row");
+                }
+                // An open question holds the list still, whether it was open at the press or came during the hold.
+                Rows(40, blocked: true);
+                Button(save, SaveRow(2), true); save.PollHeld(Due()); Button(save, SaveRow(3), false);
+                Expect([], "an open question");
+                Button(save, SaveRow(2), true);
+                Rows(40);
+                Button(save, SaveRow(3), false);
+                Expect([], "a press while the question was open");
+                Button(save, SaveRow(2), true);
+                Rows(40, blocked: true); Rows(40);
+                Button(save, SaveRow(3), false);
+                Expect([], "a question opened during the hold");
+                // The focus lost during the hold, and a window closed and opened again.
+                Button(save, SaveRow(2), true);
+                save._Notification(FocusOut);
+                save.PollHeld(Due());
+                Button(save, SaveRow(3), false);
+                Expect([], "the focus lost during the hold");
+                Button(save, SaveRow(2), true);
+                save.CloseView(); Rows(40);
+                Button(save, SaveRow(3), false);
+                Expect([], "a window closed during the hold");
+                Button(save, SaveRow(2), true); Button(save, SaveRow(2), false);
+                Expect([2], "a click on a row");
+            }
+            (original, acted) = (false, 0);
             var (_, confirmX, confirmY) = AreaSaveListArtLayout.Button(AreaSaveListArtButton.Confirm);
             Button(save, In((confirmX, confirmY)), true);
             save.PollHeld(Due());
-            Require(picked.SequenceEqual([2]) && acted == 0, "a row is picked once on the press; a button does not act on the press");
+            Require(picked.Count == 0 && acted == 0, "a button does not act on the press");
             Button(save, In((confirmX, confirmY)), false);
             Require(acted == 1, "a button acts once, on the release");
 
