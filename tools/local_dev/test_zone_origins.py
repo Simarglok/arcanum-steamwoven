@@ -1,12 +1,14 @@
 """ARC-DEV-5895: a client or session file that this branch splits out of another file keeps the smoke zones of that file.
 
 Reads the diff against origin/main, so it runs on the Mac (tooling_places.py). A new file is taken as split out of a file when at least 20 of
-its lines, or a quarter of them and no fewer than 5, were removed from that file. Of the 267 client and session files added up to 2026-12-26 this
-names the two real splits and nothing else, apart from the one merge that moved the whole client.
+its lines, or a quarter of them and no fewer than 5, were removed from that file. In the 267 merges up to 2026-12-26 that added a client or
+session file this names the two real splits and nothing else. A line counts without its access word, since a
+member that leaves its class often gets another one; a line changed otherwise does not count, so a rewritten part has to name its origin unasked.
 """
 from __future__ import annotations
 
 from collections import Counter
+import re
 import unittest
 
 from tools.local_dev import smoke_zones
@@ -15,6 +17,7 @@ from tools.local_dev.smoke_zones import CONTAINER_CLICK, CORE, CRASH_SITE, WALK
 WATCHED = ("src/Arcanum.Godot/", "src/Arcanum.Session/")
 SOURCES = ("src", "tools/terrain-viewer")
 LINES, SHARE, LEAST = 20, 0.25, 5
+ACCESS = re.compile(r"^(?:(?:public|internal|private|protected) )+")
 
 
 def telling(line: str) -> bool:
@@ -41,7 +44,7 @@ def split_out(diff: str) -> dict[str, list[str]]:
             elif not old:
                 new.add(path)
         elif not header and line[:1] in ("+", "-") and telling(line[1:]):
-            (added if line[0] == "+" else removed).setdefault(path, Counter())[line[1:].strip()] += 1
+            (added if line[0] == "+" else removed).setdefault(path, Counter())[ACCESS.sub("", line[1:].strip())] += 1
     for path in sorted(new):
         before = gone.get(path.rpartition("/")[2])
         if before is not None:
@@ -92,6 +95,8 @@ class ZoneOriginTests(unittest.TestCase):
         diff = diff_of(OWNER, minus=BODY) + diff_of(PART, plus=BODY, new=True)
         [said] = problems(diff, lambda path: "")
         self.assertIn(f"{PART} was split out of {OWNER} and misses its smoke zones {CRASH_SITE}", said)
+        opened = [line.replace("private", "internal") for line in BODY]
+        self.assertEqual([said], problems(diff_of(OWNER, minus=BODY) + diff_of(PART, plus=opened, new=True), lambda path: ""))
         named = {PART: f"namespace X;\n// smoke zones: as {OWNER}\n"}
         self.assertEqual([], problems(diff, named.get))
 

@@ -87,13 +87,13 @@ class ZoneTableTests(unittest.TestCase):
         for row in smoke_zones.REGISTRATIONS:
             self.assertTrue(any(smoke_zones.pattern_matches(row, path) for path in tracked), row)
 
-    def test_a_row_holds_for_its_file_in_a_subfolder_and_for_no_other(self) -> None:  # ARC-DEV-5895
-        row = "src/Arcanum.World/AreaRealSteps.cs"
-        for path, fits in ((row, True), ("src/Arcanum.World/Movement/AreaRealSteps.cs", True), ("src/Arcanum.World/Movement/Deep/AreaRealSteps.cs", True),
-                           ("src/Arcanum.World/Movement/AreaRealStepsMore.cs", False), ("src/Arcanum.Session/AreaRealSteps.cs", False)):
+    def test_a_row_holds_for_its_file_in_a_subfolder_and_for_no_other(self) -> None:  # ARC-DEV-5895; names no file has: move_sources.py rewrites the real ones
+        row = "src/Arcanum.World/PlantedSteps.cs"
+        for path, fits in ((row, True), ("src/Arcanum.World/Movement/PlantedSteps.cs", True), ("src/Arcanum.World/Movement/Deep/PlantedSteps.cs", True),
+                           ("src/Arcanum.World/Movement/PlantedStepsMore.cs", False), ("src/Arcanum.Session/PlantedSteps.cs", False)):
             self.assertEqual(smoke_zones.pattern_matches(row, path), fits, path)
-        self.assertTrue(smoke_zones.pattern_matches("src/Arcanum.World/AreaRoute*", "src/Arcanum.World/Movement/AreaRouteSteps.cs"))
-        self.assertFalse(smoke_zones.pattern_matches("src/Arcanum.World/Ai/AreaRealSteps.cs", "src/Arcanum.World/Movement/AreaRealSteps.cs"))
+        self.assertTrue(smoke_zones.pattern_matches("src/Arcanum.World/PlantedRoute*", "src/Arcanum.World/Movement/PlantedRouteSteps.cs"))
+        self.assertFalse(smoke_zones.pattern_matches("src/Arcanum.World/Ai/PlantedSteps.cs", "src/Arcanum.World/Movement/PlantedSteps.cs"))
         self.assertIn(COMPLETE, smoke_zones.zones_of("src/Arcanum.Godot/App/TerrainViewerApp.cs") or ())  # REGISTRATIONS too
 
     def test_every_origin_line_names_a_file_that_is_there(self) -> None:  # ARC-DEV-5895
