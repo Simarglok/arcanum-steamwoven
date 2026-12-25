@@ -254,6 +254,9 @@ class PopupKitTests(unittest.TestCase):
         for y in range(608):
             for x in range(908):
                 frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(warm.pixel(x // 4, y // 4))
+        for y in range(160, 176):                                                      # a spot the pack has neutral already, in the iron
+            for x in range(720, 740):
+                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 3] = bytes((84, 83, 83))
         kept, extra = popup_kit.pack_master(spec, frame, original, (816, 546))
         self.assertNotIn("tone", extra)
         toned_spec = dataclasses.replace(spec, tone="original")
@@ -267,6 +270,8 @@ class PopupKitTests(unittest.TestCase):
         self.assertEqual(toned.pixel(3, 300), kept.pixel(3, 300))                      # the light rim stays
         self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(812, 300)[:3], (22, 22, 23))), 4)
         self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(400, 542)[:3], (22, 22, 23))), 4)
+        spot = toned.pixel(656, 151)
+        self.assertLess(spot[2] - spot[0], 4.5)                                        # it does not turn blue
         self.assertEqual(toned.data[3::4], kept.data[3::4])                            # and so does the opening
         self.assertGreater(min(toned.pixel(1, 544)[:3]), 100)                          # the rim that faded out at row 148 runs to where the original's ends
         self.assertLess(max(toned.pixel(5, 544)[:3]), 60)

@@ -1020,6 +1020,7 @@ BAND_TOLERANCE = 6.0                            # levels: the same for a px of a
 TONE_ROUNDS = 4                                 # the shifts are corrected this often, a px in the middle gets a share of both
 TONE_TOLERANCE = 3.0                            # levels: how far a half's mean may lie from the original's (#5962)
 BAND_SHARE = 0.8                                # an edge darker than this share of the iron is a dark band
+BLUE_LIMIT = 3.0                                # levels: how much bluer than red the tone may make a px, its brightness stays
 RIM_SHARE = 1.4                                 # a top edge lighter than this share of the iron is a light rim
 RIM_FOOT = 0.6                                  # the left rim ends where it is darker than this share of its own mean
 RIM = 2.2                                       # original px: the light rim at the left (and, in 826, at the top) with its soft inner side
@@ -1086,7 +1087,9 @@ def original_tone(image: pngio.Image, original: pngio.Image, rows: tuple) -> Non
     def toned(rgb, name: str) -> list[float]:
         dark, light = ends[name]
         t = clamp((sum(rgb) / 3 - dark) / max(1.0, light - dark), 0.0, 1.0)
-        return [c + (1 - t) * a + t * b for c, a, b in zip(rgb, *shifts[name])]
+        r, g, b = (c + (1 - t) * a + t * b for c, a, b in zip(rgb, *shifts[name]))
+        blue = max(0.0, b - r - BLUE_LIMIT)                                   # a spot the pack already had neutral
+        return [r + blue / 3, g + blue / 3, b - 2 * blue / 3]
 
     for _ in range(TONE_ROUNDS):
         for name in want:
