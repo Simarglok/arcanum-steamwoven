@@ -93,7 +93,7 @@ class BareTests(unittest.TestCase):
         def art(path, x, cut, clear):
             shown = own.copy()
             if "Note" not in str(path) and "Tele" not in str(path) and "Vorman" not in str(path):
-                shown[:pk.SHADED_ROWS] *= 0.62
+                shown[:17] *= 0.62                                                  # where TOP_SHADE ends
             return shown
         with mock.patch.object(pk, "window_art", side_effect=art):
             np.testing.assert_allclose(pk.bare_plank(Path("none")), own)
@@ -172,8 +172,8 @@ class PlaneTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(pk.DETAIL, {"edges-photo": ("a.png", "0" * 64)}):
             with self.assertRaises(pk.PlankError):
                 pk.detail_picture(Path(folder), "edges-photo")
-            Image.new("RGB", (4, 4)).save(Path(folder) / "a.png")
-            with self.assertRaises(pk.PlankError):
+            Image.new("RGB", (8, 4)).save(Path(folder) / "a.png")
+            with self.assertRaisesRegex(pk.PlankError, "sha256"):
                 pk.detail_picture(Path(folder), "edges-photo")
 
 

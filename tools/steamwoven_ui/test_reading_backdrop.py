@@ -13,6 +13,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_kit  # noqa: E402
+import cast_shadow  # noqa: E402
 import reading_backdrop as rb  # noqa: E402
 
 WOOD, PAPER = np.array([40.0, 30.0, 25.0]), np.array([200.0, 190.0, 160.0])
@@ -121,6 +122,10 @@ class TableTests(unittest.TestCase):
         self.assertEqual(set(rb.PIECES), {build_kit.READING_SIDE, build_kit.READING_DESK})
         self.assertEqual(set(rb.SHEETS), build_kit.READING_SHEETS)
         self.assertEqual(rb.PIECES[build_kit.READING_DESK][2:], build_kit.READING_DESK_SIZE)
+
+    def test_the_books_shadow_stands_at_the_arts_own_place(self):
+        shadow, = rb.SHEETS["sheet.bookbackground"].shadows
+        self.assertEqual(shadow.polygon, tuple((x - 132, y) for x, y in cast_shadow.BOOK_OUTLINE))
 
     def test_the_two_desk_pieces_meet(self):
         side, desk = rb.PIECES.values()
