@@ -112,7 +112,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!SessionValidation.Entity(from) || !SessionValidation.Entity(item)) return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (!NpcHolderSeed(from, out var origin, out _, out _) || QueryHolderItems(from)?.FirstOrDefault(listed => listed.Entity == item) is not { Entity: not null } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
+        if (!NpcHolderSeed(from, out _, out _, out _) || QueryHolderItems(from)?.FirstOrDefault(listed => listed.Entity == item) is not { Entity: not null } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
         var facts = WithMoveScripts(item, held.Facts, scripts);
         if (held.Facts.Worn) facts = WithWieldScripts(item, facts, scripts);
         if (facts.HasScript(SessionScriptPoint.RemoveItem) || held.Facts.Worn && facts.HasScript(SessionScriptPoint.WieldOff)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
@@ -127,31 +127,48 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
         }
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit);
-        // The ground record its later pickup and a save read: a map item or one the hero gave returns to the hero's lists it came from, a made one is a created item.
+        if (GroundRecordOf(from, held.Entity, held.Facts, cell, out var ground) is { } full) return RejectItem(full);
+        LayNpcItem(from, held.Facts, ground!);
+        SettleDrop(item, _actor.Map, cell);
+        ScheduleDecay(item, _actor.Map);
+        MarkCheckWield(from);
+        Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
+    }
+
+    // The ground record an item of an NPC's list gets when it leaves the list for a cell of the actor's map without a map change of its own seed (a hand-over's fallback, ARC-MAGIC-5723 a throw), or why it cannot have one. A later pickup and a save
+    // read it: a map item or one the hero gave returns to the hero's lists it came from, a made one is a created item.
+    private GameSessionFailure? GroundRecordOf(string from, string item, SessionItemFacts facts, Arcanum.Simulation.Movement.CellCoord cell, out SessionPlacedItem? ground)
+    {
+        ground = null;
+        if (!NpcHolderSeed(from, out var origin, out _, out _)) return GameSessionFailure.ItemNotAvailable;
         var added = _inventory.AddedTo(from).FirstOrDefault(entry => entry.Entity == item);
         var (source, came) = added.Entity is null ? (SessionPlacedSource.Pc, origin) : _inventory.Hero.GivenOf(item) is { } given
             ? (given.Origin is null ? SessionPlacedSource.Kit : SessionPlacedSource.Pc, given.Origin) : (SessionPlacedSource.Created, (SessionMapId?)null);
-        if (_hero is null || !InventoryDomain.Admitted(held.Facts.Kind.Type) || held.Facts.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo || source == SessionPlacedSource.Created && SessionMadeItem.Number(item) is null)
-            return RejectItem(GameSessionFailure.ItemTypeUnsupported);
-        if (source == SessionPlacedSource.Created ? _inventory.Created >= _limits.MaxCreatedItems : _inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (held.Facts.Worn) UnwearNpcItem(from, item);
-        if (added.Entity is null)
+        if (_hero is null || !InventoryDomain.Admitted(facts.Kind.Type) || facts.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo || source == SessionPlacedSource.Created && SessionMadeItem.Number(item) is null)
+            return GameSessionFailure.ItemTypeUnsupported;
+        if (source == SessionPlacedSource.Created ? _inventory.Created >= _limits.MaxCreatedItems : _inventory.Held >= _limits.MaxPcItems) return GameSessionFailure.BudgetExceeded;
+        ground = new(item, facts.Kind, source, came, _actor.Map, cell, source == SessionPlacedSource.Created ? added.Complexity : 0);
+        return null;
+    }
+
+    // The item leaves the NPC's list (and its slot) and lies where the record says; no revision, no junk pile and no decay of its own.
+    private void LayNpcItem(string from, SessionItemFacts facts, SessionPlacedItem ground)
+    {
+        var item = ground.Entity;
+        if (facts.Worn) UnwearNpcItem(from, item);
+        if (_inventory.NpcOf(item) is null)
         {
             _inventory.ForgetSlot(item);
             _inventory.Taken.Add(item);
-            _inventory.SetWeight(item, held.Facts.WeightFacts);
+            _inventory.SetWeight(item, facts.WeightFacts);
         }
         else
         {
             _inventory.RemoveFromNpc(item);
             _inventory.Hero.TakeGiven(item);
         }
-        _inventory.Hero.AddPlaced(new(item, held.Facts.Kind, source, came, _actor.Map, cell, source == SessionPlacedSource.Created ? added.Complexity : 0));
-        SettleDrop(item, _actor.Map, cell);
-        ScheduleDecay(item, _actor.Map);
-        MarkCheckWield(from);
-        Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
+        _inventory.Hero.AddPlaced(ground);
     }
 
     // The seed whose row holds an item's own flags: for an item the hero gave or a hand-over moved, the map's it came from; else the holder's.

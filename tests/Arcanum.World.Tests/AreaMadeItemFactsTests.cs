@@ -136,6 +136,18 @@ public sealed class AreaMadeItemFactsTests
         Assert.IsNull(host.Lockpick(session, "made:3", null));
     }
 
+    // ARC-MAGIC-5723: a kit item laid on the map by a throw has no row: its spells are its prototype's, with the item as their own holder.
+    [TestMethod]
+    public void AKitItemThatLiesOnTheMapHasItsPrototypesSpells()
+    {
+        using var session = AreaMadeItemsTests.KitHero();
+        var kit = session.QueryHeroKit()[0];
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DropHeroItem(session.Version, kit.Entity, new SessionGridMoveItem(kit.Kind, false, [])).Disposition);
+        var spells = new AreaInventoryHost([], prototypeFields: _ => ProductFields(ProductPrototype)).ItemSpells(session, kit.Entity, null, thrownOnMap: true);
+        Assert.AreEqual((kit.Entity, kit.Entity), (spells?.Entity, spells?.Holder));
+        Assert.IsNull(new AreaInventoryHost([]).ItemSpells(session, kit.Entity, null, thrownOnMap: true), "no prototype reader");
+    }
+
     // ARC-MAGIC-5105: the cast host asks the hero's lookup (thrownOnMap) first; an item the hero dropped into a junk pile is the pile's, not a thrown item that is its own holder.
     [TestMethod]
     public void AMadeItemInAJunkPileHasNoHeroSpellFactsEvenWithTheThrownLookup()

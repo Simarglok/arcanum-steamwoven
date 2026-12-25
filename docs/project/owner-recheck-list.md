@@ -2079,6 +2079,18 @@ a companion that is already loaded keeps its Speed until an item changes its lev
 | 2 | Take the items back. | Speed returns to its value from before. | open |
 | 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |
 
+## ARC-MAGIC-5723 — a companion throws the grenade or dagger you gave it (2026-12-25)
+
+An NPC now throws a grenade or a throwing dagger whatever brought it to the NPC: you handed it over, it picked it up, or it is its own thrown one taken up again; before, only an item it had from the start was thrown (issue #5723).
+It holds with both rule sets. A grenade needs points in Throwing and is thrown at most once per start of a fight, at a target outside the blast; a dagger is thrown while it is the weapon the companion wields.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Give Virgil a grenade (another companion if his Throwing has no points) and start a fight with an enemy some tiles away, standing away from it yourself. | He throws the grenade; it explodes where it lands and is gone from his pack. | open |
+| 2 | Give him a throwing dagger, take his other weapons and start a fight. | He throws the dagger, then fights with what he has left; the dagger lies on the ground. | open |
+| 3 | Pick the dagger up, give it back and fight again. | He throws it again; there is one dagger. | open |
+| 4 | Save while the dagger flies, then load. | The flight goes on, and one dagger lies where it lands. | open |
+
 ## ARC-UI-2930 — the logbook's background and cover (2026-12-24)
 
 The logbook's wood is the one it had, without the old second ring shadow and the dark red stains; the book is the HD pack's sharp one at the original's page colour. The logbook's note tabs are a separate task (issue #5209).
@@ -2099,6 +2111,16 @@ Use a list with at least three saves. Nothing is loaded, saved or deleted by the
 | 2 | Press on a row, move off the list and release. | The selected row stays as it was. | open |
 | 3 | Press on the Load button, move onto a row and release there. | The game is not loaded; the row under the pointer is selected. | open |
 | 4 | The same three steps in the save window. | The same. | open |
+
+## ARC-UI-3352 — the schematic window's round buttons and lamps (2026-12-25)
+
+With HD on, the schematic window's two list buttons, the big assemble dome and the lamps beside it are the redrawn parts (issue #3352).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the schematics and look at the two round buttons at the left. | Each has one whole round brass ring and a soft shadow at the lower right. | open |
+| 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
+| 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |
 
 ## ARC-COMBAT-5721 — the alignment line follows a worn helmet (2026-12-25)
 
