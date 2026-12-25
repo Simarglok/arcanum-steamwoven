@@ -14,7 +14,7 @@ namespace Arcanum.Simulation.Tests.Magic;
 /// radius; candidate, self, source, other; locations and tiles) with the candidate's facts, the leaders, the candidate tile's
 /// objects (a list the stub writes), the blocked flag, the path and the sector kinds. The Original setting must match on every
 /// input, the failure reason included; the Steamwoven setting may differ only where MG25's summoned test meets another flags
-/// word. Opt-in like <see cref="ExperienceOriginalExeTests"/>.
+/// word or MG50's "no PC" bit stands without the critter bit. Opt-in like <see cref="ExperienceOriginalExeTests"/>.
 /// </summary>
 [TestClass]
 public sealed class SpellTargetOriginalExeTests
@@ -33,6 +33,7 @@ public sealed class SpellTargetOriginalExeTests
         string Real(Row c, MagicAnomalyProfile profile) => Describe(SpellTargetRules.Test(Context(c), new World(c), profile));
         string Original(Row c) => $"{c["result"]} {c["failedLow"]} {c["failedHigh"]}";
         bool Mg25(Row c) => (c["hi"] & 0x4000) != 0 && c["candidate"] != 0 && ((c["lo"] & 0x40) != 0 || (c["lo"] & 0x40000) != 0 || (c["hi"] & 0x180) != 0);
+        bool Mg50(Row c) => (c["lo"] & 0x20000040) == 0x20000000 && c["candidate"] != 0 && c["type"] == SpellTargetObject.Pc;
         var mutants = new Mutant[]
         {
             new("the not-dead test needs the critter bit", c => Describe(SpellTargetRules.Test(Context(c), new World(c), MagicAnomalyProfile.Original), noDeadOnlyForCritters: true, c)),
@@ -41,7 +42,7 @@ public sealed class SpellTargetOriginalExeTests
             new("the radius is strict", c => Describe(SpellTargetRules.Test(Context(c) with { Area = Context(c).Area with { Radius = Context(c).Area.Radius - 1 } }, new World(c), MagicAnomalyProfile.Original))),
             new("the summoned test reads the spell flags", c => Real(c, MagicAnomalyProfile.Original with { SummonedTestReadsLastFlags = false })),
         };
-        Run(file, c => Real(c, MagicAnomalyProfile.Original), Original, ("steamwoven", "MG25", Mg25, c => Real(c, MagicAnomalyProfile.Steamwoven)), mutants);
+        Run(file, c => Real(c, MagicAnomalyProfile.Original), Original, ("steamwoven", "MG25 and MG50", c => Mg25(c) || Mg50(c), c => Real(c, MagicAnomalyProfile.Steamwoven)), mutants);
     }
 
     [TestMethod, TestCategory(Category)]
@@ -51,7 +52,9 @@ public sealed class SpellTargetOriginalExeTests
         string Real(Row c, MagicAnomalyProfile profile) => Digest(SpellTargetRules.Collect(CollectContext(c), new CollectWorld(c), profile));
         string Original(Row c) => $"{c["entries"]} {c["digest"]} {c["built"]} {c["builtDigest"]}";
         bool Mg25(Row c) => (c["hi"] & 0x4000) != 0 && ((c["lo"] & 0x40) != 0 || (c["lo"] & 0x40000) != 0 || (c["hi"] & 0x180) != 0);
-        Run(file, c => Real(c, MagicAnomalyProfile.Original), Original, ("steamwoven", "MG25", Mg25, c => Real(c, MagicAnomalyProfile.Steamwoven)),
+        // Any object gathered may be a PC, so the inputs of MG50 are those of its bits.
+        bool Mg50(Row c) => (c["lo"] & 0x20000040) == 0x20000000;
+        Run(file, c => Real(c, MagicAnomalyProfile.Original), Original, ("steamwoven", "MG25 and MG50", c => Mg25(c) || Mg50(c), c => Real(c, MagicAnomalyProfile.Steamwoven)),
             new Mutant("the count is not used", c => Collected(c, MagicAnomalyProfile.Original, area => area with { Count = -1 })),
             new("the radius is one smaller", c => Collected(c, MagicAnomalyProfile.Original, area => area with { Radius = area.Radius - 1 })),
             new("no-self keeps the self", c => Collected(c, MagicAnomalyProfile.Original, area => area with { Targets = area.Targets & ~0x10000000UL })),

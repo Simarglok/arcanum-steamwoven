@@ -91,6 +91,25 @@ public sealed class SessionSpellCasterFlagTests
 
     private static string Trail(SessionSpellCaster caster) => string.Join(" | ", caster.Log.Select(e => $"{e.Kind}:{e.Value:X}:{e.Object}:{e.Detail}"));
 
+    // ARC-MAGIC-5821 (MG49, DZ4): the creature a destroying eye candy is about to take is hidden when it died, and in Steamwoven only then.
+    [TestMethod]
+    public void Dont_draw_beside_a_destroying_eye_candy_leaves_the_living_visible_in_steamwoven()
+    {
+        var plain = Flag(SessionSpellCaster.ObjectFlagsField, SessionSpellCaster.ObjectDontDraw);
+        var record = plain with { Components = plain.Components.Add(new(SpellRunAction.Callback, 0, SpellComponentType.EyeCandy, plain.Components[0].Area, 0, 0, null) { EyeCandy = new(2, true, SessionSpellCaster.PlayDestroy) }) };
+        foreach (var (mode, dead, spell, hidden) in new[] { (RuleMode.Steamwoven, false, record, false), (RuleMode.Steamwoven, true, record, true), (RuleMode.Original, false, record, true), (RuleMode.Steamwoven, false, plain, true) })
+        {
+            var (owner, caster) = Session(spell);
+            using var _ = owner;
+            owner.SelectRules(mode);
+            if (dead) Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Target, new() { HitPointPoints = 10, FatiguePoints = 10 }, LifeState.Unharmed)).Disposition);
+            Cast(owner, caster, spell);
+            var flags = owner.QueryObjectFlags(Target);
+            Assert.AreEqual(hidden, (flags.Object(0) & SessionSpellCaster.ObjectDontDraw) != 0, $"{mode} dead={dead}: {Trail(caster)}");
+            Assert.AreEqual(hidden, (flags.Critter(0) & SessionSpellCaster.ParalysedCritterFlag) != 0, "and it can act");
+        }
+    }
+
     [TestMethod]
     public void The_spell_flag_bits_without_a_side_effect_are_plain_writes_with_the_reference_count()
     {

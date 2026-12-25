@@ -27,6 +27,7 @@ public sealed class EyeCandyGoalsTests
         public readonly List<(bool Normal, bool Doubled)> BurnLog = [];
         public int? FireRound() => Round;
         public int Burn(string owner, bool normal, bool doubled) { Burns++; Log.Add("burn"); BurnLog.Add((normal, doubled)); return 1; }
+        public void DestroyOwner(string owner) => Log.Add($"destroy:{owner}");
         public void EyeCandyCallback(string owner, int tag, int phase) => Log.Add($"callback{phase}:{tag}");
         public void HoverShift(string owner, int deltaY) { Shift += deltaY; Log.Add($"hover{Shift}"); }
     }
