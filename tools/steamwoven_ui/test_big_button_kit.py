@@ -170,12 +170,13 @@ class PartTests(unittest.TestCase):
                         self.assertLess(p[0], 150, (x, y, p))      # the old background of the synthetic frame is (200, 40, 200)
 
     def test_the_travel_domes_gap_is_black_and_the_dome_unchanged(self):
-        # ARC-UI-5863: the old ring starts 0.3 unit outside the dome's edge here, inside the cut
+        # ARC-UI-5863: the old ring starts at 26.7 units here, inside the cut of 27.2
         by = {b.name: b for b in bk.BUTTONS}
         b = by["maptravelbut"]
         self.assertEqual([x.name for x in bk.BUTTONS if x.gap], ["maptravelbut"])
         near, far = b.gap
-        frame = olive_frame(b, 4, (27.51, 28.05), 25.6)
+        self.assertAlmostEqual(b.circle.cut, 27.2)
+        frame = olive_frame(b, 4, (27.51, 28.05), 25.0)
         master = bk.master_of(b)
         plain = bk.round_part(frame, dataclasses.replace(b, gap=None), master, None)
         part = bk.round_part(frame, b, master, None)

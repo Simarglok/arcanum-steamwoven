@@ -91,6 +91,9 @@ OLIVE_FACE = 26.63
 # ARC-UI-5863: the pack's frames of 813 keep dashes of the old brass ring (luma up to 88) in the black gap outside the dome; the original's gap is black and the dome's edge a circle.
 # The step starts 0.23 unit inside the face's radius, on the dome's own falling edge: from the radius itself the pack's wobble of the edge stays.
 GAP_TRAVEL = (26.4, 27.0)
+# The face ends just outside its black edge: the ring's metal in `backdrop.mapmain` starts 27.5 units from the dome's centre at the upper left (27.1 to 27.8 in the original), and a face cut at the
+# other olive domes' 28.13 lays black over it, which doubles the thin line there. The runtime's own cut (28.13) stays outside this one.
+CUT_TRAVEL = 27.2
 
 
 def _excess(index: int):
@@ -113,7 +116,7 @@ RIM_SHIFT_NEXT_PRESSED = (("pressed", -0.50, -0.24),)
 BUTTONS = (
     Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True, RIM_SHIFT_NEXT_PRESSED),
     Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
-    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False, gap=GAP_TRAVEL),
+    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, CUT_TRAVEL - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False, gap=GAP_TRAVEL),
     Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, None),
     Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, None, _excess(2)),
     Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None, None, None, None),
