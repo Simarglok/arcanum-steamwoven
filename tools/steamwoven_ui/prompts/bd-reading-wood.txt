@@ -1,0 +1,9 @@
+BACKDROP - READING WINDOW, THE BARE DESK (ARC-UI-2931, method A)
+Part: backdrop.writensidebar and backdrop.readingdesk. Size: 2880 x 1440 px (aspect 2:1). References: ORIGINAL (the original window upscaled: this is the IMAGE TO EDIT).
+
+The game now draws every object of this window itself as a separate layer, so this picture must be the BARE DESK ONLY. Remove every object from the IMAGE TO EDIT: the sheet of old paper with its shadow, and the round brass ring with the black square in it. In their places draw the same wooden surface that surrounds them, continuing without any interruption: the streaks that reach the sheet from the left run on under it and come out on the right.
+
+Refine the wood that is visible in the IMAGE TO EDIT: keep its broad wavy figure where it is, the wide olive brown bands and the dark reddish brown streaks between them, the same horizontal direction, width and spacing, the same tone and contrast. Raise only the resolution: fine straight wood fibres inside the bands instead of the coarse pixels, with a dull satin finish. No light outlines along the fibres, no small wriggling threads, no orange or red glow.
+
+The result is one plain wooden surface filling the whole picture edge to edge. No object remains, no outline, no shadow and no stain where an object was, no rectangular or round patch of a different tone, no plank gap, no frame, no border, no vignette, no knot that draws the eye, nothing repeated like a tile.
+This is an illustration of an in-game interface surface of a fantasy video game.

@@ -479,7 +479,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 497	Pepper20Font	2x19	225	font		G16	1	drawn	n/a		bitmap font, drawn text; slice #2462
 498	Cursor_UP	17x17	1	cursor	B-CURSORS	H13	1	drawn	no		cursor
 499	Cursor_DWN	17x17	1	cursor	B-CURSORS	H13	1	drawn	no		cursor
-500	BookBackground	668x400	1	backdrop	BD-D			no window row (kind proposed by name and size)	no		
+500	BookBackground	668x400	1	sheet				unused	no		unused: the same file as art 477 under a second number; no window row, and the reading window's background table 0x5CA4B8 names 477 (ledger WR18, #2931)
 501	FollowerArrow_DWN	67x13	1	plate	B-BUTTONS	H07	1	drawn	no		button body (plate + ring + glyph + states)
 502	FollowerArrow_UP	67x13	1	plate	B-BUTTONS	H07	1	drawn	no		button body (plate + ring + glyph + states)
 503	FollowerFrame	40x49	1	hardware	B-HARDWARE	H07	1	drawn	no		slot or frame housing

@@ -2128,3 +2128,13 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 | --- | --- | --- | --- |
 | 1 | With HD on, open the logbook and look at the seven tabs at the right edge. | Each tab is a sharp paper flag; between the tabs the page edge, the red cover and the wood run on with no tan or red strips. | open |
 | 2 | Click each of the seven tabs. | The clicked tab slides left and lies on the page with no seam; the other six stand out of the book. | open |
+
+## ARC-UI-2931 — the reading window's desk and sheets (2026-12-25)
+
+The parts are in the kit; the window draws them only after issue #3034, so check then.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
+| 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
+| 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
