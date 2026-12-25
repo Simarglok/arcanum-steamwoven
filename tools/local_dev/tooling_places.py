@@ -53,7 +53,7 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.research.audio_resource_probe_tests",
         "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
     ) + _in("local_dev", """
-    area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard
+    area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
     il_compare launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn move_sources owner_checks perf_correlate qa render007_dev sdk smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
@@ -65,10 +65,10 @@ PLACES: dict[str, tuple[str, ...]] = {
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
-    assemble big_button_kit board_build bottom_strip_build centring_check column_kit cutouts doll_rim family_backdrop flat_button_kit hardware_build icon_rule image_archive
-    logbook_backdrop map_backdrop map_cover note_tab_kit pack_plan parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter
+    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit cutouts doll_rim family_backdrop flat_button_kit hardware_build icon_rule image_archive
+    logbook_backdrop map_backdrop map_cover menu_backdrop note_tab_kit options_backdrop pack_plan parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter
     ring_kit round_kit school_kit sheet_parts socket_check surface_compose symbol_centre tab_kit tab_render_check tone_check top_round_build
-    top_strip_build venv_guard wide_button_kit window_parts
+    top_strip_build top_strip_parts venv_guard wide_button_kit window_parts
     """),
     MAC: tuple(MAC_ONLY),
 }

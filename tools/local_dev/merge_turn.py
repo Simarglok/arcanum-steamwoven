@@ -23,7 +23,7 @@ from pathlib import Path
 import time
 from typing import Any, Callable, Sequence
 
-from . import run_queue
+from . import follow_main, run_queue
 
 SCHEMA = "arcanum-merge-turn-v1"
 NAME = "merge-turn.json"
@@ -82,12 +82,6 @@ def name_of(checkout: str) -> str:
     return f"{title} ({Path(checkout).name})" if title else Path(checkout).name
 
 
-def _busy(checkout: str) -> bool:
-    """Whether the checkout has a queued or running ticket. Under the queue lock."""
-    return any(os.path.realpath(run_queue.checkout_of(ticket) or "/") == checkout for _, ticket in run_queue.tickets()
-               if not ticket.get("paused") and not ticket.get("playing"))
-
-
 def _last_end(checkout: str) -> float:
     """When the checkout's latest run ended, by the queue history; 0.0 when there is none."""
     try:
@@ -126,7 +120,7 @@ def _refresh(state: dict[str, Any], now: float) -> None:
     if stepped or unwatched:
         holder["seen"] = now
     elif now - holder["seen"] >= SEEN_SECONDS:
-        if _busy(holder["checkout"]):
+        if run_queue.checkout_busy(holder["checkout"]):
             holder["seen"] = now
         elif now - holder["seen"] >= SILENT_SECONDS:
             holder["seen"] = min(now, max(holder["seen"], _last_end(holder["checkout"])))
@@ -257,7 +251,7 @@ def status(checkout: Path | str | None = None) -> list[str]:
         state = _load()  # nothing is saved: a look at the status takes the turn from nobody
         holder = state["holder"]
         if holder is not None:
-            holder["seen"] = now if _busy(holder["checkout"]) else min(now, max(holder["seen"], _last_end(holder["checkout"])))
+            holder["seen"] = now if run_queue.checkout_busy(holder["checkout"]) else min(now, max(holder["seen"], _last_end(holder["checkout"])))
     lines = [f"merge turn: {lost_text(state['lost'][me])}"] if me in state["lost"] else []
     holder = state["holder"]
     if holder is None:
@@ -314,7 +308,9 @@ def run(args: argparse.Namespace) -> int:
         if args.action == "take":
             return take()
         if args.action == "return":
-            return give_back()
+            code = give_back()
+            follow_main.start_sync()  # ARC-DEV-5937: in the background; it changes neither the output nor the exit code
+            return code
         for line in status():
             print(line)
         return 0

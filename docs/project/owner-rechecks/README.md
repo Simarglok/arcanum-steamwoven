@@ -3,7 +3,7 @@
 What the owner compares by hand with the original game. The owner reads every check in one place, `./arcanum qa`: it
 shows the older [owner re-check list](../owner-recheck-list.md) and all files of this folder as one list.
 
-A task that changes something the owner can see adds one file here, named by its code: `ARC-TYPE-NNN.md`. The file starts
+A task that changes something the owner can see adds one file to [this folder](./), named by its code: `ARC-TYPE-NNN.md`. The file starts
 with its section and needs no entry in any index:
 
 ```markdown
