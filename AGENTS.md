@@ -23,7 +23,7 @@ Check a new work item against the [Definition of Ready](docs/workflow/tasks.md#d
 
 ## Implementation and evidence
 
-- Until stage 2 of epic [#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894) (code structure) ends: a change to `src/` for the epic keeps behaviour, game work waits, and a new file goes into the folder the [structure rules](docs/architecture/source-folders.md) name.
+- Until stage 2 of epic [#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894) (code structure) ends: a change to `src/` for the epic keeps behaviour, game work waits, and a new file follows the [structure rules](docs/architecture/source-folders.md) (a topic folder once its project is moved, the root before).
 - Small search and read output: files or counts first, then at most 20 lines cut to 200 characters; read ranges of at most 120 lines, never `cat` a whole source file or doc, grep a saved large output; grep only the needed row of the catalogue, matrix and ledger area files; give subagents the diff or exact ranges ([small search and read output](docs/workflow/tasks.md#small-search-and-read-output), [area files](docs/workflow/tasks.md#area-files-of-the-catalogue-matrix-and-ledger)).
 - Few steps: independent tool calls in one response; update the progress checklist only when a step changes, together with other work; a coordinator sends a running lane only what needs action ([fewer steps](docs/workflow/tasks.md#fewer-steps)).
 - Lean orientation: start from the entry files, types and docs the brief names; a search wider than a few files goes to one Explore subagent on Claude Sonnet (pass `model: sonnet` in the call) that returns at most 40 lines (paths, ranges, answer) ([lean orientation](docs/workflow/tasks.md#lean-orientation)).
@@ -61,7 +61,7 @@ Check a new work item against the [Definition of Ready](docs/workflow/tasks.md#d
 
   A new tooling test module gets its place (a GitHub job or the Mac) in `tools/local_dev/tooling_places.py`. The headless smoke self-test queues itself (`quick`, about 15 s, never inside `./arcanum run`) ([root check set](docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225), ARC-DEV-2225).
 
-  The oracle self-test installs its pinned Unicorn into an ignored local virtual environment on first use. The root solution builds all of `src/` with its tests, `il-compare` with its tests, the tool code library and `terrain-inspect`, and leaves out the viewer's tool project and tests, research probes and labs ([toolchain](docs/workflow/toolchain.md#root-solution-synthetic-checks)). Documentation or source inspection alone is not runtime verification.
+  The oracle self-test installs its pinned Unicorn into an ignored local virtual environment on first use. The root solution builds all of `src/` with its tests, `il-compare` with its tests, the tool code library and `terrain-inspect`, and leaves out the viewer's tool project and tests, `hd-interface-import`, research probes and labs ([toolchain](docs/workflow/toolchain.md#root-solution-synthetic-checks)). Documentation or source inspection alone is not runtime verification.
 
 ## GitHub identity
 
