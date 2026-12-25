@@ -1,0 +1,17 @@
+STEAMWOVEN INTERFACE KIT - coin stacks, one more member of an existing icon set, cut out on a flat ground
+
+REFERENCES
+- EDIT: the image to edit and the layout truth: the game's own tiny coin icon, strongly enlarged and blurred, on flat magenta. The place, width and height of every stack come from here.
+- STYLE: the finished set of the same icons. Its hand, fineness, matte finish and coin material are to be matched. Its coin stacks are too NARROW and must not be copied in shape.
+
+TASK
+Redraw EDIT sharply at the same 3:2 aspect: five separate cylindrical stacks of thin plain coins seen slightly from above, on one flat pure magenta ground (colour FF00FF), nothing else.
+- Left group of three: a tall stack behind; a low stack in front of it at the left; a middle-height stack in front of it at the right. The three stand close together and overlap, no magenta shows between them.
+- Right group of two: a taller stack behind at the left, a low stack in front of it at the right. A clear magenta gap divides the two groups.
+- Each stack is as WIDE as in EDIT: its lit left part AND its dark right part both belong to the coin stack. The stacks are stout, not slender: the low front left stack is about as wide as it is high.
+- Every stack ends exactly where it ends in EDIT, at the left, right, top and bottom.
+- Fine horizontal lines mark the edges of the coins; each stack has a narrow oval top.
+- Light from the upper left: on each stack a bright vertical band a little left of its middle, the right third clearly dark brown, as in EDIT. Dull pale brass-gold, not bright yellow.
+No cast shadow on the magenta, no gradient, no texture, no dark outline round the shapes, no halo, no magenta reflected on the coins, no faces, letters, numbers, loose coins or other objects. Painted, not photographic; no blur, no noise, no glow.
+
+Output: one PNG, aspect 3:2 (1536 x 1024 or as large as the tool allows at this aspect).

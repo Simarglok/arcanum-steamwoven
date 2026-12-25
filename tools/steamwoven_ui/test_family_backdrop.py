@@ -44,16 +44,6 @@ class FamilyBackdropTests(unittest.TestCase):
         self.assertEqual(out.shape, (4, 4, 3))
         self.assertTrue((out[2] == plane[4]).all() and (out[3] == plane[4]).all())
 
-    def test_ring_shadow_falls_down_right_and_not_into_the_opening(self):
-        factor = f.ring_shadow((600, 700))
-        cx, cy = f.LENS_CENTRE
-        self.assertAlmostEqual(float(factor[int(cy), int(cx)]), 1.0, places=6)
-        below_right = factor[int(cy + f.LENS_RING + 6), int(cx + f.LENS_RING + 6) - 20]
-        above_left = factor[int(cy - f.LENS_RING - 6), int(cx - f.LENS_RING - 6) + 20] if cy - f.LENS_RING - 6 >= 0 else 1.0
-        self.assertLess(below_right, above_left + 1e-9)
-        self.assertLessEqual(float(factor.min()), 1.0)
-        self.assertGreaterEqual(float(factor.min()), 1.0 - f.SHADOW_STRENGTH - 1e-9)
-
     def test_ramp_edges_leans_to_the_strip_rows(self):
         strips = np.zeros((2160, 8, 3))
         strips[f.ss.SCREEN_ZONE[1]] = 200
@@ -63,10 +53,26 @@ class FamilyBackdropTests(unittest.TestCase):
         self.assertEqual(out[-1, 0, 0], 100 * (1 - f.EDGE_RAMP[0]) + 200 * f.EDGE_RAMP[0])
         self.assertEqual(out[len(f.EDGE_RAMP), 0, 0], 100.0)
 
-    def test_a_wood_that_is_not_two_to_one_is_refused(self):
-        from PIL import Image
-        with self.assertRaises(f.FamilyError):
-            f.plane_of(Image.new("RGB", (100, 100)), {"L_mean": 20.0, "L_std": 5.0, "a_mean": 5.0, "b_mean": 7.0}, np.zeros((2160, 2880, 3)))
+    def test_the_plane_is_the_shaded_plank_and_leans_to_the_strips(self):
+        plank = np.full((1440, 16, 3), 100.0)
+        out, numbers = f.plank_plane(plank, np.full((2160, 16, 3), 50.0))
+        self.assertEqual(out[0, 0, 0], round(62 * (1 - f.EDGE_RAMP[0]) + 50 * f.EDGE_RAMP[0]))
+        self.assertEqual((out[30, 0, 0], out[700, 0, 0]), (62, 100))
+        self.assertEqual(numbers["seams_pass"], max(numbers["seams"].values()) <= f.SEAM_TARGET)
+
+    def test_every_piece_has_an_art_and_meets_only_pieces(self):
+        self.assertEqual(set(f.ARTS), set(f.PIECES))
+        for ident, edges in f.MEETS.items():
+            self.assertTrue({ident, *(other for _edge, other in edges)} <= set(f.PIECES), ident)
+
+    def test_a_piece_has_its_own_tone_and_leads_over_to_its_neighbours(self):
+        tones = {ident: np.full((2, 3), float(i)) for i, ident in enumerate(f.PIECES)}
+        left, cover = f.tone_field("backdrop.pdoll", tones)[..., 0, 0], f.tone_field("backdrop.loot_pd", tones)[..., 0, 0]
+        own = tones["backdrop.pdoll"][0, 0]
+        self.assertEqual((left[700, 0], left[700, -1 - f.LEAD], left[700, -1]), (own, own, tones["backdrop.inventor"][0, 0]))
+        self.assertEqual((cover[0, 300], cover[f.LEAD, 300]), (tones["backdrop.loot"][0, 0], tones["backdrop.loot_pd"][0, 0]))
+        self.assertLess(np.abs(np.diff(left[700])).max(), 0.05, "no step on the way")
+        self.assertEqual(np.ptp(f.tone_field("backdrop.inventor", tones)), 0)
 
 
 if __name__ == "__main__":

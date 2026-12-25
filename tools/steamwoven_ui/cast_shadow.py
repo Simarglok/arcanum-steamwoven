@@ -1,5 +1,5 @@
-"""The cast shadow of a thing that lies on the desk, as the original paints it: light from the upper left, the shadow down and right (ARC-UI-2931, ARC-UI-5833). Used by `reading_backdrop.py` and
-`logbook_backdrop.py`; needs numpy, scipy and Pillow (the private venv of `schematic.py`)."""
+"""The cast shadow of a thing that lies on the desk, as the original paints it: light from the upper left, the shadow down and right (ARC-UI-2931, ARC-UI-5833). Used by `reading_backdrop.py`,
+`logbook_backdrop.py` and `sheet_backdrop.py`; needs numpy, scipy and Pillow (the private venv of `schematic.py`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass

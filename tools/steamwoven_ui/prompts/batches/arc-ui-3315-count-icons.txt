@@ -1,0 +1,24 @@
+STEAMWOVEN INTERFACE KIT - five count icons as one consistent set, cut out on a flat ground
+
+You refine interface art of a steampunk role-playing game of the late 1800s. This is a refinement of resolution, not a new design: same objects, same outlines, same viewpoint, same proportions, same muted colours and brightness.
+
+REFERENCES
+- EDIT: the image to edit and the layout truth: five square tiles on flat magenta. Top row: coin stacks (still blurred), quiver with arrows, cartridges. Bottom row: battery, oil can.
+- ORIGINAL: the game's own small pixel art of the same five objects, enlarged. It settles shape, light and colour when EDIT is unclear. The dark single pixels in it are only colour reduction noise: do not draw them as holes, dents or specks.
+
+TASK
+Redraw the image EDIT at the same 3:2 aspect with ONLY the five objects, each at exactly the same place and size as in EDIT, on one flat pure magenta ground (colour FF00FF). Remove everything behind the objects: the wooden boards, the stone tiles, the gears, the tile frames, the rivets, the cast shadows. No shadow on the magenta, no gradient, no texture, no border. All five must look painted by one hand: the same fineness of detail, the same matte finish, the same clean edges.
+
+THE OBJECTS
+1. Coin stacks (top left): five separate cylindrical stacks of thin plain coins seen slightly from above, exactly as in EDIT. Left group of three: one tall stack behind, a low stack in front at the left, a middle-height stack in front at the right. Right group of two: a taller stack behind at the left, a low stack in front at the right. Clear empty magenta gap between the two groups. Each stack shows the thin edges of its coins as fine horizontal lines and a small lighter oval top. Dull pale brass-gold, not bright yellow. No faces, no letters, no loose coins.
+2. Quiver (top middle): a long brown leather tube lying diagonally from lower left to upper right with a dull yellow brass cap at each end and one narrow band with a small stud in the middle; three arrows with blue-violet feathers stick out of the upper right end; ONE single thin arrow crosses over the tube from its small pale steel head at the upper left to its blue-violet feathers at the lower right. One shaft only. The tail feathers are an ordinary fletching, not a fork.
+3. Cartridges (top right): five brass cartridges with dark lead bullets, exactly as in EDIT: three standing upright, one lying in front of the left pair with its dark tip toward the lower left, one lying in front of the right one showing its round base toward the lower right.
+4. Battery (bottom left): an upright dark grey cylinder with a lighter steel rim at top and bottom, a small red terminal at the left of its lid, a small black terminal at the right, and one yellow lightning bolt on its front.
+5. Oil can (bottom right): a red enamel can with a short spout with a dark tip pointing to the upper left, a conical steel lid with a flat round dark grey knob on top, and a thin red handle at the right with an open gap (magenta shows through the gap).
+
+LIGHT
+One light for all five, from the upper left: left and upper sides lighter, right and lower sides darker, as in EDIT.
+
+Painted, not photographic: no lens blur, no noise, no glow, no new gloss, no dark outline drawn round the shapes, no halo, no magenta reflected on the objects. No text, letters, numbers or marks. Add no object and leave none out.
+
+Output: one PNG, aspect 3:2 (1536 x 1024 or as large as the tool allows at this aspect).
