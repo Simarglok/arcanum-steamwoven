@@ -2784,7 +2784,7 @@ The second run uses the synthetic kit, because the installed one has no body for
 ```sh
 python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
 python3 -B tools/steamwoven_ui/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings and the kit's lens ring laid on
-python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>                   # only the faces, signs and states of Cancel, Done, Clear and the two green arrows
+python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>                   # only the faces, signs and states of Cancel, Done, Clear and the two green arrows, and hardware.delete_ring
 python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
 ```
 

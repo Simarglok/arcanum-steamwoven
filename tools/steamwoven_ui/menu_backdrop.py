@@ -76,6 +76,7 @@ RINGS = (Ring(DELETE, 745, 131.61, 372.10, 18.47),
          Ring(BAR, 765, 52.42, 351.21, 11.50), Ring(BAR, 765, 266.44, 351.22, 11.50))
 # the ring parts made here: the ring they are taken from, the reach of the brass and of the shadow beyond the inner edge (units)
 RING_PARTS = {DELETE: (RINGS[0], 2.4, 8.0), PORTRAIT: (RINGS[3], 1.9, 5.0), CHOICE: (RINGS[7], 2.1, 9.0), BAR: (RINGS[9], 1.7, 2.5)}
+TOUCH = {DELETE: 2.0}                             # units: see `ring_part` (ARC-UI-5932)
 FACES = ("big_grn_l", "big_grn_r", "cncl_big", "done_big", "cler_big")     # the buttons in these sockets and in those of the bottom strip's panes (arts 298 and 200, ARC-UI-5932): `plate.<name>`, remade without the piece of ring painted into arts 283, 284, 32, 33 and 201
 # The signs, units of the button's frame, read from the original's pixels: the outline, the lit sign's glow (middle and reach) and brighter red, and how far the sign sinks when pressed.
 ARROW = ((8.0, 15.5), (15.0, 8.5), (15.0, 12.0), (22.0, 12.0), (22.0, 19.0), (15.0, 19.0), (15.0, 22.5))
@@ -98,7 +99,7 @@ class Inks:
 
 
 RED = Inks(((118, 0, 24), (154, 0, 31)), (152, 0, 20), ((190, 70, 84), (255, 160, 160)), ((5, 3, 0), (58, 0, 0)), ((108, 104, 72), (160, 92, 73)))
-GREEN = Inks(((12, 66, 13), (15, 79, 15)), (20, 74, 18), ((96, 134, 80), (166, 222, 142)), ((5, 5, 0), (12, 34, 6)), ((92, 98, 62), (56, 92, 40)))
+GREEN = Inks(((10, 61, 11), (17, 84, 17)), (20, 74, 18), ((96, 134, 80), (166, 222, 142)), ((5, 5, 0), (12, 34, 6)), ((92, 98, 62), (56, 92, 40)))
 YELLOW = Inks(((78, 75, 0), (94, 90, 0)), (78, 75, 0), ((86, 82, 0), (156, 150, 0)), ((5, 5, 0), (14, 13, 0)), ((75, 77, 44), (75, 80, 36)))
 
 
@@ -525,8 +526,9 @@ def strips(local_root: Path) -> np.ndarray:
     return out
 
 
-def ring_part(ring: Ring, width: float, reach: float, whole: np.ndarray, clean: np.ndarray | None, picture: np.ndarray) -> np.ndarray:
-    """The ring alone, RGBA at the master's scale, its middle in the middle of the canvas: the enlarged original's ring turned about its middle, so it is round, and the shadow it casts as black (none without `clean`, the ground)."""
+def ring_part(ring: Ring, width: float, reach: float, whole: np.ndarray, clean: np.ndarray | None, picture: np.ndarray, touch: float = 0.0) -> np.ndarray:
+    """The ring alone, RGBA at the master's scale, its middle in the middle of the canvas: the enlarged original's ring turned about its middle, so it is round, and the shadow it casts as black (none without `clean`, the ground).
+    `touch`: units beyond the brass in which the shadow is as deep as it gets there: the brass's own pixel steps hide its beginning in the original, which left a light slit between ring and shadow."""
     side = int(np.ceil(2 * (ring.radius + reach) * K / 6)) * 6
     far = distance((side, side), side / 2 / K, side / 2 / K, K)
     yy, xx = np.mgrid[0:side, 0:side]
@@ -545,6 +547,10 @@ def ring_part(ring: Ring, width: float, reach: float, whole: np.ndarray, clean: 
     ground = np.maximum(unrolled(whole if clean is None else clean, 1.0) @ LUMA, 1.0)
     dark = np.clip(1 - (unrolled(whole, 1.0) @ LUMA) / ground, 0, 1)[..., None]
     dark[steps < ring.radius + width] = dark[np.searchsorted(steps, ring.radius + width)]
+    if touch:
+        near = (steps >= ring.radius + width) & (steps <= ring.radius + width + touch)
+        dark[near] = np.maximum.accumulate(dark[near][::-1], axis=0)[::-1]
+        dark[steps < ring.radius + width] = dark[np.argmax(near)]
     dark *= np.clip((ring.radius + reach - steps) / 1.5, 0, 1)[:, None, None]
     shadow = rolled(dark)[..., 0] * (far > ring.radius)
     alpha = metal + shadow * (1 - metal)
@@ -635,6 +641,14 @@ def button_parts(local_root: Path, name: str) -> dict[str, np.ndarray]:
     return {f"plate.{name}": idle, f"glyph.{name}": rest, f"plate.{name}_hover": lit, f"plate.{name}_pressed": pressed_part(fam, idle, down, rest, low, sinks)}
 
 
+def ring_of(local_root: Path, name: str, clean: dict[int, np.ndarray]) -> np.ndarray:
+    """A ring part from its art."""
+    ring, width, reach = RING_PARTS[name]
+    whole = with_rings(local_root, ring.art)
+    picture = toned(enlarged(local_root, f"{ring.art}-rings", ZONE), whole)
+    return ring_part(ring, width, reach, whole, clean[ring.art] if name != BAR else None, picture, TOUCH.get(name, 0.0))
+
+
 def build_buttons(local_root: Path, out: Path, names=FACES) -> dict[str, str]:
     """The parts of the buttons alone, with the hash of each file."""
     return {ident: save(layer, out / f"{ident}.png") for name in names for ident, layer in button_parts(local_root, name).items()}
@@ -693,10 +707,8 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
     wood, clean, edge = plank.load(local_root, bare), cleaned(local_root, bare), strips(local_root)
     record: dict = {"schema": "steamwoven-menu-backdrop/1", "outputs": {}, "seams": {}, "likeness": {}}
     rings, detail, made_up = {}, fibres(local_root), unseen(local_root)
-    for name, (ring, width, reach) in RING_PARTS.items():
-        whole = with_rings(local_root, ring.art)
-        picture = toned(enlarged(local_root, f"{ring.art}-rings", ZONE), whole)
-        rings[name] = ring_part(ring, width, reach, whole, clean[ring.art] if name != BAR else None, picture)
+    for name in RING_PARTS:
+        rings[name] = ring_of(local_root, name, clean)
         record["outputs"][name] = save(rings[name], out / f"{name}.png")
     record["outputs"].update(build_buttons(local_root, out))
     for number, name in MASTERS.items():
@@ -756,6 +768,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "buttons":
             build_buttons(root, out)
+            save(ring_of(root, DELETE, cleaned(root, plank.bare_plank(root))), out / f"{DELETE}.png")
             return 0
         record = build(root, out, shown)
     except (MenuError, plank.PlankError, fb.FamilyError, ss.SurfaceError) as error:

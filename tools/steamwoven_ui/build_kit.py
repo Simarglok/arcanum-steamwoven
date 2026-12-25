@@ -632,7 +632,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in DISC_PLATES and not DISC_PLATES[ident][1].here:  # ARC-UI-2934: no piece of the socket's ring in the face
             part["provenance"] = f"rule:menu_backdrop:{ident}"
             part["note"] = ("a clean dark dome, no piece of ring painted in: it needs a whole ring under it, here "
-                            + ("hardware.delete_ring" if DISC_PLATES[ident][0].key == "crescent-big" else "hardware.portrait_ring") + " (menu_backdrop.py, ARC-UI-2934)" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
+                            + ("hardware.delete_ring" if DISC_PLATES[ident][0].key == "crescent-big" else "hardware.portrait_ring") + f" (menu_backdrop.py, {'ARC-UI-5932' if ident in ('plate.done_big', 'plate.cler_big') else 'ARC-UI-2934'})" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
         if ident in SCHOOL_PLATES:
             part["status"], part["provenance"] = "master", f"rule:school_kit:{ident}"
             part["note"] = ("the pack's own idle frame of the button as it is, cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204, owner 2026-11-25); the states are the pack's frames"

@@ -234,6 +234,19 @@ class FaceTests(unittest.TestCase):
             self.assertAlmostEqual(middles[0][0], across, delta=0.7, msg=name)
             self.assertAlmostEqual(middles[0][1], up, delta=0.4, msg=name)
 
+    def test_the_shadow_of_the_delete_ring_begins_under_its_brass(self):
+        ring, width, reach = mb.Ring("r", 745, 40.0, 40.0, 18.47), 2.4, 8.0
+        rows, columns = np.mgrid[:80, :80] + 0.5
+        far, right = np.hypot(columns - 40, rows - 40), columns > 40
+        whole = np.dstack([np.where(far < 18.47, 0.0, np.where(far < 21.6, 150.0, np.where(right & (far < 25), 40.0, 80.0)))] * 3)      # the brass's last pixels lie on the shadow's first
+        picture = np.repeat(np.repeat(whole, 4, 0), 4, 1)[:288, :288]
+        alpha = {touch: mb.ring_part(ring, width, reach, whole, np.full((80, 80, 3), 80.0), picture, touch)[..., 3] for touch in (0.0, 2.0)}
+        middle = alpha[0.0].shape[0] // 2
+        just_outside = middle + round((18.47 + 2.4 + 0.5) * mb.K)
+        self.assertLess(alpha[0.0][middle, just_outside], 40)
+        self.assertGreater(alpha[2.0][middle, just_outside], 100)
+        self.assertLess(alpha[2.0][middle, 2 * middle - just_outside], 5)
+
     def test_the_sign_at_rest_is_hidden_under_the_sunk_one(self):
         fam, _ = mb.disc_kit.owner_of("cncl_big")
         shape, sinks = mb.SIGNS["cncl_big"]

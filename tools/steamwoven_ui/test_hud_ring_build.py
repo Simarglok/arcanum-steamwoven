@@ -1,6 +1,7 @@
 """Tests of hud_ring_build.py (ARC-UI-5881) on a synthetic strip; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import tempfile
@@ -73,6 +74,8 @@ class RingTests(unittest.TestCase):
         self.assertLess(after[1, 3], 0.7 * after[1, 4])
 
     def test_the_part_has_one_writer(self):
+        with self.assertRaisesRegex(fit.FitError, "hud_ring_build.py alone"):
+            fit.run_fit(argparse.Namespace(part=hr.PART, local_root=self.temp.name, manifest=None))
         self.assertEqual(fit.HUD_RING, hr.PART)
         manifest = json.loads((ROOT / "tools/steamwoven_ui/kit.json").read_text(encoding="utf-8"))
         self.assertEqual([hr.PART], [p["id"] for p in manifest["parts"] if str(p.get("provenance")).startswith("rule:hud_ring_build:")])

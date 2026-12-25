@@ -602,7 +602,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     parts = build_parts(frames, plate_dir, fams, only)
     parts = {ident: image for ident, image in parts.items() if owner_of(ident.split(".")[1].removesuffix("_hover").removesuffix("_pressed"))[1].here}
     if not parts:
-        raise DiscError("nothing to build: arts 32, 283 and 284 are made by menu_backdrop.py")
+        raise DiscError("nothing to build: these buttons are made by menu_backdrop.py (its command `buttons`)")
     for ident, image in parts.items():
         covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)
         print(f"{ident:30s} {image.w} x {image.h}  covered {covered * 100:5.1f} %")

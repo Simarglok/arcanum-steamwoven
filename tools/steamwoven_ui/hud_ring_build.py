@@ -5,7 +5,7 @@
     PY -B tools/steamwoven_ui/hud_ring_build.py compare PICTURE X Y SCALE [--local-root DIR]
     PY -B tools/steamwoven_ui/hud_ring_build.py self-test
 
-The original paints one ring four times into art 184, pixel for pixel the same, so the middle value of the four has no wood in it. The ring is round about `CENTRE`. `unrolled` finds the light by radius and angle that, laid down as a round
+The original paints one ring four times into art 184, the same but for a few pixels at its outer edge, so the middle value of the four has no wood in it. The ring is round about `CENTRE`. `unrolled` finds the light by radius and angle that, laid down as a round
 ring and averaged over each original pixel, gives the original's pixels back: the pixels cut the circle at every phase, so contours finer than a pixel come out (the double groove at the lower right, the near-white glint at the upper left),
 and the steps of the pixels, which are no shape (playbook, L5), do not. `ring` turns that light into the part: the dark gap round the dome, the brass with the kit's common wear (`brass.py`) and a short contact shadow; the long shadow on the
 wood is in `board.intbotom`. The canvas and the opening's middle are those the viewer knows (`SteamwovenKitComposer.RingOpeningX`), so only the picture changes.
@@ -112,7 +112,7 @@ def sectors(picture: np.ndarray, middle: tuple[float, float], scale: float) -> n
 
 
 def matched(light: np.ndarray, picture: np.ndarray, middle: tuple[float, float]) -> np.ndarray:
-    """The light set broadly, by 45 degree sectors and rings of a unit, so the finished ring has the picture's mean luma there; the brass's first and last unit are left alone (half dome, half wood in the original)."""
+    """The light set broadly, by 45 degree sectors and rings of a unit, so the finished ring has the picture's mean luma there; the first and the last unit (half dome, half wood in the original) are not measured, they go with their neighbours."""
     want, given = sectors(picture, middle, 1.0)[:, 1:5], light
     radii, turns = SEEN[0] + STEP * np.arange(light.shape[0]), np.arange(light.shape[1]) * 8 / light.shape[1]
     for _ in range(3):
