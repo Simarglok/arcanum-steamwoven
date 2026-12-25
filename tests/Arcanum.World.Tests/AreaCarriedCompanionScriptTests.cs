@@ -261,8 +261,12 @@ public sealed class AreaCarriedCompanionScriptTests
         Assert.AreEqual(Home, first.QueryPcInventory().Single().Origin, "the item keeps the map its row is of");
         Check(first, kept);
         using var loaded = ConversationSessionFixture.SaveAndLoad(first);
-        Check(loaded, kept);
+        var last = Check(loaded, kept);
         Assert.AreEqual(1, loaded.QueryPcInventory().Count);
+        // A script's destroy of the body leaves nothing to press on or to cast at.
+        Assert.AreEqual(GameSessionDisposition.Changed, loaded.DestroyMapNpc(loaded.Version, Home, template.Entity, new CellCoord(13, 20), dropMap: Visited).Disposition);
+        Assert.IsNull(last.Target(loaded, Visited.RuntimeMap, companion.Key));
+        Assert.AreEqual(0, last.FallenHere(loaded, Visited.RuntimeMap).Count);
     }
 
     [TestMethod]

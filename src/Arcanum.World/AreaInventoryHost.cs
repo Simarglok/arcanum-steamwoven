@@ -471,7 +471,7 @@ public sealed class AreaInventoryHost
     private (string Entity, AreaObjectRecord Row)? AddedDeadNpc(GameSessionOwner session, int runtimeMap, AreaObjectKey key)
     {
         foreach (var (entity, row) in _added)
-            if (row.Key == key && LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, entity))) return (entity, Lying(session, runtimeMap, entity, row));
+            if (row.Key == key && AddedLies(session, runtimeMap, entity)) return (entity, Lying(session, runtimeMap, entity, row));
         return null;
     }
 
@@ -479,9 +479,13 @@ public sealed class AreaInventoryHost
     public IReadOnlyList<(string Entity, AreaObjectRecord Row)> FallenHere(GameSessionOwner session, int runtimeMap)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return _added.Count == 0 ? [] : [.. _added.Where(added => session.QueryNpcKilled(added.Key) && LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, added.Key)))
+        return _added.Count == 0 ? [] : [.. _added.Where(added => session.QueryNpcKilled(added.Key) && AddedLies(session, runtimeMap, added.Key))
             .Select(added => (added.Key, Lying(session, runtimeMap, added.Key, added.Value)))];
     }
+
+    // A body a script destroyed (the mark is on the map that keeps its record) lies nowhere, though its list is attached for what it dropped (CW6).
+    private static bool AddedLies(GameSessionOwner session, int runtimeMap, string entity) => LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, entity))
+        && !AreaUseScriptHost.Destroyed(session, session.QueryNpcHolder(entity)?.Map.RuntimeMap ?? runtimeMap, entity);
 
     // The row's own cell is its stored place in its home window; the body lies on the cell recorded here (the walk to it, its distance and a cast read the row's cell).
     private static AreaObjectRecord Lying(GameSessionOwner session, int runtimeMap, string entity, AreaObjectRecord row) =>
