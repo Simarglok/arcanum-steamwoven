@@ -442,19 +442,21 @@ def pinned(path: Path, digest: str) -> np.ndarray:
 
 
 def chips(specks: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-    """The original's light and dark specks as small angular chips and thin scratches of the plaster: each of its pixels gives one narrow sliver with straight edges, laid toward the neighbour most like
-    it, so a row of like pixels stays one scratch. A sliver has a light and a dark side."""
+    """The original's light and dark specks as small chips of the plaster with sharp corners: each of its pixels gives one flake with three to five straight broken edges, of its own size; where a row of
+    pixels has one tone, a hairline scratch runs along it. Every flake has a light and a dark side."""
     width, height = size
     rows, columns = specks.shape[:2]
     light = specks @ LUMA
     wide = np.pad(light, 1, mode="edge")
     ways = ((0, 1), (1, 1), (1, 0), (1, -1))
-    like = np.stack([np.sign(light) * (wide[1 + a:rows + 1 + a, 1 + b:columns + 1 + b] + wide[1 - a:rows + 1 - a, 1 - b:columns + 1 - b]) for a, b in ways])
+    like = np.stack([np.minimum(np.sign(light) * wide[1 + a:rows + 1 + a, 1 + b:columns + 1 + b], np.sign(light) * wide[1 - a:rows + 1 - a, 1 - b:columns + 1 - b]) for a, b in ways])
     dice = np.random.default_rng(2071)
-    turn = np.array([np.arctan2(a, b) for a, b in ways])[like.argmax(0)] + dice.uniform(-0.3, 0.3, light.shape)
-    long, thin = dice.uniform(0.62, 0.95, light.shape), dice.uniform(0.27, 0.45, light.shape)
-    move = dice.uniform(-0.2, 0.2, (2, *light.shape))
-    cut = dice.uniform(0.3, 0.7, light.shape)
+    along_ = np.array([np.arctan2(a, b) for a, b in ways])[like.argmax(0)] + dice.uniform(-0.15, 0.15, light.shape)
+    scratch = like.max(0) > 4
+    edges = 5
+    turn = dice.uniform(0, 2 * np.pi, light.shape) + np.arange(edges)[:, None, None] * 2 * np.pi / edges + dice.uniform(-0.55, 0.55, (edges, *light.shape))
+    reach = dice.uniform(0.18, 0.62, (edges, *light.shape)) * dice.uniform(0.75, 1.2, light.shape)
+    move = dice.uniform(-0.22, 0.22, (2, *light.shape))
     force = np.where(np.abs(light) < 1.5, 0, light)
     big = 3
     y, x = (np.mgrid[0:height * big, 0:width * big] + 0.5)
@@ -464,12 +466,14 @@ def chips(specks: np.ndarray, size: tuple[int, int]) -> np.ndarray:
         for dx in (-1, 0, 1):
             cy, cx = np.clip(y.astype(int) + dy, 0, rows - 1), np.clip(x.astype(int) + dx, 0, columns - 1)
             v, u = y - cy - 0.5 - move[0][cy, cx], x - cx - 0.5 - move[1][cy, cx]
-            sine, cosine = np.sin(turn[cy, cx]), np.cos(turn[cy, cx])
-            a, b = np.abs(u * cosine + v * sine) / long[cy, cx], np.abs(v * cosine - u * sine) / thin[cy, cx]
-            inside = np.maximum(a + cut[cy, cx] * b, b) < 1
+            inside = np.ones(y.shape, bool)
+            for k in range(edges):
+                inside &= u * np.cos(turn[k][cy, cx]) + v * np.sin(turn[k][cy, cx]) < reach[k][cy, cx]
+            sine, cosine = np.sin(along_[cy, cx]), np.cos(along_[cy, cx])
+            inside |= scratch[cy, cx] & (np.abs(u * cosine + v * sine) < 0.75) & (np.abs(v * cosine - u * sine) < 0.13)
             out = np.where(inside & (np.abs(force[cy, cx]) > np.abs(out)), force[cy, cx], out)
     slope = out - ndi.shift(out, (big, big), order=0, mode="nearest")
-    out = out + np.clip(slope, -16, 16) * 0.3
+    out = out + np.clip(slope, -16, 16) * 0.5
     return out.reshape(height, big, width, big).mean((1, 3))[..., None] * np.array((1.0, 1.0, 0.92))
 
 
@@ -487,7 +491,15 @@ def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
     yellow = (painted[..., 0] - painted[..., 2]) - (clean[..., 0] - clean[..., 2])
     found = ndi.label(yellow > 18)[0]
     whole = np.isin(found, 1 + np.flatnonzero(np.bincount(found.ravel())[1:] >= 12)) & (found > 0)      # not the painter's yellow dust
+    there = original[..., 0] - original[..., 2]
+    there = sized(np.clip(ndi.maximum_filter(there - ndi.gaussian_filter(there, 4), 3), 0, None), size)
+    for mark in np.unique(found[whole]):                        # nor a mark the original has not
+        if there[found == mark].mean() < 14:
+            whole[found == mark] = False
     gold = np.clip((yellow - 6) / 20, 0, 1) * ndi.binary_dilation(whole, iterations=2)
+    plain = sky * (1 - ndi.gaussian_filter(ndi.maximum_filter(gold, 7), 1.0))
+    bare = np.maximum(ndi.gaussian_filter(plain, 8), 1e-3)[..., None]
+    clean = np.dstack([ndi.gaussian_filter(painted[..., c] * plain, 8) for c in range(3)]) / bare       # the sky's own colour, nothing of a ray in it
     sky = sky * (1 - gold)
     fibre = grain((height, width), 207, (0.5, 0.5))[..., None] * 0.022
     steady = 1 - np.clip(sized(ndi.maximum_filter(gold, 9), units, Image.BOX) * 2, 0, 1)          # a star is no measure of the sky round it
@@ -496,14 +508,15 @@ def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
     relief = chips(specks, size)
     # As strong as the original's own specks, zone by zone.
     aim, got = (np.sqrt(ndi.gaussian_filter(v ** 2, 4)) for v in (specks @ LUMA, sized(relief, units, Image.BOX) @ LUMA))
-    relief = relief * sized(np.clip(1.02 * aim / np.maximum(got, 1), 0.8, 3.2), size)[..., None]
+    relief = relief * sized(np.clip(0.92 * aim / np.maximum(got, 1), 0.8, 3.2), size)[..., None]
     own = clean * (1 + fibre) + relief
     out = painted * (1 - sky[..., None]) + own * sky[..., None]
     for soft in (3.0, 1.4):
-        miss = (original - sized(out, units, Image.BOX)) * steady[..., None]
+        miss = np.clip(original - sized(out, units, Image.BOX), -40, 40) * steady[..., None]
         near = np.maximum(ndi.gaussian_filter(steady, soft, mode="nearest"), 0.05)
         out = out + sized(np.dstack([ndi.gaussian_filter(miss[..., c], soft, mode="nearest") / near for c in range(3)]), size)
-    return np.dstack((np.clip(out, 0, 255), np.full((height, width), 255.0)))
+    floor = sized(np.dstack([ndi.minimum_filter(original[..., c], 3) for c in range(3)]), size, Image.BILINEAR)
+    return np.dstack((np.clip(np.maximum(out, 0.6 * floor), 0, 255), np.full((height, width), 255.0)))
 
 
 def main(argv: list[str] | None = None) -> int:
