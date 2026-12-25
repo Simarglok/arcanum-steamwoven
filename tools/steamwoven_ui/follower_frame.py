@@ -56,8 +56,8 @@ class FrameError(ValueError):
     pass
 
 
-def bands(x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """The band number of every point (units): 0 face, 1 light bevel, 2 dark bevel, 3 black line, 4 slot, 5.. the ridges, 9 the recess's light right edge, 10 opening."""
+def bands(x: np.ndarray, y: np.ndarray, under: float = UNDER) -> np.ndarray:
+    """The band number of every point (units): 0 face, 1 light bevel, 2 dark bevel, 3 black line, 4 slot, 5.. the ridges, 9 the recess's light right edge, 10 opening. `under` 0: the original's own opening."""
     w, h = UNITS
     out = np.zeros(np.broadcast(x, y).shape, int)
     near, far = np.minimum(x, y), np.minimum(w - x, h - y)
@@ -69,7 +69,7 @@ def bands(x: np.ndarray, y: np.ndarray) -> np.ndarray:
 
     put(BLACK_LINE, 3)
     x0, y0, x1, y1 = WINDOW
-    put((x0 + UNDER, y0 + UNDER, x1 - UNDER, y1 - UNDER), 10)
+    put((x0 + under, y0 + under, x1 - under, y1 - under), 10)
     for number, box in enumerate(RIDGES.values(), 5):
         put(box, number)
     put(SIDE, 9)
@@ -161,7 +161,7 @@ def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE, mar
     ys, xs = np.mgrid[0:h * FINE, 0:w * FINE]
     x, y = (xs + 0.5) / (kx * FINE), (ys + 0.5) / (ky * FINE)
     band = bands(x, y)
-    small = bands(*np.meshgrid(np.arange(UNITS[0]) + 0.5, np.arange(UNITS[1]) + 0.5))
+    small = bands(*np.meshgrid(np.arange(UNITS[0]) + 0.5, np.arange(UNITS[1]) + 0.5), under=0)
     metal = ~np.isin(small, (3, 4, 10))
     tint = metal_tint(art, metal)
     light = np.zeros((h, w))

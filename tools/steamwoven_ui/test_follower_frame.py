@@ -19,7 +19,7 @@ PLACES = {"window": (ff.WINDOW[0] + ff.UNDER, ff.WINDOW[1] + ff.UNDER, ff.WINDOW
 def synthetic() -> np.ndarray:
     """A plate with a light upper left bevel, a dark lower right one, a black line round the opening, two slots, their light lips and one speck."""
     x, y = np.meshgrid(np.arange(ff.UNITS[0]) + 0.5, np.arange(ff.UNITS[1]) + 0.5)
-    band = ff.bands(x, y)
+    band = ff.bands(x, y, under=0)
     light = np.array([50, 120, 18, 3, 0, 28, 75, 30, 62, 60, 0], float)[band]
     light[10, 1] = 100
     return np.dstack((light, light * 0.95, light, np.where(band == 10, 0, 255)))
