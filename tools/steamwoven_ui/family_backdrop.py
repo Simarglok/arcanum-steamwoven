@@ -7,7 +7,7 @@ Run both with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes,
 
 - One plane of 2880 x 1440 px (the window zone): the plank the original paints into all these arts (`plank.py`; one wood for all such windows, owner 2026-12-25) under the upper strip's shade, its
   outermost rows leaning to the HUD strips' adjacent rows (the seam ratios with the kit's strips are in the record).
-- Each art paints the plank in a palette of its own, 2 to 12 levels greyer than the reading window's. The drawing and its fine detail are the shared ones; each piece takes the tone of its own art
+- Each art paints the plank in a palette of its own, up to 11 levels lighter in green and blue (greyer) than the reading window's. The drawing and its fine detail are the shared ones; each piece takes the tone of its own art
   (`ARTS`), the dark figure and the light ground each with its own shift, and leads over to its neighbour's where two pieces meet (`MEETS`).
 - The background carries NO kit part and no part's shadow: no socket, grid, doll corner frame, slot cover, pit, counter field or button (#3207, #3342, #3360, #3338, #3358, #3474); under them is
   the wood. The lens is a plain stretch of wood the viewer opens (`AreaKitLens`).
