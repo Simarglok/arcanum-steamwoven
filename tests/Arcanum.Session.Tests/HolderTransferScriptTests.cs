@@ -24,6 +24,9 @@ public sealed class HolderTransferScriptTests
         public List<string> Asked { get; } = [];
         // ARC-WORLD-3215: the map number the host answers for (null: any).
         public int? ShownMap { get; init; }
+        // ARC-WORLD-5730: the script points of the rows the host reads for items another map's seed lists.
+        public Dictionary<string, IReadOnlyList<int>> CarriedRows { get; } = [];
+        public IReadOnlyList<int>? CarriedRowPoints(string item) => CarriedRows.GetValueOrDefault(item);
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {

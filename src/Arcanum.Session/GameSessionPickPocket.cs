@@ -35,7 +35,7 @@ public sealed record SessionPickPocketResult(GameSessionDisposition Disposition,
 public sealed partial class GameSessionOwner
 {
     /// <summary>
-    /// The hero steals an item from a living NPC on the actor's map, or plants one of its own on it (the steal-mode drags 0x575180 and
+    /// The hero steals an item from a living NPC that stands on the actor's map (ARC-WORLD-5730: listed by its seed, or a companion carried here that its home map's seed lists), or plants one of its own on it (the steal-mode drags 0x575180 and
     /// 0x575100 → the use-skill goal → the shared check and the pick-pocket case of 0x4C7160, ledger PP2–PP8). In order:
     /// <list type="number">
     /// <item>With a world and a turn-based round, another's subturn or an inactive hero is refused
@@ -60,7 +60,7 @@ public sealed partial class GameSessionOwner
     /// bit 0x01, PP6: its one reader found is a PC victim's own inventory window, and the session has no NPC thief), the plant of the
     /// hero's coins (the hero's gold is a count, not a pile), experience (none on any branch, PP6). Refused before anything is charged
     /// or rolled: no hero or a dead one (<see cref="GameSessionFailure.PickPocketUnavailable"/>), victim facts outside their bounds, a
-    /// victim that is no NPC of the actor's map seed or is dead (<see cref="GameSessionFailure.InvalidPickPocketVictim"/>), the version, no
+    /// victim no attached map lists as an NPC, one that stands on another map or a dead one (<see cref="GameSessionFailure.InvalidPickPocketVictim"/>), the version, no
     /// seed for the actor's map (<see cref="GameSessionFailure.InventoryUnavailable"/>), an item the victim (steal) or the hero (plant) does
     /// not hold, or the hero's coins (<see cref="GameSessionFailure.ItemNotAvailable"/>), a gold pile with an insert-item script
     /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), a key or key ring (<see cref="GameSessionFailure.ItemTypeUnsupported"/>),
@@ -85,9 +85,10 @@ public sealed partial class GameSessionOwner
             return RejectPickPocket(GameSessionFailure.InvalidPickPocketVictim);
         if (!SessionValidation.Entity(item)) return RejectPickPocket(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectPickPocket(GameSessionFailure.StaleVersion);
-        var map = _actor.Map;
-        if (QueryMapInventory(map) is not { } current) return RejectPickPocket(GameSessionFailure.InventoryUnavailable);
-        if (current.Holders.FirstOrDefault(holder => holder.Entity == victim.Npc) is not { Kind: SessionHolderKind.Npc } holder || holder.Dead)
+        // ARC-WORLD-5730: the victim's list is the one of the attached map that lists it, the actor's first (a companion carried here lists on its home map's seed, as the moves below find it); one listed elsewhere must stand here.
+        if (QueryNpcHolder(victim.Npc) is not var (home, holder))
+            return RejectPickPocket(_inventory.Seeds.ContainsKey(_actor.Map) ? GameSessionFailure.InvalidPickPocketVictim : GameSessionFailure.InventoryUnavailable);
+        if (holder.Dead || home != _actor.Map && QueryMapChange(home, MapChangeKey.ForEntity(victim.Npc, EntityAwayProperty)) != _actor.Map.RuntimeMap)
             return RejectPickPocket(GameSessionFailure.InvalidPickPocketVictim);
 
         // The item, its kind and quantity, its location and size for the check.

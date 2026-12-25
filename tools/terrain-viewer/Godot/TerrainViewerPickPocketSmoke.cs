@@ -254,6 +254,67 @@ public partial class ViewerToolsApp
         }
     }
 
+    // ARC-WORLD-5730 native observation (inside the follower-home stage, before the stun): the companion carried to this map, which the shown map does not list, is pressed with the armed pick pocket; the steal window opens on it with
+    // its own list, names and portrait, and a fated theft walks the hero to it and moves an item, whose origin stays its home map. ARC_VISITOR_STEAL_CAPTURE (a path prefix) saves the views before and after the press; they stay local.
+    private async Task CheckVisitorPickPocketSmokeAsync(AreaCompanion companion, GameSessionOwner session, Action<bool, string> require)
+    {
+        if (!InventoryActive || _inventoryHost is not { } inventory || _canvas is null || _worldActor.Session is not AreaGridSession)
+        { GD.Print("ARC-WORLD-5730 native-smoke visitor-steal NONE (no inventory)"); return; }
+        var (entity, key) = (companion.Entity, companion.Key);
+        var (aiBefore, focused, simulated) = (_aiForSmoke, _worldFocused, _worldFocusSimulationForSelfTest);
+        var capture = System.Environment.GetEnvironmentVariable("ARC_VISITOR_STEAL_CAPTURE");
+        async Task Shot(string name)
+        {
+            if (capture is not { Length: > 0 }) return;
+            for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
+        }
+        try
+        {
+            _worldFocusSimulationForSelfTest = true; _worldFocused = true; _aiForSmoke = true;
+            for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(AreaAiHostNow() is not null, "the AI host is built");
+            var listed = session.QueryNpcHolder(entity);
+            require(listed is { } at && at.Map.RuntimeMap != CurrentAreaMap && inventory.Map(CurrentAreaMap) is { } shown && !shown.TryGetRow(entity, out _), "the visitor lists on its home map, and the shown map has no row for it");
+            SyncAreaCombatBodies();
+            _canvas.SetAreaMovingBodies(AreaMovingCommands());
+            var body = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == key);
+            require(body is not null, "the visitor is drawn");
+            var point = await HoverPointAsync(this, body!);
+            require(point is not null, "the visitor is picked where it is drawn");
+            await Shot("before");
+            ArmPickPocket();
+            require(PickPocketArmed, "the skill is armed: " + _inventoryStatus);
+            _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point!.Value, GlobalPosition = point.Value });
+            require(InventoryOpen && _inventoryPanel!.Holder == entity, $"the press on the visitor opens its steal window: {_inventoryStatus} {_lastPickPocketStart?.Open} {_lastPickPocketStart?.Detail}");
+            var items = listed!.Value.Holder.Items;
+            var view = _inventoryPanel!.ViewForSelfTest!;
+            require(view.Steal && view.Loot.Count == items.Count && view.HolderPortrait is not null, $"the window shows the visitor's own list and portrait: {view.Loot.Count} of {items.Count}, portrait {view.HolderPortrait?.ToString() ?? "none"}");
+            require(view.HolderTitle != "[unknown object]" && view.Loot.All(line => !line.Text.Contains("[unknown object]", StringComparison.Ordinal)), "the visitor and its items have their names");
+            await Shot("after");
+            var item = items.First(i => i.Facts.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo or SessionItemType.Key or SessionItemType.KeyRing) && i.Facts.ScriptPoints.Count == 0 && !i.Facts.NoDrop).Entity;
+            require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed && session.ArmHeroFate(session.Version, FateKind.PickPocket).Disposition == GameSessionDisposition.Changed, "the pick-pocket fate armed");
+            _lastPickPocket = null;
+            TakeFromBody(item);
+            // frames: each iteration steps the synthetic world clock
+            for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            require(_lastPickPocket is { Result: { Disposition: GameSessionDisposition.Changed, Moved: 1, Noticed: false } }, "the fated theft from the visitor: " + _inventoryStatus);
+            require(session.QueryPcInventory().Any(i => i.Entity == item && i.Origin == listed.Value.Map) && session.QueryNpcHolder(entity)!.Value.Holder.Items.All(i => i.Entity != item), "the item left the visitor and keeps its home map as its origin");
+            require(InventoryOpen && _inventoryPanel.ViewForSelfTest!.Pc.Single(line => line.Entity == item).Text.Contains("[unknown object]", StringComparison.Ordinal) == false, "the window stays and names the stolen item in the hero's list");
+            EndInventory();
+            require(session.GiveItemToNpc(session.Version, entity, item, inventory.InsertCheck, ItemTriggersNow(), inventory.ItemScripts(session)).Disposition == GameSessionDisposition.Changed, "the item goes back");
+            GD.Print($"ARC-WORLD-5730 native-smoke visitor-steal PASS visitor={entity} map={CurrentAreaMap} home={listed.Value.Map.RuntimeMap} items={items.Count}");
+        }
+        finally
+        {
+            if (InventoryOpen) EndInventory();
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            (_worldFocusSimulationForSelfTest, _worldFocused, _aiForSmoke) = (simulated, focused, aiBefore);
+            if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+    }
+
     // ARC-DEV-321 (MIG14 S9e): the pick pocket saved on its walk. The steal window opens three cells from the victim, a fated theft is pressed (the skill goal 33 walks within reach 1), the F7 save while it walks and the window is open
     // (ARC-DEV-323: the key closes the window, which ends no goal); the live attempt moves the item without a window; F8 loads the save, which shows none (the interface is not saved): the restored run walks on and makes its attempt without the window, as
     // the original's goal 86 does (GT204), with the same outcome (the fate point and the random stream are the saved ones). Last in the stage, since the load replaces the session.
