@@ -182,17 +182,10 @@ def original_art(local_root: Path, folder: str) -> np.ndarray:
     return picture(local_root / "census" / "frames" / folder / "f0.png", UNITS)
 
 
-def desk_plane(plank: np.ndarray, strips: np.ndarray) -> tuple[np.ndarray, dict]:
-    """The plank under the upper strip's shade, its outermost rows leaning to the strips, and the numbers of the joins."""
-    out = np.clip(np.rint(fb.ramp_edges(pk.shaded(plank), strips)), 0, 255)
-    seams = ss.seams_in(strips, out)
-    return out, {"seams": seams, "seam_target": fb.SEAM_TARGET, "seams_pass": max(seams.values()) <= fb.SEAM_TARGET}
-
-
 def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     bare = pk.bare_plank(local_root)
     wood = pk.load(local_root, bare)
-    plane, numbers = desk_plane(wood, ss.kit_screen(local_root))
+    plane, numbers = fb.plank_plane(wood, ss.kit_screen(local_root))
     images = {ident: np.dstack([fb.crop_piece(plane, *place), np.full((place[3], place[2]), 255.0)]) for ident, place in PIECES.items()}
     cuts = {}
     for ident, sheet in SHEETS.items():

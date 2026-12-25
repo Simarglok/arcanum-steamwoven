@@ -83,13 +83,6 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertGreater(out[mask].min(), 45)
         self.assertLess(out[mask].max(), 155)
 
-    def test_the_wood_target_ignores_the_boxes_of_parts(self):
-        original = np.full((400, 800, 3), 70.0)
-        original[150:200, 200:240] = 0.0           # inside NOT_WOOD
-        stats = s.wood_target(original)
-        self.assertAlmostEqual(stats["rgb_mean"][0], 70.0, places=1)
-
-
     def test_punch_leaves_a_black_socket_at_the_original_centre_and_a_flat_surround(self):
         page = np.full((1300, 940, 3), 60.0)
         yy, xx = np.mgrid[0:1300, 0:940]

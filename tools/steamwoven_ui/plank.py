@@ -11,7 +11,8 @@ The original paints one and the same plank (800 x 400 units) into the arts of it
 - `CLEAR` names, per art, the rectangles where its wood is bare. The arts of the reading window are the measure of the tone; the others are brought to it (one gain and offset a channel, least
   noise first), then each place is the mean of the arts that agree on it. Every art has another palette, so the mean has the plank's own grain and no dither.
 - A place that no art shows is taken from the plank's own repeat (`REPEATS`: 189 units down, and 404 units across for x 40 to 240 only: the plank is not a pure tile), the last ones from the
-  wood beside them (the grain is level). These are the wood round the round view, and else what lies under the sheet, the book, the page or the map.
+  wood beside them (the grain is level). These are the wood round the round view, and else what lies under the sheet, the book, the page or the map. Where the inventory family and the
+  character sheet show such a place, it comes from their arts (`MEND`, ARC-UI-5847).
 - The plank is without the shade that the upper strip casts on it in most arts (`TOP_SHADE`); a window that has it asks for it with `shaded`.
 
 `build` makes the plane of 2880 x 1440 px (3.6 px a unit). Its fine detail comes from four pinned pictures made FROM `bare` (`DETAIL`): two runs of Real-ESRGAN (sharp edges of the figure) and two
@@ -68,6 +69,18 @@ CLEAR = {
     "333-PortName_Base": (0, 0, ((0, 0, 34, 400), (120, 0, 130, 400), (135, 10, 486, 28), (140, 376, 486, 400), (512, 10, 565, 200))),
 }
 REPEATS = ((0, 404, 40, 240), (0, -404, 444, 644), (189, 0, 0, 800), (-189, 0, 0, 800))   # rows down, columns right to the same wood, and the columns where that holds
+# ARC-UI-5847: the wood of x 314 to 500 lies under the sheets of the reading window, the logbook and the schematics, and the repeats left patch edges there. The inventory family and the
+# character sheet show it, so it is taken from their arts: art folder -> (window x of its left edge, window y of its top edge, rectangles of bare wood in window units)
+MEND = {
+    "234-Loot": (0, 0, ((314, 21, 356, 132),)),
+    "235-Barter": (0, 0, ((314, 21, 356, 122),)),
+    "825-Barter_Follower": (0, 0, ((314, 21, 356, 122),)),
+    "337-Barter_PD": (0, 157, ((314, 166, 356, 396),)),
+    "349-Loot_PD": (0, 134, ((314, 134, 356, 396),)),
+    "22-char_maint": (0, 0, ((391, 110, 398, 256), (402, 110, 408, 256), (402, 110, 500, 124), (402, 184, 500, 194), (391, 258, 500, 268), (491, 110, 500, 268), (356, 143, 391, 147),
+                             (356, 184, 391, 187), (356, 223, 391, 228))),
+}
+MEND_SOFT = 3                                    # units inside a mended place over which it leads over to the wood beside it
 BESIDE = (24, -24, 48, -48)                      # units along the grain
 TOP_SHADE = ((0, 0.62), (13, 0.62), (14, 0.73), (15, 0.87), (16, 0.98), (17, 1.0))   # light left by row, units, under the upper strip (arts 260, 264, 477, 494, 817 over the plank)
 # the four pictures made from the bare plank, below the local folder: name -> (file, sha256)
@@ -85,7 +98,7 @@ ROUNDS = 4                                       # corrections toward the origin
 SMOOTH = (1.25, 2.5)                             # px down and along the grain: the correction's softness
 
 
-class PlankError(Exception):
+class PlankError(fb.FamilyError):
     """An input that cannot be used."""
 
 
@@ -148,6 +161,24 @@ def filled(wood: np.ndarray) -> np.ndarray:
     return out
 
 
+def mended(local_root: Path, wood: np.ndarray) -> np.ndarray:
+    """The plank with the places of `MEND` from the arts that show them, each brought to the plank's tone, leading over to the wood beside them."""
+    arts = []
+    for name, (x, y, clear) in MEND.items():
+        path = local_root / "census" / "frames" / name / "f0.png"
+        if not path.is_file():
+            raise PlankError(f"{path} not found")
+        art = np.asarray(Image.open(path).convert("RGB"), float)
+        out = np.full_like(wood, np.nan)
+        for x0, y0, x1, y1 in clear:
+            out[y0:y1, x0:x1] = art[y0 - y:y1 - y, x0 - x:x1 - x]
+        arts.append(to_tone(out, wood))
+    shown = agreed(np.stack(arts))
+    seen = ~np.isnan(shown[..., 0])
+    share = np.clip(ndi.distance_transform_edt(seen) / (MEND_SOFT + 1), 0, 1)[..., None]
+    return wood * (1 - share) + np.where(seen[..., None], shown, 0) * share
+
+
 def bare_plank(local_root: Path) -> np.ndarray:
     """The original's plank, 400 x 800 units, without objects, dither or the strip's shade."""
     arts = [window_art(local_root / "census" / "frames" / name / "f0.png", x, cut, clear) for name, (x, cut, clear) in CLEAR.items()]
@@ -157,7 +188,7 @@ def bare_plank(local_root: Path) -> np.ndarray:
     for _ in range(3):                           # an art that shares no place with the measure is reached through the others
         arts[MEASURE:] = [to_tone(art, reference) for art in arts[MEASURE:]]
         reference = quiet(np.nanmedian, np.stack(arts), axis=0)
-    return np.clip(filled(agreed(np.stack(arts))), 0, 255)
+    return np.clip(mended(local_root, filled(agreed(np.stack(arts)))), 0, 255)
 
 
 def detail_picture(local_root: Path, name: str) -> Image.Image:

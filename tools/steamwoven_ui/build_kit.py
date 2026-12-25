@@ -541,7 +541,7 @@ LOGBOOK_FRAME = "sheet.book_quests"
 # ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
 READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
-# ARC-UI-5833: the reading window, the logbook and the schematic window have one wood, the original's own plank in high resolution (plank.py)
+# ARC-UI-5833, ARC-UI-5847: the reading window, the logbook, the schematic window, the inventory family and the character sheet have one wood, the original's own plank in high resolution (plank.py)
 PLANK = "the original's own plank in high resolution (plank.py, ARC-UI-5833)"
 READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 
@@ -658,12 +658,12 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident == "backdrop.schematic_base":  # ARC-UI-2933: the bare wood of the schematic window, no part in it
             part["status"], part["provenance"] = "master", f"codex:schematic_surface:{ident}"
             part["note"] = f"{PLANK} (schematic.py plank); no part and no page in it, the lens a plain stretch of wood the viewer opens; the discipline tabs' cast shadow baked in (ARC-UI-4352)"
-        if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of one generated wood (family_backdrop.py)
+        if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of the original's plank (family_backdrop.py, ARC-UI-5847)
             part["status"], part["provenance"] = "master", f"codex:family_backdrop:{ident}"
-            part["note"] = "method A (ARC-UI-2928): the family's one generated wood, tone fitted by family_backdrop.py; no kit part in it, the lens a plain stretch of wood the viewer opens"
+            part["note"] = f"{PLANK} (family_backdrop.py); no kit part in it, the lens a plain stretch of wood the viewer opens"
         if ident == SHEET_BACKDROP:  # ARC-UI-2929 (BD-B): the character sheet's bare wood with black sockets under the parts
             part["status"], part["provenance"] = "master", f"codex:sheet_backdrop:{ident}"
-            part["note"] = "method A (ARC-UI-2929): the family's one generated wood fitted to art 22 by sheet_backdrop.py; no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
+            part["note"] = f"{PLANK} (sheet_backdrop.py); no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
         if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B): pack first, the HD pack's frame with the round buttons taken out
             part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "

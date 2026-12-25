@@ -1,12 +1,12 @@
 """ARC-UI-2929 (batch BD-B): the character sheet's window background and its four right-hand pages, with no kit part in them.
 
-    python3 -B tools/steamwoven_ui/sheet_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR] [--wood WOOD.png]
+    python3 -B tools/steamwoven_ui/sheet_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR]
     python3 -B tools/steamwoven_ui/sheet_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the seven masters and `sheet.json`:
 
-- `backdrop.char_maint` (2880 x 1440 px, the window zone, 3.6 px per unit): the family's ONE generated wood (the Codex wood of batch `ARC-UI-2928-wood`, method A; fitted to the wood of the
-  original sheet by `family_backdrop.plane_of`, its outermost rows leaning to the strips), the engraved lines between the stat columns (drawn from the original's measured profile), the three
+- `backdrop.char_maint` (2880 x 1440 px, the window zone, 3.6 px per unit): the original's own plank under the upper strip's shade (`plank.py`,
+  ARC-UI-5847: one wood for all such windows, owner 2026-12-25), its outermost rows leaning to the strips, the engraved lines between the stat columns (drawn from the original's measured profile), the three
   tab sockets as plain black wells (no ring in the background: the ring is a separate kit part, #4488) and BLACK SOCKETS under every kit part (oval and disc pits, the name and derived-stats
   fields, the dial and ruler number pits, the page pit, the schemes tab well) at the centres of the original's. No oval, disc, dial, needle, ruler, name plate, label, tab face or lens ring is
   in it, and no ring shadow (the lens ring part casts its own, #4388). The lens carries the original's Celtic knot (ARC-UI-4573): the sheet's round view covers it in the game, the creation editor shows it
@@ -32,6 +32,7 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
+import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 
 K = 3.6
@@ -69,9 +70,6 @@ TAB_WELL = 19.35                                 # the well's radius (units): th
 DIVIDERS = (116.5, 257.5, 399.5)                 # the engraved lines' dark column centres, rows 115..256
 DIVIDER_ROWS = (115.0, 256.0)
 DIVIDER_PROFILE = ((-1.0, 0.78), (0.0, 0.25), (1.0, 1.28))   # (column offset, ratio of the wood) measured on the original: a dark groove with a lighter lip
-# clear wood of the original, window units: the tone target (everything but parts, decor and the strips' joins)
-NOT_WOOD = ((0, 0, 125, 112), (100, 0, 500, 106), (3, 126, 115, 242), (8, 268, 500, 400), (118, 100, 262, 262), (262, 100, 395, 262), (402, 120, 494, 262), (493, 0, 800, 400),
-            (0, 0, 800, 5), (0, 395, 800, 400))
 # the pack's discs of the skills page and the rings of the spells page: erased by inpainting, the black socket at the original's centre
 SKILL_DISC_X = ((31.99, 98.35), (205.75, 98.57))   # row 0 centres (left = minus, right = plus) in panel units; rows 66 apart
 SKILL_DISC_PIT = 14.4
@@ -251,31 +249,20 @@ def pits(image: np.ndarray) -> np.ndarray:
     return over(image, 0.0, cover)
 
 
-def wood_target(original: np.ndarray) -> dict:
-    """The original sheet's clear wood (units, 1 px each): the tone the plane is fitted to."""
-    mask = np.ones(original.shape[:2], bool)
-    for x0, y0, x1, y1 in NOT_WOOD:
-        mask[y0:y1, x0:x1] = False
-    lab = ss.to_lab(original)[..., 0]
-    mask &= (lab > 8) & (lab < 45)           # drop pits, text and bright metal that sit between the boxes
-    return ss.wood_stats(original, mask)
-
-
 def resize_area(array: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     channels = [np.asarray(Image.fromarray(np.clip(array[..., c], 0, 255).astype(np.float32), "F").resize(size, Image.BOX)) for c in range(array.shape[2])]
     return np.stack(channels, -1)
 
 
-def backdrop(wood: Path, original: np.ndarray, strips: np.ndarray, pack_window: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
+def backdrop(plank: np.ndarray, strips: np.ndarray, pack_window: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
     """The background as RGB floats and the numbers; with the pack's frame of art 22 the lens carries the knot (ARC-UI-4573), without it the lens is plain wood."""
-    target = wood_target(original)
-    plane, numbers = fb.plane_of(Image.open(wood), target, strips)
+    plane, numbers = fb.plank_plane(plank, strips)
     plane = plane * divider_ratio(plane.shape[:2])[..., None]
     if pack_window is not None:
         plane, knot = lens_knot(plane, pack_window)
         numbers = {**numbers, "lens_knot": knot}
     out = pits(tab_sockets(plane))
-    return np.clip(np.rint(out), 0, 255), {"original_wood": target, **numbers}
+    return np.clip(np.rint(out), 0, 255), numbers
 
 
 def inpaint(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -397,19 +384,15 @@ def save_rgba(array: np.ndarray, path: Path) -> None:
     Image.fromarray(rgba.astype(np.uint8), "RGBA").save(path)
 
 
-def build(local_root: Path, pack_dir: Path, wood: Path, out: Path) -> dict:
-    census = local_root / "census" / "frames"
-    for path in (wood, census / "22-char_maint" / "f0.png"):
-        if not path.is_file():
-            raise SheetError(f"{path} not found")
-    original = np.asarray(Image.open(census / "22-char_maint" / "f0.png").convert("RGB"), float)
+def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     window = pack_dir / PACK_WINDOW
     if not window.is_file():
         raise SheetError(f"{window} not found")
     pack_window = np.asarray(Image.open(window).convert("RGB"), float)
     if pack_window.shape[:2] != (1600, 3200):
         raise SheetError(f"{window}: not 4 px per unit of 800 x 400")
-    image, numbers = backdrop(wood, original, ss.kit_screen(local_root), pack_window)
+    bare = pk.bare_plank(local_root)
+    image, numbers = backdrop(pk.load(local_root, bare), ss.kit_screen(local_root), pack_window)
     out.mkdir(parents=True, exist_ok=True)
     save_rgba(image, out / f"{BACKDROP}.png")
     files = {BACKDROP: hashlib.sha256((out / f"{BACKDROP}.png").read_bytes()).hexdigest()}
@@ -419,7 +402,7 @@ def build(local_root: Path, pack_dir: Path, wood: Path, out: Path) -> dict:
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
         if info:
             centres[ident] = info
-    record = {"schema": "steamwoven-sheet-backdrop/1", "wood_sha256": ss.sha256(wood), **numbers, "page_discs": centres, "outputs": files}
+    record = {"schema": "steamwoven-sheet-backdrop/2", **numbers, "page_discs": centres, "outputs": files}
     (out / "sheet.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 
@@ -442,7 +425,6 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--out", type=Path)
     b.add_argument("--local-root", type=Path)
     b.add_argument("--pack", type=Path)
-    b.add_argument("--wood", type=Path)
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     if args.command == "self-test":
@@ -453,13 +435,12 @@ def main(argv: list[str] | None = None) -> int:
         print("the output folder must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
     pack = args.pack or Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"
-    wood = args.wood or root / "outbox" / "ARC-UI-2928-wood" / "bd-inventory-wood.png"
     try:
-        record = build(root, pack, wood, out)
+        record = build(root, pack, out)
     except (SheetError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"sheet_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("original_wood", "result_wood", "seams", "seams_pass")}, indent=1))
+    print(json.dumps({k: record[k] for k in ("seams", "seams_pass")}, indent=1))
     return 0 if record["seams_pass"] else 1
 
 

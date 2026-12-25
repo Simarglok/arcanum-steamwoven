@@ -2368,6 +2368,14 @@ The body of a companion that dies away from the map it comes from still lights t
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
 
+## ARC-UI-5847 — the original's plank in the inventory, loot, barter and character windows (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory, then switch HD off and on again. | The wood keeps its figure at the same places: dark burgundy streaks on olive brown, only sharper with HD on. | open |
+| 2 | Do the same with a chest, a trader (with and without a follower) and the character window. | The same plank as in the logbook; buttons, frames, grids and signs stand where they stood. | open |
+| 3 | In the loot and barter windows switch between the items and the doll. | The wood round the doll goes on without a seam. | open |
+
 ## ARC-UI-5858 — the hits and misses of NPCs and hits on objects are heard (2026-12-25)
 
 Every attack sounds with its result, whoever strikes and whatever is struck (issue #5858). The sound comes from the attacker and gets quieter with its distance from the middle of the screen. Save the game first, turn the music down.
