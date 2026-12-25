@@ -637,7 +637,7 @@ public partial class ViewerToolsApp
         await frames(2);
         var zone = SteamwovenWindowZone.ZoneOf(plan);
         require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap && panel.KitForSelfTest().Background.Count == 1 && view.KitBackgroundShown, $"[{tag}] the open world map takes the kit's map background (window {AreaGameBarPanel.KitBackgroundWindow}, pieces {panel.KitForSelfTest().Background.Count})");
-        require(AreaLensPlace.Unified, $"[{tag}] with the kit's map background published the lenses stand at the kit's common place (ARC-UI-2714, ARC-UI-3143)");
+        require(AreaLensPlace.Surface == AreaKitLens.CornerOf(SteamwovenKitWindow.WorldMap) && AreaWorldMapArtLayout.Lens is (25, 23, _), $"[{tag}] with the kit's map background published the lens stands at the original's ring (ARC-UI-2932; got {AreaWorldMapArtLayout.Lens})");
         RequireOneLensRing(tag, "world map", true, require);
         var piece = panel.KitForSelfTest().Background.Single();
         require(piece.Rect.X == zone.X && piece.Rect.Right == zone.Right && piece.Rect.Y == zone.Y && piece.Rect.Bottom == zone.Bottom, $"[{tag}] the map background tiles the zone {zone}, got {piece.Rect}");
@@ -656,18 +656,11 @@ public partial class ViewerToolsApp
             require(KitLookCapture || Near(frame, KitMap), $"[{tag}] the {name}'s frame is the kit's colour (got {frame})");
             require(!Near(inView, KitMap), $"[{tag}] the {name}'s hole is clear of the kit's colour (got {inView})");
             require(!Near(inLens, KitMap), $"[{tag}] the lens's hole is clear of the kit's colour (got {inLens})");
-            // The kit's frame has no compass letters: the window writes N E S W in the art's dark red at the places of the original's.
-            foreach (var (letter, (cx, cy)) in AreaWorldMapArtLayout.CompassLetters)
-            {
-                var found = false;
-                for (var dy = -6; dy <= 6 && !found; dy++)
-                    for (var dx = -6; dx <= 6 && !found; dx++)
-                    {
-                        var c = Pixel(view.WindowPointForSelfTest(cx + dx, cy + dy));
-                        found = c.R > 0.35f && c.G < 0.2f && c.B < 0.2f;
-                    }
-                require(found, $"[{tag}] the {name} writes the compass letter {letter} near ({cx}, {cy}) of the window");
-            }
+            // The letters N E S W are in the frame's picture (ARC-UI-2932): the window writes nothing over it, so the synthetic frame keeps its colour there.
+            foreach (var (x, y) in new[] { (724.5, 36.5), (693.6, 73.0), (759.5, 74.5), (728.2, 109.4) })
+                for (var dy = -6.0; dy <= 6; dy += 0.5)
+                    for (var dx = -6.0; dx <= 6; dx += 0.5)
+                        require(KitLookCapture || Near(Pixel(view.WindowPointForSelfTest(x + dx, y + dy)), KitMap), $"[{tag}] the {name} writes no compass letter over the kit's frame at ({x + dx}, {y + dy})");
             // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
             require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
                 $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
