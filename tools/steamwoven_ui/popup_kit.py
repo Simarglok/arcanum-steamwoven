@@ -136,6 +136,34 @@ def iron(x0: float, y0: float, x1: float, y1: float) -> Piece:
     return Piece(MQ, (10 + x0 * k, 20 + y0, 10 + x1 * k, 20 + y1), (x0, y0, x1, y1))
 
 
+def row_ends(pack: str, rows: tuple, left: float, right: float, lifts: tuple) -> tuple:
+    """The pack frame of a list panel with its recessed rows moved to the original's places (#5806): the pack drew the rows' left ends `left` px too far right, their right ends `right` px too far
+    left and row i `lifts[i]` px too high. The frame itself first; then each row that sits too high, laid lower; then each row's left end (rim, corner and shadow, 12 px of it in full, then an 8 px fade along the row) laid further
+    left, and its right end (4 px, a 2 px fade) laid further right. Moves are whole pixels of the pack frame
+    (steps of 0.25), so nothing is resampled and the iron keeps its grain."""
+    x0, x1, y0, pitch, count, height = rows
+    ow, oh = PACK_SIZE[pack]
+    pieces = [Piece(pack, (0, 0, ow, oh), (0, 0, ow, oh))]
+    for i in range(count):
+        top, bottom, lift = y0 + i * pitch - 2.0, y0 + i * pitch + height + 2.0, lifts[i]
+        if lift:
+            pieces.append(Piece(pack, (3.0, top - lift, x1 + 2.5, bottom - lift), (3.0, top, x1 + 2.5, bottom), fade=(1.0, 0.5, 1.0, 0.5)))
+        a, b = x0 - 1.5, x0 + 20.0
+        pieces.append(Piece(pack, (a + left, top - lift, b + left, bottom - lift), (a, top, b, bottom), fade=(0.5, 0.5, 8.0, 0.5)))
+        if right:
+            a, b = x1 - 4.0, x1 + 2.5
+            pieces.append(Piece(pack, (a - right, top - lift, b - right, bottom - lift), (a, top, b, bottom), fade=(2.0, 0.5, 1.0, 0.5)))
+    return tuple(pieces)
+
+
+FB = "character-sheet/panels/fate_base"
+PACK_SIZE = {SB: (227, 152), FB: (250, 237)}      # original px
+FATE_ROWS = (6, 242, 20, 36, 6, 16)
+SLEEP_ROWS = (6, 221, 20, 36, 4, 16)
+RECESS_TOLERANCE = 0.5                          # original px: how far a recess's edge may lie from the original's
+RECESS_CHECKED = ("hardware.fate_base", "hardware.sleep_base")    # the follower menu (826) joins with its new master (#5802)
+
+
 OM = "menus/panels/optionminibackground"
 RING_L, RING_R, RING_Y = 20.6, 193.3, 35.9      # the middles of the brass rings the old pack painted under the option arrows (15.4 wide, 15.9 high, half axes)
 RING_CUT = 17.3                                 # the circle that takes a ring and its dark outline away; its soft edge (1.2) starts outside the ring
@@ -186,8 +214,8 @@ SPECS: tuple[Spec, ...] = (
     Spec("hardware.follwercomandmenu", "826", "FollwerComandMenu", "list", rows=((6, 125, 20, 36, 4, 16),), compose=(
          Piece(SB, (0, 0, 122, 152), (0, 0, 122, 148)), Piece(SB, (205, 0, 227, 152), (114, 0, 136, 148), fade=(8.0, 0.0, 0.0, 0.0))),                            # the rows' start, then their right end
          note="the follower command menu: recessed list rows; the pack's sleep_base frame spliced narrower"),
-    Spec("hardware.fate_base", "292", "Fate_Base", "list", pack="character-sheet/panels/fate_base", rows=((6, 218, 20, 36, 6, 16),), note="the fate list: recessed rows; the square openings at the right are transparent as in the original"),
-    Spec("hardware.sleep_base", "565", "Sleep_Base", "list", pack="world-map/panels/sleep_base", rows=((6, 217, 20, 36, 4, 16),), note="the sleep list: recessed rows"),
+    Spec("hardware.fate_base", "292", "Fate_Base", "list", compose=row_ends(FB, FATE_ROWS, 1.25, 0.75, (0, 0, 0, 0.25, 0, 0.5)), rows=(FATE_ROWS,), note="the fate list: recessed rows, moved to the original's places (#5806); the square openings at the right are transparent as in the original"),
+    Spec("hardware.sleep_base", "565", "Sleep_Base", "list", compose=row_ends(SB, SLEEP_ROWS, 3.0, 0.0, (0.25, 0, 0, 0.25)), rows=(SLEEP_ROWS,), note="the sleep list: recessed rows, moved to the original's places (#5806)"),
     Spec("hardware.menuplaque", "328", "MenuPlaque", "frame", pack="menus/panels/menuplaque", fills=((34, 242, 201, 309, (30, 30, 32)),), note="the plain iron plaque with a thin brass-framed box"),
     Spec("hardware.optionmultichoice", "671", "OptionMultiChoice", "plain", compose=option_plate("menus/panels/optionmultichoice"), keep_tone=True, task="ARC-UI-3279", note="the list option's plate, no ring under the arrows (the arrow brings its own)"),
     Spec("hardware.optionslider", "688", "OptionSlider", "plain", compose=option_plate("menus/panels/optionslider"), keep_tone=True, task="ARC-UI-3279", note="the slider option's plate, no ring under the arrows (the arrow brings its own)"),
@@ -1030,9 +1058,51 @@ def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tup
 
 # --- the gates and the records ---------------------------------------------------------------------------------------------------------
 
+def recess_edges(image: pngio.Image, original: tuple[int, int], rows: tuple) -> list[tuple[float, float, float, float]]:
+    """The edges (left, top, right, bottom; original px) of each recessed row in a master: where the mean luminance across a side first rises, going out from the row's dark inside, half way to the iron outside, searched within 4 px of the original's edge."""
+    k = image.w / original[0]
+    x0, x1, y0, pitch, count, height = rows
+    d, w = image.data, image.w
+
+    def mean(cells) -> float:
+        total, n = 0.0, 0
+        for x, y in cells:
+            i = (y * w + x) * 4
+            if d[i + 3] == 255:
+                total += lum(d[i], d[i + 1], d[i + 2])
+                n += 1
+        return total / n if n else 0.0
+
+    def edge(profile, limit: int, at: float, inward: int) -> float:
+        steps = range(max(0, round((at - 4) * k)), min(limit, round((at + 4) * k)))
+        places = list(steps) if inward < 0 else list(reversed(steps))          # from inside the recess to its outside
+        values = [profile(p) for p in places]
+        half = (min(values[:len(values) // 2]) + sorted(values[len(values) // 2:])[len(values) // 4]) / 2
+        for n in range(1, len(values)):
+            if values[n] >= half > values[n - 1]:
+                t = (half - values[n - 1]) / (values[n] - values[n - 1])
+                return (places[n - 1] + 0.5 - inward * t) / k
+        return math.inf
+
+    found = []
+    for r in range(count):
+        top = y0 + r * pitch
+        ys = range(int((top + 4) * k), int((top + height - 3) * k))
+        xs = range(int((x0 + 24) * k), int((x0 + 194) * k), 2)
+
+        def column(x: int) -> float:
+            return mean((x, y) for y in ys)
+
+        def line(y: int) -> float:
+            return mean((x, y) for x in xs)
+
+        found.append((edge(column, w, x0, 1), edge(line, image.h, top, 1), edge(column, w, x1, -1), edge(line, image.h, top + height, -1)))
+    return found
+
+
 def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio.Image, rule_build: bool = True) -> list[str]:
     """Size on the manifest's and the 6 px grid; the transparent places are the original's (at most 2 % of the pixels differ from the original's holes, enlarged as blocks); at most 1.2 % translucent
-    pixels; no magenta fringe and, in a rule build, no black border pixel (an unshaded edge; a pack frame has its own dark outline); the edge halo gate of `fit.py` on the translucent band."""
+    pixels; no magenta fringe and, in a rule build, no black border pixel (an unshaded edge; a pack frame has its own dark outline); the edge halo gate of `fit.py` on the translucent band; the recessed rows of 292 and 565 lie within RECESS_TOLERANCE of the original's (#5806)."""
     failures = []
     w, h = image.w, image.h
     if (w, h) != size:
@@ -1059,6 +1129,13 @@ def gates(spec: Spec, image: pngio.Image, size: tuple[int, int], original: pngio
     black = sum(1 for x, y in border if image.pixel(x, y)[3] == 255 and sum(image.pixel(x, y)[:3]) < 12) if rule_build else 0
     if black:
         failures.append(f"{black} black pixels on the art's border (an edge that was not shaded)")
+    if not rule_build and spec.ident in RECESS_CHECKED:
+        x0, x1, y0, pitch, _, height = spec.rows[0]
+        for r, edges in enumerate(recess_edges(image, (original.w, original.h), spec.rows[0])):
+            top = y0 + r * pitch
+            for side, got, want in zip(("left", "top", "right", "bottom"), edges, (x0, top, x1, top + height)):
+                if not abs(got - want) <= RECESS_TOLERANCE:
+                    failures.append(f"the {side} edge of the recessed row {r + 1} lies at {got:.2f}, the original's at {want} (more than {RECESS_TOLERANCE} px off)")
     if hole_share:
         halo = fit.edge_halo(image)
         if halo["mean_de"] > fit.HALO_MEAN_DE or halo["p95_de"] > fit.HALO_P95_DE:

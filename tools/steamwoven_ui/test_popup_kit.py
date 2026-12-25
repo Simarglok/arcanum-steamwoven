@@ -41,7 +41,7 @@ class PopupKitTests(unittest.TestCase):
 
     def test_pack_first_where_a_frame_exists(self):
         by = popup_kit.BY_ID
-        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "354", "642", "671", "688", "826"])
+        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "292", "354", "565", "642", "671", "688", "826"])
         self.assertTrue(all(s.compose for s in popup_kit.SPECS if not s.pack), "an art without a frame of its own is composed from pack frames")
         self.assertEqual(popup_kit.provenance_of("hardware.mess_rot"), "pack:popup_kit:hardware.mess_rot")
         self.assertEqual(popup_kit.provenance_of("hardware.broadcast_rot"), "pack:popup_kit:hardware.broadcast_rot")
@@ -163,6 +163,33 @@ class PopupKitTests(unittest.TestCase):
             self.assertNotIn("brass_gain", extra, "the plate keeps the pack's colours")
             self.assertEqual(master.pixel(384, 20)[:3], pack_plate[:3])
             self.assertEqual(popup_kit.gates(spec, master, (768, 204), original, rule_build=False), [])
+
+    def test_the_rows_of_the_list_panels_stand_on_the_originals_places(self):
+        """#5806: a pack frame with its rows where the old pack drew them (565: the left ends 3 px too far right) fails the gate as it is and passes with the recipe's moves; the iron outside the rows stays the pack's."""
+        spec = popup_kit.BY_ID["hardware.sleep_base"]
+        x0, x1, y0, pitch, count, height = spec.rows[0]
+        iron, rim, dark = (44, 42, 40, 255), (80, 76, 70, 255), (14, 14, 14, 255)
+        off = (0.25, 0.0, 0.0, 0.25)
+        frame = pngio.Image.blank(908, 608, iron)
+        for r in range(count):
+            left, top, right, bottom = (round(v * 4) for v in (x0 + 3, y0 + r * pitch - off[r], x1, y0 + r * pitch + height - off[r]))
+            for y in range(top - 3, bottom + 3):
+                for x in range(left - 3, right + 3):
+                    frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(dark if left <= x < right and top <= y < bottom else rim)
+        original = pngio.Image.blank(227, 152, (40, 40, 40, 255))
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "interface" / "world-map" / "panels"
+            folder.mkdir(parents=True)
+            pngio.write(folder / "sleep_base-f000.png", frame)
+            moved = popup_kit.compose_frame(spec, Path(tmp), original)
+        for r, edges in enumerate(popup_kit.recess_edges(moved, (227, 152), spec.rows[0])):
+            top = y0 + r * pitch
+            for got, want in zip(edges, (x0, top, x1, top + height)):
+                self.assertAlmostEqual(got, want, delta=0.2)
+        outside = [(x, y) for y in range(0, 608, 5) for x in range(0, 908, 5) if not any(y0 + r * pitch - 2 <= y / 4 < y0 + r * pitch + height + 2 for r in range(count))]
+        self.assertTrue(all(moved.pixel(x, y) == frame.pixel(x, y) for x, y in outside))
+        self.assertEqual(popup_kit.gates(spec, moved, (908, 608), original, rule_build=False), ["size 908x608 is not on the 6 px grid"])
+        self.assertEqual(sum("the left edge of the recessed row" in f for f in popup_kit.gates(spec, frame, (908, 608), original, rule_build=False)), count)
 
     def test_a_piece_keeps_its_clip_and_gain(self):
         with tempfile.TemporaryDirectory() as tmp:
