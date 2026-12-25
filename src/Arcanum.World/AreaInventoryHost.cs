@@ -665,8 +665,8 @@ public sealed class AreaInventoryHost
     }
 
     /// <summary>ARC-DEV-354: the row this host knows for <paramref name="entity"/> without reading anything: a held map's, else a carried item's
-    /// (<see cref="Retain"/>, <see cref="ReadCarriedRows"/>); null when it knows none.</summary>
-    public AreaObjectRecord? KnownRow(string entity) => RowOf(entity ?? throw new ArgumentNullException(nameof(entity)));
+    /// (<see cref="Retain"/>, <see cref="ReadCarriedRows"/>), else one of a map the resolver read already (ARC-WORLD-5730: a carried companion's item); null when it knows none.</summary>
+    public AreaObjectRecord? KnownRow(string entity) => HeldRow(entity ?? throw new ArgumentNullException(nameof(entity)));
 
     /// <summary>
     /// ARC-SCRIPT-2346 (IV10): whether the item is switched off (object flag 0x2: the record of a script's toggle state, else the row's data bit). The original's inventory window leaves such an item out of what it draws and offers (ledger IV10)
@@ -674,16 +674,16 @@ public sealed class AreaInventoryHost
     /// </summary>
     internal bool IsOff(GameSessionOwner session, int runtimeMap, string entity)
     {
-        var dataOff = !entity.StartsWith("made:", StringComparison.Ordinal) && RowOf(entity) is { } row
+        var dataOff = !entity.StartsWith("made:", StringComparison.Ordinal) && HeldRow(entity) is { } row
             && row.EffectiveFields.FirstOrDefault(field => field.Slot == 18) is { Presence: Arcanum.Data.Area.AreaPresence.Value, Number: { } flags } && (flags & AreaUseScriptHost.OffObjectFlagBit) != 0;
         return session.QueryItemOff(new(runtimeMap), entity, dataOff);
     }
 
-    /// <summary>The row of an entity among the held maps, else among the rows of items the hero carried out of a window of the same map (<see cref="Retain"/>), else of an added NPC of another window.</summary>
     // ARC-WORLD-5730: RowOf, else the row of a map or window the resolver read already (a companion carried here and its items, listed by its home map): what a window names and draws. It reads no map; RowOf stays the test of which carried rows are still to be kept.
     private AreaObjectRecord? HeldRow(string entity) => RowOf(entity)
         ?? ((_resolver.HeldHome(entity) is { } home ? _resolver.Held(home) : _resolver.Window(entity))?.TryGetRow(entity, out var read) == true ? read : null);
 
+    /// <summary>The row of an entity among the held maps, else among the rows of items the hero carried out of a window of the same map (<see cref="Retain"/>), else of an added NPC of another window.</summary>
     private AreaObjectRecord? RowOf(string entity)
     {
         foreach (var map in _maps.Values)
@@ -990,7 +990,7 @@ public sealed class AreaInventoryHost
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
         if (MadeFacts(session, entity) is { } made) return SessionEquipmentFacts.Wearable(made.Kind, made.Fields);
-        return RowOf(entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
+        return HeldRow(entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
     }
 
     /// <summary>
@@ -1188,7 +1188,7 @@ public sealed class AreaInventoryHost
             && session.QueryPlacedItems().First(item => item.Entity == entity) is { Source: SessionPlacedSource.Made or SessionPlacedSource.Created } placed
             && _prototypeFields(placed.Kind.Prototype) is { } placedFields)
             return SessionItemSpells.FromCombatFields(entity, entity, placedFields);
-        if (RowOf(entity) is { } spellRow && CombatFieldReader.Read(spellRow).Fields is { } fields)
+        if (HeldRow(entity) is { } spellRow && CombatFieldReader.Read(spellRow).Fields is { } fields)
             return SessionItemSpells.FromCombatFields(entity, onMap ? entity : SessionSpellCaster.Hero, fields);
         // ARC-MAGIC-5723: a thrown item with no row in a held map (a kit item, one brought from a map no longer held) is a copy of its prototype.
         if (onMap && _prototypeFields?.Invoke(session.QueryPlacedItems().First(item => item.Entity == entity).Kind.Prototype) is { } copied)
