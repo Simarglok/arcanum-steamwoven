@@ -65,8 +65,7 @@ public partial class TerrainViewerApp
     {
         if (_shopInventorySession is not { } session || _shopInventoryHost is not { } host) return;
         var kind = InventoryItemKind(session, item) ?? session.QueryPrototypeItemKind(item);
-        Arcanum.Data.Area.AreaObjectRecord? row = null;
-        foreach (var map in host.Maps) if (map.TryGetRow(item, out var found)) { row = found; break; }
+        var row = host.KnownRow(item);
         if (kind is null && row is null) return;
         var catalog = _hoverNames?.Catalog;
         var fallback = row is not null ? host.Name(item, catalog) : AreaInventoryHost.KindName(kind!.Value, catalog);

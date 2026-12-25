@@ -45,6 +45,32 @@ public sealed class AreaBarterTests
         return new([.. basic], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0);
     }
 
+    private sealed class HomeRecords(AreaInventoryMap home) : IMapRecordSource
+    {
+        public MapRecordsLoad Load(int runtimeMap, CancellationToken token) => runtimeMap == home.RuntimeMap ? new(home, string.Empty) : new(null, "only the home map is read");
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void A_companions_ware_is_priced_from_its_own_fields_at_home_and_away(int shown)
+    {
+        // ARC-WORLD-5810: the item's own row, not its prototype's fields (worth 400 here), also when its map is not the shown one.
+        var row = AreaCarriedCompanionLightTests.TorchRow();
+        string item = "oid:" + row.Key.ObjectIdSha256, npc = "oid:" + AreaCarriedCompanionLightTests.NpcRow().Key.ObjectIdSha256;
+        var home = new AreaInventoryMap(1, new([new(npc, SessionHolderKind.Npc, false, false, [], [item])], [new(item, new(new(SessionItemType.Weapon, Axe, 4200, 34200), 1, 0, 0, null, []), null)]),
+            new Dictionary<string, Arcanum.Data.Area.AreaObjectRecord> { [npc] = AreaCarriedCompanionLightTests.NpcRow(), [item] = row });
+        using var session = ConversationSessionFixture.CreateWithHero(shown);
+        var inventory = new AreaInventoryHost([shown == 1 ? home : new AreaInventoryMap(shown, new([], []), new Dictionary<string, Arcanum.Data.Area.AreaObjectRecord>())], records: new HomeRecords(home));
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        inventory.AttachCompanionHome(session, npc, 1);
+        var barter = new AreaBarter(session, inventory, Data(), new AreaBarterMerchant(npc, "Companion", 100, false, false, Data().BuyList(1), true), () => 50, _ => true, (entity, _) => entity);
+        var own = CombatFieldReader.Read(row).Fields!.Item!;
+        var ware = barter.View().Wares.Single();
+        Assert.AreNotEqual(0u, own.Flags, "the prototype's flags are 0");
+        Assert.AreEqual((Math.Max(2, own.Worth), own.Flags), (ware.Worth, ware.ItemFlags), "2 is the least worth of a trade");
+    }
+
     private static GameSessionOwner Session(bool masterHaggle = false, bool chest = false, bool vest = true, bool bolts = false, string npc = "merchant")
     {
         var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0,

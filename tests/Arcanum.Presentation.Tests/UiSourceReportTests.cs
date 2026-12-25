@@ -61,6 +61,17 @@ public sealed class UiSourceReportTests
     }
 
     [TestMethod]
+    public void TheReadingWindowNamesThePaperItNeeds()
+    {
+        var pieces = Pieces(SteamwovenKitWindow.Reading);
+        Assert.AreEqual("sheet.notebackground: missing piece", UiSourceReport.Window(Plan, Set(pieces), SteamwovenKitWindow.Reading, shown: false, sheet: 489).Reason);
+        var skips = new SteamwovenKitSkips(_ => { });
+        skips.Report("sheet.notebackground", SteamwovenStep.One, "the file is not 2406 x 1440");
+        var held = Set([.. pieces, new SteamwovenKitPart("sheet.notebackground", 2406, 1440)]);
+        Assert.AreEqual("sheet.notebackground: the file is not 2406 x 1440", UiSourceReport.Window(Plan, held, SteamwovenKitWindow.Reading, shown: false, skips.ReasonOf, 489).Reason);
+    }
+
+    [TestMethod]
     public void APieceThatDidNotLoadGivesTheRuntimesSkipReason()
     {
         var pieces = Pieces(SteamwovenKitWindow.WorldMap);

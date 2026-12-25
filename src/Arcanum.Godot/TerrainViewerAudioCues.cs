@@ -87,8 +87,8 @@ public partial class TerrainViewerApp
         return _areaSession is { } made && AreaMadeItems.Prototype(made, entity, holder) is { } prototype ? PrototypeSounds(prototype) : null;
     }
 
-    private AreaObjectRecord? EntityRow(string entity) =>
-        _inventoryHost?.Maps.Select(map => map.TryGetRow(entity, out var row) ? row : null).FirstOrDefault(row => row is not null);
+    // ARC-WORLD-5810: wherever the entity's map is (a companion carried here from another map, its items).
+    private AreaObjectRecord? EntityRow(string entity) => _inventoryHost?.KnownRow(entity);
 
     /// <summary>The footstep class of the ground tile at a world cell (the area's terrain), or null.</summary>
     private protected int? TileSoundAt(long x, long y)

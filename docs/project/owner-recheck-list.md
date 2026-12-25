@@ -964,7 +964,7 @@ The rules are in the [ledger BD1–BD7](../research/ledger/npc-ai.md#body-decay-
 Known differences (documented, not bugs):
 
 - The hero's own death queues no decay event here (the game is over); the original queues one for a PC too.
-- The body of a follower that died away from its home map does not decay: it stays there with its items (issue #5752).
+- The body of a follower that died away from its home map goes a game day after its death, its items lie where it lay (issue #5752).
 - Whether any installed creature carries the "no decay" critter flag (0x40 of critter flags 2) is read from the data when each creature is built: such a body is never removed, as in the original.
 
 ## ARC-INPUT-1123 — Lockpicks need 4 action points to start (2026-11-12)
@@ -2192,13 +2192,15 @@ Needs two monitors attached to the Mac. Hold Shift while the game starts to open
 
 ## ARC-UI-2931 — the reading window's desk and sheets (2026-12-25)
 
-The parts are in the kit; the window draws them only after issue #3034, so check then.
+The window draws the parts since ARC-UI-3034 (#3034).
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
+| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit part is #5793). | open |
+| 5 | Switch HD off and read a book. | The original's picture, unchanged. | open |
 
 ## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)
 
@@ -2274,6 +2276,18 @@ of the first daily package after the merge and send it to another Mac with Apple
 | 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
 | 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |
 
+## ARC-WORLD-5752 — the body of a companion that died away from its home map goes after a day (2026-12-25)
+
+The body of a companion that died in a cave or a house stayed there for good. It now goes one game day after the death, like any other body, and its things lie on the ground there (issue #5752). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Let Virgil die in the cave at the Crash Site. Note what he holds, take one thing from him and leave the rest. Wait more than a day beside the body. | The body is gone. What he still held lies where he lay; what you took is still yours. | open |
+| 2 | Pick everything up. | Each thing comes once. Coins and ammunition have the same count as before. | open |
+| 3 | Load the save, let him die there again, leave the cave, wait more than a day outside and go in. | The body is gone and his things lie there, once. | open |
+| 4 | Save, load and look at the ground again. | The same things, once. | open |
+| 5 | Load the save, let him die, raise him with a spell within the day and wait more than a day. | He lives and keeps his things. | open |
+
 ## ARC-UI-5805 — the lit sections of the experience strip (2026-12-25)
 
 With HD on, a filled red section of the strip under the hot-key slots is now the strip's own lamp burning, with a red light round it, and no longer a piece with its own ground and a grey line round it (issue #5805). The unlit strip is not changed.
@@ -2296,3 +2310,13 @@ Disintegrate (Force, 5) now ends as in the original: at the end of its effect, a
 | 4 | Steamwoven rules: cast it on a creature and leave the map during the effect, then come back. The same with the Original rules. | Steamwoven: the body and its things are gone. Original: the dead body lies there with its things. | open |
 | 5 | Steamwoven rules: cast it on a petrified creature. The same with the Original rules. | Steamwoven: it stays, still petrified. Original: it vanishes and gives no experience. | open |
 | 6 | Steamwoven rules: fight a mage who knows it (the Dark Elf wizard, the Elf Bandit in the Tarant sewers). | They never cast it on the hero. With the Original rules they may, and the hero dies. | open |
+
+## ARC-WORLD-5810 — the things of a companion in a cave look and sound like at home (2026-12-25)
+
+A thing taken from a companion away from its home map keeps its own description, icon and sound, and is seen when it lies on the ground (issue #5810). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, take one of his things and rest the pointer on it in your inventory. | The message window describes the thing as it does outside the cave. | open |
+| 2 | Put the thing on the hotkey bar, leave the cave, save and load. | The icon on the bar stays the same. | open |
+| 3 | In the cave, drop the thing on the ground and rest the pointer on it. | The thing is seen on the ground, with its name and the same description; you can pick it up again. | open |
