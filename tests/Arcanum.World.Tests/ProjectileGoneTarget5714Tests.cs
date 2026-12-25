@@ -15,7 +15,7 @@ public sealed class ProjectileGoneTarget5714Tests
 {
     public enum Kind { Companion, VisitingCompanion, MapNpc, Created }
     private const int Map = 1, OtherMap = 9, FlagsSlot = 18, Off = 0x2;
-    private static readonly CellCoord From = new(10, 10), Spot = new(10, 13), Next = new(10, 14);
+    private static readonly CellCoord From = new(10, 10), Spot = new(10, 13), Next = new(10, 14), Near = new(10, 12);
 
     private sealed class Flight : IDisposable
     {
@@ -98,12 +98,12 @@ public sealed class ProjectileGoneTarget5714Tests
     {
         using var flight = new Flight(kind, mode);
         // It walked before it was destroyed: the original's record keeps that location, while our host may forget it.
-        flight.Move(Next);
-        Assert.IsNull(flight.Leaves(Spot));
+        flight.Move(Near);
+        Assert.IsNull(flight.Leaves(new(10, 11)));
         flight.Destroy();
         if (kind == Kind.Created) flight.Shot.World.Sync();
         flight.Shot.Live.Walked.Clear();
-        Assert.AreEqual(mode == RuleMode.Original ? (ProjectileStrikeKind.Target, true) : null, flight.Leaves(Next));
+        Assert.AreEqual(mode == RuleMode.Original ? (ProjectileStrikeKind.Target, true) : null, flight.Leaves(Near));
     }
 
     [TestMethod]

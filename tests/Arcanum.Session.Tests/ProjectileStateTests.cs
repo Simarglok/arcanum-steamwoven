@@ -14,13 +14,13 @@ public sealed class ProjectileStateTests
 {
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
 
-    internal static GameSessionOwner Owner(int arrows = 40, SkillTraining training = SkillTraining.None)
+    internal static GameSessionOwner Owner(int arrows = 40, SkillTraining training = SkillTraining.None, bool experience = false)
     {
         // ARC-COMBAT-018: the bow's training is in the stored skill's training bits.
         int[] basic = new int[12];
         basic[(int)Arcanum.Simulation.Skills.Skill.Bow] = 4 | (int)training << 6;
         var hero = training == SkillTraining.None ? HalfElf() : HalfElf() with { Advancement = SessionHeroAdvancement.None with { BasicSkills = [.. basic] } };
-        var owner = GameSessionOwner.Create(Descriptor() with { Hero = hero }).Owner!;
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = hero, Experience = experience ? ExperienceStateTests.Rules() : null }).Owner!;
         var seed = new SessionMapInventorySeed([],
             [new SessionSeedItem("arrows", new(new(SessionItemType.Ammo, 7058, 100, 200), 1, 0, 0, arrows, []) { AmmoType = 0 }, new CellCoord(101, 200))]);
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed).Failure);
@@ -176,7 +176,7 @@ public sealed class ProjectileStateTests
     [TestMethod]
     public void AnNpcKilledWhileSwitchedOffDiesOnceForBothArrows()
     {
-        using var owner = Owner(training: SkillTraining.Master);
+        using var owner = Owner(training: SkillTraining.Master, experience: true);
         owner.SelectRules(RuleMode.Original);
         var rat = Rat();
         var hit = ShootUntil(owner, rat, hit: true);
