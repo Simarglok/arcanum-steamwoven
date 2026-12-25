@@ -2,6 +2,7 @@ using System.Globalization;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Reaction;
 using Arcanum.World;

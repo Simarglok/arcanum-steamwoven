@@ -24,7 +24,7 @@ public sealed class AreaHoverEffectStats5750Tests
         SessionCritterCombat.From(AreaConversationState.EntityId(row), AreaWrittenCritterFields.Read(session, row)!).Combat!.Target;
 
     private static void Add(GameSessionOwner session, AreaObjectRecord row, params EffectChange[] changes) =>
-        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, Target(session, row), new SessionEffectDefinition(Number, changes), EffectCause.Item).Failure);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, Target(session, row), new SessionEffectDefinition(Number, [.. changes]), EffectCause.Item).Failure);
 
     private static AreaMessageEntry Window(GameSessionOwner session, AreaObjectRecord row)
     {
