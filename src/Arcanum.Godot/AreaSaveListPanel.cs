@@ -88,7 +88,7 @@ public partial class AreaSaveListPanel : CanvasLayer
         AddChild(_sides);
         _art = new AreaSaveListArtView();
         _art.HeldListPressRepeats = () => HeldListPressRepeats?.Invoke() == true;
-        _art.RowPressed += row => RowRequested?.Invoke(row);
+        _art.RowPicked += row => RowRequested?.Invoke(row);
         _art.ButtonPressed += button =>
         {
             switch (button)

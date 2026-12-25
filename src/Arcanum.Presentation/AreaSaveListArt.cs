@@ -143,7 +143,7 @@ public static class AreaSaveListArtLayout
         return (List.X, List.Y + RowHeight * slot, List.Width - RowTextShrink, RowHeight);
     }
 
-    /// <summary>The row a press at a screen point picks, or null outside the list: the scroll top plus the point's distance below the
+    /// <summary>The row a left release at a screen point picks, or null outside the list: the scroll top plus the point's distance below the
     /// list's top in rows (event handler 0x5471ED, callbacks 0x5424F0, 0x543920). A row past the end picks none in the load window
     /// and the last row in the save window.</summary>
     public static int? RowAt(double x, double y, int top, int rows, AreaSaveListMode mode)

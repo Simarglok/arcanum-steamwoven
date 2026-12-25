@@ -8,7 +8,8 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-062: the save and load window in the original's look (<see cref="AreaSaveListArtLayout"/>, ledger MW11–MW15): the strips and
 /// the background over the 800 × 600 screen at the bars' whole factor, centred in the window; the list's rows in the art font from the
 /// scroll top, the selected row gold; the three art buttons with their idle, down and lit frames (GB4) and push behaviour (GB3:
-/// down on the press, acting on a release over it), 3000 on the press and 3001 on the release (GB7). A press on a row selects it.
+/// down on the press, acting on a release over it), 3000 on the press and 3001 on the release (GB7). ARC-UI-5653: a row is picked
+/// on the left release over the list, wherever the press in the window began; the press and its repeats pick nothing.
 /// ARC-UI-067 (MW23–MW25): the selected save's picture at its own size from the preview's corner, its info texts and portrait over it
 /// while the info display is on, 5005 in red when its info did not read, black with no save (or the save window's new-save row), the
 /// cover 748 over the preview, the lens 746, and the toggle 747: a toggle button (GB3) whose press turning it on hides the info and
@@ -54,8 +55,8 @@ public partial class AreaSaveListArtView : Control
     internal readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.SaveLoad, "twostrip-saveload");
     internal IReadOnlyList<int> _ownBackdropDrawn = [];
 
-    /// <summary>A press on a row (its index in the list).</summary>
-    public event Action<int>? RowPressed;
+    /// <summary>ARC-UI-5653: a left release over the list (0x546EE0, MW15): the row under the pointer at that moment (its index in the list).</summary>
+    public event Action<int>? RowPicked;
     /// <summary>A button released over itself after its press.</summary>
     public event Action<AreaSaveListArtButton>? ButtonPressed;
     /// <summary>A button's interface sound (3000 the press, 3001 the release).</summary>
@@ -460,10 +461,17 @@ public partial class AreaSaveListArtView : Control
                 AcceptEvent();
                 if (!button.Pressed)
                 {
+                    // A press taken away meanwhile (the focus went, a question opened) leaves nothing to pick.
+                    var held = _press.Down;
                     // GB3: a release elsewhere only lets the button go, silently.
                     var released = _press.Release(HitAt(button.Position));
                     LetGo();
-                    if (released is not { } let) break;
+                    if (released is not { } let)
+                    {
+                        // MW15: silent (the original asks for sound id 0, which no sound table holds).
+                        if (held && AreaSaveListArtLayout.RowAt(button.Position.X, button.Position.Y, _top, _rows.Count, _mode) is { } row && row >= 0) RowPicked?.Invoke(row);
+                        break;
+                    }
                     SoundRequested?.Invoke(let.Button is null ? AreaSaveListArtLayout.ArrowReleaseSound : AreaGameBarLayout.ReleaseSound);
                     if (let.Button is { } acts) ButtonPressed?.Invoke(acts);
                     break;
@@ -478,7 +486,6 @@ public partial class AreaSaveListArtView : Control
                     _infoShown = !_toggleDown;
                     SoundRequested?.Invoke(_toggleDown ? AreaGameBarLayout.PressSound : AreaGameBarLayout.ReleaseSound);
                 }
-                else if (AreaSaveListArtLayout.RowAt(button.Position.X, button.Position.Y, _top, _rows.Count, _mode) is { } row && row >= 0) RowPressed?.Invoke(row);
                 break;
         }
     }
