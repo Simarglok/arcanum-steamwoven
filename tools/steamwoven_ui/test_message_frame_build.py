@@ -38,7 +38,7 @@ class FrameTests(unittest.TestCase):
         cls.light = cls.picture[..., :3] @ mf.ts.LUMA
         cls.kx, cls.ky = SIZE[0] / mf.UNITS[0], SIZE[1] / mf.UNITS[1]
 
-    def test_the_field_is_the_originals_within_a_tenth_of_a_unit(self) -> None:
+    def test_the_field_is_the_originals_within_a_fifth_of_a_unit(self) -> None:
         row, column = self.light[SIZE[1] // 2], self.light[:, SIZE[0] // 2]
         for line, scale, near, far in ((row, self.kx, mf.FIELD[0], mf.FIELD[2]), (column, self.ky, mf.FIELD[1], mf.FIELD[3])):
             dark = np.flatnonzero(line < 40)
@@ -81,8 +81,24 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(int((alpha == 0).sum()), 16)
 
     def test_a_missing_or_wrong_original_stops_the_build(self) -> None:
-        with tempfile.TemporaryDirectory() as folder, self.assertRaises(mf.FrameError):
-            mf.original(Path(folder))
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with self.assertRaisesRegex(mf.FrameError, "no frame"):
+                mf.original(root)
+            place = root / "census" / "frames" / "354-x"
+            place.mkdir(parents=True)
+            mf.Image.new("RGBA", (40, 10)).save(place / "f0.png")
+            with self.assertRaisesRegex(mf.FrameError, "not"):
+                mf.original(root)
+
+    def test_another_iron_stops_the_build(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / mf.ts.IRON
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"another picture")
+            with self.assertRaisesRegex(mf.FrameError, "not the iron"):
+                mf.build(Path(folder), Path(folder) / "out")
+            self.assertFalse((Path(folder) / "out").exists())
 
     def test_the_part_has_one_writer(self) -> None:
         self.assertEqual(fit.BOTTOM_STRIP_PARTS["hardware.dialoguewindow"], "message_frame_build")

@@ -1,6 +1,6 @@
 ## ARC-UI-5834 — the message window's frame after the original (2026-12-26)
 
-With HD on, the frame of the message window in the middle of the bottom strip is made from the original's own picture (issue #5834).
+With HD on, the frame of the message window in the middle of the bottom strip is made from the original's own picture (issue #5834). The game draws it from the HD pack, so the checks need the pack with the new frame.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |

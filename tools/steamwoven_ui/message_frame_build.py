@@ -126,8 +126,7 @@ def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int]) -> np.n
 
     # the iron: what the brass covers and its shadow at the foot are carried on from the iron beside them
     gy, gx = np.mgrid[:UNITS[1], :UNITS[0]]
-    known = (art[..., 3] > 0) & ((gx < OUTER[0]) | (gx >= OUTER[2]) | (gy < OUTER[1]) | (gy == 105)) & (gx < 408)
-    known[105] = False
+    known = (art[..., 3] > 0) & ((gx < OUTER[0]) | (gx >= OUTER[2]) | (gy < OUTER[1])) & (gx < 408) & (gy != 105)
     grain = iron_fine[:size[1], :size[0]]
     iron = ts.sharp_iron(art[..., :3], known, grain, size)
     x, y = np.broadcast_arrays((np.arange(size[0]) + 0.5) / kx, ((np.arange(size[1]) + 0.5) / ky)[:, None])
