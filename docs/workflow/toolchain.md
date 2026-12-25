@@ -2315,7 +2315,7 @@ Tests: `python3 -B -m unittest tools.steamwoven_ui.test_round_kit` (about 7 s, i
 
 ## Steamwoven dark-dome buttons, batch B-BUTTONS slice 3 (ARC-UI-3203)
 
-Arts 32, 283 and 284 have since moved to [`menu_backdrop.py`](#steamwoven-two-strip-menu-backgrounds-arc-ui-2934) (ARC-UI-2934): `gloss` and `build` of `disc_kit.py` leave them alone, and the commands below hold for the others.
+All these buttons have since moved to [`menu_backdrop.py`](#steamwoven-two-strip-menu-backgrounds-arc-ui-2934) (`buttons`; ARC-UI-2934, ARC-UI-5932): `gloss` and `build` of `disc_kit.py` write nothing for them; the module keeps the families and the vote of the empty plate.
 
 Part one of the third slice of B-BUTTONS (the rest of #3203 is split into issues by plate family): the character sheet's three skill-group buttons (arts 34, 35, 36), which stand on the round plate of [slice 2](#steamwoven-round-hud-buttons-and-the-ball-batch-b-buttons-slice-2-arc-ui-3202), and the crescent family, dark domes with a brass crescent at the lower right in frames that are not square (Cancel / Done 32 and 33 with their twins 202 and 203, Clear 201: 38 x 37 units, 138 x 132 px; Big Green Left / Right 283 and 284: 34 x 33 units, 120 x 120 px).
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
@@ -2784,6 +2784,7 @@ The second run uses the synthetic kit, because the installed one has no body for
 ```sh
 python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
 python3 -B tools/steamwoven_ui/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings and the kit's lens ring laid on
+python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>                   # only the faces, signs and states of Cancel, Done, Clear and the two green arrows
 python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
 ```
 

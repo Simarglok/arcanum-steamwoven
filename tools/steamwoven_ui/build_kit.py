@@ -173,7 +173,7 @@ def reading_desk_part() -> dict:
 
 def menu_ring_parts() -> list[dict]:
     """ARC-UI-2934: the rings of the two-strip menus' sockets, which the original paints into its backgrounds; the backgrounds carry none (owner 2026-12-11)."""
-    rows = (("hardware.delete_ring", ["M05", "M06"], "the ring round the Delete button (art 32), from arts 745 and 32"),
+    rows = (("hardware.delete_ring", ["H05", "H09", "M05", "M06"], "the ring round the Delete button (art 32), from arts 745 and 32; also round Done, Clear and Cancel of the panes 298 and 200 (ARC-UI-5932)"),
             ("hardware.portrait_ring", ["M07", "M08"], "the ring round the two portrait arrows (arts 283, 284), from art 766"),
             ("hardware.bar_ring", ["M08"], "the ring round the six arrows on the bars (arts 757, 758), from art 765"),
             ("hardware.choice_ring", [], "the ring round the two buttons of arts 322 and 333, from art 333"))
@@ -181,6 +181,8 @@ def menu_ring_parts() -> list[dict]:
     for ident, windows, note in rows:
         part = new_part(ident, "hardware", "window", windows, "BD-G", "BD-G", f"{note}; round by construction, its cast shadow with it; {MENU_WAITS}", provenance=f"rule:menu_backdrop:{ident}")
         part["status"] = "generated"
+        if ident == "hardware.delete_ring":       # ARC-UI-5932: in the kit before the panes of the bottom strip are wired
+            part["status"], part["note"] = "master", part["note"].replace(MENU_WAITS, "menu_backdrop.py, ARC-UI-2934")
         parts.append(part)
     return parts
 
@@ -630,7 +632,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in DISC_PLATES and not DISC_PLATES[ident][1].here:  # ARC-UI-2934: no piece of the socket's ring in the face
             part["provenance"] = f"rule:menu_backdrop:{ident}"
             part["note"] = ("a clean dark dome, no piece of ring painted in: it needs a whole ring under it, here "
-                            + ("hardware.delete_ring; H05 and H09 have none yet, #5932" if ident == "plate.cncl_big" else "hardware.portrait_ring") + " (menu_backdrop.py, ARC-UI-2934)" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
+                            + ("hardware.delete_ring" if DISC_PLATES[ident][0].key == "crescent-big" else "hardware.portrait_ring") + " (menu_backdrop.py, ARC-UI-2934)" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
         if ident in SCHOOL_PLATES:
             part["status"], part["provenance"] = "master", f"rule:school_kit:{ident}"
             part["note"] = ("the pack's own idle frame of the button as it is, cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204, owner 2026-11-25); the states are the pack's frames"
