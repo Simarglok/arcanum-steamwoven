@@ -169,7 +169,7 @@ TOP_RIM = 0.92            # the top rim of the original's 826 (mean 117) against
 
 
 def menu_frame() -> tuple:
-    """The follower menu (826, 136 x 148) from the pack's Sleep frame (227 x 152), nothing squeezed (#5802). The original's 826 is the right end of its 565 (the same iron at 91 px, measured), so the pack's right end is taken 1:1; the last 3 px, the
+    """The follower menu (826, 136 x 148) from the pack's Sleep frame (227 x 152), nothing squeezed (#5802). The original's 826 is the right end of its 565 (the same iron at 91 px down to about 110 px, measured; below that the original's spots differ), so the pack's right end is taken 1:1; the last 3 px, the
     bottom rim, are laid 4 px higher (the iron under the last row is 4 px shorter here), the left rim and the rows' left ends come from the pack's left end, and the rows go to the original's places as in 565. Unlike 565
     the original's 826 has the light rim along its top too, a little darker than the left one: the left rim turned, its first px as far as the right edge."""
     ow, oh = PACK_SIZE[SB]
@@ -178,7 +178,8 @@ def menu_frame() -> tuple:
             Piece(SB, (0, 0, 14, h), (0, 0, 14, h), fade=(0.0, 0.0, 9.0, 0.0)),
             Piece(SB, (shift, oh - 3, ow, oh), (0, h - 3, w, h), fade=(0.0, 1.0, 0.0, 0.0)),
             Piece(SB, (0, oh - 3, 14, oh), (0, h - 3, 14, h), fade=(0.0, 1.0, 9.0, 0.0)),
-            Piece(SB, (0, 6, 2.25, 6 + w - 0.75), (0, 0, w - 0.75, 2.25), transpose=True, fade=(0.0, 0.0, 0.5, 0.25), gain=TOP_RIM),
+            Piece(SB, (0, oh - 12, 2.25, oh), (0, h - 12, 2.25, h), fade=(0.0, 1.0, 0.25, 0.0)),          # the left rim's lower end in one piece, no joint in it
+            Piece(SB, (0, 7.5, 2.25, 6 + w - 0.75), (1.5, 0, w - 0.75, 2.25), transpose=True, fade=(0.5, 0.0, 0.5, 0.25), gain=TOP_RIM),   # from the left rim's inner side: its dark lower line does not cross that rim
             Piece(SB, (0, 6, 1, 6 + w), (0, 0, w, 1), transpose=True, gain=TOP_RIM))
     return row_ends(SB, MENU_ROWS, 3.0, 0.0, (0.25, 0, 0, 0.25), base=base, shift=shift)
 
