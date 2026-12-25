@@ -26,6 +26,7 @@ SPOTS = (4200, (0.6, 1.8), (0.10, 0.36))         # how many on a tile, radius in
 SCRATCHES = (9000, (4.0, 17.0), (0.05, 0.20))    # how many on a tile, length in px, depth
 KEEP = 22.0                                      # px: over such a place the mean colour stays
 HUE = (6.0, (0.012, 0.0, -0.050))                 # softness in px, share a colour: redder and paler patches of the metal
+WIDTH = (4.5, 0.34, 0.78)                        # px; the strength of the wear on a trim two units wide and on a wide plate: a thin line with all of it looks speckled
 EDGE = (1.2, 0.50)                               # px, share of the light: the lit line of an upper or left edge
 
 
@@ -83,9 +84,11 @@ def lit_edge(cover: np.ndarray) -> np.ndarray:
 def worn(image: np.ndarray, cover: np.ndarray, at: tuple[int, int] = (0, 0), strength: float = 1.0, edge: float = 1.0) -> np.ndarray:
     """The picture with the common wear on its brass."""
     cover = np.clip(np.asarray(cover, float), 0, 1)
-    surface = field(cover.shape, at)
-    colour = 1 + _placed(patches(), cover.shape, at)[..., None] * np.array(HUE[1])
-    out = image * (1 + (surface[..., None] * colour - 1) * strength * cover[..., None])
+    wide = np.clip((ndi.gaussian_filter(cover, WIDTH[0]) - 0.55) / 0.40, 0, 1)
+    strength = strength * (WIDTH[1] + (WIDTH[2] - WIDTH[1]) * wide)
+    surface = 1 + (field(cover.shape, at) - 1) * strength
+    colour = 1 + (_placed(patches(), cover.shape, at) * strength)[..., None] * np.array(HUE[1])
+    out = image * (1 + (surface[..., None] * colour - 1) * cover[..., None])
     out = out * (1 + edge * EDGE[1] * lit_edge(cover) * cover * np.clip(1 + 6 * (surface - 1), 0.2, 1.8))[..., None]
     weight = ndi.gaussian_filter(cover, KEEP) + 1e-6
     before, after = (np.dstack([ndi.gaussian_filter(picture[..., c] * cover, KEEP) for c in range(3)]) / weight[..., None] for picture in (image, out))

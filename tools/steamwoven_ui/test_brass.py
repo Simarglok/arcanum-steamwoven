@@ -26,13 +26,18 @@ class BrassTests(unittest.TestCase):
         self.assertTrue(np.array_equal(done[cover == 0], flat[cover == 0]))
         self.assertLess(abs(done[cover == 1].mean(0) - COLOUR).max(), 1.5)
         share = (done[90:-90, 90:-90] @ brass.LUMA).std() / (COLOUR @ brass.LUMA)
-        self.assertTrue(0.03 < share < 0.16, share)
+        self.assertTrue(0.03 < share < 0.12, share)
 
     def test_an_upper_or_left_edge_is_lit_and_the_others_are_not(self):
         lit = brass.lit_edge(plate()[1])
         self.assertGreater(lit[61, 100:300].mean(), 0.4)
         self.assertGreater(lit[80:180, 61].mean(), 0.4)
         self.assertLess(lit[-62, 100:300].mean() + lit[80:180, -62].mean(), 0.05)
+
+    def test_a_thin_trim_is_quieter_than_a_wide_plate(self):
+        wide, trim = plate(), plate(rim=126)
+        spread = [(brass.worn(flat, cover, edge=0)[cover == 1] @ brass.LUMA).std() for flat, cover in (wide, trim)]
+        self.assertLess(spread[1], 0.75 * spread[0])
 
     def test_parts_with_one_origin_share_one_surface(self):
         whole = brass.field((100, 200), (30, 50))
