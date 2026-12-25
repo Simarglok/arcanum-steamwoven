@@ -27,10 +27,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import band_crop, pngio, prompt_library, surface_metrics
+    from . import band_crop, fit as kit_fit, pngio, prompt_library, surface_metrics
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import band_crop  # type: ignore
+    import fit as kit_fit  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
     import surface_metrics  # type: ignore
@@ -312,6 +313,9 @@ def cmd_strips(args) -> int:
             print(f"FIT skipped for {pair}: the board gate failed")
             continue
         for part, (folder, w, h, _) in parts.items():
+            if part in kit_fit.TOP_STRIP_PARTS:
+                print(f"FIT {part}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
+                continue
             y = 0 if h == TOP_H else TOP_H + WINDOW_H
             strip, alpha, final = pwork / f"strip-{prompt_id(part)}.png", pwork / f"alpha-{prompt_id(part)}.png", pwork / f"master-{prompt_id(part)}.png"
             run(["magick", str(out), "-crop", f"{w}x{h}+0+{y}", "+repage", "-alpha", "off", str(strip)])

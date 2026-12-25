@@ -1,12 +1,17 @@
 """ARC-UI-2481: tests of the hardware batch helpers (grid rounding, shapes, the erase fill, the part table and its sync with the runtime table) on synthetic pixels only (no original art)."""
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
 import json
 import re
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from tools.steamwoven_ui import hardware_build as hb, pngio
+from tools.steamwoven_ui import fit, hardware_build as hb, pngio
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 COMPOSER = ROOT / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs"
@@ -14,6 +19,29 @@ COMPOSER = ROOT / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs"
 
 def flat(w: int, h: int, rgba: tuple[int, int, int, int]) -> pngio.Image:
     return pngio.Image(w, h, bytearray(bytes(rgba) * (w * h)))
+
+
+class TopStripOwnerTests(unittest.TestCase):
+    """ARC-UI-3189: the top strip's masters have one writer, top_strip_build.py."""
+
+    def test_fit_refuses_every_top_strip_part(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for part in sorted(fit.TOP_STRIP_PARTS):
+                with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                    code = fit.main(["fit", part, "--source", str(Path(folder) / "none.png"), "--size", "10x10", "--local-root", folder, "--replace"])
+                self.assertNotEqual(0, code, part)
+                self.assertIn("top_strip_build.py alone", err.getvalue(), part)
+
+    def test_the_fit_command_passes_the_iron_ends_by(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / "work" / "B-HARDWARE"
+            work.mkdir(parents=True)
+            ends = {f"hardware.hud_plate_{side}": {"size": [948, 150]} for side in ("left", "right")}
+            (work / "placements.json").write_text(json.dumps(ends), encoding="utf-8")
+            with mock.patch.object(hb.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(0, hb.cmd_fit(argparse.Namespace(local_root=Path(folder), only=None)))
+            run.assert_not_called()
+            self.assertEqual(2, out.getvalue().count("passed by"))
 
 
 class HardwareBuildTests(unittest.TestCase):
