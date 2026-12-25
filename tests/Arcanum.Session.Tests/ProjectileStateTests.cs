@@ -218,6 +218,38 @@ public sealed class ProjectileStateTests
         Assert.AreEqual(1, owner.QueryShotsInFlight().Count, "that arrow is gone");
     }
 
+    // ARC-MAGIC-5736 (PF17): the same for an NPC's arrows: a corpse, and a scenery the first arrow switched off.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void AnNpcsArrowMeetsACorpseAndASwitchedOffSceneryInOriginalOnly(RuleMode mode)
+    {
+        using var owner = NpcShotFlightStateTests.Owner();
+        owner.SelectRules(mode);
+        var original = mode == RuleMode.Original;
+        var archer = NpcShotFlightStateTests.Combat(NpcShotFlightStateTests.Archer, NpcShotFlightStateTests.BowFields());
+        var victim = NpcShotFlightStateTests.Combat(NpcShotFlightStateTests.Other);
+        var (shot, _) = NpcShotFlightStateTests.Next(owner, NpcShotFlightStateTests.Shoot(archer, target: victim), hit: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, victim.Target, new LifeDamage { HitPoints = 100_000 }).Disposition);
+        var life = owner.QueryLife(victim.Target).View!.Status;
+        var asked = new List<string>();
+        var late = owner.LandNpcShot(owner.Version, shot.Shot!.Value, NpcShotFlightStateTests.Shoot(archer, target: victim) with
+        {
+            Distance = 1, HitScripts = e => asked.Add($"hit {e.Weapon}"), TakingDamage = who => { asked.Add($"damage {who}"); return true; },
+        });
+        Assert.AreEqual((original, original ? AttackRefusal.None : AttackRefusal.TargetDead, GameSessionDisposition.NoChange), (late.Corpse, late.Resolution!.Refusal, late.Disposition));
+        CollectionAssert.AreEqual(original ? new[] { $"hit {NpcShotFlightStateTests.Bow}", "damage Target" } : [], asked);
+        Assert.AreEqual((null, life), (late.Life, owner.QueryLife(victim.Target).View!.Status));
+
+        var barrel = new SessionObjectTarget(Exterior, "barrel", new() { Kind = DamageableObjectKind.Scenery, Points = 1, Respawning = true, RespawnDelay = 10 });
+        var strike = new SessionNpcObjectAttack(archer) { Target = barrel, Distance = 6, AttackerWorn = NpcShotFlightStateTests.Worn(), Flight = true };
+        SessionShot[] shots = [owner.AttackObjectByNpc(owner.Version, strike).Shot!.Value, owner.AttackObjectByNpc(owner.Version, strike).Shot!.Value];
+        Assert.AreEqual(ObjectBreak.SceneryRespawns, owner.LandNpcShotOnObject(owner.Version, shots[0], strike).Object!.Break);
+        var second = owner.LandNpcShotOnObject(owner.Version, shots[1], strike);
+        Assert.AreEqual((original ? GameSessionFailure.None : GameSessionFailure.ObjectUnavailable, original), (second.Failure, second.Object?.Break == ObjectBreak.SceneryRespawns));
+        Assert.AreEqual(1, owner.QueryEvents().Count(e => e.Kind == SessionEventKinds.ObjectRespawn));
+    }
+
     // ARC-MAGIC-5736 (PF17; 0x4B4390, 0x43F1C0): the first arrow's break switches a respawning scenery off; Original's second damages it again, breaks it again and leaves one respawn event. A destroyed one is refused.
     [TestMethod]
     [DataRow(RuleMode.Original)]

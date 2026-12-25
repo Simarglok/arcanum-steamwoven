@@ -650,18 +650,18 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         var entity = (struck.Type is 15 or 16 ? null : live.ObjectTargets?.EntityOfKey(struck.Key)) ?? AreaUseScriptHost.EntityId(struck);
         var events = ShotEndEvents(projectile);
         var scripts = projectile.Owner.QueryShotEndScripts(projectile.Shot);
-        // A trap's shot has no attacker the points name.
-        var byTrap = projectile.Owner.QueryTrapShot(projectile.Shot) is not null;
+        // A trap's shot is its shooter object's: no critter-hits script and no sound of the hero's.
+        var trap = projectile.Owner.QueryTrapShot(projectile.Shot);
         Ended(projectile, ProjectileStrikeKind.Target, entity, "the target is destroyed: no damage");
         var end = StruckEnd(projectile, hit: true, entity);
         RunShotEndScripts(projectile, scripts, destination: true);
-        if (ReferenceEquals(projectile.Owner, live.Session) && !byTrap)
+        if (ReferenceEquals(projectile.Owner, live.Session))
         {
             var attacker = (projectile.Shooter ?? projectile.Thrower) is { } npc ? AreaConversationState.EntityId(npc) : null;
-            if (attacker is not null)
+            if (attacker is not null && trap is null)
                 RunWeaponPoints([Arcanum.Scripting.Scr.ScrPoint.CritterHits], new(live.Map, live.ScriptCodeOfCast(attacker)), new(live.Map, live.ScriptCodeOfCast(entity)), null, $"ARC-MAGIC-5736 critter-hits attacker={attacker} target={entity}");
-            live.TakingDamageGoesOn(entity, attacker ?? SessionSpellCaster.Hero);
-            if (attacker is null && struck.Type is 15 or 16) live.DestroyedCritterHit(struck, entity, scripts?.Critical == true);
+            live.TakingDamageGoesOn(entity, trap?.Shooter ?? attacker ?? SessionSpellCaster.Hero);
+            if (attacker is null && trap is null && struck.Type is 15 or 16) live.DestroyedCritterHit(struck, entity, scripts?.Critical == true);
         }
         FireShotEnd(projectile, events);
         RunThrownItemScriptAfterStrike();
