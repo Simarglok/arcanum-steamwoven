@@ -28,6 +28,7 @@ APP, PROJECT = "TerrainViewerApp.cs", "src/Arcanum.Godot/project.godot"
 SCAFFOLD = PROJECT.replace("project.godot", "TerrainViewerPerfRun.cs")  # exists only in the local commit
 PHASES = "travel:60"
 SMALLER_IS_BETTER = ("median ms", "p95 ms", "cpu ms", "KiB/frame")
+MEASURES = ("fps", *SMALLER_IS_BETTER)
 
 
 def git(*args, **options):
@@ -96,16 +97,18 @@ def locked():
 
 def others(own):
     """The three busiest other processes now, as `percent name`."""
-    rows = [r.split(None, 2) for r in subprocess.run(["ps", "-Aro", "pid=,%cpu=,comm="], capture_output=True, text=True).stdout.splitlines()[:6]]
-    return ", ".join(f"{r[1]} {Path(r[2]).name}" for r in rows if len(r) == 3 and int(r[0]) != own)[:160]
+    rows = [r.split(None, 2) for r in subprocess.run(["ps", "-Aro", "pid=,%cpu=,comm="], capture_output=True, text=True).stdout.splitlines()[:4]]
+    return ", ".join([f"{r[1]} {Path(r[2]).name}" for r in rows if len(r) == 3 and int(r[0]) != own][:3])
 
 
 def play(work, side, name, phases, slot):
     """One start of the game; True when it reported every phase. A line with the busiest other processes comes every 20 seconds."""
     app, = (work / side).glob("macos/*.app/Contents/MacOS/*")
+    written = SUPPORT / OWN / "logs/godot.log"
+    written.unlink(missing_ok=True)
     environment = {**os.environ, "ARC_PERF_AUTOLOAD": slot, "ARC_PERF_SCRIPT": phases, "ARC_PERF_PROBE": "1", "ARC_PERF_UNCAPPED": "1"}
     log, end = work / f"{side}-{name}.log", time.monotonic() + 600
-    with log.open("w") as out:
+    with log.with_suffix(".out").open("w") as out:
         game = subprocess.Popen([str(app), "--render-thread", "separate", "--audio-driver", "Dummy", "--", "--skip-startup-movies", "--render-thread-restart"],
                                 env=environment, stdout=out, stderr=subprocess.STDOUT)
         while True:
@@ -116,17 +119,23 @@ def play(work, side, name, phases, slot):
                 print(f"  {side}-{name} beside it: {others(game.pid)}", flush=True)
                 if time.monotonic() > end:
                     game.kill()
-    done = game.returncode == 0 and "PERF done" in log.read_text(errors="replace")
+    # The game's own log, not its output: there another thread's line can cut a line of numbers.
+    if written.exists():
+        shutil.copy(written, log)
+    done = game.returncode == 0 and log.exists() and refusal(log.read_text(errors="replace")) is None
     print(f"RUN {side}-{name} exit={game.returncode} done={done} load={os.getloadavg()[0]:.1f}", flush=True)
     return done
 
 
 def turns(sides, rounds):
-    """The sides of each round, starting with another one each time."""
-    return [[sides[(at + turn) % len(sides)] for at in range(len(sides))] for turn in range(rounds)]
+    """The sides of each round: another one starts each time, and every second group of rounds goes backwards, so that no side always follows the same one."""
+    count = len(sides)
+    return [[sides[(turn + (at if turn // count % 2 == 0 else -at)) % count] for at in range(count)] for turn in range(rounds)]
 
 
 def run(work, sides, rounds, phases, slot):
+    if old := sorted(p.name for side in sides for p in work.glob(f"{side}-*.log")):
+        raise SystemExit(f"{work} holds the logs of an earlier block ({', '.join(old[:3])} ...): take another folder or move them away")
     good = play(work, sides[0], "warm", phases, slot)
     for number, order in enumerate(turns(sides, rounds), 1):
         for side in order:
@@ -135,6 +144,18 @@ def run(work, sides, rounds, phases, slot):
             time.sleep(10)
             good = play(work, side, str(number), phases, slot) and good
     return 0 if good else 1
+
+
+def refusal(text):
+    """Why a log is no measurement, or None: every phase reported whole, to the end, with the window in focus."""
+    phases = re.findall(r"PERF phase (\S+) begin", text)
+    if "PERF done" not in text or not phases:
+        return "the run did not reach its end"
+    if lost := [int(n) for n in re.findall(r"PERF SUMMARY .* unfocused=(\d+)", text) if int(n)]:
+        return f"the window was without focus in {sum(lost)} frames"
+    found = measures(text)
+    missing = [f"{phase} {name}" for phase in phases for name in MEASURES if name not in found.get(phase, {})]
+    return f"no value for {', '.join(missing)}" if missing else None
 
 
 def measures(text):
@@ -166,13 +187,17 @@ def verdict(name, mean, error, limit=2.0):
 
 
 def table(work, sides):
-    runs = {side: [measures(p.read_text(errors="replace")) for p in sorted(work.glob(f"{side}-[0-9]*.log"), key=lambda p: int(p.stem.rsplit("-", 1)[1]))] for side in sides}
-    counts = {len(r) for r in runs.values()}
-    if len(counts) != 1 or min(counts) < 2:
-        raise SystemExit(f"each side needs the same number of rounds, at least two: { {s: len(r) for s, r in runs.items()} }")
+    logs = {side: {p.stem.rsplit("-", 1)[1]: p.read_text(errors="replace") for p in work.glob(f"{side}-[0-9]*.log")} for side in sides}
+    rounds = sorted(logs[sides[0]], key=int)
+    if len(rounds) < 2 or any(set(logs[side]) != set(rounds) for side in sides):
+        raise SystemExit(f"each side needs the same rounds, at least two: { {s: sorted(r, key=int) for s, r in logs.items()} }")
+    bad = [f"{side}-{at}: {why}" for side in sides for at in rounds if (why := refusal(logs[side][at]))]
+    if bad:
+        raise SystemExit("not judged, run the block again: " + "; ".join(bad))
+    runs = {side: [measures(logs[side][at]) for at in rounds] for side in sides}
     print("| Phase | Measure | Side | Difference from the base | Limit 2 % |\n| --- | --- | --- | --- | --- |")
     for phase, first in runs[sides[0]][0].items():
-        for name in first:
+        for name in MEASURES:
             for side in sides[1:]:
                 mean, error = difference(*([r[phase][name] for r in runs[s]] for s in (sides[0], side)))
                 print(f"| {phase} | {name} | {side} | {mean:+.1f} % +- {error:.1f} | {verdict(name, mean, error)} |")

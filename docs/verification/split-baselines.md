@@ -2,7 +2,7 @@
 
 Numbers of commit `f796abcf0` (main of 2026-12-25), before the first source file moves into a topic folder. The checkpoint of epic
 [#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894) compares with them. Everything here was measured on that commit alone;
-the frame times come from it with one local commit of measuring code on top.
+the frame times come from it with one local commit of measuring code on top. The runs' own lines are in [`split-baselines-runs.txt`](split-baselines-runs.txt).
 
 | Question | Answer before the split |
 | --- | --- |
@@ -21,13 +21,15 @@ that finding code got cheaper or dearer, or that it got worse, but not that more
 Sixteen questions of the form "where is this behaviour decided?", four for each area, in
 [`questions.json`](../../tools/code_questions/questions.json) with the right file and method.
 
-- **Drawn, not chosen.** [`draw.py`](../../tools/code_questions/draw.py) lists the game tasks merged in the 30 days to 2026-12-25 whose change lies
-  mostly in the area, in an order given by a hash of a fixed seed and the PR number. The first four of each area are taken. Six were passed over
-  for one of two stated reasons (the decision lies in another project, or the task changed no behaviour); the file lists them.
+- **Drawn, not chosen.** [`draw.py`](../../tools/code_questions/draw.py) lists the game tasks merged in the 30 days to 2026-12-25 that changed one of the four areas (with several, the one of
+  the four with most added lines), in an order given by a hash of a fixed seed and the PR number. The first four of each area are taken. Six were passed over
+  for one of two stated reasons (the decision lies outside the area's files, or the task changed no behaviour); the file lists them. One of the six is debatable: #5719 decides a part inside the AI files.
 - **Fixed first.** Questions and answers are commit `b8975ee72`; the first agent was asked after it. They were written from the PR texts and the code
   by one session, and their wording was not changed afterwards.
 - **Asked** by [`ask.py`](../../tools/code_questions/ask.py): each answer is a new process of `claude-opus-5-6`, effort `low` (Claude Code 2.1.357), with Read, Grep
   and Glob only. It works in a plain copy of the commit without git history, questions or this page, and loads the commit's CLAUDE.md as every session does.
+  The copy keeps the answers out of sight; reads outside it are not blocked, and the transcripts were not kept, so it is not proven that none happened. Documents of the commit
+  name some of the methods, as in any session.
 - **Ten agents a question**, in two runs of 3 and 7: after three the areas were still uncertain by 4-11 %. Both runs are kept in
   [`baseline-f796abcf0.json`](../../tools/code_questions/baseline-f796abcf0.json). One trial answer to S2 (right), made to test the tool, is not in it.
 
@@ -38,6 +40,10 @@ Sixteen questions of the form "where is this behaviour decided?", four for each 
 | World scripts | 40 of 40 | 17,694 | 103,481 | 5.2 | 3.4 % |
 | AI | 40 of 40 | 13,449 | 84,584 | 4.8 | 5.2 % |
 | **All** | 160 of 160 | 13,670 | 87,572 | 4.4 | 2.2 % |
+
+**Weak questions**, found by the review after the answers and left as they were. A1: `Occupancy` in `AreaAiHost.cs` is as right as the fixed answers. S2: `PlayCheckRefusal` decides a part. Both
+now count as right (`found_right_later`). P1 and P2: their files hold several methods with the right name, and the grading by file and name cannot tell them apart. No answer given
+so far is touched: all ten agents named the same method for every question.
 
 "Tokens read" is what the context grew by from the first message to the last: the search itself, and the number to compare. "All tokens" adds every
 message's re-reading of the context, the 19,000 tokens of instructions included. Between two such measurements a change of about 6 % overall,
@@ -89,8 +95,11 @@ steady enough. The processor time is printed in steps of 0.01 ms, 1.6 % of its v
 
 Read from the lines the game prints every second:
 
-- **The place on the route** moves the frame rate most inside a phase (walking: 283 to 449 fps within the first run), in the same seconds of every run. The phases
-  start at the same cell, so this is not a difference between runs, but a p95 over 20 s hangs on a few such seconds.
+- **The place on the route** moves the frame rate most inside a phase (walking: 283 to 449 fps within the first run), in about the same seconds of every run, so a p95 over 20 s
+  hangs on a few such seconds.
+- **The start cells differ a little.** Standing, walking and scrolling began at the same cells in every run. Walking and scrolling began at X = 136 in run 1 and 134 in the others, across map
+  windows at (137, 97) in run 1 and (135, 103) in the others: the hero goes on from where the walk before it ended. The steady measures across map windows stayed close all the same. The comparison
+  runs that phase alone, so it begins where the save stands.
 - **Run 3 was slowed from outside.** From the fifth second of walking and scrolling to the end of the phase the main thread took about twice the processor time for the same
   frames, and the collector's pauses grew too; the first four seconds, and the next phase, were as in the other runs. That alone makes the 60 %. What ran then is not known: the
   queue lets no other run start, but agent sessions, their searches and the system's own services are not in the queue. macOS reported no thermal warning,
@@ -99,7 +108,7 @@ Read from the lines the game prints every second:
   to the graphics side or the display. It followed a warm-up of only 10 s of play, which ended at a load of 20 from the runs before; the later runs ended at 4 to 5.
 
 Cheap remedies, now in the script: the warm-up is one whole run, the sides take turns so that a slow spell hits both, and every 20 seconds the busiest
-other processes are printed beside the run. Not tried yet: their effect is not measured.
+other processes are printed beside the run. The order of the sides turns and reverses, so none always follows the same one. Not tried yet: their effect is not measured.
 
 ### Comparing at the checkpoint
 
@@ -123,6 +132,8 @@ python3 -B tools/load_scenario/scenario.py settings --delete
   jump of it beyond the spread of the control copy is looked into before the checkpoint is closed.
 - **Judging:** the table gives the mean difference inside the rounds with twice its standard error. "Over the limit" and "within the limit" are said only when the error allows it; otherwise more rounds are
   needed. The control must come out near zero and within its error. If it does not, the day's noise is larger than thought and the table decides nothing.
+- **Refused runs:** the table judges nothing when a run did not reach its end, lost the focus or lacks a value. The script reads the game's own log; in the captured output of one run here
+  another line had cut a line of numbers.
 - **A slow run** is not taken out by hand after its numbers are seen. Run the whole block again when the printed processes show a cause.
 - **The base can always be built again.** The measuring code is in the repository ([`measuring-code.txt`](../../tools/load_scenario/measuring-code.txt)); on `f796abcf0` the script
   makes exactly the source tree measured here (compared by its git tree). `settings` clones the player's own folder, so the save `slot0014` must still be the same file (SHA-256 begins `563e188916ae`).

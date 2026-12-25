@@ -1,0 +1,129 @@
+Evidence of docs/verification/split-baselines.md (ARC-DEV-5905), commit f796abcf067a1d3cb2047e77300d6f06f8352817.
+Three runs of the load scenario on 2026-12-25/26, one solo place, lines of the game's own log; then the result lines of the complete smoke and of data-checks.
+
+PASS exit=0 ran=622s lines=5 memory free=77% pressure=normal
+
+== run 1
+PERF phase stand begin hero=CellCoord { X = 127, Y = 96 }
+PERF MEMORY stand gen=34/0/0 pauseSum=29,3 pauseMaxFrame=1,5 managedMiB=1836 heapMiB=1265 committedMiB=1975 rssMiB=2765 loadPct=20 highPct=90 foes=0
+PERF SUMMARY stand s=10,0 frames=3350 fps=335,0 frame[avg=2,99 p50=3,01 p95=3,18 p99=3,46 max=6,7] n>8.3=0 n>16.7=0 n>40=0 n>100=0 unfocused=0 walks=0/0
+PERF SUMMARY stand cpu[avg=1,02 p50=0,68 p95=2,57 p99=3,18 max=6,5] over5.5=0,0% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY stand gc/s=3,4/0,0/0,00 gcPauseMs/s=2,9 allocMiB/s=135 allocKiB/frame=413,89 video=417MiB hero=CellCoord { X = 127, Y = 96 }
+PERF phase walk begin hero=CellCoord { X = 127, Y = 96 }
+PERF MEMORY walk gen=83/5/1 pauseSum=84,9 pauseMaxFrame=2,6 managedMiB=1314 heapMiB=1242 committedMiB=1956 rssMiB=2829 loadPct=20 highPct=90 foes=0
+PERF SUMMARY walk s=20,0 frames=7210 fps=360,5 frame[avg=2,77 p50=2,72 p95=3,61 p99=4,18 max=36,9] n>8.3=4 n>16.7=2 n>40=0 n>100=0 unfocused=0 walks=8/0
+PERF SUMMARY walk cpu[avg=1,25 p50=0,84 p95=3,04 p99=3,78 max=35,8] over5.5=0,2% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY walk gc/s=4,1/0,2/0,05 gcPauseMs/s=4,2 allocMiB/s=160 allocKiB/frame=453,66 video=450MiB hero=CellCoord { X = 130, Y = 96 }
+PERF phase scroll begin hero=CellCoord { X = 130, Y = 96 }
+PERF MEMORY scroll gen=81/1/0 pauseSum=96,9 pauseMaxFrame=2,5 managedMiB=1358 heapMiB=1246 committedMiB=1956 rssMiB=2878 loadPct=20 highPct=90 foes=0
+PERF SUMMARY scroll s=20,0 frames=8239 fps=411,9 frame[avg=2,43 p50=2,49 p95=3,73 p99=4,54 max=25,1] n>8.3=4 n>16.7=1 n>40=0 n>100=0 unfocused=0 walks=0/0
+PERF SUMMARY scroll cpu[avg=1,31 p50=0,84 p95=3,38 p99=4,11 max=24,9] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY scroll gc/s=4,0/0,0/0,00 gcPauseMs/s=4,8 allocMiB/s=160 allocKiB/frame=397,82 video=460MiB hero=CellCoord { X = 136, Y = 96 }
+PERF phase walkscroll begin hero=CellCoord { X = 136, Y = 96 }
+PERF MEMORY walkscroll gen=88/1/0 pauseSum=102,5 pauseMaxFrame=2,0 managedMiB=1338 heapMiB=1247 committedMiB=1956 rssMiB=2653 loadPct=22 highPct=90 foes=0
+PERF SUMMARY walkscroll s=20,0 frames=7954 fps=397,7 frame[avg=2,51 p50=2,64 p95=3,66 p99=4,42 max=12,5] n>8.3=2 n>16.7=0 n>40=0 n>100=0 unfocused=0 walks=8/0
+PERF SUMMARY walkscroll cpu[avg=1,38 p50=1,01 p95=3,33 p99=4,02 max=12,2] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY walkscroll gc/s=4,4/0,0/0,00 gcPauseMs/s=5,1 allocMiB/s=171 allocKiB/frame=439,67 video=468MiB hero=CellCoord { X = 137, Y = 97 }
+PERF phase travel begin hero=CellCoord { X = 137, Y = 97 }
+PERF MEMORY travel gen=32/10/4 pauseSum=411,8 pauseMaxFrame=46,3 managedMiB=1867 heapMiB=1423 committedMiB=2048 rssMiB=2458 loadPct=24 highPct=90 foes=0
+PERF SUMMARY travel s=60,0 frames=33892 fps=564,8 frame[avg=1,77 p50=1,71 p95=2,20 p99=3,30 max=108,5] n>8.3=33 n>16.7=23 n>40=6 n>100=1 unfocused=0 walks=11/0
+PERF SUMMARY travel cpu[avg=0,62 p50=0,38 p95=1,73 p99=2,87 max=108,4] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY travel gc/s=0,5/0,2/0,07 gcPauseMs/s=6,9 allocMiB/s=152 allocKiB/frame=276,18 video=430MiB hero=CellCoord { X = 130, Y = 88 }
+PERF done
+
+== run 2
+PERF phase stand begin hero=CellCoord { X = 127, Y = 96 }
+PERF MEMORY stand gen=38/0/0 pauseSum=34,5 pauseMaxFrame=2,0 managedMiB=1233 heapMiB=1110 committedMiB=1884 rssMiB=2411 loadPct=23 highPct=90 foes=0
+PERF SUMMARY stand s=10,0 frames=3769 fps=376,8 frame[avg=2,65 p50=2,65 p95=2,96 p99=3,67 max=6,5] n>8.3=0 n>16.7=0 n>40=0 n>100=0 unfocused=0 walks=0/0
+PERF SUMMARY stand cpu[avg=1,01 p50=0,66 p95=2,71 p99=3,34 max=6,4] over5.5=0,0% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY stand gc/s=3,8/0,0/0,00 gcPauseMs/s=3,4 allocMiB/s=147 allocKiB/frame=400,69 video=403MiB hero=CellCoord { X = 127, Y = 96 }
+PERF phase walk begin hero=CellCoord { X = 127, Y = 96 }
+PERF MEMORY walk gen=85/4/0 pauseSum=81,7 pauseMaxFrame=2,1 managedMiB=1284 heapMiB=1112 committedMiB=1884 rssMiB=2502 loadPct=24 highPct=90 foes=0
+PERF SUMMARY walk s=20,0 frames=8141 fps=407,0 frame[avg=2,46 p50=2,42 p95=3,21 p99=3,89 max=34,8] n>8.3=4 n>16.7=2 n>40=0 n>100=0 unfocused=0 walks=8/0
+PERF SUMMARY walk cpu[avg=1,08 p50=0,65 p95=2,80 p99=3,51 max=34,6] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY walk gc/s=4,2/0,2/0,00 gcPauseMs/s=4,1 allocMiB/s=171 allocKiB/frame=429,47 video=436MiB hero=CellCoord { X = 130, Y = 96 }
+PERF phase scroll begin hero=CellCoord { X = 130, Y = 96 }
+PERF MEMORY scroll gen=89/1/0 pauseSum=75,9 pauseMaxFrame=1,8 managedMiB=1279 heapMiB=1111 committedMiB=1884 rssMiB=2561 loadPct=23 highPct=90 foes=0
+PERF SUMMARY scroll s=20,0 frames=8712 fps=435,6 frame[avg=2,30 p50=2,30 p95=3,17 p99=3,48 max=15,2] n>8.3=2 n>16.7=0 n>40=0 n>100=0 unfocused=0 walks=0/0
+PERF SUMMARY scroll cpu[avg=0,96 p50=0,55 p95=2,56 p99=3,14 max=14,8] over5.5=0,0% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY scroll gc/s=4,4/0,0/0,00 gcPauseMs/s=3,8 allocMiB/s=174 allocKiB/frame=408,21 video=446MiB hero=CellCoord { X = 134, Y = 96 }
+PERF phase walkscroll begin hero=CellCoord { X = 134, Y = 96 }
+PERF MEMORY walkscroll gen=90/2/0 pauseSum=89,4 pauseMaxFrame=1,9 managedMiB=1295 heapMiB=1111 committedMiB=1884 rssMiB=2611 loadPct=23 highPct=90 foes=0
+PERF SUMMARY walkscroll s=20,0 frames=8307 fps=415,3 frame[avg=2,41 p50=2,54 p95=3,47 p99=4,12 max=14,6] n>8.3=2 n>16.7=0 n>40=0 n>100=0 unfocused=0 walks=8/0
+PERF SUMMARY walkscroll cpu[avg=1,22 p50=0,90 p95=3,08 p99=3,83 max=12,9] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY walkscroll gc/s=4,5/0,1/0,00 gcPauseMs/s=4,5 allocMiB/s=177 allocKiB/frame=435,24 video=454MiB hero=CellCoord { X = 135, Y = 103 }
+PERF phase travel begin hero=CellCoord { X = 135, Y = 103 }
+PERF MEMORY travel gen=36/10/3 pauseSum=370,9 pauseMaxFrame=42,4 managedMiB=2237 heapMiB=1631 committedMiB=2127 rssMiB=2254 loadPct=25 highPct=90 foes=0
+PERF SUMMARY travel s=60,0 frames=33898 fps=565,0 frame[avg=1,77 p50=1,72 p95=2,25 p99=3,30 max=93,0] n>8.3=33 n>16.7=22 n>40=4 n>100=0 unfocused=0 walks=11/0
+PERF SUMMARY travel cpu[avg=0,64 p50=0,39 p95=1,78 p99=2,78 max=89,8] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY travel gc/s=0,6/0,2/0,05 gcPauseMs/s=6,2 allocMiB/s=150 allocKiB/frame=271,93 video=420MiB hero=CellCoord { X = 134, Y = 92 }
+PERF done
+
+== run 3
+PERF phase stand begin hero=CellCoord { X = 127, Y = 96 }
+PERF MEMORY stand gen=38/0/0 pauseSum=34,1 pauseMaxFrame=1,6 managedMiB=1330 heapMiB=1223 committedMiB=1973 rssMiB=2766 loadPct=23 highPct=90 foes=0
+PERF SUMMARY stand s=10,0 frames=3893 fps=389,2 frame[avg=2,57 p50=2,56 p95=3,05 p99=3,73 max=8,2] n>8.3=0 n>16.7=0 n>40=0 n>100=0 unfocused=0 walks=0/0
+PERF SUMMARY stand cpu[avg=1,02 p50=0,63 p95=2,87 p99=3,42 max=8,1] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY stand gc/s=3,8/0,0/0,00 gcPauseMs/s=3,4 allocMiB/s=150 allocKiB/frame=395,31 video=403MiB hero=CellCoord { X = 127, Y = 96 }
+PERF phase walk begin hero=CellCoord { X = 127, Y = 96 }
+PERF MEMORY walk gen=85/2/0 pauseSum=90,6 pauseMaxFrame=1,9 managedMiB=1338 heapMiB=1224 committedMiB=1973 rssMiB=2852 loadPct=23 highPct=90 foes=0
+PERF SUMMARY walk s=20,0 frames=8029 fps=401,4 frame[avg=2,49 p50=2,41 p95=3,56 p99=4,59 max=38,1] n>8.3=4 n>16.7=2 n>40=0 n>100=0 unfocused=0 walks=8/0
+PERF SUMMARY walk cpu[avg=1,26 p50=0,81 p95=3,27 p99=4,14 max=38,0] over5.5=0,2% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY walk gc/s=4,2/0,1/0,00 gcPauseMs/s=4,5 allocMiB/s=168 allocKiB/frame=429,48 video=436MiB hero=CellCoord { X = 130, Y = 96 }
+PERF phase scroll begin hero=CellCoord { X = 130, Y = 96 }
+PERF MEMORY scroll gen=88/1/0 pauseSum=83,7 pauseMaxFrame=2,0 managedMiB=1345 heapMiB=1223 committedMiB=1973 rssMiB=2903 loadPct=22 highPct=90 foes=0
+PERF SUMMARY scroll s=20,0 frames=8662 fps=433,1 frame[avg=2,31 p50=2,30 p95=3,36 p99=4,23 max=18,2] n>8.3=2 n>16.7=1 n>40=0 n>100=0 unfocused=0 walks=0/0
+PERF SUMMARY scroll cpu[avg=1,15 p50=0,72 p95=3,08 p99=3,82 max=18,0] over5.5=0,1% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY scroll gc/s=4,4/0,0/0,00 gcPauseMs/s=4,2 allocMiB/s=172 allocKiB/frame=407,17 video=446MiB hero=CellCoord { X = 134, Y = 96 }
+PERF phase walkscroll begin hero=CellCoord { X = 134, Y = 96 }
+PERF MEMORY walkscroll gen=82/1/0 pauseSum=139,3 pauseMaxFrame=5,4 managedMiB=1361 heapMiB=1225 committedMiB=1973 rssMiB=2945 loadPct=22 highPct=90 foes=0
+PERF SUMMARY walkscroll s=20,0 frames=7000 fps=350,0 frame[avg=2,86 p50=2,57 p95=5,67 p99=7,76 max=19,8] n>8.3=49 n>16.7=3 n>40=0 n>100=0 unfocused=0 walks=8/0
+PERF SUMMARY walkscroll cpu[avg=2,17 p50=1,62 p95=5,24 p99=6,75 max=13,6] over5.5=3,6% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY walkscroll gc/s=4,1/0,0/0,00 gcPauseMs/s=7,0 allocMiB/s=161 allocKiB/frame=470,24 video=454MiB hero=CellCoord { X = 135, Y = 103 }
+PERF phase travel begin hero=CellCoord { X = 135, Y = 103 }
+PERF MEMORY travel gen=38/8/3 pauseSum=433,5 pauseMaxFrame=58,0 managedMiB=2608 heapMiB=1620 committedMiB=2130 rssMiB=3337 loadPct=23 highPct=90 foes=0
+PERF SUMMARY travel s=60,0 frames=33515 fps=558,6 frame[avg=1,79 p50=1,72 p95=2,29 p99=3,68 max=111,3] n>8.3=34 n>16.7=24 n>40=4 n>100=1 unfocused=0 walks=11/0
+PERF SUMMARY travel cpu[avg=0,64 p50=0,36 p95=1,82 p99=3,16 max=102,9] over5.5=0,2% game[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] draw[avg=0,00 p50=0,00 p95=0,00 p99=0,00 max=0,0] render-cpu-med=0,00 gpu-med=0,00
+PERF SUMMARY travel gc/s=0,6/0,1/0,05 gcPauseMs/s=7,2 allocMiB/s=149 allocKiB/frame=272,85 video=422MiB hero=CellCoord { X = 138, Y = 91 }
+PERF done
+
+== ./arcanum smoke complete
+  build                                             PASS exit=0
+  import                                            PASS exit=0
+  crash-site                                        PASS exit=0
+  main                                              PASS exit=0
+  town                                              PASS exit=0
+  wild                                              PASS exit=0
+  ruins                                             FAIL exit=1
+  stages-main-menu-launcher-menu                    PASS exit=0
+  stages-main                                       PASS exit=0
+  stages-main-alone                                 PASS exit=0
+  stages-elven-ruins                                PASS exit=0
+  stages-crematorium-lev-1-menu-scene               PASS exit=0
+  stages-main-menu-options                          PASS exit=0
+  stages-wild                                       PASS exit=0
+  stages-main-menu-bar                              PASS exit=0
+  stages-main-menu-death                            PASS exit=0
+  stages-main-menu-slides                           PASS exit=0
+  stages-shrine                                     PASS exit=0
+  stages-main-debug                                 PASS exit=0
+  stages-town                                       PASS exit=0
+  stages-s1450x1323-npc-roof                        PASS exit=0
+  stages-crash-site-cave                            PASS exit=0
+  stages-tarant-city-hall-downstairs-guard-witness  PASS exit=0
+  stages-s969x1025-scenery-use                      PASS exit=0
+  stages-s972x1025-door-talk                        PASS exit=0
+  stages-tulla-interior-battle-conveyance           PASS exit=0
+  stages-crematorium-lev-1                          PASS exit=0
+  stages-town-perf                                  PASS exit=0
+  stages-main-menu-perf-menu                        PASS exit=0
+  stages-main-walk                                  PASS exit=0
+  stages-town-container-click                       PASS exit=0
+  stages-main-census                                PASS exit=0
+  menu-hd                                           PASS exit=0
+SMOKE FAIL 32 of 33 steps passed - ruins: the stage it stopped in is not known; not run: resources | ARC-COMBAT-015 ranged smoke FAIL: the target died before the arrow arrived, without blood | ARC-COMBAT-016 projectile-end shot=3 strike=None struck=none at=123,134 steps=4 the smoke ended
+
+== ./arcanum smoke data-checks
+DATA-CHECKS the parts took 351, 360, 346 s
+DATA-CHECKS SKIPPED AreaOriginalTests.Complete_original_owner_matches_independent_full_area_oracle_and_repeats: needs ARC_AREA_ORACLE, a private numeric manifest (docs/world/area-loader.md)
+DATA-CHECKS PASS 208 of 209 tests passed in 93 classes, 0 known, 1 skipped, 0 findings

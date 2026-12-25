@@ -6,8 +6,8 @@
 
 Each answer is one new `claude -p` process: one stated model and effort, only Read, Grep and Glob, no user settings, no memory, no
 MCP server. It works in a plain copy of the commit without git history, without this folder and without the baseline page, so
-neither the answers nor the task that made the change can be found. CLAUDE.md of the commit is loaded as in every session.
-A move of files keeps the questions; only the file name in `answers` follows the move.
+an agent does not come upon the answers or the task that made the change. (It is not locked in: a read outside the copy is not blocked by this tool.) CLAUDE.md of the commit is loaded as in every session.
+A move of files keeps the questions; only the file name in `answers` follows the move. `found_right_later` holds answers the review of the baseline found equally right.
 """
 import argparse
 import concurrent.futures
@@ -109,7 +109,7 @@ def ask(tree, row, agent, model, effort, limit):
     except subprocess.TimeoutExpired:
         cost = measure([]) | {"error": f"no answer in {limit} s"}
     answer = answer_of(cost.pop("text"))
-    return {"id": row["id"], "area": row["area"], "agent": agent, "answer": answer, "correct": correct(answer, row["answers"]),
+    return {"id": row["id"], "area": row["area"], "agent": agent, "answer": answer, "correct": correct(answer, row["answers"] + row.get("found_right_later", [])),
             "seconds": round(time.monotonic() - started), **cost}
 
 
