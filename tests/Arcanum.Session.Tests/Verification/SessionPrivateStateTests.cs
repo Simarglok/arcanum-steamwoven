@@ -40,6 +40,7 @@ public sealed partial class SessionPrivateStateTests
     [DataRow("typeof(Arcanum.Session.GameSessionOwner)\n    .GetFields(System.Reflection.BindingFlags.NonPublic)", true)]
     [DataRow("typeof(DurabilityDomain).GetProperty(\"Records\", BindingFlags.NonPublic)", true)]
     [DataRow("const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic; typeof(GameSessionOwner).GetField(name, Hidden)", true)]
+    [DataRow("var hidden = BindingFlags.Instance | BindingFlags.NonPublic; typeof(GameSessionOwner).GetField(\"_x\", hidden)", true)]
     [DataRow("owner.GetType().GetField(Name(1), BindingFlags.NonPublic)", true)]
     [DataRow("typeof(GameSessionOwner).GetProperties(BindingFlags.Public | BindingFlags.Instance)", false)]
     [DataRow("typeof(GameSessionOwner).GetProperty(\"Version\")", false)]
@@ -70,7 +71,7 @@ public sealed partial class SessionPrivateStateTests
     [GeneratedRegex(@"(?:typeof\((?<type>[\w.]+)(?:<[^()]*>)?\)\s*)?[!?]?\.\s*Get(?:Field|Property|Fields|Properties)\((?<arguments>(?:[^()]|\([^()]*\))*)\)")]
     private static partial Regex Lookup();
 
-    [GeneratedRegex(@"BindingFlags\s+(\w+)\s*=[^;]*\bNonPublic\b")]
+    [GeneratedRegex(@"(?:BindingFlags|var)\s+(\w+)\s*=[\w\s.|]*\bNonPublic\b")]
     private static partial Regex HiddenFlags();
 
     [GeneratedRegex(@"\w+")]
