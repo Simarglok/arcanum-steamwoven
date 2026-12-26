@@ -27,7 +27,7 @@ public sealed partial class GameSessionOwner
     public bool HeroHasReputation(int reputation)
     {
         ThrowIfDisposed();
-        return _story.Reputations.Exists(held => held.Reputation == reputation);
+        return _story.HasReputation(reputation);
     }
 
     /// <summary>
@@ -41,9 +41,9 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsReputation(reputation)) return Reject(GameSessionFailure.InvalidReputation);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (_story.Reputations.Exists(held => held.Reputation == reputation)) return NoChange();
+        if (_story.HasReputation(reputation)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.Reputations.Add(new(reputation, _clock.QueryClockSnapshot().GameTimestampMs));
+        _story.GainReputation(reputation, _clock.QueryClockSnapshot().GameTimestampMs);
         return Changed();
     }
 
@@ -58,10 +58,9 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsReputation(reputation)) return Reject(GameSessionFailure.InvalidReputation);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var index = _story.Reputations.FindIndex(held => held.Reputation == reputation);
-        if (index < 0) return NoChange();
+        if (!_story.HasReputation(reputation)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.Reputations.RemoveAt(index);
+        _story.LoseReputation(reputation);
         return Changed();
     }
 
@@ -93,21 +92,5 @@ public sealed partial class GameSessionOwner
         if (_hero is null) return null;
         var sum = QueryReputationReaction(npcOrigin, npcFaction);
         return ReactionDomain.HeroFacts(_hero, _effects, HeroInnateRules()) with { ReputationAdjustment = (int)Math.Clamp(sum, int.MinValue, int.MaxValue) };
-    }
-
-    // Beyond its range: no repeated number and no time after the saved clock or before an earlier entry's (the list is in the
-    // order gained, and game time does not run back).
-    private static GameSessionFailure ImportReputations(IReadOnlyList<SessionReputation> saved, long clockMs, List<SessionReputation> into)
-    {
-        long previous = 0;
-        var seen = new HashSet<int>();
-        foreach (var held in saved)
-        {
-            if (!SessionStoryLimits.IsReputation(held.Reputation)) return GameSessionFailure.InvalidReputation;
-            if (held.TimestampMs < previous || held.TimestampMs > clockMs || !seen.Add(held.Reputation)) return GameSessionFailure.InvalidSnapshot;
-            previous = held.TimestampMs;
-            into.Add(held);
-        }
-        return GameSessionFailure.None;
     }
 }

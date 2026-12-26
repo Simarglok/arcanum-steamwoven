@@ -22,16 +22,14 @@ public sealed partial class GameSessionOwner
     public bool IsTownMapCellRevealed(int townMap, int cell)
     {
         ThrowIfDisposed();
-        if (!SessionStoryLimits.IsTownMap(townMap) || !SessionStoryLimits.IsTownMapCell(cell)) return false;
-        if (_story.RevealedTownMaps.Contains(townMap)) return true;
-        return _story.TownMapCells.TryGetValue(townMap, out var bits) && cell / 8 < bits.Length && (bits[cell / 8] & (1 << (cell % 8))) != 0;
+        return SessionStoryLimits.IsTownMap(townMap) && SessionStoryLimits.IsTownMapCell(cell) && _story.IsTownMapCellRevealed(townMap, cell);
     }
 
     /// <summary>ARC-WORLD-122: the number of cells walked into on a town map (0 when none; a whole reveal does not add to it).</summary>
     public int QueryTownMapCellCount(int townMap)
     {
         ThrowIfDisposed();
-        return _story.TownMapCells.TryGetValue(townMap, out var bits) ? bits.Sum(b => System.Numerics.BitOperations.PopCount(b)) : 0;
+        return _story.WalkedTownMapCells(townMap);
     }
 
     /// <summary>The town maps revealed whole, ascending.</summary>
@@ -54,17 +52,9 @@ public sealed partial class GameSessionOwner
         if (!SessionStoryLimits.IsTownMap(townMap) || !SessionStoryLimits.IsTownMapCell(cell)) return Reject(GameSessionFailure.InvalidTownMap);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (IsTownMapCellRevealed(townMap, cell)) return NoChange();
-        var held = _story.TownMapCells.TryGetValue(townMap, out var bits);
-        if (!held && _story.TownMapCells.Count >= SessionStoryLimits.MaxTownMapsWithCells) return Reject(GameSessionFailure.InvalidTownMap);
+        if (!_story.HasRoomForTownMapCells(townMap)) return Reject(GameSessionFailure.InvalidTownMap);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        if (!held || cell / 8 >= bits!.Length)
-        {
-            var grown = new byte[cell / 8 + 1];
-            bits?.CopyTo(grown, 0);
-            bits = grown;
-            _story.TownMapCells[townMap] = bits;
-        }
-        bits![cell / 8] |= (byte)(1 << (cell % 8));
+        _story.RevealTownMapCell(townMap, cell);
         return Changed();
     }
 
@@ -82,7 +72,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.RevealedTownMaps.Contains(townMap)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.RevealedTownMaps.Add(townMap);
+        _story.RevealTownMap(townMap);
         return Changed();
     }
 
@@ -111,13 +101,13 @@ public sealed partial class GameSessionOwner
         {
             if (!held) return NoChange();
             if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-            _story.TownNotes.Remove(townMap);
+            _story.KeepTownNotes(candidate);
             return Changed();
         }
         if (held && current!.NextId == nextId && current.Notes.SequenceEqual(candidate.Notes)) return NoChange();
         if (!held && _story.TownNotes.Count >= SessionStoryLimits.MaxTownMapsWithCells) return Reject(GameSessionFailure.InvalidTownMap);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.TownNotes[townMap] = candidate;
+        _story.KeepTownNotes(candidate);
         return Changed();
     }
 }

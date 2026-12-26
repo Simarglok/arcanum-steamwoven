@@ -46,7 +46,7 @@ public sealed record SessionScriptState(
     public bool IsEmpty => GlobalVariables.Count == 0 && PcFlags.Count == 0 && PcVariables.Count == 0;
 }
 
-/// <summary>The mutable global variables of one owner (the PC's arrays are the hero's, <see cref="HeroDomain.PcFlags"/>, ARC-DEV-266). A zero
+/// <summary>The mutable global variables of one owner (the PC's arrays are the hero's, <see cref="HeroDomain.SetPcFlag"/>, ARC-DEV-266). A zero
 /// element is not stored, so the capture is canonical whatever order the writes came in.</summary>
 internal sealed class ScriptStores
 {
@@ -61,10 +61,23 @@ internal sealed class ScriptStores
     }
 
     internal SessionScriptState Capture(HeroDomain? hero) =>
-        new(Cells(GlobalVariables), hero is null ? [] : Cells(hero.PcFlags), hero is null ? [] : Cells(hero.PcVariables));
+        hero?.CaptureScriptValues() is { } values ? new(Cells(GlobalVariables), values.Flags, values.Variables) : new(Cells(GlobalVariables), [], []);
 
-    private static SessionScriptCell[] Cells(Dictionary<int, int> store) =>
+    internal static SessionScriptCell[] Cells(Dictionary<int, int> store) =>
         [.. store.OrderBy(pair => pair.Key).Select(pair => new SessionScriptCell(pair.Key, pair.Value))];
+
+    // Ascending, unique, in range, non-zero: the one spelling Capture writes.
+    internal static GameSessionFailure Fill(IReadOnlyList<SessionScriptCell> cells, int count, Dictionary<int, int> into)
+    {
+        var last = -1;
+        foreach (var cell in cells)
+        {
+            if (cell.Index <= last || cell.Index >= count || cell.Value == 0) return GameSessionFailure.InvalidSnapshot;
+            into.Add(cell.Index, cell.Value);
+            last = cell.Index;
+        }
+        return GameSessionFailure.None;
+    }
 }
 
 public sealed partial class GameSessionOwner
@@ -85,8 +98,16 @@ public sealed partial class GameSessionOwner
 
     /// <summary>ARC-DEV-098: stores a global variable (SA13, 0x444C90). An index outside 0..1999 is <see cref="GameSessionFailure.InvalidScriptIndex"/>
     /// (the original reads and writes past the array, which the project does not reproduce); the same value is NoChange.</summary>
-    public GameSessionMutationResult SetGlobalVariable(GameSessionVersion expected, int index, int value) =>
-        SetScript(expected, SessionScriptLimits.IsGlobalVariable(index), _scripts.GlobalVariables, index, value);
+    public GameSessionMutationResult SetGlobalVariable(GameSessionVersion expected, int index, int value)
+    {
+        ThrowIfDisposed();
+        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (!SessionScriptLimits.IsGlobalVariable(index)) return Reject(GameSessionFailure.InvalidScriptIndex);
+        if (ScriptStores.Read(_scripts.GlobalVariables, index) == value) return NoChange();
+        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        ScriptStores.Write(_scripts.GlobalVariables, index, value);
+        return Changed();
+    }
 
     /// <summary>ARC-DEV-098: PC variable <paramref name="index"/> of the hero (SA14, 0x444DB0), 0 until written and for a session without a hero (the
     /// accessor reads 0 on any object that is not a PC).</summary>
@@ -94,13 +115,22 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!SessionScriptLimits.IsPcIndex(index)) throw new ArgumentOutOfRangeException(nameof(index));
-        return _hero is null ? 0 : ScriptStores.Read(_hero.PcVariables, index);
+        return _hero is null ? 0 : _hero.PcVariable(index);
     }
 
     /// <summary>ARC-DEV-098: stores a PC variable (SA14, 0x444DF0). A session without a hero is <see cref="GameSessionFailure.PcScriptsUnavailable"/>
     /// (the original ignores a write to an object that is not a PC); an index outside 0..65535 is <see cref="GameSessionFailure.InvalidScriptIndex"/>.</summary>
-    public GameSessionMutationResult SetPcVariable(GameSessionVersion expected, int index, int value) =>
-        SetScript(expected, SessionScriptLimits.IsPcIndex(index), _hero?.PcVariables, index, value);
+    public GameSessionMutationResult SetPcVariable(GameSessionVersion expected, int index, int value)
+    {
+        ThrowIfDisposed();
+        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (!SessionScriptLimits.IsPcIndex(index)) return Reject(GameSessionFailure.InvalidScriptIndex);
+        if (_hero is null) return Reject(GameSessionFailure.PcScriptsUnavailable);
+        if (_hero.PcVariable(index) == value) return NoChange();
+        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        _hero.SetPcVariable(index, value);
+        return Changed();
+    }
 
     /// <summary>ARC-DEV-098: PC flag <paramref name="flag"/> of the hero (SA14, 0x444E30): bit flag mod 32 of element flag / 32; false for a session
     /// without a hero.</summary>
@@ -108,7 +138,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!SessionScriptLimits.IsPcIndex(flag)) throw new ArgumentOutOfRangeException(nameof(flag));
-        return _hero is not null && (ScriptStores.Read(_hero.PcFlags, flag >> 5) >> (flag & 31) & 1) != 0;
+        return _hero is not null && _hero.PcFlag(flag);
     }
 
     /// <summary>ARC-DEV-098: sets or clears a PC flag (SA14, 0x444E90), the other 31 flags of its element untouched. Failures as
@@ -119,12 +149,9 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (!SessionScriptLimits.IsPcIndex(flag)) return Reject(GameSessionFailure.InvalidScriptIndex);
         if (_hero is null) return Reject(GameSessionFailure.PcScriptsUnavailable);
-        var element = flag >> 5;
-        var word = ScriptStores.Read(_hero.PcFlags, element);
-        var next = value ? word | 1 << (flag & 31) : word & ~(1 << (flag & 31));
-        if (next == word) return NoChange();
+        if (_hero.PcFlag(flag) == value) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        ScriptStores.Write(_hero.PcFlags, element, next);
+        _hero.SetPcFlag(flag, value);
         return Changed();
     }
 
@@ -150,41 +177,14 @@ public sealed partial class GameSessionOwner
             result.Disposition == GameSessionDisposition.Rejected && result.Failure != GameSessionFailure.PcScriptsUnavailable;
     }
 
-    // A PC store is the hero's, null without a hero (ARC-DEV-266); the global store is never null.
-    private GameSessionMutationResult SetScript(GameSessionVersion expected, bool inRange, Dictionary<int, int>? store, int index, int value)
-    {
-        ThrowIfDisposed();
-        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (!inRange) return Reject(GameSessionFailure.InvalidScriptIndex);
-        if (store is null) return Reject(GameSessionFailure.PcScriptsUnavailable);
-        if (ScriptStores.Read(store, index) == value) return NoChange();
-        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        ScriptStores.Write(store, index, value);
-        return Changed();
-    }
-
     /// <summary>The saved script stores as the session holds them: the global variables in the stores, the PC's arrays on the hero, which must be
     /// there to own them (ARC-DEV-266; the codec reads them from the hero's section, so a decoded snapshot without a hero has none).</summary>
     private static GameSessionFailure ImportScripts(SessionScriptState saved, HeroDomain? hero, out ScriptStores stores)
     {
         stores = new();
         if (hero is null) return saved.PcFlags.Count > 0 || saved.PcVariables.Count > 0 ? GameSessionFailure.InvalidSnapshot
-            : Fill(saved.GlobalVariables, SessionScriptLimits.GlobalVariables, stores.GlobalVariables);
-        return Fill(saved.GlobalVariables, SessionScriptLimits.GlobalVariables, stores.GlobalVariables) is var global and not GameSessionFailure.None ? global
-            : Fill(saved.PcFlags, SessionScriptLimits.PcFlagElements, hero.PcFlags) is var flags and not GameSessionFailure.None ? flags
-            : Fill(saved.PcVariables, SessionScriptLimits.PcIndexes, hero.PcVariables);
-    }
-
-    // Ascending, unique, in range, non-zero: the one spelling Capture writes.
-    private static GameSessionFailure Fill(IReadOnlyList<SessionScriptCell> cells, int count, Dictionary<int, int> into)
-    {
-        var last = -1;
-        foreach (var cell in cells)
-        {
-            if (cell.Index <= last || cell.Index >= count || cell.Value == 0) return GameSessionFailure.InvalidSnapshot;
-            into.Add(cell.Index, cell.Value);
-            last = cell.Index;
-        }
-        return GameSessionFailure.None;
+            : ScriptStores.Fill(saved.GlobalVariables, SessionScriptLimits.GlobalVariables, stores.GlobalVariables);
+        return ScriptStores.Fill(saved.GlobalVariables, SessionScriptLimits.GlobalVariables, stores.GlobalVariables) is var global and not GameSessionFailure.None ? global
+            : hero.RestoreScriptValues(saved);
     }
 }
