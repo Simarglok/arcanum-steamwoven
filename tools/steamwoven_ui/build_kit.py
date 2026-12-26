@@ -144,6 +144,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
     if tool == "window_parts" and window_parts.BY_ID[fixture.ident].find == "rule":
         task = "ARC-UI-4632" if fixture.ident == "fixture.panel_divider_shade" else "ARC-UI-4613"
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
+    if fixture.ident == window_parts.MOVED:
+        how = "made from the original with three round holes by schem_rounds.py (ARC-UI-5742), once cut from the HD frame by window_parts.py"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
     if tool == "count_icons":
