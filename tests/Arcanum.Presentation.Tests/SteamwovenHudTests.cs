@@ -9,6 +9,26 @@ namespace Arcanum.Presentation.Tests;
 public sealed class SteamwovenHudTests
 {
     [TestMethod]
+    [DataRow(1024, 768, 1.28)]
+    [DataRow(1920, 1080, 1.8)]
+    [DataRow(2560, 1440, 2.4)]
+    public void The_sleep_and_fate_windows_hang_from_the_top_strip_at_its_scale_and_stay_on_the_screen(int width, int height, double scale)
+    {
+        var plan = SteamwovenHud.Plan(width, height)!;
+        // The panels' sizes in units are those of the kit's parts at 3.6 pixels to the unit.
+        foreach (var (art, x, y) in new[] { (AreaSleepLayout.BackgroundArt, AreaSleepLayout.ScreenX, AreaSleepLayout.ScreenY), (AreaFateLayout.BackgroundArt, AreaFateLayout.ScreenX, AreaFateLayout.ScreenY) })
+        {
+            var place = plan.ScreenPlace(x, y);
+            Assert.AreEqual(scale, place.Scale, 1e-9, "the strips' scale");
+            Assert.AreEqual(plan.StripLeft + x * scale, place.X, 1e-9);
+            Assert.AreEqual(plan.TopStripY + y * scale, place.Y, 1e-9);
+            var part = AreaKitPanels.Table[art];
+            Assert.IsTrue(place.X >= 0 && place.Y >= plan.TopInset - 1, $"art {art} begins under the top strip: {place}");
+            Assert.IsTrue(place.X + part.MasterWidth / 3.6 * scale <= width + .5 && place.Y + part.MasterHeight / 3.6 * scale <= plan.BottomStripY, $"art {art} ends on the screen above the bottom strip: {place}");
+        }
+    }
+
+    [TestMethod]
     public void The_original_strip_heights_keep_the_strips_at_three_point_six_times_f_and_centred()
     {
         // 3840 x 2160 in the unfitted column (150 and 570): f = 1, strips 2880 px wide centred (480 each side), the 41-unit top strip (147.6 -> 148 px) stands on the 150 px band's lower edge,
