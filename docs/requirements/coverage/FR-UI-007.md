@@ -212,6 +212,6 @@ ARC-UI-3335: the panels of the Fate window, the Sleep window and the dialog box 
 
 the status does not change.
 
-ARC-UI-3034: the reading window lays its side bar, desk and the paper on show from the kit together or keeps its own art whole (a script-given picture always does, until [#5920](https://github.com/Simarglok/arcanum-steamwoven/issues/5920); its nine sheets are made since ARC-UI-5793); the kit smoke holds the six papers and the fallback; the status does not change.
+ARC-UI-3034: the reading window lays its side bar, desk and the paper on show from the kit together or keeps its own art whole (a script-given picture too, since [ARC-UI-5920](FR-UI-007.ARC-UI-5920.md)); the kit smoke holds the six papers and the fallback; the status does not change.
 
 [Steamwoven interface ADR](../../ui/steamwoven-interface-adr.md), [TRD](../../ui/steamwoven-interface-trd.md)

@@ -456,7 +456,8 @@ public static class SteamwovenKitTable
     public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys, SheetTabRing]
         : window == SteamwovenKitWindow.BarterFollower ? [.. FixturesOf(window), CycleRing, .. SlotCoverUnits.Keys]
         : (window is SteamwovenKitWindow.Inventory or SteamwovenKitWindow.Loot or SteamwovenKitWindow.Barter) ? [.. FixturesOf(window), .. SlotCoverUnits.Keys]
-        : window == SteamwovenKitWindow.WorldMap ? [.. FixturesOf(window), .. MapMarkerUnits.Keys] : FixturesOf(window);
+        : window == SteamwovenKitWindow.WorldMap ? [.. FixturesOf(window), .. MapMarkerUnits.Keys, MapCover]
+        : window == SteamwovenKitWindow.Schematic ? [.. FixturesOf(window), .. ComponentOverlays.Values] : FixturesOf(window);
 
     /// <summary>ARC-UI-5480: the kit's covers of the empty worn slots by the art each replaces (241 to 249, kit.json <c>glyph.cvr_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>). A cover is the silhouette alone, translucent and with no grid and no ground, so the
     /// lines seen in the slot are the doll's own; the old HD pack's covers hold lines of their own, up to 2.5 device pixels off the doll's.</summary>
@@ -473,18 +474,39 @@ public static class SteamwovenKitTable
         ["glyph.cvr_ring1"] = (32, 32), ["glyph.cvr_ring2"] = (32, 32), ["glyph.cvr_shield"] = (95, 127), ["glyph.cvr_weapon"] = (96, 129),
     };
 
-    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>): the notes' four (141 to 144), the area, waypoint and newest-area markers. The party's (204) keeps its art: the owner did not accept the look of <c>glyph.mm_cross</c> (<a href="https://github.com/Simarglok/arcanum-steamwoven/issues/5672">#5672</a>). The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
+    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>): the notes' four (141 to 144), the party's cross, the area, waypoint and newest-area markers. The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
     public static IReadOnlyDictionary<int, string> MapMarkers { get; } = new Dictionary<int, string>
     {
         [141] = "glyph.mm_chest", [142] = "glyph.mm_note", [143] = "glyph.mm_ques", [144] = "glyph.mm_skull",
-        [AreaWorldMapArtLayout.AreaArt] = "glyph.mm_loc", [AreaWorldMapArtLayout.WaypointArt] = "glyph.mm_wayp", [AreaWorldMapArtLayout.NewAreaArt] = "glyph.mm_locnew",
+        [AreaWorldMapArtLayout.PartyArt] = "glyph.mm_cross", [AreaWorldMapArtLayout.AreaArt] = "glyph.mm_loc", [AreaWorldMapArtLayout.WaypointArt] = "glyph.mm_wayp", [AreaWorldMapArtLayout.NewAreaArt] = "glyph.mm_locnew",
     };
 
     /// <summary>ARC-UI-3338: the sizes of <see cref="MapMarkers"/> in original units, those of the arts.</summary>
     public static IReadOnlyDictionary<string, (int Width, int Height)> MapMarkerUnits { get; } = new Dictionary<string, (int, int)>
     {
         ["glyph.mm_chest"] = (16, 18), ["glyph.mm_note"] = (13, 17), ["glyph.mm_ques"] = (11, 14), ["glyph.mm_skull"] = (19, 18),
-        ["glyph.mm_loc"] = (9, 9), ["glyph.mm_wayp"] = (9, 9), ["glyph.mm_locnew"] = (11, 11),
+        ["glyph.mm_loc"] = (9, 9), ["glyph.mm_wayp"] = (9, 9), ["glyph.mm_locnew"] = (11, 11), ["glyph.mm_cross"] = (11, 11),
+    };
+
+    /// <summary>The live upper half of the brass bracket over the map view's lower edge (art 217), whose lower half is in the window's background; it is drawn last in all three views, <see cref="MapCoverPlace"/>.</summary>
+    public const string MapCover = "hardware.nav_cvr";
+
+    /// <summary>The place and size of <see cref="MapCover"/> in window units: the art's corner and the master's exact size, so its last row ends on the view's lower edge.</summary>
+    public static (float X, float Y, float Width, float Height) MapCoverPlace { get; } = (AreaWorldMapArtLayout.CoverAt.X, AreaWorldMapArtLayout.CoverAt.Y, (float)(MasterOf(207) / MasterPerUnit), (float)(MasterOf(35) / MasterPerUnit));
+
+    /// <summary>The red and the green sheet of a component box of the schematic window (missing, found) by the art each replaces. They come from the kit together or not at all, so the two boxes never mix two looks.</summary>
+    public static IReadOnlyDictionary<int, string> ComponentOverlays { get; } = new Dictionary<int, string>
+    {
+        [AreaSchematicWindowLayout.MissingOverlayArt] = "hardware.schem_no_item", [AreaSchematicWindowLayout.FoundOverlayArt] = "hardware.schem_have_item",
+    };
+
+    /// <summary>Where a sheet of <see cref="ComponentOverlays"/> lies from its slot's corner, in units: between the lines of the kit's drawn box, which stand 0.4 unit farther out at the right and the bottom than the art's (<c>DRAWN</c> of <c>tools/steamwoven_ui/slot_overlay.py</c>).</summary>
+    public static (float X, float Y, float Width, float Height) ComponentOverlayPlace { get; } = (0f, 0.11f, 99.41f, 67.29f);
+
+    // Parts whose nominal art size gives the master's size, but which are drawn at a place of their own.
+    private static readonly Dictionary<string, (int Width, int Height)> PlacedPartUnits = new()
+    {
+        [MapCover] = (207, 35), ["hardware.schem_no_item"] = (99, 67), ["hardware.schem_have_item"] = (99, 67),
     };
 
     /// <summary>Whether a window keeps its old art whole when one of <see cref="PartsOf"/> is missing (the others draw a plain stand-in for a missing fixture).</summary>
@@ -492,7 +514,7 @@ public static class SteamwovenKitTable
 
     /// <summary>The size in original units of a part of <see cref="PartsOf"/>, or null for an unknown id.</summary>
     public static (int Width, int Height)? PartUnits(string id) =>
-        FixtureUnits.TryGetValue(id, out var units) ? units : SlotCoverUnits.TryGetValue(id, out var slot) ? slot : MapMarkerUnits.TryGetValue(id, out var marker) ? marker : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
+        FixtureUnits.TryGetValue(id, out var units) ? units : SlotCoverUnits.TryGetValue(id, out var slot) ? slot : MapMarkerUnits.TryGetValue(id, out var marker) ? marker : PlacedPartUnits.TryGetValue(id, out var placed) ? placed : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
 
     private static readonly HashSet<string> SchematicRecordIds = [.. SchematicRecords.Values];
 
@@ -533,8 +555,8 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
-    /// ARC-UI-3034 (census G16): the kit sheets of the reading window by the subtype's background art: each is the whole right part of the window (668 x 400 units from unit 132, clear outside the paper and its shadow) and exactly one
-    /// lies on <c>backdrop.readingdesk</c>. The script-given pictures have none yet (#5793): their arts carry the original's wood over the whole right part, so under a picture the window keeps its own art whole.
+    /// ARC-UI-3034 (census G16): the kit sheets of the reading window by the background art, the six papers and the nine pictures the game opens: each is the whole right part of the window (668 x 400 units from unit 132, clear outside the paper and its shadow) and exactly one
+    /// lies on <c>backdrop.readingdesk</c>. A picture without a sheet (627, 687 and 749, which nothing opens) carries the original's wood over the whole right part, so under it the window keeps its own art whole.
     /// </summary>
     public static IReadOnlyDictionary<int, SteamwovenKitSheetSpec> ReadingSheets { get; } = new Dictionary<int, SteamwovenKitSheetSpec>
     {
@@ -544,6 +566,15 @@ public static class SteamwovenKitTable
         [491] = new("sheet.telebackground", 2406, 1440),
         [633] = new("sheet.stone_plaque", 2406, 1440),
         [WrittenTexts.NewspaperAlternateArt] = new("sheet.vendnewsback", 2406, 1440),
+        [566] = new("sheet.tarantsewer", 2406, 1440),
+        [626] = new("sheet.tarantmap", 2406, 1440),
+        [763] = new("sheet.saltysmap", 2406, 1440),
+        [764] = new("sheet.tollosmap", 2406, 1440),
+        [788] = new("sheet.tullamural", 2406, 1440),
+        [803] = new("sheet.mazzerinsmystery", 2406, 1440),
+        [806] = new("sheet.musicboxmap", 2406, 1440),
+        [816] = new("sheet.bloodstone", 2406, 1440),
+        [829] = new("sheet.vorman", 2406, 1440),
     };
 
     /// <summary>ARC-UI-3034: the size in window units a sheet is laid at (its master at 3.6 px a unit, the last half unit under the window's edge): the reading window's right part.</summary>
@@ -1130,7 +1161,7 @@ public static class SteamwovenKitComposer
 
     /// <summary>ARC-UI-3033: as <see cref="WindowOf(IReadOnlyList{InterfaceMode})"/>, told how the barter window stands: the merchant's background art (825 picks the follower's variant) and whether its frame lies in the window zone (the frame
     /// docked in the opening shop's screen, or the diagnostic look, is not in it, so it keeps the pack's look (the Legacy art where the pack lacks it) and has no kit background). Without <paramref name="barter"/> the barter window is the plain one.</summary>
-    /// <remarks>ARC-UI-3034: <paramref name="reading"/> tells the background art the reading window shows in the original's look (null: a picture or the diagnostic look); an art without a sheet in <see cref="SteamwovenKitTable.ReadingSheets"/> has no
+    /// <remarks>ARC-UI-3034: <paramref name="reading"/> tells the background art the reading window shows in the original's look (null: the diagnostic look); an art without a sheet in <see cref="SteamwovenKitTable.ReadingSheets"/> has no
     /// kit background, so the window keeps its own art whole.</remarks>
     public static SteamwovenKitWindow? WindowOf(IReadOnlyList<InterfaceMode> stack, SteamwovenKitBarterState? barter, int? reading = null)
     {

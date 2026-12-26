@@ -554,7 +554,7 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(355 * 3.6, sheet.MasterHeight, 3);
         Assert.AreEqual((0, 0), (sheet.MasterWidth % 6, sheet.MasterHeight % 6));
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
-            CollectionAssert.AreEquivalent(window switch { SteamwovenKitWindow.Character => new[] { 29, 30, 31, 567 }, SteamwovenKitWindow.Logbook => new[] { 261 }, SteamwovenKitWindow.Reading => new[] { 477, 487, 489, 491, 633, 817 }, _ => Array.Empty<int>() },
+            CollectionAssert.AreEquivalent(window switch { SteamwovenKitWindow.Character => new[] { 29, 30, 31, 567 }, SteamwovenKitWindow.Logbook => new[] { 261 }, SteamwovenKitWindow.Reading => new[] { 477, 487, 489, 491, 566, 626, 633, 763, 764, 788, 803, 806, 816, 817, 829 }, _ => Array.Empty<int>() },
                 SteamwovenKitTable.SheetsOf(window).Keys.ToArray(), window.ToString());
         var full = Full(SteamwovenStep.TwoThirds);
         Assert.AreEqual("sheet.book_quests", SteamwovenKitComposer.Sheet(full, 261)?.Id);
@@ -563,10 +563,18 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
-    public void The_reading_window_has_a_kit_paper_for_every_background_art_and_its_right_part()
+    public void The_reading_window_has_a_kit_sheet_for_every_paper_and_opened_picture_and_its_right_part()
     {
-        // ARC-UI-3034 (census G16): one paper of the desk's own size for each background art the window shows, at the parts' place (unit 132 is master px 474 of the side bar, within the half unit the two pieces round to).
-        CollectionAssert.AreEquivalent(AreaReadingArtLayout.BackgroundArts.ToArray(), SteamwovenKitTable.ReadingSheets.Keys.ToArray());
+        // ARC-UI-3034 (census G16): one sheet of the desk's own size for each background art the window shows, the six papers and the nine pictures the game opens, at the parts' place (unit 132 is master px 474 of the side bar, within the half unit the two pieces round to).
+        var pictures = new Dictionary<int, string>
+        {
+            [566] = "sheet.tarantsewer", [626] = "sheet.tarantmap", [763] = "sheet.saltysmap", [764] = "sheet.tollosmap", [788] = "sheet.tullamural",
+            [803] = "sheet.mazzerinsmystery", [806] = "sheet.musicboxmap", [816] = "sheet.bloodstone", [829] = "sheet.vorman",
+        };
+        CollectionAssert.AreEquivalent(AreaReadingArtLayout.BackgroundArts.Concat(pictures.Keys).ToArray(), SteamwovenKitTable.ReadingSheets.Keys.ToArray());
+        foreach (var (art, id) in pictures) Assert.AreEqual(id, SteamwovenKitTable.ReadingSheets[art].Part);
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        foreach (var (art, sheet) in SteamwovenKitTable.ReadingSheets) Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[sheet.Part].GetProperty("source_arts")[0].GetString(), sheet.Part);
         CollectionAssert.AreEqual(new[] { ("backdrop.writensidebar", 474), ("backdrop.readingdesk", 2406) }, SteamwovenKitTable.Windows[SteamwovenKitWindow.Reading].Pieces.ToArray());
         Assert.AreEqual(AreaReadingArtLayout.Window.Width, AreaReadingArtLayout.BackgroundCorner.X + SteamwovenKitTable.ReadingSheetUnits.Width);
         Assert.AreEqual(474, AreaReadingArtLayout.BackgroundCorner.X * SteamwovenKitTable.MasterPerUnit, 1.5);
@@ -583,9 +591,9 @@ public sealed class SteamwovenKitTests
     public void The_reading_window_has_a_kit_background_only_under_a_paper_of_the_table()
     {
         InterfaceMode[] stack = [InterfaceMode.Game, InterfaceMode.Book];
-        foreach (var art in AreaReadingArtLayout.BackgroundArts) Assert.AreEqual(SteamwovenKitWindow.Reading, SteamwovenKitComposer.WindowOf(stack, null, art), art.ToString());
-        // A script-given picture (its art has the original's wood over the whole right part), the diagnostic look (no art): the window's own art whole.
-        foreach (var art in new int?[] { null, 566, 626, 788, 829, -1 }) Assert.IsNull(SteamwovenKitComposer.WindowOf(stack, null, art), art.ToString());
+        foreach (var art in AreaReadingArtLayout.BackgroundArts.Concat([566, 626, 788, 829])) Assert.AreEqual(SteamwovenKitWindow.Reading, SteamwovenKitComposer.WindowOf(stack, null, art), art.ToString());
+        // A picture without a sheet (its art has the original's wood over the whole right part), the diagnostic look (no art): the window's own art whole.
+        foreach (var art in new int?[] { null, 627, 687, 749, -1 }) Assert.IsNull(SteamwovenKitComposer.WindowOf(stack, null, art), art.ToString());
         Assert.IsNull(SteamwovenKitComposer.WindowOf([InterfaceMode.Book, InterfaceMode.Dialog], null, 477));
         // The other windows do not ask for a paper.
         Assert.AreEqual(SteamwovenKitWindow.Logbook, SteamwovenKitComposer.WindowOf([InterfaceMode.Logbook], null, null));
@@ -1655,12 +1663,12 @@ public sealed class SteamwovenKitTests
         }
     }
 
-    /// <summary>ARC-UI-3338: every marker art of the world map but the party's (204, its look is #5672) has its kit part, at the art's size on the manifest, held by the world map and by no other window; no second frame is wired (the original draws none).</summary>
+    /// <summary>ARC-UI-3338: every marker art of the world map has its kit part, at the art's size on the manifest, held by the world map and by no other window; no second frame is wired (the original draws none).</summary>
     [TestMethod]
-    public void Every_map_marker_but_the_partys_has_a_kit_part_in_the_world_map_alone()
+    public void Every_map_marker_has_a_kit_part_in_the_world_map_alone()
     {
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
-        int[] drawn = [.. AreaWorldMapArtLayout.NoteTypeArts, AreaWorldMapArtLayout.AreaArt, AreaWorldMapArtLayout.WaypointArt, AreaWorldMapArtLayout.NewAreaArt];
+        int[] drawn = [.. AreaWorldMapArtLayout.NoteTypeArts, AreaWorldMapArtLayout.PartyArt, AreaWorldMapArtLayout.AreaArt, AreaWorldMapArtLayout.WaypointArt, AreaWorldMapArtLayout.NewAreaArt];
         CollectionAssert.AreEquivalent(drawn, SteamwovenKitTable.MapMarkers.Keys.ToArray());
         CollectionAssert.AreEquivalent(SteamwovenKitTable.MapMarkers.Values.ToArray(), SteamwovenKitTable.MapMarkerUnits.Keys.ToArray());
         foreach (var (art, id) in SteamwovenKitTable.MapMarkers)
@@ -1672,16 +1680,48 @@ public sealed class SteamwovenKitTests
             Assert.IsNull(SteamwovenKitTable.PartUnits(id + "_lit"), id);
         }
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
-            Assert.AreEqual(window == SteamwovenKitWindow.WorldMap ? 7 : 0, SteamwovenKitTable.PartsOf(window).Count(SteamwovenKitTable.MapMarkerUnits.ContainsKey), window.ToString());
+            Assert.AreEqual(window == SteamwovenKitWindow.WorldMap ? 8 : 0, SteamwovenKitTable.PartsOf(window).Count(SteamwovenKitTable.MapMarkerUnits.ContainsKey), window.ToString());
         Assert.IsFalse(SteamwovenKitTable.NeedsEveryPart(SteamwovenKitWindow.WorldMap), "a missing marker leaves its art, the kit's background stays");
         // A set without one marker, or with one of a wrong size, gives none for it.
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);
         var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("glyph.mm_locnew", B(11), B(11)), new("glyph.mm_loc", B(9), B(9) + 1)]);
         Assert.IsNotNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_locnew"));
-        Assert.IsNull(SteamwovenKitTable.PartUnits("glyph.mm_cross"), "the party's marker is not wired");
+        Assert.AreEqual((11, 11), SteamwovenKitTable.PartUnits("glyph.mm_cross"));
         Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_loc"));
         Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_wayp"));
+    }
+
+    /// <summary>The map's brass cover and the two sheets of the component boxes: each is the manifest's part of its art, held by its one window, taken at the table's size alone; a window without one keeps the kit's background.</summary>
+    [TestMethod]
+    public void The_map_cover_and_the_component_sheets_belong_to_their_windows_and_leave_their_arts_when_missing()
+    {
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        var step = SteamwovenStep.Half;
+        foreach (var (id, art, window) in new[] { (SteamwovenKitTable.MapCover, AreaWorldMapArtLayout.CoverArt, SteamwovenKitWindow.WorldMap),
+            ("hardware.schem_no_item", AreaSchematicWindowLayout.MissingOverlayArt, SteamwovenKitWindow.Schematic), ("hardware.schem_have_item", AreaSchematicWindowLayout.FoundOverlayArt, SteamwovenKitWindow.Schematic) })
+        {
+            var (width, height) = (parts[id].GetProperty("size")[0].GetInt32(), parts[id].GetProperty("size")[1].GetInt32());
+            var units = SteamwovenKitTable.PartUnits(id)!.Value;
+            Assert.AreEqual((width, height), (SteamwovenKitTable.MasterOf(units.Width), SteamwovenKitTable.MasterOf(units.Height)), id);
+            Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[id].GetProperty("source_arts")[0].GetString(), id);
+            foreach (var other in Enum.GetValues<SteamwovenKitWindow>()) Assert.AreEqual(other == window, SteamwovenKitTable.PartsOf(other).Contains(id), $"{id} in {other}");
+            Assert.IsFalse(SteamwovenKitTable.NeedsEveryPart(window), id);
+            var (w, h) = (SteamwovenGrid.BakedLength(width, step), SteamwovenGrid.BakedLength(height, step));
+            Assert.AreEqual(id, SteamwovenKitComposer.Fixture(SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new(id, w, h)]), id)?.Id);
+            Assert.IsNull(SteamwovenKitComposer.Fixture(SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new(id, w, h + 1)]), id), id);
+            Assert.IsNull(SteamwovenKitComposer.Fixture(SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("fixture.gear_hat", 1, 1)]), id), id);
+        }
+        CollectionAssert.AreEquivalent(new[] { AreaSchematicWindowLayout.MissingOverlayArt, AreaSchematicWindowLayout.FoundOverlayArt }, SteamwovenKitTable.ComponentOverlays.Keys.ToArray());
+        // The cover's lower edge is the map view's: a part laid lower would be cut, one laid higher would leave the picture showing between the two halves of the bracket.
+        var cover = SteamwovenKitTable.MapCoverPlace;
+        Assert.AreEqual((294f, 341f), (cover.X, cover.Y));
+        Assert.AreEqual(744 / 3.6, cover.Width, 1e-4);
+        Assert.AreEqual(AreaWorldMapArtLayout.View.Y + AreaWorldMapArtLayout.View.Height, cover.Y + cover.Height, 1e-4);
+        // The sheets lie between the lines of the drawn boxes: DRAWN of tools/steamwoven_ui/slot_overlay.py.
+        var tool = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindKit())!, "slot_overlay.py"));
+        var place = SteamwovenKitTable.ComponentOverlayPlace;
+        StringAssert.Contains(tool, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"DRAWN = ({place.X:F1}, {place.Y:F2}, {place.X + place.Width:F2}, {place.Y + place.Height:F2})"));
     }
 
     /// <summary>ARC-UI-5414: the loot and barter windows hold the hero's doll parts, and lay them with the hero's toggle on the doll at the places art 341 paints them, none on the bag.</summary>
@@ -1991,7 +2031,8 @@ public sealed class SteamwovenKitTests
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
         {
             Assert.AreEqual(window == SteamwovenKitWindow.Character, SteamwovenKitTable.NeedsEveryPart(window), window.ToString());
-            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).Except(SteamwovenKitTable.SlotCoverUnits.Keys).Except(SteamwovenKitTable.MapMarkerUnits.Keys).ToArray(), window.ToString());
+            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).Except(SteamwovenKitTable.SlotCoverUnits.Keys).Except(SteamwovenKitTable.MapMarkerUnits.Keys)
+                .Except(SteamwovenKitTable.ComponentOverlays.Values.Append(SteamwovenKitTable.MapCover)).ToArray(), window.ToString());
         }
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);

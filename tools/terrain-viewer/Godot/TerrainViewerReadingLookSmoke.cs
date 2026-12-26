@@ -8,8 +8,8 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    /// <summary>The reading window's documents of the looks and of the kit check: the longest of the installed module for each of the six papers, and a script-given picture (art 626, a map; the module's own number).</summary>
-    private IReadOnlyList<(string Name, WrittenDocument Document)> ReadingLookDocuments()
+    /// <summary>The reading window's documents of the looks and of the kit check: the longest of the installed module for each of the six papers, and the script-given pictures of <paramref name="pictures"/> (each by its art number).</summary>
+    private IReadOnlyList<(string Name, WrittenDocument Document)> ReadingLookDocuments(params (string Name, int Art)[] pictures)
     {
         var (session, texts, prototypes) = (_areaSession!, _readingData!.Data!.Texts, _readingData.Data.Prototypes);
         static bool Shown(WrittenDocument? document) => document is { Readable: true, Body.Count: > 0 };
@@ -23,12 +23,16 @@ public partial class ViewerToolsApp
         {
             ("book", Item(WrittenSubtype.Book)), ("newspaper", Paper(0)), ("note", Item(WrittenSubtype.Note)), ("telegram", Item(WrittenSubtype.Telegram)),
             ("plaque", Enumerable.Range(0, 4000).Select(line => session.QueryWrittenDocument(new((int)WrittenSubtype.Plaque, line), texts)).FirstOrDefault(Shown)),
-            ("vendnews", Paper(WrittenTexts.NewspaperAlternatePrototype)), ("picture", session.QueryWrittenDocument(new((int)WrittenSubtype.Picture, ReadingPictureArt), texts)),
+            ("vendnews", Paper(WrittenTexts.NewspaperAlternatePrototype)), .. pictures.Select(picture => (picture.Name, session.QueryWrittenDocument(new((int)WrittenSubtype.Picture, picture.Art), texts))),
         };
         return [.. documents.Where(entry => entry.Document is not null).Select(entry => (entry.Name, entry.Document!))];
     }
 
-    private const int ReadingPictureArt = 626;
+    /// <summary>The pictures the game opens, each with a sheet in the kit: every sheet of the table that is not one of the window's own papers.</summary>
+    private static (string Name, int Art)[] SheetedPictures => [.. SteamwovenKitTable.ReadingSheets.Keys.Except(AreaReadingArtLayout.BackgroundArts).Order().Select(art => ($"picture{art}", art))];
+
+    /// <summary>A picture nothing in the game opens and the kit has no sheet of.</summary>
+    private const int UnsheetedPictureArt = 627;
 
     private async Task WaitReadingDataAsync(Func<int, Task> frames, Action<bool, string> require)
     {
@@ -36,7 +40,7 @@ public partial class ViewerToolsApp
         require(_areaSession is not null && _readingData?.Data is not null, "the reading window's check needs a session and the module's written texts");
     }
 
-    /// <summary>ARC-UI-3034: the variant "reading" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): the whole reading window with each of its six papers and a script-given picture at each size of ARC_STEAMWOVEN_SIZES, in the looks of
+    /// <summary>ARC-UI-3034: the variant "reading" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): the whole reading window with each of its six papers and the nine script-given pictures at each size of ARC_STEAMWOVEN_SIZES, in the looks of
     /// <see cref="CaptureBigButtonStatesAsync"/> (over the kit the run was given, and the original), with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE. The crop of each picture is the lens.</summary>
     private async Task CaptureReadingLooksAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -46,8 +50,8 @@ public partial class ViewerToolsApp
         if (_hud is not null) _hud.Visible = false;
         try
         {
-            var documents = ReadingLookDocuments();
-            require(documents.Count == 7, "the module has a document of each of the six papers and the picture (got " + string.Join(", ", documents.Select(entry => entry.Name)) + ")");
+            var documents = ReadingLookDocuments(SheetedPictures);
+            require(documents.Count == 15, "the module has a document of each of the six papers and the nine pictures (got " + string.Join(", ", documents.Select(entry => entry.Name)) + ")");
             foreach (var size in SteamwovenSizes())
             {
                 window.ContentScaleSize = size;
@@ -78,14 +82,14 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-UI-3034 (AC2): the reading window over the synthetic kit: with the side bar, the desk and the paper of the document in the set the window draws none of its own two background arts and holds that one paper; with any of the three missing
-    /// (<paramref name="lacking"/>) that document's window is its own art whole, and so is a script-given picture with a complete set.
+    /// (<paramref name="lacking"/>) that document's window is its own art whole, and so is a script-given picture without a sheet (art 627) with a complete set.
     /// </summary>
     private async Task CheckKitReadingAsync(AreaGameBarPanel panel, SteamwovenHudPlan plan, string tag, Func<int, Task> frames, Action<bool, string> require, string? lacking = null)
     {
         await WaitReadingDataAsync(frames, require);
         var zone = SteamwovenWindowZone.ZoneOf(plan);
-        var documents = ReadingLookDocuments();
-        require(documents.Any(entry => entry.Name == "book") && documents.Any(entry => entry.Name == "picture"), $"[{tag}] the module has a book and the picture");
+        var documents = ReadingLookDocuments(("picture", 626), ("unsheeted", UnsheetedPictureArt));
+        require(new[] { "book", "picture", "unsheeted" }.All(name => documents.Any(entry => entry.Name == name)), $"[{tag}] the module has a book and the two pictures");
         foreach (var (name, document) in documents)
         {
             if (ReadingOpen) EndReading();
