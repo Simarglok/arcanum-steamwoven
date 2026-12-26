@@ -8,3 +8,4 @@ With HD on, the olive dome of the small round buttons in sockets has the origina
 | 2 | Move over a button and hold it down. | The arc and the dark rim stay the same in all three looks. | open |
 | 3 | Open the new character window, HD on, and look at the round buttons beside gender, race and background. | The same domes. | open |
 | 4 | On the map add a note and look at the round buttons with the chest, the note and the skull. | The same grey arc and dark rim; the signs are unchanged. | open |
+| 5 | In the same note box choose another sign and hold a button down (issue #5996). | The pale light at the dome's upper left is bright at rest and drops to about half on the chosen or pressed button. | open |

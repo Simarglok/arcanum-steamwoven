@@ -405,7 +405,7 @@ def marker_face(local_root: Path, ring: Ring, state: str) -> Image:
         for i in range(w * h):
             for c in range(3):
                 small.data[i * 4 + c] = int(round(small.data[i * 4 + c] * IDLE_DIM[ring.name]))
-    face = dome_plate(local_root, ring)
+    face = dome_plate(local_root, ring, MARKER_REFLECTION_GAIN[state])
     dx, dy = symbol_shift(ring)
     over(face, small, round(((x0 + x1) / 2 + dx) * mx - w / 2), round(((y0 + y1) / 2 + dy) * my - h / 2))
     return face
@@ -480,6 +480,8 @@ GLOW_CENTRE_X, GLOW_CENTRE_DY = 11.45, -0.2
 # original's (136 to 164) and the same in every state, so it is scaled per state: `scale_reflection` lifts what the dome holds above its own round shading by these factors, set so that the rendered arc reaches
 # the original's peak in each state on all three screens.
 REFLECTION_GAIN = {"idle": 1.35, "hover": 1.35, "pressed": 0.24}
+# The note buttons' dome (arts 145 to 148, ARC-UI-5996) holds the same arc at rest, but pressed it only dims to about half (195 and 103 of 255 in the original's cells), where the arrows' goes nearly out.
+MARKER_REFLECTION_GAIN = {"idle": 1.35, "pressed": 0.6}
 
 
 def reflection_excess(face: Image, ring: Ring) -> list[tuple[int, tuple[float, float, float]]]:

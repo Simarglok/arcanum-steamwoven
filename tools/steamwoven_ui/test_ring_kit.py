@@ -448,6 +448,17 @@ class FaceTests(unittest.TestCase):
                 self.assertEqual(spot(before, r, angle), spot(plain, r, angle))
             self.assertEqual(before.data[3::4], plain.data[3::4])
 
+    def test_a_note_buttons_pale_arc_is_scaled_by_its_state(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            ring = rk.ring_named("mmb_chest")
+            for state, gain in rk.MARKER_REFLECTION_GAIN.items():
+                with mock.patch.object(rk, "dome_plate", wraps=rk.dome_plate) as made:
+                    rk.face_of(root, root / "census" / "frames", ring, state)
+                made.assert_called_once_with(root, ring, gain)
+        self.assertLess(rk.MARKER_REFLECTION_GAIN["pressed"], 1.0)
+        self.assertGreater(rk.MARKER_REFLECTION_GAIN["idle"], 1.0)
+
     def test_the_rims_curves_have_no_step(self):
         for turn in (rk.EDGE_LIGHT_TURN, rk.EDGE_SHADE_TURN, rk.EDGE_SHADE):
             low, high = turn[0][0], turn[-1][0]
