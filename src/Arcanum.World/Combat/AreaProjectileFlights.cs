@@ -120,11 +120,14 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         return live.Combat?.Known(owner, live.Map) is { } known && known.StandsHere(entity) ? known.Critter(entity) : null;
     }
 
-    /// <summary>ARC-COMBAT-5823: where a companion carried here from another map lies when the group no longer holds it (it died, so the group was built again without it): the cell the session recorded, since its row has
-    /// its home map's; null for any other row.</summary>
-    private static CellCoord? CarriedBodyCell(IProjectileLive live, GameSessionOwner owner, AreaObjectRecord row) =>
-        row.Type is 15 or 16 && row.Key.RuntimeMap != live.Map && row.Key != HeroRow.Key && row.Key.SourceSha256 != Arcanum.Data.Objects.CreatedObjectRows.Source && !live.IsCompanion(row.Key)
-            ? live.Combat?.Known(owner, live.Map).Place(AreaConversationState.EntityId(row))?.Cell : null;
+    /// <summary>ARC-COMBAT-5823: where a companion the shown map does not list (carried here from another map or window) lies when the group no longer holds it (it died, so the group was built again without it): the cell
+    /// the session recorded, since its row has its home's; null for any other row. A living one of another window is the AI host's, whose mover knows its cell.</summary>
+    private static CellCoord? CarriedBodyCell(IProjectileLive live, GameSessionOwner owner, AreaObjectRecord row)
+    {
+        if (row.Type is not (15 or 16) || row.Key == HeroRow.Key || row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source || live.IsCompanion(row.Key)) return null;
+        var entity = AreaConversationState.EntityId(row);
+        return row.Key.RuntimeMap != live.Map || owner.QueryNpcKilled(entity) ? live.Combat?.Known(owner, live.Map).Place(entity)?.Cell : null;
+    }
 
     public bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination)
     {

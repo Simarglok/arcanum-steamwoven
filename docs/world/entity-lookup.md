@@ -56,7 +56,7 @@ another method under a new name, or a list walked by hand, is not found.
 | `AreaProjectileFlights.PresenceOf` and the target's cell of a flight (#5823) | an arrow at a companion that died while it flew missed the body; one that had left for a third map still counted as there |
 | `AreaPickPocket.Pressed`, `RowOf` | right for companions (ARC-WORLD-5730), but a created critter could not be robbed; both are replaced by the query |
 
-Not repaired here: three readers that miss a follower at home as well
+Not repaired here: the body of a companion that died on its home map, which the AI host stands on its stored cell ([#6228](https://github.com/Simarglok/arcanum-steamwoven/issues/6228)), and three readers that miss a follower at home as well
 ([#5886](https://github.com/Simarglok/arcanum-steamwoven/issues/5886): barks, polymorphed body, script facing). A companion dismissed on another map is never restocked there ([#5892](https://github.com/Simarglok/arcanum-steamwoven/issues/5892)). The laid item of a refused hand-over at home is [#5887](https://github.com/Simarglok/arcanum-steamwoven/issues/5887).
 
 ## Tests

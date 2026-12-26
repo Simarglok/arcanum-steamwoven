@@ -41,22 +41,24 @@ public sealed class CarriedCompanionFlight5823Tests
             [.. critters.Select(c => new SessionSeedItem(Id(c.Weapon), new SessionItemFacts(Dagger, 1, 0, (int)EquipmentSlot.Weapon, null, []), null))]),
         critters.SelectMany(c => new[] { (Id(c.Critter), NpcWith(KeyOf(c.Critter, number), c.Cell, (1, 1))), (Id(c.Weapon), WeaponRow(c.Weapon, number)) }).ToDictionary(p => p.Item1, p => p.Item2));
 
-    private static AreaInventoryMap OtherMap() => MapOf(Other, ('c', 'f', new(40, 40)));
+    private static AreaInventoryMap OtherMap(int number = Other) => MapOf(number, ('c', 'f', new(40, 40)));
 
     private sealed class Records : IMapRecordSource
     {
         public MapRecordsLoad Load(int runtimeMap, CancellationToken token) => runtimeMap == Other ? new(OtherMap(), string.Empty) : new(null, "only the companion's home map is read");
+        // The other window of the shown map's own number.
+        public MapRecordsLoad LoadAround(int runtimeMap, string entity, CancellationToken token) => runtimeMap == Shown && entity == Companion ? new(OtherMap(Shown), string.Empty) : new(null, "not read");
     }
 
-    // The shown map with a shooter and a thrower of its own, and the companion on `stood`: of this map, or carried here from the other one.
-    private static FlightWorld Open(bool away, CellCoord stood)
+    // The shown map with a shooter and a thrower of its own, and the companion on `stood`: of this map, or carried here from the other one (`window`: from another window of the shown map's number).
+    private static FlightWorld Open(bool away, CellCoord stood, bool window = false)
     {
         var contents = away ? MapOf(Shown, ('a', 'd', From), ('b', 'e', From)) : MapOf(Shown, ('a', 'd', From), ('b', 'e', From), ('c', 'f', new(40, 40)));
-        var home = away ? Other : Shown;
+        var home = away && !window ? Other : Shown;
         var session = ConversationSessionFixture.CreateWithHero(Shown, kit: [new SessionHeroKitItem(HeroBow)]);
         Changed(session.ForceJoinParty(session.Version, Companion).Disposition);
         MapChangeEdit[] placed = [.. AreaCompanionPlacement.Edits(Companion, new(home), new(40, 40), new(Shown), stood, NeighborDirection.XPlus)];
-        Changed(session.ApplyChanges(session.Version, null, away ? [.. placed, new(new(Other), AreaCompanionPlacement.MapKey(Companion), Shown)] : placed).Disposition);
+        Changed(session.ApplyChanges(session.Version, null, home == Other ? [.. placed, new(new(Other), AreaCompanionPlacement.MapKey(Companion), Shown)] : placed).Disposition);
         AreaInventoryHost Hosts(GameSessionOwner owner)
         {
             var inventory = new AreaInventoryHost([contents], records: new Records());
@@ -72,11 +74,11 @@ public sealed class CarriedCompanionFlight5823Tests
     private static void Changed(GameSessionDisposition disposition) => Assert.AreEqual(GameSessionDisposition.Changed, disposition);
 
     // An arrow or a thrown weapon decided a hit, not launched yet: the companion's at the hero, or an NPC's of the shown map at the companion.
-    private static (FlightWorld World, string Attacker, string Target, SessionShot Shot) Decided(bool away, bool byCompanion, bool thrown)
+    private static (FlightWorld World, string Attacker, string Target, SessionShot Shot) Decided(bool away, bool byCompanion, bool thrown, bool window = false)
     {
         for (var attempt = 0; attempt < 300; attempt++)
         {
-            var world = Open(away, byCompanion ? From : To);
+            var world = Open(away, byCompanion ? From : To, window);
             var (attacker, target) = byCompanion ? (Companion, AiSchedulerRules.Pc) : (thrown ? Thrower : Shooter, Companion);
             // The throw has one weapon, so each attempt spends one more shot of the session's die before it.
             for (var spent = 0; spent < (thrown ? attempt : 0); spent++) world.Session.EndShot(Shoot(world, Shooter, Id('d'), AiSchedulerRules.Pc));
@@ -162,11 +164,13 @@ public sealed class CarriedCompanionFlight5823Tests
 
     // The second arrow of a volley: the first one killed the companion, so the group holds it no longer and its row has the cell of its home map.
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void An_arrow_at_it_strikes_the_body_where_it_fell(bool afterLoad)
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void An_arrow_at_it_strikes_the_body_where_it_fell(bool window, bool afterLoad)
     {
-        var (world, attacker, target, shot) = Decided(true, false, false);
+        var (world, attacker, target, shot) = Decided(true, false, false, window);
         using var _ = world;
         Assert.IsTrue(CreatedCritterFlight5631Tests.Launch(world, attacker, target, shot, false));
         Changed(world.Session.Kill(world.Session.Version, world.Fixture.Combat.Critter(Companion)!.Target).Disposition);
