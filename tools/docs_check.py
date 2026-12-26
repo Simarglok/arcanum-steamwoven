@@ -32,7 +32,7 @@ Findings (each is an error, the exit code is 1 when there is one):
               the commands of the daily build (``check_steps`` in ``tools/local_dev/daily.py``, ARC-DEV-3821; importing
               it needs Python 3.10+).
 * ``instructions``, ``where`` a path or command that the instructions of the agents name, or a file that the page "where is what" names, and
-              nobody has (``tools/docs_instructions.py``, ARC-DEV-5911).
+              nobody has (``tools/local_dev/docs_instructions.py``, ARC-DEV-5911).
 
 Links inside fenced code blocks and inline code are examples, not links.
 """
@@ -73,7 +73,7 @@ KNOWN_MISSING_SOURCES: dict[tuple[str, str], int] = {
     ("docs/research/dead-code-audit-2026-11-26.md", "tools/steamwoven_ui/image_rescue.py"): 1,
 }
 # files whose docs/ paths are synthetic test data, not references
-SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check.py", "tools/docs_instructions.py")
+SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check.py", "tools/local_dev/docs_instructions.py")
 
 
 OWNER_LIST = "docs/project/owner-recheck-list.md"
@@ -387,7 +387,7 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
     if "AGENTS.md" in present:  # the synthetic trees of the self-test have no agent rules
         problems += root_check_problems(texts)
         import_from_repository()
-        from tools import docs_instructions
+        from tools.local_dev import docs_instructions
         problems += docs_instructions.problems_of(present, texts, docs_instructions.launcher_parser(root))
     problems += source_problems(present, texts, KNOWN_MISSING_SOURCES if known_orphans is None else {})
     return problems
@@ -552,7 +552,7 @@ def self_test() -> int:
         print("self-test: slug")
         return 1
     import_from_repository()
-    from tools import docs_instructions
+    from tools.local_dev import docs_instructions
     if wrong := docs_instructions.self_test():
         print("self-test: the instructions of the agents or where-is-what:", *wrong, sep="\n")
         return 1
