@@ -5,14 +5,13 @@ namespace Arcanum.Session;
 // What the session keeps about the NPCs and containers that hold items: where the items lie in their lists, and which containers were filled once.
 internal sealed partial class InventoryDomain
 {
+    // The slots of the items by holder and item: the ones the arrangement at the open of a loot, steal or See Contents window gave them, and the place an insert found. The worn and quick-slot items stay out of it.
+    // The original writes them into the items' inventory locations (0x4670A0), which are saved; here the holder's list answers with them in place of the map data's, and they are saved with the inventory section, so a
+    // restored session draws the same slots. An item's slot is dropped when it enters a list again (ForgetSlot). A junk pile the session made keeps its slots in its own record instead. (ARC-RES-1410, ledger XR16 (g), IW39; ARC-RES-1441.)
     private readonly SortedDictionary<string, SortedDictionary<string, int>> _holderSlots = new(StringComparer.Ordinal);
     private readonly HashSet<SessionGeneratedContainer> _generated = [];
 
-    /// <summary>
-    /// The slots of a holder's items by item entity, or null when it has none: the ones the arrangement at the open of a loot, steal or See Contents window gave them, and the place an insert found. The worn and quick-slot items stay out of it.
-    /// The original writes them into the items' inventory locations (0x4670A0), which are saved; here the holder's list answers with them in place of the map data's, and they are saved with the inventory section, so a restored session draws
-    /// the same slots. An item's slot is dropped when it enters a list again (<see cref="ForgetSlot"/>). A junk pile the session made keeps its slots in its own record instead. (ARC-RES-1410, ledger XR16 (g), IW39; ARC-RES-1441.)
-    /// </summary>
+    /// <summary>The slots of a holder's items by item entity, or null when it has none.</summary>
     internal IReadOnlyDictionary<string, int>? SlotsOf(string holder) => _holderSlots.GetValueOrDefault(holder);
 
     /// <summary>Whether a save has room for the slots of this holder's items: it has some, or one more holder fits.</summary>
