@@ -9,10 +9,12 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from . import pngio
+from . import pinned_source, pngio
 from . import ring_button_kit as rk
 from . import school_kit
+from .test_pinned_source import plant
 
 INSIDE, OUTSIDE = (200, 30, 30), (30, 200, 30)
 COLOURS = {0: INSIDE, 1: (30, 30, 200), 2: (200, 200, 30)}
@@ -49,8 +51,14 @@ def signed(b: rk.Button, scale: int, half: float, alpha: int = 255, checker: boo
     return image
 
 
+def setUpModule() -> None:
+    patch = mock.patch.dict(pinned_source.SOURCES)      # `tree` pins its own synthetic pictures; the real list comes back after the module
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
+
+
 def tree(folder: str, buttons) -> Path:
-    """`<folder>/local/steamwoven-ui` with the pack frames (4x), the original frames and the olive plate; returns that folder."""
+    """`<folder>/local/steamwoven-ui` with the pack frames (4x), the original frames and the pinned pictures; returns that folder."""
     root = Path(folder) / "local" / "steamwoven-ui"
     pack = root.parent / school_kit.PACK_DIR
     (pack / "interface").mkdir(parents=True)
@@ -70,9 +78,8 @@ def tree(folder: str, buttons) -> Path:
         for x in range(138):
             if math.hypot(x + 0.5 - 69, y + 0.5 - 69) <= 69:
                 face.data[(y * 138 + x) * 4:(y * 138 + x) * 4 + 4] = bytes((60, 60, 20, 255))
-    pngio.write(root / "masters" / f"{rk.OLIVE_PLATE}.png", face)
-    for name in rk.BRASS_REFS:
-        pngio.write(root / "masters" / f"{name}.png", pngio.Image(4, 4, bytearray((120, 90, 40, 255, 90, 65, 30, 255) * 8)))
+    brass = pngio.Image(4, 4, bytearray((120, 90, 40, 255, 90, 65, 30, 255) * 8))
+    pinned_source.SOURCES.update(plant(root, {rk.OLIVE_PLATE: face, **{name: brass for name in rk.BRASS_REFS}}))
     return root
 
 
@@ -150,7 +157,7 @@ class CutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder, [rk.DOME])
             master = rk.master_of(rk.DOME)
-            part = rk.olive_dome(pngio.read(root / "masters" / f"{rk.OLIVE_PLATE}.png"), rk.DOME.circles[0], master)
+            part = rk.olive_dome(pngio.read(pinned_source.path(root, rk.OLIVE_PLATE)), rk.DOME.circles[0], master)
         self.assertEqual(at(part, 93, 93), (60, 60, 20, 255))
         self.assertEqual(at(part, 93, 2), (60, 60, 20, 255))      # the dome reaches the circle: nothing darker is mixed in at its edge
         self.assertEqual(at(part, 2, 2)[3], 0)
@@ -351,7 +358,7 @@ class BuildTests(unittest.TestCase):
             self.assertLess(at(part, int((b.circles[0].cx + b.circles[0].cut * 0.93) * part.w / 38), part.h // 2)[0], 160)      # the ring took the references' darker brass
             hover = json.loads((out / "records" / "plate.m_dnbut_hover.json").read_text(encoding="utf-8"))
             dome = json.loads((out / "records" / "plate.combinebutt.json").read_text(encoding="utf-8"))
-            (root / "masters" / f"{rk.BRASS_REFS[1]}.png").unlink()
+            (root / pinned_source.SOURCES[rk.BRASS_REFS[1]].file).unlink()
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(rk.main(["check", "--local-root", str(root)]), 2)
         self.assertEqual(hover["source"], "codex")

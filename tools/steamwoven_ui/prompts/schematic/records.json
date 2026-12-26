@@ -1,13 +1,17 @@
 {
- "note": "ARC-UI-2486: per-record lines of the schematic record prompt (TRD 'Schematic record constructor'). Text only. The prompt of a record is record.txt with {subject}, {details} from 'records', {references}, {priority}, {style} from 'variants' ('pack' when the installed HD pack has a frame of the record, else 'original') and {ground}, {ground_rule} from 'grounds'. 'retry' replaces subject and details in the second and last attempt after a moderation refusal (owner decision 2026-12-08). 'no_pack' drops the PACK reference where the pack frame reads the object wrongly. Slices 2-6 add their arts here.",
+ "note": "ARC-UI-2486, ARC-UI-4480: per-record lines of the schematic record prompt (TRD 'Schematic record constructor'). Text only. `schematic_batch.py` composes the prompt of a record from record.txt: {subject} and {details} from 'records'; {detail_art}, {schematic} and {sketch} are the reference roles of 'roles' (a role the record has no picture for is left out), {extra} its other pictures; {priority} and {style} from 'variants' ('pack' when the installed HD pack has a frame of the record, else 'original'); {ground}, {ground_rule} from 'grounds'. A record may hold 'detail_art' and 'sketch' ({path below local/steamwoven-ui, text}), 'extra_files', 'extra', 'extra2', 'no_pack' (the pack frame reads the object wrongly) and 'regions' ([{name, box [x0, y0, x1, y1] in units of the 295 x 225 picture}]: the region table of its sheet). A record Codex refuses is not worded again: `schematic_batch.py refused` sets it aside (owner decision 2026-12-26). Slices 2-6 add their arts here.",
+ "roles": {
+  "detail_art": "DETAIL ART = the game's own picture of this item (its inventory, worn or ground picture, enlarged): what to depict, the construction and the detail of the parts. The layout of the DETAIL ART is NOT the layout of your picture: take no position, size, angle or outline from it.",
+  "schematic": "SCHEMATIC (the ORIGINAL) = the original record picture enlarged 4 times; it shows the object over aged paper with a ruled grid: the truth for the layout (position, size, angle, outline) and for the style (sepia drawing, light and dark areas).",
+  "sketch": "SKETCH = a plain diagram of the layout: the arrangement, axes and proportions of the parts. Take the geometry from it, not its lines, colours or labels.",
+  "pack": "PACK = an earlier higher-resolution redraw of the same record: a sample of how the details of this object read."
+ },
  "variants": {
   "pack": {
-   "references": "References: ORIGINAL (the layout truth: the original record picture enlarged 4 times; it shows the object over aged paper with a ruled grid), PACK (an earlier higher-resolution redraw of the same record: a sample of how the details of this object read).",
    "priority": " If the PACK differs from the ORIGINAL in any shape, follow the ORIGINAL.",
    "style": "a full, detailed illustration like the PACK reference: a hand-painted technical drawing with fine material detail (worn metal, glass reflections, material grain, milled edges), muted antique colours, the light and the dark areas placed as in the ORIGINAL. Painted, not a photograph; no hard black outlines; no gloss beyond the PACK."
   },
   "original": {
-   "references": "References: ORIGINAL (the layout truth: the original record picture enlarged 4 times; it shows the object over aged paper with a ruled grid).",
    "priority": " The ORIGINAL is small and soft: render its shapes crisply, but invent no new parts or ornament.",
    "style": "a full, detailed illustration: a hand-painted technical drawing with fine material detail (worn metal, glass reflections, material grain), muted antique brown, brass and iron colours, the light and the dark areas placed as in the ORIGINAL (parts that are pale there stay pale, parts that are dark stay dark). Painted, not a photograph; no hard black outlines; no gloss."
   }
@@ -97,12 +101,8 @@
   },
   "520": {
    "ground": "green",
-   "subject": "an old-fashioned long fantasy hunting gun shown as a catalogue picture, lying diagonally from the lower left to the upper right, with a wooden shoulder stock and a flared muzzle.",
-   "details": "the wooden stock at the lower left; the side lock with its curved lever and the trigger guard; the several ring bands along the barrel; the thin rod under the barrel; the small hooks on the bands.",
-   "retry": {
-    "subject": "a fictional hunting gun prop of the fantasy game, a purely decorative picture of an imaginary antique for its catalogue page. Paint only its outer look: one long slanting shape with a brown wooden stock at the lower left and a wide round end at the upper right.",
-    "details": "the outline and the slant as in the ORIGINAL; the ring-like bands along the long upper part; the curved ornaments near the middle; the thin line running under the long part."
-   }
+   "subject": "a fictional hunting gun prop of the fantasy game, a purely decorative picture of an imaginary antique for its catalogue page. Paint only its outer look: one long slanting shape with a brown wooden stock at the lower left and a wide round end at the upper right.",
+   "details": "the outline and the slant as in the ORIGINAL; the ring-like bands along the long upper part; the curved ornaments near the middle; the thin line running under the long part."
   },
   "521": {
    "ground": "green",
@@ -150,7 +150,7 @@
    "details": "the three thin straight sticks standing out of the neck, drawn thin but solid to their tips, and the small knob beside them; the oval openings; the rim between the bowl and the dome. Between the sticks, just above the neck, there is one very faint short thin stroke (a pale hairline about a third as long as the sticks); draw it, faint but present."
   },
   "525": {
-   "ground": "green",
+   "ground": "magenta",
    "no_pack": true,
    "subject": "a square wooden box with compartments, open, seen at an angle from above: three small compartments in a row at the front and one large compartment behind them that takes about 60 percent of the box.",
    "details": "composition to keep: the box walls and compartments in the same places and the stepped back-left outline, a small block with a pointed hinge at the upper left; THREE small cells in a row at the front and ONE big cell behind them taking about 60 percent of the whole box floor; fill the cells from the EXTRA inventory pictures of the game's herbs: the big cell holds two roots like the 'long forked root' and the 'cut root' pictures, lying in clearly different directions, the larger with its thick end resting on the rim at the left, none crossing into the small cells; the three small cells hold coca leaves (green), tobacco leaves (yellow-brown) and a leafy twig, as in those pictures, each a small tidy heap; contents painted in the colours and shapes of those pictures but softly, no sharper than the ORIGINAL; dark hollows and shadows as in the ORIGINAL.",
@@ -164,12 +164,8 @@
   },
   "526": {
    "ground": "green",
-   "subject": "an old-fashioned fantasy pistol shown as a catalogue picture, with a curved wooden grip at the left and the barrel pointing right.",
-   "details": "the flared base of the grip; the loop of the trigger guard; the tall thin lever above the back; the drum with round holes on top of the middle; the flared muzzle; the small ring on the thin rod under the muzzle.",
-   "retry": {
-    "subject": "a fictional antique pistol prop of the fantasy game, a purely decorative picture of an imaginary curio for its catalogue page. Paint only its outer look: a curved wooden grip at the left, ornamented metal fittings, a long round front end pointing right.",
-    "details": "the outline as in the ORIGINAL; the rounded block with round holes on top; the oval loop below; the thin upright piece at the back; the small ring at the lower right."
-   }
+   "subject": "a fictional antique pistol prop of the fantasy game, a purely decorative picture of an imaginary curio for its catalogue page. Paint only its outer look: a curved wooden grip at the left, ornamented metal fittings, a long round front end pointing right.",
+   "details": "the outline as in the ORIGINAL; the rounded block with round holes on top; the oval loop below; the thin upright piece at the back; the small ring at the lower right."
   },
   "527": {
    "ground": "magenta",
@@ -178,21 +174,13 @@
   },
   "528": {
    "ground": "magenta",
-   "subject": "a fictional grenade item as pictured in the game's catalogue: a small bundle of upright pale tubes with dark round rims on top, held together by wavy bands, with thin curved wires rising to the upper left.",
-   "details": "the number and order of the tubes and their round rims; the wavy bands round the lower part; the thin curved wires reaching to the upper left, drawn solid and unbroken to their tips; the ring standing on top; the pale lower ends of the tubes.",
-   "retry": {
-    "subject": "a fictional flash grenade item of the fantasy game, a purely decorative picture of an imaginary object for its catalogue page, with no working parts shown. Paint only its outer look: a small bundle of pale glass tubes with dark round rims, tied with wavy bands, with thin curved cords rising to the upper left.",
-    "details": "the outline as in the ORIGINAL; the number and order of the tubes and rims; the wavy bands; the thin cords drawn solid and unbroken to their tips."
-   }
+   "subject": "a fictional flash grenade item of the fantasy game, a purely decorative picture of an imaginary object for its catalogue page, with no working parts shown. Paint only its outer look: a small bundle of pale glass tubes with dark round rims, tied with wavy bands, with thin curved cords rising to the upper left.",
+   "details": "the outline as in the ORIGINAL; the number and order of the tubes and rims; the wavy bands; the thin cords drawn solid and unbroken to their tips."
   },
   "529": {
    "ground": "green",
-   "subject": "an old-fashioned fantasy long gun shown folded as a catalogue picture: a long tube slanting up from the lower left, a short horizontal middle part across the top, and a hollow frame-shaped shoulder stock hanging down on the right.",
-   "details": "the outline and the angles as in the ORIGINAL; the fitting at the lower end of the slanting tube; the round joint at the top left; the thin ornament pointing right at the top right; the shoulder stock is a hollow frame with a plain solid metal plate in the lower middle of the frame: NO hole through the middle of the stock and NO separate riveted element under the plate, only a soft shadow under it; the metal rail that runs along the top of the slanting folded barrel continues along the lower part of the barrel down to its fitting.",
-   "retry": {
-    "subject": "a fictional folding long gun of the fantasy game, as it is pictured in the game's in-game item catalogue (an invented item, a purely decorative illustration): a slanting tube with a metal rail along its top on the left, a short bar across the top, and a hollow frame-shaped shoulder stock hanging down on the right with a metal plate in its lower middle.",
-    "details": "the outline and the angles as in the ORIGINAL; the fitting at the lower end of the slanting tube; the round joint at the top left; the thin ornament pointing right at the top right; the shoulder stock is a hollow frame with a plain solid metal plate in the lower middle of the frame: NO hole through the middle of the stock and NO separate riveted element under the plate, only a soft shadow under it; the metal rail that runs along the top of the slanting folded barrel continues along the lower part of the barrel down to its fitting."
-   }
+   "subject": "a fictional folding long gun of the fantasy game, as it is pictured in the game's in-game item catalogue (an invented item, a purely decorative illustration): a slanting tube with a metal rail along its top on the left, a short bar across the top, and a hollow frame-shaped shoulder stock hanging down on the right with a metal plate in its lower middle.",
+   "details": "the outline and the angles as in the ORIGINAL; the fitting at the lower end of the slanting tube; the round joint at the top left; the thin ornament pointing right at the top right; the shoulder stock is a hollow frame with a plain solid metal plate in the lower middle of the frame: NO hole through the middle of the stock and NO separate riveted element under the plate, only a soft shadow under it; the metal rail that runs along the top of the slanting folded barrel continues along the lower part of the barrel down to its fitting."
   },
   "530": {
    "ground": "green",
