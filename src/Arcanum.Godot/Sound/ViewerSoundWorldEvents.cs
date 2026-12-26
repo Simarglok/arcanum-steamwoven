@@ -174,7 +174,7 @@ internal sealed partial class ViewerSound
     /// </summary>
     internal void PlayNpcAttackStartSounds(string entity, bool bark)
     {
-        if (_audio is not null && _scene.Session is { } session && _client.CombatHost?.Worn(session, entity) is { } worn && _client.EntityRow(entity) is { WorldX: not null } row
+        if (_audio is not null && _scene.Session is { } session && _client.CombatHost?.Worn(session, entity) is { } worn && _client.CritterRow(entity) is { WorldX: not null } row
             && worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is { Entity: { } weapon }
             && SessionSoundCues.AttackStart(EntitySounds(weapon, entity)) is { } start)
         {

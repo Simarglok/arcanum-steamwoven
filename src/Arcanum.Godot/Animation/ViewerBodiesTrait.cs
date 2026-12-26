@@ -46,10 +46,12 @@ internal sealed partial class ViewerBodies
         var ready = _client.AreaOverlay is not null && host is not null && _client.ExtraArt() is not null;
         if (!ready || records.Count == 0)
         {
-            var ended = CompanionTraitsChanged([]);
-            if (_traitBodies.Count == 0) { _traitBodiesFrom = []; return ended; }
+            // The records are kept while the map is not ready, so a companion that loses its body meanwhile is still redrawn; without the stamp the next ready sync builds the bodies.
+            var companion = CompanionTraitsChanged(records);
+            _traitBodiesFrom = records; _traitBodiesFor = default;
+            if (_traitBodies.Count == 0) return companion;
             foreach (var key in _traitBodies.Keys) _bodyCycles.Remove(key);
-            _traitBodies = []; _traitBodiesFrom = []; return true;
+            _traitBodies = []; return true;
         }
         var shown = _scene.Area!;
         if (TraitBodiesForIs(shown, host!, host!.Scene) && _traitBodiesFrom.SequenceEqual(records)) return false;
