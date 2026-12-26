@@ -1,3 +1,16 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using System.Collections.Immutable;
+using Arcanum.Data.Combat;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Equipment;
+
+namespace Arcanum.World;
+
+// What the support rules read before an NPC chooses a spell or an item: its state, its lists and their cache.
+public sealed partial class AreaAiHost
+{
     // ---- the support rules' world, the spell half (IAiSupportWorld, ARC-WORLD-102) ----
 
     /// <summary>The support facts: MECHANICAL (critter flag 0x20000000), CAST_HIGHEST (NPC flag 0x40000), the fatigue percent (0x4AB430:
@@ -85,3 +98,4 @@
     public int FreeMaintainSlots(string critter) => _scene.Spells?.Invoke()?.AiFreeMaintainSlots(critter) ?? 0;
     public bool UnderInfluence(string target, int spell) => _scene.Spells?.Invoke()?.AiUnderInfluence(target, spell) ?? false;
     public int FailChance(string critter, string target, int spell) => _scene.Spells?.Invoke()?.AiFailChance(critter, target, spell) ?? 0;
+}

@@ -1,3 +1,20 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using System.Collections.Immutable;
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Arcanum.Simulation.Skills;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// An NPC's walk: its planned routes, far walks, doors and blockers on the way, run fatigue and the tiles around it.
+public sealed partial class AreaAiHost
+{
     /// <summary>ARC-DEV-105 (MIG9 S5, 0x4AD4D0 then 0x43E770): the follower's goal run ends (the original's interrupt at priority 4), then it
     /// stands on the PC's cell, through the follower source (the companion group's jump); a follower the source does not hold stays put.</summary>
     public void MoveToLeader(string npc)
@@ -455,3 +472,4 @@
         var chart = _scene.Chart ?? AreaChart.Exterior;
         return Steps.LeavesThroughPortal(portal, chart.ToWorld(ToChart(tile)));
     }
+}

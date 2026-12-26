@@ -1,3 +1,13 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+// Which critters stand on which tiles of the shown map.
+public sealed partial class AreaAiHost
+{
     private CellCoord? CompanionCell(string id)
     {
         foreach (var (entity, _, cell) in _scene.Companions?.Invoke() ?? [])
@@ -108,3 +118,4 @@
         var occupancy = new AreaOccupancy(moved, held).WithPieces(Pieces());
         return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }
+}

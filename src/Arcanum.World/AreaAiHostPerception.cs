@@ -1,3 +1,18 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Skills;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// What an NPC sees and hears: sight, hearing, prowling, guard witnesses, line of fire and the search for an object.
+public sealed partial class AreaAiHost
+{
     // The witnesses of an attack's noise: the attacker's square when under 30 tiles apart, then the victim's (AW16 under the switch).
     private void Witnesses(string attacker, string victim, Loudness loudness)
     {
@@ -271,3 +286,4 @@
         var (offsetX, offsetY) = ObserverOffset(observer);
         return AwarenessRules.Hear(hearing, at, offsetX, offsetY, there, loudness, new SoundMap(map), _session.Rules.Combat);
     }
+}

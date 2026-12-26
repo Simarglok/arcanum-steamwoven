@@ -1,3 +1,9 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
 /// <summary>ARC-WORLD-092: one NPC of the shown map the AI host runs: its session entity, its map row and its map data's world cell.</summary>
 public sealed record AreaAiNpc(string Entity, AreaObjectRecord Row, CellCoord Origin)
 {

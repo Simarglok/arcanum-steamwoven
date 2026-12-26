@@ -75,9 +75,9 @@ src/Arcanum.Session/GameSessionScriptItems.cs	RowUnread	actor-seed	1	right	only 
 src/Arcanum.Session/GameSessionScriptItems.cs	WithMoveScripts	actor-seed	1	right	the seed of the holder, found by identity before
 src/Arcanum.Session/GameSessionSpillGenerated.cs	PlanBreakGeneration	actor-seed	1	never	the content of a broken container
 src/Arcanum.World/AreaAiHost.cs	EntityOf	entity-of-key	1	right	the map key, else the key of a companion or created critter the host runs
-src/Arcanum.World/AreaAiHost.cs	Exists	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.StandsHere for a body carried here
-src/Arcanum.World/AreaAiHost.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone
 src/Arcanum.World/AreaAiHost.cs	Rebind	scene-npc	1	right	compares the scene lists of two windows; companions are handed over by the group
+src/Arcanum.World/AreaAiHostCritters.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone
+src/Arcanum.World/AreaAiHostPerception.cs	Exists	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.StandsHere for a body carried here
 src/Arcanum.World/AreaAiHostRoutes.cs	GoneForTeleport	record-of-map	1	right	whether an NPC of the map went to another one; a companion is told by its own state
 src/Arcanum.World/AreaAiHostRoutes.cs	ScriptTeleportRefusal	record-of-map	1	right	whether an NPC of the map went to another one; a follower is refused before
 src/Arcanum.World/AreaBarter.cs	View	seed-holder	1	never	the container of a shop; the merchant itself goes through QueryNpcHolder

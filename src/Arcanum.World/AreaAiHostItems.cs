@@ -1,3 +1,13 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Magic;
+
+namespace Arcanum.World;
+
+// An NPC's items: its inventory, using, wielding and spending them.
+public sealed partial class AreaAiHost
+{
     /// <summary>
     /// ARC-AI-1139 (0x4A8570 steps CHECK_WIELD and CHECK_WEAPON): the gate's re-wield of the NPC's best items, every slot (0x4654F0) or the weapon slot alone
     /// (0x465170 with 1004), over its list and ammunition stacks (<see cref="GameSessionOwner.RewieldNpc"/>), so a companion whose bow ran dry takes it off
@@ -152,3 +162,4 @@
     /// </summary>
     public string? HealingItem(string npc) =>
         npc == Pc ? null : _scene.Combat.NpcItems(_session, npc).Where(item => HealingTool(item.Fields)).Select(item => item.Entity).FirstOrDefault();
+}

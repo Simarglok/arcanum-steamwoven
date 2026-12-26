@@ -1,3 +1,14 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+
+namespace Arcanum.World;
+
+// An NPC's danger state: the update, the setter, fleeing, backing off, surrender and combat mode.
+public sealed partial class AreaAiHost
+{
     /// <summary>
     /// The danger stage: the update's plan applied through the setter. ARC-WORLD-102: for a fight the spell and item choice runs for
     /// the found target before the setter (0x4ABC20, HS1, SP4), the setter's target is then <see cref="HostilityRules.FocusTarget"/>
@@ -135,3 +146,4 @@
         return new(record.State, record.Source is { } source ? Id(source) : null, record.Focus is { } focus ? Id(focus) : null,
             record.HitBy is { } hit ? Id(hit) : null, record.Enemies.Select(Id).ToArray());
     }
+}

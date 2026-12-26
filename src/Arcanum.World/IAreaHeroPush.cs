@@ -1,3 +1,9 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
 /// <summary>
 /// ARC-DEV-287 (MIG13 tail T6): what the knockback needs of the hero's body, which is the viewer's movement runtime (the hero has no mover in the AI host). Goal 43 pushes a player character through the ordinary move
 /// 0x43E770: the location and the pixel offsets only (goal-table.md Tail T6), so the push is a relocation onto each tile of the line, the facing kept, and the tile's entry events are the viewer's.

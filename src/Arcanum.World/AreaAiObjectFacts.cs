@@ -1,3 +1,8 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
 /// <summary>
 /// ARC-TECHNOLOGY-1619: an object other than a critter as the hostility rules read it (the original's object type and flags): its type (0 wall, 1 portal, 2 container, 3 scenery, 17 trap object and so on), the world tile it stands on and
 /// the object flags 0x1 destroyed, 0x2 off, 0x100 don't draw and 0x400000 invulnerable, and 0x43F630's busted state.

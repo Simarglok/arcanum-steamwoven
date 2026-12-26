@@ -1,3 +1,17 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Traps;
+
+namespace Arcanum.World;
+
+// Traps on an NPC's way: spotting, meeting and setting them off.
+public sealed partial class AreaAiHost
+{
     /// <summary>
     /// ARC-MAGIC-1189 (ledger TT10, SP2): the walk check of the walker's next tile (0x427110): every unknown trap object there gets the NPC's own spot attempt
     /// (<see cref="AreaTraps.WalkCheckNpc"/>, with the NPC's sheet for its spot trap skill and whether the PC leads it); true when it spots one, whose mark a companion writes
@@ -103,3 +117,4 @@
         }
         return alerted;
     }
+}

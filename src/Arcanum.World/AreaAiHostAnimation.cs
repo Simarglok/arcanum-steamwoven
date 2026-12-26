@@ -1,3 +1,17 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// Which art and frame a body shows, its stun and fidget, and the way it turns.
+public sealed partial class AreaAiHost
+{
     /// <summary>The gate's animation priority (0x4233D0, AC6): that of the bottom goal (stack slot 0) of the NPC's run, 0 without a
     /// run. ARC-WORLD-105: the top goal was read before; for a run whose goals differ, such as an attack under its approach, the gate
     /// then let the pass run mid-approach (a technical slip of the host, fixed in both modes).</summary>
@@ -158,3 +172,4 @@
         // ARC-DEV-281: a goal's or an action's turn cuts the step the NPC is in the middle of (the mover snaps to its cell); a turn of the rotate starter (StartTurn) is refused during a step, so an attack event does not snap a running animal.
         else { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there, npc.MapOffset); RecordPlace(npc.Entity); }
     }
+}

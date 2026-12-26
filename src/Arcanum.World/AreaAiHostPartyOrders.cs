@@ -1,3 +1,18 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using System.Collections.Immutable;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Party;
+using Arcanum.Simulation.Skills;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// The hero's followers: the attack event told to them, their leaves, orders, waits and skill users, and the facts of a leader.
+public sealed partial class AreaAiHost
+{
     /// <summary>
     /// ARC-WORLD-115 (I9 host part): tell followers (0x4A9B80, <see cref="FollowerRules.TellFollowers"/>) of <paramref name="leader"/>
     /// about <paramref name="other"/>: the leader's direct followers in its follower array's order (0x4411C0, the array of any leader: ARC-WORLD-2116; the waiting ones are out of it), the ones that stand on this map
@@ -316,3 +331,4 @@
         return new(Invulnerable: critter is { Invulnerable: true } or { NighInvulnerable: true }, NoFlee: critter?.NoFlee ?? false,
             FloatsLine: AiBarks is not null && Active(npc), ReadLeaderCharisma: () => LeaderCharisma(npc) >= FollowConsentRules.ExtraordinaryCharisma);
     }
+}

@@ -1,3 +1,21 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Combat;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Skills;
+using Arcanum.Simulation.Traps;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Items;
+
+namespace Arcanum.World;
+
+// An NPC's skills: healing, picking locks and pockets, repair, gambling and the checks before them.
+public sealed partial class AreaAiHost
+{
     /// <summary>
     /// ARC-WORLD-108: heal (0x4A8940, <see cref="AiSupportRules.Heal"/>), the pass's first step: the healer's lists chosen for the NPC,
     /// its leader and the party; a choice goes to this pass's perform as the pass record's, an AI-action item is used at once
@@ -389,3 +407,4 @@
 
     private static bool HealingTool(CombatFields fields) =>
         fields.Object.Type == AreaHealingItems.GenericType && fields.Generic is { } generic && (generic.Flags & SessionHealingItem.HealingFlag) != 0;
+}

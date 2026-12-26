@@ -1,3 +1,16 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using System.Collections.Immutable;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// The goal runs of the NPCs: starting, stepping by the frame, interrupting and ending them, and the perform stage that starts them.
+public sealed partial class AreaAiHost
+{
     /// <summary>The NPC's run now, or null: ARC-DEV-134 (MIG13 S4), the first of its runs in the session's goal table in slot order (the host starts one run per NPC;
     /// the table could hold overlays beside it, which no starter of the host makes yet).</summary>
     // ARC-DEV-143: the NPC's own runs; an overlay (an eye candy or the hover) beside them is not read as the NPC's goal here, so a spell's eye candy in a lower slot does not hide a held cast or a walk from the host's queries (GS4's first-run shadowing is the table's, kept for MIG15).
@@ -404,3 +417,4 @@
 
     // The starters' interrupt (0x424070 at level 3, GS13): the end nodes of the runs it ended run now, and a refusal (a run whose current goal has priority 4 or 5) refuses the start.
     public bool InterruptLowerAnimations(string id) => InterruptOwner(id, GoalInterruptRules.OrdinaryActions).Succeeded;
+}

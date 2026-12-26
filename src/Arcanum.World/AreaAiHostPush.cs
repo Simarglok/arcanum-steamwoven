@@ -1,11 +1,17 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
-// ARC-RENDER-5551 (0x42FA50, goals 43 and 64, ledger WO9): what a knockback cut half way leaves on the pushed body.
+// Pushing a critter off its tile: a slide along a line, a bump, and what an interrupted push leaves.
 public sealed partial class AreaAiHost
 {
+    // ARC-RENDER-5551 (0x42FA50, goals 43 and 64, ledger WO9): what a knockback cut half way leaves on the pushed body.
     /// <summary>
     /// The push of <paramref name="id"/> was interrupted on <paramref name="tile"/>, <paramref name="offset"/> pixels off its centre: neither goal has an end node, so the body keeps that offset until an end node, a walk or a
     /// relocation writes 0, 0. Nothing for a body that no longer stands on that tile (it was moved on since). ARC-RENDER-5593: the hero's body keeps it the same way (the tick has no test for a player character).
@@ -18,7 +24,6 @@ public sealed partial class AreaAiHost
         Movers.LeaveOffCentre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset, offset);
         RecordPlace(id);
     }
-}
 
     // ---- ARC-DEV-141 (MIG13 S8c): the pushed NPC's bodies for the knockback host (AreaAiKnockbackBodies) ----
 
@@ -139,3 +144,4 @@ public sealed partial class AreaAiHost
             .Concat((_scene.Companions?.Invoke() ?? []).Select(c => c.Key)), []).WithPieces(pieces);
         return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }
+}

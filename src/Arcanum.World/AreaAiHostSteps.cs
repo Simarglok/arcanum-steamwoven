@@ -1,3 +1,15 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+
+namespace Arcanum.World;
+
+// One step of a walk: what holds or passes it, and its start.
+public sealed partial class AreaAiHost
+{
     /// <summary>ARC-DEV-124: the steps a run began while a round ran and the round's actor was another participant (a diagnostic: the executor pays a step with the
     /// round's action points, so a step off its turn is a defect; the ai-turn-based smoke requires none).</summary>
     public int OffTurnSteps { get; private set; }
@@ -94,3 +106,4 @@
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }
+}

@@ -1,3 +1,18 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Data.Combat;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+// Ranged attacks: the ammunition, the line of fire, where a shot lands and what it hits on the way.
+public sealed partial class AreaAiHost
+{
     /// <summary>The weapon the strike of <paramref name="shot"/> asks for its own hit effect: the one registered at the shot, else the shooter's wielded weapon now.</summary>
     internal int? ShotWeapon(string shooter, SessionShot shot) => _shotWeapons.TryGetValue(shot.Id, out var atShot) ? atShot : WieldedPrototype(shooter);
 
@@ -330,3 +345,4 @@
         var (offsetX, offsetY) = ObserverOffset(id);
         return LineOfFireRules.Trace(from, offsetX, offsetY, to, map, _session.Rules.Combat);
     }
+}

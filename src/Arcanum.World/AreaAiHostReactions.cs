@@ -1,3 +1,15 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Reaction;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// How NPCs react to spells, scripts, crimes and kills, and what they think of another critter.
+public sealed partial class AreaAiHost
+{
     /// <summary>
     /// ARC-AI-1513 (ledger VB2-7): set no-flee (0x4AF1D0) as the move-away goal's nodes ask it: the session first stops the fleeing (FLEE to NONE through the setter) and sets NO_FLEE in one revision; an NPC that was
     /// in FLEE has its flee runs ended (the interrupt of 0x4AF170, which the original runs in the FLEE state only). Not run for the hero or an NPC the session does not know.
@@ -238,3 +250,4 @@
         if (_session.QueryHeroReactionFacts(origin, faction) is not { } pc) return null;
         return (facts, pc);
     }
+}

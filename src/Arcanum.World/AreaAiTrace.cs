@@ -1,3 +1,8 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Simulation.Ai;
+
+namespace Arcanum.World;
+
 /// <summary>ARC-WORLD-092: what the AI overlay shows of one NPC: its last danger update, setter call, perform, run step and reason,
 /// hit and attack event.</summary>
 public sealed class AreaAiTrace

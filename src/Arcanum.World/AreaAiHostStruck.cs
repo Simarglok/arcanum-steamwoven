@@ -1,3 +1,18 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Combat;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
+
+namespace Arcanum.World;
+
+// What follows an attack: the attack event, the immediate AI pass after a hit or a miss, and the notices of it.
+public sealed partial class AreaAiHost
+{
     /// <summary>
     /// The attack event of the hero's attack on the NPC <paramref name="victim"/> (0x4A9650, <see cref="HostilityRules.AttackEvent"/>):
     /// the session's who-hit-me-last and team writes, the reaction change toward the hero, the victim's turn and its reaction to the
@@ -287,3 +302,4 @@
         }
         if (reaction.JoinsRound) JoinRound(npc);
     }
+}

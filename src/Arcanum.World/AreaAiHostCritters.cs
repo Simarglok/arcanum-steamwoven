@@ -1,3 +1,16 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Data.Combat;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+
+namespace Arcanum.World;
+
+// What the host reads of a critter: its flags, conditions, life, faction and combat values.
+public sealed partial class AreaAiHost
+{
     // ARC-WORLD-1162: the critter flag 0x1000 as the session left it (an NPC seated in a bed is written there) over the data's.
     public bool Sleeping(string npc) => Fields(npc)?.Critter is { } critter && (_session.QueryObjectFlags(npc).Critter(unchecked((int)critter.Flags)) & unchecked((int)SleepingFlag)) != 0;
     // Object flags 0x102: not drawn or switched off in its map data, or (ARC-WORLD-114) switched off by a script (gone from the scene).
@@ -126,3 +139,4 @@
 
     /// <summary>ARC-SCRIPT-2888 (ledger UL3): a walker whose spell flags hold the polymorph bit (OSF_POLYMORPHED of the spell flags, set by the Polymorph spell's ObjFlag component) meets every closed portal as a wall too: the original's step flag 1, no unlock script.</summary>
     public bool Polymorphed(string npc) => Fields(npc) is { } fields && (SpellFlagsOf(npc, fields.Object.SpellFlags) & PolymorphedSpell) != 0;
+}

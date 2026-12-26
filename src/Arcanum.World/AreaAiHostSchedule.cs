@@ -1,3 +1,14 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// When an NPC acts: its AI ticks, the subturns of a turn-based round and what it does between runs.
+public sealed partial class AreaAiHost
+{
     /// <summary>The subturn start whose subturn hook the round host ran last (<see cref="AreaTurnBased.Step(GameSessionOwner, ISessionCombatWorld, bool, AreaAiHost?, int, bool)"/>),
     /// -1 before any; a host built during a round asks the NPC whose subturn it is again.</summary>
     public long HookedSubturn { get; set; } = -1;
@@ -234,3 +245,4 @@
         return Build(id) is { } build && !build.Facts.Traits.HasFlag(LifeTraits.Stoned) && !build.Facts.Traits.HasFlag(LifeTraits.Paralyzed)
             && !Stoned(id) && !Paralysed(id) && !(LifeState(id)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
     }
+}

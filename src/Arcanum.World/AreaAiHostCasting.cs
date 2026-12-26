@@ -1,3 +1,15 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Goals;
+
+namespace Arcanum.World;
+
+// An NPC's casts: the start, the queue under a playing cast, the play's action frame, the release and the end.
+public sealed partial class AreaAiHost
+{
     /// <summary>Ends the casting runs as dropped ones (their end nodes free the magic run) and forgets the cast bookkeeping: what a window move takes from under them.</summary>
     public void ReleaseCasts()
     {
@@ -227,3 +239,4 @@
         }
         return new(null, castAnimation, Queued: queued == SpellCastQueueOutcome.Queued);
     }
+}

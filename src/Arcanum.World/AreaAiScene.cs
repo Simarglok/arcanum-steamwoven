@@ -1,3 +1,20 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Data.Characters;
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.ChangeOfPlace;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Traps;
+using Arcanum.Simulation.Items;
+
+namespace Arcanum.World;
+
 /// <summary>
 /// ARC-WORLD-092: the shown map as the AI host sees it, supplied by the viewer. Cells are world cells (the line of fire's and the
 /// map rows'); the step evidence and the planners take chart cells through <see cref="Chart"/>. Every provider is read at each

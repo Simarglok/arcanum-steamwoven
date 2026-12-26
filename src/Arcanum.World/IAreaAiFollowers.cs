@@ -1,3 +1,9 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
 /// <summary>
 /// ARC-WORLD-115: the companions of the shown map as the AI host runs them (ARC-WORLD-119: whether the hero leads them or they are
 /// free, released or cursed: the removal leaves no mark but the null leader, which the AI's follower branches read, FO20). A companion stands where its own walk put it (the

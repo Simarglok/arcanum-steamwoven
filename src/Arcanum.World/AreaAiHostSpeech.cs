@@ -1,3 +1,12 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation.Party;
+
+namespace Arcanum.World;
+
+// What followers and NPCs say: float lines, barks and the loyalty lines.
+public sealed partial class AreaAiHost
+{
     // The attack event's clear of NPC flag 0x800 on the victim (0x406D40 of field 0x118): the session's NPC flag layer takes it off the data's value; a victim without the bit writes nothing.
     private void ClearKosOverride(string victim)
     {
@@ -57,3 +66,4 @@
         Speak(follower, lines);
         return lines;
     }
+}

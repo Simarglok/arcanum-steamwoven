@@ -1,3 +1,14 @@
+// smoke zones: as src/Arcanum.World/AreaAiHost.cs
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+
+namespace Arcanum.World;
+
+// An NPC's own attack: its cost and reach, the swing, the hit and the hero's or an NPC's answer to one.
+public sealed partial class AreaAiHost
+{
     /// <summary>ARC-WORLD-113 test seam: the attack starter (0x434B00, <see cref="AiExecutorRules.StartAttack"/>) on
     /// <paramref name="target"/>, as combat perform's attack starts it: a "default throws" weapon starts the throw goal 37.</summary>
     public void PerformAttack(string npc, string target)
@@ -302,3 +313,4 @@
         var passed = _session.SetCombatTurn(_session.Version, Combatant(attacker)!, world);
         Trace(attacker).Reaction += passed.Disposition == GameSessionDisposition.Changed ? " takes the turn" : $" turn not taken: {passed.Failure}";
     }
+}

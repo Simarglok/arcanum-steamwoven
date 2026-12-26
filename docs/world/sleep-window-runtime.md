@@ -173,7 +173,7 @@ never reaches the world. A button goes down on a left press, lights under the po
 The earlier note of the ledger (two art numbers 0x235 and 0x23D) read the window's x position as an art number: 0x23D is 573, the window's x.
 
 Code: [`AreaRest`](../../src/Arcanum.World/AreaRest.cs) (rules, run, fade, texts, party heal),
-[`AreaAiHost.CombatThreats`](../../src/Arcanum.World/AreaAiHost.cs) and `FollowerLifeTargets`,
+[`AreaAiHost.CombatThreats`](../../src/Arcanum.World/AreaAiHostPartyOrders.cs) and `FollowerLifeTargets`,
 [`AreaSleepPanel`](../../src/Arcanum.Godot/AreaSleepPanel.cs) (the fade and the stand-in panel), [`AreaSleepView`](../../src/Arcanum.Godot/AreaSleepView.cs) and
 [`AreaSleepLayout`](../../src/Arcanum.Presentation/AreaSleepWindow.cs) (the original-look window and its layout), and
 [`TerrainViewerAreaSleep`](../../src/Arcanum.Godot/TerrainViewerAreaSleep.cs) (opening, keys, steps, the light hold, the bar button).
