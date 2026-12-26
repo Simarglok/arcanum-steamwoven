@@ -44,14 +44,14 @@ catch (Exception error) when (error is ArgumentException or IOException or Inval
 static int PortReport(string build, string plan, string source, string[] chosen)
 {
     var rows = File.ReadLines(plan).Where(l => l.Trim().Length > 0 && l[0] != '#').Select(l => l.Split('\t')).ToArray();
-    if (rows.FirstOrDefault(r => r is not (["slice", _, _, _, _] or ["class", _, _] or ["shared", _] or ["core", _, _])) is { } wrong) throw new InvalidDataException($"{plan}: a line is not slice, class, shared or core: {string.Join(' ', wrong)}");
+    if (rows.FirstOrDefault(r => r is not (["slice", _, _, _, _] or ["class", _, _] or ["shared", _] or ["core" or "view", _, _])) is { } wrong) throw new InvalidDataException($"{plan}: a line is not slice, class, shared, core or view: {string.Join(' ', wrong)}");
     if (chosen.FirstOrDefault(name => rows.All(r => r[1] != name)) is { } unknown) throw new InvalidDataException($"{plan} has no line for {unknown}");
     if (rows.FirstOrDefault(r => r[0] is "slice" or "class" && !int.TryParse(r[^(r[0] == "slice" ? 2 : 1)], out _)) is { } odd) throw new InvalidDataException($"{plan}: the limit of {odd[1]} is no number");
-    var shared = rows.Where(r => r[0] == "core").ToDictionary(r => r[1], r => r[2].Split(' ').ToHashSet());
+    var named = rows.Where(r => r[0] is "core" or "view").ToDictionary(r => (r[0], r[1]), r => r[2].Split(' ').ToHashSet());
     var said = new IReadOnlyList<string>[rows.Length];
     var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
     // Each owner is read by itself, side by side. Calls are followed as deep as they go: more than the stack of a usual thread.
-    var threads = Enumerable.Range(0, rows.Length).Where(i => rows[i][0] != "core" && (chosen.Length == 0 || chosen.Contains(rows[i][1]))).GroupBy(i => rows[i][0] == "slice" ? rows[i][2] : "").Select(group => new Thread(() =>
+    var threads = Enumerable.Range(0, rows.Length).Where(i => rows[i][0] is not ("core" or "view") && (chosen.Length == 0 || chosen.Contains(rows[i][1]))).GroupBy(i => rows[i][0] == "slice" ? rows[i][2] : "").Select(group => new Thread(() =>
     {
         var all = Directory.EnumerateFiles(build, "Arcanum.*.dll").Order(StringComparer.Ordinal).Select(file => new AssemblyCode(File.OpenRead(file), File.OpenRead(Path.ChangeExtension(file, ".pdb")))).ToArray();
         try
@@ -60,7 +60,7 @@ static int PortReport(string build, string plan, string source, string[] chosen)
             foreach (var i in group)
                 said[i] = rows[i] switch
                 {
-                    ["slice", var name, var owner, var limit, var files] => ports.Report(new(name, owner, int.Parse(limit), files.Split(' '), shared.GetValueOrDefault(owner, []))),
+                    ["slice", var name, var owner, var limit, var files] => ports.Report(new(name, owner, int.Parse(limit), files.Split(' '), named.GetValueOrDefault(("core", owner), [])) { Views = named.GetValueOrDefault(("view", owner), []) }),
                     ["class", var type, var limit] => ports.Report(type, int.Parse(limit)),
                     _ => [ports.Size(rows[i][1])],
                 };
