@@ -43,12 +43,14 @@ public partial class ViewerToolsApp
         ("cap.bottom_strip_left", SteamwovenKitTable.CapMasterWidth, 570, KitCapShadow), ("cap.bottom_strip_right", SteamwovenKitTable.CapMasterWidth, 570, KitCapShadow),
         (AreaKitLens.RingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour), (AreaKitLens.FilledRingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour),
         // ARC-UI-2481: the hardware layers of the two HUD strips (master sizes of tools/steamwoven_ui/hardware_build.py; the smoke lays them at the table's places and checks they stay inside the strip).
-        ("hardware.hud_plate_left", 948, 150, KitHardware), ("hardware.hud_plate_right", 948, 150, KitHardware), ("hardware.hud_top_slot", 150, 144, KitHardware),
+        ("hardware.hud_plate_left", 948, 150, KitHardware), ("hardware.hud_plate_right", 948, 150, KitHardware), .. SteamwovenKitTable.TopRivets.Where(rivet => rivet.Part != "hardware.hud_top_rivet").Select(rivet => (rivet.Part, 30, 30, KitHardware)),
         ("hardware.hud_top_ring", 108, 108, KitHardware), ("hardware.hud_top_clock", 486, 132, KitHardware), ("hardware.hud_top_infinity", 108, 108, KitHardware),
         ("hardware.hud_top_hourglass", 78, 132, KitHardware), ("hardware.hud_top_rivet", 30, 30, KitHardware), ("hardware.hud_vial", 204, 558, KitHardware),
         ("hardware.hud_vial_r", 204, 558, KitHardware), ("hardware.hud_cylinder", 108, 330, KitHardware), ("hardware.hud_cylinder_r", 108, 330, KitHardware),
         ("hardware.hud_wires", 114, 144, KitHardware), ("hardware.hud_ring", 198, 192, KitHardware), ("hardware.hud_dial", 1566, 180, KitHardware), ("hardware.hud_gem", 138, 144, KitHardware),
         ("hardware.hud_slot", 138, 144, KitHardware),
+        // The clock window's sky: the day strip and the eight nights, two colours, so a seam shows.
+        .. SteamwovenKitTable.ClockSky.Select(sky => (sky.Value.Part, sky.Value.MasterWidth, sky.Value.MasterHeight, sky.Key == AreaClockLayout.StripArt ? KitTop : KitBottom)),
         // ARC-UI-3335: the pop-up panels over the world.
         ("hardware.fate_base", 900, 852, KitHardware), ("hardware.sleep_base", 816, 546, KitHardware), ("hardware.dialoguebox", 1170, 492, KitHardware),
         // The panes of the bottom strip's message window, and the ring and the domes of their buttons.
@@ -1926,6 +1928,7 @@ public partial class ViewerToolsApp
                     require(KitLookCapture || Near(AtMaster(bRect, 2600, 560, 570), KitBottom), $"[{tag}] the bottom strip's pixels below the right ring are the kit art's colour (got {AtMaster(bRect, 2600, 560, 570)})");
                     require(KitLookCapture || Near(AtMaster(tRect, 850, 75, 150), KitHardware), $"[{tag}] the top strip's plate is the hardware layer's colour (got {AtMaster(tRect, 850, 75, 150)})");
                     require(KitLookCapture || Near(AtMaster(bRect, 1440, 3, 570), KitHardware), $"[{tag}] the bottom strip's wires are the hardware layer's colour (got {AtMaster(bRect, 1440, 3, 570)})");
+                    await CheckKitClockSkyAsync(tag, panel, seams: false, frames, require);
                     require(top!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Top].Layers.Count && bottom!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers.Count, $"[{tag}] every hardware layer of the table is composed ({top!.Layers.Count} on the top strip, {bottom!.Layers.Count} on the bottom)");
                     // ARC-UI-5347 (SWI-LAY-12): outside each end of a strip lies the end cap's soft shadow alone, touching the strip; nothing of its brass is drawn, and the strip's own first and last columns are untouched. 4:3 has no side: no shadow.
                     require(boards.DrawsForSelfTest().All(draw => draw.Clip.Width <= 0 || draw.Clip.X >= t.X && draw.Clip.Right <= t.Right), $"[{tag}] no kit art or layer of the strips is drawn beyond their ends {t.X} and {t.Right}");
