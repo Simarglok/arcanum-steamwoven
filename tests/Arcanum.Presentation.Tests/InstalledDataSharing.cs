@@ -16,6 +16,7 @@ public sealed class InstalledDataSharing
     public static void Share(TestContext _)
     {
         SessionTraceRecorder.Start();
+        HostErrorOutput.Start();
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 }) ContentStack.EnableSharing();
     }
 

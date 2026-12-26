@@ -92,6 +92,7 @@ public sealed class SessionWatchdog
     private readonly Dictionary<string, Tally> _afterDestroy = new();
     private readonly Dictionary<(string What, string Asker, string Obj), Tally> _repeatedDestroy = new();
     private readonly Dictionary<(string Reason, string Script), Tally> _refused = new();
+    private readonly Dictionary<(string Hook, string Caller, string Error, string At), Tally> _hostErrors = new();
     private readonly Tally _dialog = new();
     private long _lines, _overflow;
 
@@ -121,7 +122,7 @@ public sealed class SessionWatchdog
     {
         ArgumentNullException.ThrowIfNull(line);
         var p = _rules.Patterns;
-        Match? start = null, destroyed = null, beat = null, refused = null, opened = null;
+        Match? start = null, destroyed = null, beat = null, refused = null, opened = null, hostError = null;
         try
         {
             start = p["processStart"].Match(line);
@@ -132,6 +133,7 @@ public sealed class SessionWatchdog
             }
             refused = p["refusedTalk"].Match(line);
             opened = p["conversationOpened"].Match(line);
+            hostError = p["hostError"].Match(line);
         }
         catch (RegexMatchTimeoutException) { lock (_gate) { _lines++; _overflow++; } return; } // a line that cannot be read is counted as not fitting
         lock (_gate)
@@ -161,6 +163,7 @@ public sealed class SessionWatchdog
                 var tally = Slot(_refused, (refused.Groups[1].Value, refused.Groups[2].Success ? refused.Groups[2].Value : "-"));
                 tally?.Add(atUtc);
             }
+            if (hostError is not null) Slot(_hostErrors, (hostError.Groups[1].Value, hostError.Groups[2].Value, hostError.Groups[3].Value, hostError.Groups[4].Value))?.Add(atUtc);
             if (opened is not null && opened.Groups[1].Value == "Started" && opened.Groups[3].Value is "Ended" or "Failed")
             {
                 if (_dialog.Count == 0) _dialog.Subject = $"dialog window opened with phase {opened.Groups[3].Value} ({Short(opened.Groups[2].Value)})";
@@ -196,6 +199,10 @@ public sealed class SessionWatchdog
                     case "dialog-without-node":
                         if (_dialog.Count >= rule.Threshold)
                             entries.Add(new WatchdogEntry(rule.Name, rule.Severity, _dialog.Count, _dialog.Subject, _dialog.First, _dialog.Last));
+                        break;
+                    case "swallowed-host-error":
+                        entries.AddRange(_hostErrors.Where(kv => kv.Value.Count >= rule.Threshold).Select(kv => new WatchdogEntry(rule.Name, rule.Severity, kv.Value.Count,
+                            Short($"{kv.Key.Error} at {kv.Key.At} caught {kv.Value.Count} times (hook {kv.Key.Hook} in {kv.Key.Caller})"), kv.Value.First, kv.Value.Last)));
                         break;
                     default: throw new InvalidOperationException($"The watchdog rule '{rule.Name}' has no counter.");
                 }

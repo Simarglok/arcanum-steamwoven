@@ -87,17 +87,22 @@ public sealed class WornRemovalWieldOffTests
     [TestMethod]
     public void A_worn_item_with_point_25_and_no_context_for_the_npc_refuses_the_destroy_whole()
     {
+        var told = 0;
         foreach (var give in new Func<NpcThrowScriptTests.Host, Func<string, SessionNpcWieldScripts?>?>[] { _ => null, _ => _ => null, _ => _ => throw new InvalidOperationException("a host refusal") })
         {
             using var owner = Owner();
             var host = Hosted(owner);
+            using var watch = new HostErrorWatch();
             owner.NpcWearerScripts = give(host);
             var cell = new CellCoord(101, 202);
             Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.DestroyMapNpcRefusal(Exterior, "smith", cell, host));
             var refused = owner.DestroyMapNpc(owner.Version, Exterior, "smith", cell, scripts: host);
             Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (refused.Disposition, refused.Failure, owner.Version.Revision));
             Assert.IsNull(owner.QueryMapChange(Exterior, MapChangeKey.ForEntity("smith", GameSessionOwner.ObjectDestroyedProperty)), "nothing is destroyed on a guess");
+            Assert.IsTrue(watch.Told.All(error => error.Hook == "NpcWearerScripts"));
+            told += watch.Told.Count;
         }
+        Assert.AreEqual(2, told, "the refusal and the destroy each asked the host that threw");
     }
 
     [TestMethod]
@@ -135,10 +140,12 @@ public sealed class WornRemovalWieldOffTests
     }
 
     // The pass world: a restock host for the smith and a body host with its own wearer context.
-    private sealed class World(NpcThrowScriptTests.Host? host, bool context) : ISessionRestockWorld, ISessionBodyWorld
+    private sealed class World(NpcThrowScriptTests.Host? host, bool context, bool throws = false) : ISessionRestockWorld, ISessionBodyWorld
     {
         public ISessionItemScriptHost? ItemScriptHost => host;
-        public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => context && host is not null ? Context(host, npc) : null;
+        // Throws for the first question only, the clear's; the wield of the best items after it asks again and does not catch.
+        private int _asked;
+        public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => throws && _asked++ == 0 ? throw new InvalidOperationException("a host refusal") : context && host is not null ? Context(host, npc) : null;
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => new() { HitPointPoints = 10, FatiguePoints = 10 };
         public CellCoord? BodyCell(SessionMapId map, string entity) => new CellCoord(101, 202);
         public RestockHolder? RestockFacts(SessionMapId map, string entity) => entity == "smith" ? new(RestockHolderKind.Npc, SmithSource, false, false, 0, false) : null;
@@ -158,6 +165,24 @@ public sealed class WornRemovalWieldOffTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ScheduleRestock(owner.Version, "smith", hasSource: true).Disposition);
         Advance(owner, RestockRules.MaxDelayMs);
         return owner.ProcessEvents(world).Restocks.Single().Regenerations.Single();
+    }
+
+    [TestMethod]
+    public void A_pass_world_that_throws_for_the_wearers_context_counts_as_none_and_is_told()
+    {
+        (SessionPassRemovals Removals, bool Destroyed) Clear(bool throws)
+        {
+            using var owner = Owner();
+            var done = Restock(owner, new World(Hosted(owner), context: false, throws));
+            return (done.Removals, owner.IsItemDestroyed("helm"));
+        }
+        using var watch = new HostErrorWatch();
+        var none = Clear(throws: false);
+        Assert.AreEqual(0, watch.Told.Count);
+        var thrown = Clear(throws: true);
+        Assert.AreEqual((none.Destroyed, none.Removals.Skipped, none.Removals.Failure), (thrown.Destroyed, thrown.Removals.Skipped, thrown.Removals.Failure));
+        CollectionAssert.AreEqual(none.Removals.Scripts.Select(run => (run.Point, run.Attachee)).ToArray(), thrown.Removals.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+        CollectionAssert.AreEqual(new[] { "NpcWieldScripts in HasContext" }, watch.Places);
     }
 
     [TestMethod]

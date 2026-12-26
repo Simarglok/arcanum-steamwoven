@@ -97,6 +97,21 @@ public sealed class BreakTakeOffTests
         Assert.AreEqual(0, restored.QueryEquipment().Worn.Count);
     }
 
+    [TestMethod]
+    public void HostsThatThrowCountAsNoneForTheBreaksTakeOffAndAreTold()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out _);
+        using var watch = new HostErrorWatch();
+        owner.HeroWearerScripts = () => throw new InvalidOperationException("no scripts");
+        owner.StandingItemTriggers = () => throw new OverflowException("no triggers");
+        Break(owner, HeroSide(owner));
+        CollectionAssert.AreEqual(new[] { "bust" }, log, "as without a host");
+        Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+        CollectionAssert.AreEqual(new[] { "HeroWearerScripts", "StandingItemTriggers" }, watch.Told.Select(error => error.Hook).ToArray());
+        Assert.IsTrue(watch.Told.All(error => error.Caller != "Asked"), "the caller of the common question is named");
+    }
+
     // ARC-SCRIPT-4273 (ledger BTO4): the normal take-off asks the unwear executor before its points, in the one path the break uses.
     [TestMethod]
     public void TheHerosNormalTakeOffRunsTheUnwearExecutorBeforeItsPoints()

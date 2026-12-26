@@ -425,7 +425,7 @@ public sealed partial class GameSessionOwner
             foreach (var (hook, late) in _hooks.ToArray())
             {
                 try { run(hook); }
-                catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+                catch (Exception error) when (SessionHostErrors.Caught(error, nameof(DangerHookScript))) { }
                 catch (Exception error) { failed ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error); }
                 if (late is not null) ApplyLate(hook.Attachee, late);
             }

@@ -37,6 +37,8 @@ one `dotnet` place of the launch queue: one build, then three test processes and
 - **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a
   failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom, or unless GitHub says that the issue of its task is open (closed or unreadable counts as a finding). A listed
   test that passes prints `STALE`: the PR that repairs it drops its entry.
+- **Host errors.** Each error of a host the session caught and went on from in these tests prints `DATA-CHECKS HOST-ERROR xN ...` with its place, first message and one test. It is a warning and never fails the run
+  ([log watchdog](toolchain.md#log-watchdog-arc-dev-4150)).
 - **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-24 with other
   lanes' runs beside it: the whole command, with an up-to-date build, takes about 3 minutes (2:33 to 3:08; 3:03 with the lane of the area inputs). A
   merge gate may add at most about two minutes to a PR, and the zones these checks cover (Data, Scripting, Session, World and Presentation) are touched by nearly every code PR. The three generated

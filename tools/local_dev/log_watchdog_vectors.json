@@ -238,6 +238,27 @@
      "count": 2
     }
    ]
+  },
+  {
+   "name": "host errors the session went on from warn, one hit per place",
+   "lines": [
+    "ARC-DEV-5903 host-error hook=DropScript in=AskDropScript error=InvalidOperationException at=AreaItemHost.Drop message=no row of item 7",
+    "ARC-DEV-5903 host-error hook=DropScript in=AskDropScript error=InvalidOperationException at=AreaItemHost.Drop message=no row of item 8",
+    "ARC-DEV-5903 host-error hook=ItemRunOutput in=DeliverStanding error=ArgumentOutOfRangeException at=<>c.<Attach>b__0 message=",
+    "ARC-DEV-5903 another line"
+   ],
+   "expect": [
+    {
+     "rule": "swallowed-host-error",
+     "severity": "warn",
+     "count": 2
+    },
+    {
+     "rule": "swallowed-host-error",
+     "severity": "warn",
+     "count": 1
+    }
+   ]
   }
  ]
 }

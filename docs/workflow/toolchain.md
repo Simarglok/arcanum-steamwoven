@@ -957,6 +957,13 @@ severity in its docstring; `fail` fails, `warn` is named only:
 | `repeated-destroy` | fail | 3 | the same object in `object-destroyed` lines, or one NPC's heartbeat asking the same Destroy/Kill of one object |
 | `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
 | `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
+| `swallowed-host-error` | warn | 1 | an error of a host (a script, a sink, a notice) the session caught and went on from: one hit per hook, place in the session, kind of error and method that threw |
+
+The lines of the last rule come from `SessionHostErrors` in `src/Arcanum.Session`, the one helper of the session's catches around a
+host's call: the answer of the call is the same as without it, only the log line `ARC-DEV-5903 host-error hook=... in=... error=... at=...
+message=...` is added. A host may refuse by throwing, so a hit is read before it is called a defect. `SessionHostErrorTests` fails
+for a new catch in the session that can take a host's plain bug and does not use the helper. The tests print the same lines into
+their output, and `./arcanum smoke data-checks` lists them ([the regular run](completability-checks.md#the-regular-run-arc-dev-5365)).
 
     ./arcanum watchdog [LOG|REPORT_DIR ...]    # a log, a report's log.txt or report.md, or a report folder; default: the newest Ctrl+B report of the player package; exit 1 on a fail hit
     ./arcanum watchdog --rules      # the rules, thresholds and severities

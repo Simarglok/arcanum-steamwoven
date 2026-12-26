@@ -50,7 +50,7 @@ public sealed partial class GameSessionOwner
         private static bool HasContext(Func<string, SessionNpcWieldScripts?> context, string holder)
         {
             try { return context(holder) is not null; }
-            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return false; }
+            catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ISessionRestockWorld.NpcWieldScripts))) { return false; }
         }
 
         internal SessionPassRemovals Result => _scripts.Count == 0 && _messages.Count == 0 && _skipped == 0 ? SessionPassRemovals.None : new(_scripts.AsReadOnly(), _messages.AsReadOnly(), _skipped) { Failure = _failure };

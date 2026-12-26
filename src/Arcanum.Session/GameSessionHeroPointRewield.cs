@@ -46,6 +46,6 @@ public sealed partial class GameSessionOwner
     private void RefuseHeroRewield(GameSessionFailure failure)
     {
         try { HeroRewieldRefused?.Invoke(failure); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(HeroRewieldRefused))) { }
     }
 }

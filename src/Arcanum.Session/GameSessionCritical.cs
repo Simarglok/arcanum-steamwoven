@@ -294,7 +294,7 @@ public sealed partial class GameSessionOwner
                     Revise();
                 }
                 try { ItemRunOutput?.Invoke(lineRuns.Messages, lineRuns.EyeCandies); }
-                catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+                catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ItemRunOutput))) { }
                 steps.Add(new(kind, whose, slot, item.Entity, SessionCriticalStepOutcome.Dropped, landed));
                 var leftAtLine = new Dictionary<EquipmentSlot, SessionWearItem>(side.Worn);
                 leftAtLine.Remove(slot);
@@ -330,7 +330,7 @@ public sealed partial class GameSessionOwner
                     ScheduleDecay(item.Entity, map);
                 }
                 try { ItemRunOutput?.Invoke(lineRuns.Messages, lineRuns.EyeCandies); }
-                catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+                catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ItemRunOutput))) { }
                 steps.Add(new(kind, whose, slot, item.Entity, SessionCriticalStepOutcome.Dropped, landed));
                 var leftNpc = new Dictionary<EquipmentSlot, SessionWearItem>(side.Worn);
                 leftNpc.Remove(slot);
@@ -376,7 +376,7 @@ public sealed partial class GameSessionOwner
         if (!worn.ScriptPoints.Contains(SessionScriptPoint.WieldOff) && !worn.ScriptPoints.Contains(SessionScriptPoint.RemoveItem)) return null;
         ISessionItemScriptHost? host;
         try { host = HeroWearerScripts?.Invoke(); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { host = null; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(HeroWearerScripts))) { host = null; }
         return host;
     }
 
@@ -386,7 +386,7 @@ public sealed partial class GameSessionOwner
         if (!facts.HasScript(SessionScriptPoint.WieldOff) && !facts.HasScript(SessionScriptPoint.RemoveItem)) return null;
         SessionNpcWieldScripts? scripts;
         try { scripts = NpcWearerScripts?.Invoke(npc); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { scripts = null; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(NpcWearerScripts))) { scripts = null; }
         return scripts;
     }
 
@@ -414,7 +414,7 @@ public sealed partial class GameSessionOwner
         if (DropScript is not { } ask || _inDropScript) return SessionDropScriptAnswer.NotModelled;
         _inDropScript = true;
         try { return ask(new(item, itemMap, holder, _actor.Map.RuntimeMap)); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return SessionDropScriptAnswer.NotModelled; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(DropScript))) { return SessionDropScriptAnswer.NotModelled; }
         finally { _inDropScript = false; }
     }
 
@@ -433,7 +433,7 @@ public sealed partial class GameSessionOwner
     private ISessionItemScriptHost? NpcWearerHost(string npc)
     {
         try { return NpcWearerScripts?.Invoke(npc)?.Host; }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return null; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(NpcWearerScripts))) { return null; }
     }
 
     // ARC-WORLD-5733, ARC-WORLD-5815: whether the drop or the throw of an NPC's item needs scripts (runsScripts: a point it runs is known) of another map's row that the host does not read, or the item came from a map whose seed is not attached and nobody reads

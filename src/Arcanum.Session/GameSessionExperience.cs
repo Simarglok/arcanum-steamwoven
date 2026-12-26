@@ -298,7 +298,7 @@ public sealed partial class GameSessionOwner
         foreach (var follower in FollowersOf(SessionEventKinds.PlayerEntity).Where(entity => entity == victim || !(_life.Critters.TryGetValue(entity, out var record) && record.DeathTimeMs is not null)).ToArray())
         {
             try { script(new(victim, map, follower)); }
-            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return; }
+            catch (Exception error) when (SessionHostErrors.Caught(error, nameof(LeaderKillingScript))) { return; }
         }
     }
 

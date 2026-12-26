@@ -21,7 +21,7 @@ public sealed partial class GameSessionOwner
         if (!worn) return (true, GameSessionFailure.None);
         if (!WornRecordFits(holder!)) return (true, GameSessionFailure.BudgetExceeded);
         try { return (true, NpcWearerScripts?.Invoke(holder!) is null ? GameSessionFailure.ItemScriptUnsupported : GameSessionFailure.None); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return (true, GameSessionFailure.ItemScriptUnsupported); }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(NpcWearerScripts))) { return (true, GameSessionFailure.ItemScriptUnsupported); }
     }
 
     // The refusal of a removal that has scripts to run and cannot (None: nothing to run, no host to ask, or it runs at its lines).
@@ -37,7 +37,7 @@ public sealed partial class GameSessionOwner
     {
         SessionNpcWieldScripts? context;
         try { context = contexts?.Invoke(npc); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { context = null; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(NpcWearerScripts))) { context = null; }
         return context is null ? null : new NpcWearer(npc, context.Target, NpcStatsOverSheet(npc, context.Stored));
     }
 
