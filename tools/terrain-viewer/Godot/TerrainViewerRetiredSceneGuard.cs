@@ -29,13 +29,13 @@ public partial class ViewerToolsApp
 
     private static OwnedObjectWalk ProjectWalk(params Type[] wanted) => new(IsProjectAssembly, wanted) { Allowed = s_allowed };
 
-    /// <summary>What the viewer owns that names a map or a session (<paramref name="counts"/>; any when null) other than through a known holder. The
+    /// <summary>What the viewer owns that names a map or a session (<paramref name="counts"/>; any when null) other than, for a session, through a known holder. The
     /// known fields are not read at all: a new holder that shares an object with a known one has its own way to it and is seen.</summary>
     private OwnedObjectReport UnknownHolders(Func<object, bool>? counts = null)
     {
         OwnedObjectReport Judge(Type[] wanted, HashSet<string> known) =>
             new OwnedObjectWalk(IsProjectAssembly, wanted) { Allowed = new HashSet<(Type, string)>(s_allowed.Concat(known.Select(name => (typeof(TerrainViewerApp), name)))) }.Find(this, counts);
-        var maps = Judge(s_mapTypes, MapHolders); var sessions = Judge(s_sessionTypes, SessionHolders);
+        var maps = Judge(s_mapTypes, []); var sessions = Judge(s_sessionTypes, SessionHolders);
         return new([.. maps.Held, .. sessions.Held], maps.Objects + sessions.Objects, maps.Milliseconds + sessions.Milliseconds);
     }
 

@@ -150,4 +150,4 @@ Both ran on 2026-12-26 in a clean checkout of `f796abcf0`.
 - `./arcanum smoke data-checks`: **passed**, 208 of 209 tests, no finding and no known failure. The skipped one, `Complete_original_owner_matches_independent_full_area_oracle_and_repeats`,
   needs a private manifest.
 
-Known on clean main but outside this set of steps: the `resources` stage after the wide core group ([#5918](https://github.com/Simarglok/arcanum-steamwoven/issues/5918)).
+Known on clean main then but outside this set of steps: the `resources` stage after the wide core group (repaired with [#5918](https://github.com/Simarglok/arcanum-steamwoven/issues/5918)).

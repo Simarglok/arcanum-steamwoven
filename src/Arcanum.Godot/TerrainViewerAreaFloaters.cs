@@ -285,15 +285,15 @@ public partial class TerrainViewerApp
         AddChild(_floaters);
         // First among the app's children: on its layer it draws under the diagnostic HUD.
         MoveChild(_floaters, 0);
-        _floaterScene = _readyArea;
+        _floaterScene = ObjectMark.Of(_readyArea);
         return _floaters;
     }
 
     /// <summary>A new scene drops the lines of the old one (and the cells kept for them).</summary>
     private void DropFloatersOfOldScene(AreaFloaterLayer layer)
     {
-        if (ReferenceEquals(_floaterScene, _readyArea)) return;
-        layer.Field.Clear(); layer.Bubbles.Clear(); _floaterCells.Clear(); _floaterRows.Clear(); _floaterScene = _readyArea; layer.Redraw();
+        if (ReferenceEquals(_floaterScene, ObjectMark.Of(_readyArea))) return;
+        layer.Field.Clear(); layer.Bubbles.Clear(); _floaterCells.Clear(); _floaterRows.Clear(); _floaterScene = ObjectMark.Of(_readyArea); layer.Redraw();
     }
 
     /// <summary>

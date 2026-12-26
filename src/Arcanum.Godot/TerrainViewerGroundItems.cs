@@ -144,12 +144,12 @@ public partial class TerrainViewerApp
         // ARC-DEV-380: a computation of the ground bodies from nothing (a map's first, and after a reset) is timed (steps print as ground.NAME).
         using var lap = PerfProbe.Enabled && _groundStamp is null ? PerfProbe.Lap("ground") : null;
         lap?.Step("stamp");
-        var stamp = (area, session, session.Version.Revision, _inventoryHost, _areaKitArt, ObjectTargets(), _schematicData?.Data, BloodPoolFramesStamp(),
+        var stamp = (ObjectMark.Of(area), session, session.Version.Revision, _inventoryHost, _areaKitArt, ObjectTargets(), _schematicData?.Data, BloodPoolFramesStamp(),
             session.QueryBloodPools(new SessionMapId(CurrentAreaMap)).Count, _createdPrototypeRead is not null, session.Rules.Navigation.BrokenPieceStillBlocks);
         if (Equals(stamp, _groundStamp)) return false;
         lap?.Step("frames");
         var frames = (AreaFrameOverlay)AreaFrames();
-        var overlay = _areaOverlay!.Value;
+        var overlay = _areaOverlay!;
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         var only = new Dictionary<AreaObjectKey, (string, CellCoord, AreaObjectRecord)>();
         var placedItems = session.QueryPlacedItems().ToDictionary(p => p.Entity, StringComparer.Ordinal);

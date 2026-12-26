@@ -84,26 +84,26 @@ public partial class TerrainViewerApp
     // ARC-RENDER-1544: the NPCs the host re-wielded (the Rewield notice), of the host they were noticed on. An NPC the AI never moved is drawn from its T0 body, so its stand shows the weapon part of 0x465020 only when it
     // was re-wielded (it may have put its weapon away) or is in combat mode (it shows the weapon it wields); the others keep the weapon letter of their map art and no ART is read for them.
     private readonly HashSet<string> _rewieldedNpcs = [];
-    private AreaAiHost? _rewieldedHost;
+    private ObjectMark? _rewieldedHost;
 
     private HashSet<string> RewieldedNpcs(AreaAiHost host)
     {
-        if (!ReferenceEquals(_rewieldedHost, host)) { _rewieldedNpcs.Clear(); _rewieldedHost = host; _unmovedArmed = null; }
+        if (!ReferenceEquals(_rewieldedHost, ObjectMark.Of(host))) { _rewieldedNpcs.Clear(); _rewieldedHost = ObjectMark.Of(host); _unmovedArmed = null; }
         return _rewieldedNpcs;
     }
 
     // The unmoved armed NPCs, kept while the host, the session revision (combat mode and worn items change only with it), the movers and the re-wielded set stay the same: asked at every frame and hover.
-    private (AreaAiHost Host, long Revision, long Movers, int Rewielded, AreaAiNpc[] Npcs)? _unmovedArmed;
+    private (ObjectMark Host, long Revision, long Movers, int Rewielded, AreaAiNpc[] Npcs)? _unmovedArmed;
 
     /// <summary>ARC-RENDER-1544: the NPCs of the host with no mover (never moved by the AI) that show a weapon part of their own: re-wielded ones and ones in combat mode.</summary>
     private IReadOnlyList<AreaAiNpc> UnmovedArmedNpcs(AreaAiHost host)
     {
         var rewielded = RewieldedNpcs(host);
         var revision = host.Session.Version.Revision;
-        if (_unmovedArmed is { } known && ReferenceEquals(known.Host, host) && known.Revision == revision && known.Movers == host.Movers.Version && known.Rewielded == rewielded.Count) return known.Npcs;
+        if (_unmovedArmed is { } known && ReferenceEquals(known.Host, ObjectMark.Of(host)) && known.Revision == revision && known.Movers == host.Movers.Version && known.Rewielded == rewielded.Count) return known.Npcs;
         var found = host.Scene.Npcs.Where(npc => host.Movers.Of(npc.Entity) is null
             && (rewielded.Contains(npc.Entity) || host.Session.QueryCombatMode(SessionCombatant.Critter(npc.Entity)))).ToArray();
-        _unmovedArmed = (host, revision, host.Movers.Version, rewielded.Count, found);
+        _unmovedArmed = (ObjectMark.Of(host), revision, host.Movers.Version, rewielded.Count, found);
         return found;
     }
 

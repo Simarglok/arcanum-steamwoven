@@ -141,7 +141,8 @@ the viewer's state moved to is seen too; the replaced session is looked for as w
 static fields, Godot's own objects (child nodes, signals, Godot collections), other runtime objects and weak references. The stages `stream` (window move),
 `roundtrip` (map change, both ways), `transfer` (quick load of another map) and the Crash Site quick save step (quick load of the shown map)
 remember the scene before the change and check it afterwards: one `ARC-DEV-5897 retired-scene` line each, `RETIRED_SCENE_HELD_AFTER_...` on a holder.
-Known holders stand in `TerrainViewerKnownHolders.cs` with their issues (#5918 maps, #6012 sessions), are not read for the verdict; any other
+No field may keep a retired map: a stamp remembers its `ObjectMark`, a value worked out from it lies in a `KeptWith` (`Arcanum.Presentation`), and neither keeps it.
+The walk does not see into a `KeptWith`. The known holders of a replaced session stand in `TerrainViewerKnownHolders.cs` (#6012) and are not read for the verdict; any other
 way to a retired object fails (`held=`; `all=` prints the known ones too). When a retired generation stays alive, the stage names who holds it: the viewer, else a node of the scene tree or a static field.
 A guard is three walks of 0.3 to 0.5 s over about a million objects each on the main map.
 
