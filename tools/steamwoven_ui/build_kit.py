@@ -553,6 +553,7 @@ HUD_RING_NOTE = ("the brass ring round the four round buttons of the bottom stri
                  "a layer over the strip art; open size")
 CLOCK_SKY_NOTE = "a cut of one Victorian fresco, day | night | day without a visible join, clock_fresco.py (ARC-UI-5921): the owner's day picture B2, the night and both joins one Codex picture, moons on the original's places"
 BOTTOM_STRIP_NOTES = {
+    "board.charcreatebottombar": "the menu screens' strip: art 335's wood with the plank's pores, plain black under the message window (menu_socket_build.py, ARC-UI-5997, ARC-UI-6003); strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927",
     "board.intbotom": "wood, bevels, slot wells and shadows of art 184 by rule (bottom_strip_build.py, ARC-UI-5836), no Codex; strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927",
     "hardware.hud_slot": "the thin brass frame of one hotkey slot (ten of them), by rule from the original (bottom_strip_build.py, ARC-UI-5836); a layer over the strip art (drawn once); open size",
     "hardware.hud_dial": "the dial at the left end of the slot panel and, in the same clear layer, the ten lamp tubes, their steel caps, the pins and the two screws under the slots, each at the original's own place; strip_details.py, ARC-UI-5889; open size",
@@ -813,8 +814,6 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"], part["note"] = "master", f"rule:hud_ring_build:{part['id']}", HUD_RING_NOTE
         if part["id"] == fit.MENU_RING:
             part["status"], part["provenance"], part["note"] = "master", f"rule:menu_ring_build:{part['id']}", MENU_RING_NOTE
-        if part["id"] == "board.charcreatebottombar":  # ARC-UI-5997, ARC-UI-6000: all wood; ARC-UI-6003: black under the message window
-            part["note"] += "; wood of art 335 with the plank's pores (menu_socket_build.py, ARC-UI-5997)"
         if part["id"] in fit.CLOCK_SKY:  # ARC-UI-5921: the clock window's sky, one picture
             part["provenance"], part["note"] = f"rule:clock_fresco:{part['id']}", CLOCK_SKY_NOTE
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise

@@ -11,7 +11,7 @@ for entry in (str(ROOT), str(ROOT / "tools" / "steamwoven_ui")):
         sys.path.insert(0, entry)
 try:
     import numpy as np
-    from tools.steamwoven_ui import menu_socket_build as ms
+    from tools.steamwoven_ui import menu_socket_build as ms, message_frame_build
 except ImportError as error:
     raise unittest.SkipTest("the private venv of schematic.py is needed") from error
 
@@ -40,6 +40,7 @@ class MenuSocketBuild(unittest.TestCase):
     def test_nothing_but_black_lies_under_the_message_window(self) -> None:
         inside = ms.window(self.x, self.y)
         self.assertTrue((self.made[inside > 0.5][:, :3] == ms.BLACK).all())
+        self.assertTrue(np.array_equal(ms.BLACK, message_frame_build.BLACK))     # the frame's field and the board make one black
         self.assertTrue((self.made[..., 3] == 255).all())
         self.assertLess(self.made[inside < -0.5][:, 0].min(), 40)
         self.assertLess((self.made[inside < -0.5][:, :3] == ms.BLACK).all(1).mean(), 0.05)

@@ -2830,7 +2830,7 @@ Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steam
 ```
 
 Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. It makes the whole board. Under the message window it is
-plain black (ARC-UI-6003): the frame is a layer of its own, [`hardware.menu_window`](#steamwoven-message-window-frame-arc-ui-5834). After `board_build.py strips` has made that board anew, run it again. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
+plain black (ARC-UI-6003): the frame is a layer of its own, [`hardware.menu_window`](#steamwoven-message-window-frame-arc-ui-5834). It is that board's only writer: `board_build.py` and `hardware_build.py` pass it by. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
 
 ## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
 
