@@ -135,6 +135,15 @@ no area frame follows a clear to retire the host later.
 ARC-DEV-5503 (issue #5503): the next holder was the wisp glow's row cache (`_wispRowsFor`), which only a relit submission of the new map replaced, so the retired
 map stayed alive until then, and for as long as the relit look was off. `ClearPublishedScene` now retires it (`RetireWispGlow`), and the resources stage checks after a
 full clear that no field of the client holds a map's load result, plan or AI scene (`MAP_HELD_AFTER_CLEAR`, which names the fields).
+ARC-DEV-5897: that check and the self-test's check of decoded textures go through every object of the project the viewer owns, at any depth
+(`OwnedObjectWalk`, `tools/terrain-viewer/Core`: fields, arrays and collections, tuples, tasks, what a lambda captured), so a map held by a class
+the viewer's state moved to is seen too; the replaced session is looked for as well. The class comment lists what the walk does not look into:
+static fields, Godot's own objects (child nodes, signals, Godot collections), other runtime objects and weak references. The stages `stream` (window move),
+`roundtrip` (map change, both ways), `transfer` (quick load of another map) and the Crash Site quick save step (quick load of the shown map)
+remember the scene before the change and check it afterwards: one `ARC-DEV-5897 retired-scene` line each, `RETIRED_SCENE_HELD_AFTER_...` on a holder.
+Known holders stand in `TerrainViewerKnownHolders.cs` with their issues (#5918 maps, #6012 sessions), are printed as `known=` and fail nothing;
+any other fails. When a retired generation stays alive, the stage names who holds it: the viewer, else a node of the scene tree or a static field.
+A walk takes 0.3 to 0.5 s over about a million objects on the main map.
 
 Since ARC-RENDER-025 the last collection of each sample compacts the large-object
 heap. On `tarant sewers-02` the earlier flake did not come from growth. In five
@@ -996,7 +1005,7 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   5 ms add nothing and then add up, the hero's click route walks on that clock and arrives, a 1920 ms Esc pause stops the world time and the hero without a
   refused observation (the next frame credits 16 ms, not the pause) and the walk resumes, and a time jump of five minutes moves game time and not the world
   time: `ARC-DEV-125 native-smoke frame clock PASS` ([clocks and the frame](../architecture/clocks-frame.md)). The other smokes keep driving their own
-  test time; `tools/local_dev/test_world_clock_sync.py` keeps the rule files free of host time.
+  test time; `tools/local_dev/test_world_clock_sync.py` keeps the client free of host time but for a named list of reads with their reasons.
 - **Terrain overview (ARC-RENDER-034).** Beyond the window's 3×3 core the viewer draws a terrain overview: every sector within
   6 of the window's centre (`AreaTerrainOverview.Radius`; 160 sectors at most) is one flat diamond (5,120 × 2,560 px) in the
   colour of its base terrain type, read from the map's terrain grid (`terrain.tdf`) and the type's editor colour in

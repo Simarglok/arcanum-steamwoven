@@ -81,6 +81,7 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 3; i++) AreaSmokeFrame();
             Require(_spellCollege == otherCollege, "a map change keeps the chosen college: " + _spellCollege);
             // ARC-UI-1504: the load of the shown map (a cave to its exterior is one map's load) shows the screen first and runs on a later frame.
+            var retired = SceneBefore("quick-load", map: false, session: true); // ARC-DEV-5897: the cave and its exterior are one loaded map, which stays
             DeferredQuickLoadForSelfTest(Require, "F8 from the cave");
             Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
             Require(!ReferenceEquals(caveSession, _areaSession) && _areaTransitions.CurrentMap == 1 && !InCave && ReferenceEquals(_readyArea, _exteriorArea),
@@ -99,6 +100,7 @@ public partial class ViewerToolsApp
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             }
 
+            RequireRetired(retired);
             // ARC-UI-1542: the loaded session shows the Logbook button lit again and the saved Map face; the sector's answer holds no sway until it changes.
             Require(!ReferenceEquals(caveSession, _areaSession) && _areaSession!.QueryBarLights() is { } restoredLights && restoredLights.LitMask == savedMask && restoredLights.MapMode == (int)savedFace,
                 "the loaded session holds the saved lights: " + _areaSession.QueryBarLights());
