@@ -1,13 +1,10 @@
-"""ARC-UI-4716: the follower barter's plate and socket ring (`follower_plate.py`), on synthetic pictures only."""
+"""ARC-UI-4716, ARC-UI-5995: the places of the follower barter's plate (`follower_plate.py`)."""
 import unittest
 
 from tools.steamwoven_ui import fixtures, follower_plate, ring_kit
 
 
 class FollowerPlateTests(unittest.TestCase):
-    def test_the_self_test_passes(self):
-        self.assertEqual(0, follower_plate.self_test())
-
     def test_the_sockets_are_the_domes_of_the_cycle_buttons(self):
         # the button's table position (art 825) plus the dome's centre in the button's art
         for (x, y), socket in zip(((155, 55), (253, 55)), follower_plate.SOCKETS):
@@ -20,6 +17,13 @@ class FollowerPlateTests(unittest.TestCase):
         fixture = fixtures.BY_ID[follower_plate.PLATE]
         self.assertEqual((width, height), (fixture.width, fixture.height))
         self.assertEqual((fixtures.snap(width), fixtures.snap(height)), fixture.master)
+
+    def test_a_lobe_holds_its_ring_and_lies_in_the_box(self):
+        left, top, width, height = follower_plate.PLATE_BOX
+        for (x, y), (sx, sy) in zip(follower_plate.LOBES, follower_plate.SOCKETS):
+            self.assertLess(((x - sx) ** 2 + (y - sy) ** 2) ** 0.5 + follower_plate.RING_OUT, follower_plate.LOBE_RADIUS - 1.5)
+            self.assertGreater(x - follower_plate.LOBE_RADIUS, left)
+            self.assertLess(x + follower_plate.LOBE_RADIUS, left + width)
 
 
 if __name__ == "__main__":

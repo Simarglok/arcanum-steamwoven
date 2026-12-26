@@ -366,7 +366,7 @@ class DataTests(unittest.TestCase):
         for tab in sk.TABS:
             for ident in (f"plate.{tab.name}", f"glyph.{tab.name}", f"plate.{tab.name}_hover", f"plate.{tab.name}_pressed"):
                 self.assertIn(ident, rows)
-                self.assertEqual(rows[ident]["provenance"], f"rule:school_kit:{ident}")
+                self.assertEqual(rows[ident]["provenance"], f"rule:{'school_kit' if ident.startswith('glyph.') else 'school_draw'}:{ident}")
                 self.assertEqual(rows[ident]["status"], "master")
 
     def test_a_group_filter_and_a_wrong_name_are_refused(self):

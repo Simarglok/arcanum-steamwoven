@@ -117,16 +117,18 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "sheet_sockets": "ARC-UI-5989", "window_parts": "ARC-UI-3474", "follower_plate_build": "ARC-UI-5995", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
     """ARC-DEV-4095: the module whose table makes this fixture's master; the provenance record names it, so a fixture no tool makes is an error."""
     if not fixture.cut:
         return "fixtures"
+    if fixture.ident in sheet_parts.REMADE:                   # the module itself needs the private venv
+        return "sheet_sockets"
     for module in (label_parts, sheet_parts, window_parts, follower_plate):
         if fixture.ident in module.BY_ID or module is sheet_parts and fixture.ident == sheet_parts.NEEDLE:
-            return module.__name__.rsplit(".", 1)[-1]
+            return "follower_plate_build" if module is follower_plate else module.__name__.rsplit(".", 1)[-1]     # the drawing itself needs the private venv
     if fixture.ident == doll_rim.SMALL_ID:
         return "doll_rim"
     if fixture.ident == "fixture.count_icons":  # the module itself needs the private venv
@@ -146,8 +148,12 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
     if fixture.ident == window_parts.MOVED:
         how = "made from the original with three round holes by schem_rounds.py (ARC-UI-5742), once cut from the HD frame by window_parts.py"
+    if tool == "sheet_sockets":
+        how = "made from the original's own light by sheet_sockets.py (ARC-UI-5989)"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
+    if tool == "follower_plate_build":
+        how = "by follower_plate_build.py (ARC-UI-5995; places: follower_plate.py)"
     if tool == "count_icons":
         how = "two Codex sheets, place, light, hue and shadow by art 221"
     part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
@@ -302,9 +308,9 @@ def sheet_tab_ring_parts() -> list[dict]:
 def cycle_ring_parts() -> list[dict]:
     """ARC-UI-4716: the one brass ring of each of the two sockets of the follower barter's cycle buttons (arts 757, 758), a hardware part of its own like the other socket rings (owner rule 2026-12-11): the plate carries none."""
     return [new_part("hardware.cycle_ring", "hardware", "window", ["G03"], "BD-A", "B-HARDWARE",
-                     "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred on the button: the pack's ring of art 825 re-toned to the original; "
-                     "follower_plate.py, ARC-UI-4716; 108 x 108 px",
-                     master=True, provenance="rule:follower_plate:hardware.cycle_ring")]
+                     "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred: a true circle with the original's light by angle, common brass; "
+                     "cycle_ring_build.py, ARC-UI-5976; 108 x 108 px",
+                     master=True, provenance="rule:cycle_ring_build:hardware.cycle_ring")]
 
 
 def square_hud_parts() -> list[dict]:
@@ -353,20 +359,20 @@ def dome_hud_parts(plates: dict[str, dict]) -> list[dict]:
     parts = []
     rows = [(b.name, b.art, "round_kit.py", f"a {round_kit.ROUND_MASTER} x {round_kit.ROUND_MASTER} canvas") for b in round_kit.SKILL_BUTTONS]
     rows += [(m.name, m.art, "disc_kit.py" if m.here else "menu_backdrop.py", f"a {f.master[0]} x {f.master[1]} canvas") for f in disc_kit.FAMILIES for m in f.members]
-    rows += [(t.name, t.art, "school_kit.py", None) for t in school_kit.TABS]  # ARC-UI-3204: the college tabs and the skill-school buttons (coloured domes), the canvas is the plate's size
+    rows += [(t.name, t.art, "school_draw.py", None) for t in school_kit.TABS]  # ARC-UI-3204: the college tabs and the skill-school buttons (coloured domes), the canvas is the plate's size
     for name, art, tool, canvas in rows:
         plate = plates.get(f"plate.{name}")
         if canvas is None and plate is not None:
             canvas = f"{'an' if str(plate['size'][0]).startswith('8') else 'a'} {plate['size'][0]} x {plate['size'][1]} canvas"
-        pack = tool == "school_kit.py"
+        school = tool == "school_draw.py"   # ARC-UI-4224: whole faces drawn from the original; the empty glyph layer is school_kit's
         if plate is None:  # a census without the button (a test's synthetic one): nothing to hang the parts on (the real census has all eight, `build_kit.py --check` pins it)
             continue
-        rule = tool.removesuffix(".py")
-        for ident, kind, states, what in ((f"glyph.{name}", "glyph", ["idle"], f"the symbol of art {art} as the idle frame shows it over the plate" if not pack else f"an EMPTY layer: the symbol of art {art} is in the plate (the pack's frame as it is)"),
-                                          (f"plate.{name}_hover", "plate", ["hover"], f"overlay of art {art}'s hover frame over its idle frame (" + ("the pack's hover frame in full, over the idle face" if pack else "the symbol lights up and glows") + ")"),
-                                          (f"plate.{name}_pressed", "plate", ["pressed"], f"overlay of art {art}'s pressed frame over its idle frame (" + ("the pack's pressed frame in full, over the idle face" if pack else "the lit symbol, and the plate darkened where the original darkens it") + ")")):
+        for ident, kind, states, what in ((f"glyph.{name}", "glyph", ["idle"], f"the symbol of art {art} as the idle frame shows it over the plate" if not school else f"an EMPTY layer: the symbol of art {art} is in the plate"),
+                                          (f"plate.{name}_hover", "plate", ["hover"], f"overlay of art {art}'s hover frame over its idle frame (" + ("the hover face in full, over the idle face" if school else "the symbol lights up and glows") + ")"),
+                                          (f"plate.{name}_pressed", "plate", ["pressed"], f"overlay of art {art}'s pressed frame over its idle frame (" + ("the pressed face in full, over the idle face" if school else "the lit symbol, and the plate darkened where the original darkens it") + ")")):
+            maker = "school_kit.py" if school and kind == "glyph" else tool
             parts.append(new_part(ident, kind, plate["anchor"], list(plate["used_by"]), None, "B-BUTTONS",
-                                  f"{what}; {tool} " + (("writes it, " if ident.startswith("glyph.") else "cuts it from the HD pack's frame, ") + "no Codex" if pack else "draws its sign as a shape (no Codex)" if tool == "menu_backdrop.py" else "draws it from the original frames (no Codex)") + f", {canvas}, so the size is open", states=states, master=True, provenance=f"rule:{rule}:{ident}"))
+                                  f"{what}; {maker} " + ("writes it, no Codex" if school and kind == "glyph" else "draws its sign as a shape (no Codex)" if tool == "menu_backdrop.py" else "draws it from the original frames (no Codex)") + f", {canvas}, so the size is open", states=states, master=True, provenance=f"rule:{maker.removesuffix('.py')}:{ident}"))
     return parts
 
 
@@ -503,9 +509,9 @@ def marker_parts(bases: dict[str, dict]) -> list[dict]:
 
 
 RING_METHOD_TEXT = {  # method of `ring_kit.py` -> (provenance prefix, what the face is)
-    "codex": ("codex", "the generated ring and dome, the sign by rule"),
+    "codex": ("codex", "the generated dome in the original's thin ring (4567), the sign by rule"),
     "marker": ("codex", "the #3207 marker symbol on the socket dome"),
-    "wedge": ("codex", "a triangle by rule on the socket dome, lit frames glow (4801)"),
+    "wedge": ("codex", "a triangle in a cut of the dome (4290), lit glow (4801)"),
     "arrow": ("codex", "the arrow by rule E on the set's plate"),
     "pack": ("rule", "the old HD pack's frame"),
 }
@@ -542,6 +548,8 @@ def ring_idle_note(ring: ring_kit.Ring) -> str:
     return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in the accepted brass, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
 
 
+OLIVE_NOTE = ("a plain raised plate by rule, no pins: the original's lit left and top line and dark right and bottom line (pressed: its shadow bands), the grain of #3323's sheet, the sign at the original's place; "
+              "opaque (olive_plate.py, ARC-UI-5981)")
 SMALL_PLATES = {small_kit.idle_part(b): b for b in (*small_kit.SMALL, *small_kit.GENERATED, *small_kit.LAMPS, *small_kit.PICS, *small_kit.ICONS)}
 ROUND_HUD_PLATES = {f"plate.{b.name}": b for b in (*round_kit.ROUND_BUTTONS, round_kit.BALL)}
 SKILL_PLATES = {f"plate.{b.name}": b for b in round_kit.SKILL_BUTTONS}
@@ -557,6 +565,7 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
+SCROLL_ARROW_NOTE = "the original's two-facet bevel in common brass round the Codex sheet's glass (scroll_arrow_build.py, ARC-UI-5977); a state lies over the idle plate, which alone has the shadow; not drawn yet (#5984)"
 LENS_RING_NOTE = "the ring round the hero's round view: a true circle with the light of the original's own ring (lens_ring_build.py, ARC-UI-5838), common brass, short soft shadow, no Codex; the art's square plus 30 px each side"
 MENU_RING_NOTE = ("the brass ring round the menu strip's Back and Next buttons, one part at both places, round by construction, its light read from the original's art 335 (menu_ring_build.py, ARC-UI-5992), no Codex; "
                   "a layer over the strip art; open size")
@@ -579,6 +588,8 @@ BOTTOM_STRIP_NOTES = {
     "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
     "hardware.privmes_window": "the private message window (art 642): the message window's brass frame, cold iron, the round button and the blue typing line at the original's places, by rule from the original's own picture (iron_panes.py, ARC-UI-5980)",
     "hardware.multimove_base": "the quantity pane (art 298): cold iron with its worn places, the sunk window, the counter and three round buttons at the original's places, by rule from the original's own picture (iron_panes.py, ARC-UI-5980)",
+    **{f"plate.sm_rightarrow{state}": f"art 299, the {look} face of the quantity pane's arrow: a bare dome, the original's cells in a straight outline, by rule from its own frame; the ring is the "
+       "pane's (pane_faces.py, ARC-UI-5993)" for state, look in (("", "idle"), ("_hover", "hover"), ("_pressed", "pressed"))},
     "hardware.dialoguewindow": "the message window's one frame (art 354): brass moulding and iron at the original's places, by rule from the original's own picture (message_frame_build.py, ARC-UI-5834)",
     "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside (message_frame_build.py, ARC-UI-6003); open size",
 }
@@ -588,6 +599,12 @@ for _name, _art in (("combat_button", 470), ("schematics_button", 471), ("skills
         f"glyph.{_name}": f"the sign of art {_art} sunk into the dome: a drawn outline, the idle frame's two colours in its own cells, a dark edge up left and a light one down right (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open",
         f"plate.{_name}_hover": f"overlay of art {_art}'s hover frame: the same sign lit (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open",
         f"plate.{_name}_pressed": f"overlay of art {_art}'s pressed frame: the sign lit, the dome darkened where the original's is (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open"})
+SHEET_TAB_SIGN_NOTES = {}
+for _name, _art in (("char_common_skills", 34), ("char_tech_skills", 35), ("char_spells_skills", 36)):  # ARC-UI-5961: the sheet tabs' signs by the bottom strip's rule; the domes are not touched
+    SHEET_TAB_SIGN_NOTES.update({
+        f"glyph.{_name}": f"the sign of art {_art} sunk into the dome: a drawn outline, the idle frame's two colours in its own cells (sheet_tab_signs.py, ARC-UI-5961); a 138 x 138 canvas, so the size is open",
+        f"plate.{_name}_hover": f"overlay of art {_art}'s hover frame: the same sign lit (sheet_tab_signs.py, ARC-UI-5961); a 138 x 138 canvas, so the size is open",
+        f"plate.{_name}_pressed": f"overlay of art {_art}'s pressed frame: the sign lit, the dome darkened as before (sheet_tab_signs.py, ARC-UI-5961); a 138 x 138 canvas, so the size is open"})
 TOP_ROUND_NOTES = {
     "plate.lilgrnbut": "the ball of the Fate Points and Sleep buttons: a dome with no rim of its own about the canvas middle, the original's own light enlarged (top_round_build.py, ARC-UI-5869), no Codex",
     "plate.lilgrnbut_pressed": "the ball pressed: the pressed frame's dome and the ring's inner side with the light it takes, a whole disc about the canvas middle (top_round_build.py, ARC-UI-5869); 84 x 84, size open",
@@ -635,6 +652,13 @@ TOGGLE_NOTE = "the whole button, art 747's own ring, groove and dome made round,
 # ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
 MAP_FRAME = "backdrop.mapmain"
 SLOT_OVERLAYS = {"hardware.schem_no_item": "red", "hardware.schem_have_item": "green"}   # ARC-UI-5676: the schematic window's component overlays (slot_overlay.py)
+STONE_SIGNS = {  # ARC-UI-3356: the lit signs of the small stone buttons by rule E (stone_sign.py)
+    **{f"plate.{name}": "the old HD pack's stone (#3206) in the original's broad colour, its old sign filled in" for name in ("spelltech_add", "spelltech_minus")},
+    **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, no rivets" for name in (
+        "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off")},
+    **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, the rivets of the old HD pack's frame"
+       for name in ("followerarrow_dwn", "followerarrow_up")},
+}
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
 
 # ARC-UI-2935 (BD-H): of the eight full-screen plates only the options window's is drawn from the kit; options_backdrop.py makes it (a test pins the id)
@@ -702,10 +726,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = ("a clean dark dome, no piece of ring painted in: it needs a whole ring under it, here "
                             + ("hardware.delete_ring" if DISC_PLATES[ident][0].key == "crescent-big" else "hardware.portrait_ring") + f" (menu_backdrop.py, {'ARC-UI-5932' if ident in ('plate.done_big', 'plate.cler_big') else 'ARC-UI-2934'})" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
         if ident in SCHOOL_PLATES:
-            part["status"], part["provenance"] = "master", f"rule:school_kit:{ident}"
-            part["note"] = ("the pack's own idle frame of the button as it is, cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204, owner 2026-11-25); the states are the pack's frames"
-                            if ident.removeprefix("plate.") not in school_kit.CODEX_SYMBOLS else
-                            "the pack's frame with its symbol redrawn by Codex (the pack read it wrongly), cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204); the states are redrawn the same way")
+            part["status"], part["provenance"] = "master", f"rule:school_draw:{ident}"
+            part["note"] = ("drawn from the original's own frame of each state: symbol over its pixels, glass, highlight and ring colours read from it, a true round ring in the kit's brass "
+                            "(school_draw.py, ARC-UI-4224, owner 2026-12-26)")
         if ident in TAB_PLATES:  # ARC-UI-4331: pack first, the old HD pack's 4x frame with an analytic outline
             part["status"], part["provenance"] = "master", f"rule:tab_kit:{ident}"
             part["note"] = (f"the {ident.removeprefix('plate.').removesuffix('_tab')} discipline tab, idle (frame 0): the old HD pack's 4x frame cut by an analytic outline "
@@ -777,7 +800,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = f"{PLANK}, and the HD pack's book with the original's cast shadow on it (logbook_backdrop.py); no lens ring shadow in it"
         if ident == LOGBOOK_FRAME:  # ARC-UI-2930 (BD-C): the cloth cover round the pages
             part["status"], part["provenance"] = "master", f"rule:logbook_backdrop:{ident}"
-            part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master, the pages' hole open (logbook_backdrop.py, ARC-UI-2930)"
+            part["note"] = "pack first (#3206): the old HD pack's red cloth at the original's tone, the pages' hole open; the headband and page edges are backdrop.book_main's (logbook_backdrop.py, red_cover.py; ARC-UI-2930, ARC-UI-5978)"
         if ident == READING_SIDE:  # ARC-UI-2931 (BD-D): the left 132 units of the one desk
             part["status"], part["provenance"], part["note"] = "master", f"codex:reading_backdrop:{ident}", READING_WOOD
         if ident in READING_SHEETS:  # ARC-UI-2931 (BD-D): the sheet alone with its shadow, clear round it
@@ -852,14 +875,28 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
             part["status"], part["provenance"] = "master", f"rule:{fit.BOTTOM_STRIP_PARTS[part['id']]}:{part['id']}"
             part["note"] = BOTTOM_STRIP_NOTES[part["id"]]
+        if part["id"] in fit.SCROLL_ARROWS:  # ARC-UI-5977: the scroll bar's arrows, the original's bevel
+            part["status"], part["provenance"], part["note"] = "master", f"rule:{fit.SCROLL_ARROWS[part['id']]}:{part['id']}", SCROLL_ARROW_NOTE
+        if part["id"] in SHEET_TAB_SIGN_NOTES:
+            part["status"], part["provenance"], part["note"] = "master", f"rule:sheet_tab_signs:{part['id']}", SHEET_TAB_SIGN_NOTES[part["id"]]
         if part["id"] in TOP_ROUND_NOTES:
             part["status"], part["provenance"], part["note"] = "master", f"rule:top_round_build:{part['id']}", TOP_ROUND_NOTES[part["id"]]
+    for part in parts:  # ARC-UI-5981: the four small olive plates, one writer; their glyph parts stay empty layers of small_kit.py
+        if small_kit.made_elsewhere(part["id"]) == "olive_plate":
+            part["status"], part["provenance"], part["note"] = "master", f"rule:olive_plate:{part['id']}", OLIVE_NOTE
     for part in parts:  # ARC-UI-5835: the strip's small parts, one writer
         if part["id"] in fit.TOP_STRIP_SMALL:
             part["status"], part["provenance"] = "master", f"rule:top_strip_parts:{part['id']}"
             part["note"] = TOP_STRIP_SMALL_NOTES.get(part["id"], TOP_STRIP_BUTTON_NOTE)
         if part["id"] == FOLLOWER_FRAME:
             part["status"], part["provenance"], part["note"] = "master", f"rule:follower_frame:{FOLLOWER_FRAME}", FOLLOWER_FRAME_NOTE
+    for part in parts:  # ARC-UI-3356: the small stone buttons' signs, one writer; their glyph parts stay empty layers of small_kit.py
+        base = part["id"].removesuffix("_hover").removesuffix("_pressed")
+        if base in STONE_SIGNS:
+            part["status"], part["provenance"] = "master", f"rule:stone_sign:{part['id']}"
+            part["note"] = f"{STONE_SIGNS[base]}; the sign a shape with the original's own cells as even squares (rule E); opaque (stone_sign.py, ARC-UI-3356)"
+        if base.replace("glyph.", "plate.", 1) in STONE_SIGNS and part["kind"] == "glyph":
+            part["note"] = "EMPTY: the sign is in the plate (stone_sign.py, ARC-UI-3356); small_kit.py, so the size is open"
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},
