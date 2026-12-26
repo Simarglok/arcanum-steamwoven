@@ -37,7 +37,7 @@ from pathlib import Path
 try:
     import numpy as np
     from PIL import Image
-    from scipy.ndimage import gaussian_filter, map_coordinates
+    from scipy.ndimage import binary_dilation, gaussian_filter, map_coordinates, maximum_filter, minimum_filter
     from scipy.signal import fftconvolve
 except ImportError:  # the system python has none: main() continues in the private venv, the tables stay importable
     np = None  # type: ignore[assignment]
@@ -62,6 +62,9 @@ RING_WHOLE = 0.4   # least correlation of a flat band with the ground
 RING_SHARE = 0.6   # least share of the rays on which the band stands out
 RING_STEP = 12.0   # luma: how much brighter the band is than the ground on both sides of it
 RAYS = 120
+WELL_STEP = 2.0    # luma: ground whose 3 x 3 px neighbourhoods differ by no more is flat
+WELL_SHARE = 0.15  # least share of a face's shape a flat well covers to be looked at
+WELL_DRAWN = 0.25  # a painted face shows in the well at least this share of the spread its own drawing has there
 
 
 @dataclass(frozen=True)
@@ -342,6 +345,34 @@ def fine_correlation(patch, face) -> float:
     return float((a * b).sum() / np.sqrt(max((a * a).sum(), a.size * 0.25) * max((b * b).sum(), b.size * 0.25)))   # (half a luma step of spread is no drawing)
 
 
+def beside_well(patch, face):
+    """The face without the part that lies over a flat well of the ground, None when there is no such well (ARC-DEV-6068). A black socket correlates with a face that is mostly a dark dome, and its edge even with the fine drawing;
+    but where the face has a sign and a sheen the well has nothing. A face really painted in shows its drawing there too (in the brightness the match itself gives), however dark it is: then nothing is taken away."""
+    shape = face[..., 3] > 128
+    well = shape & (maximum_filter(patch, 3) - minimum_filter(patch, 3) <= WELL_STEP)
+    if well.sum() < WELL_SHARE * shape.sum():
+        return None
+    picture = luma(face)
+    own = picture[shape] - picture[shape].mean()
+    gain = float((own * (patch[shape] - patch[shape].mean())).sum() / max((own * own).sum(), 1e-6))
+    expected = gain * picture[well].std()
+    if expected < FLAT / 2 or patch[well].std() >= WELL_DRAWN * expected:
+        return None
+    rest = face.copy()
+    rest[binary_dilation(well, iterations=2), 3] = 0      # with the soft edge of the well, which is the well's too
+    return rest
+
+
+def without_well(match: Match, patch, face) -> Match:
+    """`match`, judged by what the face shares with the ground beside a flat well under it."""
+    rest = beside_well(patch, face)
+    if rest is None:
+        return match
+    if (rest[..., 3] > 128).sum() < RAYS or luma(rest)[rest[..., 3] > 128].std() < FLAT:
+        return replace(match, whole=0.0, fine=0.0)       # nothing of the face is left to be seen
+    return replace(match, whole=min(match.whole, float(correlation(patch, rest)[0, 0])), fine=min(match.fine, fine_correlation(patch, rest)))
+
+
 def peaks(scores, apart: tuple[int, int]):
     """The offsets (row, column) of the `PEAKS` best scores, best first, no two closer than `apart`."""
     left = scores.copy()
@@ -394,6 +425,8 @@ def best_match(picture, control: Control, looks) -> Match:
         for j, i in peaks(scores, (h // 6, w // 6)):
             x, y = x0 + i, y0 + j
             match = Match(float(scores[j, i]), fine_correlation(ground[y:y + h, x:x + w], face), x / SCALE, y / SCALE, name)
+            if match.reading > best.reading:
+                match = without_well(match, ground[y:y + h, x:x + w], face)
             if match.reading > best.reading:
                 best = match
     return best
