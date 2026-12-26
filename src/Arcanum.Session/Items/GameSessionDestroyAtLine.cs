@@ -81,4 +81,110 @@ public sealed partial class GameSessionOwner
         if (_revision != long.MaxValue) Revise();
         return new(GameSessionDisposition.Changed, failure, entity, null, Version) { Scripts = runs.Runs, Messages = runs.Messages };
     }
+
+    /// <summary>
+    /// ARC-MAGIC-022: the destruction of a food or scroll the hero used (0x462CC0's tail, 0x43CCA0; the cast host clears the runs'
+    /// sources, 0x4574D0): the item leaves the hero's lists and is deleted, as a destroying break deletes an item. Refused for an
+    /// invalid entity (<see cref="GameSessionFailure.InvalidItem"/>), a stale version, an item the hero does not hold or wears
+    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>), an item that is not food or a scroll (<see cref="GameSessionFailure.InventoryMismatch"/>)
+    /// and a full durability budget (the deletion's record). The item's destroy script (point 2) is the host's; the session does not
+    /// run it. One revision.
+    /// ARC-SCRIPT-2881: the result carries the lines the removal's remove-item script (28) printed (<see cref="InventoryMutationResult.Messages"/>, in order, with the run summaries in
+    /// <see cref="InventoryMutationResult.Scripts"/>) for the host to post as it posts any script's printed line; the result's <see cref="InventoryMutationResult.Item"/> is the destroyed entity.
+    /// </summary>
+    public InventoryMutationResult DestroyUsedItemWithLines(GameSessionVersion expected, string entity, ISessionItemScriptHost? scripts = null)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(entity)) return RejectItem(GameSessionFailure.InvalidItem);
+        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (UsedItemDestructionRefusalCore(entity) is { } refusal) return RejectItem(refusal);
+        if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // ARC-SCRIPT-4442 (IAT39), ARC-SCRIPT-4627: with a script host the item is deleted after its remove-item script (28, the hero as the triggerer) ran at its line.
+        if (scripts is not null)
+        {
+            var (runs, failure) = RemovalAtLine(entity, null, HeroItemPoints(entity), scripts);
+            if (failure != GameSessionFailure.None) return RejectItem(failure);
+            if (runs) return DestroyAtLine(entity, null, HeroItemPoints(entity), scripts);
+        }
+        DestroyObject(entity);
+        Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version);
+    }
+
+    // The script points the session knows of an item the hero holds (its seed row's, the slots kept or inherited).
+    private IReadOnlyList<int> HeroItemPoints(string entity) => HeldKind(entity) is { } kind ? HeroNamedItem(entity, kind).ScriptPoints : [];
+
+    /// <summary>ARC-SCRIPT-1481: why <see cref="DestroyUsedItemWithLines"/> would refuse the item (not held or worn: <see cref="GameSessionFailure.ItemNotAvailable"/>; not food or a scroll: <see cref="GameSessionFailure.InventoryMismatch"/>;
+    /// full durability budget: <see cref="GameSessionFailure.BudgetExceeded"/>), or null when it would destroy it; changes nothing. A use script run checks it before it applies any effect.</summary>
+    public GameSessionFailure? UsedItemDestructionRefusal(string entity, ISessionItemScriptHost? scripts = null)
+    {
+        ThrowIfDisposed();
+        if (UsedItemDestructionRefusalCore(entity) is { } refusal) return refusal;
+        // ARC-SCRIPT-2854: with a script host the dry run of the removal's remove-item script finds a run the session cannot apply before the calling script applies anything.
+        // Without one an item with a remove-item script is refused, never deleted with the script skipped (the spell path's spent scroll or food: #2881).
+        if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return GameSessionFailure.ItemScriptUnsupported;
+        if (RemovalRefusal(entity, null, HeroItemPoints(entity), scripts) is var removal and not GameSessionFailure.None) return removal;
+        return null;
+    }
+
+    // The refusals of the destruction that no script decides.
+    private GameSessionFailure? UsedItemDestructionRefusalCore(string entity)
+    {
+        if (!SessionValidation.Entity(entity)) return GameSessionFailure.InvalidItem;
+        if (HeldKind(entity) is not { } kind || _equipment.SlotOf(entity) is not null) return GameSessionFailure.ItemNotAvailable;
+        if (kind.Type is not (SessionItemType.Food or SessionItemType.Scroll)) return GameSessionFailure.InventoryMismatch;
+        if (NewDurabilityRecord(entity, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords) return GameSessionFailure.BudgetExceeded;
+        return null;
+    }
+
+    /// <summary>ARC-SCRIPT-4077: the budget refusal of <see cref="DestroyLyingItem"/> asked before it runs, for a run that destroys a lying or thrown item: <see cref="GameSessionFailure.BudgetExceeded"/> when the destroy would need
+    /// a new durability record and the budget is full, else null; an item already destroyed is left as it is (null). Changes nothing; a use script run checks it before it applies any effect. The other refusals of the destroy
+    /// (the item not on the ground yet, as a thrown item in flight) are the destroy's own.</summary>
+    public GameSessionFailure? LyingItemDestructionRefusal(string entity)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(entity)) return GameSessionFailure.InvalidItem;
+        if (_durability.Destroyed.Contains(entity)) return null;
+        return NewDurabilityRecord(entity, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords ? GameSessionFailure.BudgetExceeded : null;
+    }
+
+    /// <summary>
+    /// ARC-DEV-259 (B14): the destruction of an item lying on the ground, which the hero placed (thrown, dropped, made, kit) or an NPC's seed item
+    /// lying where it was dropped or thrown (ARC-DEV-262, <see cref="QueryDroppedItem"/>), or since ARC-MAGIC-5821 any item the map's data or a
+    /// broken container's spill laid there, by a spell's
+    /// Destroy component (0x451AF0 → 0x43CCA0): a thrown grenade destroys itself this way after its explosion. The item leaves the ground and is
+    /// deleted, as a destroying break deletes an item. Refused for an invalid entity (<see cref="GameSessionFailure.InvalidItem"/>), a stale
+    /// version, an item that is not on the ground (<see cref="GameSessionFailure.ItemNotAvailable"/>: a held, worn or already destroyed one is
+    /// left as it is, as the original leaves a destroyed object) and a full durability budget. The item's destroy script (point 2) and the
+    /// spell runs that name the item (<see cref="SessionSpellRunActionKind.ObjectGone"/>) are the host's. One revision.
+    /// </summary>
+    public GameSessionMutationResult DestroyLyingItem(GameSessionVersion expected, string entity)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(entity)) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem, Version);
+        if (!IsCurrent(expected)) return new(GameSessionDisposition.Rejected, GameSessionFailure.StaleVersion, Version);
+        // ARC-DEV-262: an NPC's seed item lying where a critical dropped it or its NPC threw it is on the ground too.
+        // ARC-MAGIC-5821: so is an item the map's data lays on the ground and one a broken container spilled.
+        if (_inventory.PlacedItem(entity) is null && DroppedItemOf(entity) is null && !LiesInASeed(entity) || _durability.Destroyed.Contains(entity))
+            return new(GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable, Version);
+        if (NewDurabilityRecord(entity, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords)
+            return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
+        if (_revision == long.MaxValue) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
+        DestroyObject(entity);
+        Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
+    }
+
+    /// <summary>ARC-MAGIC-5821 (AC4): whether the item lies on the ground of <paramref name="map"/>, whatever laid it there: placed by the session (the hero's drop, a made or a kit item), the map's data, a broken container's spill or an NPC's drop.
+    /// False for a held, taken, thrown (in flight) or destroyed item and for a map whose inventory is not attached.</summary>
+    public bool QueryItemLies(SessionMapId map, string entity)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        return !ItemInFlight(entity) && LiesLoose(map, entity) == true;
+    }
+
+    private bool LiesInASeed(string entity) =>
+        !_inventory.Taken.Contains(entity) && !ItemInFlight(entity) && _inventory.Seeds.Any(pair => LooseCell(pair.Key, pair.Value, entity) is not null);
 }

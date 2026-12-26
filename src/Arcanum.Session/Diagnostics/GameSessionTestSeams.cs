@@ -21,8 +21,8 @@ public sealed partial class GameSessionOwner
     /// waited, as a real end does: the test calls <see cref="DrainCritterStarts"/>.</summary>
     internal IDisposable InsideSpellSystemForTests()
     {
-        _spellRunsBusy = true;
-        return new TestState(() => _spellRunsBusy = false);
+        BeginRunRules(null);
+        return new TestState(EndRunRules);
     }
 
     /// <summary>The item's durability record says it is broken, as the break itself writes it.</summary>

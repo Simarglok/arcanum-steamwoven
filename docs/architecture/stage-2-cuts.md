@@ -6,7 +6,7 @@ over that ([port report](../workflow/port-report.md)). This page says which cut 
 no game code has changed for it (ARC-DEV-6001).
 
 **In short.** Every part has a cut inside its limit, except the reaction to a changed load, which stays in the session. The parts were too wide
-because whole files were taken: `GameSessionSpellRuns.cs` also destroys used items and holds 13 hooks that the host sets, `GameSessionProjectiles.cs` also decides
+because whole files were taken: until its step A `GameSessionSpellRuns.cs` also destroyed used items and held 13 hooks that the host sets, and `GameSessionProjectiles.cs` also decided
 what the hero throws. The new cuts take the state of a part with the methods that keep it, down to single members.
 
 ## The recommended cuts
@@ -25,7 +25,7 @@ the session's state classes are closed (row `view` of the list: reading such a c
 | `client-fallen` | 40 | (58) | **35** | - | The fall and the lying body | 269 lines | 18 members |
 | `client-sound` | 40 | 39 | **39** | - | As planned before | 8 files | 95 members |
 
-- **The spell runs fit once two of the classes they read are handed to them**: 11 today, 9 without the reads of `_clock` and `_events` (measured with a `view` row of only
+- **The spell runs fit** (9 since #6075, without any view: a spell event is given the spells' host and no longer asks for the event pass). Before it they fitted once two of the classes they read were handed to them: 11, 9 without the reads of `_clock` and `_events` (measured with a `view` row of only
   these two). Both are closed classes already, so no earlier step is needed. With the inventory closed too it is 8; it is used for one thing, `ReleaseRun`.
 - **Landing a thrown item stays in the session.** `LandThrownItem` puts an item on the ground, which is a rule of the inventory. With it the flights would have 7 and know the inventory.
   It also takes the shot out of the flights' lists, three writes that step A turns into one method of the flights.
@@ -204,7 +204,7 @@ class; the restore of each class moves into it in the same step.
 | 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name (done, #6021: `InventoryDomain.Seeds.cs`, `.Moves.cs`, `.Objects.cs`) | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
 | 8 | `session-flights` (done, #6070 and #6071: `FlightDomain.cs`) | 18 | 7, 6 | 2 | NPC attack | - |
 | 9 | `session-object-flags` (step A done, #6073: the cut is three whole files) | 1 | 1, 1 | 2 | - | - |
-| 10 | `session-spell-runs` | 4 | 2, 2 | 2 | - | - |
+| 10 | `session-spell-runs` (step A done, #6075: the cut is two whole files) | 4 | 2, 2 | 2 | - | - |
 | 11 | `session-item-weight` (done, #6077 and #6078: `CarryDomain.cs`) | 1 | 1, 1 | 2 | - | - |
 | 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
