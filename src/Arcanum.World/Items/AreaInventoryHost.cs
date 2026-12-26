@@ -245,11 +245,25 @@ public sealed class AreaInventoryHost
         return GameSessionFailure.None;
     }
 
-    /// <summary>ARC-SCRIPT-2911 (what <see cref="Attach"/> hands the session through <see cref="GameSessionOwner.AttachHolderCells"/>): where an NPC or a container of the shown map stands now: <see cref="NpcLiveCell"/>'s (the AI host's tile), else its row's world cell on the actor's map; null when the host has neither.</summary>
+    /// <summary>ARC-SCRIPT-2911 (what <see cref="Attach"/> hands the session through <see cref="GameSessionOwner.AttachHolderCells"/>) and ARC-WORLD-5887 (the item a refused dialog hand-over lays down): where an NPC or a container
+    /// of the shown map stands now: <see cref="NpcLiveCell"/>'s (the AI host's tile), else the cell the session recorded for it on the actor's map, else its row's world cell there; null when none is known.</summary>
     public CellCoord? HolderCell(GameSessionOwner session, string holder)
     {
+        ArgumentNullException.ThrowIfNull(session);
         if (NpcLiveCell?.Invoke(holder) is { } live) return live;
-        return _maps.TryGetValue(session.QueryActor().Map.RuntimeMap, out var map) ? RowCell(map, holder) : null;
+        var shown = session.QueryActor().Map;
+        return RecordedCell(session, shown, holder)
+            ?? (_maps.TryGetValue(shown.RuntimeMap, out var map) ? RowCell(map, holder) : null)
+            ?? (_resolver.CreatedMap(holder) is { } created && created.RuntimeMap == shown.RuntimeMap ? RowCell(created, holder) : null);
+    }
+
+    // The companion's recorded cell, else the place the AI walked the NPC to; neither when it is recorded on another map.
+    private static CellCoord? RecordedCell(GameSessionOwner session, SessionMapId shown, string holder)
+    {
+        var where = AreaCompanionPlacement.Where(session, new(EntityHomes.HomeOf(session, holder) ?? shown.RuntimeMap), holder);
+        if (where.Map != shown) return null;
+        if (where.Placement is { } placed) return placed.World;
+        return session.QueryNpcPlace(holder) is { } place && place.Map == shown ? place.World : null;
     }
 
     private static CellCoord? RowCell(AreaInventoryMap map, string holder) =>
@@ -633,17 +647,8 @@ public sealed class AreaInventoryHost
     /// (every item fits, as the barter's sales do); a follower carried from another map has its home map's seed attached before its list is read.</summary>
     public SessionDialogItemTakePort TakeItemDialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
         new(session, AreaConversationState.PcParticipant, entityOf, DiagnosticInsertCheck, entity => AttachHolderMap(session, entity),
-            // ARC-WORLD-5877: a companion carried here has no row of the shown maps; its item is laid where it stands.
-            entity => NpcCell(entity) ?? HolderCell(session, entity), ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
-
-    // ARC-DEV-238: the cell of an NPC on the shown maps (its map row's), for the item a refused hand-over lays down.
-    private CellCoord? NpcCell(string npc)
-    {
-        foreach (var map in _maps.Values.Concat(_resolver.CreatedMap(npc) is { } created ? [created] : []))
-            if (map.TryGetRow(npc, out var row) && row.WorldX is { } x && row.WorldY is { } y && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue)
-                return new((int)x, (int)y);
-        return null;
-    }
+            // ARC-WORLD-5887: a refused item is laid where the NPC stands now, not on its map data's cell.
+            entity => HolderCell(session, entity), ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
 
     /// <summary>ARC-DEV-194: the dialog's <c>in</c> and <c>ni</c> conditions through the session (<see cref="SessionDialogItemHoldPort"/>); a follower carried from another map has its
     /// home map's seed attached before its list is read, and an NPC's substitute container is the one of <see cref="SubstituteContainer"/>.</summary>
