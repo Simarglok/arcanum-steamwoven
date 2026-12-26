@@ -17,7 +17,8 @@ WHERE = "docs/architecture/where-is-what.md"
 WHERE_ROWS = 60
 LOCAL_PATHS = (".claude/settings.json", ".claude/settings.local.json", ".claude/worktrees")
 CODE = re.compile(r"(?ms)^ *```.*?^ *```|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
-COMMAND = re.compile(r"\./arcanum((?:[ \t]+|[ \t]*\\?\n[ \t]*)[^`#;&|()\n]+)")
+WORD = re.compile(r"""(?:<[^>]*>|"[^"]*"|'[^']*'|\S)+""")        # a placeholder or a quoted name with spaces is one word
+COMMAND = re.compile(r"\./arcanum(?=\s|\\)((?:\\\n|<[^>`\n]*>|\|(?=\S)|[^`#;&|()\n])+)")
 
 
 def is_instruction(path: str) -> bool:
@@ -27,7 +28,7 @@ def is_instruction(path: str) -> bool:
 def path_problems(page: str, text: str, present: set[str]) -> list[str]:
     folders = {parent.as_posix() for path in present for parent in Path(path).parents} - {"."}
     roots = "|".join(sorted(re.escape(folder) for folder in folders if "/" not in folder))
-    named = re.compile(rf"(?<![\w./~$*<>{{}}-])(?:\.\./)*((?:{roots})/(?:<[^>\n]*>|[\w.*/+@-])*)")
+    named = re.compile(rf"(?<![\w./~$*<>{{}}-])(?:\.\.?/)*((?:{roots})/(?:<[^>\n]*>|[\w.*/+@-])*)")
     problems = []
     for number, line in enumerate(re.sub(r"\]\([^)\s]*\)", "]", text).split("\n"), 1):       # a link's target is checked as a link
         for path in named.findall(line):
@@ -42,32 +43,43 @@ def path_problems(page: str, text: str, present: set[str]) -> list[str]:
     return problems
 
 
+def command_faults(words: list[str], launcher: argparse.ArgumentParser) -> list[str]:
+    """Reads the words after `./arcanum` as the launcher would; a word in capitals or in brackets is a placeholder and fits."""
+    parser, options, said = launcher, dict(launcher._option_string_actions), "./arcanum"
+    places = [action for action in parser._actions if not action.option_strings]
+    value_of = None
+    for word in words:
+        if word == "--":
+            break
+        if word.startswith("-") and word.strip("-"):
+            name, equals, _ = word.partition("=")
+            if name not in options:
+                return [f"{said} has no option {name}"]
+            value_of = None if equals or options[name].nargs == 0 else options[name]
+            continue
+        action, value_of = value_of, None
+        if action is None:
+            if not places:
+                return [f"{said} takes no {word}"] if re.fullmatch(r"[a-z][a-z0-9-]*", word) else []
+            action = places[0] if places[0].nargs in ("*", "+", argparse.REMAINDER) else places.pop(0)
+        if action.nargs == argparse.REMAINDER:
+            break
+        named = [part for part in word.split("|") if re.fullmatch(r"[a-z][a-z0-9-]*", part)]
+        if action.choices and (wrong := [part for part in named if part not in action.choices]):
+            return [f"{said} {part} does not exist" for part in wrong]
+        if isinstance(action, argparse._SubParsersAction):
+            if len(named) != 1:
+                break
+            parser, said = action.choices[word], f"{said} {word}"
+            options |= parser._option_string_actions
+            places = [action for action in parser._actions if not action.option_strings]
+    return []
+
+
 def command_problems(page: str, text: str, launcher: argparse.ArgumentParser) -> list[str]:
-    problems = []
-    for code in CODE.finditer(text):
-        for command in COMMAND.finditer(code[0]):
-            number = text.count("\n", 0, code.start() + command.start()) + 1
-            chain, said = [launcher], "./arcanum"
-            for word in command[1].replace("\\", " ").split():
-                word = word.strip("[]\"',.:")
-                if word == "--" or not re.fullmatch(r"-{0,2}[a-z][a-z-]*(=.*)?", word):
-                    if word == "--":
-                        break
-                    continue            # a value or a placeholder
-                if word.startswith("-"):
-                    if not any(word.split("=")[0] in parser._option_string_actions for parser in chain):
-                        problems.append(f"{page}:{number}: instructions: {said} has no option {word}")
-                    continue
-                places = [action for action in chain[-1]._actions if not action.option_strings and action.choices]
-                if not places or len(chain) > 1 and said.count(" ") >= len(chain):
-                    continue
-                if word not in places[0].choices:
-                    problems.append(f"{page}:{number}: instructions: {said} {word} does not exist")
-                    break
-                said += f" {word}"
-                if isinstance(places[0].choices, dict):
-                    chain.append(places[0].choices[word])
-    return problems
+    return [f"{page}:{text.count(chr(10), 0, code.start() + command.start()) + 1}: instructions: {fault}"
+            for code in CODE.finditer(text) for command in COMMAND.finditer(code[0])
+            for fault in command_faults([word.strip("[]\"',.:") or word for word in WORD.findall(command[1].replace("\\\n", " "))], launcher)]
 
 
 def where_problems(text: str, present: set[str]) -> list[str]:
@@ -111,19 +123,26 @@ def self_test() -> list[str]:
     launcher = argparse.ArgumentParser()
     commands = launcher.add_subparsers()
     commands.add_parser("run").add_argument("--kind")
-    commands.add_parser("turn").add_argument("action", nargs="?", choices=("take", "return"))
+    turn = commands.add_parser("turn")
+    turn.add_argument("action", nargs="?", choices=("take", "return"))
+    turn.add_argument("state", nargs="?", choices=("on", "off"))
+    turn.add_argument("--ref")
     smoke = commands.add_parser("smoke").add_subparsers()
     smoke.add_parser("pr").add_argument("--auto", action="store_true")
     smoke.add_parser("map").add_argument("name")
     present = {"AGENTS.md", WHERE, "src/A/Ai/Host.cs", "src/A/HostRules.cs", "src/B/HostRules.cs", "src/A/HostSlot.cs", "tools/x.py", ".claude/a.md"}
     good = {WHERE: "`Rules`, `Host...`, `src/**/<name>.cs`\n\n| Behaviour | Host |\n| --- | --- |\n| walking | `HostSlot`, `Host` |\n",
             "AGENTS.md": "`tools/x.py`, src/A/Ai/, `src/*/Host*.cs`, src/<project>/HostRules.cs. ~/tools/gone.py local/tools/gone.py `.claude/settings.json`\n"
-                         "`./arcanum run --kind solo -- gone --none`, `./arcanum turn take`, `./arcanum smoke pr --auto`, `./arcanum smoke map gone`,\n"
+                         "`./arcanum run --kind <a (b) word> -- gone --none`, `./arcanum turn --ref main take`, `./arcanum turn take|return on`, `./arcanum turn ACTION`, `./tools/x.py`, `./arcanum smoke pr --auto`, `./arcanum smoke map gone`, `./arcanum smoke map \"gone site cave\"`,\n"
                          "./arcanum prose is not read\n\n```sh\n./arcanum smoke pr \\\n  --auto   # gone\n```\n"}
     faults = [("AGENTS.md", "tools/gone.py", "AGENTS.md:1: instructions: tools/gone.py"), (".claude/a.md", "`src/Gone/`", "src/Gone does not"),
               ("docs/workflow/a.md", "src/*/Gone*.cs", "src/*/Gone*.cs does not"), ("CLAUDE.md", "tests/<x>/a.cs tools/<x>/a.cs", "tools/<x>/a.cs does not"),
               ("AGENTS.md", "`./arcanum gone`", "./arcanum gone does not"), ("AGENTS.md", "\n```sh\n./arcanum smoke gone\n```", ":3: instructions: ./arcanum smoke gone"),
               ("AGENTS.md", "`./arcanum turn gone`", "./arcanum turn gone does not"), ("AGENTS.md", "`./arcanum smoke pr --gone`", "./arcanum smoke pr has no option --gone"),
+              ("AGENTS.md", "```sh\n./arcanum smoke pr \\\n  --gone\n```", ":2: instructions: ./arcanum smoke pr has no option --gone"),
+              ("AGENTS.md", "`./arcanum smoke pr2`", "pr2 does not"), ("AGENTS.md", "`./arcanum smoke pr --auto2`", "no option --auto2"),
+              ("AGENTS.md", "`./arcanum turn take gone`", "gone does not"), ("AGENTS.md", "`./arcanum turn take|gone`", "gone does not"),
+              ("AGENTS.md", "`./arcanum smoke pr gone`", "takes no gone"), ("AGENTS.md", "`./tools/gone.py`", "tools/gone.py does not"),
               (WHERE, "| a | `Gone` |", "0 files in src/ are named Gone.cs"), (WHERE, "| a | `HostRules` |", "2 files in src/"),
               (WHERE, "`HostGone`", "0 files"), (WHERE, "`Gone...`", "begins with Gone"), (WHERE, "| a | b |\n" * (WHERE_ROWS + 1), "61 rows, at most 60")]
     wrong = [f"clean pages: {line}" for line in problems_of(present, good, launcher)]

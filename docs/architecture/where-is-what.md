@@ -5,7 +5,7 @@ The first file of a cell is the entry. A large class is split into files with th
 `src/**/AreaAiHost*.cs` and take the topic. The columns, and where most of their files lie:
 
 - **Formula**: numbers and conditions without any state (`Arcanum.Simulation`, for scripts and talk `Arcanum.Scripting`).
-- **State**: what the game remembers and the one place that changes it (`Arcanum.Session`; a `GameSession*` file is a part of the class `GameSessionOwner`).
+- **State**: what the game remembers and the one place that changes it (`Arcanum.Session`; most `GameSession*` files are parts of the class `GameSessionOwner`; the save format is a class of its own).
 - **Host**: reads the map, asks the formula and the state, and carries out the answer in the running world (`Arcanum.World`).
 - **Window**: drawing, sound and input (`Arcanum.Godot`; its models without Godot are in `Arcanum.Presentation`).
 - **Contract**: the page that says how it has to behave.
@@ -94,7 +94,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Wearing and wielding, choosing the best weapon | `EquipmentRules`, `EquipmentChoice` | `GameSessionEquipment`, `GameSessionEquipBest`, `GameSessionNpcWear`, `GameSessionNpcWieldScripts` | `AreaHeroDollToggle`, `AreaHeroAutoSwitch`, `AreaAiHostItems` | `TerrainViewerAreaHeroDollMoves` | [equipment-runtime](../world/equipment-runtime.md) |
 | Using an item, also on a target | `ExecutorItemTileUse` | `GameSessionItemScripts`, `SessionItemTileUse` | `AreaItemUse`, `AreaItemAiming` | `TerrainViewerAreaItemUse`, `TerrainViewerItemAiming` | [goal-table](goal-table.md) |
 | Looting containers and the dead | - | `InventoryDomain.Holders`, `GameSessionGeneratedOnce` | `AreaContainerLoot`, `AreaContainerOpening`, `AreaLootArt` | `TerrainViewerAreaContainerLoot` | [inventory-runtime](../world/inventory-runtime.md) |
-| Trade: prices, shops, new stock | `TradeRules`, `RestockRules` | `GameSessionBarter`, `GameSessionRestock` | `AreaBarter`, `AreaRestock`, `AreaShopMerchant` | `TerrainViewerAreaBarter`, `AreaBarterPanel` | [barter-runtime](../world/barter-runtime.md) |
+| Trade and gambling: prices, shops, new stock, bets | `TradeRules`, `RestockRules`, `GamblingRules` | `GameSessionBarter`, `GameSessionRestock`, `GameSessionGambling` | `AreaBarter`, `AreaRestock`, `AreaShopMerchant` | `TerrainViewerAreaBarter`, `AreaBarterPanel` | [barter-runtime](../world/barter-runtime.md) |
 | Wear, breaking and repair of items | `ItemDurabilityRules`, `CombatWearRules`, `ItemServiceRules` | `GameSessionDurability`, `GameSessionRepair`, `DurabilityDomain` | `AreaItemService` | `TerrainViewerAreaItemService` | [item-durability-runtime](../world/item-durability-runtime.md) |
 | Schematics and assembling, tech degrees | `SchematicAssemblyRules`, `TechDegreeRules` | `GameSessionAssembly`, `GameSessionSchematics`, `GameSessionTechnology` | `AreaSchematicData` | `TerrainViewerAreaSchematics`, `AreaSchematicsPanel` | [schematic-assembly-runtime](../world/schematic-assembly-runtime.md) |
 
@@ -106,7 +106,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | A spell keeps running, ends or is dispelled; maintain bar | `SpellRunRules`, `SpellRunSystem`, `MaintainBarRules` | `GameSessionSpellRuns`, `SessionSpellCasterDispel` | `AreaSpellHolds` | `TerrainViewerMaintainBar` | [spell-run-rules](../world/spell-run-rules.md) |
 | What a spell does to its target; resistance | `SpellResistanceRules`, `SpellDamageRules`, `SpellTargetStage` | `SessionSpellCaster`, `SessionSpellCasterComponents`, `SessionSpellCasterDamageSteps`, `SessionSpellCasterEffects` | `AreaSpellSocial`, `AreaTraitEquipment` | `TerrainViewerSummon`, `TerrainViewerTrait` | [spell-cast-host](../world/spell-cast-host.md) |
 | Visual effects (eye candy) | `SpellEyeCandyRules`, `HitGoreRules` | `SessionSpellCaster` | `AreaEyeCandyHost`, `AreaCastEyeCandy`, `AreaBodyStand` | `TerrainViewerEyeCandy` | [goal-table](goal-table.md) |
-| Skills: heal, pick pocket, pick lock, gamble, prowl | `SkillCheckRules`, `HealRules`, `PickPocketRules`, `PickLockRules`, `StealthRules` | `GameSessionHeal`, `GameSessionPickPocket`, `GameSessionPickLock`, `GameSessionStealth` | `AreaPickPocket`, `AreaLockpicks` | `TerrainViewerSkillBar`, `TerrainViewerStealth` | [skill-check-runtime](../world/skill-check-runtime.md) |
+| Skills: heal, pick pocket, pick lock, prowl | `SkillCheckRules`, `HealRules`, `PickPocketRules`, `PickLockRules`, `StealthRules` | `GameSessionHeal`, `GameSessionPickPocket`, `GameSessionPickLock`, `GameSessionStealth` | `AreaPickPocket`, `AreaLockpicks` | `TerrainViewerSkillBar`, `TerrainViewerStealth` | [skill-check-runtime](../world/skill-check-runtime.md) |
 | Traps: find, disarm, lay, set off | `TrapRules`, `TrapDeviceRules` | `GameSessionTraps`, `GameSessionTrapDevices`, `SessionSpellCasterTraps` | `AreaTraps`, `AreaTrapShooters` | `TerrainViewerTraps`, `TerrainViewerAreaDisarm` | [trap-state-runtime](../world/trap-state-runtime.md) |
 
 ### What NPCs do
@@ -129,7 +129,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | What a script can find out about the world: objects, critters, story | `ScrWorldService` | `GameSessionScriptStats`, `GameSessionScriptItems` | `AreaUseScriptHostVicinityQueries`, `AreaUseScriptHostObjectQueries`, `AreaUseScriptHostCritterQueries`, `AreaUseScriptHostStoryQueries` | - | [scr-dispatcher-runtime](../scripting/scr-dispatcher-runtime.md) |
 | What a script remembers and changes on its object: flags, counters, variables | `GlobalFlagOwner` | `GameSessionScriptStores`, `GameSessionItemScripts` | `AreaUseScriptHostSlots`, `AreaUseScriptHostItemRuns` | - | [global-flag-state-runtime](../scripting/global-flag-state-runtime.md) |
 | Lines over heads and in the message window | `ScrPrintedLine` | - | `AreaScriptFloatActions`, `AreaScriptMessages`, `AreaFollowerSpeech` | `TextBubbles`, `TerrainViewerAreaFloaters`, `AreaMessageLog` | [terrain-viewer](../rendering/terrain-viewer.md) |
-| Quests, logbook, newspapers, books | - | `Story`, `GameSessionKillLog`, `GameSessionNewspaper`, `GameSessionReading` | `AreaScriptStory`, `AreaReading` | `TerrainViewerAreaLogbook`, `TerrainViewerAreaReading` | [reading-window-runtime](../world/reading-window-runtime.md) |
+| Quests, logbook, newspapers, books | - | `Story`, `GameSessionKillLog`, `GameSessionNewspaper`, `GameSessionReading` | `AreaScriptStory`, `AreaReading` | `TerrainViewerAreaLogbook`, `TerrainViewerAreaReading` | [reading-window-runtime](../world/reading-window-runtime.md), [logbook](../rendering/terrain-viewer.md#logbook-arc-ui-008) |
 
 ### Screen, sound and controls
 
