@@ -39,11 +39,12 @@ CENTRE = (29.03, 28.95)                                      # units: the circle
 SIDE, OPENING, PER_UNIT = 258, (127.91, 126.09), 3.6         # px, px, px a unit: fixed by the viewer
 MIDDLE = tuple(OPENING[k] + (CENTRE[k] - DOME[k]) * PER_UNIT for k in (0, 1))      # px: the brass's middle on the canvas
 SEEN, STEP, TURNS = (27.2, 37.0), 0.2, 90                    # units: the radii that are solved; angles
-OUTER = 35.15                                                # units: the brass ends here
+OUTER = 35.1                                                 # units: the brass ends here
 LAST = 34.7                                                  # units: beyond it the original's pixels are half wood, so its light goes on to the edge
 GAP = (27.6, 28.0)                                           # units from the dome's middle: the dark gap round the dome begins and is full
 FIRST = 28.2                                                 # units from the brass's middle: nearer it is the dome's own outline
-WEAR, LIT = 0.8, 0.0                                         # the common wear; the lit edge is in the original's own light
+WEAR, LIT = 1.2, 0.0                                         # the common wear; the lit edge is in the original's own light
+FADE = (0.4, 0.0)                                            # units: over how much inside the edge the colour fades; its share at the edge
 BAND = (28.6, 34.6)                                          # units: the band that is compared
 LUMA = np.array([0.299, 0.587, 0.114])
 
@@ -85,8 +86,8 @@ def ring(light: np.ndarray, wear: float = WEAR) -> np.ndarray:
     colour = np.clip(colour / (1 - dome_shade())[..., None], 0, 255)
     inside = np.hypot(xx - OPENING[0], yy - OPENING[1]) / PER_UNIT
     alpha = metal * np.clip((inside - GAP[0]) / (GAP[1] - GAP[0]), 0, 1)
-    # The menu screens blend the strip's layers as premultiplied (ARC-UI-3299 converts only a window's parts), which would light the half clear edge pixels up as a bright broken line: the edge carries its share of the colour already.
-    return np.dstack([colour * metal[..., None], alpha * 255])
+    # The menu screens blend the strip's layers as premultiplied (ARC-UI-3299 converts only a window's parts), which would light the half clear edge pixels up as a bright broken line. The colour fades just inside the edge, so that it follows the alpha in the baked steps too (#5998 ends this).
+    return np.dstack([colour * np.clip((OUTER - far) / FADE[0] + FADE[1], 0, 1)[..., None], alpha * 255])
 
 
 def bands(picture: np.ndarray, middle: tuple[float, float], scale: float) -> np.ndarray:
