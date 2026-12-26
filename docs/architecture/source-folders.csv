@@ -239,6 +239,7 @@ World,WorldAssembly.cs,.
 World,WorldMapPress.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
+Session,CarryDomain.cs,Items
 Session,CombatDomain.cs,Combat
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character

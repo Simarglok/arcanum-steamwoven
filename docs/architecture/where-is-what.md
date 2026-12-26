@@ -71,7 +71,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Experience, levels, character points, automatic level-ups | `ExperienceRules`, `CharacterPointRules`, `AutoLevelRules` | `GameSessionExperience`, `GameSessionPoints`, `GameSessionAdvancement` | `AreaAdvancement` | `TerrainViewerLevelMessages` | [experience-runtime](../world/experience-runtime.md) |
 | Character sheet: its pages, buttons and lists | - | - | `AreaCharacterSheet`, `AreaSkillsPage`, `AreaSpellsPage`, `AreaSchemesPage` | `TerrainViewerAreaSheet`, `AreaCharacterSheetArtView`, `AreaCharacterSheetPageView`, `AreaCharacterSheetSpellsView`, `AreaCharacterSheetSchemesView` | [terrain-viewer](../rendering/terrain-viewer.md) |
 | A new character: race, background, opening kit | `CharacterCreationRules`, `OpeningKitRules` | `GameSessionBackground` | `AreaNewCharacter`, `AreaCreationEditor`, `AreaOpeningShop` | `TerrainViewerAreaCreationEditor`, `AreaNewCharacterArtView` | [terrain-viewer](../rendering/terrain-viewer.md) |
-| Weight carried and what it does | `CarryRules` | `GameSessionCarry`, `GameSessionEncumbrance`, `GameSessionNpcEncumbrance`, `GameSessionNpcLoad` | - | - | [inventory-runtime](../world/inventory-runtime.md) |
+| Weight carried and what it does | `CarryRules` | `CarryDomain`, `GameSessionEncumbrance`, `GameSessionNpcEncumbrance`, `GameSessionNpcLoad` | - | - | [inventory-runtime](../world/inventory-runtime.md) |
 | What people think of the hero: reaction, reputation | `ReactionRules`, `ReputationRules` | `GameSessionReaction`, `GameSessionReputation` | `AreaReactionFacts`, `AreaReputations` | - | [npc-reaction-runtime](../world/npc-reaction-runtime.md) |
 
 ### Combat

@@ -6,7 +6,7 @@ part of the session, 40 for a part of the client. One command counts them, on an
 
 ```sh
 ./arcanum port-report                          # every line of tools/il-compare/ports.tsv, on HEAD
-./arcanum port-report session-item-weight      # one line of it
+./arcanum port-report session-spell-runs       # one line of it
 ./arcanum port-report --plan FILE [--ref REF]  # a list of your own, to try another cut; another commit
 ```
 
