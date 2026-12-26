@@ -93,7 +93,7 @@ public sealed partial class GameSessionOwner
             default:
                 throw new ArgumentOutOfRangeException(nameof(creation));
         }
-        _inventory.SetWeight(creation.Entity, creation.Weight);
+        _inventory.Weigh(creation.Entity, creation.Weight);
         return item;
     }
 
@@ -242,7 +242,7 @@ public sealed partial class GameSessionOwner
         finally
         {
             _pendingMade = before;
-            ForgetItemScript(item);
+            _inventory.ForgetScriptsAndWeight(item);
         }
     }
 
@@ -271,8 +271,7 @@ public sealed partial class GameSessionOwner
         _inventory.Unwear(entity);
         // ARC-WORLD-066: a deleted ammunition stack is gone with its units; ARC-WORLD-071: a gold pile with its coins, a given item with
         // its origin.
-        _inventory.Ammo.Remove(entity);
-        _inventory.Piles.Remove(entity);
+        _inventory.ForgetStack(entity);
         _inventory.Hero.TakeGiven(entity);
         // ARC-WORLD-090: and its identified flag.
         _inventory.Identified.Remove(entity);
@@ -280,7 +279,7 @@ public sealed partial class GameSessionOwner
         _inventory.ItemFields.Remove(entity);
         // ARC-RES-1441: and the slot an arrangement gave it (the save refuses a slot of a deleted item).
         _inventory.ForgetSlot(entity);
-        if (!keepScript) ForgetItemScript(entity);
+        if (!keepScript) _inventory.ForgetScriptsAndWeight(entity);
         // ARC-WORLD-063: a deleted item leaves its junk pile.
         _inventory.Objects.LeaveItem(entity);
         // Taken hides an item from every seed view and from pickup and loot.
@@ -295,12 +294,5 @@ public sealed partial class GameSessionOwner
         if (QueryObjectRecordMap(SessionItemName.Key(entity)) is { } nameMap) _maps.Remove(nameMap, SessionItemName.Key(entity));
         // ARC-WORLD-062: a deleted item no longer decays.
         CancelDecay(entity);
-    }
-
-    // ARC-SCRIPT-042, ARC-WORLD-085: a deleted item's kept script slots and weight facts go with it.
-    private void ForgetItemScript(string entity)
-    {
-        foreach (var key in _inventory.ScriptSlots.Keys.Where(key => key.Entity == entity).ToArray()) _inventory.ScriptSlots.Remove(key);
-        _inventory.Weights.Remove(entity);
     }
 }

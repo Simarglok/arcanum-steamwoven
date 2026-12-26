@@ -603,7 +603,7 @@ public sealed partial class GameSessionOwner
             if (!gone)
             {
                 // The runs may have put items in the hero's list: the cells asked for are looked at again (the item's own auto-placed cells do not count).
-                if (gridSlot is { } placed && GridCellsFree(new(placed, width, height), current.Entity)) _inventory.Grid[current.Entity] = new(current.Entity, placed, width, height);
+                if (gridSlot is { } placed && GridCellsFree(new(placed, width, height), current.Entity)) _inventory.LayInGrid(new(current.Entity, placed, width, height));
                 else PlaceInGrid(current.Entity, null);
                 Revise();
                 InsertionRuns(atLine, current.Entity, current.ScriptPoints, wield: false);
@@ -615,7 +615,7 @@ public sealed partial class GameSessionOwner
             return Done(new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, gone ? null : current.Entity, verdict, Version) { Scripts = atLine.Runs, Messages = atLine.Messages });
         }
         _equipment.TakeOff(slot);
-        if (gridSlot is { } target) _inventory.Grid[current.Entity] = new(current.Entity, target, width, height);
+        if (gridSlot is { } target) _inventory.LayInGrid(new(current.Entity, target, width, height));
         else PlaceInGrid(current.Entity, null);
         Revise();
         return Done(new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current.Entity, verdict, Version));

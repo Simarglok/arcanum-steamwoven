@@ -218,10 +218,7 @@ public sealed partial class GameSessionOwner
     {
         if (_inventory.Objects.CreatedObject(holder) is not { } made || (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0) return;
         foreach (var item in _inventory.AddedTo(holder))
-        {
-            var row = _inventory.Weights.TryGetValue(item.Entity, out var tracked) ? tracked : default;
-            _inventory.SetWeight(item.Entity, row with { SpellFlags = row.SpellFlags | SessionItemWeight.SummonedSpellFlag, ItemFlags = row.ItemFlags | SessionItemWeight.NoDropItemFlag });
-        }
+            _inventory.MarkSummoned(item.Entity);
     }
 
     // The holder's restock event replaced by a new one: after a restock.delay roll, or after the given delay (the retry). The rolled draw
@@ -432,12 +429,12 @@ public sealed partial class GameSessionOwner
             // A call back into the session from the check may have changed the pile: nothing is merged then.
             if (_revision != revision || _inventory.SeedGeneration != seeds) return RestockCreation.Skipped;
             if (verdict != SessionInsertVerdict.Accepted) return RestockCreation.Refused;
-            _inventory.Piles[kept.Entity] = held + coins;
+            _inventory.PayIntoPile(kept.Entity, held, coins);
             pile = kept.Entity;
             return RestockCreation.Created;
         }
         if (GoldRecordCount >= _limits.MaxGoldRecords) return RestockCreation.Skipped;
-        var created = NewNpcEntry(plan.Holder, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }, insert, out var refusal, report, plan.Kind, scripts, record: (made, _) => _inventory.Piles[made.Entity] = coins, recordsFull: GoldRecordsFull);
+        var created = NewNpcEntry(plan.Holder, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }, insert, out var refusal, report, plan.Kind, scripts, record: (made, _) => _inventory.AddPile(made.Entity, coins), recordsFull: GoldRecordsFull);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
         pile = created.Value.Entity;
         return RestockCreation.Created;
@@ -473,7 +470,7 @@ public sealed partial class GameSessionOwner
         }
         var facts = ammo ? InventoryDomain.MadeFacts(item.Kind) with { AmmoType = item.AmmoType, Quantity = item.Units } : InventoryDomain.MadeFacts(item.Kind);
         var created = NewNpcEntry(plan.Holder, item.Kind, facts, insert, out var refusal, report, plan.Kind, scripts,
-            record: ammo ? (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, item.AmmoType!.Value, item.Units!.Value) : null, recordsFull: ammo ? AmmoRecordsFull : null, destroyRefused: true);
+            record: ammo ? (made, _) => _inventory.AddStack(new(made.Entity, item.AmmoType!.Value, item.Units!.Value)) : null, recordsFull: ammo ? AmmoRecordsFull : null, destroyRefused: true);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
         entity = created.Value.Entity;
         return RestockCreation.Created;
@@ -484,7 +481,7 @@ public sealed partial class GameSessionOwner
     {
         if (IsItemDestroyed(stack.Entity)) return;
         var current = _inventory.Ammo.TryGetValue(stack.Entity, out var held) ? held : stack;
-        _inventory.Ammo[stack.Entity] = current with { Units = current.Units + units };
+        _inventory.JoinUnits(current, units);
     }
 
     // The clear's destruction of one item (0x43CCA0): the durability deletion; a made item leaves no deleted-item record (no seed lists

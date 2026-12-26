@@ -409,6 +409,7 @@ Session,GameSessionTypes.cs,.
 Session,GameSessionWear.cs,Equipment
 Session,GogInstallerUnpacker.cs,Launcher
 Session,HdTextFontChoice.cs,Launcher
+Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,Prototype*.cs,Launcher
