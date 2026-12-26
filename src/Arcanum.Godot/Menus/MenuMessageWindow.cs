@@ -24,7 +24,7 @@ internal sealed partial class MenuMessageWindow : Control
         SetArt(_art);
     }
 
-    /// <summary>The kit's bottom strip under the window holds the frame already, so the original's frame art is not drawn over it.</summary>
+    /// <summary>The kit's bottom strip under the window holds the frame already, so the view draws none over it.</summary>
     public Func<bool>? KitFrame { get; init; }
 
     public AreaMessageLog Log => _messages.Log;
@@ -41,7 +41,8 @@ internal sealed partial class MenuMessageWindow : Control
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree()) return;
-        _view._background.SelfModulate = new Color(1, 1, 1, KitFrame?.Invoke() == true ? 0 : 1);
+        var below = KitFrame?.Invoke() == true;
+        if (_view._kit.FrameBelow != below) { _view._kit.FrameBelow = below; _view.Render(); }
         if (AreaGameBarPanel.TwoStripScreen(GetViewportRect().Size) is null) { Release(); return; }
         _scale ??= new(this);
         if (!_claimed) { _scale.Claim(_art.Values.SelectMany(frames => frames)); _claimed = true; }

@@ -1,8 +1,8 @@
 namespace Arcanum.Presentation.Hud;
 
 /// <summary>
-/// What the quantity pane (art 298) and the map note's pane (art 200) lay on their kit panel, which carries black wells only: under each big button one whole ring with the clean dome in it, and the small domes in the panel's own small rings. A ring, its
-/// dome and the well share one middle, the original's. A set without one of the parts leaves the pane its own arts whole. Places are units of the 800 × 600 screen. (ARC-UI-5939)
+/// What the quantity pane (art 298) and the map note's pane (art 200) lay on their kit panel, which carries black wells only: under each big button one whole ring with the clean dome in it, and the small domes in the panel's own small rings. A ring shares
+/// the well's middle; a big dome with its sign covers its art's own rectangle, where the original's stands 0.75 right of and 0.50 below the ring's middle. A set without one of the parts leaves the pane its own arts whole. Places are units of the 800 × 600 screen. (ARC-UI-5939)
 /// </summary>
 public static class StripPaneParts
 {

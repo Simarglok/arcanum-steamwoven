@@ -48,7 +48,7 @@ public partial class AreaHotkeyBarView : Control
     internal CanvasLayer _ghostLayer = null!;
     /// <summary>A smoke's pointer in window pixels (a pushed motion does not move the system's); null: the real one.</summary>
     internal Vector2? _pointerForSelfTest;
-    private AreaHotkeyBarLook? _look;
+    internal AreaHotkeyBarLook? _look;
     // ARC-UI-5253: the kit's pictures of the slots' type icons, over the icons and under the names and counts.
     internal readonly AreaKitFaceLayer _kitFaces = new();
     private int? _leftOnSlot;

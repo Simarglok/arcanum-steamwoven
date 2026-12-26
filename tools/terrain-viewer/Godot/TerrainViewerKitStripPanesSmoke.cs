@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
             require(Laid(), $"[{tag}] the pane {name} is {AreaKitPanels.Panes[art].Part} over its art's rectangle {place} (shown {kit.Shown}, {kit._panel._items.Length} panel items, missing {MissingOf(art)})");
             require(kit.GetChildCount() == 1, $"[{tag}] the pane {name} casts no shared shadow");
             AreaKitFlatFaces.SuppressedForSelfTest.Add(art);
-            try { redraw(); require(!kit.Shown && kit._panel._items.Length == 0 && kit.Faces._items.Length == 0 && background.SelfModulate.A == 1, $"[{tag}] without the kit's part the pane {name} is its own art"); }
+            try { redraw(); require(!kit.Shown && kit._panel._items.Length == 0 && kit._facesLayer is null or { _items.Length: 0 } && background.SelfModulate.A == 1, $"[{tag}] without the kit's part the pane {name} is its own art"); }
             finally { AreaKitFlatFaces.SuppressedForSelfTest.Remove(art); redraw(); }
             require(Laid(), $"[{tag}] the pane {name} is the kit's again");
         }

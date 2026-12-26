@@ -120,7 +120,7 @@ public static class SteamwovenKitTable
 
     /// <summary>The strip art and the hardware layers over it (kit.json: <c>board.inttop</c> art 185, <c>board.intbotom</c> art 184; ARC-UI-2481: the layers are the <c>hardware.hud_*</c> parts at the master positions of
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.
-    /// ARC-UI-5407: the ten <c>hardware.hud_slot</c> frames are anchored to their hotkey slots the same way.</summary>
+    /// ARC-UI-5407: the ten <c>hardware.hud_slot</c> frames are anchored to their hotkey slots the same way. The bottom strip's rings and its lamp's housing are drawn between device pixels, at <see cref="SteamwovenKitDraw.Place"/>, by the layer of the round buttons.</summary>
     public static IReadOnlyDictionary<AreaBarStrip, SteamwovenKitStripSpec> Strips { get; } = new Dictionary<AreaBarStrip, SteamwovenKitStripSpec>
     {
         [AreaBarStrip.Top] = new("board.inttop", "cap.top_strip_left", "cap.top_strip_right",
@@ -1308,7 +1308,7 @@ public static class SteamwovenKitComposer
 
     /// <summary>ARC-UI-3335: the kit's panel of the pop-up art <paramref name="art"/> (<see cref="AreaKitPanels.Table"/>), or null when the set lacks it at the table's size.</summary>
     public static SteamwovenKitPart? Panel(SteamwovenKitSet set, int art) =>
-        (AreaKitPanels.Table.TryGetValue(art, out var spec) || AreaKitPanels.Panes.TryGetValue(art, out spec)) ? Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) : null;
+        AreaKitPanels.Table.TryGetValue(art, out var spec) ? Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) : null;
 
     /// <summary>The centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (<see cref="SteamwovenKitDraw.Place"/>), or null without a housing in <paramref name="strip"/>. (ARC-UI-5240, ARC-UI-5941)</summary>
     public static (double X, double Y)? LampSocketCentre(SteamwovenKitStripPlan? strip)

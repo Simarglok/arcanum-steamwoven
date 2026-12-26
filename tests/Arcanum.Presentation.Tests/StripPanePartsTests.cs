@@ -38,7 +38,7 @@ public class StripPanePartsTests
             Assert.AreEqual(ring, parts[0], "the ring is under the dome");
             Assert.AreEqual(x + 16.65, ring.X + ring.Width / 2, 0.001);
             Assert.AreEqual(y + 17.20, ring.Y + ring.Height / 2, 0.001);
-            // The face covers its art's own rectangle, so its sign stands where the original paints it; the ring opens at 18.5 units, wider than the face reaches.
+            // The face covers its art's own rectangle, so its sign stands where the original paints it; the dome is black at its edge, where it meets the ring.
             foreach (var layer in parts.Skip(1)) Assert.AreEqual((x + 0.0, y + 0.0, 38.0, 37.0), (Math.Round(layer.X, 6), Math.Round(layer.Y, 6), layer.Width, layer.Height), $"{layer.Part} of frame {frame}");
         }
     }

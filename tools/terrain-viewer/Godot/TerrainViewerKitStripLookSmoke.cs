@@ -53,7 +53,15 @@ public partial class ViewerToolsApp
         foreach (var (button, x, y) in new[] { (AreaBarButton.Combat, 86, 16), (AreaBarButton.Skills, 693, 15), (AreaBarButton.Spells, 649, 53), (AreaBarButton.Schematics, 693, 98) })
         {
             var node = panel._buttons[button];
-            await CaptureBigButtonStatesAsync(tag, size, panel, Target("round-" + button.ToString().ToLowerInvariant(), 470, new Rect2(x, y, 39, 39), () => { }, (hover, held) => PoseStripButton(node, hover, held)), frames, require);
+            // Skills and Spells are switches: a press turns them on, the next one off again.
+            var (toggle, on) = (AreaGameBarLayout.Spec(button).Kind == AreaBarButtonKind.Toggle, false);
+            void Pose(bool hover, bool held)
+            {
+                if (!toggle || held != on) PoseStripButton(node, hover, toggle || held);
+                else node.EmitSignal(hover ? Control.SignalName.MouseEntered : Control.SignalName.MouseExited);
+                on = held;
+            }
+            await CaptureBigButtonStatesAsync(tag, size, panel, Target("round-" + button.ToString().ToLowerInvariant(), 470, new Rect2(x, y, 39, 39), () => { }, Pose), frames, require);
         }
         foreach (var (name, icon) in new (string, int)[] { ("gold", BarCounterRules.GoldIcon), ("arrows", 250), ("bullets", 251), ("charges", 252), ("fuel", 253) })
             await CaptureBigButtonStatesAsync(tag, size, panel, Target("counter-" + name, icon, new Rect2(54, 62, 106, 36), () => _barCountersView!.Bind(StripCounter(icon))), frames, require, ["idle"]);

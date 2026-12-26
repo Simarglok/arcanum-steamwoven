@@ -6,14 +6,14 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// A pane of the bottom strip's message window from the kit (<see cref="AreaKitPanels.Panes"/>): the panel behind what the pane's view shows, and <see cref="Faces"/>, the layer of the rings and domes over it, which the view adds after its own parts. Both
-/// draw in the view's own coordinates, so the panel's wells, the rings and the domes keep one middle at every scale. The background's control keeps its texture, its place and its pointer area and draws nothing while the kit's panel shows. All or nothing: with
+/// draw in the view's own coordinates, so the panel's wells and the rings keep one middle, and the faces the original's place in them, at every scale. The background's control keeps its texture, its place and its pointer area and draws nothing while the kit's panel shows. All or nothing: with
 /// one part missing or not loading the pane keeps its own arts whole. (ARC-UI-5803, ARC-UI-5939)
 /// </summary>
 internal sealed partial class AreaKitPane : Control
 {
     private readonly Action _changed;
     internal readonly AreaKitFaceLayer _panel = new() { Name = "Panel" };
-    internal readonly AreaKitFaceLayer Faces = new() { Name = "KitPaneFaces" };
+    internal AreaKitFaceLayer? _facesLayer;
     private readonly List<AreaKitFaceLayer.Item> _faces = [];
     private SteamwovenKitSet? _set;
 
@@ -25,6 +25,12 @@ internal sealed partial class AreaKitPane : Control
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_panel);
     }
+
+    /// <summary>The layer of the rings and domes; made when a view with such buttons asks for it to add it.</summary>
+    internal AreaKitFaceLayer Faces => _facesLayer ??= new() { Name = "KitPaneFaces" };
+
+    /// <summary>The strip under the view has the pane's frame in it already: neither the kit's panel nor the art is drawn. (ARC-UI-5803)</summary>
+    internal bool FrameBelow { get; set; }
 
     /// <summary>The kit draws the pane now.</summary>
     internal bool Shown => _set is not null;
@@ -50,10 +56,10 @@ internal sealed partial class AreaKitPane : Control
     internal bool Show(int art, TextureRect background)
     {
         _faces.Clear();
-        _set = background.Visible && background.Texture is not null ? SetWith(art) : null;
+        _set = !FrameBelow && background.Visible && background.Texture is not null ? SetWith(art) : null;
         if (_set is { } set) _panel.Show([new(art, SteamwovenKitStore.Texture(set, AreaKitPanels.Panes[art].Part)!, new Rect2(background.Position, background.Texture!.GetSize()))]);
         else _panel.Show([]);
-        background.SelfModulate = Shown ? new Color(1, 1, 1, 0) : Colors.White;
+        background.SelfModulate = Shown || FrameBelow ? new Color(1, 1, 1, 0) : Colors.White;
         return Shown;
     }
 
