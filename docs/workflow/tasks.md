@@ -773,8 +773,7 @@ docs-only PR needs no turn.
 
 ### Groups and stacks of game tasks
 
-Owner decision 2026-12-26 ([decisions](../architecture/decisions.md)), in force after stage 2 of epic
-[#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894): game tasks may enter `main` together, with
+Owner decision 2026-12-26 ([decisions](../architecture/decisions.md)), in force: game tasks may enter `main` together, with
 one full run of the checks, one [merge turn](#merge-turn) and one PR. HD interface tasks follow
 [their own groups](../ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks).
 
