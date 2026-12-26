@@ -123,7 +123,7 @@ public sealed partial class AreaUseScriptHost
         if (Creatable(effects) is { } refusedCreation)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: create object {refusedCreation}");
         // ARC-WORLD-114: likewise a toggle state or kill the viewer cannot apply.
-        if (ObjectStateRefusal(effects) is { } refusedState)
+        if (ObjectStateRefusal(effects.WorldChanges, effects.ObjectStates, out var plans) is { } refusedState)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: {refusedState}");
         // ARC-SCRIPT-3717: likewise an add effect or remove effect this host cannot apply.
         if (EffectChangeRefusal(effects.EffectChanges) is { } refusedEffect)
@@ -160,7 +160,7 @@ public sealed partial class AreaUseScriptHost
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
         var removalFrom = Math.Min(_removalMessages.Count, takenRemovalFrom ?? int.MaxValue);
-        var applied = Apply(effects, write);
+        var applied = Apply(effects, plans, write);
         var removalLines = _removalMessages.GetRange(removalFrom, _removalMessages.Count - removalFrom);
         _removalMessages.RemoveRange(removalFrom, removalLines.Count);
         foreach (var message in removalLines) { lines.Add(message.Text); printedLines.Add(new(message.Kind, message.Text)); }

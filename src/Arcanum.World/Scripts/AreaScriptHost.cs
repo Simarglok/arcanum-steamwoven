@@ -546,7 +546,8 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         const string cannotApply = "a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply";
         if (stateHost is null && (effects.SlotWrites.Count > 0 || effects.SkillUses.Count > 0 || effects.DestroyTrapObject is not null || effects.Creations.Count > 0 || effects.WorldChanges.Count > 0 || effects.EffectChanges.Count > 0 || effects.ObjectStates.Any(r => r.Change != ScrObjectStateChange.GiveSpellMastery)))
             return Reject(cannotApply, "no use host answers this map");
-        if (stateHost?.TalkStateRefusal(effects) is { } planned) return Reject(cannotApply, planned, effects.OriginOf(stateHost.RefusedRequest));
+        ObjectChangePlans? changePlans = null;
+        if (stateHost?.TalkStateRefusal(effects, out changePlans) is { } planned) return Reject(cannotApply, planned, effects.OriginOf(stateHost.RefusedRequest));
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
             if (slotRequest.Source != ScrSource.Object || slotRequest.Point != ScrPoint.Dialog || slotRequest.Attachee is not { } slotAttachee
@@ -597,7 +598,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             if (request.Change == ScrObjectStateChange.Attack) { damageHost!.ApplyScriptAttack(request); LastAttack = damageHost.LastAttack; return true; }
             if (request.Change == ScrObjectStateChange.CastSpell) { damageHost!.ApplyScriptCast(request); LastCast = damageHost.LastCast; return true; }
             // ARC-SCRIPT-3563 (slice 2d): every other request goes through the use host's one per-request path, as a use run applies it (the planned refusal checked it).
-            if (request.Change != ScrObjectStateChange.GiveSpellMastery) return stateHost!.ApplyObjectState(request);
+            if (request.Change != ScrObjectStateChange.GiveSpellMastery) return stateHost!.ApplyObjectState(request, changePlans);
             if (request.Object == Pc) return AreaScriptSpells.GiveMastery(_session, null, request.Value);
             return Here(request.Object).Map != _map.RuntimeMap || _npcAdvancement?.Invoke(request.Object.Code) is not { } npc || AreaScriptSpells.GiveMastery(_session, npc, request.Value);
         }

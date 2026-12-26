@@ -57,14 +57,17 @@ public sealed partial class AreaUseScriptHost
     // The objects whose destroy script runs inside their own transform now (ApplyTransform).
     private readonly HashSet<ScrObjectRef> _inTransform = [];
 
-    private bool ApplyStatesOfRun(ScrEffects effects) => _transforming is not { } transforming
+    // A run that changes no object ends here, before the closures below are made.
+    private bool ApplyStatesOfRun(ScrEffects effects, ObjectChangePlans? plans) => effects.ObjectStates.Count == 0 || ApplyPlannedStates(effects, plans);
+
+    private bool ApplyPlannedStates(ScrEffects effects, ObjectChangePlans? plans) => _transforming is not { } transforming
         ? ScrEffectApplier.ApplyObjectStates(effects, request =>
         {
-            if (ApplyObjectState(request)) return true;
+            if (ApplyObjectState(request, plans)) return true;
             RefusedRequest = request;
             return false;
         })
-        : ScrEffectApplier.ApplyTransformingStates(effects.ObjectStates, ApplyObjectState,
+        : ScrEffectApplier.ApplyTransformingStates(effects.ObjectStates, request => ApplyObjectState(request, plans),
             request =>
             {
                 if ((transforming.Made = ApplyTransform(request, keepRemovalLines: true)) is { } made && !TransformsItemInUse(request.Object)) _world!.TransformMade(made.Code);
@@ -79,9 +82,10 @@ public sealed partial class AreaUseScriptHost
 
     /// <summary>ARC-SCRIPT-2198: the first reason the dialog host cannot apply the state requests of a talk run through this host, or null. A talk run holds disband (22) and create item (66) of the shown map's objects (the same plan as a use run's:
     /// the party, the item prototype and the holder's list), and the slots of other objects its change script (99) and call-ex callees wrote (<see cref="CanWriteObjectSlot"/>). ARC-SCRIPT-2440: and one transform of a placed NPC (40,
-    /// <see cref="TransformRefusal"/>); any other transform is refused whole.</summary>
-    internal string? TalkStateRefusal(ScrEffects effects)
+    /// <see cref="TransformRefusal"/>); any other transform is refused whole. <paramref name="plans"/> goes back to <see cref="ApplyObjectState"/> with the run's requests.</summary>
+    internal string? TalkStateRefusal(ScrEffects effects, out ObjectChangePlans? plans)
     {
+        plans = null;
         RefusedRequest = null;
         var transforms = effects.ObjectStates.Where(request => request.Change == ScrObjectStateChange.Transform).ToArray();
         if (transforms.Length > 1) { RefusedRequest = transforms[1]; return "a second transform in one run is not modelled"; }
@@ -99,7 +103,7 @@ public sealed partial class AreaUseScriptHost
         if (Creatable(effects) is { } refusedCreation) return $"create object {refusedCreation}";
         // ARC-SCRIPT-3563: every other request of the run is planned by the use run's own plan (the damage, heal, attack and cast kinds and give spell mastery the dialog host plans itself).
         var planned = effects.ObjectStates.Where(request => request.Change != ScrObjectStateChange.Transform && !TalkHostPlans(request.Change)).ToArray();
-        return planned.Length == 0 && effects.WorldChanges.Count == 0 ? null : ObjectStateRefusal(effects.WorldChanges, planned);
+        return planned.Length == 0 && effects.WorldChanges.Count == 0 ? null : ObjectStateRefusal(effects.WorldChanges, planned, out plans);
     }
 
     /// <summary>
