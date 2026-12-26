@@ -82,9 +82,9 @@ public partial class AreaSchematicWindowView : Control
 
     // ARC-UI-4230: the sheet's layers, bottom to top, each a child drawn behind the window's own draw: the kit's paper (mix), the record's ink (multiply) and the ruling (subtract); the arrows, slots and texts lie over all three.
     internal readonly AreaKitBlendLayer _paper = new("SheetPaper", CanvasItemMaterial.BlendModeEnum.Mix), _recordInk = new("RecordInk", CanvasItemMaterial.BlendModeEnum.Mul), _ruling = new("SheetRuling", CanvasItemMaterial.BlendModeEnum.Sub);
-    // The ink taken from the own picture of a record the kit has none of, and the picture's pixels it was made from. (ARC-UI-5953)
+    // The ink taken from the own picture of a record the kit has none of, and what the picture showed when it was made. (ARC-UI-5953)
     internal readonly AreaKitBlendLayer _ownInk = new("OwnRecordInk", CanvasItemMaterial.BlendModeEnum.Mul);
-    private (byte[] From, ImageTexture Texture)? _ownInkMade;
+    private (object From, ImageTexture Texture)? _ownInkMade;
     internal readonly AreaKitFaceLayer _kitFaces = new();
     // ARC-UI-3352: the kit's list tabs and assemble dome (cut and shadow of the round parts), and the wells whose cells are point-sampled; true while the last draw took these controls from the kit.
     internal readonly AreaKitRoundPartsLayer _rings = new();
@@ -388,15 +388,16 @@ public partial class AreaSchematicWindowView : Control
         return layered;
     }
 
-    /// <summary>The ink of a record's own picture (<see cref="SchematicRecordInk"/>), made once for the pixels it shows; null while a worker still makes them for this scale (the window then draws again). (ARC-UI-5953)</summary>
+    /// <summary>The ink of a record's own picture (<see cref="SchematicRecordInk"/>), made once for the picture it shows; null while a worker still makes them for this scale (the window then draws again). (ARC-UI-5953)</summary>
     private ImageTexture? OwnInk(HdInterfaceTexture picture)
     {
+        if (picture.DrawnSource() is not { } source) return null;
+        if (_ownInkMade is { } made && ReferenceEquals(made.From, source)) return made.Texture;
         if (picture.DrawnPixels() is not var (rgba, width, height)) return null;
-        if (_ownInkMade is { } made && ReferenceEquals(made.From, rgba)) return made.Texture;
         if (SchematicRecordInk.Of(rgba, width, height) is not { } ink) return null;
         using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, ink);
         var texture = ImageTexture.CreateFromImage(image);
-        _ownInkMade = (rgba, texture);
+        _ownInkMade = (source, texture);
         return texture;
     }
 
