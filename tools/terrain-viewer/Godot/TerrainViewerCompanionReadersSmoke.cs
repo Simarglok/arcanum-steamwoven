@@ -9,8 +9,8 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-RENDER-5886 native observation (the follower-home stage, once on the companion's home map and once where it was carried to): its attack, fidget and alerted barks ask for their cues on its own tile (0x4F0ED0, 0x41B930),
-    // a script reads the facing it stands in (0x447E89), and Polymorph draws it as the monster until the END (0x452B00, 0x452CD0). ARC_COMPANION_READERS_CAPTURE (a path prefix) saves views; they stay local.
+    // Native observation (the follower-home stage, once on the companion's home map and once where it was carried to): its attack, fidget and alerted barks ask for their cues on its own tile (0x4F0ED0, 0x41B930),
+    // a script reads the facing it stands in (0x447E89), and Polymorph draws it as the monster until the END (0x452B00, 0x452CD0). ARC_COMPANION_READERS_CAPTURE (a path prefix) saves views; they stay local (ARC-RENDER-5886).
     private async Task CheckCompanionReadersSmokeAsync(string entity, string where, Action<bool, string> require)
     {
         if (_combatHost is null || _canvas is null || _readyArea is not { } area || _areaSession is not { } session || ExtraArt() is null) { GD.Print("ARC-RENDER-5886 native-smoke companion-readers NONE (no session or content)"); return; }
