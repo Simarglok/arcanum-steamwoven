@@ -236,7 +236,7 @@ public partial class TerrainViewerApp
     // ARC-MAGIC-5467: the entries TakeUnpostedEyeCandy took before their post: the post leaves out their eye candy and their freed run (a run started since may hold its slot).
     private readonly HashSet<SpellCastEvent> _eyeCandyTakenEarly = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>The cast log posts <paramref name="entry"/>: whether <see cref="TakeUnpostedEyeCandy"/> took its eye candy before. Asked once per entry, at its post.</summary>
+    /// <summary>The cast log posts <paramref name="entry"/>: whether <see cref="TakeUnpostedEyeCandy"/> took its eye candy before. The answer is given once: asking takes the mark off.</summary>
     private bool PostsEyeCandyTakenEarly(SpellCastEvent entry) => _eyeCandyTakenEarly.Remove(entry);
 
     /// <summary>Per frame: the cast eye candies' own timing steps with their goal; the overlay runs step on the animation clock inside the frame step. Here the ended cast ones go and the parts of both are drawn.</summary>

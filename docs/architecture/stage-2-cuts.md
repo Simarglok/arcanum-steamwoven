@@ -224,7 +224,7 @@ class; the restore of each class moves into it in the same step.
 - The seven closing steps replace 354 writes. They are more work than the four session cuts, and they are what keeps rules from being changed past their owner.
 - `session-flights` comes first among the cuts: most state, fewest ways back, and its other half (what the hero throws) is a rule that stays beside the attack.
 - `client-bodies` goes before `client-fallen`, which uses it.
-- Step A of `client-eye-candy` is done (#6079): the cut is its two whole files, the casting of spells calls `EndCastEyeCandy` and `PostsEyeCandyTakenEarly`, and what runs now is read from `ViewerScene`.
+- Step A of `client-eye-candy` is done (#6079): the cut is its two whole files, the casting of spells calls `EndCastEyeCandy` and `PostsEyeCandyTakenEarly`, and what runs now is read from `ViewerScene`. It has 34 ways back on `main` of 2026-12-26, before and after the step; the 30 above are of `7aec57e70`.
 - Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 3
   (companions, worn companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses.
 
