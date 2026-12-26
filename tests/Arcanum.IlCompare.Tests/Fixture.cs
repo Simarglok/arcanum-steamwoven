@@ -133,6 +133,8 @@ internal static class Fixture
         return Comparison.Compare(left, right, map, roots);
     }
 
+    public static AssemblyCode Code(IEnumerable<KeyValuePair<string, string>> files) => Open(files, null, OptimizationLevel.Debug, new MoveMap([]), isBase: false);
+
     private static AssemblyCode Open(IEnumerable<KeyValuePair<string, string>> files, IReadOnlyDictionary<string, string>? scripts, OptimizationLevel level, MoveMap map, bool isBase)
     {
         var (assembly, pdb) = Build(files, level);
