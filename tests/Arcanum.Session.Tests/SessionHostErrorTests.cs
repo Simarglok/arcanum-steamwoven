@@ -99,6 +99,8 @@ public sealed class SessionHostErrorTests
             "try { host(); } catch (InvalidOperationException) { return; }", "try { host(); } catch (ArgumentException e) { var kept = e; }", "try { host(); } catch (OverflowException) { }", "try { host(); } catch (Exception) { /* throw; */ }",
             "try { host(); } catch (Exception e) { if (strict) throw; return null; }", "try { host(); } catch { if (strict) throw; }", "try { host(); } catch { if (!strict) { return; } throw; }",
             "try { host(); } catch { if (kept) Keep(); else throw; }", "try { host(); } catch (Exception error) { if (first) failed = ExceptionDispatchInfo.Capture(error); }",
+            "try { host(); } catch (Exception error) when (failed is null) { }", "try { host(); } catch (Exception error) when (error is Exception) { }", "try { host(); } catch (Exception error) when (error is SystemException) { }",
+            "try { host(); } catch (SystemException) { }", "try { host(); } catch (ArithmeticException) { }", "try { host(); } catch (Exception error) when (error is IOException || quiet) { }",
             "try { host(); } catch (Exception error) when (quiet || SessionHostErrors.Caught(error, nameof(Hook))) { }",
         })
             Assert.AreEqual(1, SilentCatches(silent).Count(), silent);
@@ -137,10 +139,10 @@ public sealed class SessionHostErrorTests
         {
             var type = match.Groups["type"].Value.Trim();
             var filter = match.Groups["filter"].Value;
-            var all = type.Length == 0 || Regex.IsMatch(type, @"^(System\.)?Exception\b");
-            // A filter that names the kinds it takes narrows the catch; one that only leaves some out does not.
-            var narrow = Regex.IsMatch(filter, @"\bis\s+(?!not\b)");
-            var wide = all && !narrow || Regex.IsMatch(type + " " + (narrow ? filter : ""), @"\b(InvalidOperation|Argument\w*|Overflow|ObjectDisposed)Exception\b");
+            // Only a filter that is nothing but a list of named kinds narrows the catch; any other condition leaves it as wide as its type.
+            var narrow = Regex.IsMatch(filter, @"^\(\s*\w+ is [\w.]+Exception( or [\w.]+Exception)*\s*\)$");
+            // The three kinds of the helper, what derives from them, and what they derive from.
+            var wide = Regex.IsMatch(narrow ? filter : type.Length == 0 ? "Exception" : type, @"\b(System|Arithmetic|InvalidOperation|Argument\w*|Overflow|ObjectDisposed)?Exception\b");
             if (!wide || Regex.IsMatch(filter, @"^\(SessionHostErrors\.Caught(Any)?\(\w+, (nameof\([\w.]+\)|\w+)(, \w+)?\)\)$") || GoesOn(match.Groups["body"].Value[1..^1])) continue;
             yield return Regex.Replace(type.Length == 0 ? "everything" : type + (filter.Length > 0 ? " when " + filter[1..^1] : ""), @"\s+", " ");
         }

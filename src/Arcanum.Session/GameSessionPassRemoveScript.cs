@@ -56,7 +56,7 @@ public sealed partial class GameSessionOwner
         internal SessionPassRemovals Result => _scripts.Count == 0 && _messages.Count == 0 && _skipped == 0 ? SessionPassRemovals.None : new(_scripts.AsReadOnly(), _messages.AsReadOnly(), _skipped) { Failure = _failure };
     }
 
-    // The two hosts one question of a pass may ask (the pass world, then the standing one): a caught error names both, and its method says which threw.
+    // The two hosts one question of a pass may ask (the pass world, then the standing one): a caught error names both, as the catch cannot tell which threw.
     private const string PassWearerHooks = nameof(ISessionRestockWorld.NpcWieldScripts) + "/" + nameof(NpcWearerScripts);
 
     // The removal's scripts of one pass item at their lines: wield off (25) of a worn place after the item left it, then remove item (28) unless a line destroyed the item. The pass revises once.
