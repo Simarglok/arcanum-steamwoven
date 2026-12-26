@@ -1,4 +1,4 @@
-"""ARC-UI-5997: the board's two sockets by rule, on a synthetic strip (no game picture is read)."""
+"""ARC-UI-5997, ARC-UI-6000: the menu strip's board by rule, on a synthetic strip (no game picture is read)."""
 from __future__ import annotations
 
 import sys
@@ -17,13 +17,16 @@ except ImportError as error:
 
 
 def strip() -> np.ndarray:
-    """Level grain with both sockets: dark recesses, brass rings."""
+    """Level grain with dark recesses, brass rings and a white message window."""
     gy, gx = np.mgrid[0:ms.UNITS[1], 0:ms.UNITS[0]] + 0.5
     light = 40 + 6 * np.sin(gy / 2.3) + np.random.default_rng(1).normal(size=gx.shape)
     for socket in ms.SOCKETS:
         for which in ("upper", "lower"):
             light = np.where(ms.recess(socket, which, gx, gy) > 0, light - 15, light)
         light = np.where(np.hypot(gx - ms.ring_middle(socket)[0], gy - ms.ring_middle(socket)[1]) < 35, 200, light)
+    for left, right in ms.MIDDLE:
+        light = np.where((gx > left) & (gx < right) & (gy > ms.MIDDLE_ROWS[0]) & (gy < ms.MIDDLE_ROWS[1]), light - 15, light)
+    light = np.where(ms.window(gx, gy) > 0, 250, light)
     return np.dstack([light, light * 0.7, light * 0.45])
 
 
@@ -36,13 +39,22 @@ class MenuSocketBuild(unittest.TestCase):
         cls.x, cls.y = ms.places()
         cls.made = ms.board(cls.art, cls.old, np.random.default_rng(2).normal(size=ms.SIZE[::-1]))
 
-    def test_only_the_sockets_change(self) -> None:
-        far = np.all([(self.x < s.left - 21) | (self.x > s.right + 22) for s in ms.SOCKETS], axis=0)
-        self.assertTrue(np.array_equal(self.made[far], self.old[far]))
-        untouched = sum(ms.seat(s, self.x, self.y) for s in ms.SOCKETS) == 0
-        self.assertTrue(np.array_equal(self.made[untouched], self.old[untouched]))
+    def test_the_message_window_keeps_its_pixels_and_nothing_else_does(self) -> None:
+        inside = ms.window(self.x, self.y)
+        self.assertTrue(np.array_equal(self.made[inside > 0.5], self.old[inside > 0.5]))
         self.assertTrue((self.made[..., 3] == 255).all())
-        self.assertTrue(untouched[: round(5 * ms.KY)].all())          # the strip's upper edge
+        self.assertLess(self.made[inside < -0.5][:, 0].min(), 40)
+        self.assertLess((self.made[inside < -0.5][:, :3] == 90).all(1).mean(), 0.001)
+
+    def test_the_window_does_not_shine_into_the_wood(self) -> None:
+        beside = (ms.window(self.x, self.y) < -0.5) & (ms.window(self.x, self.y) > -6)
+        self.assertLess(self.made[beside][:, 0].max(), 90)
+
+    def test_every_field_has_the_originals_colour(self) -> None:
+        gy, gx = np.mgrid[0:ms.UNITS[1], 0:ms.UNITS[0]] + 0.5
+        shown = ms.fields_mean(self.made[..., :3] * ms.seen_share(self.x, self.y)[..., None], self.x, self.y)
+        for name, mean in ms.fields_mean(self.art, gx, gy).items():
+            self.assertLess(np.abs(mean - shown[name]).max(), 2.0, name)
 
     def test_no_brass_is_left_and_the_opening_is_dark(self) -> None:
         for socket in ms.SOCKETS:
@@ -56,6 +68,11 @@ class MenuSocketBuild(unittest.TestCase):
         for socket in ms.SOCKETS:
             shown = ms.sectors(self.made, (ms.KX, ms.KY), socket, ms.shade(socket, self.x, self.y))
             self.assertLess(np.abs(shown - ms.sectors(self.art, (1, 1), socket)).max(), 2.0)
+
+    def test_the_middle_recesses_edges_lie_inside_them(self) -> None:
+        for left, right in ms.MIDDLE:
+            for (x0, y0, x1, y1), _ in ms.middle_edges(left, right):
+                self.assertTrue(left <= x0 < x1 <= right and ms.MIDDLE_ROWS[0] <= y0 < y1 <= ms.MIDDLE_ROWS[1])
 
     def test_the_arcs_meet_the_recesses_sides(self) -> None:
         for socket in ms.SOCKETS:

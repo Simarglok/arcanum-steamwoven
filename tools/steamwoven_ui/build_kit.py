@@ -811,8 +811,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"], part["note"] = "master", f"rule:hud_ring_build:{part['id']}", HUD_RING_NOTE
         if part["id"] == fit.MENU_RING:
             part["status"], part["provenance"], part["note"] = "master", f"rule:menu_ring_build:{part['id']}", MENU_RING_NOTE
-        if part["id"] == "board.charcreatebottombar":  # ARC-UI-5997: the wood round Back and Next
-            part["note"] += "; both button sockets made anew from art 335 (menu_socket_build.py, ARC-UI-5997)"
+        if part["id"] == "board.charcreatebottombar":  # ARC-UI-5997, ARC-UI-6000: all wood outside the message window
+            part["note"] += "; wood of art 335 with the plank's pores (menu_socket_build.py, ARC-UI-5997)"
         if part["id"] in fit.CLOCK_SKY:  # ARC-UI-5921: the clock window's sky, one picture
             part["provenance"], part["note"] = f"rule:clock_fresco:{part['id']}", CLOCK_SKY_NOTE
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
