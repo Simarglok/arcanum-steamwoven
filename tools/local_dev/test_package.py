@@ -351,7 +351,6 @@ class PackageTests(unittest.TestCase):
 
     def test_a_candidate_build_writes_nothing_into_the_players_places(self) -> None:  # ARC-DEV-3856
         self.commit_viewer_files()
-        self.commit_kit_tool()
         head = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         self.smoke_text = (f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {head[:10]} · 2026-10-28 user=/u/{package.CANDIDATE_USER_FOLDER}\n"
                            + METAL + "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n")
@@ -365,7 +364,6 @@ class PackageTests(unittest.TestCase):
         command, environment = self.calls[-1]
         self.assertIn("--native-smoke", command)
         self.assertTrue(self.project_text.endswith("\n[arcanum]\n\ncandidate=true\n"))  # else the client's map cache is the player's
-        self.assertFalse([call for call, _ in self.calls if str(package.KIT_TOOL) in " ".join(call)])
         build = (self.root / "scratch" / "macos" / "BUILD.txt").read_text()
         self.assertIn(package.CANDIDATE_NOTE, build)
         self.assertIn("own user folder Arcanum Steamwoven Candidate", build)
@@ -789,37 +787,16 @@ class PackageTests(unittest.TestCase):
                 self.run_package(platform="win")
             self.assertFalse((self.root / "out" / "windows").exists())
 
-    def commit_kit_tool(self) -> None:  # ARC-DEV-3475
-        tool = self.repo / package.KIT_TOOL
-        tool.parent.mkdir(parents=True, exist_ok=True)
+    def test_a_package_leaves_the_hd_kit_alone(self) -> None:  # ARC-DEV-6220: the kit is installed by its own command
+        tool = self.repo / "tools" / "steamwoven_ui" / "kit_install.py"
+        tool.parent.mkdir(parents=True)
         tool.write_text("# stub\n")
-        for arguments in (["add", str(package.KIT_TOOL)], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "kit tool"]):
+        for arguments in (["add", str(tool)], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "kit tool"]):
             subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True)
-
-    def test_the_kit_is_installed_into_the_main_checkout_from_the_commits_own_tool_before_the_build(self) -> None:  # ARC-DEV-3475
-        self.commit_kit_tool()
         self.run_package()
-        command, _ = self.calls[0]
-        self.assertTrue(command[2].endswith(str(package.KIT_TOOL)))
-        self.assertNotIn(str(self.repo), command[2], "the tool of the extracted commit")
-        local = self.repo.resolve() / "local" / "steamwoven-ui"
-        self.assertEqual(command[3:], ["--masters", str(local / "masters"), "--out", str(local / "baked")])
-
-    def test_a_kit_with_missing_parts_fails_the_package_and_names_them(self) -> None:  # ARC-DEV-3475
-        self.commit_kit_tool()
-        said: list[str] = []
-
-        def failing(command, cwd, environment, log, minutes) -> int:
-            self.calls.append((list(command), environment))
-            log.write_text("WARN extra.png: not a part of kit.json, not baked\nKIT install FAIL: 1 of 2 accepted parts are missing from the baked sets: plate.a\n")
-            return 1
-
-        with mock.patch.object(package, "say", said.append), self.assertRaisesRegex(package.PackageError, "plate.a"):
-            package.package(package.PLATFORMS["mac"], root=self.repo, output=self.repo / "artifacts" / "packages", ref="HEAD",
-                            fetch=False, smoke=False, keep_work=False, runner=failing, base=dict(self.base))
-        self.assertEqual(len(self.calls), 1, "nothing is built")
-        self.assertIn("WARN extra.png: not a part of kit.json, not baked", said)
-        self.assertFalse((self.repo / "artifacts" / "packages" / "macos").exists())
+        self.assertTrue(self.calls)
+        self.assertFalse([call for call, _ in self.calls if "steamwoven" in " ".join(call[1:]).replace("Arcanum Steamwoven", "").replace("Arcanum.Steamwoven", "")])
+        self.assertFalse((self.repo / "local").exists())
 
     def test_a_failed_step_names_its_log(self) -> None:
         def failing(command, cwd, environment, log, minutes) -> int:
