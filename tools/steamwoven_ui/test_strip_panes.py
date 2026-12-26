@@ -1,0 +1,94 @@
+"""Tests of strip_panes.py (ARC-UI-5803) on synthetic arts; run with the private venv of schematic.py (numpy, scipy, Pillow)."""
+from __future__ import annotations
+
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fit  # noqa: E402
+import iron_panes as ip  # noqa: E402
+import popup_kit  # noqa: E402
+import strip_panes as sp  # noqa: E402
+
+IRON, BRASS = np.array([46.0, 44.0, 47.0]), np.array([150.0, 115.0, 50.0])
+
+
+def synthetic(name: str) -> np.ndarray:
+    """An art with every detail at its place in one flat colour."""
+    pane, (w, h) = sp.PANES[name], sp.UNITS
+    y, x = np.mgrid[:h, :w] + 0.5
+    art = np.dstack((np.full((h, w, 3), IRON), np.full((h, w), 255.0)))
+    for shapes, field in zip(pane.brasses, pane.fields):
+        art[sp.depth_of(shapes, x, y) > 0, :3] = BRASS
+        art[sp.rim_of(field, x, y) < 0, :3] = 6
+    for at in (*pane.rings, *pane.sockets):
+        art[np.hypot(x - at.x, y - at.y) < at.outer, :3] = BRASS
+    for a, b, c, d in pane.wells:
+        art[b:d, a:c, :3] = IRON * 0.8
+    return art
+
+
+class StripPaneTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        random = np.random.default_rng(3)
+        forge, fine = random.normal(0, 0.05, (448, 1664)), random.normal(0, 4, sp.SIZE[::-1])
+        cls.pictures = {name: sp.pane_picture(name, synthetic(name), forge, fine, Path("/nowhere")) for name in (sp.NOTE, sp.SKILL, sp.ORDER)}
+        cls.x, cls.y = ip.grid(sp.SIZE, sp.UNITS)
+
+    def test_a_pane_is_opaque_and_of_the_manifests_size(self) -> None:
+        for name, picture in self.pictures.items():
+            self.assertEqual(picture.shape, (*sp.SIZE[::-1], 4), name)
+            self.assertTrue((picture[..., 3] == 255).all(), name)
+
+    def test_the_text_field_is_black_at_the_originals_place(self) -> None:
+        for name, picture in self.pictures.items():
+            a, b, c, d = sp.PANES[name].fields[0][:4]
+            inside = (self.x > a + 1) & (self.x < c - 1) & (self.y > b + 1) & (self.y < d - 1)
+            self.assertLess(np.abs(picture[inside][:, :3] - 6).max(), 1.5, name)
+            above = (self.x > a + 60) & (self.x < c - 60) & (self.y > b - 1.6) & (self.y < b - 0.6)
+            brass = picture[above][:, :3].mean(0)
+            self.assertGreater(brass[0] - brass[2], 30, name)
+
+    def test_the_wells_of_the_round_buttons_hold_no_ring(self) -> None:
+        picture = self.pictures[sp.NOTE]
+        self.assertEqual(len(sp.PANES[sp.NOTE].sockets), 3)
+        for at in sp.PANES[sp.NOTE].sockets:
+            radius = np.hypot(self.x - at.x, self.y - at.y)
+            self.assertLess(np.abs(picture[radius < ip.SOCKET - 0.5][:, :3] - ip.BLACK).max(), 1.5)
+            around = picture[(radius > ip.SOCKET + 1) & (radius < ip.SOCKET + 2) & (self.y > 60)][:, :3]
+            self.assertLess((around[:, 0] - around[:, 2]).mean(), 20, "iron, no brass, round the well")
+
+    def test_the_small_rings_stand_about_the_originals_middles(self) -> None:
+        for at in sp.PANES[sp.NOTE].rings:
+            radius = np.hypot(self.x - at.x, self.y - at.y)
+            self.assertLess(self.pictures[sp.NOTE][radius < at.dome - 0.5][:, :3].max(), 12)
+
+    def test_the_viewer_lays_the_rings_at_the_same_middles(self) -> None:
+        source = (Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud/StripPaneParts.cs").read_text(encoding="utf-8")
+        for ring, middles, corners in (("BigRing", sp.PANES[sp.NOTE].sockets, ((85, 57), (200, 58), (315, 58))), ("SmallRing", sp.PANES[sp.NOTE].rings, ((17, 17), (17, 44), (17, 71)))):
+            found = re.search(ring + r" \{ get; \} = \(([\d.]+), ([\d.]+)\);", source)
+            for at, (x, y) in zip(middles, corners):
+                self.assertAlmostEqual(x + float(found[1]), at.x, delta=0.005)
+                self.assertAlmostEqual(y + float(found[2]), at.y, delta=0.005)
+
+    def test_a_missing_art_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(sp.PaneError):
+                sp.original(Path(folder), sp.PANES[sp.NOTE])
+            with self.assertRaises(sp.PaneError):
+                sp.build(Path(folder), Path(folder) / "out")
+
+    def test_no_other_tool_writes_the_parts(self) -> None:
+        for part in sp.PANES:
+            self.assertEqual(fit.BOTTOM_STRIP_PARTS[part], "strip_panes")
+            self.assertNotIn(part, popup_kit.BY_ID)
+
+
+if __name__ == "__main__":
+    unittest.main()

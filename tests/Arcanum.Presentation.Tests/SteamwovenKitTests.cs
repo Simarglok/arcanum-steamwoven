@@ -196,12 +196,12 @@ public sealed class SteamwovenKitTests
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
     [DataRow(1366, 768, SteamwovenStep.Half)]
-    public void BottomStripRingsStandOnTheirButtons(int width, int height, SteamwovenStep step)
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void BottomStripRingsStandOnTheOriginalsRings(int width, int height, SteamwovenStep step)
     {
         (AreaBarButton Button, double X, double Y)[] buttons = [(AreaBarButton.Combat, 86, 16), (AreaBarButton.Skills, 693, 15), (AreaBarButton.Spells, 649, 53), (AreaBarButton.Schematics, 693, 98)];
         var plan = Plan(width, height);
         var composed = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Bottom).Value!;
-        var spec = SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers;
         var rect = plan.Column.BottomStrip;
         var unit = (double)rect.Width / 800;
         var rings = composed.Layers.Where(layer => layer.PartId == "hardware.hud_ring").ToList();

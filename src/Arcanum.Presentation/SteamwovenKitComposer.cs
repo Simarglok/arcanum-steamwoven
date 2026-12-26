@@ -1308,7 +1308,7 @@ public static class SteamwovenKitComposer
 
     /// <summary>ARC-UI-3335: the kit's panel of the pop-up art <paramref name="art"/> (<see cref="AreaKitPanels.Table"/>), or null when the set lacks it at the table's size.</summary>
     public static SteamwovenKitPart? Panel(SteamwovenKitSet set, int art) =>
-        AreaKitPanels.Table.TryGetValue(art, out var spec) ? Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) : null;
+        (AreaKitPanels.Table.TryGetValue(art, out var spec) || AreaKitPanels.Panes.TryGetValue(art, out spec)) ? Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) : null;
 
     /// <summary>The centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (<see cref="SteamwovenKitDraw.Place"/>), or null without a housing in <paramref name="strip"/>. (ARC-UI-5240, ARC-UI-5941)</summary>
     public static (double X, double Y)? LampSocketCentre(SteamwovenKitStripPlan? strip)

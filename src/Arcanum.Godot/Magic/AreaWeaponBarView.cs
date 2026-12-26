@@ -28,6 +28,9 @@ public partial class AreaWeaponBarView : Control
     internal AreaWeaponBarLook? _look;
     // The place held down with the left button and the one under the pointer (ButtonPlace the weapon button, else a slot).
     private int? _held, _hovered;
+    internal readonly AreaKitPane _kit;
+
+    public AreaWeaponBarView() => _kit = new(Render);
 
     // ARC-UI-5204: the weapon button's kit face (art 563, plate.magickweapon_butt), through the round-part layer (its rect stays for the pointer).
     internal readonly AreaKitRoundPartsLayer _rings = new();
@@ -67,6 +70,7 @@ public partial class AreaWeaponBarView : Control
         Size = new Vector2(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight);
         _background = new TextureRect { Name = "Background", Position = Local(MagickWeaponPaneRules.BackgroundX, MagickWeaponPaneRules.BackgroundY), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_background);
+        AddChild(_kit);
         _button = Place("Button", Local(MagickWeaponPaneRules.ButtonX, MagickWeaponPaneRules.ButtonY), ButtonPlace);
         for (var s = 0; s < _slots.Length; s++)
         {
@@ -149,6 +153,7 @@ public partial class AreaWeaponBarView : Control
         var look = _look;
         _background.Texture = look is { PaneShown: true } ? look.Background : null;
         _background.Visible = _background.Texture is not null;
+        _kit.Show(MagickWeaponPaneRules.BackgroundArt, _background);
         var rings = new List<AreaKitRoundPartsLayer.Item>();
         var frame = DrawPlace(_button, look is { ButtonShown: true } ? look.Button : null, ButtonPlace);
         AreaKitRingButtonRect.Apply(_button, MagickWeaponPaneRules.ButtonArt, frame, rings);

@@ -48,9 +48,12 @@ public partial class ViewerToolsApp
         ("hardware.hud_top_hourglass", 78, 132, KitHardware), ("hardware.hud_top_rivet", 30, 30, KitHardware), ("hardware.hud_vial", 204, 558, KitHardware),
         ("hardware.hud_vial_r", 204, 558, KitHardware), ("hardware.hud_cylinder", 108, 330, KitHardware), ("hardware.hud_cylinder_r", 108, 330, KitHardware),
         ("hardware.hud_wires", 114, 144, KitHardware), ("hardware.hud_ring", 198, 192, KitHardware), ("hardware.hud_dial", 1566, 180, KitHardware), ("hardware.hud_gem", 138, 144, KitHardware),
-        ("hardware.hud_slot", 138, 144, KitHardware), ("hardware.hud_rail", 144, 48, KitHardware),
+        ("hardware.hud_slot", 138, 144, KitHardware),
         // ARC-UI-3335: the pop-up panels over the world.
         ("hardware.fate_base", 900, 852, KitHardware), ("hardware.sleep_base", 816, 546, KitHardware), ("hardware.dialoguebox", 1170, 492, KitHardware),
+        // The panes of the bottom strip's message window, and the ring and the domes of their buttons.
+        .. AreaKitPanels.Panes.Keys.SelectMany(StripPaneParts.Required).Distinct().Where(part => !part.Part.StartsWith("plate.sm_", StringComparison.Ordinal) && !part.Part.StartsWith("plate.mmb_", StringComparison.Ordinal))
+            .Select(part => (part.Part, part.MasterWidth, part.MasterHeight, KitHardware)),
         // ARC-UI-3260: the hardware layers of the two-strip menu screens' strips (the top strip's rivets are the HUD's own part).
         ("hardware.menu_plate_left", 966, 150, KitHardware), ("hardware.menu_plate_right", 966, 150, KitHardware), ("hardware.menu_window", 1476, 384, KitHardware), ("hardware.menu_ring", 258, 258, KitHardware),
         ("backdrop.pdoll", 1290, 1440, KitDoll), ("backdrop.inventor", 1590, 1440, KitInventory),

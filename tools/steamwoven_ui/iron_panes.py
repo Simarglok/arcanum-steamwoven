@@ -9,6 +9,7 @@ pack: the game draws that one). The measure is the original:
 - the iron of both keeps the original's figure, its many tones and its cold colour, the bright worn place at the lower right too; over it lies the fine forged relief of the HD pack's older frame of art 298, its light alone,
   without the long scratches the original has not;
 - lines (the plate's lit lip, the sunk window, the counter's brass) stand on the original's units, dark at the upper left and light at the lower right where they go into the iron;
+- the kit's pane has black wells for OK and Cancel, whose ring and face are parts the game lays (ARC-UI-5939); the pack's has them painted in;
 - rings and domes are read as samples about the fitted centre, so they are round; the shadow they throw goes to the lower right (SWI-KIT-8);
 - the plus and the minus of the counter belong to `olive_plate.py` (#5981): their two rectangles are carried over from the archived master of before, and the game lays their plates over them.
 
@@ -71,6 +72,7 @@ class Round:
 
 ROUNDS = {PRIVATE: (Round(391.55, 28.35, 10.9, 12.9, "cross"),),
           QUANTITY: (Round(179.55, 67.4, 10.9, 12.9, "arrow"), Round(365.65, 31.2, 18.1, 20.4), Round(365.65, 82.2, 18.1, 20.4))}
+SOCKET = 19.2                                           # units: the well of OK and Cancel in the kit's pane; the ring's brass covers it from 18.5 to 20.6
 ARROW = ((175.0, 65.0), (181.0, 65.0), (181.0, 63.0), (186.0, 67.5), (181.0, 72.0), (181.0, 71.0), (175.0, 71.0))      # units
 SHADOW_AT, SHADOW_SOFT, SHADOW_DEEP, SHADOW_REACH = (1.5, 1.8), 1.1, 0.72, 5.0     # units, share: the shadow under a ring; the iron within its reach is carried over from outside
 PEAK = 0.45                                             # the share given back to a dome's narrow highlight (top_round_build.py)
@@ -351,7 +353,15 @@ def counter(picture: np.ndarray, art: np.ndarray, x: np.ndarray, y: np.ndarray, 
     return over(picture, np.repeat(drums[..., None], 3, 2), box(x, y, COUNTER_IN, k))
 
 
-def quantity_pane(art: np.ndarray, before: np.ndarray, forge: np.ndarray, fine: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+def sockets(picture: np.ndarray, rounds: tuple[Round, ...], x: np.ndarray, y: np.ndarray, k: float) -> np.ndarray:
+    """The black wells of the buttons whose ring is a part of its own (`hardware.delete_ring`, which lies over the well's edge)."""
+    for at in rounds:
+        picture = over(picture, BLACK[None, None], np.clip((SOCKET - np.hypot(x - at.x, y - at.y)) * k + 0.5, 0, 1))
+    return picture
+
+
+def quantity_pane(art: np.ndarray, before: np.ndarray, forge: np.ndarray, fine: np.ndarray, size: tuple[int, int], open_sockets: bool = False) -> np.ndarray:
+    """The pane. With `open_sockets` (the kit) OK and Cancel are black wells and the game lays their ring and face; else (the HD pack) their rings and domes are painted in."""
     rounds, units, rgb = ROUNDS[QUANTITY], ARTS[QUANTITY][1], art[..., :3]
     x, y = grid(size, units)
     k = size[0] / units[0]
@@ -365,6 +375,8 @@ def quantity_pane(art: np.ndarray, before: np.ndarray, forge: np.ndarray, fine: 
     hidden = (gx >= px0) & (gx < px1) & (gy >= py0) & (gy < py1) & ~known
     bare = calm(carried(art, known, hidden, -48, 0), known | hidden)
     iron = forged(bare[..., :3], known | hidden, forge, size)
+    wells = tuple(at for at in rounds if open_sockets and not at.sign)
+    rounds = tuple(at for at in rounds if at not in wells)
     iron = shadow(iron, rounds, x, y, k)
 
     # the plate's edges: lit at the top and the left, a thin line at the right, dark at the foot
@@ -414,7 +426,7 @@ def quantity_pane(art: np.ndarray, before: np.ndarray, forge: np.ndarray, fine: 
     wood = ts.resized(ts.spread(rgb, seam, 0.5), size)
     border = np.minimum.reduce([y - 1, x - 1, 415 - x, 111 - y])
     around = over(wood, BLACK[None, None], np.clip(border / 0.8 + 0.5, 0, 1))
-    picture = over(around, iron, box(x, y, PLATE, k))
+    picture = sockets(over(around, iron, box(x, y, PLATE, k)), wells, x, y, k)
     for at in rounds:
         picture = button(picture, art, at, x, y, size, grain)
     return np.dstack((picture, np.full(x.shape, 255.0)))
@@ -434,7 +446,7 @@ def build(local_root: Path, out: Path) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     files = {}
     for name, size in SIZES.items():
-        picture = private_window(arts[PRIVATE], forge, fine, size) if name == PRIVATE else quantity_pane(arts[QUANTITY], old, forge, fine, size)
+        picture = private_window(arts[PRIVATE], forge, fine, size) if name == PRIVATE else quantity_pane(arts[QUANTITY], old, forge, fine, size, name == QUANTITY)
         picture = np.rint(picture).clip(0, 255).astype(np.uint8)
         picture[picture[..., 3] == 0] = 0
         path = out / f"{name}.png"
