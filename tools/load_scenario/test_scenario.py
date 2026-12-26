@@ -9,7 +9,7 @@ from unittest import mock
 from tools.load_scenario import scenario
 
 LOG = """PERF phase travel begin hero=1
-PERF SUMMARY travel s=60,0 frames=33892 fps=564,8 frame[avg=1,77 p50=1,71 p95=2,20 p99=3,30 max=108,5] n>8.3=1 unfocused=0 walks=1/0
+PERF SUMMARY travel s=60,0 frames=33892 fps=564,8 frame[avg=1,77 p50=1,71 p95=2,20 p99=3,30 max=108,5] n>8.3=1 n>16.7=1 n>40=1 n>100=0 unfocused=0 walks=1/0
 PERF SUMMARY travel cpu[avg=0,62 p50=0,38 p95=1,73 p99=2,87 max=108,4] over5.5=0,1%
 PERF SUMMARY travel gc/s=0,5/0,2/0,07 gcPauseMs/s=6,9 allocMiB/s=152 allocKiB/frame=276,18 video=1MiB
 PERF travel t=1 fps=98 pacing=180/180
@@ -22,7 +22,7 @@ PERF done
 
 class LoadScenarioTests(unittest.TestCase):
     def test_a_log_with_decimal_commas_gives_the_measures_of_each_phase(self):
-        self.assertEqual({"travel": {"fps": 564.8, "median ms": 1.71, "p95 ms": 2.2, "cpu ms": 0.62, "KiB/frame": 276.18}}, scenario.measures(LOG))
+        self.assertEqual({"travel": {"fps": 564.8, "median ms": 1.71, "p95 ms": 2.2, "p99 ms": 3.3, "over 40 ms": 1, "over 100 ms": 0, "cpu ms": 0.62, "KiB/frame": 276.18}}, scenario.measures(LOG))
 
     def test_every_side_runs_once_a_round_and_each_starts_equally_often(self):
         turns = scenario.turns(["base", "control", "new"], 6)
@@ -75,6 +75,7 @@ class LoadScenarioTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 scenario.table(work, ["base", "new"])
             self.assertEqual(5, out.getvalue().count("within the limit"))
+            self.assertIn("| travel | 2 | new | 564.8 | 1.71 | 2.2 | 3.3 | 1 | 0 | 276.18 |", out.getvalue(), "every run stands there by itself")
             with self.assertRaisesRegex(SystemExit, "earlier block"):
                 scenario.run(work, ["base", "new"], 1, "travel:1", "slot0014")
 
@@ -89,6 +90,10 @@ class LoadScenarioTests(unittest.TestCase):
         self.assertEqual("not decided: more rounds", scenario.verdict("median ms", 2.5, 1))
         self.assertEqual("over the limit", scenario.verdict("fps", -3.5, 1))
         self.assertEqual("within the limit", scenario.verdict("fps", 3.5, 1))
+
+    def test_the_load_beside_a_run_counts_every_other_process(self):
+        listing = "  7  90.0 /a/game\n  8  12.5 /b/some tool\n  9   5.0 /c/x\n 10   0.5 /c/y\n"
+        self.assertEqual("18 % in all, 1 over 5 %: 12.5 some tool, 5.0 x, 0.5 y", scenario.others(7, listing))
 
     def test_the_measuring_code_needs_exactly_one_place(self):
         self.assertEqual("a X c", scenario.replaced("a b c", "b", "X"))

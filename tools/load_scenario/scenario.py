@@ -30,6 +30,7 @@ PHASES = "travel:60"
 IDLE_AIM = 60  # frames a second the game aims at when nothing moves (FramePacingPolicy); it aims at the display's rate otherwise
 SMALLER_IS_BETTER = ("median ms", "p95 ms", "cpu ms", "KiB/frame")
 MEASURES = ("fps", *SMALLER_IS_BETTER)
+SHOWN = ("fps", "median ms", "p95 ms", "p99 ms", "over 40 ms", "over 100 ms", "KiB/frame")  # of each single run; only MEASURES are judged
 
 
 def git(*args, **options):
@@ -96,10 +97,11 @@ def locked():
     return "CGSSessionScreenIsLocked" in subprocess.run(["ioreg", "-n", "Root", "-d1"], capture_output=True, text=True).stdout
 
 
-def others(own):
-    """The three busiest other processes now, as `percent name`."""
-    rows = [r.split(None, 2) for r in subprocess.run(["ps", "-Aro", "pid=,%cpu=,comm="], capture_output=True, text=True).stdout.splitlines()[:4]]
-    return ", ".join([f"{r[1]} {Path(r[2]).name}" for r in rows if len(r) == 3 and int(r[0]) != own][:3])
+def others(own, listing=None):
+    """The load of all other processes in percent of one core, how many take over 5 %, and the three busiest by name. Only the numbers before the colon are for a public page."""
+    listing = listing or subprocess.run(["ps", "-Aro", "pid=,%cpu=,comm="], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout
+    rows = [(float(r[1]), Path(r[2]).name) for line in listing.splitlines() if len(r := line.split(None, 2)) == 3 and int(r[0]) != own]
+    return f"{sum(cpu for cpu, _ in rows):.0f} % in all, {sum(cpu > 5 for cpu, _ in rows)} over 5 %: " + ", ".join(f"{cpu} {name}" for cpu, name in rows[:3])
 
 
 def play(work, side, name, phases, slot):
@@ -193,6 +195,9 @@ def measures(text):
         row = found.setdefault(head[1], {})
         if m := re.search(r" fps=([\d.]+) frame\[avg=\S+ p50=([\d.]+) p95=([\d.]+)", line):
             row.update({"fps": float(m[1]), "median ms": float(m[2]), "p95 ms": float(m[3])})
+            for name, pattern in (("p99 ms", r" p99=([\d.]+)"), ("over 40 ms", r" n>40=(\d+)"), ("over 100 ms", r" n>100=(\d+)")):
+                if more := re.search(pattern, line):
+                    row[name] = float(more[1])
         if m := re.search(r" cpu\[avg=([\d.]+)", line):
             row["cpu ms"] = float(m[1])
         if m := re.search(r"allocKiB/frame=([\d.]+)", line):
@@ -220,7 +225,12 @@ def table(work, sides):
     if bad:
         raise SystemExit("not judged, run the block again: " + "; ".join(bad))
     runs = {side: [measures(logs[side][at]) for at in rounds] for side in sides}
-    print("| Phase | Measure | Side | Difference from the base | Limit 2 % |\n| --- | --- | --- | --- | --- |")
+    print(f"| Phase | Round | Side | {' | '.join(SHOWN)} |\n|{' --- |' * (3 + len(SHOWN))}")
+    for phase in runs[sides[0]][0]:
+        for at, number in enumerate(rounds):
+            for side in sides:
+                print(f"| {phase} | {number} | {side} | " + " | ".join(f"{runs[side][at][phase].get(name, float('nan')):g}" for name in SHOWN) + " |")
+    print("\n| Phase | Measure | Side | Difference from the base | Limit 2 % |\n| --- | --- | --- | --- | --- |")
     for phase, first in runs[sides[0]][0].items():
         for name in MEASURES:
             for side in sides[1:]:
