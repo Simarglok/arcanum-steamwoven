@@ -18,7 +18,7 @@ WHERE_ROWS = 60
 LOCAL_PATHS = (".claude/settings.json", ".claude/settings.local.json", ".claude/worktrees")
 CODE = re.compile(r"(?ms)^ *```.*?^ *```|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 WORD = re.compile(r"""(?:<[^>]*>|"[^"]*"|'[^']*'|\S)+""")        # a placeholder or a quoted name with spaces is one word
-COMMAND = re.compile(r"\./arcanum(?=\s|\\)((?:\\\n|<[^>`\n]*>|\|(?=\S)|[^`#;&|()\n])+)")
+COMMAND = re.compile(r"\./arcanum(?=\s)((?:<[^>`\n]*>|\|(?=\S)|[^`#;&|()\n])+)")
 
 
 def is_instruction(path: str) -> bool:
@@ -43,12 +43,12 @@ def path_problems(page: str, text: str, present: set[str]) -> list[str]:
     return problems
 
 
-def command_faults(words: list[str], launcher: argparse.ArgumentParser) -> list[str]:
+def command_faults(words: list[str], parser: argparse.ArgumentParser, above: dict | None = None, said: str = "./arcanum") -> list[str]:
     """Reads the words after `./arcanum` as the launcher would; a word in capitals or in brackets is a placeholder and fits."""
-    parser, options, said = launcher, dict(launcher._option_string_actions), "./arcanum"
+    options = (above or {}) | parser._option_string_actions
     places = [action for action in parser._actions if not action.option_strings]
     value_of = None
-    for word in words:
+    for number, word in enumerate(words, 1):
         if word == "--":
             break
         if word.startswith("-") and word.strip("-"):
@@ -67,19 +67,20 @@ def command_faults(words: list[str], launcher: argparse.ArgumentParser) -> list[
         named = [part for part in word.split("|") if re.fullmatch(r"[a-z][a-z0-9-]*", part)]
         if action.choices and (wrong := [part for part in named if part not in action.choices]):
             return [f"{said} {part} does not exist" for part in wrong]
-        if isinstance(action, argparse._SubParsersAction):
-            if len(named) != 1:
-                break
-            parser, said = action.choices[word], f"{said} {word}"
-            options |= parser._option_string_actions
-            places = [action for action in parser._actions if not action.option_strings]
+        if isinstance(action, argparse._SubParsersAction):              # each of `pr|map` reads the rest for itself
+            return [fault for part in named for fault in command_faults(words[number:], action.choices[part], options, f"{said} {part}")]
     return []
 
 
 def command_problems(page: str, text: str, launcher: argparse.ArgumentParser) -> list[str]:
-    return [f"{page}:{text.count(chr(10), 0, code.start() + command.start()) + 1}: instructions: {fault}"
-            for code in CODE.finditer(text) for command in COMMAND.finditer(code[0])
-            for fault in command_faults([word.strip("[]\"',.:") or word for word in WORD.findall(command[1].replace("\\\n", " "))], launcher)]
+    problems = []
+    for code in CODE.finditer(text):
+        lines = code[0].replace("\\\n", "  ")           # as long as before, so that the places in the text stay
+        for command in COMMAND.finditer(lines if lines.lstrip().startswith("```") else lines.replace("\n", " ")):
+            number = text.count("\n", 0, code.start() + command.start()) + 1
+            words = [word.strip("[]\"',.:") or word for word in WORD.findall(re.sub(", +", ",", command[1]))]        # a list wrapped after its comma is one word
+            problems += [f"{page}:{number}: instructions: {fault}" for fault in command_faults(words, launcher)]
+    return problems
 
 
 def where_problems(text: str, present: set[str]) -> list[str]:
@@ -133,7 +134,7 @@ def self_test() -> list[str]:
     present = {"AGENTS.md", WHERE, "src/A/Ai/Host.cs", "src/A/HostRules.cs", "src/B/HostRules.cs", "src/A/HostSlot.cs", "tools/x.py", ".claude/a.md"}
     good = {WHERE: "`Rules`, `Host...`, `src/**/<name>.cs`\n\n| Behaviour | Host |\n| --- | --- |\n| walking | `HostSlot`, `Host` |\n",
             "AGENTS.md": "`tools/x.py`, src/A/Ai/, `src/*/Host*.cs`, src/<project>/HostRules.cs. ~/tools/gone.py local/tools/gone.py `.claude/settings.json`\n"
-                         "`./arcanum run --kind <a (b) word> -- gone --none`, `./arcanum turn --ref main take`, `./arcanum turn take|return on`, `./arcanum turn ACTION`, `./tools/x.py`, `./arcanum smoke pr --auto`, `./arcanum smoke map gone`, `./arcanum smoke map \"gone site cave\"`,\n"
+                         "`./arcanum run --kind <a (b) word> -- gone --none`, `./arcanum turn --ref main take`, `./arcanum turn take|return on`, `./arcanum run --kind a,\n b -- gone`, `./arcanum turn ACTION`, `./arcanum smoke pr|<stage>`, `./arcanum smoke\n<stage> --any`, `./tools/x.py`, `./arcanum smoke pr --auto`, `./arcanum smoke map gone`, `./arcanum smoke map \"gone site cave\"`,\n"
                          "./arcanum prose is not read\n\n```sh\n./arcanum smoke pr \\\n  --auto   # gone\n```\n"}
     faults = [("AGENTS.md", "tools/gone.py", "AGENTS.md:1: instructions: tools/gone.py"), (".claude/a.md", "`src/Gone/`", "src/Gone does not"),
               ("docs/workflow/a.md", "src/*/Gone*.cs", "src/*/Gone*.cs does not"), ("CLAUDE.md", "tests/<x>/a.cs tools/<x>/a.cs", "tools/<x>/a.cs does not"),
@@ -142,7 +143,9 @@ def self_test() -> list[str]:
               ("AGENTS.md", "```sh\n./arcanum smoke pr \\\n  --gone\n```", ":2: instructions: ./arcanum smoke pr has no option --gone"),
               ("AGENTS.md", "`./arcanum smoke pr2`", "pr2 does not"), ("AGENTS.md", "`./arcanum smoke pr --auto2`", "no option --auto2"),
               ("AGENTS.md", "`./arcanum turn take gone`", "gone does not"), ("AGENTS.md", "`./arcanum turn take|gone`", "gone does not"),
-              ("AGENTS.md", "`./arcanum smoke pr gone`", "takes no gone"), ("AGENTS.md", "`./tools/gone.py`", "tools/gone.py does not"),
+              ("AGENTS.md", "`./arcanum smoke pr gone`", "takes no gone"), ("AGENTS.md", "\n`./arcanum turn\n  gone`", ":2: instructions: ./arcanum turn gone does not"),
+              ("AGENTS.md", "`./arcanum smoke pr|<stage> --gone`", "smoke pr has no option --gone"), ("AGENTS.md", "`./arcanum smoke pr|map NAME --auto`", "smoke map has no option --auto"),
+              ("AGENTS.md", "`./tools/gone.py`", "tools/gone.py does not"),
               (WHERE, "| a | `Gone` |", "0 files in src/ are named Gone.cs"), (WHERE, "| a | `HostRules` |", "2 files in src/"),
               (WHERE, "`HostGone`", "0 files"), (WHERE, "`Gone...`", "begins with Gone"), (WHERE, "| a | b |\n" * (WHERE_ROWS + 1), "61 rows, at most 60")]
     wrong = [f"clean pages: {line}" for line in problems_of(present, good, launcher)]
