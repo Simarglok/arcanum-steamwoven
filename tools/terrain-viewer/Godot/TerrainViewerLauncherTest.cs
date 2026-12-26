@@ -3,6 +3,7 @@ using Arcanum.Presentation.Steamwoven;
 using Arcanum.Data.Content;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
+using Arcanum.Simulation.Settings;
 using Arcanum.World;
 using Godot;
 
@@ -165,9 +166,11 @@ public partial class ViewerToolsApp
         Require(_launcher is { Reason: LauncherShowReason.Requested } && started is null, "--launcher or Shift opens it on request");
 
         // The options window's Rules line writes the same file.
+        var options = RuleOptions.Standard.With(RuleOptions.BuyPrice, 150);
+        Require(LauncherSettingsFile.Save(LauncherSettingsPath()!, Stored() with { RuleOptions = options }) == LauncherSettingsSaveStatus.Saved, "an option stored in the file");
         _ruleMode = RuleMode.Steamwoven;
         SaveLauncherRules();
-        Require(Stored() is { Rules: RuleMode.Steamwoven, GameRoot: not null }, "the Rules line stored Steamwoven and kept the folder");
+        Require(Stored() is { Rules: RuleMode.Steamwoven, GameRoot: not null } && Stored().RuleOptions.Equals(options), "the Rules line stored Steamwoven and kept the folder and the options");
 
         // ARC-DEV-074: install from the GOG installer over a stand-in for innoextract (the real one runs in the opt-in Session test).
         await Start(true);
