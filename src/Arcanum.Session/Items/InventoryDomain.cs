@@ -74,6 +74,9 @@ internal sealed partial class InventoryDomain
     /// <summary>The placed item with this entity, or null.</summary>
     internal SessionPlacedItem? PlacedItem(string entity) => Hero.PlacedItem(entity);
 
+    /// <summary>Whether the session placed the item on the ground (a kit or made item, one taken from a map and dropped) and it is in no junk pile: no seed lists it as lying.</summary>
+    internal bool LiesPlaced(string entity) => PlacedItem(entity) is not null && Objects.PileOf(entity) is null;
+
     /// <summary>Puts a placed item back into the list it came from: a kit item at its kit number's place (the kit stays in number
     /// order), a taken or made item at the end of its list.</summary>
     internal void Return(SessionPlacedItem item)
