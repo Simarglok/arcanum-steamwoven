@@ -5,11 +5,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fit  # noqa: E402
+import iron_panes  # noqa: E402
 import message_frame_build as mf  # noqa: E402
 import popup_kit  # noqa: E402
 
@@ -121,6 +123,28 @@ class FrameTests(unittest.TestCase):
         for at, laid, shift, scale, size in zip(mf.MENU_AT, mf.MENU_LAID, mf.SHIFT, (2880 / 800, 570 / 159), (self.kx, self.ky)):
             for edge in (mf.FIELD[:2] + mf.FIELD[2:])[mf.MENU_AT.index(at)::2]:
                 self.assertLess(abs((laid + shift + edge * size) / scale - at - edge), 0.2)
+
+    def test_both_strips_frames_take_the_same_iron(self) -> None:
+        calls = []
+
+        def frame(art, fine, size, forge=None):
+            calls.append((fine, forge))
+            return np.zeros((*size[::-1], 4))
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(mf, "frame", frame), mock.patch.object(mf, "original", return_value=self.art), \
+                mock.patch.object(mf, "menu_original", return_value=self.art), mock.patch.object(mf.ts, "sha256", return_value=mf.ts.IRON_SHA), \
+                mock.patch.object(mf.ts, "rgba"), mock.patch.object(mf.ts, "fine_iron"), mock.patch.object(mf.ts, "even_grain", return_value=object()), \
+                mock.patch.object(iron_panes, "pack_relief", return_value=object()):
+            source = Path(folder) / mf.ts.IRON
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"iron")
+            files = mf.build(Path(folder), Path(folder) / "out")["files"]
+        self.assertEqual(set(files), {*mf.SIZES, mf.MENU})
+        self.assertEqual(len(calls), 3)
+        for fine, forge in calls:
+            self.assertIsNotNone(forge)
+            self.assertIs(fine, calls[0][0])
+            self.assertIs(forge, calls[0][1])
 
     def test_the_menu_strips_frame_is_cut_from_its_place(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

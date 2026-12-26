@@ -531,7 +531,8 @@ def ring_idle_note(ring: ring_kit.Ring) -> str:
     if ring.socket_dome:
         return (f"art {ring.art}, idle face: {face}: no ring of its own, the ring is the socket's; cut to the socket's inner circle by an analytic round alpha, no shadow "
                 "(ring_kit.py, ARC-UI-3270, ARC-UI-3347)")
-    return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in the accepted brass, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
+    brass = "its light (5975)" if ring.method == "codex" else "the accepted brass"
+    return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in {brass}, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
 
 
 OLIVE_NOTE = ("a plain raised plate by rule, no pins: the original's lit left and top line and dark right and bottom line (pressed: its shadow bands), the grain of #3323's sheet, the sign at the original's place; "
@@ -577,7 +578,7 @@ BOTTOM_STRIP_NOTES = {
     **{f"plate.sm_rightarrow{state}": f"art 299, the {look} face of the quantity pane's arrow: a bare dome, the original's cells in a straight outline, by rule from its own frame; the ring is the "
        "pane's (pane_faces.py, ARC-UI-5993)" for state, look in (("", "idle"), ("_hover", "hover"), ("_pressed", "pressed"))},
     "hardware.dialoguewindow": "the message window's one frame (art 354): brass moulding and iron at the original's places, by rule from the original's own picture (message_frame_build.py, ARC-UI-5834)",
-    "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside (message_frame_build.py, ARC-UI-6003); open size",
+    "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside (message_frame_build.py, ARC-UI-6003, ARC-UI-6091); open size",
 }
 for _name, _art in (("combat_button", 470), ("schematics_button", 471), ("skills_button", 472), ("spells_button", 473)):  # ARC-UI-5889: by rule from the original's frames, no Codex
     BOTTOM_STRIP_NOTES.update({
@@ -777,10 +778,13 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident == SHEET_BACKDROP:  # ARC-UI-2929 (BD-B): the character sheet's bare wood with black sockets under the parts
             part["status"], part["provenance"] = "master", f"codex:sheet_backdrop:{ident}"
             part["note"] = f"{PLANK} (sheet_backdrop.py); no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
-        if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B): pack first, the HD pack's frame with the round buttons taken out
+        if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B), ARC-UI-6102
             part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
-            part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "
-                            "at the original's centres where the page has any (sheet_backdrop.py, ARC-UI-2929)")
+            if ident == "sheet.scheme_rot":
+                part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master (sheet_backdrop.py, ARC-UI-2929)"
+            else:  # ARC-UI-6102
+                part["note"] = ("the iron plate drawn after the original's art, a hidden black pit under each round button (page_plate.py, ARC-UI-6102); the skills page's machinery panels and the "
+                                "technology page's blue strip are the old HD pack's (sheet_backdrop.py)")
         if ident in LOGBOOK_PIECES:  # ARC-UI-2930 (BD-C): the logbook's wood with the book on it
             part["status"], part["provenance"] = "master", f"codex:logbook_backdrop:{ident}"
             part["note"] = f"{PLANK}, and the HD pack's book with the original's cast shadow on it (logbook_backdrop.py); no lens ring shadow in it"
@@ -793,6 +797,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:reading_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
+            if ident == "sheet.bookbackground":  # ARC-UI-6055, ARC-UI-6100
+                part["note"] += "; its flaps: cover_foot.py"
         if ident in READING_PICTURES:  # ARC-UI-5793 (BD-D): a script-given picture with its shadow, clear round it
             part["status"], part["provenance"] = "master", f"rule:reading_picture:{ident}"
             part["note"] = "worked by hand from the original art, its enlargement and the HD pack's frame; its own cast shadow, clear round it; accepted by the owner, pinned and checked by reading_picture.py"
