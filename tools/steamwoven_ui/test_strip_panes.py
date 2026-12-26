@@ -39,6 +39,7 @@ class StripPaneTests(unittest.TestCase):
         random = np.random.default_rng(3)
         forge, fine = random.normal(0, 0.05, (448, 1664)), random.normal(0, 4, sp.SIZE[::-1])
         cls.pictures = {name: sp.pane_picture(name, synthetic(name), forge, fine, Path("/nowhere")) for name in (sp.NOTE, sp.SKILL, sp.ORDER)}
+        cls.ring = sp.ring_part(synthetic(sp.NOTE), fine)
         cls.x, cls.y = ip.grid(sp.SIZE, sp.UNITS)
 
     def test_a_pane_is_opaque_and_of_the_manifests_size(self) -> None:
@@ -64,6 +65,21 @@ class StripPaneTests(unittest.TestCase):
             around = picture[(radius > ip.SOCKET + 1) & (radius < ip.SOCKET + 2) & (self.y > 60)][:, :3]
             self.assertLess((around[:, 0] - around[:, 2]).mean(), 20, "iron, no brass, round the well")
 
+    def test_the_rings_shadow_lies_on_the_pane_to_the_lower_right(self) -> None:
+        picture, at = self.pictures[sp.NOTE], sp.PANES[sp.NOTE].sockets[1]
+        luma = picture[..., :3].mean(2)
+        far, turn = np.hypot(self.x - at.x, self.y - at.y), np.arctan2(self.y - at.y, self.x - at.x)
+        band = (far > at.outer + 0.2) & (far < at.outer + 1.2)
+        self.assertLess(luma[band & (np.abs(turn - np.pi / 4) < 0.5)].mean(), 0.7 * luma[band & (np.abs(turn + 3 * np.pi / 4) < 0.5)].mean())
+
+    def test_the_ring_part_is_an_even_circle_about_its_canvas(self) -> None:
+        ring = self.ring
+        self.assertEqual(ring.shape, (sp.RING_SIZE, sp.RING_SIZE, 4))
+        rows, columns = np.nonzero(ring[..., 3] > 127)
+        self.assertAlmostEqual((rows.min() + rows.max() + 1) / 2, sp.RING_SIZE / 2, delta=0.6)
+        self.assertAlmostEqual((columns.min() + columns.max() + 1) / 2, sp.RING_SIZE / 2, delta=0.6)
+        self.assertEqual(ring[sp.RING_SIZE // 2, sp.RING_SIZE // 2, 3], 0)
+
     def test_the_small_rings_stand_about_the_originals_middles(self) -> None:
         for at in sp.PANES[sp.NOTE].rings:
             radius = np.hypot(self.x - at.x, self.y - at.y)
@@ -85,7 +101,7 @@ class StripPaneTests(unittest.TestCase):
                 sp.build(Path(folder), Path(folder) / "out")
 
     def test_no_other_tool_writes_the_parts(self) -> None:
-        for part in sp.PANES:
+        for part in (*sp.PANES, sp.RING):
             self.assertEqual(fit.BOTTOM_STRIP_PARTS[part], "strip_panes")
             self.assertNotIn(part, popup_kit.BY_ID)
 

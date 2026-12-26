@@ -3056,7 +3056,7 @@ It writes the kit masters `hardware.privmes_window.png` (art 642, 1476 x 384 px)
 ## Steamwoven panes and counter pictures of the bottom strip (ARC-UI-5803, ARC-UI-5928)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/strip_panes.py --out DIR          # arts 200, 274, 291, 564: four panels, about 15 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strip_panes.py --out DIR          # arts 200, 274, 291, 564 and hardware.pane_ring: four panels and the round buttons' ring, about 15 s
 "$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py build --out DIR      # arts 474, 250 to 253: five counter pictures, a few seconds
 "$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py fit                  # prints the places of the objects (PLACES) again
 ```

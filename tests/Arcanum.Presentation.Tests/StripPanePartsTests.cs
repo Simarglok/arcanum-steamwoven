@@ -16,7 +16,7 @@ public class StripPanePartsTests
             var parts = StripPaneParts.Required(art);
             Assert.AreEqual((pane.Part, pane.MasterWidth, pane.MasterHeight), (parts[0].Part, parts[0].MasterWidth, parts[0].MasterHeight));
             Assert.AreEqual(parts.Count, parts.Select(part => part.Part).Distinct().Count());
-            Assert.AreEqual(art is 200 or 298, parts.Any(part => part.Part == SteamwovenMenuParts.DeleteRing), $"pane {art}");
+            Assert.AreEqual(art is 200 or 298, parts.Any(part => part.Part == StripPaneParts.Ring), $"pane {art}");
         }
         Assert.AreEqual(0, StripPaneParts.Required(999).Count);
         Assert.IsFalse(StripPaneParts.Required(200).Any(part => part.Part.StartsWith("plate.mmb_", StringComparison.Ordinal) && part.Part.EndsWith("_hover", StringComparison.Ordinal)), "a marker's art has no hovered frame, so the kit has no such part");
@@ -34,7 +34,7 @@ public class StripPanePartsTests
         foreach (var frame in new[] { 0, 1, 2 })
         {
             var parts = StripPaneParts.Button(art, x, y, frame);
-            var ring = parts.Single(part => part.Part == SteamwovenMenuParts.DeleteRing);
+            var ring = parts.Single(part => part.Part == StripPaneParts.Ring);
             Assert.AreEqual(ring, parts[0], "the ring is under the dome");
             Assert.AreEqual(x + 16.65, ring.X + ring.Width / 2, 0.001);
             Assert.AreEqual(y + 17.20, ring.Y + ring.Height / 2, 0.001);

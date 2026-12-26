@@ -2,7 +2,7 @@
 
     PY -B tools/steamwoven_ui/strip_panes.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
 
-Writes `hardware.mpwt_rot` (art 200, the map note), `hardware.skill_rot` (274, the skills), `hardware.broadcast_rot` (291, the order line) and `hardware.magickweapon_rot` (564, the magick weapon), 1476 x 384 px each. The measure is
+Writes the round buttons' ring `hardware.pane_ring` (192 x 192 px) and `hardware.mpwt_rot` (art 200, the map note), `hardware.skill_rot` (274, the skills), `hardware.broadcast_rot` (291, the order line) and `hardware.magickweapon_rot` (564, the magick weapon), 1476 x 384 px each. The measure is
 the original:
 
 - iron: the forged iron of the quantity pane (`iron_panes.forged`), so all the panes and the message window are one metal; the lit upper and left edge are the message window's (`message_frame_build.lips`);
@@ -10,7 +10,7 @@ the original:
   its slow stains stay and the pixel steps go; over it lies the kit's common wear (`brass.py`);
 - the studs and the two screws are read about their middle (`iron_panes.samples`), so they are round;
 - the wells of the skills and of the weapon's spells are the original's iron with its dark upper and left edge and its lit lower and right one, at the original's places, where the game lays the buttons;
-- Done, Clear and Cancel of the map note are black wells: the game lays their ring (`hardware.delete_ring`) and their face (ARC-UI-5939). The three note markers keep their small rings in the brass, the game lays their domes;
+- Done, Clear and Cancel of the map note are black wells: the game lays their ring (`hardware.pane_ring`, read here from the original's Done) and their face (ARC-UI-5939); the ring's soft shadow is the pane's. The three note markers keep their small rings in the brass, the game lays their domes;
 - the sign in the weapon's picture field is the HD pack's drawing, from the archived master of before;
 - light from the upper left (SWI-KIT-8); the original's dark pixels under and right of the brass are a short soft shadow, no outline (L3).
 
@@ -39,7 +39,7 @@ K = SIZE[0] / UNITS[0]
 NOTE, SKILL, ORDER, WEAPON = "hardware.mpwt_rot", "hardware.skill_rot", "hardware.broadcast_rot", "hardware.magickweapon_rot"
 SIGN = "archive/ARC-UI-5803/reference/hardware.magickweapon_rot.png"          # the master of before: the sign in the picture field is taken from it
 SIGN_SHA = "e65ad33290e7fc662905a52987affd3280e0d5100a84fe9a308d14a57d538f07"
-SIGN_BOX = (32, 69, 70, 95)                          # units
+SIGN_BOX = (33, 69, 70, 94)                          # units
 
 
 class Pane:
@@ -62,7 +62,10 @@ DEEP = 4.0                                           # units: how far in from an
 ACROSS, ALONG, FACE, TURN = 0.27, 3.0, 1.3, 0.35     # units, units, units, share: how near a pixel of the original must be to give its light: across an edge, along it, on the flat face, and in the way the edge looks
 SHADE_AT, SHADE_SOFT, SHADE_DEEP = (1.0, 1.3), 0.7, 0.62       # units, share: the brass's shadow on the iron; the thick bar of the map note stands higher (`HIGH`)
 HIGH = {"hardware.mpwt_rot": (2.0, 2.5)}
-WEAR = 0.75
+WEAR = {"hardware.mpwt_rot": 1.3, "hardware.skill_rot": 1.9, "hardware.broadcast_rot": 0.75, "hardware.magickweapon_rot": 1.9}      # of the common wear, which is weaker on a narrow bar (`brass.WIDTH`): the thin ones would read as smooth
+CRISP, CRISP_SOFT = 0.9, 0.35                         # the share and the width (units) of the edge given back to the bevels, which the reading across the pixels softens
+RING, RING_SIZE = "hardware.pane_ring", 192           # the ring of the panes' round buttons, its middle the canvas's
+RING_IN, RING_FULL = 17.35, 17.75                     # units: where the ring's dim inner bevel begins under the dome and where it is whole
 SUNK = 2                                             # units: the edge of a well
 SLOT = (0.5, 2.7)                                   # units: half the width and half the length of a screw's cross
 
@@ -122,7 +125,8 @@ def hidden_by(pane: Pane) -> tuple[np.ndarray, np.ndarray]:
     parts, shades = np.zeros(gx.shape, bool), np.zeros(gx.shape, bool)
     for shapes in pane.brasses:
         parts |= depth_of(shapes, gx, gy) > -0.6
-        shades |= depth_of(shapes, gx - 3.0, gy - 3.4) > -0.8
+        for right, down in ((1.5, 1.7), (3.0, 3.4), (4.5, 5.1), (6.0, 6.8))[:4 if pane.sockets else 2]:       # the thick bar of the map note throws a long one
+            shades |= depth_of(shapes, gx - right, gy - down) > -0.8
     for x, y, r in pane.studs:
         parts |= np.hypot(gx - x, gy - y) < r + 0.5
         shades |= np.hypot(gx - x - 1, gy - y - 1) < r + 0.7
@@ -204,6 +208,7 @@ def pane_picture(name: str, art: np.ndarray, forge: np.ndarray, fine: np.ndarray
     for shapes in pane.brasses:
         shade = np.maximum(shade, np.clip(depth_of(shapes, x - right, y - down) / (2 * SHADE_SOFT) + 0.5, 0, 1))
     iron = ip.over(iron, ip.BLACK[None, None], SHADE_DEEP * ndi.gaussian_filter(shade, 0.3 * K))
+    iron = ip.shadow(iron, pane.sockets, x, y, K)
 
     picture = iron
     for shapes, field in zip(pane.brasses, pane.fields):
@@ -215,8 +220,11 @@ def pane_picture(name: str, art: np.ndarray, forge: np.ndarray, fine: np.ndarray
             usable &= np.hypot(gx + 0.5 - cx, gy + 0.5 - cy) > r + 0.6
         metal = np.zeros((*x.shape, 3))
         metal[near] = light(art, usable, shapes, field, x[near], y[near])
+        weight = ndi.gaussian_filter(near.astype(float), CRISP_SOFT * K) + 1e-6
+        soft = np.dstack([ndi.gaussian_filter(metal[..., c], CRISP_SOFT * K) / weight for c in range(3)])
+        metal = np.clip(metal + CRISP * (metal - soft) * near[..., None], 0, 255)
         cover = np.clip(depth * K + 0.5, 0, 1) * np.clip(rim * K + 0.5, 0, 1)
-        laid = brass.worn(metal, cover, strength=WEAR, edge=0.0)
+        laid = brass.worn(metal, cover, strength=WEAR[name], edge=0.0)
         down = np.dstack([np.asarray(Image.fromarray((laid[..., c]).astype(np.float32)).resize(UNITS, Image.BOX)) for c in range(3)])
         laid = np.clip(laid * (rgb[usable].mean(0) / down[usable].mean(0)), 0, 255)        # the brass keeps the original's mean colour
         picture = ip.over(picture, laid, cover)
@@ -237,6 +245,20 @@ def pane_picture(name: str, art: np.ndarray, forge: np.ndarray, fine: np.ndarray
     return np.dstack((picture, np.full(x.shape, 255.0)))
 
 
+def ring_part(art: np.ndarray, fine: np.ndarray) -> np.ndarray:
+    """The brass ring of Done, Clear, Cancel and OK as a part of its own (RGBA), read along its circles from the map note's Done (art 298 has the same rings): with the dim inner bevel, over which the dome lies. Its shadow is the panel's."""
+    at = PANES[NOTE].sockets[0]
+    y, x = (np.mgrid[:RING_SIZE, :RING_SIZE] + 0.5 - RING_SIZE / 2) / 3.6
+    radius, angle = np.hypot(x, y), np.arctan2(y, x)
+    ring = ip.samples(art, at, RING_IN - 0.3, at.outer - 0.35, np.ones(art.shape[:2], bool), 0.26, 0.9, radius, angle)
+    tone = ring.max(2, keepdims=True)
+    ring = np.minimum(ring * (1 + ip.RING_PEAK[False] * np.clip((tone / tone.max() - 0.55) / 0.45, 0, 1)), 255)
+    cover = np.clip((at.outer - radius) * 3.6 + 0.5, 0, 1) * np.clip((radius - RING_IN) / (RING_FULL - RING_IN), 0, 1)
+    grain = np.clip(fine[:RING_SIZE, :RING_SIZE] / fine.std(), -2.5, 2.5)
+    ring = brass.worn(ring * (1 + ip.RING_GRAIN * grain)[..., None], cover, strength=ip.RING_WEAR, edge=0.0)
+    return np.dstack((ring, cover * 255))
+
+
 def build(local_root: Path, out: Path) -> dict:
     source = local_root / ts.IRON
     if not source.is_file() or ts.sha256(source) != ts.IRON_SHA:
@@ -245,10 +267,12 @@ def build(local_root: Path, out: Path) -> dict:
     fine = ts.even_grain(fine, SIZE[::-1])
     forge = ip.pack_relief(local_root)
     arts = {name: original(local_root, pane) for name, pane in PANES.items()}
+    pictures = {name: pane_picture(name, art, forge, fine, local_root) for name, art in arts.items()}
+    pictures[RING] = ring_part(arts[NOTE], fine)
     out.mkdir(parents=True, exist_ok=True)
     files = {}
-    for name, art in arts.items():
-        picture = np.rint(pane_picture(name, art, forge, fine, local_root)).clip(0, 255).astype(np.uint8)
+    for name, picture in pictures.items():
+        picture = np.rint(picture).clip(0, 255).astype(np.uint8)
         path = out / f"{name}.png"
         Image.fromarray(picture, "RGBA").save(path)
         files[name] = hashlib.sha256(path.read_bytes()).hexdigest()

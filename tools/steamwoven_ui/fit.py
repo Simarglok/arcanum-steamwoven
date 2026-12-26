@@ -121,7 +121,7 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 
 # The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
 # The bottom strip's board, slot frame and columns (ARC-UI-5836), its brackets, dial with the lamps under the slots, lamp, wires and four round buttons (ARC-UI-5889): part -> its one writer.
-BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit",
+BOTTOM_STRIP_PARTS = {"hardware.pane_ring": "strip_panes", "board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit",
                       **{f"hardware.{name}": "strip_details" for name in ("hud_cylinder", "hud_cylinder_r", "hud_dial", "hud_gem", "hud_wires")},
                       **{f"{part}_button{state}": "strip_details" for name in ("combat", "schematics", "skills", "spells")
                          for part, state in ((f"plate.{name}", ""), (f"plate.{name}", "_hover"), (f"plate.{name}", "_pressed"), (f"glyph.{name}", ""))},

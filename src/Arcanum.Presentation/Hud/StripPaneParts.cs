@@ -10,6 +10,9 @@ public static class StripPaneParts
     public static (double X, double Y) BigRing { get; } = (16.65, 17.20);
     public static (double X, double Y) SmallRing { get; } = (11.55, 11.40);
 
+    /// <summary>The ring round the big buttons, a part without a shadow: the shadow is the pane's.</summary>
+    public const string Ring = "hardware.pane_ring";
+
     /// <summary>The master side of the big ring's part; its middle is the ring's.</summary>
     public const int RingMaster = 192;
 
@@ -44,7 +47,7 @@ public static class StripPaneParts
             if (Domes.TryGetValue(art, out var dome))
             {
                 var names = SteamwovenKitTable.SheetButtonLayers(dome.Name);
-                parts.Add(new(SteamwovenMenuParts.DeleteRing, RingMaster, RingMaster));
+                parts.Add(new(Ring, RingMaster, RingMaster));
                 parts.AddRange(new[] { names.Plate, names.Glyph, names.Hover, names.Pressed }.Select(id => new SteamwovenKitOverlay(id, dome.MasterWidth, dome.MasterHeight)));
             }
             else parts.AddRange(Enumerable.Range(0, SmallFrames(art)).Select(frame => new SteamwovenKitOverlay(SmallFace(art, frame), SmallMaster, SmallMaster)));
@@ -62,7 +65,7 @@ public static class StripPaneParts
         {
             var (middleX, middleY) = (x + BigRing.X, y + BigRing.Y);
             var side = RingMaster / SteamwovenKitTable.MasterPerUnit;
-            return [new(SteamwovenMenuParts.DeleteRing, middleX - side / 2, middleY - side / 2, side, side), .. SteamwovenMenuParts.Dome(dome, x + dome.Cx, y + dome.Cy, frame)];
+            return [new(Ring, middleX - side / 2, middleY - side / 2, side, side), .. SteamwovenMenuParts.Dome(dome, x + dome.Cx, y + dome.Cy, frame)];
         }
         return Small.TryGetValue(art, out var small) ? [new(SmallFace(art, frame), x + SmallRing.X - small.Cx, y + SmallRing.Y - small.Cy, SmallUnits, SmallUnits)] : [];
     }

@@ -354,7 +354,7 @@ def counter(picture: np.ndarray, art: np.ndarray, x: np.ndarray, y: np.ndarray, 
 
 
 def sockets(picture: np.ndarray, rounds: tuple[Round, ...], x: np.ndarray, y: np.ndarray, k: float) -> np.ndarray:
-    """The black wells of the buttons whose ring is a part of its own (`hardware.delete_ring`, which lies over the well's edge)."""
+    """The black wells of the buttons whose ring is a part of its own (`hardware.pane_ring`, which lies over the well's edge)."""
     for at in rounds:
         picture = over(picture, BLACK[None, None], np.clip((SOCKET - np.hypot(x - at.x, y - at.y)) * k + 0.5, 0, 1))
     return picture
@@ -376,8 +376,8 @@ def quantity_pane(art: np.ndarray, before: np.ndarray, forge: np.ndarray, fine: 
     bare = calm(carried(art, known, hidden, -48, 0), known | hidden)
     iron = forged(bare[..., :3], known | hidden, forge, size)
     wells = tuple(at for at in rounds if open_sockets and not at.sign)
+    iron = shadow(iron, rounds, x, y, k)                # also of the rings the game lays: their part has none
     rounds = tuple(at for at in rounds if at not in wells)
-    iron = shadow(iron, rounds, x, y, k)
 
     # the plate's edges: lit at the top and the left, a thin line at the right, dark at the foot
     rough = (1 + 0.066 * grain)[..., None]
