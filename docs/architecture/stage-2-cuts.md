@@ -210,7 +210,7 @@ class; the restore of each class moves into it in the same step.
 | 9 | `session-object-flags` (done, #6073 and #6074: `ObjectFlagDomain.cs`) | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` (done, #6075 and #6076: `SpellRunDomain.cs`) | 4 | 2, 2 | 2 | - | - |
 | 11 | `session-item-weight` (done, #6077 and #6078: `CarryDomain.cs`) | 1 | 1, 1 | 2 | - | - |
-| 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies` (done, #6081 and #6082: `ViewerBodies.cs`), `client-fallen`, `client-sound` (done, #6085 and #6086: `ViewerSound.cs`) | - | - | 8 | `TerrainViewerAttack.cs` | - |
+| 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies` (done, #6081 and #6082: `ViewerBodies.cs`), `client-fallen` (done, #6083 and #6084: `ViewerFallenBodies.cs`), `client-sound` (done, #6085 and #6086: `ViewerSound.cs`) | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
 - **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
   hero's map when it is made. `EffectDomain` has a file of its own.
