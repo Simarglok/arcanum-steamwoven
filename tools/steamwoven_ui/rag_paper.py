@@ -1,7 +1,7 @@
 """ARC-UI-5793: the paper of the kit's maps, by rule: rag paper of the early 19th century as real sheets show it, new and matt (owner choice "V1", 2026-12-26).
 
 A field of short fibres felted in every direction, the finer the stronger, over a loose cloud of thicker and thinner pulp, with little light from the side (bumps of 5 to 10 px read as leather); now and then
-a dark hair or a speck of rag. No mould lines and no repeat. Used by the maps 566, 626, 763, 764 and 806 (`reading_picture.py`). The reference photographs were only looked at; no pixel of them is used.
+a dark hair or a speck of rag. No mould lines and no repeat. The maps 566, 626, 763, 764 and 806 were made with it by local scripts; no tool imports it. The reference photographs were only looked at; no pixel of them is used.
 
     light = 1 + 0.044 * grain(shape, seed)                       # multiply the paper's colour by it
     colour *= 1 - flecks(shape, seed)[..., None] * FLECK_TONE

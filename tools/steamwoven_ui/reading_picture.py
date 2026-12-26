@@ -9,7 +9,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). It reads the
 - The sheets were worked by hand-steered scripts from the original art, its Real-ESRGAN enlargement and the HD pack's frame, each with its own repairs. **No command makes them again**: a change to one is a
   new picture, looked at by the owner and pinned anew. The scripts are kept beside the pictures, in the ignored `local/steamwoven-ui/archive/ARC-UI-5793/scripts`. The paper of the maps is a rule: `rag_paper.py`.
 - What a rule can say of a sheet is checked against the original art at the art's own size (`measured`): the object stands where the original's does, its colour and its drawing are the original's, and the shadow
-  beside it is as deep. The original paints these pictures over the very plank of `plank.py`, so the object is what is not that plank (`object_mask`) and the shadow is the art divided by the plank (`shade_field`).
+  beside it is as deep. These are coarse measures of the whole picture: a hole, a place name or a small shift is not seen by them but judged by eye, and the pinned hash holds what was judged. The original paints these pictures over the very plank of `plank.py`, so the object is what is not that plank (`object_mask`) and the shadow is the art divided by the plank (`shade_field`).
 
 No original or derived pixel is in git: this file holds the rule and the places.
 """
@@ -187,14 +187,15 @@ def measured(picture: Picture, sheet: np.ndarray, original: np.ndarray, bare: np
     alpha = small[..., 3] / 255
     plain = wood_of(Picture(picture.art, picture.frame, "", lower_wood=picture.lower_wood), bare)
     dark = np.clip(1 - fitted_shade(original, plain, outer.astype(float), 2.0), 0, 1)
+    cast = outer & (np.maximum(alpha, dark) > 0.1)                                              # where either has a shadow, so a missing one is not lost in the clear desk
     return {"cover": round(float((alpha[inner] > 0.98).mean()), 4),
             "colour": round(float(np.abs(original[inner].mean(0) - small[..., :3][inner].mean(0)).max()), 2),
             "drawing": round(float(np.corrcoef(soft[0][inner], soft[1][inner])[0, 1]), 4),
-            "shadow": round(float(np.abs(alpha - dark)[outer].mean()), 4) if outer.any() else 0.0,
+            "shadow": round(float(np.abs(alpha - dark)[cast].mean()), 4) if cast.any() else 0.0,
             "clear": round(float((alpha[outer & (dark < SHADE_LEAST)] < 0.1).mean()), 4) if (outer & (dark < SHADE_LEAST)).any() else 1.0}
 
 
-LIMITS = {"cover": (0.99, None), "colour": (None, 8.0), "drawing": (0.93, None), "shadow": (None, 0.03), "clear": (0.99, None)}   # the worst of the nine sheets: 0.999, 5.6, 0.953, 0.0143, 0.9997
+LIMITS = {"cover": (0.99, None), "colour": (None, 8.0), "drawing": (0.93, None), "shadow": (None, 0.13), "clear": (0.99, None)}   # the worst of the nine sheets: 0.999, 5.6, 0.953, 0.124, 0.9997; without its shadow the nearest sheet gives 0.18
 
 
 def faults(numbers: dict[str, float]) -> list[str]:

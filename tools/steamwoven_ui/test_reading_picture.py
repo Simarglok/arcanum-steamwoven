@@ -119,9 +119,7 @@ class SheetTests(unittest.TestCase):
     def test_a_missing_shadow(self):
         sheet = self.sheet.copy()
         sheet[..., 3] = np.where(sheet[..., 3] < 250, 0, sheet[..., 3])
-        with mock.patch.dict(rp.LIMITS, {"shadow": (None, 0.0015)}):                       # the small shadow of this picture weighs little in the whole
-            self.assertEqual(self.found(self.sheet), [])
-            self.assertEqual(self.found(sheet), ["shadow"])
+        self.assertEqual(self.found(sheet), ["shadow"])
 
     def test_dirt_on_the_clear_desk(self):
         sheet = self.sheet.copy()
