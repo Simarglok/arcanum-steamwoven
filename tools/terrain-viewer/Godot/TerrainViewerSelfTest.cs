@@ -866,6 +866,19 @@ public static partial class TerrainViewerSelfTest
         if (retainsDecodedData) throw new InvalidOperationException("Ready app state retains decoded terrain textures instead of HUD metrics.");
     }
 
+    // The same rule on a published app, through every object it owns: neither the load's result, nor a decoded texture of it, nor a texture's
+    // pixels outside the HD switch's two tables (s_allowed of the guard).
+    private static void AssertReadyAppOwnsNoDecodedData(ViewerToolsApp app, TerrainLoadResult result)
+    {
+        object[] decoded = [result, .. result.Textures.Values, .. result.StaticTextures.Values, .. result.ActorTextures.Values,
+            .. result.Textures.Values.Select(texture => texture.Rgba), .. result.StaticTextures.Values.Select(texture => texture.Rgba), .. result.ActorTextures.Values.Select(texture => texture.Rgba)];
+        app.RequirePlantedSeen(result, () => app.HoldersOf(decoded));
+        app.RequirePlantedSeen(result.Textures.Values.First().Rgba, () => app.HoldersOf(decoded));
+        var held = app.HoldersOf(decoded);
+        GD.Print($"ARC-DEV-5897 ready app decoded data held={held.Paths} objects={held.Objects} ms={held.Milliseconds:F0}");
+        if (held.Held.Count != 0) throw new InvalidOperationException("Ready app state retains decoded data of the load: " + held.Paths);
+    }
+
     private static bool ReferencesDecodedTexture(Type type)
     {
         if (type == typeof(DecodedTerrainTexture) || type == typeof(DecodedStaticTexture) || type == typeof(DecodedActorTexture) || type == typeof(byte[])) return true;

@@ -69,7 +69,7 @@ public sealed class ContentSectorTerrain : ISectorTerrain, IDisposable
     private readonly DataFixProfile? _data;
 
     /// <summary>A port over <paramref name="stack"/> (borrowed: the caller disposes it) for the map named <paramref name="mapName"/>.</summary>
-    public ContentSectorTerrain(ContentStack stack, WorldCatalog catalog, string mapName, DataFixProfile? data = null)
+    public ContentSectorTerrain(ContentStack stack, WorldCatalog catalog, string mapName, DataFixProfile? data)
     {
         _stack = stack ?? throw new ArgumentNullException(nameof(stack));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -80,7 +80,7 @@ public sealed class ContentSectorTerrain : ISectorTerrain, IDisposable
     private ContentSectorTerrain(ContentStack owned, string mapName, DataFixProfile? data) : this(owned, WorldCatalog.Open(owned), mapName, data) => _owned = owned;
 
     /// <summary>The port over the game folder's own content stack (owned: <see cref="Dispose"/> closes it), or null with the reason.</summary>
-    public static ContentSectorTerrain? Open(string gameRoot, string mapName, out string detail, DataFixProfile? data = null)
+    public static ContentSectorTerrain? Open(string gameRoot, string mapName, out string detail, DataFixProfile? data)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameRoot);
         ArgumentException.ThrowIfNullOrEmpty(mapName);

@@ -10,7 +10,7 @@ namespace Arcanum.World;
 public sealed class AreaLedMapNpcBodies
 {
     // Seeded from the companion cells the session recorded on the map, so a load or a return finds the same set.
-    private (GameSessionOwner Session, int Map, HashSet<string> Entities)? _ever;
+    private (ObjectMark Session, int Map, HashSet<string> Entities)? _ever;
 
     /// <summary>ARC-DEV-4738: releases the session the set was built over. A host calls it when that session is replaced (a load); the next <see cref="Entities"/> seeds the set from the session it is given.</summary>
     public void Forget() => _ever = null;
@@ -21,13 +21,13 @@ public sealed class AreaLedMapNpcBodies
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(covered);
         if (rows is null) return new HashSet<string>(StringComparer.Ordinal);
         var own = covered.ToHashSet(StringComparer.Ordinal);
-        if (_ever is not { } ever || !ReferenceEquals(ever.Session, session) || ever.Map != map)
+        if (_ever is not { } ever || !ReferenceEquals(ever.Session, ObjectMark.Of(session)) || ever.Map != map)
         {
             // ARC-WORLD-5729: one that stands, or lies dead, on another map is held too, so the group keeps its stored body out of this map.
             var seeded = session.QueryMapChanges(new SessionMapId(map))
                 .Where(c => c.Key.Scope == MapChangeScope.Entity && c.Key.Property is AreaCompanionPlacement.Property or AreaCompanionPlacement.MapProperty && c.Key.Entity is not null)
                 .Select(c => c.Key.Entity!).ToHashSet(StringComparer.Ordinal);
-            _ever = ever = (session, map, seeded);
+            _ever = ever = (ObjectMark.Of(session), map, seeded);
         }
         foreach (var follower in session.QueryParty().Followers.Select(f => f.Entity))
             if (session.QueryCompanion(follower).Standing != CompanionStanding.Free) ever.Entities.Add(follower);

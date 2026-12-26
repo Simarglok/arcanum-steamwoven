@@ -15,8 +15,12 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    `./arcanum smoke github-tests` in the background) but the tooling tests of `./arcanum smoke mac-tests`; the
    smoke stages `./arcanum smoke pr --auto` selects. Docs-only: only
    `python3 -B tools/docs_check.py`. Record every command and result.
-2. **Records**: coverage rows, catalogue, ledger, owner re-check rows and
-   launcher docs the change touches, in the same diff.
+2. **Records**: coverage rows, catalogue, ledger and launcher docs the
+   change touches, in the same diff; coverage statements and ledger rows it adds go
+   into [the task's own files](../../../docs/workflow/tasks.md#area-files-of-the-catalogue-matrix-and-ledger). The owner's checks go into a new file
+   `docs/project/owner-rechecks/<code>.md`
+   ([where a new check goes](../../../docs/workflow/owner-checks.md#where-a-new-check-goes)),
+   not into the old list.
 3. **Commit** named files with the code first in the subject.
 4. **Review** on the exact base and head
    ([review model](../../../docs/workflow/tasks.md#review-model)): in Orca a
@@ -40,8 +44,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    push, run `./arcanum smoke mac-tests` and what the update touches on the Mac and wait for GitHub with
    `./arcanum smoke github-tests` (it keeps the turn); for code `./arcanum smoke verify-pr`
    must then print `SMOKE verify-pr PASS`. Only when GitHub gives no answer run
-   `./arcanum smoke root-tests`, `viewer-tests`, `tooling-tests` and `self-test --headless` instead. Resolved conflicts or any other change to
-   the task's own diff need a new review. A stacked slice whose lower PR is not
+   `./arcanum smoke root-tests`, `viewer-tests`, `tooling-tests` and `self-test --headless` instead. A change to the task's own diff
+   needs a new review; a conflict solved without one does not (step 4 of the merge turn). A stacked slice whose lower PR is not
    merged stops before this step: it merges only the lower branch, and `main`
    after the PR is retargeted.
 7. **Merge** (unless the owner asked to review it). First read the base:

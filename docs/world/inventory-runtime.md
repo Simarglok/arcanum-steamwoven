@@ -494,7 +494,7 @@ the barter's sale of units into an NPC's or a container's new stack and the bart
   for an insert check refusal (the receipt of 0x4673F0, ledger CIM2; none for a get script's skip). A purchase of units is paid for even then (the call reports success). The windows keep their wording and add the note `— <refusal>: it lies on the ground` (`AreaInventoryHost.OnTileNote`) to the quantity take's and the barter's text.
   Without a script host the move is refused as before (no installed run). Tests `HeroRefusedStackPathTests`, `HeroCreatedItemScriptTests`, `AreaPileMoveSourceFirstTests`, `AreaBarterTests`.
 - **Not changed.** A pile or stack that joins an existing one creates no object (NT1, ARC-SCRIPT-2909) and meets no check; a restock item, a created item of `AddItemToNpc` and a hero's recipient path other than its new ammunition stack keeps its refusals (the hero's first gold pile has its own ground, ARC-WORLD-1132, ARC-SCRIPT-2910).
-  Code: [`GameSessionHolderGround`](../../src/Arcanum.Session/GameSessionHolderGround.cs), `NewNpcEntry` in [`GameSessionNpcTransfer`](../../src/Arcanum.Session/GameSessionNpcTransfer.cs); tests
+  Code: [`GameSessionHolderGround`](../../src/Arcanum.Session/Items/GameSessionHolderGround.cs), `NewNpcEntry` in [`GameSessionNpcTransfer`](../../src/Arcanum.Session/Items/GameSessionNpcTransfer.cs); tests
   [`HolderGroundPileTests`](../../tests/Arcanum.Session.Tests/HolderGroundPileTests.cs), `AreaRestockHostTests.The_holder_cell_...`.
 
 ## Remove-item script of the item a dissolving junk pile releases (ARC-SCRIPT-2899)
@@ -505,7 +505,7 @@ The session runs the released item's 28 before the pile is destroyed, on every p
 - **The loot window's close** (`CloseJunkPile` for a pile the session made, `CloseMapJunkPile` for a pile of the map's data): the script runs through the standing host (`StandingItemScripts`), one revision with the dissolve, its lines and eye candy go to `ItemRunOutput`. A released item with a point 28 and no host, or a pile off the shown map refuses the close whole (`ItemScriptUnsupported` etc.) and the pile stays; the run applies at its lines (ARC-SCRIPT-4627), so one the session cannot finish keeps what applied.
 - **A destroy or decay in a pile** (`DestroyItem`, so the Item Decay event and every destroyer) and **an NPC's pickup** (`PickUpItemByNpc`, the call's host first): these cannot refuse, so the pass's host (`ISessionEventWorld.ItemScriptHost`), the call's host or the standing one runs it, and with none the dissolve goes on without the script (the lines go to `ItemRunOutput`).
 - **Limits.** The lines of these runs always go to `ItemRunOutput` (also for a given or the pass's host); a map pile's script runs before its destroyed condition is written; a caller that holds planned, uncommitted runs while a destroy dissolves a pile is not guarded. Point 2 (the pile's destroy script) is not run ([#2759](https://github.com/Simarglok/arcanum-steamwoven/issues/2759)); the item's own 28 of a destroy inside a pile is ARC-SCRIPT-3266 below.
-  Code: `PlanPileRelease`, `ApplyDissolve` in [`GameSessionJunkPiles`](../../src/Arcanum.Session/GameSessionJunkPiles.cs); tests [`JunkPileRemoveScriptTests`](../../tests/Arcanum.Session.Tests/JunkPileRemoveScriptTests.cs).
+  Code: `PlanPileRelease`, `ApplyDissolve` in [`GameSessionJunkPiles`](../../src/Arcanum.Session/Items/GameSessionJunkPiles.cs); tests [`JunkPileRemoveScriptTests`](../../tests/Arcanum.Session.Tests/JunkPileRemoveScriptTests.cs).
 
 ## Remove-item script of an item destroyed inside a junk pile (ARC-SCRIPT-3266)
 
@@ -514,7 +514,7 @@ The destroy 0x43CCA0 of an item that lies in a junk pile (the Item Decay event 0
 `DestroyItem` runs it for every destroyer at its lines after the dissolve (ARC-SCRIPT-4627): `PlanPileRemoval` asks for the host before the item's records go, the item's script slots, weight and made kind are kept until the run ends, and it runs through the event pass's host (`ISessionEventWorld.ItemScriptHost`), else the standing one (`StandingItemScripts`); its lines go to `ItemRunOutput`. A destroy cannot refuse, so no host or a pile off the shown map skips the script and the destroy goes on; a run the session cannot finish keeps what applied. No revision of its own.
 
 - **Limits.** A destroyer that was given a host of its own (an NPC's pickup merge, a script's destroy) runs through the pass's or the standing one, as the host is the viewer's one in practice. The dissolve's own run (the other item's 28) applies first, as in the original, and the later run reads what the earlier one wrote (a test of two scripts, ARC-SCRIPT-3281). The pile's own loot (`_lootedPile`) has run the item's 28 itself, so its destroy runs none again ([#3282](https://github.com/Simarglok/arcanum-steamwoven/issues/3282): tests). A map pile's item is not a session pile item and has no destroy of its own outside its holder's removals. The pile's point 2 is not run ([#2759](https://github.com/Simarglok/arcanum-steamwoven/issues/2759)).
-  Code: `DestroyItem`, `PlanPileRemoval` in [`GameSessionObjectLifecycle`](../../src/Arcanum.Session/GameSessionObjectLifecycle.cs); tests [`JunkPileDestroyScriptTests`](../../tests/Arcanum.Session.Tests/JunkPileDestroyScriptTests.cs).
+  Code: `DestroyItem`, `PlanPileRemoval` in [`GameSessionObjectLifecycle`](../../src/Arcanum.Session/Objects/GameSessionObjectLifecycle.cs); tests [`JunkPileDestroyScriptTests`](../../tests/Arcanum.Session.Tests/JunkPileDestroyScriptTests.cs).
 
 ## Remove-item script of an emptied stack (ARC-SCRIPT-2900)
 
@@ -527,7 +527,7 @@ The session runs point 28 on that path wherever it empties a stack (ledger IE3, 
 - **Whole-stack drop and throw of the hero** (exe read 0x578EA0): gold and ammunition are never moved as the same object; the lift lowers or destroys the source by unit use and makes a new object for the units. A whole stack therefore runs the source's 28 (hero, source stack), a part none, and no drop script (point 5) runs for either; a throw's script (point 6) runs later on the new object. `DropHeroGold`, `DropHeroAmmo` take a host (or the standing one); a throw runs the 28 in the same run set before its point 6 (`RunHeroThrowScripts`).
 - **Assembly.** Each component the hero's assembly deletes (a non-ammunition item, or the last unit of a stack) runs its 28 (hero), in the components' order, each at its lines before the component is deleted, through the standing host (a scripted component and no host refuses the assembly).
 - **Limits.** The source's 28 runs in the same run set as its 21, before the new destination pile's own get and insert-item runs ([#3256](https://github.com/Simarglok/arcanum-steamwoven/issues/3256)); the script take-gold action is not in the admitted set ([#3255](https://github.com/Simarglok/arcanum-steamwoven/issues/3255)); the hero's shot and thrown weapon spend their ammunition after their own writes, so a refused last-unit spend there leaves the thrown item gone ([#3258](https://github.com/Simarglok/arcanum-steamwoven/issues/3258)); per-caller tests of `SpendAmmo` ([#3257](https://github.com/Simarglok/arcanum-steamwoven/issues/3257)). Slots a 28 run writes for the hero's gold pile are dropped, as a new pile's are (the counter keeps none).
-  Code: [`GameSessionStandingScripts`](../../src/Arcanum.Session/GameSessionStandingScripts.cs), `SpendAmmo` in [`GameSessionAmmo`](../../src/Arcanum.Session/GameSessionAmmo.cs); tests [`AmmoGoldRemoveScriptTests`](../../tests/Arcanum.Session.Tests/AmmoGoldRemoveScriptTests.cs), [`AssemblyRemoveScriptTests`](../../tests/Arcanum.Session.Tests/AssemblyRemoveScriptTests.cs), `HeroStackThrowScriptTests`.
+  Code: [`GameSessionStandingScripts`](../../src/Arcanum.Session/Items/GameSessionStandingScripts.cs), `SpendAmmo` in [`GameSessionAmmo`](../../src/Arcanum.Session/Combat/GameSessionAmmo.cs); tests [`AmmoGoldRemoveScriptTests`](../../tests/Arcanum.Session.Tests/AmmoGoldRemoveScriptTests.cs), [`AssemblyRemoveScriptTests`](../../tests/Arcanum.Session.Tests/AssemblyRemoveScriptTests.cs), `HeroStackThrowScriptTests`.
 
 ## Junk piles (ARC-WORLD-063)
 
@@ -706,7 +706,7 @@ Since ARC-WORLD-063 a junk pile is drawn in place of its items ([junk piles](#ju
 
 Ammunition (type 6) is admitted to the hero's and NPCs' lists since ARC-WORLD-066 (snapshot schema 34), read in the executable
 ([ledger AM1–AM7](../research/ledger/items.md#ammunition-arc-world-066), anomalies AMA1–AMA6). Gold, keys and key
-rings stay out. Code: [`GameSessionAmmo`](../../src/Arcanum.Session/GameSessionAmmo.cs) and the transfers above; tests
+rings stay out. Code: [`GameSessionAmmo`](../../src/Arcanum.Session/Combat/GameSessionAmmo.cs) and the transfers above; tests
 [`AmmoStateTests`](../../tests/Arcanum.Session.Tests/AmmoStateTests.cs) and
 [`AreaAmmoLinesTests`](../../tests/Arcanum.World.Tests/AreaAmmoLinesTests.cs).
 
@@ -752,7 +752,7 @@ rings stay out. Code: [`GameSessionAmmo`](../../src/Arcanum.Session/GameSessionA
 NPC gold as counted piles and the moves between the hero and an NPC that pick pocket (task S15 of the
 skills plan) and the barter window (ARC-UI-050) share, read in the executable
 ([ledger NT1–NT4](../research/ledger/items.md#npc-gold-and-transfers-arc-world-071), with AM1–AM5). No prices and no skill:
-the caller decides how many coins or units move. Code: [`GameSessionNpcTransfer`](../../src/Arcanum.Session/GameSessionNpcTransfer.cs);
+the caller decides how many coins or units move. Code: [`GameSessionNpcTransfer`](../../src/Arcanum.Session/Items/GameSessionNpcTransfer.cs);
 tests [`NpcTransferStateTests`](../../tests/Arcanum.Session.Tests/NpcTransferStateTests.cs). Snapshot schema 39.
 
 - **Gold (NT1).** An NPC's gold is its first gold pile in list order (its seed piles still in its list, then the piles the session added):

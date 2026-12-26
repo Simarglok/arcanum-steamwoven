@@ -29,7 +29,7 @@ public sealed class AreaMapConversationOriginalTests
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
             AreaSnapshot snapshot;
-            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open()) snapshot = owner.LoadStrict();
+            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open()) snapshot = owner.LoadStrict();
             if (AreaConversationHost.FindSpeakers(snapshot).Count == 0) continue;
             // A map the map list does not name has no runtime number, so map mode has no session there and no dialogs.
             if (snapshot.RuntimeMap == 0) { unlisted.Add(map.Name); continue; }
@@ -109,7 +109,7 @@ public sealed class AreaMapConversationOriginalTests
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
             AreaSnapshot snapshot;
-            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open()) snapshot = owner.LoadStrict();
+            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open()) snapshot = owner.LoadStrict();
             if (AreaConversationHost.FindSpeakers(snapshot).Count == 0 || snapshot.RuntimeMap == 0) continue;
             using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
             var host = new AreaConversationHost(snapshot, scripts, session);

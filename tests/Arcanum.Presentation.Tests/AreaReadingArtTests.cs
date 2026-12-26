@@ -333,24 +333,24 @@ public sealed class AreaReadingArtTests
             Mes(string.Concat(Enumerable.Range(1000, 12).Select(n => $"{{{n}}}{{H{n}}}")) + "{1012}{ STOP}{400}{Arrive}"),
             Mes("{500}{40c Plaque text}"));
         var profile = AreaHoverIndex.TextProfile;
-        var book = AreaReading.View(texts.Read((int)WrittenSubtype.Book, 100), texts, 0, profile)!.Art!;
+        var book = AreaReading.View(texts.Read((int)WrittenSubtype.Book, 100, alternateNewspaper: false, rules: null), texts, 0, profile, rules: null)!.Art!;
         Assert.AreEqual((WrittenSubtype.Book, 477, false), (book.Subtype, book.BackgroundArt, book.Alternate));
         CollectionAssert.AreEqual(new[] { 12, 1 }, book.Body.Select(m => m.Font).ToArray());
         CollectionAssert.AreEqual(new[] { false, true }, book.Body.Select(m => m.Centred).ToArray());
-        var paper = AreaReading.View(texts.Read((int)WrittenSubtype.Newspaper, 1300), texts, 0, profile)!.Art!;
+        var paper = AreaReading.View(texts.Read((int)WrittenSubtype.Newspaper, 1300, alternateNewspaper: false, rules: null), texts, 0, profile, rules: null)!.Art!;
         Assert.AreEqual(6, paper.Header.Count);
         Assert.AreEqual(2, paper.Body.Count);
         Assert.IsTrue(paper.Fillers.Count > 2 && paper.Fillers.Count <= AreaReading.NewspaperFillerForArt, "the fillers wrap through the file's own: " + paper.Fillers.Count);
-        var alternate = AreaReading.View(texts.Read((int)WrittenSubtype.Newspaper, 1300, alternateNewspaper: true), texts, 0, profile)!.Art!;
+        var alternate = AreaReading.View(texts.Read((int)WrittenSubtype.Newspaper, 1300, alternateNewspaper: true, rules: null), texts, 0, profile, rules: null)!.Art!;
         Assert.IsTrue(alternate.Alternate && alternate.BackgroundArt == 817);
         Assert.AreEqual(815, alternate.Header[1].Font);
-        var note = AreaReading.View(texts.Read((int)WrittenSubtype.Note, 200), texts, 0, profile)!.Art!;
+        var note = AreaReading.View(texts.Read((int)WrittenSubtype.Note, 200, alternateNewspaper: false, rules: null), texts, 0, profile, rules: null)!.Art!;
         Assert.AreEqual("Note A\nNote B\n", note.Joined);
-        var telegram = AreaReading.View(texts.Read((int)WrittenSubtype.Telegram, 400), texts, 0, profile)!.Art!;
+        var telegram = AreaReading.View(texts.Read((int)WrittenSubtype.Telegram, 400, alternateNewspaper: false, rules: null), texts, 0, profile, rules: null)!.Art!;
         Assert.AreEqual(12, telegram.Header.Count);
         StringAssert.StartsWith(telegram.Joined, "Arrive");
         StringAssert.Contains(telegram.Joined, "STOP");
-        var picture = AreaReading.View(texts.Read((int)WrittenSubtype.Picture, 817), texts, 0, profile)!.Art!;
+        var picture = AreaReading.View(texts.Read((int)WrittenSubtype.Picture, 817, alternateNewspaper: false, rules: null), texts, 0, profile, rules: null)!.Art!;
         Assert.IsFalse(picture.Alternate, "a picture of art 817 is not the alternate newspaper");
         Assert.AreEqual(817, picture.BackgroundArt);
     }

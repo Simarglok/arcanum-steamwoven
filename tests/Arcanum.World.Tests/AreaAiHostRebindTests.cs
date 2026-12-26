@@ -75,12 +75,14 @@ public sealed class AreaAiHostRebindTests
         public string B => Entity(1);
 
         /// <summary>One window's scene: its chart origin, own evidence and the NPCs its rows hold; the loaded-sector chart when <paramref name="withChart"/>.</summary>
-        public AreaAiScene Scene(long originX, AreaStepSnapshot own, IReadOnlyList<AreaAiNpc> npcs, bool withChart = false) => new()
+        public AreaAiScene Scene(long originX, AreaStepSnapshot own, IReadOnlyList<AreaAiNpc> npcs, bool withChart = false)
         {
-            RuntimeMap = Map, Chart = new AreaChart(originX, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = own, Npcs = npcs, Combat = Combat,
-            HeroCell = () => HeroCell,
-            LoadedSteps = withChart ? () => Loaded : null, SectorsTouched = withChart ? () => Touched++ : null,
-        };
+            var empty = AreaAiEmptyScene.On(Map, new AreaChart(originX, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, own, npcs, Combat, () => HeroCell);
+            return empty with
+            {
+                LoadedSteps = withChart ? () => Loaded : null, SectorsTouched = withChart ? () => Touched++ : null,
+            };
+        }
 
         /// <summary>A load: this session saved as text, decoded and restored, with hosts of its own over the same map rows.</summary>
         public Fixture Reload(Func<GameSessionSnapshot, GameSessionSnapshot>? edit = null)
@@ -301,7 +303,7 @@ public sealed class AreaAiHostRebindTests
         Assert.IsNotNull(host.Movers.Of(f.A));
 
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
-        Assert.AreEqual(0, host.Regroup(f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Followers = new Group(NpcA(f)) }));
+        Assert.AreEqual(0, host.Regroup(f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Shared = AreaAiEmptyScene.Shared with { Followers = new Group(NpcA(f)) } }));
         CollectionAssert.AreEqual(new[] { f.A }, host.RunCompanions.ToArray());
         CollectionAssert.AreEqual(new[] { f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
         Assert.IsNull(host.Movers.Of(f.A), "the group draws its body");
@@ -318,7 +320,7 @@ public sealed class AreaAiHostRebindTests
     public void A_companion_that_leaves_the_group_with_no_row_in_the_scene_keeps_its_own_row()
     {
         using var f = Open(standpointA: (40, 40));
-        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Followers = new Group(NpcA(f)) });
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Shared = AreaAiEmptyScene.Shared with { Followers = new Group(NpcA(f)) } });
         CollectionAssert.AreEqual(new[] { f.A }, host.RunCompanions.ToArray());
         Assert.AreEqual(1, host.Regroup(f.Scene(0, Sector(0, 0), [NpcB(f)])));
         CollectionAssert.AreEquivalent(new[] { f.A, f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
@@ -438,8 +440,8 @@ public sealed class AreaAiHostRebindTests
         using var f = WithCache();
         var heartbeats = 0;
         bool Heartbeat(AiScriptPoint point, string npc) { if (point == AiScriptPoint.Heartbeat && npc == f.A) heartbeats++; return true; }
-        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f)], withChart: true) with { Heartbeat = Heartbeat });
-        host.Rebind(f.Scene(64, AreaStepSnapshot.Union([Sector(1, 0), Sector(2, 0)]), [NpcB(f)], withChart: true) with { HeroCell = () => new(140, 10), Heartbeat = Heartbeat });
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f)], withChart: true) with { Shared = AreaAiEmptyScene.Shared with { Heartbeat = Heartbeat } });
+        host.Rebind(f.Scene(64, AreaStepSnapshot.Union([Sector(1, 0), Sector(2, 0)]), [NpcB(f)], withChart: true) with { HeroCell = () => new(140, 10), Shared = AreaAiEmptyScene.Shared with { Heartbeat = Heartbeat } });
         Assert.IsNull(host.Tile(f.A), "the host holds no row of A");
         Assert.AreEqual(78, host.DistanceToPc(f.A), "A stands on its data cell");
 

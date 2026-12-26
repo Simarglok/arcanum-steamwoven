@@ -35,25 +35,6 @@ public static class AreaPickPocket
     }
 
     /// <summary>
-    /// ARC-WORLD-5730: the NPC a press with the armed skill found, with its row: an NPC of the shown map's seed, or a companion standing here that the shown map does not list (carried here from another map or window), known by its own key.
-    /// Null for anything else (an item, a container, scenery).
-    /// </summary>
-    public static (string Entity, AreaObjectRecord Row)? Pressed(AreaInventoryMap map, AreaCompanionGroup? companions, AreaObjectKey key)
-    {
-        ArgumentNullException.ThrowIfNull(map);
-        if (map.TryGetEntity(key, out var entity)) return map.Seed.Holders.Any(holder => holder.Entity == entity && holder.Kind == SessionHolderKind.Npc) ? (entity, map.Row(entity)) : null;
-        return companions?.Companions.FirstOrDefault(companion => companion.Key == key) is { } carried ? (carried.Entity, carried.Speaker.Row) : null;
-    }
-
-    /// <summary>ARC-WORLD-5730: the row of the victim <paramref name="npc"/> of a running attempt, by its identity: the shown map's, else the one of a companion standing here (<see cref="Pressed"/>); null when neither holds it.</summary>
-    public static AreaObjectRecord? RowOf(AreaInventoryMap map, AreaCompanionGroup? companions, string npc)
-    {
-        ArgumentNullException.ThrowIfNull(map);
-        ArgumentNullException.ThrowIfNull(npc);
-        return map.TryGetRow(npc, out var row) ? row : companions?.Companions.FirstOrDefault(companion => companion.Entity == npc)?.Speaker.Row;
-    }
-
-    /// <summary>
     /// The start on <paramref name="npc"/> (0x57A320 through <see cref="PickPocketRules.Open"/>): null when the critter's fields do not read
     /// or the AI host does not know it (then nothing opens). The hero's sight is taken turned toward the target.
     /// </summary>

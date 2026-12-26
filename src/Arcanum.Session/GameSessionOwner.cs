@@ -45,7 +45,7 @@ public sealed partial class GameSessionOwner : IDisposable
     private readonly LifeDomain _life;
     private readonly ReactionDomain _reactions;
     private readonly CombatDomain _combat;
-    private DangerDomain _danger = new();
+    private DangerDomain _danger;
     private readonly GameEventQueue _events;
     // Set only while a pass runs: the host's answers for the timers it fires and the life steps they made.
     private ISessionEventWorld? _passWorld;
@@ -89,7 +89,7 @@ public sealed partial class GameSessionOwner : IDisposable
         _events = events;
         sink.Owner = this;
         _combatRolls = new(this);
-        _danger.Here = () => _actor.Map;
+        _danger = new(() => _actor.Map);
         WatchNpcLists();
     }
 
@@ -124,10 +124,9 @@ public sealed partial class GameSessionOwner : IDisposable
                 if (kit[index] is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.KitAdmitted(item.Kind.Type))
                     return Rejected(GameSessionFailure.InvalidHero);
                 if (!item.Weight.IsValid) return Rejected(GameSessionFailure.InvalidHero);
-                inventory.Add(new SessionKitItem(HeroDomain.KitEntity(index), item.Kind));
-                inventory.SetWeight(HeroDomain.KitEntity(index), item.Weight);
+                inventory.StartWithItem(new(HeroDomain.KitEntity(index), item.Kind), item.Weight);
             }
-            inventory.Gold = definition.Gold;
+            inventory.StartWithGold(definition.Gold);
         }
         var clock = GameClockOwner.Bootstrap(descriptor.Clock);
         if (clock.Owner is null) return Rejected(GameSessionFailure.ClockRejected, clock.Failure);
@@ -139,7 +138,7 @@ public sealed partial class GameSessionOwner : IDisposable
             clock.Owner.Dispose();
             return Rejected(GameSessionFailure.FlagsRejected, flagReason: flags.Reason);
         }
-        var life = new LifeDomain { Hero = hero is null ? null : new SessionLifeRecord(LifeState.Unharmed, null) };
+        var life = LifeDomain.OfNewGame(hero is not null);
         var sink = new SessionEventSink();
         var owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, descriptor.Actor, 0, new(), new(), new(), hero, inventory,
             new(), new(), new(descriptor.Experience), new(descriptor.AutoLevel), new(descriptor.RandomSeed), life, new(), new(), null, sink,
@@ -148,6 +147,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-UI-019: the kit takes its grid slots in kit order.
         owner.SettleHeroGrid();
         owner.MarkEncumbranceOfNewHero();
+        GameSessionTrace.Recorder?.Opened(owner, restored: false);
         return new(owner, GameSessionFailure.None, ClockFailure.None, GlobalFlagReason.None);
     }
 
@@ -175,7 +175,7 @@ public sealed partial class GameSessionOwner : IDisposable
         var limits = options.Limits ?? new GameSessionLimits();
         var failure = ImportMaps(snapshot.Maps, snapshot.Objects.State, limits, out var maps);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportStory(snapshot.Story, snapshot.Clock.GameTimestampMs, out var story);
+        failure = Story.Restore(snapshot.Story, snapshot.Clock.GameTimestampMs, out var story);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportParty(snapshot.Party, limits, out var party);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -213,50 +213,46 @@ public sealed partial class GameSessionOwner : IDisposable
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportResidency(snapshot.Residency, snapshot.Actor.Map, snapshot.Clock.GameTimestampMs, out var pendingHistory);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportDurability(snapshot.Durability, limits, out var durability);
+        failure = DurabilityDomain.Restore(snapshot.Durability, limits, out var durability);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportInventory(snapshot.Inventory, hero is not null, limits, durability.Destroyed, out var inventory);
+        failure = InventoryDomain.Restore(snapshot.Inventory, hero is not null, limits, durability.Destroyed, out var inventory);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = RestoreJunkPiles(inventory, snapshot.Objects.JunkPiles, durability.Destroyed);
+        failure = inventory.RestoreJunkPiles(snapshot.Objects.JunkPiles, durability.Destroyed);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportEquipment(snapshot.Equipment, inventory, hero is not null, out var equipment);
+        failure = EquipmentDomain.Restore(snapshot.Equipment, inventory, hero is not null, out var equipment);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportWornConditions(equipment, durability);
+        failure = equipment.CheckConditions(durability);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportHotkeys(snapshot.Hotkeys, hero is not null, inventory, equipment, out var hotkeys, out var recentActions);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportHeroGrid(snapshot.Inventory.Grid, inventory, equipment, hotkeys);
+        failure = inventory.RestoreGrid(snapshot.Inventory.Grid, equipment, hotkeys);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportSchematics(snapshot.Schematics, hero is not null, limits, out var found);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportLife(snapshot.Life, hero is not null, snapshot.Clock.GameTimestampMs, limits, out var life,
+        failure = LifeDomain.Restore(snapshot.Life, hero is not null, snapshot.Clock.GameTimestampMs, limits, out var life,
             HoldsHeroStun(goalTable));
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportBloodPools(snapshot.Objects.BloodPools, hero is not null, snapshot.Clock.GameTimestampMs, inventory);
+        failure = inventory.RestoreBloodPools(snapshot.Objects.BloodPools, hero is not null, snapshot.Clock.GameTimestampMs);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportObjectMarks(snapshot.Objects, inventory);
+        failure = inventory.RestoreObjectMarks(snapshot.Objects);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportCreatedObjects(snapshot.Objects, snapshot.Clock.GameTimestampMs, inventory);
+        failure = inventory.RestoreCreatedObjects(snapshot.Objects, snapshot.Clock.GameTimestampMs);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        // ARC-DEV-352 (SUM7): a created object whose run the save did not keep is on no run's list (a later run in that slot must not find it).
-        foreach (var run in inventory.Objects.Created.Select(made => made.Run).OfType<int>().Distinct().ToArray())
-            if (spellTable[run] is null) inventory.Objects.ReleaseRun(run);
-        failure = ImportEffects(snapshot.Effects, hero, life, snapshot.Clock.GameTimestampMs, out var effects);
-        if (failure == GameSessionFailure.None) failure = ImportCritterEffects(snapshot.Effects.Critters, effects);
+        inventory.LetGoOfLostRuns(run => spellTable[run] is not null);
+        failure = EffectDomain.Restore(snapshot.Effects, hero, life, snapshot.Clock.GameTimestampMs, out var effects);
+        if (failure == GameSessionFailure.None) failure = effects.RestoreCritters(snapshot.Effects.Critters);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportExperience(snapshot.Experience, options.Experience, limits, out var experience);
+        failure = ExperienceDomain.Restore(snapshot.Experience, options.Experience, limits, out var experience);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportAdvancement(snapshot.Advancement, options.AutoLevel, limits, out var advancement);
+        failure = AdvancementDomain.Restore(snapshot.Advancement, options.AutoLevel, limits, out var advancement);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportReactions(snapshot.Reactions, limits, out var reactions);
+        failure = ReactionDomain.Restore(snapshot.Reactions, limits, out var reactions);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportCombat(snapshot.Combat, hero is not null, out var combat);
+        failure = CombatDomain.Restore(snapshot.Combat, snapshot.CombatMode, snapshot.Concealment, hero is not null, out var combat);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportCombatMode(snapshot.CombatMode, hero is not null, combat);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportConcealment(snapshot.Concealment, hero is not null, combat);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportDanger(snapshot.Danger, snapshot.Objects.Links, limits, out var danger);
+        // The danger records ask for the hero's map when a link is written: only the finished session does that, and by then it is there.
+        GameSessionOwner? owner = null;
+        failure = ImportDanger(snapshot.Danger, snapshot.Objects.Links, limits, () => owner!._actor.Map, out var danger);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportSound(snapshot.Sound, GameRules.For(options.Rules).Sound, options.SoundMapDefault, out var sound);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -292,14 +288,13 @@ public sealed partial class GameSessionOwner : IDisposable
         }
         // GI6 (ARC-DEV-077): the Original setting goes on with the host's running generator, Steamwoven with the saved one.
         var random = GameRules.For(options.Rules).Lifecycle.LoadKeepsRunningRandom ? options.LoadRandom ?? new(0, 0) : snapshot.Random;
-        var owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, snapshot.Actor, snapshot.Revision, maps, story, party,
+        owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, snapshot.Actor, snapshot.Revision, maps, story, party,
             hero, inventory, equipment, effects, experience, advancement, new(random.Seed, random.Draws), life, reactions, combat,
             snapshot.Lighting, sink, events!, frame)
         { _rules = GameRules.For(options.Rules), _difficulty = options.Difficulty, _sound = sound, _danger = danger, _durability = durability, _foundSchematics = found,
           _reputationCatalog = options.Reputations ?? ReputationCatalog.Empty, _hotkeys = hotkeys, _recentActions = recentActions, _scripts = scripts, _pendingHistory = pendingHistory,
           _spellRuns = spellTable, _maintainBar = maintainBar, _spellLastCost = snapshot.Spells.LastCost, _objectFlags = objectFlags, _traitArt = traitArt, _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
         foreach (var use in encounterUses) owner._encounterUses[use.Key] = use.Value;
-        owner._danger.Here = () => owner._actor.Map;
         // ARC-DEV-208 (MIG14 S2): the saved runs and their steps (a run's step is re-created at its due time).
         owner.RestoreFlights(snapshot.Flights);
         owner.RestoreGoalSteps(goalTable);
@@ -307,6 +302,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // GQ7 B (GR36): the saved map opens; the Original setting forgets the links to objects that are not there (ARC-DEV-095).
         owner.ApplyOpenMapLinkRule(snapshot.Actor.Map, owner._party.Order);
         owner.MarkHotkeyPlaces();
+        GameSessionTrace.Recorder?.Opened(owner, restored: true);
         return new(owner, GameSessionFailure.None, ClockFailure.None, GlobalFlagReason.None);
     }
 
@@ -692,7 +688,7 @@ public sealed partial class GameSessionOwner : IDisposable
     {
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsQuest(quest)) throw new ArgumentOutOfRangeException(nameof(quest));
-        return _story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted);
+        return _story.SharedQuestState(quest);
     }
 
     /// <summary>The game time a rumor was learned, or null while the PC does not know it.</summary>
@@ -772,7 +768,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         var current = _story.Quests.TryGetValue(quest, out var record) ? record : new SessionQuest(quest, SessionQuestState.Unknown, false, 0);
         var timestamp = _clock.QueryClockSnapshot().GameTimestampMs;
-        if (QuestStep(current, _story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted), requested, timestamp) is not { } step) return NoChange();
+        if (QuestStep(current, _story.SharedQuestState(quest), requested, timestamp) is not { } step) return NoChange();
         var (next, shared) = step;
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The source gives the experience for the request, before the shared state can turn it into OtherCompleted.
@@ -780,8 +776,7 @@ public sealed partial class GameSessionOwner : IDisposable
             ? Give(rules.QuestExperience(rules.QuestLevel(quest))) : null;
 
         // All refusals precede the commit.
-        _story.Quests[quest] = next;
-        if (shared != SessionQuestState.Accepted) _story.GlobalQuests[quest] = shared;
+        _story.MoveQuestOn(next, shared);
         if (award is not null)
         {
             _hero!.Apply(award.Hero);
@@ -826,10 +821,10 @@ public sealed partial class GameSessionOwner : IDisposable
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsQuest(quest)) return Reject(GameSessionFailure.InvalidQuest);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var current = _story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted);
+        var current = _story.SharedQuestState(quest);
         if (current is SessionQuestState.Completed or SessionQuestState.Botched || state is not (SessionQuestState.Completed or SessionQuestState.Botched)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.GlobalQuests[quest] = state;
+        _story.EndQuestForAll(quest, state);
         return Changed();
     }
 
@@ -844,14 +839,9 @@ public sealed partial class GameSessionOwner : IDisposable
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsQuest(quest)) return Reject(GameSessionFailure.InvalidQuest);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (_story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted) != SessionQuestState.Botched) return NoChange();
+        if (_story.SharedQuestState(quest) != SessionQuestState.Botched) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.GlobalQuests.Remove(quest);
-        if (_story.Quests.TryGetValue(quest, out var record))
-        {
-            if (record.State == SessionQuestState.Unknown) _story.Quests.Remove(quest);
-            else _story.Quests[quest] = record with { Botched = false, TimestampMs = _clock.QueryClockSnapshot().GameTimestampMs };
-        }
+        _story.UnbotchQuest(quest, _clock.QueryClockSnapshot().GameTimestampMs);
         return Changed();
     }
 
@@ -870,7 +860,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (value <= _story.StoryState) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.StoryState = value;
+        _story.RaiseStoryState(value);
         return Changed();
     }
 
@@ -882,7 +872,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.Rumors.ContainsKey(rumor)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.Rumors.Add(rumor, _clock.QueryClockSnapshot().GameTimestampMs);
+        _story.LearnRumor(rumor, _clock.QueryClockSnapshot().GameTimestampMs);
         return Changed();
     }
 
@@ -899,7 +889,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.QuelledRumors.Contains(rumor)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.QuelledRumors.Add(rumor);
+        _story.QuellRumor(rumor);
         return Changed();
     }
 
@@ -1188,22 +1178,12 @@ public sealed partial class GameSessionOwner : IDisposable
                 if (pile.Map == map ? !admitted.Items.ContainsKey(entry.Entity) && !admitted.Source.Window : admitted.Items.ContainsKey(entry.Entity))
                     return Reject(GameSessionFailure.InventoryMismatch);
         if (!_inventory.Seeds.ContainsKey(map) && _inventory.Seeds.Count >= _limits.MaxMaps) return Reject(GameSessionFailure.BudgetExceeded);
-        // ARC-COMBAT-024: a window keeps the previous seed's rows of the map's items the session tracks that it does not list (lookups only:
-        // they join neither its ground nor a holder's list).
-        if (admitted.Source.Window && _inventory.Seeds.TryGetValue(map, out var previous))
-        {
-            var piled = _inventory.Objects.Piles.Where(pile => pile.Map == map).SelectMany(pile => pile.Items).Select(entry => entry.Entity).ToHashSet(StringComparer.Ordinal);
-            foreach (var (entity, kept) in previous.Items)
-                if ((_inventory.Taken.Contains(entity) || piled.Contains(entity)) && !admitted.Items.ContainsKey(entity)) admitted.Items.Add(entity, kept);
-        }
-        // ARC-DEV-386 (E1-c4): the critters the session created on this map are holders of its seed whatever the host's data lists (a created critter is in no map file).
-        foreach (var made in _inventory.Objects.Created.Where(made => made.Kind == SessionCreatedKind.Critter && made.Map == map)) admitted.AddCreatedHolder(made.Entity);
+        _inventory.Complete(map, admitted);
         // ARC-RES-1466: the slots a save kept for a holder (ARC-RES-1441) lie in the grid of the holder's kind (a container's 96 rows, a critter's 12), checked once the seed tells the kind, created critters (kind Npc) included.
-        if (admitted.Holders.Values.Any(holder => _inventory.HolderSlots.TryGetValue(holder.Entity, out var slots) &&
+        if (admitted.Holders.Values.Any(holder => _inventory.SlotsOf(holder.Entity) is { } slots &&
                 slots.Values.Any(slot => slot >= InventoryGridRules.Columns * (holder.Kind == SessionHolderKind.Container ? InventoryGridRules.ContainerRows : InventoryGridRules.CritterRows))))
             return Reject(GameSessionFailure.InventoryMismatch);
-        _inventory.Seeds[map] = admitted;
-        _inventory.SeedGeneration++;
+        _inventory.Attach(map, admitted);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, new(_identity, _revision));
     }
 
@@ -1495,6 +1475,13 @@ public sealed partial class GameSessionOwner : IDisposable
         return new(GameSessionFailure.None, new(record, LifeRules.Evaluate(record.State, facts!), recorded));
     }
 
+    /// <summary>ARC-WORLD-5877: the critters the session recorded a death time for, on whatever map they lie, in no set order (the hero is not one of them).</summary>
+    public IReadOnlyList<(string Entity, long DeathTimeMs)> QueryCritterDeaths()
+    {
+        ThrowIfDisposed();
+        return [.. _life.Critters.Where(pair => pair.Value.DeathTimeMs is not null).Select(pair => (pair.Key, pair.Value.DeathTimeMs!.Value))];
+    }
+
     /// <summary>The saved life record of an NPC, or null while the session never changed it. An invalid entity id throws.</summary>
     public SessionLifeRecord? QueryLifeRecord(string entity)
     {
@@ -1541,7 +1528,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected) || Resolve(target, out _, out _, out _) != GameSessionFailure.None) return true;
         bool goes;
         try { goes = ask(new(entity, map > 0 ? map : _actor.Map.RuntimeMap, null)); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { goes = true; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(TakingDamageScript))) { goes = true; }
         expected = Version;
         return goes;
     }
@@ -1988,6 +1975,7 @@ public sealed partial class GameSessionOwner : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
+        GameSessionTrace.Recorder?.Closing(this);
         _disposed = true;
         _clock.Dispose();
         _flags.Dispose();
@@ -2025,101 +2013,6 @@ public sealed partial class GameSessionOwner : IDisposable
             if (maps.CountOf(field.Map) >= limits.MaxChangesPerMap || maps.Total >= limits.MaxTotalChanges ||
                 (maps.CountOf(field.Map) == 0 && maps.MapCount >= limits.MaxMaps)) return GameSessionFailure.BudgetExceeded;
             maps.Set(field.Map, key, field.Value);
-        }
-        return GameSessionFailure.None;
-    }
-
-    // Beyond each record's own range, the records must agree with the rules: no time after the saved clock, a PC
-    // record Completed/OtherCompleted only under a shared Completed state, a botched one only under shared Botched,
-    // and an open PC record (Accepted, Unknown or one not completed) under any shared state, since a script can finish a quest game-wide
-    // before the PC record follows (ARC-SCRIPT-1165). A shared state without a PC record is kept
-    // (the source's shared state is not owned by one PC).
-    private static GameSessionFailure ImportStory(SessionStoryState saved, long clockMs, out Story story)
-    {
-        story = new();
-        foreach (var quest in saved.Quests)
-        {
-            if (!SessionStoryLimits.IsQuest(quest.Quest)) return GameSessionFailure.InvalidQuest;
-            // The stored state is never Botched itself, and an untouched quest is not listed.
-            if (quest.State is < SessionQuestState.Unknown or > SessionQuestState.OtherCompleted || quest.TimestampMs < 0 ||
-                (quest.State == SessionQuestState.Unknown && !quest.Botched)) return GameSessionFailure.InvalidQuestState;
-            if (quest.TimestampMs > clockMs) return GameSessionFailure.InvalidSnapshot;
-            if (!story.Quests.TryAdd(quest.Quest, quest)) return GameSessionFailure.InvalidSnapshot;
-        }
-        foreach (var quest in saved.GlobalQuests)
-        {
-            if (!SessionStoryLimits.IsQuest(quest.Quest)) return GameSessionFailure.InvalidQuest;
-            if (quest.State is not (SessionQuestState.Completed or SessionQuestState.Botched)) return GameSessionFailure.InvalidQuestState;
-            if (!story.GlobalQuests.TryAdd(quest.Quest, quest.State)) return GameSessionFailure.InvalidSnapshot;
-        }
-        foreach (var rumor in saved.Rumors)
-        {
-            if (!SessionStoryLimits.IsRumor(rumor.Rumor)) return GameSessionFailure.InvalidRumor;
-            if (rumor.TimestampMs < 0 || rumor.TimestampMs > clockMs) return GameSessionFailure.InvalidSnapshot;
-            if (!story.Rumors.TryAdd(rumor.Rumor, rumor.TimestampMs)) return GameSessionFailure.InvalidSnapshot;
-        }
-        foreach (var rumor in saved.QuelledRumors)
-        {
-            if (!SessionStoryLimits.IsRumor(rumor)) return GameSessionFailure.InvalidRumor;
-            if (!story.QuelledRumors.Add(rumor)) return GameSessionFailure.InvalidSnapshot;
-        }
-        // ARC-WORLD-056: known areas, and a last discovered area that the PC knows (the original sets it with the known bit).
-        foreach (var area in saved.KnownAreas)
-            if (!SessionStoryLimits.IsArea(area) || !story.KnownAreas.Add(area)) return GameSessionFailure.InvalidSnapshot;
-        if (saved.LastArea != 0 && !story.KnownAreas.Contains(saved.LastArea)) return GameSessionFailure.InvalidSnapshot;
-        story.LastArea = saved.LastArea;
-        if (saved.StoryState < 0) return GameSessionFailure.InvalidSnapshot;
-        story.StoryState = saved.StoryState;
-        // ARC-DEV-205: the town maps revealed whole, each a town-map number once.
-        foreach (var townMap in saved.RevealedTownMaps)
-            if (!SessionStoryLimits.IsTownMap(townMap) || !story.RevealedTownMaps.Add(townMap)) return GameSessionFailure.InvalidSnapshot;
-        // ARC-WORLD-122: the cells walked into, ascending town maps, each a bitmap with no trailing zero byte (the codec checks the shape).
-        foreach (var cells in saved.TownMapCells)
-        {
-            if (!SessionStoryLimits.IsTownMap(cells.TownMap) || cells.Bits.Count == 0 || cells.Bits.Count > SessionStoryLimits.LastTownMapCell / 8 + 1
-                || cells.Bits[^1] == 0 || story.TownMapCells.Count >= SessionStoryLimits.MaxTownMapsWithCells
-                || !story.TownMapCells.TryAdd(cells.TownMap, [.. cells.Bits])) return GameSessionFailure.InvalidSnapshot;
-        }
-        // ARC-UI-104: the notes of each town map, ascending town maps, each valid (the codec checks the shape too).
-        var lastNotesTown = 0;
-        foreach (var notes in saved.TownNotes)
-        {
-            if (!notes.IsValid() || notes.TownMap <= lastNotesTown || story.TownNotes.Count >= SessionStoryLimits.MaxTownMapsWithCells) return GameSessionFailure.InvalidSnapshot;
-            lastNotesTown = notes.TownMap;
-            story.TownNotes[notes.TownMap] = notes;
-        }
-        // ARC-UI-110: the notes of each world-map view, ascending views, each valid.
-        var lastNotesView = 0;
-        foreach (var notes in saved.MapNotes)
-        {
-            if (!notes.IsValid() || notes.View <= lastNotesView) return GameSessionFailure.InvalidSnapshot;
-            lastNotesView = notes.View;
-            story.MapNotes[notes.View] = notes;
-        }
-        // ARC-UI-081: the PC's key numbers, in the stored order, within the policy limit.
-        if (saved.HeroKeys.Count > SessionStoryLimits.MaxKeys || saved.HeroKeys.Any(key => !SessionStoryLimits.IsKey(key))) return GameSessionFailure.InvalidSnapshot;
-        story.HeroKeys.AddRange(saved.HeroKeys);
-        // ARC-UI-082: the PC's kill log, the numbers non-negative, the injuries within the policy limit and of a known kind.
-        var log = saved.KillLog;
-        var records = new[] { log.HighestLevel, log.LowestLevel, log.MostPositiveAlignment, log.MostNegativeAlignment, log.HighestAptitude, log.LowestAptitude };
-        if (log.Total < 0 || records.Any(record => record.NameId < 0) || log.Injuries.Count > SessionStoryLimits.MaxInjuries
-            || log.Injuries.Any(injury => injury.NameId < 1 || injury.Kind is < 0 or >= SessionStoryLimits.InjuryKinds)) return GameSessionFailure.InvalidSnapshot;
-        story.KillTotal = log.Total;
-        for (var i = 0; i < records.Length; i++) story.KillRecords[i] = records[i];
-        story.Injuries.AddRange(log.Injuries);
-        var reputations = ImportReputations(saved.Reputations, clockMs, story.Reputations);
-        if (reputations != GameSessionFailure.None) return reputations;
-        foreach (var quest in story.Quests.Values)
-        {
-            // A quest the PC completed or botched has that shared state; one the PC holds in any other state may have a final shared state too (the script action
-            // set quest global state, ARC-SCRIPT-1165, writes it without the PC's record).
-            var shared = quest.Effective switch
-            {
-                SessionQuestState.Botched => SessionQuestState.Botched,
-                SessionQuestState.Completed or SessionQuestState.OtherCompleted => SessionQuestState.Completed,
-                _ => (SessionQuestState?)null,
-            };
-            if (shared is { } required && story.GlobalQuests.GetValueOrDefault(quest.Quest, SessionQuestState.Accepted) != required) return GameSessionFailure.InvalidQuestState;
         }
         return GameSessionFailure.None;
     }
@@ -2321,8 +2214,8 @@ public sealed partial class GameSessionOwner : IDisposable
         if (runs is not null)
         {
             // The original's order (0x461810, 0x461CA0 from a pile): the move is made, then remove item 28 (from a pile) and insert item 21 run at their lines; a merge into a stack deletes the incoming item after them.
-            if (folds) _story.HeroKeys.Add(listed!.Facts.KeyId!.Value);
-            else if (into is { } joined) _inventory.Ammo[joined.Entity] = joined with { Units = joined.Units + _inventory.Ammo[placed.Entity].Units };
+            if (folds) _story.PutKeyOnRing(listed!.Facts.KeyId!.Value);
+            else if (into is { } joined) _inventory.JoinUnits(joined, _inventory.Ammo[placed.Entity].Units);
             else _inventory.Return(placed);
             Revise();
             var moved = _revision;
@@ -2336,13 +2229,13 @@ public sealed partial class GameSessionOwner : IDisposable
         if (folds)
         {
             DestroyObject(placed.Entity);
-            _story.HeroKeys.Add(listed!.Facts.KeyId!.Value);
+            _story.PutKeyOnRing(listed!.Facts.KeyId!.Value);
         }
         else if (into is { } stack)
         {
             var units = _inventory.Ammo[placed.Entity].Units;
             DestroyObject(placed.Entity);
-            _inventory.Ammo[stack.Entity] = stack with { Units = stack.Units + units };
+            _inventory.JoinUnits(stack, units);
         }
         else _inventory.Return(placed);
         Revise();
@@ -2362,7 +2255,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // insert is refused (code 2) and the pile stays on the ground untouched (junk pile and decay timer kept).
         if (HeroGoldNeedsGround()) return RejectItem(GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom);
         DestroyObject(placed.Entity);
-        _inventory.Gold += coins;
+        _inventory.GainGold(coins);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, placed.Entity, null, new(_identity, _revision));
     }
@@ -2375,25 +2268,9 @@ public sealed partial class GameSessionOwner : IDisposable
     /// </summary>
     internal void PlaceHeroItem(string entity, Arcanum.Simulation.Movement.CellCoord cell, bool decays = true)
     {
-        SessionPlacedItem placed;
-        if (_inventory.Hero.KitItem(entity) is { } kit)
-        {
-            _inventory.Hero.Remove(entity);
-            placed = new(entity, kit.Kind, SessionPlacedSource.Kit, null, _actor.Map, cell);
-        }
-        else if (_inventory.Hero.PcItem(entity) is { } pc)
-        {
-            _inventory.Hero.Remove(entity);
-            placed = new(entity, pc.Kind, SessionPlacedSource.Pc, pc.Origin, _actor.Map, cell);
-        }
-        else if (_inventory.Hero.MadeItem(entity) is { } made)
-        {
-            _inventory.Hero.Remove(entity);
-            placed = new(entity, made.Kind, SessionPlacedSource.Made, null, _actor.Map, cell, made.Complexity);
-        }
-        else throw new InvalidOperationException("PLACED_ITEM_NOT_HELD");
-        if (_equipment.SlotOf(entity) is { } slot) _equipment.Worn.Remove(slot);
-        _inventory.Hero.AddPlaced(placed);
+        var placed = _inventory.TakeFromHero(entity, _actor.Map, cell);
+        _equipment.TakeOff(entity);
+        _inventory.LayOnGround(placed);
         // ARC-WORLD-063: the drop's placement may put it into a junk pile; ARC-WORLD-062: every drop on the ground then schedules the
         // item's decay (ledger ID4). A thrown item's plain placement does neither.
         if (decays)
@@ -2570,13 +2447,13 @@ public sealed partial class GameSessionOwner : IDisposable
             {
                 // The key number goes to the end of the ring's list and the key item is destroyed (0x466A00 → 0x466A50, ledger LB20).
                 if (destroy) DestroyObject(item.Entity);
-                _story.HeroKeys.Add(facts.KeyId!.Value);
+                _story.PutKeyOnRing(facts.KeyId!.Value);
             }
             else if (into is { } stack)
             {
                 // The inserted stack's units join the held one and the inserted item is deleted (from the NPC's added items too).
                 if (destroy) DestroyObject(item.Entity);
-                _inventory.Ammo[stack.Entity] = stack with { Units = stack.Units + ammo!.Value.Units };
+                _inventory.JoinUnits(stack, ammo!.Value.Units);
             }
             else if (npc is not null)
             {
@@ -2588,12 +2465,10 @@ public sealed partial class GameSessionOwner : IDisposable
             else
             {
                 // ARC-SCRIPT-2701 (IV8): a map-data item that lay loose on another tile than its data holds (an NPC's critical drop, a spill, a throw's landing, a push) keeps that tile as its location field.
-                if (seed.Items.TryGetValue(item.Entity, out var seeded) && LooseCell(origin, seed, item.Entity) is { } lying && lying != seeded.Cell) _inventory.Hero.NoteLastDrop(item.Entity, lying);
-                _inventory.Add(new SessionPcItem(item.Entity, origin, facts.Kind));
-                // ARC-WORLD-085: the item keeps its seed's weight facts wherever it goes.
-                _inventory.SetWeight(item.Entity, facts.WeightFacts);
+                if (seed.Items.TryGetValue(item.Entity, out var seeded) && LooseCell(origin, seed, item.Entity) is { } lying && lying != seeded.Cell) _inventory.NoteLastDrop(item.Entity, lying);
+                _inventory.TakeFromMap(new SessionPcItem(item.Entity, origin, facts.Kind), facts.WeightFacts);
             }
-            if (into is null && ammo is { } added) _inventory.Ammo[item.Entity] = added;
+            if (into is null && ammo is { } added) _inventory.AddStack(added);
             // ARC-WORLD-1284 (VPG1): the removal 0x467860 sets NPC flag 0x40 on the giver, a merge of the item into the hero's stack included (the removal comes first).
             if (holder is not null && KnownNpc(holder)) MarkCheckWield(holder);
         }
@@ -2647,321 +2522,6 @@ public sealed partial class GameSessionOwner : IDisposable
             saved.RaceEffect, saved.GenderEffect, saved.Experience, saved.Advancement, saved.InnateSkills, saved.Fate, saved.Background,
             saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age, saved.ItemStolen);
         return hero is null ? GameSessionFailure.InvalidHero : GameSessionFailure.None;
-    }
-
-    // The PC's items keep their saved order; each must be one the session can produce: a kit item, which only a hero has,
-    // named kit:1, kit:2, … in order (no transfer removes items yet), and an admitted type taken from a valid map. Gold,
-    // too, only comes with a hero.
-    private static GameSessionFailure ImportInventory(SessionInventoryState saved, bool hero, GameSessionLimits limits, IReadOnlySet<string> destroyed,
-        out InventoryDomain inventory)
-    {
-        inventory = new();
-        if (saved.Gold < 0 || (saved.Gold > 0 && !hero) || (saved.Kit.Count > 0 && !hero)) return GameSessionFailure.InvalidSnapshot;
-        inventory.Gold = saved.Gold;
-        // ARC-WORLD-081: the items scripts created on the ground have a budget of their own.
-        var created = saved.Placed.Count(item => item?.Source == SessionPlacedSource.Created);
-        if (saved.Kit.Count + saved.Pc.Count + saved.Made.Count + saved.Placed.Count - created > limits.MaxPcItems || created > limits.MaxCreatedItems)
-            return GameSessionFailure.BudgetExceeded;
-        // Kit items are kit:1, kit:2, … in order; a deleted one (ARC-WORLD-053) or one placed on the ground (ARC-WORLD-059) leaves
-        // its number out.
-        // ARC-WORLD-071: a kit item the hero gave an NPC leaves its number out too.
-        var placedKit = saved.Placed.Where(item => item?.Source == SessionPlacedSource.Kit).Select(item => item.Entity)
-            .Concat(saved.Given.Where(item => item.Origin is null && HeroDomain.KitNumber(item.Entity) is not null).Select(item => item.Entity))
-            .ToHashSet(StringComparer.Ordinal);
-        var next = 0;
-        foreach (var item in saved.Kit)
-        {
-            if (!Enum.IsDefined(item.Kind.Type) || !InventoryDomain.KitAdmitted(item.Kind.Type)) return GameSessionFailure.InvalidItem;
-            while (next < limits.MaxPcItems + destroyed.Count + placedKit.Count &&
-                (destroyed.Contains(HeroDomain.KitEntity(next)) || placedKit.Contains(HeroDomain.KitEntity(next)))) next++;
-            if (item.Entity != HeroDomain.KitEntity(next++)) return GameSessionFailure.InvalidSnapshot;
-            inventory.Add(item);
-        }
-        foreach (var item in saved.Pc)
-        {
-            if (!SessionValidation.Entity(item.Entity) || !SessionValidation.Map(item.Origin) || !Enum.IsDefined(item.Kind.Type) ||
-                !InventoryDomain.Admitted(item.Kind.Type)) return GameSessionFailure.InvalidItem;
-            if (inventory.Taken.Contains(item.Entity) || destroyed.Contains(item.Entity) ||
-                item.Entity.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal)) return GameSessionFailure.InvalidSnapshot;
-            inventory.Add(item);
-        }
-        // Made items (ARC-TECHNOLOGY-004): made:n, an admitted type, not deleted, each once. Since ARC-WORLD-055 the PC can take a made
-        // item from an NPC (with or without a hero), so the list keeps entry order, not number order.
-        foreach (var item in saved.Made)
-        {
-            if (!Enum.IsDefined(item.Kind.Type) || !InventoryDomain.Admitted(item.Kind.Type)) return GameSessionFailure.InvalidItem;
-            if (SessionMadeItem.Number(item.Entity) is null || destroyed.Contains(item.Entity) || inventory.Taken.Contains(item.Entity))
-                return GameSessionFailure.InvalidSnapshot;
-            inventory.Add(item);
-        }
-        // ARC-WORLD-071: the given items by entity: a kit item only with a hero and within the kit's numbers (checked below), a taken item
-        // with a valid origin map; the gold piles by entity, 1 or more coins, not deleted.
-        if (saved.Given.Count > limits.MaxNpcItems || saved.Piles.Count > limits.MaxGoldRecords) return GameSessionFailure.BudgetExceeded;
-        string? lastGiven = null;
-        foreach (var item in saved.Given)
-        {
-            if (!SessionValidation.Entity(item.Entity) || lastGiven is not null && string.CompareOrdinal(lastGiven, item.Entity) >= 0 || destroyed.Contains(item.Entity))
-                return GameSessionFailure.InvalidSnapshot;
-            lastGiven = item.Entity;
-            var fits = item.Origin is { } origin
-                ? SessionValidation.Map(origin) && HeroDomain.KitNumber(item.Entity) is null && !item.Entity.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal)
-                : hero && HeroDomain.KitNumber(item.Entity) is not null;
-            if (!fits) return GameSessionFailure.InvalidSnapshot;
-            inventory.Hero.SetGiven(item);
-        }
-        string? lastPile = null;
-        foreach (var pile in saved.Piles)
-        {
-            // A move that empties a pile destroys it, so a tracked pile holds a coin or more.
-            if (!SessionValidation.Entity(pile.Entity) || lastPile is not null && string.CompareOrdinal(lastPile, pile.Entity) >= 0 || pile.Quantity < 1 ||
-                destroyed.Contains(pile.Entity)) return GameSessionFailure.InvalidSnapshot;
-            lastPile = pile.Entity;
-            inventory.Piles[pile.Entity] = pile.Quantity;
-        }
-        // ARC-WORLD-055: the made items added to NPCs, by NPC entity in ordinal order, each list non-empty and within one list's bound;
-        // the same item rules as the hero's made items, and no item held twice. ARC-WORLD-071: an entry may also be a given item (its
-        // record above) or a made gold pile (with its pile record).
-        if (saved.Npcs.Sum(npc => (long)(npc.Items?.Count ?? 0)) > limits.MaxNpcItems) return GameSessionFailure.BudgetExceeded;
-        string? previous = null;
-        foreach (var npc in saved.Npcs)
-        {
-            if (npc?.Items is null || !SessionValidation.Entity(npc.Npc) || npc.Npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) ||
-                npc.Items.Count is 0 or > SessionMapInventorySeed.MaxListLength || previous is not null && string.CompareOrdinal(previous, npc.Npc) >= 0)
-                return GameSessionFailure.InvalidSnapshot;
-            previous = npc.Npc;
-            // ARC-WORLD-090: a container's list (a barter window's sales).
-            foreach (var item in npc.Items)
-            {
-                // A gold item is only a made pile with its record.
-                var pile = item.Kind.Type == SessionItemType.Gold && inventory.Piles.ContainsKey(item.Entity);
-                if (!Enum.IsDefined(item.Kind.Type) || !InventoryDomain.Admitted(item.Kind.Type) && !pile) return GameSessionFailure.InvalidItem;
-                var given = inventory.Hero.IsGiven(item.Entity);
-                // ARC-WORLD-083: only a made item keeps a complexity of its own (a given item's seed answers; a pile has none).
-                if ((SessionMadeItem.Number(item.Entity) is null) != given || pile && given || (given || pile) && item.Complexity != 0 ||
-                    given && !InventoryDomain.KitAdmitted(item.Kind.Type) && HeroDomain.KitNumber(item.Entity) is not null ||
-                    destroyed.Contains(item.Entity) || inventory.Taken.Contains(item.Entity))
-                    return GameSessionFailure.InvalidSnapshot;
-                if (npc.Container) inventory.AddToContainer(npc.Npc, item); else inventory.AddToNpc(npc.Npc, item);
-                inventory.Taken.Add(item.Entity);
-            }
-        }
-        // ARC-WORLD-059: the hero's items placed on the ground: a kit item only with a hero, a taken item with its origin map, a made
-        // item by its number; a valid map and cell; not deleted and listed once in the whole inventory. Each stays taken.
-        // A placed kit item's number lies within the kit's numbers (the kit, its placed and its deleted items together).
-        var kitNumbers = saved.Kit.Count + placedKit.Count + destroyed.Count(entity => HeroDomain.KitNumber(entity) is not null);
-        foreach (var item in saved.Placed)
-        {
-            // Only the hero's drops place an item; ARC-WORLD-081: a script creates an item with or without a hero.
-            if (!hero && item?.Source != SessionPlacedSource.Created) return GameSessionFailure.InvalidSnapshot;
-            // ARC-UI-091: a gold pile the hero dropped is a made item with a coin record.
-            var droppedGold = item?.Kind.Type == SessionItemType.Gold && item.Source == SessionPlacedSource.Made && inventory.Piles.ContainsKey(item.Entity);
-            // ARC-WORLD-5752 (owner decision 2026-12-25): a key of a map's data lies on another map where the body of its holder decayed; its origin is checked below.
-            var mapKey = item is { Kind.Type: SessionItemType.Key, Source: SessionPlacedSource.Pc };
-            if (item is null || !SessionValidation.Entity(item.Entity) || !Enum.IsDefined(item.Source) || !Enum.IsDefined(item.Kind.Type) ||
-                !InventoryDomain.Admitted(item.Kind.Type) && !droppedGold && !mapKey) return GameSessionFailure.InvalidItem;
-            var sourceFits = item.Source switch
-            {
-                SessionPlacedSource.Kit => HeroDomain.KitNumber(item.Entity) is { } number && number <= kitNumbers && item.Origin is null,
-                SessionPlacedSource.Made or SessionPlacedSource.Created => SessionMadeItem.Number(item.Entity) is not null && item.Origin is null &&
-                    (item.Source == SessionPlacedSource.Made || InventoryDomain.KitAdmitted(item.Kind.Type)),
-                _ => item.Origin is { } origin && SessionValidation.Map(origin) && HeroDomain.KitNumber(item.Entity) is null &&
-                    !item.Entity.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal),
-            };
-            if (!sourceFits || !SessionValidation.Map(item.Map) || !DropCellFits(item.Cell) || destroyed.Contains(item.Entity) ||
-                inventory.Taken.Contains(item.Entity)) return GameSessionFailure.InvalidSnapshot;
-            inventory.Hero.AddPlaced(item);
-            inventory.Taken.Add(item.Entity);
-        }
-        // ARC-SCRIPT-2594 (IV8): a last-drop tile names an item that exists, is off the ground now and is held by the hero or an NPC (or still taken), within the bound.
-        if (saved.LastDrops.Count > HeroLists.MaxLastDrops) return GameSessionFailure.BudgetExceeded;
-        foreach (var drop in saved.LastDrops)
-        {
-            if (!SessionValidation.Entity(drop.Entity) || !DropCellFits(drop.Cell) || destroyed.Contains(drop.Entity) || inventory.PlacedItem(drop.Entity) is not null ||
-                inventory.Hero.PlaceOf(drop.Entity) is null && inventory.NpcOf(drop.Entity) is null && !inventory.Taken.Contains(drop.Entity)) return GameSessionFailure.InvalidSnapshot;
-            if (!inventory.Hero.RestoreLastDrop(drop.Entity, drop.Cell)) return GameSessionFailure.InvalidSnapshot;
-        }
-        // ARC-WORLD-071: every given item is in an NPC's list, and a given kit item lies within the kit's numbers; a pile record names no
-        // item of the hero's (a seed pile, or a made pile in an NPC's list).
-        foreach (var item in inventory.Hero.GivenAll)
-            if (inventory.NpcOf(item.Entity) is null || item.Origin is null && HeroDomain.KitNumber(item.Entity) > kitNumbers) return GameSessionFailure.InvalidSnapshot;
-        foreach (var entity in inventory.Piles.Keys)
-        {
-            // ARC-UI-091: a pile may lie on the ground, a gold item the hero dropped.
-            if (inventory.PlacedItem(entity) is { } lying)
-            {
-                if (lying.Kind.Type != SessionItemType.Gold || lying.Source != SessionPlacedSource.Made) return GameSessionFailure.InvalidSnapshot;
-                continue;
-            }
-            if (SessionMadeItem.Number(entity) is not null && inventory.NpcOf(entity) is null || inventory.Hero.InPack(entity) ||
-                inventory.NpcOf(entity) is { } holder && inventory.AddedTo(holder).First(item => item.Entity == entity).Kind.Type != SessionItemType.Gold)
-                return GameSessionFailure.InvalidSnapshot;
-        }
-        // A deleted item is hidden from every seed, from pickup and from loot, like a taken one.
-        foreach (var entity in destroyed) inventory.Taken.Add(entity);
-        // ARC-WORLD-090: the identified items by entity in ordinal order, within the bound, none deleted.
-        if (saved.Identified.Count > SessionInventoryState.MaxIdentified) return GameSessionFailure.BudgetExceeded;
-        string? lastIdentified = null;
-        foreach (var entity in saved.Identified)
-        {
-            if (!SessionValidation.Entity(entity) || lastIdentified is not null && string.CompareOrdinal(lastIdentified, entity) >= 0 || destroyed.Contains(entity))
-                return GameSessionFailure.InvalidSnapshot;
-            lastIdentified = entity;
-            inventory.Identified.Add(entity);
-        }
-        // ARC-SCRIPT-1279: the item fields by entity in ordinal order, within the bound, none empty, none of a deleted item.
-        if (saved.ItemFields.Count > SessionInventoryState.MaxItemFields) return GameSessionFailure.BudgetExceeded;
-        string? lastFielded = null;
-        foreach (var row in saved.ItemFields)
-        {
-            if (row is null || !SessionValidation.Entity(row.Entity) || row.Writes.IsEmpty || lastFielded is not null && string.CompareOrdinal(lastFielded, row.Entity) >= 0 || destroyed.Contains(row.Entity))
-                return GameSessionFailure.InvalidSnapshot;
-            lastFielded = row.Entity;
-            inventory.ItemFields.Add(row.Entity, row.Writes);
-        }
-        // ARC-RES-1441 (schema 95): the arranged slots of seed holders by holder entity in ordinal order, within the bound, none empty: a holder (a container or an NPC of a map),
-        // its items in strictly ascending ordinal order, none deleted, each in a cell of the largest grid.
-        if (saved.HolderSlots.Count > SessionInventoryState.MaxHolderSlots) return GameSessionFailure.BudgetExceeded;
-        string? lastArranged = null;
-        foreach (var row in saved.HolderSlots)
-        {
-            if (row?.Slots is null || row.Slots.Count == 0 || row.Slots.Count > InventoryGridRules.Columns * InventoryGridRules.ContainerRows || !SessionEventKinds.RestockHolder(row.Holder) ||
-                lastArranged is not null && string.CompareOrdinal(lastArranged, row.Holder) >= 0) return GameSessionFailure.InvalidSnapshot;
-            lastArranged = row.Holder;
-            var slots = new SortedDictionary<string, int>(StringComparer.Ordinal);
-            string? lastItem = null;
-            foreach (var slot in row.Slots)
-            {
-                if (!SessionValidation.Entity(slot.Item) || slot.Slot is < 0 or >= InventoryGridRules.Columns * InventoryGridRules.ContainerRows || destroyed.Contains(slot.Item) ||
-                    lastItem is not null && string.CompareOrdinal(lastItem, slot.Item) >= 0) return GameSessionFailure.InvalidSnapshot;
-                lastItem = slot.Item;
-                slots.Add(slot.Item, slot.Slot);
-            }
-            inventory.HolderSlots.Add(row.Holder, slots);
-        }
-        // ARC-WORLD-094: the highest discarded made number.
-        if (saved.LastDiscardedMade < 0) return GameSessionFailure.InvalidSnapshot;
-        inventory.LastDiscardedMade = saved.LastDiscardedMade;
-        // ARC-WORLD-100: the generated-once containers by map and then entity in ordinal order, within the bound.
-        if (saved.Generated.Count > SessionInventoryState.MaxGenerated) return GameSessionFailure.BudgetExceeded;
-        SessionGeneratedContainer? lastGenerated = null;
-        foreach (var row in saved.Generated)
-        {
-            if (row.Map.RuntimeMap < 1 || !SessionEventKinds.RestockHolder(row.Entity) || lastGenerated is { } before &&
-                (before.Map.RuntimeMap > row.Map.RuntimeMap || before.Map == row.Map && string.CompareOrdinal(before.Entity, row.Entity) >= 0))
-                return GameSessionFailure.InvalidSnapshot;
-            lastGenerated = row;
-            inventory.Generated.Add(row);
-        }
-        // ARC-WORLD-103: the dressed NPCs by entity in ordinal order, within the bound: an NPC (an object of a map), its worn items in
-        // ascending slots, each item worn once and not deleted.
-        if (saved.NpcWorn.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
-        string? lastDressed = null;
-        var wornItems = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var npc in saved.NpcWorn)
-        {
-            if (npc?.Worn is null || !SessionEventKinds.RestockHolder(npc.Npc) || lastDressed is not null && string.CompareOrdinal(lastDressed, npc.Npc) >= 0)
-                return GameSessionFailure.InvalidSnapshot;
-            lastDressed = npc.Npc;
-            var record = new SortedDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, string>();
-            foreach (var worn in npc.Worn)
-                if (!Enum.IsDefined(worn.Slot) || !SessionValidation.Entity(worn.Item) || destroyed.Contains(worn.Item) || !wornItems.Add(worn.Item) ||
-                    !record.TryAdd(worn.Slot, worn.Item) || record.Keys.Last() != worn.Slot) return GameSessionFailure.InvalidSnapshot;
-            inventory.NpcWorn.Add(npc.Npc, record);
-        }
-        // ARC-RENDER-4176: the NPCs whose body art the hooks wrote name a holder, in ascending order, within the dressed NPCs' bound.
-        if (saved.NpcBodyArt.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
-        string? lastBodyArt = null;
-        foreach (var npc in saved.NpcBodyArt)
-        {
-            // The session marks only an NPC it holds a worn record for (the record can be empty), so a mark without one is no save of this session.
-            if (!SessionEventKinds.RestockHolder(npc) || !inventory.NpcWorn.ContainsKey(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
-            lastBodyArt = npc;
-            inventory.NpcBodyArt.Add(npc);
-        }
-        // ARC-SCRIPT-042: the kept item script slots by entity in ordinal order and then by point, within the bound; a slot of an object
-        // point (not the dialog-override one) of an item that was not deleted, with a script number 0..99999.
-        if (saved.ScriptSlots.Count > SessionItemScripts.MaxStoredSlots) return GameSessionFailure.BudgetExceeded;
-        SessionItemScriptSlot? lastSlot = null;
-        foreach (var slot in saved.ScriptSlots)
-        {
-            if (slot is null || !SessionValidation.Entity(slot.Entity) || slot.Point is < 0 or >= ScrPoint.Count || slot.Point == ScrPoint.DialogOverride ||
-                slot.Script is < 0 or > Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber || destroyed.Contains(slot.Entity) || lastSlot is not null &&
-                (string.CompareOrdinal(lastSlot.Entity, slot.Entity) is var order && (order > 0 || order == 0 && lastSlot.Point >= slot.Point)))
-                return GameSessionFailure.InvalidSnapshot;
-            lastSlot = slot;
-            inventory.ScriptSlots[(slot.Entity, slot.Point)] = new(slot.Script, slot.LocalFlags, slot.Counters);
-        }
-        // ARC-WORLD-066: the ammunition stacks by entity in ordinal order, within the budget, each of a type 0..3 with 0 or more units and
-        // not deleted; every ammunition item the hero holds or placed, and every one added to an NPC, has its stack; a stack of the
-        // hero's, the NPC store's or a placed item is of an ammunition item.
-        if (saved.Ammo.Count > limits.MaxAmmoRecords) return GameSessionFailure.BudgetExceeded;
-        string? last = null;
-        foreach (var stack in saved.Ammo)
-        {
-            if (!SessionValidation.Entity(stack.Entity) || last is not null && string.CompareOrdinal(last, stack.Entity) >= 0 ||
-                stack.AmmoType is < 0 or >= SessionAmmoRecord.AmmoTypes || stack.Units < 0 || destroyed.Contains(stack.Entity))
-                return GameSessionFailure.InvalidSnapshot;
-            last = stack.Entity;
-            inventory.Ammo[stack.Entity] = stack;
-        }
-        var tracked = inventory.Pc.Select(item => (item.Entity, item.Kind)).Concat(inventory.Made.Select(item => (item.Entity, item.Kind)))
-            .Concat(inventory.Placed.Select(item => (item.Entity, item.Kind)))
-            .Concat(inventory.Lists.All.Select(item => (item.Entity, item.Kind)));
-        foreach (var (entity, kind) in tracked)
-            if ((kind.Type == SessionItemType.Ammo) != inventory.Ammo.ContainsKey(entity)) return GameSessionFailure.InvalidSnapshot;
-        // ARC-WORLD-085: the weight rows by entity in ordinal order, each of an object the inventory holds (the hero's, a placed one or
-        // one in an NPC's added list) with valid facts and a non-zero weight or adjustment (or, ARC-WORLD-4191, the item traits of a hexed or magickal item).
-        string? lastWeight = null;
-        foreach (var row in saved.Weights)
-        {
-            if (!SessionValidation.Entity(row.Entity) || lastWeight is not null && string.CompareOrdinal(lastWeight, row.Entity) >= 0 || !row.Facts.IsValid ||
-                row.Facts.Weight == 0 && row.Facts.MagicWeight == 0 && !row.Facts.HasItemTraits || destroyed.Contains(row.Entity) || !inventory.Hero.InPack(row.Entity) &&
-                inventory.PlacedItem(row.Entity) is null && inventory.NpcOf(row.Entity) is null)
-                return GameSessionFailure.InvalidSnapshot;
-            lastWeight = row.Entity;
-            inventory.Weights[row.Entity] = row.Facts;
-        }
-        return GameSessionFailure.None;
-    }
-
-    // ARC-DEV-084 (TM1): the high-water marks of the junk and pool numbers, after the piles and pools are in: a mark never sits below
-    // a number a saved pile or pool holds (the older schema's load had no mark, so its piles and pools set it).
-    private static GameSessionFailure ImportObjectMarks(SessionObjectRecords saved, InventoryDomain inventory)
-    {
-        if (saved.LastJunkNumber < 0 || saved.LastPoolNumber < 0) return GameSessionFailure.InvalidSnapshot;
-        inventory.Objects.LastJunkNumber = Math.Max(saved.LastJunkNumber, inventory.Objects.Piles.Select(pile => SessionJunkPile.Number(pile.Entity) ?? 0).DefaultIfEmpty(0).Max());
-        inventory.Objects.LastPoolNumber = Math.Max(saved.LastPoolNumber, inventory.Objects.Pools.Select(pool => SessionBloodPool.Number(pool.Entity) ?? 0).DefaultIfEmpty(0).Max());
-        return GameSessionFailure.None;
-    }
-
-    // ARC-WORLD-063: the junk piles within the bounds, each a pile entity (junk:n) once, on a valid map and cell, its items once in all
-    // piles with rectangles inside the grid that do not overlap; a placed item in a pile lies on the pile's map and cell, any other
-    // item in a pile is no item of the hero's, of an NPC's added list or deleted (a seed item, checked when its seed attaches).
-    private static GameSessionFailure RestoreJunkPiles(InventoryDomain inventory, IReadOnlyList<SessionJunkPile> saved, IReadOnlySet<string> destroyed)
-    {
-        if (saved.Count > SessionJunkPile.MaxPiles || saved.Sum(pile => (long)(pile?.Items?.Count ?? 0)) > SessionJunkPile.MaxItems) return GameSessionFailure.BudgetExceeded;
-        var piles = new HashSet<string>(StringComparer.Ordinal);
-        var items = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pile in saved)
-        {
-            if (pile?.Items is null || SessionJunkPile.Number(pile.Entity) is null || !piles.Add(pile.Entity) || !SessionValidation.Map(pile.Map) ||
-                !DropCellFits(pile.Cell)) return GameSessionFailure.InvalidSnapshot;
-            foreach (var item in pile.Items)
-            {
-                if (item is null || !SessionValidation.Entity(item.Entity) || !items.Add(item.Entity) || piles.Contains(item.Entity) ||
-                    !InventoryGridRules.Fits(item.Grid, InventoryGridRules.ContainerRows) || destroyed.Contains(item.Entity))
-                    return GameSessionFailure.InvalidSnapshot;
-                var held = inventory.PlacedItem(item.Entity) is { } placed ? placed.Map != pile.Map || placed.Cell != pile.Cell
-                    : inventory.Taken.Contains(item.Entity) || inventory.NpcOf(item.Entity) is not null;
-                if (held) return GameSessionFailure.InvalidSnapshot;
-            }
-            // Rectangles inside the grid (checked above) overlap when they cover fewer cells than their areas add up to.
-            if (pile.Items.Sum(item => (long)item.Width * item.Height) !=
-                InventoryGridRules.Occupied(pile.Items.Select(item => item.Grid), InventoryGridRules.ContainerRows).Count(cell => cell))
-                return GameSessionFailure.InvalidSnapshot;
-            inventory.Objects.AddPile(pile with { Items = Array.AsReadOnly(pile.Items.ToArray()) });
-        }
-        return GameSessionFailure.None;
     }
 
     // Every life call: target, input and version checks, then the step on a trial copy of the generator, then NoChange (the
@@ -3020,15 +2580,14 @@ public sealed partial class GameSessionOwner : IDisposable
             if ((target.IsHero || map == _actor.Map.RuntimeMap) && (outcome.Events & LifeEvents.KnockedDown) != 0) StartCritterStates(target, outcome, facts!);
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, outcome, new(_identity, _revision)) { ItemEvents = itemEvents };
         }
-        if (target.IsHero) _life.Hero = next;
-        else _life.Critters[target.Entity!] = next;
+        _life.ChangeHealth(target, next.State, next.DeathTimeMs);
         EndSubturnOnIncapacitation(target, outcome);
         TellCritterRunEnds(target, outcome, facts!, killRuns: !dying);
         // ARC-UI-5728 (TB34): the kill's first call comes before the script. The hit points are committed: a host that throws changes nothing here.
         if (KillStarted is { } killStarted && outcome.Events.HasFlag(LifeEvents.Died))
         {
             try { killStarted(target.IsHero ? SessionSpellCaster.Hero : target.Entity!); }
-            catch (Exception) { }
+            catch (Exception error) when (SessionHostErrors.CaughtAny(error, nameof(KillStarted))) { }
         }
         // ARC-DEV-312 (exe read 2026-11-10, DY1–DY3, GT34): the dying script of the NPC with the killer as its triggerer; skip default stops the whole death processing.
         // A host that throws counts as run default: the commit below must still happen.
@@ -3036,13 +2595,13 @@ public sealed partial class GameSessionOwner : IDisposable
         if (dying)
         {
             try { deathStopped = !DyingScript!(new(target.Entity!, map, killer ?? damageStep?.Parties.Killer)); }
-            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { deathStopped = false; }
+            catch (Exception error) when (SessionHostErrors.Caught(error, nameof(DyingScript))) { deathStopped = false; }
         }
         // GT34 order: out of combat mode (4), the death time (5), the spell runs' ending (6), then the kill notice's unwaiting of the NPC (8).
         if (outcome.Events.HasFlag(LifeEvents.Died) && !deathStopped) LeaveCombatModeOnDeath(target);
         if (dying && !deathStopped)
         {
-            if (_life.Critters.TryGetValue(target.Entity!, out var current)) _life.Critters[target.Entity!] = current with { DeathTimeMs = now };
+            _life.CritterDied(target.Entity!, now);
             TellCritterRunEnds(target, outcome, facts!, killRuns: true, demaintain: false);
         }
         // OL25, ARC-AI-1312 (VA15, VAG1; 0x4AA1B0 → 0x4AA8C0 with force 1): the kill notification unwaits the NPC: its wait timers go and a waiting companion joins its leader again.
@@ -3068,7 +2627,7 @@ public sealed partial class GameSessionOwner : IDisposable
         {
             // The host applies its plan to the session (a new revision of its own). The death is committed: a host that throws anything counts as no notification, so the step's own tail (the dying goal, the callers' award) still runs.
             try { notice(new(target.Entity!, map, killedBy)); }
-            catch (Exception) { }
+            catch (Exception error) when (SessionHostErrors.CaughtAny(error, nameof(KillNotice))) { }
         }
         // ARC-DEV-137 (MIG13 S6): the NPC's critter-state goals the step starts (its map is the active one: the table holds this map's runs only).
         // ARC-DEV-187 (MIG13 S13a): the hero's stun starts on the table too (the other states of the hero stay the viewer's until S13b/S13c).
@@ -3400,34 +2959,6 @@ public sealed partial class GameSessionOwner : IDisposable
         return GameSessionFailure.None;
     }
 
-    // The hero's record exists exactly when the hero does; NPC records are valid states with a death time no later than the
-    // saved clock, unique, in ordinal order and within the caller's budget.
-    private static GameSessionFailure ImportLife(SessionLifeState saved, bool hero, long clockMs, GameSessionLimits limits, out LifeDomain life, bool heroStunRun = false)
-    {
-        life = new();
-        if (saved.Hero.HasValue != hero) return GameSessionFailure.InvalidSnapshot;
-        if (saved.Hero is { } heroRecord)
-        {
-            if (!LifeDomain.ValidRecord(heroRecord, clockMs)) return GameSessionFailure.InvalidLifeState;
-            // ARC-DEV-187: a stunned bit saved between the hit and the stun goal's first step clears only at that goal's end. ARC-DEV-290: the hero's stun run is saved, so the bit stays with it; a save
-            // without the run (an older one, or a run the save could not keep) would keep the bit for ever: the load drops it.
-            if (!heroStunRun && heroRecord.State.Conditions.HasFlag(LifeConditions.Stunned))
-                heroRecord = heroRecord with { State = heroRecord.State with { Conditions = heroRecord.State.Conditions & ~LifeConditions.Stunned } };
-            life.Hero = heroRecord;
-        }
-        if (saved.Critters.Count > limits.MaxLifeRecords) return GameSessionFailure.BudgetExceeded;
-        string? previous = null;
-        foreach (var critter in saved.Critters)
-        {
-            if (!SessionValidation.Entity(critter.Entity)) return GameSessionFailure.InvalidLifeTarget;
-            if (!LifeDomain.ValidRecord(critter.Record, clockMs)) return GameSessionFailure.InvalidLifeState;
-            if (previous is not null && string.CompareOrdinal(previous, critter.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
-            previous = critter.Entity;
-            life.Critters.Add(critter.Entity, critter.Record);
-        }
-        return GameSessionFailure.None;
-    }
-
     private bool IsCurrent(GameSessionVersion expected) =>
         ReferenceEquals(expected.Owner, _identity) && expected.Revision == _revision;
 
@@ -3457,50 +2988,4 @@ internal sealed class SessionFlags(GlobalFlagOwner owner) : IVersionedGlobalFlag
     public GlobalFlagVersion Version => owner.Version;
     public GlobalFlagReadResult Read(GlobalFlagReadRequest request) => owner.Read(request);
     public GlobalFlagWriteReceipt Write(GlobalFlagWriteRequest request) => owner.Write(request);
-}
-
-/// <summary>Mutable story domain of one owner; bounded by the quest and rumor number ranges.</summary>
-internal sealed class Story
-{
-    internal Dictionary<int, SessionQuest> Quests { get; } = [];
-    internal Dictionary<int, SessionQuestState> GlobalQuests { get; } = [];
-    internal Dictionary<int, long> Rumors { get; } = [];
-    internal HashSet<int> QuelledRumors { get; } = [];
-    internal HashSet<int> KnownAreas { get; } = [];
-    internal int LastArea { get; set; }
-    /// <summary>ARC-WORLD-044: the PC's reputations in acquisition order.</summary>
-    internal List<SessionReputation> Reputations { get; } = [];
-    /// <summary>ARC-SCRIPT-019: the story-state number (SS1).</summary>
-    internal int StoryState { get; set; }
-    /// <summary>ARC-DEV-205: the town maps revealed whole (UF1).</summary>
-    internal HashSet<int> RevealedTownMaps { get; } = [];
-    /// <summary>ARC-WORLD-122: the cells walked into, a bitmap per town map (WM78).</summary>
-    internal Dictionary<int, byte[]> TownMapCells { get; } = [];
-    /// <summary>ARC-UI-104: the notes of each town map that has any.</summary>
-    internal Dictionary<int, SessionTownNotes> TownNotes { get; } = [];
-    /// <summary>ARC-UI-110: the notes of each world-map view that has any.</summary>
-    internal Dictionary<int, SessionMapNotes> MapNotes { get; } = [];
-    /// <summary>ARC-UI-081: the PC's key numbers in the order added.</summary>
-    internal List<int> HeroKeys { get; } = [];
-    /// <summary>ARC-UI-082: the PC's kill statistics.</summary>
-    internal int KillTotal { get; set; }
-    internal SessionKillRecord[] KillRecords { get; } = new SessionKillRecord[6];
-    internal List<SessionInjury> Injuries { get; } = [];
-
-    internal SessionStoryState Capture() => new(
-        Quests.Values.OrderBy(quest => quest.Quest).ToArray(),
-        GlobalQuests.OrderBy(pair => pair.Key).Select(pair => new SessionGlobalQuest(pair.Key, pair.Value)).ToArray(),
-        Rumors.OrderBy(pair => pair.Key).Select(pair => new SessionRumor(pair.Key, pair.Value)).ToArray(),
-        QuelledRumors.Order().ToArray(), KnownAreas.Order().ToArray(), LastArea,
-        Reputations.ToArray(), StoryState, RevealedTownMaps.Order().ToArray(),
-        TownMapCells.OrderBy(pair => pair.Key).Select(pair => new SessionTownMapCells(pair.Key, Trim(pair.Value))).ToArray(), HeroKeys.ToArray(),
-        new SessionKillLog(KillTotal, KillRecords[0], KillRecords[1], KillRecords[2], KillRecords[3], KillRecords[4], KillRecords[5], Injuries.ToArray()),
-        TownNotes.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray(), MapNotes.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray());
-
-    private static byte[] Trim(byte[] bits)
-    {
-        var length = bits.Length;
-        while (length > 0 && bits[length - 1] == 0) length--;
-        return bits[..length];
-    }
 }

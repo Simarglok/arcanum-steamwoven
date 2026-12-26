@@ -1,13 +1,14 @@
 # Owner re-check list
 
 Places where the behaviour was built from the original executable and the data, but the owner has not yet compared it with the original game. On 2026-11-11 the owner asked that
-slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps here. The owner works through this list in game later.
+slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps. The owner works through this list in game later.
 
-This list is the single source of the owner's manual checks: every check lives here once, and its status is set here. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
+This list and the folder [owner-rechecks](owner-rechecks/README.md) are the single source of the owner's manual checks: every check lives there once, and its status is set there. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
 
 Rules for this file:
 
-- One section per slice (task code, PR, date), newest last. Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
+- **This file is closed for new sections.** A task's checks go into a file of their own, `ARC-TYPE-NNN.md` in [owner-rechecks](owner-rechecks/README.md), so that two branches never add to one file. The sections below stay here, with their links; a status or a further step of one of them is written here. The owner reads both as one list with `./arcanum qa`.
+- One section per slice (task code, PR, date). Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
 - Each step has a status: **open** (not compared yet), **same** (the owner saw the original do the same), **differs** (with a link to the bug report or task that follows it) or **cannot-test** (the owner cannot run the step; the note says why). A note may follow in `(...)` or `[...]`.
 - A step id is `ARC-TYPE-NNN#k`: the section's task code, `#` and the number in the `#` column. Numbers are never reused, so an id names one check for good. The exact format, the parser and its command are in [owner checks](../workflow/owner-checks.md); `python3 -B tools/docs_check.py` fails on a row with a bad id, a missing column or an unknown status.
 - Known differences that are already documented go under the section's own heading, so they are not re-reported as bugs.
@@ -2207,7 +2208,7 @@ The window draws the parts since ARC-UI-3034 (#3034).
 | 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
-| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit parts are made, ARC-UI-5793; the window draws them with #5920). | open |
+| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit part is #5793). | open |
 | 5 | Switch HD off and read a book. | The original's picture, unchanged. | open |
 
 ## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)
@@ -2368,6 +2369,16 @@ The body of a companion that dies away from the map it comes from still lights t
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
 
+## ARC-UI-5869 — the round buttons of the bars on their rings (2026-12-25)
+
+[#5869](https://github.com/Simarglok/arcanum-steamwoven/issues/5869). Known difference: the ring of the Fate Points button is even all round; in the original it is one pixel wider on the right and thinner on the left.
+
+| # | Step | Expected (original) | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the Fate Points and Sleep buttons of the top strip, then switch HD off and on again. | The dark dome stands in the middle of its ring and both stay at the same place; one ring, bright above and at the upper left, dark at the lower right. | open |
+| 2 | Hold each of the two buttons down. | The dome darkens at the upper left and the ring's inner edge lights up at the lower right; nothing moves. | open |
+| 3 | Look at the four round buttons of the bottom strip at rest, under the pointer and held. | Each stands in the middle of its ring in every state. | open |
+
 ## ARC-UI-5858 — the hits and misses of NPCs and hits on objects are heard (2026-12-25)
 
 Every attack sounds with its result, whoever strikes and whatever is struck (issue #5858). The sound comes from the attacker and gets quieter with its distance from the middle of the screen. Save the game first, turn the music down.
@@ -2380,6 +2391,18 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
 
+## ARC-UI-5836 — the board, the quick slots and the two columns of the bottom strip after the original (2026-12-25)
+
+With HD on, the wood of the bottom strip, the frames of the quick slots and the health and fatigue columns are made from the original's own picture (issue #5836). The round buttons, their rings, the brackets with glass tubes, the lamp and the dial are not redone yet.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the fatigue column at the right. | One short nozzle at its left, two at its right, the upper one dark; the light band on the glass is left of the middle, as on the health column. Nothing floats beside it. | open |
+| 2 | Lose some health or fatigue and look into the glass. | The wood is seen through the empty part of the glass. | open |
+| 3 | Look at an empty quick slot. | A thin brass frame and dark gaps between the slots. (The deep shadow inside comes with #5890.) | open |
+| 4 | Look at the wood round the brackets, right of the fatigue column and along the two curves. | One figure of the wood everywhere, no smeared streaks, no patch with a rounded outline, no stray light line. | open |
+| 5 | Turn HD off and on. | The same figure of the wood, the same shadows at the same places. | open |
+
 ## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
 
 | # | Step | Expected, as in the original | Status |
@@ -2390,12 +2413,22 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
 
-## ARC-UI-5793 — the maps, the mural and the other pictures of the reading window (2026-12-25)
+## ARC-WORLD-5877 — a companion on a map it was taken to is like one at home (2026-12-25)
 
-The nine pictures are in the kit; the window draws them after #5920. Until then only the picture sheet of the issue shows them.
+A companion that follows the hero to another map keeps its name, its look and its body there (issue #5877, with #5824). Save the game first.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | After #5920, with HD on, open the map of Tarant's sewers, the map with the red cross at Tarant, the pirates' map and the music box's map from the inventory; switch HD off and on again. | The same picture at the same place, only sharper; the wood under it is the wood of the letters and books and runs on under the round view. | open |
-| 2 | On the map with Tarant read Vendigroth Wastes, Isle of Despair, Morbihan Plains, Isle of Thanatos, Grey Mountains and Stonewall Range. | Every name is spelled as with HD off; the small line under ARCANUM reads "As Presented by Troika Cartography Associates", as on the world map. | open |
-| 3 | Look at the edges and shadows of the papers and of the stone with the blood signs. | Torn edges without a light rim; the shadow falls to the right and down. | open |
+| 1 | Take Virgil into the cave at the Crash Site and let him die there. | A pool of blood spreads under the body once, and stays after a save and a load. | open |
+| 2 | Start a turn-based fight in the cave with Virgil beside you and read the list of the round. | His name is in the list, not a long code. | open |
+| 3 | In the cave cast a spell on him that changes how he is drawn, such as Invisibility. | He is drawn half see-through, as he would be outside. | open |
+| 4 | With two companions in the cave, order one to attack while the pointer is on the other. | The order is taken with that target, as it is outside. | open |
+
+## ARC-UI-5674 — the world map's bottom brass cover in the kit (2026-12-25)
+
+The cover itself shows in the game after [#5916](https://github.com/Simarglok/arcanum-steamwoven/issues/5916); until then the old HD pack's one is drawn there.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
+| 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |

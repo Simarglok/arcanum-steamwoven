@@ -21,7 +21,7 @@ public sealed class AreaAiHostCritterStateTests
     private static (AreaAiHostRebindTests.Fixture Fixture, AreaAiHost Host, SessionLifeTarget Target, Arcanum.World.FrameStep Step) Open(Func<string, int, AiAnimationClip?>? clips)
     {
         var f = AreaAiHostRebindTests.Open();
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { AnimationClip = clips };
+        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { AnimationClip = clips ?? ((_, _) => null) };
         var host = f.Build(scene);
         var target = f.Combat.Build(f.Session, f.A).Combat?.Target ?? throw new AssertFailedException("the NPC has no combat build");
         return (f, host, target, host.Frames());

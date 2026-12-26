@@ -266,7 +266,7 @@ public sealed class AreaWholeMapStepTests
         int complete = 0, walkable = 0, jumps = 0, jumpMaps = 0;
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            var plan = AreaMapPlans.Create(stack, catalog, map.Name).Plan!;
+            var plan = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!;
             using var owner = plan.Open();
             var inspection = owner.Inspect();
             if (!inspection.IsComplete) continue;
@@ -301,7 +301,7 @@ public sealed class AreaWholeMapStepTests
         int maps = 0, mapsWithTraps = 0, traps = 0, withBody = 0;
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            using var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open();
+            using var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open();
             var inspection = owner.Inspect();
             Assert.IsTrue(inspection.IsComplete, $"{map.Name}: {string.Join("; ", inspection.Issues.Take(3))}");
             maps++;

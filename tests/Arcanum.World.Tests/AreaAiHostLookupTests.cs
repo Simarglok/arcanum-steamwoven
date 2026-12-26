@@ -93,13 +93,16 @@ public sealed class AreaAiHostLookupTests
         var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: RuleMode.Original, size: 64,
             wall: cell => !AreaAiRouteOverlayTests.Winding(cell), walls: walls, adjust: (session, s) => s with
             {
-                PassagesOf = portals is null ? null : walker =>
+                Shared = s.Shared with
                 {
-                    asks++;
-                    return !askPassages ? fixedOpen : reused ? views.Of(portals, session, walker) : portals.Passages(session, walker);
+                    PassagesOf = portals is null ? _ => null : walker =>
+                    {
+                        asks++;
+                        return !askPassages ? fixedOpen : reused ? views.Of(portals, session, walker) : portals.Passages(session, walker);
+                    },
+                    Companions = group is null ? () => [] : () => reused ? cells.Of(group)
+                        : group.Companions.Select(c => (c.Entity, c.Key, World(chart.ToWorld(c.Grid.State.CommittedCell)))).ToArray(),
                 },
-                Companions = group is null ? null : () => reused ? cells.Of(group)
-                    : group.Companions.Select(c => (c.Entity, c.Key, World(chart.ToWorld(c.Grid.State.CommittedCell)))).ToArray(),
             });
         using var session = scene.Session;
         // The movers stand on the walls below the rows, each a step from where the map data has it.

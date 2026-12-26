@@ -41,11 +41,14 @@ public sealed class AreaScriptAttackAiHostTests
             var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new(f.B, f.RowB, new(130, 10))]) with
             {
                 ObjectFacts = id => id == Scenery ? new AreaAiObjectFacts(3, SceneryCell) : null,
-                Heartbeat = (point, npc) =>
+                Shared = AreaAiEmptyScene.Shared with
                 {
-                    var ran = use!.RunHeartbeat(rows.First(r => AreaUseScriptHost.EntityId(r) == npc), ScrPoint.Heartbeat, f.Session.Rules.Scripts);
-                    outcomes.Add(ran.Outcome);
-                    return true;
+                    Heartbeat = (point, npc) =>
+                    {
+                        var ran = use!.RunHeartbeat(rows.First(r => AreaUseScriptHost.EntityId(r) == npc), ScrPoint.Heartbeat, f.Session.Rules.Scripts);
+                        outcomes.Add(ran.Outcome);
+                        return true;
+                    },
                 },
             };
             ai = f.Build(scene);

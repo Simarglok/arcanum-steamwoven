@@ -98,6 +98,7 @@ public partial class ViewerToolsApp
             {
                 for (var i = 0; i < 3; i++) AreaSmokeFrame();
                 var quickLoadScreens = _transitionLoads;
+                var retired = SceneBefore("quick-load-other-map", session: true); // the leak guard checks below that the viewer lets go of it
                 QuickKey(Key.F8);
                 if (_mapHandoff is null) throw new InvalidOperationException("AREA_MAP_QUICK_LOAD_NOT_STARTED " + _quickSaveStatus);
                 // ARC-UI-1362: a load that opens another map shows the load screen (black with the clock) from the key until the map is there.
@@ -121,6 +122,7 @@ public partial class ViewerToolsApp
                     if (_followerPortraits?.EntitiesForSelfTest.Contains(shown) != true || _followerPortraits.BarsForSelfTest(shown) is not { Health: > 0 } || CompanionLife(back2) is not { Health: > 0 })
                         throw new InvalidOperationException("AREA_MAP_QUICK_LOAD_PORTRAIT " + _areaCompanions?.Status());
                 }
+                await RequireRetiredAsync(retired);
                 GD.Print("ARC-WORLD-038 native-smoke quickload PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                     OtherMap = new { From = pending.To.Name, To = from, Cell = map.Chart.ToWorld(near) }, Session = _areaSession.Version.Revision,
                     Companions = _areaCompanions?.Companions.Count ?? 0 }));

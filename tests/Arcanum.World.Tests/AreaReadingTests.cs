@@ -29,19 +29,19 @@ public sealed class AreaReadingTests
     public void A_book_shows_two_pages_a_spread_and_turns_within_its_bounds()
     {
         var texts = Texts();
-        var document = texts.Read((int)WrittenSubtype.Book, 100);
-        var first = AreaReading.View(document, texts, 0, Profile)!;
+        var document = texts.Read((int)WrittenSubtype.Book, 100, alternateNewspaper: false, rules: null);
+        var first = AreaReading.View(document, texts, 0, Profile, rules: null)!;
         Assert.AreEqual((WrittenSubtype.Book, 477, 0), (first.Subtype, first.BackgroundArt, first.Spread));
         Assert.IsTrue(first.Spreads > 1 && !first.HasPrevious && first.HasNext, $"spreads {first.Spreads}");
         StringAssert.StartsWith(first.Left, "Line 100 words.");
         Assert.IsTrue(first.Left.Length <= AreaReading.BookPageCharacters && first.Right.Length > 0);
-        var last = AreaReading.View(document, texts, 999, Profile)!;
+        var last = AreaReading.View(document, texts, 999, Profile, rules: null)!;
         Assert.AreEqual(first.Spreads - 1, last.Spread, "a spread past the end shows the last");
         Assert.IsTrue(last.HasPrevious && !last.HasNext);
-        Assert.AreEqual(0, AreaReading.View(document, texts, -5, Profile)!.Spread);
-        var shortBook = AreaReading.View(texts.Read(0, 300), texts, 0, Profile)!;
+        Assert.AreEqual(0, AreaReading.View(document, texts, -5, Profile, rules: null)!.Spread);
+        var shortBook = AreaReading.View(texts.Read(0, 300, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null)!;
         Assert.AreEqual(("[centred] Short", "", 1), (shortBook.Left, shortBook.Right, shortBook.Spreads));
-        Assert.AreEqual("no text at the start line", AreaReading.View(texts.Read(0, 150), texts, 0, Profile)!.Note);
+        Assert.AreEqual("no text at the start line", AreaReading.View(texts.Read(0, 150, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null)!.Note);
     }
 
     [TestMethod]
@@ -57,9 +57,9 @@ public sealed class AreaReadingTests
     public void The_other_kinds_show_one_page_with_their_headers()
     {
         var texts = Texts();
-        var note = AreaReading.View(texts.Read(1, 200), texts, 0, Profile)!;
+        var note = AreaReading.View(texts.Read(1, 200, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null)!;
         Assert.AreEqual(("Note A\nNote B\n", 489, 1, false), (note.Left, note.BackgroundArt, note.Spreads, note.HasNext));
-        var telegram = AreaReading.View(texts.Read(3, 400), texts, 0, Profile)!;
+        var telegram = AreaReading.View(texts.Read(3, 400, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null)!;
         Assert.AreEqual(12, telegram.Header.Count);
         // ARC-UI-1428: the telegram's form lines carry Courier10 (WR7), the masthead its six fonts (WR8); an index outside gives 0.
         CollectionAssert.AreEqual(Enumerable.Repeat(AreaReading.TelegramFont, 12).ToArray(), telegram.HeaderFonts!.ToArray());
@@ -67,16 +67,16 @@ public sealed class AreaReadingTests
         Assert.AreEqual(0, telegram.HeaderFont(12));
         Assert.AreEqual(0, telegram.HeaderFont(-1));
         Assert.AreEqual("Arrive STOP", telegram.Left, "each message followed by 1012");
-        var paper = AreaReading.View(texts.Read(2, 1300), texts, 0, Profile)!;
+        var paper = AreaReading.View(texts.Read(2, 1300, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null)!;
         CollectionAssert.AreEqual(new[] { "Mast A", "Mast B", "Mast A", "Mast C", "Mast D", "Mast C" }, paper.Header.ToArray());
         CollectionAssert.AreEqual(new[] { 485, 484, 485, 482, 482, 482 }, paper.HeaderFonts!.ToArray());
         StringAssert.StartsWith(paper.Left, "Headline\nColumn\n[filler] ");
-        var plaque = AreaReading.View(texts.Read(6, 500), texts, 0, Profile)!;
+        var plaque = AreaReading.View(texts.Read(6, 500, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null)!;
         Assert.AreEqual(("[centred] Plaque text", 633), (plaque.Left, plaque.BackgroundArt));
-        var picture = AreaReading.View(texts.Read(4, 321), texts, 0, Profile)!;
+        var picture = AreaReading.View(texts.Read(4, 321, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null)!;
         Assert.AreEqual((321, 321), (picture.PictureArt!.Value, picture.BackgroundArt), "the art is the start line");
-        Assert.IsNull(AreaReading.View(texts.Read(5, 2000), texts, 0, Profile), "a schematic document has no view");
-        Assert.IsNull(AreaReading.View(texts.Read(9, 1), texts, 0, Profile), "an unknown kind has no view");
+        Assert.IsNull(AreaReading.View(texts.Read(5, 2000, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null), "a schematic document has no view");
+        Assert.IsNull(AreaReading.View(texts.Read(9, 1, alternateNewspaper: false, rules: null), texts, 0, Profile, rules: null), "an unknown kind has no view");
     }
 
     [TestMethod]

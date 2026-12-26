@@ -163,12 +163,13 @@ SECTION_LEFT = (762, 894, 1032, 1176, 1314, 1452, 1578, 1722, 1860, 1998)
 SECTION_TOP = 132
 RAIL_LEFT = (780, 918, 1056, 1200, 1338, 1464, 1602, 1740, 1884, 2022)
 RAIL_TOP = 132
-RAIL_TUBE = (26, 77, 21)      # the unlit tube of a rail unit between its two steel caps: left, right, the middle of its height, master px of the unit
+# ARC-UI-5889: the unlit tubes stand at the original's own places in `hardware.hud_dial` (strip_details.py), not at the rail units' 6 px grid: left and right end of each, and the middle of their height, master px of the strip
+RAIL_TUBES = ((802, 852), (942, 991), (1081, 1134), (1224, 1274), (1364, 1415), (1484, 1541), (1624, 1678), (1765, 1818), (1905, 1958), (2046, 2099))
+RAIL_MIDDLE = 155
 UNIT = 3.6                    # master px of an original unit
 # parts that are the same picture as another part (the original's two chain strips differ in 5 of 7800 pixels; ON is unused by any window)
 COPIES = {"gauge.scrllsld_on": "gauge.scrllsld_off"}
 # composites: part -> (base part, layer cell id, the layer's place: centre in original units of the base, and the layer's cell size in units)
-MOON_PARTS = {f"gauge.clk_moon{n}": f"moon{n - 1}" for n in range(2, 9)}
 AMMO_PARTS = {f"gauge.amocnt_{n}": f"pic_{n}" for n in AMMO_PICTURES}
 
 
@@ -189,13 +190,13 @@ def coverage(manifest: dict | None = None) -> dict[str, str]:
             for c in row:
                 if c.part:
                     how[c.part] = f"codex:{g.gid}"
-    for part in MOON_PARTS:
-        how[part] = "composite:gauge-clock+gauge-clock-moons"
     for part in AMMO_PARTS:
         how[part] = "composite:gauge-ammo"
     how["gauge.scrllsld_off"] = "codex:gauge-scroll (six chain segments joined)"
     for part, source in COPIES.items():
         how[part] = f"copy of {source}"
+    for part in fit.CLOCK_SKY:
+        how[part] = "clock_fresco.py"
     for part in RULE_PARTS:
         how[part] = "rule"
     return how
@@ -218,6 +219,8 @@ def note_of(part: str, frames: int = 1) -> str:
         text += " (gauge_kit.py rule)"
     elif how.startswith("composite:"):
         text = ("the base master with the generated layer laid over it at the original's place (gauge_kit.py cut)")
+    elif part in fit.CLOCK_SKY:
+        text = "made by clock_fresco.py (ARC-UI-5921)"
     elif part in COPIES:
         text = f"the same picture as {COPIES[part]} (the originals differ in 5 of 7800 pixels; ON is unused)"
     else:
@@ -670,6 +673,9 @@ def cut_group(group: Group, local: Path, frames: Path, dry: bool, manifest: dict
         cache[group.gid].setdefault("images", {})[cell["id"]] = image
         if cell["part"] is None or cell["mode"] == "placed":
             continue
+        if cell["part"] in fit.CLOCK_SKY:
+            print(f"{cell['part']}: passed by, clock_fresco.py makes it (ARC-UI-5921)")
+            continue
         want = tuple(cell["master"])
         image = to_aspect(image, want)  # type: ignore[arg-type]
         derived = dict(record)
@@ -748,10 +754,9 @@ def original_box(frames: Path, cell: dict) -> tuple[int, int, int, int]:
     return min(xs), min(ys), max(xs) + 1, max(ys) + 1
 
 
-def compose_parts(base_part: str, layer_group: str, layer_cells: dict[str, str], frames: Path, cache: dict, local: Path, dry: bool, discs: bool = False) -> list[str]:
+def compose_parts(base_part: str, layer_group: str, layer_cells: dict[str, str], frames: Path, cache: dict, local: Path, dry: bool) -> list[str]:
     """The base part's master with a keyed layer cell laid over it where the original has it. The generator redraws a cell a little larger or moved, so the layer is placed by its content:
-    the scale makes the generated content box as large as the original's (a picture: its own scale; the moon phases: one scale for all, from the first), and the box is laid on the original's
-    (a picture: centre on centre; a moon: the whole disc's left edge and bottom, because the top of the disc is cut by the frame)."""
+    the scale makes the generated content box as large as the original's, and the box is laid on the original's centre on centre."""
     base_path = local / "masters" / f"{base_part}.png"
     if not base_path.is_file():
         if dry:
@@ -768,20 +773,13 @@ def compose_parts(base_part: str, layer_group: str, layer_cells: dict[str, str],
         gx0, gy0, gw, gh = found["box"][0] - region[0], found["box"][1] - region[1], found["box"][2], found["box"][3]
         ox0, oy0, ox1, oy1 = original_box(frames, cells[cid])
         plan[part] = (cid, (gx0, gy0, gw, gh), (ox0, oy0, ox1, oy1))
-    common = None
-    if discs:
-        full = plan[next(iter(plan))]   # the first moon cell is the full disc (art 209)
-        common = ((full[2][2] - full[2][0]) * UNIT) / full[1][2]
     done = []
     for part, (cid, (gx0, gy0, gw, gh), (ox0, oy0, ox1, oy1)) in plan.items():
-        scale = common if common is not None else ((ox1 - ox0) * UNIT / gw + (oy1 - oy0) * UNIT / gh) / 2    # master px per result px
+        scale = ((ox1 - ox0) * UNIT / gw + (oy1 - oy0) * UNIT / gh) / 2    # master px per result px
         image = data["images"][cid]
         layer = fit.resample_image(image, (0, 0, image.w, image.h), max(1, round(image.w * scale)), max(1, round(image.h * scale)))
         bw, bh = gw * scale, gh * scale
-        if discs:
-            ex, top = ox0 * UNIT, oy1 * UNIT - bh          # the whole disc: left edges and bottoms together (the disc's top is cut by the frame)
-        else:
-            ex, top = (ox0 + ox1) * UNIT / 2 - bw / 2, (oy0 + oy1) * UNIT / 2 - bh / 2
+        ex, top = (ox0 + ox1) * UNIT / 2 - bw / 2, (oy0 + oy1) * UNIT / 2 - bh / 2
         out = pngio.Image(base_master.w, base_master.h, bytearray(base_master.data))
         over(out, layer, round(ex - gx0 * scale), round(top - gy0 * scale))
         derived = {"composite": {"base_part": base_part, "base_master_sha256": sha256_file(base_path), "layer_cell": cid, "layer_group": layer_group, "layer_image_sha256": sha256_file(data["path"]),
@@ -805,14 +803,13 @@ def cmd_cut(args: argparse.Namespace) -> int:
     if "gauge-scroll" in cache:
         fitted += join_chain(cache, local, args.dry_run)
     if "gauge-clock-moons" in cache:
-        fitted += compose_parts("gauge.clk_moon1", "gauge-clock-moons", MOON_PARTS_BY_CELL, frames, cache, local, args.dry_run, discs=True)
+        print("gauge-clock-moons: passed by, clock_fresco.py makes the night pieces (ARC-UI-5921)")
     if "gauge-ammo" in cache:
         fitted += compose_parts("gauge.amocnt_b", "gauge-ammo", AMMO_PARTS, frames, cache, local, args.dry_run)
     print(f"GAUGE KIT cut PASS: {len(fitted)} master(s)" + (" (dry run, nothing written)" if args.dry_run else ""))
     return 0
 
 
-MOON_PARTS_BY_CELL = {f"gauge.clk_moon{n + 1}": f"moon{n}" for n in range(1, 8)}
 
 
 # --- rule parts ---------------------------------------------------------------------------------------------------------------------------
@@ -869,11 +866,16 @@ LIT_ASIDE_ROW = 2.4                                                            #
 LIT_BORDER = 1.6                                                               # within this of the layer's own edge the light goes to nothing, so no edge can show
 
 
-def lit_section(size: tuple[int, int], rail_x: int, rail_y: int, samples: int = 4) -> pngio.Image:
+def lit_tube(n: int) -> tuple[int, int, float]:
+    """The ends and the middle row of tube `n` (from 0) in the layer of its lit section, master px."""
+    left, right = RAIL_TUBES[n]
+    return left - SECTION_LEFT[n], right - SECTION_LEFT[n], RAIL_MIDDLE - SECTION_TOP + 0.5
+
+
+def lit_section(size: tuple[int, int], left: int, right: int, middle: float, samples: int = 4) -> pngio.Image:
     """ARC-UI-5805: a lit section of the experience strip as a clear layer: the tube of the rail's unit burning between its caps (the original's bright line along it, dark red at its lower edge) and its red light on what is round
-    it, both gone before the layer's edges. The unit starts `rail_x`, `rail_y` master px from the layer's corner."""
+    it, both gone before the layer's edges. The tube lies from `left` to `right` about the row `middle`, master px from the layer's corner."""
     w, h = size
-    left, right, middle = rail_x + RAIL_TUBE[0], rail_x + RAIL_TUBE[1], rail_y + RAIL_TUBE[2] + 0.5
     out = pngio.Image.blank(w, h)
     for y in range(h):
         for x in range(w):
@@ -922,7 +924,7 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
         return out, {"ramp_linear": ramp_ok, "colour": [r, g, b]}
     if axis == "lit":
         n = int(part.removeprefix("gauge.xp_pip")) - 1
-        return lit_section(want, RAIL_LEFT[n] - SECTION_LEFT[n], RAIL_TOP - SECTION_TOP), {"axis": axis, "source_size": [image.w, image.h]}
+        return lit_section(want, *lit_tube(n)), {"axis": axis, "source_size": [image.w, image.h]}
     if axis == "smooth":
         return fit.resample_image(image, (0, 0, image.w, image.h), want[0], want[1]), {"axis": axis, "source_size": [image.w, image.h]}
     cleaned = denoise(image, axis)

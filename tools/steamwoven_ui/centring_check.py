@@ -72,7 +72,7 @@ UNWIRED: dict[int, str] = {}   # none now: the three skill-group tabs (34, 35, 3
 
 
 # Ring layers over buttons (#4295): {the kit part: the original arts of the buttons it is laid over}. The bottom strip's four round buttons (470-473), the top strip's round button (137), the menu strips' two (321, 323).
-STRICT_RINGS = frozenset({"hardware.hud_top_ring", "hardware.menu_ring"})   # rings over a dark dome: no fallback to the pocket's centre when the brass edge cannot be read (#4390, #4391)
+STRICT_RINGS = frozenset({"hardware.menu_ring"})   # rings over a dark dome: no fallback to the pocket's centre when the brass edge cannot be read (#4391)
 RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (137,), "hardware.menu_ring": (321, 323), "hardware.sheet_tab_ring": (34, 35, 36), "hardware.cycle_ring": (757, 758)}
 # ARC-UI-4488: the ring of the character sheet's tabs is lit from the upper left like the original's, so its lower right brass is dark (red 60 to 80 where the other rings' lowest is above 80): its inner edge is read by the half-rise of each ray's own
 # brightness, not by a fixed brass colour, and it has no fallback to the pocket's centre.
@@ -82,6 +82,11 @@ RELATIVE_RINGS = frozenset({"hardware.sheet_tab_ring"})
 BAND_RINGS = frozenset({"hardware.cycle_ring"})
 BAND_CUT = 0.3           # share of a ray's brightest brass where the band ends: low, so near the metal's own edge and not its lit ridge (0.25 to 0.35 agree within 0.07 unit on the master, the half cut follows the ridge towards the light)
 BAND_MIN_PEAK = 40.0     # luma: a ray whose brightest sample is darker has no brass
+# ARC-UI-5869: rings round about the middle of their canvas by construction, with a clean circle for the inner edge of their alpha: the opening is that circle. The brass is lit from the upper left like the original's, so a colour threshold would follow the light.
+# ARC-UI-5881: the same for the bottom strip's ring, whose brass is as dark at the lower right as the original's (at 2560 x 1440 the innermost bright brass reads 0.38, 0.33 unit off); `test_hud_ring_build` tests on a synthetic ring that both edges of the part are circles about the opening's middle.
+POCKET_RINGS = frozenset({"hardware.hud_top_ring", "hardware.hud_ring"})
+# ARC-UI-5869: the round bar buttons' faces are laid on their rings by a layer of the panel's own, between pixels: their corner is not snapped (`SteamwovenKitComposer.RingedFace`).
+SEATED_PLATES = frozenset({"plate.lilgrnbut", "plate.skills_button", "plate.spells_button", "plate.combat_button", "plate.schematics_button"})
 # ARC-UI-5018: screens named as not drawing a ring over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in the sockets that the original's backdrop (art 765) paints; the kit has no
 # `backdrop.createcharacterbase` master yet (status planned), so the viewer draws art 765 with its sockets, and a `hardware.cycle_ring` over them would show a second ring. The capture's kit run stands a flat piece in for the missing backdrop, so it holds the buttons and no socket.
 _NEWCHAR_NO_RING = "the screen's sockets are the original backdrop's (art 765 paints each; the kit has no backdrop.createcharacterbase master yet), so no ring part is drawn"
@@ -100,12 +105,12 @@ GRID_SLACK_PX = 0.1    # what the opening's own reading adds (its edge pixels ha
 OPAQUE = 128           # alpha below this is transparent when the pocket is found
 DARK_LUMA, LIT_LUMA = 45, 100   # a plate's dome: dark (mean of R, G, B below the first) or a lit rim (above the second)
 DOME_BRASS_R, DOME_BRASS_RB = 110, 50   # the brass crescent beyond the dome's rim
-# Plates whose dome is judged by its visible edge: the top strip's round button has a lit rim at the upper left and a dark rim and brass crescent at the lower right inside its alpha, so its visible dome stands 0.60 unit left and 0.20 up of the alpha circle (#4390). The bottom strip's olive plates (luma 55 to 65) are not such plates: their alpha circle is the dome.
+# Plates whose dome is judged by its visible edge. Until ARC-UI-5869 also the top strip's round button, which had a lit rim at the upper left and a dark rim and brass crescent at the lower right inside its alpha, so its visible dome stands 0.60 unit left and 0.20 up of the alpha circle (#4390). The bottom strip's olive plates (luma 55 to 65) are not such plates, nor is the top strip's since its dome has no rim of its own: their alpha circle is the dome.
 # The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853): domes the kit stands on the socket of art 22's ring, which is half a unit right of the tab art's middle (`sheet_tab_kit.socket_offset`). The rows measure them against that socket, and
 # the dome the eye sees (`visible_dome` of the idle face; the hover and pressed layers only add a glow, as in the ring rows) is the one that is placed.
 TAB_PLATES = frozenset({"plate.char_common_skills", "plate.char_tech_skills", "plate.char_spells_skills"})
 TAB_SOCKET_SHIFT = (0.5, 0.0)   # units: the socket's centre minus the middle of the tab's art; a test holds it equal to `sheet_tab_kit.socket_offset()`
-DARK_DISC_PLATES = frozenset({"plate.lilgrnbut"}) | TAB_PLATES
+DARK_DISC_PLATES = TAB_PLATES
 BRASS_R, BRASS_RB = 80, 35   # the brass of a ring: red at least this, and red minus blue at least that (the edge fit of #4390 gives the same centre from 80/35 to 140/60 on the top ring)
 
 
@@ -135,14 +140,20 @@ class Row:
     placement: tuple[float, float] | None
     note: str = ""
     count: int = 1                            # instances of the part in the window; the numbers are the worst one's
+    pixels: tuple[float, float] | None = None # the placement in device px, for a face that stands on its ring (`SEATED_PLATES`)
 
     @property
     def distance(self) -> float:
         return math.inf if self.offset is None else math.hypot(*self.offset)
 
     @property
+    def grid(self) -> bool:
+        """A seated face goes with its ring, which is whole px: half a device pixel off the original's place on each axis is the pixel grid (the ring rows judge the face against the ring). The face itself has to stand in its canvas within `LIMIT`."""
+        return self.pixels is not None and self.distance > LIMIT and math.dist(self.offset, self.placement) <= LIMIT and all(abs(v) <= GRID_PX + GRID_SLACK_PX for v in self.pixels)
+
+    @property
     def passed(self) -> bool:
-        return self.distance <= LIMIT
+        return self.distance <= LIMIT or self.grid
 
 
 @dataclass(frozen=True)
@@ -232,8 +243,10 @@ def _expected(circle: school_kit.Circle | None, size: tuple[int, int]) -> tuple[
 
 
 def socket_shift(part: socket_check.Socketed, shift: tuple[float, float]) -> tuple[float, float]:
-    """The capture's shift plus the socket's own stand off the art's middle (the tab plates')."""
-    return (shift[0] + TAB_SOCKET_SHIFT[0], shift[1] + TAB_SOCKET_SHIFT[1]) if part.name in TAB_PLATES else shift
+    """The capture's shift plus the socket's own stand off the art's middle (the tab plates', the top strip's ball's)."""
+    if part.name in TAB_PLATES:
+        return shift[0] + TAB_SOCKET_SHIFT[0], shift[1] + TAB_SOCKET_SHIFT[1]
+    return shift[0] + part.seat[0], shift[1] + part.seat[1]
 
 
 def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original: Rect, shift: tuple[float, float], dome: tuple[float, float] | None = None) -> tuple[tuple[float, float], tuple[float, float]] | None:
@@ -252,7 +265,7 @@ def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original
             ((centred[0] - socket[0]) / ppu[0], (centred[1] - socket[1]) / ppu[1]))
 
 
-def opening(image: pngio.Image, strict: bool = False, relative: bool = False, band: bool = False) -> tuple[float, float] | None:
+def opening(image: pngio.Image, strict: bool = False, relative: bool = False, band: bool = False, pocket_only: bool = False) -> tuple[float, float] | None:
     """The centre of the ring's opening as fractions of the image: the centroid of the transparent pixels the border cannot reach (the enclosed pocket). None when there is no such pocket. `strict` (the rings over a dark-disc plate, #4390): None also when the brass edge cannot be read, instead of the pocket's centre. `band` (`BAND_RINGS`): the middle of the brass band's two edges, None when they cannot be read."""
     w, h = image.w, image.h
     alpha = image.data[3::4]
@@ -276,6 +289,8 @@ def opening(image: pngio.Image, strict: bool = False, relative: bool = False, ba
     seed = (fit[0], fit[1]) if fit else (sum(i % w for i in pocket) / len(pocket) + 0.5, sum(i // w for i in pocket) / len(pocket) + 0.5)
     # What the eye reads as the opening is the inner edge of the brass: the dark shadow inside it merges with the dome, and a ring's shadow can be lopsided (the top strip's is 2.4 px thick at the top and 1.2 at the bottom
     # at 108 px: the pocket's centre stands 0.4 unit below the brass's, #4390). Where the brass edge can be read the circle fitted to it is the opening; otherwise the pocket's.
+    if pocket_only:
+        return (seed[0] / w, seed[1] / h) if fit else None
     if band:
         brass = band_middle(image, seed, fit[2]) if fit else None
     else:
@@ -428,12 +443,13 @@ def face_circle(image: pngio.Image) -> tuple[float, float, float] | None:
 
 def dome_centres(capture: dict, kit_root: Path, plate: socket_check.Socketed, art: int, button: Rect, ppu: tuple[float, float]) -> list[tuple[str, tuple[float, float]]]:
     """(state, centre in viewport px) of the dome of the plate drawn over `button`, one per state the baked plate holds: the circle fitted to its face's alpha edge, placed in the kit's draw rectangle whose top left the engine
-    snaps to whole device pixels (halves up; a sharp edge in the render, #4390) plus the capture's shift. Empty when the plate is not in the capture or its faces cannot be read."""
+    snaps to whole device pixels (halves up; a sharp edge in the render, #4390; not for `SEATED_PLATES`) plus the capture's shift. Empty when the plate is not in the capture or its faces cannot be read."""
     element = next((e for e in capture["kit"] if e["label"] == plate.name and reference(art, _rect(e), capture["art"]) == button), None)
     if element is None:
         return []
     rect = _rect(element)
     shift = tuple(element.get("shift", (0, 0)))
+    corner = (rect.x, rect.y) if plate.name in SEATED_PLATES else (math.floor(rect.x + 0.5), math.floor(rect.y + 0.5))
     out = []
     dome = None
     for state, image in socket_check.faces(plate, kit_root / capture["step"]):
@@ -444,7 +460,7 @@ def dome_centres(capture: dict, kit_root: Path, plate: socket_check.Socketed, ar
         if dome is None:
             continue
         # The hover and pressed layers only add a glow around the same dome: their own circles stand within 0.07 px of the idle one, so every state uses the idle dome (a glow must not move it).
-        out.append((state, (math.floor(rect.x + 0.5) + dome[0] / image.w * rect.w + shift[0] * ppu[0], math.floor(rect.y + 0.5) + dome[1] / image.h * rect.h + shift[1] * ppu[1])))
+        out.append((state, (corner[0] + dome[0] / image.w * rect.w + shift[0] * ppu[0], corner[1] + dome[1] / image.h * rect.h + shift[1] * ppu[1])))
     return out
 
 
@@ -479,7 +495,7 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
         if key0 not in openings:
             path = kit_root / capture["step"] / f"{name}.png"
             try:
-                openings[key0] = opening(pngio.read(path), name in STRICT_RINGS, name in RELATIVE_RINGS, name in BAND_RINGS) if path.is_file() else f"{path.name} is not in {capture['step']}"
+                openings[key0] = opening(pngio.read(path), name in STRICT_RINGS, name in RELATIVE_RINGS, name in BAND_RINGS, name in POCKET_RINGS) if path.is_file() else f"{path.name} is not in {capture['step']}"
             except (OSError, pngio.PngError) as error:
                 openings[key0] = f"{path.name} cannot be read: {error}"
             if openings[key0] is None:
@@ -506,7 +522,7 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
                 plate = next((p for p in parts.values() if p.art == art_of and p.overlay), None)
                 if plate is not None:
                     drawn = dome_centres(capture, kit_root, plate, art_of, button, ppu)
-                    if not drawn and plate.name in DARK_DISC_PLATES:
+                    if not drawn and plate.name in DARK_DISC_PLATES | {"plate.lilgrnbut"}:
                         row = RingRow(window, name, art_of, size, None, None, None, f"dome unreadable: {plate.name} is not drawn over this button in the capture or its visible dome cannot be fitted")
                         key = name, row.art
                         count[key] = count.get(key, 0) + 1
@@ -591,7 +607,8 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
     def keep(row: Row) -> None:
         key = row.part, row.state
         count[key] = count.get(key, 0) + 1
-        if key not in worst or row.distance > worst[key].distance:
+        # A failed row over any that passed: a seated face inside the pixel grid may stand farther off than one that fails.
+        if key not in worst or (not row.passed, row.distance) > (not worst[key].passed, worst[key].distance):
             worst[key] = row
 
     for part, element in drawn.values():
@@ -622,7 +639,8 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
             elif (found := measure(part, image, kit, original, tuple(element.get("shift", (0, 0))), dome)) is None:
                 keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
             else:
-                keep(Row(window, part.name, state, size, *found))
+                seated = (found[1][0] * original.w / part.units[0], found[1][1] * original.h / part.units[1]) if part.name in SEATED_PLATES else None
+                keep(Row(window, part.name, state, size, *found, pixels=seated))
     drawn_names = {part.name for part, _ in drawn.values()}
     for name in expected_parts(window):
         if name in parts and name not in drawn_names:
@@ -636,7 +654,7 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
             continue
         used.add(_rect(element))
         keep(Row(window, part.name, "missing", size, None, None, f"art {label[1]} is drawn with no kit but no kit part stands for it over the kit"))
-    return [Row(row.window, row.part, row.state, row.size, row.offset, row.placement, row.note, count[key]) for key, row in worst.items()]
+    return [Row(row.window, row.part, row.state, row.size, row.offset, row.placement, row.note, count[key], row.pixels) for key, row in worst.items()]
 
 
 def missing_captures(read: list[str]) -> list[str]:
@@ -813,7 +831,7 @@ def table(rows: list[Row], undrawn: list[str], read: list[str]) -> str:
              f"{len(rows)} rows (window, part, state, size), {len(failed)} fail; {len({r.part for r in rows})} parts drawn, {len(undrawn)} socketed parts drawn in no capture.", "",
              f"Captures read ({len(read)}): " + "; ".join(read) + ".", "",
              "| window | part | state | size | n | offset x, y | placement x, y | result |", "|---|---|---|---|---|---|---|---|"]
-    lines += [f"| {r.window} | {r.part} | {r.state} | {r.size} | {r.count} | {pair(r.offset)} | {pair(r.placement)} | {'pass' if r.passed else 'FAIL'}{' - ' + r.note if r.note else ''} |" for r in rows]
+    lines += [f"| {r.window} | {r.part} | {r.state} | {r.size} | {r.count} | {pair(r.offset)} | {pair(r.placement)} | {'FAIL' if not r.passed else 'grid' if r.grid else 'pass'}{' - ' + r.note if r.note else ''} |" for r in rows]
     lines += ["", "Socketed parts drawn in no capture: " + (", ".join(undrawn) or "none")]
     return "\n".join(lines) + "\n"
 

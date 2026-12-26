@@ -89,7 +89,7 @@ Every key of the game is in [Hotkeys](docs/player/hotkeys.md).
 ## Building and testing from source
 
 The pinned toolchain is .NET SDK 10.0.405 (`global.json`, no roll-forward) and Godot 4.7.2 .NET ([toolchain](docs/workflow/toolchain.md)).
-The root solution leaves out the terrain viewer, `Arcanum.Input`, the research probes and the labs; their commands are in the
+The root solution leaves out the viewer's tool project and its tests, `hd-interface-import`, the research probes and the labs; their commands are in the
 toolchain document. The root checks:
 
 ```sh

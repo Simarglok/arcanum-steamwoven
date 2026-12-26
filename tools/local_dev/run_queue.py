@@ -821,6 +821,12 @@ def checkout_of(ticket: dict[str, Any]) -> str | None:
     return value if isinstance(value, str) and value else ticket.get("cwd")
 
 
+def checkout_busy(checkout: str) -> bool:
+    """Whether the checkout (its real path) has a queued or running ticket. Under the queue lock."""
+    return any(os.path.realpath(checkout_of(ticket) or "/") == checkout for _, ticket in tickets()
+               if not ticket.get("paused") and not ticket.get("playing"))
+
+
 def _find_checkout(path: str) -> str:
     here = Path(path)
     for folder_ in (here, *here.parents):

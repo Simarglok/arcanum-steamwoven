@@ -52,7 +52,7 @@ AUTHORITATIVE_FULL_CARD_SCOPE = frozenset((
     "tools/local_dev/export_endpoint.py", "tools/local_dev/launch.py",
     "tools/local_dev/manifests.py", "tools/local_dev/retention.py",
     "tools/local_dev/test_local_dev.py",
-    "src/Arcanum.Godot/TerrainDiagnosticHud.cs",
+    "src/Arcanum.Godot/Diagnostics/TerrainDiagnosticHud.cs",
     "src/Arcanum.Godot/TerrainViewerApp.cs",
     "tools/terrain-viewer/Godot/TerrainViewerSelfTest.cs",
     "tools/terrain-viewer/Godot/tools/terrain_write_manifest.py",

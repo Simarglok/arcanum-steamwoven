@@ -41,8 +41,8 @@ public sealed class AreaMapPlansTests
         for (var i = 0; i <= AreaMapPlans.MaxSectorFiles; i++) Write($"maps/big/{i}.sec", [0]);
         using var stack = Stack();
         var catalog = WorldCatalog.Open(stack);
-        Assert.AreEqual(AreaMapPlanStatus.UnknownMap, AreaMapPlans.Create(stack, catalog, "absent").Status);
-        Assert.AreEqual(AreaMapPlanStatus.TooLarge, AreaMapPlans.Create(stack, catalog, "big").Status);
+        Assert.AreEqual(AreaMapPlanStatus.UnknownMap, AreaMapPlans.Create(stack, catalog, "absent", data: null).Status);
+        Assert.AreEqual(AreaMapPlanStatus.TooLarge, AreaMapPlans.Create(stack, catalog, "big", data: null).Status);
     }
 
     [TestMethod]

@@ -4,7 +4,7 @@ Status: **Implemented bounded component**, ARC-SKILLS-005 (2026-10-21), task S8 
 the first use of the [shared skill check](skill-check-runtime.md). The hero uses a healing item on a critter (itself included):
 the heal check, the healed amount, the master's and the critical success's cure, the item's uses and its destruction, and the
 4 action points in a turn-based round. Pure rules: `HealRules` in [`Arcanum.Simulation.Skills`](../../src/Arcanum.Simulation/Skills/HealRules.cs)
-and `LifeRules.SkillHeal`; session: `HealWithItem` in [`GameSessionHeal.cs`](../../src/Arcanum.Session/GameSessionHeal.cs);
+and `LifeRules.SkillHeal`; session: `HealWithItem` in [`GameSessionHeal.cs`](../../src/Arcanum.Session/Skills/GameSessionHeal.cs);
 viewer: "Use on self" in the AREA inventory window. Snapshot schema 31 (the items' remaining uses).
 Requirements: [FR-CHAR-019](../requirements/characters-skills.md#fr-char-019) (a skill used),
 [FR-ITEM-009](../requirements/items-economy.md#fr-item-009) (item use and charges),

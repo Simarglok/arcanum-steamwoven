@@ -64,6 +64,14 @@ public sealed class QuestScenarioWindowWalkRealDataTests
             Assert.AreEqual(0, next.GoalStepsUnhandled, "the rebound host takes the new world's goal steps");
             world = next;
         }
+        // The NPCs' requests for a change of place that still wait are kept over a window move.
+        var npc = host.Scene.Npcs[0].Entity;
+        host.Scene.Homecomings.Add((npc, world.MapNumber, world.HeroCell));
+        host.Scene.ScriptTeleports.Add((npc, world.MapNumber, world.HeroCell, Arcanum.Simulation.ChangeOfPlace.ChangeOfPlaceFlags.None, 0));
+        var moved = world.StreamWindow(Map, moves[0]);
+        Assert.AreSame(host, moved.Ai);
+        CollectionAssert.AreEqual(new[] { npc }, moved.Ai.PendingHomecomings.ToArray(), "the homecoming still waits");
+        CollectionAssert.AreEqual(new[] { npc }, moved.Ai.PendingScriptTeleports.ToArray(), "the script's teleport still waits");
     }
 
     private static void WalkRoute(AreaStepCell goal, int minMoves, string label)

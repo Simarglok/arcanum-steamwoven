@@ -697,10 +697,11 @@ public sealed class AreaConversationHost
     }
 
     // ARC-AI-2114 (0x418780), ARC-AI-2555: the line's listener facts when the listener is an NPC of this map (its gender and race, from its written fields): a speaker of this host or any other object row of the map's
-    // snapshot (the leader NPC of the near-death line is no dialog speaker; the original reads the listener object's own stat 26), else the PC's (an object the map does not hold, such as a created critter or a visitor).
+    // snapshot (the leader NPC of the near-death line is no dialog speaker; the original reads the listener object's own stat 26), else ARC-WORLD-5877 a companion carried here or a created critter; the PC's for an object nobody knows.
     private DialogPcFacts ListenerFacts(string? listener) => ListenerFactsOf(listener, Profile.Pc, entity =>
         (Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity)?.Row
-            ?? _snapshot.Objects.FirstOrDefault(row => AreaConversationState.EntityId(row) == entity)) is { } other ? AreaWrittenCritterFields.Read(_session, other) : null);
+            ?? _snapshot.Objects.FirstOrDefault(row => AreaConversationState.EntityId(row) == entity)
+            ?? _givenInventory?.Known(_session, _map.RuntimeMap).Critter(entity)) is { } other ? AreaWrittenCritterFields.Read(_session, other) : null);
 
     /// <summary>ARC-AI-2114: the facts of a line's listener: the PC's for the hero, none, or an object whose fields <paramref name="fieldsOf"/> cannot give; an NPC's own (<see cref="AreaGreeting.ListenerFacts"/>) otherwise.</summary>
     public static DialogPcFacts ListenerFactsOf(string? listener, DialogPcFacts pc, Func<string, CombatFields?> fieldsOf)
@@ -1085,7 +1086,7 @@ public sealed class AreaConversationHost
     /// <summary>ARC-UI-1739: the newspaper prototype the vendor gives, as a script's create-object number (the executable's basic 14064, 0x36F0 of 0x4BF210).</summary>
     public const int NewspaperPrototype = 14064;
 
-    /// <summary>ARC-UI-1739: the viewer's maker of a new item of a script's prototype number in the hero's pack (<c>AreaUseScripts.GiveHeroPrototypeItem</c> with the inventory's insert check); null: the <c>p:</c> reply stays blocked.</summary>
+    /// <summary>ARC-UI-1739: the viewer's maker of a new item of a script's prototype number in the hero's pack (<c>AreaUseScriptHost.GiveHeroPrototypeItem</c> with the inventory's insert check); null: the <c>p:</c> reply stays blocked.</summary>
     public Func<int, InventoryMutationResult?>? GiveHeroItem { get; set; }
 
     // or (ledger NQ6): the speaker's origin is the session's set origin (npc.origin on the speaker's map), cleared when it equals the map data's; the live talk reads it at its next reaction.

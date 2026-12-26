@@ -127,7 +127,7 @@ call sites). They are now one `HeroLists` (`GameSessionHeroLists.cs`), the only 
   durability, repair, healing, lock-pick, wear and equipment files call `InPack` instead of three scans.
 - **Given records.** `SetGiven`, `GivenOf`, `IsGiven`, `TakeGiven` and `GivenAll` (entity order) replace the dictionary `Given`: the record keeps what the NPC's list entry does not know, the origin of a given taken item (a given kit item has
   none), and is found by the entity as before.
-- **Snapshot.** Unchanged: `Capture` writes the same sections in the same order (kit, taken, made, placed, given), so schema 60 stays and an old save loads as before; `ImportInventory` validates as before and fills the lists through the
+- **Snapshot.** Unchanged: `Capture` writes the same sections in the same order (kit, taken, made, placed, given), so schema 60 stays and an old save loads as before; `InventoryDomain.Restore` validates as before and fills the lists through the
   same entry points. The one section of entries and its schema step belong to MIG6d-3.
 - **Query.** `QueryObject` answers the hero's pack and placed items by the index (`InPack`, `PlacedItem`); no public method changed, and `QueryObjects` reads the given records through `GivenAll`.
 - **Not done here.** The junk piles, the pools of blood, the ammunition units, the weight facts and the taken mark are still their own stores (MIG6d-3 and later), and the created items of an NPC list and the placed items still differ from map items
@@ -142,8 +142,8 @@ beside them. Changes go through `AddPile`, `ReplacePile`, `RemovePile`, `LeaveIt
 
 - **Snapshot, schema 61.** One new root section `objects` (`SessionObjectRecords`, `GameSessionSnapshot.Objects`) holds `junkPiles`, `bloodPools`, `lastJunkNumber` and `lastPoolNumber`, written from `ObjectRecords.Capture()`;
   the four fields leave the `inventory` section. The upgrade step `[60]` (`GameSessionSnapshotUpgrade.cs`) moves them as saved, in order, so every schema 56 to 60 save still loads (a save missing one of the four is
-  `MissingField $.inventory.<name>`, a schema 60 text that already has `objects` is `UnknownField $.objects`). The restore checks are unchanged: `RestoreJunkPiles` runs right after the inventory, `ImportBloodPools` and
-  `ImportObjectMarks` as before, from the new section.
+  `MissingField $.inventory.<name>`, a schema 60 text that already has `objects` is `UnknownField $.objects`). The restore checks are unchanged: `RestoreJunkPiles` runs right after the inventory, `RestoreBloodPools` and
+  `RestoreObjectMarks` as before, from the new section.
 - **Tests.** `ObjectRecordsTests` (index, order, invariants), `SnapshotUpgradeTests.A_schema_60_save_decodes_as_the_current_schema` (a schema 60 text written by hand with a pile, a pool and marks above the held
   numbers, and each damaged variant), the older schemas upgrade through 60, and the whole session suite runs on schema 61 fixtures.
 - **GR4, GR17.** GR4 is closed for the kinds the session has: items, junk piles and pools of blood have one create path, one destroy path and records found by entity. GR17 is closed for the piles and pools only, saved as one
@@ -284,7 +284,7 @@ created object has no loaded row.
   the prototype). The session creates no other object from a prototype (no NPC, container or portal; junk piles and pools of blood have no script), so the mobile `oid:` objects of the vocabulary are all map data and need no inheritance.
 - **The prototype's array.** `CombatObjectFields.ScriptAttachments` reads every element of the prototype's field 31 (SA1: flags, counters, script number, the script-0 elements included) next to `ScriptPoints`.
   The host hands them to the session by prototype with `GameSessionOwner.AttachItemScripts` (`SessionPrototypeScript`; not state, never saved, the host attaches it again after a restore, the way `AttachItemWeights` is);
-  `AreaPrototypeItems` supplies them from the prototype files and `AreaUseScripts` attaches them with the weights when a script creates an item.
+  `AreaPrototypeItems` supplies them from the prototype files and `AreaUseScriptHost` attaches them with the weights when a script creates an item.
 - **Reads.** `QueryItemScriptSlot(entity, point)` and the item script runs (`SessionFlagReads.Slot`) answer a kept slot first, else, for a made item that has no kept slot at all, the prototype's element; a point the prototype has no
   element at reads none (SA1: an absent index reads as no script). An array the store could not keep (a point outside 0..35 or twice, the dialog-override point 31, a script number outside 0..99999) counts as none, whole.
 - **The first write.** A run that changes a made item's slot (a wield-on script counting into a counter) commits the whole prototype array onto the item's kept slots, then the written points over it (`ItemScriptRuns.Writes`,
@@ -426,3 +426,5 @@ Slice E1-c4 of the [missing systems plan](../project/missing-systems-plan.md): w
 - A queried item of a map that is not attached, and not taken or placed by the session, answers null (it is not a destroyed object); so does an item marked taken that no list holds, which no move of the session leaves.
 - Whether B01 (items turning into other models after a window move) comes from per-kind keys is an inference of the [smoke plan](../research/open-bugs.md),
   not confirmed; MIG6a removes one possible cause (a reused junk or pool id) and nothing else of it. B02 is MIG6b's; B04 is MIG6c's: the one destroy closes the paths that left a pile with one item or none standing, whose reported case (an emptied pile staying after Take all, window still open) is the window's own rule (JP5) that `CloseJunkPile` ends, so the `junk` stage on the ruins decides whether the player's report is gone.
+
+Who looks a critter or an item up by its entity, on the shown map or away from it, asks the one query of [entity lookup](../world/entity-lookup.md) (ARC-WORLD-5877).

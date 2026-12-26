@@ -40,12 +40,6 @@ public partial class ViewerToolsApp
         return string.Join(' ', differing);
     }
 
-    // ARC-DEV-5503: the client's own fields that hold a map's load result, plan or AI scene now, by name; empty when none does.
-    private string FieldsNamingTheMap() => string.Join(',', typeof(TerrainViewerApp)
-        .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)
-        .Where(field => (field.FieldType == typeof(Arcanum.World.AreaLoadResult) || field.FieldType == typeof(AreaScenePlan) || field.FieldType == typeof(AreaAiScene)) && field.GetValue(this) is not null)
-        .Select(field => field.Name).Order(StringComparer.Ordinal));
-
     /// <summary>S5 native-smoke resource observation, after the coverage
     /// report: a whole-envelope camera sweep (GPU eviction/reupload from the
     /// retained CPU repository only), then an overlapped production reload whose
@@ -222,19 +216,19 @@ public partial class ViewerToolsApp
             if (_aiHost is not null)
             {
                 ClearPublishedScene();
-                var held = _aiHost is not null || _aiHostArea is not null || _aiHostStamp is not null || _aiLineOfFire is not null || _pcOverlay?.HoldsMovers == true;
+                var held = _aiHost is not null || _aiHostArea is not null || _aiHostStamp is not null || _aiLineOfFire.Last is not null || _pcOverlay?.HoldsMovers == true;
                 GD.Print($"ARC-DEV-1426 resources ai-host-clear built=true heldAfterClear={held}");
                 Require(!held, "AI_HOST_HELD_AFTER_CLEAR");
             }
             else GD.Print($"ARC-DEV-1426 resources ai-host-clear built=false (the probe did not run: hero={_areaSession?.QueryHero() is not null} combat={_combatHost is not null})");
             _aiForSmoke = aiBefore;
         }
-        // ARC-DEV-5503: a full clear leaves no viewer field that names the map (its load result, plan or AI scene): such a field keeps the whole retired map until something replaces it. The reload below starts with the same clear.
+        // ARC-DEV-5503: a full clear leaves no object of the viewer that names a map or its session (a load result, a plan, an AI scene, a session; the walk goes through everything the viewer owns): such a field keeps the whole retired map until something replaces it. The reload below starts with the same clear.
         {
             ClearPublishedScene();
-            var held = FieldsNamingTheMap();
-            GD.Print($"ARC-DEV-5503 resources fields-after-clear held={(held.Length == 0 ? "none" : held)}");
-            Require(held.Length == 0, "MAP_HELD_AFTER_CLEAR");
+            // Any plan does: the guard looks by type, and an empty one keeps nothing of the retired map.
+            RequirePlantedSeen(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AreaScenePlan)), () => Holders());
+            Require(!AnyHolder("ARC-DEV-5503 resources fields-after-clear"), "MAP_HELD_AFTER_CLEAR");
         }
         // Overlapped production reloads: the second cancels the first, which
         // must never publish over its successor.
@@ -267,6 +261,7 @@ public partial class ViewerToolsApp
         Require(_cache.CreatedCount - _cache.DisposedCount == _cache.Count && _cache.AreaCount <= old.CpuFrames, "RELOAD_GPU_OWNERSHIP");
         // The retired result and its frame repository must be collectable and descriptors must not grow. Resident size is
         // recorded only: freed runtime/driver pages need not return to the system.
+        if (retiredAlive) PrintHoldersOfRetired(old.Result, old.Frames);
         Require(!retiredAlive, "RETIRED_GENERATION_ALIVE");
         Require(after.Handles <= baseline.Handles, "HANDLE_GROWTH");
         // ARC-DEV-5644: the pair above also fills, once, the stores emptied before the baseline and what a first load makes (about 63 MB on elven ruins, 139 MB on the town sector),
@@ -289,6 +284,7 @@ public partial class ViewerToolsApp
             static long Count(Performance.Monitor monitor) => (long)Performance.GetMonitor(monitor);
             GD.Print($"ARC-DEV-5644 resources further reload={reload}/{FurtherReloads} managed={heaps[reload]} growth={heaps[reload] - heaps[reload - 1]} samples={string.Join(',', samples)} resident={Resident()} " +
                 $"static={Count(Performance.Monitor.MemoryStatic)} objects={Count(Performance.Monitor.ObjectCount)} nodes={Count(Performance.Monitor.ObjectNodeCount)} orphans={Count(Performance.Monitor.ObjectOrphanNodeCount)} resources={Count(Performance.Monitor.ObjectResourceCount)}");
+            if (published.Result.IsAlive || published.Frames.IsAlive) PrintHoldersOfRetired(published.Result, published.Frames);
             Require(!published.Result.IsAlive && !published.Frames.IsAlive, "RETIRED_GENERATION_ALIVE");
         }
         var perReload = Enumerable.Range(2, FurtherReloads - 1).Sum(reload => Math.Max(0, heaps[reload] - heaps[reload - 1])) / (FurtherReloads - 1);

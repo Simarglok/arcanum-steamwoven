@@ -46,9 +46,9 @@ public sealed class AttackResolverTests
         Assert.IsNull(corpse.DodgeCheck, "a corpse never dodges (nothing rolled)");
         Assert.IsNull(corpse.Damage, "no damage to a corpse");
         // Every other attack still refuses a corpse, and a thrown item landing on one hits it without damage.
-        Assert.AreEqual(AttackRefusal.TargetDead, AttackResolver.Resolve(dead with { Skill = CombatSkill.Melee }, new ScriptedRolls([])).Refusal);
+        Assert.AreEqual(AttackRefusal.TargetDead, AttackResolver.Resolve(dead with { Skill = CombatSkill.Melee }, new ScriptedRolls([]), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven).Refusal);
         var carried = Run(dead with { DeferHit = true }, Concat(Opening(), new[] { (AttackCheck, 1), (AttackCritical, 100) }));
-        var landed = AttackResolver.LandHit(dead, carried, new ScriptedRolls([]));
+        var landed = AttackResolver.LandHit(dead, carried, new ScriptedRolls([]), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
         Assert.AreEqual((AttackRefusal.None, AttackOutcome.Hit, (AttackDamage?)null), (landed.Refusal, landed.Outcome, landed.Damage));
     }
 
@@ -78,25 +78,25 @@ public sealed class AttackResolverTests
         var shot = Run(Melee() with { DeferHit = true }, PlainHit());
         Assert.AreEqual((AttackOutcome.Hit, (AttackDamage?)null, (AttackWear?)null), (shot.Outcome, shot.Damage, shot.Wear));
         var arrival = new ScriptedRolls(new[] { (Normal, 7) });
-        var landed = AttackResolver.LandHit(Melee(), shot, arrival);
+        var landed = AttackResolver.LandHit(Melee(), shot, arrival, criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
         arrival.AssertConsumed();
         Assert.AreEqual((AttackOutcome.Hit, 7, 1), (landed.Outcome, landed.Damage!.HitPointDamage, landed.Rolls.Count));
         // A critical hit carries its critical: the multiplier is rolled on arrival.
         var critical = Run(Melee() with { DeferHit = true }, CriticalHit());
         Assert.AreEqual((AttackOutcome.CriticalHit, (AttackDamage?)null), (critical.Outcome, critical.Damage));
         var crit = new ScriptedRolls(Concat(new[] { (Normal, 7) }, NoMultiplier()));
-        Assert.AreEqual(AttackOutcome.CriticalHit, AttackResolver.LandHit(Melee(), critical, crit).Outcome);
+        Assert.AreEqual(AttackOutcome.CriticalHit, AttackResolver.LandHit(Melee(), critical, crit, criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven).Outcome);
         crit.AssertConsumed();
         // A miss resolves at the shot as before.
         Assert.AreEqual(AttackOutcome.Miss, Run(Melee() with { DeferHit = true }, Concat(Opening(), new[] { (AttackCheck, 76), (AttackCritical, 4) })).Outcome);
         // The target dead on arrival is refused; a resolution with damage or a miss cannot be landed.
         var dead = Melee() with { Target = Npc() with { Conditions = CombatantConditions.Dead } };
-        Assert.AreEqual(AttackRefusal.TargetDead, AttackResolver.LandHit(dead, shot, new ScriptedRolls([])).Refusal);
-        Assert.ThrowsExactly<ArgumentException>(() => AttackResolver.LandHit(Melee(), Run(Melee(), Concat(PlainHit(), new[] { (Normal, 7) })), new ScriptedRolls([])));
+        Assert.AreEqual(AttackRefusal.TargetDead, AttackResolver.LandHit(dead, shot, new ScriptedRolls([]), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven).Refusal);
+        Assert.ThrowsExactly<ArgumentException>(() => AttackResolver.LandHit(Melee(), Run(Melee(), Concat(PlainHit(), new[] { (Normal, 7) })), new ScriptedRolls([]), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
         // The forced hit of a stray strike: torso, not aimed, no critical, nothing rolled until the damage.
         var forced = AttackResolver.ForcedHit(weaponMagicCancelled: false);
         Assert.AreEqual((AttackOutcome.Hit, HitLocation.Torso, false, 0), (forced.Outcome, forced.HitLocation, forced.Aimed, forced.Rolls.Count));
-        Assert.AreEqual(7, AttackResolver.LandHit(Melee(), forced, new ScriptedRolls(new[] { (Normal, 7) })).Damage!.HitPointDamage);
+        Assert.AreEqual(7, AttackResolver.LandHit(Melee(), forced, new ScriptedRolls(new[] { (Normal, 7) }), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven).Damage!.HitPointDamage);
     }
 
     [TestMethod]
@@ -115,7 +115,7 @@ public sealed class AttackResolverTests
         Assert.AreEqual(AttackOutcome.CriticalHit, result.Outcome);
         Assert.AreEqual(7, result.Damage!.HitPointDamage);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AttackResolver.Resolve(Melee() with { AimedLocation = HitLocation.Torso }, new SeededRolls(1)));
+            AttackResolver.Resolve(Melee() with { AimedLocation = HitLocation.Torso }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
     }
 
     [TestMethod]
@@ -477,7 +477,7 @@ public sealed class AttackResolverTests
         Assert.AreEqual(5 + 4, seen.Damage!.HitPointDamage);
 
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AttackResolver.Resolve(request with { Weapon = CombatWeapon.Unarmed() }, new SeededRolls(1)));
+            AttackResolver.Resolve(request with { Weapon = CombatWeapon.Unarmed() }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
     }
 
     [TestMethod]
@@ -581,7 +581,7 @@ public sealed class AttackResolverTests
         Assert.AreEqual(4 + 12, result.Damage.HitPointDamage);
         Assert.IsTrue(result.Damage.DamagesArmor);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AttackResolver.Resolve(request with { Skill = CombatSkill.Bow }, new SeededRolls(1)));
+            AttackResolver.Resolve(request with { Skill = CombatSkill.Bow }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
 
         var earth = Run(request with { Attacker = Npc() with { UnarmedBodySpell = UnarmedBodySpell.BodyOfEarth } },
             Concat(PlainHit(), new[] { (Normal, 4), (Fatigue, 3) }));
@@ -609,29 +609,29 @@ public sealed class AttackResolverTests
     public void TooLittleAmmunitionRefusesAfterTheHitLocationRoll()
     {
         // ARC-COMBAT-012: the dispatcher rolls the hit location, then checks the ammunition (0x4B65D0) before every other roll.
-        var shortOf = AttackResolver.Resolve(Melee() with { AmmunitionShort = true }, new ScriptedRolls(new[] { (LocationRoll, 50) }));
+        var shortOf = AttackResolver.Resolve(Melee() with { AmmunitionShort = true }, new ScriptedRolls(new[] { (LocationRoll, 50) }), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
         Assert.AreEqual((AttackRefusal.OutOfAmmunition, AttackOutcome.Refused, 1), (shortOf.Refusal, shortOf.Outcome, shortOf.Rolls.Count));
         var aimed = AttackResolver.Resolve(Melee() with { AmmunitionShort = true, AimedLocation = HitLocation.Head },
-            new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>()));
+            new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>()), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
         Assert.AreEqual((AttackRefusal.OutOfAmmunition, 0), (aimed.Refusal, aimed.Rolls.Count), "an aimed shot rolls nothing first");
         // An inactive attacker is refused first, with no roll.
         Assert.AreEqual(AttackRefusal.AttackerInactive, AttackResolver.Resolve(Melee() with
         {
             AmmunitionShort = true, Attacker = Npc() with { Conditions = CombatantConditions.Stunned },
-        }, new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>())).Refusal);
+        }, new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>()), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven).Refusal);
     }
 
     [TestMethod]
     public void RefusalsMakeNoRolls()
     {
         var stunned = AttackResolver.Resolve(Melee() with { Attacker = Npc() with { Conditions = CombatantConditions.Stunned } },
-            new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>()));
+            new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>()), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
         Assert.AreEqual(AttackRefusal.AttackerInactive, stunned.Refusal);
         Assert.AreEqual(AttackOutcome.Refused, stunned.Outcome);
         Assert.AreEqual(0, stunned.Rolls.Count);
 
         var corpse = AttackResolver.Resolve(Melee() with { Target = Npc() with { Conditions = CombatantConditions.Dead } },
-            new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>()));
+            new ScriptedRolls(Array.Empty<(CombatRollPurpose, int)>()), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
         Assert.AreEqual(AttackRefusal.TargetDead, corpse.Refusal);
         // A "dead" flag on an object means nothing.
         var portal = Run(Melee() with { TargetKind = AttackTargetKind.Portal, Target = Npc() with { Conditions = CombatantConditions.Dead } },
@@ -649,7 +649,7 @@ public sealed class AttackResolverTests
         Assert.AreEqual(new CombatRoll(Normal, 5, 10, 7), result.Rolls[^1]);
 
         Assert.ThrowsExactly<InvalidOperationException>(() =>
-            AttackResolver.Resolve(Melee(), new ScriptedRolls(new[] { (LocationRoll, 101) })));
+            AttackResolver.Resolve(Melee(), new ScriptedRolls(new[] { (LocationRoll, 101) }), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
     }
 
     [TestMethod]
@@ -662,8 +662,8 @@ public sealed class AttackResolverTests
         };
         for (var seed = 0; seed < 50; seed++)
         {
-            var first = AttackResolver.Resolve(request, new SeededRolls(seed));
-            var second = AttackResolver.Resolve(request, new SeededRolls(seed));
+            var first = AttackResolver.Resolve(request, new SeededRolls(seed), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
+            var second = AttackResolver.Resolve(request, new SeededRolls(seed), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
             CollectionAssert.AreEqual(first.Rolls.ToArray(), second.Rolls.ToArray());
             Assert.AreEqual(first.Outcome, second.Outcome);
             Assert.AreEqual(first.Damage, second.Damage);
@@ -673,19 +673,19 @@ public sealed class AttackResolverTests
     [TestMethod]
     public void InvalidRequestsThrow()
     {
-        Assert.ThrowsExactly<ArgumentNullException>(() => AttackResolver.Resolve(null!, new SeededRolls(1)));
-        Assert.ThrowsExactly<ArgumentNullException>(() => AttackResolver.Resolve(Melee(), null!));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AttackResolver.Resolve(Melee() with { SkillLevel = 21 }, new SeededRolls(1)));
+        Assert.ThrowsExactly<ArgumentNullException>(() => AttackResolver.Resolve(null!, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
+        Assert.ThrowsExactly<ArgumentNullException>(() => AttackResolver.Resolve(Melee(), null!, criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AttackResolver.Resolve(Melee() with { SkillLevel = 21 }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AttackResolver.Resolve(Melee() with { Target = Npc() with { ArmorClass = 96 } }, new SeededRolls(1)));
+            AttackResolver.Resolve(Melee() with { Target = Npc() with { ArmorClass = 96 } }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AttackResolver.Resolve(Melee() with { Weapon = Sword() with { Hp = 5, MaxHp = 4 } }, new SeededRolls(1)));
+            AttackResolver.Resolve(Melee() with { Weapon = Sword() with { Hp = 5, MaxHp = 4 } }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AttackResolver.Resolve(Melee() with { Weapon = Sword() with { Kind = WeaponKind.ThrownItem } }, new SeededRolls(1)));
+            AttackResolver.Resolve(Melee() with { Weapon = Sword() with { Kind = WeaponKind.ThrownItem } }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AttackResolver.Resolve(Melee() with { Target = Npc() with { Conditions = (CombatantConditions)(1 << 30) } }, new SeededRolls(1)));
+            AttackResolver.Resolve(Melee() with { Target = Npc() with { Conditions = (CombatantConditions)(1 << 30) } }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
             AttackResolver.Resolve(Melee() with { Weapon = Sword() with { Damage = DamageRanges.None with { Fire = new DamageRange(-1, 2) } } },
-                new SeededRolls(1)));
+                new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
     }
 }

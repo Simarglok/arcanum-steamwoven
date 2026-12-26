@@ -43,7 +43,7 @@ public sealed class AreaMapLoadOriginalTests
         (string Map, long Value) frames = default, bytes = default, span = default;
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open())
+            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open())
                 if (!owner.Inspect().IsComplete) continue;
             try
             {

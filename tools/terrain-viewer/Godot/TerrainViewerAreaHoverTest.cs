@@ -315,7 +315,7 @@ public partial class ViewerToolsApp
             await Capture("virgil");
             AreaSmokeClick(point);
             if (talk == AreaHoverAction.Talk) AreaSmokeFramesUntilConversation();
-            Require(talk == AreaHoverAction.Talk ? ConversationOpen : _heroRunsHost?.TalkTarget == TalkTargetOf(speaker), "the press did what the cursor showed");
+            Require(talk == AreaHoverAction.Talk ? ConversationOpen : _heroRunsHost.Last?.TalkTarget == TalkTargetOf(speaker), "the press did what the cursor showed");
             // ARC-UI-4283: ARC_AREA_HOVER_CAPTURE also saves the open dialog, for the look of the dialog text (never judged).
             if (ConversationOpen) { await Capture("virgil-dialog"); EndConversation(); }
             CancelTalkApproach("ARC-UI-005 smoke"); StopWorldRoute("ARC-UI-005 smoke");

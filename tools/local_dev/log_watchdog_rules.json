@@ -7,12 +7,14 @@
     "heartbeat": { "regex": "ARC-WORLD-114 heartbeat npc=(\\S+) point=(\\d+) script=(\\d+) outcome=\\S+ states=(\\S*)", "contains": ["ARC-WORLD-114 heartbeat"] },
     "refusedTalk": { "regex": "(?:ARC-UI-2030|ARC-SCRIPT-4156) dialog start refused: (.*?)(?: script=(\\d+))?\\s*$", "contains": ["dialog start refused"] },
     "conversationOpened": { "regex": "ARC-SCRIPT-005 conversation status=(\\S+) detail=(.*?) phase=(\\w+)\\s*$", "contains": ["ARC-SCRIPT-005 conversation"] },
+    "hostError": { "regex": "ARC-DEV-5903 host-error hook=(\\S+) in=(\\S+) error=(\\S+) at=(\\S+) message=", "contains": ["ARC-DEV-5903 host-error"] },
     "processStart": { "regex": "ARC-DEV-047 build |ARC-WORLD-092 ai-host map=", "contains": ["ARC-DEV-047 build ", "ARC-WORLD-092 ai-host map="] }
   },
   "rules": [
     { "name": "heartbeat-after-destroy", "severity": "fail", "threshold": 2, "doc": "heartbeat of a destroyed object (#4146)" },
     { "name": "repeated-destroy", "severity": "fail", "threshold": 3, "doc": "the same destroy or kill asked again and again (#4146)" },
     { "name": "repeated-refused-talk", "severity": "warn", "threshold": 3, "doc": "the same refused dialog start again and again (#4145)" },
-    { "name": "dialog-without-node", "severity": "fail", "threshold": 1, "doc": "a dialog window for a run that ended before any node" }
+    { "name": "dialog-without-node", "severity": "fail", "threshold": 1, "doc": "a dialog window for a run that ended before any node" },
+    { "name": "swallowed-host-error", "severity": "warn", "threshold": 1, "doc": "an error of a host the session caught and went on from (#5903)" }
   ]
 }

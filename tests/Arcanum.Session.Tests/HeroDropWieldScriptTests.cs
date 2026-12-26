@@ -69,8 +69,10 @@ public sealed class HeroDropWieldScriptTests
         unknown.HeroWearerScripts = () => null;
         Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(unknown));
         using var throwing = Owner(SessionScriptPoint.WieldOff);
+        using var watch = new HostErrorWatch();
         throwing.HeroWearerScripts = () => throw new InvalidOperationException("a host refusal");
         Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(throwing));
+        CollectionAssert.AreEqual(new[] { "HeroWearerScripts in HeroDropHost" }, watch.Places);
         Assert.IsTrue(Worn(throwing));
     }
 
@@ -151,8 +153,10 @@ public sealed class HeroDropWieldScriptTests
         using var owner = Owner(SessionScriptPoint.WieldOff);
         var host = Context(owner);
         host.Programs[WieldOffScript] = PrintAndRun;
+        using var watch = new HostErrorWatch();
         owner.ItemRunOutput = (_, _) => throw new InvalidOperationException("a host refusal");
         Assert.AreEqual(SessionCriticalStepOutcome.Dropped, Drop(owner));
+        Assert.AreEqual("ItemRunOutput", watch.Told.Single().Hook);
         Assert.IsFalse(Worn(owner));
         Assert.AreEqual(1, owner.QueryPlacedItems().Count);
     }

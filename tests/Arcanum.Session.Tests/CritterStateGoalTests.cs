@@ -197,11 +197,11 @@ public sealed class CritterStateGoalTests
     public void ALifeStepInsideTheSpellSystemStartsItsGoalWhenTheSystemEnds()
     {
         using var owner = Session();
-        var busy = typeof(GameSessionOwner).GetField("_spellRunsBusy", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        busy.SetValue(owner, true);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, Npc()).Disposition);
-        Assert.AreEqual(0, Runs(owner).Length, "the table is held by the spell-run rules");
-        busy.SetValue(owner, false);
+        using (owner.InsideSpellSystemForTests())
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, Npc()).Disposition);
+            Assert.AreEqual(0, Runs(owner).Length, "the table is held by the spell-run rules");
+        }
         owner.DrainCritterStarts();
         CollectionAssert.AreEqual(new[] { GoalType.Dying }, Goals(owner), "the start the damage asked for ran at the system's end");
         owner.DrainCritterStarts();

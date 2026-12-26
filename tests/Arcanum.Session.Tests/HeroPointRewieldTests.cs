@@ -128,6 +128,12 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         var bought = owner.SpendHeroPoint(owner.Version, AdvancementTrack.College, 0);
         Assert.AreEqual((GameSessionDisposition.Changed, 1), (bought.Disposition, owner.QueryHero()!.Advancement.Colleges[0]));
         CollectionAssert.AreEqual(new[] { GameSessionFailure.ItemScriptUnsupported }, refused);
+        // A host that throws at the report changes nothing: the next click stands too.
+        using var watch = new HostErrorWatch();
+        owner.HeroRewieldRefused = _ => throw new ArgumentException("a host's fault");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RefundHeroPoint(owner.Version, AdvancementTrack.College, 0).Disposition);
+        Assert.AreEqual(0, owner.QueryHero()!.Advancement.Colleges[0]);
+        CollectionAssert.AreEqual(new[] { "HeroRewieldRefused in RefuseHeroRewield" }, watch.Places);
     }
 
     private static (GameSessionOwner Owner, NpcScriptHost Host) SchemedHero(string scheme)

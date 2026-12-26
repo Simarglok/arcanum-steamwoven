@@ -52,7 +52,7 @@ public interface ICompanionBodiesLive
 /// </summary>
 public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
 {
-    private (AreaCompanionGroup? Group, AreaScriptCompanion[] List) _scriptRows = (null, []);
+    private (ObjectMark? Group, AreaScriptCompanion[] List) _scriptRows = (null, []);
 
     /// <summary>The group of the moment (null before the first bind and after <see cref="Unbind"/>).</summary>
     public AreaCompanionGroup? Group { get; private set; }
@@ -60,8 +60,8 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     /// <summary>The companions as the use-script host reads them, built once per group: a script asks for them for every object it places.</summary>
     public IReadOnlyList<AreaScriptCompanion> ScriptRows()
     {
-        if (!ReferenceEquals(_scriptRows.Group, Group))
-            _scriptRows = (Group, Group?.Companions.Select(c => new AreaScriptCompanion(c.Entity, c.Speaker.Row, c.Template.Home.RuntimeMap)).ToArray() ?? []);
+        if (!ReferenceEquals(_scriptRows.Group, ObjectMark.Of(Group)))
+            _scriptRows = (ObjectMark.Of(Group), Group?.Companions.Select(c => new AreaScriptCompanion(c.Entity, c.Speaker.Row, c.Template.Home.RuntimeMap)).ToArray() ?? []);
         return _scriptRows.List;
     }
 

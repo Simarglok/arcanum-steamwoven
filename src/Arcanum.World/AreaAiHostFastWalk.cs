@@ -14,7 +14,7 @@ public sealed partial class AreaAiHost
     public int FastMoves { get; private set; }
 
     /// <inheritdoc />
-    public bool FastWalk(string id) => id != Pc && InRound && RoundActor == id && TurnBasedRules.FastTurn(roundActive: true, current: true, _scene.FastTurnBased?.Invoke() == true, pc: false, InCombatMode(id),
+    public bool FastWalk(string id) => id != Pc && InRound && RoundActor == id && TurnBasedRules.FastTurn(roundActive: true, current: true, _scene.FastTurnBased(), pc: false, InCombatMode(id),
         RunsOf(id).Any(run => run.Bottom.Goal is GoalType.Attack or GoalType.AttemptAttack), (DangerBits(id) & DangerFlags.BackingOff) != 0);
 
     /// <inheritdoc />
@@ -28,7 +28,7 @@ public sealed partial class AreaAiHost
         var facing = RoutePlanner.Toward(ToChart(before), ToChart(to));
         if (_followers.ContainsKey(id))
         {
-            if (_scene.Followers?.Jump(id, to, facing) != true) return false;
+            if (_scene.Shared.Followers?.Jump(id, to, facing) != true) return false;
             // The companion drive tells the tiles of its own steps only.
             _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = to });
         }
@@ -61,8 +61,8 @@ public sealed partial class AreaAiHost
     public bool SpotsTrap(string id, CellCoord next) => TrapSpottedOn(id, next);
 
     /// <inheritdoc />
-    public bool EntryActs(string id, CellCoord cell) => _scene.TileScriptOn?.Invoke(cell) == true;
+    public bool EntryActs(string id, CellCoord cell) => _scene.TileScriptOn(cell);
 
     /// <inheritdoc />
-    public void NextTurnDecides() => _scene.NextTurnDecides?.Invoke();
+    public void NextTurnDecides() => _scene.NextTurnDecides();
 }

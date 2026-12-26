@@ -18,7 +18,7 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   line, and it asks the owner to repeat the answer in your chat.
 - After merging `origin/main`, check every conflicted file (`git status`, search
   for conflict markers) before the commit.
-- Shared counters race between tasks (save schema numbers, ledger row ids, script
+- Shared counters race between tasks (save schema numbers, script
   set numbers): fetch `main` again right before the merge and renumber; a schema
   bump also moves the test helpers that step a save back.
 - Auto mode blocks `rm -rf`: ask the owner to run such a deletion.

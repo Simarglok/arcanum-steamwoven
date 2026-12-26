@@ -49,7 +49,7 @@ public sealed partial class QuestWorld : IDisposable
     private QuestWorld(ContentStack stack, ScriptContent content, GameSessionOwner session, AreaLoadResult area, AreaStepSnapshot steps, AreaInventoryMap map, AreaInventoryHost inventory,
         AreaCombatHost combat, AreaConversationHost talk, AreaEventWorld events, DiagnosticGridActor hero, TerrainViewerArguments launch)
     {
-        _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; Combat = combat; Talk = talk;
+        _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; inventory.PartyRows = () => _bodies?.ScriptRows() ?? []; Combat = combat; Talk = talk;
         Events = events; Hero = hero; Launch = launch;
         // ARC-SCRIPT-4300: a refused run names its reason in the step's events (the record the viewer's log and bug report read, ARC-SCRIPT-4217).
         _refused = NoteRefusals(new(this));
@@ -249,6 +249,7 @@ public sealed partial class QuestWorld : IDisposable
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
+            Known = () => Known,
             // ARC-DEV-4734: a script's add blessing and add curse take their effect from the module's tables, as the viewer's does.
             BlessingEffects = (kind, number) => AreaLogbook.BlessingEffect(_logbookTexts ??= AreaLogbook.LoadTexts(Module).Texts, _effects, kind, number),
         };
@@ -378,8 +379,8 @@ public sealed partial class QuestWorld : IDisposable
     {
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
-        // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)))))));
+        // ARC-SCRIPT-4323: the shared part of the scene and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay. What the kit does not play stays as on an empty map.
+        var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiEmptyScene.On(MapNumber, Chart, Steps, npcs, Combat, () => HeroCell) with { Shared = AreaAiAssembly.Shared(new KitAiSceneLive(this), Session, Chart) }))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
@@ -403,12 +404,11 @@ public sealed partial class QuestWorld : IDisposable
         public AreaPortals? Portals => world._portals;
         public AreaCompanionGroup? Group => world._bodies.Group;
         public AreaConversationState? TalkState => world.Talk.State;
-        public CellCoord? HeroCell() => world.HeroCell;
         public AreaPcOverlay Overlay => world.PcOverlay;
         public Arcanum.Data.Characters.AiParameterTable? Parameters => world._companions?.Table;
         public bool HumanTiming => true;
         public GaitTiming? BodyTiming(string entity) => world.BodyTiming(entity);
-        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => world._npcSheet;
+        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet => world._npcSheet ?? (_ => null);
         public AreaScriptHooks Hooks => world.ScriptHooks;
     }
 

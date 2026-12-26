@@ -42,7 +42,7 @@ public sealed class GameEventSnapshotTests
     {
         var recorder = new Recorder();
         var original = Filled(recorder);
-        var restored = GameEventQueue.Restore(Registry(recorder), original.CaptureSnapshot());
+        var restored = GameEventQueue.Restore(Registry(recorder), original.CaptureSnapshot(), profile: GameEventQueueProfile.Steamwoven);
         Assert.AreEqual(GameEventFailure.None, restored.Failure);
         Assert.IsTrue(restored.Rebuild.IsEmpty);
         var queue = restored.Queue!;
@@ -54,8 +54,8 @@ public sealed class GameEventSnapshotTests
         Added(original.ScheduleAt(Global, Values(4), 300));
         var a = new Recorder();
         var b = new Recorder();
-        var left = GameEventQueue.Restore(Registry(a), queue.CaptureSnapshot()).Queue!;
-        var right = GameEventQueue.Restore(Registry(b), original.CaptureSnapshot()).Queue!;
+        var left = GameEventQueue.Restore(Registry(a), queue.CaptureSnapshot(), profile: GameEventQueueProfile.Steamwoven).Queue!;
+        var right = GameEventQueue.Restore(Registry(b), original.CaptureSnapshot(), profile: GameEventQueueProfile.Steamwoven).Queue!;
         Run(left, Pass(new GameEventClocks(0, 1_000, 1_000), activeMap: 1));
         Run(right, Pass(new GameEventClocks(0, 1_000, 1_000), activeMap: 1));
         CollectionAssert.AreEqual(b.Sequences, a.Sequences);
@@ -95,7 +95,7 @@ public sealed class GameEventSnapshotTests
         // The default is the Steamwoven setting; the same snapshot restores under either (D4).
         var recorder = new Recorder();
         var snapshot = Filled(recorder).CaptureSnapshot();
-        Assert.AreEqual(2, GameEventQueue.Restore(Registry(recorder), snapshot).Queue!.QueryPending().Count(e => e.Kind == Tick));
+        Assert.AreEqual(2, GameEventQueue.Restore(Registry(recorder), snapshot, profile: GameEventQueueProfile.Steamwoven).Queue!.QueryPending().Count(e => e.Kind == Tick));
         Assert.AreEqual(2, GameEventQueue.Restore(Registry(recorder), snapshot, GameEventQueueProfile.Steamwoven).Queue!
             .QueryPending().Count(e => e.Kind == Tick));
         Assert.AreEqual(2, GameEventQueue.Restore(Registry(recorder), snapshot, GameEventQueueProfile.Original).Rebuild.Length);
@@ -113,14 +113,14 @@ public sealed class GameEventSnapshotTests
 
         void Refuses(GameEventFailure failure, GameEventQueueSnapshot snapshot, GameEventQueueLimits? limits = null)
         {
-            var result = GameEventQueue.Restore(registry, snapshot, limits: limits);
+            var result = GameEventQueue.Restore(registry, snapshot, limits: limits, profile: GameEventQueueProfile.Steamwoven);
             Assert.AreEqual(failure, result.Failure);
             Assert.IsNull(result.Queue);
         }
         GameEventQueueSnapshot With(params GameEvent[] list) => good with { Events = list.ToImmutableArray() };
         GameEventQueueSnapshot Swap(GameEvent from, GameEvent to) => good with { Events = events.Replace(from, to) };
 
-        Assert.AreEqual(GameEventFailure.None, GameEventQueue.Restore(registry, With()).Failure);
+        Assert.AreEqual(GameEventFailure.None, GameEventQueue.Restore(registry, With(), profile: GameEventQueueProfile.Steamwoven).Failure);
         Refuses(GameEventFailure.InvalidSnapshot, null!);
         Refuses(GameEventFailure.InvalidSnapshot, good with { Events = default });
         Refuses(GameEventFailure.RegistryMismatch, good with { RegistryVersion = 2 });
@@ -149,7 +149,7 @@ public sealed class GameEventSnapshotTests
         var recorder = new Recorder();
         var registry = Registry(recorder);
         var last = new GameEvent(long.MaxValue - 1, Once, GameEventDomain.Game, 9, 0, GameEventPayload.Empty);
-        var queue = GameEventQueue.Restore(registry, new GameEventQueueSnapshot(1, long.MaxValue, [last])).Queue!;
+        var queue = GameEventQueue.Restore(registry, new GameEventQueueSnapshot(1, long.MaxValue, [last]), profile: GameEventQueueProfile.Steamwoven).Queue!;
         Refused(GameEventFailure.SequenceExhausted, queue.ScheduleAt(Global, Values(1), 1));
         Refused(GameEventFailure.SequenceExhausted, queue.ScheduleAt(Once, GameEventPayload.Empty, 1));
         Assert.AreEqual(last, queue.QueryPending().Single(), "a refused replace keeps the pending event");

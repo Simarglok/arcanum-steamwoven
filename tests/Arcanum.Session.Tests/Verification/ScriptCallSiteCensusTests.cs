@@ -18,7 +18,7 @@ public sealed partial class ScriptCallSiteCensusTests
     private const string Census = "docs/verification/script-call-sites.csv";
     private const string Header = "site,entry,function,point,status,counterparts,issues,note";
     private const string Ledger = "docs/research/ledger/scripts.md", Section = "## Script call-site census (ARC-RES-4148)";
-    private const string UseHost = "src/Arcanum.World/AreaUseScripts.cs";
+    private const string UseHost = "Arcanum.World", UseHostType = "AreaUseScriptHost";
     private const string ExeSha256 = "9bd80511f8663a41a25a20a701959e394e0065e4ffc68a8dc69fe19c23678d52";
     private const uint ObjectEntry = 0x441980, Interpreter = 0x4449B0;
 
@@ -29,14 +29,14 @@ public sealed partial class ScriptCallSiteCensusTests
     // callers are what the census names), and the interface declarations of one executor hook.
     private static readonly string[] Plumbing =
     [
-        "src/Arcanum.Scripting/Scr/ScrDispatcher.cs#RunSector>RunPlaced",
-        "src/Arcanum.Scripting/Scr/ScrDispatcher.cs#RunTile>RunPlaced",
-        "src/Arcanum.Session/GameSessionItemScripts.cs#Run>ScrDispatcher.RunObject",
-        "src/Arcanum.Simulation/Ai/ExecutorTypes.cs#>RunUseScript",
-        "src/Arcanum.World/AreaMapTransfers.cs#EnterSector>RunPlaced",
-        "src/Arcanum.World/AreaThrownItemScripts.cs#RunCore>ScrDispatcher.RunObject",
-        "src/Arcanum.World/AreaUseScripts.cs#ProbeExamine>ScrDispatcher.RunObject",
-        "src/Arcanum.World/AreaUseScripts.cs#Run>RunUse",
+        "Arcanum.Scripting#RunSector>RunPlaced",
+        "Arcanum.Scripting#RunTile>RunPlaced",
+        "Arcanum.Session#Run>ScrDispatcher.RunObject",
+        "Arcanum.Simulation#>RunUseScript",
+        "Arcanum.World#EnterSector>RunPlaced",
+        "Arcanum.World/AreaThrownItemScripts#RunCore>ScrDispatcher.RunObject",
+        "Arcanum.World#ProbeExamine>ScrDispatcher.RunObject",
+        "Arcanum.World#Run>RunUse",
     ];
 
     private static readonly string[] HostEntries =
@@ -50,7 +50,7 @@ public sealed partial class ScriptCallSiteCensusTests
 
     private sealed record Row(string Site, string Entry, string Function, string Point, string Status, string[] Counterparts, string[] Issues, string Note);
 
-    private sealed record Source(string Path, string[] Lines, string[] Methods);
+    private sealed record Line(SourceMember Method, string Text);
 
     [TestMethod]
     public void RowsAreWellFormed()
@@ -80,18 +80,41 @@ public sealed partial class ScriptCallSiteCensusTests
     [TestMethod]
     public void EveryNamedCounterpartStillMakesItsCall()
     {
-        var sources = Sources().ToDictionary(s => s.Path);
-        var broken = new List<string>();
-        foreach (var counterpart in Rows().SelectMany(r => r.Counterparts).Distinct())
-        {
-            var (path, method, token) = Split(counterpart);
-            if (!sources.TryGetValue(path, out var source)) { broken.Add($"{counterpart}: no such source file"); continue; }
-            var body = Enumerable.Range(0, source.Lines.Length).Where(i => source.Methods[i] == method).Select(i => source.Lines[i]).ToList();
-            if (body.Count == 0) broken.Add($"{counterpart}: no such method");
-            else if (token.Length > 0 && !body.Any(line => Regex.IsMatch(line, @"(?<!\w)" + Regex.Escape(token) + (char.IsLetterOrDigit(token[^1]) && !token.Contains("SessionScriptPoint", StringComparison.Ordinal) ? @"(?!\w)" : ""))))
-                broken.Add($"{counterpart}: the method no longer calls it");
-        }
+        var lines = SourceLines().ToLookup(l => l.Method with { Type = "" });
+        var broken = Rows().SelectMany(r => r.Counterparts).Concat(Plumbing).Distinct().Select(c => Broken(c, lines)).OfType<string>().ToList();
         Assert.AreEqual(0, broken.Count, string.Join(Environment.NewLine, broken));
+    }
+
+    [TestMethod]
+    public void ACounterpartNamesOneTypeThatMakesTheCall()
+    {
+        static string Fault(string counterpart, params (string Type, string Text)[] lines) =>
+            Broken(counterpart, lines.Select(l => new Line(new("P", l.Type, "Step"), l.Text)).ToLookup(l => l.Method with { Type = "" })) ?? "";
+        Assert.AreEqual("", Fault("P#Step>RunUse", ("A", "RunUse(x);"), ("B", "Other(x);")));
+        Assert.AreEqual("", Fault("P/A#Step>RunUse", ("A", "RunUse(x);"), ("B", "RunUse(x);")));
+        Assert.AreEqual("", Fault("P#Step", ("A", "")));
+        StringAssert.Contains(Fault("P#Step>RunUse", ("A", "RunUse(x);"), ("B", "RunUse(x);")), "A, B");
+        StringAssert.Contains(Fault("P#Step", ("A", ""), ("B", "")), "A, B");
+        StringAssert.Contains(Fault("P#Step>RunUse", ("A", "RunUseScript(x);")), "no longer calls");
+        StringAssert.Contains(Fault("P/B#Step>RunUse", ("A", "RunUse(x);"), ("B", "Other(x);")), "no longer calls");
+        StringAssert.Contains(Fault("P/C#Step", ("A", "")), "no such method");
+        StringAssert.Contains(Fault("Q#Step", ("A", "")), "no such method");
+    }
+
+    // Why the counterpart does not name one type of the project whose method makes the call, or null when it does.
+    private static string? Broken(string counterpart, ILookup<SourceMember, Line> lines)
+    {
+        var (name, token) = Split(counterpart);
+        var body = lines[name with { Type = "" }].Where(l => name.Type.Length == 0 || l.Method.Type == name.Type).ToList();
+        if (body.Count == 0) return $"{counterpart}: no such method";
+        var call = @"(?<!\w)" + Regex.Escape(token) + (token.Length > 0 && char.IsLetterOrDigit(token[^1]) && !token.Contains("SessionScriptPoint", StringComparison.Ordinal) ? @"(?!\w)" : "");
+        var types = body.Where(l => token.Length == 0 || Regex.IsMatch(l.Text, call)).Select(l => l.Method.Type).Distinct().Order(StringComparer.Ordinal).ToList();
+        return types.Count switch
+        {
+            0 => $"{counterpart}: the method no longer calls it",
+            1 => null,
+            _ => $"{counterpart}: more than one type of the project has it, name each as project/type#method: {string.Join(", ", types)}",
+        };
     }
 
     [TestMethod]
@@ -99,20 +122,22 @@ public sealed partial class ScriptCallSiteCensusTests
     {
         var named = Rows().SelectMany(r => r.Counterparts).Concat(Plumbing).ToHashSet(StringComparer.Ordinal);
         var dispatch = new Regex(@"(?<!\w)(?:(?:" + string.Join('|', HostEntries) + @")(?=(?:<[^<>()]*>)?\()|ScrDispatcher\.Run(?:Object|Tile|Sector|Call)(?=\()|Run\(SessionScriptPoint\.\w+|host\.Run(?=\(row))");
-        var found = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var source in Sources())
-            for (var i = 0; i < source.Lines.Length; i++)
-                foreach (Match match in dispatch.Matches(source.Lines[i]))
-                {
-                    var token = match.Value == "host.Run" ? "host.Run(row" : match.Value;
-                    var declared = Declaration().Match(source.Lines[i]);
-                    if (declared.Success && declared.Groups[1].Value == token) continue;
-                    found.Add($"{source.Path}#{source.Methods[i]}>{token}");
-                }
+        var found = new HashSet<(SourceMember Method, string Token)>();
+        foreach (var line in SourceLines())
+            foreach (Match match in dispatch.Matches(line.Text))
+            {
+                var token = match.Value == "host.Run" ? "host.Run(row" : match.Value;
+                var declared = Declaration().Match(line.Text);
+                if (declared.Success && declared.Groups[1].Value == token) continue;
+                found.Add((line.Method, token));
+            }
         // A host entry's own call of the dispatcher is plumbing too: the entry's callers are what the census names.
-        var unnamed = found.Where(f => !named.Contains(f) && !(Split(f) is var (path, method, token) && path == UseHost && token == "ScrDispatcher.RunObject" && HostEntries.Contains(method))).ToList();
+        // A name without a type covers one type only: the test above fails when two types answer to it.
+        var unnamed = found.Where(f => !named.Contains($"{f.Method}>{f.Token}") && !named.Contains($"{f.Method with { Type = "" }}>{f.Token}")
+            && !(f.Method.Project == UseHost && f.Method.Type == UseHostType && f.Token == "ScrDispatcher.RunObject" && HostEntries.Contains(f.Method.Member)))
+            .Select(f => $"{f.Method}>{f.Token}").Order(StringComparer.Ordinal).ToList();
         Assert.AreEqual(0, unnamed.Count, $"a script dispatch no row of {Census} names:{Environment.NewLine}{string.Join(Environment.NewLine, unnamed)}");
-        var gone = Plumbing.Where(p => !found.Contains(p)).ToList();
+        var gone = Plumbing.Where(p => Split(p) is var (name, token) && !found.Any(f => f.Token == token && (f.Method == name || f.Method with { Type = "" } == name))).ToList();
         Assert.AreEqual(0, gone.Count, "a plumbing entry that no longer exists: " + string.Join(" ", gone));
     }
 
@@ -170,15 +195,17 @@ public sealed partial class ScriptCallSiteCensusTests
         }).ToList();
     }
 
-    private static (string Path, string Method, string Token) Split(string counterpart)
+    // project#method>call, or project/type#method>call where two types of the project have the same method and call.
+    private static (SourceMember Name, string Token) Split(string counterpart)
     {
-        var hash = counterpart.IndexOf('#', StringComparison.Ordinal);
-        var mark = counterpart.IndexOf('>', StringComparison.Ordinal);
-        return (counterpart[..hash], mark < 0 ? counterpart[(hash + 1)..] : counterpart[(hash + 1)..mark], mark < 0 ? "" : counterpart[(mark + 1)..]);
+        var parts = Counterpart().Match(counterpart);
+        Assert.IsTrue(parts.Success, $"counterpart '{counterpart}' is project#method>call or project/type#method>call");
+        return (new(parts.Groups["project"].Value, parts.Groups["type"].Value, parts.Groups["method"].Value), parts.Groups["token"].Value);
     }
 
-    // Production sources with comments cut and, for each line, the last declared method with an access modifier at or before it.
-    private static IEnumerable<Source> Sources()
+    // The lines of the production sources with comments cut, each with its type and the last method with an access modifier declared in
+    // that type at or before it.
+    private static IEnumerable<Line> SourceLines()
     {
         var root = Root();
         foreach (var folder in new[] { "src", "tools/terrain-viewer" })
@@ -186,18 +213,18 @@ public sealed partial class ScriptCallSiteCensusTests
             {
                 var path = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (Excluded().IsMatch(path)) continue;
+                var project = SourceMembers.Project(root, path);
                 var lines = File.ReadAllLines(file);
-                var methods = new string[lines.Length];
-                var current = "";
+                var types = SourceMembers.EnclosingTypes(lines);
+                var current = new Dictionary<string, string>();
                 for (var i = 0; i < lines.Length; i++)
                 {
                     var comment = lines[i].IndexOf("//", StringComparison.Ordinal);
-                    if (comment >= 0) lines[i] = lines[i][..comment];
-                    var declared = Declaration().Match(lines[i]);
-                    if (declared.Success) current = declared.Groups[1].Value;
-                    methods[i] = current;
+                    var text = comment >= 0 ? lines[i][..comment] : lines[i];
+                    var declared = Declaration().Match(text);
+                    if (declared.Success) current[types[i]] = declared.Groups[1].Value;
+                    yield return new(new(project, types[i], current.GetValueOrDefault(types[i], "")), text);
                 }
-                yield return new(path, lines, methods);
             }
     }
 
@@ -210,6 +237,9 @@ public sealed partial class ScriptCallSiteCensusTests
 
     [GeneratedRegex(@"^\s{4,12}(?:\[[^\]]*\]\s*)?(?:public|private|internal|protected)\s[^={;]*?(?<![\w.])(\w+)(?:<[^<>()]*>)?\(")]
     private static partial Regex Declaration();
+
+    [GeneratedRegex("^(?<project>[^/#>]+)(?:/(?<type>[^/#>]+))?#(?<method>[^#>]*)(?:>(?<token>.+))?$")]
+    private static partial Regex Counterpart();
 
     [GeneratedRegex("(^|/)(obj|bin)/|Smoke|Tests")]
     private static partial Regex Excluded();

@@ -13,7 +13,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe`: the first reading of AR
 [assembly](../research/technology-evidence.md#assembly-0x56e720-fr-item-018-f2)) and a reading for this slice
 ([ledger "Schematic assembly"](../research/ledger/technology.md#schematic-assembly-arc-technology-004), SA1–SA6).
 Code: [`SchematicAssemblyRules`](../../src/Arcanum.Simulation/Technology/SchematicAssemblyRules.cs),
-[`GameSessionAssembly`](../../src/Arcanum.Session/GameSessionAssembly.cs); tests
+[`GameSessionAssembly`](../../src/Arcanum.Session/Technology/GameSessionAssembly.cs); tests
 [`SchematicAssemblyRulesTests`](../../tests/Arcanum.Simulation.Tests/Technology/SchematicAssemblyRulesTests.cs),
 [`SchematicAssemblyStateTests`](../../tests/Arcanum.Session.Tests/SchematicAssemblyStateTests.cs),
 [`SchematicAssemblyRealDataTests`](../../tests/Arcanum.Session.Tests/SchematicAssemblyRealDataTests.cs).

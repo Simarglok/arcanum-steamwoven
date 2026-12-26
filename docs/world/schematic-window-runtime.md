@@ -15,8 +15,8 @@ Requirements: [FR-MAGIC-012](../requirements/combat-magic-tech.md#fr-magic-012) 
 
 Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger "Schematic window"](../research/ledger/technology.md#schematic-window-arc-technology-005),
 SW1–SW8, and ["NPC schematic crafter"](../research/ledger/technology.md#npc-schematic-crafter-arc-technology-006), NC1–NC8). Code: [`AreaSchematics`](../../src/Arcanum.Presentation/AreaSchematics.cs) (the Godot-free page),
-[`AreaSchematicsPanel`](../../src/Arcanum.Godot/AreaSchematicsPanel.cs) (the diagnostic panel),
-[`TerrainViewerAreaSchematics`](../../src/Arcanum.Godot/TerrainViewerAreaSchematics.cs) (keys, sounds, routing),
+[`AreaSchematicsPanel`](../../src/Arcanum.Godot/Technology/AreaSchematicsPanel.cs) (the diagnostic panel),
+[`TerrainViewerAreaSchematics`](../../src/Arcanum.Godot/Technology/TerrainViewerAreaSchematics.cs) (keys, sounds, routing),
 [`AreaScriptHost`](../../src/Arcanum.World/AreaScriptHost.cs) (action 129) and the SCR dispatcher's
 [`ScrSchematicRequest`](../../src/Arcanum.Scripting/Scr/ScrDispatchTypes.cs) (admission set S9); tests
 [`AreaSchematicsTests`](../../tests/Arcanum.Presentation.Tests/AreaSchematicsTests.cs),

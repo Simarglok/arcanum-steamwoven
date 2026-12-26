@@ -34,13 +34,13 @@ public static class AttackResolver
         Enum.GetValues<CombatantConditions>().Aggregate(CombatantConditions.None, (all, flag) => all | flag);
 
     public static AttackResolution Resolve(
-        AttackRequest request, ICombatRollSource rollSource, ICriticalEffects? criticalEffects = null,
-        CombatAnomalyProfile? profile = null)
+        AttackRequest request, ICombatRollSource rollSource, ICriticalEffects? criticalEffects,
+        CombatAnomalyProfile profile)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(rollSource);
         criticalEffects ??= NoCriticalEffects.Instance;
-        profile ??= CombatAnomalyProfile.Steamwoven;
+        ArgumentNullException.ThrowIfNull(profile);
         Validate(request);
 
         var rolls = new CombatRollLog(rollSource);
@@ -217,7 +217,7 @@ public static class AttackResolver
     /// Original (<see cref="CombatAnomalyProfile.ShotStrikesGoneTarget"/>: the hit is resolved, and the caller applies none of its damage).
     /// </summary>
     public static AttackResolution LandHit(AttackRequest request, AttackResolution carried, ICombatRollSource rollSource,
-        ICriticalEffects? criticalEffects = null, CombatAnomalyProfile? profile = null)
+        ICriticalEffects? criticalEffects, CombatAnomalyProfile profile)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(carried);
@@ -226,7 +226,7 @@ public static class AttackResolver
             || !Enum.IsDefined(carried.HitLocation) || carried.Aimed && carried.HitLocation == HitLocation.Torso)
             throw new ArgumentException("A carried hit has no damage yet.", nameof(carried));
         criticalEffects ??= NoCriticalEffects.Instance;
-        profile ??= CombatAnomalyProfile.Steamwoven;
+        ArgumentNullException.ThrowIfNull(profile);
         Validate(request with { DeferHit = false, AimedLocation = null, AmmunitionShort = false });
         var rolls = new CombatRollLog(rollSource);
         if (request.TargetKind == AttackTargetKind.Critter && request.Target.Conditions.HasFlag(CombatantConditions.Dead))

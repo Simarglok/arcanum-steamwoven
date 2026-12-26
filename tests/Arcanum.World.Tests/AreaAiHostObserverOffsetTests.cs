@@ -41,7 +41,7 @@ public sealed class AreaAiHostObserverOffsetTests
         var f = AreaAiHostRebindTests.Open(perceptionA: 8);
         var row = f.RowA with { EffectiveFields = [.. f.RowA.EffectiveFields.Where(field => field.Slot is not (2 or 3)), Offset(2, offsetX), Offset(3, offsetY)] };
         var map = new Map(f.RowB);
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f, row)]) with { HeroCell = () => hero, LineOfFire = () => map, ObserverStep = step };
+        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f, row)]) with { HeroCell = () => hero, LineOfFire = () => map, ObserverStep = step ?? (_ => null) };
         return (f, f.Build(scene), map);
     }
 

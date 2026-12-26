@@ -6,9 +6,9 @@ on the session's [NPC gold and transfers](inventory-runtime.md#npc-gold-and-tran
 The hero steals an item from a living NPC or plants one of its own on it: the start's refusals, the check, the amounts that move, the
 detection of a failure, the theft's alignment change and the consequences of a caught thief. Pure rules: `PickPocketRules` in
 [`Arcanum.Simulation.Skills`](../../src/Arcanum.Simulation/Skills/PickPocketRules.cs); session: `PickPocket` in
-[`GameSessionPickPocket.cs`](../../src/Arcanum.Session/GameSessionPickPocket.cs); viewer: the palette's **Pick pocket (then press an
+[`GameSessionPickPocket.cs`](../../src/Arcanum.Session/Skills/GameSessionPickPocket.cs); viewer: the palette's **Pick pocket (then press an
 NPC)** and the inventory window in steal mode in map mode, on any map
-([`TerrainViewerAreaPickPocket.cs`](../../src/Arcanum.Godot/TerrainViewerAreaPickPocket.cs),
+([`TerrainViewerAreaPickPocket.cs`](../../src/Arcanum.Godot/Skills/TerrainViewerAreaPickPocket.cs),
 [`AreaPickPocket.cs`](../../src/Arcanum.World/AreaPickPocket.cs)). No snapshot schema change: what a theft changes is the
 inventory transfers', the alignment and the fate the hero's, the catching-thief script's slot map changes.
 Requirements: [FR-ITEM-015](../requirements/items-economy.md#fr-item-015) (steal and plant),
@@ -75,8 +75,8 @@ debug mode's diagnostic view (ARC-UI-2764; Ctrl+Shift+J, ARC-UI-2615).
 
 The original keeps one object wherever it stands, so a follower is a victim on every map (PP1). Here a companion carried to a map of another number keeps its list on its home map's seed: the attempt finds it
 through the one lookup of a companion's list (`GameSessionOwner.QueryNpcHolder`: the actor's map first, then the other attached maps), and a stolen item keeps that map as its origin. A victim another map lists must stand
-on the actor's map (its `npc.map` change), else the attempt is `InvalidPickPocketVictim`. The press, the walk of the skill goal and the caught thief's step find the companion by its identity (`AreaPickPocket.Pressed`, `RowOf`: the shown
-map's row, else the companion group's), and the window names it and its items from the row the record resolver holds. A noticed failure changes no reaction and ends at the leader test (PP7), so the companion stays in the party.
+on the actor's map (its `npc.map` change), else the attempt is `InvalidPickPocketVictim`. The press, the walk of the skill goal and the caught thief's step find the companion by its identity (`IAreaKnownObjects.CritterOf`, `Critter`, [the one lookup](entity-lookup.md): the shown
+map's row, else its home map's), and the window names it and its items from the row the record resolver holds. A noticed failure changes no reaction and ends at the leader test (PP7), so the companion stays in the party.
 An item whose scripts would run needs its row read by the item script host (`CarriedRowPoints`), as every other move from a carried companion. Tests: `CarriedCompanionPickPocketStateTests` (each case at home and away), `AreaCarriedCompanionScriptTests` (the catching-thief script's two answers),
 `AreaCarriedCompanionPickPocketTests`, the opt-in `QuestScenarioCompanionCarryRealDataTests`; smoke stage `follower-home` (`ARC-WORLD-5730 native-smoke visitor-steal PASS`).
 

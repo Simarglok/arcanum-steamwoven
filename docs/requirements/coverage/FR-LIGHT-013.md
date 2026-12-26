@@ -1,0 +1,33 @@
+# [FR-LIGHT-013](../lighting-time.md#fr-light-013) — A separate Remastered visual profile
+
+Status: Partial — in the viewer
+
+## Implemented
+
+Experiment ARC-RES-1978: a switchable, off-by-default relit look in the `area` viewer (a normal derived per sprite pixel, dynamic point-light term for the map's and the carried lights); Legacy is byte-identical with it off.
+
+Tried on the night cities Tarant and Ashbury too (ARC-RES-2007).
+
+ARC-RENDER-2060: the best variant (night-weighted, strength 1.6) is a part of the one HD option (ARC-RENDER-2076 folded the separate HD lighting row into it; ARC-UI-2174 made HD one launcher row, Off/On, with the interface art and fonts): on exactly when HD is On, Legacy byte-identical otherwise.
+
+**ARC-RENDER-2064:** in that look the four wisp kinds (the glowing-orb creature in four palettes, prototypes 28471–28474) glow softly in the sprite's tone, keyed by prototype and carried with the creature; Legacy is pixel-identical (stage `relight` with `ARC_RELIGHT_WISP_SHOTS=1`).
+
+Owner decision 2026-11-15 (#2173, #2001 settled): go for the night-weighted look under the HD option (HD = interface + fonts + relit lighting), no-go for daylight and de-light;
+
+**ARC-RENDER-2207:** the relit light list reads the animated lights at their animation pose (the object lights and lit eye candy were in it already), the 32-light cap and the view culling are recorded as decided ([area lighting](../../rendering/area-lighting.md#relit-look-light-sources-cap-and-culling-arc-render-2207));
+
+a wisp's glow is a presentation difference of our own, the original lights nothing round a wisp; world frames stay 1x under the HD option (owner decision 2026-11-15; no HD world pack is planned, the N-times shader path is dormant and covered by the lab twin only, ARC-RENDER-2063).
+
+**ARC-RENDER-2175:** a gate keeps it so even when a pack holds `sprite` or terrain-chunk entries: under HD every world frame draws Legacy (`WorldDormant`) while interface frames, fonts and the relit look still run; the old path returns only with the developer variable `ARC_HD_WORLD_SPRITES=1`.
+
+Status raised by ARC-RES-5366: the relit look ships in the game under the HD option (smoke stage `relight`), so the profile is no longer research only.
+
+## Left
+
+Per-category tuning ([#2208](https://github.com/Simarglok/arcanum-steamwoven/issues/2208)), HD ground matched to per-tile lighting ([#3454](https://github.com/Simarglok/arcanum-steamwoven/issues/3454)) and the Steam Deck run ([#2297](https://github.com/Simarglok/arcanum-steamwoven/issues/2297)).
+
+A wisp made at run time does not glow (no issue).
+
+## Documents
+
+[Relighting experiment](../../research/relighting-experiment.md), [Decisions](../../architecture/decisions.md)

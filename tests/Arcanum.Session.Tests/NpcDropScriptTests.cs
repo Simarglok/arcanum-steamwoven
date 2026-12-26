@@ -82,18 +82,23 @@ public sealed class NpcDropScriptTests
     [TestMethod]
     public void ADropScriptTheHostCannotApplyLeavesTheDropUnapplied()
     {
+        var told = 0;
         foreach (var host in new Func<SessionDropScriptRequest, SessionDropScriptAnswer>[]
         {
             _ => SessionDropScriptAnswer.NotModelled, _ => throw new InvalidOperationException("a host refusal"),
         })
         {
             using var owner = Owner(5);
+            using var watch = new HostErrorWatch();
             owner.DropScript = host;
             var steps = owner.SpellWeaponDrop(GolemCombat().Target, Worn(), GolemCell, null, out var failure);
             Assert.AreEqual(GameSessionFailure.None, failure);
             Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, steps.Single().Outcome);
             Assert.IsTrue(InList(owner));
+            Assert.IsTrue(watch.Places.All(place => place == "DropScript in AskDropScript"));
+            told += watch.Told.Count;
         }
+        Assert.AreEqual(1, told, "the host that threw is told, the one that answered is not");
     }
 
     [TestMethod]

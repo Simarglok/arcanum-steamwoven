@@ -1,6 +1,6 @@
 # Original verification ledger: World, maps and movement
 
-Part of the [original verification ledger](../original-verification-ledger.md) (ARC-RES-048): its [inputs and method](../original-verification-ledger.md#inputs-and-method), [verdicts](../original-verification-ledger.md#verdicts-and-what-they-mean-for-the-two-settings), [decisions to revisit](../original-verification-ledger.md#decisions-to-revisit) and [second reading](../original-verification-ledger.md#second-reading) cover every section below. A new section of this area goes at the end of this file and adds one line to the ledger's [area index](../original-verification-ledger.md#areas).
+Part of the [original verification ledger](../original-verification-ledger.md) (ARC-RES-048): its [inputs and method](../original-verification-ledger.md#inputs-and-method), [verdicts](../original-verification-ledger.md#verdicts-and-what-they-mean-for-the-two-settings), [decisions to revisit](../original-verification-ledger.md#decisions-to-revisit) and [second reading](../original-verification-ledger.md#second-reading) cover every section below. This file takes no new rows: a task writes its rows into [its own file](../original-verification-ledger.md#areas).
 
 ## World, movement and data (ARC-RES-047, ARC-RES-029, ARC-RES-034, ARC-DATA-021, clock)
 
@@ -769,6 +769,14 @@ ARC-RENDER-5654 (2026-12-25, a reading of the exports, F1, nothing run): the fac
 ordinary move 0x43E770 writes the location and the pixel offsets and no art, and the facing test of sight and backstab 0x45EFF0 reads the art's rotation (0x502880). Steamwoven answered x plus for an NPC with no mover (it had not moved
 or turned since the map was made) and for every companion in the AI host's sight; `AreaAiHost.FacingOf` is now the one answer (the companion's own walk, the NPC's mover, else its map data's art) for the push, the sight and backstab
 tests, a relocation, a body pulled by the hero, a departure to another map and an attack effect on one tile. Both rule modes, no switch, nothing new saved.
+
+ARC-RENDER-5735 (2026-12-25, a reading of the exports, F1, nothing run): joining, travelling and a script's eye candy keep the critter's facing too. The join 0x45DE90 writes the follower list, the flags, the pace and the concealment,
+no rotation (a dialog's own turn, TB26, belongs to its first line). The change of place 0x4D3460 stands every object of the move list 0x4D3760 on one tile with no formation: on the same map through 0x43E770, on another one by writing the
+whole object to its map (0x4D39A0), and the open of the map turns nobody. One exception: the interrupt before the move (0x424070) ends a turn in place (goal 53) at its target (0x42C650), so a follower caught in a turn arrives turned. Action 120
+(0x44C7A0) reads the rotation of its object's current art as it runs, a follower's like any other's. Steamwoven answered x plus for an NPC that joined without having moved and for a follower with no body in the group, and the map data's
+rotation for a companion's eye candy. `AreaCompanionTemplate.MapFacing` is now what a companion without a recorded placement faces (a placement on the stored cell is cleared only in that facing), `AreaBodylessFollower.Facing` is the
+placement recorded for it here, else `AreaAiHost.FacingOf` as the hero leaves, and the eye candy asks `FacingOf`. Not covered: an NPC with a dialog that walked or was turned (its
+greeting turns it) before it joined still starts from its map data, cell and facing (#5873). Both rule modes, no switch, no save step: an older save's missing placement now reads as the map data's facing.
 
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
