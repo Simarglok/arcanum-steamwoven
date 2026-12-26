@@ -155,8 +155,8 @@ class PartTests(unittest.TestCase):
         self.assertAlmostEqual(b.circle.cut, 27.2)
         frame = olive_frame(b, 4, (27.51, 28.05), 25.0)
         master = bk.master_of(b)
-        plain = bk.round_part(frame, dataclasses.replace(b, gap=None), master, None)
-        part = bk.round_part(frame, b, master, None)
+        plain = bk.round_part(frame, dataclasses.replace(b, gap=None), master)
+        part = bk.round_part(frame, b, master)
         stray = 0
         for y in range(part.h):
             for x in range(part.w):
