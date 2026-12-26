@@ -31,7 +31,7 @@ HOST_READS = {
     "AreaSaveListArtView.cs": (2, PRESS),
     "AreaSchematicWindowView.cs": (2, PRESS),
     "AreaWorldMapArtView.cs": (5, "the world map's scroll, compass and drag repeat"),
-    "TerrainCanvasHd.cs": (1, "the time an HD switch takes, a measurement"),
+    "TerrainCanvasHd.cs": (1, "the bounded wait of an HD switch, and how long it took"),
     "TerrainViewerAreaCombatHud.cs": (1, "the blink of the combat bar's lights"),
     "TerrainViewerAreaEarlyMenu.cs": (6, "start-up times in the log"),
     "TerrainViewerAreaFloaters.cs": (2, "text bubbles and floating lines, which the original times by the real clock"),

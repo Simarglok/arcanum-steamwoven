@@ -9,14 +9,14 @@ public sealed record HeldObject(string Path, object Value);
 /// <summary>What a walk found (<see cref="OwnedObjectWalk.MaxHeld"/> at most, the shortest way first), and what it cost.</summary>
 public sealed record OwnedObjectReport(IReadOnlyList<HeldObject> Held, int Objects, double Milliseconds)
 {
-    public string Paths => Held.Count == 0 ? "none" : string.Join(',', Held.Select(held => $"{held.Path}:{held.Value.GetType().Name}"));
+    public string Paths => Held.Count == 0 ? "none" : string.Join(',', Held.Select(held => $"{held.Path}:{held.Value.GetType().Name}")) + (Held.Count == OwnedObjectWalk.MaxHeld ? ",(more not looked for)" : "");
 }
 
 /// <summary>
 /// Finds who holds an object: walks from a root through every object of the project it owns, at any depth, by the instance fields of the objects
 /// (a base class's included), the elements of arrays and of the runtime's collections, tuples, lazies and tasks, and the targets of delegates
 /// (what a lambda captured lies there). So a guard against a held map still sees its field when the field moves into another class.
-/// It reads fields only and runs no code of the objects.
+/// It reads fields only and runs no code of the objects. An object met twice is looked into once, under the first way to it.
 /// <para>Not looked into: static fields; objects of Godot and of the runtime outside those listed (a Godot node's children, signals and
 /// metadata, a Godot collection, a Callable, a CancellationToken's registrations, a timer, a thread, an execution context); weak references, which
 /// hold nothing; and a type no field of which can lead to what is looked for, by its declared types.</para>

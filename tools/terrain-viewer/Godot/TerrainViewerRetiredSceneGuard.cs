@@ -10,8 +10,9 @@ namespace Arcanum.TerrainViewer;
 // what it does not look into), so a map, AI scene or session held by a class the viewer's state has moved to is seen as well as one in a field of the viewer.
 public partial class ViewerToolsApp
 {
-    // The types whose object keeps a whole map or game alive.
-    private static readonly Type[] s_sceneTypes = [typeof(AreaLoadResult), typeof(AreaScenePlan), typeof(AreaAiScene), typeof(GameSessionOwner)];
+    // The types whose object keeps a whole map alive, and the one that keeps a game.
+    private static readonly Type[] s_mapTypes = [typeof(AreaLoadResult), typeof(AreaScenePlan), typeof(AreaAiScene)];
+    private static readonly Type[] s_sessionTypes = [typeof(GameSessionOwner)];
 
     // Two objects deep, as a field moved into a new class would be: the guards prove on it that they see one.
     private sealed class PlantedOwner { public PlantedPart Part = new(); }
@@ -28,8 +29,15 @@ public partial class ViewerToolsApp
 
     private static OwnedObjectWalk ProjectWalk(params Type[] wanted) => new(IsProjectAssembly, wanted) { Allowed = s_allowed };
 
-    /// <summary>What the viewer owns that names any map or session now; none after a full clear.</summary>
-    private OwnedObjectReport ObjectsNamingAMap() => ProjectWalk(s_sceneTypes).Find(this);
+    /// <summary>What the viewer owns that names a map or a session (<paramref name="counts"/>; any when null) other than through a known holder. The
+    /// known fields are not read at all: a new holder that shares an object with a known one has its own way to it and is seen.</summary>
+    private OwnedObjectReport UnknownHolders(Func<object, bool>? counts = null)
+    {
+        OwnedObjectReport Judge(Type[] wanted, HashSet<string> known) =>
+            new OwnedObjectWalk(IsProjectAssembly, wanted) { Allowed = new HashSet<(Type, string)>(s_allowed.Concat(known.Select(name => (typeof(TerrainViewerApp), name)))) }.Find(this, counts);
+        var maps = Judge(s_mapTypes, MapHolders); var sessions = Judge(s_sessionTypes, SessionHolders);
+        return new([.. maps.Held, .. sessions.Held], maps.Objects + sessions.Objects, maps.Milliseconds + sessions.Milliseconds);
+    }
 
     /// <summary>Who in the viewer still holds one of <paramref name="gone"/>.</summary>
     internal OwnedObjectReport HoldersOf(IReadOnlyCollection<object> gone)
@@ -45,7 +53,7 @@ public partial class ViewerToolsApp
         try
         {
             var planted = guard();
-            if (!planted.Held.Any(held => held.Path == $"{nameof(_plantedForGuard)}.Part.Held" && !KnownHolder(held)))
+            if (!planted.Held.Any(held => held.Path == $"{nameof(_plantedForGuard)}.Part.Held"))
                 throw new InvalidOperationException("LEAK_GUARD_MISSED_THE_PLANTED_HOLDER " + planted.Paths);
         }
         finally { _plantedForGuard = null; }
@@ -72,19 +80,18 @@ public partial class ViewerToolsApp
 
     private void RequireRetired(SceneToRetire before)
     {
-        var alive = before.Objects.Select(weak => weak.Target).OfType<object>().ToArray();
-        var found = HoldersOf(alive);
-        if (Unknown($"ARC-DEV-5897 retired-scene change={before.Change} alive={alive.Length}/{before.Objects.Length}", found) != 0)
+        var alive = new HashSet<object>(before.Objects.Select(weak => weak.Target).OfType<object>(), ReferenceEqualityComparer.Instance);
+        if (HoldsUnknown($"ARC-DEV-5897 retired-scene change={before.Change} alive={alive.Count}/{before.Objects.Length}", alive.Contains))
             throw new InvalidOperationException("RETIRED_SCENE_HELD_AFTER_" + before.Change.ToUpperInvariant().Replace('-', '_'));
     }
 
-    // One line for the log: the holders the guard fails for, the known ones, and the cost. The count of the first.
-    private static int Unknown(string what, OwnedObjectReport found)
+    // One line for the log: the holders the guard fails for, every way of a walk that reads the known fields too, and the cost. Whether there are any of the first.
+    private bool HoldsUnknown(string what, Func<object, bool>? counts = null)
     {
-        static string Names(IEnumerable<HeldObject> held) => string.Join(',', held.Select(h => $"{h.Path}:{h.Value.GetType().Name}")) is { Length: > 0 } names ? names : "none";
-        var unknown = found.Held.Where(held => !KnownHolder(held)).ToArray();
-        GD.Print($"{what} held={Names(unknown)} known={Names(found.Held.Where(KnownHolder))} objects={found.Objects} ms={found.Milliseconds:F0}");
-        return unknown.Length;
+        var unknown = UnknownHolders(counts);
+        var all = ProjectWalk([.. s_mapTypes, .. s_sessionTypes]).Find(this, counts);
+        GD.Print($"{what} held={unknown.Paths} all={all.Paths} objects={unknown.Objects + all.Objects} ms={unknown.Milliseconds + all.Milliseconds:F0}");
+        return unknown.Held.Count != 0;
     }
 
     // A failed stage only (#5918): a retired map that no object of the viewer names is looked for behind the nodes of the scene

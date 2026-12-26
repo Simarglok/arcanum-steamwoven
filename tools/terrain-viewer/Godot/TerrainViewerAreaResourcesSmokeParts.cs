@@ -227,8 +227,8 @@ public partial class ViewerToolsApp
         {
             ClearPublishedScene();
             // Any plan does: the guard looks by type, and an empty one keeps nothing of the retired map.
-            RequirePlantedSeen(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AreaScenePlan)), ObjectsNamingAMap);
-            Require(Unknown("ARC-DEV-5503 resources fields-after-clear", ObjectsNamingAMap()) == 0, "MAP_HELD_AFTER_CLEAR");
+            RequirePlantedSeen(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AreaScenePlan)), () => UnknownHolders());
+            Require(!HoldsUnknown("ARC-DEV-5503 resources fields-after-clear"), "MAP_HELD_AFTER_CLEAR");
         }
         // Overlapped production reloads: the second cancels the first, which
         // must never publish over its successor.

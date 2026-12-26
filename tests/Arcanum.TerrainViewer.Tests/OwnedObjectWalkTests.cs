@@ -71,6 +71,16 @@ public sealed class OwnedObjectWalkTests
     }
 
     [TestMethod]
+    public void A_new_way_to_an_object_an_allowed_field_shares_is_seen()
+    {
+        var shared = new Holder { Held = new Map() };
+        var app = new App { Field = shared }; app.Part.Held = new Holder { Held = shared };
+        Assert.AreEqual("Field.Held:Map", Walk().Find(app).Paths);
+        var walk = new OwnedObjectWalk(assembly => assembly == typeof(App).Assembly, typeof(Map)) { Allowed = new HashSet<(Type, string)> { (typeof(App), nameof(App.Field)) } };
+        Assert.AreEqual("Part.Held.Held.Held:Map", walk.Find(app).Paths);
+    }
+
+    [TestMethod]
     public void Rings_end_and_every_holder_is_named()
     {
         var map = new Map(); var first = new Ring { Map = map }; first.Next = new Ring { Next = first, Map = map };
