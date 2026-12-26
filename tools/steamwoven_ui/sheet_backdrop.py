@@ -90,7 +90,9 @@ def circle(cx: float, cy: float, r: float) -> tuple[tuple[float, float], ...]:
     return tuple((cx + r * math.cos(t), cy + r * math.sin(t)) for t in (2 * math.pi * i / 180 for i in range(180)))
 
 
-SHEET_SHADOWS = (Shadow(0.76, 2.4, polygon=moved(frame_outline(119, 6, 480, 99), 4.05, 4.1)), Shadow(0.55, 2.9, polygon=moved(frame_outline(23, 275, 481, 394), 2.9, 3.25)),
+# ARC-UI-5925: below the derived-stats frame the shadow reaches a unit and a half farther than at its side, up to the lower strip; the former lean to the strip hid that it was missing
+STATS_FOOT = Shadow(0.62, 2.3, polygon=((30, 370), (476, 370), (478, 399.4), (110, 399.2), (30, 398.8)))
+SHEET_SHADOWS = (STATS_FOOT, Shadow(0.76, 2.4, polygon=moved(frame_outline(119, 6, 480, 99), 4.05, 4.1)), Shadow(0.55, 2.9, polygon=moved(frame_outline(23, 275, 481, 394), 2.9, 3.25)),
                  *(Shadow(0.97, 2.8, polygon=moved(circle(x + 0.8, 30.5, 24.5), 2.85, 3.05)) for x, _y in TAB_SOCKETS),
                  Shadow(0.93, 2.7, polygon=moved(circle(56.3, 180.6, 48.4), 3.3, 4.6)))   # the dial's whole shadow: its part has none
 # the cut edges of the two square recesses in art 22, one unit wide: dark at the left and the top, lit at the right and the bottom (the light comes from the upper left): the recess and the shares of the
