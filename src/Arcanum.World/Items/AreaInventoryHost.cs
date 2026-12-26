@@ -261,7 +261,8 @@ public sealed class AreaInventoryHost
     private static CellCoord? RecordedCell(GameSessionOwner session, SessionMapId shown, string holder)
     {
         var where = AreaCompanionPlacement.Where(session, new(EntityHomes.HomeOf(session, holder) ?? shown.RuntimeMap), holder);
-        if (where.Map == shown && where.Placement is { } placed) return placed.World;
+        if (where.Map != shown) return null;
+        if (where.Placement is { } placed) return placed.World;
         return session.QueryNpcPlace(holder) is { } place && place.Map == shown ? place.World : null;
     }
 

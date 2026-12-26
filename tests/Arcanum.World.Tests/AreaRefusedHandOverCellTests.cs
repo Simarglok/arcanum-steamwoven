@@ -94,4 +94,14 @@ public sealed class AreaRefusedHandOverCellTests
         Done(session.RecordNpcPlace(session.Version, Home, Companion, Recorded, NeighborDirection.XPlus).Disposition);
         Assert.AreEqual(Recorded, LaidAt(session, Home, null));
     }
+
+    [TestMethod]
+    public void A_place_walked_to_on_this_map_is_not_the_cell_of_a_companion_recorded_on_another()
+    {
+        using var session = Session(Home);
+        Done(session.RecordNpcPlace(session.Version, Home, Companion, Recorded, NeighborDirection.XPlus).Disposition);
+        Place(session, Visited);
+        var host = new AreaInventoryHost([HomeMap()]);
+        Assert.AreNotEqual(Recorded, host.HolderCell(session, Companion));
+    }
 }
