@@ -103,7 +103,8 @@ The kit is never packaged ([SWI-PRV-2](../ui/steamwoven-interface-trd.md#provena
 the baked sets of the main checkout, so every package run installs new masters there before it builds.
 [`kit_install.py`](../../tools/steamwoven_ui/kit_install.py) (tests `test_kit_install.py`), run from the commit being
 packaged with its own `kit.json`, reads `local/steamwoven-ui/masters` and writes `local/steamwoven-ui/baked` of the main
-checkout (through `bake.py`, under its lock):
+checkout (through `bake.py`, under its lock and the kit's install lock `work/kit-install.lock`, for which it waits up to 15 minutes;
+a task installs single parts with `kit_install.py parts`, [playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)):
 
 - **Accepted parts:** the `kit.json` parts that have a master file, and those with status `master` or `baked` but for the
   arts `icon_rule.py` makes for the HD pack (provenance `rule:icon_rule:...`).

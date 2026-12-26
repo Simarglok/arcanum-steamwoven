@@ -687,7 +687,6 @@ Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
 Arcanum.TerrainViewer,EyeCandySlotsFree,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
-Arcanum.TerrainViewer,FateToggled,,exempt,host
 Arcanum.TerrainViewer,FollowerAimItem,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimLockpick,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimPickPocket,,exempt,reference
@@ -702,8 +701,8 @@ Arcanum.TerrainViewer,GameCursorPress,,pending,
 Arcanum.TerrainViewer,Greyed,,pending,
 Arcanum.TerrainViewer,HandOverLockpick,,exempt,host
 Arcanum.TerrainViewer,HandleEncounterNotices,,exempt,host
-Arcanum.TerrainViewer,HandleFateKey,,exempt,reference
 Arcanum.TerrainViewer,HandleGlobalKeyOverInterface,,exempt,host
+Arcanum.TerrainViewer,HandleKey,,exempt,reference
 Arcanum.TerrainViewer,HandleMapNoteKey,,exempt,host
 Arcanum.TerrainViewer,HandleOrderLineKey,,exempt,host
 Arcanum.TerrainViewer,HandleRightPressOverWindow,,exempt,host
@@ -746,6 +745,7 @@ Arcanum.TerrainViewer,MarkTownMapByScenery,,pending,
 Arcanum.TerrainViewer,NoteGaitFrame,,exempt,host
 Arcanum.TerrainViewer,NoteScriptCreations,,pending,
 Arcanum.TerrainViewer,ObserveLying,,pending,
+Arcanum.TerrainViewer,OnKindToggled,,exempt,host
 Arcanum.TerrainViewer,OpenCompanionDoors,,exempt,host
 Arcanum.TerrainViewer,OpenFollowerSheet,,exempt,reference
 Arcanum.TerrainViewer,OpenInPlayMenuOverWindows,,exempt,host
@@ -783,7 +783,7 @@ Arcanum.TerrainViewer,RepeatAttackClick,,exempt,host
 Arcanum.TerrainViewer,RequestEndGame,,exempt,reference
 Arcanum.TerrainViewer,RequestTalkDialog,,pending,
 Arcanum.TerrainViewer,ResetPanel,,exempt,reference
-Arcanum.TerrainViewer,RouteFateKey,,exempt,reference
+Arcanum.TerrainViewer,RouteKey,,exempt,reference
 Arcanum.TerrainViewer,RouteOptionsKey,,exempt,host
 Arcanum.TerrainViewer,RouteOrderLineKey,,exempt,host
 Arcanum.TerrainViewer,RouteQuickSaveOverWindow,,pending,
@@ -817,7 +817,7 @@ Arcanum.TerrainViewer,SyncMaintainClosing,,pending,
 Arcanum.TerrainViewer,SyncSpellCollege,,exempt,host
 Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,
-Arcanum.TerrainViewer,ToggleFate,,exempt,host
+Arcanum.TerrainViewer,Toggle,,exempt,host
 Arcanum.TerrainViewer,ToggleWeaponPane,,pending,
 Arcanum.TerrainViewer,ToggleWeaponPaneInStrip,,exempt,host
 Arcanum.TerrainViewer,TraceLineOfFire,,pending,
