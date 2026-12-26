@@ -12,7 +12,7 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from tools.steamwoven_ui import light_check as lc
+from tools.steamwoven_ui import follower_plate, hud_ring_build, light_check as lc
 
 
 def button(size: int, light: float | None, scale: float = 1.0, shadow: float | None = None, glint: float = 90.0) -> np.ndarray:
@@ -149,6 +149,14 @@ class CheckTests(unittest.TestCase):
 
 
 class TableTests(unittest.TestCase):
+    def test_the_round_parts_stand_on_the_middle_of_the_originals_circle(self) -> None:
+        middles = {"hardware.cycle_ring": ((15.0, 15.0), follower_plate.SOCKETS[0]), "hardware.delete_ring": ((26.67, 26.67), (131.61, 372.10)),
+                   "hardware.hud_ring": ((27.42, 26.65), (86 + hud_ring_build.CENTRE[0], 16 + hud_ring_build.CENTRE[1])), "hardware.hud_top_ring": ((15.0, 15.0), (605 + 10.55, 9 + 10.37)),
+                   "hardware.lens_ring": ((52.5, 52.5), (56.5, 54.5)), "hardware.menu_ring": ((35.53, 35.03), (703.5, 83.05)), "hardware.sheet_tab_ring": ((27.39, 26.78), (615.0, 30.5))}
+        for ident, (own, circle) in middles.items():       # the opening's middle in the part, the circle fitted to the original's ring (units)
+            for corner, inside, middle in zip(lc.PLACES[ident][1:], own, circle, strict=True):
+                self.assertAlmostEqual(corner + inside, middle, delta=0.5, msg=ident)
+
     def test_every_name_in_the_tables_is_a_part_of_the_kit(self) -> None:
         parts = {part["id"] for part in json.loads(lc.MANIFEST.read_text())["parts"]}
         self.assertEqual((set(lc.PLACES) | set(lc.KNOWN) | lc.UNDRAWN) - parts, set())
