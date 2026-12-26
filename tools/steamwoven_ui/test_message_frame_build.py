@@ -38,6 +38,18 @@ class FrameTests(unittest.TestCase):
         cls.light = cls.picture[..., :3] @ mf.ts.LUMA
         cls.kx, cls.ky = SIZE[0] / mf.UNITS[0], SIZE[1] / mf.UNITS[1]
 
+    def test_the_forged_iron_changes_the_iron_alone(self) -> None:
+        forge = np.random.default_rng(2).normal(0, 0.1, (448, 1664))
+        other = mf.frame(self.art, np.random.default_rng(1).normal(0, 4, SIZE[::-1]), SIZE, forge)
+        x, y = (np.arange(SIZE[0]) + 0.5) / self.kx, ((np.arange(SIZE[1]) + 0.5) / self.ky)[:, None]
+        x0, y0, x1, y1 = mf.OUTER
+        brass = (x > x0 + 1.2) & (x < x1 - 1.2) & (y > y0 + 1.2) & (y < y1 - 1.2)
+        self.assertTrue(np.array_equal(other[brass], self.picture[brass]))
+        self.assertTrue(np.array_equal(other[..., 3], self.picture[..., 3]))
+        side = np.broadcast_to((x > x1 + 0.5) & (x < 408) & (y > 10) & (y < 95), brass.shape)
+        self.assertGreater(np.abs(other - self.picture)[side].max(), 1)
+        self.assertLess(np.abs((other - self.picture)[side][:, :3].mean(0)).max(), 1.5)
+
     def test_the_field_is_the_originals_within_a_fifth_of_a_unit(self) -> None:
         row, column = self.light[SIZE[1] // 2], self.light[:, SIZE[0] // 2]
         for line, scale, near, far in ((row, self.kx, mf.FIELD[0], mf.FIELD[2]), (column, self.ky, mf.FIELD[1], mf.FIELD[3])):

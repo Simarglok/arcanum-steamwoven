@@ -8,7 +8,7 @@ whose own frame holds two frames, one inside a blurred copy of the other). The m
 - place: the brass is five units wide on every side, its field 389 x 91 units (`FIELD`), square inside and round outside;
 - brass: across a side the original's five tones, read from the outer edge inward, joined to one moulding with clear lines; along a side its slow changes of light. The four sides meet in a mitre. Over it
   lies the kit's common wear (`brass.py`), and it keeps the original's mean colour;
-- iron: the original's figure with the clear specks and the grain of the accepted top strip (`top_strip_build.sharp_iron`);
+- iron: the forged iron of the quantity pane (`iron_panes.forged`, ARC-UI-5994), so the two are one metal;
 - light from the upper left (SWI-KIT-8): the original's black pixels under the brass and at the right end are a short soft shadow, no outline (L3).
 
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
@@ -106,8 +106,8 @@ def boxed(image: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return ts.resized(image, size, Image.BOX)
 
 
-def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-    """The whole part, RGBA float, at `size` px."""
+def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int], forge: np.ndarray | None = None) -> np.ndarray:
+    """The whole part, RGBA float, at `size` px. With `forge`, the relief of `iron_panes.relief`, its iron is that of the quantity pane."""
     kx, ky = size[0] / UNITS[0], size[1] / UNITS[1]
     ys, xs = np.mgrid[:size[1] * SS, :size[0] * SS]
     x, y = (xs + 0.5) / (kx * SS), (ys + 0.5) / (ky * SS)
@@ -128,7 +128,11 @@ def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int]) -> np.n
     gy, gx = np.mgrid[:UNITS[1], :UNITS[0]]
     known = (art[..., 3] > 0) & ((gx < OUTER[0]) | (gx >= OUTER[2]) | (gy < OUTER[1])) & (gx < 408) & (gy != 105)
     grain = iron_fine[:size[1], :size[0]]
-    iron = ts.sharp_iron(art[..., :3], known, grain, size)
+    if forge is None:
+        iron = ts.sharp_iron(art[..., :3], known, grain, size)
+    else:
+        import iron_panes  # noqa: PLC0415  (it imports this module)
+        iron = iron_panes.forged(iron_panes.calm(art, known)[..., :3], known, forge, size, iron_panes.FORGE_AT)
     x, y = np.broadcast_arrays((np.arange(size[0]) + 0.5) / kx, ((np.arange(size[1]) + 0.5) / ky)[:, None])
     grain = np.clip(grain / grain.std(), -2.5, 2.5)
     for name, wide in LIP.items():
@@ -178,16 +182,18 @@ def with_originals_alpha(picture: np.ndarray, art: np.ndarray) -> np.ndarray:
 
 
 def build(local_root: Path, out: Path) -> dict:
+    import iron_panes  # noqa: PLC0415  (it imports this module)
     source = local_root / ts.IRON
     if not source.is_file() or ts.sha256(source) != ts.IRON_SHA:
         raise FrameError(f"{source} is not the iron this rule was measured on")
     art = original(local_root)
     fine = ts.fine_iron(ts.rgba(source, (ts.PLATE_W, ts.SIZE[1])))
-    fine = np.tile(fine, (-(-max(h for _, h in SIZES.values()) // fine.shape[0]), 1))
+    fine = ts.even_grain(fine, (max(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values())))
+    forge = iron_panes.pack_relief(local_root)
     out.mkdir(parents=True, exist_ok=True)
     files = {}
     for name, size in SIZES.items():
-        picture = np.rint(frame(art, fine, size)).clip(0, 255).astype(np.uint8)
+        picture = np.rint(frame(art, fine, size, forge)).clip(0, 255).astype(np.uint8)
         if name == PACK:
             picture = with_originals_alpha(picture, art)
         picture[picture[..., 3] == 0] = 0

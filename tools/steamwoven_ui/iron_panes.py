@@ -183,6 +183,13 @@ def relief(pack: np.ndarray) -> np.ndarray:
     return out / np.maximum(done, 0.2)
 
 
+def pack_relief(local_root: Path) -> np.ndarray:
+    pack = local_root / RELIEF
+    if not pack.is_file() or ts.sha256(pack) != RELIEF_SHA:
+        raise PaneError(f"{pack} is not the HD pack's frame of before, whose relief this rule takes")
+    return relief(np.asarray(Image.open(pack).convert("RGBA")).astype(float))
+
+
 def forged(bare: np.ndarray, known: np.ndarray, forge: np.ndarray, size: tuple[int, int], at: tuple[int, int] = (0, 0)) -> np.ndarray:
     """The original's iron at the master's size: its tones run over into each other in many steps, as in the original, only a bright worn place has a clear edge, and the forged relief lies over all of it.
     Brought down to the original's size it is the original again. `at` is where on the relief this plate starts, px."""
@@ -275,14 +282,6 @@ def calm(art: np.ndarray, iron: np.ndarray) -> np.ndarray:
     out = art.copy()
     out[..., :3][iron] = np.clip(slow + (light - slow @ ts.LUMA)[..., None], 0, 255)[iron]
     return out
-
-
-def even_grain(fine: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
-    """A grain with the look of `fine` and no repeat: `fine` is laid in mirrored tiles, which show as rosettes on a calm plate, so only the strength of its waves is kept and their places are drawn anew (always the same)."""
-    whole = np.tile(fine, (-(-shape[0] // fine.shape[0]), -(-shape[1] // fine.shape[1])))[:shape[0], :shape[1]]
-    strength = ndi.gaussian_filter(np.abs(np.fft.fft2(whole)) ** 2, 6, mode="wrap") ** 0.5      # without the peaks of the tiles' period
-    grain = np.fft.ifft2(np.fft.fft2(np.random.default_rng(5980).normal(size=shape)) * strength).real
-    return grain / grain.std() * whole.std()
 
 
 def same_frame(forge: np.ndarray | None = None):
@@ -428,11 +427,8 @@ def build(local_root: Path, out: Path) -> dict:
     if not before.is_file():
         raise PaneError(f"{before} is missing: the plus and the minus are taken from it")
     fine = ts.fine_iron(ts.rgba(source, (ts.PLATE_W, ts.SIZE[1])))
-    fine = even_grain(fine, (max(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values())))
-    pack = local_root / RELIEF
-    if not pack.is_file() or ts.sha256(pack) != RELIEF_SHA:
-        raise PaneError(f"{pack} is not the HD pack's frame of before, whose relief this rule takes")
-    forge = relief(np.asarray(Image.open(pack).convert("RGBA")).astype(float))
+    fine = ts.even_grain(fine, (max(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values())))
+    forge = pack_relief(local_root)
     old = np.asarray(Image.open(before).convert("RGBA")).astype(float)
     arts = {part: original(local_root, part) for part in ARTS}
     out.mkdir(parents=True, exist_ok=True)
