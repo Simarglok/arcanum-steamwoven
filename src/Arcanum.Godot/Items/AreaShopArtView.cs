@@ -38,8 +38,8 @@ public partial class AreaShopArtView : Control
     public event Action<AreaShopArtButton>? ButtonPressed;
     /// <summary>An interface sound (3000/3001 an art button's press and release).</summary>
     public event Action<int>? SoundRequested;
-    /// <summary>ARC-UI-3120: the pointer entered a button (its hint goes to the message window, ledger MW32) or left it (null).</summary>
-    public event Action<AreaShopArtButton?>? HoverChanged;
+    /// <summary>The hint number of the button under the pointer or null, told at every move and press (ledger MW32).</summary>
+    public event Action<int?>? HintChanged;
 
     public bool ArtSet => _artSet;
 
@@ -210,7 +210,7 @@ public partial class AreaShopArtView : Control
         }
         if (what != NotificationMouseExit || _hovered is null) return;
         _hovered = null;
-        HoverChanged?.Invoke(null);
+        HintChanged?.Invoke(null);
         QueueRedraw();
     }
 
@@ -221,15 +221,16 @@ public partial class AreaShopArtView : Control
             case InputEventMouseMotion motion:
                 var over = ButtonAt(motion.Position);
                 if (_focusLit) { _focusLit = false; QueueRedraw(); }
+                HintChanged?.Invoke(over is { } hinted ? AreaShopArtLayout.Hint(hinted) : null);
                 if (over == _hovered) break;
                 _hovered = over;
-                HoverChanged?.Invoke(over);
                 QueueRedraw();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
                 var at = ButtonAt(button.Position);
                 // The press lights what is under it even when the pointer did not move since the opening (GB3: down over it).
                 _hovered = at;
+                HintChanged?.Invoke(at is { } pointed ? AreaShopArtLayout.Hint(pointed) : null);
                 if (button.Pressed)
                 {
                     _pressed = at;

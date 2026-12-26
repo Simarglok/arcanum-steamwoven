@@ -2462,7 +2462,7 @@ and layout (below), the other windows the project's.
   field 0x102: 1039..1050), "Initial Stats" and fifteen stats "ST: 8" of the start's effective values (the stored stats under the
   race and gender effects), each field filled black first. Start and Back stand in the bottom strip, Previous and Next beside the
   portrait; they light under the pointer, play 3000 on the press and 3001 on the release and act on a release over themselves.
-  The story breaks into lines as the original's text draw does (MW26) in the body font, art 229 `Flare12Font` (ARC-UI-2267: the earlier 11-line cut came from the wrong font, art 27). PROJECT: the hints are not shown; a portrait that does not read leaves its field black. A hero that does not read, and every self-test
+  The story breaks into lines as the original's text draw does (MW26) in the body font, art 229 `Flare12Font` (ARC-UI-2267: the earlier 11-line cut came from the wrong font, art 27). The bottom message window shows the two round buttons' hints (ARC-UI-6132, MW32). PROJECT: a portrait that does not read leaves its field black. A hero that does not read, and every self-test
   without a game folder, keeps the diagnostic window. The menu stage checks it after opening the browser
   (`ARC-UI-066 native-smoke browser art PASS`: the art read, the first hero's texts, its portrait, Next lit under the pointer, a
   click on Next showing the second hero and on Previous the first again, Back to the new-game window, each story's line count
@@ -2764,8 +2764,8 @@ until ARC-UI-068 (the original look, below).
   (MW29). Accept and Cancel stand in the bottom strip, the portrait's arrows beside the portrait and the gender's, race's and
   background's arrows (757 / 758) beside their fields; they light under the pointer, play 3000 and 3001 and act on a release
   over themselves; the name field is an art-less button (3026 entering it, 3027 on its press, a release over it starts the
-  typing), and a press elsewhere ends the typing first (NW8). PROJECT: the controller's focus row lights its buttons until the pointer moves; the hints
-  are not shown; Accept's refusal (506) is the line at the top. Without the art (the self-tests) the window keeps the project's
+  typing), and a press elsewhere ends the typing first (NW8). PROJECT: the controller's focus row lights its buttons until the pointer moves. The bottom message window shows
+  the hints of Accept and Back and Accept's refusal (506) (ARC-UI-6132, MW27, MW32). Without the art (the self-tests) the window keeps the project's
   panel. The menu stage checks it after opening the window (`ARC-UI-068 native-smoke new character art PASS`: the art read, the
   generic human man's texts and portrait, the gender's and race's bands, a click on the race's right and left arrows, the name
   field's click and a press beside it); `ARC_AREA_NEWCHAR_CAPTURE=PATH` saves the window's picture to an ignored path (HD with `ARC_AREA_NEWCHAR_HD_VERIFY=1` and `ARC_HD_PACK`,

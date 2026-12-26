@@ -38,6 +38,8 @@ public partial class AreaPremadeBrowserArtView : Control
     public event Action<AreaPremadeBrowserButton>? ButtonPressed;
     /// <summary>A button's interface sound (3000 the press, 3001 the release).</summary>
     public event Action<int>? SoundRequested;
+    /// <summary>The hint number of the button under the pointer or null, told at every move and press.</summary>
+    public event Action<int?>? HintChanged;
 
     public bool ArtSet => _fonts is not null;
 
@@ -166,6 +168,7 @@ public partial class AreaPremadeBrowserArtView : Control
         }
         if (what != NotificationMouseExit || _hovered is null) return;
         _hovered = null;
+        HintChanged?.Invoke(null);
         QueueRedraw();
     }
 
@@ -175,6 +178,7 @@ public partial class AreaPremadeBrowserArtView : Control
         {
             case InputEventMouseMotion motion:
                 var over = ButtonAt(motion.Position);
+                HintChanged?.Invoke(over is { } hinted ? AreaPremadeBrowserArtLayout.Hint(hinted) : null);
                 if (over == _hovered) break;
                 _hovered = over;
                 QueueRedraw();
@@ -183,6 +187,7 @@ public partial class AreaPremadeBrowserArtView : Control
                 var at = ButtonAt(button.Position);
                 // The press lights what is under it even when the pointer did not move since the opening (GB3: down over it).
                 _hovered = at;
+                HintChanged?.Invoke(at is { } pointed ? AreaPremadeBrowserArtLayout.Hint(pointed) : null);
                 if (button.Pressed)
                 {
                     _pressed = at;
