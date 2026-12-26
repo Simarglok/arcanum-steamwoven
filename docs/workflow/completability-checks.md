@@ -15,7 +15,8 @@ numbers the checks start from are the [quest, dialog and scene inventory](../res
 - A finding is checked against the original data first. A fact of the data is pinned; a defect of Steamwoven gets an issue. The causes known so far stand below, a new one goes into
   [a file of its own](completability-causes/README.md). To rewrite a pins file after that check, run the test once with `ARC_PINS_WRITE=1` (it ends inconclusive) and review the diff
   ([real-data pins](toolchain.md#real-data-pins-arc-data-1435), also after a merge conflict).
-- This page repeats no number of a pins file: `grep '^count' tests/Arcanum.Presentation.Tests/*.pins.txt` prints them.
+- The results below name the pins file and do not copy its numbers, which would conflict here too: `grep '^count' tests/Arcanum.Presentation.Tests/*.pins.txt` prints them. The numbers in
+  [differences from the inventory](#differences-from-the-inventory) explain a comparison of 2026-12 and are not kept up to date.
 
 ## The regular run (ARC-DEV-5365)
 
