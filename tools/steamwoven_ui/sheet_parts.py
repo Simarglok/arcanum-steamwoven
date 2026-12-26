@@ -126,6 +126,8 @@ NEEDLE_PIECE = 40  # px: a smaller piece of that colour is a stray, as is one un
 NEEDLE_SMOOTH = 1.6  # px: the found outline is smoothed this much (the pack's own edge keeps the original's pixel stairs)
 NEEDLE_SHADOW_OFFSET, NEEDLE_SHADOW_SIGMA, NEEDLE_SHADOW = 14, 4.8, 0.49  # px, px, alpha: the thin-part exception of the shared soft shadow (#3249; owner 2026-11-26): its offset in whole px (3.5 units down and right), a near and sharp blur of 1.2 units, and the original's strength (its needle shadow darkens the scale by 36 %; at 0.49 the footprint here darkens it by the same 36 % in the median, measured on the composed picture)
 NEEDLE_FOOT_FADE = 8  # px: the shadow fades in over this from the needle's foot, so none of it falls past the foot onto the dial's hub
+# ARC-UI-5989: these are made from the original by `sheet_sockets.py` now; their rows above stay for the boxes and sockets, and `build` never writes them.
+REMADE = frozenset({"fixture.stat_oval", "fixture.health_disc", "fixture.fatigue_disc"})
 IDENTS = tuple(part.ident for part in PARTS) + (NEEDLE,)  # every id this tool cuts
 
 
@@ -570,7 +572,7 @@ def build(frame_path: Path, out: Path, only: set[str] | None = None, needle_dir:
     out.mkdir(parents=True, exist_ok=True)
     written = []
     for part in PARTS:
-        if only and part.ident not in only:
+        if part.ident in REMADE or only and part.ident not in only:
             continue
         pngio.write(out / f"{part.ident}.png", build_part(frame, part))
         written.append(part.ident)
@@ -702,6 +704,9 @@ def main(argv: list[str] | None = None) -> int:
     unknown = only - set(IDENTS)
     if unknown:
         print("unknown part:", ", ".join(sorted(unknown)), file=sys.stderr)
+        return 2
+    if only & REMADE:
+        print("made by sheet_sockets.py, not cut here:", ", ".join(sorted(only & REMADE)), file=sys.stderr)
         return 2
     out = args.out or fixtures.default_out()
     image_archive.warn_if_ephemeral(out, "sheet_parts.py build")
