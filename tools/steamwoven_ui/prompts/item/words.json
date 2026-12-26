@@ -13,7 +13,7 @@
  "surfaces": {
   "steel": "steel shows scratches along its length, nicks in the edge, grey-blue and warm brown tones and broken highlights.",
   "plate": "plate steel shows hammer marks, scratches, dents, rubbed bright edges, dark grime in the seams and round every rivet, and broken highlights.",
-  "mail": "mail is rows of many small linked rings that follow the body, each ring a small bright glint with a dark gap, never an even knitted pattern; leather straps are creased, cracked and worn at the edges.",
+  "mail": "mail is made of small round closed iron rings, each a whole little circle with a dark round hole, lying in close straight rows across the body and overlapping like coins, every row shifted by half a ring; the rings are as small as the glints of the ORIGINAL and only their upper left edge shines; never loops, braids, V shapes or stitches, never like knitted wool; leather straps are creased, cracked and worn at the edges.",
   "leather": "leather is creased, scuffed and cracked, with coarse uneven stitches and worn pale edges.",
   "cloth": "cloth shows its weave, seams, uneven folds and worn places, silk with broken soft lights along the folds.",
   "wood": "wood shows its grain in drawn lines, knots, dents and dark worn places; horn, cord and metal fittings keep their own surface.",
@@ -21,7 +21,7 @@
   "jewel": "metal is polished by wear and still metal: a crisp bright light, deep dark shade, a few fine scratches and small dents, tarnish in the recesses; a stone has clear facets with one small light.",
   "glass": "glass is hand-blown and clear, a little uneven, with a few small bubbles and crisp reflections with broken edges; the liquid is one deep even colour, darker at the edge, without streaks; cork is pitted.",
   "machine": "iron and brass show casting marks, scratches, oil stains, rust in the corners and rubbed bright teeth and edges.",
-  "paper": "paper and parchment are pale and matt, with fine fibres, a few creases and slightly frayed edges, without stains; a ribbon or wax seal keeps its own surface.",
+  "paper": "paper is plain old paper, cream and matt, nearly even, with soft faint fibres that run along the sheet and one or two shallow creases, bright where the light falls; no flakes, scales, bark, cracks or crumpling; a ribbon or wax seal keeps its own surface.",
   "nature": "the natural surface is irregular: fine veins, pores, fibres and broken lights, with only the spots the ORIGINAL shows.",
   "mixed": "every material keeps its own surface: metal is scratched and stained, wood shows its grain, leather is creased, cloth shows its weave, glass has broken reflections."
  },
@@ -214,11 +214,11 @@
   },
   "inventory:i_classicchain_m.art": {
    "subject": "a mail shirt with long sleeves, lying flat, seen from the front, with a blue cloth panel on the chest",
-   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles that hold it, the two narrow openings between the body and the sleeves, the hanging uneven lower edge."
+   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles that hold it, the two narrow openings between the body and the sleeves, the lower edge that ends in a plain row of rings."
   },
   "paper:p_classicchain_m.art": {
    "subject": "a mail shirt with long sleeves as worn, turned a little to the right, with a blue cloth panel on the chest",
-   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles, the strap over the shoulder, the sleeve at the left in front of the body, the ragged lower edge."
+   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles, the strap over the shoulder, the sleeve at the left in front of the body, the nearly straight lower edge that ends in a plain row of rings."
   },
   "inventory:standardplate_l.art": {
    "subject": "the upper part of a suit of blackened plate armour, turned a little to the left",
@@ -237,8 +237,8 @@
    "details": "the copper bands over the crown and down the back, the raised visor with its three dark upright slits, the pale round pivot with a small spike at the right, the wide black opening for the face with a faint blue-grey light deep at its right, the ribbed cheek piece at the lower left, the copper studded rim at the neck."
   },
   "inventory:ring_general.art": {
-   "subject": "a plain broad finger ring of old gold, seen from slightly above",
-   "details": "the open middle, the dark inner wall at the upper left, one soft light on the front."
+   "subject": "a plain broad finger ring of polished gold, seen from slightly above",
+   "details": "the open middle, the inner wall black at the upper left and golden at the right, the strong pale yellow light along the lower left of the front with one sharp nearly white glint, two small sharp glints at the upper right rim, the deep brown shade at the lower right; clean metal with few fine scratches, no speckles and no pits."
   },
   "inventory:i_potionheallight.art": {
    "subject": "a small round-bellied glass flask full of red liquid with a short neck and a flat lip",
@@ -254,11 +254,11 @@
   },
   "inventory:i_scroll02.art": {
    "subject": "a rolled parchment tied with a red ribbon, lying at a slant",
-   "details": "the rolled end at the left with its turns, the red band round the middle with a small seal, the hanging ribbon end."
+   "details": "the bright cream upper side and the grey-brown shade along the lower side, the open dark end at the left with a torn uneven lip, the red band round the middle with one tiny bright knot, the hanging ribbon end."
   },
   "inventory:i_old_gear.art": {
-   "subject": "an old thick iron toothed wheel, red-brown with rust, seen at an angle",
-   "details": "the square teeth all round, the thickness of the wheel at the left, the open round hole in the middle with its bright rim, white rubbed spots."
+   "subject": "an old iron toothed wheel, red-brown with rust and rubbed bright, seen at an angle",
+   "details": "many short narrow teeth close together all round, as many and as thin as in the ORIGINAL, the dark groove between the teeth and the body, the open hole in the middle, the broad bright rim round the hole that is rubbed white at the top and at the left, more hard white glints on the upper teeth and at the bottom, dark red-brown between them."
   },
   "inventory:i_key01.art": {
    "subject": "an old black iron key lying at a slant, the bow at the upper left",
