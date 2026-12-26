@@ -123,6 +123,12 @@ class SyntheticTests(unittest.TestCase):
         self.assertEqual(["file,member,x", f"{WORLD}/Hub.cs,A.B,1", f"{WORLD}/Magic/OrbCast.cs,C,2", f'{WORLD}/Magic/OrbCast.cs,"D, E",3',
                           f"{WORLD}/Pit.cs,A,5", f"{WORLD}/Traps/OrbTrap.cs,A,4"], self.text(move_sources.SORTED).splitlines())
 
+    def test_the_list_that_names_files_without_folders_stays(self):
+        rows = "long-file\tArcanum.World/Orb.cs\t1\nstate-write\tCoin.A from Arcanum.World/OrbCast.cs\t2\n"
+        self.add(move_sources.NAMES_ONLY, rows)
+        self.run_all()
+        self.assertEqual(rows, self.text(move_sources.NAMES_ONLY))
+
     def test_a_merge_conflict_is_refused_until_it_is_resolved(self):
         identity = ("-c", "user.name=x", "-c", "user.email=x@example.invalid")
         self.git(*identity, "commit", "-qm", "base")

@@ -412,7 +412,7 @@ history held about 500 runs of such copies of one template).
   plan. A click or walk change still runs `--stages map` and `smoke self-test` as before (`core` holds `map`; the self-test is its
   own target). A new heavy stage or a new path gets a row in `TRIGGERS` in the same PR (the tests check that every row matches a
   tracked file and that every stage is in exactly one zone).
-  **A file split out of another one** names it in a comment line of its own, `// smoke zones: as src/Arcanum.Godot/TerrainViewerArea.cs`
+  **A file split out of another one** names it in a comment line of its own, `// smoke zones: as src/Arcanum.Godot/Maps/TerrainViewerArea.cs`
   (one line for each origin), and then selects what that file selects besides its own rows (ARC-DEV-5895). `test_zone_origins.py`, one
   of the `mac-tests`, reads the diff against `origin/main` and fails for a new client or session file that took its lines from a
   file with more zones than `core` and does not select them. A row that names a file holds in every subfolder of the row's folder, so moving
@@ -2920,7 +2920,7 @@ the exact semantics.
 | `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |
 | `ARC_STEAMWOVEN_FIT_WINDOW` | `0` | `TerrainViewerSteamwovenSmoke.cs` | skips the smoke's fit-the-window step |
 | `ARC_WORLD_INPUT_TRACE` | `1` | `TerrainViewerWorldLifecycleTest.cs` | traces the input of the world lifecycle test |
-| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/TerrainViewerAi.cs` | the NPC tile-script log (ARC-DEV-206) prints every tile-script result, not only those where a script ran |
+| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/Ai/TerrainViewerAi.cs` | the NPC tile-script log (ARC-DEV-206) prints every tile-script result, not only those where a script ran |
 | `ARC_DEV203_CAPTURE` | a path prefix | `TerrainViewerFireOrderSmoke.cs` | saves the fire-order smoke's frames as `PREFIX-si<source>-f<frame>.png` (ARC-DEV-203, still read) |
 | `RENDER006_CANDIDATE`, `RENDER006_HOST`, `RENDER006_TASK`, `RENDER006_HUMAN_ORACLE` | set by `tools/terrain-viewer/Godot/tools/world_validate.py`; the oracle is a private reference file you pass | the human-validation smoke parts | the candidate commit, host (`source` or `exported`) and task written into the validation record (ARC-RENDER-006, still used by `world_validate.py --kind human`) |
 | `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |
