@@ -41,6 +41,8 @@ class CodeQuestionsTests(unittest.TestCase):
     def test_a_merge_belongs_to_the_area_with_most_added_lines(self):
         self.assertEqual("ai", draw.area_of({"src/Arcanum.World/Ai/AreaAiHost.cs": 5, "src/Arcanum.Session/A.cs": 4, "tests/A.cs": 90}))
         self.assertEqual("scripts", draw.area_of({"src/Arcanum.World/Scripts/AreaUseScriptHostSlots.cs": 1}))
+        for name in ("AreaAiHost", "AreaUseScriptHost", "ScrEffectApplier"):  # a merge from before the move names no folder
+            self.assertIsNotNone(draw.area_of({f"src/{'Arcanum.World'}/{name}.cs": 1}), name)
         self.assertIsNone(draw.area_of({"src/Arcanum.Simulation/A.cs": 5}))
 
 

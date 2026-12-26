@@ -16,11 +16,12 @@ import json
 import re
 import subprocess
 
+# A file of Arcanum.World lies in a topic folder; merges from before the move name it without one.
 AREAS = {
     "session": r"src/Arcanum\.Session/.*\.cs$",
     "client": r"src/Arcanum\.Godot/.*\.cs$",
-    "ai": r"src/Arcanum\.World/AreaAi[^/]*\.cs$",
-    "scripts": r"src/Arcanum\.World/(Area|Scr)[^/]*Script[^/]*\.cs$|src/Arcanum\.World/Scr[^/]*\.cs$",
+    "ai": r"src/Arcanum\.World/(?:\w+/)?AreaAi[^/]*\.cs$",
+    "scripts": r"src/Arcanum\.World/(?:\w+/)?(?:(Area|Scr)[^/]*Script|Scr)[^/]*\.cs$",
 }
 CODE = re.compile(r"ARC-(?!DEV\b|RES\b)[A-Z]+-\d+")
 
