@@ -88,10 +88,13 @@ BAND_MIN_PEAK = 40.0     # luma: a ray whose brightest sample is darker has no b
 POCKET_RINGS = frozenset({"hardware.hud_top_ring", "hardware.hud_ring", "hardware.menu_ring"})
 # ARC-UI-5869: the round bar buttons' faces are laid on their rings by a layer of the panel's own, between pixels: their corner is not snapped (`SteamwovenKitComposer.RingedFace`).
 SEATED_PLATES = frozenset({"plate.lilgrnbut", "plate.skills_button", "plate.spells_button", "plate.combat_button", "plate.schematics_button"})
-# ARC-UI-5018: screens named as not drawing a ring over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in the sockets that the original's backdrop (art 765) paints; the kit has no
-# `backdrop.createcharacterbase` master yet (status planned), so the viewer draws art 765 with its sockets, and a `hardware.cycle_ring` over them would show a second ring. The capture's kit run stands a flat piece in for the missing backdrop, so it holds the buttons and no socket.
-_NEWCHAR_NO_RING = "the screen's sockets are the original backdrop's (art 765 paints each; the kit has no backdrop.createcharacterbase master yet), so no ring part is drawn"
+# ARC-UI-5018, ARC-UI-5888: screens named as not drawing a ring of `RINGS` over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in `hardware.bar_ring`, not in the bars' `hardware.cycle_ring`.
+_NEWCHAR_NO_RING = "the screen's six arrows stand in hardware.bar_ring (SteamwovenMenuParts.Sockets; TerrainViewerKitMenuPartsSmoke checks where it is drawn), so hardware.cycle_ring is not drawn"
 NO_RING_SCREENS = {("new-character", 757): _NEWCHAR_NO_RING, ("new-character", 758): _NEWCHAR_NO_RING}
+# ARC-UI-5888: the middles of those six sockets from their arts' corners in original units, top to bottom, the numbers of `SteamwovenMenuParts.Sockets` (a unit test compares them). The dome stands in the ring the original's
+# background paints, and the original's own frame draws its dome up to 1.7 units off it, so on this screen the socket is the ring's middle and not the art's circle.
+# The dome is laid on the body as drawn, whose edges are whole device pixels, so it goes with its ring up to half a pixel from the unrounded place (the rule of `SEATED_PLATES`).
+RING_SOCKETS = {("new-character", 757): ((10.42, 10.20), (10.42, 10.20), (10.42, 11.21)), ("new-character", 758): ((11.44, 10.22), (11.44, 10.22), (11.44, 10.22))}
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
 BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61, 34: 39, 35: 39, 36: 39, 757: 23, 758: 23}
 # The dome of the menu strips' two round buttons (ARC-UI-5203): {art: (the dome's centre minus the art's middle, original units)}. The kit plates `plate.backbut` and `plate.nextbut` are cut on the ORIGINAL's face circle (centre 28.50, 28.05 in the
@@ -248,6 +251,19 @@ def socket_shift(part: socket_check.Socketed, shift: tuple[float, float]) -> tup
     if part.name in TAB_PLATES:
         return shift[0] + TAB_SOCKET_SHIFT[0], shift[1] + TAB_SOCKET_SHIFT[1]
     return shift[0] + part.seat[0], shift[1] + part.seat[1]
+
+
+def ring_socket_shift(window: str, part: socket_check.Socketed, original: Rect, arts: list[dict]) -> tuple[float, float] | None:
+    """How far the ring's middle stands from the art's own circle for a button of `RING_SOCKETS` (units); None for any other button, or when the capture does not hold the whole column."""
+    sockets = RING_SOCKETS.get((window, part.art))
+    if sockets is None:
+        return None
+    tops = sorted({_rect(e).y for e in arts if re.fullmatch(rf"art {part.art}( #\d+)?", e["label"])})
+    if len(tops) != len(sockets) or original.y not in tops:
+        return None
+    x, y = sockets[tops.index(original.y)]
+    ex, ey = _expected(part.circle, (100, 100))
+    return x - ex * part.units[0], y - ey * part.units[1]
 
 
 def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original: Rect, shift: tuple[float, float], dome: tuple[float, float] | None = None) -> tuple[tuple[float, float], tuple[float, float]] | None:
@@ -630,17 +646,22 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
             idle = next((image for state, image in states if state == "idle" and not isinstance(image, str)), None)
             fit = _face_fit(capture["step"], part.name, "idle", idle) if idle is not None else None
             dome = fit and (fit[0], fit[1])
+        shift = tuple(element.get("shift", (0, 0)))
+        if original is not None and (window, part.art) in RING_SOCKETS:
+            shift = ring_socket_shift(window, part, original, capture["art"])
         for state, image in states:
             if isinstance(image, str):
                 keep(Row(window, part.name, state, size, None, None, image))
+            elif shift is None:
+                keep(Row(window, part.name, state, size, None, None, f"no socket: the capture does not hold the {len(RING_SOCKETS[window, part.art])} arts {part.art} of the column"))
             elif original is None:
                 keep(Row(window, part.name, state, size, None, None, f"no reference: art {art} is not drawn at its place without the kit"))
             elif part.name in TAB_PLATES and dome is None:
                 keep(Row(window, part.name, state, size, None, None, "dome unreadable: the idle face's visible dome cannot be fitted"))
-            elif (found := measure(part, image, kit, original, tuple(element.get("shift", (0, 0))), dome)) is None:
+            elif (found := measure(part, image, kit, original, shift, dome)) is None:
                 keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
             else:
-                seated = (found[1][0] * original.w / part.units[0], found[1][1] * original.h / part.units[1]) if part.name in SEATED_PLATES else None
+                seated = (found[1][0] * original.w / part.units[0], found[1][1] * original.h / part.units[1]) if part.name in SEATED_PLATES or (window, part.art) in RING_SOCKETS else None
                 keep(Row(window, part.name, state, size, *found, pixels=seated))
     drawn_names = {part.name for part, _ in drawn.values()}
     for name in expected_parts(window):

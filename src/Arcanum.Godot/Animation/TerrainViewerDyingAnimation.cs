@@ -1,3 +1,5 @@
+using Arcanum.Data.Area;
+using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -5,12 +7,20 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
+// The fall and the lying body: which dying animation a kill chose, the poses, and the bodies of the shown map that are drawn lying. Nothing else in the game writes this state (smoke stages do): the rest of the client says what
+// happened (NoteDeath, NoteVisitorsChanged, RecheckFallenBodies, RetireFallenBodies, RedrawFallen) and lets SyncAreaCombatBodies draw it.
 public partial class TerrainViewerApp
 {
-    // ARC-RENDER-040: what each NPC lying on the shown map shows. Wanted, Dead and DeathMs are what the session's life state asks for
-    // (the kill's dying animation or the fall, and the death they belong to); Load the pose drawn (the fall kept when the dying start refused to replay); StartMs the world time its
-    // frames started (null: its last frame held, as for a body already lying when the map and session were first shown); EndsAtMs the
-    // world time its dying goal ends and leaves its pool (null for a fall or a held body).
+    // The fallen bodies of the shown map (each NPC the session killed or knocked out, in its pose in place of its T0 body), the poses read so far and the dying animation each kill chose.
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _fallenBodies = [];
+    private protected readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
+    private ObjectMark? _fallenPosesOf;
+    private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
+    private protected object? _fallenStamp;
+
+    // ARC-RENDER-040: what each NPC lying on the shown map shows. Wanted, Dead and DeathMs are what the session's life state asks for (the kill's dying animation or the fall, and the death they belong to); Load the pose drawn (the
+    // fall kept when the dying start refused to replay); StartMs the world time its frames started (null: its last frame held, as for a body already lying when the map and session were first shown); EndsAtMs the world time its dying
+    // goal ends and leaves its pool (null for a fall or a held body).
     private protected sealed record LyingShow(int Wanted, bool Dead, long? DeathMs, AreaFallenLoad Load, long? StartMs, int DelayMs, long? EndsAtMs, bool FallKept = false)
     {
         public int Frames => Load.Frames.Count;
@@ -18,22 +28,46 @@ public partial class TerrainViewerApp
         public int FrameAt(long now) => StartMs is { } start && now >= start ? DyingAnimationRules.Frame(now - start, Frames, DelayMs) : Frames - 1;
         public bool Playing(long now) => FrameAt(now) < Frames - 1;
     }
-
     private protected readonly Dictionary<(int Map, string Entity), LyingShow> _lyingShows = [];
     private protected object? _lyingBaseline;
     private string? _lyingFramesDrawn;
 
-    /// <summary>
-    /// ARC-RENDER-040: what an NPC the session knocked out or killed shows now, as the original plays it (ledger DA1–DA6). A body lying
-    /// when the map and session are first seen holds its last frame (the original's load sets the dead art's last frame). A new fall or
-    /// death plays from now: frame 1 at once, one more per 1000 / rate ms, the last kept (<see cref="DyingAnimationRules.Frame"/>); a
-    /// death's goal ends one delay after its last frame shows. A death of an NPC lying in its fall (knocked out) is not played (0x45D730):
-    /// it keeps the fall (also after a map change or load: the kill's animation becomes the fall) and its goal ends at once. A new death
-    /// or knockout (another death time, or dead again after standing) plays again. <paramref name="dyingStarts"/> runs where a death's
-    /// animation starts (ARC-DEV-296: its bark, SN26).
-    /// </summary>
-    private LyingShow ObserveLying((int Map, string Entity) key, int wanted, bool dead, long? deathMs, AreaFallenLoad load, long now, bool firstSight,
-        Action? dyingStarts = null)
+    /// <summary>The next sync draws the fallen bodies again: what one of them is drawn with changed.</summary>
+    private void RecheckFallenBodies() => _fallenStamp = null;
+    /// <summary>The companions that can stand or lie on the shown map changed: the next sync draws the fallen bodies again.</summary>
+    private void NoteVisitorsChanged() => _fallenStamp = null;
+    /// <summary>The drawn bodies go with the frames of the map they were drawn with; the next sync draws them again.</summary>
+    private void RetireFallenBodies() { _fallenBodies = []; _fallenStamp = null; }
+
+    /// <summary>The pose a body of the shown map lies in for an animation, kept until another game runs or the look of the body changes.</summary>
+    private AreaFallenLoad FallenPoseOf(AreaLoadResult area, string entity, AreaVisualRecord visual, int animation)
+    {
+        var key = (area.Snapshot.RuntimeMap, entity, animation);
+        if (!_fallenPoses.TryGetValue(key, out var load))
+        {
+            load = ReadFallenPose(area, visual, animation);
+            _fallenPoses[key] = load;
+            GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
+        }
+        return load;
+    }
+
+    /// <summary>ARC-UI-1737 (OH2): the dying animation a kill keeps: the fall-down for every death with the violence filter on (<see cref="DyingAnimationRules.Chosen"/>), else the kill's own.</summary>
+    private int DeathAnimationOf(DeathAnimation death) => DyingAnimationRules.Chosen(AreaFallenPoses.Animation(death), _gameSettings.ViolenceFilter);
+    /// <summary>An NPC or a companion on the shown map was killed: the dying animation it lies in from now on.</summary>
+    private void NoteDeath(string entity, DeathAnimation death) => _deathAnimations[(_scene.CurrentMap, entity)] = DeathAnimationOf(death);
+    /// <summary>ARC-RENDER-039: the animation the attack's target is drawn in when the session knocked it out (the fall, 7) or killed it (its dying animation); null for a standing NPC or an object (its placed art's).</summary>
+    private int? LyingAnimation(AreaHeroAttackGoal goal)
+    {
+        if (goal.Combat is null || _scene.Session?.QueryLife(goal.Combat.Target).View is not { } life) return null;
+        return life.Status.IsDead ? _deathAnimations.GetValueOrDefault((_scene.CurrentMap, goal.Entity), AreaFallenPoses.FallDown) : life.Status.IsUnconscious ? AreaFallenPoses.FallDown : null;
+    }
+
+    /// <summary>ARC-RENDER-040: what an NPC the session knocked out or killed shows now, as the original plays it (ledger DA1–DA6). A body lying when the map and session are first seen holds its last frame (the original's load sets
+    /// the dead art's last frame). A new fall or death plays from now: frame 1 at once, one more per 1000 / rate ms, the last kept (<see cref="DyingAnimationRules.Frame"/>); a death's goal ends one delay after its last frame shows. A
+    /// death of an NPC lying in its fall (knocked out) is not played (0x45D730): it keeps the fall (also after a map change or load: the kill's animation becomes the fall) and its goal ends at once. A new death or knockout (another
+    /// death time, or dead again after standing) plays again. <paramref name="dyingStarts"/> runs where a death's animation starts (ARC-DEV-296: its bark, SN26).</summary>
+    private LyingShow ObserveLying((int Map, string Entity) key, int wanted, bool dead, long? deathMs, AreaFallenLoad load, long now, bool firstSight, Action? dyingStarts = null)
     {
         if (_lyingShows.TryGetValue(key, out var shown) && shown.Wanted == wanted && shown.Dead == dead && shown.DeathMs == deathMs) return shown;
         LyingShow next;
@@ -52,15 +86,13 @@ public partial class TerrainViewerApp
         }
         _lyingShows[key] = next;
         GD.Print($"ARC-RENDER-040 lying entity={key.Entity} wanted={wanted} dead={dead} shows={next.Load.Pose!.Animation} frames={next.Frames}"
-            + $" delay={next.DelayMs} {(next.StartMs is null ? "held" : ReferenceEquals(next.Load, shown?.Load) ? "kept" : "plays")}"
-            + (next.EndsAtMs is { } end ? $" ends-in={end - now}" : ""));
+            + $" delay={next.DelayMs} {(next.StartMs is null ? "held" : ReferenceEquals(next.Load, shown?.Load) ? "kept" : "plays")}" + (next.EndsAtMs is { } end ? $" ends-in={end - now}" : ""));
         return next;
     }
 
     /// <summary>Whether the NPC lies alive in its fall (knocked out or down; by entity, as a created critter's show is keyed by its own one-row map) as the last body sync showed it: its death is then not played and keeps the fall
     /// (<see cref="ObserveLying"/>), so it has no dying bark.</summary>
-    private bool LyingInFall(string entity) => _lyingShows.Any(p => p.Key.Entity == entity && p.Value is { Dead: false } shown
-        && DyingAnimationRules.LiesFallen(shown.Load.Pose!.Animation));
+    private bool LyingInFall(string entity) => _lyingShows.Any(p => p.Key.Entity == entity && p.Value is { Dead: false } shown && DyingAnimationRules.LiesFallen(shown.Load.Pose!.Animation));
 
     /// <summary>The frame of each lying body still playing its frames, for the fallen bodies' stamp (null when none plays).</summary>
     private string? LyingFramesStamp(long now)
@@ -72,15 +104,12 @@ public partial class TerrainViewerApp
         return _aiHost is { } host ? stamp + $"art{host.ArtRevision}" : stamp;
     }
 
-    /// <summary>Whether the critter's dying goal has not ended yet: its pool of blood waits (0x42FED0 runs when the frames have played).
-    /// An NPC with no played dying (its pose does not read, or it is not drawn) ends at once; the hero's dying is its fall
-    /// (ARC-COMBAT-021), so where the hero's knockdown runs its pool waits until the dead hero lies down (standing before the fall
-    /// starts, or falling).</summary>
+    /// <summary>Whether the critter's dying goal has not ended yet: its pool of blood waits (0x42FED0 runs when the frames have played). An NPC with no played dying (its pose does not read, or it is not drawn) ends at once; the hero's
+    /// dying is its fall (ARC-COMBAT-021), so where the hero's knockdown runs its pool waits until the dead hero lies down (standing before the fall starts, or falling).</summary>
     private protected bool DyingPending(int map, string critter, long now)
     {
         if (critter == Arcanum.Session.SessionEventKinds.PlayerEntity)
-            return _readyMode == TerrainViewerMode.Area && _worldActor.Session is AreaGridSession
-                && _heroKnockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
+            return _scene.Mode == TerrainViewerMode.Area && _scene.Actor.Session is AreaGridSession && _heroKnockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
         // ARC-DEV-137 (MIG13 S6): an NPC's dying goal is a run on the session's table (goal 31); its pool waits for the run to end, as the pool node (0x42FED0) follows the animation's last frame.
         return _aiHost is { } host && host.Scene.RuntimeMap == map ? host.DyingRunning(critter) : _lyingShows.TryGetValue((map, critter), out var show) && show.EndsAtMs is { } end && end > now;
     }
@@ -91,12 +120,11 @@ public partial class TerrainViewerApp
         string? stamp = null;
         foreach (var (key, show) in _lyingShows)
             if (key.Map == map && DyingPending(key.Map, key.Entity, now)) stamp += key.Entity + "|";
-        if (_areaSession?.QueryHeroLife()?.Status.IsDead == true && DyingPending(map, Arcanum.Session.SessionEventKinds.PlayerEntity, now)) stamp += "pc|";
+        if (_scene.Session?.QueryHeroLife()?.Status.IsDead == true && DyingPending(map, Arcanum.Session.SessionEventKinds.PlayerEntity, now)) stamp += "pc|";
         return stamp;
     }
 
-    /// <summary>Per world frame: while a lying body plays its frames, the fallen bodies are redrawn when a frame changes (the last one
-    /// included).</summary>
+    /// <summary>Per world frame: while a lying body plays its frames, the fallen bodies are redrawn when a frame changes (the last one included).</summary>
     private void ProcessLyingAnimations()
     {
         if (_lyingShows.Count == 0 || LyingFramesStamp(WorldMilliseconds()) == _lyingFramesDrawn) return;
@@ -104,4 +132,137 @@ public partial class TerrainViewerApp
         SyncAreaCombatBodies();
         if (!ReferenceEquals(before, _fallenBodies)) _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
+
+    // The fallen half of a body whose art changed (RedrawBody), also of a companion of another home map: its poses go for every map it was shown on (ARC-COMBAT-5673).
+    private void RedrawFallen(AreaLoadResult area, int runtimeMap, string entity)
+    {
+        foreach (var stale in _fallenPoses.Keys.Where(k => k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
+        if (!_lyingShows.TryGetValue((runtimeMap, entity), out var show) || BodyVisualOf(area, entity) is not { } visual) return;
+        var load = ReadFallenPose(area, visual, show.Load.Pose!.Animation);
+        if (load.Pose is null) { GD.Print($"ARC-RENDER-4167 worn-body entity={entity} fallen pose not read, kept: {load.Detail}"); return; }
+        _lyingShows[(runtimeMap, entity)] = show with { Load = load };
+    }
+
+    /// <summary>The NPCs of the shown map the session killed or knocked out are drawn fallen: the dying animation the kill chose (the fall after a reload), or the fall-down animation while unconscious, played from the moment the view
+    /// sees it and then held on its last frame (ARC-RENDER-040, <see cref="ObserveLying"/>). Recomputed when the session or the map changes or a played frame does; a pose that cannot be read leaves the T0 body and says why once.</summary>
+    private protected void SyncAreaCombatBodies()
+    {
+        if (_scene.Area is not { } area || _scene.Session is not { } session || _combatHost is null || _inventoryHost is null || _inventoryHost.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap) is not { } map0)
+        {
+            if (_fallenBodies.Count > 0) _fallenBodies = [];
+            return;
+        }
+        RebuildGroupOnCompanionDeath(session);
+        var frames = (AreaFrameOverlay)AreaFrames();
+        var now = WorldMilliseconds();
+        var framesStamp = LyingFramesStamp(now);
+        var stamp = (ObjectMark.Of(area), ObjectMark.Of(session), session.Version.Revision, framesStamp);
+        if (Equals(stamp, _fallenStamp)) return;
+        _fallenStamp = stamp;
+        _lyingFramesDrawn = framesStamp;
+        var fallen = new Dictionary<AreaObjectKey, AreaDrawCommand>();
+        _fallenVisitorVisuals.Clear();
+        // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
+        var firstSight = !Equals((ObjectMark.Of(area), ObjectMark.Of(session)), _lyingBaseline);
+        // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
+        if (!ReferenceEquals(_fallenPosesOf, ObjectMark.Of(session))) { _fallenPoses.Clear(); _fallenPosesOf = ObjectMark.Of(session); }
+        if (firstSight) { _lyingBaseline = (ObjectMark.Of(area), ObjectMark.Of(session)); _lyingShows.Clear(); ForgetDyingBarks(); NoteLivingCompanionsAfresh(); }
+        var lying = new HashSet<(int Map, string Entity)>();
+        // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
+        var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
+        // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
+        SyncWornBodies(area, session, holders);
+        RefreshWornCompanions(_areaCompanions);
+        var grouped = _areaCompanions?.Companions.Select(c => c.Entity).ToHashSet() ?? [];
+        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !grouped.Contains(h.Holder.Entity))
+            // ARC-WORLD-5729: a companion of this map that died on another one lies there, not here.
+            .Where(h => session.QueryMapChange(new(_scene.CurrentMap), AreaCompanionPlacement.MapKey(h.Holder.Entity)) is not { } away || away == _scene.CurrentMap).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
+            // ARC-SCRIPT-4864: the dead or knocked-out NPCs of another main-map window stand here with a body of their home map's data (the shown scene has none): the fallen pose is drawn at the cell they were recorded on.
+            // ARC-RENDER-4181: a companion the group still holds (knocked out) lies at the cell it stands on, in the body it is drawn with now, not at its T0 cell.
+            .Concat(GroupFallenCompanions().Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)))
+            .Concat(FallenVisitors(area, session, map0).Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)));
+        foreach (var (runtimeMap, entity, row, dead, visitor) in poses)
+        {
+            if (dead || session.QueryLifeRecord(entity) is null) continue;
+            // ARC-SCRIPT-4864: a window NPC of another window is built by identity (the resolver's record), as the loot window reads it.
+            if ((visitor is null ? _combatHost.Build(session, runtimeMap, entity) : _combatHost.Build(session, entity)).Combat is not { } combat || session.QueryLife(combat.Target).View is not { } life) continue;
+            int? animation = life.Status.IsDead ? _deathAnimations.GetValueOrDefault((runtimeMap, entity), AreaFallenPoses.FallDown) : life.Status.IsUnconscious ? AreaFallenPoses.FallDown : null;
+            // ARC-DEV-137 (MIG13 S6): what the critter-state goals show wins: the knock-down's fall (also of a conscious NPC), the get-up, the dying animation the kill chose.
+            var art = AiArtOf(runtimeMap, entity);
+            if (art is { Animation: AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or >= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg } shown) animation = shown.Animation;
+            var visual = visitor?.Visual;
+            var command = visitor?.Command ?? NpcT0Body(row.Key);
+            if (animation is not { } anim || command is null || (visual is null && !TryBodyVisual(command.Visual, out visual))) continue;
+            if (!_fallenPoses.TryGetValue((runtimeMap, entity, anim), out var load))
+            {
+                load = ReadFallenPose(area, visual, anim);
+                _fallenPoses[(runtimeMap, entity, anim)] = load;
+                GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={anim} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
+            }
+            if (load.Pose is null) continue;
+            var deathMs = session.QueryLifeRecord(entity)?.DeathTimeMs;
+            // ARC-SCRIPT-4924 (CW14, CW16): a visitor body that shows for the first time lies at once unless its companion was alive in the group before (it died in view).
+            var holdsBody = firstSight || (visitor is not null && !_lyingShows.ContainsKey((runtimeMap, entity)) && !_livingBeforeRebind.Contains(entity));
+            var show = ObserveLying((runtimeMap, entity), anim, life.Status.IsDead, deathMs, load, now, holdsBody, () => PlayDyingBark(entity, row, anim, deathMs));
+            lying.Add((runtimeMap, entity));
+            // The frame the goal's step shows; a body no goal sets the art of keeps the show's own clock (a body first seen, a pose the goal's animation has left).
+            var pose = show.Load.Frames[art is { } at && at.Animation == anim ? Math.Clamp(at.Frame, 0, show.Frames - 1) : show.FrameAt(now)];
+            frames.Add(pose.Key, pose.Frame);
+            if (visitor is not null) _fallenVisitorVisuals[visual.Key] = visual;
+            fallen[row.Key] = AreaScenePlan.Repose(command, row, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY);
+        }
+        foreach (var key in _lyingShows.Keys.Where(k => k.Map == map0.RuntimeMap && !lying.Contains(k)).ToArray()) _lyingShows.Remove(key);
+        // The shows this sync started are in the stamp, so the next frame does not draw the same frames again.
+        _lyingFramesDrawn = LyingFramesStamp(now);
+        _fallenStamp = (ObjectMark.Of(area), ObjectMark.Of(session), session.Version.Revision, _lyingFramesDrawn);
+        _fallenBodies = fallen;
+    }
+
+    /// <summary>ARC-RENDER-4181: the companions of the shown group with their current body command (live cell, worn art): a knocked-out one is posed from it, so its fallen body wins over its standing command.</summary>
+    private IEnumerable<FallenVisitor> GroupFallenCompanions()
+    {
+        if (_areaCompanions is not { } group || group.Companions.Count == 0) yield break;
+        var live = new Dictionary<AreaObjectKey, AreaDrawCommand>();
+        foreach (var command in group.Commands()) if (command.Identity is { } id) live.TryAdd(id, command);
+        foreach (var companion in group.Companions)
+        {
+            if (!live.TryGetValue(companion.Key, out var listed) || !companion.Template.Visuals.TryGetValue(listed.Visual, out var templated)) continue;
+            var (command, visual) = DressedCompanion(companion.Entity, companion.Speaker.Row, listed, templated) ?? (listed, templated);
+            yield return new(companion.Entity, companion.Template, command, visual);
+        }
+    }
+
+    // ARC-SCRIPT-4864: the visuals of the fallen visitors' bodies drawn now (the canvas lights a moving body by its visual).
+    private readonly Dictionary<AreaVisualKey, AreaVisualRecord> _fallenVisitorVisuals = new();
+    /// <summary>ARC-SCRIPT-4864: a dead or knocked-out NPC of another main-map window standing here with a body of its home map's data: its template, and its stand body at the cell the session recorded it on.</summary>
+    private protected sealed record FallenVisitor(string Entity, AreaCompanionTemplate Template, AreaDrawCommand Command, AreaVisualRecord Visual);
+
+    /// <summary>ARC-SCRIPT-4864 (ledger CW10): the templates of the shown map that the companion group does not hold (a dead companion is left out of it) and whose list the inventory host added (<see
+    /// cref="AreaInventoryHost.AttachFallenHolders"/>; a companion that died on a map of another number too, ARC-WORLD-5729), each with its body, in the art of what it wears (ARC-RENDER-5716), placed on the cell the session recorded
+    /// it on (<see cref="AreaCompanionBodies.PlacedBody"/>).</summary>
+    private IEnumerable<FallenVisitor> FallenVisitors(AreaLoadResult area, GameSessionOwner session, AreaInventoryMap shown)
+    {
+        foreach (var (template, placed) in FallenVisitorsHere(session, shown))
+        {
+            if (AreaCompanionBodies.PlacedBody(template, area.Plan.Chart, placed, session.QueryNpcOffset(template.Entity)) is not var (listed, templated)) continue;
+            var (command, visual) = DressedCompanion(template.Entity, template.Speaker.Row, listed, templated) ?? (listed, templated);
+            yield return new(template.Entity, template, command, visual);
+        }
+    }
+
+    /// <summary>The templates <see cref="FallenVisitors"/> draws, each with the cell the session recorded its body on.</summary>
+    private IEnumerable<(AreaCompanionTemplate Template, CellCoord World)> FallenVisitorsHere(GameSessionOwner session, AreaInventoryMap shown)
+    {
+        if (_inventoryHost is null || _companionTemplates.Count == 0) yield break;
+        foreach (var template in _companionTemplates)
+        {
+            var entity = template.Entity;
+            if (template.Created || GroupHolds(entity) || AreaUseScriptHost.Destroyed(session, _scene.CurrentMap, entity) || shown.TryGetRow(entity, out _) || _inventoryHost.AddedRow(entity) is null) continue;
+            if (session.QueryMapChange(new(_scene.CurrentMap), AreaCompanionPlacement.Key(entity)) is not { } value || AreaCompanionPlacement.Decode(value) is not { } placed) continue;
+            yield return (template, placed.World);
+        }
+    }
+
+    /// <summary>ARC-DEV-137: the art the AI host's critter-state goals set for the NPC on the shown map (null without a host on it, or none set).</summary>
+    private (int Animation, int Frame)? AiArtOf(int runtimeMap, string entity) => _aiHost is { } host && host.Scene.RuntimeMap == runtimeMap ? host.ArtOf(entity) : null;
 }

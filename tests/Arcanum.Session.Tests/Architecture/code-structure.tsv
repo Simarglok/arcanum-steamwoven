@@ -1,8 +1,8 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	39859
-lines	TerrainViewerApp	34335
-files	GameSessionOwner	184
-files	TerrainViewerApp	187
+lines	GameSessionOwner	38926
+lines	TerrainViewerApp	32709
+files	GameSessionOwner	181
+files	TerrainViewerApp	175
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
@@ -55,12 +55,10 @@ field-written-elsewhere	GameSessionOwner._hotkeys	1
 field-written-elsewhere	GameSessionOwner._liftedNpcThrow	1
 field-written-elsewhere	GameSessionOwner._liftedThrow	1
 field-written-elsewhere	GameSessionOwner._lootedPile	2
-field-written-elsewhere	GameSessionOwner._maintainBar	1
 field-written-elsewhere	GameSessionOwner._newspaper	2
 field-written-elsewhere	GameSessionOwner._passFoldTicks	1
 field-written-elsewhere	GameSessionOwner._passGoalSteps	1
 field-written-elsewhere	GameSessionOwner._passRealSteps	1
-field-written-elsewhere	GameSessionOwner._passSpellRuns	1
 field-written-elsewhere	GameSessionOwner._passWorld	1
 field-written-elsewhere	GameSessionOwner._pendingHistory	3
 field-written-elsewhere	GameSessionOwner._pendingMade	5
@@ -73,9 +71,6 @@ field-written-elsewhere	GameSessionOwner._scripts	1
 field-written-elsewhere	GameSessionOwner._sectors	4
 field-written-elsewhere	GameSessionOwner._sound	1
 field-written-elsewhere	GameSessionOwner._spellCollege	1
-field-written-elsewhere	GameSessionOwner._spellLastCost	1
-field-written-elsewhere	GameSessionOwner._spellRuns	1
-field-written-elsewhere	GameSessionOwner._spellRunsBusy	1
 field-written-elsewhere	TerrainViewerApp._aiKeepAcrossWindowMove	1
 field-written-elsewhere	TerrainViewerApp._areaEffectRules	2
 field-written-elsewhere	TerrainViewerApp._areaRoofDeparture	1
@@ -85,8 +80,6 @@ field-written-elsewhere	TerrainViewerApp._areaUseStatus	11
 field-written-elsewhere	TerrainViewerApp._arguments	3
 field-written-elsewhere	TerrainViewerApp._arrangeLayout	2
 field-written-elsewhere	TerrainViewerApp._attackNotice	1
-field-written-elsewhere	TerrainViewerApp._audioOrigin	1
-field-written-elsewhere	TerrainViewerApp._audioVolumes	1
 field-written-elsewhere	TerrainViewerApp._automatedHost	1
 field-written-elsewhere	TerrainViewerApp._barterMessage	1
 field-written-elsewhere	TerrainViewerApp._bloodPoolArt	1
@@ -102,7 +95,6 @@ field-written-elsewhere	TerrainViewerApp._conversationHost	2
 field-written-elsewhere	TerrainViewerApp._conversationNotice	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeRead	1
-field-written-elsewhere	TerrainViewerApp._cueNotice	2
 field-written-elsewhere	TerrainViewerApp._cursorReapply	1
 field-written-elsewhere	TerrainViewerApp._dragging	2
 field-written-elsewhere	TerrainViewerApp._endGameAsked	1
@@ -111,7 +103,6 @@ field-written-elsewhere	TerrainViewerApp._extraVisuals	1
 field-written-elsewhere	TerrainViewerApp._fadingChange	1
 field-written-elsewhere	TerrainViewerApp._fadingGrid	1
 field-written-elsewhere	TerrainViewerApp._fadingOwner	1
-field-written-elsewhere	TerrainViewerApp._fallenStamp	2
 field-written-elsewhere	TerrainViewerApp._frameTap	1
 field-written-elsewhere	TerrainViewerApp._gameBarNotice	3
 field-written-elsewhere	TerrainViewerApp._gameMenuEscapeArmed	1
@@ -152,8 +143,6 @@ field-written-elsewhere	TerrainViewerApp._lineOfFireStruck	1
 field-written-elsewhere	TerrainViewerApp._loadCancellation	1
 field-written-elsewhere	TerrainViewerApp._lockpickArmed	2
 field-written-elsewhere	TerrainViewerApp._lockpickTrying	1
-field-written-elsewhere	TerrainViewerApp._lyingBaseline	1
-field-written-elsewhere	TerrainViewerApp._lyingFramesDrawn	1
 field-written-elsewhere	TerrainViewerApp._mainMenu	1
 field-written-elsewhere	TerrainViewerApp._mainMenuShown	1
 field-written-elsewhere	TerrainViewerApp._mainMenuStatus	1
@@ -211,7 +200,6 @@ field-written-elsewhere	TerrainViewerApp._sheetStamp	1
 field-written-elsewhere	TerrainViewerApp._sheetStatus	1
 field-written-elsewhere	TerrainViewerApp._shopInventoryHost	1
 field-written-elsewhere	TerrainViewerApp._shopInventorySession	1
-field-written-elsewhere	TerrainViewerApp._soundWorld	1
 field-written-elsewhere	TerrainViewerApp._spellBarShown	1
 field-written-elsewhere	TerrainViewerApp._spellNotice	5
 field-written-elsewhere	TerrainViewerApp._spellRecords	1
@@ -224,7 +212,6 @@ field-written-elsewhere	TerrainViewerApp._streamKeptView	1
 field-written-elsewhere	TerrainViewerApp._talkOpenPending	1
 field-written-elsewhere	TerrainViewerApp._teleportMode	1
 field-written-elsewhere	TerrainViewerApp._throwOwner	1
-field-written-elsewhere	TerrainViewerApp._tileArt	1
 field-written-elsewhere	TerrainViewerApp._turnBasedNotice	2
 field-written-elsewhere	TerrainViewerApp._turnBasedSetting	1
 field-written-elsewhere	TerrainViewerApp._useOpenInventory	1

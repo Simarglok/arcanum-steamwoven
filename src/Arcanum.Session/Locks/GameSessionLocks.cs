@@ -183,7 +183,7 @@ public sealed partial class GameSessionOwner
     private (OpenableKind Kind, int Flags, int Frame)? Recorded(SessionOpenable openable) => RecordedIn(_maps, openable);
 
     // An object's recorded state, or null when any of its three values is missing or out of range (a crafted save).
-    private static (OpenableKind Kind, int Flags, int Frame)? RecordedIn(SessionMapChanges maps, SessionOpenable openable)
+    internal static (OpenableKind Kind, int Flags, int Frame)? RecordedIn(SessionMapChanges maps, SessionOpenable openable)
     {
         if (!SessionValidation.Map(openable.Map) || !SessionValidation.Entity(openable.Entity)) return null;
         long? Read(string property) => maps.Get(openable.Map, MapChangeKey.ForEntity(openable.Entity, property));

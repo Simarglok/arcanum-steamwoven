@@ -401,11 +401,11 @@ public sealed partial class GameSessionOwner
     }
 
     // A pass or the spell-run rules hold the queue: the steps wait (the frame step opens them after the pass).
-    private bool GoalsBusy() => _passWorld is not null || _spellRunsBusy;
+    private bool GoalsBusy() => _passWorld is not null || _spells.Busy;
 
     // ARC-DEV-134: the spell-run rules hold the queue: the table waits. A pass does not hold it (a handler starts, interrupts and kills runs; the events it queues or
     // removes are the next pass's, and a reported step whose run ended is skipped when the frame step cannot open it).
-    private bool TableBusy() => _spellRunsBusy;
+    private bool TableBusy() => _spells.Busy;
 
     // ARC-DEV-136 (TL41, GT17): a run started in a round for an owner that is not the current participant (the hero's turn, another critter's, a critter outside the round) gets its first
     // frame at 1 ms instead of 5 ms. The current participant is compared by entity: the hero's owner string is S10's to decide (no hero run is on the table yet), and the comparison

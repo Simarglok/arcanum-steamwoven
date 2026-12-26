@@ -5,7 +5,8 @@ cycle arrows and the small right arrow, the three inventory "lil" buttons and th
 How each is made (owner decisions of 2026-11-26 in the issue's thread; every part is a full face cut to a circle by an analytic round alpha, no shadow baked; the ring's circle, or the socket's inner circle for a socket dome):
 
 * `codex`  23, 24, 770, 771: ONE generated ring and glossy dome (the idle Minus of the sheet `pm`, drawn large and reduced, its bar taken out, cut inside the outer lip of its ring: one thin ring of the original's size, `THIN_RING`, ARC-UI-4567) for every face of both sizes, and the sign drawn over it by rule (owner 2026-11-26:
-  the generated stroke was too thin): one stroke, `SIGN_LENGTH` and `SIGN_THICKNESS` of the dome's diameter, in the original's colour of the state (`SIGN`; the idle stroke has a soft relief, a little darker towards its lower edge, and its slot's thin shade above it); hover only lights the sign, pressed also darkens the dome and keeps the original's narrow red halo tight to the sign.
+  the generated stroke was too thin): the original's stroke, `SIGN_LENGTH` x `SIGN_THICKNESS` units on both sizes, in the original's colour of the state (`SIGN`), cut into the glass (#6103): the slot's
+  black wall above it and, on the plus, left of it, an olive light at the lower right; hover only lights the sign, pressed also darkens the dome and keeps the original's narrow red halo tight to the sign.
 * `marker` 145 to 148: the symbol cut from the generated marker sheet of the map markers 141 to 144 (#3207, one source for both places), on the socket dome (below), at the original symbol's extent; the idle symbol is
   dimmed as the original's frame 0 is dimmer than frame 1.
 * `wedge`  757, 758: the socket dome, a straight-edged triangle by rule fitted to the original's red cells (the method of arts 827 and 828, #3272), solid in every state, lying in a cut of the dome whose walls are dark on the light's side and lit across from it (`WALLS`, #4290).
@@ -16,7 +17,7 @@ viewer puts the dome's centre on the socket's centre and casts no shadow for it 
 * `arrow`  299 (the kit's faces of it are made by `pane_faces.py` since ARC-UI-5993, a bare dome, since the pane under it has the ring; this face is drawn only with `--out`): the same generated button with its whole ring, the bar taken out, the arrow by rule: a straight outline fitted to the original's red cells, the original's cells inside as even squares (rule E), a soft glow where the original lights up.
 * `pack`   338 to 340, 823, 824: the player's own HD-pack frames, the pack's own alpha not used.
 
-Every ring is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware_build.brass_match`); the dome inside is not recoloured.
+Every ring but the thin one of the plus and minus, which has the original's own light and brass (`THIN_RELIEF`, `THIN_BRASS`, ARC-UI-5975), is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware_build.brass_match`); the dome inside is not recoloured.
 
     python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       (the inbox of batch B-BUTTONS-RING: prompt and references)
     python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             (the owner's Codex subscription: one sheet)
@@ -316,31 +317,41 @@ def thin_ringed(frame: Image, circle: school_kit.Circle) -> Image:
     return out
 
 
-THIN_LIGHT = (66, 54, 50, 72, 79, 97, 107, 94)   # the thin ring's mean luma by direction, from the right clockwise in steps of 45 degrees (right, lower right, lower, ...), measured on the original (frame 0 of arts 23, 24, 770 and 771): light from the upper left (SWI-KIT-8)
-THIN_WEAR = 0.2              # the fine wear the thin ring keeps: a pixel's luma against the band's own mean round it, at most this share either way
+# The thin ring's own light on the original (ARC-UI-5975), fitted to the pixels of art 23, frame 0 (each pixel the mean of what it covers, error 4.7 levels) and evened round the ring: its luma by direction, from the right clockwise in steps of
+# 22.5 degrees, and across its width at THIN_SHARES of the cut's radius. A lit crest, dark to both sides: bright from the left over the top, brown at the lower right, its outer foot in shade below. The larger pair takes it too: the original
+# draws the small pair on the discs as well.
+THIN_SHARES = (0.80, 0.85, 0.90, 0.95, 1.0)
+THIN_RELIEF = ((28, 75, 98, 76, 27), (37, 72, 81, 54, 8), (44, 69, 70, 39, 8), (48, 70, 67, 34, 8), (51, 75, 72, 38, 8), (52, 81, 83, 48, 8), (52, 87, 94, 62, 12), (50, 89, 103, 77, 30),
+               (44, 87, 109, 93, 53), (35, 81, 112, 110, 79), (23, 76, 116, 125, 103), (22, 72, 121, 137, 118), (22, 72, 127, 142, 119), (22, 74, 129, 138, 106), (22, 77, 125, 123, 82), (22, 77, 114, 101, 53))
+THIN_LARGE = 0.9             # the larger pair's share of that light: beside the discs the original's rings are as much darker (mean luma 70 against 75, and the wider ring shows more of its crest)
+THIN_BRASS = ((1.31, 0.95, 0.42), (1.32, 0.95, 0.42), (1.31, 0.95, 0.43), (1.30, 0.96, 0.44), (1.30, 0.96, 0.44), (1.31, 0.95, 0.42), (1.34, 0.94, 0.41), (1.36, 0.93, 0.40),
+              (1.36, 0.93, 0.40), (1.33, 0.94, 0.42), (1.28, 0.96, 0.46), (1.23, 0.98, 0.48), (1.20, 1.00, 0.49), (1.21, 0.99, 0.48), (1.24, 0.98, 0.46), (1.28, 0.97, 0.43))   # its red, green and blue as shares of its luma, by the same directions
+THIN_WEAR = 0.08             # the fine wear the thin ring keeps: a pixel's luma against the band's own mean round it, at most this share either way
 THIN_BANDS = 5               # the band's own mean luma across its width is taken in so many steps, blended between them
 THIN_SECTORS, THIN_SMOOTH = 72, 5   # the generated band's own broad light is its mean luma in so many directions, averaged over this many neighbours to each side (25 degrees), and is divided out first
 THIN_REFLECTION = 1.35   # the dome's pale arc, weaker than the original's on the generated dome, lifted as on the cycle arrows (the pressed face dims it, `codex_face`)
 
 
-THIN_PROFILE = ((0.81, 0.90), (0.86, 1.10), (0.91, 1.14), (0.955, 0.95), (1.0, 0.78))   # the thin ring's mean luma across its width (share of the cut's radius, factor of the ring's mean), measured on the same frames: a rounded ring whose crest lies nearer the dome and which falls off to the brass round it
+def thin_turn(degrees: float) -> tuple[int, int, float]:
+    """The two measured directions a direction (degrees clockwise from the right) lies between and how far it is from the first to the second, as a soft step."""
+    at = (degrees % 360.0) * len(THIN_BRASS) / 360.0
+    first = int(at) % len(THIN_BRASS)
+    return first, (first + 1) % len(THIN_BRASS), (1.0 - math.cos(math.pi * (at - int(at)))) / 2.0
 
 
-def thin_profile(share: float) -> float:
-    if share <= THIN_PROFILE[0][0]:
-        return THIN_PROFILE[0][1]
-    for (a, fa), (b, fb) in zip(THIN_PROFILE, THIN_PROFILE[1:]):
-        if share <= b:
-            return fa + (fb - fa) * (share - a) / (b - a)
-    return THIN_PROFILE[-1][1]
+def thin_light(degrees: float, share: float) -> float:
+    """The original ring's luma in a direction and at a share of the cut's radius (`THIN_RELIEF`)."""
+    first, second, turn = thin_turn(degrees)
+    at = min(len(THIN_SHARES) - 1.0, max(0.0, (share - THIN_SHARES[0]) / (THIN_SHARES[1] - THIN_SHARES[0])))
+    low = min(len(THIN_SHARES) - 2, int(at))
+    a, b = (row[low] + (row[low + 1] - row[low]) * (at - low) for row in (THIN_RELIEF[first], THIN_RELIEF[second]))
+    return a + (b - a) * turn
 
 
-def thin_light(degrees: float) -> float:
-    """The original ring's luma in a direction (degrees clockwise from the right), a soft step between the measured ones."""
-    at = (degrees % 360.0) / 45.0
-    first, part = int(at) % 8, at - int(at)
-    soft = (1.0 - math.cos(math.pi * part)) / 2.0
-    return THIN_LIGHT[first] * (1.0 - soft) + THIN_LIGHT[(first + 1) % 8] * soft
+def thin_brass(degrees: float) -> tuple[float, ...]:
+    """The original ring's red, green and blue in a direction, as shares of its luma."""
+    first, second, turn = thin_turn(degrees)
+    return tuple(a + (b - a) * turn for a, b in zip(THIN_BRASS[first], THIN_BRASS[second]))
 
 
 def thin_lit(plate: Image, ring: Ring) -> Image:
@@ -370,23 +381,21 @@ def thin_lit(plate: Image, ring: Ring) -> Image:
                 count[i][j] += part * plate.data[k + 3]
     near = range(-THIN_SMOOTH, THIN_SMOOTH + 1)
     own = [[sum(total[(i + n) % THIN_SECTORS][j] for n in near) / max(1e-6, sum(count[(i + n) % THIN_SECTORS][j] for n in near)) for j in range(THIN_BANDS)] for i in range(THIN_SECTORS)]
-    solid = [k for k, weight, *_ in places if weight >= 1.0] or [k for k, *_ in places]
-    brass = [sum(plate.data[k + i] for k in solid) / len(solid) for i in range(3)]      # one brass for the whole ring: the dome's olive next to it never shows in it
-    brass_luma = max(1.0, 0.3 * brass[0] + 0.59 * brass[1] + 0.11 * brass[2])
+    bright = THIN_LARGE if ring.art in (770, 771) else 1.0
     for k, weight, angle, share, luma, corners in places:
         wear = luma / max(1.0, sum(own[i][j] * part for i, j, part in corners))
-        light = thin_light(angle) * thin_profile(share) * max(1.0 - THIN_WEAR, min(1.0 + THIN_WEAR, wear)) / brass_luma
-        for i in range(3):
-            out.data[k + i] = max(0, min(255, int(round(brass[i] * light * weight + out.data[k + i] * (1 - weight)))))
+        light = bright * thin_light(angle, share) * max(1.0 - THIN_WEAR, min(1.0 + THIN_WEAR, wear))
+        for i, part in enumerate(thin_brass(angle)):
+            out.data[k + i] = max(0, min(255, int(round(part * light * weight + out.data[k + i] * (1 - weight)))))
     return out
 
 
 def thin_plate(local_root: Path, ring: Ring) -> Image:
-    """The plate of the plus and minus: the generated button with its bar taken out, drawn so large that the outer lip of its ring falls outside the circle (`THIN_RING`), so the ring is one thin band as wide as the original's; in the accepted brass and cut to this circle."""
+    """The plate of the plus and minus: the generated button with its bar taken out, drawn so large that the outer lip of its ring falls outside the circle (`THIN_RING`), so the ring is one thin band as wide as the original's; in the original's light and brass (`thin_lit`) and cut to this circle."""
     c = ring.circle
     large = school_kit.Circle(c.width, c.height, c.cx, c.cy, round(c.cut / THIN_RING - c.trim, 3), c.trim)
     placed = placed_minus(local_root, large)
-    return thin_lit(toned(part_of(ring, thin_ringed(without_bar(centred(placed, large, symbol_offset(placed, large)), large), c)), c, INNER["thin"]), ring)
+    return thin_lit(part_of(ring, thin_ringed(without_bar(centred(placed, large, symbol_offset(placed, large)), large), c)), ring)
 
 
 def empty_plate(local_root: Path, ring: Ring) -> Image:
@@ -807,37 +816,64 @@ def arrow_face(local_root: Path, ring: Ring, frame: Image, idle: Image, glow: bo
 
 SIGN = {"idle": (169, 0, 0), "hover": (255, 0, 0), "pressed": (255, 94, 94)}   # the original's own colours of the plus and minus sign in the three states
 DOME_PRESSED, DOME_PRESSED_LIGHT = 0.55, 18.0   # a pressed dome keeps this share of its colour and no pixel lighter than this (the original's highlight arc goes out)
-HALO_PEAK, HALO_SPREAD = 142.0, 1.8       # the narrow red halo of a pressed sign: peak x exp(-((units from the sign's edge + 0.5) / spread)^2), fitted to the original's pressed cells (mean about 96 in the cells next to the sign, 42 one further, 10 to 20, the dome's own, beyond)
+HALO_PEAK, HALO_SPREAD = 126.0, 2.25      # the narrow red halo of a pressed sign: peak x exp(-((units from the sign's edge + 0.5) / spread)^2), fitted to the original's pressed cells (art 23: mean 108 in the cells above and below the stroke, 60 one further, 16 beyond)
 HALO_GREEN, HALO_BLUE = 0.17, 0.012       # the halo's green and blue as shares of its red
-SIGN_LENGTH, SIGN_THICKNESS = 0.45, 0.115        # the sign's length (both ways of the plus) and the stroke's thickness as shares of the dome's diameter: 1.5 times the original's thickness, which makes up for the weight of its hard cells (owner 2026-11-26)
-SIGN_ROUND = 0.22                                # the radius of the stroke's corners, as a share of its thickness
-SIGN_SHADE_UP, SIGN_SHADE = 0.40, 0.75           # the shade of the sign's slot: moved up by this many units, this dark (the original draws the slot's dark upper edge)
+SIGN_LENGTH, SIGN_THICKNESS = 5.0, 1.0    # units: the stroke on arts 23, 24, 770 and 771 in every frame, the same on both sizes (#6103; before, 1.5 times as thick to make up for the weight of its hard cells, owner 2026-11-26)
+SIGN_ROUND = 0.12                         # the radius of the stroke's corners, as a share of its thickness
+# The sign is cut into the glass (#6103), measured as frame 0 less frame 3 (the empty dome) of the same arts: the slot's wall above the stroke, and left of it on the plus, is black for one unit (`SLOT`: how far the shaded wall reaches from the
+# lying and the upright stroke; `SLOT_DARK` of the dome is taken, its outer edge fades over `SLOT_FADE` units); the glass at the lower right gets an olive light (`GLINT`, levels added) for `GLINT_REACH` units from the stroke, rising
+# along u by `GLINT_ALONG` to its end on the minus, which has a faint light (`GLINT_FAINT` of it) under the stroke but for its first unit, and in the lower right corner on the plus. A pressed sign has neither: it is lit itself.
+SLOT = {"minus": ((0.0, -1.0, False),), "plus": ((-1.0, -1.0, False), (-1.0, 0.0, False), (0.0, -1.0, False), (-1.0, 0.0, True))}      # (right, down, of the upright stroke)
+SLOT_DARK, SLOT_FADE = 0.97, 0.25
+GLINT, GLINT_REACH, GLINT_FAINT = (44.0, 41.0, 2.5), 1.25, 0.22
+GLINT_ALONG = {"minus": (1.0, 2.1, 3.3), "plus": (0.4, 0.6, 2.6)}
 SIGN_SAMPLES = 4                                 # a pixel's coverage by the sign is sampled on a SIGN_SAMPLES x SIGN_SAMPLES grid
 
 
-def sign_size(circle: school_kit.Circle) -> tuple[float, float]:
-    """The sign's length and stroke thickness in art units, on a button cut at `circle`."""
-    dome = 2 * INNER["thin"] * circle.cut
-    return SIGN_LENGTH * dome, SIGN_THICKNESS * dome
+def bar_distance(a: float, b: float) -> float:
+    """How far a point lies outside one stroke (0 or less: on it): `a` along the stroke and `b` across it, in units from its middle."""
+    r = SIGN_ROUND * SIGN_THICKNESS
+    qa, qb = abs(a) - (SIGN_LENGTH / 2 - r), abs(b) - (SIGN_THICKNESS / 2 - r)
+    return math.hypot(max(qa, 0.0), max(qb, 0.0)) + min(max(qa, qb), 0.0) - r
 
 
-def sign_distance(u: float, v: float, plus: bool, length: float, thickness: float) -> float:
-    """How far the point (u, v) units from the button's middle lies outside the sign (0 or less: on it): one horizontal stroke with rounded corners, and for the plus the same stroke upright."""
-    r = SIGN_ROUND * thickness
-    best = math.inf
-    for a, b in ((u, v), (v, u)) if plus else ((u, v),):
-        qa, qb = abs(a) - (length / 2 - r), abs(b) - (thickness / 2 - r)
-        best = min(best, math.hypot(max(qa, 0.0), max(qb, 0.0)) + min(max(qa, qb), 0.0) - r)
-    return best
+def sign_distance(u: float, v: float, plus: bool) -> float:
+    """How far the point (u, v) units from the button's middle lies outside the sign (0 or less: on it): one lying stroke, and for the plus the same stroke upright."""
+    return min(bar_distance(u, v), bar_distance(v, u)) if plus else bar_distance(u, v)
+
+
+def swept_distance(a: float, b: float, move: tuple[float, float], upright: bool) -> float:
+    """The distance to a stroke swept along `move`: the nearest of its places on the way."""
+    steps = 5
+    places = ((a - move[0] * i / steps, b - move[1] * i / steps) for i in range(steps + 1))
+    return min(bar_distance(y, x) if upright else bar_distance(x, y) for x, y in places)
+
+
+def step(value: float, low: float, high: float) -> float:
+    return max(0.0, min(1.0, (value - low) / (high - low)))
+
+
+def slot_shade(u: float, v: float, plus: bool) -> float:
+    """How dark the wall of the sign's slot is at a point (0 to 1), beside the sign itself."""
+    away = min(swept_distance(u, v, (right, down), upright) for right, down, upright in SLOT["plus" if plus else "minus"])
+    return SLOT_DARK * (1.0 - step(away, -SLOT_FADE / 2, SLOT_FADE / 2))
+
+
+def slot_glint(u: float, v: float, plus: bool) -> float:
+    """How much of the olive light the glass has at a point (0 to 1): below and right of the stroke, fading away from it."""
+    start, full, end = GLINT_ALONG["plus" if plus else "minus"]
+    if v < (0.3 if plus else -0.2) or u < (start if plus else -SIGN_LENGTH / 2 + 1.0):
+        return 0.0
+    near = 1.0 - step(sign_distance(u, v, plus), 0.75, GLINT_REACH)
+    return near * max(0.0 if plus or v < SIGN_THICKNESS / 2 else GLINT_FAINT, step(u, start, full)) * (1.0 - step(max(u, v) if plus else u, end - 0.5, end + 0.3))
 
 
 def codex_face(local_root: Path, ring: Ring, state: str) -> Image:
-    """The ONE generated ring and dome of the set (the idle Minus, its bar taken out, in the accepted brass) with the sign drawn by rule over it: the same stroke for every plus and minus, in the original's colour of the state; a
-    pressed button's dome is darkened and the sign has the original's narrow red halo."""
+    """The ONE generated ring and dome of the set (the idle Minus, its bar taken out, in the original's light) with the sign drawn by rule in it: the same stroke for every plus and minus, in the original's colour of the state, cut into
+    the glass; a pressed button's dome is darkened and the sign has the original's narrow red halo instead of the slot's shade and light."""
     face = thin_plate(local_root, ring)
     circle, plus = ring.circle, "plus" in ring.name
     ux, uy = face.w / circle.width, face.h / circle.height
-    length, thickness = sign_size(circle)
     steps = [(i + 0.5) / SIGN_SAMPLES for i in range(SIGN_SAMPLES)]
     for y in range(face.h):
         for x in range(face.w):
@@ -852,16 +888,23 @@ def codex_face(local_root: Path, ring: Ring, state: str) -> Image:
                 light = 0.3 * dark[0] + 0.59 * dark[1] + 0.11 * dark[2]
                 if light > DOME_PRESSED_LIGHT:
                     dark = [c * DOME_PRESSED_LIGHT / light for c in dark]
-                away = max(0.0, sign_distance(u, v, plus, length, thickness))
-                red = HALO_PEAK * math.exp(-(((away + 0.5) / HALO_SPREAD) ** 2))
+                strokes = [bar_distance(u, v)] + ([bar_distance(v, u)] if plus else [])
+                red = HALO_PEAK * math.sqrt(sum(math.exp(-2.0 * ((max(0.0, away) + 0.5) / HALO_SPREAD) ** 2) for away in strokes))      # both strokes light the plus's corners
                 dark = [max(d, red * share) for d, share in zip(dark, (1.0, HALO_GREEN, HALO_BLUE))]
                 colour = [d * dome + c * (1 - dome) for d, c in zip(dark, colour)]   # soft into the ring, no stepped edge
-            if abs(u) <= length / 2 + 0.6 and abs(v) <= length / 2 + 0.6:
-                points = [((x + i) / ux - circle.cx, (y + j) / uy - circle.cy) for i in steps for j in steps]
-                on = sum(sign_distance(a, b, plus, length, thickness) <= 0 for a, b in points) / len(points)
-                shade = 0.0 if state == "pressed" else sum(sign_distance(a, b + SIGN_SHADE_UP, plus, length, thickness) <= 0 for a, b in points) / len(points) * SIGN_SHADE   # the halo takes the slot's shade away, as in the original
-                lit = max(0.88, min(1.0, 0.96 - 0.12 * v / thickness))   # a soft relief: a little darker towards the stroke's lower edge
-                colour = [c * (1 - shade) * (1 - on) + SIGN[state][n] * (lit if state == "idle" else 1.0) * on for n, c in enumerate(colour)]
+            if max(abs(u), abs(v)) <= SIGN_LENGTH / 2 + 1.5:
+                total = [0.0, 0.0, 0.0]
+                for i in steps:
+                    for j in steps:
+                        a, b = (x + i) / ux - circle.cx, (y + j) / uy - circle.cy
+                        if sign_distance(a, b, plus) <= 0:
+                            total = [t + c for t, c in zip(total, SIGN[state])]
+                        elif state == "pressed":
+                            total = [t + c for t, c in zip(total, colour)]
+                        else:
+                            shade, glint = 1.0 - slot_shade(a, b, plus), slot_glint(a, b, plus)
+                            total = [t + c * shade + g * glint for t, c, g in zip(total, colour, GLINT)]
+                colour = [t / SIGN_SAMPLES ** 2 for t in total]
             face.data[k:k + 3] = bytes(int(round(min(255.0, c))) for c in colour)
     return face
 
@@ -885,9 +928,12 @@ def ring_parts(local_root: Path, frames: Path, ring: Ring) -> dict[str, Image]:
 
 # --- the shadow the run-time layer casts (for the sheets) -------------------------------------------------------------------------
 
+SHADOWLESS = frozenset({299})   # bare domes in a ring that belongs to the picture below (`Shadowless` in the viewer's table; the quantity pane's arrow, ARC-UI-5993, #6002)
+
+
 def sheet_shadow(ring: Ring) -> school_kit.Shadow | None:
-    """The shadow a sheet draws under a new face: none for a part in a socket, as in the game: a socket dome (`AreaKitRoundParts.IsSocketDome`, #3347) or the character sheet's plus and minus (not in that table, #3321)."""
-    return None if ring.in_socket else school_kit.shadow_of(ring.circle)
+    """The shadow a sheet draws under a new face: none for a part in a socket, as in the game: a socket dome (`AreaKitRoundParts.IsSocketDome`, #3347) or the character sheet's plus and minus (not in that table, #3321), nor for an art of `SHADOWLESS`."""
+    return None if ring.in_socket or ring.art in SHADOWLESS else school_kit.shadow_of(ring.circle)
 
 
 def idents(ring: Ring) -> list[tuple[str, str | None]]:

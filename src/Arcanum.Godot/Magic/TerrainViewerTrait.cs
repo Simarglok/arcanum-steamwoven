@@ -5,7 +5,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // ARC-MAGIC-046 (MA-8 second slice, the host's half of ARC-MAGIC-040; ledger TR6): the hero's equipment around the Trait component's monster body is the shared AreaTraitEquipment (ARC-DEV-4766); here are the
-// viewer's hosts, the body failures and the drawing of an NPC's body (TerrainViewerTraitBody).
+// viewer's hosts, the body failures and the drawing of an NPC's body (ViewerBodiesTrait).
 public partial class TerrainViewerApp
 {
     private readonly AreaTraitEquipment _traitEquipment = new();

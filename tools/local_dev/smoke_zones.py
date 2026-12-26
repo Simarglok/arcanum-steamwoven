@@ -161,7 +161,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.Simulation/Residency/", (WALK,), "sector residency"),
     ("src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs", (WALK,), "hero walk goals"),
     ("src/Arcanum.Simulation/Party/CompanionFollow.cs", (WALK,), "follow routes"),
-    (_C + "Movement/TerrainViewerMovement.cs", (WALK,), "movement"), (_C + "Animation/TerrainViewerBodyMoves.cs", (WALK,), "body moves"),
+    (_C + "Movement/TerrainViewerMovement.cs", (WALK,), "movement"), (_C + "Animation/ViewerBodies.cs", (WALK,), "body moves"),
     (_C + "ChangeOfPlace/TerrainViewerAreaMapTransfer.cs", (WALK,), "window transfers"),
     ("src/Arcanum.World/Clock/AreaRealSteps.cs", (WALK,), "steps"), ("src/Arcanum.World/Animation/AreaBodyMoves.cs", (WALK,), "body moves"),
     ("src/Arcanum.World/Ai/AreaAiMovers.cs", (WALK,), "movers"), ("src/Arcanum.Simulation/Travel/", (WALK,), "travel routes"),

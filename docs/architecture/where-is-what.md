@@ -5,7 +5,7 @@ The first file of a cell is the entry. A large class is split into files with th
 `src/**/AreaAiHost*.cs` and take the topic. The columns, and where most of their files lie:
 
 - **Formula**: numbers and conditions without any state (`Arcanum.Simulation`, for scripts and talk `Arcanum.Scripting`).
-- **State**: what the game remembers and the one place that changes it (`Arcanum.Session`; most `GameSession*` files are parts of the class `GameSessionOwner`; the save format is a class of its own).
+- **State**: what the game remembers and the one place that changes it (`Arcanum.Session`; most `GameSession*` files are parts of the class `GameSessionOwner`; the save format and reading a save back are classes of their own).
 - **Host**: reads the map, asks the formula and the state, and carries out the answer in the running world (`Arcanum.World`).
 - **Window**: drawing, sound and input (`Arcanum.Godot`; its models without Godot are in `Arcanum.Presentation`).
 - **Contract**: the page that says how it has to behave.
@@ -40,7 +40,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Original or Steamwoven rules, balance options, difficulty (rule modes) | `RuleOptions`, `ItemRuleProfile`, `CombatAnomalyProfile`, `MagicAnomalyProfile` | `GameRules`, `InterfaceRuleProfile` | `AreaOptionsPage` | `TerrainViewerAreaOptions` | [rule-modes](../world/rule-modes.md) |
 | Game time, sleeping and waiting | `ClockCalendar`, `GameTimeFlow` | `GameSessionFrameClocks` | `AreaRest`, `AreaRestFlow` | `TerrainViewerAreaSleep`, `AreaSleepView` | [sleep-window-runtime](../world/sleep-window-runtime.md) |
 | Something happens after a time (event queue) | `GameEventQueue`, `GameEventRegistry` | `GameSessionEvents` | `AreaEvents` | - | [game-event-queue-runtime](../world/game-event-queue-runtime.md) |
-| Saving and loading a game; reading old saves | - | `GameSessionSnapshotCodec`, `GameSessionSnapshotUpgrade`, `GameSaveLibrary` | `AreaQuickSave`, `AreaSaveLaunch` | `TerrainViewerAreaQuickSave` | [game-session-runtime](../world/game-session-runtime.md) |
+| Saving and loading a game; reading old saves | - | `SessionRestore`, `GameSessionSnapshotCodec`, `GameSessionSnapshotUpgrade`, `GameSaveLibrary` | `AreaQuickSave`, `AreaSaveLaunch` | `TerrainViewerAreaQuickSave` | [game-session-runtime](../world/game-session-runtime.md) |
 | The save and load window | - | `GameSaveLibrary` | - | `TerrainViewerAreaSaveList`, `AreaSaveListPanel`, `AreaSaveListArtView`, `AreaSaveList` | [original-windows](../ui/original-windows.md) |
 
 ### Maps, places and light
@@ -52,14 +52,14 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | World map, town maps, random encounters | `WorldTravelRules`, `EncounterRules` | `GameSessionAreas`, `GameSessionEncounters`, `GameSessionTownMaps` | `AreaWorldMap`, `AreaEncounterHost` | `TerrainViewerAreaWorldMap`, `AreaWorldMapPanel` | [world-map-travel-runtime](../world/world-map-travel-runtime.md) |
 | Day, night, lamps and glows | - | - | `AreaAmbient`, `AreaLocalLighting`, `AreaEyeCandyLights` | `TerrainViewerAreaLighting`, `TerrainViewerAreaLocalLighting` | [area-lighting](../rendering/area-lighting.md) |
 | Drawing ground, walls and roofs; what a wall or roof hides | - | - | `AreaTerrainChunks`, `AreaWallCheck`, `AreaRoofCover` | `TerrainCanvas`, `TerrainCanvasArea`, `TerrainViewerAreaRoofs`, `TerrainViewerAreaWalls` | [roofs](../rendering/roofs.md) |
-| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `GameSessionObjectFlags` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
+| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `ObjectFlagDomain` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
 
 ### Walking
 
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
 | A click or key becomes an action of the hero (walk, use, talk, attack) | `HeroClickRules`, `HeroInputRules` | `GameSessionGoals` | `HeroRequests`, `HeroAdapter`, `AreaHeroRunsHost` | `TerrainViewerHeroRequests`, `TerrainViewerHeroRuns` | [goal-table](goal-table.md) |
-| Finding a way and walking it: route, steps, pace | `RoutePlanner`, `RouteFollower`, `ImmediatePathWalk` | `GameSessionCells` | `AreaRouteSource`, `AreaRouteApproachPlanner`, `WalkPaces` | `TerrainViewerMovement`, `TerrainViewerGait` | [click-route-runtime](../world/click-route-runtime.md) |
+| Finding a way and walking it: route, steps, pace; drawing the bodies that stand and walk (weapon in hand, worn armour, monster shape, hidden or shrunk) | `RoutePlanner`, `RouteFollower`, `ImmediatePathWalk` | `GameSessionCells` | `AreaRouteSource`, `AreaRouteApproachPlanner`, `WalkPaces`, `AreaBodyMoves` | `TerrainViewerMovement`, `TerrainViewerGait`, `ViewerBodies`, `ViewerBodiesWorn`, `ViewerBodiesWornCompanion`, `ViewerBodiesTrait`, `ViewerBodiesStyles` | [click-route-runtime](../world/click-route-runtime.md), [gait-runtime](../world/gait-runtime.md) |
 | Who stands where and is in the way of others | `TileSharerRules` | `GameSessionNpcPlacement` | `AreaOccupancy`, `AreaPcOverlay` (for the hero), `AreaAiHostOccupancy` (for NPCs), `AreaLiveCell` | `TerrainViewerHeroLocation` | [click-route-runtime](../world/click-route-runtime.md) |
 | Doors and locks: open, close, lock | `LockRules`, `ExecutorDoorGoals` | `GameSessionLocks`, `GameSessionKeys` | `AreaDoorHost`, `AreaPortals`, `AreaPortalSteps`, `AreaAiHostCritters` | `TerrainViewerAreaPortals` | [lock-state-runtime](../world/lock-state-runtime.md) |
 
@@ -103,7 +103,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
 | Casting a spell: cost, target, missile | `SpellCostRules`, `SpellTargetRules`, `SpellMissileRules` | `SessionSpellCaster`, `GameSessionMagic`, `FlightDomain` | `AreaHeroCastGoals`, `AreaSpellCasting`, `AreaMissileHost` | `TerrainViewerSpellCast`, `TerrainViewerSpellMissiles` | [spell-cast-host](../world/spell-cast-host.md) |
-| A spell keeps running, ends or is dispelled; maintain bar | `SpellRunRules`, `SpellRunSystem`, `MaintainBarRules` | `GameSessionSpellRuns`, `SessionSpellCasterDispel` | `AreaSpellHolds` | `TerrainViewerMaintainBar` | [spell-run-rules](../world/spell-run-rules.md) |
+| A spell keeps running, ends or is dispelled; maintain bar | `SpellRunRules`, `SpellRunSystem`, `MaintainBarRules` | `SpellRunDomain`, `SessionSpellCasterDispel` | `AreaSpellHolds` | `TerrainViewerMaintainBar` | [spell-run-rules](../world/spell-run-rules.md) |
 | What a spell does to its target; resistance | `SpellResistanceRules`, `SpellDamageRules`, `SpellTargetStage` | `SessionSpellCaster`, `SessionSpellCasterComponents`, `SessionSpellCasterDamageSteps`, `SessionSpellCasterEffects` | `AreaSpellSocial`, `AreaTraitEquipment` | `TerrainViewerSummon`, `TerrainViewerTrait` | [spell-cast-host](../world/spell-cast-host.md) |
 | Visual effects (eye candy) | `SpellEyeCandyRules`, `HitGoreRules` | `SessionSpellCaster` | `AreaEyeCandyHost`, `AreaCastEyeCandy`, `AreaBodyStand` | `ViewerEyeCandy`, `ViewerEyeCandyLight` (its light) | [goal-table](goal-table.md) |
 | Skills: heal, pick pocket, pick lock, prowl | `SkillCheckRules`, `HealRules`, `PickPocketRules`, `PickLockRules`, `StealthRules` | `GameSessionHeal`, `GameSessionPickPocket`, `GameSessionPickLock`, `GameSessionStealth` | `AreaPickPocket`, `AreaLockpicks` | `TerrainViewerSkillBar`, `TerrainViewerStealth` | [skill-check-runtime](../world/skill-check-runtime.md) |
@@ -138,5 +138,5 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | --- | --- | --- | --- | --- | --- |
 | What the pointer is on, cursor, open window (interface mode), a window as a class of its own (the Fate Point window) | - | - | `AreaHover`, `AreaHoverIndex`, `PickHideRules`, `InterfaceModes` | `TerrainViewerAreaHover`, `TerrainViewerCursor`, `TerrainViewerInterfaceModes`, `ViewerWindows` (their shape and list), `FateWindow` | [interface-modes](interface-modes.md), [a window](code-structure.md#a-window) |
 | Bars of the game view: hotkeys, counters, lights, life bars | `HotkeyRules` | `GameSessionHotkeys`, `GameSessionBarLights` | `InterfaceBarVisibility` | `TerrainViewerAreaGameBar`, `AreaGameBarPanel`, `TerrainViewerHotkeyBar`, `TerrainViewerBarCounters` | [terrain-viewer](../rendering/terrain-viewer.md) |
-| Music, voices and sound effects | `SoundCueRules` | `GameSessionSound`, `SessionSoundCues` | `AreaSoundListener`, `AreaStrikeWeapon` | `TerrainViewerAudio`, `TerrainViewerAudioScheme`, `TerrainViewerSoundCallers`, `TerrainViewerDialogVoice` | [sound-cues](../audio/sound-cues.md) |
+| Music, voices and sound effects | `SoundCueRules` | `GameSessionSound`, `SessionSoundCues` | `AreaSoundListener`, `AreaStrikeWeapon` | `ViewerSound`, `ViewerSoundAreaMusic`, `ViewerSoundWorldEvents`, `ViewerSoundDialogVoice` | [sound-cues](../audio/sound-cues.md) |
 | HD pictures and the Steamwoven look of windows | - | - | `HdPresentation` | `HdPackSource`, `TerrainViewerHd`, `SteamwovenKit`, `SteamwovenLayout`, `SteamwovenKitStore` | [hd-pack](../formats/hd-pack.md) |

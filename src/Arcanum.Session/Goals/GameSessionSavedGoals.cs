@@ -69,7 +69,7 @@ public sealed partial class GameSessionOwner
     // ARC-MAGIC-5821: so is the tag of a run the save cuts (<paramref name="spells"/> are those it writes) on an eye candy that destroys its object, which is saved all the same.
     private GoalRun SavedOverlayRun(GoalRun run, HashSet<int> spells)
     {
-        bool Untied(GoalFrame f) => f.EyeCandy is { Tag: >= 0 } eye && (_spellRuns[eye.Tag] is null || !spells.Contains(eye.Tag));
+        bool Untied(GoalFrame f) => f.EyeCandy is { Tag: >= 0 } eye && (_spells.Table[eye.Tag] is null || !spells.Contains(eye.Tag));
         return AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) && run.Frames.Any(Untied)
             ? run.WithFrames([.. run.Frames.Select(f => Untied(f) ? f with { EyeCandy = f.EyeCandy! with { Tag = -1 } } : f)]) : run;
     }
@@ -134,7 +134,7 @@ public sealed partial class GameSessionOwner
     };
 
     // ARC-DEV-290: the restored table holds the hero's stun run (its end clears the stunned bit, which the load then keeps).
-    private static bool HoldsHeroStun(GoalRunTable table) =>
+    internal static bool HoldsHeroStun(GoalRunTable table) =>
         table.Runs.Any(r => string.Equals(r.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal) && r.Bottom.Goal == GoalType.AnimateStunned);
 
     // ARC-DEV-290: the hero's walk (ARC-DEV-317: and an attack's approach walk) is written with its replan flag (the retarget's, GoalRunTable.Retarget): the step under way at the save is not saved (the hero's place is the committed cell), so the
@@ -158,7 +158,7 @@ public sealed partial class GameSessionOwner
 
     // Shapes the codec cannot know: the owners and entities are session entities, every goal has a descriptor (the run type guarantees it), the slots are
     // distinct and below the table's size, the due time is not negative and the path index is inside the path.
-    private static GameSessionFailure ImportGoals(SessionGoalState saved, long animationMs, bool hero, out GoalRunTable table)
+    internal static GameSessionFailure ImportGoals(SessionGoalState saved, long animationMs, bool hero, out GoalRunTable table)
     {
         table = GoalRunTable.Empty;
         if (saved.NextRunId < 1) return GameSessionFailure.InvalidSnapshot;
