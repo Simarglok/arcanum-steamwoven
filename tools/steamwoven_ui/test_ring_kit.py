@@ -430,6 +430,31 @@ class FaceTests(unittest.TestCase):
                     self.assertLess(inside[0], 60, ring.name)                          # the dome to its edge: no brass
                     self.assertEqual(at(ring, plate, c.cx + 1.03 * c.cut * dx, c.cy + 1.03 * c.cut * dy)[3], 0, ring.name)
 
+    def test_a_socket_domes_right_rim_is_lit_and_its_lower_right_rim_is_near_black(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            ring = rk.ring_named("mpcycleleftbutton")
+            c = ring.circle
+            before = rk.dome_plate(root, ring)
+            with mock.patch.object(rk, "shade_edge"):
+                plain = rk.dome_plate(root, ring)
+            spot = lambda face, r, angle: at(ring, face, c.cx + r * math.cos(math.radians(angle)), c.cy + r * math.sin(math.radians(angle)))
+            lit, was = spot(before, rk.EDGE_LIGHT_R, -5), spot(plain, rk.EDGE_LIGHT_R, -5)
+            self.assertGreater(lit[0], was[0] + 20)
+            self.assertGreater(lit[2], was[2] + 20)                                    # a grey light, not a yellow one
+            dark, was = spot(before, 10.2, 60), spot(plain, 10.2, 60)
+            self.assertLess(dark[0], 0.5 * was[0])
+            for r, angle in ((3.0, 0), (6.0, 60), (9.0, 180), (9.0, -135)):              # the middle, the left side and the pale arc's place stay
+                self.assertEqual(spot(before, r, angle), spot(plain, r, angle))
+            self.assertEqual(before.data[3::4], plain.data[3::4])
+
+    def test_the_rims_curves_have_no_step(self):
+        for turn in (rk.EDGE_LIGHT_TURN, rk.EDGE_SHADE_TURN, rk.EDGE_SHADE):
+            low, high = turn[0][0], turn[-1][0]
+            values = [rk.along(turn, low + (high - low) * i / 2000) for i in range(2001)]
+            self.assertLess(max(abs(a - b) for a, b in zip(values, values[1:])), 0.01)
+        self.assertEqual((rk.along(rk.EDGE_LIGHT_TURN, 90), rk.along(rk.EDGE_SHADE_TURN, 180)), (0.0, 0.0))
+
     def test_a_socket_domes_symbol_keeps_its_place_on_the_originals_dome(self):
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder)

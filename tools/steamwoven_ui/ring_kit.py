@@ -303,12 +303,55 @@ SYMBOL_BOXES = {"mmb_chest": (5, 4, 17, 17), "mmb_note": (5, 3, 16, 18), "mmb_qu
 IDLE_DIM = {"mmb_chest": 0.77, "mmb_note": 0.67, "mmb_ques": 0.78, "mmb_skull": 0.66}   # frame 0's symbol lightness as a share of frame 1's, measured on the originals
 
 
-def dome_plate(local_root: Path, ring: Ring) -> Image:
-    """The socket dome: the same glossy dome as the plus and minus with its bar taken out, drawn so large that its ring falls outside the circle (`DOME_SHARE`), and cut to this circle. No ring, so no brass tone."""
+# The socket dome's light and shade at its rim (ARC-UI-5979; measured on arts 757 and 758 and on 145 to 148, whose domes are the same picture in every state): the light comes from the upper left, so the far side of the glossy
+# dome carries a thin grey arc (light thrown back from the socket's ring) that grows from the top round to the right and ends just below the middle, and the lower right rim turns away from the light into near black.
+# Both are laid on the generated dome as smooth curves (no cell steps). Angles in degrees, 0 = right, 90 = down; radii in units from the dome's centre.
+EDGE_LIGHT = (33.0, 29.0, 30.0)                       # what the arc adds to each channel at its brightest: a grey, less yellow than the olive dome
+EDGE_LIGHT_R, EDGE_LIGHT_IN, EDGE_LIGHT_OUT = 8.8, 0.45, 0.38   # the arc's middle and how softly it fades inwards and outwards (sigmas)
+EDGE_LIGHT_TURN = ((-105.0, 0.0), (-80.0, 0.25), (-60.0, 0.35), (-40.0, 0.55), (-20.0, 0.92), (-5.0, 1.0), (10.0, 0.75), (22.0, 0.15), (32.0, 0.0))   # the arc's strength along the rim
+EDGE_SHADE = ((6.4, 0.0), (7.8, -0.32), (8.5, -0.08), (9.2, 0.35), (9.8, 0.58), (11.2, 0.70))   # by radius: how much of the dome's colour the shade takes; below 0 it gives: the original's dome keeps its olive up to the rim and falls off there, the generated one is already dim
+EDGE_SHADE_TURN = ((-20.0, 0.0), (15.0, 0.55), (35.0, 1.0), (100.0, 1.0), (125.0, 0.6), (150.0, 0.0))
+
+
+def along(turn: tuple[tuple[float, float], ...], at: float) -> float:
+    """A strength given at a few places, passed smoothly from one to the next; 0 outside them."""
+    for (a, va), (b, vb) in zip(turn, turn[1:]):
+        if a <= at <= b:
+            t = (at - a) / (b - a)
+            return va + (vb - va) * t * t * (3 - 2 * t)
+    return 0.0
+
+
+def edge_at(r: float, angle: float) -> tuple[float, float]:
+    """(light, shade) of the socket dome's rim at `r` units from its centre: the light 0 to 1, the shade the share of the dome's colour it takes."""
+    away = (r - EDGE_LIGHT_R) / (EDGE_LIGHT_IN if r < EDGE_LIGHT_R else EDGE_LIGHT_OUT)
+    return along(EDGE_LIGHT_TURN, angle) * math.exp(-away * away / 2), along(EDGE_SHADE_TURN, angle) * along(EDGE_SHADE, r)
+
+
+def shade_edge(face: Image, ring: Ring) -> None:
+    """Lay the rim's grey light and dark lower right side on a socket dome; the alpha and the middle of the dome stay."""
+    c = ring.circle
+    ux, uy = c.width / face.w, c.height / face.h
+    for y in range(face.h):
+        for x in range(face.w):
+            dx, dy = (x + 0.5) * ux - c.cx, (y + 0.5) * uy - c.cy
+            light, shade = edge_at(math.hypot(dx, dy), math.degrees(math.atan2(dy, dx)))
+            if light <= 0 and shade == 0:
+                continue
+            o = (y * face.w + x) * 4
+            for k in range(3):
+                face.data[o + k] = min(255, int(round(face.data[o + k] * (1 - shade) + EDGE_LIGHT[k] * light)))
+
+
+def dome_plate(local_root: Path, ring: Ring, gain: float = 1.0) -> Image:
+    """The socket dome: the same glossy dome as the plus and minus with its bar taken out, drawn so large that its ring falls outside the circle (`DOME_SHARE`), and cut to this circle; its reflection scaled by `gain`, its rim lit and shaded as the original's (`shade_edge`). No ring, so no brass tone."""
     c = ring.circle
     large = school_kit.Circle(c.width, c.height, c.cx, c.cy, round(c.cut / DOME_SHARE - c.trim, 3), c.trim)
     placed = placed_minus(local_root, large)
-    return part_of(ring, without_bar(centred(placed, large, symbol_offset(placed, large)), large))
+    face = part_of(ring, without_bar(centred(placed, large, symbol_offset(placed, large)), large))
+    scale_reflection(face, ring, gain)            # first: it reads the dome's own round shading
+    shade_edge(face, ring)
+    return face
 
 
 def symbol_shift(ring: Ring) -> tuple[float, float]:
@@ -587,8 +630,7 @@ def wall_layer(ring: Ring, wedge: Wedge, dx: float, dy: float) -> Image:
 
 def wedge_face(local_root: Path, ring: Ring, frame: Image, state: str = "idle", gain: float | None = None) -> Image:
     wedge = fit_wedge(frame)
-    face = dome_plate(local_root, ring)
-    scale_reflection(face, ring, REFLECTION_GAIN[state] if gain is None else gain)
+    face = dome_plate(local_root, ring, REFLECTION_GAIN[state] if gain is None else gain)
     dx, dy = symbol_shift(ring)
     lit = state != "idle"
     over(face, wall_layer(ring, wedge, dx, dy))
