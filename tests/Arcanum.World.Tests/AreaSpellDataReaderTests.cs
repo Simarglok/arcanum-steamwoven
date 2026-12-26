@@ -108,21 +108,28 @@ public sealed class AreaSpellDataReaderTests
         reader.Bind("a", DataFixProfile.Steamwoven);
         Assert.IsNull(reader.Take(DataFixProfile.Steamwoven));
         Assert.IsNotNull(reader.FirstReading);
-        var first = Load("first");
+        var root = GameFolder();
+        AreaSpellDataLoad first;
+        try { first = AreaSpellsPage.LoadData(Path.Combine(root, "modules", "Mod.dat"), DataFixProfile.Steamwoven); }
+        finally { Directory.Delete(root, true); }
         Assert.AreSame(first, Finish(0, first, DataFixProfile.Steamwoven));
         Assert.AreSame(first, reader.Current);
         Assert.IsNull(reader.FirstReading);
+        var held = reader.Record(Record);
+        Assert.IsNotNull(held);
 
         Assert.IsNull(reader.Take(DataFixProfile.Original));
         Started(2);
         Assert.IsNull(reader.Take(DataFixProfile.Original), "the same rules start no second read");
         Assert.AreEqual(("a", DataFixProfile.Original), (reads[1].Module, reads[1].Fixes));
         Assert.AreSame(first, reader.Current, "the data held serves until the read is done");
+        Assert.AreSame(held, reader.Record(Record), "and its records with it, so a cast goes on");
         Assert.IsNull(reader.FirstReading, "so nothing waits for it");
         // A read that fails after a rule change is reported, and what was held stays.
         var failed = Load("failed");
         Assert.AreSame(failed, Finish(1, failed, DataFixProfile.Original));
         Assert.AreSame(first, reader.Current);
+        Assert.AreSame(held, reader.Record(Record));
 
         // A read under rules that changed again before it was done is never taken.
         Assert.IsNull(reader.Take(DataFixProfile.Steamwoven));
