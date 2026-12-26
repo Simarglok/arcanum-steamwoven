@@ -28,8 +28,8 @@ the session's state classes are closed (row `view` of the list: reading such a c
 - **The spell runs fit** (9 since #6075, without any view: a spell event is given the spells' host and no longer asks for the event pass). Before it they fitted once two of the classes they read were handed to them: 11, 9 without the reads of `_clock` and `_events` (measured with a `view` row of only
   these two). Both are closed classes already, so no earlier step is needed. With the inventory closed too it is 8; it is used for one thing, `ReleaseRun`.
 - **As a class the spell runs have 34** (`SpellRunDomain`, #6076; accepted by the owner on 2026-12-26 for this class only). Its own port has 3 members: `HeroEffectiveStat`, `EventClocks`, `DrainCritterStarts`.
-  The other 31 are the host's interfaces that come with each call, as they did before the cut: `ISpellRunHost` (27) and `ISpellInvocationWorld` (4). The 9 above was measured without them: a planned cut
-  does not count an interface that is passed, an existing class does (#6136 will show the two apart). They are real ways: the host that passes itself, `SessionSpellCaster`, holds the session, so through them
+  The other 31 are the host's interfaces that come with each call, as they did before the cut: `ISpellRunHost` (27) and `ISpellInvocationWorld` (4). The 9 above was measured without them. The
+  report shows the two apart since #6136: 3 kept and 31 passed ([the classes after the cut](#the-classes-after-the-cut)). They are real ways: the host that passes itself, `SessionSpellCaster`, holds the session, so through them
   the spells reach the rest of the game.
 - **Landing a thrown item stays in the session.** `LandThrownItem` puts an item on the ground, which is a rule of the inventory. With it the flights would have 7 and know the inventory.
   It also takes the shot out of the flights' lists, three writes that step A turns into one method of the flights.
