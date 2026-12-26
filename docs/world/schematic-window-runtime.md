@@ -17,7 +17,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger "Schematic wind
 SW1–SW8, and ["NPC schematic crafter"](../research/ledger/technology.md#npc-schematic-crafter-arc-technology-006), NC1–NC8). Code: [`AreaSchematics`](../../src/Arcanum.Presentation/AreaSchematics.cs) (the Godot-free page),
 [`AreaSchematicsPanel`](../../src/Arcanum.Godot/Technology/AreaSchematicsPanel.cs) (the diagnostic panel),
 [`TerrainViewerAreaSchematics`](../../src/Arcanum.Godot/Technology/TerrainViewerAreaSchematics.cs) (keys, sounds, routing),
-[`AreaScriptHost`](../../src/Arcanum.World/AreaScriptHost.cs) (action 129) and the SCR dispatcher's
+[`AreaScriptHost`](../../src/Arcanum.World/Scripts/AreaScriptHost.cs) (action 129) and the SCR dispatcher's
 [`ScrSchematicRequest`](../../src/Arcanum.Scripting/Scr/ScrDispatchTypes.cs) (admission set S9); tests
 [`AreaSchematicsTests`](../../tests/Arcanum.Presentation.Tests/AreaSchematicsTests.cs),
 [`AreaScriptHostTests`](../../tests/Arcanum.World.Tests/AreaScriptHostTests.cs),
@@ -77,7 +77,7 @@ fonts, and the record arts of the 126 records), the window is the original's: th
 first and last page), the eight discipline tabs as one radio group, the learned and found tabs, the record's art, glyph, name and wrapped description,
 the two component slots (found or missing overlay, the item's picture fitted and shaded when the expertise lacks, the discipline glyph and the
 required number), the assemble button with its face by state, and the round view's lens over the game view. Positions and hit tests are the exe's
-tables ([layout](../../src/Arcanum.World/AreaSchematicWindowLayout.cs)): a button takes the pointer on its art's rectangle (PROJECT, not its opaque
+tables ([layout](../../src/Arcanum.World/Technology/AreaSchematicWindowLayout.cs)): a button takes the pointer on its art's rectangle (PROJECT, not its opaque
 pixels); a press and a release on the same button act, with sounds 3000 and 3001 and the window's own 3010 and 3011; a release in the lens closes
 the window; the pointer over a part writes its text to the text bar (assemble `schematic_text.mes` 3, the list tabs 4 and 5, a discipline the
 `tech.mes` name and description, a slot the item's name, PROJECT); the refusal and completion texts (`schematic_text.mes` 0, 1, 2) are written to

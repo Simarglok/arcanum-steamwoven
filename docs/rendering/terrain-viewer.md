@@ -1239,7 +1239,7 @@ alive at 6000 ms and gone after it, a Text Duration change to 2 shortening a liv
 In `area` the [session inventory](../world/inventory-runtime.md) (ARC-WORLD-014)
 is wired to the viewer: items can be picked up from the ground and taken from dead NPCs (since ARC-WORLD-101 also from containers), and
 the original Inventory key shows what the PC took (FR-ITEM-001, FR-UI-004). Code:
-[`AreaInventoryHost`](../../src/Arcanum.World/AreaInventoryHost.cs) (Godot-free) and
+[`AreaInventoryHost`](../../src/Arcanum.World/Items/AreaInventoryHost.cs) (Godot-free) and
 the `TerrainViewerAreaInventory` partial with `AreaInventoryPanel`.
 Since ARC-WORLD-066 ammunition can be picked up and looted too: it merges into the hero's stack of its prototype, and the
 inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inventory-runtime.md#ammunition-arc-world-066)).
@@ -1546,7 +1546,7 @@ also checks that F8 brings back the PC's items. Not verified: original inventory
 [HD presentation contract](hd-presentation-contract.md) (FR-PRODUCT-004). Code: Godot-free
 [`HdFrameSource`](../../src/Arcanum.Presentation/HdFrameSource.cs),
 [`HdResidency`](../../src/Arcanum.Presentation/HdResidency.cs),
-[`HdPresentation`](../../src/Arcanum.World/HdPresentation.cs) and the diagnostic
+[`HdPresentation`](../../src/Arcanum.World/Hd/HdPresentation.cs) and the diagnostic
 [`HdNearestPack`](../../tools/terrain-viewer/Core/HdNearestPack.cs); the canvas partial
 `TerrainCanvasHd` and the `AreaDrawItem` crop and fade uniforms.
 
@@ -2073,7 +2073,7 @@ a held row follows the wheel (`HeldListPressRepeats`).
 
 **Refusal messages (ARC-UI-078, ledger [CHW23](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** in the original's
 look a refused + or − writes the original's `charedit.mes` text (17..39) to the message window (a message entry: sound 3004, hovers held back for 3 s),
-chosen from the page and the refusal by `src/Arcanum.World/AreaSheetRefusals.cs`: a stat's + 17 (maximum) or 18 (points), its − 19 (below the last accepted level),
+chosen from the page and the refusal by `src/Arcanum.World/Character/AreaSheetRefusals.cs`: a stat's + 17 (maximum) or 18 (points), its − 19 (below the last accepted level),
 20 (minimum) or the cause, 28 (a skill), 29 / 39 (a spell of intelligence / willpower), 31 (a tech degree); a skill's + 18, 21, or the key stat's
 "raise <stat> first" (32..38, 26 for intelligence, 22 otherwise), its − 24, 23 or 25; a spell's + 18, 30, 26 or 36, its − 27; a degree's + 18 or 26, its −
 nothing. A success shows no message (the window keeps the last entry: the original's clear of the text bar after a success, 0x550720, is F0). The diagnostic window keeps the project's words. The original picks a stat − cause from the value minus two, not
@@ -2082,7 +2082,7 @@ The character points follow the editor's snapshot (taken when the sheet opens, s
 the creation editor keeps its draft's snapshot until the game starts).
 
 **NPC sheet (ARC-UI-088, ledger [CHW24](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** the dialog reply action c-e ends the talk and
-opens the speaker's character sheet in the original's mode 2 (`Godot/TerrainViewerAreaNpcSheet.cs`, `src/Arcanum.World/AreaNpcSheet.cs`): the same window over the NPC's
+opens the speaker's character sheet in the original's mode 2 (`Godot/TerrainViewerAreaNpcSheet.cs`, `src/Arcanum.World/Character/AreaNpcSheet.cs`): the same window over the NPC's
 values (name, level, points, experience to the next level from its stored experience, the eight stats with the colour of its effects, the stats and derived stats as
 the fight reads them, `GameSessionOwner.Levelled`, ARC-COMBAT-5647, stored resistances with the constitution bonus under the NPC's effect list (the session's, else the map data's; the Magick line shows the `resistmagic` changes too, ARC-UI-1145), hit points and fatigue from its life, skills under the same effect list and poison (ARC-COMBAT-5703), spell book and tech degrees), no +
 or − on any page (`ReadOnly` of the art view and pages), the next spell grey, no editor snapshot, no pause; a monstrous NPC shows no race or gender. The sheet is the
@@ -2542,7 +2542,7 @@ it there; after the hero's death see [Hero death](#hero-death-arc-ui-026)), the 
 
 What follows the hero's death in area (exterior, cave and map mode), as the original's in single player
 ([ledger PD1–PD9](../research/ledger/ui-audio.md#hero-death-arc-ui-026)); the core is
-[`AreaHeroDeath`](../../src/Arcanum.World/AreaHeroDeath.cs), the art and timing the original's.
+[`AreaHeroDeath`](../../src/Arcanum.World/Combat/AreaHeroDeath.cs), the art and timing the original's.
 
 - **The wait.** Five seconds after the session's hero dies (real time; the original counts from the end of the PC's dying
   animation, which the viewer does not play for the hero) the death comes. Play goes on meanwhile. When it comes the

@@ -310,7 +310,7 @@ nothing is lost.
 ## Host pump (ARC-WORLD-039)
 
 Slice E3 of the plan: the AREA viewer moves the session clock only through the frame step, `FrameStep`
-(`src/Arcanum.World/FrameStep.cs`; since ARC-DEV-123, MIG12 S4, it replaced the viewer's `AreaEventPump`), which `AreaAmbientDriver`
+(`src/Arcanum.World/Clock/FrameStep.cs`; since ARC-DEV-123, MIG12 S4, it replaced the viewer's `AreaEventPump`), which `AreaAmbientDriver`
 owns; with an event world it also runs the passes. See [the frame step](game-clock-runtime.md#the-frame-step-arc-dev-123-mig12-s4).
 
 - **Ordinary flow is stepped at deadlines.** Each frame's admitted game time (`GameTimeFlow`, 8× host time) advances in
