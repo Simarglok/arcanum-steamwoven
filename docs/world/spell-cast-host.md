@@ -452,7 +452,7 @@ Magic plan slice MT20b (owner bug report 2026-10-29: the five top slots did not 
 spells and a click on one ends its spell (ledger [MB1–MB9](../research/ledger/spell-runs.md#maintain-bar-arc-magic-026), two readers, F2).
 Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.cs) (Simulation), the session's bar
 (`GameSessionOwner.QueryMaintainBar`, `QueryMaintainBarOpenSlots`, `MaintainBarTakes`, `StopMaintainedSpell` in
-[`GameSessionSpellRuns`](../../src/Arcanum.Session/Magic/GameSessionSpellRuns.cs)), `SessionSpellCaster.StopMaintainedSpell`,
+[`SpellRunDomain`](../../src/Arcanum.Session/Magic/SpellRunDomain.cs)), `SessionSpellCaster.StopMaintainedSpell`,
 [`AreaMaintainBarLayout`](../../src/Arcanum.Presentation/AreaMaintainBar.cs) (Core),
 [`AreaMaintainBarView`](../../src/Arcanum.Godot/Magic/AreaMaintainBarView.cs) and the host
 [`TerrainViewerMaintainBar`](../../src/Arcanum.Godot/Magic/TerrainViewerMaintainBar.cs). Tests:

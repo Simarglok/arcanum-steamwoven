@@ -385,7 +385,6 @@ Session,GameSessionRoundCallback.cs,Combat
 Session,GameSessionSaveSlot.cs,Saves
 Session,GameSessionSavedCasts.cs,Magic
 Session,GameSessionSavedGoals.cs,Goals
-Session,GameSessionSavedSpells.cs,Magic
 Session,GameSessionSchematics.cs,Technology
 Session,GameSessionScript*.cs,Scripts
 Session,GameSessionScriptTrapDevices.cs,Traps
@@ -430,6 +429,7 @@ Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionTraitArt.cs,Magic
+Session,SpellRunDomain*.cs,Magic
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud

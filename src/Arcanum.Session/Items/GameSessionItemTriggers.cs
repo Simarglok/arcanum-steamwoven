@@ -81,7 +81,7 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(triggers);
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(npcWorn);
-        if (_spellRunsBusy) return new(GameSessionFailure.InvalidSpellRun, []);
+        if (_spells.Busy) return new(GameSessionFailure.InvalidSpellRun, []);
         if (_passWorld is not null) return new(GameSessionFailure.InvalidEventPass, []);
         var list = events.ToArray();
         if (list.Any(e => e is null || !SessionValidation.Entity(e.Parent) || e.Other is { } other && !SessionValidation.Entity(other)
