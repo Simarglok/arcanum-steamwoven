@@ -265,7 +265,7 @@ public partial class TerrainViewerApp
     {
         // The exterior and the cave have no session portals (map mode binds them): their containers and scenery are targets all the same.
         if (!AttackMapActive || _readyArea is not { } area) return null;
-        var stamp = (area, (object?)_areaPortals);
+        var stamp = (ObjectMark.Of(area), (object?)_areaPortals);
         if (!Equals(stamp, _objectTargetsStamp))
         {
             var inventory = _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap);
@@ -972,18 +972,21 @@ public partial class TerrainViewerApp
     private protected readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
     private GameSessionOwner? _fallenPosesOf;
     private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
-    private protected (AreaLoadResult Area, AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals)? _areaOverlay;
+    // What the shown map draws with: its frames with the ones added to them, its bodies and their visuals. It goes with the map; none until the first AreaFrames of a map.
+    private protected sealed record AreaDrawnBodies(AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals);
+    private readonly KeptWith<AreaLoadResult, AreaDrawnBodies> _areaOverlays = new();
+    private protected AreaDrawnBodies? _areaOverlay => _areaOverlays.Of(_readyArea);
     private protected object? _fallenStamp;
 
     /// <summary>The shown map's frames with the fallen poses read so far (one instance per published map).</summary>
     private protected IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames()
     {
         var area = _readyArea ?? throw new InvalidOperationException("AREA_NOT_PUBLISHED");
-        if (_areaOverlay is not { } overlay || !ReferenceEquals(overlay.Area, area))
+        if (_areaOverlays.Of(area) is not { } overlay)
         {
             _groundBodies = []; _groundOnly = []; _groundStamp = null; _extraVisuals = [];
             var lookups = PreparedFor(area)?.Bodies ?? AreaBodyLookups.Build(area.Plan, area.Snapshot.Visuals);
-            _areaOverlay = overlay = (area, new AreaFrameOverlay(area.Frames), lookups.Bodies, lookups.Visuals);
+            overlay = _areaOverlays.Set(area, new(new(area.Frames), lookups.Bodies, lookups.Visuals));
             _fallenBodies = []; _fallenStamp = null;
             RetireWornBodies();
             // ARC-WORLD-111: the move ARTs drawn into the old overlay go with it.
@@ -1004,7 +1007,7 @@ public partial class TerrainViewerApp
             companions = [.. companions ?? [], .. walked.Where(c => companions?.Any(o => o.Identity == c.Identity) != true)];
         if ((_fallenBodies.Count == 0 && _portalBodies.Count == 0 && _groundBodies.Count == 0 && _projectileBodies.Count == 0 && _eyeCandyBodies.Count == 0
             && _spellMissileBodies.Count == 0 && _sceneryBodies.Count == 0 && _traitBodies.Count == 0 && _wornBodies.Count == 0)
-            || _readyArea is null || _areaOverlay?.Area != _readyArea) return companions;
+            || _areaOverlay is null) return companions;
         // ARC-RENDER-4181: a knocked-out companion's fallen body wins over its standing command.
         var moving = companions?.ToList() ?? [];
         var taken = moving.Select(c => c.Identity).ToHashSet();
@@ -1060,17 +1063,17 @@ public partial class TerrainViewerApp
         var frames = (AreaFrameOverlay)AreaFrames();
         var now = WorldMilliseconds();
         var framesStamp = LyingFramesStamp(now);
-        var stamp = (area, session, session.Version.Revision, framesStamp);
+        var stamp = (ObjectMark.Of(area), session, session.Version.Revision, framesStamp);
         if (Equals(stamp, _fallenStamp)) return;
         _fallenStamp = stamp;
         _lyingFramesDrawn = framesStamp;
         var fallen = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         _fallenVisitorVisuals.Clear();
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
-        var firstSight = !Equals((area, session), _lyingBaseline);
+        var firstSight = !Equals((ObjectMark.Of(area), session), _lyingBaseline);
         // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
         if (!ReferenceEquals(_fallenPosesOf, session)) { _fallenPoses.Clear(); _fallenPosesOf = session; }
-        if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
+        if (firstSight) { _lyingBaseline = (ObjectMark.Of(area), session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
@@ -1120,7 +1123,7 @@ public partial class TerrainViewerApp
         foreach (var key in _lyingShows.Keys.Where(k => k.Map == map0.RuntimeMap && !lying.Contains(k)).ToArray()) _lyingShows.Remove(key);
         // The shows this sync started are in the stamp, so the next frame does not draw the same frames again.
         _lyingFramesDrawn = LyingFramesStamp(now);
-        _fallenStamp = (area, session, session.Version.Revision, _lyingFramesDrawn);
+        _fallenStamp = (ObjectMark.Of(area), session, session.Version.Revision, _lyingFramesDrawn);
         _fallenBodies = fallen;
     }
 

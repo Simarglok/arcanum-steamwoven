@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.World;
 using Godot;
@@ -14,9 +15,9 @@ public partial class TerrainViewerApp
     private protected sealed record WornCompanion(uint Art, AreaVisualRecord Visual, AreaBodyPose Pose);
 
     private protected readonly Dictionary<string, WornCompanion> _wornCompanions = [];
-    private (GameSessionOwner Session, long Revision, AreaLoadResult Area, AreaCompanionGroup? Group, int Count)? _wornCompanionsStamp;
+    private (GameSessionOwner Session, long Revision, ObjectMark Area, AreaCompanionGroup? Group, int Count)? _wornCompanionsStamp;
 
-    /// <summary>Drops the redressed bodies and the stamp, which holds the session, the map load and the group: a retired map generation is not kept alive by them.</summary>
+    /// <summary>Drops the redressed bodies and the stamp, which holds the session and the group.</summary>
     private void ForgetWornCompanions() { _wornCompanions.Clear(); _wornCompanionsStamp = null; }
 
     /// <summary>A group bound again on the shown map: the redressed bodies stay until the next refresh compares them, so a companion that died in what it wore keeps it (ARC-RENDER-5716).</summary>
@@ -30,8 +31,8 @@ public partial class TerrainViewerApp
             _wornCompanions.Clear(); _wornCompanionsStamp = null;
             return;
         }
-        var stamp = (session, session.Version.Revision, area, group, Count: group?.Companions.Count ?? 0);
-        if (_wornCompanionsStamp is { } known && ReferenceEquals(known.Session, stamp.session) && known.Revision == stamp.Revision && ReferenceEquals(known.Area, area)
+        var stamp = (session, session.Version.Revision, Area: ObjectMark.Of(area), group, Count: group?.Companions.Count ?? 0);
+        if (_wornCompanionsStamp is { } known && ReferenceEquals(known.Session, stamp.session) && known.Revision == stamp.Revision && ReferenceEquals(known.Area, stamp.Area)
             && ReferenceEquals(known.Group, group) && known.Count == stamp.Count) return;
         _wornCompanionsStamp = stamp;
         var found = new HashSet<string>(StringComparer.Ordinal);

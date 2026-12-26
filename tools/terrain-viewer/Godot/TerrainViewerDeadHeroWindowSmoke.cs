@@ -106,7 +106,7 @@ public partial class ViewerToolsApp
         {
             if (holder.Kind != SessionHolderKind.Npc || holder.Dead || SectorOf(holder.Entity) != second) continue;
             var row = Shown().Row(holder.Entity);
-            if (IsAreaCompanion(row.Key) || !_areaOverlay!.Value.Bodies.ContainsKey(row.Key)) continue;
+            if (IsAreaCompanion(row.Key) || !_areaOverlay!.Bodies.ContainsKey(row.Key)) continue;
             if (_combatHost!.Build(session, runtimeMap, holder.Entity).Combat is not { } combat || session.QueryLife(combat.Target).View is not { Status.IsDead: false }) continue;
             (victim, victimKey, victimTarget) = (holder.Entity, row.Key, combat.Target);
             break;

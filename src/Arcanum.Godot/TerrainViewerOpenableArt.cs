@@ -13,33 +13,27 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The containers of the shown map with their lock identity, T0 baseline and T0 art, read once for the map's data.
-    private (AreaLoadResult Area, IReadOnlyList<(AreaObjectRecord Row, SessionOpenable Openable, SessionOpenableBaseline Baseline, uint Art)> Containers)? _containerFacts;
+    private readonly KeptWith<AreaLoadResult, IReadOnlyList<(AreaObjectRecord Row, SessionOpenable Openable, SessionOpenableBaseline Baseline, uint Art)>> _containerFacts = new();
     // The portals given another art, and the state they were last synced for.
     private readonly HashSet<AreaObjectKey> _portalsRetargeted = [];
     private (AreaPortals Portals, GameSessionOwner Session, long Revision)? _portalArtStamp;
 
     private protected IReadOnlyList<(AreaObjectRecord Row, SessionOpenable Openable, SessionOpenableBaseline Baseline, uint Art)> ContainerFacts(AreaLoadResult area)
     {
-        if (_containerFacts is { } known && ReferenceEquals(known.Area, area)) return known.Containers;
+        if (_containerFacts.Of(area) is { } known) return known;
         var map = new SessionMapId(area.Snapshot.RuntimeMap);
         var facts = new List<(AreaObjectRecord, SessionOpenable, SessionOpenableBaseline, uint)>();
         foreach (var row in area.Snapshot.Objects)
             if (row.Type == ContainerType && Number(row, CurrentArtSlot) is { } art && CombatFieldReader.ReadBreakable(row).Fields is { } fields)
                 facts.Add((row, new(map, AreaUseScriptHost.EntityId(row)), AreaObjectTargets.ContainerBaseline(row, fields), art));
-        _containerFacts = (area, facts);
-        return facts;
+        return _containerFacts.Set(area, facts);
     }
 
     // The door and window rows of the shown map by key, read once per map (a portal with a script's art is drawn at every frame).
-    private (AreaLoadResult Area, Dictionary<AreaObjectKey, AreaObjectRecord> Rows)? _portalRows;
+    private readonly KeptWith<AreaLoadResult, Dictionary<AreaObjectKey, AreaObjectRecord>> _portalRows = new();
 
-    private protected Dictionary<AreaObjectKey, AreaObjectRecord> PortalRows(AreaLoadResult area)
-    {
-        if (_portalRows is { } known && ReferenceEquals(known.Area, area)) return known.Rows;
-        var rows = area.Snapshot.Objects.Where(row => row.Type == CombatFieldReader.PortalType).ToDictionary(row => row.Key);
-        _portalRows = (area, rows);
-        return rows;
-    }
+    private protected Dictionary<AreaObjectKey, AreaObjectRecord> PortalRows(AreaLoadResult area) => _portalRows.Of(area)
+        ?? _portalRows.Set(area, area.Snapshot.Objects.Where(row => row.Type == CombatFieldReader.PortalType).ToDictionary(row => row.Key));
 
     /// <summary>
     /// The containers off their T0 draw: the art id (the session's written one, else the map's own) with the session's frame, when it differs from the id the T0 body draws, as a body placed where the T0 body stood.
