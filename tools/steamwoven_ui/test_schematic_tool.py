@@ -411,6 +411,12 @@ class OtherService(unittest.TestCase):
                 {"batch": batch, "run": batch, "date": f"2026-12-0{batch[1]}", "outcome": outcome, "refusal_text": answer, "codex_text": "words", "prompt_sha256": prompt_library.sha256_text(text)}))
         return root
 
+    def test_a_refusal_that_names_only_the_category_counts(self):
+        """ARC-UI-4241: art 600 was refused in Russian, with the category alone in English."""
+        for text in ("\u043e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u043e (violence)", "(illicit)"):
+            self.assertTrue(schematic_batch.MODERATION.search(text))
+        self.assertFalse(schematic_batch.MODERATION.search("the ground is uneven"))
+
     def test_the_folder_and_the_list(self):
         with tempfile.TemporaryDirectory() as folder:
             root = self.local(folder)

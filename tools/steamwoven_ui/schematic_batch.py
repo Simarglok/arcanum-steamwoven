@@ -162,7 +162,7 @@ def build_inbox(batch: str, arts: list[int], local_root: Path, pack: Path, folde
 # --- records a moderation refusal sets aside ------------------------------------------------------------------------------------------------
 
 OTHER_SERVICE = Path("work") / "ARC-UI-2486" / "other-service"
-MODERATION = re.compile(r"moderation|safety|polic(y|ies)", re.I)
+MODERATION = re.compile(r"moderation|safety|polic(y|ies)|\b(illicit|violence)\b", re.I)    # Codex may tell it in Russian with the category alone in English
 LIST_FILE, LIST_HEAD = "list.tsv", ("art", "name", "refused", "batches", "last_refusal", "answer")
 
 
