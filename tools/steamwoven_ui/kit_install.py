@@ -33,6 +33,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -58,12 +59,30 @@ class InstallError(Exception):
     """The install did not happen, or it did and something is wrong; the text says which."""
 
 
+def _caller_holding(path: Path) -> int | None:
+    """The process this one was started from that has the lock file open (a `lockf` around this command); None when there is none or it cannot be told."""
+    try:
+        parents = {int(pid): int(parent) for pid, parent in (line.split() for line in
+                   subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=20).stdout.splitlines())}
+        openers = {int(pid) for pid in subprocess.run(["lsof", "-t", "--", str(path)], capture_output=True, text=True, timeout=20).stdout.split()}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    pid = parents.get(os.getpid(), 0)
+    while pid > 1:
+        if pid in openers:
+            return pid
+        pid = parents.get(pid, 0)
+    return None
+
+
 @contextlib.contextmanager
 def kit_lock(root: Path, timeout: float = LOCK_WAIT_S):
-    """Hold the kit's install lock, a flock(2) lock as `/usr/bin/lockf` takes it; InstallError after `timeout` seconds of waiting."""
+    """Hold the kit's install lock, a flock(2) lock as `/usr/bin/lockf` takes it; InstallError after `timeout` seconds of waiting,
+    and at once when the command that started this one holds it: that wait would never end."""
     path = root / LOCK
     path.parent.mkdir(parents=True, exist_ok=True)
     limit = time.monotonic() + timeout
+    asked = False
     while True:
         handle = open(path, "a")
         try:
@@ -72,9 +91,12 @@ def kit_lock(root: Path, timeout: float = LOCK_WAIT_S):
                     fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     break
                 except BlockingIOError:
+                    if not asked and (caller := _caller_holding(path)):
+                        raise InstallError(f"this command runs inside a lock on {path} that its own caller holds (process {caller}, a lockf around it); "
+                                           "nothing written. Run it without the lockf: it takes the lock itself") from None
+                    asked = True
                     if time.monotonic() >= limit:
-                        raise InstallError(f"another install holds {path} for {timeout:.0f} s; nothing written, run the command again "
-                                           "(not inside a lockf on that file: this command takes the lock itself)") from None
+                        raise InstallError(f"another install holds {path} for {timeout:.0f} s; nothing written, run the command again") from None
                     time.sleep(0.2)
             try:
                 current = os.path.samestat(os.fstat(handle.fileno()), os.stat(path))

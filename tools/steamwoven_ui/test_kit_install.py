@@ -9,6 +9,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -361,6 +362,18 @@ class InstallPartsTests(unittest.TestCase):
             done = subprocess.run(["lockf", "-k", "-s", "-t", "0", str(self.root / kit_install.LOCK), "true"])
         self.assertEqual(done.returncode, 75)
         self.assertEqual(subprocess.run(["lockf", "-k", "-s", "-t", "0", str(self.root / kit_install.LOCK), "true"]).returncode, 0)
+
+    @unittest.skipUnless(shutil.which("lockf") and shutil.which("lsof"), "no lockf or lsof on this machine")
+    def test_inside_a_lockf_on_the_same_file_it_stops_at_once(self) -> None:
+        lock = self.root / kit_install.LOCK
+        lock.parent.mkdir()
+        command = [sys.executable, "-B", kit_install.__file__, "hashes", "--root", str(self.root), "--parts", "plate.a", "--timeout", "60"]
+        for wrapped in (command, ["/bin/sh", "-c", 'before=1; "$@"; exit $?', "sh", *command]):  # directly, and through a script
+            start = time.monotonic()
+            done = subprocess.run(["lockf", "-k", str(lock), *wrapped], capture_output=True, text=True)
+            self.assertEqual((done.returncode, done.stdout), (1, ""), done.stderr)
+            self.assertIn("its own caller holds", done.stderr)
+            self.assertLess(time.monotonic() - start, 30)
 
     def test_the_command_line(self) -> None:
         self.picture(self.source, "plate.a", 9)
