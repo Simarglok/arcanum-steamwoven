@@ -11,10 +11,9 @@ Every rule carries its state: **[D]** decided by the owner, **[P]** proposed her
 
 - **[D]** Rules and balance come first, then look and interface. The owner makes no new
   content, but mods of the community are provided for (2026-12-25).
-- **[D]** Mods need explicit versioned profiles
-  ([decisions](../architecture/decisions.md), row Compatibility).
-- **[P]** A pack is a folder of data in the original's own file formats. The project
-  promises file formats, paths and ids to authors, never C# types.
+- **[D]** Mods need versioned profiles ([decisions](../architecture/decisions.md), Compatibility).
+- **[P]** A pack is a folder of data in the original's file formats. Authors are promised file
+  formats, paths and ids, never C# types.
 - An [HD pack](hd-pack.md) is something else: pictures for original art, no game data.
 
 ## Identity
