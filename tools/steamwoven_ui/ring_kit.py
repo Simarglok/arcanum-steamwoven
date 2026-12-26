@@ -518,10 +518,11 @@ def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
 # fitted to the original's cells; the steps of the cells are not kept (straight edges, a soft outer end).
 WALL_LIGHT = (96, 90, 8)     # the lit wall next to the triangle, where it faces away from the light's side squarely (art 758's lower right side)
 WALLS = {
-    "mpcycleleftbutton": {"upper": (-1.0, 1.9, 2.7), "lower": (-1.0, 1.95, 1.3), "base": (0.5, 2.3, 2.3)},
-    "mpcyclerightbutton": {"upper": (-1.0, 0.7, 1.25), "lower": (0.95, 2.0, 2.4), "base": (-1.0, 1.4, 1.3)},
+    "mpcycleleftbutton": {"upper": (-1.0, 1.2, 2.9), "lower": (-1.0, 1.25, 1.6), "base": (0.5, 2.3, 2.3)},
+    "mpcyclerightbutton": {"upper": (-1.0, 0.6, 1.05), "lower": (0.95, 2.0, 2.4), "base": (-1.0, 1.05, 1.05)},
 }
 WALL_SIDES = {"upper": ("tip", "top"), "lower": ("tip", "bottom"), "base": ("top", "bottom")}
+WALL_ENDS = (0.8, 0.0)      # units: the shadow ends this far above the triangle's top corner and below its bottom one, as the original's cut does (it does not run round the corners)
 WALL_SOFT = 0.25             # units: how far the shadow's outer end fades to each side of its width
 
 
@@ -567,10 +568,13 @@ def wall_layer(ring: Ring, wedge: Wedge, dx: float, dy: float) -> Image:
             dark = light = 0.0
             for j in range(SAMPLES):
                 for i in range(SAMPLES):
-                    tone, out_share = wall_at(wedge, walls, (px + (i + 0.5) / SAMPLES) * ux - dx, (py + (j + 0.5) / SAMPLES) * uy - dy)
+                    y = (py + (j + 0.5) / SAMPLES) * uy - dy
+                    tone, out_share = wall_at(wedge, walls, (px + (i + 0.5) / SAMPLES) * ux - dx, y)
                     if tone < 0:
                         edge = min(1.0, max(0.0, (1.0 + WALL_SOFT - out_share) / (2 * WALL_SOFT)))
-                        dark += -tone * edge * edge * (3 - 2 * edge)
+                        end = min(wedge.half + WALL_ENDS[0] - (wedge.axis - y), wedge.half + WALL_ENDS[1] - (y - wedge.axis))
+                        end = min(1.0, max(0.0, 0.5 + end / (2 * WALL_SOFT)))
+                        dark += -tone * edge * edge * (3 - 2 * edge) * end * end * (3 - 2 * end)
                     else:
                         light += tone * max(0.0, 1.0 - out_share) ** 1.3
             dark, light = dark / SAMPLES ** 2, light / SAMPLES ** 2

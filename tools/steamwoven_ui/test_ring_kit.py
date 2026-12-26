@@ -258,6 +258,9 @@ class PartTests(unittest.TestCase):
                     else:
                         self.assertGreater(seen[0], 60, (ring.name, name))
                         self.assertLess(seen[2], 30, (ring.name, name))
+                top, bottom = wedge.axis - wedge.half, wedge.axis + wedge.half      # the shadow does not run round the corners: it ends about a unit above and level with the lower one
+                black = [y for x in range(23) for y in (top - 1.6, bottom + 0.5) if at(ring, layer, x + 0.5, y)[3] and at(ring, layer, x + 0.5, y)[0] == 0]
+                self.assertEqual(black, [], ring.name)
                 self.assertEqual(at(ring, layer, wedge.axis, 1.0)[3], 0)         # the dome away from the cut is untouched
                 for state in ("idle", "hover", "pressed"):
                     face = rk.wedge_face(root, ring, frame, state)
