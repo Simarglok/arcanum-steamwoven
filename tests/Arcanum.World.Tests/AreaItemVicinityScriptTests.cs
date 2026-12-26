@@ -94,8 +94,8 @@ public sealed class AreaItemVicinityScriptTests
         Assert.AreEqual(GameSessionDisposition.Changed, dropped.Disposition, dropped.Failure.ToString());
         var cell = session.QueryActor().Cell;
         var casts = new List<(string, int)>();
-        var world = new AreaScriptWorld(() => new CellCoord(cell.X + walked, cell.Y), _ => false, _ => null, () => null,
-            ScriptCast: (caster, target, spell, _, _) => { Assert.IsNull(caster); casts.Add((target, spell)); return "cast"; });
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(cell.X + walked, cell.Y),
+            ScriptCast = (caster, target, spell, _, _) => { Assert.IsNull(caster); casts.Add((target, spell)); return "cast"; } };
         return (new AreaUseScriptHost(session, 1, [], [map], content, world), casts);
     }
 

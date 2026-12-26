@@ -238,7 +238,7 @@ public sealed class AreaNpcSessionWearTests
         row = row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 0 ? f with { Number = (2u << 28) | (3u << 20) } : f)] };
         uint? use = (6u << 28) | (4u << 6);
         var read = true;
-        var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, NpcBodyArmor: npc => read && npc == guard ? new AreaScriptWornArmor(use) : null);
+        var world = AreaScriptEmptyWorld.World with { NpcBodyArmor = npc => read && npc == guard ? new AreaScriptWornArmor(use) : null };
         var scripts = new AreaUseScriptHost(session, 1, [row], [], null, world);
         var who = new ScrObjectRef(1, guard);
         Assert.AreEqual(3, scripts.ArmorOf(who), "the session never dressed it: the stored art stands");
@@ -258,7 +258,7 @@ public sealed class AreaNpcSessionWearTests
         read = false;
         Assert.IsNull(scripts.ArmorOf(who), "a world that does not read the worn armour's art: not modelled");
         uint? none = null;
-        var unreadWorld = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, NpcBodyArmor: _ => new AreaScriptWornArmor(none));
+        var unreadWorld = AreaScriptEmptyWorld.World with { NpcBodyArmor = _ => new AreaScriptWornArmor(none) };
         Assert.IsNull(new AreaUseScriptHost(session, 1, [row], [], null, unreadWorld).ArmorOf(who), "the record wears armour but the world finds none: not modelled, not bare");
 
         // The art type decides what a wield can hold: a unique NPC's art only part 0, a monster art up to 7.
@@ -395,7 +395,7 @@ public sealed class AreaNpcSessionWearTests
         row = row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 0 ? f with { Number = (2u << 28) | (3u << 20) } : f)] };
         var guard = Entity(0);
         var who = new ScrObjectRef(1, guard);
-        var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null);
+        var world = AreaScriptEmptyWorld.World;
 
         Rig Fresh(bool armour = true, bool dead = false)
         {

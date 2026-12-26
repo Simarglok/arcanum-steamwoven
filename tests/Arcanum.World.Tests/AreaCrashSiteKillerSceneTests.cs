@@ -38,7 +38,7 @@ public sealed class AreaCrashSiteKillerSceneTests
         var at = new Arcanum.Simulation.Movement.CellCoord(checked((int)agent.WorldX), checked((int)agent.WorldY));
         var virgilRef = new ScrObjectRef(snapshot.RuntimeMap, AreaConversationState.EntityId(virgil.Row));
         var use = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content,
-            new AreaScriptWorld(() => at, _ => false, _ => null, () => null, CritterCell: obj => obj == virgilRef ? new(at.X + 1, at.Y) : null));
+            AreaScriptEmptyWorld.World with { PcCell = () => at, CritterCell = obj => obj == virgilRef ? new(at.X + 1, at.Y) : null });
         host.Scripts.QueryHost = () => use;
 
         // The scene's start: the tile script's flag 2320 is set, the agent's heartbeat (1717) switches it on and, with the PC within 4 tiles, calls its dialog point: the agent's own conversation, node 1.

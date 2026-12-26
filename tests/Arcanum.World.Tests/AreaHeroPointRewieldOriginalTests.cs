@@ -35,7 +35,7 @@ public sealed class AreaHeroPointRewieldOriginalTests
             var inventory = new AreaInventoryHost([build.Map!], scripts: content, prototypeFields: prototypes.Fields) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
             Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
             var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
-                new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null));
+                AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord(10, 20) });
             inventory.ShownScripts = () => shown;
             var made = session.CreateItemForHero(session.Version, item.Kind, inventory.InsertCheck, inventory.ItemScripts(session));
             Assert.AreEqual(GameSessionFailure.None, made.Failure, "create");

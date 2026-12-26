@@ -34,9 +34,9 @@ public sealed class AreaMadeItemMovesOriginalTests
         var inventory = new AreaInventoryHost([build.Map!], scripts: content) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(62125, 65706), _ => false, _ => null, () => null, ArtExists: _ => true,
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord(62125, 65706), ArtExists = _ => true,
                 // The case as the viewer offers it to a change art number (its lock identity and baseline).
-                Openable: _ => new AreaScriptOpenable(new(new(snapshot.RuntimeMap), holder), AreaObjectTargets.ContainerBaseline(box, Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(box).Fields!), null, 2)));
+                Openable = _ => new AreaScriptOpenable(new(new(snapshot.RuntimeMap), holder), AreaObjectTargets.ContainerBaseline(box, Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(box).Fields!), null, 2) });
         inventory.ShownScripts = () => shown;
         var ball = session.QueryHolderItems(holder)!.Single(item => item.Facts.Kind.Prototype == CrystalBall).Entity;
         Assert.IsNull(session.QueryObjectArt(new(snapshot.RuntimeMap), holder), "the case has its map art");
@@ -87,8 +87,8 @@ public sealed class AreaMadeItemMovesOriginalTests
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
         var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null,
-                NpcStats: npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null));
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord(10, 20),
+                NpcStats = npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null });
         inventory.ShownScripts = () => shown;
 
         // Created before the prototype scripts are attached, so the creation runs none and the moves below are what is checked.

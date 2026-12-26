@@ -45,10 +45,10 @@ public sealed class AreaCarriedBodyActionRealDataTests
             Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), load.Map.Seed).Disposition);
             Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
             var calls = new List<string>();
-            var uses = new AreaUseScriptHost(session, visited, [], [], content, new AreaScriptWorld(() => at, _ => false, _ => null, () => null,
-                CritterCell: obj => obj.Map == 1 && obj.Code == entity ? at : null, Companions: () => [new(entity, record, 1)],
-                ScriptAnimate: (npc, animation) => { calls.Add($"animate {npc == entity} {animation}"); return "started"; },
-                ScriptHeal: (victim, amount) => { calls.Add($"heal {victim == entity} {amount}"); return "healed"; }));
+            var uses = new AreaUseScriptHost(session, visited, [], [], content, AreaScriptEmptyWorld.World with { PcCell = () => at,
+                CritterCell = obj => obj.Map == 1 && obj.Code == entity ? at : null, Companions = () => [new(entity, record, 1)],
+                ScriptAnimate = (npc, animation) => { calls.Add($"animate {npc == entity} {animation}"); return "started"; },
+                ScriptHeal = (victim, amount) => { calls.Add($"heal {victim == entity} {amount}"); return "healed"; } });
             var talk = new AreaConversationHost(AreaVisitorTalkTests.Load().Area, new(visited), [], content, session, party: true, null);
             talk.Scripts.QueryHost = () => uses;
             var companion = new SessionScriptRole(new(1), entity);

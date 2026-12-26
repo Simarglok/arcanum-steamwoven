@@ -473,7 +473,7 @@ public sealed partial class AreaUseScriptHost
             // ARC-SCRIPT-2788: the refusal names the clause that failed (the row, its type, or the map the NPC stands on).
             if (row is null) return Early(AreaScriptedUseOutcome.Refused, $"the triggerer {npc.Code} of map {npc.Map} has no object row the host reads");
             if (row.Type != NpcType) return Early(AreaScriptedUseOutcome.Refused, $"the triggerer {npc.Code} is not an NPC (object type {row.Type})");
-            if (npc.Map != _shownMap && _world?.CritterCell?.Invoke(npc) is null)
+            if (npc.Map != _shownMap && _world?.CritterCell(npc) is null)
                 return Early(AreaScriptedUseOutcome.Refused, $"the triggerer {npc.Code} of map {npc.Map} does not stand on the shown map {_shownMap}");
         }
         // A step runs often: unlike a click it checks only the files this run reads (the check after the run), not every

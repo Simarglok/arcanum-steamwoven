@@ -36,7 +36,7 @@ public sealed class AreaItemTransformTests
 
     private static AreaPrototypeItem Made(params SessionPrototypeScript[] scripts) => new(new(SessionItemType.Generic, NewPrototype, 5610, 15068), 0x1234, new(50)) { Scripts = scripts };
 
-    private static AreaScriptWorld World(Func<int, AreaPrototypeItem?> items) => new(() => new(12, 20), _ => false, items, () => null);
+    private static AreaScriptWorld World(Func<int, AreaPrototypeItem?> items) => AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Item = items };
 
     private static void WithContent(Action<ScriptContent> test)
     {

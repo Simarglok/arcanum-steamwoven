@@ -82,7 +82,7 @@ public sealed class AreaUnlockScriptTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World);
 
     private static bool Flag(GameSessionOwner session, int flag) =>
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
@@ -127,7 +127,7 @@ public sealed class AreaUnlockScriptTests
     public void A_run_that_did_not_finish_is_no_answer()
     {
         using var session = ConversationSessionFixture.Create();
-        var host = new AreaUseScriptHost(session, 1, [Row(1, 931)], [], null, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        var host = new AreaUseScriptHost(session, 1, [Row(1, 931)], [], null, AreaScriptEmptyWorld.World);
         var ran = host.RunUnlock(AreaUseScriptHost.EntityId(Row(1, 931)), host.Pc, session.Rules.Scripts);
         Assert.AreEqual(AreaScriptedUseOutcome.ContentUnavailable, ran.Outcome);
         Assert.IsNull(AreaUseScriptHost.UnlockRefused(ran));

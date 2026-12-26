@@ -43,13 +43,13 @@ public sealed class AreaDetonatorOriginalTests
         var caster = new SessionSpellCaster(session, n => n is >= 0 and < SpellRecord.Count ? records[n] : null, spellMap, events);
         var casts = new List<(string? Caster, string Target, int Spell, SpellCastAttemptOutcome Outcome, int? Run)>();
         var shown = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [build.Map!], content,
-            new AreaScriptWorld(() => hero, _ => false, prototypes.Item, () => null,
-                ScriptCast: (by, target, spell, free, unresistable) =>
+            AreaScriptEmptyWorld.World with { PcCell = () => hero, Item = prototypes.Item,
+                ScriptCast = (by, target, spell, free, unresistable) =>
                 {
                     var cast = caster.CastByScript(by, spell, target, free, unresistable);
                     casts.Add((by, target, spell, cast.Outcome, cast.RunId));
                     return cast.Outcome.ToString();
-                }));
+                } });
         inventory.ShownScripts = () => shown;
         session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
 

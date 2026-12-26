@@ -87,7 +87,7 @@ public sealed class AreaScriptEyeCandyTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World);
 
     [TestMethod]
     public void A_use_script_hands_its_play_requests_to_the_viewer_in_action_order_once()

@@ -83,7 +83,7 @@ public sealed class AreaWillKosSlotTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World);
 
     private static GameSessionOwner SaveAndLoad(GameSessionOwner session)
     {
@@ -199,7 +199,7 @@ public sealed class AreaWillKosSlotTests
         using var session = ConversationSessionFixture.Create(map);
         // 2707 leaves everything but line 5 out while the story state is 9 or less.
         Assert.AreEqual(GameSessionDisposition.Changed, session.RaiseStoryState(session.Version, 10).Disposition);
-        var host = new AreaUseScriptHost(session, map, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        var host = new AreaUseScriptHost(session, map, [npc], [], content, AreaScriptEmptyWorld.World);
         var entity = new ScrObjectRef(map, AreaUseScriptHost.EntityId(npc));
         var ran = host.RunHeartbeat(npc, ScrPoint.FirstHeartbeat, session.Rules.Scripts);
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
@@ -219,7 +219,7 @@ public sealed class AreaWillKosSlotTests
         using var _ = content;
         Assert.AreEqual(2052, AreaUseScriptHost.LoadedSlot(npc, ScrPoint.WillKos)!.Value.Script);
         using var session = ConversationSessionFixture.Create(map);
-        var host = new AreaUseScriptHost(session, map, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        var host = new AreaUseScriptHost(session, map, [npc], [], content, AreaScriptEmptyWorld.World);
         var entity = new ScrObjectRef(map, AreaUseScriptHost.EntityId(npc));
         var ran = host.RunRaise(entity.Code, host.Pc, session.Rules.Scripts);
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
