@@ -63,7 +63,7 @@ public sealed class ObjectMarkTests
         GC.KeepAlive(kept);
     }
 
-    /// <summary>ARC-DEV-6224: the session lives on while its values change with every map window; one collection takes the old ones.</summary>
+    /// <summary>The session lives on while its values change with every map window; one collection takes the old ones (ARC-DEV-6224).</summary>
     [TestMethod]
     public void A_replaced_or_cleared_value_goes_at_the_next_collection_while_its_object_lives()
     {
