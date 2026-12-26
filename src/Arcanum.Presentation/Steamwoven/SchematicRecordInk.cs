@@ -15,6 +15,10 @@ public static class SchematicRecordInk
     /// <summary>Shares of the paper's light: below the first a place may be paper, below the second it is drawn, and a drawing has a place below the third.</summary>
     private const float PaperLight = 0.85f, Drawn = 0.90f, Deep = 0.80f;
 
+    /// <summary>The old sheet darkens this near its edge, units: there a place lighter than the share <see cref="Firm"/> belongs to the drawing only within two units of a darker one.</summary>
+    private const int EdgeReach = 16;
+    private const float Firm = 0.75f;
+
     /// <summary>The least drawing, units squared; the ink fades in between these two shares of the paper's light, so the paper's own grain leaves no trace.</summary>
     private const int Least = 30;
     private const float InkFrom = 0.99f, InkFull = 0.89f;
@@ -134,6 +138,14 @@ public static class SchematicRecordInk
                 calm[i] = (share[i] + share[up + x] + share[y * Width + left] + share[up + left]) / 4;
                 dark[i] = calm[i] < Drawn;
             }
+        var firm = new bool[Count];
+        for (var i = 0; i < Count; i++) firm[i] = calm[i] < Firm;
+        firm = Grown(firm, 2);
+        for (var i = 0; i < Count; i++)
+        {
+            var (y, x) = Math.DivRem(i, Width);
+            if (!firm[i] && Math.Min(Math.Min(x, Width - 1 - x), Math.Min(y, Height - 1 - y)) < EdgeReach) dark[i] = false;
+        }
         var body = Pieces(Opened(dark), calm);
         body = Filled(Grown(Shrunk(Grown(body, 2), 2), 1));
         for (var i = 0; i < Count; i++) share[i] = body[i] ? 1f : 0f;
@@ -190,17 +202,19 @@ public static class SchematicRecordInk
                     for (var dx = Math.Max(x - 1, 0); dx <= Math.Min(x + 1, Width - 1); dx++)
                         if (dy * Width + dx is var beside && dark[beside] && !seen[beside]) { seen[beside] = true; piece.Add(beside); }
             }
-            if (piece.Count >= Least && deepest < Deep && !IsSheet(left, top, right + 1, bottom + 1, piece.Count)) foreach (var at in piece) kept[at] = true;
+            if (piece.Count >= Least && deepest < Deep && !IsSheet(left, top, right + 1, bottom + 1, piece.Count, deepest)) foreach (var at in piece) kept[at] = true;
         }
         return kept;
     }
 
-    /// <summary>True for a mark of the old sheet by its box in units: a rest of the ruling, the stain in a corner, a strip along an edge, a speck beside an edge.</summary>
-    private static bool IsSheet(int left, int top, int right, int bottom, int area)
+    /// <summary>True for a mark of the old sheet by its box in units: a rest of the ruling, the stain in a corner (the upper left one is the largest), a strip along an edge, a speck beside an edge.</summary>
+    private static bool IsSheet(int left, int top, int right, int bottom, int area, float deepest)
     {
         var (wide, high) = (right - left, bottom - top);
         var (thin, along) = (Math.Min(wide, high), Math.Max(wide, high));
         var (sideways, upright) = (Math.Min((left + right) / 2f, Width - (left + right) / 2f), Math.Min((top + bottom) / 2f, Height - (top + bottom) / 2f));
+        if (along >= 4 * thin && thin <= 5) return true;
+        if (wide < 80 && high < 50 && left + right < 84 && top + bottom < 60 && deepest > 0.55f) return true;
         return thin <= 3 || (wide < 75 && high < 40 && sideways < 40 && upright < 22) || (thin <= 14 && along > 100 && Math.Min(sideways, upright) < 18) || (area < 300 && Math.Min(sideways, upright) < 12);
     }
 

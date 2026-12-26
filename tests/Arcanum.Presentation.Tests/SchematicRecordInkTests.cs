@@ -56,6 +56,20 @@ public sealed class SchematicRecordInkTests
     }
 
     [TestMethod]
+    public void The_sheets_dark_edge_beside_a_drawing_is_left_out_with_the_corner()
+    {
+        // The box reaches the left side; under it the old sheet's edge is dimmed by a sixth, as beside the rifle of art 520.
+        var sheet = Sheet(1, (x, y) => x is >= 4 and < 60 && y is >= 90 and < 130);
+        for (var y = 130; y < 160; y++)
+            for (var x = 3; x < 14; x++)
+                for (var k = 0; k < 3; k++) sheet[(y * Width + x) * 4 + k] = (byte)(sheet[(y * Width + x) * 4 + k] * 0.84f);
+        var ink = SchematicRecordInk.Of(sheet, Width, Height);
+        Assert.IsNotNull(ink);
+        Assert.IsLessThan(130, (int)ink[(110 * Width + 20) * 4]);
+        for (var x = 0; x < 20; x++) Assert.AreEqual(255, ink[(142 * Width + x) * 4], $"{x}");
+    }
+
+    [TestMethod]
     public void A_picture_that_is_no_whole_record_gives_none()
     {
         Assert.IsNull(SchematicRecordInk.Of(new byte[64 * 64 * 4], 64, 64));
