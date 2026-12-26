@@ -21,7 +21,6 @@ long-file	Arcanum.World/AreaCompanions.cs	1
 long-file	Arcanum.World/AreaConversation.cs	1
 long-file	Arcanum.World/AreaHeroRunsHost.cs	1
 long-file	Arcanum.World/AreaInventoryHost.cs	1
-long-file	Arcanum.World/AreaUseScripts.cs	1
 field-written-elsewhere	GameSessionOwner.CritterRunEnd	1
 field-written-elsewhere	GameSessionOwner.DangerHookScript	3
 field-written-elsewhere	GameSessionOwner.DropScript	2

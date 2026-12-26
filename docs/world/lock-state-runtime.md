@@ -40,7 +40,7 @@ of 0x4F08F0:
 ## Session owner (`GameSessionOwner`, GameSessionLocks.cs)
 
 The host passes each object as a `SessionOpenable`: its map and its session entity id (for a
-static portal, the sector id and source index of `AreaUseScripts.EntityId`). It also passes the
+static portal, the sector id and source index of `AreaUseScriptHost.EntityId`). It also passes the
 object's T0 facts as a `SessionOpenableBaseline`: its kind, flags, lock key and ART frame, and
 whether it is a junk pile.
 

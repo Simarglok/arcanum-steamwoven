@@ -1086,7 +1086,7 @@ public sealed class AreaConversationHost
     /// <summary>ARC-UI-1739: the newspaper prototype the vendor gives, as a script's create-object number (the executable's basic 14064, 0x36F0 of 0x4BF210).</summary>
     public const int NewspaperPrototype = 14064;
 
-    /// <summary>ARC-UI-1739: the viewer's maker of a new item of a script's prototype number in the hero's pack (<c>AreaUseScripts.GiveHeroPrototypeItem</c> with the inventory's insert check); null: the <c>p:</c> reply stays blocked.</summary>
+    /// <summary>ARC-UI-1739: the viewer's maker of a new item of a script's prototype number in the hero's pack (<c>AreaUseScriptHost.GiveHeroPrototypeItem</c> with the inventory's insert check); null: the <c>p:</c> reply stays blocked.</summary>
     public Func<int, InventoryMutationResult?>? GiveHeroItem { get; set; }
 
     // or (ledger NQ6): the speaker's origin is the session's set origin (npc.origin on the speaker's map), cleared when it equals the map data's; the live talk reads it at its next reaction.
