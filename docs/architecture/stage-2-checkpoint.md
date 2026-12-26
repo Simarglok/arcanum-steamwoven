@@ -55,7 +55,7 @@ What the sides differ by is every change of `src/` merged between them, not only
 - **First to base**: the seven steps that closed the state classes of the session (#6015 to #6021), the ports of the AI scene that have to be made (#6032), the file and folder moves of the AI host, the session and the
   client (#5907, #5909, #5910), the seams and the trace for the tests (#5898, #5901, #5912), and three repairs: a trace of swallowed host errors (#5903), a map and a session that are over are let go (#5918, #6012).
 - **Base to new**: `SessionCore` and `ViewerScene` (#5913, #5914), the cuts, the three pilots (the Fate window #6087, script changes #6088, the balance options #6063 with the repair #6120), the connections of the script world (#6033), the moves in `Arcanum.World` (#5906, #5908), and work that is no part of the split: the rows of
-  the first frame (#6027), the size of the message popup (#6067) and the interface kit's pictures (#5888, #5920, #5969).
+  the first frame (#6027), the scale of the sleep and fate windows in HD (#6067) and the interface kit's pictures (#5888, #5920, #5969).
 
 **The block** ran in the night to 2026-12-27 on a Mac where no other agent session worked. 23 of 24 runs were clean; base in round 5 lost the focus and was repeated clean.
 
@@ -195,7 +195,7 @@ Measured on `bd3912ff0`; what is passed is named [on the page of the cuts](stage
   [#6121](https://github.com/Simarglok/arcanum-steamwoven/issues/6121) in the Fate window. The pilots kept the behaviour, as they had to.
 - **[#6120](https://github.com/Simarglok/arcanum-steamwoven/issues/6120) was new and passed every proof.** The balance options ([#6063](https://github.com/Simarglok/arcanum-steamwoven/issues/6063)) are a pilot by the epic's list. Their pull request merged on 2026-12-26 with the session trace, the tests, the smoke and its review passed; a second
   review found four minutes later that a kill experience option below 100 % loses experience on small hits. It showed only with such an option set, was not seen in a run, and was repaired 46 minutes after the merge. By the letter of the rule it
-  counts. It is no defect of a cut: no code was moved there, a new rule was added.
+  counts. It is no defect of a cut: it was in a new rule, not in code that was moved.
 - **This says little yet.** The last cut is a day old and nobody has played on it. For the cuts the point is answered after 7 days of game work.
 
 ## Recommendation
