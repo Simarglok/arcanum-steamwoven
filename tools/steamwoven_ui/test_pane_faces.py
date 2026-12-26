@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
 try:
     import numpy as np
     from PIL import Image
@@ -18,6 +19,7 @@ if np is not None:
     import fit
     import iron_panes as ip
     import pane_faces as pf
+    from tools.steamwoven_ui import socket_check
 
 
 def circle(alpha, k):
@@ -41,6 +43,13 @@ class Rules(unittest.TestCase):
             self.assertAlmostEqual(ring.x - place[0], at[0], delta=0.05)
             self.assertAlmostEqual(ring.y - place[1], at[1], delta=0.05)
             self.assertLessEqual(radius, ring.dome + 1e-6)
+
+    def test_the_kits_check_judges_the_arrow_by_the_panes_ring(self):
+        ring, at = ip.ROUNDS[ip.QUANTITY][0], socket_check.PAINTED_SOCKETS[299]
+        self.assertEqual((at.width, at.height, at.cx, at.cy, at.cut), (*pf.SMALL_UNITS, *pf.SMALL_AT, pf.SMALL_RADIUS))
+        self.assertAlmostEqual(at.cx, ring.x - 168, places=6)
+        self.assertAlmostEqual(at.cy, ring.y - 56, places=6)
+        self.assertIs(next(p for p in socket_check.socketed() if p.art == 299).circle, at)
 
     def test_the_socket_cuts_one_circle_and_leaves_no_colour_outside(self):
         face = pf.in_socket(np.full((pf.BIG_PX[1], pf.BIG_PX[0], 4), 255.0))

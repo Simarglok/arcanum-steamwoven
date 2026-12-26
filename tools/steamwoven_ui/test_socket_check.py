@@ -73,7 +73,9 @@ class SourceTests(unittest.TestCase):
     def test_every_round_art_of_the_viewer_and_the_tools_is_socketed(self) -> None:
         parts = {p.name: p for p in socket_check.socketed()}
         circles = school_kit.circles()
-        self.assertEqual({p.circle for p in parts.values() if p.circle in circles.values()}, set(circles.values()))
+        own = socket_check.PAINTED_SOCKETS                # ARC-UI-5993: judged by the ring the window's picture has there, not by the viewer's circle
+        self.assertEqual({p.circle for p in parts.values() if p.circle in circles.values()}, {circle for art, circle in circles.items() if art not in own})
+        self.assertEqual({p.art: p.circle for p in parts.values() if p.art in own}, own)
         self.assertEqual(parts["plate.s_air"].circle, circles[38])
         self.assertIsNotNone(parts["plate.char_plus"].circle)  # ring_kit's own: the viewer's table has none
         self.assertTrue(parts["plate.combat_button"].overlay)
