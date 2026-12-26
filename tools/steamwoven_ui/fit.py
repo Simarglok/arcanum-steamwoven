@@ -131,6 +131,8 @@ BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot
 # ARC-UI-5869: the ball of the top strip's two round buttons, its pressed part and their ring are made together from the original's picture by top_round_build.py; no other tool writes them.
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 FOLLOWER_FRAME = "hardware.followerframe"
+# ARC-UI-5977: the two arrows of the schemes list's scroll bar: part -> its one writer.
+SCROLL_ARROWS = {f"plate.{name}{state}": "scroll_arrow_build" for name in ("scrllup", "scrlldwn") for state in ("", "_hover", "_pressed")}
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 # ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
@@ -1102,6 +1104,8 @@ def run_fit(args: argparse.Namespace) -> dict:
         raise FitError(f"{part['id']} is made by clock_fresco.py alone (ARC-UI-5921)")
     if part["id"] in BOTTOM_STRIP_PARTS:
         raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836, ARC-UI-5889)")
+    if part["id"] in SCROLL_ARROWS:
+        raise FitError(f"{part['id']} is made by {SCROLL_ARROWS[part['id']]}.py alone (ARC-UI-5977)")
     if part["id"] in TOP_ROUND_PARTS:
         raise FitError(f"{part['id']} is made by top_round_build.py alone (ARC-UI-5869)")
     if part["id"] == FOLLOWER_FRAME:

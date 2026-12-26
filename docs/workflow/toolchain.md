@@ -2869,6 +2869,15 @@ Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steam
 
 Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the master. Tests: `tools.steamwoven_ui.test_cycle_ring_build`.
 
+## Steamwoven arrows of the scroll bar (ARC-UI-5977)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/scroll_arrow_build.py build --out <dir>   # plate.scrllup, plate.scrlldwn, each idle, hover and pressed, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/scroll_arrow_build.py compare <dir>       # luma of each side's two facets and of the glass against the original
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The tool is the only writer of the six parts: `small_kit.py build` passes them by. The game draws them after [#5984](https://github.com/Simarglok/arcanum-steamwoven/issues/5984). Tests: `tools.steamwoven_ui.test_scroll_arrow_build`.
+
 ## Steamwoven one light for the kit (ARC-UI-5838)
 
 ```sh

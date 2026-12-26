@@ -555,6 +555,7 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
+SCROLL_ARROW_NOTE = "the original's two-facet bevel in common brass round the Codex sheet's glass (scroll_arrow_build.py, ARC-UI-5977); a state lies over the idle plate, which alone has the shadow; not drawn yet (#5984)"
 LENS_RING_NOTE = "the ring round the hero's round view: a true circle with the light of the original's own ring (lens_ring_build.py, ARC-UI-5838), common brass, short soft shadow, no Codex; the art's square plus 30 px each side"
 HUD_RING_NOTE = ("the brass ring round the four round buttons of the bottom strip, round by construction, its light and its double groove read from the original's art 184 (hud_ring_build.py, ARC-UI-5881), no Codex; "
                  "a layer over the strip art; open size")
@@ -835,6 +836,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
             part["status"], part["provenance"] = "master", f"rule:{fit.BOTTOM_STRIP_PARTS[part['id']]}:{part['id']}"
             part["note"] = BOTTOM_STRIP_NOTES[part["id"]]
+        if part["id"] in fit.SCROLL_ARROWS:  # ARC-UI-5977: the scroll bar's arrows, the original's bevel
+            part["status"], part["provenance"], part["note"] = "master", f"rule:{fit.SCROLL_ARROWS[part['id']]}:{part['id']}", SCROLL_ARROW_NOTE
         if part["id"] in TOP_ROUND_NOTES:
             part["status"], part["provenance"], part["note"] = "master", f"rule:top_round_build:{part['id']}", TOP_ROUND_NOTES[part["id"]]
     for part in parts:  # ARC-UI-5835: the strip's small parts, one writer
