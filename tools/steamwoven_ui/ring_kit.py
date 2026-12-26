@@ -697,18 +697,17 @@ def arrow_face(local_root: Path, ring: Ring, frame: Image, idle: Image, glow: bo
 
 SIGN = {"idle": (169, 0, 0), "hover": (255, 0, 0), "pressed": (255, 94, 94)}   # the original's own colours of the plus and minus sign in the three states
 DOME_PRESSED, DOME_PRESSED_LIGHT = 0.55, 18.0   # a pressed dome keeps this share of its colour and no pixel lighter than this (the original's highlight arc goes out)
-HALO_PEAK, HALO_SPREAD = 142.0, 1.8       # the narrow red halo of a pressed sign: peak x exp(-((units from the sign's edge + 0.5) / spread)^2), fitted to the original's pressed cells (mean about 96 in the cells next to the sign, 42 one further, 10 to 20, the dome's own, beyond)
+HALO_PEAK, HALO_SPREAD = 165.0, 1.7       # the narrow red halo of a pressed sign: peak x exp(-((units from the sign's edge + 0.5) / spread)^2), fitted to the original's pressed cells (mean about 96 in the cells next to the sign, 42 one further, 10 to 20, the dome's own, beyond)
 HALO_GREEN, HALO_BLUE = 0.17, 0.012       # the halo's green and blue as shares of its red
 SIGN_LENGTH, SIGN_THICKNESS = 5.0, 1.0    # units: the stroke on arts 23, 24, 770 and 771 in every frame, the same on both sizes (#6103; before, 1.5 times as thick to make up for the weight of its hard cells, owner 2026-11-26)
 SIGN_ROUND = 0.12                         # the radius of the stroke's corners, as a share of its thickness
 # The sign is cut into the glass (#6103), measured as frame 0 less frame 3 (the empty dome) of the same arts: the slot's wall above the stroke, and left of it on the plus, is black for one unit (`SLOT`: how far the shaded wall reaches from the
-# lying and the upright stroke; `SLOT_DARK` of the dome is taken, its outer edge fades over `SLOT_FADE` units); the glass at the lower right gets an olive light (`GLINT`, levels added) for `GLINT_REACH` units from the stroke, bright from
-# u = `GLINT_ALONG` to its end on the minus and in the lower right corner on the plus. A pressed sign has neither: it is lit itself.
-SLOT = {"minus": ((0.0, -1.0),), "plus": ((-1.0, -1.0), (-1.0, 0.0))}
+# lying and the upright stroke; `SLOT_DARK` of the dome is taken, its outer edge fades over `SLOT_FADE` units); the glass at the lower right gets an olive light (`GLINT`, levels added) for `GLINT_REACH` units from the stroke, rising
+# along u by `GLINT_ALONG` to its end on the minus, which has a faint light (`GLINT_FAINT` of it) under the whole stroke, and in the lower right corner on the plus. A pressed sign has neither: it is lit itself.
+SLOT = {"minus": ((0.0, -1.0, False),), "plus": ((-1.0, -1.0, False), (-1.0, 0.0, False), (0.0, -1.0, False), (-1.0, 0.0, True))}      # (right, down, of the upright stroke)
 SLOT_DARK, SLOT_FADE = 0.97, 0.25
-GLINT, GLINT_REACH = (44.0, 41.0, 2.5), 1.25
+GLINT, GLINT_REACH, GLINT_FAINT = (44.0, 41.0, 2.5), 1.25, 0.22
 GLINT_ALONG = {"minus": (1.0, 2.1, 3.3), "plus": (0.4, 0.6, 2.6)}
-SIGN_LIP, SIGN_LIP_DARK = 0.20, 0.74      # units: the stroke's upper and left edge under the slot's wall, a darker red
 SIGN_SAMPLES = 4                                 # a pixel's coverage by the sign is sampled on a SIGN_SAMPLES x SIGN_SAMPLES grid
 
 
@@ -737,25 +736,17 @@ def step(value: float, low: float, high: float) -> float:
 
 def slot_shade(u: float, v: float, plus: bool) -> float:
     """How dark the wall of the sign's slot is at a point (0 to 1), beside the sign itself."""
-    moves = SLOT["plus" if plus else "minus"]
-    away = min(swept_distance(u, v, move, i == 1) for i, move in enumerate(moves))
+    away = min(swept_distance(u, v, (right, down), upright) for right, down, upright in SLOT["plus" if plus else "minus"])
     return SLOT_DARK * (1.0 - step(away, -SLOT_FADE / 2, SLOT_FADE / 2))
 
 
 def slot_glint(u: float, v: float, plus: bool) -> float:
     """How much of the olive light the glass has at a point (0 to 1): below and right of the stroke, fading away from it."""
     start, full, end = GLINT_ALONG["plus" if plus else "minus"]
-    if v < (0.3 if plus else -0.2) or u < start:
+    if v < (0.3 if plus else -0.2) or u < (start if plus else -SIGN_LENGTH / 2 + 1.0):
         return 0.0
     near = 1.0 - step(sign_distance(u, v, plus), 0.75, GLINT_REACH)
-    return near * step(u, start, full) * (1.0 - step(max(u, v) if plus else u, end - 0.5, end + 0.3))
-
-
-def sign_red(u: float, v: float, plus: bool) -> float:
-    """The idle and hovered stroke's share of its colour: full, darker at the upper and left edge where the slot's wall shades it."""
-    inside = -sign_distance(u, v, plus)
-    lit = -sign_distance(u - 0.7 * SIGN_LIP, v - 0.7 * SIGN_LIP, plus)      # the same stroke moved down and to the right: outside it lies the shaded edge
-    return SIGN_LIP_DARK + (1.0 - SIGN_LIP_DARK) * step(lit, -0.05, 0.05) if inside >= 0 else 1.0
+    return near * max(0.0 if plus or v < SIGN_THICKNESS / 2 else GLINT_FAINT, step(u, start, full)) * (1.0 - step(max(u, v) if plus else u, end - 0.5, end + 0.3))
 
 
 def codex_face(local_root: Path, ring: Ring, state: str) -> Image:
@@ -788,8 +779,7 @@ def codex_face(local_root: Path, ring: Ring, state: str) -> Image:
                     for j in steps:
                         a, b = (x + i) / ux - circle.cx, (y + j) / uy - circle.cy
                         if sign_distance(a, b, plus) <= 0:
-                            part = 1.0 if state == "pressed" else sign_red(a, b, plus)
-                            total = [t + c * part for t, c in zip(total, SIGN[state])]
+                            total = [t + c for t, c in zip(total, SIGN[state])]
                         elif state == "pressed":
                             total = [t + c for t, c in zip(total, colour)]
                         else:
