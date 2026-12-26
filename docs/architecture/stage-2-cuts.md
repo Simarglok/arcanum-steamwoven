@@ -11,7 +11,7 @@ what the hero throws. The new cuts take the state of a part with the methods tha
 
 ## The recommended cuts
 
-The rows are in [`ports.tsv`](../../tools/il-compare/ports.tsv); `./arcanum port-report` measures them on any commit. *Later* is the number once
+The rows are in [`ports.tsv`](../../tools/il-compare/ports.tsv) (a cut that is made has a row under its class); `./arcanum port-report` measures them on any commit. *Later* is the number once
 the session's state classes are closed (row `view` of the list: reading such a class is no way back then, changing it still is).
 
 | Cut | Limit | Before | Now | Later | What it takes | Moves | Open side |
@@ -202,7 +202,7 @@ class; the restore of each class moves into it in the same step.
 | 5 | Inventory: gold, stacks of gold and ammunition, the hero's grid, weights (done, #6019: `InventoryDomain.Stacks.cs`, `.Grid.cs`, `.Weights.cs`) | 49 | 30, 13 | 1 | Seven with step 4 | Step 6 |
 | 6 | Inventory: worn by NPCs, slots, identified, item fields, item scripts, generated once (done, #6020: `InventoryDomain.NpcWear.cs`, `.Holders.cs`, `.ItemRecords.cs`) | 49 | 24, 16 | 1 | Six with step 5 | Step 7 |
 | 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name (done, #6021: `InventoryDomain.Seeds.cs`, `.Moves.cs`, `.Objects.cs`) | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
-| 8 | `session-flights` (step A done, #6070: the cut is five whole files) | 18 | 7, 6 | 2 | NPC attack | - |
+| 8 | `session-flights` (done, #6070 and #6071: `FlightDomain.cs`) | 18 | 7, 6 | 2 | NPC attack | - |
 | 9 | `session-object-flags` | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` | 4 | 2, 2 | 2 | - | - |
 | 11 | `session-item-weight` (step A done, #6077: the cut is one whole file) | 1 | 1, 1 | 2 | - | - |
