@@ -10,7 +10,8 @@ refuses while a file is unmerged): it moves only what is not in its folder yet a
 
 What is rewritten in every tracked text file: the path `Arcanum.World/Name.cs` in any form (with `src/` or `../` before it, without `.cs`, with
 `.cs.uid`), a pattern `Arcanum.World/Name*`, which gets `*/` for the folder, a scene's `res://Name.cs` and the Python forms of
-CONSTANT_PATH. A permalink or `COMMIT:path` keeps the path it had in that commit.
+CONSTANT_PATH. A permalink or `COMMIT:path` keeps the path it had in that commit,
+and the list NAMES_ONLY names files without their folders.
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ MAP = "docs/architecture/source-folders.csv"
 PROJECTS = ("World", "Session", "Godot")
 AT_ROOT = "."
 SORTED = "docs/verification/address-methods.csv"  # its test wants the rows in the order of file and member
+NAMES_ONLY = "tests/Arcanum.Session.Tests/Architecture/code-structure.tsv"  # names a file as PROJECT/NAME without its folder, so a move leaves its lines valid
 Rules = Mapping[str, tuple[tuple[str, str], ...]]  # project -> (name pattern, folder)
 
 CITED = re.compile(r"(?P<head>\bArcanum\.(?P<project>World|Session|Godot)/)(?P<folder>(?:[A-Za-z]+|\*)/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\*?)")
@@ -143,7 +145,7 @@ def run(root: Path, projects: Iterable[str], dry_run: bool = False) -> tuple[int
         raise MoveError(f"{taken[0]} exists already")
     texts = {}
     for path in files:  # every text is read and rewritten in memory first, so an error leaves the tree as it was
-        if path == MAP or not (root / path).is_file() or (root / path).is_symlink():
+        if path in (MAP, NAMES_ONLY) or not (root / path).is_file() or (root / path).is_symlink():
             continue
         try:
             text = (root / path).read_bytes().decode("utf-8")
