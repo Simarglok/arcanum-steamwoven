@@ -12,5 +12,6 @@ internal static class AreaKitTwoStripLayerProbes
     internal static IReadOnlyList<SteamwovenKitDraw>? DrawsForSelfTest(this AreaKitTwoStripLayer self) => self._parts?.Select(item => item.Draw).ToList();
 
     /// <summary>True when the part drawn for <paramref name="index"/> (0 top, 1 body, 2 bottom) is sampled nearest (its draw is exact).</summary>
-    internal static bool SampledNearestForSelfTest(this AreaKitTwoStripLayer self, int index) => self._parts is { } parts && index < parts.Count && self._sampled.TryGetValue((parts[index].Texture, parts[index].Draw.Exact), out var sampled) && sampled.TextureFilter == CanvasItem.TextureFilterEnum.Nearest;
+    internal static bool SampledNearestForSelfTest(this AreaKitTwoStripLayer self, int index) => self._parts is { } parts && index < parts.Count
+        && self._sampled.Any(entry => ReferenceEquals(entry.Key.Texture, parts[index].Texture) && entry.Key.Exact == parts[index].Draw.Exact && entry.Value.TextureFilter == CanvasItem.TextureFilterEnum.Nearest);
 }
