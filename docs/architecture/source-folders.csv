@@ -223,6 +223,7 @@ World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
 World,Scr*.cs,Scripts
 World,SectorTerrain.cs,Residency
+World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
 World,TerrainCachePolicy.cs,Rendering
@@ -501,6 +502,7 @@ Godot,Launcher*.cs,Launcher
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
+Godot,SpellTargeting.cs,Magic
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher
 Godot,TerrainCameraController.cs,Rendering

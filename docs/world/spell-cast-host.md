@@ -26,6 +26,8 @@ picker"](../research/ledger/spell-runs.md#target-picker-arc-magic-021) (SU15–S
 
 Code:
 - [`SessionSpellRecords`](../../src/Arcanum.Session/Magic/SessionSpellRecords.cs) — the spell data in the rules' types;
+- [`ShownCastMap`](../../src/Arcanum.World/Magic/ShownCastMap.cs) — which `AreaSpellCastMap` answers the viewer's lookups by object id (AI, scripts, eye candy, cursors): the shown map's, made
+  at the first lookup after a load, a map change, a window move or a door change, also before the cast host is built again; the cast host's own log and queued hits are read in the map it was built with (ARC-DEV-6027);
 - [`SessionSpellCaster`](../../src/Arcanum.Session/Magic/SessionSpellCaster.cs) — the run host, the damage world, the event pass's
   magic host and the casting goal;
 - [`AreaSpellCastMap`](../../src/Arcanum.World/Magic/AreaSpellCastMap.cs) — the AREA map as a cast reads it;
