@@ -160,8 +160,7 @@ public sealed partial class GameSessionOwner
         if (_inventory.NpcOf(item) is null)
         {
             _inventory.ForgetSlot(item);
-            _inventory.Taken.Add(item);
-            _inventory.SetWeight(item, facts.WeightFacts);
+            _inventory.TakeFromMap(item, facts.WeightFacts);
         }
         else
         {
@@ -192,8 +191,7 @@ public sealed partial class GameSessionOwner
         {
             // A seed item stays taken (no seed shows it), keeps its weight facts and remembers the map it came from, as an NPC's pickup records it.
             if (!NpcHolderSeed(from, out var map, out _, out _)) throw new InvalidOperationException("HOLDER_MOVE_GIVER_UNSEEDED");
-            _inventory.Taken.Add(item);
-            _inventory.SetWeight(item, facts.WeightFacts);
+            _inventory.TakeFromMap(item, facts.WeightFacts);
             _inventory.Hero.SetGiven(new(item, map));
             added = new SessionMadeItem(item, facts.Kind, 0);
         }

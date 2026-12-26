@@ -106,7 +106,7 @@ public sealed partial class GameSessionOwner
         SessionMadeItem? MakeMerchantPile(out InventoryMutationResult? refusal, int pileIndex = 0, bool slotReserved = false)
         {
             var firstCoins = piles[pileIndex].Facts.Quantity!.Value;
-            return NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = firstCoins }, npcInsert, out refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = firstCoins, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: slotReserved);
+            return NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = firstCoins }, npcInsert, out refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.AddPile(made.Entity, firstCoins), recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: slotReserved);
         }
         SessionBarterOpenResult SourceMovedEnd(InventoryMutationResult refusal, long movedCoins, int movedPiles)
         {
@@ -140,7 +140,7 @@ public sealed partial class GameSessionOwner
             var movedCoins = 0L;
             var movedPiles = 0;
             InventoryMutationResult? refusedPile = null;
-            long running = target?.Quantity ?? 0;
+            var running = target?.Quantity ?? 0;
             // The merchant's pile made before the loop (the source not changed first) holds the first pile's coins already.
             var freshFirst = !sourceFirst && target is null;
             for (var index = 0; index < piles.Length; index++)
@@ -194,8 +194,7 @@ public sealed partial class GameSessionOwner
                     else
                     {
                         var held = NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : running;
-                        running = Math.Min(int.MaxValue, (long)held + entry.Facts.Quantity!.Value);
-                        _inventory.Piles[pile] = (int)running;
+                        running = _inventory.PayIntoPile(pile, held, Math.Min(entry.Facts.Quantity!.Value, int.MaxValue - held));
                     }
                 }
                 Revise();
@@ -217,7 +216,7 @@ public sealed partial class GameSessionOwner
             pile = created.Value.Entity;
             if (identify) marked.Add(pile);
         }
-        if (pile is not null && !IsItemDestroyed(pile)) _inventory.Piles[pile] = (int)((target?.Quantity ?? 0) + coins);
+        if (pile is not null && !IsItemDestroyed(pile)) _inventory.PayIntoPile(pile, target?.Quantity ?? 0, (int)coins);
         _inventory.Identified.UnionWith(marked);
         Revise();
         return new(GameSessionDisposition.Changed, report.Failure, (int)coins, piles.Length, pile, marked.Count, Version) { Messages = [.. insert.Runs?.Messages ?? [], .. report.Messages] };

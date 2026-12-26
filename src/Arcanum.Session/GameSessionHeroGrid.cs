@@ -158,7 +158,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (_revision != revision || _actor.Map != map) return RejectWear(GameSessionFailure.StaleVersion, verdict: verdict);
         if (verdict != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: verdict);
-        _inventory.Grid[entity] = new(entity, slot, width, height);
+        _inventory.LayInGrid(new(entity, slot, width, height));
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version);
     }
@@ -195,7 +195,7 @@ public sealed partial class GameSessionOwner
         if (moved == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, false, 0, Version);
         if (_revision == long.MaxValue) return Rejected(GameSessionFailure.RevisionExhausted);
         var sizes = list.ToDictionary(item => item.Key, item => (item.Width, item.Height), StringComparer.Ordinal);
-        foreach (var placement in placements) _inventory.Grid[placement.Key] = new(placement.Key, placement.Slot, sizes[placement.Key].Width, sizes[placement.Key].Height);
+        foreach (var placement in placements) _inventory.LayInGrid(new(placement.Key, placement.Slot, sizes[placement.Key].Width, sizes[placement.Key].Height));
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, false, moved, Version);
     }
@@ -216,7 +216,7 @@ public sealed partial class GameSessionOwner
         if (!GridCellsFree(new(slot, current.Width, current.Height), SessionHeroGrid.GoldEntity)) return RejectWear(GameSessionFailure.GridCellsTaken);
         if (current.Slot == slot) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, EquipmentRefusal.None, null, null, Version);
         if (_revision == long.MaxValue) return RejectWear(GameSessionFailure.RevisionExhausted);
-        _inventory.Grid[SessionHeroGrid.GoldEntity] = new(SessionHeroGrid.GoldEntity, slot, current.Width, current.Height);
+        _inventory.LayInGrid(new(SessionHeroGrid.GoldEntity, slot, current.Width, current.Height));
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, null, SessionInsertVerdict.Accepted, Version);
     }
@@ -248,7 +248,7 @@ public sealed partial class GameSessionOwner
     private string LeaveGoldOnGround(GoldGround ground, int count)
     {
         CreateMadeItem(new(ground.Entity, ground.Kind, SessionCreatePlace.Ground, ground.Weight, 0, null, _actor.Map, _actor.Cell, SessionPlacedSource.Made));
-        _inventory.Piles[ground.Entity] = count;
+        _inventory.AddPile(ground.Entity, count);
         return ground.Entity;
     }
 
@@ -322,8 +322,8 @@ public sealed partial class GameSessionOwner
     private void PlaceInGrid(string entity, string? leaving)
     {
         var (slot, width, height) = FreeGridSlot(entity, leaving);
-        if (leaving is not null) _inventory.Grid.Remove(leaving);
-        if (slot >= 0) _inventory.Grid[entity] = new(entity, slot, width, height);
+        if (leaving is not null) _inventory.LeaveGrid(leaving);
+        if (slot >= 0) _inventory.LayInGrid(new(entity, slot, width, height));
     }
 
     // The insert check's weight test for an item the hero holds (ledger WE4, IW12): a move removes it first, so its own weight counts once,
@@ -354,7 +354,7 @@ public sealed partial class GameSessionOwner
         var members = GridMembers().ToList();
         var held = members.ToHashSet(StringComparer.Ordinal);
         foreach (var gone in _inventory.Grid.Values.Where(item => !held.Contains(item.Entity) || SizeChanged(item)).Select(item => item.Entity).ToArray())
-            _inventory.Grid.Remove(gone);
+            _inventory.LeaveGrid(gone);
         bool[]? occupied = null;
         foreach (var entity in members)
         {
@@ -363,36 +363,11 @@ public sealed partial class GameSessionOwner
             var (width, height) = GridSize(entity);
             var slot = InventoryGridRules.FindSlot(occupied, width, height);
             if (slot < 0) continue;
-            _inventory.Grid[entity] = new(entity, slot, width, height);
+            _inventory.LayInGrid(new(entity, slot, width, height));
             for (var row = 0; row < height; row++)
                 for (var column = 0; column < width; column++)
                     occupied[slot + row * SessionHeroGrid.Columns + column] = true;
         }
-    }
-
-    // A saved grid: each item one the PC holds and does not wear, on no item hotkey entry (ARC-UI-022), once, inside the grid, with no shared cell.
-    private static GameSessionFailure ImportHeroGrid(IReadOnlyList<SessionHeroGridItem> saved, InventoryDomain inventory, EquipmentDomain equipment,
-        IReadOnlyList<HotkeyEntry> hotkeys)
-    {
-        var held = inventory.Hero.PackKinds.Select(item => item.Entity)
-            .Where(entity => equipment.SlotOf(entity) is null && !hotkeys.Any(entry => entry.Kind == HotkeyKind.Item && entry.Item == entity))
-            .ToHashSet(StringComparer.Ordinal);
-        if (inventory.Gold > 0) held.Add(SessionHeroGrid.GoldEntity);
-        var occupied = new bool[SessionHeroGrid.Slots];
-        foreach (var item in saved)
-        {
-            if (item is null || !held.Contains(item.Entity) || inventory.Grid.ContainsKey(item.Entity) || !InventoryGridRules.Fits(item.Cells, SessionHeroGrid.Rows))
-                return GameSessionFailure.InvalidGrid;
-            for (var row = 0; row < item.Height; row++)
-                for (var column = 0; column < item.Width; column++)
-                {
-                    var cell = item.Slot + row * SessionHeroGrid.Columns + column;
-                    if (occupied[cell]) return GameSessionFailure.InvalidGrid;
-                    occupied[cell] = true;
-                }
-            inventory.Grid[item.Entity] = item;
-        }
-        return GameSessionFailure.None;
     }
 
     // ARC-SCRIPT-4396 (ledger IAT22; exe 0x5788C0 → 0x466DA0, 0x467860, 0x466510, 0x466640): the same-holder move. The removal's remove item (28) runs at its line, then the insert check with the item out
@@ -428,7 +403,7 @@ public sealed partial class GameSessionOwner
         accepted = verdict == SessionInsertVerdict.Accepted;
         // A script's created item may have taken the target cells since the check.
         if (accepted && !GridCellsFree(new(slot, size.Width, size.Height), entity)) (accepted, lost) = (false, GameSessionFailure.GridCellsTaken);
-        if (accepted) _inventory.Grid[entity] = new(entity, slot, size.Width, size.Height);
+        if (accepted) _inventory.LayInGrid(new(entity, slot, size.Width, size.Height));
         InsertionRuns(runs, entity, points, wield: false);
         ThrowIfDisposed();
         return Ended();

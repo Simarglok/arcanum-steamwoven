@@ -40,10 +40,10 @@ public sealed partial class GameSessionOwner
         if (_inventory.Weights.TryGetValue(entity, out var row))
         {
             // A row the summon's mark made (flags only, no weight) takes the prototype's weight facts too.
-            if (row.Weight == 0 && row.MagicWeight == 0 && row.HasItemTraits && !row.Hexed) _inventory.Weights[entity] = row with { Weight = proto.Weight, MagicWeight = proto.MagicWeight, Complexity = row.Complexity != 0 ? row.Complexity : proto.Complexity };
-            else if (row.Complexity == 0 && proto.Complexity != 0) _inventory.Weights[entity] = row with { Complexity = proto.Complexity };
+            if (row.Weight == 0 && row.MagicWeight == 0 && row.HasItemTraits && !row.Hexed) _inventory.Weigh(entity, row with { Weight = proto.Weight, MagicWeight = proto.MagicWeight, Complexity = row.Complexity != 0 ? row.Complexity : proto.Complexity });
+            else if (row.Complexity == 0 && proto.Complexity != 0) _inventory.Weigh(entity, row with { Complexity = proto.Complexity });
         }
-        else _inventory.SetWeight(entity, proto with { Complexity = recordComplexity != 0 ? recordComplexity : proto.Complexity });
+        else _inventory.Weigh(entity, proto with { Complexity = recordComplexity != 0 ? recordComplexity : proto.Complexity });
         return proto;
     }
 }

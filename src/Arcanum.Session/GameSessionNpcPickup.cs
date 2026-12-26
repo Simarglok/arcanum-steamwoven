@@ -154,7 +154,7 @@ public sealed partial class GameSessionOwner
             {
                 // The inserted stack's units join the held one and the inserted item is deleted (from a pile too, DestroyObject takes it out).
                 if (destroy) DestroyObject(item);
-                _inventory.Ammo[stack.Entity] = stack with { Units = stack.Units + ammo!.Value.Units };
+                _inventory.JoinUnits(stack, ammo!.Value.Units);
             }
             else
             {
@@ -168,14 +168,13 @@ public sealed partial class GameSessionOwner
                 {
                     // A seed item stays taken (no seed shows it) and keeps its seed's weight facts wherever it goes. It is recorded as given from the shown map, the record a saved NPC list needs for an item that is
                     // no made one, so the hero's loot of it from the NPC returns it to the taken items with that origin.
-                    _inventory.Taken.Add(item);
-                    _inventory.SetWeight(item, facts.WeightFacts);
+                    _inventory.TakeFromMap(item, facts.WeightFacts);
                     _inventory.Hero.SetGiven(new(item, _actor.Map));
                 }
                 // A given entry keeps no complexity of its own (a saved NPC list refuses one; its seed answers), a made or created item keeps its.
                 var given = placed is null || placed.Source is SessionPlacedSource.Kit or SessionPlacedSource.Pc;
                 _inventory.AddToNpc(npc, new SessionMadeItem(item, facts.Kind, given ? 0 : facts.Complexity));
-                if (ammo is { } added) _inventory.Ammo[item] = added;
+                if (ammo is { } added) _inventory.AddStack(added);
                 StoreInsertPlace(npc, item);
                 MarkCheckWield(npc);
             }

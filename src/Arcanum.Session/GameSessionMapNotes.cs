@@ -31,12 +31,12 @@ public sealed partial class GameSessionOwner
         {
             if (!held) return NoChange();
             if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-            _story.MapNotes.Remove(view);
+            _story.KeepMapNotes(candidate);
             return Changed();
         }
         if (held && current!.NextId == nextId && current.Notes.SequenceEqual(candidate.Notes)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.MapNotes[view] = candidate;
+        _story.KeepMapNotes(candidate);
         return Changed();
     }
 }

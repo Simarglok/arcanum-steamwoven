@@ -193,10 +193,10 @@ public sealed partial class GameSessionOwner
         {
             if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
             if (emptied) DestroyObject(source.Entity);
-            else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
+            else _inventory.TakeUnits(source, count);
         }
         var item = CreateMadeItem(new(entity, newStackKind, SessionCreatePlace.HeroList, CreatedWeight(newStackKind.Prototype)));
-        _inventory.Ammo[item.Entity] = new(item.Entity, source.AmmoType, count);
+        _inventory.AddStack(new(item.Entity, source.AmmoType, count));
         // The placement is the drop's (junk pile, decay) and makes the one revision.
         PlaceHeroItem(item.Entity, cell);
         if (standing) DeliverStanding(runs);
@@ -247,18 +247,18 @@ public sealed partial class GameSessionOwner
                 if (_revision != long.MaxValue) Revise();
                 return new(GameSessionDisposition.Changed, GameSessionFailure.BudgetExceeded, null, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
             }
-            _inventory.Gold = Math.Max(0, _inventory.Gold - count);
+            _inventory.LoseGold(Math.Min(count, _inventory.Gold));
             ForgetHeroGoldSlots();
             entity = next;
         }
         else
         {
             if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-            _inventory.Gold -= count;
+            _inventory.LoseGold(count);
         }
         var map = _actor.Map;
         CreateMadeItem(new(entity, pileKind, SessionCreatePlace.Ground, weight, 0, null, map, cell, SessionPlacedSource.Made));
-        _inventory.Piles[entity] = count;
+        _inventory.AddPile(entity, count);
         // The drop's placement (junk pile, decay) as the hero's other drops make it.
         SettleDrop(entity, map, cell);
         ScheduleDecay(entity, map);
@@ -289,14 +289,14 @@ public sealed partial class GameSessionOwner
         if (lineHost is not null)
         {
             var (lineRuns, lineFailure) = WithHeroGoldObject(() => RunEmptiedAtLine(SessionHeroGrid.GoldEntity, null, lineHost, () => { }));
-            _inventory.Gold = Math.Max(0, _inventory.Gold - (int)count);
+            _inventory.LoseGold(Math.Min((int)count, _inventory.Gold));
             ForgetHeroGoldSlots();
             if (_revision != long.MaxValue) Revise();
             if (lineStanding) DeliverStanding(lineRuns);
             return new(GameSessionDisposition.Changed, lineFailure, null, null, Version) { Scripts = lineRuns?.Runs ?? [], Messages = lineStanding ? [] : lineRuns?.Messages ?? [] };
         }
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        _inventory.Gold -= (int)count;
+        _inventory.LoseGold((int)count);
         if (emptied) ForgetHeroGoldSlots();
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version);
