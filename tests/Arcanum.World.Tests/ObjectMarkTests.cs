@@ -63,6 +63,28 @@ public sealed class ObjectMarkTests
         GC.KeepAlive(kept);
     }
 
+    /// <summary>ARC-DEV-6224: the session lives on while its values change with every map window; one collection takes the old ones.</summary>
+    [TestMethod]
+    public void A_replaced_or_cleared_value_goes_at_the_next_collection_while_its_object_lives()
+    {
+        var kept = new KeptWith<Map, Drawn>(); var map = new Map(1);
+        var replaced = Replace(kept, map, 20);
+        GC.Collect();
+        Assert.AreEqual(0, replaced.SkipLast(1).Count(value => value.IsAlive), "replaced values"); Assert.IsTrue(Holds(kept, map), "the value set last");
+        kept.Clear();
+        GC.Collect();
+        Assert.IsFalse(replaced[^1].IsAlive, "the cleared value");
+        GC.KeepAlive(map); GC.KeepAlive(kept);
+    }
+
+    // In a method of its own, so that the test's stack does not keep the value.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool Holds(KeptWith<Map, Drawn> kept, Map map) => kept.Of(map) is not null;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference[] Replace(KeptWith<Map, Drawn> kept, Map map, int times)
+        => [.. Enumerable.Range(0, times).Select(_ => new WeakReference(kept.Set(map, new Drawn())))];
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (ObjectMark Mark, WeakReference Map, WeakReference Drawn) Remember(KeptWith<Map, Drawn> kept)
     {
