@@ -61,7 +61,7 @@ take chart cells.
 ## Followers in combat (ARC-WORLD-115)
 
 I9's host part: the hero's companions on the shown map (the group's companions the session says the hero leads, following or
-waiting; `AreaAiScene.Followers`, `IAreaAiFollowers`) are run by the host like its NPCs, over the follower rules of
+waiting; `AreaAiSharedPorts.Followers`, `IAreaAiFollowers`) are run by the host like its NPCs, over the follower rules of
 [AI followers](ai-followers.md) (FO1–FO20). Since ARC-WORLD-119 the free ones (released or cursed) are run too, as any leaderless
 NPC: the removal leaves no mark but the null leader, which the AI's follower branches read (FO20). They are the group's companions standing here,
 whatever their standing, so a group companion's join or leave no longer rebuilds the host (other NPCs' runs go on); a leave ends

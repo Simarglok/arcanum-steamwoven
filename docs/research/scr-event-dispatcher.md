@@ -293,7 +293,7 @@ returns *skip default* before running (E4).
 | `SAP_DIALOG` of an NPC: attachment slot, entry walk and dialog action | the dispatcher (ARC-SCRIPT-009); the earlier query-only entry resolver was removed on 2026-11-26, [#3384](https://github.com/Simarglok/arcanum-steamwoven/issues/3384) | [dispatcher](../scripting/scr-dispatcher-runtime.md#dialogue-arc-script-009-slice-s3) |
 | DLG conversation with end `ReturnToScript` (0 → caller + 1, −N → N) | delivered; the line is returned, nothing resumes it | [conversation runtime](../scripting/dialog-conversation-runtime.md) |
 | Global flags, quests and rumors in the session; per-NPC LF as the viewer's `dialog.lf` map-change key | delivered (ARC-SCRIPT-006) | [game session](../world/game-session-runtime.md) |
-| Attachment point numbers | `SessionScriptPoint` constants for six points; loot refuses a holder with a Use script; pickup and loot refuse an item with an InsertItem, Get (pickup) or RemoveItem (loot) script | `src/Arcanum.Session/GameSessionInventory.cs` |
+| Attachment point numbers | `SessionScriptPoint` constants for six points; loot refuses a holder with a Use script; pickup and loot refuse an item with an InsertItem, Get (pickup) or RemoveItem (loot) script | `src/Arcanum.Session/Items/GameSessionInventory.cs` |
 | Tile and sector script words of a sector | read as raw words by the map catalogue | `src/Arcanum.Data/Maps/WorldModels.cs` |
 | Cave entrance and exit use | endpoints are profile literals with SAP and script recorded; no script runs | `src/Arcanum.Data/Area/{OriginalProfile,CaveProfile}.cs`, `src/Arcanum.World/AreaTransition.cs` |
 | Session clock | delivered; no time-event queue | `src/Arcanum.Simulation/Clock` |

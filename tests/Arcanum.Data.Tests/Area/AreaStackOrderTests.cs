@@ -35,7 +35,7 @@ public sealed class AreaStackOrderTests
         Install(arcanum1: Base(("art/scenery/fixture.art", Art())), arcanum4: Dat(("art/scenery/fixture.art", tailed)), tig: Dat(("art/blank.art", Art())));
         Loose("modules/Mod/art/tile/stonebse0a.art", tailed);
         using var stack = Stack();
-        var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+        var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
         Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
         var plan = result.Plan!;
         var order = plan.Plan.ResourceOrder;
@@ -65,7 +65,7 @@ public sealed class AreaStackOrderTests
         Install(arcanum1: Base(("art/scenery/other.art", Art())), arcanum4: Dat(("proto/007001 - test.pro", Prototype())), prototypeLoose: false);
         Loose("data/art/scenery/scenery.mes", "{0}{other.art}"u8.ToArray());
         using var stack = Stack();
-        var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+        var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
         Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
         var plan = result.Plan!;
         var names = plan.Plan.Mappings.Single(m => m.Role == AreaMappingRole.Scenery);
@@ -89,7 +89,7 @@ public sealed class AreaStackOrderTests
         Loose("modules/Mod/proto/007001 - test.pro", changed);
         using (var stack = Stack())
         {
-            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
             Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
             var prototype = result.Plan!.Files.Single(f => f.Key == new AreaInputKey(AreaSourceRole.Prototype, 7001));
             Assert.IsTrue(prototype.Path.EndsWith(Path.Combine("data", "proto", "007001 - test.pro"), StringComparison.Ordinal), prototype.Path);
@@ -98,14 +98,14 @@ public sealed class AreaStackOrderTests
         File.Delete(Path.Combine(_root, "data", "proto", "007001 - test.pro"));
         using (var stack = Stack())
         {
-            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
             Assert.AreEqual((AreaMapPlanStatus.MissingSource, "prototype 7001"), (result.Status, result.Detail));
         }
         Loose("data/proto/007001 - a.pro", Prototype());
         Loose("data/proto/007001 - b.pro", Prototype());
         using (var stack = Stack())
         {
-            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
             Assert.AreEqual((AreaMapPlanStatus.MissingSource, "prototype 7001 is held by two files"), (result.Status, result.Detail));
         }
     }
@@ -122,7 +122,7 @@ public sealed class AreaStackOrderTests
         Loose("modules/Mod/rules/gameeffect.mes", "{0}{}"u8.ToArray());
         using (var stack = Stack())
         {
-            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
             Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
             Assert.AreEqual(new AreaInputKey(AreaSourceRole.Resource1), result.Plan!.Plan.Mappings.Single(m => m.Role == AreaMappingRole.Scenery).Entry.Source);
             using var owner = result.Plan.Open();
@@ -136,7 +136,7 @@ public sealed class AreaStackOrderTests
         // A base copy shadowed by a module copy that is not an input of the plan cannot be bound.
         Loose("data/art/scenery/scenery.mes", Scenery);
         using (var stack = Stack())
-            Assert.AreEqual(AreaMapPlanStatus.UnsupportedSource, AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test").Status);
+            Assert.AreEqual(AreaMapPlanStatus.UnsupportedSource, AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null).Status);
     }
 
     [TestMethod]
@@ -147,7 +147,7 @@ public sealed class AreaStackOrderTests
         Loose("modules/Mod/art/scenery/scenery.mes", Scenery);
         using (var stack = Stack())
         {
-            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
             Assert.AreEqual(AreaMapPlanStatus.UnsupportedSource, result.Status);
             StringAssert.Contains(result.Detail, "art/scenery/scenery.mes");
         }
@@ -157,7 +157,7 @@ public sealed class AreaStackOrderTests
         Loose("modules/Mod/rules/effect.mes", "{50}{}"u8.ToArray());
         using (var stack = Stack())
         {
-            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+            var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
             Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
             using var owner = result.Plan!.Open();
             var snapshot = owner.LoadStrict();
@@ -262,7 +262,7 @@ public sealed class AreaStackOrderTests
         Install(arcanum1: Base(("art/scenery/fixture.art", Art())), arcanum4: Dat(("proto/007001 - test.pro", Prototype())), prototypeLoose: false);
         AreaMapPlanResult result;
         // The plan opens the archives itself; the stack is closed first, since Windows does not let an open archive be rewritten.
-        using (var stack = Stack()) result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+        using (var stack = Stack()) result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
         Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
         var changed = Prototype(); changed[^1] ^= 1;
         File.WriteAllBytes(Path.Combine(_root, "Arcanum4.dat"), Dat(("proto/007001 - test.pro", changed)));
@@ -280,7 +280,7 @@ public sealed class AreaStackOrderTests
             Loose("modules/Mod/" + file, [0]);
             using (var stack = Stack())
             {
-                var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test");
+                var result = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null);
                 Assert.AreEqual(AreaMapPlanStatus.UnsupportedSource, result.Status, file);
             }
             Directory.Delete(_root, recursive: true);
@@ -294,7 +294,7 @@ public sealed class AreaStackOrderTests
         Install(arcanum1: Base());
         for (var i = 0; i <= AreaMapPlans.MaxLooseResources; i++) Loose($"data/art/extra/{i}.art", [0]);
         using var stack = Stack();
-        Assert.AreEqual(AreaMapPlanStatus.TooLarge, AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test").Status);
+        Assert.AreEqual(AreaMapPlanStatus.TooLarge, AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", data: null).Status);
     }
 
     [TestMethod]

@@ -17,10 +17,13 @@ Findings (each is an error, the exit code is 1 when there is one):
               that does not exist, neither from the root nor from a folder above the naming file; a permalink to a commit is not read.
               KNOWN_MISSING_SOURCES lists what a page may still name (ARC-DEV-5904).
 * ``orphan``  a page under ``docs/`` that no other page links to and no code file names (a path in backticks does not
-              count as a link). A task file of the owner's checks counts as linked when its folder is.
+              count as a link). A task file of the owner's checks, the coverage matrix or the ledger counts as linked when its folder is.
 * ``owner``   a row of the owner's checks (``docs/project/owner-recheck-list.md`` and the task files in
               ``docs/project/owner-rechecks/``) with a bad step id, a missing column or an unknown status, a task file
               with another task's name, or a new section in the closed list (the parser is ``tools/local_dev/owner_checks.py``, ARC-DEV-2186).
+* ``record`` a page of the coverage matrix (``docs/requirements/coverage/``) or a task file of the ledger
+              (``docs/research/ledger/``) not in its form, a requirement without its page, or a new row in an area file of
+              the ledger (ARC-DEV-6036).
 * ``conflict`` a line of a page that starts with a merge-conflict marker (``<<<<<<<`` or ``>>>>>>>`` plus a space or the
               line end), outside fenced code (ARC-DEV-3220).
 * ``stale``   an entry of ``KNOWN_ORPHANS`` that no longer exists or is no longer an orphan, or of ``KNOWN_MISSING_SOURCES`` that
@@ -73,6 +76,15 @@ SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check
 
 OWNER_LIST = "docs/project/owner-recheck-list.md"
 OWNER_FOLDER = "docs/project/owner-rechecks"
+COVERAGE_FOLDER = "docs/requirements/coverage"
+LEDGER_FOLDER = "docs/research/ledger"
+CAUSES_FOLDER = "docs/workflow/completability-causes"
+TASK_FILE_FOLDERS = (OWNER_FOLDER, COVERAGE_FOLDER, LEDGER_FOLDER, CAUSES_FOLDER)
+COVERAGE_STATUSES = ("Implemented", "Partial — in the viewer", "Partial — no host", "Researched", "Not started")
+COVERAGE_HEADINGS = ("## Implemented", "## Left", "## Documents")
+# headings and table lines in the area files of the ledger; a task's rows go into its own file. The number is exact: a change that
+# removes such a line lowers it, so that no room is left for a new one
+LEDGER_AREA_LINES = 8155
 CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?: |$)")
 OWNER_PARSER = Path(__file__).resolve().parent / "local_dev" / "owner_checks.py"
 # the pages that hold a copy of the root check block, each with the text its ```sh block follows in the same section
@@ -90,6 +102,67 @@ def owner_check_problems(pages: dict[str, str]) -> list[str]:
     finally:
         sys.modules.pop(spec.name, None)
     return [f"{problem.path}:{problem.line}: owner: {problem.message}" for problem in module.parse_pages(pages).problems]
+
+
+def coverage_problems(pages: dict[str, str]) -> list[str]:
+    """What is not in the form of docs/requirements/coverage.md#sections (repository path -> text)."""
+    registered = {code: page for page, text in pages.items() if Path(page).parent.as_posix() == "docs/requirements"
+                  for code in re.findall(r"(?m)^### (FR-[A-Z]+-\d+)\b", text)}
+    problems = [f"{page}: record: {code} has no page in {COVERAGE_FOLDER}" for code, page in sorted(registered.items())
+                if f"{COVERAGE_FOLDER}/{code}.md" not in pages]
+    for page, text in pages.items():
+        name = Path(page).name
+        if Path(page).parent.as_posix() != COVERAGE_FOLDER:
+            continue
+        if f"docs/requirements/{name}" in registered.values():        # the page that lists the requirements of an area
+            problems += [f"{page}:{number}: record: statuses and rows stand on the requirements' own pages"
+                         for number, line in enumerate(strip_code(text).split("\n"), 1) if "|" in line or line.startswith("Status:")]
+            continue
+        named = re.fullmatch(r"(FR-[A-Z]+-\d+)(?:\.(ARC-[A-Z]+-\d+))?\.md", name)
+        if named is None or named[1] not in registered:
+            problems.append(f"{page}:1: record: the name is not a requirement's code, or that and a task code")
+            continue
+        lines = text.rstrip("\n").split("\n")
+        title = f"# [{named[1]}]({named[1]}.md), {named[2]}" if named[2] else f"# [{named[1]}]("
+        if not (lines[0] == title if named[2] else lines[0].startswith(title)):
+            problems.append(f"{page}:1: record: the page starts with {title}")
+        statuses = [line.removeprefix("Status: ") for line in lines if line.startswith("Status:")]
+        if named[2] and statuses:
+            problems.append(f"{page}: record: the status stands on {named[1]}.md only")
+        if not named[2] and (len(statuses) != 1 or statuses[0] not in COVERAGE_STATUSES):
+            problems.append(f"{page}: record: the page has one line 'Status: ' with a status of the scale")
+        headings = [line for line in lines if line.startswith("## ")]
+        if headings != [h for h in COVERAGE_HEADINGS if h in headings or not named[2]]:
+            problems.append(f"{page}: record: the headings are {', '.join(COVERAGE_HEADINGS)}")
+        problems += [f"{page}:{number}: record: a blank line stands between two statements"
+                     for number, (above, line) in enumerate(zip(lines, lines[1:]), 2) if above.strip() and line.strip()]
+    return problems
+
+
+def ledger_problems(pages: dict[str, str], area_lines: int) -> list[str]:
+    """Task files not in the form of docs/research/original-verification-ledger.md#areas, and growth of the area files."""
+    problems, held = [], 0
+    for page, text in pages.items():
+        if Path(page).parent.as_posix() != LEDGER_FOLDER:
+            continue
+        # any pipe outside code: Markdown takes a table row without the outer pipes and without spaces too
+        rows = [(number, line) for number, line in enumerate(strip_code(text).split("\n"), 1) if "|" in line or line.startswith("## ")]
+        named = re.fullmatch(r"ARC-[A-Z]+-(\d+)", Path(page).stem)
+        if named is None:
+            held += len(rows)
+            continue
+        seen: set[str] = set()
+        for number, line in rows:
+            row = re.match(r"\s*\|?\s*([A-Za-z]+\d+(?:-\d+)?)\s*\|", line)
+            if row and (row[1] in seen or not re.fullmatch(rf"R{named[1]}-\d+", row[1])):
+                problems.append(f"{page}:{number}: record: a row ID here is R{named[1]}-1, R{named[1]}-2 and on, each once")
+            seen |= {row[1]} if row else set()
+    if held < area_lines:
+        problems.append(f"{LEDGER_FOLDER}: record: lower LEDGER_AREA_LINES in tools/docs_check.py to {held}, the lines the area files hold")
+    if held > area_lines:
+        problems.append(f"{LEDGER_FOLDER}: record: the area files hold {held - area_lines} new heading or table lines; "
+                        "a task's rows go into its own file, ARC-TYPE-NNN.md")
+    return problems
 
 
 def daily_root_checks() -> list[str]:
@@ -250,6 +323,9 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
     if owner_pages:
         problems.extend(owner_check_problems(owner_pages))
 
+    records = {page: texts[page] for page in pages if page in texts}
+    problems += coverage_problems(records) + ledger_problems(records, LEDGER_AREA_LINES if known_orphans is None else 0)
+
     for page in pages:
         for number, line in enumerate(strip_fences(texts.get(page, "")).split("\n"), 1):
             if CONFLICT_MARKER.match(line):
@@ -291,7 +367,8 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
     for page in pages:
         if not page.startswith("docs/") or page == "docs/README.md":
             continue
-        in_linked_folder = Path(page).parent.as_posix() == OWNER_FOLDER and OWNER_FOLDER in inbound
+        folder = Path(page).parent.as_posix()
+        in_linked_folder = folder in TASK_FILE_FOLDERS and folder in inbound
         orphan = inbound.get(page, 0) == 0 and page not in named_by_code and not in_linked_folder
         if orphan and page not in known:
             problems.append(f"{page}: orphan: no page links to it")
@@ -414,6 +491,52 @@ def self_test() -> int:
         text = "\n".join(check(root, walk_files(root), ()))
         if f"{OWNER_FOLDER}/ARC-DEV-3.md:1: owner:" not in text or f"{OWNER_FOLDER}/ARC-DEV-2.md: orphan" not in text:
             print("self-test: task file findings are wrong:", text)
+            return 1
+    register, page = "docs/requirements/world.md", f"{COVERAGE_FOLDER}/FR-WORLD-001"
+    good = {register: "# World\n\n### FR-WORLD-001 — Maps\n", f"{COVERAGE_FOLDER}/world.md": "# World\n\n- a\n- b\n",
+            f"{page}.md": "# [FR-WORLD-001](../world.md) — Maps\n\nStatus: Implemented\n\n## Implemented\n\nA.\n\nB.\n\n"
+                          "## Left\n\nNone.\n\n## Documents\n",
+            f"{page}.ARC-DEV-1.md": "# [FR-WORLD-001](FR-WORLD-001.md), ARC-DEV-1\n\nC.\n\n## Left\n\nD.\n"}
+    main_page, task_page = good[f"{page}.md"], good[f"{page}.ARC-DEV-1.md"]
+    faults = [({register: good[register] + "\n### FR-WORLD-002 — More\n"}, "FR-WORLD-002 has no page"),
+              ({f"{COVERAGE_FOLDER}/FR-WORLD-009.md": main_page}, "name is not"),
+              ({f"{COVERAGE_FOLDER}/ARC-DEV-1.md": task_page}, "name is not"),
+              ({f"{COVERAGE_FOLDER}/notes.md": "# Notes\n"}, "name is not"),
+              ({f"{COVERAGE_FOLDER}/world.md": "# World\n\nStatus: Implemented\n"}, ":3: record: statuses and rows"),
+              ({f"{COVERAGE_FOLDER}/world.md": "# World\n\nFR-WORLD-001|Implemented\n"}, ":3: record: statuses and rows"),
+              ({"docs/requirements/review.md": "# Review\n", f"{COVERAGE_FOLDER}/review.md": "# Review\n"}, "name is not"),
+              ({f"{page}.ARC-DEV-2.md": task_page}, "starts with"),
+              ({f"{page}.ARC-DEV-1.md": task_page + "\nStatus: Implemented\n"}, "status stands on"),
+              ({f"{page}.md": main_page.replace("Implemented\n\n##", "Done\n\n##", 1)}, "one line 'Status: '"),
+              ({f"{page}.md": main_page.replace("## Left", "## Missing")}, "headings are"),
+              ({f"{page}.md": main_page.replace("A.\n\nB.", "A.\nB.")}, ":8: record: a blank line")]
+    if coverage_problems(good):
+        print("self-test: clean coverage pages reported problems:", coverage_problems(good))
+        return 1
+    for change, expected in faults:
+        found = coverage_problems(good | change)
+        if len(found) != 1 or expected not in found[0]:
+            print(f"self-test: coverage fault '{expected}' gives:", found)
+            return 1
+    area, task = f"{LEDGER_FOLDER}/scripts.md", f"{LEDGER_FOLDER}/ARC-DEV-7.md"
+    ledger = {area: "# S\n\n## A\n\n| ID | X |\n| --- | --- |\n| A1 | x |\n", task: "# T\n\n| ID | X |\n| --- | --- |\n| R7-1 | x |\n"}
+    if ledger_problems(ledger, 4) or any(len(ledger_problems(change, 4)) != 1 for change in (
+            ledger | {area: ledger[area] + "|A2|y|\n"}, ledger | {area: ledger[area] + "A2|y\n"}, ledger | {area: ledger[area].replace("| A1 | x |\n", "")})):
+        print("self-test: the line count of the ledger's area files is wrong")
+        return 1
+    if [line.split(": record:")[0] for line in ledger_problems(ledger | {task: ledger[task] + "|A2 | x |\n| R71-1 | x |\nR7-1|x\n\n| Kind | n |\n| two | 2 |\n"}, 4)] != [f"{task}:{n}" for n in (6, 7, 8)]:
+        print("self-test: the row IDs of a ledger task file are wrong")
+        return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        _write(root, good | {task: ledger[task], area: "# S\n", "docs/README.md": "# I\n\n[w](requirements/world.md) [a](requirements/coverage/world.md) "
+                             "[c](requirements/coverage/) [l](research/ledger/) [s](research/ledger/scripts.md)\n"})
+        if check(root, walk_files(root), ()):
+            print("self-test: clean record files reported problems:", check(root, walk_files(root), ()))
+            return 1
+        _write(root, {task: ledger[task] + "| A2 | x |\n", f"{page}.ARC-DEV-2.md": task_page})
+        if sum(": record:" in line for line in check(root, walk_files(root), ())) != 2:
+            print("self-test: check() does not report the record files")
             return 1
     if slug("A `title` with [code](x.md) and link, 1") != "a-title-with-code-and-link-1":
         print("self-test: slug")

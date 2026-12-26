@@ -15,7 +15,7 @@ are ARC-TECHNOLOGY-008).
 Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger "Charge cells"](../research/ledger/technology.md#charge-cells-arc-technology-007),
 CC1–CC8, anomalies CCA1–CCA4; switch [TC1](rule-modes.md)). Code: [`ChargeCellRules`](../../src/Arcanum.Simulation/Technology/ChargeCellRules.cs)
 (need, plan, `ChargeCellSource`), [`TechnologyRuleProfile.ItemCellsFavourMagick`](../../src/Arcanum.Simulation/Technology/TechnologyRuleProfile.cs)
-and [`GameSessionCells`](../../src/Arcanum.Session/GameSessionCells.cs); tests
+and [`GameSessionCells`](../../src/Arcanum.Session/Movement/GameSessionCells.cs); tests
 [`ChargeCellRulesTests`](../../tests/Arcanum.Simulation.Tests/Technology/ChargeCellRulesTests.cs) and
 [`CellSourceStateTests`](../../tests/Arcanum.Session.Tests/CellSourceStateTests.cs).
 

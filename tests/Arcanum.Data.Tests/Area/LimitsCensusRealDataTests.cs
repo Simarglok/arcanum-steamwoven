@@ -45,7 +45,7 @@ public sealed class LimitsCensusRealDataTests
             row["sectorBytes"] = maxSectorBytes; row["aggregateBytes"] = map.AggregatePath is { } a ? stack.Resolve(a).Winner!.Length : 0;
             if (map.Name != "arcanum1-024-fixed")
             {
-                var plan = AreaMapPlans.Create(stack, catalog, map.Name);
+                var plan = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
                 Assert.AreEqual(AreaMapPlanStatus.Ready, plan.Status, map.Name);
                 using var owner = plan.Plan!.Open();
                 var snapshot = owner.LoadStrict();

@@ -57,7 +57,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public bool HealerCast(string npc, int spell, bool free)
     {
-        if (npc == Pc || !Walks(npc) || Unresolved(npc) || _scene.Spells?.Invoke() is null) return false;
+        if (npc == Pc || !Walks(npc) || Unresolved(npc) || _scene.Spells() is null) return false;
         ScriptCast(npc, Pc, spell, free, unresistable: false);
         return true;
     }

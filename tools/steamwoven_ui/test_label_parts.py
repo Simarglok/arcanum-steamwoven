@@ -53,7 +53,7 @@ class LabelPartTests(unittest.TestCase):
             fixture = fixtures.BY_ID[part.ident]
             self.assertTrue(fixture.cut, part.ident)
             self.assertEqual((fixture.width, fixture.height), (part.width, part.height), part.ident)
-        self.assertEqual(sorted(f.ident for f in fixtures.FIXTURES if f.cut), sorted([p.ident for p in label_parts.PARTS] + list(sheet_parts.IDENTS) + list(window_parts.IDENTS) + list(follower_plate.BY_ID) + [doll_rim.SMALL_ID]), "every cut fixture has exactly one cutter (ARC-UI-3299 labels, ARC-UI-3321 sheet parts, ARC-UI-3474 window parts, ARC-UI-4716 follower plate, ARC-UI-5443 the small doll)")
+        self.assertEqual(sorted(f.ident for f in fixtures.FIXTURES if f.cut), sorted([p.ident for p in label_parts.PARTS] + list(sheet_parts.IDENTS) + list(window_parts.IDENTS) + list(follower_plate.BY_ID) + [doll_rim.SMALL_ID, "fixture.count_icons"]), "every cut fixture has exactly one cutter (ARC-UI-3299 labels, ARC-UI-3321 sheet parts, ARC-UI-3474 window parts, ARC-UI-4716 follower plate, ARC-UI-5443 the small doll, ARC-UI-3315 the count signs)")
 
     def test_a_cut_fixture_is_a_placed_part_of_the_manifest_and_is_not_drawn(self) -> None:
         manifest = {p["id"]: p for p in build_kit.json.loads(build_kit.MANIFEST.read_text())["parts"]}

@@ -18,7 +18,7 @@ re-run with `./arcanum oracle --function 0x4537B0` and `0x453B20`). The Original
 setting differs only where MG4's penalty reaches the save. Code:
 [`SpellResistanceRules`](../../src/Arcanum.Simulation/Magic/SpellResistanceRules.cs),
 [`MagicAnomalyProfile`](../../src/Arcanum.Simulation/Magic/MagicAnomalyProfile.cs),
-[`GameSessionMagic`](../../src/Arcanum.Session/GameSessionMagic.cs); tests:
+[`GameSessionMagic`](../../src/Arcanum.Session/Magic/GameSessionMagic.cs); tests:
 [`SpellResistanceRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellResistanceRulesTests.cs),
 [`SpellResistanceOriginalExeTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellResistanceOriginalExeTests.cs),
 [`SpellResistanceSessionTests`](../../tests/Arcanum.Session.Tests/SpellResistanceSessionTests.cs).

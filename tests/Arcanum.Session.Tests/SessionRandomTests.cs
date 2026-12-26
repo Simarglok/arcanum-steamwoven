@@ -93,11 +93,11 @@ public sealed class SessionRandomTests
             Skill = CombatSkill.Melee,
             SkillLevel = 10,
         };
-        var fight = Enumerable.Range(0, 4).Select(_ => AttackResolver.Resolve(request, owner.CombatRolls)).ToArray();
+        var fight = Enumerable.Range(0, 4).Select(_ => AttackResolver.Resolve(request, owner.CombatRolls, criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven)).ToArray();
         Assert.AreEqual(fight.Sum(attack => attack.Rolls.Count), owner.QueryRandom().Draws, "one draw per roll from this seed");
 
         using var restored = Restore(saved);
-        var replay = Enumerable.Range(0, 4).Select(_ => AttackResolver.Resolve(request, restored.CombatRolls)).ToArray();
+        var replay = Enumerable.Range(0, 4).Select(_ => AttackResolver.Resolve(request, restored.CombatRolls, criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven)).ToArray();
         for (var i = 0; i < fight.Length; i++)
         {
             CollectionAssert.AreEqual(fight[i].Rolls.ToArray(), replay[i].Rolls.ToArray());

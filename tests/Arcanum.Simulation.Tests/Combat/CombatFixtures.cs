@@ -113,7 +113,7 @@ internal static class CombatFixtures
         CombatAnomalyProfile? profile = null)
     {
         var script = new ScriptedRolls(rolls);
-        var result = AttackResolver.Resolve(request, script, effects, profile);
+        var result = AttackResolver.Resolve(request, script, effects, profile ?? CombatAnomalyProfile.Steamwoven);
         script.AssertConsumed();
         return result;
     }

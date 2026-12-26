@@ -25,18 +25,18 @@ are read in [ledger "Spell missile and caster facing"](../research/ledger/spell-
 picker"](../research/ledger/spell-runs.md#target-picker-arc-magic-021) (SU15–SU19, MG45).
 
 Code:
-- [`SessionSpellRecords`](../../src/Arcanum.Session/SessionSpellRecords.cs) — the spell data in the rules' types;
-- [`SessionSpellCaster`](../../src/Arcanum.Session/SessionSpellCaster.cs) — the run host, the damage world, the event pass's
+- [`SessionSpellRecords`](../../src/Arcanum.Session/Magic/SessionSpellRecords.cs) — the spell data in the rules' types;
+- [`SessionSpellCaster`](../../src/Arcanum.Session/Magic/SessionSpellCaster.cs) — the run host, the damage world, the event pass's
   magic host and the casting goal;
 - [`AreaSpellCastMap`](../../src/Arcanum.World/AreaSpellCastMap.cs) — the AREA map as a cast reads it;
 - [`SpellUiRules`](../../src/Arcanum.Simulation/Magic/SpellUiRules.cs) — the spell UI's activation, cursor mask and no-target message
   (ARC-MAGIC-015) and the cursor's pick (`Pick`, `PickTest`, `PickSpares`; ARC-MAGIC-021);
 - [`AreaSpellCasting`](../../src/Arcanum.World/AreaSpellCasting.cs) and the viewer's
-  [`TerrainViewerSpellCast`](../../src/Arcanum.Godot/TerrainViewerSpellCast.cs), [`AreaSpellPane`](../../src/Arcanum.Godot/AreaSpellPane.cs)
+  [`TerrainViewerSpellCast`](../../src/Arcanum.Godot/Magic/TerrainViewerSpellCast.cs), [`AreaSpellPane`](../../src/Arcanum.Godot/Magic/AreaSpellPane.cs)
   — the viewer's casting (ARC-MAGIC-015);
 - `GameSessionOwner.PaySpellFatigue` — a payment's fatigue;
 - [`SpellMissileRules` and `SpellFacingRules`](../../src/Arcanum.Simulation/Magic/SpellMissileRules.cs) and the viewer's
-  [`TerrainViewerSpellMissiles`](../../src/Arcanum.Godot/TerrainViewerSpellMissiles.cs) — the missile and the facing turn
+  [`TerrainViewerSpellMissiles`](../../src/Arcanum.Godot/Magic/TerrainViewerSpellMissiles.cs) — the missile and the facing turn
   (ARC-MAGIC-018).
 
 Tests:
@@ -450,10 +450,10 @@ Magic plan slice MT20b (owner bug report 2026-10-29: the five top slots did not 
 spells and a click on one ends its spell (ledger [MB1–MB9](../research/ledger/spell-runs.md#maintain-bar-arc-magic-026), two readers, F2).
 Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.cs) (Simulation), the session's bar
 (`GameSessionOwner.QueryMaintainBar`, `QueryMaintainBarOpenSlots`, `MaintainBarTakes`, `StopMaintainedSpell` in
-[`GameSessionSpellRuns`](../../src/Arcanum.Session/GameSessionSpellRuns.cs)), `SessionSpellCaster.StopMaintainedSpell`,
+[`GameSessionSpellRuns`](../../src/Arcanum.Session/Magic/GameSessionSpellRuns.cs)), `SessionSpellCaster.StopMaintainedSpell`,
 [`AreaMaintainBarLayout`](../../src/Arcanum.Presentation/AreaMaintainBar.cs) (Core),
-[`AreaMaintainBarView`](../../src/Arcanum.Godot/AreaMaintainBarView.cs) and the host
-[`TerrainViewerMaintainBar`](../../src/Arcanum.Godot/TerrainViewerMaintainBar.cs). Tests:
+[`AreaMaintainBarView`](../../src/Arcanum.Godot/Magic/AreaMaintainBarView.cs) and the host
+[`TerrainViewerMaintainBar`](../../src/Arcanum.Godot/Magic/TerrainViewerMaintainBar.cs). Tests:
 [`MaintainBarRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/MaintainBarRulesTests.cs), the bar case of
 [`SessionSpellRunTests`](../../tests/Arcanum.Session.Tests/SessionSpellRunTests.cs) and
 [`AreaMaintainBarTests`](../../tests/Arcanum.Presentation.Tests/AreaMaintainBarTests.cs).

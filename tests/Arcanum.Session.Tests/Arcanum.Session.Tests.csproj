@@ -11,11 +11,17 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MSTest.TestFramework" />
     <PackageReference Include="MSTest.TestAdapter" />
+    <!-- The compiler of the pinned SDK itself reads the source for the architecture tests; no package is added. -->
+    <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
     <Compile Include="../Shared/EffectTablesFixture.cs" Link="Shared/EffectTablesFixture.cs" />
     <!-- ARC-DEV-008: the IL hash of oracle receipts, shared by the test that writes them and the test that checks them. -->
     <Compile Include="../Shared/MethodIlHash.cs" Link="Shared/MethodIlHash.cs" />
+    <Compile Include="../Shared/SessionTraceRecorder.cs" Link="Shared/SessionTraceRecorder.cs" />
+    <Compile Include="../Shared/HostErrorOutput.cs" Link="Shared/HostErrorOutput.cs" />
+    <Compile Include="../Shared/SessionTraceRun.cs" Link="Shared/SessionTraceRun.cs" />
   </ItemGroup>
 </Project>

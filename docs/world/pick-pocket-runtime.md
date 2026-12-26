@@ -6,9 +6,9 @@ on the session's [NPC gold and transfers](inventory-runtime.md#npc-gold-and-tran
 The hero steals an item from a living NPC or plants one of its own on it: the start's refusals, the check, the amounts that move, the
 detection of a failure, the theft's alignment change and the consequences of a caught thief. Pure rules: `PickPocketRules` in
 [`Arcanum.Simulation.Skills`](../../src/Arcanum.Simulation/Skills/PickPocketRules.cs); session: `PickPocket` in
-[`GameSessionPickPocket.cs`](../../src/Arcanum.Session/GameSessionPickPocket.cs); viewer: the palette's **Pick pocket (then press an
+[`GameSessionPickPocket.cs`](../../src/Arcanum.Session/Skills/GameSessionPickPocket.cs); viewer: the palette's **Pick pocket (then press an
 NPC)** and the inventory window in steal mode in map mode, on any map
-([`TerrainViewerAreaPickPocket.cs`](../../src/Arcanum.Godot/TerrainViewerAreaPickPocket.cs),
+([`TerrainViewerAreaPickPocket.cs`](../../src/Arcanum.Godot/Skills/TerrainViewerAreaPickPocket.cs),
 [`AreaPickPocket.cs`](../../src/Arcanum.World/AreaPickPocket.cs)). No snapshot schema change: what a theft changes is the
 inventory transfers', the alignment and the fate the hero's, the catching-thief script's slot map changes.
 Requirements: [FR-ITEM-015](../requirements/items-economy.md#fr-item-015) (steal and plant),

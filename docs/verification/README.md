@@ -5,6 +5,9 @@ it implements, marks the implementing methods in code, keeps the receipts of the
 reference to the source reconstruction it no longer uses ([plan](../research/original-oracle-research.md#plan)). Root
 tests in `tests/Arcanum.Session.Tests/Verification` keep all four consistent.
 
+The numbers from before the code split (finding code, frame time, smoke) are not about functions; they are in
+[baselines before the code split](split-baselines.md).
+
 ## Registry
 
 [`functions.csv`](functions.csv), one row per executable address, sorted by address:
@@ -17,7 +20,7 @@ tests in `tests/Arcanum.Session.Tests/Verification` keep all four consistent.
 | `status` | `full`, `partial`, `not implemented` or `out of scope` |
 | `reason` | what is left out and why; required unless the status is `full` |
 | `level` | evidence level F0–F4 of the [original executable check](../research/original-executable-check.md#evidence-levels-for-a-function-f0f4) |
-| `evidence` | repository path (optionally with an anchor) of the evidence: for F1/F2 the ledger section in its area file (`docs/research/ledger/<area>.md#<section>`; ARC-DEV-040 moved the rows that named the ledger index's anchors there) or the research study that holds the readings (audio, technology), the receipt for F3, the contract or research document whose claims the code follows for F0 |
+| `evidence` | repository path (optionally with an anchor) of the evidence: for F1/F2 the ledger section in its area file (`docs/research/ledger/<area>.md#<section>`) or the task's own ledger file (`docs/research/ledger/<task code>.md`; ARC-DEV-040 moved the rows that named the ledger index's anchors there) or the research study that holds the readings (audio, technology), the receipt for F3, the contract or research document whose claims the code follows for F0 |
 | `method` | the implementing method (`Namespace.Type.Method`) of a `full` or `partial` row; empty otherwise |
 
 The registry covers the experience functions of ARC-WORLD-030 (three full at F3 by the oracle; progress since its XP3

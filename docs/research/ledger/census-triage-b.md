@@ -1,6 +1,6 @@
 # Original verification ledger: census triage of 0x420000-0x43FFFF
 
-Part of the [original verification ledger](../original-verification-ledger.md) (ARC-RES-048): its [inputs and method](../original-verification-ledger.md#inputs-and-method) and [verdicts](../original-verification-ledger.md#verdicts-and-what-they-mean-for-the-two-settings) apply. A new section of this area goes at the end of this file and adds one line to the ledger's [area index](../original-verification-ledger.md#areas).
+Part of the [original verification ledger](../original-verification-ledger.md) (ARC-RES-048): its [inputs and method](../original-verification-ledger.md#inputs-and-method) and [verdicts](../original-verification-ledger.md#verdicts-and-what-they-mean-for-the-two-settings) apply. This file takes no new rows: a task writes its rows into [its own file](../original-verification-ledger.md#areas).
 
 ## Function triage of 0x420000-0x43FFFF (ARC-RES-118)
 

@@ -42,7 +42,7 @@ from tools.local_dev import own_home, tooling_places  # noqa: E402
 from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
 from tools.steamwoven_ui import venv_guard  # noqa: E402
 
-TEST_FOLDERS = ("tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
+TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
 # ARC-DEV-4806: the hostfxr validator test lives in a folder that is no package ("terrain-viewer") and imports its script as a top-level module.
 HOSTFXR_TEST = "tools.terrain-viewer.Godot.tools.test_hostfxr_validate"
@@ -54,7 +54,7 @@ MANUAL_TESTS: dict[str, str] = {
 # Modules that need the locked numpy/scipy/Pillow venv: every test file that imports one of them, as test_run_tests checks
 # (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
-    "bottom_strip_build", "brass", "clock_fresco", "column_kit", "family_backdrop", "hud_ring_build", "logbook_backdrop", "map_backdrop", "map_cover",
+    "bottom_strip_build", "brass", "clock_fresco", "column_kit", "count_icons", "family_backdrop", "follower_frame", "hud_ring_build", "logbook_backdrop", "map_backdrop", "map_cover",
     "menu_backdrop", "options_backdrop", "painted_controls", "plank", "pressed_centre", "reading_backdrop", "schematic", "schematic_surface", "sheet_backdrop",
     "strip_details", "symbol_centre", "tab_fit", "tab_render_check", "top_round_build", "top_strip_build", "top_strip_parts")) | frozenset((
     "tools.hd_pack.test_town_render",

@@ -222,7 +222,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public string ScriptStopSpell(string obj, int spell)
     {
-        if (_scene.Spells?.Invoke() is not { } spells) return "no cast host";
+        if (_scene.Spells() is not { } spells) return "no cast host";
         // ARC-SCRIPT-1576: the script names the object by its own entity; the cast host's runs hold the cast id (they differ for a mobile row with no session entity).
         obj = spells.CastIdOf(obj);
         var run = spells.FindRunOnObject(spell, obj)?.Id;
@@ -238,7 +238,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public string ScriptCast(string? caster, string target, int spell, bool free, bool unresistable)
     {
-        if (_scene.Spells?.Invoke() is not { } spells) return "no cast host";
+        if (_scene.Spells() is not { } spells) return "no cast host";
         if (caster == Pc) return "the PC's cast is the hero's run host's";
         if (caster is null)
         {
@@ -295,8 +295,7 @@ public sealed partial class AreaAiHost
     // ---- ARC-DEV-116 (MIG11 S5): a former follower goes home ----
 
     // The requests of NPCs the session's one slot could not take yet (Steamwoven); the Original setting makes each at once and the slot keeps the last.
-    private List<(string Npc, int Map, CellCoord Cell)> Homecomings => _scene.Homecomings ?? _ownHomecomings;
-    private readonly List<(string Npc, int Map, CellCoord Cell)> _ownHomecomings = [];
+    private List<(string Npc, int Map, CellCoord Cell)> Homecomings => _scene.Homecomings;
 
     /// <summary>The NPCs waiting to ask for their change of place (Steamwoven: one request is made per frame, <see cref="FlushHomecomings"/>).</summary>
     public IReadOnlyList<string> PendingHomecomings => [.. Homecomings.Select(h => h.Npc)];
@@ -316,7 +315,7 @@ public sealed partial class AreaAiHost
     {
         try
         {
-            var submitted = _session.RequestChangeOfPlace(npc, caller, map, cell, flags, seconds, _scene.MapListed ?? (m => m == _scene.RuntimeMap));
+            var submitted = _session.RequestChangeOfPlace(npc, caller, map, cell, flags, seconds, _scene.MapListed);
             return (submitted.Status + (submitted.Replaced is { } lost ? $" (lost {lost.Entity})" : ""), submitted.Accepted);
         }
         catch (ArgumentException)
@@ -360,8 +359,7 @@ public sealed partial class AreaAiHost
     // ---- ARC-WORLD-1837 (ledger TT20): a script's teleport of an NPC alone ----
 
     // The requests of scripts' teleports the session's one slot could not take yet (Steamwoven; the Original setting makes each at once and the slot keeps the last), the NPC's own earlier one replaced.
-    private List<(string Npc, int Map, CellCoord Cell, ChangeOfPlaceFlags Flags, int Seconds)> _scriptTeleports => _scene.ScriptTeleports ?? _ownScriptTeleports;
-    private readonly List<(string Npc, int Map, CellCoord Cell, ChangeOfPlaceFlags Flags, int Seconds)> _ownScriptTeleports = [];
+    private List<(string Npc, int Map, CellCoord Cell, ChangeOfPlaceFlags Flags, int Seconds)> _scriptTeleports => _scene.ScriptTeleports;
     private bool _scriptTurn;
 
     /// <summary>ARC-SCRIPT-3613, ARC-SCRIPT-3721: true while a script's teleport of an NPC or a homecoming request waits for its change of place, or an NPC's request stands in the session's slot, and no change runs.</summary>
@@ -413,7 +411,7 @@ public sealed partial class AreaAiHost
         // Another map: the NPC's record moves there; a created critter has no home map data to name (its edits are the session's own, not built for a script's departure).
         if (_created.Contains(npc)) return $"{npc} is a created critter: its departure to another map by a script is not modelled";
         if (cell.X >= SessionNpcPlacement.Axis || cell.Y >= SessionNpcPlacement.Axis) return $"target {cell.X},{cell.Y} outside the placement range";
-        return (_scene.MapListed ?? (m => m == _scene.RuntimeMap))(map) ? null : $"map {map} is not one the viewer lists";
+        return _scene.MapListed(map) ? null : $"map {map} is not one the viewer lists";
     }
 
     /// <summary>
@@ -559,7 +557,7 @@ public sealed partial class AreaAiHost
             Place(npc, _npcs[npc], cell);
             return true;
         }
-        if (_scene.Followers is not { } followers || !followers.Jump(npc, cell)) return false;
+        if (_scene.Shared.Followers is not { } followers || !followers.Jump(npc, cell)) return false;
         _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = cell });
         return true;
     }
@@ -609,7 +607,7 @@ public sealed partial class AreaAiHost
         InterruptForHold(npc);
         if (follower)
         {
-            if (_scene.Followers is not { } followers || !followers.Jump(npc, last)) return (tiles.Count, "the companion's walk refused the jump");
+            if (_scene.Shared.Followers is not { } followers || !followers.Jump(npc, last)) return (tiles.Count, "the companion's walk refused the jump");
         }
         else
         {

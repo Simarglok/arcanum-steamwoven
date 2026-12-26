@@ -352,7 +352,7 @@ history held about 500 runs of such copies of one template).
   was only seen to pass in one place its default is that place and another one is not refused. `junk` runs on the
   ruins (the main map has no container with two items), `critter-light` on `tulla interior - battle - conveyance` (an NPC
   there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset). A new stage needs a row
-  (the tests fail without one); the zones below are built on this table.
+  (the tests fail without one) and one line of its own in each list that names it, beside the stage it is most like and not at the end, so that two branches that each add a stage merge; the zones below are built on this table.
 - **Stage times (ARC-DEV-399, Q3 of the diagnosis).** The viewer's map smoke times each stage it runs
   (`TerrainViewerSmokeStageSet`: the chain's own question "does this stage run" is the stage's start, the next one its end) and prints
   `ARC-DEV-399 stage-time NAME ms=N` as each ends (a failing run prints the interrupted stage's too; a whole-battery run with no
@@ -412,6 +412,11 @@ history held about 500 runs of such copies of one template).
   plan. A click or walk change still runs `--stages map` and `smoke self-test` as before (`core` holds `map`; the self-test is its
   own target). A new heavy stage or a new path gets a row in `TRIGGERS` in the same PR (the tests check that every row matches a
   tracked file and that every stage is in exactly one zone).
+  **A file split out of another one** names it in a comment line of its own, `// smoke zones: as src/Arcanum.Godot/Maps/TerrainViewerArea.cs`
+  (one line for each origin), and then selects what that file selects besides its own rows (ARC-DEV-5895). `test_zone_origins.py`, one
+  of the `mac-tests`, reads the diff against `origin/main` and fails for a new client or session file that took its lines from a
+  file with more zones than `core` and does not select them. A row that names a file holds in every subfolder of the row's folder, so moving
+  a file into a topic folder changes no zone; when an origin is gone, the file gets rows of its own.
 - **Known failures on main (ARC-DEV-391).** `tools/local_dev/smoke_known_failures.json` lists failures seen on clean
   `origin/main`: the stage (or `crash-site`), a regex for the line its log holds, the owning task (`ARC-TYPE-NNN` or
   `unassigned`) and the day. A failed step whose requested stage did not pass and whose log holds that line is reported
@@ -511,7 +516,8 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
   holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841), and
   requires the root .NET, viewer and tooling tests, the self-tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855) and
-  `smoke mac-tests` on these files (ARC-DEV-5856). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+  `smoke mac-tests` on these files (ARC-DEV-5856). It also fails on a new comment that begins with a task code and on a raised number of the
+  [code structure's list](../architecture/code-structure.md). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
@@ -952,6 +958,13 @@ severity in its docstring; `fail` fails, `warn` is named only:
 | `repeated-destroy` | fail | 3 | the same object in `object-destroyed` lines, or one NPC's heartbeat asking the same Destroy/Kill of one object |
 | `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
 | `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
+| `swallowed-host-error` | warn | 1 | an error of a host (a script, a sink, a notice) the session caught and went on from: one hit per hook, place in the session, kind of error and method that threw |
+
+The lines of the last rule come from `SessionHostErrors` in `src/Arcanum.Session`, the one helper of the session's catches around a
+host's call: the answer of the call is the same as without it, only the log line `ARC-DEV-5903 host-error hook=... in=... error=... at=...
+message=...` is added. A host may refuse by throwing, so a hit is read before it is called a defect. `SessionHostErrorTests` fails
+for a new catch in the session that can take a host's plain bug and does not use the helper. The tests print the same lines into
+their output, and `./arcanum smoke data-checks` lists them ([the regular run](completability-checks.md#the-regular-run-arc-dev-5365)).
 
     ./arcanum watchdog [LOG|REPORT_DIR ...]    # a log, a report's log.txt or report.md, or a report folder; default: the newest Ctrl+B report of the player package; exit 1 on a fail hit
     ./arcanum watchdog --rules      # the rules, thresholds and severities
@@ -1725,7 +1738,7 @@ wrapper runs).
 two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
 those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
 run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its lock on first use (needs the network then; a failed
-install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot` and
+install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario` and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
 (`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed from one read of the lock into a private staging folder under a lock file `<venv>.lock`, then renamed into place (`tools/steamwoven_ui/venv_guard.py`, shared by the schematic, `hd_font` and `font_pilot` venvs): concurrent runs never remove a venv in use, an interrupted install leaves only an ignored staging folder, and an existing destination that is no complete venv for the lock (a stale `ARCANUM_*_VENV` override, a relative one anchored to the repository) is refused, never replaced. An override pointed by hand at another hash's default folder is not a supported setup (about 15 s the first time, in parallel with the other modules).
@@ -2607,7 +2620,13 @@ win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodet
 ## Compiled code of two commits (ARC-DEV-5899)
 
 `./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
-code: [what it tolerates and cannot see](il-compare.md).
+code, also into another class (`--move-map`); it pins the client's order of calls, its resets and its event subscriptions: [what it tolerates and cannot see](il-compare.md).
+`./arcanum port-report` counts how much a planned cut of a large class, or a class cut out of one, reaches back: [the count and today's numbers](port-report.md).
+
+## Sessions of the tests of two commits (ARC-DEV-5901)
+
+`./arcanum session-trace` runs the Session, World and Presentation tests of a branch and its merge base and names the tests
+whose sessions ended with another revision, number of random draws or snapshot: [what it compares and cannot see](session-trace.md).
 
 ## Function oracle
 
@@ -2715,6 +2734,8 @@ To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results
 ### Real-data pins (ARC-DATA-1435)
 
 Epic [#3540](https://github.com/Simarglok/arcanum-steamwoven/issues/3540): a real-data pin is not typed by hand. A test that pins counts builds one `key|counts` line per key and hands them to `RealDataPins.Verify` ([`tests/Shared/RealDataPins.cs`](../../tests/Shared/RealDataPins.cs), linked into the test project) with the repository path of its pins file and the comment lines that say what is counted, how and from which build. A run reports every differing line at once. With `ARC_PINS_WRITE=1` the run writes the file from the installation and ends inconclusive (skipped, not a pass): find why each changed line changed, fix or file a regression, review the diff, then run again without the variable. Set it only together with a filter that selects the tests meant to be rewritten. A pins file holds counts only, never game content. A count of how many installed scripts each admission set runs whole goes through [`ScriptAdmissionPins`](../../tests/Arcanum.World.Tests/ScriptAdmissionPins.cs) in the World tests (ARC-DEV-3808): the test gives the predicate that selects its scripts and the named sets.
+
+**After a merge conflict in a `*.pins.txt` file** leave its markers, solve the other files, run the one test that writes it, `DAT_ROOT=<game folder> ARC_PINS_WRITE=1 ./arcanum run --kind dotnet -- dotnet test tests/<project> --filter "FullyQualifiedName=<namespace.class.method>" -v q --nologo` (it reads nothing of the old file and writes all of it from the merged code; skipped is its good end), explain every number that `git diff origin/main -- <file>` shows by your task's change (it moved by as much as on your branch before the merge, or you know why not), then run the test again without `ARC_PINS_WRITE`.
 
 Example, with `DAT_ROOT` already set locally:
 
@@ -2857,6 +2878,16 @@ It needs the census frames of arts 207 to 215, the owner's day picture in the im
 
 They write 28 masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F and the Codex pictures `outbox/ARC-UI-5836-columns/columns.png` and `outbox/ARC-UI-5889-details/details.png` (`strip_details.py batch` writes that batch). The lit sections of the experience strip stand on the lamps' new places: `gauge_kit.py rule --only gauge.xp_pip1,...` (`RAIL_TUBES`). Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_bottom_strip_build tools.steamwoven_ui.test_column_kit tools.steamwoven_ui.test_strip_details`.
 
+## Steamwoven follower portrait frame (ARC-UI-5677)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/follower_frame.py --out DIR [--size W H]     # hardware.followerframe from art 503, a few seconds
+```
+
+Reads the census frame of art 503 and the kept iron plate of ARC-UI-3189 (pinned by hash). It prints the part brought down to the original's size against the original (dark tenth, middle and light tenth, mean difference) and where the
+opening and the two bar slots end, in units (limit 0.05). `--size 160 196` renders it at the old HD pack's frame size, for a capture through a private copy of the pack until the viewer draws the part from the kit. Tests:
+`tools.steamwoven_ui.test_follower_frame` (private venv). [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
+
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
 No window background of the kit may have a button, an arrow, a tab, a lens or socket ring or another brass fitting painted in ([TRD SWI-VER-12](../ui/steamwoven-interface-trd.md#verification)). The check lays every face of a window's controls (the kit's parts and the original's
@@ -2891,7 +2922,7 @@ the exact semantics.
 | `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |
 | `ARC_STEAMWOVEN_FIT_WINDOW` | `0` | `TerrainViewerSteamwovenSmoke.cs` | skips the smoke's fit-the-window step |
 | `ARC_WORLD_INPUT_TRACE` | `1` | `TerrainViewerWorldLifecycleTest.cs` | traces the input of the world lifecycle test |
-| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/TerrainViewerAi.cs` | the NPC tile-script log (ARC-DEV-206) prints every tile-script result, not only those where a script ran |
+| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/Ai/TerrainViewerAi.cs` | the NPC tile-script log (ARC-DEV-206) prints every tile-script result, not only those where a script ran |
 | `ARC_DEV203_CAPTURE` | a path prefix | `TerrainViewerFireOrderSmoke.cs` | saves the fire-order smoke's frames as `PREFIX-si<source>-f<frame>.png` (ARC-DEV-203, still read) |
 | `RENDER006_CANDIDATE`, `RENDER006_HOST`, `RENDER006_TASK`, `RENDER006_HUMAN_ORACLE` | set by `tools/terrain-viewer/Godot/tools/world_validate.py`; the oracle is a private reference file you pass | the human-validation smoke parts | the candidate commit, host (`source` or `exported`) and task written into the validation record (ARC-RENDER-006, still used by `world_validate.py --kind human`) |
 | `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |

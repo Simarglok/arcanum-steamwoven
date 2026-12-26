@@ -60,6 +60,8 @@ public partial class TerrainViewerApp : Node
         // ARC-SCRIPT-3555: one log line per new entry of the run-time record of script refusals (the Ctrl+B report carries the whole record).
         Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added -= LogScriptRefusal;
         Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added += LogScriptRefusal;
+        // One log line per host error the session caught and went on from; the log watchdog names them (swallowed-host-error).
+        Arcanum.Session.SessionHostErrors.Report = static error => GD.Print(error.LogLine);
         // ARC-DEV-047: the packaged commit (or a source run) and the user:// folder this build reads and writes.
         GD.Print($"ARC-DEV-047 build {ViewerBuild.Current.Text} runtime={System.Environment.Version} user={OS.GetUserDataDir()}");
         // ARC-DEV-392: a map's transitions are kept on the device for the next process (a smoke run is one process); not in user://, which a smoke replaces.

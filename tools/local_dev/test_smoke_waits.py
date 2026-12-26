@@ -9,9 +9,13 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import tempfile
 import unittest
 
+from tools.local_dev.source_files import source_files
+
 GODOT = Path(__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Godot"
+CLIENT = GODOT.parents[2] / "src" / "Arcanum.Godot"
 WHILE = re.compile(r"\bwhile \(")
 FOR = re.compile(r"\bfor \(")
 # `do {`, or an unbraced `do` before an `await` or an assignment; the word in a message is followed by none of them.
@@ -180,10 +184,21 @@ def unmarked_counted_waits(source: str):
     return sorted(set(found))
 
 
+def waits_in(*folders: Path) -> list[str]:
+    return [f"{path.name}:{number}: {line}" for folder in folders for path in source_files(folder)
+            for number, line in unmarked_counted_waits(path.read_text(encoding="utf-8"))]
+
+
 class SmokeWaitTests(unittest.TestCase):
+    def test_a_counted_wait_is_found_in_a_subfolder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            deep = Path(folder, "Smoke", "Waits")
+            deep.mkdir(parents=True)
+            (deep / "Planted.cs").write_text("while (!Done() && frames++ < 60) await Frame();\n")
+            self.assertEqual(1, len(waits_in(Path(folder))))
+
     def test_no_viewer_wait_is_bounded_by_a_count_of_frames(self):
-        hits = [f"{path.name}:{number}: {line}" for path in sorted([*GODOT.glob("*.cs"), *(path for depth in ("*.cs", "[A-Z]*/*.cs") for path in (GODOT.parents[2] / "src" / "Arcanum.Godot").glob(depth))])
-                for number, line in unmarked_counted_waits(path.read_text(encoding="utf-8"))]
+        hits = waits_in(GODOT, CLIENT)
         self.assertEqual([], hits, "bound a wait on real time or a background read with SmokeWaiting; a loop that really counts says why in `// frames: <why>` above it")
 
     def test_the_scan_finds_each_form_of_counted_wait(self):

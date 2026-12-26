@@ -5,17 +5,19 @@
     python3 -B tools/steamwoven_ui/window_parts.py build --pack HD_PACK_DIR [--out DIR] [--only ID,...]
     python3 -B tools/steamwoven_ui/window_parts.py self-test
 
-Arts 221, 223, 234, 235 and 365 bake in the pits and their brass rims, the figured frames of the name plate, the paper doll and the weapon and shield slots, the five count signs, the arrange legend, the blueprint page, the assemble
+Arts 221, 223, 234, 235 and 365 bake in the pits and their brass rims, the figured frames of the name plate, the paper doll and the weapon and shield slots, the arrange legend, the blueprint page, the assemble
 channel and the two gears. The rule-drawn stand-ins of ARC-UI-3098 are flat shapes beside the earlier generative HD version the owner likes, so each part is cut from that HD frame (rule P, pack first; the method of
 `sheet_parts.py`, ARC-UI-3321): one opaque layer in the HD picture's own pixels with a soft edge over its measured cast shadow, resampled by area to the master size. What differs is how a part is found:
 
   - **rect**: a pit or a field with a straight brass rim: the rim's outer rectangle (HD px).
   - **colour**: a figured brass frame (`sheet_parts.classify`: black, brass or bright) or the pale paper of the page, closed, filled and opened; the piece that holds the anchor.
   - **rule**: nothing is cut: the part is drawn from numbers measured on the original (the holder's picture frame and its studs, ARC-UI-4613).
-  - **shapes**: a sign on the wood whose dark or rusty pixels are the wood's own colours (the gears, the count signs, the legend): outlines traced round it (HD px), minus the holes that show the wood.
+  - **shapes**: a sign on the wood whose dark or rusty pixels are the wood's own colours (the gears, the legend): outlines traced round it (HD px), minus the holes that show the wood.
 
 The three item-grid pits (`fixture.pack_pit`, `fixture.holder_pit_loot`, `fixture.holder_pit_barter`) are then re-ruled by `pit_rim.py` (ARC-UI-4615): the HD frame's rim is 3.1 units thick and casts a shadow lower right, the original's is 2 units with a shadow only below.
 The paper doll's three frames (`fixture.doll_pit`, `fixture.weapon_frame`, `fixture.shield_frame`) are re-ruled by `doll_rim.py` (ARC-UI-5443): rims, shadow and grid as in the original; this cut gives their curls and grain.
+
+The five count signs are not cut here: `count_icons.py` makes them (ARC-UI-3315).
 
 A pixel the pack frame leaves transparent (a place where the original draws a button or a picture over the art) is black, as in the original's art. In a pit the near-black ground is pure black (owner 2026-11-26). The paper doll's
 pit keeps its grid lines (the HD frame's, on the original's places) inside the curved frame, so the viewer draws no cell wells over it. The blueprint page keeps its ruling, the two slot boxes and the bracket to them.
@@ -180,27 +182,6 @@ def draw_rule(part: "WindowPart") -> pngio.Image:
     return out
 
 
-COUNT_SIGNS = (
-    # gold: the left group of stacks and the right group
-    _traced((1320, 270), 8, (415, 65), (445, 55), (560, 55), (600, 70), (600, 235), (650, 245), (690, 260), (698, 285), (698, 545), (680, 570), (600, 578), (520, 572), (500, 555), (480, 555), (465, 570), (400, 578), (320, 572), (303, 555), (300, 345), (320, 325), (410, 318), (410, 80)),
-    _traced((1320, 270), 8, (780, 195), (810, 178), (920, 175), (955, 190), (955, 320), (1030, 328), (1045, 345), (1045, 550), (1020, 568), (940, 575), (900, 560), (885, 540), (885, 470), (860, 445), (805, 430), (798, 330), (780, 315)),
-    # arrows: the quiver, its feathers, the head of one arrow and the other's tail
-    _traced((1320, 270), 8, (185, 1225), (205, 1205), (235, 1200), (405, 1105), (410, 1095), (430, 1090), (680, 935), (685, 915), (740, 890), (765, 900), (840, 1040), (835, 1060), (800, 1080), (770, 1085), (500, 1250), (310, 1355), (290, 1370), (250, 1365), (230, 1340), (190, 1250)),
-    _traced((1320, 270), 8, (775, 915), (800, 890), (810, 850), (850, 810), (905, 780), (920, 775), (945, 800), (975, 805), (1000, 825), (1055, 840), (1055, 855), (1000, 875), (965, 895), (950, 930), (1010, 925), (1005, 945), (960, 955), (930, 990), (880, 1010), (845, 1005), (825, 1030), (795, 985), (825, 970), (800, 940)),
-    _traced((1320, 270), 8, (215, 855), (270, 845), (330, 860), (342, 890), (322, 920), (350, 948), (482, 1038), (482, 1062), (462, 1062), (330, 982), (298, 978), (278, 942), (248, 925), (212, 890)),
-    _traced((1320, 270), 8, (680, 1160), (702, 1162), (890, 1255), (960, 1225), (1000, 1228), (1030, 1250), (1038, 1290), (1075, 1300), (1070, 1330), (1030, 1350), (1000, 1372), (960, 1372), (900, 1342), (860, 1312), (855, 1290), (868, 1272), (688, 1184)),
-    # bullets: the left group and the right group
-    _traced((1320, 450), 8, (270, 600), (278, 590), (278, 360), (290, 345), (295, 260), (320, 215), (335, 200), (360, 195), (385, 215), (400, 260), (405, 345), (425, 365), (428, 520), (445, 520), (480, 495), (500, 478), (500, 285), (515, 260), (520, 165), (545, 125), (570, 125), (600, 160), (620, 230), (628, 290), (636, 300), (636, 500), (642, 515), (605, 545), (545, 565), (500, 590), (470, 625), (420, 664), (370, 674), (340, 656), (330, 635), (290, 628)),
-    _traced((1320, 450), 8, (724, 460), (740, 435), (765, 412), (790, 425), (830, 450), (875, 480), (910, 485), (912, 340), (930, 325), (935, 260), (950, 210), (970, 185), (995, 188), (1020, 215), (1035, 260), (1040, 325), (1050, 340), (1050, 575), (1030, 592), (970, 596), (950, 592), (945, 612), (910, 632), (870, 634), (840, 612), (815, 586), (790, 576), (765, 550), (735, 520), (722, 490)),
-    # the charge: the can with its two terminals
-    ((1385.6, 562.5), (1388.0, 560.5), (1392.5, 560.5), (1395.0, 562.5), (1395.5, 565.5), (1406.0, 565.5), (1407.0, 562.0), (1409.5, 561.5), (1412.0, 562.5), (1412.5, 567.0), (1419.0, 568.5), (1423.0, 572.0), (1423.5, 576.0), (1423.0, 583.0), (1423.5, 590.0), (1424.0, 625.0), (1420.0, 628.5), (1408.0, 630.5), (1395.0, 630.5), (1385.0, 628.5), (1378.5, 624.0), (1377.5, 620.0), (1378.0, 590.0), (1376.0, 578.0), (1376.5, 573.0), (1380.0, 569.0), (1385.5, 566.5)),
-    # fuel: the can with its spout, lid and handle
-    _traced((1320, 580), 8, (320, 755), (338, 748), (400, 795), (420, 798), (520, 798), (530, 768), (560, 730), (595, 710), (598, 660), (615, 646), (785, 646), (797, 660), (797, 715), (842, 730), (870, 755), (882, 745), (905, 738), (945, 740), (978, 760), (1002, 800), (1007, 880), (997, 942), (962, 992), (920, 1017), (890, 1022), (872, 1040), (870, 1112), (842, 1152), (790, 1182), (680, 1197), (580, 1192), (508, 1172), (473, 1135), (463, 1070), (443, 1020), (403, 940), (383, 870), (390, 830), (368, 808), (318, 775)),
-)
-COUNT_HOLES = (
-    _traced((1320, 580), 8, (885, 778), (920, 765), (955, 782), (973, 820), (978, 880), (958, 932), (925, 972), (888, 990), (878, 955), (878, 805)),
-)
-
 LEGEND_SHAPES = _squares(
     (1361, 790, 1383, 811), (1417, 785, 1440, 807), (1397, 806, 1419, 827), (1342, 825, 1362, 846), (1378, 822, 1397, 841), (1417, 826, 1438, 846), (1379, 847, 1397, 865), (1357, 865, 1377, 887), (1398, 866, 1417, 887),
     (1526, 810, 1586, 870),
@@ -213,7 +194,6 @@ GEAR_SCROLL = _traced((280, 900), 4, (726, 148), (735, 138), (806, 138), (817, 1
 PARTS: tuple[WindowPart, ...] = (
     WindowPart("fixture.pack_pit", 221, 5, 3, 332, 396, 358, "rect", rect=(31, 22, 1329, 1577), ground=True),
     WindowPart("fixture.count_pit", 221, 367, 70, 64, 20, 358, "rect", rect=(1476, 288, 1717, 348)),
-    WindowPart("fixture.count_icons", 221, 332, 67, 38, 118, 358, "shapes", shapes=COUNT_SIGNS, holes=COUNT_HOLES),
     WindowPart("fixture.arrange_legend", 221, 333, 193, 68, 34, 358, "shapes", shapes=LEGEND_SHAPES),
     WindowPart("fixture.name_pit", 223, 113, 21, 245, 66, 0, "brass", anchor=(230, 50)),
     WindowPart("fixture.doll_pit", 223, 8, 101, 350, 299, 0, "brass", anchor=(180, 200), ground=True, clear=((165, 404, 465, 415),)),  # the foot of the round view's ring over the top rim

@@ -12,8 +12,11 @@ numbers the checks start from are the [quest, dialog and scene inventory](../res
   a player gets there.
 - `CompletabilityReport`: `Counts` (what was covered), `Rows` (the full list, printed by the test) and `Findings` (kind, subject, detail). `PinLines()` is what a test pins with `RealDataPins`: a new
   finding, a lost finding and a changed count all fail.
-- A finding is checked against the original data first. A fact of the data is pinned and explained here; a defect of Steamwoven gets an issue. To rewrite a pins file after that check, run the test once with
-  `ARC_PINS_WRITE=1` (it ends inconclusive) and review the diff.
+- A finding is checked against the original data first. A fact of the data is pinned; a defect of Steamwoven gets an issue. The causes known so far stand below, a new one goes into
+  [a file of its own](completability-causes/README.md). To rewrite a pins file after that check, run the test once with `ARC_PINS_WRITE=1` (it ends inconclusive) and review the diff
+  ([real-data pins](toolchain.md#real-data-pins-arc-data-1435), also after a merge conflict).
+- The results below name the pins file and do not copy its numbers, which would conflict here too: `grep '^count' tests/Arcanum.Presentation.Tests/*.pins.txt` prints them. The numbers in
+  [differences from the inventory](#differences-from-the-inventory) explain a comparison of 2026-12 and are not kept up to date.
 
 ## The regular run (ARC-DEV-5365)
 
@@ -37,6 +40,8 @@ one `dotnet` place of the launch queue: one build, then three test processes and
 - **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a
   failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom, or unless GitHub says that the issue of its task is open (closed or unreadable counts as a finding). A listed
   test that passes prints `STALE`: the PR that repairs it drops its entry.
+- **Host errors.** Each error of a host the session caught and went on from in these tests prints `DATA-CHECKS HOST-ERROR xN ...` with its place, first message and one test. It is a warning and never fails the run
+  ([log watchdog](toolchain.md#log-watchdog-arc-dev-4150)).
 - **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-24 with other
   lanes' runs beside it: the whole command, with an up-to-date build, takes about 3 minutes (2:33 to 3:08; 3:03 with the lane of the area inputs). A
   merge gate may add at most about two minutes to a PR, and the zones these checks cover (Data, Scripting, Session, World and Presentation) are touched by nearly every code PR. The three generated
@@ -112,7 +117,7 @@ setter counts when its file has an entry (a root some map holds reaches the scri
 Not covered: which record of a dialog file a talk reaches (the [dialog walk](#dialog-walk-arc-script-5363) opens each record by itself), whether the conditions on the way can hold, and trap scripts as roots (left out as in the
 inventory).
 
-Result: 156 quests, 567 written states, 556 with a reachable setter, 11 findings.
+Result: the counts and findings in `tests/Arcanum.Presentation.Tests/QuestStateReachRealDataTests.pins.txt`.
 
 ### Known data facts
 
@@ -162,19 +167,21 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the [data fixes](../formats/data-fixes.md) of the Steamwoven mode (DF6 mended the last `response-stops`, 1718:66; DF7 gives the join of 1605:294 its node 300, in both modes, a departure from the original by the owner's decision of 2026-12-23, ARC-SCRIPT-5437); `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39466 were chosen, 26364 effects tried of which 20 were refused, no watchdog hit. The other 6 responses cannot be chosen: 1 is blocked and 5 are never shown. Since
-ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's scanner reads them ([DSC1–DSC7](../research/ledger/scripts.md#damaged-dialog-operations-arc-script-5413)). Since
-ARC-SCRIPT-5411 the operations behind a final line run ([FLT1–FLT3](../research/ledger/scripts.md#operations-behind-a-final-line-arc-script-5411)).
+Result: the counts and findings in `tests/Arcanum.Presentation.Tests/DialogWalkRealDataTests.pins.txt`. The responses that were not chosen are the blocked ones and the ones never shown.
+
+Since ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's scanner reads them ([DSC1–DSC7](../research/ledger/scripts.md#damaged-dialog-operations-arc-script-5413)).
+
+Since ARC-SCRIPT-5411 the operations behind a final line run ([FLT1–FLT3](../research/ledger/scripts.md#operations-behind-a-final-line-arc-script-5411)).
 
 ### Known findings
 
-| Finding | Count | Cause |
-| --- | ---: | --- |
-| `response-blocked` 1000:305 | 1 | Limit of the walk: the quest reply `Q:1001` shows the record 306 behind it, which the walk leaves out when it opens a response alone; the talk itself offers it |
-| `response-not-shown` `u:12` | 5 | As the original: the repair service reply is never offered (ledger DSV1, DSV2) |
-| `effect-refused` `ReputationCommand Skipped` | 20 | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
-| `script-refused` 1311:32, 1311:35, 1311:47 | 3 | Data: script 1311 opens dialog node 0 (line 18), which its file does not have |
-| the other `script-refused` | 11 | Limit of the stage, which has no hosts for them: the resumed script stops a spell (action 130), damages or heals (60, 75, 138), makes prone (93), removes an effect from an object (78), transforms into a critter (40) or asks for a wielded weapon's type (70). A map's script refusals are the [script refusal census](../research/script-refusal-census.md)'s |
+| Finding | Cause |
+| --- | --- |
+| `response-blocked` 1000:305 | Limit of the walk: the quest reply `Q:1001` shows the record 306 behind it, which the walk leaves out when it opens a response alone; the talk itself offers it |
+| `response-not-shown` `u:12` | As the original: the repair service reply is never offered (ledger DSV1, DSV2) |
+| `effect-refused` `ReputationCommand Skipped` | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
+| `script-refused` 1311:32, 1311:35, 1311:47 | Data: script 1311 opens dialog node 0 (line 18), which its file does not have |
+| the other `script-refused` | Limit of the stage, which has no hosts for them: the resumed script stops a spell (action 130), damages or heals (60, 75, 138), makes prone (93), removes an effect from an object (78), transforms into a critter (40) or asks for a wielded weapon's type (70). A map's script refusals are the [script refusal census](../research/script-refusal-census.md)'s |
 
 Not covered: whether a talk reaches a record, the female hero's lines, the steps inside a generated talk (trainer, healer, rumor, directions, newspaper) beyond its first screen, whether an installed NPC would join, wait or attack (the holder agrees to follow, waits when a
 response unwaits it, holds a healing item and never turns on the hero by itself), and where a teleport leads (the stage takes every one unchecked).
@@ -199,7 +206,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 
 The count `dialog-records-exit-only-on-condition` is no finding: in these records some hero stays as long as the conditions of the replies answer against them. Whether they can is not checked.
 
-Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data and none without one in Steamwoven.
+Result: the counts and findings in `tests/Arcanum.Presentation.Tests/DeadEndsRealDataTests.pins.txt`.
 
 | Finding | Verdict |
 | --- | --- |

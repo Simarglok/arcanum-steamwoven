@@ -272,7 +272,7 @@ public partial class ViewerToolsApp
                 TechProductsRequire(added.Disposition == GameSessionDisposition.Changed && added.Item is not null, $"the NPC was given prototype {prototype}: {added.Disposition} {added.Failure}");
                 return added.Item!;
             }).ToArray();
-            _schematicScriptOpen = (session, smith);
+            _schematicScriptOpen = (ObjectMark.Of(session), smith);
             for (var frames = 0; frames < 600 && !SchematicsOpen; frames++) { Frame(); TakeScriptSchematics(); }
             TechProductsRequire(SchematicsOpen && _schematicCrafter is not null, "the crafter's window opened from the queued su: " + _schematicsStatus);
             SelectSchematicDiscipline(TechDisciplineHerbology);

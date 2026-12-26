@@ -26,11 +26,15 @@ import math
 import os
 import re
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "hd_font"))
+sys.path.append(str(ROOT))
+
+from tools.local_dev.source_files import source_files  # noqa: E402
 
 SCREEN = (800, 600)            # the original's screen, AreaGameBarLayout.ScreenWidth/ScreenHeight
 MINIMUM_PX, PREFERRED_PX = 9, 12
@@ -130,7 +134,7 @@ INVENTORY_FLOOR = re.compile(r"Math\.Max\(\s*(\d+)\s*,\s*\(int\)\s*(?:Math\.Roun
 def scan_label_sizes(root: Path = ROOT) -> tuple[list[tuple[str, int, int]], list[str]]:
     """((file, line, size at scale 1) of every Godot text size the scan covers, unresolved sizes as messages)."""
     found, unresolved = [], []
-    for path in sorted(path for depth in ("*.cs", "[A-Z]*/*.cs") for path in (root / "src" / "Arcanum.Godot").glob(depth)):
+    for path in source_files(root / "src" / "Arcanum.Godot"):
         if any(word in path.name for word in ("Smoke", "Test")):
             continue
         text = path.read_text(encoding="utf-8")
@@ -259,6 +263,11 @@ def self_test() -> int:
     scan, unresolved = scan_label_sizes()
     assert scan and not unresolved, unresolved
     assert all(len(item) == 3 for item in scan)
+    with tempfile.TemporaryDirectory() as folder:  # a file in a subfolder of a topic folder is scanned too
+        deep = Path(folder, "src", "Arcanum.Godot", "Interface", "Text")
+        deep.mkdir(parents=True)
+        (deep / "Planted.cs").write_text('label.AddThemeFontSizeOverride("font_size", 7);\n', encoding="utf-8")
+        assert [item[1:] for item in scan_label_sizes(Path(folder))[0]] == [(1, 7)]
     assert resolve_size("text.Font == AreaMessageFont.Title ? TitleFontSize : TextFontSize", {"TitleFontSize": 13, "TextFontSize": 12}) == 12
     assert resolve_size("someTable[i]", {}) is None and resolve_size("9", {}) == 9
     assert INVENTORY_FLOOR.findall("var size = Math.Max(8, (int)(11 * _scale));") == [("8", "11")]

@@ -14,7 +14,7 @@ namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1590 (item use 0x462CC0 → the use script 0x441980, ledger IU2, VT8): the AI host's item use of a food an NPC holds over invented rows, no original data. The scene's <see cref="AreaAiScene.ItemUseScript"/> runs the use script with the NPC as the user and the use's target as
-/// the extra object; a script that skips the default ends the use (the action points are still charged), one that ran default lets the food be spent, and a scene without a runner goes on as before, which the trace notes.
+/// the extra object; a script that skips the default ends the use (the action points are still charged), one that ran default lets the food be spent.
 /// </summary>
 [TestClass]
 public sealed class AreaAiItemUseScriptTests
@@ -51,7 +51,7 @@ public sealed class AreaAiItemUseScriptTests
             Field(46, 0), Field(49, 10000), Field(50, 10000), Field(51, 10000), Field(52, 10000), Field(53, 10000), Field(54, 0), Field(55, 0),
         ], true, true, true);
 
-    private static (AreaAiHost Host, string Npc, string Food) Open(Func<string, string, string?, bool>? script, bool withScript = true)
+    private static (AreaAiHost Host, string Npc, string Food) Open(Func<string, string, string?, bool> script, bool withScript = true)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -70,9 +70,8 @@ public sealed class AreaAiItemUseScriptTests
             terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
-        var scene = new AreaAiScene
+        var scene = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST"), steps, [new(Entity(0), Npc(0), NpcCell)], combat, () => HeroCell) with
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0), NpcCell)], Combat = combat, HeroCell = () => HeroCell,
             ItemUseScript = script,
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(1, () => [], _ => null));
@@ -121,12 +120,8 @@ public sealed class AreaAiItemUseScriptTests
     }
 
     [TestMethod]
-    public void Without_a_runner_or_without_a_use_script_the_use_goes_on_and_the_trace_says_which()
+    public void Without_a_use_script_the_use_goes_on_and_none_is_run()
     {
-        var (bare, npc, food) = Open(null);
-        Assert.AreEqual(AiItemUseStep.Spent, AiExecutorRules.UseItemNow(bare, npc, food, null).Step);
-        StringAssert.Contains(bare.TraceOf(npc)?.Item, "use-script");
-        StringAssert.Contains(bare.TraceOf(npc)?.Item, "not run");
         var ran = false;
         var (plain, plainNpc, plainFood) = Open((_, _, _) => { ran = true; return false; }, withScript: false);
         Assert.AreEqual(AiItemUseStep.Spent, AiExecutorRules.UseItemNow(plain, plainNpc, plainFood, null).Step);

@@ -124,7 +124,7 @@ MENU_BACKDROP = "tools/steamwoven_ui/menu_backdrop.py"
 KIT_LENS = "src/Arcanum.Presentation/AreaKitLens.cs"
 LENS_PLACE = "src/Arcanum.World/AreaLensPlace.cs"
 COMPOSER = "src/Arcanum.Presentation/SteamwovenKitComposer.cs"
-STAND_INS = "src/Arcanum.Godot/AreaKitStandIns.cs"
+STAND_INS = "src/Arcanum.Godot/Hd/AreaKitStandIns.cs"
 MENU = "src/Arcanum.Presentation/AreaMenuArt.cs"
 WIDE_BUTTON = "tools/steamwoven_ui/wide_button_kit.py"
 

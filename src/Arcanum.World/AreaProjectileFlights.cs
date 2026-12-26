@@ -570,14 +570,15 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     {
         var owner = live.Session;
         var lineMap = owner is null ? null : live.LineOfFire();
-        _lines = lineMap;
+        if (owner is null || lineMap is null) _lines.Clear(); else _lines.Set(owner, lineMap);
         return owner is null || lineMap is null || projectile.Map != live.Map || !ReferenceEquals(projectile.Owner, owner) ? null : lineMap.Contains;
     }
 
     // The line-of-fire map of the tick in progress (the host answers the map ask once per tick and the crossings read it).
-    private AreaLineOfFire? _lines;
+    // Kept with the session of the tick.
+    private readonly KeptWith<object, AreaLineOfFire> _lines = new();
 
-    public ProjectileCrossResult Crossed(AreaProjectile projectile, ProjectileCrossing crossing) => CrossTile(projectile, crossing, projectile.Owner, _lines!);
+    public ProjectileCrossResult Crossed(AreaProjectile projectile, ProjectileCrossing crossing) => CrossTile(projectile, crossing, projectile.Owner, _lines.Of(projectile.Owner)!);
 
     /// <summary>ARC-COMBAT-019, ARC-COMBAT-3666 (the second end of 0x4B2690 → 0x4A9AD0): back in the hand, the thrower responds to what the shot was fired at: an NPC's through the AI host here, the hero's through the host program.</summary>
     private void RespondToReturn(AreaProjectile projectile, bool goalEnd)
