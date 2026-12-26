@@ -61,20 +61,20 @@ public partial class TerrainViewerApp
     private protected bool WorldMapActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area && _readyMapName is not null;
 
     // ARC-SCRIPT-1358: the session whose talk ended with an l: reply; the map opens once the dialog window has left the stack.
-    private protected Arcanum.Session.GameSessionOwner? _dialogWorldMapPending;
+    private protected ObjectMark? _dialogWorldMapPending;
 
     /// <summary>An <c>l:</c> reply ended the conversation (<see cref="Arcanum.Scripting.Dialog.DialogEndKind.WorldMapWindow"/>): the world map opens as
     /// for the bar's Map button (the same refusals, <see cref="OpenWorldMap"/>) once the dialog has closed.</summary>
     private void QueueDialogWorldMap()
     {
         GD.Print("ARC-SCRIPT-1358 dialog world map requested");
-        _dialogWorldMapPending = _areaSession;
+        _dialogWorldMapPending = ObjectMark.Of(_areaSession);
     }
 
     private protected void TakeDialogWorldMap()
     {
         if (_dialogWorldMapPending is not { } session) return;
-        if (!ReferenceEquals(session, _areaSession) || !WorldMapActive) { _dialogWorldMapPending = null; return; }
+        if (!ReferenceEquals(session, ObjectMark.Of(_areaSession)) || !WorldMapActive) { _dialogWorldMapPending = null; return; }
         // The dialog window may still be on the stack for a frame; any other window opened since drops the request (the original opens the map inside the dialog's own state change).
         if (WindowOpen(InterfaceMode.Dialog)) return;
         if (AnyWindowOpen) { _dialogWorldMapPending = null; GD.Print("ARC-SCRIPT-1358 dialog world map dropped: another window is open"); return; }
@@ -178,6 +178,48 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-048 world-map data status={_worldMapData.Status} detail={_worldMapData.Detail}");
     }
 
+    // A method of its own: a handler made beside the locals of an open would keep that open's world map, and its session, for as long as the panel lives.
+    private void CreateWorldMapPanel()
+    {
+        _worldMapPanel = new AreaWorldMapPanel(); AddChild(_worldMapPanel);
+        // ARC-MAGIC-038: in the teleport mode a click picks the nearest known area (0x5618B0 case 0) in place of adding a waypoint.
+        _worldMapPanel.WaypointRequested += pixel =>
+        {
+            if (_teleportMode is not null && _worldMapData?.Data is { } d) TeleportPick(WorldTravelGeometry.Location(pixel, d.Width));
+            else WorldMapWaypoint(() => _worldMap!.AddWaypoint(pixel), $"pixel ({pixel.X},{pixel.Y})");
+        };
+        _worldMapPanel.AreaRequested += area =>
+        {
+            if (_teleportMode is not null) { if (_worldMapData?.Data is { } d && area > 0 && area < d.TravelAreas.Count) TeleportPick(d.TravelAreas[area].Location); }
+            else WorldMapWaypoint(() => _worldMap!.AddArea(area), $"area {area}");
+        };
+        _worldMapPanel.TravelRequested += StartWorldMapTravel;
+        _worldMapPanel.ClearRequested += () => { if (_worldMap?.Clear() == true) RenderWorldMap(null); };
+        _worldMapPanel.RemoveRequested += WorldMapRemoveWaypoint;
+        _worldMapPanel.TownWaypointRefused += refusal => GD.Print($"ARC-UI-092 town waypoint refused {refusal} waypoints={_townWaypoints.Count}");
+        _worldMapPanel.TownTravelRequested += StartTownTravel;
+        BindMapNoteEntry(_worldMapPanel);
+        _worldMapPanel.TownNotesChanged += (town, notes) => { if (_areaSession is { } owner) RecordTownNotes(owner, town, notes); };
+        _worldMapPanel.WorldNotesChanged += (kind, notes) => { if (_areaSession is { } owner) RecordMapNotes(owner, kind, notes); };
+        _worldMapPanel.CloseRequested += CloseWorldMapByPlayer;
+        _worldMapPanel.TeleportRequested += TeleportWorldMap;
+        _worldMapPanel.SoundRequested += id => PlayInterfaceSound(id, "world map button");
+        _worldMapPanel.PollGate = () => !MainMenuOpen;
+        // ARC-UI-134 (WM140): the lens shows the game view around the hero (the round view of the inventory, the barter window and the logbook).
+        _worldMapPanel.HolderView = InventoryHolderView;
+        // ARC-UI-083: a marker's description is written into the message window at once (WM60), a button's hint after the quiet time (WM61).
+        _worldMapPanel.DescriptionRequested += text =>
+        {
+            if (text is null) _messageLog.ClearHover(); else _messageLog.ShowItem(AreaMessageEntry.Written(text));
+            _gameBarPanel?.MessageLog.Render();
+        };
+        _worldMapPanel.HintRequested += text =>
+        {
+            if (text is null) { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
+            else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "hover");
+        };
+    }
+
     private protected void OpenWorldMap()
     {
         if (!WorldMapActive || !WindowCanOpen(InterfaceMode.WorldMap)) return;
@@ -233,47 +275,8 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-038: the teleport mode picks areas from any map (0x5618B0), so its view takes a position off the start map too, the location of the map's own area, and the picture's clicks reach the pick.
         TravelLocation? start = onStart ? new(cell.X, cell.Y) : teleport ? AreaSpellTeleport.MapAreaLocation(_worldMapData.Data, _readyArea.Snapshot.RuntimeMap) ?? default(TravelLocation) : null;
         var worldMap = _worldMap = new AreaWorldMap(_worldMapData.Data, _areaSession!, start) { TravelCheck = WorldMapTravelCheck };
-        if (_worldMapPanel is null)
-        {
-            _worldMapPanel = new AreaWorldMapPanel(); AddChild(_worldMapPanel);
-            // ARC-MAGIC-038: in the teleport mode a click picks the nearest known area (0x5618B0 case 0) in place of adding a waypoint.
-            _worldMapPanel.WaypointRequested += pixel =>
-            {
-                if (_teleportMode is not null && _worldMapData?.Data is { } d) TeleportPick(WorldTravelGeometry.Location(pixel, d.Width));
-                else WorldMapWaypoint(() => _worldMap!.AddWaypoint(pixel), $"pixel ({pixel.X},{pixel.Y})");
-            };
-            _worldMapPanel.AreaRequested += area =>
-            {
-                if (_teleportMode is not null) { if (_worldMapData?.Data is { } d && area > 0 && area < d.TravelAreas.Count) TeleportPick(d.TravelAreas[area].Location); }
-                else WorldMapWaypoint(() => _worldMap!.AddArea(area), $"area {area}");
-            };
-            _worldMapPanel.TravelRequested += StartWorldMapTravel;
-            _worldMapPanel.ClearRequested += () => { if (_worldMap?.Clear() == true) RenderWorldMap(null); };
-            _worldMapPanel.RemoveRequested += WorldMapRemoveWaypoint;
-            _worldMapPanel.TownWaypointRefused += refusal => GD.Print($"ARC-UI-092 town waypoint refused {refusal} waypoints={_townWaypoints.Count}");
-            _worldMapPanel.TownTravelRequested += StartTownTravel;
-            BindMapNoteEntry(_worldMapPanel);
-            _worldMapPanel.TownNotesChanged += (town, notes) => { if (_areaSession is { } owner) RecordTownNotes(owner, town, notes); };
-            _worldMapPanel.WorldNotesChanged += (kind, notes) => { if (_areaSession is { } owner) RecordMapNotes(owner, kind, notes); };
-            _worldMapPanel.CloseRequested += CloseWorldMapByPlayer;
-            _worldMapPanel.TeleportRequested += TeleportWorldMap;
-            _worldMapPanel.SoundRequested += id => PlayInterfaceSound(id, "world map button");
-            _worldMapPanel.PollGate = () => !MainMenuOpen;
-            // ARC-UI-134 (WM140): the lens shows the game view around the hero (the round view of the inventory, the barter window and the logbook).
-            _worldMapPanel.HolderView = InventoryHolderView;
-            // ARC-UI-083: a marker's description is written into the message window at once (WM60), a button's hint after the quiet time (WM61).
-            _worldMapPanel.DescriptionRequested += text =>
-            {
-                if (text is null) _messageLog.ClearHover(); else _messageLog.ShowItem(AreaMessageEntry.Written(text));
-                _gameBarPanel?.MessageLog.Render();
-            };
-            _worldMapPanel.HintRequested += text =>
-            {
-                if (text is null) { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
-                else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "hover");
-            };
-        }
-        _worldMapPanel.SetArtLook(art);
+        if (_worldMapPanel is null) CreateWorldMapPanel();
+        _worldMapPanel!.SetArtLook(art);
         StopWorldRoute("ROUTE_STOPPED_BY_WORLD_MAP");
         QuarantineWorld(); _quickKeys.Reset();
         // ARC-UI-134 (WM140): the window build turns the view-window mode on, which centres the game view on the PC (0x551A10) for the lens; the diagnostic panel has no lens.
@@ -293,18 +296,18 @@ public partial class TerrainViewerApp
 
     // ARC-WORLD-122 (WM78): whenever the PC changes location in a sector with a town map, the tile under the new location is revealed in the session (one tile, no
     // radius). The viewer watches the hero's committed cell once per frame; a cell outside the town's picture reveals nothing.
-    private (GameSessionOwner? Session, long X, long Y, int Town) _townRevealLast;
+    private (ObjectMark? Session, long X, long Y, int Town) _townRevealLast;
 
     private protected void RevealWalkedTownMapCell()
     {
         if (!WorldMapActive || _areaSession is not { } session || _worldActor.Session is not AreaGridSession) return;
         var (x, y) = PcCell();
         var number = PcTownMapNumber();
-        if (_townRevealLast == (session, x, y, number)) return;
+        if (_townRevealLast == (ObjectMark.Of(session), x, y, number)) return;
         // The town files open in the background: until they have, the cell is asked again next frame (a hero standing still must not miss its tile).
         var source = number > 0 ? AdoptTownMapSource() : null;
         if (number > 0 && source is null && _townMapTask is { IsCompleted: false }) return;
-        _townRevealLast = (session, x, y, number);
+        _townRevealLast = (ObjectMark.Of(session), x, y, number);
         if (source is null || source.Prepare(number) is not { } plan || AreaTownMapLayout.CellOf(plan.Info, x, y) is not { } cell) return;
         var result = session.RevealTownMapCell(session.Version, number, cell);
         if (result.Disposition == GameSessionDisposition.Changed) GD.Print($"ARC-WORLD-122 town map {number} cell {cell} revealed at ({x},{y})");
@@ -337,7 +340,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-084 town map {townNumber} \"{plan.Entry.Name}\" whole={plan.Entry.Whole} tiles={plan.Info.Columns}x{plan.Info.Rows} of {plan.TileWidth}x{plan.TileHeight} party=({x},{y}) origin=({plan.Info.OriginX},{plan.Info.OriginY}) pixel={AreaTownMapLayout.ToPixel(plan.Info, x, y)}");
         // The draw asks for the reveal; a session replaced meanwhile reveals nothing (the window closes with it).
         // WM89: the town waypoints outlive the window and are dropped by the next load (here: another town, map or session).
-        var key = (owner, _readyArea?.Snapshot.RuntimeMap ?? 0, townNumber);
+        var key = (ObjectMark.Of(owner), _readyArea?.Snapshot.RuntimeMap ?? 0, townNumber);
         if (_townWaypointsKey != key) { _townWaypoints.Clear(); _townWaypointsKey = key; }
         return new(source, plan, (x, y), index => { try { return owner.IsTownMapCellRevealed(townNumber, index); } catch (ObjectDisposedException) { return false; } },
             _townWaypoints, TownPathExists, TownFollowerLocations, TownNotesOf(owner, townNumber));
@@ -449,7 +452,7 @@ public partial class TerrainViewerApp
     }
 
     private protected readonly AreaTownWaypoints _townWaypoints = new();
-    private (GameSessionOwner Session, int Map, int Town) _townWaypointsKey;
+    private (ObjectMark Session, int Map, int Town) _townWaypointsKey;
 
     /// <summary>
     /// ARC-UI-092, the town path test (WM105, WM114–WM119, WM125): the PC's own walk from the start tile to the target tile finds a path now. The start and the target must

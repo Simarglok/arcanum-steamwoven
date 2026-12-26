@@ -46,30 +46,28 @@ public partial class TerrainViewerApp
     private protected long _aiStepsSeen;
     private string? _aiNotice;
     // The line of fire the AI reads, rebuilt once per frame.
-    private protected (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
+    private protected readonly KeptWith<GameSessionOwner, Tuple<ulong, AreaLineOfFire?>> _aiLineOfFire = new();
     // ARC-DEV-118 (MIG9 S5b): the main map's host chart over the loaded sectors, built with the map's sector cache (a window move keeps it).
     private protected AreaSectorChart? _sectorChart;
-    private (GameSessionOwner Session, int Map)? _sectorChartKey;
+    private (ObjectMark Session, int Map)? _sectorChartKey;
 
     // ARC-DEV-116: the waiting requests of NPCs outlive a rebuilt host; they belong to one session and one shown map.
-    private (GameSessionOwner Session, int Map, List<(string Npc, int Map, CellCoord Cell)> Queue)? _homecomingQueue;
+    private (ObjectMark Session, int Map, List<(string Npc, int Map, CellCoord Cell)> Queue)? _homecomingQueue;
 
     private List<(string Npc, int Map, CellCoord Cell)> HomecomingQueue(GameSessionOwner session, int map)
     {
-        if (_homecomingQueue is { } held && ReferenceEquals(held.Session, session) && held.Map == map) return held.Queue;
-        var queue = new List<(string, int, CellCoord)>();
-        _homecomingQueue = (session, map, queue);
-        return queue;
+        if (_homecomingQueue is { } held && ReferenceEquals(held.Session, ObjectMark.Of(session)) && held.Map == map) return held.Queue;
+        _homecomingQueue = (ObjectMark.Of(session), map, []);
+        return _homecomingQueue.Value.Queue;
     }
 
     // ARC-WORLD-1837: likewise the script teleports waiting for the slot.
-    private (GameSessionOwner Session, int Map, List<(string Npc, int Map, CellCoord Cell, ChangeOfPlaceFlags Flags, int Seconds)> Queue)? _scriptTeleportQueue;
+    private (ObjectMark Session, int Map, List<(string Npc, int Map, CellCoord Cell, ChangeOfPlaceFlags Flags, int Seconds)> Queue)? _scriptTeleportQueue;
     private List<(string Npc, int Map, CellCoord Cell, ChangeOfPlaceFlags Flags, int Seconds)> ScriptTeleportQueue(GameSessionOwner session, int map)
     {
-        if (_scriptTeleportQueue is { } held && ReferenceEquals(held.Session, session) && held.Map == map) return held.Queue;
-        var queue = new List<(string, int, CellCoord, ChangeOfPlaceFlags, int)>();
-        _scriptTeleportQueue = (session, map, queue);
-        return queue;
+        if (_scriptTeleportQueue is { } held && ReferenceEquals(held.Session, ObjectMark.Of(session)) && held.Map == map) return held.Queue;
+        _scriptTeleportQueue = (ObjectMark.Of(session), map, []);
+        return _scriptTeleportQueue.Value.Queue;
     }
 
     private protected bool AiEnabled => !AutomatedVisualRun || _aiForSmoke;
@@ -109,7 +107,7 @@ public partial class TerrainViewerApp
                     var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
                     // ARC-COMBAT-4135: a follower entering or leaving the companion group changes who the host runs, and ends no run of another critter.
                     var back = regrouped ? kept.Regroup(now) : kept.Reroster(now.Npcs, now.LedOut);
-                    _pcOverlay = null; _aiLineOfFire = null;
+                    _pcOverlay = null; _aiLineOfFire.Clear();
                     var asked = back > 0 ? kept.ScheduleTicks() : 0;
                     GD.Print($"{(regrouped ? "ARC-COMBAT-4135 ai-host regroup" : "ARC-COMBAT-4127 ai-host reroster")} map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
                 }
@@ -119,7 +117,7 @@ public partial class TerrainViewerApp
             var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
             if (groupNow != _aiHostGroup) kept.Regroup(rebound); // ARC-COMBAT-4135: the joiner's mover and rows go before the window's scene
             _aiSlot.Rebound(rebound, area);
-            _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow; _pcOverlay = null; _aiLineOfFire = null;
+            _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow; _pcOverlay = null; _aiLineOfFire.Clear();
             if (windowed) StartSectorChart(session, CurrentAreaMap, area, grid);
             var late = kept.ScheduleTicks();
             GD.Print($"ARC-DEV-119 ai-host rebound map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} window-npcs={rebound.Npcs.Count} companions={kept.RunCompanions.Count} ticks-refused={late}");
@@ -487,7 +485,7 @@ public partial class TerrainViewerApp
         if (_aiHost is { } host && ReferenceEquals(host.Session, _areaSession)) { host.Retire(); _areaSession!.KillNotice = null; }
         _aiSlot.Drop();
         // ARC-DEV-1426: the caches built over the retired map (its line of fire holds the map's rows and steps) go with the host.
-        _aiLineOfFire = null; _pcOverlay = null;
+        _aiLineOfFire.Clear(); _pcOverlay = null;
         _heartbeatDialog = null;
         _npcTilePending.Clear();
     }
@@ -497,12 +495,12 @@ public partial class TerrainViewerApp
     private void StartSectorChart(GameSessionOwner session, int mapNumber, AreaLoadResult area, AreaGridSession grid)
     {
         if (session.QuerySectors(new SessionMapId(mapNumber)) is null) { DropSectorChart(); return; }
-        if (_sectorChart is null || _sectorChartKey != (session, mapNumber))
+        if (_sectorChart is null || _sectorChartKey != (ObjectMark.Of(session), mapNumber))
         {
             DropSectorChart();
             var root = _arguments?.GameRoot; var name = _readyMapName; var data = session.Rules.Data;
             _sectorChart = new AreaSectorChart(() => root is null || name is null ? null : ContentSectorTerrain.Open(root, name, out _, data));
-            _sectorChartKey = (session, mapNumber);
+            _sectorChartKey = (ObjectMark.Of(session), mapNumber);
         }
         _sectorChart.UseWindow(area.Snapshot, grid.Snapshot);
         RequestSectorChart();
@@ -510,7 +508,7 @@ public partial class TerrainViewerApp
 
     private protected void RequestSectorChart()
     {
-        if (_sectorChart is { } chart && _sectorChartKey == (_areaSession, CurrentAreaMap) && _areaSession?.QuerySectors(new SessionMapId(CurrentAreaMap)) is { } state) chart.Request(state.Slots);
+        if (_sectorChart is { } chart && _sectorChartKey == (ObjectMark.Of(_areaSession)!, CurrentAreaMap) && _areaSession?.QuerySectors(new SessionMapId(CurrentAreaMap)) is { } state) chart.Request(state.Slots);
     }
 
     private void DropSectorChart() { _sectorChart?.Dispose(); _sectorChart = null; _sectorChartKey = null; }
@@ -536,9 +534,9 @@ public partial class TerrainViewerApp
     private AreaLineOfFire? AiLineOfFire()
     {
         var frame = Engine.GetProcessFrames();
-        if (_aiLineOfFire is { } cached && cached.Frame == frame && ReferenceEquals(cached.Owner, _areaSession)) return cached.Map;
+        if (_aiLineOfFire.Of(_areaSession) is { } cached && cached.Item1 == frame) return cached.Item2;
         var map = AreaLineOfFireNow();
-        _aiLineOfFire = (frame, _areaSession, map);
+        if (_areaSession is { } session) _aiLineOfFire.Set(session, new(frame, map));
         return map;
     }
 

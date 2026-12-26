@@ -216,7 +216,7 @@ public partial class ViewerToolsApp
             if (_aiHost is not null)
             {
                 ClearPublishedScene();
-                var held = _aiHost is not null || _aiHostArea is not null || _aiHostStamp is not null || _aiLineOfFire is not null || _pcOverlay?.HoldsMovers == true;
+                var held = _aiHost is not null || _aiHostArea is not null || _aiHostStamp is not null || _aiLineOfFire.Last is not null || _pcOverlay?.HoldsMovers == true;
                 GD.Print($"ARC-DEV-1426 resources ai-host-clear built=true heldAfterClear={held}");
                 Require(!held, "AI_HOST_HELD_AFTER_CLEAR");
             }
@@ -227,8 +227,8 @@ public partial class ViewerToolsApp
         {
             ClearPublishedScene();
             // Any plan does: the guard looks by type, and an empty one keeps nothing of the retired map.
-            RequirePlantedSeen(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AreaScenePlan)), () => UnknownHolders());
-            Require(!HoldsUnknown("ARC-DEV-5503 resources fields-after-clear"), "MAP_HELD_AFTER_CLEAR");
+            RequirePlantedSeen(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AreaScenePlan)), () => Holders());
+            Require(!AnyHolder("ARC-DEV-5503 resources fields-after-clear"), "MAP_HELD_AFTER_CLEAR");
         }
         // Overlapped production reloads: the second cancels the first, which
         // must never publish over its successor.

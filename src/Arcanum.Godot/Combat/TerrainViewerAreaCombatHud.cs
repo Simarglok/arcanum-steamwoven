@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
     private protected int ActionPointPending => HeroCombat.PendingCost;
     private WeakReference<GameSessionOwner>? _apPendingSession;
     // The subturns the session had started when the pending cost was last kept: a subturn start runs the check with cost 0 (CH4, 0x4B75D0).
-    private protected (GameSessionOwner? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, bool Compact, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
+    private protected (ObjectMark? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, bool Compact, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
     // The running lights' clock: it advances only while another participant acts and starts at 0 with the round (CH5).
     private long _cueMs;
     private ulong _cueTick;
@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
         // A window over the world owns the pointer: the end-turn button (above every window's layer) takes none then (the release is refused anyway, CT5).
         var buttonActive = !WorldModal;
         _combatHud?.SetEndTurnActive(buttonActive);
-        var stamp = (session, round?.Turn ?? 0, round?.Current ?? 0, round?.ActionPoints ?? 0, round?.Participants.Count ?? 0, ActionPointPending, cue, shown, inBars, compact, listKey, art, buttonActive);
+        var stamp = (ObjectMark.Of(session), round?.Turn ?? 0, round?.Current ?? 0, round?.ActionPoints ?? 0, round?.Participants.Count ?? 0, ActionPointPending, cue, shown, inBars, compact, listKey, art, buttonActive);
         if (_combatHudStamp == stamp) return;
         _combatHudStamp = stamp;
         if (!shown) { _combatHud?.Show(null, null); return; }

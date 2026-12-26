@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 // shows, the merchant search in the window-sized area around a container, the persistent flag and the inventory sources.
 public partial class TerrainViewerApp
 {
-    private AreaRestockHost? _restockHost;
+    private readonly KeptWith<GameSessionOwner, AreaRestockHost> _restockHost = new();
 
     /// <summary>The restock host of the area session now: once the barter data (inventory sources, item prototypes) loaded or failed to
     /// load (then without them), over the shown session and inventory host; null while it loads (a due restock event then waits a
@@ -23,9 +23,9 @@ public partial class TerrainViewerApp
         AdoptBarterData();
         if (_barterData is not { } loaded) return null;
         var data = loaded.Data;
-        if (_restockHost is { } host && ReferenceEquals(host.Session, session) && ReferenceEquals(host.Inventory, inventory) && ReferenceEquals(host.Data, data))
+        if (_restockHost.Of(session) is { } host && ReferenceEquals(host.Inventory, inventory) && ReferenceEquals(host.Data, data))
             return host;
-        return _restockHost = new AreaRestockHost(session, inventory, data, new RestockScreen(this), CritterArtFileExists);
+        return _restockHost.Set(session, new(session, inventory, data, new RestockScreen(this), CritterArtFileExists));
     }
 
     /// <summary>The restock schedule of a window open on <paramref name="shown"/> (0x5733A9): logged; nothing for an object that is no

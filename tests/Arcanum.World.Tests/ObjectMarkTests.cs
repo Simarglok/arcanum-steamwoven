@@ -1,7 +1,8 @@
 using System.Runtime.CompilerServices;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.Presentation.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>A mark tells one object from another as the object itself does, and neither a mark nor a kept value keeps the object.</summary>
 [TestClass]
@@ -40,12 +41,24 @@ public sealed class ObjectMarkTests
     }
 
     [TestMethod]
+    public void The_last_value_is_found_whoever_it_was_set_for_until_it_is_cleared()
+    {
+        var kept = new KeptWith<Map, Drawn>(); var map = new Map(1);
+        Assert.IsNull(kept.Last);
+        var drawn = kept.Set(map, new Drawn());
+        Assert.AreSame(drawn, kept.Last); Assert.IsNull(kept.Of(new Map(1)));
+        kept.Clear();
+        Assert.IsNull(kept.Last); Assert.IsNull(kept.Of(map));
+        GC.KeepAlive(map);
+    }
+
+    [TestMethod]
     public void A_mark_and_a_kept_value_let_the_object_go()
     {
         var kept = new KeptWith<Map, Drawn>();
         var (mark, map, drawn) = Remember(kept);
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
-        Assert.IsFalse(map.IsAlive, "the map"); Assert.IsFalse(drawn.IsAlive, "the value that leads back to it");
+        Assert.IsFalse(map.IsAlive, "the map"); Assert.IsFalse(drawn.IsAlive, "the value that leads back to it"); Assert.IsNull(kept.Last);
         Assert.AreNotEqual(mark, ObjectMark.Of(new Map(1)));
         GC.KeepAlive(kept);
     }

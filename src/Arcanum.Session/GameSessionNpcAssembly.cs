@@ -164,10 +164,10 @@ public sealed partial class GameSessionOwner
         foreach (var entity in consumed)
         {
             if (deleted.Contains(entity)) DestroyObject(entity);
-            else _inventory.Ammo[entity] = stacks[entity] with { Units = stacks[entity].Units - 1 };
+            else _inventory.TakeUnits(stacks[entity], 1);
         }
         // A seed stack the NPC holds keeps its seed units until the session tracks it.
-        if (into is { } seedStack && !_inventory.Ammo.ContainsKey(seedStack.Entity) && units.Any(u => !u.Ground)) _inventory.Ammo[seedStack.Entity] = seedStack;
+        if (into is { } seedStack && !_inventory.Ammo.ContainsKey(seedStack.Entity) && units.Any(u => !u.Ground)) _inventory.AddStack(seedStack);
         foreach (var unit in units)
         {
             // ARC-WORLD-070: a made product unit lying on the crafter's tile is in the ground store (taken, so no seed lists it).

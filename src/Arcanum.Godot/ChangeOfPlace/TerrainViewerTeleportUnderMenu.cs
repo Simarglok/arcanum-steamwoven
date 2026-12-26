@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>The session whose menu and save list are put aside while a script teleport loads another map; null: none.</summary>
-    private GameSessionOwner? _menuCarriedSession;
+    private ObjectMark? _menuCarriedSession;
     private bool _menuCarried, _saveListCarried;
     /// <summary>The hero was teleported since the open save window took its preview: the preview is taken again at the save (MT6).</summary>
     private protected bool _saveListThumbnailStale;
@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
     private protected void CarryMenuSurfacesAcrossLoad()
     {
         if (_areaSession is not { } session || !AreaHeroTeleportInterface.CarriesAcrossLoad(MainMenuOpen, SaveListOpen)) return;
-        _menuCarriedSession = session;
+        _menuCarriedSession = ObjectMark.Of(session);
         _menuCarried = MainMenuOpen;
         _saveListCarried = SaveListOpen;
         _mainMenuPanel?.CloseView();
@@ -61,7 +61,7 @@ public partial class TerrainViewerApp
         if (_menuCarriedSession is not { } session) return false;
         var (menu, list) = (_menuCarried, _saveListCarried);
         _menuCarriedSession = null; _menuCarried = _saveListCarried = false;
-        if (!QuickKeysActive || !ReferenceEquals(_areaSession, session))
+        if (!QuickKeysActive || !ReferenceEquals(ObjectMark.Of(_areaSession), session))
         {
             // The publication's own menu logic runs: nothing was brought back.
             DropCarriedMenuSurfaces("the session ended in the map load");

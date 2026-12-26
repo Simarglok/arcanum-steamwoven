@@ -191,7 +191,7 @@ public sealed partial class GameSessionOwner
             {
                 // A component an earlier line deleted is gone (the original reserved both before deleting; the second search is not repeated here).
                 if (IsItemDestroyed(entity)) continue;
-                if (stack is { Units: > 1 } s) { _inventory.Ammo[entity] = s with { Units = s.Units - 1 }; continue; }
+                if (stack is { Units: > 1 } s) { _inventory.TakeUnits(s, 1); continue; }
                 if (!removing.Any(item => item.entity == entity)) { DestroyObject(entity); continue; }
                 var (lineRuns, failure) = RunEmptiedAtLine(entity, null, lineHost, () => DestroyObject(entity));
                 if (lineFailure == GameSessionFailure.None) lineFailure = failure;
@@ -214,7 +214,7 @@ public sealed partial class GameSessionOwner
         {
             foreach (var (entity, stack) in spent)
             {
-                if (stack is { Units: > 1 } s) _inventory.Ammo[entity] = s with { Units = s.Units - 1 };
+                if (stack is { Units: > 1 } s) _inventory.TakeUnits(s, 1);
                 else DestroyObject(entity);
             }
         }
@@ -268,7 +268,7 @@ public sealed partial class GameSessionOwner
     private void AddAmmoUnits(string entity, int ammoType, int units)
     {
         var current = _inventory.Ammo.TryGetValue(entity, out var stack) ? stack : new SessionAmmoRecord(entity, ammoType, 0);
-        _inventory.Ammo[entity] = current with { Units = current.Units + units };
+        _inventory.JoinUnits(current, units);
     }
 
     private SessionAssemblyResult Assembled(AssemblyPlan plan, List<AssemblyUnit> units, string[] consumed, SessionInsertVerdict? firstRefusal) =>

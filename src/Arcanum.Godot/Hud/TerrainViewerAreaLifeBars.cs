@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaHeroGauges? _heroGauges;
-    private protected (Arcanum.Session.GameSessionOwner? Session, long Revision, bool Shown, bool InBars, bool Hidden, object? Font)? _heroGaugeStamp;
+    private protected (ObjectMark? Session, long Revision, bool Shown, bool InBars, bool Hidden, object? Font)? _heroGaugeStamp;
     // Automated runs draw the gauges only when their smoke asks (or the interface bars are drawn), as the bars (ARC-UI-018), so the
     // readback smokes see the scene they expect.
     private protected bool _lifeBarsForSelfTest;
@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
         var shown = _readyArea is not null && _areaSession is { } session && session.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
             && (inBars || !WorldModal || _interfaceWindows.Bar.Hidden && CompactWindowsShown) && (!ViewerAutomatedStorage.Automated || _lifeBarsForSelfTest || _gameBarForSelfTest);
         var barFont = TextFonts()?.Bar;
-        var stamp = (_areaSession, _areaSession?.Version.Revision ?? -1, shown, inBars, _interfaceWindows.Bar.Hidden, (object?)TextFonts());
+        var stamp = (ObjectMark.Of(_areaSession), _areaSession?.Version.Revision ?? -1, shown, inBars, _interfaceWindows.Bar.Hidden, (object?)TextFonts());
         if (_heroGaugeStamp == stamp) return;
         _heroGaugeStamp = stamp;
         if (!shown) { _heroGauges?.Show(null, null); return; }

@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
         if (failure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4924 fallen companion cells not recorded failure={failure}");
     }
 
-    private (GameSessionOwner Session, long Revision)? _companionDeathChecked;
+    private (ObjectMark Session, long Revision)? _companionDeathChecked;
     private bool _rebuildingOnDeath;
     private readonly HashSet<string> _rebuiltForDeath = new(StringComparer.Ordinal);
 
@@ -105,7 +105,7 @@ public partial class TerrainViewerApp
     private void RebuildGroupOnCompanionDeath(GameSessionOwner session)
     {
         if (_rebuildingOnDeath || _areaCompanions is not { } group) return;
-        var stamp = (session, session.Version.Revision);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision);
         if (_companionDeathChecked == stamp) return;
         _companionDeathChecked = stamp;
         // A dead companion the rebuilt group still holds (a group kept without the dead filter) is rebuilt for once, not at every revision.
@@ -120,7 +120,7 @@ public partial class TerrainViewerApp
         _rebuildingOnDeath = true;
         try { BindAreaCompanions(); }
         finally { _rebuildingOnDeath = false; }
-        _companionDeathChecked = (session, session.Version.Revision);
+        _companionDeathChecked = (ObjectMark.Of(session), session.Version.Revision);
     }
 
     private bool CompanionFallen(GameSessionOwner session, AreaCompanion c) =>
@@ -384,14 +384,14 @@ public partial class TerrainViewerApp
     private Func<AreaSpeaker, (long X, long Y)>? _speakerCell;
 
     // ARC-WORLD-067: the PC side of the party rules for the HUD, read once per session revision.
-    private (GameSessionOwner Session, long Revision, string Label)? _partySideLabel;
+    private (ObjectMark Session, long Revision, string Label)? _partySideLabel;
 
     private protected string PartySideLabel()
     {
         if (_areaSession is not { } session) return AreaCompanionRoster.PartySideLabel(null);
-        if (_partySideLabel is { } cached && ReferenceEquals(cached.Session, session) && cached.Revision == session.Version.Revision) return cached.Label;
+        if (_partySideLabel is { } cached && ReferenceEquals(cached.Session, ObjectMark.Of(session)) && cached.Revision == session.Version.Revision) return cached.Label;
         var label = AreaCompanionRoster.PartySideLabel(session.QueryHeroPartySide());
-        _partySideLabel = (session, session.Version.Revision, label);
+        _partySideLabel = (ObjectMark.Of(session), session.Version.Revision, label);
         return label;
     }
 

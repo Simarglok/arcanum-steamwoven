@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	41241
+lines	GameSessionOwner	40923
 lines	TerrainViewerApp	34918
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
@@ -12,7 +12,6 @@ long-file	Arcanum.Scripting/DialogConversation.cs	1
 long-file	Arcanum.Scripting/ScrDispatchTypes.cs	1
 long-file	Arcanum.Scripting/ScrInterpreter.cs	1
 long-file	Arcanum.Session/GameSessionAttack.cs	1
-long-file	Arcanum.Session/GameSessionInventory.cs	1
 long-file	Arcanum.Session/GameSessionItemScripts.cs	1
 long-file	Arcanum.Session/GameSessionNpcTransfer.cs	1
 long-file	Arcanum.Session/GameSessionOwner.cs	1
@@ -99,7 +98,6 @@ field-written-elsewhere	TerrainViewerApp._areaKitWear	2
 field-written-elsewhere	TerrainViewerApp._areaRoofDeparture	1
 field-written-elsewhere	TerrainViewerApp._areaSession	1
 field-written-elsewhere	TerrainViewerApp._areaTransitions	1
-field-written-elsewhere	TerrainViewerApp._areaTraps	1
 field-written-elsewhere	TerrainViewerApp._areaUseStatus	11
 field-written-elsewhere	TerrainViewerApp._arguments	3
 field-written-elsewhere	TerrainViewerApp._arrangeLayout	2
@@ -123,12 +121,8 @@ field-written-elsewhere	TerrainViewerApp._contentsHolder	1
 field-written-elsewhere	TerrainViewerApp._conversationEndPending	3
 field-written-elsewhere	TerrainViewerApp._conversationHost	2
 field-written-elsewhere	TerrainViewerApp._conversationNotice	1
-field-written-elsewhere	TerrainViewerApp._createdCritters	1
-field-written-elsewhere	TerrainViewerApp._createdCrittersHost	1
-field-written-elsewhere	TerrainViewerApp._createdCrittersSession	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeRead	1
-field-written-elsewhere	TerrainViewerApp._createdSpeakersSeen	1
 field-written-elsewhere	TerrainViewerApp._cueNotice	2
 field-written-elsewhere	TerrainViewerApp._cursorReapply	1
 field-written-elsewhere	TerrainViewerApp._dragging	2
@@ -175,7 +169,6 @@ field-written-elsewhere	TerrainViewerApp._lastItemUse	1
 field-written-elsewhere	TerrainViewerApp._lastLoad	7
 field-written-elsewhere	TerrainViewerApp._lastPublishedFailure	2
 field-written-elsewhere	TerrainViewerApp._launchArguments	1
-field-written-elsewhere	TerrainViewerApp._ledMapNpcLooked	1
 field-written-elsewhere	TerrainViewerApp._lineOfFireStruck	1
 field-written-elsewhere	TerrainViewerApp._loadCancellation	1
 field-written-elsewhere	TerrainViewerApp._lockpickArmed	2
@@ -279,51 +272,35 @@ field-written-elsewhere	TerrainViewerApp._worldMenuAnalogDirection	1
 field-written-elsewhere	TerrainViewerApp._worldPointer	1
 field-written-elsewhere	TerrainViewerApp._worldRoute	1
 field-written-elsewhere	TerrainViewerApp._worldRouteSession	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionAmmo.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionAssembly.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionBarter.cs	13
-state-write	InventoryDomain from Arcanum.Session/GameSessionBodyDecay.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionBarter.cs	10
 state-write	InventoryDomain from Arcanum.Session/GameSessionCreatedObjects.cs	4
-state-write	InventoryDomain from Arcanum.Session/GameSessionEquipment.cs	2
-state-write	InventoryDomain from Arcanum.Session/GameSessionGeneratorItems.cs	7
-state-write	InventoryDomain from Arcanum.Session/GameSessionHeroDrop.cs	7
-state-write	InventoryDomain from Arcanum.Session/GameSessionHeroGrid.cs	10
-state-write	InventoryDomain from Arcanum.Session/GameSessionHeroThrow.cs	4
-state-write	InventoryDomain from Arcanum.Session/GameSessionHeroThrowAtLine.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionGeneratorItems.cs	5
 state-write	InventoryDomain from Arcanum.Session/GameSessionHeroThrowScripts.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionHolderGrid.cs	2
 state-write	InventoryDomain from Arcanum.Session/GameSessionIdentify.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionItemScripts.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionMadeWeightBackfill.cs	2
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcAssembly.cs	2
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcHandOver.cs	2
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcInventory.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionNpcLoad.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcPickup.cs	4
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcPickup.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionNpcThrowScripts.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcTransfer.cs	20
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcTransfer.cs	2
 state-write	InventoryDomain from Arcanum.Session/GameSessionNpcWear.cs	2
 state-write	InventoryDomain from Arcanum.Session/GameSessionObjectDirectory.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	15
-state-write	InventoryDomain from Arcanum.Session/GameSessionOwner.cs	28
-state-write	InventoryDomain from Arcanum.Session/GameSessionRestock.cs	8
+state-write	InventoryDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	11
+state-write	InventoryDomain from Arcanum.Session/GameSessionOwner.cs	7
+state-write	InventoryDomain from Arcanum.Session/GameSessionRestock.cs	4
 state-write	InventoryDomain from Arcanum.Session/GameSessionScriptItems.cs	3
 state-write	InventoryDomain from Arcanum.Session/GameSessionStandingScripts.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionTestSeams.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	2
 state-write	SessionMapChanges from Arcanum.Session/GameSessionNpcLoad.cs	1
-open-collection	InventoryDomain.Ammo	1
 open-collection	InventoryDomain.Generated	1
-open-collection	InventoryDomain.Grid	1
 open-collection	InventoryDomain.HolderSlots	1
 open-collection	InventoryDomain.Identified	1
 open-collection	InventoryDomain.ItemFields	1
 open-collection	InventoryDomain.NpcBodyArt	1
 open-collection	InventoryDomain.NpcWorn	1
-open-collection	InventoryDomain.Piles	1
 open-collection	InventoryDomain.ScriptSlots	1
 open-collection	InventoryDomain.Seeds	1
-open-collection	InventoryDomain.Weights	1
 optional-port	AreaAiScene.AlertedSound	1
 optional-port	AreaAiScene.AnimationClip	1
 optional-port	AreaAiScene.ArmourScripts	1
@@ -471,7 +448,6 @@ holds-large-class	AreaEyeCandyHost holds GameSessionOwner	1
 holds-large-class	AreaFireBurner holds GameSessionOwner	1
 holds-large-class	AreaFrameDriver holds GameSessionOwner	1
 holds-large-class	AreaGreeting holds GameSessionOwner	1
-holds-large-class	AreaHeroCastGoals holds GameSessionOwner	1
 holds-large-class	AreaHeroCombatHost holds GameSessionOwner	1
 holds-large-class	AreaHeroRunsHost holds GameSessionOwner	1
 holds-large-class	AreaItemScriptHost holds GameSessionOwner	1
@@ -480,7 +456,6 @@ holds-large-class	AreaKnockbackHost holds GameSessionOwner	1
 holds-large-class	AreaKnockbackItems holds GameSessionOwner	1
 holds-large-class	AreaKnownObjects holds GameSessionOwner	1
 holds-large-class	AreaKnownTraps holds GameSessionOwner	1
-holds-large-class	AreaLedMapNpcBodies holds GameSessionOwner	1
 holds-large-class	AreaMissileHost holds GameSessionOwner	1
 holds-large-class	AreaObjectRunEnds holds GameSessionOwner	1
 holds-large-class	AreaPortals.LivePassages holds GameSessionOwner	1
@@ -496,7 +471,6 @@ holds-large-class	AreaShopSession holds GameSessionOwner	1
 holds-large-class	AreaSlideScripts.Host holds GameSessionOwner	1
 holds-large-class	AreaSpellCastMap holds GameSessionOwner	1
 holds-large-class	AreaThrownItemScripts holds GameSessionOwner	1
-holds-large-class	AreaTimedFidget holds GameSessionOwner	1
 holds-large-class	AreaTransitionCoordinator holds GameSessionOwner	1
 holds-large-class	AreaTraps holds GameSessionOwner	1
 holds-large-class	AreaUseScriptHost holds GameSessionOwner	1
@@ -514,7 +488,6 @@ holds-large-class	GameSessionOwner.RoundCallbackHold holds GameSessionOwner	1
 holds-large-class	GameSessionOwner.SessionAiAdapter holds GameSessionOwner	1
 holds-large-class	GameSessionOwner.SessionCellSource holds GameSessionOwner	1
 holds-large-class	GameSessionOwner.SessionFlagReads holds GameSessionOwner	1
-holds-large-class	HeroAdapter holds GameSessionOwner	1
 holds-large-class	IAiSceneLive holds GameSessionOwner	1
 holds-large-class	IAreaSpellMissileLive holds GameSessionOwner	1
 holds-large-class	IContainerOpeningLive holds GameSessionOwner	1

@@ -15,7 +15,7 @@ public partial class TerrainViewerApp
     // The direction and the world time of the stick's last request (null while no stick is held).
     private (NeighborDirection Direction, SimulationTime At)? _stickAsked;
     private protected int _stickRequests;
-    private AreaHeroRunsHost? _stickHost;
+    private ObjectMark? _stickHost;
 
     /// <summary>The stick walks the hero through the goal table: an AREA session with a hero host. The grid actor is the stick's mover only where there is none.</summary>
     private bool StickWalksOnTable => _worldActor.Session is AreaGridSession && HeroRunsHost() is not null;
@@ -44,7 +44,7 @@ public partial class TerrainViewerApp
     {
         // A new hero host (a quick load, a carried session) is a new hold: the stick asks at once.
         var host = HeroRunsHost();
-        if (!ReferenceEquals(_stickHost, host)) { _stickHost = host; _stickAsked = null; }
+        if (!ReferenceEquals(_stickHost, ObjectMark.Of(host))) { _stickHost = ObjectMark.Of(host); _stickAsked = null; }
         double? elapsed = _stickAsked is { } last ? ElapsedMs(last.At, time) : null;
         var action = HeroInputRules.HeldStick(direction, _stickHeld, _stickAsked?.Direction, elapsed);
         if (direction is not { } d)

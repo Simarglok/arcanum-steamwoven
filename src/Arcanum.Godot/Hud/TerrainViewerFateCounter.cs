@@ -1,6 +1,7 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Presentation;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -10,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaFateCounterView? _fateCounterView;
-    private (GameSessionOwner, long, object?)? _fateCounterStamp;
+    private (ObjectMark, long, object?)? _fateCounterStamp;
     private protected bool _fateCounterOffForSelfTest;
 
     /// <summary>Per frame while the bars show: the fate counter ("00" at zero; hidden without a hero, where the original does not call its writer).</summary>
@@ -29,7 +30,7 @@ public partial class TerrainViewerApp
             return;
         }
         var font = TextFonts()?.Bar;
-        var stamp = (session, session.Version.Revision, (object?)font);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, (object?)font);
         if (_fateCounterStamp is { } known && known.Equals(stamp))
         {
             if (!_fateCounterView.Visible) _fateCounterView.Visible = true;

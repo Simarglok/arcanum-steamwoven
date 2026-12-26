@@ -28,7 +28,7 @@ public partial class TerrainViewerApp
     private protected AreaSpellDataLoad? _spellData;
     private int _sheetCollege;
     private protected string? _sheetStatus;
-    private (GameSessionOwner Session, long Revision)? _sheetStamp;
+    private (ObjectMark Session, long Revision)? _sheetStamp;
     private protected bool SheetOpen => WindowOpen(InterfaceMode.Character);
     private protected bool SheetActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
             _areaSession.CloseHeroEditor();
             return;
         }
-        _sheetStamp = (_areaSession!, _areaSession!.Version.Revision); _sheetStatus = null;
+        _sheetStamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision); _sheetStatus = null;
         GD.Print($"ARC-UI-007 sheet open level={view.Level} unspent={view.UnspentPoints} next={view.ToNextLevel?.ToString() ?? "none"}");
         RefreshReadyStatus();
     }
@@ -122,7 +122,7 @@ public partial class TerrainViewerApp
             if (_areaSession!.QueryHeroLife() is not { Status.IsDead: false }) EndSheet();
             return;
         }
-        var stamp = (_areaSession!, _areaSession!.Version.Revision);
+        var stamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision);
         if (Equals(stamp, _sheetStamp)) return;
         _sheetStamp = stamp;
         if (AreaCharacterSheet.Build(_areaSession!).View is { } view)

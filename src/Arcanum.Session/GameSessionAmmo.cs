@@ -105,7 +105,7 @@ public sealed partial class GameSessionOwner
         }
         if (_revision == long.MaxValue) return RejectAmmo(GameSessionFailure.RevisionExhausted);
         if (removed) DestroyObject(found.Entity);
-        else _inventory.Ammo[found.Entity] = found with { Units = left.Units };
+        else _inventory.TakeUnits(found, count);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, found.Entity, left.Units, removed, Version);
     }

@@ -16,10 +16,10 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The trap host of the cached use-script host (TerrainViewerAreaMapTransfer.UseScriptHost builds both).
-    private AreaTraps? _areaTraps;
+    private readonly KeptWith<GameSessionOwner, AreaTraps> _areaTraps = new();
 
     /// <summary>The shown map's trap host, or null without a session or a shown map.</summary>
-    private protected AreaTraps? AreaTrapsNow() => _readyArea is { } area && UseScriptHost(area.Snapshot) is not null ? _areaTraps : null;
+    private protected AreaTraps? AreaTrapsNow() => _readyArea is { } area && UseScriptHost(area.Snapshot) is not null ? _areaTraps.Of(_areaSession) : null;
 
     /// <summary>The cast host's side of a fired trap: the effect through the shown map's cast host, with the cast map's id of the trapped
     /// object and the hero as the triggerer, and the player's spell flags. Null while there is no cast host.</summary>

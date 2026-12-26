@@ -90,7 +90,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     private SpellCastGoalOutcome _startOutcome;
     private bool _startShort;
     // ARC-DEV-318: the session whose hero casts this host has seen start; a restored session's casting run is adopted once, a live run whose holder was cleared never is.
-    private GameSessionOwner? _owner;
+    private ObjectMark? _owner;
 
     /// <summary>The playing goal, or null.</summary>
     public HeroCastGoal? Playing { get; private set; }
@@ -103,7 +103,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     public void SeeSession()
     {
         Adopt();
-        _owner = live.Session;
+        _owner = ObjectMark.Of(live.Session);
     }
 
     /// <summary>A started run of the cast host takes its casting goal: queued beneath the playing one, or started on the table. <paramref name="byPlayer"/>: the player's click cast it, not a script.</summary>
@@ -203,13 +203,13 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     /// </summary>
     private HeroCastGoal? Adopt(int? run = null)
     {
-        if (Playing is not null || live.Session is not { } owner || ReferenceEquals(_owner, owner)) return null;
+        if (Playing is not null || live.Session is not { } owner || ReferenceEquals(_owner, ObjectMark.Of(owner))) return null;
         GoalRun? held;
         try { held = live.Runs?.CastRun; }
         catch (ObjectDisposedException) { return null; } // a replaced session
         if (held is not { Top.SpellRun: { } top } || run is { } asked && asked != top) return null;
         if (live.CasterNow(wait: run is not null) is not { } caster) return null;
-        _owner = owner;
+        _owner = ObjectMark.Of(owner);
         var runs = owner.QuerySpellRuns();
         HeroCastGoal Holder(GoalFrame frame)
         {

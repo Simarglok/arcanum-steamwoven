@@ -126,26 +126,27 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-143: the log entries already taken (by reference); a replaced cast host's entries can be flushed twice and an add must not start two runs from one entry.
     private readonly HashSet<SpellCastEvent> _eyeCandyTaken = new(ReferenceEqualityComparer.Instance);
-    private protected AreaEyeCandyHost? _eyeCandyHost;
+    private readonly KeptWith<GameSessionOwner, AreaEyeCandyHost> _eyeCandyHosts = new();
+    private protected AreaEyeCandyHost? _eyeCandyHost => _eyeCandyHosts.Last;
     // ARC-MAGIC-1280: the host whose restored lit runs took their slots (once its cast host was the session's).
-    private AreaEyeCandyHost? _eyeCandyAdopted;
+    private ObjectMark? _eyeCandyAdopted;
     private readonly Dictionary<(uint Art, EyeCandyParts Parts), EyeCandyFacts?> _eyeCandyFacts = [];
 
     /// <summary>The overlay host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed, so reading its goals throws). Read-only users go through this; <see cref="EyeCandyHostNow"/> replaces the stale host.</summary>
-    private protected AreaEyeCandyHost? ShownEyeCandyHost => _eyeCandyHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    private protected AreaEyeCandyHost? ShownEyeCandyHost => _eyeCandyHosts.Of(_areaSession);
 
     /// <summary>The overlay host of the shown session: a new session (a reload, a carried session) gives up the old host's runs first.</summary>
     private protected AreaEyeCandyHost? EyeCandyHostNow()
     {
         if (_areaSession is not { } session) return null;
-        if (_eyeCandyHost is { } host && ReferenceEquals(host.Session, session)) return host;
+        if (_eyeCandyHosts.Of(session) is { } host) return host;
         _eyeCandyHost?.LoseAll();
         _eyeCandyFacts.Clear();
-        _eyeCandyHost = new(session, EyeCandyEntryOf, EyeCandyFactsOf, null, owner => _eyeCandies.Where(e => e.Object == owner && e.Shown).Select(e => e.Parts), FireBurnerFor(session), SavedOverlayLightSlots);
-        _eyeCandyHost.SoundKnown = EyeCandySoundKnown;
+        var made = _eyeCandyHosts.Set(session, new(session, EyeCandyEntryOf, EyeCandyFactsOf, null, owner => _eyeCandies.Where(e => e.Object == owner && e.Shown).Select(e => e.Parts), FireBurnerFor(session), SavedOverlayLightSlots));
+        made.SoundKnown = EyeCandySoundKnown;
         // ARC-MAGIC-1280: the overlay runs a load restored (a maintained Illuminate) are the new host's own from its first step: their lights take their slots again.
-        _eyeCandyHost.AdoptRestored();
-        return _eyeCandyHost;
+        made.AdoptRestored();
+        return made;
     }
 
     /// <summary>ARC-MAGIC-1280: the overlay runs of a loaded session are stepped before anything asked for its overlay host (built by the first play), so the goal-step router builds it when it meets one.</summary>
@@ -248,7 +249,7 @@ public partial class TerrainViewerApp
         if (_spellCaster is null || !ReferenceEquals(_spellCaster.Owner, _areaSession)) { ClearEyeCandy("the session changed"); return; }
         _eyeCandies.RemoveAll(e => !e.Shown);
         // ARC-MAGIC-1280: the cast host is the loaded session's now: the restored lit runs take their overlay slots, in table order.
-        if (ShownEyeCandyHost is { } adopting && !ReferenceEquals(_eyeCandyAdopted, adopting)) { adopting.AdoptRestored(); _eyeCandyAdopted = adopting; }
+        if (ShownEyeCandyHost is { } adopting && !ReferenceEquals(_eyeCandyAdopted, ObjectMark.Of(adopting))) { adopting.AdoptRestored(); _eyeCandyAdopted = ObjectMark.Of(adopting); }
         SyncEyeCandyBodies();
     }
 
@@ -316,9 +317,9 @@ public partial class TerrainViewerApp
     /// frame that steps (none in an unfocused window).</summary>
     private void FollowEyeCandyBodies()
     {
-        if (_eyeCandyBodies.Count > 0 && ShownEyeCandyHost is null && !ReferenceEquals(_spellCaster?.Owner, _areaSession)) { _eyeCandies.Clear(); _eyeCandyBodies = []; return; }
+        if (_eyeCandyBodies.Count > 0 && ShownEyeCandyHost is null && _spellCaster is null) { _eyeCandies.Clear(); _eyeCandyBodies = []; return; }
         if (_eyeCandyBodies.Count > 0 && SpellMapActive && _spellCaster is not null && _areaSession is { } owner && _readyArea is { } area && _worldActor.Session is AreaGridSession grid
-            && Equals((owner, area, grid, (object?)_areaPortals), _spellCasterStamp)) SyncEyeCandyBodies(publish: false);
+            && Equals(SpellCasterStamp(owner, area, grid), _spellCasterStamp)) SyncEyeCandyBodies(publish: false);
     }
 
     /// <summary>
@@ -396,7 +397,7 @@ public partial class TerrainViewerApp
         return owner.QueryPlacedItems().FirstOrDefault(i => i.Entity == obj && i.Map == new SessionMapId(CurrentAreaMap)) is { } item ? item.Cell : null;
     }
 
-    private (GameSessionOwner Session, long Revision, long Seeds, int Map, IReadOnlyDictionary<string, SessionGroundItem>? Ground)? _eyeCandyGround;
+    private (ObjectMark Session, long Revision, long Seeds, int Map, IReadOnlyDictionary<string, SessionGroundItem>? Ground)? _eyeCandyGround;
 
     /// <summary>
     /// ARC-SCRIPT-2020: where a map item row's script eye candy is anchored. The original anchors the effect on the object itself, so an item shows it only where it is drawn: the cell the ground inventory gives now (the map row's cell
@@ -405,9 +406,9 @@ public partial class TerrainViewerApp
     /// </summary>
     private CellCoord? GroundItemEyeCandyCell(GameSessionOwner owner, string obj, AreaObjectRecord row)
     {
-        var stamp = (owner, owner.Version.Revision, owner.QueryInventorySeedGeneration(), CurrentAreaMap);
-        if (_eyeCandyGround is not { } known || known.Session != stamp.owner || known.Revision != stamp.Revision || known.Seeds != stamp.Item3 || known.Map != stamp.CurrentAreaMap)
-            _eyeCandyGround = known = (owner, stamp.Revision, stamp.Item3, CurrentAreaMap, owner.QueryMapInventory(new SessionMapId(CurrentAreaMap))?.Ground.GroupBy(g => g.Item.Entity).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal));
+        var stamp = (Session: ObjectMark.Of(owner), owner.Version.Revision, owner.QueryInventorySeedGeneration(), CurrentAreaMap);
+        if (_eyeCandyGround is not { } known || known.Session != stamp.Session || known.Revision != stamp.Revision || known.Seeds != stamp.Item3 || known.Map != stamp.CurrentAreaMap)
+            _eyeCandyGround = known = (stamp.Session, stamp.Revision, stamp.Item3, CurrentAreaMap, owner.QueryMapInventory(new SessionMapId(CurrentAreaMap))?.Ground.GroupBy(g => g.Item.Entity).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal));
         if (known.Ground is not { } ground) return LiveCell(owner, row);
         if (!ground.TryGetValue(obj, out var lying) || owner.QueryItemOff(new SessionMapId(CurrentAreaMap), obj, lying.Item.Facts.OffInData)) return null;
         return lying.Cell;

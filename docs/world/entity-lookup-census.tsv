@@ -47,7 +47,7 @@ src/Arcanum.Session/GameSessionDestroyDrop.cs	RemovalItems	actor-seed	1	right	th
 src/Arcanum.Session/GameSessionGeneratedOnce.cs	GenerateContainerOnce	actor-seed	1	never	a container of the map
 src/Arcanum.Session/GameSessionGeneratorItems.cs	CopyGeneratorItems	actor-seed	1	never	the generator list of a container
 src/Arcanum.Session/GameSessionHolderGrid.cs	ArrangeHolderGrid	seed-holder	1	right	a container of the map; an NPC goes through QueryNpcHolder
-src/Arcanum.Session/GameSessionInventory.cs	SeedComplexity	actor-seed	1	right	the walk over every attached seed
+src/Arcanum.Session/InventoryDomain.cs	SeedComplexity	actor-seed	1	right	the walk over every attached seed
 src/Arcanum.Session/GameSessionJunkPileStacks.cs	JunkPileStack	actor-seed	1	never	a junk pile on the ground of the map
 src/Arcanum.Session/GameSessionJunkPiles.cs	LooseAt	actor-seed	1	never	the loose items of a cell of the map
 src/Arcanum.Session/GameSessionJunkPiles.cs	LootJunkPileItem	actor-seed	1	never	a junk pile on the ground of the map

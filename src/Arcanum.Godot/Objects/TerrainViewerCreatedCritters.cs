@@ -14,8 +14,7 @@ public partial class TerrainViewerApp
     // ARC-DEV-359 (E1-c): the critters the session created on the shown map are rows the world reads by identity (the record resolver, the combat host) and NPCs the AI host runs, wherever they stand:
     // a created critter has no window to give its row, so it is built from its prototype (the module's prototype reader, set with the extra art) and handed to both after every change of the
     // session. Derived data: a load or a rebuilt host reads the session's critters again. ARC-DEV-370 (E1-c2): the body is drawn, animated and picked like a map NPC's (below).
-    private AreaCreatedCritters? _createdCritters;
-    private GameSessionOwner? _createdCrittersSession;
+    private readonly KeptWith<GameSessionOwner, AreaCreatedCritters> _createdCritters = new();
     private ObjectMark? _createdCrittersHost;
     private long _createdCrittersRevision = -1;
     private int _createdCrittersMap;
@@ -27,7 +26,7 @@ public partial class TerrainViewerApp
         if (_createdPrototypeRead is not { } read || _inventoryHost is not { } inventory) return;
         var critters = CreatedCrittersOf(session, read);
         // ARC-DEV-371: the hero left the map these critters were made on: the original's encounter creatures are destroyed when their sector is no longer loaded, and a map change unloads them all.
-        if (_createdCrittersMap != 0 && _createdCrittersMap != CurrentAreaMap && ReferenceEquals(_createdCrittersSession, session))
+        if (_createdCrittersMap != 0 && _createdCrittersMap != CurrentAreaMap && _createdCritters.Of(session) is not null)
             DestroyEncounterCritters(session, new SessionMapId(_createdCrittersMap), "left-map");
         var revision = session.Version.Revision;
         if (revision == _createdCrittersRevision && ReferenceEquals(_createdCrittersHost, ObjectMark.Of(host)) && _createdCrittersMap == CurrentAreaMap) return;
@@ -67,7 +66,7 @@ public partial class TerrainViewerApp
     // call is the session's, never made from inside a run's callback). A critter the session no longer holds, or one of a map left, is dropped; a save takes it before it captures, or is refused (ARC-SCRIPT-3613).
     private protected readonly SortedSet<string> _createdInventoryPending = new(StringComparer.Ordinal);
 
-    private GameSessionOwner? _createdInventorySession;
+    private ObjectMark? _createdInventorySession;
     private protected readonly Dictionary<string, SessionRegenerateResult> _createdInventoryDone = new(StringComparer.Ordinal);
 
     /// <summary>The queued critters whose restock runs before they join the party (a summoned creature, ARC-MAGIC-053): the PC leader its mind-control line gives it is not read by the gate.</summary>
@@ -83,7 +82,7 @@ public partial class TerrainViewerApp
     private void TakeCreatedInventories(GameSessionOwner session)
     {
         // A replaced session (a load) has none of the queued critters: the queue and the results belong to one session.
-        if (!ReferenceEquals(_createdInventorySession, session)) { _createdInventorySession = session; _createdInventoryPending.Clear(); _createdInventoryBeforeLeader.Clear(); _createdInventoryDone.Clear(); }
+        if (!ReferenceEquals(_createdInventorySession, ObjectMark.Of(session))) { _createdInventorySession = ObjectMark.Of(session); _createdInventoryPending.Clear(); _createdInventoryBeforeLeader.Clear(); _createdInventoryDone.Clear(); }
         // ARC-WORLD-1157 (E2-a): a monster generator's copies are creations too (the copy's finish runs the restock body, RK16): their inventories are generated like a script-made critter's.
         foreach (var generated in session.TakeGeneratedCritters())
         {
@@ -144,10 +143,10 @@ public partial class TerrainViewerApp
 
     private AreaCreatedCritters CreatedCrittersOf(GameSessionOwner session, Func<int, Arcanum.Data.Characters.PrototypeFile> read)
     {
-        if (_createdCritters is not null && ReferenceEquals(_createdCrittersSession, session)) return _createdCritters;
-        _createdCrittersSession = session; _createdCrittersRevision = -1;
+        if (_createdCritters.Of(session) is { } known) return known;
+        _createdCrittersRevision = -1;
         // ARC-WORLD-1526: a monster generator's copy is built from the generator's own row, which the resolver finds by identity (the generator stands on the map the copy was made on).
-        return _createdCritters = new(session, read, (entity, map) => _inventoryHost?.Resolver.Resolve(entity, map) is { Status: RecordStatus.Found, Record: { } record } ? record.Row : null);
+        return _createdCritters.Set(session, new(session, read, (entity, map) => _inventoryHost?.Resolver.Resolve(entity, map) is { Status: RecordStatus.Found, Record: { } record } ? record.Row : null));
     }
 
     // ARC-DEV-370 (E1-c2): the body art of each critter art id the session's created critters name (read once per set of art archives, kept across window moves: a refusal is kept and said once). The T0
@@ -217,7 +216,7 @@ public partial class TerrainViewerApp
     // follower portraits and the loyalty and carry rules, and goes with the PC across a change of map (the session moves the whole object, GameSessionOwner.RehomeCreatedCritters). Its body template is the
     // created critter's own stand body (CreatedCritterBody) with the follow facts of its AI row (AreaCompanionData), standing on the map it is on. The group is rebuilt (BindAreaCompanions) when the set of
     // such critters changes; the signature below is the set the last rebuild looked at, taken only once the art, the prototypes and the companion data were there to look with.
-    private (GameSessionOwner Session, int Map, string Entities)? _createdCompanionLooked;
+    private (ObjectMark Session, int Map, string Entities)? _createdCompanionLooked;
 
     /// <summary>The created critters of the shown map that are in the party: their entities in creation order.</summary>
     // A dead one is no body of the group (the fallen pose draws it, as for a map companion); its death changes the set, so the group is rebuilt without it.
@@ -231,9 +230,9 @@ public partial class TerrainViewerApp
     private protected void SyncCreatedCompanions(GameSessionOwner session)
     {
         if (_readyMapName is null || _readyArea is null || _areaCompanions is null || _companionData?.Data is null || _createdPrototypeRead is null || ExtraArt() is null) return;
-        var wanted = (session, CurrentAreaMap, CreatedPartyEntities(session));
+        var wanted = (ObjectMark.Of(session), CurrentAreaMap, CreatedPartyEntities(session));
         var looked0 = _createdCompanionLooked;
-        if (_createdCompanionLooked is { } looked && ReferenceEquals(looked.Session, session) && looked.Map == wanted.CurrentAreaMap && looked.Entities == wanted.Item3) return;
+        if (_createdCompanionLooked is { } looked && ReferenceEquals(looked.Session, ObjectMark.Of(session)) && looked.Map == wanted.CurrentAreaMap && looked.Entities == wanted.Item3) return;
         // Not yet part of the group: nothing to record for it, and nothing to rebuild when none is wanted and none was built.
         _createdCompanionLooked = wanted;
         if (wanted.Item3.Length == 0 && looked0 is null) return;
@@ -257,7 +256,7 @@ public partial class TerrainViewerApp
             }, MapCompanionFacts, map, grid.Chart, SpeakerDead, entity => GD.Print($"ARC-MAGIC-050 created-companion entity={entity} no follow facts (the AI row or fields do not read)"))
             .Select(template => (template, (IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>)new Dictionary<AreaFrameKey, DecodedAreaFrame> { [frames[template.Speaker.Row.Key].Key] = frames[template.Speaker.Row.Key].Frame }))
             .ToList();
-        _createdCompanionLooked = (session, CurrentAreaMap, CreatedPartyEntities(session));
+        _createdCompanionLooked = (ObjectMark.Of(session), CurrentAreaMap, CreatedPartyEntities(session));
         return templates;
     }
 

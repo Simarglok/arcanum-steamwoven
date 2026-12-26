@@ -33,7 +33,9 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected SessionSpellRecord[]? _spellRecords;
-    private protected SessionSpellCaster? _spellCaster;
+    private readonly KeptWith<GameSessionOwner, SessionSpellCaster> _spellCasters = new();
+    private protected SessionSpellCaster? _spellCaster => _spellCasters.Of(_areaSession);
+    // Kept until the next cast host is built, also when its session is replaced: until then (the first world frame after a load) the AI, the scripts and the eye candy look up the map's rows in it.
     private protected AreaSpellCastMap? _spellCastMap;
     private protected object? _spellCasterStamp;
     private protected AreaSpellPane? _spellPane;
@@ -41,7 +43,7 @@ public partial class TerrainViewerApp
     // ARC-UI-016: the item whose spell pane is open (bar mode 8), or null for the spell list.
     private protected string? _itemPaneItem;
     // The weapon pane last built and what it was built from (the session's revision, the weapon, open, the spell data).
-    private protected ((GameSessionOwner, long, string, bool, object?) Stamp, AreaWeaponSpellPane? Pane)? _weaponPaneCache;
+    private protected ((ObjectMark, long, string, bool, object?) Stamp, AreaWeaponSpellPane? Pane)? _weaponPaneCache;
     private protected string? _spellNotice;
     // The Alt keys held, left and right apart (the original adds the non-party bit back only when the last one is released).
     private bool _spellAltLeft, _spellAltRight;
@@ -79,7 +81,7 @@ public partial class TerrainViewerApp
     {
         if (!SpellMapActive || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _readyArea is not { } area
             || SpellRecordsNow() is not { } records) return null;
-        var stamp = (owner, area, grid, (object?)_areaPortals);
+        var stamp = SpellCasterStamp(owner, area, grid);
         if (Equals(stamp, _spellCasterStamp) && _spellCaster is not null) return _spellCaster;
         CancelSpellCast("the map changed");
         // ARC-MAGIC-5467: the overlay runs are the session's and go on under the new host (a window move, a door change, a load's restored runs, ARC-MAGIC-1280, the travellers' at a map change).
@@ -103,10 +105,10 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
         map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
         var runtimeMap = area.Snapshot.RuntimeMap;
-        _spellCaster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, AreaEvents,
+        var made = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, AreaEvents,
             id => HeroItemSpells(id, true) ?? _combatHost!.NpcItemSpells(owner, id) ?? _combatHost.ContainerItemSpells(owner, id));
         // ARC-DEV-4420: the hooks are wired by the shared AreaSpellCasterHost, the headless quest kit's too.
-        AreaSpellCasterHost.Wire(_spellCaster, new()
+        AreaSpellCasterHost.Wire(made, new()
         {
             Combat = new AreaCombatWorld(runtimeMap, AreaScanCritters, AreaCombatantFacts),
             Ai = () => _aiHost,
@@ -122,22 +124,24 @@ public partial class TerrainViewerApp
             ItemScripts = () => _inventoryHost?.ItemScripts(owner),
             Summon = WireSummon,
         });
-        _spellCastMap = map; _spellCasterStamp = stamp; _spellLogSeen = 0;
+        _spellCasters.Set(owner, made); _spellCastMap = map; _spellCasterStamp = stamp; _spellLogSeen = 0;
         GD.Print($"ARC-MAGIC-015 cast-host map={runtimeMap} records={records.Length} item-triggers=on");
-        return _spellCaster;
+        return made;
     }
 
+    private object SpellCasterStamp(GameSessionOwner owner, AreaLoadResult area, AreaGridSession grid) => (ObjectMark.Of(owner), ObjectMark.Of(area), ObjectMark.Of(grid), ObjectMark.Of(_areaPortals));
+
     // ARC-UI-016: the entities the hero holds now (listed or worn), once per session revision: a taken row is no map object then.
-    private (GameSessionOwner Owner, long Revision, HashSet<string> Held)? _heroHeld;
+    private (ObjectMark Owner, long Revision, HashSet<string> Held)? _heroHeld;
 
     private bool HeroHolds(string id)
     {
         if (_areaSession is not { } owner) return false;
-        if (_heroHeld is not { } known || !ReferenceEquals(known.Owner, owner) || known.Revision != owner.Version.Revision)
+        if (_heroHeld is not { } known || !ReferenceEquals(known.Owner, ObjectMark.Of(owner)) || known.Revision != owner.Version.Revision)
         {
             var held = owner.QueryPcInventory().Select(item => item.Entity).Concat(owner.QueryEquipment().Worn.Select(worn => worn.Entity))
                 .ToHashSet(StringComparer.Ordinal);
-            _heroHeld = known = (owner, owner.Version.Revision, held);
+            _heroHeld = known = (ObjectMark.Of(owner), owner.Version.Revision, held);
         }
         return known.Held.Contains(id);
     }
@@ -185,7 +189,7 @@ public partial class TerrainViewerApp
         if (_areaSession is not { } owner) return null;
         if (owner.QuerySpellRuns().Count > 0) return SpellCasterNow();
         return _spellCaster is not null && _readyArea is { } area && _worldActor.Session is AreaGridSession grid
-            && Equals((owner, area, grid, (object?)_areaPortals), _spellCasterStamp) ? _spellCaster : null;
+            && Equals(SpellCasterStamp(owner, area, grid), _spellCasterStamp) ? _spellCaster : null;
     }
 
     private protected CellCoord? HeroWorldCell()
@@ -288,7 +292,7 @@ public partial class TerrainViewerApp
             ClearMessagePaneName();
         }
         if (weapon is null || _areaSession is not { } owner || SpellCasterNow() is not { } caster) return null;
-        var stamp = (owner, owner.Version.Revision, weapon, _itemPaneItem == weapon, (object?)_spellData?.Data);
+        var stamp = (ObjectMark.Of(owner), owner.Version.Revision, weapon, _itemPaneItem == weapon, (object?)_spellData?.Data);
         if (_weaponPaneCache is { } cached && cached.Stamp.Equals(stamp)) return cached.Pane;
         var pane = AreaSpellCasting.WeaponPane(caster.ItemPane(weapon), _itemPaneItem == weapon, _spellData?.Data);
         _weaponPaneCache = (stamp, pane);

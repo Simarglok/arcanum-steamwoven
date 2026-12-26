@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaSkillBarView? _skillBarView;
-    private (GameSessionOwner Session, object? Art)? _skillBarShown;
+    private (ObjectMark Session, object? Art)? _skillBarShown;
     private protected int _skillBarPressesForSelfTest;
     private protected string? _skillBarOutcome;
 
@@ -40,7 +40,7 @@ public partial class TerrainViewerApp
         var shown = SkillPaneInStrip && _gameBar.IsOn(AreaBarButton.Skills) && _messageLog.PaneMode && !_skillBarHiddenForCapture;
         if (_skillBarView.Visible != shown) _skillBarView.Visible = shown;
         if (!shown) return;
-        var stamp = (session, (object?)_hotkeyBarArt);
+        var stamp = (ObjectMark.Of(session), (object?)_hotkeyBarArt);
         if (_skillBarShown == stamp) return;
         _skillBarShown = stamp;
         _skillBarView.Bind(new(First(Art(SkillPaneRules.BackgroundArt)), [.. Enumerable.Range(0, SkillPaneRules.Buttons).Select(b => Art(SkillPaneRules.ButtonArt(b)!.Value))]));
