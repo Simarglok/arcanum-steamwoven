@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,6 +77,33 @@ class FootTests(unittest.TestCase):
         for row, column in enumerate((0, 1, 2, 2, 3)):
             error[row, column] = 0
         self.assertEqual(cover_foot.cut_line(error).tolist(), [0, 1, 2, 2, 3])
+
+    def test_the_cut_does_not_jump_to_a_cheap_place_out_of_reach(self):
+        error = np.array([[1, 5, 5, 0], [1, 5, 5, 5], [1, 5, 5, 5.0]])      # the first row's cheapest column leads into dear cloth
+        self.assertEqual(cover_foot.cut_line(error).tolist(), [0, 0, 0])
+
+    def test_every_side_is_mended_as_the_lower_one(self):
+        turned = {"upper": lambda p: p[::-1], "right": lambda p: p.swapaxes(0, 1), "left": lambda p: p[::-1].swapaxes(0, 1)}
+        far = self.old.shape[0] / SCALE
+        for side, turn in turned.items():
+            rows = {"clean": FOOT.clean, "end": FOOT.end} if side == "right" else {"clean": tuple(far - v for v in FOOT.clean), "end": far - FOOT.end}
+            np.testing.assert_array_equal(cover_foot.even_foot(turn(self.old), replace(FOOT, side=side, **rows), SCALE), turn(self.new), side)
+
+    def test_a_dyed_thread_keeps_its_own_colour(self):
+        def pale(picture: np.ndarray) -> np.ndarray:                   # bright threads paler than dark ones
+            light = picture[..., 0] / np.linspace(60, 30, picture.shape[1])
+            out = picture.copy()
+            out[..., 2] *= 0.6 + 0.4 * light
+            return out
+        old, whole = pale(self.old), pale(self.whole)
+
+        def spread(picture: np.ndarray) -> float:                      # how much paler the bright threads of the rim are
+            rim = picture[49:56, 20:160]
+            blue, bright = rim[..., 2] / rim[..., 0], rim[..., 0] > np.median(rim[..., 0])
+            return float(blue[bright].mean() - blue[~bright].mean())
+        plain, dyed = (cover_foot.even_foot(old, replace(FOOT, dyed=value), SCALE) for value in (False, True))
+        self.assertGreater(spread(dyed), 0.6 * spread(whole))
+        self.assertLess(spread(plain), 0.3 * spread(whole))
 
 
 if __name__ == "__main__":
