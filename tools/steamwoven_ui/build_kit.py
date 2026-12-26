@@ -56,8 +56,9 @@ MANIFEST = Path(__file__).resolve().parent / "kit.json"
 # `magic-tech-penalty` (the audit #3144 looked them up by name and listed them as frameless), and its redraws are better than a rule's. Art numbers of the census.
 ICON_RULE_ARTS = frozenset({"350", "351", "475", "476", "614", "615", "672", "673", "678", "679", "680", "681", "682", "683", "684", "685", "686"})
 # ARC-UI-2486 (B-SCHEMATIC): the record pictures with a constructor ink layer (a Codex drawing through `schematic.py`, TRD "Schematic record constructor"). They are
-# `generated`, not masters: the owner has not accepted them and the layer's runtime form is #4230. Slice 1; arts 520 and 526 were refused and are not here.
-SCHEMATIC_GENERATED_ARTS = frozenset({"366", "510", "511", "512", "513", "514", "515", "516", "517", "518", "519", "521", "522", "523", "524", "525", "527", "528", "529", "530", "531"})
+# `generated`: they come from a Codex drawing, whether accepted or not. Slice 1; arts 520 and 526 were refused and are not here; 510 was redrawn and accepted with slice 2 (#4494).
+# Slice 2 (ARC-UI-4240), accepted by the owner on 2026-12-26; arts 534, 540, 544 and 552 were refused by the picture service and are not here.
+SCHEMATIC_GENERATED_ARTS = frozenset({"366", "510", "511", "512", "513", "514", "515", "516", "517", "518", "519", "521", "522", "523", "524", "525", "527", "528", "529", "530", "531", "532", "533", "535", "536", "537", "538", "539", "541", "542", "543", "545", "546", "547", "548", "549", "550", "551", "553", "554"})
 PLATE_STATES = ["idle", "hover", "pressed", "disabled"]  # SWI-KIT-5: one button size's states are generated together
 FAMILY_OF_BATCH = {"B-BOARD": "BOARD", **{f"BD-{c}": f"BD-{c}" for c in "ABCDEFGH"}}
 

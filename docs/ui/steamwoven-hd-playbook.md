@@ -35,7 +35,7 @@ Animation art (stealth walk, armed walk) and script sounds are not HD work: they
   of a window without its background stay invisible in the game (#3341, #3358): plan by window, not by
   batch of parts.
 - An accepted master reaches the game only when it is installed into the baked set (`kit_install.py parts`,
-  [Accepted results](#running-an-hd-task-in-orca); `./arcanum package` bakes what is still stale; the viewer's start-up `kit:` line and its per-part skip lines,
+  [Accepted results](#running-an-hd-task-in-orca); the task runs the whole-kit check after its merge; the viewer's start-up `kit:` line and its per-part skip lines,
   ARC-DEV-3475).
 
 ## Where a part comes from
@@ -93,6 +93,8 @@ Without the data the sheet says "context unavailable" and the drawing is judged 
 Composition first: before accepting a generated redraw, write down the original's composition (which parts exist, how many, where they sit, how they connect) and check the result against it part by part; redraw when it differs.
 
 Detail reference for a schematic redraw (owner method, 2026-12-10): search the game's art for pictures of the item the schematic creates (inventory icon, paper-doll or worn art, ground art, related items), choose those that look the same as the schematic drawing or close to it, and pass them as the reference: they have better detail. The game art of the item gives what to depict (construction, silhouette, details); the schematic stays the source of how (style: palette, parchment, grid, lighting). From the owner's lesson file: point corrections are checked against the originals, not against the previous generation; a second original picture of the item helps more than more prompt text; the owner accepts the result. A drawing that follows the item's game art more closely than the old schematic outline may fail the outline gates: report the gate numbers per region and do not bend the drawing to pass. `python3 -B tools/steamwoven_ui/schematic.py items --arts ART` finds and draws the candidates; the chosen one becomes the record's `detail_art` in `prompts/schematic/records.json`. How the reference is found (514, Mind Marvel): the schematic's product item comes from the schematic data (name key and product id); its prototype holds the item art id, which the item-art rule turns into the inventory, ground and paper-doll art names (`AreaObjectArt.ResolveItemInventory`, the tables `art/item/item_inven.mes`, `item_ground.mes`, `item_paper.mes`); the related items' arts (ingredients) are candidates too. Each candidate is shown at 4x nearest beside the schematic original and judged by region (parts, count, arrangement, viewpoint) by the worker; that judgement is the default. A Codex text assessment needs a runner change (the runner only generates images) and is not used unless the owner asks for it. What the 514 run showed (facts): the icon (46 x 32) gave the make of the parts and the liquid-filled glass but not the tube routes, which came from the schematic and the 3D sketch; the first two attempts took the icon's arrangement (parallel horizontal flasks filling the width) as the layout and were rejected, and the third, with the prompt stating that the icon's arrangement is not the layout and giving the measured part boxes, matched the original's parts on the outline overlay; a drawing that shows full glass where the original shows almost none cannot pass the silhouette and outline gates (they measure the original's ink), so those two gates are reported per region and the drawing is not bent to pass. The record was then corrected by the owner's remarks and edited locally (batch runner, the accepted picture as the base, only the named parts changed): the fourth attempt made the two flasks identical in glass and liquid and the tubes long S-curves, two further edits added the brass sleeves on the left flask ends and shortened the right ones (measured about a half of the old length, the owner asked for a third and accepted the result); the owner accepted the final picture with the failed gates (silhouette overlap, outline, fit bound) recorded as his decision. Sheets for the owner: the first line of every sheet says what he must decide (`DECIDE: ...`) or that it is reference only; a full-slice list page opens with "REFERENCE: all records of the slice, nothing to decide here" and labels a row only with what needs his eye (`CHANGED THIS ROUND`); the long notes go to a notes file, and only the question's own sheet is shown for a question.
+
+The drawing style of the records (pen and wash, visible strokes, owner decision 2026-12-26) and how a slice starts with it: [TRD, drawing style of the schematic records](steamwoven-interface-trd.md#drawing-style-of-the-schematic-records-arc-ui-4240).
 
 ## Look rules of 2026-12-25
 
@@ -296,6 +298,19 @@ steps, minus the card) that runs `steamwoven-hd`
     only these parts and compares the whole kit: a changed file that is not of the list fails the run and is named.
     `--dry-run` checks and writes nothing; `--root COPY` rehearses on a copy of the kit. The command takes the
     lock itself: started inside a `lockf` on the same file it stops at once and says so.
+  - *The whole kit after the merge* (ARC-DEV-6220): no package or daily build touches the kit, so the HD task that installed
+    accepted masters (of a group, the joining worker) runs this once after its merge, from a checkout of the merged
+    `origin/main`, never from its branch (an older `kit.json` names the wrong parts as missing):
+
+    ```sh
+    git fetch origin main && git switch --detach origin/main
+    python3 -B tools/steamwoven_ui/kit_install.py
+    ```
+
+    It takes the same lock, bakes what is missing or older than its master and compares every step set with `kit.json`. Its
+    last line, `KIT install PASS` or `KIT install FAIL` with every missing part named (exit 1), goes into `worker_done`. A
+    missing part of the task's own group is repaired by that worker; a part of another group is only reported to the
+    coordinator. `--dry-run` only compares. A PNG in `masters/` that is not a `kit.json` part gives a `WARN` line and is not baked.
   - *The candidate set after the merge* (`work/<TASK>/masters*` and `baked*`, ARC-DEV-5388): leave it where it is and
     delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
     picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without
