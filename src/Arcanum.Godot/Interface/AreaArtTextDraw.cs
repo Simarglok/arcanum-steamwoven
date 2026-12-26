@@ -49,6 +49,11 @@ public sealed class AreaArtFontFace
     }
 
     public AreaArtFont Font { get; }
+
+    /// <summary>How much stronger the cover of the pack's glyphs is drawn (1: as the pack holds it), for a font whose redrawn strokes are thinner than the original's and pale at the window's size.
+    /// Above 1 every Steamwoven scale draws the area copy, strengthened after its averaging. The original's glyphs and the HD text font stay as they are (ARC-UI-5970).</summary>
+    public float Strength { get; init; } = 1f;
+
     public IReadOnlyList<AreaInterfaceFrame> Frames => _frames;
 
     /// <summary>A glyph frame's texture for <paramref name="blend"/>; null for an empty frame.</summary>
@@ -134,7 +139,7 @@ public sealed class AreaArtFontFace
         // ARC-UI-4283: the HD text font's glyph at every Steamwoven step is the area average of its tenfold picture at the exact device size (a box filter, no bilinear skip of texels).
         if (HdTextGlyph(frame) is { } text) return HdTextCopy(frame, blend, deviceScale, text);
         if (blend is not (AreaArtTextBlend.Coverage or AreaArtTextBlend.Additive) || !HdPackNow(out var pack)
-            || !AreaArtTextRules.NeedsAreaCopy(deviceScale, pack.Scale)) return null;
+            || !(Strength > 1f ? deviceScale > 0f : AreaArtTextRules.NeedsAreaCopy(deviceScale, pack.Scale))) return null;
         var milli = (int)Math.Round(deviceScale * 1000f);
         // Least recently used: the scale drawn now moves to the end, so a scale in use is not the one dropped.
         var at = _copyScales.IndexOf(milli);
@@ -158,7 +163,8 @@ public sealed class AreaArtFontFace
             var (width, height) = InterfaceResample.PixelSize(art.Width, art.Height, milli / 1000.0);
             if (width >= 1 && height >= 1)
             {
-                using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, AreaArtTextRules.AreaAverage(layer.Pixels, layer.Width, layer.Height, width, height));
+                var pixels = AreaArtTextRules.Strengthen(AreaArtTextRules.AreaAverage(layer.Pixels, layer.Width, layer.Height, width, height), Strength);
+                using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, pixels);
                 // Drawn 1:1, so the filter only decides a sub-pixel offset of the window's origin: linear, not nearest (as the direct frames' copies at a fractional device scale).
                 copy = new AreaGlyphCopy(new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.Linear }, width, height);
             }
