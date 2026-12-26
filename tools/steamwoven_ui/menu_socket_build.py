@@ -238,8 +238,8 @@ def board(art: np.ndarray, fibre: np.ndarray) -> np.ndarray:
     for socket in SOCKETS:
         hole = step(HOLE - np.hypot(x - socket.corner[0] - mr.DOME[0], y - socket.corner[1] - mr.DOME[1]))[..., None]
         plane = plane * (1 - hole) + WELL * hole
-    black = step(window(x, y))[..., None]
-    return np.dstack([np.clip(plane, 0, 255) * (1 - black) + BLACK * black, np.full(x.shape, 255.0)])
+    made = np.where((window(x, y) >= 0)[..., None], BLACK, np.clip(plane, 0, 255))  # a hard edge: every pixel whose middle is in the window is the black alone
+    return np.dstack([made, np.full(x.shape, 255.0)])
 
 
 def fields_mean(picture: np.ndarray, x: np.ndarray, y: np.ndarray) -> dict[str, np.ndarray]:

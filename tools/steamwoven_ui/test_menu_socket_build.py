@@ -38,12 +38,13 @@ class MenuSocketBuild(unittest.TestCase):
         cls.made = ms.board(cls.art, np.random.default_rng(2).normal(size=ms.SIZE[::-1]))
 
     def test_nothing_but_black_lies_under_the_message_window(self) -> None:
-        inside = ms.window(self.x, self.y)
-        self.assertTrue((self.made[inside > 0.5][:, :3] == ms.BLACK).all())
+        left, top, right, foot = ms.WINDOW
+        inside = (self.x >= left) & (self.x <= right) & (self.y >= top) & (self.y <= foot)
+        self.assertTrue((self.made[inside][:, :3] == ms.BLACK).all())
         self.assertTrue(np.array_equal(ms.BLACK, message_frame_build.BLACK))     # the frame's field and the board make one black
         self.assertTrue((self.made[..., 3] == 255).all())
-        self.assertLess(self.made[inside < -0.5][:, 0].min(), 40)
-        self.assertLess((self.made[inside < -0.5][:, :3] == ms.BLACK).all(1).mean(), 0.05)
+        self.assertLess(self.made[~inside][:, 0].min(), 40)
+        self.assertLess((self.made[~inside][:, :3] == ms.BLACK).all(1).mean(), 0.05)
 
     def test_the_window_does_not_shine_into_the_wood(self) -> None:
         beside = (ms.window(self.x, self.y) < -0.5) & (ms.window(self.x, self.y) > -6)
