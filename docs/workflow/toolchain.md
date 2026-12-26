@@ -2313,7 +2313,7 @@ python3 -B tools/steamwoven_ui/small_kit.py self-test
 Since ARC-UI-5981 the plates of 804, 805, 827 and 828 come from `olive_plate.py` (plain raised plates without pins, lit as the original's); `small_kit.py build` still makes their empty glyph layers, and their older look only with an `--out` outside `masters/`:
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack (the quantity pane draws 804 and 805 from the pack)
+"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
 "$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py compare DIR                        # face, edges, sign and the sign's centre against the original's
 ```
 
@@ -2976,6 +2976,14 @@ Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steam
 ```
 
 Run with the private venv of `schematic.py`. The rule and the bounds are SWI-VER-14. A later `--masters` folder goes over an earlier one, so the candidates of a task are measured over the installed kit (name `masters/` first). `X,Y,RADIUS` are the button's middle and radius in the window's 800 x 600 units; a capture may have any size. Tests: `tools.steamwoven_ui.test_light_check`.
+
+## Steamwoven looks of the inventory windows (ARC-UI-5922)
+
+```sh
+./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=inventorykit --env ARC_STEAMWOVEN_BIGBUTTONS=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_AREA_BAR_CAPTURE=<dir>/t
+```
+
+The variant `inventorykit` saves, in the looks `original` (HD off) and `after` (the run's kit), whole frames and crops of: every window with the hero's round view (the loot window on the bag and on the doll; loot and barter also as `originalplace`, the view at the original's (16, 17)), the schemes page's scroll arrows and the quantity box's plus and minus idle, hovered and held, and a column of six follower portraits of different health. `ARC_STEAMWOVEN_BIGBUTTONS_ONLY=<regex>` takes only some (`lens-loot`, `schemes-`, `quantity-`, `followers-`). The pictures hold original-derived art: they stay local.
 
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 

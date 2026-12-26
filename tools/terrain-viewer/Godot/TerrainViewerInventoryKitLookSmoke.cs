@@ -1,0 +1,176 @@
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    /// <summary>
+    /// The variant "inventorykit" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS), with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE, at each size of ARC_STEAMWOVEN_SIZES: every window with the hero's round view whole (the crop is the
+    /// view), the loot window on the bag and on the doll, the schemes page's two scroll arrows and the quantity box's plus and minus in three states, and six follower portraits of different health. Looks "original" (HD off) and "after" (the kit the run was
+    /// given); the loot and barter windows also with the round view at the original's own place ("originalplace"). It uses only what older versions have too, so the same file takes their picture. (ARC-UI-5922, ARC-UI-5982, ARC-UI-5984, ARC-UI-5986, ARC-UI-5940)
+    /// </summary>
+    private async Task CaptureInventoryKitLooksAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
+    {
+        require(BigButtonsOn && _areaSession is not null, "the variant inventorykit needs ARC_STEAMWOVEN_BIGBUTTONS=1, ARC_AREA_BAR_CAPTURE and a session");
+        var hudWasShown = _hud?.Visible ?? false;
+        if (_hud is not null) _hud.Visible = false;
+        try
+        {
+            foreach (var size in SteamwovenSizes())
+            {
+                window.ContentScaleSize = size;
+                await FitWindowToRenderTargetAsync(panel, window, size, frames, require);
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
+                panel.Relayout();
+                await WaitFramesResampledAsync(frames);
+                var tag = $"kit-{size.X}x{size.Y}";
+                await CaptureLensWindowsAsync(tag, size, panel, frames, require);
+                await CaptureQuantitySignsAsync(tag, size, panel, frames, require);
+                await CaptureFollowerFramesAsync(tag, size, panel, frames, require);
+                GD.Print($"ARC-UI-5922 inventory-kit-looks PASS {tag}");
+            }
+        }
+        finally { if (_hud is not null) _hud.Visible = hudWasShown; }
+    }
+
+    private async Task CaptureLensWindowsAsync(string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
+    {
+        // The whole window, the crop round the round view's square, whose corner is asked at each picture.
+        async Task Lens(string name, Control view, Func<float> scale, Func<(int X, int Y)> corner, bool place = false)
+        {
+            var kitPlace = AreaLensPlace.Surface;
+            var (x, y) = corner();
+            var target = new BigButtonTarget("lens", name, 0, new Rect2(x, y, AreaLensPlace.Side, AreaLensPlace.Side), point => view.GetGlobalTransformWithCanvas() * (point * scale()), _ => { }, (_, _) => { }, view.QueueRedraw)
+            {
+                Looks = place ? ["original", "after", "originalplace"] : ["original", "after"], Margin = 12,
+                Posed = !place ? null : async look =>
+                {
+                    AreaLensPlace.Surface = look switch { "original" => null, "originalplace" => (16, 17), _ => kitPlace };
+                    view.QueueRedraw();
+                    await frames(4);
+                },
+            };
+            await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, ["idle"], whole: true);
+            AreaLensPlace.Surface = kitPlace;
+            view.QueueRedraw();
+            await frames(2);
+        }
+        OpenInventory(); await frames(6);
+        require(InventoryOpen, "the inventory opens");
+        await Lens("inventory", _inventoryPanel!._area, () => _inventoryPanel._area._scale, () => AreaInventoryHole.Corner(AreaInventoryMode.Own));
+        EndInventory(); await frames(3);
+        require(await WithPartnerWindowsAsync(frames, require, async (name, area) =>
+        {
+            foreach (var doll in new[] { false, true })
+            {
+                area.SetHeroDoll(false); area.SetBodyDoll(doll);
+                area.QueueRedraw();
+                await frames(3);
+                require(area.BodyDoll == doll, $"the {name} window shows the {(doll ? "doll" : "bag")}");
+                if (name == "loot") await Lens(doll ? "loot-doll" : "loot-bag", area, () => area._scale, () => AreaInventoryHole.Corner(AreaInventoryMode.Loot), place: true);
+            }
+            area.SetBodyDoll(false);
+        }), "the map has an NPC with worn items for the loot window");
+        for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
+        require(SteamwovenBarter() is not null, "the map has a trading NPC");
+        OpenBarterWindow(SteamwovenBarter()!); await frames(6);
+        require(BarterOpen, "the barter window opens");
+        var barter = _barterPanel!._area;
+        await Lens("barter", barter, () => barter._scale, () => AreaInventoryHole.Corner(AreaInventoryMode.Barter), place: true);
+        var (plain, shown) = (_barterPanel.ArtForSelfTest()!.Value, _barterPanel.View!);
+        _barterPanel.Render(shown, null, (plain.Inventory, plain.Frame with { Background = AreaBarterArtLayout.FollowerArt }));
+        await frames(6);
+        await Lens("barter-follower", barter, () => barter._scale, () => AreaInventoryHole.Corner(AreaInventoryMode.Barter), place: true);
+        _barterPanel.Render(shown, null, plain);
+        CloseBarterByPlayer(); await frames(3);
+
+        OpenSheet(); await frames(6);
+        require(SheetOpen && _sheetPanel?._artView is { Visible: true }, "the character sheet opens");
+        var sheet = _sheetPanel!._artView!;
+        await Lens("character", sheet, () => 1f, () => (AreaCharacterSheetArtLayout.Lens.X, AreaCharacterSheetArtLayout.Lens.Y));
+        _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Schemes);
+        await frames(5);
+        var schemes = sheet.Schemes;
+        require(schemes._bar is not null, "the schemes page has its scroll bar");
+        foreach (var (name, art, at, height) in new[] { ("arrow-up", AreaCharacterSheetSchemesLayout.UpArrowArt, schemes._bar!.UpArrow, 15), ("arrow-down", AreaCharacterSheetSchemesLayout.DownArrowArt, schemes._bar.DownArrow, 14) })
+        {
+            var units = new Rect2(at.X, at.Y, 11, height);
+            await CaptureBigButtonStatesAsync(tag, size, panel, new BigButtonTarget("schemes", name, art, units, point => schemes.GetGlobalTransformWithCanvas() * point,
+                point => schemes._GuiInput(BigMotion(point)), (point, on) => schemes._GuiInput(BigClick(point, on)), schemes.QueueRedraw) { Looks = ["original", "after"], Margin = 12 }, frames, require, whole: true);
+        }
+        EndSheet(); await frames(3);
+
+        OpenLogbook(); await frames(6);
+        require(LogbookOpen, "the logbook opens");
+        await Lens("logbook", _logbookPanel!._artView!, () => 1f, () => (AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y));
+        CloseLogbookByPlayer(); await frames(3);
+        OpenSchematics(); await frames(6);
+        require(SchematicsOpen, "the schematics open");
+        await Lens("schematics", _schematicsPanel!._artView!, () => 1f, () => (AreaSchematicWindowLayout.RoundView.X, AreaSchematicWindowLayout.RoundView.Y));
+        CloseSchematicsByPlayer(); await frames(3);
+        OpenWorldMap(); await frames(6);
+        require(WorldMapOpen, "the world map opens");
+        await Lens("worldmap", _worldMapPanel!._artView!, () => 1f, () => (AreaWorldMapArtLayout.Lens.X, AreaWorldMapArtLayout.Lens.Y));
+        CloseWorldMapByPlayer(); await frames(3);
+        if (SteamwovenReading() is { } document)
+        {
+            OpenReading(document, "looks", replaceWindows: true); await frames(6);
+            require(ReadingOpen, "the reading window opens");
+            await Lens("reading", _readingPanel!._artView!, () => 1f, () => (AreaReadingArtLayout.Lens.X, AreaReadingArtLayout.Lens.Y));
+            CloseReadingByPlayer(); await frames(3);
+        }
+        else GD.Print($"ARC-UI-5982 {tag} the map's data has no readable document (the reading window is not captured)");
+    }
+
+    private async Task CaptureQuantitySignsAsync(string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
+    {
+        for (long until = 0; Art(QuantityPaneRules.BackgroundArt) is null && SmokeWaiting(ref until);) await frames(1);
+        var root = panel._strips[AreaBarStrip.Bottom];
+        var (_, _, view, bind, _) = StripPanes().Single(pane => pane.Name == "quantity");
+        panel.AddPart(AreaBarStrip.Bottom, view);
+        try
+        {
+            bind();
+            await frames(3);
+            var quantity = (AreaQuantityPaneView)view;
+            foreach (var (name, index, art) in new[] { ("plus", 1, 805), ("minus", 2, 804) })
+            {
+                var rect = quantity._buttons[index];
+                var (hover, held) = (false, false);
+                var units = rect.GetRect();
+                await CaptureBigButtonStatesAsync(tag, size, panel, new BigButtonTarget("quantity", name, art, units, point => root.GetGlobalTransformWithCanvas() * point,
+                    at => { hover = units.HasPoint(at); PoseStripButton(rect, hover, held); }, (_, on) => { held = on; hover &= on; PoseStripButton(rect, hover, held); }, bind) { Looks = ["original", "after"], Margin = 16 }, frames, require, whole: true);
+            }
+        }
+        finally { view.QueueFree(); await frames(2); }
+    }
+
+    // A panel of the check's own over the real play screen: the hero's portrait and the next five of the catalogue, from full health to a wounded, a poisoned and a dying follower.
+    private async Task CaptureFollowerFramesAsync(string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var pictures = FollowerLookPortraits.Select(HolderPortraitTexture).ToArray();
+        require(_portraitContent is not null, "the portraits' content is read");
+        var portraits = new AreaFollowerPortraits();
+        AddChild(portraits);
+        try
+        {
+            await frames(1);
+            portraits.Bind(InterfaceTextures(_portraitContent!.Art));
+            AreaLife[] lives = [new(100, 100, 100, 100, 0), new(62, 100, 40, 100, 0), new(30, 100, 85, 100, 0), new(75, 100, 55, 100, 5), new(15, 100, 20, 100, 0), new(1, 100, 3, 100, 0)];
+            void Show() => portraits.Show([.. lives.Select((life, i) => ($"look:{i}", "Look", (AreaLife?)life, pictures[i]))]);
+            Show();
+            await frames(4);
+            require(portraits.EntitiesForSelfTest.Count == 6 && portraits._art.ContainsKey(AreaFollowerFrameLayout.FrameArt), "six portraits are drawn with the frame's art");
+            var units = new Rect2(AreaFollowerFrameLayout.X, AreaFollowerFrameLayout.FirstY, AreaFollowerFrameLayout.Width, 5 * AreaFollowerFrameLayout.Step + AreaFollowerFrameLayout.Height);
+            await CaptureBigButtonStatesAsync(tag, size, panel, new BigButtonTarget("followers", "column", AreaFollowerFrameLayout.FrameArt, units, point => portraits._root.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, Show)
+                { Looks = ["original", "after"], Margin = 6 }, frames, require, ["idle"], whole: true);
+        }
+        finally { portraits.QueueFree(); await frames(2); }
+    }
+
+    // Small portraits of six races and both genders; a missing one shows the initials.
+    private static readonly int[] FollowerLookPortraits = [1001, 1004, 1007, 1010, 1013, 1016];
+}
