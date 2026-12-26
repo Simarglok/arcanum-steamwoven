@@ -20,17 +20,37 @@ public partial class ViewerToolsApp
         if (_worldMap is not { } own || _areaSession is not { } session) return;
         var data = own.Data;
         var (town, mapNotes, continentNotes) = (view._town, view._mapNotes, view._continentNotes);
-        // Two areas near each other: one known, the other the newest found.
-        var near = (from a in Enumerable.Range(1, data.TravelAreas.Count - 1) from b in Enumerable.Range(1, data.TravelAreas.Count - 1) where a != b && data.Areas.Areas[a].Name.Length > 0 && data.Areas.Areas[b].Name.Length > 0
+        // Two areas near each other: one known, the other the newest found. The party stands below them and the waypoint near the party; many areas lie at the sea, where the travel rules rightly refuse a route, so the pair is the
+        // nearest one with a place a route reaches (ARC-DEV-6160; the areas found by the sizes before move the choice on).
+        WorldMapPixel PartyOf(WorldMapPixel known, WorldMapPixel found) => new((known.X + found.X) / 2, Math.Max(known.Y, found.Y) + 80);
+        var refused = new List<string>();
+        WorldMapPixel? WaypointOf(int a, int b, WorldMapPixel from)
+        {
+            foreach (var (dx, dy) in new[] { (70, 10), (-70, 10), (60, 40), (-60, 40), (0, 60), (40, 20), (-40, 20) })
+            {
+                var place = new WorldMapPixel(from.X + dx, from.Y + dy);
+                // The rule the map's own click asks (AreaWorldMap.AddWaypoint), with the pair known as it will be; a probe of its own, so a refused pair is not discovered.
+                var said = new WorldJourney(new WorldRoute(), data.TravelAreas, data.Width, WorldTravelGeometry.Pixel(WorldTravelGeometry.Location(from, data.Width), data.Width)).AddWaypoint(place, area => area == a || area == b || session.IsAreaKnown(area), own.Passes, session.Rules.Travel);
+                if (said == TravelWaypointRefusal.None) return place;
+                bool Open(WorldMapPixel pixel) => own.Passes(WorldTravelGeometry.Sector(WorldTravelGeometry.Location(pixel, data.Width)));
+                refused.Add($"{a}-{b} at {dx},{dy}: {said} (party's sector {(Open(from) ? "open" : "closed")}, the place's {(Open(place) ? "open" : "closed")})");
+            }
+            return null;
+        }
+        var pairs = (from a in Enumerable.Range(1, data.TravelAreas.Count - 1) from b in Enumerable.Range(1, data.TravelAreas.Count - 1) where a != b && data.Areas.Areas[a].Name.Length > 0 && data.Areas.Areas[b].Name.Length > 0
             let p = WorldTravelGeometry.Pixel(data.TravelAreas[a].Location, data.Width) let q = WorldTravelGeometry.Pixel(data.TravelAreas[b].Location, data.Width)
             let far = Math.Max(Math.Abs(p.X - q.X), Math.Abs(p.Y - q.Y)) where far is >= 40 and <= 130 && Math.Min(p.X, p.Y) > 300 && Math.Max(p.X, p.Y) < 1700
-            orderby session.IsAreaKnown(b), far, a, b select (Known: p, Found: q, A: a, B: b)).First();
+            where !session.IsAreaKnown(b) orderby far, a, b select (Known: p, Found: q, A: a, B: b)).ToArray();
+        var near = pairs.FirstOrDefault(pair => WaypointOf(pair.A, pair.B, PartyOf(pair.Known, pair.Found)) is not null);
+        if (refused.Count > 0) GD.Print($"ARC-DEV-6160 {tag} waypoint places refused before the pair {near.A}-{near.B}: {string.Join("; ", refused)}");
+        require(near.B > 0, $"[{tag}] one of the {pairs.Length} pairs of near areas with an area not found yet has a waypoint a route reaches");
         if (!session.IsAreaKnown(near.A)) session.DiscoverArea(session.Version, near.A);
         if (!session.IsAreaKnown(near.B)) session.DiscoverArea(session.Version, near.B);
-        var party = new WorldMapPixel((near.Known.X + near.Found.X) / 2, Math.Max(near.Known.Y, near.Found.Y) + 80);
+        var party = PartyOf(near.Known, near.Found);
         var map = new AreaWorldMap(data, session, WorldTravelGeometry.Location(party, data.Width));
-        foreach (var (dx, dy) in new[] { (70, 10), (-70, 10), (60, 40), (-60, 40), (0, 60), (40, 20), (-40, 20) })
-            if (map.Waypoints.Count == 0) map.AddWaypoint(new WorldMapPixel(party.X + dx, party.Y + dy));
+        var added = map.AddWaypoint(WaypointOf(near.A, near.B, party)!.Value);
+        require(added == AreaWorldMapRefusal.None, $"[{tag}] the check's map takes the waypoint ({added})");
+        GD.Print($"ARC-DEV-6160 {tag} markers of the areas {near.A} and {near.B}, {pairs.Length} pairs to choose from");
         AreaTownNotes Four(int x, int y, int step)
         {
             var notes = new AreaTownNotes();

@@ -443,8 +443,8 @@ public partial class AreaCharacterSheetArtView : Control
         return true;
     }
 
-    /// <summary>ARC-UI-3182: the schematics tab's kit face stands in the well the background master (BD-B, ARC-UI-2929) holds for it: the well's centre (769.67, 36.53) less the face's, which fills its art's rectangle at (754, 21) 32 x 32 (<c>page_sockets.py --check</c> compares it with the masters). The hit area stays the art's.</summary>
-    internal static readonly Vector2 SchemesTabFaceShift = new(-0.33f, -0.47f);
+    /// <summary>ARC-UI-3182: the schematics tab's kit face stands in the well the background master (BD-B, ARC-UI-2929) holds for it: the well's centre (769.58, 36.53) less the face's, which fills its art's rectangle at (754, 21) 32 x 32 (<c>page_sockets.py --check</c> compares it with the masters). The hit area stays the art's.</summary>
+    internal static readonly Vector2 SchemesTabFaceShift = new(-0.42f, -0.47f);
 
     /// <summary>
     /// ARC-UI-4488: a tab (arts 34, 35, 36) from the kit's layers over its socket: the dome (the face, its symbol and the overlay of the look in the art's frame order: 1 pressed, 2 hover), laid with its middle on the socket's centre, and over it the

@@ -22,6 +22,9 @@ public partial class ViewerToolsApp
         {
             Require(_interfaceWindows.Bar.Hidden && !Up(), "the bar hidden and no popup before a message");
             ClearLevelMessages();
+            // Waits for a free voice: the checks before this one post messages and open windows faster than a player can, and without captures between them their one-shots (a message's sound lasts 1.78 s) can hold all voices.
+            // The popup's sound is asked for once one of them has ended; a voice that never ends still fails the check below (ARC-DEV-6119).
+            for (long until = 0; _audio?.ActiveVoices == ViewerAudioBackend.MaxVoices && SmokeWaiting(ref until);) await frames(1);
             var played = _interfaceSoundsPlayed;
             PostMessage(AreaLevelMessages.Encumbrance(1, texts), "smoke message");
             await frames(3);
@@ -29,7 +32,7 @@ public partial class ViewerToolsApp
             Require(Up() && view!.ShownTextForSelfTest() == texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + 1)
                 && view!.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Message) && !view!.BackgroundShownForSelfTest() && view!.ArtFontsForSelfTest(),
                 $"the popup with the entry's text and icon in the original's font (up {Up()}, icon {view?.IconForSelfTest()})");
-            Require(_audio is null || _interfaceSoundsPlayed == played + 1, "the entry played its sound: " + _cueNotice);
+            Require(_audio is null || _interfaceSoundsPlayed == played + 1, "the entry played its sound: " + _cueNotice + BusyVoices());
             var size = GetViewport().GetVisibleRect().Size;
             var factor = AreaGameBarPanel.ScreenFactor(size);
             var at = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor);
@@ -69,5 +72,14 @@ public partial class ViewerToolsApp
             SyncMessagePopup();
         }
         GD.Print($"ARC-UI-3740 native-smoke message-popup PASS capture={capture}");
+    }
+
+    /// <summary>The voices of the sound output busy now, grouped by bus and length: how many, whether they loop and how far they have played.</summary>
+    private string BusyVoices()
+    {
+        var players = GetTree().Root.FindChildren("*", nameof(AudioStreamPlayer), true, false).OfType<AudioStreamPlayer>().Where(player => player.Stream is not null).ToArray();
+        return $"; {_audio?.ActiveVoices} of {ViewerAudioBackend.MaxVoices} voices busy: " + string.Join("; ", players
+            .GroupBy(player => $"{player.Bus} {player.Stream.GetLength():0.00} s{(player.Stream is AudioStreamWav { LoopMode: not AudioStreamWav.LoopModeEnum.Disabled } or AudioStreamMP3 { Loop: true } ? " loop" : "")}")
+            .Select(group => $"{group.Count()} x {group.Key} at {string.Join(", ", group.Select(player => player.GetPlaybackPosition().ToString("0.00")))}"));
     }
 }
