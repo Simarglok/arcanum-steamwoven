@@ -535,7 +535,7 @@ def ring_idle_note(ring: ring_kit.Ring) -> str:
     if ring.socket_dome:
         return (f"art {ring.art}, idle face: {face}: no ring of its own, the ring is the socket's; cut to the socket's inner circle by an analytic round alpha, no shadow "
                 "(ring_kit.py, ARC-UI-3270, ARC-UI-3347)")
-    brass = "the original's light (5975)" if ring.method == "codex" else "the accepted brass"
+    brass = "its own light (5975)" if ring.method == "codex" else "the accepted brass"
     return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in {brass}, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
 
 

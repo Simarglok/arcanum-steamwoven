@@ -358,7 +358,7 @@ class FaceTests(unittest.TestCase):
             minus, plus = rk.ring_named("char_minus"), rk.ring_named("char_htftplus")
             a, b = rk.face_of(root, frames, minus, "idle"), rk.face_of(root, frames, plus, "hover")
             ring_a, ring_b = at(minus, a, minus.circle.cx - 0.9 * minus.circle.cut, minus.circle.cy), at(plus, b, plus.circle.cx - 0.9 * plus.circle.cut, plus.circle.cy)
-            self.assertLess(max(abs(x - y) for x, y in zip(ring_a, ring_b)), 6)       # the sheet's blue Plus ring is never used
+            self.assertLess(max(abs(x * rk.THIN_LARGE - y) for x, y in zip(ring_a, ring_b)), 6)       # the sheet's blue Plus ring is never used; the larger pair is as much darker
             self.assertGreater(ring_b[0], ring_b[2])
 
     def test_a_bar_drawn_far_beside_the_middle_still_leaves_the_plate_clean(self):
