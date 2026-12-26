@@ -20,6 +20,8 @@ internal static class Baseline
         ["files"] = "the files of a large class only fall: put new behaviour into a class of its own",
         ["long-file"] = "a source file has at most 1,000 lines: split it by topic",
         ["field-written-elsewhere"] = "a field of a large class is set only in the file that declares it (the number: other files that set it): give that file a method",
+        ["core-write"] = "what the session's parts share is set only by GameSessionOwner (the random numbers aside): read it, and ask the session for a change through a port",
+        ["core-reaches"] = "SessionCore knows no state class of the session and no large class: give the class that needs one that one by itself",
         ["state-write"] = "a session state class is changed only by itself: give it a method",
         ["open-collection"] = "a session state class hands out no collection others can change: IReadOnlyList, IReadOnlyDictionary or a method",
         ["optional-port"] = "a port of the script world or the AI scene is required: a host that has none says so",

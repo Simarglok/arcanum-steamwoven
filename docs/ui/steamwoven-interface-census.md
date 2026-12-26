@@ -35,10 +35,10 @@ The arts with several frames or states, their triggers and timing and the kit pr
 | Numbered arts in `interface.mes` without a file under `art\interface` (portraits, world map tiles, masks; all dead rows, [below](#findings-and-open-points)) | 47 |
 | Bitmap font arts (not kit parts, drawn text: [#2462](https://github.com/Simarglok/arcanum-steamwoven/issues/2462)) | 33 |
 | Arts with a window row (drawn by a window; 330, 751 and 752 by the network play windows M14, not built) | 499 |
-| Arts drawn as members of a family (schematic record pictures, written-object pictures, hotkey slots) | 155 |
+| Arts drawn as members of a family (schematic record pictures, written-object pictures, hotkey slots) | 152 |
 | Arts with no window row, kind proposed by name and size | 81 |
 | Network play arts (out of scope) | 24 |
-| Unused arts (status `unused`: the 8 extra tab arts and 24 more) | 32 |
+| Unused arts (status `unused`: the 8 extra tab arts and 27 more) | 35 |
 | Arts assigned a kit kind (the rows above except fonts and network play) | 767 |
 
 
@@ -189,7 +189,7 @@ Materials are read from the decoded arts (judgement, 2026-11-16); the material s
 | BD-A | Inventory family | G01, G02, G03, G04, G17, M10 (the opening shop shows the barter window) | dark streaked wood with gold trim and black grid wells; the left and right halves are different backgrounds (the right half is the same for every mode) | two-part: left 358 units (paper doll, loot, barter), right 442 units (pack); the doll and cover layers 337, 341, 349 lie over the grid areas | 8 |
 | BD-B | Character sheet | G05, G06, G07, G08, G09, G10, M09 | main page 22: dark wood with brass; right panels 29, 30, 31, 567: pitted iron plate with brass rows | the main page is the backdrop; the 235 x 325 panels are sheets laid over it at (503, 63) | 5 |
 | BD-C | Logbook | G11 | dark streaked wood side (264) beside an open book on a desk (260); page art 261 over the book | two-part: side 165 units, book 635 units | 3 |
-| BD-D | Reading desk and written-object pictures | G16 | desk wood (finer grain, lighter than BD-A) under book, newspaper, note, telegram and plaque sheets; side bar 494 is the BD-A wood | two-part: side bar 132 units + a 668 x 400 desk-and-sheet background; the maps and murals are script-given pictures of the same size | 19 |
+| BD-D | Reading desk and written-object pictures | G16 | desk wood (finer grain, lighter than BD-A) under book, newspaper, note, telegram and plaque sheets; side bar 494 is the BD-A wood | two-part: side bar 132 units + a 668 x 400 desk-and-sheet background; the maps and murals are script-given pictures of the same size | 16 |
 | BD-E | World map frame | G12, G13, G14 | wood and brass frame with a transparent hole for the map picture | one background; the map picture is a bitmap, not an art | 1 |
 | BD-F | Schematic parchment | G15 | aged parchment with a printed grid, brass buttons at the left | one 800 x 400 background; the grid is painted in | 1 |
 | BD-G | Two-strip menus | M05, M06 (745), M07 (766), M08 (765) | wood with brass trim, black fields | one 800 x 400 background between strips 336 and 335 (the board) | 5 |
@@ -214,7 +214,7 @@ All non-font arts that a window draws (and the extra arts without a window row) 
 | --- | --- | --- | --- |
 | 22 `char_maint` | G05, G10, M09 | the eight stat abbreviations (ST CN DX BE IN WP PE CH), the gauge caption `E&G`, the alignment scale digits (75 50 25 0 25 50 75) | redrawn without letters and digits; fonts draw them (SWI-LAY-15) from `stat.mes`, with the scale numbers as text; the earlier ledger row CHW1 also lists Health and Fatigue as baked: the art has heart and cross symbols there, no words |
 | 138 `mapmain` | G12, G13, G14 | the compass letters N E S W | part of the redrawn frame, sunk into its badges as in the art (ARC-UI-2932; no language changes them) |
-| 566, 626, 627, 687, 749, 763, 764, 806 (written-object map pictures) | G16 | place names (regions, islands and towns of the world), numerals on 764 | these are the player's maps: kept as pictures in the original language or redrawn with text removed and labels drawn; decided in batch [BD-D](#production-batches) |
+| 566, 626, 763, 764, 806 (written-object map pictures; 627, 687 and 749 are `unused`) | G16 | place names (regions, islands and towns of the world), numerals on 764 | these are the player's maps: kept as pictures with the original's names (decided 2026-12-25 in batch [BD-D](#production-batches), #5793) |
 | 816 `BloodStone`, 788 `TullaMural` | G16 | in-world script, unreadable (816); rune-like decoration (788, unclear) | picture only |
 | 429 `Note_Icon`, 430 `Telegram_Icon`, 462 `Schematic_Icon`, 586 `Pen_MSR` | H21 | unclear: line pattern or a tiny label at icon size | redrawn as pictures; no text to move |
 
@@ -244,7 +244,7 @@ One issue per batch, created by this census ([FR-UI-007](../requirements/ui-medi
 | BD-A | [#2928](https://github.com/Simarglok/arcanum-steamwoven/issues/2928) | inventory family window background | 8 |
 | BD-B | [#2929](https://github.com/Simarglok/arcanum-steamwoven/issues/2929) | character sheet window background and right panels | 5 |
 | BD-C | [#2930](https://github.com/Simarglok/arcanum-steamwoven/issues/2930) | logbook window background and page frame (arts 259, 262 and 263, which nothing draws, are census status `unused`) | 3 |
-| BD-D | [#2931](https://github.com/Simarglok/arcanum-steamwoven/issues/2931), [#5793](https://github.com/Simarglok/arcanum-steamwoven/issues/5793) | reading desk and written-object pictures (art 500, a second number of 477, is census status `unused`) | 19 |
+| BD-D | [#2931](https://github.com/Simarglok/arcanum-steamwoven/issues/2931), [#5793](https://github.com/Simarglok/arcanum-steamwoven/issues/5793) | reading desk and written-object pictures (census status `unused`: art 500, a second number of 477, and the pictures 627, 687 and 749, which nothing opens) | 16 |
 | BD-E | [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) | world map frame | 1 |
 | BD-F | [#2933](https://github.com/Simarglok/arcanum-steamwoven/issues/2933) | schematic parchment window background | 1 |
 | BD-G | [#2934](https://github.com/Simarglok/arcanum-steamwoven/issues/2934) | two-strip menu backgrounds | 5 |
@@ -265,7 +265,7 @@ The game window itself (the world, 800 x 400 at (0, 41)) is not a window of the 
 
 - The strips and every wood backdrop show one material, a dark streaked wood; the families differ in what is laid on it (grids, doll wells, brass, iron panels, paper). That favours one material sheet for the wood, brass, iron, paper and parchment, and one wood backdrop method for A, B, C, D, E and G ([#2457](https://github.com/Simarglok/arcanum-steamwoven/issues/2457)).
 - The TRD names two-part windows of the inventory family only; the census finds two more (logbook 165 + 635 units, reading window 132 + 668 units) and the two-strip menus (save, load, pre-made, new character) whose strips 335 and 336 are not the HUD strips. TRD SWI-BDR-5 and SWI-BDR-4 point here for the list.
-- The schematic window carries 134 record pictures of 295 x 225 (the largest batch by count) and the written-object pictures 12 of 668 x 400; both are script- or record-given pictures, not chrome.
+- The schematic window carries 134 record pictures of 295 x 225 (the largest batch by count) and the written-object pictures 9 of 668 x 400; both are script- or record-given pictures, not chrome.
 - **The 47 numbered messages of `interface.mes` without a file are dead rows** (read in [ARC-RES-2490](https://github.com/Simarglok/arcanum-steamwoven/issues/2490), ledger [OF1 to OF4](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): no code builds any of the numbers, so they need no kit part and no row. The world map tiles and masks 149 to 164 are dead (the map draws the module's `worldmap` bitmaps and shows no interface art behind it besides frame 138); the race body set 570 to 581, the pre-made hero set 602 to 613, `PGC_DonnT` 326 and `hover-pc` 374 are dead (portraits are `portrait\` and `Players\` bitmaps, which are not interface arts); 617 is an item art, 783 to 785 dead skill category icons, 493 a source control file.
 - **Scroll bars** (ledger [OF5 to OF7](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): one widget draws every scroll bar (inventory family, save and load, sheet auto-level schemes, multiplayer). Its chain is the arrows 317 and 318 (three frames) and the thumb 238, 787 (stretched to the bar width) and 240; **there is no track art, the window background is the track**. Loot, steal and barter use it (17 x 256 at (330, 136); barter 17 x 224 at (330, 168)). The census candidates 236, 237 and 319 are unused arts; 316 is drawn only by the main menu list thumb. The kit therefore needs the chain of five arts and no track; 236, 237 and 319 can leave the B-BUTTONS and B-GAUGES batches (left to the plan of [#2893](https://github.com/Simarglok/arcanum-steamwoven/issues/2893)).
 - **Button frames** (ledger [OF9, OF10](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): one rule for every button: idle frame 0, **pressed frame 1, hover frame 2**, a frame past the art's count wraps to 0; **there is no disabled frame** (a window hides a button instead). Two-frame arts (137, 139, 747, the lit arts) have no hover look, 561 is always frame 0, the fourth frame of 23 and 24 is never drawn. The lit arts 558 to 561 and 195 are the Character, Logbook, Map and Inventory faces of the top strip: a lit art replaces the button's idle art, with no blink.

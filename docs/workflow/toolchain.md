@@ -161,7 +161,7 @@ history held about 500 runs of such copies of one template).
   as a background-only window takes `--take-focus`. `./arcanum package` loads it into the exported app of its native smoke
   (a window the queue's `export` run opened unguarded before; the library guards a process named `Godot*` or
   `Arcanum Steamwoven*`). Not guarded: the owner's own launches (priority front), a run with `--take-focus` (`./arcanum run --take-focus`,
-  `./arcanum smoke --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
+  `./arcanum smoke pr --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
   `DYLD_INSERT_LIBRARIES=` (state `replaced`, said on the run's line) and a run whose guard could not be built (state `none`,
   the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
   does not add the guard to an ad-hoc run (its smokes carry their own, from ARC-DEV-403).
@@ -398,10 +398,10 @@ history held about 500 runs of such copies of one template).
   **`--auto`** reads the diff: the merge base with `--base` (default `origin/main`; fetch first) to the working tree, untracked
   files included, and picks the zones by the table `TRIGGERS` (all matching rows of a path, as a union; a "no smoke" row such as `tests/` or
   `experiments/` beats the generic project-file rows `*.csproj`, `*.sln`, `*.props`, `*.tscn` and the lock files): ordinary game and
-  viewer code (`src/Arcanum.Simulation|Session|World|Scripting|Input|Godot`, `tools/terrain-viewer`) selects `core`, the files of a
+  viewer code (`src/Arcanum.Simulation|Session|World|Presentation|Scripting|Input|Godot`, `tools/terrain-viewer`) selects `core`, the files of a
   heavy zone add that zone (route, movement, residency, window load and hero walk files: `walk`; picking, hover, roofs, locks and
   container loot: `container-click`; the Crash Site profile, transitions, portals and area start: `crash-site`; the census stage
-  and the map row readers: `census`), a file of the shared data readers, the presentation, the save schema (`GameSaveLibrary`,
+  and the map row readers: `census`), a file of the shared data readers, the shared folders of the presentation, the save schema (`GameSaveLibrary`,
   `GameSessionSnapshot*`), the render and shared UI files or a project, package or build file selects `complete`, and so does a
   file no row names (a missing row is a safe miss, never a silent skip; at a PR `complete` runs as core + the Crash Site smoke, see the PR floor below). A file no smoke can cover (documents, unit tests, research,
   HD, oracle and inspect tools, the launcher tooling but the runner itself, the HD review viewer) selects nothing; a diff of
@@ -2253,6 +2253,16 @@ python3 -B tools/steamwoven_ui/ring_button_kit.py sheet --out FILE [--only NAME,
 python3 -B tools/steamwoven_ui/ring_button_kit.py self-test
 ```
 
+## Steamwoven round brass of the schematic window (ARC-UI-5743, ARC-UI-5742)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py build --local-root local/steamwoven-ui --out DIR        # five masters, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py check --local-root local/steamwoven-ui --masters DIR    # circles, middles, light against the original
+```
+
+`tools/steamwoven_ui/schem_rounds.py` (private venv of `schematic.py`) makes the list tab (art 6, at rest and pressed), the rim of the assemble dome (357) and the bar under it (`fixture.schem_channel`) from the original's window.
+Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`.
+
 ## Steamwoven square HUD buttons, batch B-BUTTONS slice 1 (ARC-UI-2482)
 
 Production of the kit parts of the five square buttons of the top strip (Character 169, Inventory 186, Logbook 187, Map of the town 193, World map 194; lit arts 561, 559, 560, 558, 195), the first slice of batch B-BUTTONS
@@ -2846,11 +2856,11 @@ The variant `toprounds` (about 30 s) saves the six round bar buttons idle, hover
 ## Steamwoven strip seams and top strip board (ARC-UI-3189)
 
 ```sh
-python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json OUT]     # SWI-VER-5 at both strip joins of every kit window and two-strip screen, about 10 s; exit 1 while a join fails
+python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--originals DIR] [--bare] [--json OUT]     # SWI-VER-5: the wood at both strip joins of every kit window and two-strip screen against the original's, about 6 s; exit 1 while a join fails
 "$SCHEM_PY" -B tools/steamwoven_ui/top_strip_build.py --out DIR [--masters DIR]         # the top strip's board, iron ends, slots and plugs from the original's strip, about 6 s (SCHEM_PY: the private venv of schematic.py)
 ```
 
-Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
+Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. It needs the census frames (the original's window arts). The seam ratio is a number without a bound. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
 
 ## Steamwoven top strip small parts (ARC-UI-5835)
 

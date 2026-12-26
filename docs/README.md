@@ -11,6 +11,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Function audit against the original: state and plan](research/function-audit-plan.md)
 - [Full-game functional requirements and bounded implementation coverage (draft)](requirements/README.md)
 - [Architecture direction](architecture/decisions.md)
+- [Where is what: from behaviour to code](architecture/where-is-what.md)
 - [Topic folders of the source projects](architecture/source-folders.md)
 - [Stage 2 of the code structure: the cuts inside the limits and the state to close first](architecture/stage-2-cuts.md)
 - [Rules of the code structure and the numbers that only fall](architecture/code-structure.md)
