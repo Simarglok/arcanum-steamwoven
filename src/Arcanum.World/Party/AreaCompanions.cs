@@ -44,7 +44,7 @@ public static class AreaCompanionPlacement
     }
 
     /// <summary>
-    /// ARC-WORLD-5873: the place the hero's new companion joined from: where the AI host walked or turned it on <paramref name="map"/>, while no companion cell is recorded for it. The join (0x45DE90) writes neither
+    /// The place the hero's new companion joined from (ARC-WORLD-5873): where the AI host walked or turned it on <paramref name="map"/>, while no companion cell is recorded for it. The join (0x45DE90) writes neither
     /// the location nor the rotation. The first placement recorded (<see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/>) takes the walked place away, so only a join finds one (or, once, a save from before this rule whose companion stands as its map data has it). Null for a
     /// free NPC and for a critter the session created, which keeps starting from its template (its walked place is the session's only record of where it stands).
     /// </summary>
@@ -53,7 +53,7 @@ public static class AreaCompanionPlacement
             && Where(session, template.Home, template.Entity) is { Error: null, Placement: null } where && where.Map == map
             && session.QueryNpcPlace(template.Entity) is { } place && place.Map == map ? (place.World, place.Facing) : null;
 
-    // ARC-WORLD-5873: a companion's own record replaces the place the AI host left it on, so neither a later join nor the host (once the NPC is its own again) goes back to that older place.
+    // A companion's own record replaces the place the AI host left it on, so neither a later join nor the host (once the NPC is its own again) goes back to that older place (ARC-WORLD-5873).
     private static MapChangeEdit NoNpcPlace(SessionMapId home, string entity) => new(home, SessionNpcPlacement.Key(entity), null);
 
     /// <summary>ARC-WORLD-017: on the NPC's home map, the runtime map it stands on while it is elsewhere (absent = home).</summary>
@@ -374,7 +374,7 @@ public sealed class AreaCompanionGroup
                 continue;
             }
             var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record stands as its map data draws it.
-            // ARC-WORLD-5873: one that joined after it walked or turned stands where it was. A place this map does not admit is not taken, as the AI host takes none (its map data's cell stands in).
+            // One that joined after it walked or turned stands where it was. A place this map does not admit is not taken, as the AI host takes none (its map data's cell stands in) (ARC-WORLD-5873).
             var joined = AreaCompanionPlacement.JoinedFrom(session, template, map) is { } from && Admitted(steps, chart, Chart(chart, from.World.X, from.World.Y)) ? from : ((CellCoord World, NeighborDirection Facing)?)null;
             // A refused write leaves only the record out: it stands there all the same, and the group's next record tries again.
             if (joined is not null) AreaCompanionPlacement.SeedFromNpcPlace(session, template, map);

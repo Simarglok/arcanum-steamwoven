@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-WORLD-5873 native observation (the follow smoke of the transfer and follower-home stages): an NPC with a dialog that the AI host stood off its map data's cell, turned by its greeting, joins while the conversation is open and
+    // Native observation of ARC-WORLD-5873 (the follow smoke of the transfer and follower-home stages): an NPC with a dialog that the AI host stood off its map data's cell, turned by its greeting, joins while the conversation is open and
     // stands in the companion group, and is drawn, on that cell in that facing (the join 0x45DE90 writes neither). It leaves again, so the follow smoke's own join comes after it as a former companion's: it stands there still.
     // ARC_JOINER_PLACE_CAPTURE (a path prefix) saves views; they stay local.
     private async Task CheckJoinerPlaceSmokeAsync(AreaMapRuntime map, AreaCompanionTemplate template, Action<bool, string> require)

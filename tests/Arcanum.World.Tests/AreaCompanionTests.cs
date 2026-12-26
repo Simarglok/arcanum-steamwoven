@@ -306,7 +306,7 @@ public sealed class AreaCompanionTests
         }
     }
 
-    // ARC-WORLD-5873 (0x45DE90 writes neither the location nor the rotation): an NPC with a dialog joins where the AI host walked it to, or as the greeting turned it, not as its map data stands it.
+    // An NPC with a dialog joins where the AI host walked it to, or as the greeting turned it, not as its map data stands it (0x45DE90 writes neither the location nor the rotation; ARC-WORLD-5873).
     [TestMethod]
     public void AnNpcThatWalkedOrTurnedBeforeItJoinsStandsWhereItWas()
     {
@@ -336,7 +336,7 @@ public sealed class AreaCompanionTests
         Assert.AreEqual((template.HomeWorld, template.MapFacing), Stands(AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, far, home, SimulationTime.At(0)).Companions.Single()));
     }
 
-    // ARC-WORLD-5873: the place is taken at the join only. A companion that joined, travelled and was dismissed elsewhere, or came to stand as its map data has it, does not go back to the place it first joined from.
+    // The place is taken at the join only: a companion that joined, travelled and was dismissed elsewhere, or came to stand as its map data has it, does not go back to the place it first joined from (ARC-WORLD-5873).
     [TestMethod]
     public void AFormerCompanionThatJoinsAgainDoesNotGoBackToAnOlderPlace()
     {
