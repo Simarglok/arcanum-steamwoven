@@ -10,6 +10,6 @@ Source: [#5832](https://github.com/Simarglok/arcanum-steamwoven/issues/5832). It
 | R5832-4 | shadows (0x4D9B20) | An object casts them when its field 5 is not −1 and it is no dead critter; none for a flat, don't-draw or unseen invisible object. 0x4D9B20 does not read 0x80: number, angle and colour stay, and only the rectangle is halved about the shadow art's own hotspot. | Original (not built: the viewer draws no object shadows at all, #6237) |
 | R5832-5 | what 0x80 does not change | Colour, alpha and blend (0x443170, 0x442520) and the light of an eye candy (0x4D9590). | Original (the viewer's are the same) |
 
-**What the viewer takes.** `AreaBodyStyleRules.ShrinkPart` halves an eye-candy part; `ViewerEyeCandy` asks `AreaObjectFlags.Shrunk`, the flags written over the row's, for every object with eye candy. The hero's marker now carries its hotspot, so a shrunk hero's body halves with its eye candy. Smoke stage `body-styles`.
+**What the viewer takes.** `AreaBodyStyleRules.ShrinkPart` halves an eye-candy part; `ViewerEyeCandy` asks `AreaObjectFlags` (the flags written over the row's, the place #5831 made for both tasks) for every object with eye candy. The hero's marker now carries its hotspot, so a shrunk hero's body halves with its eye candy. Smoke stage `body-styles`.
 
 **Left.** The eye candy of an object whose scale is not 100 is still drawn as for 100 (#6238). The viewer truncates an eye candy's percent where 0x443620 rounds: at most a pixel.

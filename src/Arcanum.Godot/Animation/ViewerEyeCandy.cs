@@ -329,7 +329,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                 var (stand, offsetX, offsetY, rest) = EyeCandyStand(owner, shown.Object, cell);
                 var order = EyeCandyOrder(area, shown.Object, stand, rest);
                 // The draw reads the object's flags anew for all its parts (0x43B582), so data and spell shrink alike (ARC-RENDER-5832).
-                var shrunk = AreaObjectFlags.Shrunk(owner, shown.Object, _client.SpellCastMap?.Row(shown.Object));
+                var shrunk = AreaObjectFlags.IsShrunk(_client.SpellCastMap?.Row(shown.Object) is { } row ? AreaObjectFlags.Of(owner, shown.Object, row) : AreaObjectFlags.Of(owner, shown.Object, 0u));
                 foreach (var (variant, placed, rank) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, -2), (EyeCandyVariant.Background, shown.Parts.Background, -1),
                     (EyeCandyVariant.Foreground, shown.Parts.Foreground, 1) })
                 {
