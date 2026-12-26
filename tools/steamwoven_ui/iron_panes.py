@@ -72,7 +72,7 @@ class Round:
 
 ROUNDS = {PRIVATE: (Round(391.55, 28.35, 10.9, 12.9, "cross"),),
           QUANTITY: (Round(179.55, 67.4, 10.9, 12.9, "arrow"), Round(365.65, 31.2, 18.1, 20.4), Round(365.65, 82.2, 18.1, 20.4))}
-SOCKET = 19.2                                           # units: the well of OK and Cancel in the kit's pane; the ring's brass covers it from 18.5 to 20.6
+SOCKET = 19.2                                           # units: the well of OK and Cancel in the kit's pane; the ring's brass covers it from 17.75 to 20.4
 ARROW = ((175.0, 65.0), (181.0, 65.0), (181.0, 63.0), (186.0, 67.5), (181.0, 72.0), (181.0, 71.0), (175.0, 71.0))      # units
 SHADOW_AT, SHADOW_SOFT, SHADOW_DEEP, SHADOW_REACH = (1.5, 1.8), 1.1, 0.72, 5.0     # units, share: the shadow under a ring; the iron within its reach is carried over from outside
 PEAK = 0.45                                             # the share given back to a dome's narrow highlight (top_round_build.py)
