@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The variant "inventorykit" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS), with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE, at each size of ARC_STEAMWOVEN_SIZES: every window with the hero's round view whole (the crop is the
     /// view), the loot window on the bag and on the doll, the schemes page's two scroll arrows and the quantity box's plus and minus in three states, and six follower portraits of different health. Looks "original" (HD off) and "after" (the kit the run was
-    /// given); the loot and barter windows also with the round view at the original's own place ("originalplace"). It uses only what older versions have too, so the same file takes their picture. (ARC-UI-5922, ARC-UI-5982, ARC-UI-5984, ARC-UI-5986, ARC-UI-5940)
+    /// given); the loot and barter windows also with the round view at the original's own place ("originalplace"). But for the pixel check of the portraits it uses only what older versions have too, so the same file takes their picture. (ARC-UI-5922, ARC-UI-5982, ARC-UI-5984, ARC-UI-5986, ARC-UI-5940)
     /// </summary>
     private async Task CaptureInventoryKitLooksAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -167,8 +167,31 @@ public partial class ViewerToolsApp
             var units = new Rect2(AreaFollowerFrameLayout.X, AreaFollowerFrameLayout.FirstY, AreaFollowerFrameLayout.Width, 5 * AreaFollowerFrameLayout.Step + AreaFollowerFrameLayout.Height);
             await CaptureBigButtonStatesAsync(tag, size, panel, new BigButtonTarget("followers", "column", AreaFollowerFrameLayout.FrameArt, units, point => portraits._root.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, Show)
                 { Looks = ["original", "after"], Margin = 6 }, frames, require, ["idle"], whole: true);
+            await frames(2);
+            CheckFollowerPixels(tag, portraits, require);
         }
         finally { portraits.QueueFree(); await frames(2); }
+    }
+
+    // The frame's black on the rendered screen, for every portrait: the line round the picture and the black above both bars are the layout's whole pixels, with metal before them and the bar after. (ARC-UI-5940)
+    private void CheckFollowerPixels(string tag, AreaFollowerPortraits portraits, Action<bool, string> require)
+    {
+        using var image = GetViewport().GetTexture().GetImage();
+        foreach (var (entity, entry) in portraits._entries)
+        {
+            require(entry.KitFrame.Drawn is not null, $"[{tag}] {entity}: the kit draws the portrait's frame");
+            var layout = entry.KitFrame.Drawn!.Value.Pixels;
+            var origin = (Vector2I)(AreaThinBarDraw.Device(entry.Button).Origin + new Vector2(.5f, .5f)).Floor();
+            bool Black(int x, int y) { var pixel = image.GetPixel(origin.X + x, origin.Y + y); return pixel.R8 + pixel.G8 + pixel.B8 == 0; }
+            var middle = (layout.Portrait.Top + layout.Portrait.Bottom) / 2;
+            require(!Black(layout.Ring.Left - 1, middle) && Enumerable.Range(layout.Ring.Left, layout.Line).All(x => Black(x, middle))
+                && !Black(layout.Ring.Right, middle) && Enumerable.Range(layout.Portrait.Right, layout.Line).All(x => Black(x, middle)), $"[{tag}] {entity}: {layout.Line} black pixels stand on both sides of the picture");
+            foreach (var (name, slot, full, bar) in new[] { ("health", layout.HealthSlot, layout.HealthBar, entry.Health), ("fatigue", layout.FatigueSlot, layout.FatigueBar, entry.Fatigue) })
+            {
+                var x = slot.Left;
+                require(!Black(x, slot.Top - 1) && Enumerable.Range(slot.Top, full.Top - slot.Top).All(y => Black(x, y)) && (bar.Filled <= 0 || !Black(x, full.Top)), $"[{tag}] {entity}: the {name} bar begins {full.Top - slot.Top} black pixels under the metal");
+            }
+        }
     }
 
     // Small portraits of six races and both genders; a missing one shows the initials.

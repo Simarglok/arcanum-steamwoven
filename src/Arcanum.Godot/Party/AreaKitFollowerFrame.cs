@@ -4,8 +4,8 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// A follower portrait's frame from the kit: the metal of the part in pieces, the black line round the portrait and the two black bar slots, each on whole device pixels (<see cref="FollowerFramePixels"/>). It stands at the entry's rounded
-/// origin and is sampled linearly. (ARC-UI-5940)
+/// A follower portrait's frame from the kit: the metal of the part in pieces, the black line round the portrait and the two black bar slots, each on whole device pixels (<see cref="FollowerFramePixels"/>). It stands at the entry's
+/// origin, which Godot rounds to a whole device pixel, and is sampled linearly. (ARC-UI-5940)
 /// </summary>
 internal sealed partial class AreaKitFollowerFrame : Control
 {

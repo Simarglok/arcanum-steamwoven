@@ -58,7 +58,7 @@ public partial class AreaArtBar : Control
 
     private (FollowerFrameBox Box, float Scale)? _pixels;
 
-    /// <summary>The bar over the kit's frame: its full place in whole device pixels from its own origin and the device pixels a unit; null draws it as the art lies. (ARC-UI-5940)</summary>
+    /// <summary>The bar over the kit's frame: its full place in whole device pixels from the entry's origin, where the bar then stands, and the device pixels a unit; null draws it as the art lies. (ARC-UI-5940)</summary>
     internal (FollowerFrameBox Box, float Scale)? Pixels
     {
         get => _pixels;
@@ -385,15 +385,15 @@ public partial class AreaFollowerPortraits : CanvasLayer
         _entries[entity] = new(slot, button, back, frameRect, picture, initials, tint, health, fatigue, kitFrame);
     }
 
-    private (Texture2D? Picture, float Scale, Vector2 Origin, int Entries) _laid;
+    private (Texture2D? Picture, float Scale, int Entries) _laid;
 
-    /// <summary>Lays every entry over the kit's frame in whole device pixels, or as the arts lie without the part, with the HD option off or without the frame's art; does nothing while neither the part nor the screen's place changed. (ARC-UI-5940)</summary>
+    /// <summary>Lays every entry over the kit's frame in whole device pixels, or as the arts lie without the part, with the HD option off or without the frame's art; does nothing while neither the part nor the screen's scale changed. (ARC-UI-5940)</summary>
     private void LayFrames()
     {
         if (_root is null || !IsInsideTree()) return;
         var picture = _art.ContainsKey(AreaFollowerFrameLayout.FrameArt) ? AreaKitFlatFaces.Face(AreaFollowerFrameLayout.FrameArt, 0, GetViewport().GetVisibleRect().Size) : null;
         var device = AreaThinBarDraw.Device(_root);
-        var now = (picture, device.Scale.X, device.Origin, _entries.Count);
+        var now = (picture, device.Scale.X, _entries.Count);
         if (now == _laid) return;
         _laid = now;
         foreach (var entry in _entries.Values) LayFrame(entry, picture);
@@ -407,15 +407,12 @@ public partial class AreaFollowerPortraits : CanvasLayer
         var scale = 1f;
         if (picture is not null)
         {
-            var device = AreaThinBarDraw.Device(entry.Button);
-            scale = device.Scale.X;
+            scale = AreaThinBarDraw.Device(entry.Button).Scale.X;
             pixels = FollowerFramePixels.At(scale);
-            // The entry's origin is rounded to a whole pixel once; every place below is counted from it.
-            var origin = ((device.Origin + new Vector2(.5f, .5f)).Floor() - device.Origin) / scale;
-            Rect2 Place(FollowerFrameBox box) { var units = AreaKitFollowerFrame.Units(box, scale); return new(units.Position + origin, units.Size); }
-            entry.KitFrame.Position = origin;
-            image = Place(pixels.Portrait);
-            (health, fatigue) = (Place(pixels.HealthBar).Position, Place(pixels.FatigueBar).Position);
+            // Godot stands a control on a whole unit of its parent, then on a whole device pixel: only what stands at the entry's origin keeps its places, so the frame and the bars stand there and draw where they lie.
+            // The image's four units need no more: they round to the layout's own first pixel.
+            image.Size = AreaKitFollowerFrame.Units(pixels.Portrait, scale).Size;
+            health = fatigue = Vector2.Zero;
         }
         entry.KitFrame.Set(picture, pixels, scale);
         entry.Frame.Visible = pixels is null;
@@ -423,8 +420,8 @@ public partial class AreaFollowerPortraits : CanvasLayer
         entry.Button.ClipContents = pixels is null;
         foreach (var control in new Control[] { entry.Portrait, entry.Initials, entry.Tint }) (control.Position, control.Size) = (image.Position, image.Size);
         (entry.Health.Position, entry.Fatigue.Position) = (health, fatigue);
-        entry.Health.Pixels = pixels is null ? null : (new(0, 0, pixels.HealthBar.Width, pixels.HealthBar.Height), scale);
-        entry.Fatigue.Pixels = pixels is null ? null : (new(0, 0, pixels.FatigueBar.Width, pixels.FatigueBar.Height), scale);
+        entry.Health.Pixels = pixels is null ? null : (pixels.HealthBar, scale);
+        entry.Fatigue.Pixels = pixels is null ? null : (pixels.FatigueBar, scale);
     }
 
     /// <summary>The show/hide button (while there is a follower) and the scroll arrows (panel shown, seven or more followers), FP1, FP5.</summary>
