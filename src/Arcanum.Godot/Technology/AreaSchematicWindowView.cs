@@ -397,13 +397,13 @@ public partial class AreaSchematicWindowView : Control
     internal readonly List<(int Art, bool Kit, Rect2 Rect)> _overlaysDrawn = [];
 
     // The red or green sheet of a component box: over the kit's background the kit's part, laid between the lines of the kit's drawn box, when the kit holds both; else the art at the slot's corner.
-    private void DrawOverlay(int art, float x, float y)
+    private void DrawOverlay(int art, int x, int y)
     {
-        var place = SteamwovenKitTable.ComponentOverlayPlace;
+        var place = SteamwovenKitTable.ComponentOverlayPlace(x, y);
         var kit = KitBackgroundShown && SteamwovenKitTable.ComponentOverlays.Values.All(AreaKitFixtures.Has)
-            && AreaKitFixtures.Draw(this, 1f, SteamwovenKitTable.ComponentOverlays[art], x + place.X, y + place.Y, (place.Width, place.Height));
-        if (!kit) DrawArt(art, ((int)x, (int)y));
-        _overlaysDrawn.Add((art, kit, kit ? new Rect2(x + place.X, y + place.Y, place.Width, place.Height) : new Rect2(x, y, Art(art)?.GetSize() ?? Vector2.Zero)));
+            && AreaKitFixtures.Draw(this, 1f, SteamwovenKitTable.ComponentOverlays[art], place.X, place.Y, (place.Width, place.Height));
+        if (!kit) DrawArt(art, (x, y));
+        _overlaysDrawn.Add((art, kit, kit ? new Rect2(place.X, place.Y, place.Width, place.Height) : new Rect2(x, y, Art(art)?.GetSize() ?? Vector2.Zero)));
     }
 
     private void DrawSlot(AreaSchematicWindowFonts fonts, int slot, AreaSchematicSlot component)

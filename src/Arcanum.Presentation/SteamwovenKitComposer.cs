@@ -500,8 +500,22 @@ public static class SteamwovenKitTable
         [AreaSchematicWindowLayout.MissingOverlayArt] = "hardware.schem_no_item", [AreaSchematicWindowLayout.FoundOverlayArt] = "hardware.schem_have_item",
     };
 
-    /// <summary>Where a sheet of <see cref="ComponentOverlays"/> lies from its slot's corner, in units: between the lines of the kit's drawn box, which stand 0.4 unit farther out at the right and the bottom than the art's (<c>DRAWN</c> of <c>tools/steamwoven_ui/slot_overlay.py</c>).</summary>
-    public static (float X, float Y, float Width, float Height) ComponentOverlayPlace { get; } = (0f, 0.11f, 99.41f, 67.29f);
+    /// <summary>The paper of a drawn component box from its slot's corner to the inner lines, in units of the paper's master (<c>DRAWN</c> of <c>tools/steamwoven_ui/slot_overlay.py</c>): the lines stand 0.4 unit farther out at the right and the bottom than the art's.</summary>
+    public static (double Left, double Top, double Right, double Bottom) ComponentBoxInside { get; } = (0.0, 0.11, 99.41, 67.40);
+
+    /// <summary>
+    /// Where the red or green sheet of the component box whose slot starts at (<paramref name="slotX"/>, <paramref name="slotY"/>) lies, in window units. The window lays the paper's master (<see cref="SchematicPaper"/>) into whole units, a hair
+    /// smaller than the master's own size, so a line far from the paper's corner stands up to 0.6 unit nearer to it than on the master; the sheet is laid with the same squeeze, or it would cover the box's lower line.
+    /// </summary>
+    public static (float X, float Y, float Width, float Height) ComponentOverlayPlace(int slotX, int slotY)
+    {
+        var (width, height) = PartUnits(SchematicPaper)!.Value;
+        var (acrossScale, downScale) = (width * MasterPerUnit / MasterOf(width), height * MasterPerUnit / MasterOf(height));
+        double X(double x) => SchematicSheetAt.X + (x - SchematicSheetAt.X) * acrossScale;
+        double Y(double y) => SchematicSheetAt.Y + (y - SchematicSheetAt.Y) * downScale;
+        var (left, top) = (X(slotX + ComponentBoxInside.Left), Y(slotY + ComponentBoxInside.Top));
+        return ((float)left, (float)top, (float)(X(slotX + ComponentBoxInside.Right) - left), (float)(Y(slotY + ComponentBoxInside.Bottom) - top));
+    }
 
     /// <summary>Whether the part is one of the hardware pieces a single window lays over its background at a place of their own (<see cref="MapCover"/>, <see cref="ComponentOverlays"/>); it stays loaded only with that window, while the strips' hardware stays.</summary>
     public static bool IsWindowHardware(string id) => PlacedPartUnits.ContainsKey(id);

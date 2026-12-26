@@ -1720,8 +1720,18 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(AreaWorldMapArtLayout.View.Y + AreaWorldMapArtLayout.View.Height, cover.Y + cover.Height, 1e-4);
         // The sheets lie between the lines of the drawn boxes: DRAWN of tools/steamwoven_ui/slot_overlay.py.
         var tool = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindKit())!, "slot_overlay.py"));
-        var place = SteamwovenKitTable.ComponentOverlayPlace;
-        StringAssert.Contains(tool, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"DRAWN = ({place.X:F1}, {place.Y:F2}, {place.X + place.Width:F2}, {place.Y + place.Height:F2})"));
+        var inside = SteamwovenKitTable.ComponentBoxInside;
+        StringAssert.Contains(tool, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"DRAWN = ({inside.Left:F1}, {inside.Top:F2}, {inside.Right:F2}, {inside.Bottom:F2})"));
+        // The window squeezes the paper's 1920 x 1374 master px into 533 x 381 units, and the sheets with it: a master point keeps its share of the paper.
+        foreach (var slot in new[] { 0, 1 })
+        {
+            var corner = AreaSchematicWindowLayout.Slot(slot);
+            var place = SteamwovenKitTable.ComponentOverlayPlace(corner.X, corner.Y);
+            Assert.AreEqual((corner.X + inside.Left - 193) * 3.6 / 1920, (place.X - 193) / 533, 1e-6, "left");
+            Assert.AreEqual((corner.X + inside.Right - 193) * 3.6 / 1920, (place.X + place.Width - 193) / 533, 1e-6, "right");
+            Assert.AreEqual((corner.Y + inside.Top - 6) * 3.6 / 1374, (place.Y - 6) / 381, 1e-6, "top");
+            Assert.AreEqual((corner.Y + inside.Bottom - 6) * 3.6 / 1374, (place.Y + place.Height - 6) / 381, 1e-6, "bottom");
+        }
     }
 
     /// <summary>ARC-UI-5414: the loot and barter windows hold the hero's doll parts, and lay them with the hero's toggle on the doll at the places art 341 paints them, none on the bag.</summary>

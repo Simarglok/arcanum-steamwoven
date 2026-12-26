@@ -105,6 +105,32 @@ public partial class ViewerToolsApp
         Component2 = (view.Component2 ?? new AreaSchematicSlot(0, 0, false, true, 0, 0)) with { Found = second, ExpertiseOk = true },
     };
 
+    /// <summary>How dark the inner line stands at the left, right, top and bottom of each component box: the least blue (0 to 255, averaged along the side) from just inside the box to one unit outside it.</summary>
+    private double[] ComponentBoxLines(AreaSchematicWindowView view)
+    {
+        using var shot = GetViewport().GetTexture().GetImage();
+        var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+        Vector2 At(float x, float y) => view.PointForSelfTest(x, y) * ratio;
+        double Least(float from, float to, float start, float end, bool row)
+        {
+            var (a, b) = (row ? At(start, from) : At(from, start), row ? At(end, to) : At(to, end));
+            var across = row ? (From: (int)MathF.Floor(a.Y), To: (int)MathF.Floor(b.Y)) : (From: (int)MathF.Floor(a.X), To: (int)MathF.Floor(b.X));
+            var along = row ? (From: (int)a.X, To: (int)b.X) : (From: (int)a.Y, To: (int)b.Y);
+            return Enumerable.Range(across.From, across.To - across.From + 1).Min(i => Enumerable.Range(along.From, along.To - along.From).Average(j => 255.0 * (row ? shot.GetPixel(j, i) : shot.GetPixel(i, j)).B));
+        }
+        return [.. new[] { 0, 1 }.SelectMany(slot =>
+        {
+            var corner = AreaSchematicWindowLayout.Slot(slot);
+            var (x, y, width, height) = SteamwovenKitTable.ComponentOverlayPlace(corner.X, corner.Y);
+            const float In = .2f, Out = 1f, End = 8;
+            return new[]
+            {
+                Least(x - Out, x + In, y + End, y + height - End, false), Least(x + width - In, x + width + Out, y + End, y + height - End, false),
+                Least(y - Out, y + In, x + End, x + width - End, true), Least(y + height - In, y + height + Out, x + End, x + width - End, true),
+            };
+        })];
+    }
+
     /// <summary>The page with the catalogue's first record: its picture, texts and its two components with their items, whatever the hero has learned.</summary>
     private AreaSchematicsView RecordPage(AreaSchematicsView view)
     {
@@ -129,7 +155,6 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task CheckKitComponentOverlaysAsync(string tag, AreaSchematicWindowView window, AreaSchematicsView view, Action<string> withoutPart, Action restore, AreaGameBarPanel panel, Func<int, Task> frames, Func<float, float, Task<Color>> pixel, Action<bool, string> require)
     {
-        var place = SteamwovenKitTable.ComponentOverlayPlace;
         async Task CheckAsync(bool kit, string set)
         {
             panel.Relayout();
@@ -142,7 +167,8 @@ public partial class ViewerToolsApp
             for (var slot = 0; slot < 2; slot++)
             {
                 var corner = AreaSchematicWindowLayout.Slot(slot);
-                var wanted = kit ? new Rect2(corner.X + place.X, corner.Y + place.Y, place.Width, place.Height) : new Rect2(corner.X, corner.Y, corner.Width, corner.Height);
+                var place = SteamwovenKitTable.ComponentOverlayPlace(corner.X, corner.Y);
+                var wanted = kit ? new Rect2(place.X, place.Y, place.Width, place.Height) : new Rect2(corner.X, corner.Y, corner.Width, corner.Height);
                 require(drawn[slot].Rect.IsEqualApprox(wanted), $"[{tag}] the sheet of box {slot} lies at {wanted} ({set}; got {drawn[slot].Rect})");
             }
             require(KitLookCapture || Near(got, KitHardware) == kit, $"[{tag}] the first box is {(kit ? "" : "not ")}the kit part's colour ({set}; got {got})");
@@ -218,6 +244,7 @@ public partial class ViewerToolsApp
                 foreach (var found in new[] { false, true })
                 {
                     var corner = AreaSchematicWindowLayout.Slot(0);
+                    double[]? lines = null;
                     view.Render(WithComponents(RecordPage(shown), found, found) with { Button = found ? AssemblyButton.CanAssemble : AssemblyButton.ItemMissing });
                     await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, panel, new("schematic", found ? "boxes-found" : "boxes-missing", 0, new Rect2(corner.X, corner.Y, corner.Width, 96 + corner.Height), point => view.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, () => { view.Place(); view.QueueRedraw(); })
                     {
@@ -228,6 +255,12 @@ public partial class ViewerToolsApp
                             view.QueueRedraw();
                             await frames(3);
                             require(view._overlaysDrawn.Count == 2 && view._overlaysDrawn.All(sheet => sheet.Kit == (look == "after")), $"the component boxes of the look {look} are the {(look == "after" ? "kit's" : "arts' own")} sheets (got {string.Join(", ", view._overlaysDrawn)})");
+                            if (found || look == "original") return;
+                            // The set without the two sheets shows the whole line round each box; the sheet may not cover it.
+                            var seen = ComponentBoxLines(view);
+                            if (look == "after") { lines = seen; return; }
+                            GD.Print($"{size} component box lines, blue of 255 (left, right, top, bottom of box 1, then box 2): under the sheets {string.Join(" ", lines!.Select(line => line.ToString("F0")))}, without them {string.Join(" ", seen.Select(line => line.ToString("F0")))}");
+                            require(lines!.Zip(seen).All(pair => pair.First <= pair.Second + 25), $"the red sheets leave the inner line of both boxes at {size} (blue with them {string.Join(" ", lines!.Select(line => line.ToString("F0")))}, without {string.Join(" ", seen.Select(line => line.ToString("F0")))})");
                         },
                     }, frames, require, ["idle"], whole: true);
                 }
