@@ -42,9 +42,9 @@
      "question": "The script of a thrown item turns the item into a creature. Where is it decided that this is refused when the item has a destroy script, even one the same run has just written on it?"},
     {"id": "P2", "area": "scripts", "pr": 3217, "answers": ["AreaScriptFloatActions.cs:Execute"],
      "question": "A script floats a line over an NPC and the line's dialog record sets a local flag of the NPC. Where is it decided that nothing is written when the NPC has no dialog script?"},
-    {"id": "P3", "area": "scripts", "pr": 3662, "answers": ["AreaUseScripts.cs:WriteThrownSlot"],
+    {"id": "P3", "area": "scripts", "pr": 3662, "answers": ["AreaUseScriptHostItemRuns.cs:WriteThrownSlot"],
      "question": "A thrown item's script changed its own local flags and counters. Where is it decided how they are kept afterwards, and that a destroyed item keeps none?"},
-    {"id": "P4", "area": "scripts", "pr": 5305, "answers": ["AreaUseScripts.cs:TileListAround"],
+    {"id": "P4", "area": "scripts", "pr": 5305, "answers": ["AreaUseScriptHostVicinityQueries.cs:TileListAround"],
      "question": "A script loops over all scenery near an object. Where is it decided in which order the loop visits the pieces of scenery?"}
   ]
 }

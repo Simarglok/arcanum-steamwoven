@@ -1,3 +1,12 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
 /// <summary>
 /// ARC-WORLD-081: what the world actions of a use, tile or sector script read from the viewer (set S15): the PC's live cell (the session's
 /// actor placement follows the walking actor only at a save or a map change), whether a shown row is destroyed or switched off in the session

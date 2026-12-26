@@ -1,3 +1,13 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Data.Maps;
+using Arcanum.Scripting.Scr;
+using Arcanum.Simulation;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>ARC-DEV-316: the item whose use script runs now (the only object <see cref="OtherMapRow"/> answers for), else null.</summary>
     private ScrObjectRef? _itemUse;
     // ARC-SCRIPT-1590: the NPC that uses the item of the run (null: the PC), whose list the destroy of the item in use leaves.
@@ -499,3 +509,4 @@
         ScrRefusalRecord.Shared.RejectEffects(script, point, ScrRefusalRecord.CurrentHost, detail);
         return new(outcome, null, [], null, detail);
     }
+}

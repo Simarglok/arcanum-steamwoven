@@ -57,7 +57,7 @@ same files at once:
   `GameSessionAmmo.cs`, `GameSessionNpcInventory.cs`, `GameSessionNpcTransfer.cs`, `GameSessionDestroyDrop.cs`, `GameSessionBarter.cs`,
   `GameSessionRestock.cs`). #2906 (AI), #1834 and #2948 (spells), #2606 (combat), and #2583 and #2974 (world) are therefore in
   lane B.
-- **The run's line list** (`FinishRun` in `GameSessionItemScripts.cs` and in `AreaUseScripts.cs`) is edited by lane B only (#4362,
+- **The run's line list** (`FinishRun` in `GameSessionItemScripts.cs` and in `AreaUseScriptHostFinish.cs`) is edited by lane B only (#4362,
   #3972).
 - **Map transfer** (`TerrainViewerAreaMapTransfer.cs`, `TerrainViewerTeleportUnderMenu.cs`) belongs to lane C (#3240, #2850,
   #3632, #3631, #3633, #3642). The one exception is #3721 in lane A. It comes early in lane A, before lane C reaches its
@@ -66,7 +66,7 @@ same files at once:
   lane C (#2098, #3761, #4019).
 - **The conversation host** (`AreaConversation.cs`) belongs to lane C (#4271, #1642, #2008, #2555).
 - **NPC pickup:** #4013 (items) sits in lane A after #4024, in the same NPC pickup code.
-- **`AreaUseScripts.cs`** is shared by issues of all three lanes. A lane does not start an issue whose named files another lane's
+- **`AreaUseScriptHost*.cs`** is shared by issues of all three lanes. A lane does not start an issue whose named files another lane's
   running issue edits. It takes its next issue instead.
 
 Each lane checks first whether an installed script or the installed data reaches an issue (owner rule 2026-12-02). A case that

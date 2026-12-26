@@ -127,12 +127,12 @@ src/Arcanum.World/AreaShopMerchant.cs	FirstNpc	seed-holder	1	never	a shop mercha
 src/Arcanum.World/AreaShopMerchant.cs	MerchantRow	row	1	never	a shop merchant of the map without a leader
 src/Arcanum.World/AreaShopMerchant.cs	Wearable	row	1	never	an item of a shop container
 src/Arcanum.World/AreaSpellCastMap.cs	Id	entity-of-key	1	right	the map key, else the key of a visitor or created critter the cast map holds
-src/Arcanum.World/AreaUseScripts.cs	CarriedBody	row	1	right	the map rows only say that the object needs no other lookup
-src/Arcanum.World/AreaUseScripts.cs	Items	seed-holder	1	right	the list of the map that keeps the object, which StateMap finds for a companion, alive or dead
-src/Arcanum.World/AreaUseScripts.cs	NameOf	record-of-map	1	right	the home map of the row
-src/Arcanum.World/AreaUseScripts.cs	ObjectStateRefusal	seed-holder	1	right	the list of the map that keeps the object, which StateMap finds for a companion, alive or dead
-src/Arcanum.World/AreaUseScripts.cs	Row	row	1	right	the map row, else the created critter, the companion of the party, the body that lies here
-src/Arcanum.World/AreaUseScripts.cs	TrapStateOf	record-of-map	1	never	a trap of the map
+src/Arcanum.World/AreaUseScriptHostObjectQueries.cs	CarriedBody	row	1	right	the map rows only say that the object needs no other lookup
+src/Arcanum.World/AreaUseScriptHostObjectQueries.cs	Items	seed-holder	1	right	the list of the map that keeps the object, which StateMap finds for a companion, alive or dead
+src/Arcanum.World/AreaUseScriptHostObjectQueries.cs	Row	row	1	right	the map row, else the created critter, the companion of the party, the body that lies here
+src/Arcanum.World/AreaUseScriptHostPlanning.cs	ObjectStateRefusal	seed-holder	1	right	the list of the map that keeps the object, which StateMap finds for a companion, alive or dead
+src/Arcanum.World/AreaUseScriptHostSlots.cs	TrapStateOf	record-of-map	1	never	a trap of the map
+src/Arcanum.World/AreaUseScriptHostStoryQueries.cs	NameOf	record-of-map	1	right	the home map of the row
 src/Arcanum.World/MapResidentRows.cs	Build	seed-holder	1	right	the rows of one map, for the resolver
 src/Arcanum.World/WorldAssembly.cs	AiRoster	row	1	right	the walk over the map rows; companions come from the group
 src/Arcanum.World/WorldAssembly.cs	AiRoster	seed-holder	1	right	the walk over the map rows; companions come from the group

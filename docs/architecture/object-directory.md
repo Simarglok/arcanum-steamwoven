@@ -284,7 +284,7 @@ created object has no loaded row.
   the prototype). The session creates no other object from a prototype (no NPC, container or portal; junk piles and pools of blood have no script), so the mobile `oid:` objects of the vocabulary are all map data and need no inheritance.
 - **The prototype's array.** `CombatObjectFields.ScriptAttachments` reads every element of the prototype's field 31 (SA1: flags, counters, script number, the script-0 elements included) next to `ScriptPoints`.
   The host hands them to the session by prototype with `GameSessionOwner.AttachItemScripts` (`SessionPrototypeScript`; not state, never saved, the host attaches it again after a restore, the way `AttachItemWeights` is);
-  `AreaPrototypeItems` supplies them from the prototype files and `AreaUseScripts` attaches them with the weights when a script creates an item.
+  `AreaPrototypeItems` supplies them from the prototype files and `AreaUseScriptHost` attaches them with the weights when a script creates an item.
 - **Reads.** `QueryItemScriptSlot(entity, point)` and the item script runs (`SessionFlagReads.Slot`) answer a kept slot first, else, for a made item that has no kept slot at all, the prototype's element; a point the prototype has no
   element at reads none (SA1: an absent index reads as no script). An array the store could not keep (a point outside 0..35 or twice, the dialog-override point 31, a script number outside 0..99999) counts as none, whole.
 - **The first write.** A run that changes a made item's slot (a wield-on script counting into a counter) commits the whole prototype array onto the item's kept slots, then the written points over it (`ItemScriptRuns.Writes`,

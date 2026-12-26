@@ -8,6 +8,8 @@ World,AreaAmbient.cs,Lighting
 World,AreaArtArchives.cs,Rendering
 World,AreaArtButtonFrames.cs,Interface
 World,AreaBarter.cs,Items
+World,AreaBedAnswer.cs,Scripts
+World,AreaBedScriptRun.cs,Scripts
 World,AreaBeds.cs,Ai
 World,AreaBlessingMessages.cs,Character
 World,AreaBodyMoves.cs,Animation
@@ -39,6 +41,7 @@ World,AreaDropMap.cs,Items
 World,AreaEncounter*.cs,Travel
 World,AreaEquipBestShow.cs,Equipment
 World,AreaEvents.cs,Events
+World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
@@ -119,6 +122,7 @@ World,AreaPcOverlay.cs,Movement
 World,AreaPickPocket.cs,Skills
 World,AreaPortalSteps.cs,Locks
 World,AreaPortals.cs,Locks
+World,AreaPrintedLine.cs,Scripts
 World,AreaProjectile*.cs,Combat
 World,AreaPrototypeItems.cs,Items
 World,AreaPublish*.cs,Maps
@@ -179,7 +183,7 @@ World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
 World,AreaTrap*.cs,Traps
-World,AreaUseScripts*.cs,Scripts
+World,AreaUseScript*.cs,Scripts
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
 World,AreaWindowRouteSteer.cs,Navigation

@@ -1,3 +1,14 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Data.Maps;
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>The map-change property of a slot's part at a point the host writes back: <c>use.*</c> for the use point,
     /// <c>scr&lt;point&gt;.*</c> for the catching-thief point and (ARC-WORLD-114) the first-heartbeat and heartbeat points, and
     /// (ARC-SCRIPT-047) the dialog point's <c>dialog.*</c>, the keys the dialog host keeps a speaker's dialog slot under
@@ -281,3 +292,4 @@
         ]);
         return result.Disposition != GameSessionDisposition.Rejected;
     }
+}

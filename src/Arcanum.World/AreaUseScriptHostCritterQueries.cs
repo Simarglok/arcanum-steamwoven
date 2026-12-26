@@ -1,3 +1,13 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Magic;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>
     /// ARC-SCRIPT-050 (GA2, GA3): what get area stores for any object of a run on the shown map, the current map of the original: the shown
     /// map's map-list area when it is not 0, else 0 unless the shown map is the start map, where the original places the object by its
@@ -497,3 +507,4 @@
     public bool IsMonsterGenerator(ScrObjectRef attachee) => Row(attachee) is { Type: 16 } row && Number(row, NpcFlagsSlot) is { } flags && (flags & MonsterGeneratorNpcFlag) != 0;
     private const int NpcFlagsSlot = 69;
     private const long MonsterGeneratorNpcFlag = 0x80000;
+}

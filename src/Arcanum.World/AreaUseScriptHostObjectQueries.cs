@@ -1,3 +1,15 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Scripting.GlobalFlags;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     // The magick-tech complexity of an item the host has a row for (the item in use is a row of its origin map), else of an item the hero wears (a made or kit item has no row, ARC-SCRIPT-1562); null for any other (not modelled).
     // ARC-DEV-1591: the item in use that its own run destroyed, with the complexity read just before (a made or kit item owns no row, and the session forgets it at once).
     private (ScrObjectRef Item, int? Complexity)? _destroyedUseComplexity;
@@ -171,7 +183,6 @@
     /// <summary>OV3: a row's type field; the PC (no row) is type 15.</summary>
     public int? ObjectType(ScrObjectRef obj) => IsPc(obj) ? PcType : Row(obj)?.Type;
 
-
     private sealed record HeldItem(int Name, int? Location);
 
     private IEnumerable<HeldItem> Items(ScrObjectRef obj)
@@ -188,3 +199,4 @@
         var holder = _session.QueryMapInventory(new SessionMapId(StateMap(obj)))?.Holders.FirstOrDefault(h => h.Entity == obj.Code);
         return holder is null ? [] : holder.Items.Select(item => new HeldItem(_session.QueryItemName(item.Entity, item.Facts.Kind.Name), item.Facts.InventoryLocation)).ToArray();
     }
+}

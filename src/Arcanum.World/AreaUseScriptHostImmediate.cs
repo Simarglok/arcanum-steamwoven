@@ -1,3 +1,11 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     // ARC-SCRIPT-4090 (ledger NSC1, IAR1-IAR3): the options of an object-point run of this host. Its adjust reaction toward the PC applies inside the action, as the
     // original's (0x4C0DE0), so the get reaction of a later line reads it (installed: the dying script 2866 through 1961 line 29). Only an examine probe keeps
     // every effect collected; every run of this host, the item use included (IAT19), uses ImmediateRun.
@@ -183,3 +191,4 @@
 
     private bool SlotUnkept(ScrWriteback w) => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || w.Attachee is not { } owner
         || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null;
+}

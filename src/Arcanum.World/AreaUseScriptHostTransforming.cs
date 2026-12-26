@@ -1,3 +1,12 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     // ARC-SCRIPT-3915 (slice 3d of epic #3523, ledger TZ50-TZ53): a run of this host with a transform (40) of its attachee. The transform is planned before anything applies (TransformRefusal; a second one or a dialog action beside it is refused too), so
     // a run that cannot make it is left unapplied whole with the reason. The requests that name the made critter cannot be checked before it exists: its object states are planned and applied in action order after the transform, one the host cannot
     // apply is left out and noted; the other families that name it (calls, lines, float lines, eye candies, ...) are checked and applied together after the run's own, as a thrown item's are (TZ10). The attachee's own write-back goes to the destroyed old object
@@ -249,3 +258,4 @@
     // ARC-SCRIPT-3563: the kinds the dialog host plans and applies itself (damage, heal, attack and cast through the use host's AI path with its own checks, give spell mastery by the speaker's advancement); a transform has its own plan and step.
     private static bool TalkHostPlans(ScrObjectStateChange change) => change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable or ScrObjectStateChange.HealHitPoints
         or ScrObjectStateChange.Attack or ScrObjectStateChange.CastSpell or ScrObjectStateChange.GiveSpellMastery;
+}

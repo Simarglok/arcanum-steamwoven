@@ -1,3 +1,14 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data;
+using Arcanum.Scripting.Dialog;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>
     /// ARC-SKILLS-1156 (ledger TT5): a new item of the basic prototype <paramref name="prototype"/> (a script's create-object number, as a disarmed trap's device
     /// is named; the world's item lookup adds the 20 of the file, <see cref="AreaPrototypeItems.ScriptItem"/>) in the hero's pack (<see cref="GameSessionOwner.CreateItemForHero"/>), with its prototype's weight, scripts and ammunition facts. Null when the world has
@@ -546,3 +557,4 @@
         _session.EndGoalsOfDestroyed(npc.Code);
         _world?.ObjectDestroyed?.Invoke(npc);
     }
+}

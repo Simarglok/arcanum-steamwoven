@@ -1,3 +1,12 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>
     /// ARC-DEV-260 (ledger OD4, OD15): the BUST script (attachment point 30) of <paramref name="victim"/>, an object of the shown map, which the break
     /// (0x43F1C0) runs through the script dispatcher (0x441980) with <paramref name="breaker"/> as the triggerer (null: a break with no attacker,
@@ -296,7 +305,6 @@
         _destroyPointRuns.Enqueue(ran);
     }
 
-
     // ARC-SCRIPT-2501: a scenery of the shown map.
     private bool ShownScenery(ScrObjectRef obj) => obj.Map == _shownMap && !IsPc(obj) && Row(obj) is { Type: Arcanum.Data.Combat.CombatFieldReader.SceneryType };
 
@@ -319,3 +327,4 @@
 
     /// <summary>ARC-SCRIPT-4119: whether a script destroyed <paramref name="entity"/> of the shown map, a companion carried here read on the map that keeps its record.</summary>
     public bool DestroyedHere(string entity) => Destroyed(_session, StateMap(new(_shownMap, entity)), entity);
+}

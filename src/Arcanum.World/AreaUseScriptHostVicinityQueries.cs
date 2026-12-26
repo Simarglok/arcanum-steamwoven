@@ -1,3 +1,14 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     private const int SceneryType = 3;
 
     /// <summary>
@@ -205,3 +216,4 @@
         return found.OrderBy(f => (long)f.Cell.Y >> SectorShift).ThenBy(f => (long)f.Cell.X >> SectorShift).ThenByDescending(f => f.Entered).ThenByDescending(f => f.Index)
             .Select(f => f.Ref).ToArray();
     }
+}

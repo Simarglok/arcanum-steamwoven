@@ -1,3 +1,13 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>
     /// ARC-WORLD-114: an NPC's first-heartbeat (10) or heartbeat (19) script, which the AI tick runs with the NPC as the attachee and
     /// the triggerer (0x4AD200), under <see cref="Admission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>).
@@ -329,3 +339,4 @@
     /// victim (a transform), after which the damage apply returns on the destroyed flag, whatever the script returned.
     /// </summary>
     public bool TakingDamageStops(AreaScriptedUse ran, string victim) => TakingDamageVetoes(ran) || ran.Run is not null && DestroyedHere(victim);
+}

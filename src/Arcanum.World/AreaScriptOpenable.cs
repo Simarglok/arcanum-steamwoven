@@ -1,3 +1,8 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Session;
+
+namespace Arcanum.World;
+
 /// <summary>ARC-SCRIPT-1164 (WO3, WO4): what a script's lock and open actions need of a portal or container of the shown map: the session's lock identity and T0 baseline (<see cref="GameSessionOwner.QueryOpenable"/>) and, for a portal, its ART
 /// (<see cref="PortalArt"/>, the frames a toggle steps through, ledger LK10); for a container the ART's frame count (it opens to frame 1 when it has a second frame).</summary>
 public sealed record AreaScriptOpenable(SessionOpenable Openable, SessionOpenableBaseline Baseline, Arcanum.Simulation.Locks.PortalArt? Art, int FrameCount)

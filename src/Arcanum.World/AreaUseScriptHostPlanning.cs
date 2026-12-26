@@ -1,3 +1,13 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Area;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Items;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>
     /// The session entity of a row: a mobile's own id (<see cref="AreaConversationState.EntityId"/>, as the inventory and
     /// dialog hosts name it); a sector object's sector and window ordinal, because sector objects carry a null id and so
@@ -564,3 +574,4 @@
         if (IsPc(near) || FollowsPc(near)) return DropOwner.PcSide;
         return Row(near) is { Type: 15 or 16 } ? DropOwner.Npc : DropOwner.Object;
     }
+}

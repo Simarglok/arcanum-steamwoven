@@ -1,3 +1,13 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Dialog;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     private int? _runRemovalFrom;
 
     private AreaScriptedUse Finish(ScrRunResult run, Func<ScrTeleport, string?>? teleportRefusal, Func<ScrWriteback, bool> write, ScrObjectRef? attachee = null, bool takesSlides = false, bool takesDialog = true, ImmediateScope? immediate = null)
@@ -183,3 +193,4 @@
     private GameSessionMutationResult NotedRemoval(GameSessionMutationResult result) { NoteRemovalLines(result.Messages); return result; }
 
     private InventoryMutationResult NotedRemoval(InventoryMutationResult result) { NoteRemovalLines(result.Messages); return result; }
+}

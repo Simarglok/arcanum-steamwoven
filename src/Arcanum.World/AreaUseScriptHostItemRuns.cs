@@ -1,3 +1,12 @@
+// smoke zones: as src/Arcanum.World/AreaUseScriptHost.cs
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+public sealed partial class AreaUseScriptHost
+{
     /// <summary>
     /// ARC-SCRIPT-3567, ARC-SCRIPT-3586: applies what the item runs the session committed left for the host (<see cref="GameSessionOwner.TakeItemScriptHandUps"/>) through the shared applier, into this host's
     /// outputs and creations, where the viewer takes them with a use run's. The host calls it in the frame the move was made in.
@@ -175,3 +184,4 @@
     /// <summary>ARC-SCRIPT-4671: whether an item run's hand-ups were applied as the run ended, so the outputs they left (lines, awards, floats,
     /// schematics, creations, sounds) wait here for the viewer, which clears it as it takes them.</summary>
     public bool HasItemHandUpOutputs { get; set; }
+}

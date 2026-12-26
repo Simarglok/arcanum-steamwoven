@@ -1,18 +1,7 @@
 using Arcanum.Data.Area;
-using Arcanum.Data;
-using Arcanum.Data.Maps;
-using Arcanum.Data.Messages;
 using Arcanum.Data.Scripts;
-using Arcanum.Scripting.Dialog;
-using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.Simulation.Items;
-using Arcanum.Simulation.Character;
-using Arcanum.Simulation.Magic;
-using Arcanum.Simulation.Skills;
-using Arcanum.Simulation.Movement;
-using Arcanum.Simulation;
 
 namespace Arcanum.World;
 
@@ -27,7 +16,7 @@ namespace Arcanum.World;
 /// The PC's reputations are the session's (ARC-WORLD-044); no other object has one. Everything else the viewer does not model
 /// answers "no", as for the dialog and item hosts.
 /// </summary>
-public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObjectQueries, IScrReactionQueries, IScrObjectQueries, IScrGroupQueries, IScrWorldQueries, IScrObjectStateQueries, IScrContainerQueries, IScrAreaQueries, IScrStoreQueries, IScrStatQueries, IScrSpellQueries, IScrStoryQueries, IScrVitalQueries, IScrItemQueries, IScrMagickTechQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrPortalQueries
+public sealed partial class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObjectQueries, IScrReactionQueries, IScrObjectQueries, IScrGroupQueries, IScrWorldQueries, IScrObjectStateQueries, IScrContainerQueries, IScrAreaQueries, IScrStoreQueries, IScrStatQueries, IScrSpellQueries, IScrStoryQueries, IScrVitalQueries, IScrItemQueries, IScrMagickTechQueries, IScrCritterQueries, IScrCritterStateQueries, IScrCritterFieldQueries, IScrStatAdjustQueries, IScrPortalQueries
 {
     /// <summary>Map-change keys of an object's use slot.</summary>
     public const string LocalFlagsProperty = "use.lf", CountersProperty = "use.counters", ScriptProperty = "use.script";
