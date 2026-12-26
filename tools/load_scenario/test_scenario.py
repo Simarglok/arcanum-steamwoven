@@ -98,7 +98,8 @@ class LoadScenarioTests(unittest.TestCase):
     def test_the_measured_commit_cannot_write_into_the_shared_kit(self):
         from tools.local_dev import package
         self.assertEqual(package.KIT_TOOL.as_posix(), scenario.KIT_TOOL, "the package skips the kit of a commit without this file")
-        with tempfile.TemporaryDirectory() as folder:
+        who = {f"GIT_{role}_{what}": "test" for role in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}  # a machine of GitHub has no identity
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", who):
             made = scenario.scaffolded("HEAD", Path(folder) / "index")
         changed = scenario.git("diff", "--name-status", "--no-renames", "HEAD", made).splitlines()
         self.assertIn(f"D\t{scenario.KIT_TOOL}", changed)
