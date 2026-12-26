@@ -186,6 +186,7 @@ public partial class TerrainViewerApp
     // The player closed it (Escape, Cancel, the button): the close sound plays; a teardown closes it silently.
     private protected void CloseReadingByPlayer() => EndReading(byPlayer: true);
 
+    private void RetireReading() { EndReading(); _readingStatus = null; _readingScriptOpen = null; }
     private protected void EndReading() => EndReading(byPlayer: false);
 
     private void EndReading(bool byPlayer)

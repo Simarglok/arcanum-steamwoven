@@ -62,6 +62,7 @@ public static partial class TerrainViewerSelfTest
         app.ShowActorGuidesForSelfTest(); // the sector/guide raster oracle below (ARC-DEV-064)
         app.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
         AssertReadyAppOwnsNoDecodedData(app, fixture.Result);
+        app.RequireOldMapInSceneSeen();
         var initial = app.GetSelfTestSnapshot();
         if (initial.CameraZoom != 2 || app.WorldFollowForSelfTest.Mode != GamepadLab.Core.CameraMode.Follow)
             throw new InvalidOperationException($"WORLD default-2 ordinary ready framing failed zoom={initial.CameraZoom} follow={app.WorldFollowForSelfTest}");

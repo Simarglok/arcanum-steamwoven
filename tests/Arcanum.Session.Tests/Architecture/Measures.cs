@@ -11,7 +11,7 @@ internal sealed record Measured(string Rule, string Name, int Count, IReadOnlyLi
 internal sealed class Measures(SourceModel model)
 {
     public const int LongFile = 1000;
-    private const string Owner = "Arcanum.Session.GameSessionOwner", App = "Arcanum.TerrainViewer.TerrainViewerApp";
+    private const string Owner = "Arcanum.Session.GameSessionOwner", App = "Arcanum.TerrainViewer.TerrainViewerApp", Scene = "Arcanum.TerrainViewer.ViewerScene", Kit = "Arcanum.TerrainViewer.HeroKitTables", Core = "Arcanum.Session.SessionCore";
     private static readonly string[] PortRecords = ["Arcanum.World.AreaScriptWorld", "Arcanum.World.AreaAiScene", "Arcanum.World.AreaAiSharedPorts"];
 
     private readonly INamedTypeSymbol[] _large = [Need(model, Owner), Need(model, App)];
@@ -21,7 +21,7 @@ internal sealed class Measures(SourceModel model)
 
     /// <summary>Counts everything, one entry for each rule and name: overloads that share a name count together.</summary>
     public IReadOnlyList<Measured> All() =>
-        new[] { Size(), LongFiles(), FieldsWrittenElsewhere(), StateWrites(), OpenCollections(), OptionalPorts(), DefaultedRules(), Holders() }.SelectMany(rule => rule)
+        new[] { Size(), LongFiles(), FieldsWrittenElsewhere(), StateWrites(), SceneWrites(), CoreWrites(), CoreReaches(), OpenCollections(), OptionalPorts(), DefaultedRules(), Holders() }.SelectMany(rule => rule)
             .GroupBy(one => (one.Rule, one.Name)).Select(same => new Measured(same.Key.Rule, same.Key.Name, same.Sum(one => one.Count), same.SelectMany(one => one.Places).ToList())).ToList();
 
     /// <summary>Counts the lines and the files of the two large classes.</summary>
@@ -37,10 +37,11 @@ internal sealed class Measures(SourceModel model)
 
     public IEnumerable<Measured> LongFiles() => model.Files.Where(file => Lines(file) > LongFile).Select(file => new Measured("long-file", file.Key, 1, [$"{file.Key}: {Lines(file)} lines"]));
 
-    /// <summary>Lists the fields of the two classes that a file other than the one declaring them sets, with the number of such files.</summary>
+    /// <summary>Lists the fields of the two classes that a file other than the one declaring them sets, with the number of such files. A name of the app
+    /// that sets a member of the running scene (<c>_areaSession</c>) or of the session that sets one of its core (<c>_random</c>) counts like the field it was.</summary>
     public IEnumerable<Measured> FieldsWrittenElsewhere()
     {
-        var names = _large.SelectMany(type => type.GetMembers().OfType<IFieldSymbol>()).Select(FieldName).ToHashSet(StringComparer.Ordinal);
+        var names = _large.SelectMany(type => type.GetMembers()).Where(member => member is IFieldSymbol || SetsScene(member)).Select(member => member is IFieldSymbol field ? FieldName(field) : member.Name).ToHashSet(StringComparer.Ordinal);
         var writes = Read(file => Written(file).Where(target => names.Contains(NameOf(target))), (target, symbol, file) =>
             symbol is IFieldSymbol or IPropertySymbol && _large.Contains(symbol.ContainingType, SymbolEqualityComparer.Default)
             && symbol.DeclaringSyntaxReferences.All(declared => declared.SyntaxTree.FilePath != file.Path));
@@ -55,6 +56,61 @@ internal sealed class Measures(SourceModel model)
         return Read(file => Written(file).Concat(Changed(file)).SelectMany(Chain).Where(node => names.Contains(NameOf(node))), (node, symbol, file) =>
                 symbol is IFieldSymbol or IPropertySymbol && IsState(symbol.ContainingType) && !Within(node, symbol.ContainingType, file))
             .GroupBy(write => $"{write.Symbol.ContainingType.Name} from {write.File.Key}").Select(group => new Measured("state-write", group.Key, group.Count(), group.Select(write => write.File.At(write.Node)).ToList()));
+    }
+
+    // A property written as `{ get => _scene.X; set => _scene.X = value; }`, or the same with `_core`.
+    private static bool SetsScene(ISymbol member) => member is IPropertySymbol { SetMethod.DeclaringSyntaxReferences: [var setter, ..] }
+        && setter.GetSyntax().DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(set => set.Left is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "_scene" or "_core" } });
+
+    /// <summary>Counts, for each file, the places outside the client's app that set the running scene or name a method that does: every other part of the client only reads it.</summary>
+    public IEnumerable<Measured> SceneWrites()
+    {
+        var app = Need(model, App);
+        INamedTypeSymbol[] scene = [Need(model, Scene), Need(model, Kit)];
+        var names = scene.SelectMany(type => type.GetMembers()).Select(member => member.Name).ToHashSet(StringComparer.Ordinal);
+        bool Outside(SyntaxNode node, ISymbol symbol, SourceFile file) => scene.Contains(symbol.ContainingType, SymbolEqualityComparer.Default) && !Within(node, app, file) && !Within(node, symbol.ContainingType, file);
+        // A method of the scene that returns nothing (the kit's Take) is there to change it: naming one counts, whether it is called there or kept as a delegate.
+        return Read(file => Written(file).Where(target => names.Contains(NameOf(target))), (target, symbol, file) => symbol is IFieldSymbol or IPropertySymbol && Outside(target, symbol, file))
+            .Concat(Read(file => file.Nodes<IdentifierNameSyntax>().Where(name => names.Contains(NameOf(name))), (name, symbol, file) => symbol is IMethodSymbol { ReturnsVoid: true, MethodKind: MethodKind.Ordinary } && Outside(name, symbol, file)))
+            .GroupBy(write => write.File.Key).Select(group => new Measured("scene-write", group.Key, group.Count(), group.Select(write => write.File.At(write.Node)).ToList()));
+    }
+
+    /// <summary>Counts, for each file, the places outside the session's owner that set what the core shares. The random numbers are every part's to set.</summary>
+    public IEnumerable<Measured> CoreWrites()
+    {
+        INamedTypeSymbol owner = Need(model, Owner), core = Need(model, Core);
+        var names = core.GetMembers().Select(member => member.Name).Where(name => name != "Random").ToHashSet(StringComparer.Ordinal);
+        return Read(file => Written(file).Where(target => names.Contains(NameOf(target))), (target, symbol, file) =>
+                symbol is IFieldSymbol or IPropertySymbol && SymbolEqualityComparer.Default.Equals(symbol.ContainingType, core) && !Within(target, owner, file) && !Within(target, core, file))
+            .GroupBy(write => write.File.Key).Select(group => new Measured("core-write", group.Key, group.Count(), group.Select(write => write.File.At(write.Node)).ToList()));
+    }
+
+    /// <summary>Lists the session state classes and large classes that can be reached from the core, through the types of its members and of what they hold.</summary>
+    public IEnumerable<Measured> CoreReaches()
+    {
+        var seen = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default) { Need(model, Core) };
+        var open = new Queue<ITypeSymbol>(seen);
+        while (open.TryDequeue(out var type))
+        {
+            if (type is INamedTypeSymbol named && (IsState(named) || _large.Contains(named, SymbolEqualityComparer.Default))) yield return new("core-reaches", named.Name, 1, []);
+            else foreach (var next in Held(type)) if (seen.Add(next)) open.Enqueue(next);
+        }
+    }
+
+    // The types a type is made of or hands out: the type around it, base, interfaces, type arguments, elements, and those of all fields, properties, parameters and results. Of a library's type only the arguments.
+    private static IEnumerable<ITypeSymbol> Held(ITypeSymbol type)
+    {
+        var parts = type switch { IArrayTypeSymbol array => [array.ElementType], INamedTypeSymbol named => named.TypeArguments, _ => Enumerable.Empty<ITypeSymbol>() };
+        // Dictionary<int, X>.ValueCollection names X only in the type around it.
+        if (type.ContainingType is { } around) parts = parts.Append(around);
+        if (!type.Locations.Any(place => place.IsInSource)) return parts;
+        return parts.Concat(type.AllInterfaces).Concat(type.BaseType is { } under ? [under] : []).Concat(type.GetMembers().SelectMany(member => member switch
+        {
+            IFieldSymbol field => [field.Type],
+            IPropertySymbol property => [property.Type],
+            IMethodSymbol method => method.Parameters.Select(given => given.Type).Append(method.ReturnType),
+            _ => Enumerable.Empty<ITypeSymbol>(),
+        }));
     }
 
     /// <summary>Lists the members of the session state classes that hand out a collection anyone can change.</summary>
@@ -138,13 +194,15 @@ internal sealed class Measures(SourceModel model)
     // What an assignment, a step up or down, or a ref or out argument sets.
     private static IEnumerable<ExpressionSyntax> Written(SourceFile file) => file.Tree.GetRoot().DescendantNodes().SelectMany(node => node switch
     {
-        AssignmentExpressionSyntax { Left: TupleExpressionSyntax tuple } => tuple.Arguments.Select(part => part.Expression),
-        AssignmentExpressionSyntax set => [set.Left],
+        AssignmentExpressionSyntax set => Targets(set.Left),
         PrefixUnaryExpressionSyntax step when step.IsKind(SyntaxKind.PreIncrementExpression) || step.IsKind(SyntaxKind.PreDecrementExpression) => [step.Operand],
         PostfixUnaryExpressionSyntax step when step.IsKind(SyntaxKind.PostIncrementExpression) || step.IsKind(SyntaxKind.PostDecrementExpression) => [step.Operand],
         ArgumentSyntax given when given.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) || given.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) => [given.Expression],
         _ => Enumerable.Empty<ExpressionSyntax>(),
     }).Select(Bare);
+
+    // The parts of a tuple, also of one inside another, or the one thing that is set.
+    private static IEnumerable<ExpressionSyntax> Targets(ExpressionSyntax left) => Bare(left) is TupleExpressionSyntax tuple ? tuple.Arguments.SelectMany(part => Targets(part.Expression)) : [left];
 
     // The collection a call such as Add or Remove changes.
     private static IEnumerable<ExpressionSyntax> Changed(SourceFile file) => file.Nodes<InvocationExpressionSyntax>()
