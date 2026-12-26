@@ -23,8 +23,11 @@ internal sealed class HeroStride
     /// <summary>The offset left at the centre of <paramref name="cell"/>, 0, 0 when the last step did not end there.</summary>
     public (int X, int Y) RestOn(CellCoord cell) => _at == cell ? _rest : (0, 0);
 
-    /// <summary>The offset is written 0, 0 and the walk is over (its next one begins with the ART's first frame): the end of a path, of a run and a retarget on a turn.</summary>
+    /// <summary>The offset is written 0, 0 and the walk is over (its next one begins with the ART's first frame): the end of a path and of a run.</summary>
     public void Centre() => (_at, _frame, _rest) = (null, 0, (0, 0));
+
+    /// <summary>A retarget at a tile where the old path turned: the offset is written 0, 0 (0x430E23), the ART's frames go on.</summary>
+    public void Turn() => _rest = (0, 0);
 
     /// <summary>A step was given. <paramref name="frames"/> are its ART's, null when they are not known or the step is not walked (a window's vault): it then ends on the centre.</summary>
     public void Step(CellCoord from, CellCoord to, StrideFrames? frames)

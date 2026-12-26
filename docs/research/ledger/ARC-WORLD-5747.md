@@ -22,10 +22,10 @@ first seven centres of a straight path, for the human man without armour out of 
 | run | 5 | -119, 60 | -2,2; 0,1; -19,11; -1,2; -13,8; -18,11; 0,2 |
 
 - The woman's differ in the walk's slanted ways alone (centres 3 and 4: 3,-4 and 1,-4). Armour changes no zero. The dwarf's, the halfling's and the half-ogre's walk meets every centre on the four straight ways, and no body meets one on the slanted ways.
-- So a retarget on a slanted way always takes the extra tile, and on a straight way it depends on the tile: a walking human takes it at centres 1, 4 and 7, a running one at 1 to 6.
+- So at these seven centres a retarget on a slanted way always takes the extra tile, and on a straight way it depends on the tile: a walking human takes it at centres 1, 4 and 7, a running one at 1 to 6.
 - Built: `HeroStride` counts the frames of the hero's own walk ART (`StrideFrames`) beside the walk, and `HeroAdapter.PlanOwnWalk` forces the step under Original when a rest is left. Steamwoven turns at the centre: the
   extra tile, and the click lost when a wall, a critter or the clicked tile itself is straight ahead, follow from the frame the ART is on and not from anything the player did (the owner's rule for doubtful behaviour of 2026-12-27).
-- Not modelled: the rest is not drawn (ours walks from centre to centre in even time); a step through a window is taken to end on the centre (goal 14 not followed); after a change of gait or a retarget at a turn the count begins with frame 0;
+- Not modelled: the rest is not drawn (ours walks from centre to centre in even time); a step through a window is taken to end on the centre (goal 14 not followed); after a change of gait the count begins with frame 0;
   a walk that begins off the centre (a cut push) counts from 0, 0; a body without readable frame offsets has no rest.
 
 ## The action points of a refused step (0x4B7790, read whole)

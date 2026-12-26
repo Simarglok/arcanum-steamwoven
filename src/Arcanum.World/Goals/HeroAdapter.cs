@@ -626,7 +626,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => Ports.StepHeroFidget(run);
     public void HeroFidgetEnds() => Ports.HeroFidgetEnds();
     public void HeroCentres() { _stride.Centre(); _live.Push?.Centre(); }
-    public void HeroCentresAtTurn(CellCoord at, CellCoord next) { if (Arcanum.Simulation.Combat.LineOfFireRules.Rotation(at, next) != _live.ActorFacing) HeroCentres(); }
+    public void HeroCentresAtTurn(CellCoord at, CellCoord next) { if (Arcanum.Simulation.Combat.LineOfFireRules.Rotation(at, next) != _live.ActorFacing) { _stride.Turn(); _live.Push?.Centre(); } }
     public void HeroFalls(bool on) => Ports.HeroFalls(on);
     public bool HeroFellDown => Ports.HeroFellDown;
     public bool HeroStandsUp => Ports.HeroStandsUp;

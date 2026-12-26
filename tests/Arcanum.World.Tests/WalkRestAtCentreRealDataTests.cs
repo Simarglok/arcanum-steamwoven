@@ -85,6 +85,21 @@ public sealed class WalkRestAtCentreRealDataTests
         Assert.AreEqual((0, 0), stride.RestOn(b), "an ART that moves nothing");
     }
 
+    [TestMethod]
+    public void ARetargetAtATurnGoesOnWithTheNextFrameAndAPathsEndWithTheFirst()
+    {
+        // Frame 5 alone moves less: the step whose four frames hold it ends short of the others' 48, 24 and needs a fifth.
+        var frames = new StrideFrames(from d in Enumerable.Range(0, 8) let n = RoutePlanner.Neighbor(default, (NeighborDirection)d) from i in Enumerable.Range(0, 10)
+                                      let part = i == 5 ? 1 : 6 select (2 * part * (n.Y - n.X), part * (n.X + n.Y)));
+        CellCoord a = new(5, 5), b = new(6, 5), c = new(6, 6);
+        var (turned, ended) = (new HeroStride(), new HeroStride());
+        turned.Step(a, b, frames); ended.Step(a, b, frames);
+        turned.Turn(); ended.Centre();
+        Assert.AreEqual(((0, 0), (0, 0)), (turned.RestOn(b), ended.RestOn(b)));
+        turned.Step(b, c, frames); ended.Step(b, c, frames);
+        Assert.AreEqual(((10, 5), (8, 4)), (turned.RestOn(c), ended.RestOn(c)));
+    }
+
     // The rests at the first seven centres of a straight path.
     private static (int X, int Y)[] Rests(StrideFrames frames, NeighborDirection direction)
     {
