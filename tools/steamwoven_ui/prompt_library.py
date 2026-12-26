@@ -151,21 +151,24 @@ def check(library: dict, prompts_dir: Path = PROMPTS, trd_text: str | None = Non
 
 
 SCHEMATIC_SLOTS = {"subject", "details", "detail_art", "schematic", "sketch", "extra", "priority", "style", "ground", "ground_rule"}
+SCHEMATIC_EDIT_SLOTS = {"schematic", "change", "parts", "ground", "ground_rule"}
 SCHEMATIC_ROLES = {"detail_art": "DETAIL ART", "schematic": "SCHEMATIC", "sketch": "SKETCH", "pack": "PACK"}
 SCHEMATIC_LAYOUT = "layout of the DETAIL ART is NOT the layout of your picture"
 
 
 def check_schematic(folder: Path) -> list[str]:
-    """Problems of the schematic record prompt (`schematic/record.txt` and `records.json`, ARC-UI-4480): the slots, the reference roles, the records' lines; empty means valid."""
+    """Problems of the schematic record prompt (`schematic/record.txt`, `edit.txt` and `records.json`, ARC-UI-4480): the slots, the reference roles, the records' lines; empty means valid."""
     problems: list[str] = []
     try:
-        text, data = (folder / "record.txt").read_text(encoding="utf-8"), read_json(folder / "records.json")
+        text, edit, data = (folder / "record.txt").read_text(encoding="utf-8"), (folder / "edit.txt").read_text(encoding="utf-8"), read_json(folder / "records.json")
         roles, grounds, records = data["roles"], data["grounds"], data["records"]
     except (OSError, ValueError, KeyError) as error:
         return [f"schematic: {type(error).__name__}: {error}"]
     if set(PLACEHOLDER.findall(text)) != SCHEMATIC_SLOTS:
         problems.append(f"schematic: record.txt has the slots {sorted(set(PLACEHOLDER.findall(text)))}, not {sorted(SCHEMATIC_SLOTS)}")
-    if not text.isascii() or not json.dumps(data, ensure_ascii=False).isascii():
+    if set(PLACEHOLDER.findall(edit)) != SCHEMATIC_EDIT_SLOTS:
+        problems.append(f"schematic: edit.txt has the slots {sorted(set(PLACEHOLDER.findall(edit)))}, not {sorted(SCHEMATIC_EDIT_SLOTS)}")
+    if not text.isascii() or not edit.isascii() or not json.dumps(data, ensure_ascii=False).isascii():
         problems.append("schematic: non-ASCII text (prompts are plain ASCII)")
     for role, label in SCHEMATIC_ROLES.items():
         if not str(roles.get(role, "")).startswith(label):

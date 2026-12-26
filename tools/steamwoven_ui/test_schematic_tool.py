@@ -3,6 +3,7 @@ No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematic.py s
 from __future__ import annotations
 
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -16,8 +17,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pngio  # noqa: E402
 import prompt_library  # noqa: E402
+import schematic  # noqa: E402
 import schematic_batch  # noqa: E402
 import schematic_core as core  # noqa: E402
+import schematic_items  # noqa: E402
 import schematic_run  # noqa: E402
 import schematic_sheet  # noqa: E402
 from test_schematic import BROWN, PAPER, blob, drawing, master_of, original, template  # noqa: E402
@@ -278,6 +281,7 @@ class PromptAndInbox(unittest.TestCase):
                 broken = json.loads(json.dumps(data))
                 change(broken)
                 (folder / "record.txt").write_text(body)
+                (folder / "edit.txt").write_text((schematic_batch.FOLDER / "edit.txt").read_text())
                 (folder / "records.json").write_text(json.dumps(broken))
                 return " ".join(prompt_library.check_schematic(folder))
 
@@ -313,6 +317,168 @@ class PromptAndInbox(unittest.TestCase):
             with self.assertRaises(core.InputError):               # a reference outside the local folder; nothing half made is left
                 schematic_batch.build_inbox("ARC-UI-1-b", [701], root, root / "no-pack", prompts)
             self.assertEqual([p.name for p in (root / "inbox").iterdir()], ["ARC-UI-1-a"])
+
+
+def prototype(current: int, inventory: int, kind: int = 5) -> bytes:
+    """A made-up v119 item prototype: every presence byte set or not, one array filled."""
+    word = lambda v: struct.pack("<I", v)
+    out = [word(119), bytes(48), word(kind), bytes(16)]
+    for slot, field in enumerate(schematic_items.COMMON + schematic_items.ITEM_HEAD):
+        if field == "i":
+            out.append(word({schematic_items.CURRENT_ART: current, schematic_items.INVENTORY_ART: inventory}.get(slot, 7)))
+        elif slot == 5:
+            out.append(b"\1" + word(4) + word(2) + word(9) + bytes(8) + word(1) + word(3))
+        elif slot in (1, 37):
+            out.append(b"\1" + bytes(8 if field == "p" else 24))
+        else:
+            out.append(b"\0")
+    return b"".join(out) + b"rest"
+
+
+def item_art(number: int, subtype: int = 0, kind: int = 0, place: int = 1, palette: int = 0) -> int:
+    return 6 << 28 | number << 17 | place << 12 | subtype << 6 | palette << 4 | kind
+
+
+class ItemPictures(unittest.TestCase):
+    """AC4."""
+
+    RECORDS = {700: {"product_ids": [100], "product": ["Lamp"], "part_ids": [[200, 201], [200]], "parts": [["Glass", "Wire"], ["Glass"]]}}
+    TABLES = {"inventory": {5: "i_lamp.art", 27: "i_glass.art"}, "ground": {5: "g_lamp.art", 27: "../bad.art"}, "paper": {5: "I_Lamp.ART"}, "schematic": {}}
+
+    def test_the_product_and_the_ingredients_are_listed_with_their_arts(self):
+        files = {120: prototype(item_art(5, place=0), item_art(5, palette=2)), 220: prototype(1, item_art(7, subtype=1))}
+        rows = schematic_items.listing(self.RECORDS, 700, files, self.TABLES)
+        self.assertEqual([(r["role"], r["base"]) for r in rows], [("product", 100), ("ingredient", 200), ("ingredient", 201)])
+        self.assertEqual(rows[0]["arts"], {"inventory": ("i_lamp.art", 2), "ground": ("g_lamp.art", 0)})      # the paper table names the same file again
+        self.assertEqual(rows[1]["arts"], {"inventory": ("i_glass.art", 0)})                                  # a name with a path is not taken
+        self.assertEqual(rows[2]["problem"], "no prototype 221")
+        self.assertIn("product 100 Lamp: inventory i_lamp.art, ground g_lamp.art", schematic_items.describe(rows))
+        with self.assertRaises(schematic_items.ItemError):
+            schematic_items.listing(self.RECORDS, 701, files, self.TABLES)
+        self.assertEqual(schematic_items.listing(self.RECORDS, 701, files, self.TABLES, (100,))[0]["arts"], rows[0]["arts"])
+
+    def test_art_numbers_and_broken_prototypes(self):
+        self.assertIsNone(schematic_items.art_key(5 << 28))
+        self.assertEqual(schematic_items.art_key(item_art(3, 2, 1)), 3 + 20 * (2 + 50))
+        self.assertEqual(schematic_items.art_key(item_art(3, 0, 2) | 4 << 14), 3 + 20 * 100 + 20 * 30)
+        good = prototype(1, 2)
+        self.assertEqual(schematic_items.prototype_arts(good), (1, 2))
+        for bad in (good[:90], b"\0" * 200, prototype(1, 2, kind=15)):
+            with self.assertRaises(schematic_items.ItemError):
+                schematic_items.prototype_arts(bad)
+
+    def test_the_first_frame_is_decoded_with_the_items_palette(self):
+        selectors = [1, 1, 0, 0]
+        header = struct.pack("<33I", 1, 0, 0, *selectors, 0, 1, *([0] * 24))
+        colours = lambda rgb: bytes(4) + bytes((rgb[2], rgb[1], rgb[0], 0)) * 255
+        data = header + colours((10, 20, 30)) + colours((40, 50, 60)) + struct.pack("<7I", 2, 1, 2, 0, 0, 0, 0) + bytes((0, 9))
+        picture = schematic_items.decode_art(data, 1, None)
+        self.assertEqual((picture.size, picture.getpixel((0, 0))[3], picture.getpixel((1, 0))), ((2, 1), 0, (40, 50, 60, 255)))
+        with self.assertRaises(schematic_items.ItemError):
+            schematic_items.decode_art(data[:-1], 0, None)
+
+
+class OtherService(unittest.TestCase):
+    """The owner's rule of 2026-12-26: a moderation refusal is set aside at once, with everything another service needs."""
+
+    def local(self, folder: str) -> Path:
+        root = Path(folder)
+        (root / "census/frames/700-thing").mkdir(parents=True)
+        Image.new("RGB", (core.UW, core.UH), (200, 180, 140)).save(root / "census/frames/700-thing/f0.png")
+        for batch, text, outcome, answer in (("b1", "first", "refused", "moderation_blocked: x"), ("b2", "second", "refused", "blocked by the safety system"), ("b3", "third", "refused", "the ground is uneven")):
+            (root / "inbox" / batch).mkdir(parents=True)
+            (root / "outbox" / batch).mkdir(parents=True)
+            (root / "inbox" / batch / "p.txt").write_text(text)
+            (root / "inbox" / batch / "ref.png").write_bytes(b"ref " + batch.encode())
+            (root / "inbox" / batch / "batch.json").write_text(json.dumps({"items": [{"id": "art-700", "prompt_file": "p.txt", "references": [{"file": "ref.png"}]}]}))
+            (root / "outbox" / batch / "art-700.provenance.json").write_text(json.dumps(
+                {"batch": batch, "run": batch, "date": "2026-12-08", "outcome": outcome, "refusal_text": answer, "codex_text": "words", "prompt_sha256": prompt_library.sha256_text(text)}))
+        return root
+
+    def test_the_folder_and_the_list(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.local(folder)
+            made = schematic_batch.set_aside(700, root, root / "no-pack")
+            self.assertEqual((made / "prompt.txt").read_text(), "second")       # the last moderation refusal; a complaint about the picture is none
+            self.assertEqual((made / "refs/ref.png").read_bytes(), b"ref b2")
+            with Image.open(made / "original-4x.png") as picture:
+                self.assertEqual(picture.size, (4 * core.UW, 4 * core.UH))
+            self.assertIn("moderation_blocked: x", (made / "codex-answer.txt").read_text())
+            self.assertIn("no HD pack frame", (made / "contents.txt").read_text())
+            (made / "result.png").write_bytes(b"mine")
+            schematic_batch.set_aside(700, root, root / "no-pack")               # again: no second row, a file put there stays
+            self.assertEqual((made / "result.png").read_bytes(), b"mine")
+            lines = (made.parent / "list.tsv").read_text().splitlines()
+            self.assertEqual((len(lines), lines[1].split("\t")[:4]), (2, ["700", "thing", "2", "b1,b2"]))
+
+    def test_what_was_not_refused_is_not_set_aside(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.local(folder)
+            for art, batch in ((701, None), (700, "b3")):
+                with self.assertRaises(core.InputError):
+                    schematic_batch.set_aside(art, root, root / "no-pack", batch=batch)
+            (root / "inbox/b2/p.txt").write_text("changed since")
+            with self.assertRaises(core.InputError):
+                schematic_batch.set_aside(700, root, root / "no-pack")
+            self.assertFalse((root / schematic_batch.OTHER_SERVICE).exists())
+
+
+class LocalEdit(unittest.TestCase):
+    EDIT = {"change": "Make the arm shorter.", "allowed": [{"name": "arm", "box": [181, 80, 250, 115], "claim": {"measure": "width", "ratio": 0.5, "tolerance": 0.1}}]}
+
+    @staticmethod
+    def shortened(by: int, shift=(0, 0)) -> np.ndarray:
+        mask = blob(shift)
+        mask[80 + shift[1]:115 + shift[1], 240 - by + shift[0]:] = False
+        return master_of(mask)
+
+    def test_an_edit_inside_its_part_passes_and_its_size_is_measured(self):
+        report = schematic_batch.measure_edit(master_of(blob()), self.shortened(29, (1, 0)), self.EDIT)
+        self.assertEqual(report["failures"], [])
+        self.assertAlmostEqual(report["parts"][0]["before"], 59, delta=1)
+        self.assertAlmostEqual(report["parts"][0]["ratio"], 0.5, delta=0.04)
+        self.assertEqual(report["shift"], [1.0, 0.0])                            # the whole picture moved by a unit: found and undone
+
+    def test_a_false_claim_a_change_elsewhere_and_no_change_fail(self):
+        base = master_of(blob())
+        self.assertIn("claimed 0.5", schematic_batch.measure_edit(base, self.shortened(10), self.EDIT)["failures"][0])
+        other = self.shortened(29)
+        other[int(130 * core.K):int(160 * core.K), int(90 * core.K):int(130 * core.K), :3] = 230
+        self.assertIn("outside the allowed parts", schematic_batch.measure_edit(base, other, self.EDIT)["failures"][0])
+        self.assertTrue(any("nothing changed" in f for f in schematic_batch.measure_edit(base, base.copy(), self.EDIT)["failures"]))
+
+    def test_the_edit_prompt_and_batch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "census/frames/366-thing").mkdir(parents=True)
+            Image.new("RGB", (core.UW, core.UH), (200, 180, 140)).save(root / "census/frames/366-thing/f0.png")
+            Image.new("RGB", (400, 300), (0, 255, 0)).save(root / "base.png")
+            Image.new("RGB", (300, 300), (0, 255, 0)).save(root / "square.png")
+            made = schematic_batch.build_edit_inbox("e1", 366, root / "base.png", self.EDIT, root)
+            item = json.loads((made / "batch.json").read_text())["items"][0]
+            text = (made / item["prompt_file"]).read_text()
+            self.assertEqual([r["slot"] for r in item["references"]], ["BASE", "SCHEMATIC"])
+            self.assertIn("Change ONLY", text)
+            self.assertIn("arm: from 61 to 85 percent of the picture width", text)
+            self.assertNotIn("{", text)
+            with self.assertRaises(core.InputError):
+                schematic_batch.build_edit_inbox("e2", 366, root / "square.png", self.EDIT, root)
+            path = root / "edit.json"
+            path.write_text(json.dumps(self.EDIT))
+            self.assertEqual(schematic_batch.load_edit(path), self.EDIT)
+            for bad in ({"change": "", "allowed": []}, {"change": "x", "allowed": [{"name": "a", "box": [0, 0, 999, 10]}]},
+                        {"change": "x", "allowed": [{"name": "a", "box": [0, 0, 9, 9], "claim": {"measure": "colour", "ratio": 1}}]}):
+                path.write_text(json.dumps(bad))
+                with self.assertRaises(core.InputError):
+                    schematic_batch.load_edit(path)
+
+
+class Arguments(unittest.TestCase):
+    def test_item_argument(self):
+        self.assertEqual(schematic.parse_item("526=10,11"), (526, (10, 11)))
+        for bad in ("526", "x=1", "526=", "526=a"):
+            with self.assertRaises(ValueError):
+                schematic.parse_item(bad)
 
 
 if __name__ == "__main__":

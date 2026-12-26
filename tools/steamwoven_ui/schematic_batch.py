@@ -1,13 +1,17 @@
 """ARC-UI-4480: the Codex batch of schematic records (TRD "Schematic record constructor (ARC-UI-3152)"): the prompt with its reference roles, the inbox folder the runner
-reads. Run through `schematic.py` (`inbox`); everything is written below the ignored `local/steamwoven-ui` only."""
+reads, the folder of a refused record for another service, and local edits of an accepted drawing. Run through `schematic.py` (`inbox`, `refused`, `edit-check`); everything is written below the ignored `local/steamwoven-ui` only."""
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
+from scipy import ndimage as ndi
 
+import pngio
 import prompt_library
 import schematic_core as core
 import schematic_run
@@ -153,3 +157,199 @@ def build_inbox(batch: str, arts: list[int], local_root: Path, pack: Path, folde
         return items
 
     return write_batch(local_root, batch, make)
+
+
+# --- records a moderation refusal sets aside ------------------------------------------------------------------------------------------------
+
+OTHER_SERVICE = Path("work") / "ARC-UI-2486" / "other-service"
+MODERATION = re.compile(r"moderation|safety|polic(y|ies)", re.I)
+LIST_FILE, LIST_HEAD = "list.tsv", ("art", "name", "refused", "batches", "last_refusal", "answer")
+
+
+def refusals(local_root: Path, art: int, batch: str | None = None) -> list[dict]:
+    """The records of the runner in which moderation refused this art, oldest first; `batch` keeps one batch."""
+    found = []
+    for path in sorted((local_root / "outbox").glob(f"{batch or '*'}/art-{art}.provenance*.json")):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if record.get("outcome") == "refused" and MODERATION.search(record.get("refusal_text") or record.get("detail") or ""):
+            found.append(record)
+    return sorted(found, key=lambda r: (r.get("run") or r.get("date") or "", r["batch"]))
+
+
+def set_aside(art: int, local_root: Path, pack: Path, game=None, batch: str | None = None, named: tuple[int, ...] = ()) -> Path:
+    """`other-service/<art>/`: everything another service needs for a record that Codex moderation refused, and its row in the common list. The original at 1x and 4x, the
+    pack frame, the item's own pictures, the refused prompt word for word with its references, and Codex's answers. Files put there by hand stay."""
+    refused = refusals(local_root, art, batch)
+    if not refused:
+        raise InputError(f"art {art}: no moderation refusal in {local_root / 'outbox'}" + (f"/{batch}" if batch else ""))
+    last = refused[-1]
+    source = local_root / "inbox" / last["batch"]
+    item = next((i for i in json.loads((source / "batch.json").read_text(encoding="utf-8"))["items"] if i["id"] == f"art-{art}"), None)
+    if item is None:
+        raise InputError(f"{source}/batch.json has no item art-{art}")
+    prompt = (source / item["prompt_file"]).read_text(encoding="utf-8")
+    if prompt_library.sha256_text(prompt) != last["prompt_sha256"]:
+        raise InputError(f"{source / item['prompt_file']} is not the prompt that was refused (its hash differs)")
+    frame = schematic_run.frame_path(local_root, art)
+    name = frame.parent.name.split("-", 1)[1]
+    root = local_root / OTHER_SERVICE
+    folder = root / str(art)
+    folder.mkdir(parents=True, exist_ok=True)
+    with Image.open(frame) as picture:
+        rgb = picture.convert("RGB")
+    rgb.save(folder / "original-1x.png")
+    rgb.resize((rgb.width * 4, rgb.height * 4), Image.NEAREST).save(folder / "original-4x.png")
+    found = schematic_run.pack_frame(pack, name)
+    if found is not None:
+        found.save(folder / "pack.png")
+    notes = [] if found is not None else ["no HD pack frame"]
+    if game is None:
+        notes.append("no item pictures: the installed game was not read")
+    else:
+        import schematic_items
+        try:
+            rows = game.listing(art, named)
+            schematic_items.save_pictures(game, rows, folder)
+            notes += schematic_items.describe(rows)
+        except schematic_items.ItemError as error:
+            notes.append(f"no item pictures: {error}")
+    (folder / "refs").mkdir(exist_ok=True)
+    for ref in item["references"]:
+        shutil.copyfile(source / ref["file"], folder / "refs" / Path(ref["file"]).name)
+    (folder / "prompt.txt").write_text(prompt, encoding="utf-8")
+    answers = [f"{r['batch']} ({r.get('date')}): {r.get('refusal_text') or r.get('detail')}\n{r.get('codex_text') or ''}".strip() for r in refused]
+    (folder / "codex-answer.txt").write_text("\n\n".join(answers) + "\n", encoding="utf-8")
+    (folder / "contents.txt").write_text("\n".join([
+        f"Schematic record {art} {name}: refused by Codex moderation, set aside for another service.",
+        "original-1x.png, original-4x.png: the record picture. pack.png: the frame of today's HD pack. item-*.png: the game's pictures of the item and its ingredients.",
+        "prompt.txt: the refused prompt, word for word; refs/: the references it was sent with. codex-answer.txt: every refusal.",
+        f"Save the result here as result.png (4:3, flat ground), then: schematic.py build --record {art}=result.png", *notes]) + "\n", encoding="utf-8")
+    answer = " ".join((last.get("refusal_text") or last.get("detail") or "").split())
+    write_list(root / LIST_FILE, (str(art), name, str(len(refused)), ",".join(dict.fromkeys(r["batch"] for r in refused)), str(last.get("date")), answer))
+    return folder
+
+
+def write_list(path: Path, row: tuple[str, ...]) -> None:
+    """One row per art, sorted by number; an art's earlier row is replaced."""
+    rows = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines()[1:]:
+            cells = line.split("\t")
+            if cells[0].isdigit():
+                rows[int(cells[0])] = line
+    rows[int(row[0])] = "\t".join(cell.replace("\t", " ") for cell in row)
+    part = path.with_name(path.name + ".part")
+    part.write_text("\n".join(["\t".join(LIST_HEAD), *(rows[k] for k in sorted(rows))]) + "\n", encoding="utf-8")
+    part.replace(path)
+
+
+# --- local edits of an accepted drawing -----------------------------------------------------------------------------------------------------
+
+def load_edit(path: Path) -> dict:
+    """`{"change": TEXT, "allowed": [{"name", "box": [x0, y0, x1, y1], "claim": {"measure": "width|height|area", "ratio": R, "tolerance": T}}]}`: what a local edit may change
+    (boxes in units of the 295 x 225 picture) and, where it says how much, the claim that is measured afterwards."""
+    try:
+        edit = json.loads(path.read_text(encoding="utf-8"))
+        if not edit["change"].strip() or not edit["allowed"]:
+            raise ValueError("it needs a change and at least one allowed part")
+        for part in edit["allowed"]:
+            x0, y0, x1, y1 = (int(v) for v in part["box"])
+            if not part["name"].strip() or not (0 <= x0 < x1 <= core.UW and 0 <= y0 < y1 <= core.UH):
+                raise ValueError(f"the box of {part['name']!r} is not inside {core.UW} x {core.UH}")
+            claim = part.get("claim")
+            if claim and (claim["measure"] not in ("width", "height", "area") or not float(claim["ratio"]) > 0 or not float(claim.get("tolerance", 0.1)) >= 0):
+                raise ValueError(f"the claim of {part['name']!r} needs measure width, height or area, a ratio above 0 and a tolerance")
+        return edit
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise InputError(f"{path}: not an edit description ({error})") from error
+
+
+def compose_edit(data: dict, art: int, edit: dict, folder: Path = FOLDER) -> str:
+    record = data["records"].get(str(art))
+    if record is None:
+        raise InputError(f"art {art} has no lines in {folder / 'records.json'}")
+    percent = lambda v, whole: f"{100 * v / whole:.0f}"
+    parts = "\n".join(f"- {p['name']}: from {percent(p['box'][0], core.UW)} to {percent(p['box'][2], core.UW)} percent of the picture width, "
+                      f"from {percent(p['box'][1], core.UH)} to {percent(p['box'][3], core.UH)} percent of its height" for p in edit["allowed"])
+    text = (folder / "edit.txt").read_text(encoding="utf-8").format(change=edit["change"].strip(), parts=parts, schematic=data["roles"]["schematic"], **data["grounds"][record["ground"]])
+    if not text.isascii():
+        raise InputError(f"art {art}: the edit prompt is not plain ASCII")
+    return text
+
+
+def build_edit_inbox(batch: str, art: int, base: Path, edit: dict, local_root: Path, folder: Path = FOLDER) -> Path:
+    """The batch of one local edit: the BASE drawing (4:3, on its flat ground) and the schematic."""
+    data = load(folder)
+    text = compose_edit(data, art, edit, folder)
+    with Image.open(base) as picture:
+        rgb = picture.convert("RGB")
+    if abs(rgb.width / rgb.height / (4 / 3) - 1) > core.ASPECT_TOLERANCE:
+        raise InputError(f"the base picture is {rgb.width}x{rgb.height}, not 4:3")
+    with Image.open(schematic_run.frame_path(local_root, art)) as frame:
+        original = on_canvas(frame)
+    return write_batch(local_root, batch, lambda root: [write_item(root, batch, f"art-{art}", f"local edit of schematic record {art}", text, [("BASE", "base.png", rgb), ("SCHEMATIC", "original.png", original)])])
+
+
+EDIT_LEVELS = 24                         # levels of luminance between two drawings that are a change, after both are brought to 295 x 225 x 2 (a generator redraws every pixel a little)
+EDIT_MAX_OUTSIDE = 0.02                  # the most of the object that may change outside the allowed parts
+EDIT_SHIFT = 6                           # half units: the search for a common shift of the whole picture
+
+
+def measure_edit(base: np.ndarray, result: np.ndarray, edit: dict) -> dict:
+    """What a local edit changed. `base` and `result` are cut-outs of `core.cut` (float RGBA masters). A common shift is found and undone first; then the changed share of the
+    object outside the allowed boxes, the changed share inside each box, and each claimed size: the object's extent inside the box after against before."""
+    def small(rgba):
+        alpha = rgba[..., 3:] / 255
+        return core.box(rgba[..., :3] * alpha + 255 * (1 - alpha), 2 * core.UW, 2 * core.UH) @ core.LUMW, core.box(rgba[..., 3], 2 * core.UW, 2 * core.UH) > 127
+
+    (before, was), (after, now) = small(base), small(result)
+    soft = ndi.gaussian_filter(before, 1)
+    inner = np.s_[EDIT_SHIFT:-EDIT_SHIFT, EDIT_SHIFT:-EDIT_SHIFT]
+    allowed = np.zeros(before.shape, bool)
+    for part in edit["allowed"]:
+        x0, y0, x1, y1 = (2 * int(v) for v in part["box"])
+        allowed[y0:y1, x0:x1] = True
+    judged = ~allowed[inner]
+    if not judged.any():
+        judged = np.ones_like(judged)
+    moved = lambda z, dx, dy: np.roll(z, (dy, dx), (0, 1))
+    blurred = ndi.gaussian_filter(after, 1)
+    shifts = [(dx, dy) for dx in range(-EDIT_SHIFT, EDIT_SHIFT + 1) for dy in range(-EDIT_SHIFT, EDIT_SHIFT + 1)]
+    dx, dy = min(shifts, key=lambda s: (float(np.abs(moved(blurred, *s)[inner] - soft[inner])[judged].mean()), abs(s[0]) + abs(s[1])))
+    changed = np.abs(moved(blurred, dx, dy) - soft) > EDIT_LEVELS
+    now = moved(now, dx, dy)
+    body = was | now
+    outside = body & ~allowed
+    share = float((changed & outside).sum() / max(outside.sum(), 1))
+    failures = []
+    if share > EDIT_MAX_OUTSIDE:
+        failures.append(f"{share:.1%} of the object outside the allowed parts changed (limit {EDIT_MAX_OUTSIDE:.0%})")
+    if max(abs(dx), abs(dy)) == EDIT_SHIFT:
+        failures.append("the whole picture moved to the end of the searched range: it was redrawn, not edited")
+    parts = []
+    for part in edit["allowed"]:
+        x0, y0, x1, y1 = (2 * int(v) for v in part["box"])
+        at = np.s_[y0:y1, x0:x1]
+        size = lambda mask, measure: {"area": mask.sum() / 4, "width": np.ptp(np.flatnonzero(mask.any(0))) / 2 + 0.5 if mask.any() else 0, "height": np.ptp(np.flatnonzero(mask.any(1))) / 2 + 0.5 if mask.any() else 0}[measure]
+        row = {"name": part["name"], "changed": round(float((changed & body)[at].sum() / max(body[at].sum(), 1)), 3)}
+        if row["changed"] == 0:
+            failures.append(f"{part['name']}: nothing changed")
+        if part.get("claim"):
+            claim = part["claim"]
+            old, new = float(size(was[at], claim["measure"])), float(size(now[at], claim["measure"]))
+            ratio = new / old if old else float("inf")
+            row |= {"measure": claim["measure"], "before": round(old, 1), "after": round(new, 1), "ratio": round(ratio, 3) if old else None, "claimed": claim["ratio"]}
+            if abs(ratio - claim["ratio"]) > claim.get("tolerance", 0.1):
+                failures.append(f"{part['name']}: {claim['measure']} {old:.1f} to {new:.1f} units, {ratio:.2f} times; claimed {claim['ratio']}")
+        parts.append(row)
+    return {"shift": [-dx / 2, -dy / 2], "outside_changed": round(share, 4), "parts": parts, "failures": failures}
+
+
+def check_edit(base: Path, result: Path, edit: dict, key: str = "border") -> dict:
+    cuts = []
+    for path in (base, result):
+        try:
+            cuts.append(core.cut(pngio.read(path), key)[0])
+        except pngio.PngError as error:
+            raise InputError(f"{path}: {error}") from error
+    return measure_edit(*cuts, edit)
