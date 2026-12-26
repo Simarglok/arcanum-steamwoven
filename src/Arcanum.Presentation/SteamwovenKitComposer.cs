@@ -809,6 +809,8 @@ public static class SteamwovenKitTable
         [Hud.HotkeyBarRules.HexedMedallionIcon] = new("plate.hexedmedalionicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRingIcon] = new("plate.hexedringicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRobesIcon] = new("plate.hexedrobesicon", 228, 228),
+        // The frame of a follower's portrait, 40 x 49 units, one look; it is drawn in pieces on whole device pixels (FollowerFramePixels). (ARC-UI-5940)
+        [AreaFollowerFrameLayout.FrameArt] = new("hardware.followerframe", 144, 174),
         // The quantity pane's minus and plus (small faces of its panel, 13 x 10 units; idle, pressed and hover), only together (AreaKitPane.LayFlat). (ARC-UI-5986)
         [804] = new("plate.oldchar_minus", 48, 36, EveryState: true),
         [805] = new("plate.oldchar_plus", 48, 36, EveryState: true),
