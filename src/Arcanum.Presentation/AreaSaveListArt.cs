@@ -78,8 +78,8 @@ public static class AreaSaveListArtLayout
     /// rows' (250, 250, 250).</summary>
     public static (byte R, byte G, byte B) WarningColour { get; } = (255, 50, 50);
 
-    /// <summary>ARC-UI-3503: the bottom message window's art in the window (MW33): its title font (art 27), its background and the hover's icon.</summary>
-    public static IReadOnlyList<int> MessageArtNumbers { get; } = [AreaMessageLayout.BackgroundArt, AreaMessageLayout.Icon(AreaMessageKind.Hover)];
+    /// <summary>ARC-UI-3503: the bottom message window's art in the window (MW33): its title font (art 27), its background and the icons of a hint and of a failed load or save.</summary>
+    public static IReadOnlyList<int> MessageArtNumbers { get; } = [AreaMessageLayout.BackgroundArt, AreaMessageLayout.Icon(AreaMessageKind.Hover), AreaMessageLayout.Icon(AreaMessageKind.Message)];
     public const int TitleFontArt = AreaTextFontLayout.TitleArt;
 
     public static IReadOnlyList<int> ArtNumbers { get; } = [BackgroundArt, TopStripArt, BottomStripArt, ConfirmArt, BackArt, DeleteArt, FontArt, LensArt, ToggleArt, CoverArt,

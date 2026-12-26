@@ -2087,6 +2087,7 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Third)]
     public void RoundButtonsOfATwoStripScreenAreSeatedOnTheDrawnParts(int width, int height, SteamwovenStep step)
     {
         var plan = Screen(width, height);

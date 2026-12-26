@@ -262,6 +262,7 @@ public partial class ViewerToolsApp
         require(art._ownBackdropDrawn.Count == 0, $"[{tag}] over the kit the screen draws none of its own arts 336, 335 and 745 (drew {string.Join(",", art._ownBackdropDrawn)})");
         require(AreaKitStandInsProbes.DrawnScreensForSelfTest().Contains(SteamwovenKitScreen.SaveLoad), $"[{tag}] the preview's stand-in field is drawn over the kit");
         if (composed is null || drawn is null) return;
+        RequireSoftEdgeBlended(tag, plan, require);
         require(art.KitSampledNearestForSelfTest(1) == composed.Body.Exact, $"[{tag}] the body is sampled {(composed.Body.Exact ? "nearest" : "linear")} as its draw is {(composed.Body.Exact ? "exact" : "scaled")}");
         require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 1, $"[{tag}] only the screen's body is resident");
         using (var image = GetViewport().GetTexture().GetImage())
@@ -355,6 +356,7 @@ public partial class ViewerToolsApp
         require(drawn is not null && composed is not null && drawn.SequenceEqual(composed.AllDraws), $"[{tag}] the {art.Name} screen draws the composer's plan (got {(drawn is null ? "none" : string.Join(" ", drawn.Select(draw => draw.PartId + draw.Rect)))})");
         require(art.OwnDrawn().Count == 0, $"[{tag}] over the kit the screen draws none of its own arts (drew {string.Join(",", art.OwnDrawn())})");
         if (composed is null || drawn is null) return;
+        RequireSoftEdgeBlended(tag, plan, require);
         require(art.Nearest(1) == composed.Body.Exact, $"[{tag}] the body is sampled {(composed.Body.Exact ? "nearest" : "linear")} as its draw is {(composed.Body.Exact ? "exact" : "scaled")}");
         require(BodyResident(), $"[{tag}] the screen's own body is resident while it is open");
         // ARC-UI-3347: the screen's ringed buttons (the new character screen's cycle arrows) are the kit's.
@@ -466,6 +468,7 @@ public partial class ViewerToolsApp
         if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character)
             require(AreaKitLensRingProbes.ShownForSelfTest().SequenceEqual([AreaKitLens.RingPart]), $"[{tag}] the creation editor's sheet shows the kit's ring once (got {string.Join(",", AreaKitLensRingProbes.ShownForSelfTest())})");
         if (composed is null || drawn is null) return;
+        RequireSoftEdgeBlended(tag, plan, require);
         // ARC-UI-4401: the editor has no round view and nothing in the frame marks its lens: its ring against the lens centre computed from the body piece's rectangle.
         if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character && !KitLookCapture)
         {

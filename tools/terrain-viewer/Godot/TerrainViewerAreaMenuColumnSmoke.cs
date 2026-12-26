@@ -147,6 +147,7 @@ public partial class ViewerToolsApp
                         await SaveAsync($"column-{tag}");
                         if (capture is not null && screen.Name == "premade") await CaptureMenuPartStatesAsync<AreaPremadeBrowserButton>($"{capture}-column-{tag}", panel._premadeArt, AreaPremadeBrowserArtLayout.Button, frames, require);
                         if (capture is not null && screen.Name == "newcharacter") await CaptureMenuPartStatesAsync<AreaNewCharacterArtButton>($"{capture}-column-{tag}", panel._newCharacterArt, AreaNewCharacterArtLayout.Button, frames, require);
+                        if (capture is not null && screen.Name == "newcharacter") await CaptureHeldStripAsync($"{capture}-column-{tag}", panel._newCharacterArt, frames, require);
                         checkedCases++;
                     }
                     screen.Close();
@@ -172,6 +173,7 @@ public partial class ViewerToolsApp
                         await frames(3);
                         require(!InterfaceHd.Enabled && art.FullScreenPlan is null, $"[legacy-{screen.Name}-{size.X}x{size.Y}] the HD option is off: no full-screen plan");
                         await SaveAsync($"legacy-{screen.Name}-{size.X}x{size.Y}");
+                        if (screen.Name == "newcharacter") await CaptureHeldStripAsync($"{capture}-legacy-newcharacter-{size.X}x{size.Y}", panel._newCharacterArt, frames, require);
                     }
                     screen.Close();
                     await frames(3);

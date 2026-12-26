@@ -44,7 +44,6 @@ LAST = 34.7                                                  # units: beyond it 
 GAP = (27.6, 28.0)                                           # units from the dome's middle: the dark gap round the dome begins and is full
 FIRST = 28.2                                                 # units from the brass's middle: nearer it is the dome's own outline
 WEAR, LIT = 1.2, 0.0                                         # the common wear; the lit edge is in the original's own light
-FADE = (0.4, 0.0)                                            # units: over how much inside the edge the colour fades; its share at the edge
 BAND = (28.6, 34.6)                                          # units: the band that is compared
 LUMA = np.array([0.299, 0.587, 0.114])
 
@@ -86,8 +85,7 @@ def ring(light: np.ndarray, wear: float = WEAR) -> np.ndarray:
     colour = np.clip(colour / (1 - dome_shade())[..., None], 0, 255)
     inside = np.hypot(xx - OPENING[0], yy - OPENING[1]) / PER_UNIT
     alpha = metal * np.clip((inside - GAP[0]) / (GAP[1] - GAP[0]), 0, 1)
-    # The menu screens blend the strip's layers as premultiplied (ARC-UI-3299 converts only a window's parts), which would light the half clear edge pixels up as a bright broken line. The colour fades just inside the edge, so that it follows the alpha in the baked steps too (#5998 ends this).
-    return np.dstack([colour * np.clip((OUTER - far) / FADE[0] + FADE[1], 0, 1)[..., None], alpha * 255])
+    return np.dstack([colour, alpha * 255])
 
 
 def bands(picture: np.ndarray, middle: tuple[float, float], scale: float) -> np.ndarray:

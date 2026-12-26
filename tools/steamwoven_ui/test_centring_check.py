@@ -544,6 +544,27 @@ class MenuRingTest(unittest.TestCase):
         (row,) = self.capture(321, dx_px=1.0)
         self.assertEqual("FAIL", row.result)
 
+    def test_the_drawn_dome_is_judged_as_laid_without_the_grid_exception(self):
+        """ARC-UI-5966: with the kit's face in the capture the ring is measured against that face, and half a pixel between them is a failure."""
+        side, middle = 122, (28.5 * 2, 28.05 * 2)
+        face = pngio.Image(side, side, bytearray(side * side * 4))
+        for y in range(side):
+            for x in range(side):
+                if math.hypot(x + 0.5 - middle[0], y + 0.5 - middle[1]) < 55.5:
+                    face.data[(y * side + x) * 4:(y * side + x) * 4 + 4] = bytes((60, 60, 30, 255))
+        for name in ("", "_hover", "_pressed"):
+            pngio.write(self.root / "baked" / "x1" / f"plate.nextbut{name}.png", face)
+        self.capture(321, dx_px=0.4)
+        path = self.root / "captures" / "new-character.json"
+        capture = json.loads(path.read_text())
+        for moved, wanted in ((0.4, "pass"), (0.0, "FAIL")):      # the ring is rounded by 0.4 px: the face goes with it, or stays behind
+            capture["kit"] = [capture["kit"][0], {"label": "plate.nextbut", "x": 100.0 + moved, "y": 50.0, "w": self.SIDE, "h": self.SIDE, "shift": [moved / 2.4, 0]}]
+            path.write_text(json.dumps(capture))
+            row = next(r for r in centring_check.check_rings(self.root / "captures", self.root / "baked")[0] if r.art == 321)
+            self.assertIsNotNone(row.laid, row)
+            self.assertEqual(wanted, row.result, row)
+            self.assertAlmostEqual((0.4 - moved) / 2.4, row.laid[0], delta=0.02)
+
     def test_the_menu_ring_has_no_fallback_to_the_pocket(self):
         pngio.write(self.root / "baked" / "x1" / "hardware.menu_ring.png", pngio.Image(8, 8, bytearray(8 * 8 * 4)))
         rows = self.capture(321)

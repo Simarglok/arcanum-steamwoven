@@ -9,6 +9,7 @@ bottom strip's four, arts 470 to 473) down and the new character screen's two (B
   `visible_dome` cannot be read on the pressed face itself: it follows the light by 0.6 unit while the ball stands still;
 * Back and Next have no layers: each state is a whole face, so the pressed face alone is compared with the picture, and the dome is moved by what the painted face stands off the original's pressed face in the art (`PRESSED_FACE`), not by the outline;
   their face is placed finer than a px, and the button's soft shadow, which lies over the ring, is taken off the picture before the ring is found (`_unshaded`);
+* Back and Next are laid on their ring, so what the picture shows of that, the ring's opening minus the middle of the pressed face's cut, has to be within `LIMIT` with no pixel-grid exception (`RingRow.laid`, ARC-UI-5966); the painted reading keeps it;
 * the row is the ring's opening (`centring_check.opening`) minus that dome, under the ring rows' limit (`LIMIT` units, or half a device pixel an axis: the pixel grid).
 """
 from __future__ import annotations
@@ -53,8 +54,8 @@ def _unshaded(picture: np.ndarray, plate: socket_check.Socketed, place: tuple[fl
     return out
 
 
-def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check.Socketed, ring_name: str) -> tuple[tuple[float, float], tuple[float, float]]:
-    """(opening - pressed dome in original units, the same in device px) of one held button."""
+def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check.Socketed, ring_name: str) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float] | None]:
+    """(opening - pressed dome in original units, the same in device px, opening - the middle of the pressed face's cut in original units: whole faces only) of one held button."""
     error = tab_render_check.TabRenderError
     ox, oy = entry["corner"]
     units = {e["label"]: centring_check._rect(e) for e in entry["kit"]}
@@ -145,7 +146,10 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
     dome_at = found[0] + (dome[0] + moved[0]) / face.shape[1] * rect.w, found[1] + (dome[1] + moved[1]) / face.shape[0] * rect.h
     px = ring_x + hole[0] * ring_rect.w - dome_at[0], ring_y + hole[1] * ring_rect.h - dome_at[1]
     per_unit = units[plate.name].w / plate.units[0], units[plate.name].h / plate.units[1]
-    return (px[0] / per_unit[0], px[1] / per_unit[1]), px
+    laid = None
+    if not plate.overlay:
+        laid = ((ring_x + hole[0] * ring_rect.w - found[0] - after[0] / over.shape[1] * rect.w) / per_unit[0], (ring_y + hole[1] * ring_rect.h - found[1] - after[1] / over.shape[0] * rect.h) / per_unit[1])
+    return (px[0] / per_unit[0], px[1] / per_unit[1]), px, laid
 
 
 def rows(captures: Path, kit_root: Path, parts: dict[str, socket_check.Socketed] | None = None, sizes: tuple[str, ...] = centring_check.SIZES) -> list[centring_check.RingRow]:
@@ -170,8 +174,8 @@ def rows(captures: Path, kit_root: Path, parts: dict[str, socket_check.Socketed]
                 plate = next(part for part in parts.values() if part.art == art)
                 state = f"pressed {entry['button']}"
                 try:
-                    units, px = _measure(entry, tab_render_check.read(captures / "pressed" / entry["picture"]), folder, plate, ring)
-                    out.append(centring_check.RingRow(window, ring, art, size, units, px, None, state=state))
+                    units, px, laid = _measure(entry, tab_render_check.read(captures / "pressed" / entry["picture"]), folder, plate, ring)
+                    out.append(centring_check.RingRow(window, ring, art, size, units, px, None, state=state, laid=laid))
                 except (tab_render_check.TabRenderError, OSError, KeyError) as error:
                     out.append(centring_check.RingRow(window, ring, art, size, None, None, None, str(error), state=state))
     return out
@@ -183,6 +187,6 @@ def table_text(found: list[centring_check.RingRow]) -> str:
 
     lines = ["", f"# Held buttons in the rendered frame (limit {centring_check.LIMIT} original units, or half a device pixel on each axis: the pixel grid)", "",
              f"{len(found)} rows (button, size), {sum(not r.passed for r in found)} fail, {sum(r.grid for r in found)} inside the pixel grid only.", "",
-             "| window | button | art | ring | size | opening - pressed dome x, y (units) | in device px | result |", "|---|---|---|---|---|---|---|---|"]
-    lines += [f"| {r.window} | {r.state or '-'} | {r.art or '-'} | {r.part} | {r.size} | {pair(r.offset, 3)} | {pair(r.pixels, 2)} | {r.result}{' - ' + r.note if r.note else ''} |" for r in found]
+             "| window | button | art | ring | size | opening - pressed dome x, y (units) | in device px | opening - the face as laid x, y (units) | result |", "|---|---|---|---|---|---|---|---|---|"]
+    lines += [f"| {r.window} | {r.state or '-'} | {r.art or '-'} | {r.part} | {r.size} | {pair(r.offset, 3)} | {pair(r.pixels, 2)} | {pair(r.laid, 3)} | {r.result}{' - ' + r.note if r.note else ''} |" for r in found]
     return "\n".join(lines) + "\n"

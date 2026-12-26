@@ -33,8 +33,8 @@ public sealed record AreaSaveRow(GameSaveEntry? Entry, string Title, string Deta
 /// <summary>
 /// ARC-UI-010 save and load window state, Godot-free. Save mode lists a "new save" row first and then the saves; load mode lists the
 /// saves only; both in the library's order (auto slot first, then newest first). As the original's save window (ledger SL3–SL7):
-/// saving onto an existing row asks before overwriting it and keeps that save's description; a delete asks first, the auto
-/// slot is never deleted and the selection is cleared afterwards; an empty or blank description saves under the slot name. Unlike the original, which selects nothing in
+/// saving onto an existing row asks before overwriting it and keeps that save's description; a delete asks first, for the auto slot too, whose yes
+/// then deletes nothing; after another delete the selection is cleared; nothing of this is told in words; an empty or blank description saves under the slot name. Unlike the original, which selects nothing in
 /// an empty save window, the new-save row is selected there so Return saves. Up and Down move the selection, Return confirms, Delete or Backspace asks to delete
 /// (outside the description field), Escape answers a question with no or closes. The host runs the returned command and calls
 /// <see cref="Refresh"/> with the new list. Caller-serialized.
@@ -55,6 +55,7 @@ public sealed class AreaSaveList
     public AreaSavePrompt Prompt { get; private set; }
     /// <summary>The description typed for a save (save mode).</summary>
     public string Description { get; set; } = "";
+    /// <summary>The question being asked; the window says nothing else of its own (the original's results are <see cref="AreaSaveMessages"/>).</summary>
     public string? Notice { get; private set; }
 
     /// <summary>The description a new save takes: as typed, or empty (shown as the slot name) when it is empty or only spaces (SL5).</summary>
@@ -115,7 +116,7 @@ public sealed class AreaSaveList
     public AreaSaveCommand Confirm()
     {
         if (Prompt != AreaSavePrompt.None) return Answer(true);
-        if (Selected < 0) { Notice = "select a save first"; return AreaSaveCommand.Nothing; }
+        if (Selected < 0) return AreaSaveCommand.Nothing; // silent, as the original (0x5422C0, 0x5435D0)
         if (Mode == AreaSaveListMode.Load)
             return SelectedEntry is { } load ? new(AreaSaveCommandKind.Load, load.Name, "") : AreaSaveCommand.Nothing;
         if (SelectedEntry is null) return new(AreaSaveCommandKind.SaveNew, null, TypedDescription);
@@ -130,11 +131,10 @@ public sealed class AreaSaveList
 
     internal static string Quoted(string description) => description.Length <= QuotedLimit ? description : description[..(QuotedLimit - 3)].TrimEnd() + "...";
 
-    /// <summary>Delete or Backspace (outside the description field) or the Delete button: asks first; the auto slot is refused.</summary>
+    /// <summary>Delete or Backspace (outside the description field) or the Delete button: asks first, for the auto slot too.</summary>
     public AreaSaveCommand RequestDelete()
     {
         if (Prompt != AreaSavePrompt.None || SelectedEntry is not { } entry) return AreaSaveCommand.Nothing;
-        if (entry.IsAuto) { Notice = "the auto-save cannot be deleted"; return AreaSaveCommand.Nothing; }
         Prompt = AreaSavePrompt.ConfirmDelete;
         Notice = $"Delete \"{Quoted(entry.DisplayDescription)}\"? Return or Yes deletes, Escape or No keeps it";
         return AreaSaveCommand.Nothing;
@@ -151,7 +151,8 @@ public sealed class AreaSaveList
             // The original puts the listed save's own description in the field before it asks, so an overwrite keeps it (SL5).
             AreaSavePrompt.ConfirmOverwrite => new(AreaSaveCommandKind.Overwrite, entry.Name,
                 entry.Summary?.Description ?? (entry.IsAuto ? GameSaveLibrary.AutoDescription : "")),
-            AreaSavePrompt.ConfirmDelete => new(AreaSaveCommandKind.Delete, entry.Name, ""),
+            // Yes for the auto slot deletes nothing and says nothing (the file delete 0x403790 refuses its name).
+            AreaSavePrompt.ConfirmDelete when !entry.IsAuto => new(AreaSaveCommandKind.Delete, entry.Name, ""),
             _ => AreaSaveCommand.Nothing,
         };
     }
@@ -164,15 +165,15 @@ public sealed class AreaSaveList
         return true;
     }
 
-    /// <summary>A new list after a save, a failure or a delete: the selection follows <paramref name="select"/> when it is listed,
+    /// <summary>A new list after a delete: the selection follows <paramref name="select"/> when it is listed,
     /// else stays in range; <paramref name="clearSelection"/> selects nothing, as the original after a delete (SL6).</summary>
-    public void Refresh(IReadOnlyList<GameSaveEntry> entries, string? select, string? notice, bool clearSelection = false)
+    public void Refresh(IReadOnlyList<GameSaveEntry> entries, string? select, bool clearSelection = false)
     {
         Entries = entries ?? throw new ArgumentNullException(nameof(entries));
         Prompt = AreaSavePrompt.None;
         var found = select is null ? -1 : entries.ToList().FindIndex(e => e.Name == select);
         Selected = clearSelection ? -1 : found >= 0 ? found + Offset : RowCount == 0 ? -1 : Math.Clamp(Selected, 0, RowCount - 1);
-        Notice = notice;
+        Notice = null;
     }
 
     /// <summary>The details a save records: the hero's name and level (or the diagnostic profile), the location and the game time;

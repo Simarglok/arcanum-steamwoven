@@ -2188,13 +2188,17 @@ window's frame, buttons and list are the original's with the game's art (below),
   spaces: the slot name); on a listed save it asks first, Return or **Yes** overwrites it keeping that save's
   own description (as the original, which puts it in the field before asking) and Escape or **No** keeps it.
   A double click on a row confirms it, but never answers an open question. A save that succeeds closes the
-  window, as the original; a failure keeps it open with the reason. The save is the game as it was when the window opened (the window is modal: the gate
+  window, as the original; a failure keeps it open, with its list and selection, and the message window says so with
+  `MainMenu.mes` 5003 (icon 442, sound 3004); the reason is in the log. The save is the game as it was when the window opened (the window is modal: the gate
   closes, the clock pauses, a walk stops), with the preview taken when the palette had left the screen.
 - **Load window.** The saves; Return or **Load** loads the selected save through the quick load's path (every check
   before anything changes; a save of another map loads that map in map mode) and closes the window; a failed load
-  keeps the window and the session and names the reason.
+  keeps the window, its selection and the session and is told by 5001 in the same way. With nothing selected Return and
+  the button do nothing and say nothing (ARC-UI-6149, ledger MW33). A save chosen before any scene stands still closes
+  the window, and its failure is named in the menu ([#6158](https://github.com/Simarglok/arcanum-steamwoven/issues/6158)).
 - **Delete.** Delete or Backspace on a selected save or **Delete** asks first, then removes the save, its details
-  and preview and clears the selection, as the original; the auto-save is never deleted.
+  and preview and clears the selection, as the original, without a word whether it worked or not. The auto-save is asked
+  for too and then kept, silently, still selected (ledger SL6).
 - **Keys.** The open window owns every key except the typing in its description field: Up/Down select, Return
   confirms or answers yes, Escape answers no or closes; F7, F8 and the window letters do nothing under it. A
   controller confirm, cancel and menu direction do the same.
@@ -2229,8 +2233,8 @@ window's frame, buttons and list are the original's with the game's art (below),
 - **Message window and hints (ARC-UI-3503,** [ledger MW33](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): the original's
   bottom message window (art 354 at the screen's (196, 492)) stands on the bottom strip. The pointer over Load or Save, Previous Screen,
   Delete or the info toggle writes `MainMenu.mes` 6999 ("Action:") and the button's hint there with the hover icon, and leaving blanks
-  it; the window opens blank. The viewer's own details line is gone (the preview shows them, as the original's); a refusal of the
-  viewer's is written in the same box and takes it from the hint until the pointer moves to another button or away (PROJECT), and a question is the dialog box. With no game text no hint is
+  it; the window opens blank. The viewer's own details line is gone (the preview shows them, as the original's); a failed load
+  or save is told there in the original's words, over a hint, and a question is the dialog box. With no game text no hint is
   written. The menu stage checks the confirm button's and the toggle's hints (`ARC_AREA_SAVE_CAPTURE` adds `-Load-hint` or
   `-Save-hint`).
 - **While a load runs (ARC-UI-3503,** [ledger LS5, LS6](../research/ledger/world.md#load-screen-and-transition-presentation-arc-dev-204)):
