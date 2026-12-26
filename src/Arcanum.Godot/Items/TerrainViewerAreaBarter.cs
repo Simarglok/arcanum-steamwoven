@@ -295,6 +295,12 @@ public partial class TerrainViewerApp
     // The player closed it (Escape, Cancel, the button); a teardown closes it the same way, silently (the original plays nothing).
     private protected void CloseBarterByPlayer() => EndBarter();
 
+    // The two windows of trade, and the sheets that a barter opens.
+    private void RetireBarterAndService()
+    {
+        EndBarter(); EndItemService(); _serviceStatus = null; _servicePending = null; _barterStatus = null; _barterPending = null; _npcSheetPending = null; _identifySheetPending = null;
+    }
+
     private protected void EndBarter()
     {
         if (_barterPanel is null || !BarterOpen) return;

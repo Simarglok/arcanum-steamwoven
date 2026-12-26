@@ -4,6 +4,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.load_scenario import scenario
 
@@ -11,7 +12,10 @@ LOG = """PERF phase travel begin hero=1
 PERF SUMMARY travel s=60,0 frames=33892 fps=564,8 frame[avg=1,77 p50=1,71 p95=2,20 p99=3,30 max=108,5] n>8.3=1 unfocused=0 walks=1/0
 PERF SUMMARY travel cpu[avg=0,62 p50=0,38 p95=1,73 p99=2,87 max=108,4] over5.5=0,1%
 PERF SUMMARY travel gc/s=0,5/0,2/0,07 gcPauseMs/s=6,9 allocMiB/s=152 allocKiB/frame=276,18 video=1MiB
-PERF travel t=1 fps=9
+PERF travel t=1 fps=98 pacing=180/180
+PERF travel t=2 fps=181 pacing=180/250
+PERF travel t=3 fps=571 pacing=180/295
+PERF travel t=4 fps=560 pacing=180/295
 PERF done
 """
 
@@ -35,6 +39,27 @@ class LoadScenarioTests(unittest.TestCase):
         self.assertIn("without focus in 900", scenario.refusal(LOG.replace("unfocused=0", "unfocused=900")))
         self.assertIn("travel KiB/frame", scenario.refusal(LOG.replace("allocMiB/s=152 allocKiB/frame=276,18", "0,0ARC-DEV-367 perf light-anim")))
         self.assertIn("did not reach its end", scenario.refusal(""))
+
+    def test_a_run_held_at_the_rate_of_the_display_is_refused(self):
+        capped = LOG.replace("fps=571 ", "fps=180 ")
+        self.assertIn("travel was held at the display's 180", scenario.refusal(capped))
+        stand = "PERF phase stand begin hero=1\nPERF stand t=1 fps={} pacing=60/60\n"
+        self.assertIn("travel was held at the display's 180", scenario.held(stand.format(335) + capped))
+        self.assertIn("stand was held", scenario.held(stand.format(180) + LOG), "the hero stands: the game itself aims lower")
+        self.assertIsNone(scenario.held(stand.format(335) + LOG))
+
+    def test_a_run_that_cannot_show_a_ceiling_is_refused(self):
+        self.assertIn("rate is not known", scenario.held("PERF phase stand begin hero=1\nPERF stand t=1 fps=180 pacing=60/60\n"))
+        self.assertIn("no frame rate by the second in travel", scenario.refusal("\n".join(line for line in LOG.splitlines() if " t=" not in line)))
+        self.assertIn("ran twice", scenario.held(LOG + LOG))
+        self.assertIn("no frame rate by the second in stand", scenario.held("PERF phase stand begin hero=1\n" + LOG))
+
+    def test_a_block_whose_warm_up_was_held_stops_at_once(self):
+        def play(work, side, name, *_):
+            (work / f"{side}-{name}.log").write_text(LOG.replace("fps=571 ", "fps=180 "))
+            return False
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(scenario, "play", play), self.assertRaisesRegex(SystemExit, "after its warm-up"):
+            scenario.run(Path(folder), ["base", "new"], 1, "travel:1", "slot0014")
 
     def test_the_table_judges_only_whole_equal_rounds(self):
         with tempfile.TemporaryDirectory() as folder:

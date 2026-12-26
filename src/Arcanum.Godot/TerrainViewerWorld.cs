@@ -16,7 +16,7 @@ public partial class TerrainViewerApp
     private protected GodotInputAdapter _worldAdapter = new() { WorldRoute = true };
     private protected InputStateReducer _worldReducer = new();
     private protected DiagnosticInputSafetyGate _worldGate = new();
-    private protected DiagnosticGridActor _worldActor = new();
+    private protected DiagnosticGridActor _worldActor { get => _scene.Actor; set => _scene.Actor = value; }
     private protected GridInputQueue _worldGridInput = new();
     // ARC-WORLD-007: LMB click-to-move, bound only to the whole-core AREA session. The
     // follower belongs to exactly one session; a reset/reload session gets a fresh one.

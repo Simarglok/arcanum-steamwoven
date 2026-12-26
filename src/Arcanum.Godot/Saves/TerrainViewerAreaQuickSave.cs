@@ -100,7 +100,7 @@ public partial class TerrainViewerApp
 
     private protected static string Describe(QuickBusy busy) => AreaQuickSave.Describe(busy);
 
-    private protected int CurrentAreaMap => _areaTransitions?.CurrentMap ?? _readyArea!.Snapshot.RuntimeMap;
+    private protected int CurrentAreaMap => _scene.CurrentMap;
 
     /// <summary>F7: the auto slot, described "Auto-Save" as the original's F7 save, with a preview of the screen as it is.</summary>
     private protected void QuickSave()
@@ -472,7 +472,7 @@ public partial class TerrainViewerApp
         if (_conversationHost is not null && talk is null) throw new InvalidOperationException("AREA_CONVERSATION_REBIND_REQUIRED");
         RebindAreaAmbient(session);
         // ARC-WORLD-092: the AI host belongs to the replaced session; the next frame builds the new one's.
-        _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null;
+        DropReplacedAiHost();
         var previous = _areaSession;
         _areaSession = session;
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the
@@ -488,7 +488,7 @@ public partial class TerrainViewerApp
         // The dialog host borrows the session (ARC-SCRIPT-006): it is swapped with it, before the old one is disposed.
         if (_conversationHost is not null) _conversationHost = talk!;
         // ARC-DEV-081: a walk-to-talk names a speaker of the replaced host (its index is that host's).
-        _talkOpenPending = null; _conversationEndPending = null;
+        DropAskedTalks();
         if (_areaTransitions is not null) _areaTransitions = new(maps.Values, currentMap, session);
         // ARC-SCRIPT-017: the cached use-script host kept the previous owner.
         _useScriptHost = null;

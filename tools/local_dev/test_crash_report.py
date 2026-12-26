@@ -95,6 +95,8 @@ class KeepTests(unittest.TestCase):
 
 
 class WrapperTests(unittest.TestCase):
+    # The commands end with 134 (128 + SIGABRT, as a shell passes a crash on) and not by the signal itself: for that macOS
+    # writes a real report and shows a dialog over the owner's game. KeepTests holds the code of the signal itself, -6.
     def test_an_aborted_run_names_its_report(self) -> None:
         with tempfile.TemporaryDirectory() as home:
             reports = Path(home) / "Library" / "Logs" / "DiagnosticReports"
@@ -103,7 +105,7 @@ class WrapperTests(unittest.TestCase):
                     "now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S.%f +0000')\n"
                     f"pathlib.Path({str(reports)!r}, 'Godot-x.ips').write_text('{{}}\\n' + json.dumps("
                     "{'pid': os.getpid(), 'parentPid': 1, 'captureTime': now}))\n"
-                    "os.kill(os.getpid(), 6)\n")
+                    "os._exit(134)\n")
             environment = {**os.environ, "HOME": home, "ARCANUM_LOCAL_HOME": str(Path(home) / "local"),
                            run_queue.SLEEP_WATCH_ENV: "0", "ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN": "0"}
             environment.pop("ARCANUM_QUEUE_TICKET", None)
@@ -111,7 +113,7 @@ class WrapperTests(unittest.TestCase):
                                      "--start-within", "0", "--", sys.executable, "-c", code],
                                     capture_output=True, text=True, env=environment, timeout=60)
             lines = result.stdout.splitlines()
-            self.assertTrue(lines[0].startswith("FAIL exit=-6 "), result.stdout + result.stderr)
+            self.assertTrue(lines[0].startswith("FAIL exit=134 "), result.stdout + result.stderr)
             self.assertTrue(lines[-1].startswith("crash report: "), lines)
             self.assertTrue(Path(lines[-1].split("crash report: ")[1].split(" (local")[0]).is_file())
 
@@ -122,14 +124,14 @@ class WrapperTests(unittest.TestCase):
                       "from tools.local_dev import crash_report, run_queue\n"
                       "def interrupted(*_, **__): raise KeyboardInterrupt\n"
                       "crash_report.keep = interrupted\n"
-                      "run_queue.run('headless', [sys.executable, '-c', 'import os; os.kill(os.getpid(), 6)'], quiet=True)\n"
+                      "run_queue.run('headless', [sys.executable, '-c', 'import os; os._exit(134)'], quiet=True)\n"
                       "print('NEXT STEP')\n")
             environment = {**os.environ, "HOME": home, "ARCANUM_LOCAL_HOME": str(Path(home) / "local"),
                            run_queue.SLEEP_WATCH_ENV: "0"}
             environment.pop("ARCANUM_QUEUE_TICKET", None)
             result = subprocess.run([sys.executable, "-B", "-c", caller], capture_output=True, text=True,
                                     env=environment, timeout=60)
-            self.assertIn("FAIL exit=-6 ", result.stdout, result.stderr)
+            self.assertIn("FAIL exit=134 ", result.stdout, result.stderr)
             self.assertNotIn("NEXT STEP", result.stdout)
             self.assertIn("KeyboardInterrupt", result.stderr)
 

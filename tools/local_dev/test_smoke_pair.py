@@ -282,14 +282,16 @@ class PairRunTests(QueueCase):
         self.assertEqual({entry["step"]: entry["exit"] for entry in smoke.smoke_history.recent(9)}, {"one": 0, "two": 3, "three": 0})
 
     def test_a_crashed_viewer_is_a_failure_and_not_a_stop(self) -> None:
-        crash = smoke.Step("crash", "window", (sys.executable, "-c", "import os; print('go', flush=True); os.abort()"), expect="^go", estimate=50.0)
+        # SIGKILL and not os.abort(): for a crash signal macOS writes a report and shows a dialog over the owner's game.
+        program = "import os, signal; print('go', flush=True); os.kill(os.getpid(), signal.SIGKILL)"
+        crash = smoke.Step("crash", "window", (sys.executable, "-c", program), expect="^go", estimate=50.0)
         said: list[str] = []
         with patch.object(smoke.smoke_history, "work_tree", return_value="tree"):
             code = smoke.execute([crash, *(self.step(name, 0.1) for name in ("one", "two", "three"))], say=said.append, known=(),
                                  pair=smoke_pair.Pair(said.append))
         self.assertEqual(code, 1, said)
         self.assertEqual(sorted(self.events()), ["one", "three", "two"])
-        self.assertIn("  crash  FAIL exit=-6", said)
+        self.assertIn("  crash  FAIL exit=-9", said)
         self.assertFalse(any("not run" in line for line in said))
 
     def test_the_long_steps_run_first_beside_the_short_ones(self) -> None:

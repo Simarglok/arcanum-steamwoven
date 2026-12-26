@@ -19,10 +19,14 @@ public sealed class PlantedFaultTests
             public sealed partial class GameSessionOwner
             {
                 private readonly PartyDomain _party = new();
+                private readonly SessionCore _core = new();
+                private int _luck { get => _core.Random; set => _core.Random = value; }
                 private int _gold;
                 public int Step { get; private set; }
                 public void Pay(int gold) => _gold -= gold;
+                public void Walk(int to) { _core.Actor = to; _luck = to; }
             }
+            internal sealed class SessionCore { internal int Random { get; set; } internal int Actor { get; set; } internal void Revise() { } }
             """,
         ["Arcanum.Session/Party.cs"] = """
             namespace Arcanum.Session;
@@ -45,7 +49,16 @@ public sealed class PlantedFaultTests
             """,
         ["Arcanum.Godot/App.cs"] = """
             namespace Arcanum.TerrainViewer;
-            public partial class TerrainViewerApp : Godot.Node3D { private int _frame; public override void _Process(double delta) => _frame++; }
+            public partial class TerrainViewerApp : Godot.Node3D
+            {
+                private int _frame;
+                private readonly ViewerScene _scene = new();
+                private string? _mapName { get => _scene.MapName; set => _scene.MapName = value; }
+                public override void _Process(double delta) => _frame++;
+                private void Leave() { _mapName = null; _scene.MapName = null; _scene.Kit.Take(null); }
+            }
+            internal sealed class ViewerScene { public string? MapName { get; internal set; } public HeroKitTables Kit { get; } = new(); }
+            internal sealed class HeroKitTables { public string? Wear { get; internal set; } internal void Take(string? wear) => Wear = wear; internal string? Worn() => Wear; }
             """,
     };
 
@@ -62,6 +75,12 @@ public sealed class PlantedFaultTests
     [DataRow("field-written-elsewhere GameSessionOwner._gold", "Arcanum.Session/Party.cs", "public sealed partial class GameSessionOwner { public void Read(string text) => int.TryParse(text, out _gold); }")]
     [DataRow("field-written-elsewhere GameSessionOwner.Step", "Arcanum.Session/Party.cs", "public sealed partial class GameSessionOwner { public void Next() => Step++; }")]
     [DataRow("field-written-elsewhere TerrainViewerApp._frame", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; public partial class TerrainViewerApp { public void Reset() => (_frame, _) = (0, 1); }")]
+    [DataRow("field-written-elsewhere TerrainViewerApp._mapName", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; public partial class TerrainViewerApp { public void Reset() => _mapName = null; }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Sound(ViewerScene scene) { public void Stop() => scene.MapName = null; }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Wear = null; }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Take(null); }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() { var clear = scene.Kit.Take; clear(null); } }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene? scene) { public void Strip() => scene?.Kit.Take(null); }")]
     [DataRow("state-write PartyDomain from Arcanum.Session/Owner.cs", "Arcanum.Session/Owner.cs", "public sealed class Thief { internal void Take(PartyDomain party) => party.Size = 0; }")]
     [DataRow("open-collection PartyDomain.Led", "Arcanum.Session/Party.cs", "", "internal IReadOnlyList<string> Order", "internal Dictionary<string, int> Led { get; } = []; internal IReadOnlyList<string> Order")]
     [DataRow("open-collection WeatherDomain.Winds", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { internal readonly int[] Winds = []; }")]
@@ -92,6 +111,25 @@ public sealed class PlantedFaultTests
     [TestMethod]
     public void AListMadeForTheCallerIsNoOpenCollection() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Session/Sky.cs"] =
         "namespace Arcanum.Session; internal sealed class WeatherDomain { private readonly List<string> _winds = []; internal string[] Capture() => _winds.ToArray(); internal List<string> Copy() { return new(_winds); } }" })).All().Any(one => one.Rule == "open-collection"));
+
+    [TestMethod]
+    public void ReadingTheSceneIsNoWrite() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Godot/More.cs"] =
+        "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public string? Worn() => scene.Kit.Worn() ?? scene.MapName; }" })).All().Any(one => one.Rule == "scene-write"));
+
+    [TestMethod]
+    [DataRow("field-written-elsewhere GameSessionOwner._luck", "Arcanum.Session/Party.cs", "public sealed partial class GameSessionOwner { public void Roll() => _luck = 6; }")]
+    [DataRow("core-write Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class Flights(SessionCore core) { internal void Land() => core.Actor = 0; }")]
+    [DataRow("core-write Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class Flights(SessionCore? core) { internal void Land() { if (core is not null) (core.Actor, _) = (1, 2); } }")]
+    [DataRow("core-write Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class Flights(SessionCore core) { internal void Land() => ((core.Actor, _), _) = ((1, 2), 3); }")]
+    [DataRow("core-reaches PartyDomain", "Arcanum.Session/Owner.cs", "", "internal void Revise()", "internal Dictionary<int, PartyDomain>.ValueCollection? Guests { get; } internal void Revise()")]
+    [DataRow("core-reaches PartyDomain", "Arcanum.Session/Owner.cs", "", "internal void Revise()", "internal PartyDomain? Party { get; } internal void Revise()")]
+    [DataRow("core-reaches PartyDomain", "Arcanum.Session/Owner.cs", "internal interface IRoom { Func<IReadOnlyList<PartyDomain>> Guests(); }", "internal void Revise()", "internal IRoom? Room { get; } internal void Revise()")]
+    [DataRow("core-reaches GameSessionOwner", "Arcanum.Session/Owner.cs", "", "internal void Revise()", "internal void Revise(GameSessionOwner owner)")]
+    public void APlantedFaultAtTheCoreIsNamed(string fault, string file, string added, string from = "", string to = "") => APlantedFaultIsNamed(fault, file, added, from, to);
+
+    [TestMethod]
+    public void APartMayUseTheCore() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Session/Sky.cs"] =
+        "namespace Arcanum.Session; internal sealed class Flights(SessionCore core) { internal int Launch() { core.Random = 4; core.Revise(); return core.Actor; } }" })).All().Any(one => one.Rule.StartsWith("core-", StringComparison.Ordinal)));
 
     [TestMethod]
     public void OverloadsThatShareANameCountTogether() => Assert.AreEqual(2, new Measures(Program(new() { ["Arcanum.World/Two.cs"] =
