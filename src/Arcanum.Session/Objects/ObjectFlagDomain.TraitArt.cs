@@ -2,7 +2,8 @@ using System.Collections.Immutable;
 
 namespace Arcanum.Session;
 
-public sealed partial class GameSessionOwner
+/// <summary>The changed looks: the monster bodies that the Trait component put on critters.</summary>
+internal sealed partial class ObjectFlagDomain
 {
     /// <summary>The most critters that carry a monster body at once.</summary>
     public const int MaxTraitArtCritters = 4096;
@@ -51,14 +52,14 @@ public sealed partial class GameSessionOwner
     internal bool TraitArtFull(string entity) => !_traitArt.ContainsKey(entity) && _traitArt.Count >= MaxTraitArtCritters;
 
     // The critter is destroyed: its monster body goes with it. The caller counts the change.
-    private void DropTraitArt(string entity) => _traitArt = _traitArt.Remove(entity);
+    internal void DropTraitArt(string entity) => _traitArt = _traitArt.Remove(entity);
 
     // The monster bodies of a loaded save, checked by ImportTraitArt.
-    private void RestoreTraitArt(ImmutableSortedDictionary<string, SessionTraitArt> art) => _traitArt = art;
+    internal void RestoreTraitArt(ImmutableSortedDictionary<string, SessionTraitArt> art) => _traitArt = art;
 
-    private IReadOnlyList<SessionTraitArtRecord> CaptureTraitArt() => QueryAllTraitArt();
+    internal IReadOnlyList<SessionTraitArtRecord> CaptureTraitArt() => QueryAllTraitArt();
 
-    private static GameSessionFailure ImportTraitArt(IReadOnlyList<SessionTraitArtRecord> saved, out ImmutableSortedDictionary<string, SessionTraitArt> art)
+    internal static GameSessionFailure ImportTraitArt(IReadOnlyList<SessionTraitArtRecord> saved, out ImmutableSortedDictionary<string, SessionTraitArt> art)
     {
         art = ImmutableSortedDictionary.Create<string, SessionTraitArt>(StringComparer.Ordinal);
         if (saved.Count > MaxTraitArtCritters) return GameSessionFailure.InvalidSnapshot;

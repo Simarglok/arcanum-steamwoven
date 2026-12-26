@@ -1016,7 +1016,7 @@ code `SessionSpellCasterLocks.cs` (the cast host), `GameSessionOwner.WriteOpenab
 
 ## Trait component (ARC-MAGIC-040)
 
-Slice MA-8 (first slice) of the [magic audit](../research/magic-audit-res-103.md#trait-ma-8-arc-magic-040), on the executable reads [TR1–TR6](../research/ledger/spell-runs.md#trait-component-arc-magic-040) (0x452AD0, 0x452B00, 0x452CD0 and their art and item helpers). Code `SessionSpellCasterTrait.cs`, `GameSessionTraitArt.cs`
+Slice MA-8 (first slice) of the [magic audit](../research/magic-audit-res-103.md#trait-ma-8-arc-magic-040), on the executable reads [TR1–TR6](../research/ledger/spell-runs.md#trait-component-arc-magic-040) (0x452AD0, 0x452B00, 0x452CD0 and their art and item helpers). Code `SessionSpellCasterTrait.cs`, `ObjectFlagDomain.TraitArt.cs`
 (the session state), tests `SessionSpellCasterTraitTests`. The installed records with the component: Polymorph (49), the body spells of air, earth, fire and water (13, 18, 23, 28) and the technology records 88, 110 and 111, all of the data field `art_num`.
 
 - **What is taken.** The Trait component of art type (`TraitData.Field` = 1) on a PC or an NPC: the hero, a critter this host knows and a critter the session created. A run without a current target object, and a target that is no PC or NPC, do nothing and are not "not ready" (the original returns without a message);

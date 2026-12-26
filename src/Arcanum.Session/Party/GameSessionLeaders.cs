@@ -81,7 +81,7 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
         if (!linked && _party.NpcLed.Count >= MaxNpcFollowers) return RejectParty(GameSessionFailure.BudgetExceeded);
         var copyTempus = JoinCopiesTempusFugit(entity, leader);
-        if (copyTempus && !_objectFlags.ContainsKey(entity) && _objectFlags.Count >= MaxObjectFlagCritters) return RejectParty(GameSessionFailure.BudgetExceeded);
+        if (copyTempus && !_writtenFlags.Flags.ContainsKey(entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters) return RejectParty(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted);
         var hero = _party.Get(entity);
         if (hero.Standing != CompanionStanding.Free) LeaveHero(hero);
@@ -147,7 +147,7 @@ public sealed partial class GameSessionOwner
         _party.RemoveNpcLed(entity);
         _party.PutNpcLed(new(entity, led.Leader, forced));
         ClearTempusFugitOnLeave(entity);
-        if (JoinCopiesTempusFugit(entity, led.Leader) && (_objectFlags.ContainsKey(entity) || _objectFlags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
+        if (JoinCopiesTempusFugit(entity, led.Leader) && (_writtenFlags.Flags.ContainsKey(entity) || _writtenFlags.Flags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
         // ARC-COMBAT-4112 (ATB37): a join like any other, so the leader's concealment is taken with its 0x45EE30 call.
         TakeLeaderConcealment(entity, led.Leader);
     }
@@ -155,7 +155,7 @@ public sealed partial class GameSessionOwner
     private PartyMutationResult UnwaitUnderNpcLeader(string entity)
     {
         // The join's Tempus Fugit copy needs room in the written-flags bound: a full bound refuses before anything changes, as every join does (the death's forced unwait alone leaves the copy out).
-        if (JoinCopiesTempusFugit(entity, _party.NpcLed[entity].Leader) && !_objectFlags.ContainsKey(entity) && _objectFlags.Count >= MaxObjectFlagCritters) return RejectParty(GameSessionFailure.BudgetExceeded);
+        if (JoinCopiesTempusFugit(entity, _party.NpcLed[entity].Leader) && !_writtenFlags.Flags.ContainsKey(entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters) return RejectParty(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted);
         RejoinNpcLeader(entity);
         Revise();
@@ -196,7 +196,7 @@ public sealed partial class GameSessionOwner
         var first = NpcLeaderConsent(entity, leader, facts, facts.MindControlAccepted);
         if (first != FollowConsent.Accepted) return RejectParty(GameSessionFailure.ConsentRefused, first);
         var second = NpcLeaderConsent(entity, leader, facts, facts.MindControlAcceptedAfterUnlink);
-        if (second == FollowConsent.Accepted && JoinCopiesTempusFugit(entity, leader) && !_objectFlags.ContainsKey(entity) && _objectFlags.Count >= MaxObjectFlagCritters)
+        if (second == FollowConsent.Accepted && JoinCopiesTempusFugit(entity, leader) && !_writtenFlags.Flags.ContainsKey(entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters)
             return RejectParty(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted);
         if (second == FollowConsent.Accepted) RejoinNpcLeader(entity, false);
