@@ -138,7 +138,7 @@ public static class AreaKitRoundParts
 
     /// <summary>
     /// ARC-UI-3182: the centre of the black socket the character sheet's page master (skills, disciplines, spells) carries for each round button, in the page's units (<c>tools/steamwoven_ui/page_sockets.py</c> fits a disc to each and checks this table; it
-    /// is the page masters of ARC-UI-2929, the four skill groups 302 to 305 on the skills page as #3182 left it, ARC-UI-4574). The kit's face stands in that socket, not where the old art's dome stood: the table's dome centres (<see cref="Parts"/>) lie up to 1.2 units from it on the skill groups and the disciplines. Without it a face
+    /// is the page masters of ARC-UI-2929, the skill groups and technologies 302 to 313 the original's own places, ARC-UI-6095, ARC-UI-6096). The kit's face stands in that socket, not where the old art's dome stood: the table's dome centres (<see cref="Parts"/>) lie up to 0.5 units from it on the colleges. Without it a face
     /// sat off its socket by that rest plus the pixel snap of its node.
     /// </summary>
     private static readonly Dictionary<int, (float X, float Y)> PageSockets = new()
@@ -159,18 +159,18 @@ public static class AreaKitRoundParts
         [110] = (135.94f, 51.81f),
         [116] = (185.96f, 51.82f),
         [122] = (210.97f, 51.82f),
-        [302] = (38.12f, 34.45f),
-        [303] = (92.04f, 34.35f),
-        [304] = (146.29f, 34.27f),
-        [305] = (200.38f, 34.35f),
-        [306] = (23.64f, 22.48f),
-        [307] = (50.20f, 45.15f),
-        [308] = (78.45f, 23.30f),
-        [309] = (104.18f, 44.12f),
-        [310] = (131.92f, 22.36f),
-        [311] = (157.90f, 44.53f),
-        [312] = (186.74f, 22.21f),
-        [313] = (214.05f, 44.55f),
+        [302] = (37.09f, 33.18f),
+        [303] = (91.45f, 33.00f),
+        [304] = (146.80f, 33.09f),
+        [305] = (200.65f, 33.20f),
+        [306] = (23.85f, 22.08f),
+        [307] = (49.41f, 43.95f),
+        [308] = (77.62f, 22.12f),
+        [309] = (103.79f, 42.96f),
+        [310] = (131.61f, 21.99f),
+        [311] = (158.05f, 43.93f),
+        [312] = (186.90f, 21.99f),
+        [313] = (213.55f, 43.90f),
     };
 
     /// <summary>

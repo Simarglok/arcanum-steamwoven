@@ -75,4 +75,43 @@ public sealed partial class GameSessionOwner
         if (!critical) return;
         scripts(new(damage.Recipient, worn.OrderBy(pair => pair.Key).Select(pair => pair.Value.Entity).ToArray()));
     }
+
+    /// <summary>
+    /// ARC-DEV-312 (exe read 2026-11-10, ledger DY1–DY3): the host's dying script (attachment point 12, 0x45DA57 inside the kill 0x45DA20) of an NPC whose life step just killed it, asked after the hit points are
+    /// written and before the death processing (the death time, the combat mode exit, the spell runs' ending, the wait timer, and in the callers the experience, the kill log and the kill notice). The request names the
+    /// NPC, the map its step ran on and the killer (<see cref="SessionSpellCaster.Hero"/> for the hero, none for a damage with no source); it returns true for run default (the death processing goes on) and false for skip default,
+    /// which stops the whole processing (<see cref="SessionLifeResult.DeathStopped"/>). None set: the processing goes on as before. The hero's death has no script here. The host runs inside the life step: it may write the session
+    /// (the script's own stores) but not apply the same victim's life again.
+    /// </summary>
+    public Func<SessionDyingRequest, bool>? DyingScript { get; set; }
+
+    /// <summary>
+    /// ARC-UI-5728 (ledger TB34): the start of the kill 0x45DA20, told for every critter a life step killed (its entity, or <see cref="SessionSpellCaster.Hero"/>), before the dying script is asked and whatever it answers: the
+    /// host drops the damage lines the victim still has queued (0x4D5620). It runs inside the life step, so it must not write the session. None set: nothing is told.
+    /// </summary>
+    public Action<string>? KillStarted { get; set; }
+
+    /// <summary>
+    /// ARC-SCRIPT-2859 (exe read 2026-11-19, LK1–LK3): the host's leader-killing script (attachment point 20, 0x14) of one follower of the killer's PC leader, asked in the kill step (0x45DA20) after the kill's experience award (and, on the attack paths, the kill log; the session has no kill alignment step): for each direct follower of the hero, in array order, when an NPC the hero or a follower the hero leads killed has died and its death was processed (a death the dying script stopped asks nothing). The request names the dead NPC
+    /// (the triggerer), the map the step ran on and the follower (the attachee); the PC leader is the extra object, always the hero. The answer is ignored, so the host returns nothing; a host that throws is not asked again for the other
+    /// followers of that death. None set: nothing runs. The host runs inside the damage step: it may write the session (the script's own stores) but not apply the same victim's life again.
+    /// </summary>
+    public Action<SessionLeaderKillingRequest>? LeaderKillingScript { get; set; }
+
+    /// <summary>
+    /// ARC-COMBAT-1141 (GT198, GT210–GT212): the host's taking-damage script (attachment point 0x17) of an NPC whose damage the session applies from its own life calls that no hit path asks for: the script kill
+    /// <see cref="GameSessionOwner.Kill"/> (0x45D900) and the poison damage tick (0x4B1170, <see cref="GameSessionOwner.PoisonDamageTick"/> and its event), both with no attacker. It is asked at the start of the damage apply, before the
+    /// life step is computed; true is run default (the step goes on), false skip default: a vetoed kill takes no hit points and starts no death, and still pins the hit-point damage at 32000
+    /// (<see cref="LifeRules.KillVetoed"/>), a vetoed poison tick writes nothing and the tick goes on. The hero has no script here and is never asked; a host that throws counts as run default. None set: no question. The host runs before
+    /// the life step: it may write the session (a version it moved is followed), but must not apply the same victim's life.
+    /// </summary>
+    public Func<SessionTakingDamageRequest, bool>? TakingDamageScript { get; set; }
+
+    /// <summary>
+    /// ARC-AI-1134 (exe read 2026-11-12, ledger DY3, DY7): the host's kill notification (0x4AA1B0 inside the kill 0x45DA20) of an NPC whose death the life step processed (the dying script allowed it). The session has already
+    /// written the victim's combat focus (field 0x11B) := the killer and committed the step's revision; the host then runs <see cref="Arcanum.Simulation.Ai.MoraleRules.KillNotification"/> over its world and applies the plan
+    /// (<see cref="ApplyKillNotification"/>), and ends the victim's flee goals. The request names the NPC, the map its step ran on and the killer (<see cref="SessionSpellCaster.Hero"/> for the hero, none for a damage with no source).
+    /// A host that throws counts as no notification. None set: nobody is told. The hero's death has none (the kill's NPC branch only).
+    /// </summary>
+    public Action<SessionKillNoticeRequest>? KillNotice { get; set; }
 }

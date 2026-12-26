@@ -12,9 +12,9 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   in it, and no ring shadow (the lens ring part casts its own, #4388). The lens carries the original's Celtic knot (ARC-UI-4573): the sheet's round view covers it in the game, the creation editor shows it
   through the lens ring part.
 - the four pages of 235 x 325 units (846 x 1170 px): `sheet.skills_window` (art 29), `.disciplines_window` (30), `.char_spells` (31) and `.scheme_rot` (567); the creation editor draws the skill and
-  discipline pages (arts 29 and 30) from the kit too (the original has no other skill pages: `char_skill_comm` and `char_skill_tech` are shipped but unreferenced, #4857): the HD pack's frame (pack first, #3206) with the round buttons the game draws over it taken out: the eight + and - discs of the skills page and the sixteen
-  college rings of the spells page are inpainted from their surround and replaced by a black socket at the original's centre. Everything else of the frame (iron, the row frames with their
-  tubes, the wells, the slots, the name plate of the schemes page) stays as the pack has it.
+  discipline pages (arts 29 and 30) from the kit too (the original has no other skill pages: `char_skill_comm` and `char_skill_tech` are shipped but unreferenced, #4857): the schemes page is the HD pack's frame (pack first, #3206); the plate of the
+  other three is drawn after the original's (`page_plate.py`, ARC-UI-6102), and the skills page's machinery panels (without their eight + and - discs, each replaced by a black socket at the original's centre) and the
+  technology page's blue strip on it are the pack's.
 
 No original or derived pixel is in git: this file holds the rule and the places. Same inputs give the same bytes.
 """
@@ -33,6 +33,7 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
+import page_plate  # noqa: E402
 import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 from cast_shadow import Shadow, shadow_of  # noqa: E402
@@ -102,13 +103,6 @@ RECESS_EDGES = ((PAGE_PIT, 0.49, 2.05), (SCHEMES_WELL, 1.0, 1.7))
 SKILL_DISC_X = ((31.99, 98.35), (205.75, 98.57))   # row 0 centres (left = minus, right = plus) in panel units; rows 66 apart
 SKILL_DISC_PIT = 14.4
 SKILL_DISC_ERASE = 15.6
-SKILL_TAB_PITS = ((38.07, 34.41), (92.01, 34.33), (146.29, 34.27), (200.36, 34.35))   # ARC-UI-4571: the four tab sockets' centres in the master (units), fitted approximately to the hand-edited master of #3182 (centres within 0.02 units; the rebuild differs from it inside the sockets, see the PR)
-SKILL_TAB_PIT = 15.17                            # the socket's radius: the pack's well is 16.1 units, a 1 unit halo of its shadow rim lay round the socket the kit face fills
-SKILL_TAB_ERASE = 16.4                           # the circle refilled from the iron round it
-SPELL_TABS_ONE = (13, 38, 63, 88, 113, 138, 162, 187)
-SPELL_TABS_TWO = (25, 50, 75, 100, 124, 149, 174, 199)
-SPELL_CENTRE = (12.0, 11.8)                       # the college art's ring centre (AreaKitRoundParts, median over the 16 arts)
-SPELL_PIT = 11.5
 # ARC-UI-4573: the lens knot. The lens circle of the editor's window (the common place, the circle inscribed in the 89 unit square at (12, 9)); the lens ring part's brass band lies 44.3..47.5 units from it (hardware_kit.py).
 LENS_CENTRE = (56.5, 53.5)
 LENS_RING_INNER = 44.3                           # the ring part's inner brass edge (units; opaque from about 44.5), for the record
@@ -117,7 +111,6 @@ LENS_RING_VISIBLE = 44.25                        # where the lens ring part's br
 PACK_CLAMP = 44.4                                # the pack's ring gold starts to rise 44.6 units from its centre; samples beyond 44.4 are taken from this circle
 KNOT_CUT = 44.6                                  # the knot is cut here (units): the pack's gold ring starts rising at 44.6 units from its centre (a baseline of 14 in r - b, 21 at 45.0), and the ring part's brass is opaque from 44.5
 KNOT_GUESS = (57.0, 53.0)                        # near the pack ring's centre (units of art 22)
-SPELL_ERASE = 12.7
 
 
 class SheetError(Exception):
@@ -339,24 +332,6 @@ def olive_centre(page: np.ndarray, guess: tuple[float, float], reach: float = 6.
     return (x0 + (xs.min() + xs.max() + 1) / 2) / 4, (y0 + (ys.min() + ys.max() + 1) / 2) / 4
 
 
-def ring_centre(page: np.ndarray, guess: tuple[float, float], reach: float = 2.5) -> tuple[float, float]:
-    """The pack's brass ring near `guess` (panel units) by a crest fit of its gold (r - b), radius 10..13."""
-    gold = ndi.gaussian_filter(page[..., 0] - page[..., 2], 1.6)
-    ang = np.linspace(0, 2 * np.pi, 72, endpoint=False)
-
-    def ring(cx: float, cy: float, r: float) -> float:
-        return float(ndi.map_coordinates(gold, [(cy + r * np.sin(ang)) * 4 - 0.5, (cx + r * np.cos(ang)) * 4 - 0.5], order=1, mode="nearest").mean())
-
-    best = None
-    for cx in np.arange(guess[0] - reach, guess[0] + reach + 1e-9, 0.25):
-        for cy in np.arange(guess[1] - reach, guess[1] + reach + 1e-9, 0.25):
-            score = max(ring(cx, cy, r) - 0.5 * (ring(cx, cy, r + 2.0) + ring(cx, cy, r - 2.5)) for r in (10.5, 11.0, 11.5, 12.0, 12.5))
-            if best is None or score > best[0]:
-                best = (score, cx, cy)
-    assert best is not None
-    return best[1], best[2]
-
-
 def punch(page: np.ndarray, found: tuple[float, float], erase: float, pit_at: tuple[float, float], pit: float) -> np.ndarray:
     """Inpaint the pack's round button (a disc of `erase` units at its own centre `found`) and put the black socket at the original's centre `pit_at`."""
     shape = page.shape[:2]
@@ -376,46 +351,23 @@ def skills_page(page: np.ndarray) -> tuple[np.ndarray, dict]:
     return page, centres
 
 
-def skills_tab_halo(master: np.ndarray) -> np.ndarray:
-    """ARC-UI-4571: the halo of the skills page's four tab sockets. The pack's well (16.1 units) is wider than the socket the kit's tab face fills (15.2), so a dark rim showed round the face. On the master (RGB, 846 x 1170) the circle of
-    `SKILL_TAB_ERASE` units at each socket is refilled from the iron round it (`inpaint`) and the black socket of `SKILL_TAB_PIT` is put back; the erase radius covers the whole well plus 0.3 units. The hand edit of #3182 was not scripted, so this step reproduces it only approximately."""
-    shape = master.shape[:2]
-    mask = np.zeros(shape, bool)
-    for cx, cy in SKILL_TAB_PITS:
-        mask |= cov_ellipse(shape, cx, cy, SKILL_TAB_ERASE, SKILL_TAB_ERASE) > 0.5
-    out = inpaint(master, mask)
-    for cx, cy in SKILL_TAB_PITS:
-        out = over(out, 0.0, cov_ellipse(shape, cx, cy, SKILL_TAB_PIT, SKILL_TAB_PIT))
-    return out
-
-
-def spells_page(page: np.ndarray) -> tuple[np.ndarray, dict]:
-    centres = {}
-    places = [(x, 15) for x in SPELL_TABS_ONE] + [(x, 40) for x in SPELL_TABS_TWO]
-    for i, (x, y) in enumerate(places):
-        at = (x + SPELL_CENTRE[0], y + SPELL_CENTRE[1])
-        found = ring_centre(page, at)
-        page = punch(page, found, SPELL_ERASE, at, SPELL_PIT)
-        centres[f"college{i}"] = {"original": [round(at[0], 2), round(at[1], 2)], "pack": [round(found[0], 2), round(found[1], 2)]}
-    return page, centres
-
-
-def pages(pack_dir: Path) -> dict[str, tuple[np.ndarray, dict]]:
-    out = {}
+def pages(pack_dir: Path, local_root: Path) -> dict[str, tuple[np.ndarray, dict]]:
+    """The four pages: the schemes page is the pack's frame; the other three are the plate drawn after the original (`page_plate.py`, ARC-UI-6102), with the pack's machinery panels and blue strip on it."""
+    found, infos = {}, {}
     for ident, stem in PAGE_FILES.items():
         path = pack_dir / PAGE_DIR.get(stem, PACK_PANELS) / f"{stem}-f000.png"
         if not path.is_file():
             raise SheetError(f"{path} not found")
-        page, info = pack_page(path), {}
+        page, infos[ident] = pack_page(path), {}
         if ident == "sheet.skills_window":
-            page, info = skills_page(page)
-        elif ident == "sheet.char_spells":
-            page, info = spells_page(page)
-        rgb = np.clip(np.rint(resize_area(page, PAGE_PX)), 0, 255)
-        if ident == "sheet.skills_window":
-            rgb = np.clip(np.rint(skills_tab_halo(rgb)), 0, 255)
-        out[ident] = (np.dstack([rgb, np.full(rgb.shape[:2], 255.0)]), info)
-    return out
+            page, infos[ident] = skills_page(page)
+        found[ident] = np.clip(np.rint(resize_area(page, PAGE_PX)), 0, 255)
+    try:
+        drawn = page_plate.build(local_root, {"skills": found["sheet.skills_window"], "technology": found["sheet.disciplines_window"]})
+    except (OSError, ValueError) as error:
+        raise SheetError(f"the page plate: {error}") from error
+    found.update({"sheet.skills_window": drawn["skills"], "sheet.disciplines_window": drawn["technology"], "sheet.char_spells": drawn["spells"]})
+    return {ident: (np.dstack([rgb, np.full(rgb.shape[:2], 255.0)]), infos[ident]) for ident, rgb in found.items()}
 
 
 def save_rgba(array: np.ndarray, path: Path) -> None:
@@ -436,7 +388,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     save_rgba(image, out / f"{BACKDROP}.png")
     files = {BACKDROP: hashlib.sha256((out / f"{BACKDROP}.png").read_bytes()).hexdigest()}
     centres = {}
-    for ident, (page, info) in pages(pack_dir).items():
+    for ident, (page, info) in pages(pack_dir, local_root).items():
         save_rgba(page, out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
         if info:
@@ -452,8 +404,10 @@ def default_local_root() -> Path:
 
 def self_test() -> int:
     import unittest
+    import test_page_plate
     import test_sheet_backdrop
-    result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_sheet_backdrop))
+    load = unittest.defaultTestLoader.loadTestsFromModule
+    result = unittest.TextTestRunner(verbosity=1).run(unittest.TestSuite([load(test_sheet_backdrop), load(test_page_plate)]))
     return 0 if result.wasSuccessful() else 1
 
 
