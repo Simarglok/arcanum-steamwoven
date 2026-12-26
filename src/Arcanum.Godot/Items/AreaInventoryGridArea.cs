@@ -207,7 +207,7 @@ public partial class AreaInventoryGridArea : Control
     {
         var barter = frame is not null;
         AreaKitStandIns.Pack(this, _scale);
-        AreaKitStandIns.Holder(this, _scale, barter, frame is { } shown && AreaBarterArtLayout.CycleShown(shown.Background));
+        AreaKitStandIns.Holder(this, _scale, barter, frame is { } shown && AreaBarterArtLayout.CycleShown(shown.Background), covered: BodyDoll);
         // ARC-UI-3358: the loot, steal and See Contents windows' art 221 held the arrange legend too (the barter's holder draws its own).
         if (!barter) AreaKitStandIns.ArrangeLegend(this, _scale);
     }
