@@ -550,6 +550,8 @@ GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
 LENS_RING_NOTE = "the ring round the hero's round view: a true circle with the light of the original's own ring (lens_ring_build.py, ARC-UI-5838), common brass, short soft shadow, no Codex; the art's square plus 30 px each side"
+MENU_RING_NOTE = ("the brass ring round the menu strip's Back and Next buttons, one part at both places, round by construction, its light read from the original's art 335 (menu_ring_build.py, ARC-UI-5992), no Codex; "
+                  "a layer over the strip art; open size")
 HUD_RING_NOTE = ("the brass ring round the four round buttons of the bottom strip, round by construction, its light and its double groove read from the original's art 184 (hud_ring_build.py, ARC-UI-5881), no Codex; "
                  "a layer over the strip art; open size")
 CLOCK_SKY_NOTE = "a cut of one Victorian fresco, day | night | day without a visible join, clock_fresco.py (ARC-UI-5921): the owner's day picture B2, the night and both joins one Codex picture, moons on the original's places"
@@ -824,6 +826,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = TOP_STRIP_NOTE
         if part["id"] == fit.HUD_RING:
             part["status"], part["provenance"], part["note"] = "master", f"rule:hud_ring_build:{part['id']}", HUD_RING_NOTE
+        if part["id"] == fit.MENU_RING:
+            part["status"], part["provenance"], part["note"] = "master", f"rule:menu_ring_build:{part['id']}", MENU_RING_NOTE
         if part["id"] in fit.CLOCK_SKY:  # ARC-UI-5921: the clock window's sky, one picture
             part["provenance"], part["note"] = f"rule:clock_fresco:{part['id']}", CLOCK_SKY_NOTE
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
