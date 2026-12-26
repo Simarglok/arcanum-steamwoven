@@ -88,9 +88,9 @@ public partial class ViewerToolsApp
             Told("another window", "first OtherWindowOpens", "last OtherWindowOpens");
             Require(FateOpen, "the Fate window stays when another window opens");
 
-            Require(!LoadGame(SaveLibrary.Slot("no-such-save"), "self-test ", messages: AreaLoadMessageRoute.NotesOnly) && FateOpen, "F8 without a save closes no window");
+            Require(!LoadGame(SaveLibrary.Slot("slot0009"), "self-test ", messages: AreaLoadMessageRoute.NotesOnly) && FateOpen, "F8 without a save closes no window");
             Told("F8 without a save");
-            Require(!LoadGame(SaveLibrary.Slot("no-such-save"), "self-test "), "a save that is not there does not load");
+            Require(!LoadGame(SaveLibrary.Slot("slot0009"), "self-test "), "a save that is not there does not load");
             Told("a load", "first GameLoads", "last GameLoads");
             Require(!FateOpen, "a load closes the Fate window, a failed one too");
 
