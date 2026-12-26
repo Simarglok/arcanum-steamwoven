@@ -39,7 +39,7 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    for docs-only, "docs-only, no checks run except docs_check". A slice of a
    [stack](../../../docs/workflow/tasks.md#stacked-prs) opens against the lower
    branch (`gh pr create --base <lower-branch>`) and says `Stacked on #P`. A task of a
-   group or joined stack opens no PR: after step 4 push, tidy and report; the joining worker
+   group or joined stack opens no PR: after step 4 push, read GitHub's run and the structure check of that head, tidy and report; the joining worker
    does steps 4 to 8 for all.
 6. **Update**: for code first take the
    [merge turn](../../../docs/workflow/tasks.md#merge-turn): `./arcanum merge-turn

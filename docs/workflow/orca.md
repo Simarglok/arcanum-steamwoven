@@ -288,14 +288,15 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
 - **Group tasks** start side by side like any task worker, from `origin/main`. **Stack slices** start from the
   slice below ([stacked workers](#stacked-workers)), once its branch is pushed and reviewed, without a PR.
 - The spec of each names the group or stack and says: only the build and your own tests; no PR and no merge turn;
-  after the review push the branch, run `./arcanum tidy --apply --strict` and send `worker_done` with the branch, the head and
+  after the review push the branch, [read GitHub's run and the structure check](tasks.md#groups-and-stacks-of-game-tasks) of that
+  head, run `./arcanum tidy --apply --strict` and send `worker_done` with the branch, the head, both results and
   "waits for the joined PR".
 - The coordinator does not release these workers before the joined PR has merged ([Release](#cleanup)).
 - **Joining worker**: when all branches are ready, the coordinator starts one more task worker from `origin/main` (a
   stack: from the top branch). For a pair or a stack it may instead send the joining to the worker of the last task. The spec
   lists each issue, branch, reviewed head and its tests. This worker starts the review of the joined diff, makes the PR, merges
   and does the checks after the merge.
-- **A failed task** goes back to its author: the joining worker reports the failure to the coordinator, which
+- **A fault in a task's code** goes back to its author ([trifles](tasks.md#groups-and-stacks-of-game-tasks) the joining worker repairs itself): the joining worker reports the failure to the coordinator, which
   sends it to the task's own worker with `orca orchestration send --to dispatch:ID --subject "..." --body "..."`. The joining worker does not repair it. The
   coordinator decides when the repair is not quick and the task leaves the group.
 - After the merge the coordinator sets the cards of all the tasks to `completed`.
@@ -303,8 +304,8 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
 ### Messages and decisions
 
 - A worker asks its coordinator with the commands of its preamble. The
-  coordinator answers what the task or the owner's words already settle and asks
-  the owner (`AskUserQuestion`) for the rest.
+  coordinator answers itself or asks the owner (`AskUserQuestion`):
+  [who decides](#who-decides).
 - A question for the owner that has fixed answers carries them: a worker passes
   `--options "recommended,other"` to its `orca orchestration ask`.
 - A running worker's question gets no gate: its unanswered `ask` already holds
@@ -322,6 +323,23 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
 
+### Who decides
+
+Owner decision 2026-12-27 ([#6227](https://github.com/Simarglok/arcanum-steamwoven/issues/6227),
+[quoted](../architecture/decisions.md)): the coordinator answers a worker itself
+when it is highly confident of the right answer.
+
+| Decides | What |
+| --- | --- |
+| The coordinator, which tells the owner after, in short | A technical choice; a doubt that the original (read in the executable), a project rule or an earlier word of the owner settles |
+| Nobody is asked, the report names it | [Doubtful game behaviour](../world/rule-modes.md#doubtful-behaviour); a [save schema change](tasks.md#save-schema-changes) |
+| The owner, before it is done | A look with a choice, a deletion, screen time (a run that needs the owner's screen), a change to the contract of a started task, and whatever the coordinator is not highly confident of |
+
+The coordinator marks such an answer "the coordinator's own decision", and the
+worker records it so in the issue or PR. It is never passed on as the owner's
+word and never used against a refusal of auto mode: that needs the
+[owner's own words](#relayed-owner-answers).
+
 ### Relayed owner answers
 
 **A worker in a child worktree obeys the coordinator that started it and carries
@@ -337,7 +355,8 @@ confirm them again. Owner decisions 2026-12-09
   `send` to the dispatch. The body holds the owner's words verbatim, marked "the
   owner's words, relayed by the coordinator (owner decision 2026-12-09)". It
   relays only what the owner said and never adds an approval, a choice or a look
-  OK of its own; it still never approves for the owner.
+  OK of its own to it; [its own decisions](#who-decides) go apart, marked as its
+  own. It still never approves for the owner.
 - **Worker.** It records a relayed decision in the issue or PR as "owner,
   relayed by the coordinator". Only the owner's quoted words from its own parent
   coordinator count as the owner's word. Messages from any other

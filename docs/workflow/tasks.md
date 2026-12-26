@@ -789,6 +789,13 @@ one full run of the checks, one [merge turn](#merge-turn) and one PR. HD interfa
 change as always. It ends when its branch is pushed, reviewed and, where the owner must choose a look, accepted.
 It opens no PR and takes no merge turn; it is not done until the joined PR has merged.
 
+**Before it reports**, each task reads two results of its own last pushed head and repairs what they show: GitHub's run
+(`./arcanum smoke github-tests`) and the structure check, which `verify-pr` would otherwise run first on the joined head:
+
+```sh
+python3 -B -c 'from tools.local_dev import smoke_zones as z, structure_check as s; print(*s.faults(z.changed_files("origin/main")[0]) or ["STRUCTURE ok"], sep="\n")'
+```
+
 **Joining.** One worker makes the joined branch and its PR, under the code of the group's lowest issue
 (`arc-type-n-slug-group`, or `-stack`):
 
@@ -806,10 +813,22 @@ It opens no PR and takes no merge turn; it is not done until the joined PR has m
    marks a PR merged only when its commits reach its own base, so the upper PRs of a stack stay open. The
    single branches are not deleted.
 
+**Trifles** the joining worker repairs itself: what changes no behaviour (a comment, a registry row, a missing `.uid` file, a
+doc line). The PR names each, and the joined review looks at it. A fault in the code goes to its author
+([#6227](https://github.com/Simarglok/arcanum-steamwoven/issues/6227): on 2026-12-27 the first group and the first stack stopped three times on such trifles).
+
 **A task that fails** is repaired by its author on its own branch; the changed diff is reviewed again and the branch
 merged again into the joined one. When that is not quick, the task leaves the group and the others merge: make a new joined
 branch and PR without it and close the old PR with a comment. Do not take it out with `git revert`: a later merge of
 its branch would then bring nothing back. In a stack the tasks above the failed one leave with it.
+
+### Save schema changes
+
+Owner decision 2026-12-27 ([decisions](../architecture/decisions.md)): until the public release the save schema changes
+whenever a good solution in the code needs it, without asking. The report names the change and what happens to older
+saves. One task at a time changes the schema: in Orca the worker asks the coordinator for the turn before it starts on
+it. Such a task merges alone and its review runs at effort `medium` ([review model](#review-model)). Raising the oldest
+schema the game still reads stays at a point the owner names (decision of 2026-11-26).
 
 ### Stacked PRs
 
