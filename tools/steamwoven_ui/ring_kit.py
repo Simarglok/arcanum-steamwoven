@@ -13,7 +13,7 @@ How each is made (owner decisions of 2026-11-26 in the issue's thread; every par
 The socket dome (145 to 148, 757, 758; owner 2026-11-26, #3347): these arts have no ring of their own. Each stands in a socket the screen paints, whose gold ring is 22.2 units inside and 26.0 outside (crest 23.9) on all three screens, so a ring of
 the kit's own showed as a second ring. The face is the same glossy dome without any ring, as wide as the socket's inside (`SOCKET_DOME_CUT`), centred in the art's box; the symbol keeps its place relative to the original's dome (`ORIGINAL_DOME`). The
 viewer puts the dome's centre on the socket's centre and casts no shadow for it (`AreaKitRoundParts.SocketShift`).
-* `arrow`  299: the plus and minus buttons' ring and dome with the bar taken out, the arrow by rule: a straight outline fitted to the original's red cells, the original's cells inside as even squares (rule E), a soft glow where the original lights up.
+* `arrow`  299 (the kit's faces of it are made by `pane_faces.py` since ARC-UI-5993, a bare dome, since the pane under it has the ring; this face is drawn only with `--out`): the plus and minus buttons' ring and dome with the bar taken out, the arrow by rule: a straight outline fitted to the original's red cells, the original's cells inside as even squares (rule E), a soft glow where the original lights up.
 * `pack`   338 to 340, 823, 824: the player's own HD-pack frames, the pack's own alpha not used.
 
 Every ring is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware_build.brass_match`); the dome inside is not recoloured.
@@ -55,10 +55,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import bake, button_kit, hardware_build, marker_kit, pngio, prompt_library, school_kit
+    from . import bake, button_kit, fit, hardware_build, marker_kit, pngio, prompt_library, school_kit
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE.parents[1]))
-    from tools.steamwoven_ui import bake, button_kit, hardware_build, marker_kit, pngio, prompt_library, school_kit  # type: ignore
+    from tools.steamwoven_ui import bake, button_kit, fit, hardware_build, marker_kit, pngio, prompt_library, school_kit  # type: ignore
 
 Image = pngio.Image
 TOOL_VERSION = 2            # 1 was the pack-first build of all sixteen (superseded by the owner on 2026-11-26)
@@ -933,7 +933,11 @@ def cmd_build(args: argparse.Namespace) -> int:
     frames = args.frames or local_root / "census" / "frames"
     out = args.out or local_root / "masters"
     records = local_root / "provenance" / "rule" if args.out is None else out / "records"
-    built = [(ring, ring_parts(local_root, frames, ring)) for ring in selected(args)]
+    chosen = selected(args)
+    for ring in chosen if args.out is None else ():
+        if f"plate.{ring.name}" in fit.BOTTOM_STRIP_PARTS:
+            print(f"plate.{ring.name}: passed by, {fit.BOTTOM_STRIP_PARTS[f'plate.{ring.name}']}.py makes it (ARC-UI-5993)")
+    built = [(ring, ring_parts(local_root, frames, ring)) for ring in chosen if args.out is not None or f"plate.{ring.name}" not in fit.BOTTOM_STRIP_PARTS]
     for ring, _ in built:
         for state in ring.states:
             sources_of(local_root, frames, ring, state)   # every input is there before anything is written

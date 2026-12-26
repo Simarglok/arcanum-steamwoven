@@ -14,6 +14,7 @@ from unittest import mock
 
 from . import bake
 from . import big_button_kit as bbk
+from . import fit
 from . import marker_kit as mk
 from . import pngio
 from . import ring_kit as rk
@@ -158,7 +159,7 @@ class TableTests(unittest.TestCase):
             for ident, state in rk.idents(ring):
                 row = manifest[ident]
                 prefix = "rule" if state is None or ring.method == "pack" else "codex"
-                self.assertEqual((row["status"], row["provenance"], row["batch"]), ("master", f"{prefix}:ring_kit:{ident}", "B-BUTTONS"), ident)
+                self.assertEqual((row["status"], row["provenance"], row["batch"]), ("master", f"rule:pane_faces:{ident}" if ident in fit.BOTTOM_STRIP_PARTS else f"{prefix}:ring_kit:{ident}", "B-BUTTONS"), ident)     # ARC-UI-5993: the arrow has a writer of its own
                 total += 1
             plate = manifest[f"plate.{ring.name}"]
             self.assertEqual((tuple(plate["size"]), plate["frames"], plate["source_arts"]), (ring.master, ring.frames, [str(ring.art)]), ring.name)
