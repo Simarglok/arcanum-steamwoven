@@ -24,6 +24,21 @@ Four sides ran in turning order in one block:
 - **Base** `ed1f9f33d`, the main before `SessionCore`, `ViewerScene` and the cuts. Against it stands what the cuts cost alone. **Control**: a copy of the same package, the noise of the block.
 - **New** PENDING, the main with all cuts.
 
+One warm-up of the first side, then six rounds. Every side has the same mean place, and in the first four rounds each stands once right after each other one:
+
+| Round | 1st | 2nd | 3rd | 4th |
+| --- | --- | --- | --- | --- |
+| 1 | first | base | new | control |
+| 2 | base | control | first | new |
+| 3 | control | new | base | first |
+| 4 | new | first | control | base |
+| 5 | first | base | new | control |
+| 6 | control | new | base | first |
+
+**Disturbed runs, fixed before the block.** The script marks a run as soon as it ends, before its numbers are shown: focus lost, held at the display's rate, no whole run, or another process over 50 % of a core for more than
+5 s on end in the measured part. Such a run is repeated once after the last round, when the block is not over 60 minutes yet. Every run stays in the table; the repeat is what is judged, and a round without a clean run of both sides is
+left out. The window server and the kernel do not count as another process, because they work for the game's own frames; their load is logged by itself.
+
 What the sides differ by is every change of `src/` merged between them, not only the work it is meant to show:
 
 - **First to base**: the seven steps that closed the state classes of the session (#6015 to #6021), the ports of the AI scene that have to be made (#6032), the file and folder moves of the AI host, the session and the
