@@ -232,7 +232,7 @@ class Recolour(unittest.TestCase):
         self.assertGreaterEqual(float(floored[..., 0].min()), float(plain[..., 0][light > np.quantile(light, 0.2)].min()) - 0.02)
         self.assertGreater(float(floored[..., 0].min()), float(plain[..., 0].min()))              # the darkest tail is out
         self.assertEqual(core.BROAD_GAIN, (0.4, 2.0))                                              # the defaults are what they were
-        self.assertEqual(set(core.TAIL_FLOOR) | set(core.GAIN_BOUNDS), {531})
+        self.assertEqual(set(core.TAIL_FLOOR) | set(core.GAIN_BOUNDS), {531, 535, 538, 539, 541, 547, 550, 551, 552})
 
     def test_step_4b_leaves_a_record_with_detail_of_its_own_untouched(self):
         rgba = master_of(self.mask)
