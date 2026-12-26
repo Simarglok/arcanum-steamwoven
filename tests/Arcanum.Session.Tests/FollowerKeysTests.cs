@@ -6,8 +6,8 @@ using static Arcanum.Session.Tests.SessionFixtures;
 namespace Arcanum.Session.Tests;
 
 /// <summary>
-/// ARC-WORLD-5755 (ledger LK9, R5755-1; 0x463370, 0x463240): the open attempt of the hero and of a critter it leads searches the hero's keys, then the key items of the hero's whole follower tree, for a portal and a
-/// container. Entities, prototypes and key numbers are invented.
+/// The open attempt of the hero and of a critter it leads searches the hero's keys, then the key items of the hero's whole follower tree, for a portal and a
+/// container (0x463370, 0x463240, ledger LK9, R5755-1, ARC-WORLD-5755). Entities, prototypes and key numbers are invented.
 /// </summary>
 [TestClass]
 public sealed class FollowerKeysTests

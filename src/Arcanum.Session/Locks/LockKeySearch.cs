@@ -9,6 +9,7 @@ namespace Arcanum.Session;
 internal static class LockKeySearch
 {
     /// <summary>The first key that fits <paramref name="lockKey"/> on the ring, then in the lists of <paramref name="holders"/> in their order; empty when none does.</summary>
+    [Arcanum.Simulation.OriginalFunction(0x463240, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     public static int[] Find(int lockKey, IEnumerable<int> ring, IEnumerable<string> holders, Func<string, IReadOnlyList<SessionInventoryItem>?> itemsOf)
     {
         foreach (var key in ring.Concat(holders.SelectMany(holder => KeysOf(itemsOf(holder)))))
