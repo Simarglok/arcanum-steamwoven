@@ -243,6 +243,7 @@ Session,CombatDomain.cs,Combat
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
 Session,EquipmentDomain.cs,Equipment
+Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
 Session,GameSessionAdvancement.cs,Character
@@ -285,6 +286,7 @@ Session,GameSessionEvents.cs,Events
 Session,GameSessionExecutor.cs,Ai
 Session,GameSessionExperience.cs,Character
 Session,GameSessionFate.cs,Character
+Session,GameSessionFlights.cs,Combat
 Session,GameSessionFocusWipe.cs,Ai
 Session,GameSessionFollowerSkills.cs,Skills
 Session,GameSessionFollowers.cs,Party
@@ -332,7 +334,6 @@ Session,GameSessionMagic.cs,Magic
 Session,GameSessionManaStores.cs,Magic
 Session,GameSessionMapChanges.cs,Objects
 Session,GameSessionMapNotes.cs,Travel
-Session,GameSessionMissiles.cs,Magic
 Session,GameSessionMorale.cs,Ai
 Session,GameSessionNewspaper*.cs,Story
 Session,GameSessionNoDrop.cs,Items
@@ -370,7 +371,6 @@ Session,GameSessionPickLock.cs,Skills
 Session,GameSessionPickPocket.cs,Skills
 Session,GameSessionPileInsertScript.cs,Items
 Session,GameSessionPoints.cs,Character
-Session,GameSessionProjectile*.cs,Combat
 Session,GameSessionRandom.cs,Randomness
 Session,GameSessionReaction.cs,Reaction
 Session,GameSessionReading.cs,Story
@@ -383,7 +383,6 @@ Session,GameSessionRestock.cs,Items
 Session,GameSessionRoundCallback.cs,Combat
 Session,GameSessionSaveSlot.cs,Saves
 Session,GameSessionSavedCasts.cs,Magic
-Session,GameSessionSavedFlights.cs,Combat
 Session,GameSessionSavedGoals.cs,Goals
 Session,GameSessionSavedSpells.cs,Magic
 Session,GameSessionSchematics.cs,Technology
@@ -421,6 +420,7 @@ Session,Launcher*.cs,Launcher
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
+Session,SessionExperienceRules.cs,Character
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items

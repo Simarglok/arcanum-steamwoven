@@ -127,7 +127,7 @@ Registered rows are not repeated. `Size` is in bytes (the census), `B` the basis
 | 0x4B23B0 | 32 | R | not relevant: wrapper of another function | wielded weapon of a critter (item in slot 1004) |
 | 0x4B23D0 | 64 | R | not relevant: module lifecycle | settings callback of the turn-based setting; our settings are our own |
 | 0x4B2410 | 224 | R | not relevant: module lifecycle | settings callback of the fast turn-based setting; our settings are our own |
-| 0x4B24F0 | 352 | S | implemented, unmarked | projectile creation for a ranged attack (GameSessionProjectileObjects, GameSessionProjectiles) |
+| 0x4B24F0 | 352 | S | implemented, unmarked | projectile creation for a ranged attack (FlightDomain) |
 | 0x4B2650 | 64 | R | not relevant: wrapper of another function | projectile end without a target, calls 0x4B2690 |
 | 0x4B2810 | 96 | R | full (read; ARC-COMBAT-1930) | the loudness of a weapon's attack event (1 for no object or a non-weapon, 2 for flag 0x1, 0 for flag 0x2 of weapon field 0x70); `AwarenessRules.WeaponLoudness` |
 | 0x4B2F60 | 528 | S | implemented, unmarked | projectile hit resolution, miss and damage (AttackResolver, GameSessionAttack) |

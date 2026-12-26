@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Collections.ObjectModel;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
@@ -15,54 +14,6 @@ public static class SessionExperienceLimits
     public const int MaxAward = 100_000_000;
     /// <summary>The largest experience worth or pool of an NPC.</summary>
     public const int MaxWorth = 100_000_000;
-}
-
-/// <summary>
-/// The experience data a session awards with (ARC-WORLD-030), built by the host from the data tables (Data
-/// <c>ExperienceTables</c>): the level thresholds, the quest experience of each experience level (<c>rules\xp_quest.mes</c>;
-/// a level without an entry gives 0) and each quest's experience level (<c>rules\gamequest.mes</c>; a quest without an entry
-/// is level 1). Data, not state: never saved.
-/// </summary>
-public sealed class SessionExperienceRules
-{
-    private readonly ReadOnlyDictionary<int, int> _questExperience;
-    private readonly ReadOnlyDictionary<int, int> _questLevels;
-    private readonly ReadOnlyDictionary<int, int> _questAlignments;
-
-    private SessionExperienceRules(ExperienceTable levels, Dictionary<int, int> questExperience, Dictionary<int, int> questLevels, Dictionary<int, int> questAlignments)
-    {
-        Levels = levels;
-        _questExperience = new(questExperience);
-        _questLevels = new(questLevels);
-        _questAlignments = new(questAlignments);
-    }
-
-    public ExperienceTable Levels { get; }
-
-    /// <summary>The rules, or null when a table is missing, a quest experience value is beyond
-    /// <see cref="SessionExperienceLimits.MaxAward"/> or a quest level is listed for a number outside 1000..1999.</summary>
-    public static SessionExperienceRules? Create(ExperienceTable? levels, IReadOnlyDictionary<int, int>? questExperience,
-        IReadOnlyDictionary<int, int>? questLevels, IReadOnlyDictionary<int, int>? questAlignments = null)
-    {
-        if (levels is null || questExperience is null || questLevels is null) return null;
-        var experience = questExperience.ToDictionary(pair => pair.Key, pair => pair.Value);
-        var quests = questLevels.ToDictionary(pair => pair.Key, pair => pair.Value);
-        if (experience.Values.Any(value => Math.Abs((long)value) > SessionExperienceLimits.MaxAward) ||
-            quests.Keys.Any(quest => !SessionStoryLimits.IsQuest(quest))) return null;
-        var alignments = (questAlignments ?? new Dictionary<int, int>()).ToDictionary(pair => pair.Key, pair => pair.Value);
-        if (alignments.Keys.Any(quest => !SessionStoryLimits.IsQuest(quest)) || alignments.Values.Any(value => Math.Abs((long)value) > SessionExperienceLimits.MaxAward)) return null;
-        return new(levels, experience, quests, alignments);
-    }
-
-    /// <summary>The experience of a quest experience level (0x4C53C0): its table value, 0 without an entry.</summary>
-    [OriginalFunction(0x4C53C0, OriginalFunctionScope.Full)]
-    public int QuestExperience(int experienceLevel) => _questExperience.GetValueOrDefault(experienceLevel);
-
-    /// <summary>ARC-SCRIPT-2956: the alignment change a quest's completion gives the PC (the second number of its <c>rules\gamequest.mes</c> entry), 0 without an entry.</summary>
-    public int QuestAlignment(int quest) => _questAlignments.GetValueOrDefault(quest);
-
-    /// <summary>A quest's experience level: its <c>rules\gamequest.mes</c> value, 1 without an entry.</summary>
-    public int QuestLevel(int quest) => _questLevels.GetValueOrDefault(quest, 1);
 }
 
 /// <summary>
@@ -242,7 +193,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (_hero is null || _experience.Rules is null) return RejectExperience(GameSessionFailure.ExperienceUnavailable);
-        return AwardHeroExperience(expected, _experience.Rules.QuestExperience(experienceLevel));
+        return AwardHeroExperience(expected, _experience.Rules.TunedQuestExperience(experienceLevel, _rules.Options));
     }
 
     /// <summary>
@@ -269,7 +220,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectExperience(GameSessionFailure.StaleVersion);
         var record = _experience.Npcs.TryGetValue(loaded.Entity, out var saved) ? saved : loaded;
         if (record.Pool <= 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, record, Version);
-        var (award, pool) = Simulation.Character.ExperienceRules.DamageShare(record.Worth, record.Pool, damage, maxHitPoints);
+        var (award, pool) = Simulation.Character.ExperienceRules.TunedDamageShare(record.Worth, record.Pool, damage, maxHitPoints, _rules.Options);
         return CommitExperience(byHero ? Give(award) : null, record, record with { Pool = pool });
     }
 
@@ -288,7 +239,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectExperience(GameSessionFailure.StaleVersion);
         var record = _experience.Npcs.TryGetValue(loaded.Entity, out var saved) ? saved : loaded;
         if (!creditsHero) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, record, Version);
-        return CommitExperience(Give(Simulation.Character.ExperienceRules.KillAward(record.Worth)), record, record with { Worth = 0 });
+        return CommitExperience(Give(Simulation.Character.ExperienceRules.TunedKillAward(record.Worth, _rules.Options)), record, record with { Worth = 0 });
     }
 
     /// <summary>

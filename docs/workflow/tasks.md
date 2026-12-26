@@ -741,6 +741,8 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    (none is dropped or shortened because of the turn), push, wait with
    `./arcanum smoke github-tests` while the Mac's checks (`./arcanum smoke mac-tests`, the smoke) run,
    `./arcanum smoke verify-pr`, then the merge as a command of its own.
+   The holder's waiting runs go first in the
+   [launch queue](toolchain.md#the-merge-turn-first-arc-dev-6113).
 4. **Give it back** right after the merge is read back as MERGED, and as soon as a
    check fails or the update needs a new review: fix it, then take the
    turn again at the end of the line. A conflict solved without a change to the task's

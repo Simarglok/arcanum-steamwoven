@@ -35,9 +35,12 @@ internal sealed class ViewerScene
     /// <summary>The number of the map the hero is on. Throws while no map is shown.</summary>
     public int CurrentMap => CavePair?.CurrentMap ?? Area!.Snapshot.RuntimeMap;
 
-    /// <summary>The rules the player chose, for the running game and the next one.</summary>
-    public required RuleMode RuleMode { get; set; }
+    /// <summary>The rules the player chose, with the options, for the running game and the next one.</summary>
+    public required GameRules ChosenRules { get; set; }
+
+    /// <summary>The mode of the rules the player chose.</summary>
+    public RuleMode RuleMode => ChosenRules.Mode;
 
     /// <summary>The rules in force: those of the running game, else those the player chose.</summary>
-    public GameRules ActiveRules => Session?.Rules ?? GameRules.For(RuleMode);
+    public GameRules ActiveRules => Session?.Rules ?? ChosenRules;
 }

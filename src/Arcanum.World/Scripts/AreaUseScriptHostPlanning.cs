@@ -264,13 +264,11 @@ public sealed partial class AreaUseScriptHost
         return null;
     }
 
-    // ARC-WORLD-114: the first toggle state or kill of the run the viewer cannot apply, named; null when every one can be. Both act on an NPC
-    // of the shown map only; a kill needs the world's kill (ARC-SCRIPT-1360: an NPC its map data has off is switched on by a toggle, see NpcOff). ARC-SCRIPT-052: destroy takes an NPC of the shown map out of the world unless it follows the PC (the party removal is not
-    // read) or has a destroy-point script (the destroy event is audit slice 4); stop attacking acts on the PC or an NPC of the shown map.
-    private string? ObjectStateRefusal(ScrEffects effects) => ObjectStateRefusal(effects.WorldChanges, effects.ObjectStates);
-
-    private string? ObjectStateRefusal(IReadOnlyList<ScrWorldRequest> worldChanges, IReadOnlyList<ScrObjectStateRequest> objectStates)
+    // The first object state (or sector toggle) of the run that cannot be applied, named; null when every one can be. Destroy, kill and toggle state are decided by their plans (PlanObjectChange), and
+    // `plans` takes the steps they name to the apply. Stop attacking acts on the PC or an NPC of the shown map (ARC-SCRIPT-052).
+    private string? ObjectStateRefusal(IReadOnlyList<ScrWorldRequest> worldChanges, IReadOnlyList<ScrObjectStateRequest> objectStates, out ObjectChangePlans? plans)
     {
+        plans = null;
         // ARC-SCRIPT-1164 (WO5): a sector with a negative number, or an x beyond the 26 packed bits, is not kept in the session's keys.
         foreach (var change in worldChanges)
             if ((RefusedRequest = change) is ScrWorldRequest && change.Change == ScrWorldChange.SectorBlocked && SessionSectorBlock.Pack(change.A, change.B) is null)
@@ -289,75 +287,6 @@ public sealed partial class AreaUseScriptHost
                 if (!IsPc(request.Object) && !StandsHere(request.Object))
                     return $"stop attacking of {request.Object.Code} is not modelled (only the PC or an NPC of the shown map)";
                 if (StopRefusal(request.Object) is { } refused) return refused;
-                continue;
-            }
-            // ARC-SCRIPT-3646 (TZ4): the thrown item destroys itself; its destroy point is not run for a lying item.
-            if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
-            {
-                if (flying.HasDestroyScript) return $"destroy of {request.Object.Code}, the thrown item, runs its destroy script, which is not modelled";
-                // ARC-SCRIPT-4077: a full durability budget refuses the run before any collected effect applies (the destroy itself would fail after an earlier collected effect, such as a cast, had applied; one applied at its line stays, IAD4).
-                if (_session.LyingItemDestructionRefusal(request.Object.Code) is { } full) return $"destroy of {request.Object.Code}, the thrown item, is refused by the session ({full})";
-                continue;
-            }
-            if (request.Change == ScrObjectStateChange.Destroy)
-            {
-                // ARC-SCRIPT-1481 (VT6): the item whose use script runs destroys itself (the food use script 30282 ends by it): the PC's food or scroll leaves its list through the session.
-                if (_itemUse is { } used && used.Equals(request.Object))
-                {
-                    if (_session.IsItemDestroyed(used.Code)) continue;
-                    if ((_itemUser is { } eater ? _session.NpcItemRemovalRefusal(eater.Code, used.Code, ItemScripts) : _session.UsedItemDestructionRefusal(used.Code, ItemScripts)) is { } why) return $"destroy of the item in use {used.Code} is refused by the session ({why})";
-                    continue;
-                }
-                // ARC-SCRIPT-2323 (KV6): an item lying on the shown map; its destroy script is not run for a lying item, so one that carries it refuses the run.
-                if (LyingScriptItem(request.Object))
-                {
-                    if (Slot(request.Object, ScrPoint.Destroy) is { Script: > 0 }) return $"destroy of {request.Object.Code}, an item on the ground, runs its destroy script, which is not modelled";
-                    // ARC-SCRIPT-4077: likewise a full durability budget.
-                    if (_session.LyingItemDestructionRefusal(request.Object.Code) is { } full) return $"destroy of {request.Object.Code}, an item on the ground, is refused by the session ({full})";
-                    continue;
-                }
-                // ARC-SCRIPT-2501 (BS3): a scenery of the shown map is destroyed by DestroyScenery, its destroy point run first; ARC-WORLD-2502: so is a container, whose invulnerable items the session's budgets may refuse to lay down.
-                if (ShownScenery(request.Object) || ShownContainer(request.Object) || ShownTrapObject(request.Object))
-                {
-                    if (AlreadyDestroyed(request.Object)) continue;
-                    if (DestroyPointRefusal(request.Object) is { } pointWhy) return pointWhy;
-                    if (ShownContainer(request.Object) && Place(request.Object) is { } containerCell
-                        && _session.DestroyMapContainerRefusal(new SessionMapId(request.Object.Map), request.Object.Code, containerCell, IsJunkPile(request.Object), ItemScripts) is { } containerWhy)
-                        return $"destroy of {request.Object.Code} is refused by the session ({containerWhy})";
-                    continue;
-                }
-                var carriedHere = CarriedFromAway(request.Object);
-                if (request.Object.Map != _shownMap && !carriedHere || IsPc(request.Object) || Row(request.Object) is not { Type: NpcType } npc)
-                    return $"destroy of {request.Object.Code} is not modelled (only an NPC, a scenery, a container, a trap object or a lying item of the shown map)";
-                // TD2: one destroyed in its map data, or by an earlier run, is left as it is.
-                if (AlreadyDestroyed(request.Object)) continue;
-                // ARC-WORLD-2493: the destroy drops the NPC's invulnerable items (0x4639E0), which the session's budgets may refuse; checked before any effect applies.
-                if (CreatedCritter(request.Object) && carriedHere) return $"destroy of {request.Object.Code}, a created critter carried from another map, is not modelled";
-                if (!CreatedCritter(request.Object))
-                {
-                    // ARC-SCRIPT-4119 (0x45E180): a follower leaves the party with its destroy; with no tile its items could not be laid down.
-                    if (Place(request.Object) is { } dropCell)
-                    {
-                        if (_session.DestroyMapNpcRefusal(new SessionMapId(StateMap(request.Object)), request.Object.Code, dropCell, ItemScripts, DropMapOfCarried(request.Object)) is { } dropWhy)
-                            return $"destroy of {request.Object.Code} is refused by the session ({dropWhy})";
-                    }
-                    else if (carriedHere || _session.QueryCompanion(request.Object.Code).Standing != CompanionStanding.Free)
-                        return $"destroy of {request.Object.Code}, a companion with no tile, is not modelled";
-                }
-                // ARC-SCRIPT-3941: the session's removal of a created critter drops and unlinks it itself, so below only its destroy script is asked.
-                if (CreatedCritter(request.Object))
-                {
-                    if (Place(request.Object) is { } createdCell && _session.DestroyCreatedObjectRefusal(request.Object.Code, createdCell, ItemScripts) is { } createdWhy)
-                        return $"destroy of {request.Object.Code} is refused by the session ({createdWhy})";
-                    if (LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } ownDestroy) return $"destroy of {request.Object.Code} runs its destroy script {ownDestroy.Script}, which is not modelled";
-                    continue;
-                }
-                // ARC-SCRIPT-1842: the map change does not reach the session's destroy (which unlinks, 0x45E180), so a leader or follower of an NPC is left as it is.
-                if (_session.QueryLeader(request.Object.Code) is { } leader && leader != SessionEventKinds.PlayerEntity || _session.QueryFollowers(request.Object.Code).Count > 0)
-                    return $"destroy of {request.Object.Code}, which leads or follows an NPC, is not modelled";
-                // ARC-SCRIPT-2963 (TD2, CC1): the destroy point (2) of a placed NPC of the shown map runs first (the apply below); one carried from another map has no row here to run it on.
-                if (carriedHere && LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } own) return $"destroy of {request.Object.Code} runs its destroy script {own.Script}, which is not modelled";
-                if (!carriedHere && DestroyPointRefusal(request.Object) is { } npcPointWhy) return npcPointWhy;
                 continue;
             }
             if (request.Change == ScrObjectStateChange.PerformAnimation)
@@ -524,19 +453,9 @@ public sealed partial class AreaUseScriptHost
                 if (!IsPc(request.Object) && ItemTypeOf(request.Object) is null) return $"{request.Change} of {request.Object.Code} is not modelled (no loaded row)";
                 continue;
             }
-            // ARC-SCRIPT-3929: the PC's kill (the altar tile script 2151) goes through the session's life step, which needs no combat values and no AI host.
-            if (request.Change == ScrObjectStateChange.Kill && IsPc(request.Object))
-            {
-                if (_session.QueryHero() is null) return "kill of pc needs a hero";
-                continue;
-            }
-            var name = request.Change == ScrObjectStateChange.Kill ? "kill" : "toggle state";
-            // ARC-SCRIPT-2324 (OT8): a toggle state of a scenery of the shown map flips its off flag (the view reads it as gone); a destroyed or respawning-off scenery is out of the vicinity lists, so only an object named directly can reach here.
-            if (request.Change == ScrObjectStateChange.ToggleOff && ShownScenery(request.Object)) continue;
-            if (!StandsHere(request.Object))
-                return $"{name} of {request.Object.Code} is not modelled (only an NPC of the shown map)";
-            if (request.Change == ScrObjectStateChange.Kill && (_world?.Kill is null || !_world.CanKill(Here(request.Object))))
-                return $"kill of {request.Object.Code} needs its combat values";
+            var change = PlanObjectChange(request);
+            if (change.Refusal is { } refusal) return refusal;
+            (plans ??= new()).Add(request, change);
         }
         RefusedRequest = null;
         return null;
