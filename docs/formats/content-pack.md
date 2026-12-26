@@ -6,11 +6,13 @@ classes and saves built now from closing the door to mods. Checked against main
 `b7a69477a` and the installed game (retail 1.0.7.4, module `Arcanum`) on 2026-12-26 by
 reading the code and counting names and entry numbers; no mod was tried and no game was run.
 
-Every rule carries its state: **[D]** decided by the owner, **[P]** proposed here,
-**[O]** open, the owner chooses ([list](#open-questions-for-the-owner)).
+Every rule carries its state: **[D]** decided by the owner, **[P]** proposed here. **[D 12-26]**
+is the owner's answer of 2026-12-26 ([#6051](https://github.com/Simarglok/arcanum-steamwoven/issues/6051),
+[decisions](../architecture/decisions.md)); [what is still open](#still-open).
 
 - **[D]** Rules and balance come first, then look and interface. The owner makes no new
   content, but mods of the community are provided for (2026-12-25).
+- **[D 12-26]** Packs are built after rules and balance, before look and interface.
 - **[D]** Mods need versioned profiles ([decisions](../architecture/decisions.md), Compatibility).
 - **[P]** A pack is a folder of data in the original's file formats. Authors are promised file
   formats, paths and ids, never C# types.
@@ -100,14 +102,16 @@ change no price and no item name.
   changes only from the main menu, because prototypes and tables are read once.
 - **[P]** Two packs that change the same installed entry or file: the later one wins and the
   launcher says so. Order can decide here, as both mean the same thing.
-- **[P]** Two packs that add the same **new** number or the same new path: refused, both are
-  named. Order must not decide here, because saves keep the number and would change meaning.
-- **[P]** An added number outside the pack's `numbers` is refused.
+- **[D 12-26]** Two packs that add the same **new** number cannot be on together: refused, both
+  are named; **[P]** the same for a new path. Order must not decide here, because saves keep the number and would change meaning.
+- **[D 12-26]** The author picks the numbers and declares them in `numbers`; there is no public
+  list of reserved ranges. **[P]** An added number outside the pack's `numbers` is refused.
 
 ## Number ranges for new things
 
 Counted in the installed game: names under `proto/`, `scr/`, `dlg/` and entry numbers of the
-winning tables. A pack takes a part of the range and declares it.
+winning tables. A pack takes a part of the range and declares it **[D 12-26]**; the bounds in the
+last column are proposed.
 
 | Kind | The installed game uses | Limit in the code | Range for packs [P] |
 | --- | --- | --- | --- |
@@ -171,19 +175,18 @@ nothing about files. `GameSessionOwner.Restore` checks that numbers lie in their
 that a prototype or script exists. An item of a missing pack would load and then have no
 picture, no stored fields and no right price; a missing script would not run. Its root section
 takes no unknown field, so remembering packs needs a new schema with an upgrade step (older
-saves: an empty list). This page changes no schema.
+saves: an empty list): [#6053](https://github.com/Simarglok/arcanum-steamwoven/issues/6053).
 
 **[P]** The snapshot, not the details file beside it (display only, `GameSaveLibrary`), holds the
-active packs in order, each as `{ id, version, sha256, numbers, folders }`: S1 b) and S2 a) need
-the last two when the pack itself is gone. A list of packs is not a rule mode, so safety rule 3
+active packs in order, each as `{ id, version, sha256, numbers }`; S2 compares the `numbers`. A list of packs is not a rule mode, so safety rule 3
 of the [rule modes](../world/rule-modes.md) stays as it is.
 
-| At a load | Variants **[O]**, the recommended one first |
+| At a load | What happens **[D 12-26]** |
 | --- | --- |
-| **S1.** A pack of the save is missing or switched off | **a) refuse and name the pack and version; the save stays untouched.** b) as a), but open with a warning when the pack held only pictures, sounds and portraits. c) open always and drop what is unknown: loses items and quests without a way back |
-| **S2.** The same pack, other version or hash | **a) say so, let the player go on or cancel; go on only when the new `numbers` still cover the old ones.** b) refuse: a corrected pack could never reach a running game. c) open silently |
-| **S3.** A pack is active that the save does not know | **a) open and say so; the next save lists it.** b) refuse: a pack only for new games |
-| **S4.** Only the order differs | **a) use the launcher's order and say so.** b) use the save's order: the content has to be opened again for the load |
+| **S1.** A pack of the save is missing or switched off | refuse and name the pack and version; the save stays untouched |
+| **S2.** The same pack, other version or hash | say so, let the player go on or cancel; go on only when the new `numbers` still cover the old ones |
+| **S3.** A pack is active that the save does not know | open and say so; the next save lists it |
+| **S4.** Only the order differs | use the launcher's order and say so |
 
 ## Three examples against today's readers
 
@@ -239,12 +242,9 @@ Read in the code, not run. "Today" means the same file put into the installation
 - A creature drawn from a loose picture file stands but has no walk or fall: moving bodies read
   archives only ([#6048](https://github.com/Simarglok/arcanum-steamwoven/issues/6048)).
 
-## Open questions for the owner
+## Still open
 
-None blocks the epic; the recommended answer comes first.
+- The rules marked **[P]**: proposals until the first pack is built.
+- [Ranges](#number-ranges-for-new-things) for flags, variables, pictures, rumours and areas.
 
-1. **S1 to S4**, the four rows about saves above. Recommended: a) in each.
-2. **Who gives out number ranges?** a) **The author picks and declares; a collision is refused
-   by name.** b) A public list in this repository where authors reserve ranges.
-3. **When are packs built?** a) **After rules and balance, before look and interface**, in the
-   order #6044, #6045, #6046, then maps (#6047). b) After look and interface.
+The order of the work: #6044, then [#6053](https://github.com/Simarglok/arcanum-steamwoven/issues/6053) (saves) and #6045, #6046, then maps (#6047).
