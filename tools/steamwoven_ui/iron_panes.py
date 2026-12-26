@@ -63,7 +63,7 @@ ARROW = ((175.0, 65.0), (181.0, 65.0), (181.0, 63.0), (186.0, 67.5), (181.0, 72.
 SHADOW_AT, SHADOW_SOFT, SHADOW_DEEP, SHADOW_REACH = (1.5, 1.8), 1.1, 0.72, 5.0     # units, share: the shadow under a ring; the iron within its reach is carried over from outside
 PEAK = 0.45                                             # the share given back to a dome's narrow highlight (top_round_build.py)
 RING_WEAR = 1.0                                         # of the common wear on the rings and the counter
-RING_PEAK = 0.35                                        # likewise to the ring's lit places
+RING_PEAK = {True: 0.08, False: 0.27}                   # likewise to the ring's lit places; a small ring (with a sign) loses less
 RING_GRAIN = 0.05                                       # a fine worked surface, else the smooth light looks like plastic
 CALM, SPECK = 1.2, (5.0, 14.0)                          # units; levels: the original's dither goes, a speck stronger than the second stays whole
 STEP = 0.32                                             # units: from one line of the original to the next
@@ -156,7 +156,7 @@ def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np
     marks = red(art)
     ring = samples(art, at, at.dome - 0.4, at.outer - 0.35, ~marks, 0.26, 0.9, radius, angle)
     light = ring.max(2, keepdims=True)
-    ring = np.minimum(ring * (1 + RING_PEAK * np.clip((light / light.max() - 0.55) / 0.45, 0, 1)), 255)
+    ring = np.minimum(ring * (1 + RING_PEAK[bool(at.sign)] * np.clip((light / light.max() - 0.55) / 0.45, 0, 1)), 255)
     cover = np.clip((at.outer - radius) * k + 0.5, 0, 1)
     ring = brass.worn(ring * (1 + RING_GRAIN * grain[cut])[..., None], cover * np.clip((radius - at.dome) * k + 0.5, 0, 1), strength=RING_WEAR, edge=0.0)
     face = samples(art, at, 0.0, at.dome - 0.3, ~ndi.binary_dilation(marks), 0.34, 0.55, radius, angle)
@@ -204,6 +204,14 @@ def calm(art: np.ndarray, iron: np.ndarray) -> np.ndarray:
     return out
 
 
+def even_grain(fine: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """A grain with the look of `fine` and no repeat: `fine` is laid in mirrored tiles, which show as rosettes on a calm plate, so only the strength of its waves is kept and their places are drawn anew (always the same)."""
+    whole = np.tile(fine, (-(-shape[0] // fine.shape[0]), -(-shape[1] // fine.shape[1])))[:shape[0], :shape[1]]
+    strength = ndi.gaussian_filter(np.abs(np.fft.fft2(whole)) ** 2, 6, mode="wrap") ** 0.5      # without the peaks of the tiles' period
+    grain = np.fft.ifft2(np.fft.fft2(np.random.default_rng(5980).normal(size=shape)) * strength).real
+    return grain / grain.std() * whole.std()
+
+
 def same_frame():
     """The rule of the message window's frame with this window's measures: a copy of the module, so that the two never share a constant by accident."""
     spec = importlib.util.spec_from_file_location("message_frame_of_642", mf.__file__)
@@ -223,6 +231,11 @@ def private_window(art: np.ndarray, fine: np.ndarray, size: tuple[int, int]) -> 
     bare = calm(carried(art, known, right & ~known, 0, 38), right)
     picture = same_frame().frame(bare, fine, size)
     colour, alpha = picture[..., :3], picture[..., 3]
+    foot = y[:, 0] > units[1] - 2                             # right of the frame the plate runs on to the last row, a little darker: the frame's rule ends it in shadow
+    inner = (x[0] > OUTER[2] + 1.5) & (x[0] < END - 0.6)
+    rows = 2 * np.flatnonzero(foot)[0] - 1 - np.flatnonzero(foot)
+    tone = art[units[1] - 1, 376:406, :3].mean() / art[units[1] - 4:units[1] - 2, 376:406, :3].mean()
+    colour[np.ix_(foot, inner)] = colour[np.ix_(rows, inner)] * np.where(y[foot, 0] > units[1] - 1, tone, 1)[:, None, None]
     plain = (x > OUTER[2] + 0.2)[..., None]
     colour = np.where(plain, shadow(colour, rounds, x, y, k), colour)
     colour = over(colour, BLUE_TONE[None, None], box(x, y, BLUE, k))
@@ -340,7 +353,7 @@ def build(local_root: Path, out: Path) -> dict:
     if not before.is_file():
         raise PaneError(f"{before} is missing: the plus and the minus are taken from it")
     fine = ts.fine_iron(ts.rgba(source, (ts.PLATE_W, ts.SIZE[1])))
-    fine = np.tile(fine, (-(-max(h for _, h in SIZES.values()) // fine.shape[0]), 1))
+    fine = even_grain(fine, (max(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values())))
     old = np.asarray(Image.open(before).convert("RGBA")).astype(float)
     arts = {part: original(local_root, part) for part in ARTS}
     out.mkdir(parents=True, exist_ok=True)
