@@ -13,28 +13,28 @@ namespace Arcanum.TerrainViewer;
 
 // Positional event sounds of the area view (docs/audio/positional-sound.md). The event rules choose a cue; it plays on the object's tile with the original's attenuation and pan around a listener at the tile in the centre of the view,
 // and every live positional sound is recalculated when that tile changes. Here: the hero's footsteps, a pickup from the ground, the sounds of an attack (use, bark, out of ammunition, hit, critical, miss) and the dying bark (ARC-UI-042).
-public partial class TerrainViewerApp
+internal sealed partial class ViewerSound
 {
     private sealed record PositionalVoice(ViewerAudioHandle Handle, SoundPoint Point, PositionalSize Size);
 
     private readonly List<PositionalVoice> _positionalVoices = [];
-    private protected SoundPoint? _soundListener;
+    internal SoundPoint? _soundListener;
     // The view-centre tile the listener last followed: an effects volume change moves the listener to the PC (SN7) until the
     // view's tile changes again.
     private SoundPoint? _viewListenerTile;
-    private protected (string Module, ContentPrototypes? Prototypes, TileSoundTable? Tiles, string Detail)? _cueContent;
+    internal (string Module, ContentPrototypes? Prototypes, TileSoundTable? Tiles, string Detail)? _cueContent;
     private (AreaSnapshot Snapshot, Dictionary<(long X, long Y), uint> Art)? _tileArt;
     private readonly Dictionary<int, ObjectSoundFields?> _prototypeSounds = [];
     private readonly Dictionary<int, SoundPayload> _cuePayloads = [];
-    private protected readonly Dictionary<string, int> _cuePlays = new(StringComparer.Ordinal);
+    internal readonly Dictionary<string, int> _cuePlays = new(StringComparer.Ordinal);
     private (int Frame, ActorDiagnosticAction Action)? _stepFrame;
-    private protected string? _cueNotice;
+    internal string? _cueNotice;
     private const int MaxCuePayloads = 256;
 
     /// <summary>The prototype index and the tile sound classes of the area's module, opened once over the catalogue's stack.</summary>
-    private protected (ContentPrototypes? Prototypes, TileSoundTable? Tiles) CueContent()
+    internal (ContentPrototypes? Prototypes, TileSoundTable? Tiles) CueContent()
     {
-        if (_arguments?.ModulePath is not { } module || SoundCatalogFor(module) is null || _soundContent?.Stack is not { } stack) return (null, null);
+        if (_client.Arguments?.ModulePath is not { } module || SoundCatalogFor(module) is null || _soundContent?.Stack is not { } stack) return (null, null);
         if (_cueContent is { } cached && cached.Module == module) return (cached.Prototypes, cached.Tiles);
         var prototypes = ContentPrototypes.Open(stack);
         var tiles = TileSoundTable.Open(stack);
@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The scene goes: the art of its ground, read for the sound of a tile, goes with it.</summary>
-    private void ForgetSceneTiles() => _tileArt = null;
+    internal void ForgetSceneTiles() => _tileArt = null;
 
     private void ReleaseCueContent()
     {
@@ -54,13 +54,13 @@ public partial class TerrainViewerApp
 
     private void StopPositionalSound() { _positionalVoices.Clear(); _sceneryVoices.Clear(); _eyeCandyVoices.Clear(); _gaitFrames.Clear(); _soundListener = null; _viewListenerTile = null; _stepFrame = null; }
 
-    private protected static PositionalProfile Positional(SoundPositionalProfile profile)
+    internal static PositionalProfile Positional(SoundPositionalProfile profile)
     {
         static PositionalRange Range(SoundSizeParameters size) => new(size.MinRadius, size.MaxRadius, size.MaxVolumePercent);
         return new(Range(profile.Small), Range(profile.Medium), Range(profile.Large), Range(profile.ExtraLarge), profile.MinPanDistance, profile.MaxPanDistance);
     }
 
-    private ObjectSoundFields? PrototypeSounds(int prototype)
+    internal ObjectSoundFields? PrototypeSounds(int prototype)
     {
         if (_prototypeSounds.TryGetValue(prototype, out var cached)) return cached;
         var fields = CueContent().Prototypes is { } prototypes ? ObjectSoundReader.ReadPrototype(prototypes.Read, prototype).Fields : null;
@@ -80,16 +80,16 @@ public partial class TerrainViewerApp
     /// <summary>The sound fields of an item or NPC by entity: a kit item from its prototype, anything else from its map row. ARC-DEV-315: an item the
     /// session made (the hero's, one lying on the ground, one added to <paramref name="holder"/>) has no row and is a copy of its prototype, so its
     /// prototype's (<see cref="AreaMadeItems"/>).</summary>
-    private ObjectSoundFields? EntitySounds(string entity, string? holder = null)
+    internal ObjectSoundFields? EntitySounds(string entity, string? holder = null)
     {
         if (_scene.Session is { } session && session.QueryHeroKit().FirstOrDefault(k => k.Entity == entity) is { Entity: not null } kit)
             return PrototypeSounds(kit.Kind.Prototype);
-        if (EntityRow(entity) is { } row) return ObjectSoundReader.Read(row).Fields;
+        if (_client.EntityRow(entity) is { } row) return ObjectSoundReader.Read(row).Fields;
         return _scene.Session is { } made && AreaMadeItems.Prototype(made, entity, holder) is { } prototype ? PrototypeSounds(prototype) : null;
     }
 
     /// <summary>The footstep class of the ground tile at a world cell (the area's terrain), or null.</summary>
-    private protected int? TileSoundAt(long x, long y)
+    internal int? TileSoundAt(long x, long y)
     {
         if (_scene.Area is not { } area || CueContent().Tiles is not { } tiles) return null;
         if (_tileArt is not { } art || !ReferenceEquals(art.Snapshot, area.Snapshot))
@@ -104,8 +104,8 @@ public partial class TerrainViewerApp
     /// <summary>The listener: the tile at the centre of the view (SN7), in world cells.</summary>
     private SoundPoint? ViewListener()
     {
-        if (_camera is null || _scene.Actor.Session is not AreaGridSession grid) return null;
-        var cell = AreaSoundListener.ChartCell(_camera.State.X, _camera.State.Y);
+        if (_client.Camera is null || _scene.Actor.Session is not AreaGridSession grid) return null;
+        var cell = AreaSoundListener.ChartCell(_client.Camera.State.X, _client.Camera.State.Y);
         var world = grid.Chart.ToWorld(cell);
         return PositionalSoundRules.Point(world.X, world.Y);
     }
@@ -122,7 +122,7 @@ public partial class TerrainViewerApp
         MoveSoundListener(listener, catalog);
     }
 
-    private protected void MoveSoundListener(SoundPoint listener, SoundCatalog catalog)
+    internal void MoveSoundListener(SoundPoint listener, SoundCatalog catalog)
     {
         _soundListener = listener;
         if (_audio is null) return;
@@ -138,7 +138,7 @@ public partial class TerrainViewerApp
     /// <summary>Plays <paramref name="cue"/> on the world cell (<paramref name="x"/>, <paramref name="y"/>): the variant drawn
     /// with the audio generator, the material fallback of a weapon hit (an empty record falls back only in the Steamwoven
     /// setting, rule SN23), the start volume and pan from the listener. Returns the id and what the backend did.</summary>
-    private protected (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false)
+    internal (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false)
     {
         if (_audio is null || AreaSoundCatalog() is not { } catalog) return (cue.Id, null);
         var emptyFallsBack = _scene.Session?.Rules.Sound.EmptyHitRecordSilent != true;
@@ -178,7 +178,7 @@ public partial class TerrainViewerApp
         PlayHeroFootstep(grid);
     }
 
-    private protected (int Id, ViewerAudioResult? Result)? PlayHeroFootstep(AreaGridSession grid)
+    internal (int Id, ViewerAudioResult? Result)? PlayHeroFootstep(AreaGridSession grid)
     {
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
         var hero = HeroSounds();
@@ -187,9 +187,9 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A pickup from the ground: the item's pickup sound on the picker (the local PC).</summary>
-    private void PlayPickupSound(string item)
+    internal void PlayPickupSound(string item)
     {
-        if (ActorCell() is not { } cell || EntitySounds(item) is not { } fields) return;
+        if (_client.ActorCell() is not { } cell || EntitySounds(item) is not { } fields) return;
         if (SoundCueRules.Item(ItemSoundAction.Pickup, SessionSoundCues.Item(fields)) is { } cue) PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "pickup");
     }
 
@@ -197,9 +197,9 @@ public partial class TerrainViewerApp
         _scene.Session?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Weapon) is { Entity: { } entity } ? EntitySounds(entity) : null;
 
     /// <summary>An attack starts: the weapon's use sound on the hero and, when the attack sound roll is 1, its attacking bark.</summary>
-    private void PlayAttackStartSounds(int? attackSoundRoll)
+    internal void PlayAttackStartSounds(int? attackSoundRoll)
     {
-        if (ActorCell() is not { } cell) return;
+        if (_client.ActorCell() is not { } cell) return;
         var weapon = HeroWeaponSounds();
         if (SoundCueRules.AttackStart(false, weapon is null ? null : SessionSoundCues.Item(weapon)) is { } start) PlayCueAt(start.Cue, cell.X, cell.Y, PositionalSize.Large, "attack");
         var hero = HeroSounds();
@@ -211,7 +211,7 @@ public partial class TerrainViewerApp
     /// ARC-COMBAT-2698 (0x4B3170 → 0x4F0BF0 code 3, 0x41B930): the dispatcher's ammunition refusal plays the weapon's out-of-ammunition sound (its sound base + 7) once, on the thrower, and prints or floats no text
     /// (the ledger's "message code 3" is this sound). <paramref name="weapon"/> is the refused weapon's sound fields, read before it left the thrower; nothing plays for an item without a sound base or without an audio backend.
     /// </summary>
-    private void PlayAmmunitionRefusalSound(ObjectSoundFields? weapon, long x, long y)
+    internal void PlayAmmunitionRefusalSound(ObjectSoundFields? weapon, long x, long y)
     {
         if (_audio is null || weapon is null) return;
         if (SoundCueRules.AttackStart(true, SessionSoundCues.Item(weapon)) is { } cue) PlayCueAt(cue.Cue, x, y, PositionalSize.Large, "out of ammunition");
@@ -219,20 +219,20 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-COMBAT-2710 (the attack dispatcher's no-ammunition branch, ledger TW8): the hero's ordinary attack (critter, object or wall, melee or ranged) the ammunition check refused plays the wielded weapon's out-of-ammunition sound on the hero, beside the use sound
-    /// the swing's start already played. Call it before the auto switch (<see cref="HeroOutOfAmmunition"/>) changes the wielded weapon; any other refusal or outcome plays nothing.
+    /// the swing's start already played. Call it before the auto switch (<see cref="TerrainViewerApp.HeroOutOfAmmunition"/>) changes the wielded weapon; any other refusal or outcome plays nothing.
     /// </summary>
-    private void PlayHeroAmmunitionRefusalSound(AttackRefusal? refusal)
+    internal void PlayHeroAmmunitionRefusalSound(AttackRefusal? refusal)
     {
-        if (_audio is null || ActorCell() is not { } cell || SessionSoundCues.AmmunitionRefusal(refusal, HeroWeaponSounds()) is not { } cue) return;
+        if (_audio is null || _client.ActorCell() is not { } cell || SessionSoundCues.AmmunitionRefusal(refusal, HeroWeaponSounds()) is not { } cue) return;
         PlayCueAt(cue.Cue, cell.X, cell.Y, PositionalSize.Large, "out of ammunition");
     }
 
     /// <summary>ARC-COMBAT-2710: an NPC's ordinary attack the ammunition check refused plays its wielded weapon's out-of-ammunition sound on the NPC (the weapon is still in its hand: a refusal changes nothing).</summary>
-    private void PlayNpcAmmunitionRefusalSound(string npc, AttackRefusal? refusal)
+    internal void PlayNpcAmmunitionRefusalSound(string npc, AttackRefusal? refusal)
     {
-        if (_audio is null || refusal != AttackRefusal.OutOfAmmunition || _scene.Session is not { } session || _combatHost?.Worn(session, npc) is not { } worn || EntityRow(npc) is not { WorldX: not null } row) return;
+        if (_audio is null || refusal != AttackRefusal.OutOfAmmunition || _scene.Session is not { } session || _client.CombatHost?.Worn(session, npc) is not { } worn || _client.EntityRow(npc) is not { WorldX: not null } row) return;
         if (worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is not { Entity: { } weapon }) return;
-        var (x, y) = LiveWorldCell(row);
+        var (x, y) = _client.LiveWorldCell(row);
         PlayAmmunitionRefusalSound(EntitySounds(weapon, npc), x, y);
     }
 
@@ -240,11 +240,11 @@ public partial class TerrainViewerApp
     /// ARC-UI-5858 (audio study SN41; 0x4B3770, 0x4B2F60 → 0x4F0BF0, 0x4F0ED0): the result sounds of an attack of the hero (<paramref name="attacker"/> null) or of an NPC, a companion included, on a critter, an object or a wall
     /// (<see cref="SessionSoundCues.Result"/>): on the attacker, a critical hit's bark on the target. One that <paramref name="flies"/> sounds when its projectile strikes. <paramref name="target"/> is null for the hero; a target or an attacker whose row is not found gives no sound.
     /// </summary>
-    private void PlayStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord? target, string targetEntity, AttackResolution? resolution, bool flies)
+    internal void PlayStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord? target, string targetEntity, AttackResolution? resolution, bool flies)
     {
         if (_audio is null || flies || resolution is not { Refusal: AttackRefusal.None }) return;
         if (target is null && targetEntity != Arcanum.Simulation.Ai.AiSchedulerRules.Pc) return;
-        var attackerRow = attacker is null ? null : EntityRow(attacker);
+        var attackerRow = attacker is null ? null : _client.EntityRow(attacker);
         if (StrikeCell(attacker is null, attackerRow) is not { } from) return;
         var cues = SessionSoundCues.Result(resolution, flies,
             weapon is null ? null : EntitySounds(weapon.Entity, attacker) ?? (weapon.Prototype is { } prototype ? PrototypeSounds(prototype) : null),
@@ -256,12 +256,12 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-5858 strike-sound attacker={attacker ?? "hero"} target={targetEntity} weapon={weapon?.Entity ?? "none"} outcome={resolution.Outcome} ids={string.Join(",", played)}");
     }
 
-    private void PlayObjectStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord struck, SessionObjectAttackResult result) =>
+    internal void PlayObjectStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord struck, SessionObjectAttackResult result) =>
         PlayStrikeSounds(attacker, weapon, struck, $"{struck.Type}:{struck.Key.SourceIndex}", result.Resolution, result.Shots.Count > 0);
 
     // The live cell and the sound fields of an attack's side: the hero's for no row.
     private (long X, long Y)? StrikeCell(bool hero, AreaObjectRecord? row) =>
-        hero ? ActorCell() is { } cell ? (cell.X, cell.Y) : null : row is { WorldX: not null, WorldY: not null } ? LiveWorldCell(row) : null;
+        hero ? _client.ActorCell() is { } cell ? (cell.X, cell.Y) : null : row is { WorldX: not null, WorldY: not null } ? _client.LiveWorldCell(row) : null;
 
     private ObjectSoundFields? StrikeFields(AreaObjectRecord? row) => row is null ? HeroSounds() : ObjectSoundReader.Read(row).Fields;
 
@@ -270,28 +270,28 @@ public partial class TerrainViewerApp
     {
         if (_scene.Session is not { } session) return null;
         if (critter is null) return session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Armor) is { Entity: { } worn } ? EntitySounds(worn) : null;
-        if (_combatHost?.WornArmorEntity(session, critter) is not { } armor) return null;
-        return _combatHost.WornArmor(session, critter) is { } row ? ObjectSoundReader.Read(row).Fields : EntitySounds(armor, critter);
+        if (_client.CombatHost?.WornArmorEntity(session, critter) is not { } armor) return null;
+        return _client.CombatHost.WornArmor(session, critter) is { } row ? ObjectSoundReader.Read(row).Fields : EntitySounds(armor, critter);
     }
 
     // The deaths whose bark played (by death time), so the attack's own call and the dying animation's start (any killer) play it once.
-    private protected readonly Dictionary<(int Map, string Entity), long?> _dyingBarked = [];
+    internal readonly Dictionary<(int Map, string Entity), long?> _dyingBarked = [];
 
     /// <summary>The bodies that lie there are seen for the first time under this game and map: every death may be heard again.</summary>
-    private void ForgetDyingBarks() => _dyingBarked.Clear();
+    internal void ForgetDyingBarks() => _dyingBarked.Clear();
 
     /// <summary>
     /// ARC-DEV-296 (B38, SN26): an NPC's dying bark, played where the dying animation starts (<c>AGbeginAnimDying</c>, 0x42D570), so for
     /// any death whoever dealt it (a spell, a follower, a burn); type 1 for the fall-down death, else type 2 (gruesome). Once per death.
     /// </summary>
-    private void PlayDyingBark(string entity, AreaObjectRecord row, int animation, long? deathMs)
+    internal void PlayDyingBark(string entity, AreaObjectRecord row, int animation, long? deathMs)
     {
         var key = (_scene.CurrentMap, entity);
         if (_dyingBarked.TryGetValue(key, out var seen) && seen == deathMs) return;
         _dyingBarked[key] = deathMs;
-        if (ActorCell() is null || ObjectSoundReader.Read(row).Fields is not { } fields || row.WorldX is null || row.WorldY is null) return;
+        if (_client.ActorCell() is null || ObjectSoundReader.Read(row).Fields is not { } fields || row.WorldX is null || row.WorldY is null) return;
         // Where it dies, not its map cell: the AI may have walked it.
-        var (x, y) = LiveWorldCell(row);
+        var (x, y) = _client.LiveWorldCell(row);
         var action = animation == AreaFallenPoses.FallDown ? CritterSoundAction.Dying : CritterSoundAction.DyingGruesome;
         if (SoundCueRules.Critter(action, SessionSoundCues.Critter(fields), SessionSoundCues.LocalPc(HeroSounds())) is { } cue)
             PlayCueAt(cue, x, y, PositionalSize.Large, "dying");

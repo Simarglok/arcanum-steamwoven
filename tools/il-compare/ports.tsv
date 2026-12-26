@@ -3,7 +3,7 @@
 # view    OWNER  MEMBERS         what will be a class of its own below the planned ones: reading it is no way back then, changing it is
 # slice   NAME   OWNER  LIMIT  FILES   files of OWNER that become a class of their own; File.cs:First..Next takes only the part from one member up to another,
 #                              File.cs:First to the end, File.cs:..Next from the start; a file may stand there several times
-# class   TYPE   LIMIT           a class that exists: what it is given to reach back with
+# class   TYPE   LIMIT           a class that exists: what it is given to reach back with. The limit of a slice and of a class is for what is kept, not for what callers pass with a call
 # shared  TYPE                   the core or scene itself: how large its open side is
 core	Arcanum.Session.GameSessionOwner	_revision _random _actor _rules _difficulty _identity _disposed _core Version Revise IsCurrent ThrowIfDisposed Changed NoChange Reject
 view	Arcanum.Session.GameSessionOwner	_clock _events _maps _story _party _inventory _equipment _effects _experience _advancement _hero _life _reactions _combat _danger _durability _generators _sound
@@ -12,7 +12,7 @@ class	Arcanum.Session.CarryDomain	10
 class	Arcanum.Session.ObjectFlagDomain	10
 class	Arcanum.Session.SpellRunDomain	10
 core	Arcanum.TerrainViewer.TerrainViewerApp	_scene _areaSession _readyArea _readyMapName _readyMode _worldActor CurrentAreaMap _ruleMode _areaKitHealing _areaKitLockpicks _areaKitDurability _areaKitWear _areaKitGridMove _areaKitArt _areaKitMissileArt _areaKitThrowWeight _areaKitItemSpells _areaKitUse
-slice	client-sound	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAudio.cs TerrainViewerAudioCues.cs TerrainViewerAudioScheme.cs TerrainViewerSoundCallers.cs TerrainViewerScriptSounds.cs TerrainViewerInterfaceSounds.cs TerrainViewerMenuMusic.cs TerrainViewerDialogVoice.cs TerrainViewerEyeCandySounds.cs
+class	Arcanum.TerrainViewer.ViewerSound	40
 class	Arcanum.TerrainViewer.ViewerEyeCandy	40
 class	Arcanum.TerrainViewer.ViewerBodies	40
 slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs

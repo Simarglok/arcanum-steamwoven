@@ -64,7 +64,7 @@ internal sealed partial class AssemblyCode
     private static partial Regex OwnAssembly();
 
     /// <summary>A text without the assemblies of this repository its types come from.</summary>
-    private static string Bare(string text) => text.Contains("[Arcanum.", StringComparison.Ordinal) ? OwnAssembly().Replace(text, "") : text;
+    internal static string Bare(string text) => text.Contains("[Arcanum.", StringComparison.Ordinal) ? OwnAssembly().Replace(text, "") : text;
 
     /// <summary>The access to a field that moved, said the same way whether it is direct or through a property.</summary>
     private string? FieldAccess(OpCode op, EntityHandle handle)
@@ -82,7 +82,7 @@ internal sealed partial class AssemblyCode
     /// A property makes the compiler copy where a field needs none. Where the property is a field that moved and the copy is used once, the
     /// longer form is written as the shorter one: `_mode++` (this, get, stloc, this, ldloc), and a struct whose member is used at once: a field of it
     /// (get, ldfld), or a method without arguments of a readonly struct or of a nullable value (get, stloc, ldloca, call), which cannot tell the copy from the field.
-    /// So is the empty struct that is set (ldloca, initobj, ldloc, set).
+    /// `?.` on a nullable value is that too: it asks the copy twice (get, stloc, ldloca, dup, is there one, the value). So is the empty struct that is set (ldloca, initobj, ldloc, set).
     /// </summary>
     /// <param name="empties">Whether to shorten the setting of an empty struct too; the steps read it as it stands.</param>
     private void WithoutCopies(Code code, bool empties = true)
@@ -112,6 +112,11 @@ internal sealed partial class AssemblyCode
                 il[i] = il[i] with { Op = OpCodes.Ldflda };
                 Remove(i + 1, 2);
             }
+            else if (isReadonly && Reading.Slot(il[i + 2], "ldloca") == copy && il[i + 3].Op == OpCodes.Dup && AsksForNull(i + 4))
+            {
+                il[i] = il[i] with { Op = OpCodes.Ldflda };
+                Remove(i + 1, 2);
+            }
             else if (i > 0 && il[i - 1].Op == OpCodes.Ldarg_0 && il[i + 2].Op == OpCodes.Ldarg_0 && Reading.Slot(il[i + 3], "ldloc") == copy)
             {
                 (il[i], il[i + 2]) = (il[i + 2], il[i]);
@@ -119,6 +124,13 @@ internal sealed partial class AssemblyCode
                 Remove(i + 2, 2);
             }
         }
+
+        // The `?.` of a nullable value: is there one, and where there is, the value at once. Nothing runs between the two questions, and neither can change it.
+        bool AsksForNull(int at) => at + 2 < il.Count && Asks(at, "get_HasValue") && (il[at + 1].Op == OpCodes.Brtrue || il[at + 1].Op == OpCodes.Brtrue_S)
+            && il[at + 2].Op == OpCodes.Pop && code.At((int)il[at + 1].Operand!) is var there && there < il.Count && Asks(there, "GetValueOrDefault");
+
+        bool Asks(int at, string question) => il[at] is { Op.OperandType: OperandType.InlineMethod, Operand: EntityHandle asked } && _names.Shape(asked).Arguments == 0
+            && _names.Member(asked) is var name && name.Contains("System.Nullable`1<", StringComparison.Ordinal) && name.Contains($"::{question}(", StringComparison.Ordinal);
 
         // The compiler takes one local for several copies: each must be set and used once, side by side.
         bool OnlyCopies(int slot)
