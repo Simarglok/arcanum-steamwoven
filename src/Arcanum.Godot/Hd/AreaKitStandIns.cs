@@ -401,11 +401,12 @@ internal static class AreaKitStandIns
     /// ARC-UI-3038: the save and load screen (art 745 and the strip 335, census M05, M06): the preview's black field (the window's (281, 55) 468 × 300, on the 800 × 600 screen at y 96), which the original's background leaves as a hole over the
     /// screen's black and the info texts, the portrait and the picture stand on, and the message box in the middle of the bottom strip (the screen's black below the strip art's 47 rows: the original's message window stands
     /// on it, ARC-UI-3503). The list's black is drawn by the screen itself (MW13), the lens and the cover are their own arts, the scroll bar is not read (F0). In the view's units (the screen's 800 × 600).
+    /// <paramref name="preview"/> is where the frame over the preview is drawn; the field ends a unit inside it, under the frame.
     /// </summary>
-    internal static void SaveLoad(CanvasItem canvas)
+    internal static void SaveLoad(CanvasItem canvas, Rect2 preview)
     {
         DrawnScreens.Add(SteamwovenKitScreen.SaveLoad);
-        var (x, y, width, height) = AreaSaveListArtLayout.Preview;
+        var ((x, y), (width, height)) = (preview.Grow(-1f).Position, preview.Grow(-1f).Size);
         Field(canvas, 1, x, y, width, height, edge: false);
         if (AreaSourceProbe.On)
         {

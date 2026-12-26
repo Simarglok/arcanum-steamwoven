@@ -102,6 +102,21 @@ public partial class ViewerToolsApp
             return Math.Abs(off.X) <= .05f && Math.Abs(off.Y) <= .05f && Math.Abs(rect.Size.X - part.Width) < 1 && Math.Abs(rect.Size.Y - part.Height) < 1;
         }
         require(At(Of(SteamwovenMenuParts.PreviewCover), SteamwovenMenuParts.Cover) && At(Of(AreaKitLens.RingPart), SteamwovenMenuParts.Lens), $"[{tag}] the preview's frame and the lens ring stand at their places");
+        // Nothing of the preview's field or picture shows beside the frame: the first pixels outside its four edges are the body's.
+        if (!KitLookCapture)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            var frame = Of(SteamwovenMenuParts.PreviewCover);
+            var (from, to) = (art.Position + frame.Position * art.Scale, art.Position + frame.End * art.Scale);
+            var (left, top, right, bottom) = (Mathf.CeilToInt(from.X - .5f) - 1, Mathf.CeilToInt(from.Y - .5f) - 1, Mathf.CeilToInt(to.X - .5f), Mathf.CeilToInt(to.Y - .5f));
+            foreach (var share in new[] { .05f, .3f, .7f, .95f })
+            {
+                var (x, y) = ((int)Mathf.Lerp(from.X, to.X, share), (int)Mathf.Lerp(from.Y, to.Y, share));
+                foreach (var (atX, atY) in new[] { (x, top), (x, bottom), (left, y), (right, y) })
+                    require(Near(image.GetPixel(atX, atY), KitSaveBody), $"[{tag}] beside the preview's frame the body shows at {atX}, {atY} (got {image.GetPixel(atX, atY)})");
+            }
+        }
         var down = art._toggleDown;
         foreach (var state in new[] { false, true })
         {

@@ -98,6 +98,7 @@ public partial class AreaNewCharacterArtView : Control
         (_hovered, _pressed, _overName, _pressedName, _hover, _view, _portrait) = (null, null, false, false, AreaNewCharacterHover.None, null, null);
         // ARC-UI-3040 (SWI-RUN-5): the body part goes with the screen.
         _kit.Release();
+        _faces.Show([]);
         _ownBackdropDrawn = [];
     }
 

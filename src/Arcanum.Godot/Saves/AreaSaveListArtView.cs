@@ -148,6 +148,7 @@ public partial class AreaSaveListArtView : Control
         (_hovered, _preview, _portrait, _info) = (null, null, null, null);
         _overToggle = false;
         _kit.Release();
+        _faces.Show([]);
         _ownBackdropDrawn = [];
     }
 
@@ -223,15 +224,18 @@ public partial class AreaSaveListArtView : Control
             ownDrawn.Add(AreaSaveListArtLayout.BottomStripArt);
         }
         var (px, py, pw, ph) = AreaSaveListArtLayout.Preview;
+        // The preview's field, picture and frame share one rectangle: over the kit the frame's place on the body as drawn, or a line of the field would show beside the frame.
+        var laidCover = _kit.OnBody(AreaSaveListArtLayout.CoverArt, [SteamwovenMenuParts.Cover], Position, Scale);
+        var preview = laidCover.Count > 0 ? laidCover[0].Rect : new Rect2(px, py, pw, ph);
         // ARC-UI-3038: the preview's field, which the original's background leaves as a hole over its black, and the bottom strip's message box stand as plain black fields over the kit's background.
-        if (kit) AreaKitStandIns.SaveLoad(this);
+        if (kit) AreaKitStandIns.SaveLoad(this, preview);
         // MW23: the picture at its own size (the original's fills the 468 × 300 rectangle from its corner); none, the new-save row or
         // an unread info leave the preview black. PROJECT: the stored picture is the screen fitted into 468 × 300 keeping its shape, so
         // a narrower or lower one is centred; kept within the preview.
         if (_info is not null && !_unread && _preview is not null && _preview.GetWidth() > 0 && _preview.GetHeight() > 0)
         {
             var (w, h) = (Math.Min(pw, _preview.GetWidth()), Math.Min(ph, _preview.GetHeight()));
-            DrawTextureRectRegion(_preview, new Rect2(px + (pw - w) / 2, py + (ph - h) / 2, w, h), new Rect2(0, 0, w, h));
+            DrawTextureRectRegion(_preview, new Rect2(preview.Position + new Vector2((pw - w) / 2, (ph - h) / 2) * preview.Size / new Vector2(pw, ph), new Vector2(w, h) * preview.Size / new Vector2(pw, ph)), new Rect2(0, 0, w, h));
         }
         // The background's preview hole is transparent: the preview shows through it.
         if (own.Contains(AreaSaveListArtLayout.BackgroundArt) && Art(AreaSaveListArtLayout.BackgroundArt) is { } background)
@@ -261,7 +265,7 @@ public partial class AreaSaveListArtView : Control
                 DrawTextureRect(_portrait, new Rect2(AreaSaveListArtLayout.Portrait.X, AreaSaveListArtLayout.Portrait.Y, _portrait.GetWidth(), _portrait.GetHeight()), false);
         }
         // MW23: the cover over the preview, whatever it shows.
-        var faces = new List<AreaKitFaceLayer.Item>(_kit.OnBody(AreaSaveListArtLayout.CoverArt, [SteamwovenMenuParts.Cover], Position, Scale));
+        var faces = new List<AreaKitFaceLayer.Item>(laidCover);
         if (faces.Count == 0 && Art(AreaSaveListArtLayout.CoverArt) is { } cover) DrawTextureRect(cover, new Rect2(px, py, cover.GetWidth(), cover.GetHeight()), false);
         // MW25, MW34: with no game behind the window (the main menu) the lens shows black; from play the original copies the view around the PC into it
         // (ARC-UI-3510: the picture taken when the window opened).
