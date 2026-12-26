@@ -726,7 +726,7 @@ public partial class ViewerToolsApp
     private static bool KitLookCapture => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is { Length: > 0 };
 
     /// <summary>The kit's hardware parts drawn at a place of their own over a window's background, each in place of one art.</summary>
-    private static readonly string[] PlacedKitParts = [SteamwovenKitTable.MapCover, .. SteamwovenKitTable.ComponentOverlays.Values];
+    private static string[] PlacedKitParts => [SteamwovenKitTable.MapCover, .. SteamwovenKitTable.ComponentOverlays.Values];
 
     // A part whose absence leaves its art over the kit's background.
     private static bool LeavesItsArt(string id) => SteamwovenKitTable.SlotCoverUnits.ContainsKey(id) || SteamwovenKitTable.MapMarkerUnits.ContainsKey(id) || PlacedKitParts.Contains(id);

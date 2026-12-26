@@ -19,12 +19,12 @@ public partial class ViewerToolsApp
             .Where(document => Shown(document) && document!.StartLine % 10 == 0 && document.Body.Count >= 2 && !document.Body.Any(message => message.Text.Contains('['))).OrderByDescending(Length).FirstOrDefault();
         WrittenDocument? Item(WrittenSubtype subtype) => prototypes.Values.Where(fact => fact.Subtype == (int)subtype)
             .Select(fact => session.QueryWrittenDocument(fact with { Prototype = 0 }, texts)).Where(Shown).OrderByDescending(Length).FirstOrDefault();
-        var documents = new (string Name, WrittenDocument? Document)[]
-        {
+        (string Name, WrittenDocument? Document)[] documents =
+        [
             ("book", Item(WrittenSubtype.Book)), ("newspaper", Paper(0)), ("note", Item(WrittenSubtype.Note)), ("telegram", Item(WrittenSubtype.Telegram)),
             ("plaque", Enumerable.Range(0, 4000).Select(line => session.QueryWrittenDocument(new((int)WrittenSubtype.Plaque, line), texts)).FirstOrDefault(Shown)),
             ("vendnews", Paper(WrittenTexts.NewspaperAlternatePrototype)), .. pictures.Select(picture => (picture.Name, session.QueryWrittenDocument(new((int)WrittenSubtype.Picture, picture.Art), texts))),
-        };
+        ];
         return [.. documents.Where(entry => entry.Document is not null).Select(entry => (entry.Name, entry.Document!))];
     }
 
