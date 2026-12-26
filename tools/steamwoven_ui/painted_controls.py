@@ -348,7 +348,7 @@ def fine_correlation(patch, face) -> float:
 
 def beside_well(patch, face):
     """The face without the part that lies over a flat well of the ground, None when there is no such well (ARC-DEV-6068). A black socket correlates with a face that is mostly a dark dome, and its edge even with the fine drawing;
-    but where the face has a sign and a sheen the well has nothing. A face really painted in shows its drawing there too (in the brightness the match itself gives), however dark it is: then nothing is taken away."""
+    but where the face has a sign and a sheen the well has nothing. A face really painted in shows its drawing there too (in the brightness the match itself gives, dimmed too): then nothing is taken away. Not told from a well: a dark face painted in with its darks clipped to plain black."""
     shape = face[..., 3] > 128
     well = shape & (maximum_filter(patch, 3) - minimum_filter(patch, 3) <= WELL_STEP)
     if well.sum() < WELL_SHARE * shape.sum():
@@ -356,7 +356,7 @@ def beside_well(patch, face):
     picture = luma(face)
     own = picture[shape] - picture[shape].mean()
     gain = float((own * (patch[shape] - patch[shape].mean())).sum() / max((own * own).sum(), 1e-6))
-    expected = gain * picture[well].std()
+    expected = np.maximum(patch[shape].mean() + gain * (picture[well] - picture[shape].mean()), 0).std()      # what is darker than black is not to be seen in a painted face either
     if expected < FLAT / 2 or patch[well].std() >= WELL_DRAWN * expected:
         return None
     rest = face.copy()

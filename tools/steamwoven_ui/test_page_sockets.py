@@ -64,6 +64,13 @@ class WellTests(unittest.TestCase):
                 with mock.patch.object(ps, "tab_568", side_effect=[tab]), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(ps.main(["--masters", "unused", "--check"]), code)
 
+    def test_a_missing_well_does_not_hide_a_moved_socket(self) -> None:
+        moved = {art: (x + (0.1 if art == 302 else 0), y, 12.5) for art, (x, y) in ps.source_table().items()}
+        with mock.patch.object(ps, "sockets", return_value=moved), mock.patch.object(ps, "tab_568", side_effect=ps.WellError("no black well")), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(ps.main(["--masters", "unused", "--check"]), 1)
+        self.assertIn("MISMATCH art 302", out.getvalue())
+        self.assertIn("no black well", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

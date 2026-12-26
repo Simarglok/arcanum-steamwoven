@@ -132,23 +132,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
     found = sockets(Path(args.masters))
+    tab, wrong = None, None
     try:
         tab = tab_568(Path(args.masters))
-    except WellError as error:
-        print(f"page sockets: FAIL, {error}")
-        return 1
+    except WellError as error:         # the other sockets are still compared or printed
+        wrong = f"schemes tab: {error}"
     if not args.check:
-        print(f"        // schemes tab 568 face shift: ({tab[0]:.2f}f, {tab[1]:.2f}f)")
+        print(f"        // {wrong}" if tab is None else f"        // schemes tab 568 face shift: ({tab[0]:.2f}f, {tab[1]:.2f}f)")
         for art in sorted(found):
             x, y, r = found[art]
             print(f"        [{art}] = ({x:.2f}f, {y:.2f}f),  // radius {r:.2f}")
-        return 0
+        return 1 if wrong else 0
     table = source_table()
     bad = [art for art in found if art not in table or abs(table[art][0] - found[art][0]) > .02 or abs(table[art][1] - found[art][1]) > .02]
     for art in bad:
         print(f"MISMATCH art {art}: source {table.get(art)} master ({found[art][0]:.2f}, {found[art][1]:.2f})")
     view = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Godot" / "Character/AreaCharacterSheetArtView.cs").read_text(encoding="utf-8")
-    wrong = tab_finding(tab, view)
+    wrong = wrong or tab_finding(tab, view)
     if wrong:
         print(wrong)
     print("page sockets: " + ("FAIL" if bad or wrong else f"OK ({len(found)} sockets, schemes tab shift)"))
