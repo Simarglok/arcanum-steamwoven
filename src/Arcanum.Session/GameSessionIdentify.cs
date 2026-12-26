@@ -19,7 +19,7 @@ public sealed partial class GameSessionOwner
         if (_inventory.Identified.Contains(item)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         if (_inventory.Identified.Count >= SessionInventoryState.MaxIdentified) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
         if (_revision == long.MaxValue) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
-        _inventory.Identified.Add(item);
+        _inventory.Identify(item);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }

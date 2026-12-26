@@ -47,8 +47,5 @@ public sealed partial class GameSessionOwner
     }
 
     // The counter's pile keeps no slots of its own (a part left after a payment loses the ones its insert-item run wrote: a limit of the counter model, as for a new pile's).
-    private void ForgetHeroGoldSlots()
-    {
-        foreach (var key in _inventory.ScriptSlots.Keys.Where(key => key.Entity == SessionHeroGrid.GoldEntity).ToArray()) _inventory.ScriptSlots.Remove(key);
-    }
+    private void ForgetHeroGoldSlots() => _inventory.ForgetScriptSlots(SessionHeroGrid.GoldEntity);
 }

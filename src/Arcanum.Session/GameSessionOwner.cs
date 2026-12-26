@@ -1191,7 +1191,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-DEV-386 (E1-c4): the critters the session created on this map are holders of its seed whatever the host's data lists (a created critter is in no map file).
         foreach (var made in _inventory.Objects.Created.Where(made => made.Kind == SessionCreatedKind.Critter && made.Map == map)) admitted.AddCreatedHolder(made.Entity);
         // ARC-RES-1466: the slots a save kept for a holder (ARC-RES-1441) lie in the grid of the holder's kind (a container's 96 rows, a critter's 12), checked once the seed tells the kind, created critters (kind Npc) included.
-        if (admitted.Holders.Values.Any(holder => _inventory.HolderSlots.TryGetValue(holder.Entity, out var slots) &&
+        if (admitted.Holders.Values.Any(holder => _inventory.SlotsOf(holder.Entity) is { } slots &&
                 slots.Values.Any(slot => slot >= InventoryGridRules.Columns * (holder.Kind == SessionHolderKind.Container ? InventoryGridRules.ContainerRows : InventoryGridRules.CritterRows))))
             return Reject(GameSessionFailure.InventoryMismatch);
         _inventory.Seeds[map] = admitted;

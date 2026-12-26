@@ -123,7 +123,7 @@ public sealed partial class GameSessionOwner
         if (writes.Keys.Count(key => !_inventory.ScriptSlots.ContainsKey(key)) > SessionItemScripts.MaxStoredSlots - _inventory.ScriptSlots.Count)
             return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
         if (_revision == long.MaxValue) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
-        foreach (var (key, value) in writes) _inventory.ScriptSlots[key] = value;
+        _inventory.KeepScriptSlots(writes);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
@@ -1153,7 +1153,7 @@ public sealed partial class GameSessionOwner
             if (_slots.Count == 0) return;
             var planned = Writes();
             if (planned.Keys.Count(key => !_owner._inventory.ScriptSlots.ContainsKey(key)) > SessionItemScripts.MaxStoredSlots - _owner._inventory.ScriptSlots.Count) return;
-            foreach (var (key, slot) in planned) _owner._inventory.ScriptSlots[key] = slot;
+            _owner._inventory.KeepScriptSlots(planned);
         }
 
         /// <summary>Checks what the commit needs: the flag revisions, the room for the kept slots and the effect steps on a trial hero.</summary>
@@ -1197,7 +1197,7 @@ public sealed partial class GameSessionOwner
             var learned = _owner._clock.QueryClockSnapshot().GameTimestampMs;
             foreach (var rumor in _rumors) _owner._story.LearnRumor(rumor, learned);
             _reads.CommitStores();
-            foreach (var (key, slot) in _planned ?? throw new InvalidOperationException("ITEM_SCRIPT_COMMIT_UNPREPARED")) _owner._inventory.ScriptSlots[key] = slot;
+            _owner._inventory.KeepScriptSlots(_planned ?? throw new InvalidOperationException("ITEM_SCRIPT_COMMIT_UNPREPARED"));
             // ARC-SCRIPT-2374 (IV18–IV21): the quest records, the shared states a completion or botch moved (a state still Accepted is the default, not stored: as SetQuestState) and the award.
             foreach (var (quest, record) in _questRecords) _owner._story.MoveQuestOn(record, _questShared[quest]);
             foreach (var gain in _questGains)

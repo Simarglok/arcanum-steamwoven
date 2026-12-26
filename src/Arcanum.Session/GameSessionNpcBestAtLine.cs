@@ -83,7 +83,7 @@ public sealed partial class GameSessionOwner
                 foreach (var (place, worn) in plan.Worn) record[place] = worn.Entity;
                 var changed = record.Count != before.Count || record.Any(pair => !before.TryGetValue(pair.Key, out var entity) || entity != pair.Value);
                 // A first record for an NPC the session never dressed counts against the saved budget (a save holds at most MaxNpcWorn).
-                if (changed && !_inventory.NpcWorn.ContainsKey(npc) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return End(GameSessionFailure.BudgetExceeded);
+                if (changed && !_inventory.CanDress(npc)) return End(GameSessionFailure.BudgetExceeded);
                 // The two passes of one slot are one step: the take-off, then the wield.
                 steps.AddRange(plan.Steps);
                 if (pass == 1 && plan.Steps.Count > 0 && steps.Count > 1 && steps[^2].Slot == steps[^1].Slot)
