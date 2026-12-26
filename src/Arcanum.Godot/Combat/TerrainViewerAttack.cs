@@ -1047,7 +1047,7 @@ public partial class TerrainViewerApp
             return animation == AreaFallenPoses.Stunned && _worldActor.Profile.StunArt.Resource is var stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;
         if (_readyArea is not { } area || BodyVisualOf(area, entity) is not { } visual) return null;
-        var load = FallenPoseOf(area, area.Snapshot.RuntimeMap, entity, visual, animation);
+        var load = FallenPoseOf(area, entity, visual, animation);
         // ARC-COMBAT-5605: a stun of a body with no stunned ART plays its stand (drawn by FidgetBody).
         if (AreaFallenPoses.StandsIn(animation, load)) return FidgetStandClip(entity);
         return load.Pose is null ? null : new(load.Frames.Count, load.FramesPerSecond);
