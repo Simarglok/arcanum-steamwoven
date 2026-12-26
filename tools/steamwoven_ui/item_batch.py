@@ -239,7 +239,7 @@ def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=
             metrics[stem] = {"file": at["file"], "palette": at["palette"], "made": "drawn", "batch": batch, "sheet": sheet["id"], "source_sha256": prompt_library.sha256_file(result), **report}
             failed += bool(report["failures"])
             say(f"{stem} {at['file']}: " + ("ok" if not report["failures"] else "FAILED: " + "; ".join(report["failures"]))
-                + f" (overlap {report['overlap']}, outline {report['outline_p95']}, colour {report['colour']}, detail {report['detail_ratio']})")
+                + f" (overlap {report['overlap']}, outline {report['outline_p95']}, colour {report['colour']}, detail {report['detail_ratio']}{', cast taken off ' + format(report['cast'], '.0%') if report['cast'] else ''})")
     write_metrics(out, metrics)
     return failed
 

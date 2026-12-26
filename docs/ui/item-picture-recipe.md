@@ -60,7 +60,7 @@ A master has 4 px a unit and exactly the original's frame, so the place, the cel
 
 1. **Cut**: loose parts go to the cell that holds most of them; touching items refuse the sheet. The kit's fit tool takes the ground off and leaves a soft edge ([fit tool](steamwoven-interface-trd.md#asset-kit)).
 2. **Fit**: size, place and a small stretch are found by the outline first and light and dark second; one resampling. More than 15 % of size or shift, or other proportions, fails.
-3. **Colour**: one smooth shift to the original's colour over about 1.5 units, never pixel by pixel (3 units left small items flat). The brightest places are lifted to the original's. A cast of the ground on dark steel is taken off before the cut, and a fringe of the ground's colour after it.
+3. **Colour**: one smooth shift to the original's colour over about 1.5 units, never pixel by pixel (3 units left small items flat). The brightest places are lifted to the original's. A cast of the ground on dark steel is taken off before the cut (`cast` is the share of the item it changed; `build` prints it, and such a picture is looked at, because a patch of the ground painted into the item would turn grey and pass), and a fringe of the ground's colour after it.
 4. **Outline and shadow**: the original's pictures have a dark rim one pixel wide, mixed with black, and no drop shadow. The rim belongs to the shape (the master fills the whole silhouette) but not to the look: it hardly counts in the colour, no line is drawn, and a dark line in the result fails. No shadow is added either.
 5. **Checks**, all in `metrics.json`:
 
@@ -73,11 +73,11 @@ A master has 4 px a unit and exactly the original's frame, so the place, the cel
 | `rim` | light of the outermost unit against the next two | at least 0.45 |
 | `detail_ratio` | fine detail against the original enlarged smoothly | at least 1.2; 0.75 when the original itself has more than 12 |
 
-The limits come from the 18 pictures of the pilot: `misfit` at most 0.1 %, `outline_p95` 1.0, `colour` 2.3, `rim` at least 0.5, `detail_ratio` 1.3 to 2.7. Two originals are all contrast by themselves (old gears 0.88, the slanting worn sword 1.04) and have the lower limit.
+The limits come from the 18 pictures of the pilot: `misfit` at most 0.1 %, `outline_p95` 1.0, `colour` 2.3, `rim` at least 0.5, `detail_ratio` 1.3 to 2.7. An original that is all contrast by itself has the lower limit: four of the pilot, of which two need it (old gears 0.88, the slanting worn sword 1.04).
 
 ## One drawing, several pictures
 
-- **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5. Signs that only another palette shows are found in all palettes of the item together and drawn as strokes; single pure green pixels, slips of the original's palette, are left out.
+- **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5. Signs that only another palette shows are found in all palettes of the item together and drawn as strokes; a few lone green pixels, slips of the original's palette, are left out; green that is drawn stays.
 - **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 20 stay, ten with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
 - **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 96 of 121 pairs from a larger to a smaller size pass. A sign or an ornament can be wrong and still pass, so each pair was looked at; 92 are confirmed in [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv), which the census reads. The largest size is the master: made smaller, it keeps all its detail.
 
@@ -97,7 +97,7 @@ In git are only text files: `words.json`, the template and the pilot's list.
 
 ## The pilot
 
-Drawn on 2026-12-27 from `tools/steamwoven_ui/prompts/item/pilot.tsv`: 14 items, 18 pictures in 13 requests, and 15 more pictures by rule. The column `why` gives the reason for each choice.
+Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/item/pilot.tsv`: 14 items, 18 pictures in 13 requests, and 15 more pictures by rule. The column `why` gives the reason for each choice.
 
 - **Requests**: 14, one of them a repeat (the sheet of six, after the template was corrected).
 - **Moderation** refused one: the worn revolver. The revolver in the grid, the grenade and the bullets passed. The worn one was made without the generator, from the new grid picture mirrored and turned by 106 degrees, and passes the checks. This was done by a script of the task; it is no command of the tool and was tried on this one weapon only.

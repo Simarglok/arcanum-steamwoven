@@ -40,7 +40,7 @@ RIM_WEIGHT = 0.05                       # of the original's one-unit dark rim in
 RECOLOUR_REACH, RECOLOUR_TONE = 2, 28.0 # units, levels: how a master pixel finds the original pixels whose palette change it takes
 PINHOLE = 6                             # square units
 SIGN_REACH, SIGN_ALIKE, SIGN_CHANGE = 3, 30, 45     # units, levels, levels: `hidden_signs`
-STRAY = 15                              # levels: `stray_green`
+STRAY, STRAY_MOST = 15, 10               # levels, pixels of a picture: `stray_green`
 RECOLOUR_OUTLINE = 0.01                 # share of the pixels in which the outlines of the two pictures of a recolour may differ
 LIMITS = {"misfit": 0.02, "outline_p95": 1.25, "clipped": 0.02, "colour": 5.0, "rim": 0.45, "detail": 1.2, "detail_busy": 0.75}     # from the pilot of 18 pictures (#6219)
 BUSY = 12.0                             # fine detail of an enlarged original that is itself all contrast (old gears, a thin slanting blade)
@@ -518,10 +518,13 @@ def hidden_signs(base: np.ndarray, change: np.ndarray, solid: np.ndarray) -> np.
 
 
 def stray_green(base: np.ndarray, variant: np.ndarray) -> np.ndarray:
-    """Palette slips of the original: single pure green pixels in a variant whose base is not green there."""
+    """Palette slips of the original: a few lone green pixels in a variant whose base is not green there. Green that is drawn has neighbours, or there is more of it."""
     own = lean(variant[..., :3], KEYS["green"])
     green = (own > STRAY) & (own - lean(base[..., :3], KEYS["green"]) > STRAY)
-    return green & (ndi.uniform_filter(green.astype(float), 5) * 25 <= 6)          # more of them together are a green part
+    if green.sum() > STRAY_MOST:
+        return np.zeros_like(green)
+    parts, number = ndi.label(green, np.ones((3, 3)))
+    return green & (ndi.sum(green, parts, range(number + 1))[parts] == 1)
 
 
 def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray, others: tuple = ()) -> np.ndarray:
@@ -557,10 +560,11 @@ def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray, others: 
             weights += weight
     out = master.copy()
     shift = total / np.maximum(weights, 1e-12)[..., None]
+    sign &= ~stray
     if sign.any():                                                # drawn as strokes: the pixels' own change inside an evened outline
         shape = ndi.zoom(sign.astype(float), K, order=1, grid_mode=True, mode="nearest")
         shape = np.clip((ndi.gaussian_filter(shape, 0.8) - 0.3) / 0.3, 0, 1)[..., None]
-        tone = _spread(change, (sign & ~stray).astype(float), 0.6)
+        tone = _spread(change, sign.astype(float), 0.6)
         tone = np.stack([ndi.zoom(tone[..., c], K, order=1, grid_mode=True, mode="nearest") for c in range(3)], -1)
         shift = shift * (1 - shape) + tone * shape
     out[..., :3] = np.where((master[..., 3:] > 0) & (weights > 0)[..., None], np.clip(master[..., :3] + shift, 0, 255), master[..., :3])
