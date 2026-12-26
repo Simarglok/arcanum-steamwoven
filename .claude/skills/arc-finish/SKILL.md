@@ -15,6 +15,9 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    `./arcanum smoke github-tests` in the background) but the tooling tests of `./arcanum smoke mac-tests`; the
    smoke stages `./arcanum smoke pr --auto` selects. Docs-only: only
    `python3 -B tools/docs_check.py`. Record every command and result.
+   A task of a [group or joined stack](../../../docs/workflow/tasks.md#groups-and-stacks-of-game-tasks)
+   runs only the build and its own tests; the joining worker runs all of the above, `smoke pr --auto`
+   included, once on the joined head in its merge turn (step 6).
 2. **Records**: coverage rows, catalogue, ledger and launcher docs the
    change touches, in the same diff; coverage statements and ledger rows it adds go
    into [the task's own files](../../../docs/workflow/tasks.md#area-files-of-the-catalogue-matrix-and-ledger). The owner's checks go into a new file
@@ -36,8 +39,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    for docs-only, "docs-only, no checks run except docs_check". A slice of a
    [stack](../../../docs/workflow/tasks.md#stacked-prs) opens against the lower
    branch (`gh pr create --base <lower-branch>`) and says `Stacked on #P`. A task of a
-   [group or joined stack](../../../docs/workflow/tasks.md#groups-and-stacks-of-game-tasks)
-   opens no PR: after step 4 push, tidy and report; the joining worker does steps 4 to 8 for all.
+   group or joined stack opens no PR: after step 4 push, tidy and report; the joining worker
+   does steps 4 to 8 for all.
 6. **Update**: for code first take the
    [merge turn](../../../docs/workflow/tasks.md#merge-turn): `./arcanum merge-turn
    take` blocks until it is this checkout's (run it in the background; start no full
