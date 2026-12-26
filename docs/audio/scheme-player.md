@@ -42,7 +42,7 @@ executable):
   start sector say: the shop map has no default pair, its sector (0, 0) has 26/29, scheme 26 "Main Menu", which loops `arcanum.mp3` at
   every hour (scheme 29 loads nothing). The main theme loops the whole time from the start until a game begins or a save loads. The viewer
   plays it **without a game session or a scene** (ARC-UI-139; since ARC-DEV-387 the start map loads only for a new character, so the menu
-  stands over neither): `StartMenuMusic` (`TerrainViewerMenuMusic.cs`) picks the map and sector from the map list (`MainMenuSound.Choose`),
+  stands over neither): `StartMenuMusic` (`ViewerSoundMenuMusic.cs`) picks the map and sector from the map list (`MainMenuSound.Choose`),
   fills the two slots as the original's scheme request leaves them (`MainMenuSound.Choose(mapDefault, sector, loads)`: the sector's pair
   replaces the map default unless both ids are 0, an ambient equal to the music is dropped, a scheme without a list fills no slot) and
   ticks a scheme player of its own with those slots (no restore, no combat, the hour fixed at 12 because the menu has no game clock: the

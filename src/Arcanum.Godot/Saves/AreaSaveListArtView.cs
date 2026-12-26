@@ -76,8 +76,12 @@ public partial class AreaSaveListArtView : Control
         Visible = false;
         SetProcess(false);
         AreaArtTextDraw.Prepare(this);
+        AddChild(_faces);
         AddChild(_rings);
     }
+
+    // Over the kit's background: the preview's frame, the lens ring, the Delete button in its ring and the info button.
+    internal readonly AreaKitFaceLayer _faces = new();
 
     // ARC-UI-5203: the strip's two round buttons (Save / Load 321, Back 323) of the kit, through the round-part layer.
     internal readonly AreaKitRoundPartsLayer _rings = new();
@@ -144,6 +148,7 @@ public partial class AreaSaveListArtView : Control
         (_hovered, _preview, _portrait, _info) = (null, null, null, null);
         _overToggle = false;
         _kit.Release();
+        _faces.Show([]);
         _ownBackdropDrawn = [];
     }
 
@@ -204,7 +209,7 @@ public partial class AreaSaveListArtView : Control
     {
         // ARC-UI-2575: the art is shared among the screens of the pre-made family, so the view on screen claims its frames at every draw (only while the Steamwoven layout places it).
         if (_zoned) Claim.Claim(_art.Values.SelectMany(frames => frames));
-        if (_font is null || _face is null) return;
+        if (_font is null || _face is null) { _faces.Show([]); return; }
         DrawRect(new Rect2(0, 0, AreaSaveListArtLayout.ScreenWidth, AreaSaveListArtLayout.ScreenHeight), Colors.Black);
         // ARC-UI-3038: over a complete kit the strips and the body are the kit's and the screen's own arts 336, 335 and 745 are not drawn.
         var kit = _kit.Compose(_zoned, GetViewportRect().Size);
@@ -219,15 +224,18 @@ public partial class AreaSaveListArtView : Control
             ownDrawn.Add(AreaSaveListArtLayout.BottomStripArt);
         }
         var (px, py, pw, ph) = AreaSaveListArtLayout.Preview;
+        // The preview's field, picture and frame share one rectangle: over the kit the frame's place on the body as drawn, or a line of the field would show beside the frame.
+        var laidCover = _kit.OnBody(AreaSaveListArtLayout.CoverArt, [SteamwovenMenuParts.Cover], Position, Scale);
+        var preview = laidCover.Count > 0 ? laidCover[0].Rect : new Rect2(px, py, pw, ph);
         // ARC-UI-3038: the preview's field, which the original's background leaves as a hole over its black, and the bottom strip's message box stand as plain black fields over the kit's background.
-        if (kit) AreaKitStandIns.SaveLoad(this);
+        if (kit) AreaKitStandIns.SaveLoad(this, preview);
         // MW23: the picture at its own size (the original's fills the 468 × 300 rectangle from its corner); none, the new-save row or
         // an unread info leave the preview black. PROJECT: the stored picture is the screen fitted into 468 × 300 keeping its shape, so
         // a narrower or lower one is centred; kept within the preview.
         if (_info is not null && !_unread && _preview is not null && _preview.GetWidth() > 0 && _preview.GetHeight() > 0)
         {
             var (w, h) = (Math.Min(pw, _preview.GetWidth()), Math.Min(ph, _preview.GetHeight()));
-            DrawTextureRectRegion(_preview, new Rect2(px + (pw - w) / 2, py + (ph - h) / 2, w, h), new Rect2(0, 0, w, h));
+            DrawTextureRectRegion(_preview, new Rect2(preview.Position + new Vector2((pw - w) / 2, (ph - h) / 2) * preview.Size / new Vector2(pw, ph), new Vector2(w, h) * preview.Size / new Vector2(pw, ph)), new Rect2(0, 0, w, h));
         }
         // The background's preview hole is transparent: the preview shows through it.
         if (own.Contains(AreaSaveListArtLayout.BackgroundArt) && Art(AreaSaveListArtLayout.BackgroundArt) is { } background)
@@ -257,10 +265,21 @@ public partial class AreaSaveListArtView : Control
                 DrawTextureRect(_portrait, new Rect2(AreaSaveListArtLayout.Portrait.X, AreaSaveListArtLayout.Portrait.Y, _portrait.GetWidth(), _portrait.GetHeight()), false);
         }
         // MW23: the cover over the preview, whatever it shows.
-        if (Art(AreaSaveListArtLayout.CoverArt) is { } cover) DrawTextureRect(cover, new Rect2(px, py, cover.GetWidth(), cover.GetHeight()), false);
+        var faces = new List<AreaKitFaceLayer.Item>(laidCover);
+        if (faces.Count == 0 && Art(AreaSaveListArtLayout.CoverArt) is { } cover) DrawTextureRect(cover, new Rect2(px, py, cover.GetWidth(), cover.GetHeight()), false);
         // MW25, MW34: with no game behind the window (the main menu) the lens shows black; from play the original copies the view around the PC into it
         // (ARC-UI-3510: the picture taken when the window opened).
-        if (LensBlack)
+        var lensRing = _kit.OnBody(AreaSaveListArtLayout.LensArt, [SteamwovenMenuParts.Lens], Position, Scale);
+        if (lensRing.Count > 0)
+        {
+            // The kit's wood has no opening: black up to under the ring, and the view of the world on the ring's middle.
+            faces.AddRange(lensRing);
+            var middle = lensRing[0].Rect.GetCenter();
+            DrawCircle(middle, (float)SteamwovenMenuParts.LensBlackRadius, Colors.Black);
+            var side = new Vector2(AreaSaveListArtLayout.Lens.Width, AreaSaveListArtLayout.Lens.Height);
+            if (!LensBlack && _lensView is not null) DrawTextureRect(_lensView, new Rect2(middle - side / 2, side), false);
+        }
+        else if (LensBlack)
         {
             var (lensX, lensY, lensWidth, lensHeight) = AreaSaveListArtLayout.Lens;
             DrawCircle(new Vector2(lensX + lensWidth / 2f, lensY + lensHeight / 2f), lensWidth / 2f - 1, Colors.Black);
@@ -270,7 +289,7 @@ public partial class AreaSaveListArtView : Control
             var (viewX, viewY, viewWidth, viewHeight) = AreaSaveListArtLayout.Lens;
             DrawTextureRect(_lensView, new Rect2(viewX, viewY, viewWidth, viewHeight), false);
         }
-        if (Art(AreaSaveListArtLayout.LensArt) is { } lens)
+        if (lensRing.Count == 0 && Art(AreaSaveListArtLayout.LensArt) is { } lens)
             DrawTextureRect(lens, new Rect2(AreaSaveListArtLayout.Lens.X, AreaSaveListArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
         var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var button in AllButtons)
@@ -278,11 +297,15 @@ public partial class AreaSaveListArtView : Control
             var (art, x, y) = AreaSaveListArtLayout.Button(button);
             var frame = Frame(button);
             if (Art(art, frame) is not { } texture) continue;
+            if (_kit.OnBody(art, SteamwovenMenuParts.Button(art, x, y, frame), Position, Scale) is { Count: > 0 } socketed) { faces.AddRange(socketed); continue; }
             if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y)) is { } ring) rings.Add(_kit.Seat(ring, Position, Scale));
             else DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
         }
         _rings.Show(rings);
-        if (Art(AreaSaveListArtLayout.ToggleArt, ToggleFrame()) is { } toggle)
+        var info = _kit.OnBody(AreaSaveListArtLayout.ToggleArt, [SteamwovenMenuParts.Toggle(ToggleFrame())], Position, Scale);
+        faces.AddRange(info);
+        _faces.Show(faces);
+        if (info.Count == 0 && Art(AreaSaveListArtLayout.ToggleArt, ToggleFrame()) is { } toggle)
             DrawTextureRect(toggle, new Rect2(AreaSaveListArtLayout.Toggle.X, AreaSaveListArtLayout.Toggle.Y, toggle.GetWidth(), toggle.GetHeight()), false);
     }
 

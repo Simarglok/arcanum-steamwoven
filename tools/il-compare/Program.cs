@@ -7,7 +7,7 @@ using Arcanum.IlCompare;
 //   A required assembly that is missing on both sides is an error. Exit code: 0 the same code, 1 differences, 2 not compared.
 //
 // Arcanum.IlCompare ports BUILD PLAN SOURCE [NAME ...]
-//   Says how much the planned slices and the classes of the file PLAN reach back (Ports); names pick some of its lines. Exit code: 0 said, 2 not measured.
+//   Says how much the planned slices and the classes of the file PLAN reach back, by what they keep and what is passed with calls (Ports); names pick some of its lines. Exit code: 0 said, 2 not measured.
 try
 {
     if (args is ["ports", var build, var plan, var source, .. var chosen]) return PortReport(build, plan, source, chosen);
@@ -48,6 +48,7 @@ static int PortReport(string build, string plan, string source, string[] chosen)
     if (chosen.FirstOrDefault(name => rows.All(r => r[1] != name)) is { } unknown) throw new InvalidDataException($"{plan} has no line for {unknown}");
     if (rows.FirstOrDefault(r => r[0] is "slice" or "class" && !int.TryParse(r[^(r[0] == "slice" ? 2 : 1)], out _)) is { } odd) throw new InvalidDataException($"{plan}: the limit of {odd[1]} is no number");
     var named = rows.Where(r => r[0] is "core" or "view").ToDictionary(r => (r[0], r[1]), r => r[2].Split(' ').ToHashSet());
+    var owners = rows.Where(r => r[0] is "core" or "view").Select(r => r[1]).Concat(rows.Where(r => r[0] == "slice").Select(r => r[2])).Distinct().ToArray();
     var said = new IReadOnlyList<string>[rows.Length];
     var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
     // Each owner is read by itself, side by side. Calls are followed as deep as they go: more than the stack of a usual thread.
@@ -56,7 +57,7 @@ static int PortReport(string build, string plan, string source, string[] chosen)
         var all = Directory.EnumerateFiles(build, "Arcanum.*.dll").Order(StringComparer.Ordinal).Select(file => new AssemblyCode(File.OpenRead(file), File.OpenRead(Path.ChangeExtension(file, ".pdb")))).ToArray();
         try
         {
-            var ports = new Ports(all, source);
+            var ports = new Ports(all, source) { Owners = owners };
             foreach (var i in group)
                 said[i] = rows[i] switch
                 {

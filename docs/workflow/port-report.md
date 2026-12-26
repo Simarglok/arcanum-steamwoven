@@ -28,8 +28,31 @@ decision (90 s when the queue is free), no gate: exit 0 means measured, also abo
 
 The PR that carries out a cut replaces its `slice` row with a `class` row; a test fails while a row names a file that is gone.
 
+## The two numbers
+
+A planned cut and a class that exists say the same two, so the number before a cut and after it can be compared:
+
+```text
+class Arcanum.TerrainViewer.ViewerEyeCandy: 22 ways back kept (limit 40), 1 passed with calls
+  kept, 22 by constructor(client): IEyeCandyPort: SpellMapActive, SpellData, ...
+  passed, 1 by AddEyeCandyLights(near): Func`5<...>: near
+```
+
+- **Kept**: what the class has all the time. That is what its constructor is given, members that others set, its events, lists that others fill, and a parameter that its method puts into the object
+  or into a static field of the class, itself or by what it calls. For a planned cut the members of the old class that it uses come first (`change`, `read`). **The limit is for this number.**
+- **Passed with calls**: every other interface, delegate or record of them that a method gets as a parameter. The class can use it while the call runs. It is printed beside the limit with its names, never left out:
+  through it the class does reach the rest of the game.
+- **Set back in a `finally`** is passed too: a field that takes the parameter for the length of the call (`_activeSpellSystem` of the spell runs), when the same method sets it to null in a
+  `finally` that no condition, no way out and no call before the `try` can skip, and no method of the class copies the field. Set back in any other way counts as kept.
+- What is kept in one place and passed in another counts once, as kept. In doubt a parameter is kept: a method without code here, an `async` method that puts it into a field, a lambda that does.
+  A field whose type has no place for a way back, at any depth, keeps none: numbers, or a list of them.
+- `(leads back to GameSessionOwner through SessionSpellCaster)` marks a passed interface behind which the old class stands: a type of this repository that answers it is the old class or holds it in its fields, at any
+  depth; the shortest way is named. For a slice the old class is its owner, for a class every owner in the list. No mark does not mean that there is no way: a delegate is not followed, nor what stands in
+  a field of type `object`.
+
 ## What a planned cut counts
 
+- What the slice is given itself counts by the rules of an existing class (below), without the constructor of the old class, for the methods and hooks that the rest of the class or others use.
 - Each member of the old class outside the slice counts once, however often it is used, inherited members too. Uses in the
   constructor of the old class do not count, nor the initial values of its fields.
 - **Read or change.** A field of the old class counts as a read, and each change made to what it holds counts by its own name
@@ -60,7 +83,7 @@ error, never a low number. Only a `shared` row may name a class that is still to
 ## What an existing class counts
 
 The ways back are in what the class is given: parameters of its constructors and methods, settable members, its events, with those of
-its base classes.
+its base classes. Which of them are kept and which are passed: [the two numbers](#the-two-numbers).
 
 - A delegate is one way back. A port, that is an interface or an abstract class, is as many as it has members. A record or struct
   given to the constructor has each of its members counted, also inside another record or a tuple. So has a class that holds nothing
@@ -76,7 +99,9 @@ its base classes.
   Whether one may be there is a question of the order of the classes: the old class itself in that line is the cut not made. Lists,
   arrays and objects of other libraries that are given stand in a line of their own: shared state, to be looked at.
 
-It cannot see a way back through a static field, or through `object` and a cast.
+It cannot see a way back through a static field of another class, a parameter that the class hands on to another object it was given with the same call, or through `object` and a cast. Nor does it see work that
+is stored to run later without a delegate in the field: a kept `Task` of an `async` method, a lazy sequence (`_all.Select(x => x + port.Cell)`), a callback registered with another library
+(`token.Register(port.Revise)`); such a parameter is reported as passed.
 
 ## The planned cuts of stage 2
 
@@ -84,6 +109,6 @@ The first measurement (2026-12-26, whole files): flights 21, spell runs 41, carr
 The list now holds the cuts that fit; why these, what else was measured, and the order of the work are on the page
 [stage 2: the cuts inside the limits](../architecture/stage-2-cuts.md).
 
-For comparison, two classes that were cut out before this rule: `AreaProjectileFlights` has 66 ways back, `SessionSpellCaster` 95.
+For comparison, two classes that were cut out before this rule: `AreaProjectileFlights` had 66 ways back, `SessionSpellCaster` 95, kept and passed together (2026-12-26).
 `SessionCore` has 15 open members, 5 of them settable (20 in the report): the random numbers by every part, the other four by `GameSessionOwner` only.
 `ViewerScene` has 17 open members, 7 of them settable, all set by the client's app only.

@@ -1,31 +1,98 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Content;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Audio;
+using Arcanum.Session;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// The sound of the client: its output, the three original channel volumes and the original's sound catalogue for the area's module, opened once per module archive through the content root of the scripts (docs/audio/viewer-audio.md).
-// The other TerrainViewer*.cs files of this folder and Dialog/TerrainViewerDialogVoice.cs belong to it. They share their state, which nothing else in the game writes (smoke stages do), and read what runs now from ViewerScene.
-public partial class TerrainViewerApp
+/// <summary>What the sound asks the client: where the hero and the objects are, what covers the scene, and whose scripts and lines are to be heard. An answer is asked anew each time and never kept.</summary>
+internal interface ISoundPort
 {
+    /// <summary>Makes the sound output, whose players hang in the client's tree.</summary>
+    ViewerAudioBackend CreateAudioOutput();
+    /// <summary>Whether a smoke or a self-test runs: it is muted and saves no volume.</summary>
+    bool AutomatedVisualRun { get; }
+    /// <summary>The settings of a long unattended run; null in any other. It is muted too.</summary>
+    ViewerSoakSettings? Soak { get; }
+    /// <summary>What the client was started with, the module among it.</summary>
+    TerrainViewerArguments? Arguments { get; }
+    /// <summary>Writes the volumes and what sounded last into the palette.</summary>
+    void BindAudioPalette();
+    /// <summary>Writes the status line anew.</summary>
+    void RefreshReadyStatus();
+
+    /// <summary>Whether the hero's death covers the scene, whose sounds stand still meanwhile.</summary>
+    bool HeroDeathCovering { get; }
+    /// <summary>Whether a movie covers the scene.</summary>
+    bool MovieCovering { get; }
+    /// <summary>Whether a movie runs; the menu's song waits for its end.</summary>
+    bool MovieActive { get; }
+    /// <summary>Ends the movies, which play through the sound output, before it goes.</summary>
+    void AbortMovies();
+    /// <summary>The main menu; null while none stands.</summary>
+    AreaMainMenu? MainMenu { get; }
+
+    /// <summary>The camera, at the centre of whose view the listener is.</summary>
+    TerrainCameraController? Camera { get; }
+    /// <summary>The hero's cell in world cells; null without a hero on a map.</summary>
+    (long X, long Y)? ActorCell();
+    /// <summary>The same cell as the loops of the scenery measure to it.</summary>
+    CellCoord? HeroWorldCell();
+    /// <summary>The cell where an object of the map stands now.</summary>
+    (long X, long Y) LiveWorldCell(AreaObjectRecord row);
+    /// <summary>The map row of an entity; null for one that the session made.</summary>
+    AreaObjectRecord? EntityRow(string entity);
+    /// <summary>The host of the fights, which knows what a critter wears.</summary>
+    AreaCombatHost? CombatHost { get; }
+    /// <summary>The AI host of the shown map, whose list names the NPCs.</summary>
+    AreaAiHost? AiHost { get; }
+    /// <summary>Whether a smoke counts the footsteps of each body.</summary>
+    bool ObserveStealthDraws { get; }
+
+    /// <summary>The host of the scripts of used objects; null until one is made.</summary>
+    AreaUseScriptHost? UseScriptHost { get; }
+    /// <summary>Whether a dialog is on screen.</summary>
+    bool ConversationOpen { get; }
+    /// <summary>The host of the dialogs and of their scripts.</summary>
+    AreaConversationHost? ConversationHost { get; }
+    /// <summary>The window of the dialog, which knows the conversation shown.</summary>
+    AreaConversationPanel? ConversationPanel { get; }
+    /// <summary>How the dialog began, which names the voice of each line.</summary>
+    AreaConversationStart? VoiceStart { get; }
+    /// <summary>Where a speaker stands now.</summary>
+    Func<AreaSpeaker, (long X, long Y)>? SpeakerCell { get; }
+}
+
+// The sound of the client: its output, the three original channel volumes and the original's sound catalogue for the area's module, opened once per module archive through the content root of the scripts (docs/audio/viewer-audio.md).
+// The other ViewerSound*.cs files of this folder and Dialog/ViewerSoundDialogVoice.cs are the same class. Nothing else in the game writes its state (smoke stages do). It reads what runs now from the scene, where an eye candy
+// is from ViewerEyeCandy, and asks the client through its port; the client's old names for it stand in TerrainViewerSoundPort.cs.
+internal sealed partial class ViewerSound(ViewerScene scene, ISoundPort client, ViewerEyeCandy eyeCandy)
+{
+    private readonly ViewerScene _scene = scene;
+    private readonly ISoundPort _client = client;
+    private readonly ViewerEyeCandy _eyeCandy = eyeCandy;
+
     /// <summary>The original's fixed interface sound ids (docs/research/audio-evidence.md SN31), in the order the test plays.</summary>
     internal static IReadOnlyList<int> InterfaceSoundIds { get; } = Array.AsReadOnly(new[] { 3008, 3009, 3010, 3011, 3002, 3003, 3004, 3005, 3006, 3007, 3027, 3028 });
-    private protected ViewerAudioBackend? _audio;
+    internal ViewerAudioBackend? _audio;
     private AudioVolumesStore? _audioStore;
-    private protected AudioVolumes _audioVolumes = AudioVolumes.Defaults;
+    internal AudioVolumes _audioVolumes = AudioVolumes.Defaults;
     private string _audioOrigin = "default";
-    private protected (string Module, ContentStack? Stack, SoundCatalog? Catalog, string Detail)? _soundContent;
+    internal (string Module, ContentStack? Stack, SoundCatalog? Catalog, string Detail)? _soundContent;
     private string? _audioNotice;
     private int _soundTestCursor = -1;
 
-    private void ConfigureAudio()
+    internal void ConfigureAudio()
     {
-        _audioStore = new AudioVolumesStore(AutomatedVisualRun);
+        _audioStore = new AudioVolumesStore(_client.AutomatedVisualRun);
         _audioVolumes = _audioStore.Load();
         _audioOrigin = !_audioStore.Persistent ? "default (automated run)" : _audioStore.HasSaved ? "saved setting" : "default (nothing saved yet)";
-        _audio = ViewerAudioBackend.Create(this);
+        _audio = _client.CreateAudioOutput();
         MuteAutomatedRun();
         GD.Print($"ARC-UI-040 audio driver={_audio.Driver} audible={_audio.Audible} volumes={_audioVolumes.Effects}/{_audioVolumes.Voice}/{_audioVolumes.Music} from={_audioOrigin}");
     }
@@ -33,7 +100,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-DEV-403: an automated run (smoke, self-test) plays into a muted Master bus, so the owner does not hear the
     /// tests all day; the sounds still start and play, so the audio checks hold (the driver stays the real one, not Dummy).
     /// ARC_SMOKE_SOUND=1 (`./arcanum smoke ... --env ARC_SMOKE_SOUND=1`) lets a smoke be heard. ARC-DEV-2279: a soak run (ARC_SOAK_LOG) is automated too and muted the same way.</summary>
-    private void MuteAutomatedRun() { if (AutomatedVisualRun || _soak is not null) MuteMasterForTests(); }
+    private void MuteAutomatedRun() { if (_client.AutomatedVisualRun || _client.Soak is not null) MuteMasterForTests(); }
 
     /// <summary>The mute itself, also for the self-test's own audio stage (it makes its own backend and plays real tones).</summary>
     internal static void MuteMasterForTests()
@@ -45,7 +112,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The sound catalogue of the module archive the area was read from, opened once and kept; null with a detail
     /// when the module is not in a game folder or the catalogue is refused.</summary>
-    private protected SoundCatalog? SoundCatalogFor(string module)
+    internal SoundCatalog? SoundCatalogFor(string module)
     {
         if (_soundContent is { } cached && cached.Module == module) return cached.Catalog;
         ReleaseSoundContent();
@@ -82,9 +149,9 @@ public partial class TerrainViewerApp
 
     /// <summary>The original's non-positional effect (SN6: the plain play call uses volume 127 and the centre pan), scaled by
     /// the effects channel at start.</summary>
-    private protected (SfxResolution? Sfx, SoundPayload? Payload, ViewerAudioResult? Result) PlaySfx(int id)
+    internal (SfxResolution? Sfx, SoundPayload? Payload, ViewerAudioResult? Result) PlaySfx(int id)
     {
-        if (_audio is null || _arguments?.ModulePath is not { } module || SoundCatalogFor(module) is not { } catalog) return (null, null, null);
+        if (_audio is null || _client.Arguments?.ModulePath is not { } module || SoundCatalogFor(module) is not { } catalog) return (null, null, null);
         var sfx = catalog.ResolveSfx(id);
         if (!sfx.Playable) return (sfx, null, null);
         var payload = catalog.OpenPayload(sfx.File!);
@@ -93,17 +160,17 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Plays a sound file of the slides (their music, a slide's voice) without a place, at its channel's volume; null without sound output or a catalogue.</summary>
-    private ViewerAudioResult? PlaySlideSound(string file, AudioChannel channel, bool loop = false) => _audio is not { } audio || AreaSoundCatalog() is not { } catalog ? null
+    internal ViewerAudioResult? PlaySlideSound(string file, AudioChannel channel, bool loop = false) => _audio is not { } audio || AreaSoundCatalog() is not { } catalog ? null
         : audio.Play(catalog.OpenPayload(catalog.ResolveFile(file)), channel, AudioVolumeRules.ChannelVolume(_audioVolumes, channel), loop);
 
-    private protected void StopDeathSound(ref ViewerAudioHandle? handle)
+    internal void StopDeathSound(ref ViewerAudioHandle? handle)
     {
         if (handle is { } playing) _audio?.Stop(playing);
         handle = null;
     }
 
     /// <summary>Palette: plays the next of the original's interface sounds and reports what happened.</summary>
-    private void PaletteSoundTest()
+    internal void PaletteSoundTest()
     {
         _soundTestCursor = (_soundTestCursor + 1) % InterfaceSoundIds.Count;
         var id = InterfaceSoundIds[_soundTestCursor];
@@ -113,27 +180,27 @@ public partial class TerrainViewerApp
             : payload!.Status != SoundPayloadStatus.Admitted ? $"sound {id}: {payload.Status}"
             : $"sound {id}: {result!.Value.Status}";
         GD.Print($"ARC-UI-040 sound test {_audioNotice}");
-        BindAudioPalette(); RefreshReadyStatus();
+        _client.BindAudioPalette(); _client.RefreshReadyStatus();
     }
 
-    private string AudioSummary() => _audio is null ? "off"
+    internal string AudioSummary() => _audio is null ? "off"
         : $"{(_audio.Audible ? "device " + _audio.Driver : "no output device (" + _audio.Driver + ")")}; effects {_audioVolumes.Effects}, voice {_audioVolumes.Voice}, music {_audioVolumes.Music} ({_audioOrigin})"
           + (_soundContent is { } content ? $"; catalogue {content.Detail}" : "") + (_audioNotice is null ? "" : "; " + _audioNotice);
 
-    private string AudioStatus() => (_audioNotice is null ? "" : $" | sound: {_audioNotice}") + CueStatus() + VoiceStatus();
+    internal string AudioStatus() => (_audioNotice is null ? "" : $" | sound: {_audioNotice}") + CueStatus() + VoiceStatus();
 
-    private void TickAudio()
+    internal void TickAudio()
     {
         _audio?.Tick();
         // ARC-RENDER-1170: nothing starts under a movie.
-        if (!MovieCovering) TickMenuMusic();
+        if (!_client.MovieCovering) TickMenuMusic();
         // ARC-UI-026: under the death screen the scene's sounds stand still (only the slides' music and voice play).
-        if (_scene.Mode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) { if (_menuMusic is null) TickSceneSound(); TickPositionalSound(); TickDialogVoice(); TickScriptSounds(); TickInterfaceSounds(); }
+        if (_scene.Mode == TerrainViewerMode.Area && !_client.HeroDeathCovering && !_client.MovieCovering) { if (_menuMusic is null) TickSceneSound(); TickPositionalSound(); TickDialogVoice(); TickScriptSounds(); TickInterfaceSounds(); }
     }
 
-    private void DisposeAudio()
+    internal void DisposeAudio()
     {
-        AbortMovies();
+        _client.AbortMovies();
         _audio?.Dispose(); _audio = null;
         ReleaseSoundContent();
     }

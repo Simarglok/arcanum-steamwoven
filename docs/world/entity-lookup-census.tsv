@@ -7,18 +7,18 @@ src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	a
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	FloaterPlace	row	1	right	asked after the companion group and the movers; a body that left keeps the last place of its text
 src/Arcanum.Godot/Items/TerrainViewerAreaInventoryArt.cs	InventoryItemRow	row	1	right	falls to the inventory host, which knows the item by identity
 src/Arcanum.Godot/Items/TerrainViewerAreaShopBarter.cs	OpenShopSession	row	1	never	the container of a shop; a follower opens no shop
-src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	FallenVisitorsHere	record-of-map	1	right	the cell recorded on the map the body lies on
-src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	FallenVisitorsHere	row	1	right	takes the rows of the shown map out of the bodies that came from elsewhere
+src/Arcanum.Godot/Animation/TerrainViewerDyingAnimation.cs	FallenVisitorsHere	record-of-map	1	right	the cell recorded on the map the body lies on
+src/Arcanum.Godot/Animation/TerrainViewerDyingAnimation.cs	FallenVisitorsHere	row	1	right	takes the rows of the shown map out of the bodies that came from elsewhere
 src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	NpcRowOf	row	2	right	null for a carried one by design: the caller BodyVisualOf asks the companion and the body that lies here next
-src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	combat-by-map	1	right	the walk over the map rows; carried companions and created critters are added beside it
-src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	record-of-map	1	right	leaves out an NPC of the map that went to another one
-src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	row	1	right	the walk over the map rows; carried companions and created critters are added beside it
-src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	seed-holder	1	right	the walk over the map rows; carried companions and created critters are added beside it
+src/Arcanum.Godot/Animation/TerrainViewerDyingAnimation.cs	SyncAreaCombatBodies	combat-by-map	1	right	the walk over the map rows; carried companions and created critters are added beside it
+src/Arcanum.Godot/Animation/TerrainViewerDyingAnimation.cs	SyncAreaCombatBodies	record-of-map	1	right	leaves out an NPC of the map that went to another one
+src/Arcanum.Godot/Animation/TerrainViewerDyingAnimation.cs	SyncAreaCombatBodies	row	1	right	the walk over the map rows; carried companions and created critters are added beside it
+src/Arcanum.Godot/Animation/TerrainViewerDyingAnimation.cs	SyncAreaCombatBodies	seed-holder	1	right	the walk over the map rows; carried companions and created critters are added beside it
 src/Arcanum.Godot/Animation/ViewerBodies.cs	AnimateAiMovers	scene-npc	1	right	the bodies of NPCs the AI host holds; the companion group draws its own
 src/Arcanum.Godot/Items/TerrainViewerGroundItems.cs	SyncAreaGroundBodies	row	2	right	falls to the inventory host, which knows the item by identity
 src/Arcanum.Godot/Ai/TerrainViewerGuardWitnesses.cs	ObjectRowByEntity	row	1	never	the guarded door, container or scenery object of the map
 src/Arcanum.Godot/Interface/TerrainViewerMovingPick.cs	PickRefusalDetail	scene-npc	1	never	a diagnostic line that names map objects; it decides nothing
-src/Arcanum.Godot/Sound/TerrainViewerSoundCallers.cs	NpcOf	scene-npc	1	open	#5886: a follower is not in the scene list, so its barks are silent at home as well as away
+src/Arcanum.Godot/Sound/ViewerSoundWorldEvents.cs	NpcOf	scene-npc	1	open	#5886: a follower is not in the scene list, so its barks are silent at home as well as away
 src/Arcanum.Godot/Animation/ViewerBodiesTrait.cs	SyncTraitBodies	scene-npc	1	open	#5886: a follower is not in the scene list, so its polymorphed body is not drawn at home as well as away
 src/Arcanum.Godot/Traps/TerrainViewerTraps.cs	TrapFiring	row	1	never	the shooter scenery beside a trap
 src/Arcanum.Godot/Animation/ViewerBodiesWorn.cs	SyncWornBodies	combat-by-map	1	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions

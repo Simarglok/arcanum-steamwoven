@@ -1,8 +1,8 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
 lines	GameSessionOwner	38926
-lines	TerrainViewerApp	33794
+lines	TerrainViewerApp	32709
 files	GameSessionOwner	181
-files	TerrainViewerApp	183
+files	TerrainViewerApp	175
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
@@ -80,8 +80,6 @@ field-written-elsewhere	TerrainViewerApp._areaUseStatus	11
 field-written-elsewhere	TerrainViewerApp._arguments	3
 field-written-elsewhere	TerrainViewerApp._arrangeLayout	2
 field-written-elsewhere	TerrainViewerApp._attackNotice	1
-field-written-elsewhere	TerrainViewerApp._audioOrigin	1
-field-written-elsewhere	TerrainViewerApp._audioVolumes	1
 field-written-elsewhere	TerrainViewerApp._automatedHost	1
 field-written-elsewhere	TerrainViewerApp._barterMessage	1
 field-written-elsewhere	TerrainViewerApp._bloodPoolArt	1
@@ -97,7 +95,6 @@ field-written-elsewhere	TerrainViewerApp._conversationHost	2
 field-written-elsewhere	TerrainViewerApp._conversationNotice	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeRead	1
-field-written-elsewhere	TerrainViewerApp._cueNotice	2
 field-written-elsewhere	TerrainViewerApp._cursorReapply	1
 field-written-elsewhere	TerrainViewerApp._dragging	2
 field-written-elsewhere	TerrainViewerApp._endGameAsked	1
@@ -106,7 +103,6 @@ field-written-elsewhere	TerrainViewerApp._extraVisuals	1
 field-written-elsewhere	TerrainViewerApp._fadingChange	1
 field-written-elsewhere	TerrainViewerApp._fadingGrid	1
 field-written-elsewhere	TerrainViewerApp._fadingOwner	1
-field-written-elsewhere	TerrainViewerApp._fallenStamp	1
 field-written-elsewhere	TerrainViewerApp._frameTap	1
 field-written-elsewhere	TerrainViewerApp._gameBarNotice	3
 field-written-elsewhere	TerrainViewerApp._gameMenuEscapeArmed	1
@@ -147,8 +143,6 @@ field-written-elsewhere	TerrainViewerApp._lineOfFireStruck	1
 field-written-elsewhere	TerrainViewerApp._loadCancellation	1
 field-written-elsewhere	TerrainViewerApp._lockpickArmed	2
 field-written-elsewhere	TerrainViewerApp._lockpickTrying	1
-field-written-elsewhere	TerrainViewerApp._lyingBaseline	1
-field-written-elsewhere	TerrainViewerApp._lyingFramesDrawn	1
 field-written-elsewhere	TerrainViewerApp._mainMenu	1
 field-written-elsewhere	TerrainViewerApp._mainMenuShown	1
 field-written-elsewhere	TerrainViewerApp._mainMenuStatus	1
@@ -206,7 +200,6 @@ field-written-elsewhere	TerrainViewerApp._sheetStamp	1
 field-written-elsewhere	TerrainViewerApp._sheetStatus	1
 field-written-elsewhere	TerrainViewerApp._shopInventoryHost	1
 field-written-elsewhere	TerrainViewerApp._shopInventorySession	1
-field-written-elsewhere	TerrainViewerApp._soundWorld	1
 field-written-elsewhere	TerrainViewerApp._spellBarShown	1
 field-written-elsewhere	TerrainViewerApp._spellNotice	5
 field-written-elsewhere	TerrainViewerApp._spellRecords	1
