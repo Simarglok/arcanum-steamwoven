@@ -1,6 +1,6 @@
 ## ARC-UI-4240 — schematic pictures 510 and 532-554 in the HD look (2026-12-26)
 
-The pictures of 20 schematics are redrawn from the original's drawing. Four stay as they were, because the picture service refused them: 534 (Hushed Pistol), 540 (Mechanized Gun), 544 (Repeater Rifle) and 552 (Feather-Weight Axe). The pictures 534, 539 and 551 belong to no schematic of the game, so they are not seen in the window.
+20 schematic pictures are redrawn from the original's drawing. Four stay as they were, because the picture service refused them: 534 (Hushed Pistol), 540 (Mechanized Gun), 544 (Repeater Rifle) and 552 (Feather-Weight Axe). The pictures 534, 539 and 551 belong to no schematic of the game, so they are not seen in the window.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
