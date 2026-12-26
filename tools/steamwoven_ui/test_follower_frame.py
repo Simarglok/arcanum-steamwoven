@@ -90,6 +90,16 @@ class FrameTests(unittest.TestCase):
     def test_same_inputs_same_picture(self) -> None:
         self.assertTrue(np.array_equal(self.part, ff.render(self.art, self.grain)))
 
+    def test_the_grain_is_not_mirrored(self) -> None:
+        plate = np.zeros((150, 400, 4))
+        plate[..., :3], plate[..., 3] = 50 + 4 * np.random.default_rng(3).normal(size=(150, 400, 1)), 255
+        plate[:, 118:, 3] = 0
+        grain = ff.grain_plane(plate, ff.SIZE)
+        self.assertEqual(grain.shape, ff.SIZE[::-1])
+        for plane in (grain, grain.T):
+            for at in range(40, plane.shape[1] - 40, 2):
+                self.assertLess(abs(np.corrcoef(plane[:, at - 40:at].ravel(), plane[:, at:at + 40][:, ::-1].ravel())[0, 1]), 0.15)
+
     def test_another_opening_is_refused(self) -> None:
         art = self.art.copy()
         art[4, 4, 3] = 255

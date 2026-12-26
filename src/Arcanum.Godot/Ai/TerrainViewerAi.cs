@@ -478,6 +478,8 @@ public partial class TerrainViewerApp
 
     private string HealLifeByScript(string victim, int fatigue, int poison) => ScriptWrites.HealLife(victim, fatigue, poison);
 
+    // Another game took over: its first frame builds a new host. The old game is gone, so nothing of its host's runs is ended here.
+    private void DropReplacedAiHost() { _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null; }
     /// <summary>ARC-WORLD-102: drops the AI host; one of the current session first ends its runs (<see cref="AreaAiHost.Retire"/>), so a
     /// casting goal's magic run does not outlive it.</summary>
     private protected void RetireAiHost()
@@ -653,7 +655,7 @@ public partial class TerrainViewerApp
                 case AreaAiNoticeKind.Rewield:
                     // ARC-RENDER-1485: the gate's re-wield (or a pickup's CHECK_WIELD) changed what the NPC wears: its body shows the new weapon and shield (0x465020), so it is drawn again.
                     GD.Print($"ARC-RENDER-1485 ai-rewield npc={notice.Npc} shown={host.ShownWeapon(notice.Npc)}");
-                    RewieldedNpcs(host).Add(notice.Npc);
+                    NoteRewielded(host, notice.Npc);
                     // ARC-MAGIC-1684: a line a moved item's wield or insert script printed goes to the message window.
                     PostNpcPickupLines(notice);
                     // ARC-MAGIC-1830: and the eye candy they made.

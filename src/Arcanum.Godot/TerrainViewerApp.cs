@@ -36,10 +36,12 @@ public partial class TerrainViewerApp : Node
     private protected ActorDiagnosticPlacementInput? _readyActorInput;
     private protected ActorDiagnosticScenePlan? _readyActorPlan;
     private protected DiagnosticScenePlan? _readyDiagnosticPlan;
-    private protected TerrainViewerMode? _readyMode;
-    private protected AreaLoadResult? _readyArea;
+    /// <summary>What runs now, for the parts of the client; the names below and in the other files of this class (<c>_areaSession</c>, <c>_worldActor</c> ...) read and set it.</summary>
+    private protected readonly ViewerScene _scene = new() { Actor = new(), ChosenRules = Arcanum.Session.GameRules.Steamwoven };
+    private protected TerrainViewerMode? _readyMode { get => _scene.Mode; set => _scene.Mode = value; }
+    private protected AreaLoadResult? _readyArea { get => _scene.Area; set => _scene.Area = value; }
     /// <summary>ARC-RENDER-017: the interior shown by <c>--area-map</c>; null for the Crash Site exterior.</summary>
-    private protected string? _readyMapName;
+    private protected string? _readyMapName { get => _scene.MapName; set => _scene.MapName = value; }
     private long _readyElapsedMilliseconds;
 
     /// <summary>Internal-only bootstrap used by the deterministic SubViewport self-test.</summary>
@@ -358,6 +360,7 @@ public partial class TerrainViewerApp : Node
         var heroTextures = windowMove ? (_readyActorPlan?.Catalog.Values ?? []).Concat(_humanActorFrames ?? []).Select(frame => frame.TextureKey).ToArray() : null;
         lap.Step("lifecycle");
         RetireWorldLifecycle();
+        if (windowMove) _windows.MapWindowMoved(); else _windows.SceneClosed();
         lap.Step("session");
         _worldActor.DisposeSession(); _worldGridInput = new();
         // A disposed session's follower must not keep its step snapshot reachable.
@@ -428,7 +431,7 @@ public partial class TerrainViewerApp : Node
             // ARC-UI-3507: until the start-up loading has begun there is no world to update (the logos play before it).
             if (_startupLoadAwaited) return;
             TickTransitionScreen(delta * 1000);
-            try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); SyncAreaFate(); SyncScriptFades(); SyncAreaWorldMap(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); TickDirectFrameWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
+            try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); _fate.Sync(); SyncScriptFades(); SyncAreaWorldMap(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); TickDirectFrameWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
             catch (Exception exception) when (exception is InvalidOperationException or GridReplayCapacityException or OverflowException)
             {
                 GD.Print($"ARC-WORLD-003 runtime FAIL {exception.GetType().Name} (no state/arrival fabrication)");
@@ -553,7 +556,7 @@ public partial class TerrainViewerApp : Node
         _conversationHost = null; ReleaseConversationContent(); ReleaseShopContent();
         DisposeAudio();
         // ARC-RENDER-3414: the body loaders' open art archives.
-        _bodyArchives.Dispose();
+        CloseBodyArchives();
         // ARC-RENDER-033: the extra art's content stack.
         _extraArt?.Dispose(); _extraArt = null;
         // ARC-WORLD-081: the created items' prototypes.

@@ -277,6 +277,7 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-177: the NPC whose conversation the AI gate ended (its partner turned to combat or fled): the dialog closes at the frame's next safe point.
     private protected string? _conversationEndPending;
+    private void DropAskedTalks() { _talkOpenPending = null; _conversationEndPending = null; }
 
     /// <summary>
     /// ARC-DEV-177 (MIG13 S11e, GT138): the dialog-end callback of the AI gate (0x5678D0): the dialog with that NPC ends as any exit does (the reaction conversation closes, the NPC remembers the PC). In the original a dialog under a window (the barter) is suspended and the callback does nothing; here the barter closes the dialog

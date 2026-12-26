@@ -304,6 +304,7 @@ public partial class AreaSchematicWindowView : Control
         DrawWindow();
         var faces = new List<AreaKitFaceLayer.Item>();
         _ownFaceArts.Clear();
+        _overlaysDrawn.Clear();
         // ARC-UI-4331: over the kit's background a discipline tab is the kit's face of its frame (the tab's outline cut analytically, no baked wood), else the art's own frame.
         for (var discipline = 0; discipline < AreaSchematicWindowLayout.Disciplines; discipline++)
             DrawPageArrow(AreaSchematicWindowLayout.DisciplineArt(discipline), AreaSchematicWindowLayout.DisciplineTab(discipline), new(Kind.Discipline, discipline), faces, selected: discipline == view.Discipline, overlap: TabFaceOverlap, overlapY: TabFaceOverlapY);
@@ -392,12 +393,25 @@ public partial class AreaSchematicWindowView : Control
             if (pw > 0 && ph > 0) DrawTextureRectRegion(window, new Rect2(px, py, pw, ph), new Rect2(px, py, pw, ph));
     }
 
+    /// <summary>The component boxes' sheets of the last draw: the art, whether the kit's part was laid for it, and its rectangle in window units (the smoke reads it).</summary>
+    internal readonly List<(int Art, bool Kit, Rect2 Rect)> _overlaysDrawn = [];
+
+    // The red or green sheet of a component box: over the kit's background the kit's part, laid between the lines of the kit's drawn box, when the kit holds both; else the art at the slot's corner.
+    private void DrawOverlay(int art, int x, int y)
+    {
+        var place = SteamwovenKitTable.ComponentOverlayPlace(x, y);
+        var kit = KitBackgroundShown && SteamwovenKitTable.ComponentOverlays.Values.All(AreaKitFixtures.Has)
+            && AreaKitFixtures.Draw(this, 1f, SteamwovenKitTable.ComponentOverlays[art], place.X, place.Y, (place.Width, place.Height));
+        if (!kit) DrawArt(art, (x, y));
+        _overlaysDrawn.Add((art, kit, kit ? new Rect2(place.X, place.Y, place.Width, place.Height) : new Rect2(x, y, Art(art)?.GetSize() ?? Vector2.Zero)));
+    }
+
     private void DrawSlot(AreaSchematicWindowFonts fonts, int slot, AreaSchematicSlot component)
     {
         var rect = AreaSchematicWindowLayout.Slot(slot);
         // The found or missing overlay at the slot's top-left, then the item's picture fitted into the slot, shaded when the expertise lacks.
         // (0x56E190: the overlay is inside the expertise test; a component the expertise does not reach shows the shaded picture only.)
-        if (component.ExpertiseOk) DrawArt(component.Found ? AreaSchematicWindowLayout.FoundOverlayArt : AreaSchematicWindowLayout.MissingOverlayArt, (rect.X, rect.Y));
+        if (component.ExpertiseOk) DrawOverlay(component.Found ? AreaSchematicWindowLayout.FoundOverlayArt : AreaSchematicWindowLayout.MissingOverlayArt, rect.X, rect.Y);
         if (SlotPicture?.Invoke(component) is { } picture)
         {
             var (x, y, width, height) = AreaSchematicWindowLayout.FitPicture(rect, picture.GetWidth(), picture.GetHeight());

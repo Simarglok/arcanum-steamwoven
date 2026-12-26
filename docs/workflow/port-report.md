@@ -6,7 +6,7 @@ part of the session, 40 for a part of the client. One command counts them, on an
 
 ```sh
 ./arcanum port-report                          # every line of tools/il-compare/ports.tsv, on HEAD
-./arcanum port-report session-flights          # one line of it
+./arcanum port-report session-spell-runs       # one line of it
 ./arcanum port-report --plan FILE [--ref REF]  # a list of your own, to try another cut; another commit
 ```
 
@@ -86,4 +86,4 @@ The list now holds the cuts that fit; why these, what else was measured, and the
 
 For comparison, two classes that were cut out before this rule: `AreaProjectileFlights` has 66 ways back, `SessionSpellCaster` 95.
 `SessionCore` has 15 open members, 5 of them settable (20 in the report): the random numbers by every part, the other four by `GameSessionOwner` only.
-`ViewerScene` does not exist yet; its row reports the size once it does.
+`ViewerScene` has 17 open members, 7 of them settable, all set by the client's app only.

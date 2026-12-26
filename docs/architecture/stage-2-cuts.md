@@ -11,7 +11,7 @@ what the hero throws. The new cuts take the state of a part with the methods tha
 
 ## The recommended cuts
 
-The rows are in [`ports.tsv`](../../tools/il-compare/ports.tsv); `./arcanum port-report` measures them on any commit. *Later* is the number once
+The rows are in [`ports.tsv`](../../tools/il-compare/ports.tsv) (a cut that is made has a row under its class); `./arcanum port-report` measures them on any commit. *Later* is the number once
 the session's state classes are closed (row `view` of the list: reading such a class is no way back then, changing it still is).
 
 | Cut | Limit | Before | Now | Later | What it takes | Moves | Open side |
@@ -202,11 +202,11 @@ class; the restore of each class moves into it in the same step.
 | 5 | Inventory: gold, stacks of gold and ammunition, the hero's grid, weights (done, #6019: `InventoryDomain.Stacks.cs`, `.Grid.cs`, `.Weights.cs`) | 49 | 30, 13 | 1 | Seven with step 4 | Step 6 |
 | 6 | Inventory: worn by NPCs, slots, identified, item fields, item scripts, generated once (done, #6020: `InventoryDomain.NpcWear.cs`, `.Holders.cs`, `.ItemRecords.cs`) | 49 | 24, 16 | 1 | Six with step 5 | Step 7 |
 | 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name (done, #6021: `InventoryDomain.Seeds.cs`, `.Moves.cs`, `.Objects.cs`) | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
-| 8 | `session-flights` | 18 | 7, 6 | 2 | NPC attack | - |
-| 9 | `session-object-flags` | 1 | 1, 1 | 2 | - | - |
+| 8 | `session-flights` (done, #6070 and #6071: `FlightDomain.cs`) | 18 | 7, 6 | 2 | NPC attack | - |
+| 9 | `session-object-flags` (step A done, #6073: the cut is three whole files) | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` | 4 | 2, 2 | 2 | - | - |
-| 11 | `session-item-weight` | 1 | 1, 1 | 2 | - | - |
-| 12 | `client-eye-candy`, `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
+| 11 | `session-item-weight` (done, #6077 and #6078: `CarryDomain.cs`) | 1 | 1, 1 | 2 | - | - |
+| 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
 - **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
   hero's map when it is made. `EffectDomain` has a file of its own.
@@ -217,15 +217,18 @@ class; the restore of each class moves into it in the same step.
   answers `Changed`, `NoChange` and `Reject`. Of what the cuts call core (above), `_limits` is not in it: they are fixed values, none of the four recommended cuts reads them, and a part
   that does is given them by itself. Answers of another type (`RejectItem`, `RejectEffect`) go with their topic.
   With the three answers in the core `session-object-flags` has 1 way back, none later (4 and 3 in the table above); the other three cuts stay as they were.
-- All client cuts wait for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
+- The client cuts have what they waited for: `ViewerScene` (#5914) gives a part the game, map, mode, walker, kit lists and rules.
+  Of what the cuts call core (above), the canvas and the lists of a frame's bodies are not in it: they are drawing, not the running scene. The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.
 - The seven closing steps replace 354 writes. They are more work than the four session cuts, and they are what keeps rules from being changed past their owner.
 - `session-flights` comes first among the cuts: most state, fewest ways back, and its other half (what the hero throws) is a rule that stays beside the attack.
 - `client-bodies` goes before `client-fallen`, which uses it.
-- Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 3
-  (companions, worn companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses. Eye candy: `_eyeCandies` and
-  `_eyeCandyTakenEarly`, once each in the casting of spells.
+- `client-eye-candy` is done (#6079, #6080): the class `ViewerEyeCandy`, [the shape of the client cuts](code-structure.md#a-class-cut-out-of-the-client). It had 34 ways back on `main` before the cut (the 30 above are of `7aec57e70`). As a class it has 23: a field that is read and changed counts once in the port.
+- Step A of `client-bodies` is done (#6081): the cut is its five whole files. The rest of the client calls `NoteRewielded`, `WasRewielded` and `CloseBodyArchives` and reads art through `ReadFallenPose` and `ReadCritterArt`; the
+  bodies tell the fallen ones that a look changed (`RedrawFallen`, `RecheckFallenBodies`, both now with the fallen bodies). It has 34 ways back on `main` of 2026-12-26, 35 before the step; `client-fallen` has 32, 35 before.
+- Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 1
+  (companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses.
 
 ## What the numbers do not say
 

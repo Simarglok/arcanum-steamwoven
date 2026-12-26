@@ -43,7 +43,7 @@ public sealed class AreaEndingScriptsRealDataTests
 
             using var session = ConversationSessionFixture.CreateWithHero();
             var kerghan = Kerghan(1, script);
-            var host = new AreaUseScriptHost(session, 1, [kerghan], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(session, 1, [kerghan], [], content, AreaScriptEmptyWorld.World);
             var ran = host.RunDying(AreaUseScriptHost.EntityId(kerghan), host.Pc, session.Rules.Scripts);
             var fades = host.TakeFades();
             var endGame = host.TakeEndGame();
@@ -79,7 +79,7 @@ public sealed class AreaEndingScriptsRealDataTests
         using var session = ConversationSessionFixture.CreateWithHero();
         var row = Scripted(1, ScrPoint.Use, 2862);
         var item = VendigrothItem(2);
-        var host = new AreaUseScriptHost(session, 1, [row, item], [], content, new AreaScriptWorld(() => new(11, 20), _ => false, _ => null, () => null));
+        var host = new AreaUseScriptHost(session, 1, [row, item], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(11, 20) });
         var ran = host.RunUseScript(AreaUseScriptHost.EntityId(row), host.Pc, new ScrObjectRef(1, AreaUseScriptHost.EntityId(item)), session.Rules.Scripts);
         var fades = host.TakeFades();
         var endGame = host.TakeEndGame();
@@ -95,7 +95,7 @@ public sealed class AreaEndingScriptsRealDataTests
 
         // Used with nothing, the extra object is missing and the script floats its hint line instead: no movie, no end of the game.
         using var plain = ConversationSessionFixture.CreateWithHero();
-        var plainHost = new AreaUseScriptHost(plain, 1, [row], [], content, new AreaScriptWorld(() => new(11, 20), _ => false, _ => null, () => null));
+        var plainHost = new AreaUseScriptHost(plain, 1, [row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(11, 20) });
         var ranPlain = plainHost.Run(row, plain.Rules.Scripts);
         Console.WriteLine($"script 2862 plain: outcome {ranPlain.Outcome}, run {ranPlain.Run?.Outcome}/{ranPlain.Run?.Stop}");
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ranPlain.Outcome, ranPlain.Detail);
@@ -125,7 +125,7 @@ public sealed class AreaEndingScriptsRealDataTests
             var speaker = new AreaSpeaker(0, row, 1105, row.WorldX!.Value, row.WorldY!.Value);
             var map = new SessionMapId(1);
             var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], 50);
-            var use = new AreaUseScriptHost(session, 1, [row], [], content, new AreaScriptWorld(() => new(11, 20), _ => false, _ => null, () => null));
+            var use = new AreaUseScriptHost(session, 1, [row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(11, 20) });
             var host = new AreaScriptHost(session, map, [speaker], state, content) { QueryHost = () => use };
             Assert.AreSame(AreaScriptHost.SkillTalkAdmission, host.RunAdmission);
             var admission = ScrAdmission.Admit(content.Script(1105).Program!, host.RunAdmission);
@@ -167,8 +167,8 @@ public sealed class AreaEndingScriptsRealDataTests
         var rows = new List<AreaObjectRecord> { kerghan };
         for (var i = 0; i < nearNames.Length; i++) rows.Add(Npc(2 + i, 0, nearNames[i]));
         var made = new List<string>(); var attacks = new List<string>();
-        var world = new AreaScriptWorld(() => new(12, 20), _ => false, prototype => prototype == 8278 ? new AreaPrototypeItem(new(SessionItemType.Food, 8278, 7001, 8278), 0x1234, new(1)) : null, () => null, Critter: prototype => prototype == 27368, StandardReaction: npc => session.QueryReaction(npc, new(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false), session.QueryHeroReactionFacts(0, 0)!).View?.Effective, CritterMade: made.Add, Vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0),
-            ScriptAttack: (attacker, victim) => { attacks.Add(attacker + ">" + victim); return "ok"; });
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Item = prototype => prototype == 8278 ? new AreaPrototypeItem(new(SessionItemType.Food, 8278, 7001, 8278), 0x1234, new(1)) : null, Critter = prototype => prototype == 27368, StandardReaction = npc => session.QueryReaction(npc, new(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false), session.QueryHeroReactionFacts(0, 0)!).View?.Effective, CritterMade = made.Add, Vitals = _ => new AreaScriptVitals(40, 40, 20, 20, 0),
+            ScriptAttack = (attacker, victim) => { attacks.Add(attacker + ">" + victim); return "ok"; } };
         var map = new SessionMapId(1);
         var speaker = new AreaSpeaker(0, kerghan, 1105, kerghan.WorldX!.Value, kerghan.WorldY!.Value);
         var state = new AreaConversationState(session, map, rows.Select(AreaConversationState.EntityId).ToArray(), 50);
@@ -232,7 +232,7 @@ public sealed class AreaEndingScriptsRealDataTests
             using var scene = Stage(content, 6411, 6426, 6557, 6617);
             var run = scene.Run(line);
             if (run.LineFailures.Count > 0) { failures.Add($"line {line}: {run.Outcome}/{run.Stop} {run.FirstFailure()} stop line {run.StopLine} trace {string.Join(" ", run.Trace.Select(t => $"{t.Line}:c{t.Condition}/a{t.Action}"))}"); continue; }
-            if (!scene.Host.Apply(run.Effects)) failures.Add($"line {line}: the host refused the run ({scene.Use.TalkStateRefusal(run.Effects)})");
+            if (!scene.Host.Apply(run.Effects)) failures.Add($"line {line}: the host refused the run ({scene.Use.TalkStateRefusal(run.Effects, out _)})");
         }
         // Line 57 (a loop over the vicinity that reads each critter's reaction, action 29) reads an NPC that is no dialog speaker through the use host (ARC-SCRIPT-2505, #2505): nothing refuses.
         Assert.AreEqual(0, failures.Count, string.Join("\n", failures));

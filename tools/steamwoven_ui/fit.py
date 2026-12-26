@@ -125,11 +125,27 @@ BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot
                       **{f"hardware.{name}": "strip_details" for name in ("hud_cylinder", "hud_cylinder_r", "hud_dial", "hud_gem", "hud_rail", "hud_wires")},
                       **{f"{part}_button{state}": "strip_details" for name in ("combat", "schematics", "skills", "spells")
                          for part, state in ((f"plate.{name}", ""), (f"plate.{name}", "_hover"), (f"plate.{name}", "_pressed"), (f"glyph.{name}", ""))},
-                      "plate.hktshoff": "strip_details", "plate.hktshon": "strip_details"}
+                      "plate.hktshoff": "strip_details", "plate.hktshon": "strip_details",
+                      "hardware.dialoguewindow": "message_frame_build", "hardware.menu_window": "message_frame_build",     # ARC-UI-5834, ARC-UI-6003: the message window's frame
+                      "hardware.privmes_window": "iron_panes", "hardware.multimove_base": "iron_panes",     # ARC-UI-5980
+                      "board.charcreatebottombar": "menu_socket_build",     # ARC-UI-5997, ARC-UI-6003: the menu screens' strip
+                      **{f"plate.sm_rightarrow{state}": "pane_faces" for state in ("", "_hover", "_pressed")}}     # ARC-UI-5993
 # ARC-UI-5869: the ball of the top strip's two round buttons, its pressed part and their ring are made together from the original's picture by top_round_build.py; no other tool writes them.
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 FOLLOWER_FRAME = "hardware.followerframe"
+# ARC-UI-5977: the two arrows of the schemes list's scroll bar: part -> its one writer.
+SCROLL_ARROWS = {f"plate.{name}{state}": "scroll_arrow_build" for name in ("scrllup", "scrlldwn") for state in ("", "_hover", "_pressed")}
+# More parts with one writer, pictures of their own tasks: the sheet tabs' signs (ARC-UI-5961; the domes `plate.char_*_skills` are the round plate and stay fit's), the olive plates (ARC-UI-5981), the small stone buttons
+# (ARC-UI-3356), the whole lens rings (ARC-UI-5838) and the cycle buttons' ring (ARC-UI-5976).
+SHEET_TAB_SIGNS = {f"{kind}.char_{name}_skills{state}": "sheet_tab_signs" for name in ("common", "tech", "spells") for kind, state in (("glyph", ""), ("plate", "_hover"), ("plate", "_pressed"))}
+OWN_WRITERS = {**SHEET_TAB_SIGNS,
+               **{f"plate.{name}{state}": "olive_plate" for name in ("oldchar_minus", "oldchar_plus", "followercycleleft", "followercycleright") for state in ("", "_hover", "_pressed")},
+               **{f"plate.{name}{state}": "stone_sign" for name in ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off",
+                                                                    "followerarrow_dwn", "followerarrow_up") for state in ("", "_hover", "_pressed")},
+               "hardware.lens_ring": "lens_ring_build", "hardware.lens_ring_filled": "lens_ring_build", "hardware.cycle_ring": "cycle_ring_build",
+               "hardware.texttoggle": "toggle_kit", "hardware.texttoggle_down": "toggle_kit"}
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
+MENU_RING = "hardware.menu_ring"   # ARC-UI-5992: made by menu_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 # ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
 TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet",
@@ -1099,13 +1115,21 @@ def run_fit(args: argparse.Namespace) -> dict:
     if part["id"] in CLOCK_SKY:
         raise FitError(f"{part['id']} is made by clock_fresco.py alone (ARC-UI-5921)")
     if part["id"] in BOTTOM_STRIP_PARTS:
-        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836, ARC-UI-5889)")
+        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (fit.BOTTOM_STRIP_PARTS)")
+    if part["id"] in OWN_WRITERS:
+        raise FitError(f"{part['id']} is made by {OWN_WRITERS[part['id']]}.py alone (fit.OWN_WRITERS)")
+    if str(part.get("provenance")).startswith("rule:school_draw:"):
+        raise FitError(f"{part['id']} is made by school_draw.py alone (ARC-UI-4224)")
+    if part["id"] in SCROLL_ARROWS:
+        raise FitError(f"{part['id']} is made by {SCROLL_ARROWS[part['id']]}.py alone (ARC-UI-5977)")
     if part["id"] in TOP_ROUND_PARTS:
         raise FitError(f"{part['id']} is made by top_round_build.py alone (ARC-UI-5869)")
     if part["id"] == FOLLOWER_FRAME:
         raise FitError(f"{part['id']} is made by follower_frame.py alone (ARC-UI-5677)")
     if part["id"] == HUD_RING:
         raise FitError(f"{part['id']} is made by hud_ring_build.py alone (ARC-UI-5881)")
+    if part["id"] == MENU_RING:
+        raise FitError(f"{part['id']} is made by menu_ring_build.py alone (ARC-UI-5992)")
     want = master_size(part, parse_size(args.size) if args.size else None)
     source_path, source, generator = load_source(args, local_root)
     try:

@@ -28,13 +28,13 @@ public sealed partial class AreaWorldObjectScriptTests
         public List<AreaMapUseResult> HeroRequests { get; } = [];
 
         // The skill's target in these scripts is the player, so that it differs from the item; the stand-in answers it as a portal.
-        public AreaScriptWorld World(AreaMapTransfers? transfers = null) => new(() => null, _ => false, _ => null, () => null,
-            Openable: obj => Portal && obj.Code == AreaScriptHost.PcCode
+        public AreaScriptWorld World(AreaMapTransfers? transfers = null) => AreaScriptEmptyWorld.World with {
+            Openable = obj => Portal && obj.Code == AreaScriptHost.PcCode
                 ? new(new(new(1), obj.Code), new(OpenableKind.Portal, 0, 0, 0), new PortalArt(true, 3, 7), 3) : null,
-            NpcTeleportRefusal: _ => TeleportAnswer, RequestNpcTeleport: Teleports.Add,
-            ScriptUseItemWithSkill: (npc, item, target, skill, modifier) => { Skills.Add((npc, item, target, skill, modifier)); return "started"; },
-            HeroTeleportRefusal: transfers is null ? null : transfers.ScriptTeleportRefusal,
-            RequestHeroTeleport: transfers is null ? null : teleport => HeroRequests.Add(transfers.QueueScriptTeleport(teleport)));
+            NpcTeleportRefusal = _ => TeleportAnswer, RequestNpcTeleport = Teleports.Add,
+            ScriptUseItemWithSkill = (npc, item, target, skill, modifier) => { Skills.Add((npc, item, target, skill, modifier)); return "started"; },
+            HeroTeleportRefusal = transfers is null ? null : transfers.ScriptTeleportRefusal,
+            RequestHeroTeleport = transfers is null ? null : teleport => HeroRequests.Add(transfers.QueueScriptTeleport(teleport)) };
     }
 
     private sealed record PickupMove(GameSessionOwner Session, AreaObjectRecord Npc, string NpcEntity, string Item, AreaInventoryMap Map);

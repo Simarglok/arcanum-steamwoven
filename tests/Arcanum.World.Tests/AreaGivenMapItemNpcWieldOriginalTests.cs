@@ -54,8 +54,8 @@ public sealed class AreaGivenMapItemNpcWieldOriginalTests
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
         var shown = new AreaUseScriptHost(session, map.RuntimeMap, snapshot.Objects, [map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), _ => false, _ => null, () => null, ArtExists: _ => true,
-                NpcStats: npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null));
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), ArtExists = _ => true,
+                NpcStats = npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null });
         inventory.ShownScripts = () => shown;
         var restock = new AreaRestockHost(session, inventory, AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!, new Screen());
         var world = new World(restock, combat, () => inventory.ItemScripts(session)!);

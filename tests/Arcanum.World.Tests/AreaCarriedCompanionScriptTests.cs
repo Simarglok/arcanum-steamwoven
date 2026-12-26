@@ -91,9 +91,9 @@ public sealed class AreaCarriedCompanionScriptTests
     };
 
     private static AreaUseScriptHost Uses(GameSessionOwner session, ScriptContent content, AreaCompanionTemplate template, AreaObjectRecord? record) =>
-        new(session, Visited.RuntimeMap, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
-            CritterCell: obj => obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
-            Companions: () => record is null ? [] : [new(template.Entity, record, Home.RuntimeMap)]));
+        new(session, Visited.RuntimeMap, [], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20),
+            CritterCell = obj => obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
+            Companions = () => record is null ? [] : [new(template.Entity, record, Home.RuntimeMap)] });
 
     private sealed class OtherWindow(AreaInventoryMap window) : IMapRecordSource
     {
@@ -118,8 +118,8 @@ public sealed class AreaCarriedCompanionScriptTests
             using var session = ConversationSessionFixture.CreateWithHero(Home.RuntimeMap);
             var inventory = new AreaInventoryHost([shown], records: new OtherWindow(own));
             Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
-            var uses = new AreaUseScriptHost(session, Home.RuntimeMap, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
-                CritterCell: _ => new(13, 20), Companions: () => [new(template.Entity, companion, Home.RuntimeMap)]));
+            var uses = new AreaUseScriptHost(session, Home.RuntimeMap, [], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20),
+                CritterCell = _ => new(13, 20), Companions = () => [new(template.Entity, companion, Home.RuntimeMap)] });
             var self = new ScrObjectRef(Home.RuntimeMap, template.Entity);
             Assert.IsFalse(((IScrObjectQueries)uses).HoldsItemNamed(self, ItemName), "the shown window's seed lists no list of him");
 
@@ -391,8 +391,8 @@ public sealed class AreaCarriedCompanionScriptTests
             Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(Home, HomeSeed(template.Entity)).Disposition);
             Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
             var record = Record(template, script: 924);
-            var uses = new AreaUseScriptHost(session, Home.RuntimeMap, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
-                CritterCell: _ => new(13, 20), Companions: () => [new(template.Entity, record, Home.RuntimeMap)]));
+            var uses = new AreaUseScriptHost(session, Home.RuntimeMap, [], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20),
+                CritterCell = _ => new(13, 20), Companions = () => [new(template.Entity, record, Home.RuntimeMap)] });
             var ran = uses.RunHeartbeat(record, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(AreaUseScriptHost.Destroyed(session, Home.RuntimeMap, template.Entity));
@@ -456,27 +456,27 @@ public sealed class AreaCarriedCompanionScriptTests
             string Name(ScrObjectRef obj) => $"{obj.Map}:{(obj.Code == template.Entity ? "body" : obj.Code)}";
             string Id(string? code) => code == template.Entity ? "body" : code ?? "none";
             var herb = new AreaPrototypeItem(new(SessionItemType.Food, 10061, 7001, 10061), 0x1234, new(1));
-            var world = new AreaScriptWorld(() => new(12, 20), _ => false, number => number == 4601 ? herb : null, () => new OpenDrop(),
-                Kill: obj => { Note($"kill {Name(obj)}"); return true; }, CanKill: obj => { Note($"can-kill {Name(obj)}"); return true; },
-                CritterCell: obj => stands && obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
-                Companions: () => [new(template.Entity, record, Home.RuntimeMap)],
-                ScriptWalk: (npc, cell, run) => Note($"{(run ? "run" : "walk")} {Id(npc)} {cell.X},{cell.Y}"),
-                HealFatigue: (obj, amount) => { Note($"fatigue {Name(obj)} {amount}"); return true; },
-                ScriptAnimate: (npc, animation) => Note($"animate {Id(npc)} {animation}"),
-                ScriptSteal: (thief, victim) => Note($"steal {Id(thief)} {Id(victim)}"),
-                ScriptProne: npc => Note($"prone {Id(npc)}"),
-                ScriptCast: (caster, target, spell, _, _) => Note($"cast {Id(caster)} {Id(target)} {spell}"),
-                ScriptDamage: (victim, amount, _, _) => Note($"damage {Id(victim)} {amount}"),
-                ScriptHeal: (victim, amount) => Note($"heal {Id(victim)} {amount}"),
-                ScriptHealLife: (victim, fatigue, poison) => Note($"heal-life {Id(victim)} {fatigue} {poison}"),
-                ScriptStopSpell: (obj, spell) => Note($"stop-spell {Id(obj)} {spell}"),
-                ScriptReaction: (npc, value, _) => Note($"reaction {Id(npc)} {value}"),
-                NpcTeleportRefusal: _ => null, RequestNpcTeleport: teleport => Note($"teleport {Id(teleport.Object.Code)} {teleport.X},{teleport.Y}"),
-                ScriptUseItemWithSkill: (npc, _, _, _, _) => Note($"skill-use {Id(npc)}"),
-                Vitals: npc => { Note($"vitals {Id(npc)}"); return new(10, 20, 5, 8, 0); },
-                Aptitude: npc => { Note($"aptitude {Id(npc)}"); return 0; },
-                CanSee: (from, to) => { Note($"see {Id(from)} {Id(to)}"); return true; },
-                CanHear: (from, to) => { Note($"hear {Id(from)} {Id(to)}"); return true; });
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Item = number => number == 4601 ? herb : null, DropMap = () => new OpenDrop(),
+                Kill = obj => { Note($"kill {Name(obj)}"); return true; }, CanKill = obj => { Note($"can-kill {Name(obj)}"); return true; },
+                CritterCell = obj => stands && obj.Map == Home.RuntimeMap && obj.Code == template.Entity ? new(13, 20) : null,
+                Companions = () => [new(template.Entity, record, Home.RuntimeMap)],
+                ScriptWalk = (npc, cell, run) => Note($"{(run ? "run" : "walk")} {Id(npc)} {cell.X},{cell.Y}"),
+                HealFatigue = (obj, amount) => { Note($"fatigue {Name(obj)} {amount}"); return true; },
+                ScriptAnimate = (npc, animation) => Note($"animate {Id(npc)} {animation}"),
+                ScriptSteal = (thief, victim) => Note($"steal {Id(thief)} {Id(victim)}"),
+                ScriptProne = npc => Note($"prone {Id(npc)}"),
+                ScriptCast = (caster, target, spell, _, _) => Note($"cast {Id(caster)} {Id(target)} {spell}"),
+                ScriptDamage = (victim, amount, _, _) => Note($"damage {Id(victim)} {amount}"),
+                ScriptHeal = (victim, amount) => Note($"heal {Id(victim)} {amount}"),
+                ScriptHealLife = (victim, fatigue, poison) => Note($"heal-life {Id(victim)} {fatigue} {poison}"),
+                ScriptStopSpell = (obj, spell) => Note($"stop-spell {Id(obj)} {spell}"),
+                ScriptReaction = (npc, value, _) => Note($"reaction {Id(npc)} {value}"),
+                NpcTeleportRefusal = _ => null, RequestNpcTeleport = teleport => Note($"teleport {Id(teleport.Object.Code)} {teleport.X},{teleport.Y}"),
+                ScriptUseItemWithSkill = (npc, _, _, _, _) => Note($"skill-use {Id(npc)}"),
+                Vitals = npc => { Note($"vitals {Id(npc)}"); return new(10, 20, 5, 8, 0); },
+                Aptitude = npc => { Note($"aptitude {Id(npc)}"); return 0; },
+                CanSee = (from, to) => { Note($"see {Id(from)} {Id(to)}"); return true; },
+                CanHear = (from, to) => { Note($"hear {Id(from)} {Id(to)}"); return true; } };
             var uses = new AreaUseScriptHost(session, Visited.RuntimeMap, [], [], content, world);
             var placed = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(13, 20), 0, 0, BodyScript);
             test(session, uses, () => uses.RunPlaced(placed, session.Rules.Scripts, triggerer: new ScrObjectRef(Home.RuntimeMap, template.Entity)), calls, template.Entity);
@@ -532,7 +532,7 @@ public sealed class AreaCarriedCompanionScriptTests
             Assert.IsTrue(AreaUseScriptHost.SwitchedOff(session, Home.RuntimeMap, entity));
             Assert.AreEqual(true, uses.IsSwitchedOff(new(Visited.RuntimeMap, entity)), "an object is off wherever it is asked about");
             // The second toggle names it by the shown map.
-            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.ToggleOff, new(Visited.RuntimeMap, entity))));
+            Assert.IsTrue(uses.ApplyMadeRequest(new(ScrObjectStateChange.ToggleOff, new(Visited.RuntimeMap, entity))).Ok);
             Assert.IsFalse(AreaUseScriptHost.SwitchedOff(session, Home.RuntimeMap, entity));
         });
     }
@@ -595,7 +595,7 @@ public sealed class AreaCarriedCompanionScriptTests
         WithBodyAction("prone", (_, uses, _, calls, entity) =>
         {
             var body = new ScrObjectRef(Home.RuntimeMap, entity);
-            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.BecomeProne, body)));
+            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.BecomeProne, body), null));
             Assert.IsNull(uses.HitPoints(body));
             Assert.IsNotNull(uses.NpcTeleportRefusedBecause(new(body, 5001, 14, 21)));
             Assert.AreEqual(0, calls.Count);
@@ -732,7 +732,7 @@ public sealed class AreaCarriedCompanionScriptTests
             void Check(GameSessionOwner on, AreaInventoryHost host, int map, string where)
             {
                 Assert.AreEqual(itemRow, host.KnownRow(item), where);
-                var uses = new AreaUseScriptHost(on, map, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null));
+                var uses = new AreaUseScriptHost(on, map, [], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) });
                 var ran = uses.RunExamine(host.KnownRow(item)!, on.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, where + " " + ran.Detail);
                 Assert.IsNotNull(ran.Run, where + ": the script ran");
@@ -770,7 +770,7 @@ public sealed class AreaCarriedCompanionScriptTests
             var (template, _) = AreaVisitorTalkTests.Load();
             var row = Record(template, ScrPoint.Examine) with { Type = 14 };
             using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
-            var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null);
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) };
             var ran = new AreaUseScriptHost(session, Visited.RuntimeMap, [], [], content, world).RunExamine(row, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             var key = MapChangeKey.ForEntity(template.Entity, AreaUseScriptHost.SlotProperty(ScrPoint.Examine, "lf"));

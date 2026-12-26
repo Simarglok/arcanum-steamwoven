@@ -383,9 +383,9 @@ public sealed partial class GameSessionOwner
         if (_hero is null) return RejectObject(GameSessionFailure.AttackUnavailable);
         if ((attack.Target is null ? 0 : 1) + (attack.Item is null ? 0 : 1) + (attack.Wall ? 1 : 0) != 1) return RejectObject(GameSessionFailure.InvalidObject);
         var struckKey = ShotObjectKey(attack);
-        PendingShot? pending = null;
+        FlightDomain.PendingShot? pending = null;
         // Walls share one key and take nothing: a missed shot may strike any wall past its destination.
-        if (landing is { } id && (!_shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || TurnedBack(pending.Check) || !pending.Hit && pending.Object == struckKey && !attack.Wall))
+        if (landing is { } id && (!_flights.Shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || FlightDomain.TurnedBack(pending.Check) || !pending.Hit && pending.Object == struckKey && !attack.Wall))
             return RejectObject(GameSessionFailure.InvalidAttack);
         AttackTargetKind kind;
         Combatant defender;
@@ -450,7 +450,7 @@ public sealed partial class GameSessionOwner
             Difficulty = _difficulty,
             AmmunitionShort = pending is null && ShotAmmunition() is { Short: true },
             DeferHit = pending is null && attack.Flight,
-            Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Skill, hero.Range)),
+            Projectile = pending is null && (attack.Flight || thrown is not null || FlightDomain.HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Skill, hero.Range)),
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));
         AttackResolution resolution;
@@ -481,7 +481,7 @@ public sealed partial class GameSessionOwner
         changed |= ammunition is { Disposition: GameSessionDisposition.Changed };
         // ARC-COMBAT-016: a shot that flies is in flight from now on, hit or miss (a critical miss has turned on the hero already).
         var flying = pending is null && attack.Flight && resolution.Refusal == AttackRefusal.None
-            ? Launch(new PendingShot(ShotFacts.Of(hero), resolution, resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, null, struckKey)
+            ? Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), resolution, resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, null, struckKey)
                 { Thrown = throwing ? new SessionThrownShot(thrown!, hero.Weapon.Range) : null, Boomerang = Boomerang(hero, thrown), WeaponItem = throwing ? thrown : WieldedEntity() },
                 ShotProjectiles(hero)) : [];
         // ARC-SCRIPT-1483: the hit's combat-point scripts run before the damage step, at the landing for a shot that flew.
@@ -874,4 +874,8 @@ public sealed partial class GameSessionOwner
 
     private SessionObjectAttackResult RejectObject(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, null, null, null, null, null, SessionObjectHostSteps.None, GameSessionFailure.None, Version);
+
+    /// <summary>The identity of an object attack's struck object, to match a strike against the shot's own target.</summary>
+    private static string ShotObjectKey(SessionObjectAttack attack) =>
+        attack.Wall ? "wall" : attack.Target is { } target ? $"object:{target.Map.RuntimeMap}:{target.Entity}" : $"item:{attack.Item?.Entity}";
 }

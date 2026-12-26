@@ -58,7 +58,7 @@ public sealed class AreaCritterStateScriptTests
     private static AreaUseScriptHost Host(GameSessionOwner session, AreaScriptWorld? world, params AreaObjectRecord[] shown) => new(session, 1, shown, [], null, world);
 
     private static AreaScriptWorld World(Func<string, string, bool?>? canSee = null, Func<string, string, bool?>? canHear = null) =>
-        new(() => null, _ => false, _ => null, () => null, CanSee: canSee, CanHear: canHear);
+        AreaScriptEmptyWorld.World with { CanSee = canSee ?? AreaScriptEmptyWorld.World.CanSee, CanHear = canHear ?? AreaScriptEmptyWorld.World.CanHear };
 
     [TestMethod]
     public void Obj_is_invisible_reads_bit_one_of_the_spell_flags_of_any_object()
@@ -152,7 +152,7 @@ public sealed class AreaCritterStateScriptTests
         var npc = Npc(1);
         var scenery = Plain(2, ScenerySlotType);
         var asked = new List<string>();
-        var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, StandardReaction: entity => { asked.Add(entity); return 61; });
+        var world = AreaScriptEmptyWorld.World with { StandardReaction = entity => { asked.Add(entity); return 61; } };
         var host = Host(session, world, npc, scenery);
         Assert.AreEqual(61, host.ReactionOf(Ref(npc), host.Pc), "an NPC of the shown map, speaker or not");
         CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(npc) }, asked);

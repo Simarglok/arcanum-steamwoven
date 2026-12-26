@@ -55,6 +55,10 @@ public sealed partial class GameSessionOwner
     // the notes they left so far (a run ended earlier in the same pass frees its slot first, as in the original).
     private SpellRunSystem? _activeSpellSystem;
 
+    // The run table as the run rules see it now: inside an action or pass the processing's own table (a component counting the runs that provide a flag must see the runs that action
+    // already ended), else the session's.
+    internal SpellRunTable LiveSpellRuns() => _activeSpellSystem?.Table ?? _spellRuns;
+
     /// <summary>The session's spell runs (ARC-MAGIC-010; not saved).</summary>
     public SpellRunTable QuerySpellRuns() { ThrowIfDisposed(); return _spellRuns; }
 

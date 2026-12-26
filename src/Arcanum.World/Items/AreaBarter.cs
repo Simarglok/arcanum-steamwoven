@@ -551,7 +551,7 @@ public sealed class AreaBarter
         var item = facts.Item;
         var trade = new TradeItem(worth, stored, item?.Flags ?? 0, condition, worn, kind.Type == SessionItemType.Gold);
         var quote = Merchant.Follower && !ignoreFollower ? new TradeQuote(0, TradeRefusal.None)
-            : TradeRules.Price(direction, trade, parties with { Deals = Merchant.Deals(kind.Prototype - 20) });
+            : TradeRules.TunedPrice(direction, trade, parties with { Deals = Merchant.Deals(kind.Prototype - 20) }, _session.Rules.Options);
         var text = _name(entity, kind) + (count > 1 ? $" ×{count}" : "") + (worn ? " (worn)" : "");
         return new(entity, text, count, quote, worth, kind) { ItemFlags = item?.Flags ?? 0 };
     }

@@ -55,7 +55,7 @@ public sealed class AreaCritterTailScriptTests
 
     private static ScrObjectRef Ref(AreaObjectRecord row) => new(1, AreaUseScriptHost.EntityId(row));
 
-    private static AreaUseScriptHost Host(GameSessionOwner session, params AreaObjectRecord[] shown) => new(session, 1, shown, [], null, new(() => null, _ => false, _ => null, () => null));
+    private static AreaUseScriptHost Host(GameSessionOwner session, params AreaObjectRecord[] shown) => new(session, 1, shown, [], null, AreaScriptEmptyWorld.World);
 
     private static void Follow(GameSessionOwner session, AreaObjectRecord row) =>
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, AreaUseScriptHost.EntityId(row)).Disposition);
@@ -205,7 +205,7 @@ public sealed class AreaCritterTailScriptTests
                 var weapon = Plain(1, 5, script: 932);
                 var attacker = Npc(2);
                 var victim = Npc(3);
-                var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, new(() => null, _ => false, _ => null, () => null));
+                var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, AreaScriptEmptyWorld.World);
                 var ran = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), Ref(attacker), Ref(victim), session.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
                 Assert.AreEqual(expected, session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new Arcanum.Scripting.GlobalFlags.FlagId(NearSeen))).Value == true, $"range {range}");

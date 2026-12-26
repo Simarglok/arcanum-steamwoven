@@ -114,5 +114,5 @@ A `pins:` line per assembly says how much was compared. The names of the methods
   The seven methods are often changed in a slice and stand in the list with their first different line only: read their whole diff, the pin says what still happens and in which order.
 - **Order below the seven methods.** For the methods they call, a pin names what is lost or new, not a new order; the method itself is in the list of changed members.
 - **The way from the client into another assembly** ends at the call: World and Session are compared member by member only.
-- **A struct in a moved field.** A method called on it through a property works on a copy. Without arguments and on a `readonly` struct of this repository that is the same;
+- **A struct in a moved field.** A method called on it through a property works on a copy. Without arguments and on a `readonly` struct of this repository or a nullable value (`int?`) that is the same;
   any other use is reported, also a harmless one.

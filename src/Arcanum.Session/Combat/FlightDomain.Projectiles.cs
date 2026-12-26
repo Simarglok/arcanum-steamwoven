@@ -27,56 +27,67 @@ public sealed record SessionProjectile(string Entity, SessionMapId Map, CellCoor
         n >= 1 && entity == EntityPrefix + n.ToString(System.Globalization.CultureInfo.InvariantCulture) ? n : null;
 }
 
-public sealed partial class GameSessionOwner
+internal sealed partial class FlightDomain
 {
     // ARC-DEV-288: the projectiles of the active map, in the order they were created; saved with their runs and shots (the flights section).
     private readonly Dictionary<string, SessionProjectile> _projectileObjects = new(StringComparer.Ordinal);
     private int _lastProjectileNumber;
+    /// <summary>The projectiles in the air by entity.</summary>
+    internal IReadOnlyDictionary<string, SessionProjectile> Projectiles => _projectileObjects;
+    /// <summary>The number of the last projectile made; it is never given again.</summary>
+    internal int LastProjectileNumber => _lastProjectileNumber;
 
     /// <summary>
     /// ARC-DEV-140: creates a projectile on the active map at <paramref name="cell"/> (the attack dispatcher's launch, 0x4B24F0 → the network wrapper → 0x43CBA0; the cell must lie in 0 .. 2^24 − 1), and returns its entity.
     /// Null when the cell is out of range or the session holds <see cref="SessionProjectile.MaxProjectiles"/> already. A read-side object: no revision, no version change. Its flight is a goal run the host
-    /// starts (<see cref="StartGoal"/>); a save keeps it once the host wrote its flight (<see cref="MoveProjectile"/>).
+    /// starts (<see cref="GameSessionOwner.StartGoal"/>); a save keeps it once the host wrote its flight (<see cref="MoveProjectile"/>).
     /// </summary>
     [OriginalFunction(0x43CBA0, OriginalFunctionScope.Partial)]
-    public string? CreateProjectile(CellCoord cell)
+    internal string? CreateProjectile(CellCoord cell)
     {
-        ThrowIfDisposed();
-        if (!DropCellFits(cell) || _projectileObjects.Count >= SessionProjectile.MaxProjectiles || _lastProjectileNumber == int.MaxValue - 1) return null;
+        _core.ThrowIfDisposed();
+        if (!GameSessionOwner.DropCellFits(cell) || _projectileObjects.Count >= SessionProjectile.MaxProjectiles || _lastProjectileNumber == int.MaxValue - 1) return null;
         var entity = SessionProjectile.EntityPrefix + (++_lastProjectileNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _projectileObjects.Add(entity, new(entity, _actor.Map, cell, 0, 0));
+        _projectileObjects.Add(entity, new(entity, _core.Actor.Map, cell, 0, 0));
         return entity;
     }
 
     /// <summary>ARC-DEV-140: moves a projectile to <paramref name="cell"/> with the pixel offsets from that tile's centre (the ordinary object move 0x43E770 per tile, GT64). False for a projectile the session does not
     /// hold or a cell out of range. No revision. ARC-DEV-288: <paramref name="flight"/>, when given, replaces the flight the save keeps (null keeps the one written before).</summary>
     [OriginalFunction(0x43E770, OriginalFunctionScope.Partial)]
-    public bool MoveProjectile(string entity, CellCoord cell, int offsetX, int offsetY, SessionProjectileFlight? flight = null)
+    internal bool MoveProjectile(string entity, CellCoord cell, int offsetX, int offsetY, SessionProjectileFlight? flight = null)
     {
-        ThrowIfDisposed();
-        if (!_projectileObjects.TryGetValue(entity ?? "", out var projectile) || !DropCellFits(cell)) return false;
+        _core.ThrowIfDisposed();
+        if (!_projectileObjects.TryGetValue(entity ?? "", out var projectile) || !GameSessionOwner.DropCellFits(cell)) return false;
         _projectileObjects[entity!] = projectile with { Cell = cell, OffsetX = offsetX, OffsetY = offsetY, Flight = flight ?? projectile.Flight };
         return true;
     }
 
-    /// <summary>ARC-DEV-140: destroys a projectile (the one destroy path, TM4: <see cref="DestroyObject"/>). False when the session holds none of that entity. The run that names it is the host's to end. No revision.</summary>
-    public bool DestroyProjectile(string entity)
+    /// <summary>ARC-DEV-140: destroys a projectile (the one destroy path, TM4: <see cref="GameSessionOwner.DestroyObject"/>). False when the session holds none of that entity. The run that names it is the host's to end. No revision.</summary>
+    internal bool DestroyProjectile(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return entity is not null && _projectileObjects.Remove(entity);
     }
 
-    /// <summary>ARC-DEV-140: a projectile of the session by its entity, or null.</summary>
-    public SessionProjectile? QueryProjectile(string entity)
+    /// <summary>The hero leaves the map: the missiles and projectiles in the air stay behind on it and are gone; a save keeps only those of the map it is made on (ARC-DEV-139, ARC-DEV-140).</summary>
+    internal void LeaveFlyingObjectsBehind()
     {
-        ThrowIfDisposed();
+        _missileObjects.Clear();
+        _projectileObjects.Clear();
+    }
+
+    /// <summary>ARC-DEV-140: a projectile of the session by its entity, or null.</summary>
+    internal SessionProjectile? QueryProjectile(string entity)
+    {
+        _core.ThrowIfDisposed();
         return entity is not null && _projectileObjects.TryGetValue(entity, out var projectile) ? projectile : null;
     }
 
     /// <summary>ARC-DEV-140: the projectiles the session holds, in the order they were created.</summary>
-    public IReadOnlyList<SessionProjectile> QueryProjectiles()
+    internal IReadOnlyList<SessionProjectile> QueryProjectiles()
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return Array.AsReadOnly(_projectileObjects.Values.OrderBy(p => SessionProjectile.Number(p.Entity)).ToArray());
     }
 }

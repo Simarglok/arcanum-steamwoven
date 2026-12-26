@@ -45,11 +45,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import button_kit, fit, pngio, prompt_library
+    from . import button_kit, fit, pinned_source, pngio, prompt_library
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import button_kit  # type: ignore
     import fit  # type: ignore
+    import pinned_source  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
 
@@ -166,6 +167,26 @@ def button_named(name: str) -> Small:
         if b.name == name:
             return b
     raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)]}")
+
+
+# ARC-UI-5981: `olive_plate.py` makes the kit's plates of these; here only their empty glyph layers are the kit's, the plates are the older look, written only with --out
+OLIVE = ("oldchar_minus", "oldchar_plus", "followercycleleft", "followercycleright")
+
+
+def made_elsewhere(ident: str) -> str | None:
+    """The tool that alone writes this part into the shared masters/, when it is not this one."""
+    if ident.startswith("plate.") and ident.removeprefix("plate.").removesuffix("_hover").removesuffix("_pressed") in OLIVE:
+        return "olive_plate"
+    return fit.BOTTOM_STRIP_PARTS.get(ident)
+
+
+# ARC-UI-3356: `stone_sign.py` makes the kit's plates of these; here only their empty glyph layers are the kit's, the plates are the older look, written only outside masters/
+SIGNED = ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off", "followerarrow_dwn", "followerarrow_up")
+
+
+def kit_owned(parts: dict[str, Image]) -> dict[str, Image]:
+    """The parts this tool may write into the shared masters/: all but the plates of `SIGNED`."""
+    return {ident: image for ident, image in parts.items() if ident.startswith("glyph.") or ident.removeprefix("plate.").removesuffix("_hover").removesuffix("_pressed") not in SIGNED}
 
 
 def selected(only: str | None) -> list[Small]:
@@ -335,8 +356,8 @@ def button_parts(pack: Path, rows: dict[tuple[str, int], str], b: Small) -> tupl
 
 DOME_FLAT = 10.5      # cells from the middle: the symbol is looked for inside it (outside it is the ring)
 DOME_OWN = 11.5       # cells: what a symbol or a glow may take
-DOME_PLATE = "plate.combat_button"     # the accepted round face of the bottom strip (#3202, glossy arc baked in), 138 x 138 px
-DOME_RING = "hardware.hud_ring"        # the brass setting of the round sockets (#2481), 198 x 192 px
+DOME_PLATE = "combat_button_3202"      # `pinned_source`: the accepted round face of the bottom strip (#3202, glossy arc baked in), 138 x 138 px; never the master, which ARC-UI-5889 replaced
+DOME_RING = "hud_ring_4226"            # `pinned_source`: the brass setting of the round sockets (#2481, #4226), 198 x 192 px; the radii below are this ring's, ARC-UI-5881 made the master anew
 DOME_CENTRE = (14.5, 14.5)             # units: the middle of the button, where the original's plus and minus have theirs
 DOME_OUTER, DOME_FACE = 14.2, 11.5     # units: the radius of the brass ring's outer edge and of the dome (the original's dome is 23 units across; ARC-UI-5666, owner 2026-12-24: a true circle, the dome as large as the original's)
 DOME_RING_RADII = (66.9, 91.0)         # px of the ring's master: its opening and its outer edge (the alpha's equal-area circles); the band between them is laid over DOME_FACE to DOME_OUTER, angle by angle
@@ -426,8 +447,8 @@ def from_samples(master: tuple[int, int], colour_at) -> Image:
 def dome_plate(local: Path, master: tuple[int, int], pressed: bool = False) -> Image:
     """The plate of a dome button: the accepted round face of the bottom strip (its glossy arc with it) as wide as the original's dome, and the brass ring of the sockets round it, its band made as narrow as the original's; both true circles in the art's units.
     With `pressed` the dome is dark, its arc out, and the ring stays as it is (ARC-UI-5669: the original darkens the dome alone)."""
-    face = pngio.read(local / "masters" / f"{DOME_PLATE}.png")
-    ring = pngio.read(local / "masters" / f"{DOME_RING}.png")
+    face = pngio.read(pinned_source.path(local, DOME_PLATE, SmallError))
+    ring = pngio.read(pinned_source.path(local, DOME_RING, SmallError))
     inner, outer = DOME_RING_RADII
 
     def at(r: float, angle: float) -> tuple[float, float, float, float]:
@@ -1810,8 +1831,8 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
             for key, name in (("paper", PAPER_PIECE), ("slab", PAPER_SLAB)):
                 record["source"][key] = sheet_record(source.parent / f"{name}.png")
     elif b.family == "dome" and not empty:
-        masters = args.local_root / "masters"
-        record["source"] = {"face": DOME_PLATE, "face_sha256": button_kit.sha256_file(masters / f"{DOME_PLATE}.png"), "ring": DOME_RING, "ring_sha256": button_kit.sha256_file(masters / f"{DOME_RING}.png"), "frames": b.folder}
+        face, ring = (pinned_source.SOURCES[key] for key in (DOME_PLATE, DOME_RING))
+        record["source"] = {"face": face.file, "face_sha256": face.sha256, "ring": ring.file, "ring_sha256": ring.sha256, "frames": b.folder}
     return record
 
 
@@ -1840,6 +1861,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     records = local / "provenance" / "rule" if args.out is None else out / "records"
     buttons = selected(args.only)
     parts, sources = build_parts(args, buttons)
+    if out.resolve() == (local / "masters").resolve():
+        parts = kit_owned(parts)
     for ident, image in parts.items():
         covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)
         print(f"{ident:36s} {image.w} x {image.h}  covered {covered * 100:5.1f} %")
@@ -1850,8 +1873,11 @@ def cmd_build(args: argparse.Namespace) -> int:
     records.mkdir(parents=True, exist_ok=True)
     written = 0
     for ident, image in parts.items():
-        if args.out is None and ident in fit.BOTTOM_STRIP_PARTS:
-            print(f"{ident}: passed by, {fit.BOTTOM_STRIP_PARTS[ident]}.py makes it (ARC-UI-5889)")
+        if out.resolve() == (local / "masters").resolve() and (tool := made_elsewhere(ident)):
+            print(f"{ident}: passed by, {tool}.py makes it (ARC-UI-5889, ARC-UI-5981)")
+            continue
+        if ident in fit.SCROLL_ARROWS:      # wherever the output goes: `--out` may name the masters
+            print(f"{ident}: passed by, {fit.SCROLL_ARROWS[ident]}.py makes it (ARC-UI-5977)")
             continue
         path = out / f"{ident}.png"
         written += 1

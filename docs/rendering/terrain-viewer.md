@@ -250,7 +250,8 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   newer build's or an unreadable file), except the chosen monitor, which stays; the shown folder stays, for Play to store again.
 - **Rule mode.** Every ordinary run, with inputs or without, starts in `rules.active` of the `launcher` line of `arcanum.cfg`
   (`LauncherSettings.Rules`); the options window's Rules line writes it there through the same store (one owner per
-  file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. An
+  file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. The player's
+  [balance options](../world/rule-modes.md#rule-options) are read from `rules.options` beside it. An
   automated run without `LAUNCHER_SETTINGS_TEST_PATH` has no file and starts in Steamwoven. A start that fails after the
   screen (an unexpected error) shows `failure stage=GameFolder code=StartFailed` and a native smoke exits with 1.
 
@@ -3201,8 +3202,8 @@ while it is unchanged); the smoke step of the `bar` stage checks the "00" at zer
 
 The window the Fate Points button and the key `F` open, as the 1.0.7.4 executable builds and answers it (ledger
 [FW1–FW6](../research/ledger/ui-audio.md#fate-point-window-arc-ui-1112)); `AreaFateWindow.cs` (Core, Godot-free: `AreaFateLayout`, `AreaFateTexts`,
-`AreaFateContent`, `AreaFateButtons`, `AreaFateWindowRules`), `AreaFateView` (the drawing and the pointer) and `TerrainViewerAreaFate.cs` (the opening,
-the session calls and the key). The rules and the session calls exist since ARC-WORLD-054 ([fate points](../world/fate-points-runtime.md)).
+`AreaFateContent`, `AreaFateButtons`, `AreaFateWindowRules`), `AreaFateView` (the drawing and the pointer) and `FateWindow` (the opening,
+the closing, the session calls and the key; a window in the [common shape](../architecture/code-structure.md#a-window)). The rules and the session calls exist since ARC-WORLD-054 ([fate points](../world/fate-points-runtime.md)).
 
 - **The window.** The interface art 292 at (0, 41) of the original's screen (the bars' whole factor, standing under the top strip), of its art's size;
   twelve lines of `mes\fate_ui.mes` (0..11, one for each fate kind; the project's English names stand in when the file does not read) in the
@@ -3216,7 +3217,7 @@ the session calls and the key). The rules and the session calls exist since ARC-
 - **Closing (ARC-UI-5101, FW5).** It closes on the button, `F` and Space (Space goes no further), when the Options window, a Load or Save screen or the
   quit question comes up (0x541D40, 0x542200, 0x541710), five seconds after the hero died (the death screen, which is the original's UI event 10 reset
   0x57D410; a dead hero keeps it until then) and when the session is replaced (load, new game). It stays open when any other interface window, the
-  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up (the original's hooks never reach 0x56FC40).
+  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up, but a map that has to be loaded still closes it ([#6121](https://github.com/Simarglok/arcanum-steamwoven/issues/6121)) (the original's hooks never reach 0x56FC40).
   PROJECT, stacking: the original's windows stack in creation order, so the window opened last is on top; the Fate window opened over another window is above
   it and goes under a window opened after it (its layer 3 under the windows' layer 4), where Space is that window's; it is on top again when nothing is open over it. Every load closes it first, a failed one too (0x542200); the quit question closes it when it comes up (the original's quit event closes it at once, 0x401F3A; the viewer's question can be cancelled, which does not bring it back). Owner choice of this look: pending
   (composite in the PR). Not read in the original: whether the key `F` acts while another window is open (the viewer ignores it then; the button works).

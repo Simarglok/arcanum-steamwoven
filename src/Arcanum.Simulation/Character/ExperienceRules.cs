@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Settings;
 
 namespace Arcanum.Simulation.Character;
 
@@ -285,6 +286,29 @@ public static class ExperienceRules
         var award = Math.Min(worth * percent / 100, pool);
         return ((int)award, (int)(pool - award));
     }
+
+    /// <summary>The award at an NPC's death under the player's options.</summary>
+    [AppliesRuleOption(nameof(RuleOptions.KillExperience), nameof(KillAward))]
+    public static int TunedKillAward(int worth, RuleOptions options) => options.Percent(RuleOptions.KillExperience, KillAward(worth));
+
+    /// <summary>
+    /// One hit's share under the player's options. The pool loses what it always does. The award is the scaled loss of the pool after the hit less the scaled loss
+    /// before it, so the cut is made once for the whole fight and not at every hit, and a change of the option during a fight counts for the hits still to come only.
+    /// The loss is counted from <paramref name="worth"/>, which a full pool holds. The hits of all attackers share the one cut: when another attacker's award is dropped,
+    /// each hit of the hero can be off by less than 1 point.
+    /// </summary>
+    [AppliesRuleOption(nameof(RuleOptions.KillExperience), nameof(DamageShare))]
+    public static (int Award, int Pool) TunedDamageShare(int worth, int pool, int damage, int maxHitPoints, RuleOptions options)
+    {
+        var left = DamageShare(worth, pool, damage, maxHitPoints).Pool;
+        return (Scaled(left) - Scaled(pool), left);
+
+        int Scaled(int inPool) => options.Percent(RuleOptions.KillExperience, worth - inPool);
+    }
+
+    /// <summary>A quest's experience under the player's options; <paramref name="award"/> is the value of the quest table.</summary>
+    [AppliesRuleOption(nameof(RuleOptions.QuestExperience))]
+    public static int TunedQuestAward(int award, RuleOptions options) => options.Percent(RuleOptions.QuestExperience, award);
 
     private static void ValidateLevel(int level)
     {

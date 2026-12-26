@@ -11,7 +11,7 @@ internal sealed record Measured(string Rule, string Name, int Count, IReadOnlyLi
 internal sealed class Measures(SourceModel model)
 {
     public const int LongFile = 1000;
-    private const string Owner = "Arcanum.Session.GameSessionOwner", App = "Arcanum.TerrainViewer.TerrainViewerApp", Core = "Arcanum.Session.SessionCore";
+    private const string Owner = "Arcanum.Session.GameSessionOwner", App = "Arcanum.TerrainViewer.TerrainViewerApp", Scene = "Arcanum.TerrainViewer.ViewerScene", Kit = "Arcanum.TerrainViewer.HeroKitTables", Core = "Arcanum.Session.SessionCore";
     private static readonly string[] PortRecords = ["Arcanum.World.AreaScriptWorld", "Arcanum.World.AreaAiScene", "Arcanum.World.AreaAiSharedPorts"];
 
     private readonly INamedTypeSymbol[] _large = [Need(model, Owner), Need(model, App)];
@@ -21,7 +21,7 @@ internal sealed class Measures(SourceModel model)
 
     /// <summary>Counts everything, one entry for each rule and name: overloads that share a name count together.</summary>
     public IReadOnlyList<Measured> All() =>
-        new[] { Size(), LongFiles(), FieldsWrittenElsewhere(), StateWrites(), CoreWrites(), CoreReaches(), OpenCollections(), OptionalPorts(), DefaultedRules(), Holders() }.SelectMany(rule => rule)
+        new[] { Size(), LongFiles(), FieldsWrittenElsewhere(), StateWrites(), SceneWrites(), CoreWrites(), CoreReaches(), OpenCollections(), OptionalPorts(), DefaultedRules(), Holders() }.SelectMany(rule => rule)
             .GroupBy(one => (one.Rule, one.Name)).Select(same => new Measured(same.Key.Rule, same.Key.Name, same.Sum(one => one.Count), same.SelectMany(one => one.Places).ToList())).ToList();
 
     /// <summary>Counts the lines and the files of the two large classes.</summary>
@@ -37,8 +37,8 @@ internal sealed class Measures(SourceModel model)
 
     public IEnumerable<Measured> LongFiles() => model.Files.Where(file => Lines(file) > LongFile).Select(file => new Measured("long-file", file.Key, 1, [$"{file.Key}: {Lines(file)} lines"]));
 
-    /// <summary>Lists the fields of the two classes that a file other than the one declaring them sets, with the number of such files. A name of the session
-    /// that sets a member of its core (<c>_random</c>) counts like the field it was.</summary>
+    /// <summary>Lists the fields of the two classes that a file other than the one declaring them sets, with the number of such files. A name of the app
+    /// that sets a member of the running scene (<c>_areaSession</c>) or of the session that sets one of its core (<c>_random</c>) counts like the field it was.</summary>
     public IEnumerable<Measured> FieldsWrittenElsewhere()
     {
         var names = _large.SelectMany(type => type.GetMembers()).Where(member => member is IFieldSymbol || SetsScene(member)).Select(member => member is IFieldSymbol field ? FieldName(field) : member.Name).ToHashSet(StringComparer.Ordinal);
@@ -58,9 +58,22 @@ internal sealed class Measures(SourceModel model)
             .GroupBy(write => $"{write.Symbol.ContainingType.Name} from {write.File.Key}").Select(group => new Measured("state-write", group.Key, group.Count(), group.Select(write => write.File.At(write.Node)).ToList()));
     }
 
-    // A property written as `{ get => _core.X; set => _core.X = value; }`.
+    // A property written as `{ get => _scene.X; set => _scene.X = value; }`, or the same with `_core`.
     private static bool SetsScene(ISymbol member) => member is IPropertySymbol { SetMethod.DeclaringSyntaxReferences: [var setter, ..] }
         && setter.GetSyntax().DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(set => set.Left is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "_scene" or "_core" } });
+
+    /// <summary>Counts, for each file, the places outside the client's app that set the running scene or name a method that does: every other part of the client only reads it.</summary>
+    public IEnumerable<Measured> SceneWrites()
+    {
+        var app = Need(model, App);
+        INamedTypeSymbol[] scene = [Need(model, Scene), Need(model, Kit)];
+        var names = scene.SelectMany(type => type.GetMembers()).Select(member => member.Name).ToHashSet(StringComparer.Ordinal);
+        bool Outside(SyntaxNode node, ISymbol symbol, SourceFile file) => scene.Contains(symbol.ContainingType, SymbolEqualityComparer.Default) && !Within(node, app, file) && !Within(node, symbol.ContainingType, file);
+        // A method of the scene that returns nothing (the kit's Take) is there to change it: naming one counts, whether it is called there or kept as a delegate.
+        return Read(file => Written(file).Where(target => names.Contains(NameOf(target))), (target, symbol, file) => symbol is IFieldSymbol or IPropertySymbol && Outside(target, symbol, file))
+            .Concat(Read(file => file.Nodes<IdentifierNameSyntax>().Where(name => names.Contains(NameOf(name))), (name, symbol, file) => symbol is IMethodSymbol { ReturnsVoid: true, MethodKind: MethodKind.Ordinary } && Outside(name, symbol, file)))
+            .GroupBy(write => write.File.Key).Select(group => new Measured("scene-write", group.Key, group.Count(), group.Select(write => write.File.At(write.Node)).ToList()));
+    }
 
     /// <summary>Counts, for each file, the places outside the session's owner that set what the core shares. The random numbers are every part's to set.</summary>
     public IEnumerable<Measured> CoreWrites()

@@ -830,7 +830,7 @@ public sealed partial class GameSessionOwner
             if (request.Kind == ScrStateKind.QuestExperience)
             {
                 if (_owner._hero is null || _owner._experience.Rules is not { } rules) return GameSessionFailure.None;
-                questAmount = rules.QuestExperience(request.Number);
+                questAmount = rules.TunedQuestExperience(request.Number, _owner._rules.Options);
                 if (Math.Abs(questAmount) > SessionExperienceLimits.MaxAward) return GameSessionFailure.ItemScriptUnsupported;
             }
             else
@@ -850,7 +850,7 @@ public sealed partial class GameSessionOwner
                     && alignmentRules.QuestAlignment(quest) is var alignmentChange and not 0) _questAlignments.Add(alignmentChange);
                 // The source gives the experience for the request, before the shared state can turn it into OtherCompleted.
                 if (requested != SessionQuestState.Completed || _owner._hero is null || _owner._experience.Rules is not { } rules) return GameSessionFailure.None;
-                questAmount = rules.QuestExperience(rules.QuestLevel(quest));
+                questAmount = rules.TunedQuestExperience(rules.QuestLevel(quest), _owner._rules.Options);
             }
             if (_owner.Gain(questAmount, XpModifiers()) is not { } gain) return GameSessionFailure.None;
             // ARC-SCRIPT-2394: nothing is planned over a level-raising award (the scheme's purchases read the stats it changed).

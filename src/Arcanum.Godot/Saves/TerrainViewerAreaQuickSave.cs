@@ -100,7 +100,7 @@ public partial class TerrainViewerApp
 
     private protected static string Describe(QuickBusy busy) => AreaQuickSave.Describe(busy);
 
-    private protected int CurrentAreaMap => _areaTransitions?.CurrentMap ?? _readyArea!.Snapshot.RuntimeMap;
+    private protected int CurrentAreaMap => _scene.CurrentMap;
 
     /// <summary>F7: the auto slot, described "Auto-Save" as the original's F7 save, with a preview of the screen as it is.</summary>
     private protected void QuickSave()
@@ -339,7 +339,7 @@ public partial class TerrainViewerApp
         var busy = QuickBusyReason();
         if (busy is QuickBusy.NoActor or QuickBusy.Lifecycle or QuickBusy.MapLoading or QuickBusy.LoadPending) { SetQuickStatus(prefix + "quick load refused: " + Describe(busy)); return false; }
         // ARC-UI-5101 (FW5): every load closes the Fate Point window first, a failed one too (0x542200, the first line of 0x5432B0).
-        if (FateOpen && messages != AreaLoadMessageRoute.NotesOnly) CloseFate(); // NotesOnly: F8 with no save listed returns before the loader (no load)
+        if (messages != AreaLoadMessageRoute.NotesOnly) _windows.Close(WindowCloseReason.GameLoads); // NotesOnly: F8 with no save listed returns before the loader (no load)
         // ARC-DEV-168 (B35): F8 says it is loading before it reads (0x549770, message 5061).
         if (messages is AreaLoadMessageRoute.QuickKey or AreaLoadMessageRoute.NotesOnly) PostMessage(AreaSaveMessages.Note(SaveMessageTexts(), AreaSaveMessages.Loading), "load note");
         var maps = AreaRuntimes();
@@ -445,6 +445,7 @@ public partial class TerrainViewerApp
         _readyArea = _caveLoad is { } cave && runtime.RuntimeMap == cave.Area.Snapshot.RuntimeMap ? cave.Area : _exteriorArea ?? _readyArea;
         ConfigureAreaActor(runtime, runtime.Chart.ToChart(new AreaStepCell(actor.Cell.X, actor.Cell.Y)), actor.Facing);
         AreaHeroOffset.Restore(loaded, _worldActor); // ARC-WORLD-5697
+        _windows.SessionReplaced();
         // ARC-DEV-351: a game loaded on this map opens it again (a quick load to another map goes through StartMapTransfers): marks the save holds here are taken.
         if (_mapTransfers is not null) TakeTeleportedMarks(loaded, actor.Map);
         _camera!.SetAreaPlan(_readyArea!.Plan, WorldViewport, window: _mapWindowCentre is not null, _mapOverview);
@@ -472,7 +473,7 @@ public partial class TerrainViewerApp
         if (_conversationHost is not null && talk is null) throw new InvalidOperationException("AREA_CONVERSATION_REBIND_REQUIRED");
         RebindAreaAmbient(session);
         // ARC-WORLD-092: the AI host belongs to the replaced session; the next frame builds the new one's.
-        _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null;
+        DropReplacedAiHost();
         var previous = _areaSession;
         _areaSession = session;
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the
@@ -488,7 +489,7 @@ public partial class TerrainViewerApp
         // The dialog host borrows the session (ARC-SCRIPT-006): it is swapped with it, before the old one is disposed.
         if (_conversationHost is not null) _conversationHost = talk!;
         // ARC-DEV-081: a walk-to-talk names a speaker of the replaced host (its index is that host's).
-        _talkOpenPending = null; _conversationEndPending = null;
+        DropAskedTalks();
         if (_areaTransitions is not null) _areaTransitions = new(maps.Values, currentMap, session);
         // ARC-SCRIPT-017: the cached use-script host kept the previous owner.
         _useScriptHost = null;

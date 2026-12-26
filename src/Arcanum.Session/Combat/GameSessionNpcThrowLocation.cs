@@ -127,17 +127,14 @@ public sealed partial class GameSessionOwner
         IReadOnlyList<SessionShot> shots = [];
         if (flies)
         {
-            var shot = new SessionShot(++_nextShot);
-            _npcShots[shot] = new NpcShot(request.Thrower.Entity!, new SessionThrownShot(request.Item, range));
             // A thrown weapon carries its check: a hit strikes nothing, a miss strikes the critters it passes with a forced hit (the strike is the weapon's as thrown).
             // ARC-COMBAT-2693 (0x4B2870): a generic item (a grenade) carries its check too, with the damage of its weight (WeaponKind.ThrownItem), so a critter a missed grenade passes takes a forced hit as a weapon's stray does.
-            if (values is not null)
-                _npcArrows[shot] = new NpcArrow(request.Thrower.Entity!, values with { Weapon = weapon, Skill = CombatSkill.Throwing, SkillLevel = level, Training = training }, resolution, hit,
-                    SessionNpcShotFacts.LocationTarget, request.Item) { ThrownArt = request.ThrowerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt };
-            else
-                _npcArrows[shot] = new NpcArrow(request.Thrower.Entity!, new SessionNpcAttackValues(thrower, weapon, CombatSkill.Throwing, level, training, 0, 0, 0, range, true), resolution, hit,
+            var carried = values is not null
+                ? new FlightDomain.NpcArrow(request.Thrower.Entity!, values with { Weapon = weapon, Skill = CombatSkill.Throwing, SkillLevel = level, Training = training }, resolution, hit,
+                    SessionNpcShotFacts.LocationTarget, request.Item) { ThrownArt = request.ThrowerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt }
+                : new FlightDomain.NpcArrow(request.Thrower.Entity!, new SessionNpcAttackValues(thrower, weapon, CombatSkill.Throwing, level, training, 0, 0, 0, range, true), resolution, hit,
                     SessionNpcShotFacts.LocationTarget, request.Item);
-            shots = [shot];
+            shots = LaunchNpcArrows(carried, 1, new SessionThrownShot(request.Item, range));
         }
 
         // ARC-COMBAT-2979: nothing is applied at the throw: a hit waits for the strike and a critical miss hurts nobody.

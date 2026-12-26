@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
         var source = HideSourceOverlayForCapture();
         var hidden = new List<Node>();
         foreach (var node in new Node?[] { _hud, _mainMenuPanel, _saveListPanel, _logbookPanel, _sheetPanel, _schematicsPanel, _worldMapPanel, _readingPanel, _sleepPanel, _sleepPanel?._fadeLayer, // the cover outlives the closed window while it fades in
-                     _fateView, _conversationPanel, _inventoryPanel, _barterPanel, _servicePanel, _perfPanel, _gameBarPanel?._backdropLayer })
+                     _fate.View, _conversationPanel, _inventoryPanel, _barterPanel, _servicePanel, _perfPanel, _gameBarPanel?._backdropLayer })
             if (node is not null && IsShown(node))
             {
                 // A CanvasLayer's Visible reaches no nested CanvasLayer (a window's round view, a fade layer): those are hidden on their own.

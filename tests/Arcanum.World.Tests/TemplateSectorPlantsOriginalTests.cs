@@ -47,7 +47,7 @@ public sealed class TemplateSectorPlantsOriginalTests
         using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
         var drop = new AreaDropMap(result.AreaStepSnapshot!, snapshot.Objects, new HashSet<AreaObjectKey>(), new HashSet<CellCoord> { at }, _ => false, _ => false);
         var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content,
-            new AreaScriptWorld(() => at, _ => false, items.ScriptItem, () => drop));
+            AreaScriptEmptyWorld.World with { PcCell = () => at, Item = items.ScriptItem, DropMap = () => drop });
         int Entered(int times)
         {
             for (var entry = 0; entry < times; entry++)

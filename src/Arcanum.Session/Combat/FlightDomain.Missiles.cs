@@ -25,54 +25,58 @@ public sealed record SessionMissile(string Entity, SessionMapId Map, CellCoord C
         n >= 1 && entity == EntityPrefix + n.ToString(System.Globalization.CultureInfo.InvariantCulture) ? n : null;
 }
 
-public sealed partial class GameSessionOwner
+internal sealed partial class FlightDomain
 {
     // The missiles of the active map, in the order they were created; ARC-DEV-289: saved with their flights (the flights section).
     private readonly Dictionary<string, SessionMissile> _missileObjects = new(StringComparer.Ordinal);
     private int _lastMissileNumber;
+    /// <summary>The spell missiles in the air by entity.</summary>
+    internal IReadOnlyDictionary<string, SessionMissile> Missiles => _missileObjects;
+    /// <summary>The number of the last missile made; it is never given again.</summary>
+    internal int LastMissileNumber => _lastMissileNumber;
 
     /// <summary>
     /// ARC-DEV-139: creates a spell missile on the active map at <paramref name="cell"/> (the casting release's launch, 0x4248A0 → 0x43CBA0; the cell must lie in 0 .. 2^24 − 1), and returns its entity. Null
     /// when the cell is out of range or the session holds <see cref="SessionMissile.MaxMissiles"/> already. A read-side object: no revision, no version change (ARC-DEV-289: saved once the host wrote its flight). Its flight is a goal run the
-    /// host starts (<see cref="StartGoal"/>).
+    /// host starts (<see cref="GameSessionOwner.StartGoal"/>).
     /// </summary>
-    public string? CreateMissile(CellCoord cell)
+    internal string? CreateMissile(CellCoord cell)
     {
-        ThrowIfDisposed();
-        if (!DropCellFits(cell) || _missileObjects.Count >= SessionMissile.MaxMissiles || _lastMissileNumber == int.MaxValue - 1) return null;
+        _core.ThrowIfDisposed();
+        if (!GameSessionOwner.DropCellFits(cell) || _missileObjects.Count >= SessionMissile.MaxMissiles || _lastMissileNumber == int.MaxValue - 1) return null;
         var entity = SessionMissile.EntityPrefix + (++_lastMissileNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _missileObjects.Add(entity, new(entity, _actor.Map, cell, 0, 0));
+        _missileObjects.Add(entity, new(entity, _core.Actor.Map, cell, 0, 0));
         return entity;
     }
 
     /// <summary>ARC-DEV-139: moves a missile to <paramref name="cell"/> with the pixel offsets from that tile's centre (the ordinary object move 0x43E770 per step, GT64). False for a missile the session does not
     /// hold or a cell out of range. No revision. ARC-DEV-289: <paramref name="flight"/> is the host's flight state after the move (null keeps the one written before).</summary>
-    public bool MoveMissile(string entity, CellCoord cell, int offsetX, int offsetY, SessionMissileFlight? flight = null)
+    internal bool MoveMissile(string entity, CellCoord cell, int offsetX, int offsetY, SessionMissileFlight? flight = null)
     {
-        ThrowIfDisposed();
-        if (!_missileObjects.TryGetValue(entity ?? "", out var missile) || !DropCellFits(cell)) return false;
+        _core.ThrowIfDisposed();
+        if (!_missileObjects.TryGetValue(entity ?? "", out var missile) || !GameSessionOwner.DropCellFits(cell)) return false;
         _missileObjects[entity!] = missile with { Cell = cell, OffsetX = offsetX, OffsetY = offsetY, Flight = flight ?? missile.Flight };
         return true;
     }
 
-    /// <summary>ARC-DEV-139: destroys a missile (the one destroy path, TM4: <see cref="DestroyObject"/>). False when the session holds none of that entity. The run that names it is the host's to end. No revision.</summary>
-    public bool DestroyMissile(string entity)
+    /// <summary>ARC-DEV-139: destroys a missile (the one destroy path, TM4: <see cref="GameSessionOwner.DestroyObject"/>). False when the session holds none of that entity. The run that names it is the host's to end. No revision.</summary>
+    internal bool DestroyMissile(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return entity is not null && _missileObjects.Remove(entity);
     }
 
     /// <summary>ARC-DEV-139: a missile of the session by its entity, or null.</summary>
-    public SessionMissile? QueryMissile(string entity)
+    internal SessionMissile? QueryMissile(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return entity is not null && _missileObjects.TryGetValue(entity, out var missile) ? missile : null;
     }
 
     /// <summary>ARC-DEV-139: the missiles the session holds, in the order they were created.</summary>
-    public IReadOnlyList<SessionMissile> QueryMissiles()
+    internal IReadOnlyList<SessionMissile> QueryMissiles()
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return Array.AsReadOnly(_missileObjects.Values.OrderBy(m => SessionMissile.Number(m.Entity)).ToArray());
     }
 }

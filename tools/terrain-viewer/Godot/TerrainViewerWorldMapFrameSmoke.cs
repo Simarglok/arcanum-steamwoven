@@ -92,9 +92,11 @@ public partial class ViewerToolsApp
                 await CaptureHudAsync($"steamwoven-{tag}-{name}", frames);
                 if (!kit) continue;
                 RequireLensPlace(tag, name, view, require);
+                require(view._coverFromKit, $"[{tag}] the {name} view's brass cover is the kit's part");
                 require(view.ReadoutForSelfTest() is not null, $"[{tag}] the {name} view writes the readouts");
                 using var image = GetViewport().GetTexture().GetImage();
                 Color Pixel(double x, double y) { var at = view.WindowPointForSelfTest(x, y); return image.GetPixel(Math.Clamp((int)at.X, 0, image.GetWidth() - 1), Math.Clamp((int)at.Y, 0, image.GetHeight() - 1)); }
+                RequireCoverJoin(tag, name, view, image, require);
                 foreach (var (box, which) in new[] { (AreaWorldMapArtLayout.ReadoutWest, "west"), (AreaWorldMapArtLayout.ReadoutSouth, "south") })
                 {
                     var middle = box.Y + box.Height / 2.0;
@@ -142,6 +144,24 @@ public partial class ViewerToolsApp
             await frames(4);
         }
         if (kit) await CheckWorldMapLensClickAsync(tag, frames, require);
+    }
+
+    /// <summary>
+    /// The bracket under the map is one piece of metal: its upper half is the live cover, its lower half the window's background, and they meet at unit row 376. A row that stands out from the two rows beside it, averaged over the two brass
+    /// capsules, may not do so more at the join than the rows a little above and below do.
+    /// </summary>
+    private static void RequireCoverJoin(string tag, string name, AreaWorldMapArtView view, Image image, Action<bool, string> require)
+    {
+        const int Beside = 5;
+        var join = (int)Math.Round(view.WindowPointForSelfTest(0, 376).Y);
+        var columns = new[] { (From: 304.0, To: 358.0), (From: 436.0, To: 490.0) }
+            .SelectMany(part => { var (a, b) = ((int)view.WindowPointForSelfTest(part.From, 0).X, (int)view.WindowPointForSelfTest(part.To, 0).X); return Enumerable.Range(a, b - a); }).ToArray();
+        double Light(int x, int y) => image.GetPixel(x, y) is var c ? (.299 * c.R + .587 * c.G + .114 * c.B) * 255 : 0;
+        double StandsOut(int y) => Math.Abs(columns.Average(x => Light(x, y) - (Light(x, y - 1) + Light(x, y + 1)) / 2));
+        var at = Math.Max(StandsOut(join - 1), StandsOut(join));
+        var beside = Enumerable.Range(2, Beside).SelectMany(off => new[] { StandsOut(join - 1 - off), StandsOut(join + off) }).Max();
+        GD.Print($"{tag} {name} view: a row at the cover's lower edge stands out by {at:F2} of 255, the rows beside it by up to {beside:F2}");
+        require(at <= beside + .5, $"[{tag}] the {name} view's brass cover joins the frame's bracket without a line (the join stands out by {at:F2} of 255, the rows beside it by up to {beside:F2})");
     }
 
     /// <summary>The live lens stands on the ring the original paints in art 138: its square's corner at (25, 23) of the window, 89 units wide.</summary>

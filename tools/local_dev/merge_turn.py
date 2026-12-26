@@ -9,7 +9,8 @@ of `origin/main`, runs its final checks, merges and gives the turn back; the oth
 
 One file, `merge-turn.json` in the launch queue's folder, holds the holder and the line for every checkout of the Mac. It is
 read and replaced under the queue's own short lock (`run_queue._QueueLock`), and its name matches no pattern of the queue's
-tickets, so an older checkout does not see it. There is no daemon: every command (and each pass of a waiter) first settles
+tickets, so an older checkout does not see it. The queue reads the holder from it: its waiting runs go first there
+(`run_queue.turn_priority`, ARC-DEV-6113). There is no daemon: every command (and each pass of a waiter) first settles
 the state. A holder is silent while its checkout has no queued or running ticket and gives no turn command. Only
 silence somebody watched counts: it starts at the first look of another checkout, since a run killed with its wrapper leaves
 no trace. After SILENT_SECONDS of it the turn goes to the first live waiter; the former holder is told at its next command.
@@ -25,8 +26,8 @@ from typing import Any, Callable, Sequence
 
 from . import follow_main, run_queue
 
-SCHEMA = "arcanum-merge-turn-v1"
-NAME = "merge-turn.json"
+SCHEMA = run_queue.MERGE_TURN_SCHEMA
+NAME = run_queue.MERGE_TURN_FILE
 ROOT = Path(__file__).resolve().parents[2]
 # Measured on the 63 merges of 2026-12-24/25 in the queue history: the longest silence between the last merge of main and
 # the merge was 2.1 min (median 0.4, 95th percentile 1.2). Ten minutes is about five times the longest.

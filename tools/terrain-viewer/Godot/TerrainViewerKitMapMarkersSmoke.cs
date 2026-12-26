@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-UI-3338 (AC2, AC3): the world map's markers over the kit's background. The smoke's map is no start map, where the window shows neither the party nor a waypoint, so the window is given a map of its own on the start map, with a note of each type,
-    /// a waypoint and a newly found area: every marker of the three views but the party's (204, its art stays, #5672) is the kit's part, centred on the art's box, at the art's size. With <paramref name="withoutMarkers"/> (a set without the parts) the same markers are the arts, at the same
+    /// a waypoint and a newly found area: every marker of the three views is the kit's part, centred on the art's box, at the art's size. The brass cover over the view's lower edge is the kit's part too. With <paramref name="withoutMarkers"/> (a set without the parts) the same markers and the cover are the arts, at the same
     /// boxes. With ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE=PREFIX each view is saved in the three looks (original, now = without the marker parts, after), with the drawn boxes in a JSON beside it.
     /// </summary>
     private async Task CheckKitMapMarkersAsync(string tag, Vector2I size, AreaGameBarPanel panel, AreaWorldMapArtView view, Func<int, Task> frames, Action<bool, string> require, Action? withoutMarkers, Action restore)
@@ -51,13 +51,19 @@ public partial class ViewerToolsApp
                 List<(int Art, Rect2 Box)> Drawn(bool kit, string set)
                 {
                     require(view._markersDrawn.Count > 0, $"[{tag}] the {name} view draws markers ({set})");
+                    require(view._coverFromKit == (kit && LookHolds(SteamwovenKitTable.MapCover)), $"[{tag}] the {name} view's brass cover is the {(kit ? "kit's part" : "art's frame")} ({set}; from the kit {view._coverFromKit})");
+                    if (view._coverFromKit)
+                    {
+                        var place = SteamwovenKitTable.MapCoverPlace;
+                        var wantedAt = new Rect2(place.X - AreaWorldMapArtLayout.View.X, place.Y - AreaWorldMapArtLayout.View.Y, place.Width, place.Height);
+                        require(AreaKitFixtures.DrawnAt[SteamwovenKitTable.MapCover].IsEqualApprox(wantedAt), $"[{tag}] the {name} view's cover lies at {wantedAt} (got {AreaKitFixtures.DrawnAt[SteamwovenKitTable.MapCover]})");
+                    }
                     foreach (var (art, fromKit, box) in view._markersDrawn)
                     {
-                        var id = SteamwovenKitTable.MapMarkers.GetValueOrDefault(art);
-                        var wanted = kit && id is not null && LookHolds(id);
+                        require(SteamwovenKitTable.MapMarkers.TryGetValue(art, out var id), $"[{tag}] the {name} view's marker of art {art} has a kit part");
+                        var wanted = kit && LookHolds(id!);
                         require(fromKit == wanted, $"[{tag}] the {name} view's marker of art {art} is the {(wanted ? "kit's part" : "art's frame")} ({set}; from the kit {fromKit})");
-                        if (id is null) { require(art == AreaWorldMapArtLayout.PartyArt, $"[{tag}] the {name} view's marker of art {art} has a kit part"); continue; }
-                        var units = SteamwovenKitTable.MapMarkerUnits[id];
+                        var units = SteamwovenKitTable.MapMarkerUnits[id!];
                         require(box.Size == new Vector2(units.Width, units.Height), $"[{tag}] the {name} view's marker of art {art} has the art's size {units}, got {box.Size}");
                     }
                     return [.. view._markersDrawn.Select(marker => (marker.Art, marker.Box))];

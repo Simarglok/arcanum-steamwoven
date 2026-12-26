@@ -22,7 +22,7 @@ namespace Arcanum.TerrainViewer;
 // original, until a right press, another activation, a window or a map change. A started run's casting goal plays: its start
 // (4 action points in a turn-based round, the pre-animation check), the release frame (the target re-check and BEGIN), the end.
 // The message window shows the spell.mes messages of the cast host's log only (ARC-MAGIC-5502). Since
-// ARC-MAGIC-017 the goal is timed by the cast entry's eye candy on the hero (TerrainViewerEyeCandy.cs).
+// ARC-MAGIC-017 the goal is timed by the cast entry's eye candy on the hero (ViewerEyeCandy.cs).
 // ARC-MAGIC-019 (SU13): a cast while a goal plays is queued beneath it (at most 4, none in a turn-based round) and plays when the
 // goals before it are done; a goal refused at its start, or one cut short, drops the casts queued behind it.
 // ARC-UI-016: the cast host knows the hero's items (kit and taken), so an item can be a cast's source. The pane's weapon button
@@ -672,7 +672,7 @@ public partial class TerrainViewerApp
         foreach (var entry in taken)
         {
             GD.Print($"ARC-MAGIC-015 log kind={entry.Kind} run={entry.Run} value={entry.Value} object={entry.Object} detail={entry.Detail}");
-            var early = _eyeCandyTakenEarly.Remove(entry);
+            var early = PostsEyeCandyTakenEarly(entry);
             if (!early) TakeEyeCandyEvent(entry);
             if (!early || entry.Kind != SpellCastEventKind.Freed) TakeSummonEvent(entry);
             TakeKnockbackEvent(entry);
