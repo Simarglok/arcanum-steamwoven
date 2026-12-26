@@ -3,7 +3,8 @@
     python3 -B tools/steamwoven_ui/message_frame_build.py --out DIR [--local-root DIR]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). Writes `hardware.dialoguewindow` (1476 x 384 px, the kit's master) and `dialoguewindow-f000` (1640 x 428 px, the same frame for the HD pack,
-whose own frame holds two frames, one inside a blurred copy of the other). The measure is the original:
+whose own frame holds two frames, one inside a blurred copy of the other), and `hardware.menu_window` (ARC-UI-6003): the menu screens' strip (art 335) has the same frame painted in, 196 units right and 51 down,
+and this is it, with the colours of that art, moved inside its picture (`SHIFT`) because the game lays the picture 1.0 unit left and 0.8 above that place. The measure is the original:
 
 - place: the brass is five units wide on every side, its field 389 x 91 units (`FIELD`), square inside and round outside;
 - brass: across a side the original's five tones, read from the outer edge inward, joined to one moulding with clear lines; along a side its slow changes of light. The four sides meet in a mitre. Over it
@@ -32,6 +33,10 @@ import top_strip_build as ts  # noqa: E402
 ART, UNITS = "354-*/f0.png", (410, 107)
 SIZES = {"hardware.dialoguewindow": (1476, 384), "dialoguewindow-f000": (1640, 428)}
 PACK = "dialoguewindow-f000"
+MENU, MENU_ART, MENU_AT = "hardware.menu_window", "335-*/f0.png", (196, 51)     # the part, the strip its frame is painted in, and where (units)
+MENU_UNITS = (800, 159)
+MENU_LAID = (702, 180)                                # master px of the strip's 2880 x 570: where the game lays the part (`SteamwovenKitComposer.MenuBottomLayers`)
+SHIFT = (4, 3)                                        # master px: from there to the original's place, within 0.2 unit
 OUTER = (5.0, 3.0, 404.0, 104.0)                      # units: the brass's outer edge (x0, y0, x1, y1)
 WIDE = 5                                              # units: the brass
 FIELD = (10.0, 8.0, 399.0, 99.0)                      # units: the black field
@@ -67,6 +72,28 @@ def original(local_root: Path) -> np.ndarray:
     if image.size != UNITS:
         raise FrameError(f"art 354 is {image.size}, not {UNITS}")
     return np.asarray(image).astype(float)
+
+
+def menu_original(local_root: Path) -> np.ndarray:
+    """The frame as the menu strip shows it, as a picture like art 354's: the strip's black in the open corner is clear."""
+    found = sorted((local_root / "census" / "frames").glob(MENU_ART))
+    if not found:
+        raise FrameError(f"no frame of art 335 in {local_root / 'census' / 'frames'}")
+    image = Image.open(found[0]).convert("RGBA")
+    if image.size != MENU_UNITS:
+        raise FrameError(f"art 335 is {image.size}, not {MENU_UNITS}")
+    left, top = MENU_AT
+    art = np.asarray(image).astype(float)[top:top + UNITS[1], left:left + UNITS[0]].copy()
+    art[0, 0, 3] = 0
+    return art
+
+
+def moved(picture: np.ndarray) -> np.ndarray:
+    """The menu strip's part: the frame `SHIFT` px right and down. What leaves the picture is the black at its right end and foot; what comes in is clear, and the board is black there."""
+    right, down = SHIFT
+    out = np.zeros_like(picture)
+    out[down:, right:] = picture[:-down, :-right]
+    return out
 
 
 def sides(art: np.ndarray) -> dict[str, np.ndarray]:
@@ -186,7 +213,7 @@ def build(local_root: Path, out: Path) -> dict:
     source = local_root / ts.IRON
     if not source.is_file() or ts.sha256(source) != ts.IRON_SHA:
         raise FrameError(f"{source} is not the iron this rule was measured on")
-    art = original(local_root)
+    art, menu = original(local_root), menu_original(local_root)
     fine = ts.fine_iron(ts.rgba(source, (ts.PLATE_W, ts.SIZE[1])))
     fine = ts.even_grain(fine, (max(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values())))
     forge = iron_panes.pack_relief(local_root)
@@ -200,6 +227,11 @@ def build(local_root: Path, out: Path) -> dict:
         path = out / f"{name}.png"
         Image.fromarray(picture, "RGBA").save(path)
         files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    picture = moved(np.rint(frame(menu, fine, SIZES["hardware.dialoguewindow"])).clip(0, 255).astype(np.uint8))
+    picture[picture[..., 3] == 0] = 0
+    path = out / f"{MENU}.png"
+    Image.fromarray(picture, "RGBA").save(path)
+    files[MENU] = hashlib.sha256(path.read_bytes()).hexdigest()
     return {"tool": "message_frame_build.py", "field": FIELD, "files": files}
 
 

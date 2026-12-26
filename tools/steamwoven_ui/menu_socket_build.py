@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """ARC-UI-5997, ARC-UI-6000: the wood of the menu strip's board (`board.charcreatebottombar`, art 335) from the original's own picture.
 
-    PY -B tools/steamwoven_ui/menu_socket_build.py build --out DIR [--local-root DIR] [--board PNG]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/menu_socket_build.py build --out DIR [--local-root DIR]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
     PY -B tools/steamwoven_ui/menu_socket_build.py compare BOARD [--local-root DIR]                        # the wood's mean colour by fields and round the rings by eight sectors: the original's and a board's
     PY -B tools/steamwoven_ui/menu_socket_build.py self-test
 
-The board is made whole but for the message window (`WINDOW`), which keeps the pixels of the board that is there (`--board`, else the installed master). The way is that of the play screen's strip
+The board is made whole. Under the message window (`WINDOW`) it is the plain black that the original shows round the window's frame; the frame is a layer of its own (`hardware.menu_window`,
+`message_frame_build.py`, ARC-UI-6003). The way is that of the play screen's strip
 (`bottom_strip_build`):
 
 - wood: each field (the board, the two recesses of each button, the two in the middle) keeps the original's figure, light and soft shadow, enlarged within the field, with the splinters and pores
@@ -44,6 +45,7 @@ RING = 36.2                                                  # units from the ri
 HOLE = 29.4                                                  # units from the dome's middle: the dark opening; the ring is opaque from 28 to its edge
 WELL = np.array([4.0, 3.0, 4.0])                             # the colour of the opening: the original's gap round the dome
 WINDOW = (194, 48, 608, 159)                                 # units: the black round the message window and the window itself; its frame is a layer of its own
+BLACK = np.array([4.0, 0.0, 8.0])                            # that black: the field of `message_frame_build`, so the two make one
 MIDDLE = ((195, 386), (407, 604))                            # units: the first column of a middle recess, and the column after its last
 MIDDLE_ROWS = (9, 38)
 EDGES = [((0, 0, 800, 2), "x"), ((192, 46, 608, 48), "x"), ((192, 46, 194, 159), "y"), ((608, 48, 610, 159), "y")]      # the strip's upper edge; the bevel round the window
@@ -229,17 +231,15 @@ def seen_share(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     return (1 - shade(SOCKETS[0], x, y)) * (1 - shade(SOCKETS[1], x, y))
 
 
-def board(art: np.ndarray, old: np.ndarray, fibre: np.ndarray) -> np.ndarray:
-    """The board's master (RGBA 0..255): the wood made anew, the message window as it is in `old`."""
+def board(art: np.ndarray, fibre: np.ndarray) -> np.ndarray:
+    """The board's master (RGBA 0..255): the wood, and black under the message window."""
     x, y = places()
     plane = wood(art[..., :3], fibre) / seen_share(x, y)[..., None]
     for socket in SOCKETS:
         hole = step(HOLE - np.hypot(x - socket.corner[0] - mr.DOME[0], y - socket.corner[1] - mr.DOME[1]))[..., None]
         plane = plane * (1 - hole) + WELL * hole
-    out = old.astype(float).copy()
-    made = window(x, y) < 0  # a hard edge: every pixel whose middle is in the window stays as it is
-    out[made, :3] = np.clip(plane, 0, 255)[made]
-    return out
+    made = np.where((window(x, y) >= 0)[..., None], BLACK, np.clip(plane, 0, 255))  # a hard edge: every pixel whose middle is in the window is the black alone
+    return np.dstack([made, np.full(x.shape, 255.0)])
 
 
 def fields_mean(picture: np.ndarray, x: np.ndarray, y: np.ndarray) -> dict[str, np.ndarray]:
@@ -283,8 +283,8 @@ def rgba(path: Path) -> np.ndarray:
     return np.asarray(image)
 
 
-def build(local_root: Path, old: Path, out: Path) -> Path:
-    picture = np.rint(board(original(local_root), rgba(old), pores(plank.load(local_root)))).clip(0, 255).astype(np.uint8)
+def build(local_root: Path, out: Path) -> Path:
+    picture = np.rint(board(original(local_root), pores(plank.load(local_root)))).clip(0, 255).astype(np.uint8)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{PART}.png"
     Image.fromarray(picture, "RGBA").save(path)
@@ -318,7 +318,6 @@ def main(argv: list[str] | None = None) -> int:
     make, check = sub.add_parser("build"), sub.add_parser("compare")
     sub.add_parser("self-test")
     make.add_argument("--out", type=Path, required=True)
-    make.add_argument("--board", type=Path)
     check.add_argument("picture", type=Path)
     for command in (make, check):
         command.add_argument("--local-root", type=Path)
@@ -330,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
         if root.resolve() not in args.out.resolve().parents or args.out.resolve() == (root / "masters").resolve():
             print("the output must lie below the ignored local/steamwoven-ui folder, not in its masters", file=sys.stderr)
             return 2
-        print(build(root, args.board or root / "masters" / f"{PART}.png", args.out))
+        print(build(root, args.out))
         return 0
     worst = 0.0
     for name, (one, two) in compared_fields(root, args.picture).items():

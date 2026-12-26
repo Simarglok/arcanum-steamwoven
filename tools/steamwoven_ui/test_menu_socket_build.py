@@ -11,7 +11,7 @@ for entry in (str(ROOT), str(ROOT / "tools" / "steamwoven_ui")):
         sys.path.insert(0, entry)
 try:
     import numpy as np
-    from tools.steamwoven_ui import menu_socket_build as ms
+    from tools.steamwoven_ui import menu_socket_build as ms, message_frame_build
 except ImportError as error:
     raise unittest.SkipTest("the private venv of schematic.py is needed") from error
 
@@ -34,17 +34,17 @@ class MenuSocketBuild(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.art = strip()
-        cls.old = np.random.default_rng(3).integers(90, 256, (ms.SIZE[1], ms.SIZE[0], 4), np.uint8)
         cls.x, cls.y = ms.places()
-        cls.made = ms.board(cls.art, cls.old, np.random.default_rng(2).normal(size=ms.SIZE[::-1]))
+        cls.made = ms.board(cls.art, np.random.default_rng(2).normal(size=ms.SIZE[::-1]))
 
-    def test_the_message_window_keeps_its_pixels_and_nothing_else_does(self) -> None:
+    def test_nothing_but_black_lies_under_the_message_window(self) -> None:
         left, top, right, foot = ms.WINDOW
         inside = (self.x >= left) & (self.x <= right) & (self.y >= top) & (self.y <= foot)
-        self.assertTrue(np.array_equal(self.made[inside], self.old[inside]))
-        self.assertTrue(np.array_equal(self.made[..., 3], self.old[..., 3]))
+        self.assertTrue((self.made[inside][:, :3] == ms.BLACK).all())
+        self.assertTrue(np.array_equal(ms.BLACK, message_frame_build.BLACK))     # the frame's field and the board make one black
+        self.assertTrue((self.made[..., 3] == 255).all())
         self.assertLess(self.made[~inside][:, 0].min(), 40)
-        self.assertLess((self.made[~inside][:, :3] == self.old[~inside][:, :3]).all(1).mean(), 0.001)
+        self.assertLess((self.made[~inside][:, :3] == ms.BLACK).all(1).mean(), 0.05)
 
     def test_the_window_does_not_shine_into_the_wood(self) -> None:
         beside = (ms.window(self.x, self.y) < -0.5) & (ms.window(self.x, self.y) > -6)
