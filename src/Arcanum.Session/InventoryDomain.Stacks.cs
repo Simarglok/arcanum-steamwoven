@@ -17,7 +17,7 @@ internal sealed partial class InventoryDomain
     internal IReadOnlyDictionary<string, SessionAmmoRecord> Ammo => _ammo;
 
     /// <summary>Told a stack before its units are written (a stack that grows in place enters no list, WEA1).</summary>
-    internal Action<SessionAmmoRecord>? StackChanging { get; set; }
+    internal Action<SessionAmmoRecord>? StackChanging { get; private set; }
 
     // ---- the hero's gold ----
 

@@ -201,7 +201,7 @@ class; the restore of each class moves into it in the same step.
 | 4 | Close equipment and durability (done, #6018: `EquipmentDomain.cs`, `DurabilityDomain.cs`) | 52 | 24, 18 | 1 | Object lifecycle (1), healing (3), owner (2, 3) | Steps 5 to 7 without conflicts; all session cuts, by decision 4 |
 | 5 | Inventory: gold, stacks of gold and ammunition, the hero's grid, weights (done, #6019: `InventoryDomain.Stacks.cs`, `.Grid.cs`, `.Weights.cs`) | 49 | 30, 13 | 1 | Seven with step 4 | Step 6 |
 | 6 | Inventory: worn by NPCs, slots, identified, item fields, item scripts, generated once (done, #6020: `InventoryDomain.NpcWear.cs`, `.Holders.cs`, `.ItemRecords.cs`) | 49 | 24, 16 | 1 | Six with step 5 | Step 7 |
-| 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
+| 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name (done, #6021: `InventoryDomain.Seeds.cs`, `.Moves.cs`, `.Objects.cs`) | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
 | 8 | `session-flights` | 18 | 7, 6 | 2 | NPC attack | - |
 | 9 | `session-object-flags` | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` | 4 | 2, 2 | 2 | - | - |
@@ -211,7 +211,8 @@ class; the restore of each class moves into it in the same step.
 - **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
   hero's map when it is made. `EffectDomain` has a file of its own.
 - **Steps 5 to 7 share one class in parts by topic**, `InventoryDomain*.cs`: a step takes its lists out of `InventoryDomain.cs` into a part with the methods that change them, and
-  their piece of the restore out of `InventoryDomain.Restore.cs`, whose order of checks stays. After step 6 the open rest is, for step 7: the seeds, the number marks and the three callbacks of the load (`NpcListChanging`, `StackChanging`, `Taken.Changing`).
+  their piece of the restore out of `InventoryDomain.Restore.cs`, whose order of checks stays. After step 7 no state class of the session is changed from outside or hands out
+  a collection others can change: the lists `state-write` and `open-collection` are empty.
 - All session cuts wait for `SessionCore` (#5913), all client cuts for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.

@@ -85,6 +85,11 @@ public sealed class PlantedFaultTests
     }
 
     [TestMethod]
+    public void AChangeOfAPartThatAStateClassHoldsIsAWrite() => APlantedFaultIsNamed("state-write WeatherDomain from Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs",
+        "internal sealed class Drops { private int _fell; internal void AddPool(int size) => _fell += size; } internal sealed class WeatherDomain { internal Drops Rain { get; } = new(); } " +
+        "internal static class Storm { internal static void Burst(WeatherDomain sky) => sky.Rain.AddPool(1); }");
+
+    [TestMethod]
     public void AListMadeForTheCallerIsNoOpenCollection() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Session/Sky.cs"] =
         "namespace Arcanum.Session; internal sealed class WeatherDomain { private readonly List<string> _winds = []; internal string[] Capture() => _winds.ToArray(); internal List<string> Copy() { return new(_winds); } }" })).All().Any(one => one.Rule == "open-collection"));
 

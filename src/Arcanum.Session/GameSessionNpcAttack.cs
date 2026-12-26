@@ -319,7 +319,7 @@ public sealed partial class GameSessionOwner
         {
             if (placed.Cell == cell) return GameSessionFailure.None;
             if (_revision == long.MaxValue) return GameSessionFailure.RevisionExhausted;
-            _inventory.Hero.ReplacePlaced(placed with { Cell = cell });
+            _inventory.MoveOnGround(placed, cell);
             Revise();
             return GameSessionFailure.None;
         }

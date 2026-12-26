@@ -142,8 +142,8 @@ beside them. Changes go through `AddPile`, `ReplacePile`, `RemovePile`, `LeaveIt
 
 - **Snapshot, schema 61.** One new root section `objects` (`SessionObjectRecords`, `GameSessionSnapshot.Objects`) holds `junkPiles`, `bloodPools`, `lastJunkNumber` and `lastPoolNumber`, written from `ObjectRecords.Capture()`;
   the four fields leave the `inventory` section. The upgrade step `[60]` (`GameSessionSnapshotUpgrade.cs`) moves them as saved, in order, so every schema 56 to 60 save still loads (a save missing one of the four is
-  `MissingField $.inventory.<name>`, a schema 60 text that already has `objects` is `UnknownField $.objects`). The restore checks are unchanged: `RestoreJunkPiles` runs right after the inventory, `ImportBloodPools` and
-  `ImportObjectMarks` as before, from the new section.
+  `MissingField $.inventory.<name>`, a schema 60 text that already has `objects` is `UnknownField $.objects`). The restore checks are unchanged: `RestoreJunkPiles` runs right after the inventory, `RestoreBloodPools` and
+  `RestoreObjectMarks` as before, from the new section.
 - **Tests.** `ObjectRecordsTests` (index, order, invariants), `SnapshotUpgradeTests.A_schema_60_save_decodes_as_the_current_schema` (a schema 60 text written by hand with a pile, a pool and marks above the held
   numbers, and each damaged variant), the older schemas upgrade through 60, and the whole session suite runs on schema 61 fixtures.
 - **GR4, GR17.** GR4 is closed for the kinds the session has: items, junk piles and pools of blood have one create path, one destroy path and records found by entity. GR17 is closed for the piles and pools only, saved as one

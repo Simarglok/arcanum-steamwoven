@@ -160,16 +160,14 @@ public sealed partial class GameSessionOwner
             {
                 if (placed is not null)
                 {
-                    _inventory.Hero.Remove(item);
                     // A kit or taken item remembers where it came from, so the hero's loot of it from the NPC returns it there.
-                    if (placed.Source is SessionPlacedSource.Kit or SessionPlacedSource.Pc) _inventory.Hero.SetGiven(new(item, placed.Origin));
+                    _inventory.PickUpForNpc(placed);
                 }
                 else
                 {
                     // A seed item stays taken (no seed shows it) and keeps its seed's weight facts wherever it goes. It is recorded as given from the shown map, the record a saved NPC list needs for an item that is
                     // no made one, so the hero's loot of it from the NPC returns it to the taken items with that origin.
-                    _inventory.TakeFromMap(item, facts.WeightFacts);
-                    _inventory.Hero.SetGiven(new(item, _actor.Map));
+                    _inventory.TakeFromMapForHolder(item, _actor.Map, facts.WeightFacts);
                 }
                 // A given entry keeps no complexity of its own (a saved NPC list refuses one; its seed answers), a made or created item keeps its.
                 var given = placed is null || placed.Source is SessionPlacedSource.Kit or SessionPlacedSource.Pc;
@@ -181,7 +179,7 @@ public sealed partial class GameSessionOwner
         }
         void Leave()
         {
-            if (pile is not null) _inventory.Objects.LeaveItem(item);
+            if (pile is not null) _inventory.LeavePile(item);
             CancelDecay(item);
             // ARC-AI-1486 (JP5, 0x467860 at 0x467C26): the removal checks a container it took an item from while no container's loot window is open (the switch 0x5E8800 above 0, which the goal's end 0x42AA70 tested before it
             // got here): a pile left with one item or none dissolves at once (the last item is dropped again with a decay two days on). A pile the session made goes in this revision; one of the map's data is a map change that
@@ -208,7 +206,7 @@ public sealed partial class GameSessionOwner
             return AtLineEnded(runs, into?.Entity ?? item, verdict, lineInsert, moved);
         }
         Move(true);
-        if (pile is not null) _inventory.Objects.LeaveItem(item);
+        if (pile is not null) _inventory.LeavePile(item);
         CancelDecay(item);
         // ARC-AI-1486 (JP5, 0x467860 at 0x467C26): the removal checks a container it took an item from while no container's loot window is open (the switch 0x5E8800 above 0, which the goal's end 0x42AA70 tested before it
         // got here): a pile left with one item or none dissolves at once (the last item is dropped again with a decay two days on). A pile the session made goes in this revision; one of the map's data is a map change that

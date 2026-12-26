@@ -217,7 +217,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = InventoryDomain.Restore(snapshot.Inventory, hero is not null, limits, durability.Destroyed, out var inventory);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = RestoreJunkPiles(inventory, snapshot.Objects.JunkPiles, durability.Destroyed);
+        failure = inventory.RestoreJunkPiles(snapshot.Objects.JunkPiles, durability.Destroyed);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = EquipmentDomain.Restore(snapshot.Equipment, inventory, hero is not null, out var equipment);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -232,15 +232,13 @@ public sealed partial class GameSessionOwner : IDisposable
         failure = LifeDomain.Restore(snapshot.Life, hero is not null, snapshot.Clock.GameTimestampMs, limits, out var life,
             HoldsHeroStun(goalTable));
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportBloodPools(snapshot.Objects.BloodPools, hero is not null, snapshot.Clock.GameTimestampMs, inventory);
+        failure = inventory.RestoreBloodPools(snapshot.Objects.BloodPools, hero is not null, snapshot.Clock.GameTimestampMs);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportObjectMarks(snapshot.Objects, inventory);
+        failure = inventory.RestoreObjectMarks(snapshot.Objects);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportCreatedObjects(snapshot.Objects, snapshot.Clock.GameTimestampMs, inventory);
+        failure = inventory.RestoreCreatedObjects(snapshot.Objects, snapshot.Clock.GameTimestampMs);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        // ARC-DEV-352 (SUM7): a created object whose run the save did not keep is on no run's list (a later run in that slot must not find it).
-        foreach (var run in inventory.Objects.Created.Select(made => made.Run).OfType<int>().Distinct().ToArray())
-            if (spellTable[run] is null) inventory.Objects.ReleaseRun(run);
+        inventory.LetGoOfLostRuns(run => spellTable[run] is not null);
         failure = EffectDomain.Restore(snapshot.Effects, hero, life, snapshot.Clock.GameTimestampMs, out var effects);
         if (failure == GameSessionFailure.None) failure = effects.RestoreCritters(snapshot.Effects.Critters);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -1180,22 +1178,12 @@ public sealed partial class GameSessionOwner : IDisposable
                 if (pile.Map == map ? !admitted.Items.ContainsKey(entry.Entity) && !admitted.Source.Window : admitted.Items.ContainsKey(entry.Entity))
                     return Reject(GameSessionFailure.InventoryMismatch);
         if (!_inventory.Seeds.ContainsKey(map) && _inventory.Seeds.Count >= _limits.MaxMaps) return Reject(GameSessionFailure.BudgetExceeded);
-        // ARC-COMBAT-024: a window keeps the previous seed's rows of the map's items the session tracks that it does not list (lookups only:
-        // they join neither its ground nor a holder's list).
-        if (admitted.Source.Window && _inventory.Seeds.TryGetValue(map, out var previous))
-        {
-            var piled = _inventory.Objects.Piles.Where(pile => pile.Map == map).SelectMany(pile => pile.Items).Select(entry => entry.Entity).ToHashSet(StringComparer.Ordinal);
-            foreach (var (entity, kept) in previous.Items)
-                if ((_inventory.Taken.Contains(entity) || piled.Contains(entity)) && !admitted.Items.ContainsKey(entity)) admitted.Items.Add(entity, kept);
-        }
-        // ARC-DEV-386 (E1-c4): the critters the session created on this map are holders of its seed whatever the host's data lists (a created critter is in no map file).
-        foreach (var made in _inventory.Objects.Created.Where(made => made.Kind == SessionCreatedKind.Critter && made.Map == map)) admitted.AddCreatedHolder(made.Entity);
+        _inventory.Complete(map, admitted);
         // ARC-RES-1466: the slots a save kept for a holder (ARC-RES-1441) lie in the grid of the holder's kind (a container's 96 rows, a critter's 12), checked once the seed tells the kind, created critters (kind Npc) included.
         if (admitted.Holders.Values.Any(holder => _inventory.SlotsOf(holder.Entity) is { } slots &&
                 slots.Values.Any(slot => slot >= InventoryGridRules.Columns * (holder.Kind == SessionHolderKind.Container ? InventoryGridRules.ContainerRows : InventoryGridRules.CritterRows))))
             return Reject(GameSessionFailure.InventoryMismatch);
-        _inventory.Seeds[map] = admitted;
-        _inventory.SeedGeneration++;
+        _inventory.Attach(map, admitted);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, new(_identity, _revision));
     }
 
@@ -2280,25 +2268,9 @@ public sealed partial class GameSessionOwner : IDisposable
     /// </summary>
     internal void PlaceHeroItem(string entity, Arcanum.Simulation.Movement.CellCoord cell, bool decays = true)
     {
-        SessionPlacedItem placed;
-        if (_inventory.Hero.KitItem(entity) is { } kit)
-        {
-            _inventory.Hero.Remove(entity);
-            placed = new(entity, kit.Kind, SessionPlacedSource.Kit, null, _actor.Map, cell);
-        }
-        else if (_inventory.Hero.PcItem(entity) is { } pc)
-        {
-            _inventory.Hero.Remove(entity);
-            placed = new(entity, pc.Kind, SessionPlacedSource.Pc, pc.Origin, _actor.Map, cell);
-        }
-        else if (_inventory.Hero.MadeItem(entity) is { } made)
-        {
-            _inventory.Hero.Remove(entity);
-            placed = new(entity, made.Kind, SessionPlacedSource.Made, null, _actor.Map, cell, made.Complexity);
-        }
-        else throw new InvalidOperationException("PLACED_ITEM_NOT_HELD");
+        var placed = _inventory.TakeFromHero(entity, _actor.Map, cell);
         _equipment.TakeOff(entity);
-        _inventory.Hero.AddPlaced(placed);
+        _inventory.LayOnGround(placed);
         // ARC-WORLD-063: the drop's placement may put it into a junk pile; ARC-WORLD-062: every drop on the ground then schedules the
         // item's decay (ledger ID4). A thrown item's plain placement does neither.
         if (decays)
@@ -2493,7 +2465,7 @@ public sealed partial class GameSessionOwner : IDisposable
             else
             {
                 // ARC-SCRIPT-2701 (IV8): a map-data item that lay loose on another tile than its data holds (an NPC's critical drop, a spill, a throw's landing, a push) keeps that tile as its location field.
-                if (seed.Items.TryGetValue(item.Entity, out var seeded) && LooseCell(origin, seed, item.Entity) is { } lying && lying != seeded.Cell) _inventory.Hero.NoteLastDrop(item.Entity, lying);
+                if (seed.Items.TryGetValue(item.Entity, out var seeded) && LooseCell(origin, seed, item.Entity) is { } lying && lying != seeded.Cell) _inventory.NoteLastDrop(item.Entity, lying);
                 _inventory.TakeFromMap(new SessionPcItem(item.Entity, origin, facts.Kind), facts.WeightFacts);
             }
             if (into is null && ammo is { } added) _inventory.AddStack(added);
@@ -2550,46 +2522,6 @@ public sealed partial class GameSessionOwner : IDisposable
             saved.RaceEffect, saved.GenderEffect, saved.Experience, saved.Advancement, saved.InnateSkills, saved.Fate, saved.Background,
             saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age, saved.ItemStolen);
         return hero is null ? GameSessionFailure.InvalidHero : GameSessionFailure.None;
-    }
-
-    // ARC-DEV-084 (TM1): the high-water marks of the junk and pool numbers, after the piles and pools are in: a mark never sits below
-    // a number a saved pile or pool holds (the older schema's load had no mark, so its piles and pools set it).
-    private static GameSessionFailure ImportObjectMarks(SessionObjectRecords saved, InventoryDomain inventory)
-    {
-        if (saved.LastJunkNumber < 0 || saved.LastPoolNumber < 0) return GameSessionFailure.InvalidSnapshot;
-        inventory.Objects.LastJunkNumber = Math.Max(saved.LastJunkNumber, inventory.Objects.Piles.Select(pile => SessionJunkPile.Number(pile.Entity) ?? 0).DefaultIfEmpty(0).Max());
-        inventory.Objects.LastPoolNumber = Math.Max(saved.LastPoolNumber, inventory.Objects.Pools.Select(pool => SessionBloodPool.Number(pool.Entity) ?? 0).DefaultIfEmpty(0).Max());
-        return GameSessionFailure.None;
-    }
-
-    // ARC-WORLD-063: the junk piles within the bounds, each a pile entity (junk:n) once, on a valid map and cell, its items once in all
-    // piles with rectangles inside the grid that do not overlap; a placed item in a pile lies on the pile's map and cell, any other
-    // item in a pile is no item of the hero's, of an NPC's added list or deleted (a seed item, checked when its seed attaches).
-    private static GameSessionFailure RestoreJunkPiles(InventoryDomain inventory, IReadOnlyList<SessionJunkPile> saved, IReadOnlySet<string> destroyed)
-    {
-        if (saved.Count > SessionJunkPile.MaxPiles || saved.Sum(pile => (long)(pile?.Items?.Count ?? 0)) > SessionJunkPile.MaxItems) return GameSessionFailure.BudgetExceeded;
-        var piles = new HashSet<string>(StringComparer.Ordinal);
-        var items = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pile in saved)
-        {
-            if (pile?.Items is null || SessionJunkPile.Number(pile.Entity) is null || !piles.Add(pile.Entity) || !SessionValidation.Map(pile.Map) ||
-                !DropCellFits(pile.Cell)) return GameSessionFailure.InvalidSnapshot;
-            foreach (var item in pile.Items)
-            {
-                if (item is null || !SessionValidation.Entity(item.Entity) || !items.Add(item.Entity) || piles.Contains(item.Entity) ||
-                    !InventoryGridRules.Fits(item.Grid, InventoryGridRules.ContainerRows) || destroyed.Contains(item.Entity))
-                    return GameSessionFailure.InvalidSnapshot;
-                var held = inventory.PlacedItem(item.Entity) is { } placed ? placed.Map != pile.Map || placed.Cell != pile.Cell
-                    : inventory.Taken.Contains(item.Entity) || inventory.NpcOf(item.Entity) is not null;
-                if (held) return GameSessionFailure.InvalidSnapshot;
-            }
-            // Rectangles inside the grid (checked above) overlap when they cover fewer cells than their areas add up to.
-            if (pile.Items.Sum(item => (long)item.Width * item.Height) !=
-                InventoryGridRules.Occupied(pile.Items.Select(item => item.Grid), InventoryGridRules.ContainerRows).Count(cell => cell))
-                return GameSessionFailure.InvalidSnapshot;
-            inventory.Objects.AddPile(pile with { Items = Array.AsReadOnly(pile.Items.ToArray()) });
-        }
-        return GameSessionFailure.None;
     }
 
     // Every life call: target, input and version checks, then the step on a trial copy of the generator, then NoChange (the

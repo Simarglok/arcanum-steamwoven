@@ -208,7 +208,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         _shots.Remove(shot);
         if (_inventory.PlacedItem(thrown.Item) is not { } placed || placed.Cell == cell) return NoChange();
-        _inventory.Hero.ReplacePlaced(placed with { Cell = cell });
+        _inventory.MoveOnGround(placed, cell);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }

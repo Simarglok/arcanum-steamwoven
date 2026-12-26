@@ -79,25 +79,6 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, pool, BloodPoolRefusal.None, new(_identity, _revision));
     }
 
-    // ARC-RENDER-041: the saved pools within the bound, each a pool entity (pool:n) once, left by the hero (only in a session with one)
-    // or an NPC, at most once per recorded death, on a valid map and cell, created at or after that death and not after the saved clock.
-    private static GameSessionFailure ImportBloodPools(IReadOnlyList<SessionBloodPool> saved, bool hero, long clockMs, InventoryDomain inventory)
-    {
-        if (saved.Count > SessionBloodPool.MaxPools) return GameSessionFailure.BudgetExceeded;
-        var entities = new HashSet<string>(StringComparer.Ordinal);
-        var deaths = new HashSet<(string, long)>();
-        foreach (var pool in saved)
-        {
-            if (pool is null || SessionBloodPool.Number(pool.Entity) is null || !entities.Add(pool.Entity) ||
-                (pool.Critter == SessionEventKinds.PlayerEntity ? !hero : !SessionValidation.Entity(pool.Critter) || pool.Critter == SessionEventKinds.AbsentRole) ||
-                !deaths.Add((pool.Critter, pool.DeathTimeMs)) || !SessionValidation.Map(pool.Map) || pool.Cell.X < 0 || pool.Cell.Y < 0 ||
-                pool.DeathTimeMs < 0 || pool.CreatedMs < pool.DeathTimeMs || pool.CreatedMs > clockMs)
-                return GameSessionFailure.InvalidSnapshot;
-            inventory.Objects.AddPool(pool);
-        }
-        return GameSessionFailure.None;
-    }
-
     /// <summary>
     /// ARC-COMBAT-3984 (BP10; the raise 0x4B58C0 calls 0x4B5E90 on the target's tile, which destroys the first scenery of the pool's art there
     /// and cancels its decay event): the pool its latest recorded death left is destroyed (an earlier death's pool, kept when that raise came before the dying goal ended, is not) when the critter is raised. Limits: the session knows the

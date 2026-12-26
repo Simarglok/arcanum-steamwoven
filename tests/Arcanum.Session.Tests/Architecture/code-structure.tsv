@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	40899
+lines	GameSessionOwner	40733
 lines	TerrainViewerApp	34918
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
@@ -272,17 +272,6 @@ field-written-elsewhere	TerrainViewerApp._worldMenuAnalogDirection	1
 field-written-elsewhere	TerrainViewerApp._worldPointer	1
 field-written-elsewhere	TerrainViewerApp._worldRoute	1
 field-written-elsewhere	TerrainViewerApp._worldRouteSession	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionCreatedObjects.cs	4
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcLoad.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcPickup.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcTransfer.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionObjectDirectory.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	6
-state-write	InventoryDomain from Arcanum.Session/GameSessionOwner.cs	7
-state-write	InventoryDomain from Arcanum.Session/GameSessionRestock.cs	2
-state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	1
-state-write	SessionMapChanges from Arcanum.Session/GameSessionNpcLoad.cs	1
-open-collection	InventoryDomain.Seeds	1
 optional-port	AreaScriptWorld.Aptitude	1
 optional-port	AreaScriptWorld.ArtExists	1
 optional-port	AreaScriptWorld.BodyArmorUseArt	1
