@@ -75,6 +75,7 @@ public sealed class PlantedFaultTests
     [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Sound(ViewerScene scene) { public void Stop() => scene.MapName = null; }")]
     [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Wear = null; }")]
     [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Take(null); }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() { var clear = scene.Kit.Take; clear(null); } }")]
     [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene? scene) { public void Strip() => scene?.Kit.Take(null); }")]
     [DataRow("state-write PartyDomain from Arcanum.Session/Owner.cs", "Arcanum.Session/Owner.cs", "public sealed class Thief { internal void Take(PartyDomain party) => party.Size = 0; }")]
     [DataRow("open-collection PartyDomain.Led", "Arcanum.Session/Party.cs", "", "internal IReadOnlyList<string> Order", "internal Dictionary<string, int> Led { get; } = []; internal IReadOnlyList<string> Order")]

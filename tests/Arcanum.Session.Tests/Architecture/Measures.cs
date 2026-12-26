@@ -62,15 +62,16 @@ internal sealed class Measures(SourceModel model)
     private static bool SetsScene(ISymbol member) => member is IPropertySymbol { SetMethod.DeclaringSyntaxReferences: [var setter, ..] }
         && setter.GetSyntax().DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(set => set.Left is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "_scene" } });
 
-    /// <summary>Counts, for each file, the places outside the client's app that set the running scene or call a method that does: every other part of the client only reads it.</summary>
+    /// <summary>Counts, for each file, the places outside the client's app that set the running scene or name a method that does: every other part of the client only reads it.</summary>
     public IEnumerable<Measured> SceneWrites()
     {
         var app = Need(model, App);
         INamedTypeSymbol[] scene = [Need(model, Scene), Need(model, Kit)];
         var names = scene.SelectMany(type => type.GetMembers()).Select(member => member.Name).ToHashSet(StringComparer.Ordinal);
-        // Its own methods that return nothing (the kit's Take) are there to change it.
-        return Read(file => Written(file).Concat(file.Nodes<InvocationExpressionSyntax>().Select(call => call.Expression)).Where(target => names.Contains(NameOf(target))), (target, symbol, file) =>
-                symbol is IFieldSymbol or IPropertySymbol or IMethodSymbol { ReturnsVoid: true } && scene.Contains(symbol.ContainingType, SymbolEqualityComparer.Default) && !Within(target, app, file) && !Within(target, symbol.ContainingType, file))
+        bool Outside(SyntaxNode node, ISymbol symbol, SourceFile file) => scene.Contains(symbol.ContainingType, SymbolEqualityComparer.Default) && !Within(node, app, file) && !Within(node, symbol.ContainingType, file);
+        // A method of the scene that returns nothing (the kit's Take) is there to change it: naming one counts, whether it is called there or kept as a delegate.
+        return Read(file => Written(file).Where(target => names.Contains(NameOf(target))), (target, symbol, file) => symbol is IFieldSymbol or IPropertySymbol && Outside(target, symbol, file))
+            .Concat(Read(file => file.Nodes<IdentifierNameSyntax>().Where(name => names.Contains(NameOf(name))), (name, symbol, file) => symbol is IMethodSymbol { ReturnsVoid: true, MethodKind: MethodKind.Ordinary } && Outside(name, symbol, file)))
             .GroupBy(write => write.File.Key).Select(group => new Measured("scene-write", group.Key, group.Count(), group.Select(write => write.File.At(write.Node)).ToList()));
     }
 
