@@ -5,9 +5,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-044: the original's interface sounds on the AREA viewer's windows and messages, and its three volume settings in the
-// palette (docs/audio/interface-sounds.md; checked in the 1.0.7.4 executable, docs/research/audio-evidence.md SN7–SN9, SN31).
-// Interface sounds are not positional and play at the plain volume through the effects channel.
+// The original's interface sounds on the windows and messages of the area view, and its three volume settings in the palette (docs/audio/interface-sounds.md; checked in the 1.0.7.4 executable, docs/research/audio-evidence.md SN7–SN9,
+// SN31). Interface sounds are not positional and play at the plain volume through the effects channel (ARC-UI-044).
 public partial class TerrainViewerApp
 {
     public const int BookOpenSound = 3008, BookCloseSound = 3009, BookPageSound = 3010, BookSwitchSound = 3011, LevelUpSound = 3005, QuestCompleteSound = 3028;
@@ -29,7 +28,7 @@ public partial class TerrainViewerApp
     /// message since ARC-UI-046 (<see cref="ShowLevelUps"/>).</summary>
     private void TickInterfaceSounds()
     {
-        if (_areaSession is not { } session) { _interfaceWatch = null; return; }
+        if (_scene.Session is not { } session) { _interfaceWatch = null; return; }
         if (_interfaceWatch is { } seen && ReferenceEquals(seen.Session, ObjectMark.Of(session)) && seen.Revision == session.Version.Revision) return;
         IReadOnlySet<int> completed = session.QueryStory().Quests.Where(q => q.Effective == SessionQuestState.Completed).Select(q => q.Quest).ToHashSet();
         if (_interfaceWatch is { } before && ReferenceEquals(before.Session, ObjectMark.Of(session)))

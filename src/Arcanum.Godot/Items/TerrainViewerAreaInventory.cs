@@ -25,6 +25,8 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaInventoryHost? _inventoryHost;
+    // ARC-WORLD-5810: wherever the entity's map is (a companion carried here from another map, its items).
+    private AreaObjectRecord? EntityRow(string entity) => _inventoryHost?.KnownRow(entity);
     private protected string _inventoryStatus = "inventory: not loaded";
     private protected AreaInventoryPanel? _inventoryPanel;
     // The lists of the hero's kit, each described in HeroKitTables.

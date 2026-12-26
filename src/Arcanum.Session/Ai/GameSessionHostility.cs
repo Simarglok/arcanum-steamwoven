@@ -273,4 +273,16 @@ public sealed partial class GameSessionOwner
     // The session's enemy list replaces the caller's PcOnEnemyList (reaction R1: a listed PC reads 0).
     private ReactionNpcFacts Listed(string entity, ReactionNpcFacts npc) => npc is null ? npc! :
         npc with { PcOnEnemyList = SessionValidation.Entity(entity) && _danger.Get(entity).Enemies.Contains(SessionCombatant.Hero) };
+
+    /// <summary>ARC-AI-5608: the cast host's lookup of a critter's mind controller (set by <see cref="SessionSpellCaster"/>, whose spell records say which runs set the flag). Never saved.</summary>
+    internal Func<string, int, string?>? MindControllerLookup { get; set; }
+
+    /// <summary>ARC-AI-5608 (0x459040, mask 0x8000000): the controller of a critter whose spell flags are <paramref name="spellFlags"/> (<see cref="SessionSpellCaster.AiMindController"/>; the hero is
+    /// <see cref="SessionSpellCaster.Hero"/>), or null when it is not mind controlled, no run holds it or no cast host is built.</summary>
+    public string? QueryMindController(string critter, int spellFlags)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(critter);
+        return MindControllerLookup?.Invoke(critter, spellFlags);
+    }
 }

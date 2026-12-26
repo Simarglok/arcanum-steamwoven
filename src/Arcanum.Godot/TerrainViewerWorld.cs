@@ -338,6 +338,12 @@ public partial class TerrainViewerApp
         _worldPanel.SetSummary($"{(_worldActor.Session is AreaGridSession ? "Whole Crash Site core at T0" : "Bounded WORLD test area")}; cell {runtime?.CommittedCell} {runtime?.Phase}; camera {_camera?.FollowState.Mode}; last assessment: {_worldGridDiagnostic}");
         BindVisualPalette(); BindGaitPalette(); BindAudioPalette();
     }
+    private void BindAudioPalette()
+    {
+        if (_worldPanel is null || !GodotObject.IsInstanceValid(_worldPanel)) return;
+        _worldPanel.SetSoundStatus($"Sound: {AudioSummary()}.");
+        _worldPanel.BindVolumes(_audioVolumes);
+    }
     private void BindWorldZoom()
     {
         // Parent _ExitTree may run after the panel has left/freed its children.
