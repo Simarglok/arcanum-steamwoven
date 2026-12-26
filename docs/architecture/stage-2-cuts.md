@@ -6,7 +6,7 @@ over that ([port report](../workflow/port-report.md)). This page says which cut 
 no game code has changed for it (ARC-DEV-6001).
 
 **In short.** Every part has a cut inside its limit, except the reaction to a changed load, which stays in the session. The parts were too wide
-because whole files were taken: `GameSessionSpellRuns.cs` also destroys used items and holds 13 hooks that the host sets, `GameSessionProjectiles.cs` also decides
+because whole files were taken: until its step A `GameSessionSpellRuns.cs` also destroyed used items and held 13 hooks that the host sets, and `GameSessionProjectiles.cs` also decided
 what the hero throws. The new cuts take the state of a part with the methods that keep it, down to single members.
 
 ## The recommended cuts
