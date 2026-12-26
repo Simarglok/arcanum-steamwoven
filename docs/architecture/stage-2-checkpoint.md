@@ -82,6 +82,7 @@ What the sides differ by is every change of `src/` merged between them, not only
 
 From first to base the sum grew by 133 ms ± 21, while two copies of one package differ by 30 ± 27; from base to new it did not grow (-12 ± 28). So it came with the work before the cuts, by a cause not known yet. The rule does not name it.
 **This measure was added after the numbers were seen**: the plan did not hold it, and the pauses were compared because the long frames had differed. It is open as [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224).
+Added after this page was written: heap dumps show that merge #6031 left replaced values of old map windows alive, which is the likely cause; that is repaired ([what is alive](../workflow/mac-performance-monitoring.md#what-keeps-the-pauses-short-what-is-alive-arc-dev-6224)). Whether the pauses are short again is not measured yet.
 
 Every run, in the order it ran. The last four columns are the other processes in the measured 60 s, in percent of one core: the mean of all together, the busiest one in any look of about 2.6 s, the mean of the window server with the kernel, and the
 mean of Time Machine, XProtect and Spotlight. [Every look](../verification/stage-2-checkpoint-load.txt) is kept as numbers.
