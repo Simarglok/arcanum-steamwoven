@@ -18,6 +18,9 @@ public sealed record GaitStride(int FramesPerCycle, int ArtFramesPerSecond, int 
     // tile fraction for this symmetric stride), research L7.
     internal const int AxisAlong = 40, AxisAcross = 20, DiagonalStep = 80;
 
+    /// <summary>ARC-WORLD-5747: the offsets of the ART's single frames, which only <see cref="HeroStride"/> reads; null for a stride given by its sums alone or an ART without the eight rotations.</summary>
+    public StrideFrames? Frames { get; init; }
+
     /// <summary>
     /// The stride of a walk or run ART (research L7): the offsets of one cycle on an axis rotation (group 1) and on a diagonal
     /// rotation (group 2), as positive pixels; <see cref="ActorDiagnosticProfile.HumanFixedArea"/>'s strides restate the same sums. Not checked (<see cref="IsValid"/>).
@@ -32,8 +35,42 @@ public sealed record GaitStride(int FramesPerCycle, int ArtFramesPerSecond, int 
             return (x, y);
         }
         var (axisX, axisY) = Sum(1); var (diagonal, _) = Sum(2);
-        return new(metadata.Header.FramesPerGroup, metadata.Header.FramesPerSecond, Math.Abs(axisX), Math.Abs(axisY), Math.Abs(diagonal));
+        return new(metadata.Header.FramesPerGroup, metadata.Header.FramesPerSecond, Math.Abs(axisX), Math.Abs(axisY), Math.Abs(diagonal)) { Frames = StrideFrames.Of(metadata) };
     }
+}
+
+/// <summary>ARC-WORLD-5747: the pixel offset each frame of a walk or run ART adds to the walker, by rotation (<see cref="NeighborDirection"/>, the original's numbers). Compared by value, as the stride that holds it.</summary>
+public sealed class StrideFrames : IEquatable<StrideFrames>
+{
+    private const int Rotations = 8;
+    private readonly (int X, int Y)[] _offsets;
+
+    /// <param name="offsets">The frames of rotation 0, then those of rotation 1 and so on.</param>
+    public StrideFrames(IEnumerable<(int X, int Y)> offsets)
+    {
+        _offsets = [.. offsets];
+        if (_offsets.Length == 0 || _offsets.Length % Rotations != 0) throw new ArgumentException("STRIDE_FRAMES_INVALID");
+    }
+
+    public int Count => _offsets.Length / Rotations;
+    public (int X, int Y) this[NeighborDirection rotation, int frame] => _offsets[(int)rotation * Count + frame];
+
+    /// <summary>The frames as 0x5031C0 reads them for a critter: rotations 1 to 3 are 7 to 5 mirrored, their x offset negated.</summary>
+    public static StrideFrames? Of(Arcanum.Data.ArtMetadata metadata)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        var count = metadata.Header.FramesPerGroup;
+        if (metadata.Header.PhysicalGroupCount != Rotations || count <= 0) return null;
+        return new(from rotation in Enumerable.Range(0, Rotations)
+                   let mirrored = rotation is > 0 and < 4
+                   from index in Enumerable.Range(0, count)
+                   let frame = metadata.GetFrame(mirrored ? Rotations - rotation : rotation, index)
+                   select (mirrored ? -frame.OffsetX : frame.OffsetX, frame.OffsetY));
+    }
+
+    public bool Equals(StrideFrames? other) => other is not null && _offsets.AsSpan().SequenceEqual(other._offsets);
+    public override bool Equals(object? obj) => Equals(obj as StrideFrames);
+    public override int GetHashCode() { var hash = new HashCode(); foreach (var offset in _offsets) hash.Add(offset); return hash.ToHashCode(); }
 }
 
 /// <summary>
@@ -134,7 +171,8 @@ public sealed class GaitTiming
         return (double)step.Numerator / (double)step.Denominator * (double)mine.Denominator / (double)mine.Numerator * FrameMs(gait);
     }
 
-    private GaitStride Stride(MovementGait gait) => gait switch { MovementGait.Run => Run, MovementGait.Sneak => Sneak, _ => Walk };
+    /// <summary>The stride of one gait.</summary>
+    public GaitStride Stride(MovementGait gait) => gait switch { MovementGait.Run => Run, MovementGait.Sneak => Sneak, _ => Walk };
 
     public GaitStride Walk { get; }
     public GaitStride Run { get; }

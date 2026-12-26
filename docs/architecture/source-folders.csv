@@ -233,6 +233,7 @@ World,TerrainViewerArguments.cs,Settings
 World,TerrainViewerException.cs,Settings
 World,TerrainViewerMode.cs,Settings
 World,TileScriptPasses.cs,Scripts
+World,HeroStride.cs,Movement
 World,WalkPaces.cs,Movement
 World,WholeMapMobileRows.cs,Maps
 World,WorldAssembly.cs,.

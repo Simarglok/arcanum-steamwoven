@@ -187,6 +187,8 @@ public interface IHeroPorts
 public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 {
     private readonly IHeroLive _live;
+    private readonly HeroStride _stride = new();
+    private ObjectMark? _strideSession;
     private (ObjectMark Session, CellCoord Cell)? _turnAt;
     // A turn asked for while the hero is still finishing a step: it begins once the hero stands (the route stops at the next centre).
     private int? _turnPending;
@@ -510,11 +512,11 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     /// <summary>
     /// ARC-WORLD-5698 (ledger WO6): the plan of the hero's own walk. Off its tile's centre (a push cut half way) the first step is forced onto the tile along its facing (<see cref="FacingFirstRoute"/>). The first try
     /// refuses a living critter there; the second, a straight line (run flag 0x400, path flags 0x78), plans past it and the step start then refuses that step. Terrain, a wall, a blocking object, the map's edge and the walk's own goal there
-    /// refuse both. Original loses the click so (<c>NavigationRuleProfile.OffCentreWalkLosesClick</c>); Steamwoven plans the ordinary route then, as it does toward a goal only a corridor reaches.
+    /// refuse both. In Original a retarget on a straight way is off the centre too (<c>NavigationRuleProfile.RetargetWalksOneMoreTile</c>). Original loses the click so (<c>NavigationRuleProfile.OffCentreWalkLosesClick</c>); Steamwoven plans the ordinary route then, as it does toward a goal only a corridor reaches.
     /// </summary>
     public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight)
     {
-        if (_live.Push?.OffCentre != true || Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled) return PlanWalk(destination, running, straight);
+        if (Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled || _live.Push?.OffCentre != true && !KeepsStride(here)) return PlanWalk(destination, running, straight);
         var (from, to, facing) = (Chart(grid, here), Chart(grid, destination), (NeighborDirection)_live.ActorFacing);
         var (open, critter) = _live.RouteSource(grid).StepPastCritters(from, facing);
         var line = false;
@@ -527,6 +529,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
             return critter ? new(AiHeroPlanOutcome.StepRefused) : new(AiHeroPlanOutcome.Found, [.. steps.Select(cell => WorldTile(grid, cell))], line);
         return LosesClick ? new(AiHeroPlanOutcome.NoPath) : PlanWalk(destination, running, straight);
     }
+
+    // ARC-WORLD-5747 (ledger R5747-1): a retarget on a straight way finds the rest of the original's stride at the centre, so its plan begins with one more tile straight on too.
+    private bool KeepsStride(CellCoord here) => _live.Session?.Rules.Navigation.RetargetWalksOneMoreTile == true && ReferenceEquals(_strideSession, ObjectMark.Of(_live.Session)) && _stride.RestOn(here) != (0, 0);
 
     private bool LosesClick => _live.Session?.Rules.Navigation.OffCentreWalkLosesClick == true;
 
@@ -562,6 +567,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         var chartNext = Chart(grid, next);
         _live.StepUnpaid = false;
         if (!route.GiveStep(chartFrom, chartNext, _live.Now, passesCritters, tested)) return 0;
+        _strideSession = ObjectMark.Of(_live.Session);
+        _stride.Step(from, next, WindowOn(from, next) ? null : _live.GaitTiming?.Stride(_live.StepGait).Frames);
         var duration = _live.GaitTiming?.Paced(grid.Pace?.Invoke() ?? GaitPace.Base).For(_live.StepGait, RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
         return (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
     }
@@ -618,8 +625,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public SessionGoalStepAnswer? StepHeroStun(GoalRun run) => Ports.StepHeroStun(run);
     public SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => Ports.StepHeroFidget(run);
     public void HeroFidgetEnds() => Ports.HeroFidgetEnds();
-    public void HeroCentres() => _live.Push?.Centre();
-    public void HeroCentresAtTurn(CellCoord at, CellCoord next) { if (Arcanum.Simulation.Combat.LineOfFireRules.Rotation(at, next) != _live.ActorFacing) _live.Push?.Centre(); }
+    public void HeroCentres() { _stride.Centre(); _live.Push?.Centre(); }
+    public void HeroCentresAtTurn(CellCoord at, CellCoord next) { if (Arcanum.Simulation.Combat.LineOfFireRules.Rotation(at, next) != _live.ActorFacing) { _stride.Turn(); _live.Push?.Centre(); } }
     public void HeroFalls(bool on) => Ports.HeroFalls(on);
     public bool HeroFellDown => Ports.HeroFellDown;
     public bool HeroStandsUp => Ports.HeroStandsUp;

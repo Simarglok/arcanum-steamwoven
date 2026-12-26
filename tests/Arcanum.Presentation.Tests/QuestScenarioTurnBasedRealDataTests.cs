@@ -468,6 +468,28 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         }
     }
 
+    // ARC-WORLD-5747: a hero off its tile's centre that faces a living critter pays nothing for the walk that critter refuses (Original); Steamwoven walks the ordinary route and pays its tiles alone.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_forced_first_step_a_critter_refuses_costs_no_points_in_a_round(RuleMode mode)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        scene.Session.SelectRules(mode);
+        Assert.IsTrue(world.WalkTo(scene.Beside, 400) && world.HeroCell == scene.Beside, "beside the NPC, facing it");
+        combat.ToggleTurnBased();
+        if (!combat.HeroInCombatMode) combat.ToggleCombatMode();
+        scene.Subturn("the hero's subturn");
+        var points = scene.Round.ActionPoints;
+        world.Hero.LeaveOffCentre((6, 3));
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.Home));
+        scene.Stands();
+        var walked = mode == RuleMode.Original ? 0 : 2;
+        Assert.AreEqual((mode == RuleMode.Original ? scene.Beside : scene.Home, points - walked * TurnBasedRules.WalkStepCost, (0, 0)), (world.HeroCell, scene.Round.ActionPoints, world.Hero.Rest), scene.Why);
+    }
+
     // ARC-COMBAT-5524 (B5): an odd last point with no fatigue to spend refuses the payment after a covered tile: the tile counts, the turn passes once, and the next participant's turn is played with the hero on its old tile in Original.
     [TestMethod, TestCategory("RealData")]
     [DataRow(RuleMode.Steamwoven)]

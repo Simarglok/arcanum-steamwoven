@@ -1083,6 +1083,7 @@ Arcanum.World,ObserveLeaves,,pending,
 Arcanum.World,ObserveRound,,pending,
 Arcanum.World,OccupantInPlaceOf,,exempt,reference
 Arcanum.World,OccupiedFrame,,exempt,host
+Arcanum.World,Of,StrideFrames,exempt,host
 Arcanum.World,Open,AreaBarter,pending,
 Arcanum.World,Open,AreaDoorHost,pending,
 Arcanum.World,Open,AreaItemAimHost,exempt,host

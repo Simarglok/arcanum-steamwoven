@@ -6,6 +6,7 @@ using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Arcanum.World.Tests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -37,16 +38,19 @@ public sealed class HeroForcedFirstStepTests
         public QuestHeroLive Live { get; }
         public List<CellCoord> Trail { get; } = [];
         public CellCoord? Critter;
+        public int Charged;
         private readonly FrameStep _step;
         private int _frame;
 
-        public Fixture(RuleMode rules, (int X, int Y) offset, CellCoord? wall = null, CellCoord? critter = null, NeighborDirection facing = NeighborDirection.YPlus, CellCoord? start = null)
+        public Fixture(RuleMode rules, (int X, int Y) offset, CellCoord? wall = null, CellCoord? critter = null, NeighborDirection facing = NeighborDirection.YPlus, CellCoord? start = null, GaitTiming? timing = null)
         {
             Session.SelectRules(rules);
             Critter = critter;
             Actor.AreaOccupancy = () => new AreaOccupancy([], Critter is { } at ? [at] : []);
             Actor.AreaCrittersPass = () => true;
-            Actor.Configure(Steps(wall), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, start ?? Start, "TEST"), start: start ?? Start, facing: facing);
+            Actor.AreaStepCharge = (_, _) => { Charged++; return null; };
+            Actor.AreaGaitTiming = timing;
+            Actor.Configure(Steps(wall), SimulationTime.At(0), timing is null ? StepDuration.Of(1, 4) : null, chart: new AreaChart(0, 0, start ?? Start, "TEST"), start: start ?? Start, facing: facing);
             Live = new QuestHeroLive(Session, Actor, _ => null, _ => false, _ => { if (Trail.Count == 0 ? At != Start : Trail[^1] != At) Trail.Add(At); }) { Push = new AreaHeroPush(this) };
             _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => Live.Runs) };
             if (offset != (0, 0)) Actor.LeaveOffCentre(offset);
@@ -110,6 +114,80 @@ public sealed class HeroForcedFirstStepTests
         using var f = new Fixture(rules, (0, 0), critter: Ahead);
         CollectionAssert.AreEqual(Enumerable.Range(11, 6).Select(x => new CellCoord(x, 10)).ToArray(), f.Plan(Goal).Steps.ToArray());
         CollectionAssert.AreEqual(f.Live.Adapter.PlanWalk(Goal, false, false).Steps.ToArray(), f.Plan(Goal).Steps.ToArray());
+    }
+
+    // ARC-WORLD-5747: a walk ART whose ten frames each move the hero (x, y) pixels along +X (screen down and left); the other ways stand still, so their steps end on the centre.
+    private static GaitTiming Timing(int x, int y)
+    {
+        var frames = new StrideFrames(Enumerable.Range(0, 80).Select(i => i / 10 == (int)NeighborDirection.XPlus ? (-x, y) : (0, 0)));
+        var stride = new GaitStride(10, 17, 10 * x, 10 * y, 15 * x) { Frames = frames };
+        return new(stride, stride, GaitTiming.BaseSpeed);
+    }
+
+    // The hero walks along +X and is sent elsewhere as it enters its second tile: the cells it enters from there.
+    private static (Fixture Fixture, CellCoord[] After) Retargeted(RuleMode rules, int x, int y, CellCoord to, CellCoord? critter = null)
+    {
+        var f = new Fixture(rules, (0, 0), timing: Timing(x, y));
+        f.Click(new(17, 10));
+        for (var i = 0; i < 100 && f.Trail.Count < 2; i++) f.Run(1);
+        Assert.AreEqual(new CellCoord(12, 10), f.Trail[^1]);
+        f.Critter = critter;
+        f.Click(to);
+        f.Run(120);
+        return (f, [.. f.Trail.Skip(2)]);
+    }
+
+    // Ledger R5747-1: frames of (12, 6) pass the centre 40, 20 by (8, 4), so the retarget plans off the centre; frames of (10, 5) meet it.
+    [TestMethod]
+    [DataRow(RuleMode.Original, 12, 6, true)]
+    [DataRow(RuleMode.Original, 10, 5, false)]
+    [DataRow(RuleMode.Steamwoven, 12, 6, false)]
+    [DataRow(RuleMode.Steamwoven, 10, 5, false)]
+    public void ARetargetedWalkGoesOneMoreTileStraightOnUnderOriginalWhenItsStridePassesTheCentre(RuleMode rules, int x, int y, bool straightOn)
+    {
+        var (f, after) = Retargeted(rules, x, y, new(12, 16));
+        using (f)
+        {
+            Assert.AreEqual(straightOn ? new CellCoord(13, 10) : new(12, 11), after[0], string.Join(' ', after));
+            Assert.IsTrue(after.Skip(1).All(cell => cell.Y > 10), "one tile, then the turn: " + string.Join(' ', after));
+            Assert.AreEqual((new CellCoord(12, 16), (0, 0), false), (f.At, f.Actor.Rest, f.Walking));
+        }
+    }
+
+    // The tile straight on is the clicked one itself, or a critter came onto it since the first plan.
+    [TestMethod]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void ARetargetWhoseTileStraightOnRefusesTheStepLosesTheClickUnderOriginalAlone(RuleMode rules, bool critter)
+    {
+        var to = critter ? new CellCoord(12, 16) : new(13, 10);
+        var (f, after) = Retargeted(rules, 12, 6, to, critter ? new(13, 10) : null);
+        using (f)
+        {
+            Assert.AreEqual(rules == RuleMode.Original ? new CellCoord(12, 10) : to, f.At, string.Join(' ', after));
+            Assert.IsFalse(f.Walking);
+            f.Click(new(10, 14));
+            f.Run(100);
+            Assert.AreEqual(new CellCoord(10, 14), f.At, "the next click plans from the centre");
+        }
+    }
+
+    // ARC-WORLD-5747 (0x4B7790 stores the cost and takes none, 0x433270 and the end step spare the local PC): a refused forced step is free, a walked tile is paid once.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void ARefusedForcedStepChargesNoStep(RuleMode rules)
+    {
+        foreach (var (wall, critter) in new (CellCoord?, CellCoord?)[] { (Ahead, null), (null, Ahead) })
+        {
+            using var f = new Fixture(rules, (20, -10), wall, critter);
+            f.Click(Goal);
+            f.Run(100);
+            Assert.AreEqual(rules == RuleMode.Original ? 0 : 6, f.Trail.Count);
+            Assert.AreEqual(f.Trail.Count, f.Charged);
+        }
     }
 
     [TestMethod]
