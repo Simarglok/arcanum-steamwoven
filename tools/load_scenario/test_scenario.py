@@ -51,6 +51,7 @@ class LoadScenarioTests(unittest.TestCase):
     def test_a_run_that_cannot_show_a_ceiling_is_refused(self):
         self.assertIn("rate is not known", scenario.held("PERF phase stand begin hero=1\nPERF stand t=1 fps=180 pacing=60/60\n"))
         self.assertIn("no frame rate by the second in travel", scenario.refusal("\n".join(line for line in LOG.splitlines() if " t=" not in line)))
+        self.assertIn("ran twice", scenario.held(LOG + LOG))
         self.assertIn("no frame rate by the second in stand", scenario.held("PERF phase stand begin hero=1\n" + LOG))
 
     def test_a_block_whose_warm_up_was_held_stops_at_once(self):

@@ -155,7 +155,10 @@ def held(text):
     frames of every second; without a limit it runs well past it, and no two seconds are alike. Half of a phase's seconds at that rate are a ceiling."""
     seconds = re.findall(r"PERF (\S+) t=\d+ fps=(\d+) pacing=(\d+)/", text)
     rate = max((int(aim) for _, _, aim in seconds), default=0)
-    for phase in dict.fromkeys(re.findall(r"PERF phase (\S+) begin", text)):
+    phases = re.findall(r"PERF phase (\S+) begin", text)
+    if len(set(phases)) < len(phases):
+        return "a phase ran twice, and its lines cannot be told apart"
+    for phase in phases:
         paces = [int(fps) for name, fps, _ in seconds if name == phase]
         if not paces:
             return f"no frame rate by the second in {phase}"
