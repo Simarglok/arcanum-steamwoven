@@ -30,7 +30,7 @@ TECH_WELLS = ((25.5, 23.5), (51.5, 45.5), (79.5, 23.5), (105.5, 45.5), (133.5, 2
 SPECKS = ((21.5, 17.5), (75.5, 17.5), (129.5, 17.5), (185.5, 17.5), (17.0, 61.5))    # single black and brass pixels of the arts
 SPELL_WELLS = tuple((x + 12.0, 26.8) for x in (13, 38, 63, 88, 113, 138, 162, 187)) + tuple((x + 12.0, 51.8) for x in (25, 50, 75, 100, 124, 149, 174, 199))
 STRIP = (7, 63, 232, 95)                         # the technology page's blue strip with its frame
-TECH_CELLS = tuple((8, y, 40, y + 32) for y in (96, 129, 162, 195, 228, 261, 294))      # left, top (dark lines), right, bottom (light lines), one unit wide
+TECH_CELLS = tuple((8, y, 40, min(y + 32, 323)) for y in (96, 129, 162, 195, 228, 261, 294))      # left, top (dark lines), right, bottom (light lines), one unit wide
 SPELL_CELLS = tuple((16, y, 52, y + 36) for y in (81, 129, 176, 224, 271))              # the same, two units wide
 TECH_CELL_TONE = 0.76                            # the technology page's cells are a sunk, darker ground
 RIGHT = {"skills": 234.0, "technology": 234.0, "spells": 233.0}                         # the plate's outer edges in the art
@@ -150,7 +150,7 @@ def draw(plate: np.ndarray, *, seed: int, relief: float = 1.2, grain: float = 1.
     fine = 0.55 * noise(shape, 0.6, rng) + 0.45 * noise(shape, 1.1, rng)
     tone = tone * (1 + grain * (0.045 + 0.02 * patch) * fine)
     pits = noise(shape, 0.9, rng)
-    tone = tone * (1 - 0.22 * grain * _step(pits, 2.5, 3.3))
+    tone = tone * (1 - 0.10 * grain * _step(pits, 2.5, 3.3))
     # the tone at the art's own scale is the art's: corrected broadly only (three units), never pixel by pixel
     small = np.asarray(Image.fromarray(tone.astype(np.float32), "F").resize((plate.shape[1], plate.shape[0]), Image.BOX), float)
     tone = tone * at(ndi.gaussian_filter(lum, 3.0) / np.maximum(ndi.gaussian_filter(small, 3.0), 1.0))
@@ -181,7 +181,7 @@ def edge(plate: np.ndarray, original: np.ndarray, page: str, *, seed: int) -> np
     l_line = bands_l[0] + (bands_l[1] - bands_l[0]) * _step(d, 1 - soft, 1 + soft) + (bands_l[2] - bands_l[1]) * _step(d, 2 - soft, 2 + 2 * soft)
     rim = top * t_line + (1 - top) * l_line
     lit = 1 - _step(d, 2.7, 3.3)
-    lit = lit * ((xx + yy) < np.where(xx > right / 2, right + 1.5, BOTTOM + 1.5))             # the band runs out at the two far corners
+    lit = lit * (1 - _step(xx, right - 4.5, right - 2.0)) * (1 - _step(yy, BOTTOM - 4.5, BOTTOM - 2.5))   # the band ends before the two far corners, whose rounding is dark
     lum_out = ground * (1 - lit) + rim * (1 + 0.05 * noise(shape, 0.8, rng)) * lit
     colour = plate / np.maximum(ground, 1.0)[..., None] * (1 - lit[..., None]) + np.array([0.995, 0.985, 1.03]) * lit[..., None]
     end = 0.55 + 0.45 * _step(inside, 0.0, 1.1)                                                 # the unlit edge turns away

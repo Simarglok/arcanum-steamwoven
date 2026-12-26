@@ -45,6 +45,7 @@ class PagePlateTests(unittest.TestCase):
         self.assertLess(full[400:600, 835].mean(), 50)
         self.assertLess(full[400:600, 844:].max(), 1)
         self.assertLess(full[0, 0], 1)
+        self.assertLess(full[1160:, :60].max(), 60)                          # no light hook round the lower left corner
         self.assertLess(abs(full[500, 400] - 45), 3)
 
     def test_cell_lines_are_dark_above_and_light_below(self):
