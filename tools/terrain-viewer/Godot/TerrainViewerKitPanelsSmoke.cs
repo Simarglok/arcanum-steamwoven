@@ -115,6 +115,7 @@ public partial class ViewerToolsApp
                 for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
                 panel.Relayout();
                 await WaitFramesResampledAsync(frames);
+                await CheckPopupScaleAsync($"kit-{size.X}x{size.Y}", panel._plan, frames, require);
                 await CheckKitPanelsAsync($"kit-{size.X}x{size.Y}", size, panel, frames, require);
             }
         }

@@ -22,6 +22,9 @@ public sealed record SteamwovenHudPlan(
 
     /// <summary>ARC-UI-2890: the window zone: the column's (column-wide, at the column's unit scale).</summary>
     public PixelRect WindowZone => Column.Window.Zone;
+
+    /// <summary>The place of a window that hangs from the top strip: (<paramref name="x"/>, <paramref name="y"/>) of the original's 800 × 600 screen, whose top left is the top strip's, at the strips' scale (the sleep and fate windows, ARC-UI-6067).</summary>
+    public SteamwovenWindowPlace ScreenPlace(int x, int y) => new(StripScale, StripLeft + x * StripScale, TopStripY + y * StripScale);
 }
 
 /// <summary>ARC-UI-2452: the plan builder of the play screen and the layout options it runs with.</summary>
