@@ -60,6 +60,13 @@ class PlateTest(unittest.TestCase):
             self.assertLess(middle[round(0.5 * px)].mean(), np.mean(FACE), p.name)
             self.assertLess(image[round(0.5 * px), p.master[0] // 2].mean(), np.mean(FACE), p.name)
 
+    def test_the_pressed_arrows_outer_band_runs_into_both_corners(self):
+        for p in op.PLATES[2:]:
+            art = frame(p, "_pressed")
+            art[0], art[:, 0] = 0, 0
+            image = op.drawn(art, p, "_pressed", SHEET)
+            self.assertLess(max(image[:3, -4:].max(), image[-4:, :3].max()), 5, p.name)
+
     def test_no_pin_and_no_other_mark_on_the_face(self):
         for p in op.PLATES:
             image = build(p, "").astype(float)

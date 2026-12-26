@@ -137,6 +137,8 @@ def ground(art: np.ndarray, p: Plate, state: str) -> np.ndarray:
     far = np.minimum(w - xx, h - yy)
     line = right + (bottom - right) * ramp((w - xx) - (h - yy))[..., None]
     out += (line - out) * ramp(1.0 - far)[..., None]
+    if pressed and len(p.bands) > 1:             # the arrows' outer band runs the full length of the top and the left: it lies over the ends of the dark lines
+        out += (np.median(np.concatenate([art[0], art[:, 0]]), 0) - out) * ramp(p.bands[0] - near)[..., None]
     # the corners are round
     dx, dy = np.maximum(CORNER - np.minimum(xx, w - xx), 0), np.maximum(CORNER - np.minimum(yy, h - yy), 0)
     return out + (np.array(DARK) - out) * (np.hypot(dx, dy) > CORNER)[..., None]
