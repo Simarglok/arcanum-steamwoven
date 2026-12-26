@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
     private void AddEyeCandyLights(AreaLightingPlan lighting, AreaLocalLighting local, ActorDiagnosticPlacementInput placement, IReadOnlyDictionary<AreaObjectKey, AreaCritterPose> poses,
         IReadOnlySet<AreaObjectKey>? absent, Dictionary<int, StationaryLightFrame> frames, List<StationaryLight> lights, Func<long, long, int, int, bool> near)
     {
-        if (ShownEyeCandyHost is not { } host || _areaSession is not { } session) return;
+        if (ShownEyeCandyHost is not { } host || _scene.Session is not { } session) return;
         foreach (var lit in host.Lights())
         {
             var frame = (lit.ArtNumber == Arcanum.Data.Lighting.CarriedLightRules.ArtNumber ? lighting.CarriedFrame : null) ?? local.Field.Source.Frames.GetValueOrDefault(lit.ArtNumber) ?? local.CritterFrames.GetValueOrDefault(lit.ArtNumber);

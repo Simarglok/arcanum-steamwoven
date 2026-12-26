@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
         public void PlayCastSound(int spell) => app.EyeCandyHostNow()?.CastSound(SessionSpellCaster.Hero, spell);
         public void PlaySecondaryEyeCandy(int spell, int run) =>
             app.PlayEyeCandy(SessionSpellCaster.Hero, SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.SecondaryCast), run);
-        public void RemoveCastEyeCandy(int run) => app._eyeCandies.RemoveAll(e => e.Run == run);
+        public void RemoveCastEyeCandy(int run) => app.EndCastEyeCandy(run);
 
         public bool StartGoalRun(int run, string? target) => app.HeroRequests.Apply(new CastRequest(run, target)).Outcome == HeroRequestOutcome.Done;
 
