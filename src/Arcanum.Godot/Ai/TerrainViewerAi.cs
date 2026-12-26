@@ -478,6 +478,8 @@ public partial class TerrainViewerApp
 
     private string HealLifeByScript(string victim, int fatigue, int poison) => ScriptWrites.HealLife(victim, fatigue, poison);
 
+    // Another game took over: its first frame builds a new host. The old game is gone, so nothing of its host's runs is ended here.
+    private void DropReplacedAiHost() { _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null; }
     /// <summary>ARC-WORLD-102: drops the AI host; one of the current session first ends its runs (<see cref="AreaAiHost.Retire"/>), so a
     /// casting goal's magic run does not outlive it.</summary>
     private protected void RetireAiHost()

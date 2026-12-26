@@ -1,6 +1,6 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
 lines	GameSessionOwner	40923
-lines	TerrainViewerApp	34918
+lines	TerrainViewerApp	34917
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
@@ -85,16 +85,6 @@ field-written-elsewhere	GameSessionOwner._spellRunsBusy	1
 field-written-elsewhere	GameSessionOwner._traitArt	2
 field-written-elsewhere	TerrainViewerApp._aiKeepAcrossWindowMove	1
 field-written-elsewhere	TerrainViewerApp._areaEffectRules	2
-field-written-elsewhere	TerrainViewerApp._areaKitArt	2
-field-written-elsewhere	TerrainViewerApp._areaKitDurability	2
-field-written-elsewhere	TerrainViewerApp._areaKitGridMove	2
-field-written-elsewhere	TerrainViewerApp._areaKitHealing	2
-field-written-elsewhere	TerrainViewerApp._areaKitItemSpells	2
-field-written-elsewhere	TerrainViewerApp._areaKitLockpicks	2
-field-written-elsewhere	TerrainViewerApp._areaKitMissileArt	2
-field-written-elsewhere	TerrainViewerApp._areaKitThrowWeight	2
-field-written-elsewhere	TerrainViewerApp._areaKitUse	2
-field-written-elsewhere	TerrainViewerApp._areaKitWear	2
 field-written-elsewhere	TerrainViewerApp._areaRoofDeparture	1
 field-written-elsewhere	TerrainViewerApp._areaSession	1
 field-written-elsewhere	TerrainViewerApp._areaTransitions	1
@@ -106,19 +96,15 @@ field-written-elsewhere	TerrainViewerApp._audioOrigin	1
 field-written-elsewhere	TerrainViewerApp._audioVolumes	1
 field-written-elsewhere	TerrainViewerApp._automatedHost	1
 field-written-elsewhere	TerrainViewerApp._barterMessage	1
-field-written-elsewhere	TerrainViewerApp._barterPending	1
-field-written-elsewhere	TerrainViewerApp._barterStatus	1
 field-written-elsewhere	TerrainViewerApp._bloodPoolArt	1
 field-written-elsewhere	TerrainViewerApp._callDialogsHeldAt	1
 field-written-elsewhere	TerrainViewerApp._clockHostMs	1
-field-written-elsewhere	TerrainViewerApp._combatLoop	1
 field-written-elsewhere	TerrainViewerApp._combatModeNotice	1
-field-written-elsewhere	TerrainViewerApp._combatStinger	1
 field-written-elsewhere	TerrainViewerApp._companionNotice	3
 field-written-elsewhere	TerrainViewerApp._companionTemplates	1
 field-written-elsewhere	TerrainViewerApp._containerLootSession	2
 field-written-elsewhere	TerrainViewerApp._contentsHolder	1
-field-written-elsewhere	TerrainViewerApp._conversationEndPending	3
+field-written-elsewhere	TerrainViewerApp._conversationEndPending	2
 field-written-elsewhere	TerrainViewerApp._conversationHost	2
 field-written-elsewhere	TerrainViewerApp._conversationNotice	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
@@ -173,7 +159,6 @@ field-written-elsewhere	TerrainViewerApp._lineOfFireStruck	1
 field-written-elsewhere	TerrainViewerApp._loadCancellation	1
 field-written-elsewhere	TerrainViewerApp._lockpickArmed	2
 field-written-elsewhere	TerrainViewerApp._lockpickTrying	1
-field-written-elsewhere	TerrainViewerApp._logbookStatus	1
 field-written-elsewhere	TerrainViewerApp._lyingBaseline	1
 field-written-elsewhere	TerrainViewerApp._lyingFramesDrawn	1
 field-written-elsewhere	TerrainViewerApp._mainMenu	1
@@ -191,7 +176,7 @@ field-written-elsewhere	TerrainViewerApp._npcSheetPending	1
 field-written-elsewhere	TerrainViewerApp._optionsKeyArmed	1
 field-written-elsewhere	TerrainViewerApp._orderKeyArmed	1
 field-written-elsewhere	TerrainViewerApp._overlayPanelState	1
-field-written-elsewhere	TerrainViewerApp._pcOverlay	2
+field-written-elsewhere	TerrainViewerApp._pcOverlay	1
 field-written-elsewhere	TerrainViewerApp._perfFirstSelection	1
 field-written-elsewhere	TerrainViewerApp._pickPocketTrying	1
 field-written-elsewhere	TerrainViewerApp._pickPocketVictim	1
@@ -209,8 +194,6 @@ field-written-elsewhere	TerrainViewerApp._prototypeItems	1
 field-written-elsewhere	TerrainViewerApp._prowlNotice	1
 field-written-elsewhere	TerrainViewerApp._quantityMove	1
 field-written-elsewhere	TerrainViewerApp._quarantineKeepsRuns	1
-field-written-elsewhere	TerrainViewerApp._readingScriptOpen	1
-field-written-elsewhere	TerrainViewerApp._readingStatus	1
 field-written-elsewhere	TerrainViewerApp._readyActor	3
 field-written-elsewhere	TerrainViewerApp._readyActorInput	3
 field-written-elsewhere	TerrainViewerApp._readyActorPlan	3
@@ -229,17 +212,12 @@ field-written-elsewhere	TerrainViewerApp._saveListThumbnail	1
 field-written-elsewhere	TerrainViewerApp._saveListThumbnailStale	1
 field-written-elsewhere	TerrainViewerApp._sceneFlow	1
 field-written-elsewhere	TerrainViewerApp._schematicMessage	1
-field-written-elsewhere	TerrainViewerApp._schematicScriptOpen	1
-field-written-elsewhere	TerrainViewerApp._schematicsStatus	1
-field-written-elsewhere	TerrainViewerApp._schemePlayer	1
 field-written-elsewhere	TerrainViewerApp._servicePending	1
 field-written-elsewhere	TerrainViewerApp._serviceStatus	1
 field-written-elsewhere	TerrainViewerApp._sheetStamp	1
-field-written-elsewhere	TerrainViewerApp._sheetStatus	2
+field-written-elsewhere	TerrainViewerApp._sheetStatus	1
 field-written-elsewhere	TerrainViewerApp._shopInventoryHost	1
 field-written-elsewhere	TerrainViewerApp._shopInventorySession	1
-field-written-elsewhere	TerrainViewerApp._sleepStatus	1
-field-written-elsewhere	TerrainViewerApp._soundSector	1
 field-written-elsewhere	TerrainViewerApp._soundWorld	1
 field-written-elsewhere	TerrainViewerApp._spellBarShown	1
 field-written-elsewhere	TerrainViewerApp._spellCasterStamp	1
@@ -251,7 +229,7 @@ field-written-elsewhere	TerrainViewerApp._steamWatchAtPlay	1
 field-written-elsewhere	TerrainViewerApp._steamwovenZoomWasActive	1
 field-written-elsewhere	TerrainViewerApp._stickHeld	3
 field-written-elsewhere	TerrainViewerApp._streamKeptView	1
-field-written-elsewhere	TerrainViewerApp._talkOpenPending	2
+field-written-elsewhere	TerrainViewerApp._talkOpenPending	1
 field-written-elsewhere	TerrainViewerApp._teleportMode	1
 field-written-elsewhere	TerrainViewerApp._throwOwner	1
 field-written-elsewhere	TerrainViewerApp._tileArt	1
@@ -267,7 +245,7 @@ field-written-elsewhere	TerrainViewerApp._worldFitView	8
 field-written-elsewhere	TerrainViewerApp._worldGridInput	3
 field-written-elsewhere	TerrainViewerApp._worldLastStepAttempt	1
 field-written-elsewhere	TerrainViewerApp._worldMapFramesTask	1
-field-written-elsewhere	TerrainViewerApp._worldMapStatus	2
+field-written-elsewhere	TerrainViewerApp._worldMapStatus	1
 field-written-elsewhere	TerrainViewerApp._worldMenuAnalogDirection	1
 field-written-elsewhere	TerrainViewerApp._worldPointer	1
 field-written-elsewhere	TerrainViewerApp._worldRoute	1
@@ -589,3 +567,4 @@ holds-large-class	TerrainViewerApp.ViewerScriptWritesLive holds TerrainViewerApp
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds GameSessionOwner	1
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.ViewerTileScriptLive holds TerrainViewerApp	1
+holds-large-class	ViewerScene holds GameSessionOwner	1	2026-12-26: the running scene is the one object that gives the client parts the game (task T17 of the plan the owner approved on 2026-12-25, #5894)

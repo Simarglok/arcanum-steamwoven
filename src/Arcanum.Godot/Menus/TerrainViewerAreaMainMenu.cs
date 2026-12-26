@@ -573,16 +573,7 @@ public partial class TerrainViewerApp
     private void AdoptHeroTables(AreaHeroLoad? hero)
     {
         _areaEffectRules = hero?.Effects;
-        _areaKitHealing = hero?.KitHealing;
-        _areaKitLockpicks = hero?.KitLockpicks;
-        _areaKitDurability = hero?.KitDurability;
-        _areaKitWear = hero?.KitWear;
-        _areaKitGridMove = hero?.KitGridMove;
-        _areaKitArt = hero?.KitArt;
-        _areaKitMissileArt = hero?.KitMissileArt;
-        _areaKitThrowWeight = hero?.KitThrowWeight;
-        _areaKitItemSpells = hero?.KitItemSpells;
-        _areaKitUse = hero?.KitUse;
+        _scene.Kit.Take(hero);
         _menuTablesHero = hero?.Hero;
         if (_arguments is not null) _arguments = _arguments with { Hero = hero?.Hero };
     }

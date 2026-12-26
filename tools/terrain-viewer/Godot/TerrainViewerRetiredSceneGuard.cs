@@ -60,6 +60,20 @@ public partial class ViewerToolsApp
         finally { _plantedForGuard = null; }
     }
 
+    /// <summary>Fails when the guard misses an old map left in the running scene, from which every part of the client reads (<see cref="ViewerScene"/>). An empty one stands
+    /// in the scene for the length of the look; no frame passes.</summary>
+    internal void RequireOldMapInSceneSeen()
+    {
+        var (shown, old) = (_scene.Area, (AreaLoadResult)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AreaLoadResult)));
+        _scene.Area = old;
+        try
+        {
+            var seen = HoldersOf([old]);
+            if (!seen.Held.Any(held => held.Path == $"{nameof(_scene)}.{nameof(ViewerScene.Area)}")) throw new InvalidOperationException("LEAK_GUARD_MISSED_THE_OLD_MAP_IN_THE_SCENE " + seen.Paths);
+        }
+        finally { _scene.Area = shown; }
+    }
+
     // The shown scene before a stage replaces it. Weak references only: the stage's own locals must not keep it.
     private sealed record SceneToRetire(string Change, WeakReference[] Objects);
 
@@ -81,6 +95,7 @@ public partial class ViewerToolsApp
 
     private void RequireRetired(SceneToRetire before)
     {
+        RequireOldMapInSceneSeen();
         var alive = new HashSet<object>(before.Objects.Select(weak => weak.Target).OfType<object>(), ReferenceEqualityComparer.Instance);
         if (AnyHolder($"ARC-DEV-5897 retired-scene change={before.Change} alive={alive.Count}/{before.Objects.Length}", alive.Contains))
             throw new InvalidOperationException("RETIRED_SCENE_HELD_AFTER_" + before.Change.ToUpperInvariant().Replace('-', '_'));

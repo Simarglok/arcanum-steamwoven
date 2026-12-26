@@ -329,6 +329,24 @@ public sealed class MoveTests
         }
     }
 
+    /// <summary>A nullable value whose field moved: what it is asked cannot change it, and emptying it goes through a local.</summary>
+    [TestMethod]
+    [DataRow("_at.HasValue ? _at.Value : _at.GetValueOrDefault()", "", true, DisplayName = "asked")]
+    [DataRow("_n", "_at = null; _n++; _at = null;", true, DisplayName = "emptied twice")]
+    [DataRow("_n", "_at = null; _n++; _at = 0;", false, DisplayName = "emptied, then set to another value than before")]
+    [DataRow("_at.GetValueOrDefault(Move())", "", false, DisplayName = "an argument that may set the field after its address was taken")]
+    public void A_nullable_value_that_moved_is_the_same(string use, string set, bool same)
+    {
+        var body = $"private int Move() {{ _at = 2; return 1; }} public int Sum() {{ var sum = {use}; {set} _n++; return sum; }} }}";
+        var before = "namespace Game; public class App { private int? _at; private int _n; " + body.Replace("_at = 0;", "_at = null;", StringComparison.Ordinal);
+        var after = "namespace Game; public class Core { public int? At { get; set; } public int N { get; set; } } public class App { private readonly Core _core = new(); private int? _at { get => _core.At; set => _core.At = value; } private int _n { get => _core.N; set => _core.N = value; } " + body;
+        foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+        {
+            var report = Fixture.Compare([new("A.cs", before)], [new("A.cs", after)], level: level, map: new MoveMap(["member\tGame.App._at\tGame.Core.At", "member\tGame.App._n\tGame.Core.N"]));
+            Assert.AreEqual(same, !report.Differences.Any(d => d.Contains("App.Sum", StringComparison.Ordinal)), $"{level}: {string.Join('\n', report.Differences)}");
+        }
+    }
+
     [TestMethod]
     public void A_type_with_a_new_name_is_the_same_type_everywhere()
     {
