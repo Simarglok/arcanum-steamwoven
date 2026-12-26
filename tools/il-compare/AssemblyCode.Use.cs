@@ -17,7 +17,7 @@ internal sealed partial class AssemblyCode
 
     public string NameOf(MethodDefinitionHandle handle) => S(_md.GetMethodDefinition(handle).Name);
 
-    public IReadOnlyList<MethodDefinitionHandle> Answers(MethodDefinitionHandle handle) => [.. Runs()[handle]];
+    public IReadOnlyList<string> ParametersOf(MethodDefinitionHandle handle) => _md.GetMethodDefinition(handle).DecodeSignature(_names, null).ParameterTypes;
 
     /// <summary>The named type a type is written in, and itself when it is not nested.</summary>
     private TypeDefinitionHandle Outermost(TypeDefinitionHandle type)
@@ -97,6 +97,9 @@ internal sealed partial class AssemblyCode
     /// <param name="Hidden">A field that nobody else can use, which a record or struct brings along.</param>
     internal sealed record OpenMember(string Name, bool Settable, bool Method, IReadOnlyList<(string Name, string Type)> Types, IReadOnlyList<string> Back, bool Hidden = false);
 
+    /// <summary>Before the name of a static method that makes an object of its class.</summary>
+    internal const string Making = "static ";
+
     /// <summary>The members of a type that others can use: its methods, properties, fields and events, and as one without a name each interface it extends.</summary>
     /// <param name="given">For what a class is given: with its constructors, and without static methods, which hold nothing.</param>
     public IEnumerable<OpenMember> Open(string name, bool given)
@@ -104,20 +107,23 @@ internal sealed partial class AssemblyCode
         ShapeOf(name);
         if (!_shapes!.TryGetValue(name, out var handle)) yield break;
         var type = _md.GetTypeDefinition(handle);
-        static bool Closed(MethodAttributes a) => (a & MethodAttributes.MemberAccessMask) is MethodAttributes.Private or MethodAttributes.PrivateScope;
+        // What implements a member of an interface for that interface alone is private, but others can use it.
+        bool Closed(MethodDefinition m) => (m.Attributes & MethodAttributes.MemberAccessMask) is MethodAttributes.Private or MethodAttributes.PrivateScope && S(m.Name).LastIndexOf('.') <= 0;
+        // A constructor that only the class itself calls, when it has no other: the class is made by a method of its own.
+        var closed = given && !type.GetMethods().Any(m => NameOf(m) == ".ctor" && !Closed(_md.GetMethodDefinition(m)));
         string[] Bounds(GenericParameterHandleCollection of, string sign, string text) => [.. of.Select(_md.GetGenericParameter).Where(p => Regex.IsMatch(text, $"(?<!!){sign}{p.Index}(?!\\d)")).SelectMany(p => p.GetConstraints()).Select(c => _names.Type(_md.GetGenericParameterConstraint(c).Type))];
         (string, string)[] Typed(string member, string text, GenericParameterHandleCollection own) => [(member, text), .. Bounds(type.GetGenericParameters(), "!", text).Concat(Bounds(own, "!!", text)).Select(b => (member, b))];
         var shown = new HashSet<string>();
         foreach (var h in type.GetProperties())
         {
             var (property, accessors) = (_md.GetPropertyDefinition(h), _md.GetPropertyDefinition(h).GetAccessors());
-            bool Can(MethodDefinitionHandle m) => !m.IsNil && !Closed(_md.GetMethodDefinition(m).Attributes);
+            bool Can(MethodDefinitionHandle m) => !m.IsNil && !Closed(_md.GetMethodDefinition(m));
             if (!Can(accessors.Getter) && !Can(accessors.Setter) || S(property.Name) == "EqualityContract") continue;
             shown.Add(S(property.Name));
             yield return new(S(property.Name), Can(accessors.Setter), false, Typed(S(property.Name), property.DecodeSignature(_names, null).ReturnType, default), []);
         }
         foreach (var h in type.GetEvents())
-            if (_md.GetEventDefinition(h) is var @event && !Closed(_md.GetMethodDefinition(@event.GetAccessors().Adder).Attributes) && shown.Add(S(@event.Name))) yield return new(S(@event.Name), true, false, [(S(@event.Name), _names.Type(@event.Type))], []);
+            if (_md.GetEventDefinition(h) is var @event && !Closed(_md.GetMethodDefinition(@event.GetAccessors().Adder)) && shown.Add(S(@event.Name))) yield return new(S(@event.Name), true, false, [(S(@event.Name), _names.Type(@event.Type))], []);
         foreach (var h in type.GetFields())
         {
             var field = _md.GetFieldDefinition(h);
@@ -129,11 +135,12 @@ internal sealed partial class AssemblyCode
         {
             var method = _md.GetMethodDefinition(h);
             var special = S(method.Name) is ".ctor";
-            if (Closed(method.Attributes) || _attributes[h].Any(a => _names.Member(_md.GetCustomAttribute(a).Constructor).Contains("CompilerGeneratedAttribute", StringComparison.Ordinal)) || (method.Attributes & MethodAttributes.SpecialName) != 0 && !(special && given)) continue;
+            if (Closed(method) && !(special && closed) || _attributes[h].Any(a => _names.Member(_md.GetCustomAttribute(a).Constructor).Contains("CompilerGeneratedAttribute", StringComparison.Ordinal)) || (method.Attributes & MethodAttributes.SpecialName) != 0 && !(special && given)) continue;
             var signature = method.DecodeSignature(_names, null);
-            if (given && !signature.Header.IsInstance) continue;
+            var makes = given && !signature.Header.IsInstance && signature.ReturnType.TrimEnd('&') is var made && (made == name || made.StartsWith($"{name}<", StringComparison.Ordinal));
+            if (given && !signature.Header.IsInstance && !makes) continue;
             var names = method.GetParameters().Select(_md.GetParameter).Where(p => p.SequenceNumber > 0).ToDictionary(p => p.SequenceNumber, p => S(p.Name));
-            yield return new(special ? "constructor" : S(method.Name), false, true, [.. signature.ParameterTypes.SelectMany((p, i) => Typed(names.GetValueOrDefault(i + 1, $"parameter {i + 1}"), p, method.GetGenericParameters()))],
+            yield return new(special ? "constructor" : makes ? $"{Making}{S(method.Name)}" : S(method.Name), false, true, [.. signature.ParameterTypes.SelectMany((p, i) => Typed(names.GetValueOrDefault(i + 1, $"parameter {i + 1}"), p, method.GetGenericParameters()))],
                 [.. signature.ParameterTypes.Where(p => p.EndsWith('&')).Prepend(signature.ReturnType).SelectMany(p => Typed("", p, method.GetGenericParameters())).Select(p => p.Item2)]);
         }
         foreach (var h in type.GetInterfaceImplementations().Select(i => _md.GetInterfaceImplementation(i).Interface).Where(_ => (type.Attributes & TypeAttributes.Interface) != 0))

@@ -27,7 +27,7 @@ internal sealed partial class Ports
 
     public IReadOnlyList<string> Report(Slice slice)
     {
-        var code = _all.Single(c => c.HasType(slice.Owner));
+        var code = _all.FirstOrDefault(c => c.HasType(slice.Owner)) ?? throw new InvalidDataException($"there is no class {slice.Owner}");
         var (methods, fields) = code.Declared(slice.Owner);
         var texts = slice.Files.Select(f => f.Split(':')).ToDictionary(f => f[0], f => (Lines: Source(f[0]), From: f.Length > 1 ? f[1] : null));
         static string Bare(string file) => Path.GetFileName(file.Replace('\\', '/'));
@@ -44,16 +44,20 @@ internal sealed partial class Ports
         var handles = held.Select(m => m.Method).ToHashSet();
         bool Mine(Use use) => use.Method.IsNil ? state.Contains(use.Member) || held.Any(m => m.Name == use.Member) : handles.Contains(use.Method);
 
+        // A name that several methods have gets its parameters.
+        var many = methods.GroupBy(m => m.Name).Where(g => g.Count(m => MoveMap.Property(code.NameOf(m.Method)).Prefix.Length == 0) > 1).Select(g => g.Key).ToHashSet();
+        string Label(string name, MethodDefinitionHandle method) => method.IsNil || !many.Contains(name) ? name : $"{name}({string.Join(", ", code.ParametersOf(method).Select(p => Parts(p).Name.Split('.', '/', ']')[^1]))})";
+        var ownNames = held.Select(m => Label(m.Name, m.Method)).Concat(state).ToHashSet();
         if (!_flows.TryGetValue(slice.Owner, out var flow)) _flows[slice.Owner] = flow = new(_all, slice.Owner.Replace('+', '/'));
         var (read, change, helpers) = (new SortedSet<string>(StringComparer.Ordinal), new SortedSet<string>(StringComparer.Ordinal), new SortedSet<string>(StringComparer.Ordinal));
         foreach (var use in uses.Where(u => Inside(u.FromFile, u.FromLine) && !Mine(u) && !u.Building && u.Member[0] != '.'))
-            (use.Static ? helpers : use.Write || !use.Method.IsNil && flow.Of(new(code, use.Method)).Changes.Any(c => c.At is "0" or "static") ? change : read).Add(use.Member);
+            (use.Static ? helpers : use.Write || !use.Method.IsNil && flow.Of(new(code, use.Method)).Changes.Any(c => c.At is "0" or "static") ? change : read).Add(Label(use.Member, use.Method));
         // An object that the old class holds and the slice changes: every way it does so would be a member of the port. So are inherited members and the class itself, given away.
-        foreach (var method in code.MethodsIn(slice.Owner).Where(m => !code.IsConstructorOf(m, slice.Owner) && code.Place(m) is { } at && Inside(at.File, at.Line)))
-            flow.Read(new(code, method), (member, changes) => { if (member.Split('.')[0] is var first && !state.Contains(first) && !held.Any(m => m.Name == first)) (changes ? change : read).Add(member); }, own => !handles.Contains(own));
+        var bodies = code.MethodsIn(slice.Owner).Where(m => !code.IsConstructorOf(m, slice.Owner) && code.Place(m) is { } at && Inside(at.File, at.Line)).ToHashSet();
+        flow.Read(code, new(bodies, own => Label(MoveMap.Property(code.NameOf(own)).Name, own)), (member, changes) => { if (!ownNames.Contains(First().Match(member).Value)) (changes ? change : read).Add(member); });
         read.ExceptWith(change);
 
-        var shared = read.Concat(change).Where(m => slice.Shared.Contains(m.Split('.')[0])).ToArray();
+        var shared = read.Concat(change).Where(m => slice.Shared.Contains(m.Split('.', '(')[0])).ToArray();
         string[] Port(IEnumerable<string> of) => [.. of.Except(shared)];
         var (reads, changes) = (Port(read), Port(change));
         var outside = uses.Where(u => !Inside(u.FromFile, u.FromLine) && !u.Building && Mine(u)).Select(u => u.Member).Distinct().Count();
@@ -69,6 +73,10 @@ internal sealed partial class Ports
 
     /// <summary>Whether a line declares the field: its name, before any `=` that is not part of a type, and no list of parameters behind it.</summary>
     private static bool Declares(string line, string field) => Declaration().Match(line) is { Success: true } m && Regex.IsMatch(m.Groups["before"].Value, $@"^[^=;]*[\s,]{Regex.Escape(field)}\s*(=(?!>)|;|,)");
+
+    /// <summary>The member of the class at the start of a name: `Find(Int32).Put` is something done to what Find gave.</summary>
+    [GeneratedRegex(@"^[^.(]+(\([^)]*\))?")]
+    private static partial Regex First();
 
     /// <summary>The lines of a file that stand in the class itself, not in one of its methods or nested types; the others are empty.</summary>
     private static IEnumerable<string> Own(string[] lines, string type, string file)
@@ -104,14 +112,26 @@ internal sealed partial class Ports
     {
         if (!_all.Any(c => c.ShapeOf(type) is not null)) throw new InvalidDataException($"there is no class {type}");
         var (lines, peers, seen, sum) = (new List<string>(), new SortedSet<string>(StringComparer.Ordinal), new HashSet<string>(), 0);
-        foreach (var (name, settable, method, types, _, _) in Open(type, given: true))
-            foreach (var (parameter, given) in types.Where(_ => method || settable))
-            {
-                if (Weigh(given, seen, peers, whole: name == "constructor") is not (> 0 and var weight)) continue;
-                sum += weight;
-                lines.Add($"  {weight} by {(method ? $"{name}({parameter})" : name)}: {AssemblyCode.Readable(given)}");
-            }
-        return [$"class {type}: {sum} ways back (limit {limit}{(sum > limit ? $", {sum - limit} over" : "")})", .. lines, .. peers.Count == 0 ? [] : new[] { $"  also given, whole classes: {string.Join(", ", peers.Select(AssemblyCode.Readable))}" }];
+        var open = Open(type, given: true);
+        // How it is made: by its constructors, or by its own methods that make one, whichever is given more.
+        var made = new[] { open.Where(m => m.Name == "constructor"), open.Where(m => m.Name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)) }.Select(members => Count(members, [])).MaxBy(m => m.Sum);
+        var rest = Count(open.Where(m => m.Name != "constructor" && !m.Name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)), made.Seen);
+        (sum, lines) = (made.Sum + rest.Sum, [.. made.Lines, .. rest.Lines]);
+        string Named(string what, bool own) => string.Join(", ", peers.Where(p => (p[0] != '[' && !p.EndsWith(']')) == own).Select(AssemblyCode.Readable)) is { Length: > 0 } names ? $"  also given, {what}: {names}" : "";
+        return [$"class {type}: {sum} ways back (limit {limit}{(sum > limit ? $", {sum - limit} over" : "")})", .. lines, .. new[] { Named("whole classes", true), Named("state of other libraries", false) }.Where(l => l.Length > 0)];
+
+        (int Sum, List<string> Lines, HashSet<string> Seen) Count(IEnumerable<AssemblyCode.OpenMember> members, HashSet<string> seen)
+        {
+            var (sum, lines) = (0, new List<string>());
+            foreach (var (name, settable, method, types, _, _) in members)
+                foreach (var (parameter, given) in types.Where(t => method || settable || Fillable(t.Type)))
+                {
+                    if (Weigh(given, seen, method || settable ? peers : [], whole: name == "constructor" || name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)) is not (> 0 and var weight)) continue;
+                    sum += weight;
+                    lines.Add($"  {weight} by {(method ? $"{name}({parameter})" : name)}: {AssemblyCode.Readable(given)}");
+                }
+            return (sum, lines, seen);
+        }
     }
 
     /// <summary>The open side of a class that all share: members, and those that can be set once more.</summary>
@@ -134,14 +154,21 @@ internal sealed partial class Ports
     private int Weigh(string type, HashSet<string> seen, SortedSet<string> peers, bool whole)
     {
         var (name, parts) = Parts(AssemblyOf().Replace(type, m => m.Value.StartsWith("[Arcanum.", StringComparison.Ordinal) ? "" : m.Value));
-        var inner = parts.Sum(p => Weigh(p, seen, peers, whole: false));
-        if (Delegate().IsMatch(name)) return 1 + inner;
-        if (_all.Select(c => c.ShapeOf(name)).FirstOrDefault(s => s is not null) is not { } shape || shape == AssemblyCode.Shape.Data) return inner;
+        if (Delegate().IsMatch(name)) return 1 + parts.Sum(p => Weigh(p, seen, peers, whole: false));
+        // Plain data in a tuple counts as in a record.
+        var inner = parts.Sum(p => Math.Max(whole && name.Contains("]System.ValueTuple", StringComparison.Ordinal) ? 1 : 0, Weigh(p, seen, peers, whole)));
+        if (_all.Select(c => c.ShapeOf(name)).FirstOrDefault(s => s is not null) is not { } shape)
+        {
+            if (inner == 0 && (name[0] == '[' || type.EndsWith(']')) && !AssemblyCode.Flow.IsPlain(type)) peers.Add(type.EndsWith(']') ? type : name);
+            return inner;
+        }
+        if (shape == AssemblyCode.Shape.Data) return inner;
         var open = Open(name, given: false);
-        int Behind(AssemblyCode.OpenMember m) => (m.Method ? [] : m.Types.Select(t => t.Type)).Concat(m.Back).Sum(t => Weigh(t, seen, peers, whole: false));
+        int Behind(AssemblyCode.OpenMember m) => (m.Method ? [] : m.Types.Select(t => t.Type)).Concat(m.Back).Sum(t => Weigh(t, seen, peers, whole && !m.Method && shape is AssemblyCode.Shape.Record or AssemblyCode.Shape.Class));
         if (shape == AssemblyCode.Shape.Delegate) return 1 + inner + open.Where(m => m.Name == "Invoke").Sum(Behind);
         if (shape == AssemblyCode.Shape.Class && !_all.SelectMany(c => c.FieldTypes(name)).DefaultIfEmpty("").All(IsWayBack)) { peers.Add(name); return inner; }
-        if (!seen.Add(name)) return inner;
+        // Given to the constructor a record counts with its data, elsewhere without.
+        if (seen.Contains($"{name} whole") || !seen.Add(whole && shape == AssemblyCode.Shape.Record ? $"{name} whole" : name)) return inner;
         return inner + shape switch
         {
             AssemblyCode.Shape.Port => open.Where(m => !m.Hidden).Sum(m => Math.Max(m.Name.Length > 0 ? 1 : 0, Behind(m))),
@@ -149,6 +176,11 @@ internal sealed partial class Ports
             _ => open.Where(m => !m.Method).Sum(Behind),
         };
     }
+
+    /// <summary>An object that is only handed out, but that others can put ways back into: a list of them, or a class that holds nothing else.</summary>
+    private bool Fillable(string type) => Parts(type) is var (name, parts) && !AssemblyCode.Flow.IsUnwritable(name)
+        && (name[0] == '[' && !name.StartsWith("[Arcanum.", StringComparison.Ordinal) || type.EndsWith(']') ? !Delegate().IsMatch(name) && parts.Any(IsWayBack) || type.EndsWith("[]", StringComparison.Ordinal) && IsWayBack(type[..^2])
+            : !Delegate().IsMatch(name) && _all.Select(c => c.ShapeOf(AssemblyOf().Replace(name, ""))).FirstOrDefault(s => s is not null) == AssemblyCode.Shape.Class);
 
     private bool IsWayBack(string type) => Parts(AssemblyOf().Replace(type, m => m.Value.StartsWith("[Arcanum.", StringComparison.Ordinal) ? "" : m.Value)) is var (name, parts)
         && (Delegate().IsMatch(name) || parts.Any(IsWayBack) || _all.Select(c => c.ShapeOf(name)).FirstOrDefault(s => s is not null) is { } shape

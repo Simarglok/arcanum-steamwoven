@@ -24,11 +24,14 @@ internal sealed partial class AssemblyCode
         }
 
         /// <summary>What a method may change, what it returns, and what is in a new object that it returns.</summary>
-        public sealed class Summary { public HashSet<Root> Changes { get; } = []; public HashSet<Root> Returned { get; } = []; public HashSet<Root> Inside { get; } = []; public bool Fresh { get; set; } }
+        public sealed class Summary { public HashSet<Root> Changes { get; } = []; public HashSet<Root> Returned { get; } = []; public HashSet<Root> Inside { get; } = []; public bool Fresh { get; set; }
+            /// <summary>What it puts into an argument or into its receiver.</summary>
+            public HashSet<(string Into, Root What)> Kept { get; } = [];
+        }
 
         public readonly record struct Method(AssemblyCode Code, MethodDefinitionHandle Handle);
 
-        private sealed record Callee(string Type, string Name, string[] Parameters, bool[] Carrying, bool Void, bool ResultCarries, bool ByReference, bool Instance, Method? Own, bool Changing);
+        private sealed record Callee(string Type, string Name, string[] Parameters, bool[] Carrying, bool Void, bool ResultCarries, bool ByReference, bool Instance, Method? Own, bool Changing, bool WritesArguments);
 
         /// <param name="Type">Empty for a field of generated code: a captured local, a part of a state machine, a cached delegate.</param>
         private sealed record Used(string Type, string Name, bool Carries);
@@ -44,6 +47,8 @@ internal sealed partial class AssemblyCode
         private readonly Dictionary<(AssemblyCode, EntityHandle), Used> _fields = [];
         private readonly Dictionary<(AssemblyCode, EntityHandle), Callee> _callees = [];
         private readonly Dictionary<string, bool> _carries = [];
+        private readonly HashSet<string> _asked = [];
+        private bool _leaned;
         private readonly Dictionary<Method, Method[]> _bodies = [];
         private readonly Dictionary<string, (AssemblyCode Code, TypeDefinitionHandle Type)> _types = all.SelectMany(c => c._md.TypeDefinitions.Where(t => !c.Numbered(t)).Select(t => (Name: c._names.Definition(t), At: (c, t)))).GroupBy(t => t.Name).ToDictionary(g => g.Key, g => g.First().At, StringComparer.Ordinal);
         private ILookup<string, (AssemblyCode Code, TypeDefinitionHandle Type)>? _below;
@@ -74,12 +79,27 @@ internal sealed partial class AssemblyCode
             }
         }
 
-        /// <summary>Tells every use of what the class in focus holds: its field with what is done to it, an inherited member, the object itself given away.</summary>
-        /// <param name="outside">Whether a method of the class stands outside of what is read: what it hands out goes by its name, not by the fields it took it from.</param>
-        public void Read(Method method, Action<string, bool> say, Func<MethodDefinitionHandle, bool> outside)
+        /// <summary>A part of the class in focus: what its methods find is named as it looks from there.</summary>
+        /// <param name="Methods">The methods of the class and its nested types that stand in the part.</param>
+        /// <param name="NameOf">The name of a method of the class: what one outside of the part hands out goes by that, not by the fields it took it from.</param>
+        public sealed record Part(IReadOnlySet<MethodDefinitionHandle> Methods, Func<MethodDefinitionHandle, string> NameOf)
         {
-            Of(method);
-            new Reader(this, method, say, outside).Run();
+            public Dictionary<Method, Summary> Known { get; } = [];
+            public Summary Of(Method method) => Known.TryGetValue(method, out var known) ? known : Known[method] = new();
+        }
+
+        /// <summary>Tells every use of what the class in focus holds: its field with what is done to it, an inherited member, the object itself given away.</summary>
+        public void Read(AssemblyCode code, Part part, Action<string, bool> say)
+        {
+            Method[] methods = [.. part.Methods.Select(m => new Method(code, m))];
+            foreach (var method in methods) Of(method);
+            for (var more = true; more;)
+            {
+                more = false;
+                foreach (var method in methods) more |= new Reader(this, method, null, part).Run();
+                Settle();
+            }
+            foreach (var method in methods) new Reader(this, method, say, part).Run();
         }
 
         private Summary Ask(Method method, Method? user)
@@ -127,7 +147,7 @@ internal sealed partial class AssemblyCode
                     && s.GenericParameterCount == signature.GenericParameterCount).OrderByDescending(h => at.Code._md.GetMethodDefinition(h).DecodeSignature(at.Code._names, null).ParameterTypes.Select(Bare).SequenceEqual(signature.ParameterTypes.Select(Bare))).Select(h => (Method?)new Method(at.Code, h)).FirstOrDefault();
             var (home, result) = (NameOnly(type), Given(signature.ReturnType));
             var isVoid = result.StartsWith("Void", StringComparison.Ordinal);
-            return _callees[(code, handle)] = new(home, name, parameters, [.. parameters.Select(Carries)], isVoid, !isVoid && Carries(result), result.EndsWith('&'), signature.Header.IsInstance, own, Changing(home, name, isVoid));
+            return _callees[(code, handle)] = new(home, name, parameters, [.. parameters.Select(Carries)], isVoid, !isVoid && Carries(result), result.EndsWith('&'), signature.Header.IsInstance, own, Changing(home, name, isVoid), Writing().IsMatch(name) || isVoid && !Harmless().IsMatch(name));
         }
 
         [GeneratedRegex(@"!(!?)(\d+)")]
@@ -166,7 +186,8 @@ internal sealed partial class AssemblyCode
             if (type.EndsWith('&')) return true;
             type = Bare(type);
             if (_carries.TryGetValue(type, out var known)) return known;
-            _carries[type] = false; // a type that holds itself
+            if (!_asked.Add(type)) { _leaned = true; return false; } // a type that holds itself: the others decide
+            if (_asked.Count == 1) _leaned = false;
             var (name, parts) = Ports.Parts(type);
             bool carries;
             if (type.EndsWith("[]", StringComparison.Ordinal) || type.EndsWith(']')) carries = true;
@@ -176,7 +197,9 @@ internal sealed partial class AssemblyCode
                 carries = shape != Shape.Data && (parts.Any(Carries) || Above(name).Any(up => _types.ContainsKey(up) && Carries(up)) || definition.GetFields().Select(at.Code._md.GetFieldDefinition).Where(f => (f.Attributes & FieldAttributes.Static) == 0)
                     .Any(f => (f.Attributes & FieldAttributes.InitOnly) == 0 && !at.Code.IsStruct(definition) || Carries(f.DecodeSignature(at.Code._names, null))));
             else carries = true;
-            return _carries[type] = carries;
+            _asked.Remove(type);
+            if (carries || !_leaned || _asked.Count == 0) _carries[type] = carries;
+            return carries;
         }
 
         [GeneratedRegex(@"^(Void|Boolean|Char|String|S?Byte|U?Int(16|32|64|Ptr)|Single|Double)$|\]System\.(DateTime|DateTimeOffset|TimeSpan|Guid|Decimal|Half|Range|Index|Version|Type|Threading\.CancellationToken)$|\]Godot\.(Vector\w+|Color|Rect2I?|Transform2D|StringName|NodePath|Rid|Key)$")]
@@ -185,9 +208,14 @@ internal sealed partial class AssemblyCode
         [GeneratedRegex(@"\]System\.(Nullable|ValueTuple|Tuple)(`\d+)?$|\]System\.Collections\.(Immutable|Frozen)\.(?!.*Builder)|\]System\.Collections\.Generic\.(IReadOnly\w+|IEnumerable|KeyValuePair)`|\]System\.Linq\.I\w+`|\]System\.ReadOnly(Span|Memory)`")]
         private static partial Regex Unwritable();
 
+        public static bool IsUnwritable(string name) => Unwritable().IsMatch(name);
+
+        /// <summary>A type of another library that holds no state one could share.</summary>
+        public static bool IsPlain(string type) => !type.EndsWith(']') && Ports.Parts(type).Name is var name && (Plain().IsMatch(name) || Unwritable().IsMatch(name));
+
         /// <summary>Code of other libraries, by its name: what returns nothing or is named after a change.</summary>
         private static bool Changing(string type, string name, bool isVoid) => !type.EndsWith("System.Linq.Enumerable", StringComparison.Ordinal) && (!type.Contains("]System.Collections.Immutable.", StringComparison.Ordinal) || type.Contains("Builder", StringComparison.Ordinal))
-            && !Harmless().IsMatch(name) && (isVoid || Change().IsMatch(name) || type.EndsWith("]System.Random", StringComparison.Ordinal));
+            && !Harmless().IsMatch(name) && name != "CopyTo" && (isVoid || Change().IsMatch(name) || type.EndsWith("]System.Random", StringComparison.Ordinal));
 
         private Body CodeOf(Method method)
         {
@@ -205,11 +233,18 @@ internal sealed partial class AssemblyCode
             return _fields[(code, handle)] = new(NameOnly(code._names.Type(reference.Parent)), MoveMap.Property(code.S(reference.Name)).Name, Carries(reference.DecodeFieldSignature(code._names, null)));
         }
 
-        [GeneratedRegex(@"^(Throw|Assert|Fail|Print|WriteLine|Dispose$|CopyTo$|SetEquals$|get_|GetHashCode$|Equals$)")]
+        [GeneratedRegex(@"^(Throw|Assert|Fail|Print|WriteLine|Dispose$|SetEquals$|get_|GetHashCode$|Equals$)")]
         private static partial Regex Harmless();
 
         [GeneratedRegex(@"^(set_|add_|remove_|Try)?(Add|Remove|Insert|Push|Pop|Enqueue|Dequeue|Clear|Exchange|CompareExchange|Increment|Decrement|Take|Set|Append|Sort|Reset|Start|Stop|Cancel|Release|Emit|Queue|Restart|Trim|Ensure|Write|Call|Play)(?![a-z])|^(set_|add_|remove_)|OrAdd|^Next")]
         private static partial Regex Change();
+
+        /// <summary>What writes into an array or a span that it is given.</summary>
+        [GeneratedRegex("^(Read|Copy|TryCopy|TryWrite|TryFormat|GetBytes|GetChars|GetItems|Receive|Decode|TryDecode|Encode|TryEncode|Fill|Shuffle)")]
+        private static partial Regex Writing();
+
+        [GeneratedRegex(@"\[\]$|\]System\.(Span|Memory|ArraySegment)`")]
+        private static partial Regex Block();
 
         /// <summary>What makes a new thing out of what it is given.</summary>
         [GeneratedRegex(@"^(To[A-Z]|Create|Clone|GetEnumerator|New)")]
@@ -218,7 +253,7 @@ internal sealed partial class AssemblyCode
         [GeneratedRegex("^(First|Last|Single|ElementAt|Max|Min|Aggregate)")]
         private static partial Regex Picking();
 
-        private sealed class Reader(Flow flow, Method start, Action<string, bool>? say, Func<MethodDefinitionHandle, bool>? outside = null)
+        private sealed class Reader(Flow flow, Method start, Action<string, bool>? say, Part? part = null)
         {
             private static readonly HashSet<Root> None = [];
             private readonly Dictionary<string, Dictionary<string, HashSet<Root>>> _cells = [];
@@ -228,14 +263,15 @@ internal sealed partial class AssemblyCode
             private readonly Dictionary<string, Method> _machines = [];
             /// <summary>Read in this round: lambdas in lambdas would be read again and again.</summary>
             private readonly HashSet<Method> _read = [];
-            private readonly Summary _summary = flow._known[start];
+            private readonly HashSet<string> _launched = [];
+            private readonly Summary _summary = part?.Of(start) ?? flow._known[start];
             private readonly bool _inFocus = start.Code._names.Definition(start.Code._md.GetMethodDefinition(start.Handle).GetDeclaringType()) == flow.Focus;
             private bool _grew;
 
             /// <summary>Reads until nothing new comes up. Returns whether the summary grew.</summary>
             public bool Run()
             {
-                int Size() => _summary.Changes.Count + _summary.Returned.Count + _summary.Inside.Count + (_summary.Fresh ? 1 : 0);
+                int Size() => _summary.Changes.Count + _summary.Returned.Count + _summary.Inside.Count + _summary.Kept.Count + (_summary.Fresh ? 1 : 0);
                 var before = Size();
                 if (start.Code._md.GetMethodDefinition(start.Handle).RelativeVirtualAddress == 0) return false;
                 var method = flow.CodeOf(start);
@@ -256,7 +292,7 @@ internal sealed partial class AssemblyCode
             }
 
             /// <summary>The address of a field, or of any element, of something made here. A struct in a struct in a struct is one thing: it could go on for ever.</summary>
-            private static Root Part(Root root, string field) => root.At[0] is 'L' or 'N' && root.At.Count(c => c == '|') < 3 ? new($"{root.At}|{field}") : root;
+            private static Root Spot(Root root, string field) => root.At[0] is 'L' or 'N' && root.At.Count(c => c == '|') < 3 ? new($"{root.At}|{field}") : root;
 
             private void Put(HashSet<Root> to, IEnumerable<Root> what) { foreach (var root in what.ToArray()) _grew |= to.Add(root); }
 
@@ -273,6 +309,18 @@ internal sealed partial class AssemblyCode
                 return seen;
             }
 
+            /// <summary>What a list or an object of another library may give of what it holds: the things in it, not what those hold themselves.</summary>
+            private HashSet<Root> Within(IEnumerable<Root> value)
+            {
+                var (found, todo) = (new HashSet<Root>(), new Stack<Root>(value));
+                while (todo.TryPop(out var root))
+                    if (!found.Add(root.Made ? root : root with { Deep = true }) || root.At[0] is not ('L' or 'N')) continue;
+                    else if (root.At[0] == 'L' || root.At.Contains('|')) { foreach (var next in Cell(root.At, "")) todo.Push(next); foreach (var next in Cell(root.At, "*")) todo.Push(next); }
+                    else { Cell(root.At, ""); foreach (var cell in _cells[root.At].Values) found.UnionWith(cell); }
+                found.RemoveWhere(r => r.At[0] == 'L');
+                return found;
+            }
+
             /// <summary>What stands in a variable or a field whose address this is.</summary>
             private HashSet<Root> Behind(IEnumerable<Root> address)
             {
@@ -281,6 +329,15 @@ internal sealed partial class AssemblyCode
                     if (!root.Made) found.Add(root with { Deep = true });
                     else { found.UnionWith(Cell(root.At, "")); found.UnionWith(Cell(root.At, "*")); if (_cells[root.At.Split('|')[0]].Any(f => f.Key.Length > 0 && f.Key != "*" && f.Value.Count > 0)) found.Add(root); }
                 return found;
+            }
+
+            /// <summary>Puts values into what is made here, and tells the caller of those that go into something it gave.</summary>
+            private void Keep(IEnumerable<Root> into, IEnumerable<Root> what)
+            {
+                Root[] kept = [.. what.Where(r => r.At[0] != 'L')];
+                foreach (var root in into)
+                    if (root.Made) { if (root.At[0] is 'L' or 'N') Put(Cell(root.At, root.At[0] == 'L' || root.At.Contains('|') ? "" : "*"), kept.Where(r => r != root)); }
+                    else foreach (var one in kept.Any(r => r.Made) ? kept.Where(r => !r.Made).Concat(Closure(kept.Where(r => r.Made)).Where(r => !r.Made)) : kept) if (one.At != root.At) _summary.Kept.Add((root.At, one));
             }
 
             private void Change(IEnumerable<Root> value, string what, bool deep)
@@ -363,15 +420,15 @@ internal sealed partial class AssemblyCode
                         case "ldfld" or "ldflda" or "ldsfld" or "ldsflda": stack.Add(Field(owner, to, name[2] == 's' ? null : Pop(), name[^1] == 'a')); continue;
                         case "stfld" or "stsfld":
                             var value = Pop();
-                            Store(Field(owner, to, name == "stsfld" ? null : Pop(), address: true), value, flow.FieldOf(owner, to).Name);
+                            Store(Field(owner, to, name == "stsfld" ? null : Pop(), address: true), value, flow.FieldOf(owner, to).Name, inside: flow.FieldOf(owner, to).Type.Length > 0);
                             continue;
                         case "stobj" or "cpobj" or ['s', 't', 'i', 'n', 'd', ..]: var stored = Pop(); Store(Pop(), stored, "Value"); continue;
                         case "initobj": Store(Pop(), None, "Value"); continue;
                         case "ldobj" or ['l', 'd', 'i', 'n', 'd', ..]: stack.Add(name == "ldobj" ? flow.Carries(owner._names.Type(to)) ? Behind(Pop()) : Drop(Pop()) : name == "ldind.ref" ? Behind(Pop()) : Drop(Pop())); continue;
-                        case "ldelema": Pop(); stack.Add([.. Pop().Select(r => r.Made ? Part(r, "*") : r with { Deep = true })]); continue;
+                        case "ldelema": Pop(); stack.Add([.. Pop().Select(r => r.Made ? Spot(r, "*") : r with { Deep = true })]); continue;
                         case ['s', 't', 'e', 'l', 'e', 'm', ..]:
                             var (element, _, list) = (Pop(), Pop(), Pop());
-                            Store([.. list.Select(r => r.Made ? Part(r, "*") : r with { Deep = true })], element, "Item");
+                            Store([.. list.Select(r => r.Made ? Spot(r, "*") : r with { Deep = true })], element, "Item", inside: true);
                             continue;
                         case ['l', 'd', 'e', 'l', 'e', 'm', '.', 'r', ..] or "ldelem": Pop(); stack.Add([.. Pop().SelectMany(r => r.Made ? Closure([r]) : [r with { Deep = true }])]); continue;
                         case "newarr": Pop(); stack.Add([new($"N{place}.{offset}")]); continue;
@@ -396,7 +453,7 @@ internal sealed partial class AssemblyCode
                         var value = $"F{pointer.At}@{site}";
                         if (!_functions.TryGetValue(value, out var known)) _functions[value] = known = (_functions[pointer.At].Runs, []);
                         Put(known.On, given[0]);
-                        Launch(value, [.. known.Runs.Parameters.Select(_ => None)], site); // it runs at some time
+                        Put(Cell(value, "*"), Launch(value, [.. known.Runs.Parameters.Select(_ => None)], site).Where(r => r.At[0] is not ('F' or 'P'))); // it runs at some time
                         stack.Add([new(value)]);
                         return;
                     }
@@ -404,7 +461,7 @@ internal sealed partial class AssemblyCode
                     if (byConstraint) on = [.. on, .. Behind(on)];
                     Handed(callee, given);
                     var back = Launch(callee, on, given, site);
-                    if (made) { foreach (var part in given) Put(Cell(site, "*"), part); stack.Add(on); }
+                    if (made) { foreach (var one in given) Put(Cell(site, "*"), one); stack.Add(on); }
                     else if (!callee.Void) stack.Add(callee.ResultCarries ? back : None);
                 }
             }
@@ -422,7 +479,12 @@ internal sealed partial class AssemblyCode
                 Put(known, value);
             }
 
-            private HashSet<Root> Launch(string function, HashSet<Root>[] given, string site) => Launch(_functions[function].Runs, _functions[function].On, given, site);
+            private HashSet<Root> Launch(string function, HashSet<Root>[] given, string site)
+            {
+                if (!_launched.Add(function)) return None; // a delegate that runs itself
+                try { return Launch(_functions[function].Runs, _functions[function].On, given, site); }
+                finally { _launched.Remove(function); }
+            }
 
             private HashSet<Root> Launch(Callee callee, HashSet<Root> on, HashSet<Root>[] given, string site)
             {
@@ -449,7 +511,7 @@ internal sealed partial class AssemblyCode
                     if (on.Any(r => r.At[0] != 'F'))
                     {
                         Change(on.Where(r => r.At[0] != 'F'), label, deep: true);
-                        foreach (var part in others) Change(part, label, deep: true);
+                        foreach (var one in others) Change(one, label, deep: true);
                         back.UnionWith(Closure(on.Where(r => r.At[0] != 'F')));
                     }
                     return back;
@@ -461,49 +523,55 @@ internal sealed partial class AssemblyCode
                     if (bodies.Length == 0) // an interface that nothing here answers
                     {
                         Change(on, label, deep: true);
-                        foreach (var part in given) Change(part, label, deep: true);
+                        foreach (var one in given) { Change(one, label, deep: true); Keep(one, given.Append(on).Where(g => !ReferenceEquals(g, one)).SelectMany(g => g)); }
+                        Keep(on, given.SelectMany(g => g));
                         back.UnionWith(Closure(given.Append(on).SelectMany(g => g)));
                     }
                     var changes = bodies.Length == 0;
                     foreach (var body in bodies)
                     {
-                        var summary = flow.Ask(body, start);
-                        var handsOut = outside is not null && callee.Type == flow.Focus && outside(own.Handle);
-                        IEnumerable<Root> Named(Root root) => handsOut && root.At is "0" or "static" ? on.Where(r => !r.Made).DefaultIfEmpty(new("static")).Select(r => new Root(r.At, true, label)) : root.At == "static" ? [root] : (root.At == "0" ? on : given.ElementAtOrDefault(int.Parse(root.At) - 1) ?? None) is var value && !root.Deep && root.Name is null ? value
-                            : root.Name is null ? Closure(value) : value.Where(r => !r.Made).Select(r => new Root(r.At, root.Deep, root.Name)).Concat(Closure(value.Where(r => r.Made)));
+                        var here = part is not null && body.Code == start.Code && part.Methods.Contains(body.Handle);
+                        var summary = here ? part!.Of(body) : flow.Ask(body, start);
+                        var source = part is not null && !here && callee.Type == flow.Focus ? part.NameOf(own.Handle) : null;
+                        // The fields of the class that other code took it from are its affair too.
+                        var other = part is not null && !here && callee.Type != flow.Focus ? $"{callee.Type.Split('.', '/')[^1]}.{label}" : null;
+                        IEnumerable<Root> Named(Root root) => source is not null && root.At is ("0" or "static") ? on.Where(r => !r.Made).DefaultIfEmpty(new("static")).Select(r => new Root(r.At, true, source)) : root.At == "static" ? [other is null ? root : root with { Name = null }] : (root.At == "0" ? on : given.ElementAtOrDefault(int.Parse(root.At) - 1) ?? None) is var value && !root.Deep && root.Name is null ? value
+                            : root.Name is null ? Closure(value) : value.Where(r => !r.Made).Select(r => new Root(r.At, root.Deep, r.Name ?? other ?? root.Name)).Concat(Closure(value.Where(r => r.Made)));
                         foreach (var change in summary.Changes.ToArray())
                         {
                             if (change.At == "static") { _summary.Changes.Add(change); changes = true; continue; }
                             changes |= change.At == "0";
                             var value = change.At == "0" ? on : given.ElementAtOrDefault(int.Parse(change.At) - 1) ?? None;
                             Change(value, label, change.Deep);
-                            foreach (var root in value.Where(r => r.Made)) foreach (var part in given.Where(g => !ReferenceEquals(g, value))) Put(Cell(root.At, "*"), part);
                         }
+                        foreach (var kept in summary.Kept.ToArray().GroupBy(k => k.Into).Where(k => k.Key != "static")) Keep(kept.Key == "0" ? on : given.ElementAtOrDefault(int.Parse(kept.Key) - 1) ?? None, kept.SelectMany(k => Named(k.What)));
                         back.UnionWith(summary.Returned.ToArray().SelectMany(Named));
                         if (summary.Fresh) { back.Add(new(site)); Put(Cell(site, "*"), summary.Inside.ToArray().SelectMany(Named)); }
                     }
-                    if (inherited) say?.Invoke(label, changes);
+                    // Its own members by way of an interface.
+                    if (inherited || _inFocus && callee.Type != flow.Focus && on.Count == 1 && on.Contains(new("0")) && !bodies.Any(b => part is not null && b.Code == start.Code && part.Methods.Contains(b.Handle))) say?.Invoke(label, changes);
                     return back;
                 }
                 // Another library.
                 var changing = callee.Changing;
-                if (inherited) say?.Invoke(label, changing);
+                if (inherited || _inFocus && on.Count == 1 && on.Contains(new("0")) && !callee.Type.EndsWith("]System.Object", StringComparison.Ordinal)) say?.Invoke(label, changing || !inherited);
                 if (callee.Name == "SetResult") foreach (var root in on) if (_machines.TryGetValue(root.At.Split('|')[0], out var machine) && given.Length > 0) Put(_results[machine], given[0]);
                 if (changing && callee.Name != ".ctor")
                 {
-                    if (callee.Instance) Change(on, label, deep: false); else foreach (var part in given) Change(part, label, deep: false);
-                    foreach (var root in on.Where(r => r.Made && r.At[0] != 'F')) foreach (var part in given) Put(Cell(root.At, "*"), part);
+                    if (callee.Instance) Change(on, label, deep: false); else foreach (var one in given) Change(one, label, deep: false);
+                    Keep(on, given.SelectMany(g => g));
                 }
-                var reach = Closure(given.Append(on).SelectMany(g => g));
+                if (callee.WritesArguments) for (var i = 0; i < given.Length; i++) if (Block().IsMatch(callee.Parameters[i])) { Change(given[i], label, deep: false); Keep(given[i], Closure(on)); }
+                var reach = Within(given.Append(on).SelectMany(g => g));
                 for (var i = 0; i < given.Length; i++)
                 {
                     if (!callee.Parameters[i].EndsWith('&')) continue;
                     Change(given[i], label, deep: false);
-                    if (flow.Carries(callee.Parameters[i][..^1])) foreach (var root in given[i].Where(r => r.Made)) Put(Cell(root.At, ""), reach.Where(r => r.At[0] != 'L'));
+                    if (flow.Carries(callee.Parameters[i][..^1])) Keep(given[i], reach);
                 }
                 if (!callee.ResultCarries) return back;
-                if (callee.ByReference) return [.. given.Append(on).SelectMany(g => g).Where(r => r.At[0] is not ('F' or 'P')).Select(r => r.Made ? r : r with { Deep = true })]; // a place in what it was given
-                var content = reach.Where(r => r.At[0] != 'L').Concat(back).ToArray();
+                if (callee.ByReference) return [.. given.Append(on).SelectMany(g => g).Concat(Behind(on.Where(r => r.At[0] == 'L'))).Where(r => r.At[0] is not ('F' or 'P')).Select(r => r.Made ? r : r with { Deep = true })]; // a place in what it was given, or behind it when that is a span
+                var content = reach.Concat(back).ToArray();
                 if (callee.Type.EndsWith("System.Linq.Enumerable", StringComparison.Ordinal) && !Picking().IsMatch(callee.Name) || Making().IsMatch(callee.Name)) { Put(Cell(site, "*"), content.Where(r => r.At != site)); return [new(site)]; }
                 return [.. content, .. on.Where(r => r.Made)];
             }
@@ -519,7 +587,7 @@ internal sealed partial class AssemblyCode
                 while (todo.TryPop(out var root))
                     if (!seen.Add(root)) continue; // two references may hold each other
                     else if (!root.Made) found.Add(new(root.At, root.Deep || !address, own || inherited ? name : root.Name));
-                    else if (address) found.Add(Part(root, name));
+                    else if (address) found.Add(Spot(root, name));
                     else
                     {
                         found.UnionWith(Cell(root.At, name));
@@ -530,15 +598,18 @@ internal sealed partial class AssemblyCode
 
             }
 
-            private void Store(HashSet<Root> address, HashSet<Root> value, string what)
+            /// <param name="inside">Into a field or an element of an object, also of one made here.</param>
+            private void Store(HashSet<Root> address, HashSet<Root> value, string what, bool inside = false)
             {
                 foreach (var root in address.Where(r => r.Made)) Put(Cell(root.At, ""), value);
+                Keep(address.Where(r => !r.Made), value);
                 Change(address, what, deep: false);
-                if (_inFocus && value.Contains(new("0")) && address.Any(r => !r.Made)) say?.Invoke($"this to {what}", true);
+                if (_inFocus && value.Contains(new("0")) && address.Any(r => !r.Made || inside)) say?.Invoke($"this to {what}", true);
             }
         }
 
         public string Focus => focus;
+
     }
 
     /// <summary>A lambda or a local function, which is read where it is made or called.</summary>
