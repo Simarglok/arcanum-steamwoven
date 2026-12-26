@@ -92,6 +92,16 @@ class TurnOrderTests(QueueFolderTests):
         self.assertTrue(run_queue.goes_first(first))
         self.assertLess(run_queue.turn_priority(later, run_queue.NORMAL, live, HOLDER), run_queue.NORMAL)
 
+    def test_a_later_shorter_run_a_solo_run_holds_back_does_not_take_the_place_of_an_earlier_one(self) -> None:
+        live = [solo_ticket(1, at=0.0, cwd="/work/a", estimate=180.0), run(9, "/work/b", estimate=600.0, at=400.0),
+                run(10, HOLDER, estimate=600.0, at=500.0)]
+        look(live)
+        self.assertEqual(self.order(live), [10, 1, 9])
+        live.append(run(11, HOLDER, at=600.0))
+        for _ in range(3):
+            look(live)
+        self.assertEqual(self.order(live), [10, 1, 11, 9])
+
     def test_a_second_step_of_the_holder_goes_before_other_second_steps_only(self) -> None:
         mine = run(5, HOLDER, priority=run_queue.LAST)
         live = [run(1, "/work/a", priority=run_queue.LAST), run(2, "/work/b", priority=run_queue.LOW), mine]

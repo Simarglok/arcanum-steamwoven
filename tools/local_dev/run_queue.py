@@ -888,8 +888,9 @@ def turn_priority(mine: dict[str, Any], base: float, live: Sequence[dict[str, An
     Only the run's own wrapper decides this and writes it into its ticket, and every wrapper, an older one too, orders by the
     tickets: were it worked out from the turn by each reader, a new and an old one could wait for each other for ever.
     It stays at `base` behind
-    - an earlier run of its own checkout that has not moved forward (yet, or never: its wrapper is older), to keep their order;
-    - for a Godot run, an exclusive run (solo, export) whose own delayed arrival (_key) came before this run was queued: each
+    - a run of its own checkout queued before it and earlier in the order that has not moved forward (yet, or never: its wrapper
+      is older), to keep their order; one queued later never takes back a place already given;
+    - for a Godot run, an exclusive run (solo, export, one of the single-slot rollback) whose own delayed arrival (_key) came before this run was queued: each
       such run is passed only by what is queued in that fixed time, so no row of merges pushes it back without end."""
     if base not in (NORMAL, LAST) or not of_checkout(mine, holder):
         return base
@@ -899,7 +900,7 @@ def turn_priority(mine: dict[str, Any], base: float, live: Sequence[dict[str, An
         if item["seq"] == mine["seq"] or item.get("startedAt"):
             continue
         if of_checkout(item, holder):
-            if (item.get("priority", NORMAL) == base and (item["kind"] == "dotnet") == (mine["kind"] == "dotnet")
+            if (item["seq"] < mine["seq"] and item.get("priority", NORMAL) == base and (item["kind"] == "dotnet") == (mine["kind"] == "dotnet")
                     and order(item) < order(plain)):
                 return base
         elif (mine["kind"] in GODOT_KINDS and lane_of(item) in EXCLUSIVE_LANES and item.get("priority", NORMAL) == NORMAL

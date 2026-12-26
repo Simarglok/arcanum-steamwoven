@@ -1082,6 +1082,8 @@ queue is the worst order for such a mix, and a project import waited for a windo
   - **Solo and export runs.** Nothing starts beside a running one. A waiting one of another checkout is passed only by the
     holder's Godot runs queued within 3 of its estimates after it (9 minutes for a default `solo`); a later one keeps its ordinary
     place behind it. So no row of merges pushes it back without end.
+    A short run held back so does not take the place of a longer one of the holder queued before it. A run of the
+    single-slot rollback or of a wrapper without lanes also runs alone and counts the same.
   - **Mechanics.** The run's own wrapper reads the holder from `merge-turn.json` and writes a priority half a step lower
     (`TURN_STEP`) into its ticket (`run_queue.turn_priority`); all others order by the ticket. A wrapper from before this
     change therefore sees the same order, and its own runs just do not move forward: merge `main` before queueing. `./arcanum queue`
