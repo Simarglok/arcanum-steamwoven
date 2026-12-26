@@ -121,12 +121,12 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!DropCellFits(tile)) throw new ArgumentOutOfRangeException(nameof(tile));
         // ARC-DEV-258: an NPC's thrown item attacks the location with the thrower as the event's parent.
-        if (_npcShots.TryGetValue(shot, out var npc))
+        if (_flights.NpcShots.TryGetValue(shot, out var npc))
             return [new(ItemTriggerEvent.ParentAttacksLocation, npc.Thrower, null) { Item = npc.Thrown.Item, Tile = new((uint)tile.X, (uint)tile.Y) }];
         // ARC-COMBAT-3848: an NPC's boomerang, as the hero's, with the thrower as the event's parent (a restored one carries no weapon).
-        if (_npcArrows.TryGetValue(shot, out var boomerang))
+        if (_flights.NpcArrows.TryGetValue(shot, out var boomerang))
             return boomerang is { Boomerang: true, WeaponItem: { } thrown } ? [new(ItemTriggerEvent.ParentAttacksLocation, boomerang.Shooter, null) { Item = thrown, Tile = new((uint)tile.X, (uint)tile.Y) }] : [];
-        if (!_shots.TryGetValue(shot, out var pending) || pending.Struck || pending.WeaponItem is not { } item) return [];
+        if (!_flights.Shots.TryGetValue(shot, out var pending) || pending.Struck || pending.WeaponItem is not { } item) return [];
         return [new(ItemTriggerEvent.ParentAttacksLocation, SessionEventKinds.PlayerEntity, null) { Item = item, Tile = new((uint)tile.X, (uint)tile.Y) }];
     }
 
@@ -138,13 +138,13 @@ public sealed partial class GameSessionOwner
     public SessionShotEndScripts? QueryShotEndScripts(SessionShot shot)
     {
         ThrowIfDisposed();
-        if (_npcShots.TryGetValue(shot, out var npc)) return new(npc.Thrower, npc.Thrown.Item, false, true, null);
-        if (_npcArrows.TryGetValue(shot, out var arrow))
+        if (_flights.NpcShots.TryGetValue(shot, out var npc)) return new(npc.Thrower, npc.Thrown.Item, false, true, null);
+        if (_flights.NpcArrows.TryGetValue(shot, out var arrow))
             return arrow.WeaponItem is { } bow
                 ? new(arrow.Shooter, bow, arrow.Check.Outcome is AttackOutcome.CriticalHit or AttackOutcome.CriticalMiss, false,
                     arrow.Target == HeroArrowTarget ? SessionEventKinds.PlayerEntity : arrow.Target)
                 : null;
-        if (!_shots.TryGetValue(shot, out var pending) || pending.Struck || pending.WeaponItem is not { } item) return null;
+        if (!_flights.Shots.TryGetValue(shot, out var pending) || pending.Struck || pending.WeaponItem is not { } item) return null;
         return new(SessionEventKinds.PlayerEntity, item, pending.Check.Outcome is AttackOutcome.CriticalHit or AttackOutcome.CriticalMiss, pending.Thrown is not null, pending.Entity, HeroShotItemIsWeapon(item));
     }
 

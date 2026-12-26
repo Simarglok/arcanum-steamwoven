@@ -66,6 +66,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private SessionLightingState? _lighting;
     // What every part of the session shares; the names below, which all files of this class use, read and set it.
     private readonly SessionCore _core;
+    private readonly FlightDomain _flights;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -82,6 +83,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         FrameClockKeeper frame, GameRules rules, GameDifficulty difficulty)
     {
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
+        _flights = new(_core, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
@@ -192,9 +194,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         failure = ImportGoals(snapshot.Goals, snapshot.Clock.AnimationMs, hero is not null, out var goalTable);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         // ARC-DEV-288: the projectiles in flight and their shots, each projectile with its one flight run.
-        failure = ImportFlights(snapshot.Flights, snapshot.Actor.Map, hero is not null);
+        failure = FlightDomain.ImportFlights(snapshot.Flights, snapshot.Actor.Map, hero is not null);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = CheckFlightRuns(snapshot.Flights, goalTable);
+        failure = FlightDomain.CheckFlightRuns(snapshot.Flights, goalTable);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         // ARC-DEV-289: the spell missiles in flight, each with its one flight run.
         failure = ImportMissiles(snapshot.Flights, snapshot.Actor.Map, hero is not null);

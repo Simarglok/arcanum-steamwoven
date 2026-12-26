@@ -36,6 +36,19 @@ A part that a state class holds (`HeroLists`, `ObjectRecords` ...) counts as the
 The tests cannot see a change through a local name (`var order = _party.Order; order.Add(x)`), nor a collection that a method hands out
 through one, and they do not read `tools/terrain-viewer`, whose app derives from the client's.
 
+## A class cut out of the session
+
+`FlightDomain` (the shots, spell missiles and projectiles in the air) is the first one; the next cuts have the same shape:
+
+- **The class** holds the state and every method that changes it, in `<Name>Domain*.cs` files of one topic folder. Lists and counters are private, others get read-only views.
+- **Its constructor** takes `SessionCore` and one port, never `GameSessionOwner`, and keeps both in readonly fields. A closed state class it needs is given beside them.
+- **The port** (`IFlightPort`) names the ways back, at most 10. It stands above the class that asks; `GameSessionOwner` implements it explicitly. What changes later (`Goals`) is asked anew each time, never kept.
+- **The old names** that callers use on an object stay in one file of `GameSessionOwner` (`GameSessionFlights.cs`) as plain forwarders: the public ones for the host, the private ones for the
+  rest of the session. Static methods, nested records and views are named at the class itself (`FlightDomain.TurnedBack`, `_flights.Shots`).
+- **The order**: `SessionCore`, then the state classes, then the cut classes in the order in which they were cut. A class is given only what stands before it and reaches everything else through its
+  port. `GameSessionOwner` stands last and makes them all; a class asks its port nothing while it is made.
+- **The restore** keeps its order: the class has the static checks, `Restore` calls them where they stood.
+
 ## When the test is red
 
 - **MORE**: the change broke a rule at the place named. Correct the code, not the list.

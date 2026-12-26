@@ -421,9 +421,9 @@ public sealed partial class GameSessionOwner
 
         var attackerStatus = LifeRules.Evaluate(attackerRecord.State, attackerFacts!);
         // ARC-DEV-282: the strike of an NPC's shot in flight: the shot is the NPC's, its target is not the shooter itself and a missed shot does not strike its own target.
-        NpcArrow? arrow = null;
+        FlightDomain.NpcArrow? arrow = null;
         var targetKey = target?.Entity ?? HeroArrowTarget;
-        if (strike is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || TurnedBack(arrow.Check) || !arrow.Hit && arrow.Target == targetKey || arrow.Returning))
+        if (strike is { } shotId && (!_flights.NpcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || FlightDomain.TurnedBack(arrow.Check) || !arrow.Hit && arrow.Target == targetKey || arrow.Returning))
             return RejectAttack(GameSessionFailure.InvalidAttack);
         SessionNpcAttackValues values;
         // ARC-COMBAT-2693: a grenade's stray strike is the grenade's, not the wielded weapon's: the NPC's weapon takes no wear from it.
@@ -472,7 +472,7 @@ public sealed partial class GameSessionOwner
         if (arrow is null && attack.AttackerWorn?.TryGetValue(EquipmentSlot.Weapon, out var wielded) == true && weapon.Kind == WeaponKind.Weapon)
             weapon = weapon with { ArtSubtype = wielded.ArtSubtype };
         // ARC-DEV-282 (PF1): a shot on the ranged path with a weapon that has a projectile art flies, and the hit's damage waits for the strike.
-        var flies = arrow is null && throwing is null && attack.Flight && RangedPath(values.Skill, values.Range) && weapon.Kind == WeaponKind.Weapon
+        var flies = arrow is null && throwing is null && attack.Flight && FlightDomain.RangedPath(values.Skill, values.Range) && weapon.Kind == WeaponKind.Weapon
             && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null;
         var projectiles = flies ? ProjectileRules.Projectiles(values.Skill, values.Training) : 0;
         // A full shot budget (the hero's, the NPCs' thrown items and arrows share it) lands the attack at once, as ARC-DEV-273's.
@@ -502,7 +502,7 @@ public sealed partial class GameSessionOwner
             Difficulty = _difficulty,
             DeferHit = flies,
             // ARC-COMBAT-2979: a throw, or a shot with a projectile art, is a projectile also when it is resolved at once (a full shot budget, a host that cannot fly it).
-            Projectile = arrow is null && (throwing is not null || HasProjectileArt(attack.AttackerWorn, weapon, values.Skill, values.Range)),
+            Projectile = arrow is null && (throwing is not null || FlightDomain.HasProjectileArt(attack.AttackerWorn, weapon, values.Skill, values.Range)),
             AmmunitionShort = unsupplied,
             // ARC-COMBAT-1929: a melee strike (not a shot's landing or a throw) may be a backstab.
             Backstab = arrow is null && throwing is null ? BackstabOf(values.Combatant, values.Skill, weapon, attack.Backstab) : BackstabKind.None,
@@ -556,7 +556,7 @@ public sealed partial class GameSessionOwner
         }
         if (flies && resolution.Refusal == AttackRefusal.None)
         {
-            var carried = new NpcArrow(attacker.Entity!, values with { Weapon = weapon }, resolution,
+            var carried = new FlightDomain.NpcArrow(attacker.Entity!, values with { Weapon = weapon }, resolution,
                 resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, targetKey,
                 throwFlies ? throwing!.Item : attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity)
             {
@@ -584,7 +584,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4204: a miss resolved at once asks for the weapon's miss script here too.
         // ARC-SCRIPT-2841 (TQ31): a critical miss's self-hit asks them too, but only where the attack is resolved at once (a flying shot or a throw runs no hit step on the self-hit).
         if (attack.HitScripts is { } hitScripts && HitScriptEventOf(resolution, !flies, !flies && throwing is null,
-                new(arrow?.WeaponItem ?? throwing?.Item ?? attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity, false, arrow is not null || throwing is not null, throwing is not null || strike is { } landedShot && _npcShots.ContainsKey(landedShot), Generic: arrow?.Values.Weapon.Kind == WeaponKind.ThrownItem)) is { } hitEvent)
+                new(arrow?.WeaponItem ?? throwing?.Item ?? attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity, false, arrow is not null || throwing is not null, throwing is not null || strike is { } landedShot && _flights.NpcShots.ContainsKey(landedShot), Generic: arrow?.Values.Weapon.Kind == WeaponKind.ThrownItem)) is { } hitEvent)
             hitScripts(hitEvent);
         // ARC-DEV-261 (GT198): a prevented damage asks the victim's script too (it comes before the invulnerable gate); its answer cannot change the outcome.
         if (resolution.Refusal == AttackRefusal.None && resolution.Damage is { Prevented: not DamagePrevention.None } blocked) attack.TakingDamage?.Invoke(blocked.Recipient);
