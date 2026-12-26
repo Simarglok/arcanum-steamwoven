@@ -54,8 +54,10 @@ class TopStripOwnerTests(unittest.TestCase):
         self.assertEqual({part: f"rule:{tool}:{part}" for part, tool in listed.items()}, {part: rows[part] for part in listed})
         for tool in set(fit.OWN_WRITERS.values()):                       # and every part the manifest gives to such a tool is in the table
             self.assertEqual({i for i, p in rows.items() if (p or "").startswith(f"rule:{tool}:")}, {i for i, t in listed.items() if t == tool}, tool)
+        school = {i: "school_draw" for i, p in rows.items() if (p or "").startswith("rule:school_draw:")}      # ARC-UI-4224: known by their provenance
+        self.assertEqual(len(school), 84)
         with tempfile.TemporaryDirectory() as folder:
-            for part, tool in listed.items():
+            for part, tool in (listed | school).items():
                 with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
                     code = fit.main(["fit", part, "--source", str(Path(folder) / "none.png"), "--size", "10x10", "--local-root", folder, "--replace"])
                 self.assertNotEqual(0, code, part)

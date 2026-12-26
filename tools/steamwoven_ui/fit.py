@@ -1115,6 +1115,8 @@ def run_fit(args: argparse.Namespace) -> dict:
         raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (fit.BOTTOM_STRIP_PARTS)")
     if part["id"] in OWN_WRITERS:
         raise FitError(f"{part['id']} is made by {OWN_WRITERS[part['id']]}.py alone (fit.OWN_WRITERS)")
+    if str(part.get("provenance")).startswith("rule:school_draw:"):
+        raise FitError(f"{part['id']} is made by school_draw.py alone (ARC-UI-4224)")
     if part["id"] in SCROLL_ARROWS:
         raise FitError(f"{part['id']} is made by {SCROLL_ARROWS[part['id']]}.py alone (ARC-UI-5977)")
     if part["id"] in TOP_ROUND_PARTS:
