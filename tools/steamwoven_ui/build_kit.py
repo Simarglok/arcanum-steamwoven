@@ -635,6 +635,13 @@ MENU_WAITS = "menu_backdrop.py, ARC-UI-2934; not installed before #5888"
 # ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
 MAP_FRAME = "backdrop.mapmain"
 SLOT_OVERLAYS = {"hardware.schem_no_item": "red", "hardware.schem_have_item": "green"}   # ARC-UI-5676: the schematic window's component overlays (slot_overlay.py)
+STONE_SIGNS = {  # ARC-UI-3356: the lit signs of the small stone buttons by rule E (stone_sign.py)
+    **{f"plate.{name}": "the old HD pack's stone (#3206) in the original's broad colour, its old sign filled in" for name in ("spelltech_add", "spelltech_minus")},
+    **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, no rivets" for name in (
+        "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off")},
+    **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, the rivets of the old HD pack's frame"
+       for name in ("followerarrow_dwn", "followerarrow_up")},
+}
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
 
 # ARC-UI-2935 (BD-H): of the eight full-screen plates only the options window's is drawn from the kit; options_backdrop.py makes it (a test pins the id)
@@ -859,6 +866,13 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = TOP_STRIP_SMALL_NOTES.get(part["id"], TOP_STRIP_BUTTON_NOTE)
         if part["id"] == FOLLOWER_FRAME:
             part["status"], part["provenance"], part["note"] = "master", f"rule:follower_frame:{FOLLOWER_FRAME}", FOLLOWER_FRAME_NOTE
+    for part in parts:  # ARC-UI-3356: the small stone buttons' signs, one writer; their glyph parts stay empty layers of small_kit.py
+        base = part["id"].removesuffix("_hover").removesuffix("_pressed")
+        if base in STONE_SIGNS:
+            part["status"], part["provenance"] = "master", f"rule:stone_sign:{part['id']}"
+            part["note"] = f"{STONE_SIGNS[base]}; the sign a shape with the original's own cells as even squares (rule E); opaque (stone_sign.py, ARC-UI-3356)"
+        if base.replace("glyph.", "plate.", 1) in STONE_SIGNS and part["kind"] == "glyph":
+            part["note"] = "EMPTY: the sign is in the plate (stone_sign.py, ARC-UI-3356); small_kit.py, so the size is open"
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},
