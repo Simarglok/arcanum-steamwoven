@@ -17,7 +17,9 @@ The pictures of the comparison are in the local image archive, not in git: `ARC-
 | 619 | Helmet of Vision | an open helmet with cheek pieces | a closed helmet with a visor | another item | first look |
 | 689 | Wheel Clan Spectacles | clear eight-sided lenses | oval green lenses | partly: the lenses | first look |
 | 709 | Time Bomb | a plain wooden crate | a gift box with a red bow | another item | first look |
-| 767 | Droch's Warbringer | the Hand Crafted Flintlock, the subject of picture 622 | a revolver with several barrels and a green grip | another item | first look |
+| 767 | Droch's Warbringer | the Hand Crafted Flintlock, the subject of picture 622 | a revolver with several barrels and a green grip | another item | two looks; pictures 767 and 622 are equal pixel by pixel |
+
+The records of #4244 (731, 733 to 741, 743, 768, 769, 807, 821) had a second look: each shows the item it makes. The art of the item of 738, `i_elixir_of_hypnotic_suggestion`, is not in the installed game, so that picture was read alone.
 
 Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
 
@@ -32,5 +34,7 @@ No schematic of the installed game uses these pictures, so the player does not s
 | 551 | the Feather-Weight Axe upright, as `i_ultralite_axe`; the schematic of that axe uses art 552 |
 | 562 | nothing, it is blank |
 | 692, 699, 727 to 730, 732, 742 | the Eye Gear of picture 598, eight times |
-| 511, 526, 529, 789, 790 | not described here |
+| 511, 526, 529 | not described here |
+| 789 | the Charged Axe, as `p_charged_axe` and `i_charged_axe` |
+| 790 | the noise maker decoy, as `i_noise_maker_decoy`: a gear wheel above a ribbed dish |
 | 513 | the Revitalizer; the table names its twin 592 |
