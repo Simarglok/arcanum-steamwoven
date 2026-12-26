@@ -87,6 +87,17 @@ class ZoneTableTests(unittest.TestCase):
         for row in smoke_zones.REGISTRATIONS:
             self.assertTrue(any(smoke_zones.pattern_matches(row, path) for path in tracked), row)
 
+    def test_a_change_to_the_docs_checker_alone_selects_no_smoke(self) -> None:  # ARC-DEV-5927
+        chosen = smoke_zones.select_zones(["tools/docs_check.py"])
+        self.assertEqual((chosen.zones, chosen.unmapped), ((), ()))
+
+    def test_every_tracked_file_directly_in_tools_has_a_row(self) -> None:  # ARC-DEV-5927
+        tracked = subprocess.run(("git", "ls-files", "tools"), cwd=REPO, capture_output=True, text=True, check=True).stdout.splitlines()
+        direct = [path for path in tracked if path.count("/") == 1]
+        self.assertIn("tools/docs_check.py", direct)
+        for path in direct:
+            self.assertIsNotNone(smoke_zones.zones_of(path), f"{path}: give it a row in TRIGGERS, without one a change to it runs the complete smoke")
+
     def test_a_row_holds_for_its_file_in_a_subfolder_and_for_no_other(self) -> None:  # ARC-DEV-5895; names no file has: move_sources.py rewrites the real ones
         row = "src/Arcanum.World/PlantedSteps.cs"
         for path, fits in ((row, True), ("src/Arcanum.World/Movement/PlantedSteps.cs", True), ("src/Arcanum.World/Movement/Deep/PlantedSteps.cs", True),
