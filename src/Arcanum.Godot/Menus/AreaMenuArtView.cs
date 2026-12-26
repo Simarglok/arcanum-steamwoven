@@ -142,6 +142,11 @@ public partial class AreaMenuArtView : Control
     private Vector2 _planSize;
     private SteamwovenLayoutOptions? _planOptions;
     private bool _hadPlan;
+    private AreaDeviceScale? _deviceScale;
+
+    /// <summary>The device pixels per plate pixel now, and those of the last draw: the HD letters are made for the exact scale, so a new one draws again (ARC-UI-5970).</summary>
+    internal float DeviceScale => (_deviceScale ??= new(this)).Current();
+    internal float DrawnScale { get; private set; }
 
     internal Texture2D? WidescreenBackground()
     {
@@ -194,11 +199,12 @@ public partial class AreaMenuArtView : Control
         var layoutOn = FullScreenPlan is not null;
         TextureFilter = layoutOn ? TextureFilterEnum.Linear : TextureFilterEnum.Nearest;
         // The plate (the pack's 16:9 one or the original's) follows the layout: a switch of it with no new Render still redraws.
-        if (layoutOn != _hadPlan) { _hadPlan = layoutOn; QueueRedraw(); }
+        if (layoutOn != _hadPlan || Math.Abs(DeviceScale - DrawnScale) >= 0.0005f) { _hadPlan = layoutOn; QueueRedraw(); }
     }
 
     public override void _Draw()
     {
+        DrawnScale = DeviceScale;
         if (_background is null || _font is null) return;
         var width = (float)AreaMenuArtLayout.ScreenWidth;
         var height = (float)AreaMenuArtLayout.ScreenHeight;
