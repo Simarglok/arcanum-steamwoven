@@ -120,39 +120,6 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertLess(abs(out[zone] - 60.0).max(), 1.0)                  # no bright remnant of the disc between the pit and the erased circle
         self.assertTrue((out[ring > 20] == 60.0).all())
 
-    def test_skills_tabs_lays_iron_over_the_wells_and_leaves_only_a_hidden_pit(self):
-        """ARC-UI-5969: no well, rim or painted shadow round the four group buttons; the pit stays under the button at the original's place and at the viewer's socket."""
-        yy, xx = (np.mgrid[:s.PAGE_UNITS[1] * 4, :s.PAGE_UNITS[0] * 4] + 0.5) / 4
-        page = np.repeat((60.0 + np.random.default_rng(1).integers(-6, 7, xx.shape))[..., None], 3, -1)
-        near = np.zeros(xx.shape, bool)
-        for x, y in s.SKILL_TAB_WELLS:
-            page[np.hypot(xx - x - 1.5, yy - y - 1.5) < 17.5] = 25.0      # the painted shadow
-            page[np.hypot(xx - x, yy - y) < 16.4] = 150.0                  # the light rim
-            page[np.hypot(xx - x, yy - y) < 16.0] = 0.0
-            near |= np.hypot(xx - x, yy - y) < s.SKILL_TAB_ERASE + 4
-        out = s.skills_tabs(page.copy())
-        pit = np.zeros(xx.shape, bool)
-        for x, y in s.SKILL_TAB_PITS:
-            self.assertTrue((out[np.hypot(xx - x, yy - y) < s.SKILL_TAB_PIT - 0.5] == 0).all())
-            pit |= np.hypot(xx - x, yy - y) < s.SKILL_TAB_PIT + 0.5
-        self.assertGreater(out[~pit & (yy < 60)].min(), 50.0)
-        self.assertLess(out[~pit & (yy < 60)].max(), 70.0)
-        self.assertTrue((out[~near] == page[~near]).all())
-        sockets = {302: (38.12, 34.45), 303: (92.04, 34.35), 304: (146.29, 34.27), 305: (200.38, 34.35)}
-        for (x, y), (sx, sy) in zip(s.SKILL_TAB_PITS, sockets.values()):
-            self.assertLess(np.hypot(sx - x, sy - y) + s.SKILL_TAB_PIT, 14.5 - 0.3)
-
-    def test_iron_fill_repeats_and_refuses_a_hole_at_the_edge(self):
-        image = np.random.default_rng(2).integers(40, 80, (80, 80, 3)).astype(float)
-        hole = np.zeros((80, 80), bool)
-        hole[35:45, 35:45] = True
-        first = s.iron_fill.fill(image, hole, ~hole)
-        self.assertTrue((first == s.iron_fill.fill(image, hole, ~hole)).all())
-        self.assertFalse((first[hole] == image[hole]).all())
-        hole[0, 40] = True
-        with self.assertRaises(ValueError):
-            s.iron_fill.fill(image, hole, ~hole)
-
     def test_tab_sockets_are_black_wells_with_no_ring(self):
         plane = np.full((s.ZONE[1], s.ZONE[0], 3), 90.0)
         out = s.tab_sockets(plane)

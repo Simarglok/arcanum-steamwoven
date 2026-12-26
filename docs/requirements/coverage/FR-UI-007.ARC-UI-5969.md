@@ -4,4 +4,4 @@ The skills page of the character sheet has even iron under its four group button
 
 ## Left
 
-The buttons stand up to 1.7 units off the original's places until the four lines of [#6095](https://github.com/Simarglok/arcanum-steamwoven/issues/6095) are in the code; the technology page's wells and frame are [#6096](https://github.com/Simarglok/arcanum-steamwoven/issues/6096).
+The buttons stand up to 1.7 units off the original's places until the four lines of [#6095](https://github.com/Simarglok/arcanum-steamwoven/issues/6095) are in the code; the technology page is [#6096](https://github.com/Simarglok/arcanum-steamwoven/issues/6096).
