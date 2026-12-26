@@ -73,7 +73,8 @@ class SourceTests(unittest.TestCase):
     def test_every_round_art_of_the_viewer_and_the_tools_is_socketed(self) -> None:
         parts = {p.name: p for p in socket_check.socketed()}
         circles = school_kit.circles()
-        self.assertEqual({p.circle for p in parts.values() if p.circle in circles.values()}, set(circles.values()))
+        self.assertEqual({p.circle for p in parts.values() if p.circle in circles.values()}, {c for art, c in circles.items() if art != 813})      # ARC-UI-5863: the Travel face is cut smaller
+        self.assertEqual([p.name for p in parts.values() if p.art == 813], ["plate.maptravelbut"])
         self.assertEqual(parts["plate.s_air"].circle, circles[38])
         self.assertIsNotNone(parts["plate.char_plus"].circle)  # ring_kit's own: the viewer's table has none
         self.assertTrue(parts["plate.combat_button"].overlay)
@@ -86,7 +87,9 @@ class SourceTests(unittest.TestCase):
         parts = {p.name: p for p in socket_check.socketed()}
         circles = school_kit.circles()
         for name, art, units in (("plate.maptravelbut", 813, (57, 57)), ("plate.navbutton", 139, (45, 45)), ("plate.magickweapon_butt", 563, (35, 36))):
-            self.assertEqual(parts[name].circle, circles[art])
+            circle, table = parts[name].circle, circles[art]
+            self.assertEqual((circle.cx, circle.cy), (table.cx, table.cy))
+            self.assertAlmostEqual(circle.cut, 27.2 if art == 813 else table.cut)      # ARC-UI-5863: the Travel face is cut inside the viewer's circle
             self.assertEqual((parts[name].art, parts[name].units, parts[name].overlay), (art, units, False))
         self.assertNotIn(808, circles)
         self.assertNotIn("plate.takeallbutt", parts)
