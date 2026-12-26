@@ -872,7 +872,6 @@ public static partial class TerrainViewerSelfTest
     {
         object[] decoded = [result, .. result.Textures.Values, .. result.StaticTextures.Values, .. result.ActorTextures.Values,
             .. result.Textures.Values.Select(texture => texture.Rgba), .. result.StaticTextures.Values.Select(texture => texture.Rgba), .. result.ActorTextures.Values.Select(texture => texture.Rgba)];
-        if (ViewerToolsApp.KnownHoldersWithoutField() is { Length: > 0 } gone) throw new InvalidOperationException("Known holders that are no field of the viewer: " + string.Join(',', gone));
         app.RequirePlantedSeen(result, () => app.HoldersOf(decoded));
         app.RequirePlantedSeen(result.Textures.Values.First().Rgba, () => app.HoldersOf(decoded));
         var held = app.HoldersOf(decoded);

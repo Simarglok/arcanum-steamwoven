@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The session whose container the loot window shows (its close runs against that session only).
-    private GameSessionOwner? _containerLootSession;
+    private ObjectMark? _containerLootSession;
     // The runtime map of that container (its close finds it there after a map change).
     private int _containerLootMap;
 
@@ -53,7 +53,7 @@ public partial class TerrainViewerApp
             return;
         }
         if (open.Generation?.Disposition == GameSessionDisposition.Changed) SyncAreaInventory();
-        _containerLootSession = _areaSession;
+        _containerLootSession = ObjectMark.Of(_areaSession);
         _containerLootMap = map.RuntimeMap;
         _contentsHolder = target.Entity;
         OpenInventory(target.Entity);
@@ -79,7 +79,7 @@ public partial class TerrainViewerApp
         if (open.Outcome != AreaContainerOpenOutcome.Opened) { ShowLootRefusal(target.Entity, open); return; }
         if (open.Opening) PlayContainerSound(target.Row, OpenableSoundAction.Open);
         if (open.Generation?.Disposition == GameSessionDisposition.Changed) SyncAreaInventory();
-        _containerLootSession = _areaSession;
+        _containerLootSession = ObjectMark.Of(_areaSession);
         _containerLootMap = map.RuntimeMap;
         OpenInventory(target.Entity);
     }
@@ -149,12 +149,12 @@ public partial class TerrainViewerApp
     /// <summary>The close of a container's window (0x573440): a container on frame 1 closes with its close sound.</summary>
     private void CloseContainer(string? holder)
     {
-        var session = _containerLootSession;
+        var opened = _containerLootSession;
         _containerLootSession = null;
         // ARC-RES-1327 (LW3): the See Contents window (mode 4) closes no lid: only the loot counter and the junk-pile check follow.
         var contents = holder is not null && holder == _contentsHolder;
         _contentsHolder = null;
-        if (holder is null || session is null || !ReferenceEquals(session, _areaSession) || _inventoryHost?.Map(_containerLootMap) is not { } map) return;
+        if (holder is null || _areaSession is not { } session || !ReferenceEquals(opened, ObjectMark.Of(session)) || _inventoryHost?.Map(_containerLootMap) is not { } map) return;
         var closed = !contents && AreaContainerLoot.Close(session, map, holder);
         GD.Print($"ARC-WORLD-101 container close entity={holder} closed={closed}{(contents ? " contents" : "")}");
         if (closed && map.TryGetRow(holder, out var row)) PlayContainerSound(row, OpenableSoundAction.Close);
@@ -168,7 +168,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Whether the loot window shows a container of the map (an item's decay then waits, ledger ID6).</summary>
-    private protected bool ContainerLootOpen => InventoryOpen && _containerLootSession is not null && ReferenceEquals(_containerLootSession, _areaSession);
+    private protected bool ContainerLootOpen => InventoryOpen && _containerLootSession is not null && ReferenceEquals(_containerLootSession, ObjectMark.Of(_areaSession));
 
     /// <summary>The loot window shows a container: a container of the map (also the See Contents window) or a junk pile the session made. The original's pickup switch (0x5E8800) is lowered while it
     /// does (0x5727B0, 0x573440): an item's decay waits (ID6) and no NPC starts a pickup (ARC-AI-1486).</summary>

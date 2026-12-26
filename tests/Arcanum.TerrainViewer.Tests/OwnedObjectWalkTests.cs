@@ -97,6 +97,21 @@ public sealed class OwnedObjectWalkTests
     }
 
     [TestMethod]
+    public void A_value_in_a_weak_table_is_held_only_while_something_holds_its_key()
+    {
+        var key = new Holder(); var map = new Map(); key.Held = "a key that can lead to a map";
+        var table = new System.Runtime.CompilerServices.ConditionalWeakTable<Holder, object> { { key, new Holder { Held = map } } };
+        var app = new App { Field = table };
+        Assert.AreEqual("none", Walk().Find(app).Paths);
+        app.Part = key;
+        Assert.AreEqual("Field[0].Held:Map", Walk().Find(app).Paths);
+        // The value that leads back to its own key, a map that nothing else holds, does not keep it.
+        app.Field = new System.Runtime.CompilerServices.ConditionalWeakTable<Map, object> { { map, new Holder { Held = map } } };
+        Assert.AreEqual("none", Walk().Find(app).Paths);
+        GC.KeepAlive(key); GC.KeepAlive(map);
+    }
+
+    [TestMethod]
     public void Only_the_counted_object_is_reported()
     {
         var old = new Map(); var now = new Map();

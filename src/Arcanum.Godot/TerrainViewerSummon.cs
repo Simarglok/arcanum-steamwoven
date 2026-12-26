@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
     private readonly List<(int Run, int Phase)> _eyeCandyCallbacksNow = [];
     // The session whose created sceneries the loops have seen, the entities seen (a loop started again on a new host gets no source: SUM4; a new session, a load, starts afresh, as the original saves the run
     // with its source) and those whose prototype gives no loop (not asked again).
-    private GameSessionOwner? _createdLoopSession;
+    private ObjectMark? _createdLoopSession;
     private readonly HashSet<string> _createdLoopSeen = new(StringComparer.Ordinal);
     private readonly HashSet<string> _createdLoopNone = new(StringComparer.Ordinal);
 
@@ -138,7 +138,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private bool SyncCreatedSceneryLoops(GameSessionOwner session, AreaSceneryHost host)
     {
-        if (!ReferenceEquals(_createdLoopSession, session)) { _createdLoopSession = session; _createdLoopSeen.Clear(); _createdLoopNone.Clear(); }
+        if (!ReferenceEquals(_createdLoopSession, ObjectMark.Of(session))) { _createdLoopSession = ObjectMark.Of(session); _createdLoopSeen.Clear(); _createdLoopNone.Clear(); }
         var changed = false;
         var made = session.QueryCreatedObjects(new SessionMapId(CurrentAreaMap));
         foreach (var gone in host.CreatedLoops.Where(entity => made.All(m => m.Entity != entity)).ToArray()) changed |= host.RemoveCreated(gone);

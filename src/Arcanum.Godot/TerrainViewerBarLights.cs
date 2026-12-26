@@ -20,7 +20,7 @@ namespace Arcanum.TerrainViewer;
 // loaded session first shows), a new game starts idle.
 public partial class TerrainViewerApp
 {
-    private GameSessionOwner? _barLightsSession;
+    private ObjectMark? _barLightsSession;
     private long _barLightsRevision = -1;
     private SessionInterfaceStamp? _barLightsStamp;
     private protected int _barLightsLit;
@@ -71,10 +71,10 @@ public partial class TerrainViewerApp
         // carried session comes back to them; only a different session (a new game, a load) starts afresh.
         if (_areaSession is not { } session) return;
         var changed = false;
-        if (!ReferenceEquals(session, _barLightsSession))
+        if (!ReferenceEquals(_barLightsSession, ObjectMark.Of(session)))
         {
             // A new session (a new game, a load): the first stamps are the baseline, nothing lights for what the session already holds.
-            _barLightsSession = session; _barLightsStamp = null; _barLightsRevision = -1; _barLightsTownMap = null;
+            _barLightsSession = ObjectMark.Of(session); _barLightsStamp = null; _barLightsRevision = -1; _barLightsTownMap = null;
             changed |= _gameBar.Lights.Reset();
             // ARC-UI-1542: a loaded session carries the saved lights (0x54A220 restores them and redraws the five buttons); a new game or an older save starts idle.
             var saved = session.QueryBarLights();

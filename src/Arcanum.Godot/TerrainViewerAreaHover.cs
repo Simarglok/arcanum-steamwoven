@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private protected AreaHoverIndex? _hoverIndex;
     private AreaLoadResult? _hoverIndexArea;
     private AreaRouteSource? _hoverRoutes;
-    private object? _hoverRoutesSession;
+    private ObjectMark? _hoverRoutesSession;
     private CanvasLayer? _hoverLayer;
     private protected PanelContainer? _hoverPanel;
     // ARC-DEV-156 (B27): the tooltip's text in the original's font art (text font 229) while the fonts read; the label otherwise.
@@ -187,7 +187,7 @@ public partial class TerrainViewerApp
         // ARC-INPUT-2579: the view's size is in the stamp, since the pick's hide box is cut from it (a resize at rest picks again).
         var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), GetViewport().GetVisibleRect().Size, index, visible, open,
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
-            _inventoryHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, _areaCompanions,
+            _inventoryHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, ObjectMark.Of(_areaCompanions),
             (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _areaSession?.Rules.Mode, _gameBarPanel?.Visible == true),
             (_spellTargeting?.Spell, _spellTargeting?.Mask),
             // ARC-INPUT-1937: the armed cursors and skills keep their own pick mask (see PressPickSpared).
@@ -247,7 +247,7 @@ public partial class TerrainViewerApp
         {
             var chart = app._canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
             if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return AreaHoverAction.None;
-            if (!ReferenceEquals(app._hoverRoutesSession, session)) { app._hoverRoutes = new AreaRouteSource(session.Snapshot, session.Chart, () => app.PcOverlay.PiecesOnly()); app._hoverRoutesSession = session; }
+            if (!ReferenceEquals(app._hoverRoutesSession, ObjectMark.Of(session))) { app._hoverRoutes = new AreaRouteSource(session.Snapshot, session.Chart, () => app.PcOverlay.PiecesOnly()); app._hoverRoutesSession = ObjectMark.Of(session); }
             // As WorldRoute's follower: a goal beyond the local reach is a walk (its corridor, ARC-WORLD-042), not under the
             // Original rule mode (ARC-WORLD-072).
             return AreaHover.Ground(app._hoverRoutes!, session.State.CommittedCell, cell, app._areaSession?.Rules.Navigation.FarClickDoesNotMove == true);

@@ -28,7 +28,7 @@ public partial class TerrainViewerApp
     private protected readonly AreaHeroDeath _heroDeath = new();
     private protected AreaDeathPanel? _heroDeathPanel;
     private protected DeathHost? _heroDeathHost;
-    private object? _heroDeathSession;
+    private ObjectMark? _heroDeathSession;
     private (string Module, AreaSlideTable Table)? _deathSlides;
     private protected ViewerAudioHandle? _deathVoice, _deathMusic;
     private protected bool _heroDeathForSelfTest;
@@ -64,9 +64,9 @@ public partial class TerrainViewerApp
     {
         _heroDeathHost ??= new(this);
         // A new session sets what counts as a death: its hero dead already starts nothing (PD1).
-        if (!ReferenceEquals(_areaSession, _heroDeathSession))
+        if (!ReferenceEquals(ObjectMark.Of(_areaSession), _heroDeathSession))
         {
-            _heroDeathSession = _areaSession;
+            _heroDeathSession = ObjectMark.Of(_areaSession);
             _heroDeath.Rebase(_heroDeathHost.HeroDead);
         }
         // The panel's fade moves first: a fade the death starts in this tick begins at its end, as the death's own time does.

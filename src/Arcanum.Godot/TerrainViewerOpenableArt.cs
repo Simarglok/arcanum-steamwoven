@@ -16,7 +16,7 @@ public partial class TerrainViewerApp
     private readonly KeptWith<AreaLoadResult, IReadOnlyList<(AreaObjectRecord Row, SessionOpenable Openable, SessionOpenableBaseline Baseline, uint Art)>> _containerFacts = new();
     // The portals given another art, and the state they were last synced for.
     private readonly HashSet<AreaObjectKey> _portalsRetargeted = [];
-    private (AreaPortals Portals, GameSessionOwner Session, long Revision)? _portalArtStamp;
+    private (ObjectMark Portals, ObjectMark Session, long Revision)? _portalArtStamp;
 
     private protected IReadOnlyList<(AreaObjectRecord Row, SessionOpenable Openable, SessionOpenableBaseline Baseline, uint Art)> ContainerFacts(AreaLoadResult area)
     {
@@ -70,9 +70,9 @@ public partial class TerrainViewerApp
     private void SyncPortalArt()
     {
         if (_areaPortals is not { } portals || _areaSession is not { } session || _readyArea is not { } area) { _portalsRetargeted.Clear(); _portalArtStamp = null; return; }
-        var stamp = (portals, session, session.Version.Revision);
+        var stamp = (ObjectMark.Of(portals), ObjectMark.Of(session), session.Version.Revision);
         if (Equals(stamp, _portalArtStamp)) return;
-        if (_portalArtStamp is { } before && !ReferenceEquals(before.Portals, portals)) _portalsRetargeted.Clear();
+        if (_portalArtStamp is { } before && !ReferenceEquals(before.Portals, stamp.Item1)) _portalsRetargeted.Clear();
         _portalArtStamp = stamp;
         var written = session.QueryObjectArts(new SessionMapId(area.Snapshot.RuntimeMap)).Where(item => portals.ByEntity(item.Entity) is not null).ToList();
         if (written.Count == 0 && _portalsRetargeted.Count == 0) return;

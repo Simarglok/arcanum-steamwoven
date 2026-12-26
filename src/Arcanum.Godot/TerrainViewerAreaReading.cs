@@ -27,9 +27,9 @@ public partial class TerrainViewerApp
     private string? _readingDataModule;
     private protected AreaReadingDataLoad? _readingData;
     // The open document, its title, the shown spread and the session it opened in (a replaced session closes the window).
-    private (WrittenDocument Document, string Title, int Spread, GameSessionOwner Session)? _reading;
+    private (WrittenDocument Document, string Title, int Spread, ObjectMark Session)? _reading;
     // A script's reading request waiting for input to be free, and the session that asked; a replaced session drops it.
-    private protected (GameSessionOwner Session, ScrReadingRequest Request)? _readingScriptOpen;
+    private protected (ObjectMark Session, ScrReadingRequest Request)? _readingScriptOpen;
     // The window's sound requests, newest last (the self-test and the smoke read them; the audio may be absent).
     private protected readonly Queue<int> _readingSounds = new();
     private protected bool ReadingOpen => WindowOpen(InterfaceMode.Book);
@@ -147,7 +147,7 @@ public partial class TerrainViewerApp
         AttachReadingArt(_readingPanel);
         // A quick key held across the window must not act on its release afterwards (its press predates the window).
         QuarantineWorld(); _quickKeys.Reset();
-        _reading = (document, title, 0, _areaSession!);
+        _reading = (document, title, 0, ObjectMark.Of(_areaSession!));
         if (!OpenWindowMode(InterfaceMode.Book, () => _readingPanel!.Open(view, title), () => _readingPanel!.CloseView()))
         {
             _reading = null;
@@ -176,10 +176,10 @@ public partial class TerrainViewerApp
             if (art.TurnArt(Math.Sign(by))) ReadingSound(BookPageSound, "reading page");
             return;
         }
-        if (!ReadingOpen || _reading is not { } reading || _readingPanel!.View is not { } view || _readingData?.Data is not { } data) return;
+        if (!ReadingOpen || _areaSession is not { } session || _reading is not { } reading || _readingPanel!.View is not { } view || _readingData?.Data is not { } data) return;
         if (by < 0 ? !view.HasPrevious : !view.HasNext) return;
         _reading = reading with { Spread = view.Spread + Math.Sign(by) };
-        if (AreaReading.View(reading.Document, data.Texts, _reading.Value.Spread, AreaHoverIndex.TextProfile, reading.Session.Rules.Written) is { } turned) _readingPanel.Render(turned, reading.Title);
+        if (AreaReading.View(reading.Document, data.Texts, _reading.Value.Spread, AreaHoverIndex.TextProfile, session.Rules.Written) is { } turned) _readingPanel.Render(turned, reading.Title);
         ReadingSound(BookPageSound, "reading page");
     }
 
@@ -203,7 +203,7 @@ public partial class TerrainViewerApp
     {
         AdoptReadingData();
         TakeScriptReadings();
-        if (ReadingOpen && (!ReadingActive || !ReferenceEquals(_reading?.Session, _areaSession))) EndReading();
+        if (ReadingOpen && (!ReadingActive || !ReferenceEquals(_reading?.Session, ObjectMark.Of(_areaSession)))) EndReading();
     }
 
     /// <summary>The reading actions (64, 65, 114) of the dialog scripts and the use, tile and sector scripts the viewer ran, for a PC viewer.</summary>
@@ -213,7 +213,7 @@ public partial class TerrainViewerApp
         if (_conversationHost is { } talk) QueueScriptReadings(talk.Scripts.TakeReadings());
         if (_useScriptHost is { } use) QueueScriptReadings(use.Host.TakeReadings());
         if (_readingScriptOpen is not { } pending) return;
-        if (!ReferenceEquals(pending.Session, _areaSession)) { _readingScriptOpen = null; return; }
+        if (!ReferenceEquals(pending.Session, ObjectMark.Of(_areaSession))) { _readingScriptOpen = null; return; }
         // ARC-UI-1125: an open window does not hold the request (its opener replaces it); the panels outside the stack still do (ARC-UI-1467: an open dialog does not, the opener pops it).
         if (ProgrammaticOpenBlocked || _readingData is null) return;
         _readingScriptOpen = null;
@@ -227,7 +227,7 @@ public partial class TerrainViewerApp
         foreach (var request in requests)
         {
             GD.Print($"ARC-UI-049 script reading kind={request.Kind} number={request.Number} viewer={request.Viewer}");
-            if (_areaSession is not null) _readingScriptOpen = (_areaSession, request);
+            if (_areaSession is not null) _readingScriptOpen = (ObjectMark.Of(_areaSession), request);
         }
     }
 

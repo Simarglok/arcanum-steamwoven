@@ -27,7 +27,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The label the quantity log lines give a move's source.</summary>
     private string QuantitySource(AreaQuantityMove move) => move.Holder is not { } holder ? "hero"
-        : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, _areaSession) ? "container" : "dead-npc";
+        : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, ObjectMark.Of(_areaSession)) ? "container" : "dead-npc";
 
     private protected AreaQuantityMove? _quantityMove;
     private protected InventoryMutationResult? _lastQuantityMove;

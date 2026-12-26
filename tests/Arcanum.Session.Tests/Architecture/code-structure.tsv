@@ -98,7 +98,6 @@ field-written-elsewhere	TerrainViewerApp._areaKitWear	2
 field-written-elsewhere	TerrainViewerApp._areaRoofDeparture	1
 field-written-elsewhere	TerrainViewerApp._areaSession	1
 field-written-elsewhere	TerrainViewerApp._areaTransitions	1
-field-written-elsewhere	TerrainViewerApp._areaTraps	1
 field-written-elsewhere	TerrainViewerApp._areaUseStatus	11
 field-written-elsewhere	TerrainViewerApp._arguments	3
 field-written-elsewhere	TerrainViewerApp._arrangeLayout	2
@@ -122,12 +121,8 @@ field-written-elsewhere	TerrainViewerApp._contentsHolder	1
 field-written-elsewhere	TerrainViewerApp._conversationEndPending	3
 field-written-elsewhere	TerrainViewerApp._conversationHost	2
 field-written-elsewhere	TerrainViewerApp._conversationNotice	1
-field-written-elsewhere	TerrainViewerApp._createdCritters	1
-field-written-elsewhere	TerrainViewerApp._createdCrittersHost	1
-field-written-elsewhere	TerrainViewerApp._createdCrittersSession	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeRead	1
-field-written-elsewhere	TerrainViewerApp._createdSpeakersSeen	1
 field-written-elsewhere	TerrainViewerApp._cueNotice	2
 field-written-elsewhere	TerrainViewerApp._cursorReapply	1
 field-written-elsewhere	TerrainViewerApp._dragging	2
@@ -174,7 +169,6 @@ field-written-elsewhere	TerrainViewerApp._lastItemUse	1
 field-written-elsewhere	TerrainViewerApp._lastLoad	7
 field-written-elsewhere	TerrainViewerApp._lastPublishedFailure	2
 field-written-elsewhere	TerrainViewerApp._launchArguments	1
-field-written-elsewhere	TerrainViewerApp._ledMapNpcLooked	1
 field-written-elsewhere	TerrainViewerApp._lineOfFireStruck	1
 field-written-elsewhere	TerrainViewerApp._loadCancellation	1
 field-written-elsewhere	TerrainViewerApp._lockpickArmed	2
@@ -436,7 +430,6 @@ holds-large-class	AreaEyeCandyHost holds GameSessionOwner	1
 holds-large-class	AreaFireBurner holds GameSessionOwner	1
 holds-large-class	AreaFrameDriver holds GameSessionOwner	1
 holds-large-class	AreaGreeting holds GameSessionOwner	1
-holds-large-class	AreaHeroCastGoals holds GameSessionOwner	1
 holds-large-class	AreaHeroCombatHost holds GameSessionOwner	1
 holds-large-class	AreaHeroRunsHost holds GameSessionOwner	1
 holds-large-class	AreaItemScriptHost holds GameSessionOwner	1
@@ -445,7 +438,6 @@ holds-large-class	AreaKnockbackHost holds GameSessionOwner	1
 holds-large-class	AreaKnockbackItems holds GameSessionOwner	1
 holds-large-class	AreaKnownObjects holds GameSessionOwner	1
 holds-large-class	AreaKnownTraps holds GameSessionOwner	1
-holds-large-class	AreaLedMapNpcBodies holds GameSessionOwner	1
 holds-large-class	AreaMissileHost holds GameSessionOwner	1
 holds-large-class	AreaObjectRunEnds holds GameSessionOwner	1
 holds-large-class	AreaPortals.LivePassages holds GameSessionOwner	1
@@ -461,7 +453,6 @@ holds-large-class	AreaShopSession holds GameSessionOwner	1
 holds-large-class	AreaSlideScripts.Host holds GameSessionOwner	1
 holds-large-class	AreaSpellCastMap holds GameSessionOwner	1
 holds-large-class	AreaThrownItemScripts holds GameSessionOwner	1
-holds-large-class	AreaTimedFidget holds GameSessionOwner	1
 holds-large-class	AreaTransitionCoordinator holds GameSessionOwner	1
 holds-large-class	AreaTraps holds GameSessionOwner	1
 holds-large-class	AreaUseScriptHost holds GameSessionOwner	1
@@ -479,7 +470,6 @@ holds-large-class	GameSessionOwner.RoundCallbackHold holds GameSessionOwner	1
 holds-large-class	GameSessionOwner.SessionAiAdapter holds GameSessionOwner	1
 holds-large-class	GameSessionOwner.SessionCellSource holds GameSessionOwner	1
 holds-large-class	GameSessionOwner.SessionFlagReads holds GameSessionOwner	1
-holds-large-class	HeroAdapter holds GameSessionOwner	1
 holds-large-class	IAiSceneLive holds GameSessionOwner	1
 holds-large-class	IAreaSpellMissileLive holds GameSessionOwner	1
 holds-large-class	IContainerOpeningLive holds GameSessionOwner	1

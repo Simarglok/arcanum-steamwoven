@@ -35,7 +35,7 @@ public partial class TerrainViewerApp
     private string? _barterDataModule;
     private protected (AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)? _barterData;
     // The session and talk host whose b: reply asked for the window, and the merchant (entity, speaker); a replaced session drops it.
-    private (GameSessionOwner Session, AreaConversationHost Host, string Entity, int Speaker)? _barterPending;
+    private (ObjectMark Session, AreaConversationHost Host, string Entity, int Speaker)? _barterPending;
     // The trade sounds requested, newest last (the self-test reads them; the audio may be absent).
     private protected readonly Queue<int> _barterSounds = new();
     // ARC-UI-038: the window is the opening shop's (its session is the shop's, the menu owns the keys).
@@ -66,13 +66,13 @@ public partial class TerrainViewerApp
     private protected void QueueDialogBarter(AreaConversationHost host, (string Entity, int Speaker) merchant)
     {
         GD.Print($"ARC-UI-050 dialog barter merchant={merchant.Entity}");
-        _barterPending = (_areaSession!, host, merchant.Entity, merchant.Speaker);
+        _barterPending = (ObjectMark.Of(_areaSession!), host, merchant.Entity, merchant.Speaker);
     }
 
     private protected void TakeDialogBarter()
     {
         if (_barterPending is not { } pending) return;
-        if (!ReferenceEquals(pending.Session, _areaSession) || !BarterActive) { _barterPending = null; return; }
+        if (!ReferenceEquals(pending.Session, ObjectMark.Of(_areaSession)) || !BarterActive) { _barterPending = null; return; }
         if (BarterOpen || WorldModal) return;
         AdoptBarterData();
         if (_barterData is null) { _barterStatus = "barter data loading"; return; }
@@ -367,7 +367,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-1120 barter cycle direction={direction} from={barter.Merchant.Entity} to={chosen ?? "-"} followers={followers.Count}");
         if (chosen is null || BarterCycleSpeaker(host, session, chosen) is not { } speaker) return;
         EndBarter();
-        _barterPending = (session, host, chosen, speaker.Index);
+        _barterPending = (ObjectMark.Of(session), host, chosen, speaker.Index);
     }
 
     /// <summary>ARC-UI-1120 (0x575080): the speaker of a follower the cycle may switch to, or null. The original asks the can-speak test (0x4AD800; its
@@ -409,7 +409,7 @@ public partial class TerrainViewerApp
         AdmitCompanionSpeakers();
         if (BarterCycleSpeaker(host, session, entity) is not { } speaker) { _companionNotice = "inventory: the follower cannot be opened now"; RefreshReadyStatus(); return; }
         GD.Print($"ARC-UI-1736 follower inventory entity={entity}");
-        _barterPending = (session, host, entity, speaker.Index);
+        _barterPending = (ObjectMark.Of(session), host, entity, speaker.Index);
     }
 
     /// <summary>ARC-DEV-339 (B54): the arrange button of the barter window (IW30) lays the hero's items out as the own window's does. ARC-UI-3198 (IW38, 0x573850):

@@ -379,8 +379,7 @@ public partial class TerrainViewerApp
             ObjectName = AreaDialogNames.ObjectNameSource(() => _hoverNames?.Catalog),
         };
         // ARC-WORLD-110: a use meets the object's trap first; the walk and the steps meet the same host's traps.
-        _areaTraps = new AreaTraps(owner, host, snapshot.Objects, world.Gone, AreaTrapEffectsNow, AreaRowLightLevel, () => _createdPrototypeRead);
-        host.Traps = _areaTraps.Use;
+        host.Traps = _areaTraps.Set(owner, new(owner, host, snapshot.Objects, world.Gone, AreaTrapEffectsNow, AreaRowLightLevel, () => _createdPrototypeRead)).Use;
         // ARC-DEV-371: creations a replaced host had not handed over yet keep their tile notification when it is the same map's.
         if (_useScriptHost is { } replaced && replaced.Snapshot.RuntimeMap == snapshot.RuntimeMap && ReferenceEquals(replaced.Session, owner)) NoteScriptCreations(replaced.Host.TakeCreations());
         _useScriptHost = (snapshot, owner, content, _inventoryHost, host);

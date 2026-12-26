@@ -13,7 +13,7 @@ public partial class TerrainViewerApp
 {
     // ARC-DEV-140 (MIG13 S8b): a projectile is a created object of the session that owns its run (goal 36), stepped by the frame step through the router; the host is per session. The projectile record
     // (AreaProjectile) lives in the Core project with the host; the strike, the item's landing and the map are this app's (IAreaProjectileViewer).
-    private AreaProjectileHost? _projectileHost;
+    private readonly KeptWith<GameSessionOwner, AreaProjectileHost> _projectileHost = new();
     // The steps the host took when the bodies were last drawn: a frame draws again only when a tick ran.
     private int _projectileDrawnSteps;
     private IReadOnlyList<int?>? _areaKitMissileArt;
@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<AreaProjectile> _projectiles => ShownProjectileHost?.Projectiles ?? [];
 
     /// <summary>The projectile host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router goes through this; <see cref="ProjectileHost"/> replaces the stale host.</summary>
-    private AreaProjectileHost? ShownProjectileHost => _projectileHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    private AreaProjectileHost? ShownProjectileHost => _projectileHost.Of(_areaSession);
 
     /// <summary>The projectile host of the shown session: a new session (a reload, a carried session) gives up the old host's projectiles first.</summary>
     private AreaProjectileHost ProjectileHost()
@@ -45,9 +45,9 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-5631: a new host adopts the flights a load restored: the rows of the critters the session created are read first, or a flight of or at one would be given up.
         if (ShownProjectileHost is null && AreaProjectileFlights.HoldsRestoredFlights(_areaSession!, CurrentAreaMap) && ExtraArt() is not null && _createdPrototypeRead is { } read && _inventoryHost is { } inventory)
             inventory.Resolver.SetCreated(CreatedCrittersOf(_areaSession!, read).Maps(new SessionMapId(CurrentAreaMap)));
-        var host = Flights.HostFor(_projectileHost, _areaSession!);
-        if (!ReferenceEquals(host, _projectileHost)) _projectileDrawnSteps = 0;
-        return _projectileHost = host;
+        var host = Flights.HostFor(_projectileHost.Last, _areaSession!);
+        if (!ReferenceEquals(host, _projectileHost.Last)) _projectileDrawnSteps = 0;
+        return _projectileHost.Set(_areaSession!, host);
     }
 
     /// <summary>ARC-DEV-288: the projectile host the goal-step router hands a projectile's run to: the shown one, or for a restored session that holds projectiles in flight the new host
@@ -75,7 +75,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private void ProcessAreaProjectiles()
     {
-        if (_projectileHost is not { } host || host.Steps == _projectileDrawnSteps) return;
+        if (_projectileHost.Last is not { } host || host.Steps == _projectileDrawnSteps) return;
         _projectileDrawnSteps = host.Steps;
         SyncAreaProjectileBodies();
         PublishWorldSelection();
@@ -115,8 +115,8 @@ public partial class TerrainViewerApp
     /// <summary>Every projectile ends (a map change, a reload): the shots are given up.</summary>
     private protected void ClearAreaProjectiles(string why)
     {
-        _projectileHost?.LoseAll(why);
-        _knockbackHost?.LoseAll();
+        _projectileHost.Last?.LoseAll(why);
+        _knockbackHosts.Last?.LoseAll();
         _projectileBodies = [];
         // ARC-MAGIC-018: the spell missiles go the same way (a map change, a quick load, a replaced session).
         ClearSpellMissiles(why);
@@ -184,7 +184,7 @@ public partial class TerrainViewerApp
         public GameSessionOwner? Session => app._areaSession;
         public int Map => app.CurrentAreaMap;
         public AreaProjectileHost Host() => app.ProjectileHost();
-        public AreaProjectileHost? ProjectileHostOrNull => app._projectileHost;
+        public AreaProjectileHost? ProjectileHostOrNull => app._projectileHost.Last;
         public AreaProjectileHost? ShownHost => app.ShownProjectileHost;
         public AreaInventoryMap? MapRows => app._inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == app.CurrentAreaMap);
         public AreaObjectRecord? ItemRow(string item) => app._inventoryHost?.KnownRow(item);

@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
     /// ARC-RENDER-4881 (the spot mark, ledger TT4): the trapped carriers (a chest, not a trap object) a spot mark reached since the last frame play the trap list's spotted entry on themselves, the sound at their cell. Costs one empty-list check
     /// per frame while nothing was spotted. A carrier of another map, or one with no cell to draw on, plays nothing.
     /// </summary>
-    private AreaSpellCastMap? _spottedRecalledFor;
+    private ObjectMark? _spottedRecalledFor;
 
     private void RecallSpottedCarriers(GameSessionOwner session)
     {
@@ -100,7 +100,7 @@ public partial class TerrainViewerApp
         if (_areaSession is not { } session || _readyMode != TerrainViewerMode.Area || _readyArea is null) return;
         if (SpellCasterNow() is null) return;
         // ARC-RENDER-4885: the runs of a map left have ended, so with a cast host built anew (map open, load) the carriers whose mark is recorded play again, once per host (a mark that still plays is not doubled): a reference compare per frame.
-        if (!ReferenceEquals(_spottedRecalledFor, _spellCastMap)) { _spottedRecalledFor = _spellCastMap; RecallSpottedCarriers(session); }
+        if (!ReferenceEquals(_spottedRecalledFor, ObjectMark.Of(_spellCastMap))) { _spottedRecalledFor = ObjectMark.Of(_spellCastMap); RecallSpottedCarriers(session); }
         if (session.HasUnspottedCarriers) StopUnspottedCarrierEyeCandies(session);
         if (!session.HasSpottedCarriers) return; // the caster builds the cast list the object ids come from; a carrier waits for it
         var spotted = session.TakeSpottedCarriers();

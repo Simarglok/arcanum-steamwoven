@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     private Task<AreaFateContent>? _fateContentTask;
     private protected AreaFateContent? _fateContent;
     private string? _fateModule;
-    private GameSessionOwner? _fateSession;
+    private ObjectMark? _fateSession;
     private string? _fateNotice;
     // Native observation (self-test and smoke): the arm and undo calls and their answers, newest last.
     private protected readonly List<(int Kind, bool Arm, GameSessionDisposition Disposition, GameSessionFailure Failure)> _fateLog = [];
@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
                     break;
                 }
                 _fateNotice = null;
-                _fateSession = _areaSession;
+                _fateSession = ObjectMark.Of(_areaSession);
                 view.Open();
                 _fateOnTop = true; _fateOthersWereOpen = FateOthersOpen;
                 ApplyFateStacking();
@@ -131,7 +131,7 @@ public partial class TerrainViewerApp
     private void SyncAreaFate()
     {
         if (!FateOpen) return;
-        if (_areaSession is not { } session || !ReferenceEquals(session, _fateSession) || session.QueryHero() is null || FateScreenTakesOver)
+        if (_areaSession is not { } session || !ReferenceEquals(_fateSession, ObjectMark.Of(session)) || session.QueryHero() is null || FateScreenTakesOver)
         {
             CloseFate();
             return;

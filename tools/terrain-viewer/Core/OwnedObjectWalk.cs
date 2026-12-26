@@ -17,6 +17,7 @@ public sealed record OwnedObjectReport(IReadOnlyList<HeldObject> Held, int Objec
 /// (a base class's included), the elements of arrays and of the runtime's collections, tuples, lazies and tasks, and the targets of delegates
 /// (what a lambda captured lies there). So a guard against a held map still sees its field when the field moves into another class.
 /// It reads fields only and runs no code of the objects. An object met twice is looked into once, under the first way to it.
+/// A value in a weak table (ConditionalWeakTable) lives as long as its key: it is looked into when the walk has looked into the key.
 /// <para>Not looked into: static fields; objects of Godot and of the runtime outside those listed (a Godot node's children, signals and
 /// metadata, a Godot collection, a Callable, a CancellationToken's registrations, a timer, a thread, an execution context); weak references, which
 /// hold nothing; and a type no field of which can lead to what is looked for, by its declared types.</para>
@@ -49,8 +50,14 @@ public sealed class OwnedObjectWalk
         var held = new List<HeldObject>(); var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var nodes = new List<Node> { new(root, -1, null, -1) };
         visited.Add(root);
-        for (var at = 0; at < nodes.Count && held.Count < MaxHeld; at++)
+        var weak = new List<(object Key, object? Value, int At)>();
+        for (var at = 0; held.Count < MaxHeld; at++)
         {
+            while (at == nodes.Count && weak.FindIndex(pair => visited.Contains(pair.Key)) is >= 0 and var next)
+            {
+                Meet(weak[next].Value, new(null!, weak[next].At, null, 0)); weak.RemoveAt(next);
+            }
+            if (at == nodes.Count) break;
             var value = nodes[at].Value;
             if (value is Array array)
             {
@@ -61,6 +68,10 @@ public sealed class OwnedObjectWalk
             {
                 var calls = handler.HasSingleTarget ? [handler] : handler.GetInvocationList();
                 for (var i = 0; i < calls.Length; i++) Meet(calls[i].Target, new(null!, at, null, i));
+            }
+            else if (IsWeakTable(value.GetType()))
+            {
+                foreach (var pair in (System.Collections.IEnumerable)value) weak.Add((pair.GetType().GetProperty("Key")!.GetValue(pair)!, pair.GetType().GetProperty("Value")!.GetValue(pair), at));
             }
             else foreach (var field in LeadingFields(value.GetType())) Meet(field.GetValue(value), new(null!, at, field, -1));
         }
@@ -91,6 +102,8 @@ public sealed class OwnedObjectWalk
 
     // <Area>k__BackingField is the property Area.
     private static string Name(FieldInfo field) => field.Name[0] == '<' && field.Name.IndexOf('>') is > 1 and var end ? field.Name[1..end] : field.Name;
+
+    private static bool IsWeakTable(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>);
 
     private bool IsWanted(Type type) => _wanted.Any(wanted => wanted.IsAssignableFrom(type));
 

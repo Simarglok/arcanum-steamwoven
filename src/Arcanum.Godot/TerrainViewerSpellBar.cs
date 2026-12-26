@@ -19,8 +19,8 @@ public partial class TerrainViewerApp
     private protected AreaSpellBarView? _spellBarView;
     // The selected college (0x64C530): the original's interface init sets it to 0.
     private protected int _spellCollege;
-    private GameSessionOwner? _spellCollegeSession;
-    private (GameSessionOwner Session, GameSessionVersion Version, int College, object? Data)? _spellBarShown;
+    private ObjectMark? _spellCollegeSession;
+    private (ObjectMark Session, GameSessionVersion Version, int College, object? Data)? _spellBarShown;
     private protected int _spellBarPressesForSelfTest;
 
     /// <summary>ARC-MAGIC-5785, per frame and before a save: a loaded session's saved college becomes the chosen one (0x54A220); a new session has none
@@ -29,9 +29,9 @@ public partial class TerrainViewerApp
     {
         // No session between two maps of a transfer: the carried session comes back as the same one.
         if (_areaSession is not { } session) return;
-        if (!ReferenceEquals(session, _spellCollegeSession))
+        if (!ReferenceEquals(_spellCollegeSession, ObjectMark.Of(session)))
         {
-            _spellCollegeSession = session;
+            _spellCollegeSession = ObjectMark.Of(session);
             if (session.QuerySpellCollege() is { } saved) _spellCollege = saved;
         }
         session.RecordSpellCollege(_spellCollege);
@@ -59,7 +59,7 @@ public partial class TerrainViewerApp
         var shown = art && _spellPane?.Shown == true && _messageLog.PaneMode && _itemPaneItem is null;
         if (_spellBarView.Visible != shown) _spellBarView.Visible = shown;
         if (!shown) return;
-        var stamp = (session, session.Version, _spellCollege, (object?)_spellData?.Data);
+        var stamp = (ObjectMark.Of(session), session.Version, _spellCollege, (object?)_spellData?.Data);
         if (_spellBarShown == stamp) return;
         _spellBarShown = stamp;
         _spellBarView.Bind(SpellBarLook(session));
