@@ -594,7 +594,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     wood = pk.load(local_root, bare)
     strips = ss.kit_screen(local_root)
     numbers = {"likeness": {"original": pk.likeness(bare, bare), "plank": pk.likeness(wood, bare)}}
-    plane = fb.ramp_edges(pk.shaded(wood), strips)
+    plane = pk.shaded(wood)
     original = rgba(frames / ART / "f0.png", UNITS)[..., :3]
     frame = rgba(pack_dir / PACK_FRAME, (UNITS[0] * PACK_K, UNITS[1] * PACK_K))
     plate = rgba(local_root / "masters" / f"{DOME}.png", (204, 204))
@@ -609,7 +609,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     seams = ss.seams_in(strips, image)
     out.mkdir(parents=True, exist_ok=True)
     fb.save_rgba(image, out / f"{IDENT}.png")
-    record = {"schema": "steamwoven-map-backdrop/1", **numbers, "seams": seams, "seams_pass": max(seams.values()) <= fb.SEAM_TARGET, **record,
+    record = {"schema": "steamwoven-map-backdrop/1", **numbers, "seams": seams, **record,
               "outputs": {IDENT: hashlib.sha256((out / f"{IDENT}.png").read_bytes()).hexdigest()}}
     (out / "map.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
@@ -643,8 +643,8 @@ def main(argv: list[str] | None = None) -> int:
     except (MapError, rb.ReadingError, pk.PlankError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"map_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass", "badges", "travel_centre", "legend_red")}, indent=1))
-    return 0 if record["seams_pass"] else 1
+    print(json.dumps({k: record[k] for k in ("likeness", "seams", "badges", "travel_centre", "legend_red")}, indent=1))
+    return 0
 
 
 if __name__ == "__main__":

@@ -2006,7 +2006,7 @@ The four round buttons at the top of the sheet's Skills page (combat, thieving, 
 
 ## ARC-UI-3338 — the world map's markers in the new look (2026-12-24)
 
-With HD on, the markers of the world map and the town map (places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's. The party's cross keeps its earlier picture until #5672.
+With HD on, the markers of the world map and the town map (places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's. The party's cross keeps its earlier picture until #5947.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
@@ -2208,7 +2208,7 @@ The window draws the parts since ARC-UI-3034 (#3034).
 | 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
-| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit part is #5793). | open |
+| 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (the game draws the new picture after #5920). | open |
 | 5 | Switch HD off and read a book. | The original's picture, unchanged. | open |
 
 ## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)

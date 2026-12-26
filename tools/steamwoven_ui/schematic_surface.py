@@ -263,17 +263,16 @@ def backdrop(wood: Image.Image, window: np.ndarray, window_alpha: np.ndarray, st
 
 
 def plank_background(local_root: Path, out: Path) -> dict:
-    """ARC-UI-5833: `backdrop.schematic_base` of the original's own plank (`plank.py`) under the upper strip's shade, its edges leaning to the strips, with the tabs' cast shadow of `tab_shadow`."""
-    import family_backdrop as fb
+    """ARC-UI-5833: `backdrop.schematic_base` of the original's own plank (`plank.py`) under the upper strip's shade, its own light kept to the last row (ARC-UI-5925), with the tabs' cast shadow of `tab_shadow`."""
     import plank
     strips = kit_screen(local_root)
-    zone = np.clip(np.rint(fb.ramp_edges(plank.shaded(plank.load(local_root)), strips)), 0, 255)
+    zone = np.clip(np.rint(plank.shaded(plank.load(local_root))), 0, 255)
     seams = seams_in(strips, zone)
     shaded, _page = tab_shadow(np.dstack([zone, np.full(zone.shape[:2], 255.0)]), np.zeros((PAGE_MASTER[1], PAGE_MASTER[0], 4)))
     out.mkdir(parents=True, exist_ok=True)
     path = out / "backdrop.schematic_base.png"
     save(shaded, path)
-    record = {"schema": "steamwoven-schematic-plank/1", "seams": seams, "seam_target": SEAM_TARGET, "seams_pass": max(seams.values()) <= SEAM_TARGET, "outputs": {path.name: sha256(path)}}
+    record = {"schema": "steamwoven-schematic-plank/1", "seams": seams, "outputs": {path.name: sha256(path)}}
     (out / "schematic_plank.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 

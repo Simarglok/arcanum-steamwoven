@@ -28,7 +28,7 @@ class LogbookBackdropTests(unittest.TestCase):
 
     def test_the_book_casts_its_shadow_to_the_right_and_below_only(self):
         wood = np.full((b.ZONE[1], b.ZONE[0], 3), 100.0)
-        out = b.desk(wood, np.full((2160, b.ZONE[0], 3), 100.0))[..., 0]
+        out = b.desk(wood)[..., 0]
         x0, y0, x1, y1 = (round(v * b.K) for v in (b.COVER[0] + b.BOOK_X, b.COVER[1], b.COVER[2] + b.BOOK_X, b.COVER[3]))
         self.assertAlmostEqual(out[700, x1 + 25], 44, delta=1)                                  # beside the cover
         self.assertAlmostEqual(out[y1 + 25, 1500], 44, delta=1)                                 # below it
@@ -41,7 +41,7 @@ class LogbookBackdropTests(unittest.TestCase):
 
     def test_the_wood_beside_the_book_is_the_plank(self):
         wood = np.random.default_rng(5).integers(0, 255, (b.ZONE[1], b.ZONE[0], 3)).astype(float)
-        out = b.compose(b.desk(wood, np.zeros((2160, b.ZONE[0], 3))), np.full((1440, 2286, 3), 200.0))
+        out = b.compose(b.desk(wood), np.full((1440, 2286, 3), 200.0))
         self.assertTrue((out[100:1400, :b.SIDE_PX] == wood[100:1400, :b.SIDE_PX]).all())
         self.assertTrue((out[100:1400, 2770:] == wood[100:1400, 2770:]).all())
         self.assertTrue((out[700, b.SIDE_PX + 100] == 200).all())

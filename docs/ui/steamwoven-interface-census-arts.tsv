@@ -581,7 +581,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 624	SkilAddBut	29x30	3	plate	B-BUTTONS	G06,M09	2	drawn	no		button body (plate + ring + glyph + states)
 625	SkilMinusBut	29x30	3	plate	B-BUTTONS	G06,M09	2	drawn	no		button body (plate + ring + glyph + states)
 626	TarantMap	668x400	1	sheet	BD-D	G16	1	drawn (family)	yes	place names	written-object picture given by a script (map, mural or plaque picture)
-627	Saltys_Map	668x400	1	sheet	BD-D	G16	1	drawn (family)	yes	place names	written-object picture given by a script (map, mural or plaque picture)
+627	Saltys_Map	668x400	1	sheet				unused	yes	place names	unused: the same picture as art 626 under a second number; no written item, script or map patch of either module names it (#5793)
 628	SP_Plugged1	35x35	1	hardware	B-HARDWARE	H01	1	drawn	no		slot or frame housing
 629	SP_Plugged2	35x35	1	hardware	B-HARDWARE	H01	1	drawn	no		slot or frame housing
 630	SP_Plugged3	35x35	1	hardware	B-HARDWARE	H01	1	drawn	no		slot or frame housing
@@ -641,7 +641,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 684	scroll-5	21x21	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
 685	scroll-6	26x23	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
 686	scroll-7	21x21	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
-687	Thorvaldsmap	668x400	1	sheet	BD-D	G16	1	drawn (family)	yes	place names	written-object picture given by a script (map, mural or plaque picture)
+687	Thorvaldsmap	668x400	1	sheet				unused	yes	place names	unused: no written item, script or map patch of either module names it (#5793)
 688	OptionSlider	213x56	1	hardware	B-HARDWARE	M04	1	drawn	no		option control plate frame
 689	S_Wheel_Clan_Spectacles	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 690	S_Invigorator	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
@@ -703,7 +703,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 746	SaveLoadPCLens	89x89	1	hardware	B-HARDWARE	M05,M06	2	drawn	no		lens ring or cover frame
 747	TextToggle	33x33	2	hardware	B-HARDWARE	M05,M06	2	drawn	no		option control plate frame
 748	SaveShotCover	468x300	1	hardware	B-HARDWARE	M05,M06	2	drawn	no		lens ring or cover frame
-749	qintarramap	668x400	1	sheet	BD-D	G16	1	drawn (family)	yes	place names	written-object picture given by a script (map, mural or plaque picture)
+749	qintarramap	668x400	1	sheet				unused	yes	place names	unused: no written item, script or map patch of either module names it (#5793)
 750	MPServerListBackground	800x600	1					out of scope	no		network play windows (not built)
 751	BookmarkButt	23x23	3	plate	B-BUTTONS	M14	1	drawn	no		button of the server list window (network play, not built: out of work until multiplayer, #3868)
 752	UnBookmarkButt	23x23	3	plate	B-BUTTONS	M14	1	drawn	no		button of the server list window (network play, not built: out of work until multiplayer, #3868)
