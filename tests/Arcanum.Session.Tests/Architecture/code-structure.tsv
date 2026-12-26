@@ -1,6 +1,6 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
 lines	GameSessionOwner	40733
-lines	TerrainViewerApp	34916
+lines	TerrainViewerApp	34912
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1

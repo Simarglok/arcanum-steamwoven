@@ -36,7 +36,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
 | The running game: one change at a time, revision, limits, random numbers, start and end of a session | `OriginalRandom` | `GameSessionOwner`, `GameSessionRandom` | `WorldAssembly` | - | [game-session-runtime](../world/game-session-runtime.md) |
-| A frame of the client: what happens in which order, what the scene shows | `FrameClocks` | `GameSessionFrameClocks` | `AreaFrameDriver`, `FrameStep` | `TerrainViewerApp`, `TerrainViewerWorld` | [clocks-frame](clocks-frame.md) |
+| A frame of the client: what happens in which order, what the scene shows | `FrameClocks` | `GameSessionFrameClocks` | `AreaFrameDriver`, `FrameStep` | `TerrainViewerApp`, `TerrainViewerWorld`, `ViewerScene` (game, map, mode and rules for the parts of the client) | [clocks-frame](clocks-frame.md) |
 | Original or Steamwoven rules, difficulty (rule modes) | `ItemRuleProfile`, `CombatAnomalyProfile`, `MagicAnomalyProfile` | `GameRules`, `InterfaceRuleProfile` | `AreaOptionsPage` | `TerrainViewerAreaOptions` | [rule-modes](../world/rule-modes.md) |
 | Game time, sleeping and waiting | `ClockCalendar`, `GameTimeFlow` | `GameSessionFrameClocks` | `AreaRest`, `AreaRestFlow` | `TerrainViewerAreaSleep`, `AreaSleepView` | [sleep-window-runtime](../world/sleep-window-runtime.md) |
 | Something happens after a time (event queue) | `GameEventQueue`, `GameEventRegistry` | `GameSessionEvents` | `AreaEvents` | - | [game-event-queue-runtime](../world/game-event-queue-runtime.md) |
