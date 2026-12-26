@@ -262,12 +262,12 @@ public static class LauncherSettingsCodec
     private static RuleOptions Options(JsonNode? node, List<string> defaulted, JsonObject unknown)
     {
         var options = RuleOptions.Standard;
-        if (node is not JsonObject rows)
-        {
-            defaulted.Add("rules.options");
-            return options;
-        }
-        foreach (var (name, value) in rows)
+        KeyValuePair<string, JsonNode?>[]? rows;
+        // A name given twice throws here. It costs the options alone, not the game folder and the rest of the settings.
+        try { rows = (node as JsonObject)?.ToArray(); }
+        catch (ArgumentException) { rows = null; }
+        if (rows is null) defaulted.Add("rules.options");
+        foreach (var (name, value) in rows ?? [])
             if (RuleOptions.Find(name) is not { } option) unknown[name] = value?.DeepClone();
             else if (Integer(value) is { } number && option.Allows(number)) options = options.With(option, (int)number);
             else defaulted.Add("rules.options." + name);

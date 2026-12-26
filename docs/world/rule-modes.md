@@ -87,7 +87,8 @@ How one goes through the code (ARC-DEV-6063):
    the text the player reads. A name in use is never given another meaning.
 2. **The number**: one function beside the original formula applies it and carries `AppliesRuleOption`, which names the option and the
    formula (`TradeRules.TunedPrice` for `Price`). A test of the [code structure](../architecture/code-structure.md) fails when anything
-   else calls the formula or takes a percentage, and another when the standard value changes the result.
+   else calls the formula, when the rules, the session or the world read an option outside such a function, and when an award is scaled
+   twice; another fails when the standard value changes the result. Neither sees a call that is given other options than the session's.
 3. **The way to it**: the caller hands on `Rules.Options` of the session, read at the decision like a profile. `GameRules.With(options)`
    makes the rules with a choice and `GameSessionOwner.SelectRules(rules)` puts them in force at once, without a revision; a window that
    shows a number compares the session's `Rules` object, which a change replaces.
@@ -95,8 +96,8 @@ How one goes through the code (ARC-DEV-6063):
 So a fourth option takes three files: the list, the formula's file and the caller. A formula with callers in several files takes each of them.
 
 The launcher's settings hold the values that differ from the standard: `"rules":{"active":"steamwoven","options":{"kill-experience":200}}`.
-A value outside the range or of another kind counts as standard and is listed with the defaulted keys in the start log; a name this build
-does not know is listed too and kept in the file. A window for the options is
+A value outside the range or of another kind counts as standard and is listed with the defaulted keys in the start log; so do all
+options when one name stands there twice. A name this build does not know is listed too and kept in the file. A window for the options is
 [#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064); until then the file is edited by hand.
 
 ## Registry

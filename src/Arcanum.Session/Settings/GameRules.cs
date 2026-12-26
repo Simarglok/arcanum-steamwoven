@@ -127,8 +127,8 @@ public sealed class GameRules
     /// <summary>The options in force. The Original rules take only repairs of what is clearly a bug, so with them every option stands at its standard value.</summary>
     public RuleOptions Options => Mode == RuleMode.Original ? RuleOptions.Standard : Chosen;
 
-    /// <summary>The options the player chose, kept while the Original rules pass them by.</summary>
-    public RuleOptions Chosen { get; private set; } = RuleOptions.Standard;
+    /// <summary>The options the player chose, kept while the Original rules pass them by. A rule asks <see cref="Options"/>.</summary>
+    internal RuleOptions Chosen { get; private set; } = RuleOptions.Standard;
 
     /// <summary>The mode with the options in force, for reports and the log: <c>Steamwoven</c>, <c>Steamwoven (kill-experience 200)</c>.</summary>
     public string Description => Options.IsStandard ? Mode.ToString() : $"{Mode} ({Options})";

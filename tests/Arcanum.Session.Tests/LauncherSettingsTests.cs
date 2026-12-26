@@ -182,9 +182,12 @@ public sealed class LauncherSettingsTests
         var rewritten = JsonNode.Parse(LauncherSettingsCodec.Serialize(read.Settings with { RuleOptions = RuleOptions.Standard.With(RuleOptions.BuyPrice, 150) }, read))!["rules"]!["options"]!;
         Assert.AreEqual("{\"jump-height\":3,\"buy-price\":150}", rewritten.ToJsonString(), "a newer build's option is kept");
 
-        read = LauncherSettingsCodec.Deserialize("""{"schema":1,"rules":{"active":"original","options":[200]}}""");
-        Assert.AreEqual((RuleMode.Original, RuleOptions.Standard), (read.Settings.Rules, read.Settings.RuleOptions));
-        CollectionAssert.AreEqual(new[] { "rules.options" }, read.Defaulted.ToArray());
+        foreach (var bad in new[] { "[200]", "null", """{"kill-experience":200,"kill-experience":300}""" })
+        {
+            read = LauncherSettingsCodec.Deserialize($$"""{"schema":1,"showAtStart":true,"rules":{"active":"original","options":{{bad}} } }""");
+            Assert.AreEqual((LauncherSettingsReadStatus.Read, true, RuleMode.Original, RuleOptions.Standard), (read.Status, read.Settings.ShowAtStart, read.Settings.Rules, read.Settings.RuleOptions), bad);
+            CollectionAssert.AreEqual(new[] { "rules.options" }, read.Defaulted.ToArray(), bad);
+        }
     }
 
     [TestMethod]
