@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     private protected AreaGameSettings _gameSettings = AreaGameSettings.Defaults;
     private string _gameSettingsOrigin = "default";
     private AreaOptionsTexts? _optionsTexts;
-    private protected RuleMode _ruleMode { get => _scene.RuleMode; set => _scene.RuleMode = value; }
+    private protected RuleMode _ruleMode { get => _scene.RuleMode; set => _scene.ChosenRules = _scene.ChosenRules.With(value); }
 
     private protected void ConfigureGameSettings()
     {
@@ -32,8 +32,8 @@ public partial class TerrainViewerApp
         _turnBasedSetting = _gameSettings.TurnBased;
         // ARC-UI-014: the rule mode of the launcher settings (read once a run; a start through the launcher has its Play's).
         LauncherSettingsRead();
-        _ruleMode = _launcherSettings.Rules;
-        GD.Print($"ARC-UI-014 rules {RuleModeNames.Name(_ruleMode)} from {(LauncherSettingsPath() is null ? "default (automated run)" : "launcher settings")}");
+        _scene.ChosenRules = GameRules.For(_launcherSettings.Rules).With(_launcherSettings.RuleOptions);
+        GD.Print($"ARC-UI-014 rules {RuleModeNames.Name(_ruleMode)} options=[{_scene.ChosenRules.Options}] from {(LauncherSettingsPath() is null ? "default (automated run)" : "launcher settings")}");
         ConfigureControllers(); // ARC-GPAD-1374: the controller scheme choice of the same file
         ApplyDisplayOptions(); // ARC-UI-1737: the brightness and the violence filter apply at the start
         GD.Print($"ARC-UI-013 game settings difficulty={_gameSettings.Difficulty} turnBased={_gameSettings.TurnBased} fastTurnBased={_gameSettings.FastTurnBased} autoAttack={_gameSettings.AutoAttack} floats={_gameSettings.Floats} floatSpeed={_gameSettings.FloatSpeed} hdInterface={_gameSettings.HdInterface} hdPack={HdPackSourceResolver.ModeName(_gameSettings.HdPackSource)} hdPackPath={(_gameSettings.HdPackPath is null ? "none" : "set")} pad={_gameSettings.Pad} touch={_gameSettings.Touch} prompts={_gameSettings.Prompts} from={_gameSettingsOrigin}");
@@ -126,14 +126,13 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The settings a session takes from the player rather than from a save: the difficulty (its skill and experience readers,
-    /// ARC-WORLD-030) and the rule mode (ARC-UI-014). Neither is saved with it.</summary>
+    /// ARC-WORLD-030) and the rules with the player's options (ARC-UI-014). None is saved with it.</summary>
     private protected void ApplySessionSettings(GameSessionOwner session)
     {
         if (session.SelectDifficulty(_gameSettings.SessionDifficulty) == GameSessionDisposition.Rejected)
             GD.Print($"ARC-UI-013 difficulty {_gameSettings.SessionDifficulty} refused by the session");
-        var rules = session.SelectRules(_ruleMode);
-        if (rules == GameSessionDisposition.Rejected) GD.Print($"ARC-UI-014 rules {_ruleMode} refused by the session");
-        else if (rules == GameSessionDisposition.Changed) GD.Print($"ARC-UI-014 rules {session.Rules.Name}");
+        if (session.SelectRules(_scene.ChosenRules) == GameSessionDisposition.Changed)
+            GD.Print($"ARC-UI-014 rules {session.Rules.Name} options=[{session.Rules.Options}]");
     }
 
     private protected void SaveGameSettings(AreaGameSettings settings)

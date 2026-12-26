@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Settings;
 
 namespace Arcanum.Simulation.Character;
 
@@ -285,6 +286,23 @@ public static class ExperienceRules
         var award = Math.Min(worth * percent / 100, pool);
         return ((int)award, (int)(pool - award));
     }
+
+    /// <summary>The award at an NPC's death under the player's options.</summary>
+    [AppliesRuleOption(nameof(RuleOptions.KillExperience), nameof(KillAward))]
+    public static int TunedKillAward(int worth, RuleOptions options) => options.Percent(RuleOptions.KillExperience, KillAward(worth));
+
+    /// <summary>One hit's share under the player's options. Only the award is scaled: the pool loses what it always does, so a change during a fight pays
+    /// neither twice nor less for the hits still to come.</summary>
+    [AppliesRuleOption(nameof(RuleOptions.KillExperience), nameof(DamageShare))]
+    public static (int Award, int Pool) TunedDamageShare(int worth, int pool, int damage, int maxHitPoints, RuleOptions options)
+    {
+        var share = DamageShare(worth, pool, damage, maxHitPoints);
+        return (options.Percent(RuleOptions.KillExperience, share.Award), share.Pool);
+    }
+
+    /// <summary>A quest's experience under the player's options; <paramref name="award"/> is the value of the quest table.</summary>
+    [AppliesRuleOption(nameof(RuleOptions.QuestExperience))]
+    public static int TunedQuestAward(int award, RuleOptions options) => options.Percent(RuleOptions.QuestExperience, award);
 
     private static void ValidateLevel(int level)
     {

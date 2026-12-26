@@ -28,7 +28,7 @@ public partial class TerrainViewerApp
     private protected AreaBarterPanel? _barterPanel;
     private protected AreaBarter? _barter;
     private protected GameSessionOwner? _barterSession;
-    private long _barterRevision = -1;
+    private (long Revision, GameRules? Rules) _barterShown = (-1, null); // the player's options change the prices without a revision
     private protected string? _barterStatus;
     private protected string? _barterMessage;
     private Task<(AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)>? _barterDataTask;
@@ -197,7 +197,7 @@ public partial class TerrainViewerApp
             return;
         }
         ClearItemStolenAtOpen();
-        _barterRevision = session.Version.Revision;
+        _barterShown = (session.Version.Revision, session.Rules);
         GD.Print($"ARC-UI-050 barter open merchant={merchant.Entity} follower={merchant.Follower} multiplier={merchant.Multiplier} buys={merchant.BuyList.Status} fence={merchant.Fence} script={merchant.BuyScript} hero={view.Hero.Count} wares={view.Wares.Count} gold={view.HeroGold}/{view.MerchantGold} haggle={view.Haggle} reaction={view.Reaction}");
         GD.Print($"ARC-WORLD-090 barter stock container={merchant.Container ?? "none"} containerBuys={merchant.ContainerBuyList?.Status.ToString() ?? "-"} movedCoins={opened.Coins} movedPiles={opened.Piles} identified={opened.Identified}");
         RefreshReadyStatus();
@@ -305,7 +305,7 @@ public partial class TerrainViewerApp
     {
         if (_barterPanel is null || !BarterOpen) return;
         GD.Print("ARC-UI-050 barter closed");
-        CloseWindowMode(InterfaceMode.Barter); _barter = null; _barterSession = null; _barterRevision = -1;
+        CloseWindowMode(InterfaceMode.Barter); _barter = null; _barterSession = null; _barterShown = (-1, null);
         if (_barterInShop)
         {
             _barterInShop = false; _barterPanel.Docked = false; _mainMenuPanel?.SetDockedBelow(false);
@@ -325,9 +325,9 @@ public partial class TerrainViewerApp
         TakeDialogBarter();
         if (!BarterOpen) { AdoptBarterData(); return; }
         if (!BarterActive || !_barterInShop && !ReferenceEquals(_barterSession, _areaSession) || !AreaBarter.HeroCanTrade(_barterSession!) || !_barterInShop && _barter!.ShownRemoved(CurrentAreaMap)) { EndBarter(); return; }
-        var revision = _barterSession!.Version.Revision;
-        if (!force && revision == _barterRevision) return;
-        _barterRevision = revision;
+        (long, GameRules?) now = (_barterSession!.Version.Revision, _barterSession.Rules);
+        if (!force && now == _barterShown) return;
+        _barterShown = now;
         var view = _barter!.View();
         _barterPanel!.Render(view, _barterMessage, BarterArt(view));
     }

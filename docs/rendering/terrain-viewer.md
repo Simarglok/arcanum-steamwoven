@@ -250,7 +250,8 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   newer build's or an unreadable file), except the chosen monitor, which stays; the shown folder stays, for Play to store again.
 - **Rule mode.** Every ordinary run, with inputs or without, starts in `rules.active` of the `launcher` line of `arcanum.cfg`
   (`LauncherSettings.Rules`); the options window's Rules line writes it there through the same store (one owner per
-  file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. An
+  file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. The player's
+  [balance options](../world/rule-modes.md#rule-options) are read from `rules.options` beside it. An
   automated run without `LAUNCHER_SETTINGS_TEST_PATH` has no file and starts in Steamwoven. A start that fails after the
   screen (an unexpected error) shows `failure stage=GameFolder code=StartFailed` and a native smoke exits with 1.
 

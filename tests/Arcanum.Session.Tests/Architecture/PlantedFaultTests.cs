@@ -177,7 +177,7 @@ public sealed class PlantedFaultTests
         Assert.IsNull(Baseline.Update(Now("A.Old", 10, "b.cs"), before).Lines, "another long file");
     }
 
-    private static SourceModel Program(Dictionary<string, string> changed)
+    internal static SourceModel Program(Dictionary<string, string> changed)
     {
         var files = Clean.Where(file => !changed.ContainsKey(file.Key)).Concat(changed).ToLookup(file => file.Key.Split('/')[0], file => (file.Key.Split('/')[1], file.Value));
         return new([new("Arcanum.Session", files["Arcanum.Session"].ToList(), []), new("Arcanum.World", files["Arcanum.World"].ToList(), ["Arcanum.Session"]), new("Arcanum.Godot", files["Arcanum.Godot"].ToList(), ["Arcanum.World", "Arcanum.Session"])]);

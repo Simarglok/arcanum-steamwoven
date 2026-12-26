@@ -775,7 +775,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The source gives the experience for the request, before the shared state can turn it into OtherCompleted.
         var award = requested == SessionQuestState.Completed && _hero is not null && _experience.Rules is { } rules
-            ? Give(rules.QuestExperience(rules.QuestLevel(quest))) : null;
+            ? Give(rules.TunedQuestExperience(rules.QuestLevel(quest), _rules.Options)) : null;
 
         // All refusals precede the commit.
         _story.MoveQuestOn(next, shared);
@@ -1629,9 +1629,15 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     public GameSessionDisposition SelectRules(RuleMode mode)
     {
         ThrowIfDisposed();
-        if (!Enum.IsDefined(mode)) return GameSessionDisposition.Rejected;
-        if (mode == _rules.Mode) return GameSessionDisposition.NoChange;
-        _rules = GameRules.For(mode);
+        return Enum.IsDefined(mode) ? SelectRules(_rules.With(mode)) : GameSessionDisposition.Rejected;
+    }
+
+    /// <summary>Switches the mode and the player's options in the same way.</summary>
+    public GameSessionDisposition SelectRules(GameRules rules)
+    {
+        ThrowIfDisposed();
+        if (rules.Mode == _rules.Mode && rules.Chosen.Equals(_rules.Chosen)) return GameSessionDisposition.NoChange;
+        _rules = rules;
         return GameSessionDisposition.Changed;
     }
 
