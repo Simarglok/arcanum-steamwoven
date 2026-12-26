@@ -132,14 +132,12 @@ public static class SteamwovenKitTable
             new("hardware.hud_ring", 282, 30, (86.0, 16.0)), new("hardware.hud_ring", 2466, 30, (693.0, 15.0)), new("hardware.hud_ring", 2310, 168, (649.0, 53.0)), new("hardware.hud_ring", 2466, 324, (693.0, 98.0)), new("hardware.hud_dial", 576, 0),
             new("hardware.hud_gem", 2184, 6), new("hardware.hud_slot", 702, 0, HotkeySlot(0)), new("hardware.hud_slot", 840, 0, HotkeySlot(1)), new("hardware.hud_slot", 984, 0, HotkeySlot(2)), new("hardware.hud_slot", 1128, 0, HotkeySlot(3)),
             new("hardware.hud_slot", 1266, 0, HotkeySlot(4)), new("hardware.hud_slot", 1500, 0, HotkeySlot(5)), new("hardware.hud_slot", 1638, 0, HotkeySlot(6)), new("hardware.hud_slot", 1776, 0, HotkeySlot(7)), new("hardware.hud_slot", 1914, 0, HotkeySlot(8)),
-            new("hardware.hud_slot", 2052, 0, HotkeySlot(9)), new("hardware.hud_rail", 780, 132), new("hardware.hud_rail", 918, 132), new("hardware.hud_rail", 1056, 132), new("hardware.hud_rail", 1200, 132),
-            new("hardware.hud_rail", 1338, 132), new("hardware.hud_rail", 1464, 132), new("hardware.hud_rail", 1602, 132), new("hardware.hud_rail", 1740, 132), new("hardware.hud_rail", 1884, 132),
-            new("hardware.hud_rail", 2022, 132)
+            new("hardware.hud_slot", 2052, 0, HotkeySlot(9))
         ]),
     };
 
     /// <summary>ARC-UI-5805: the lit sections of the experience strip (arts 773 to 782, in the order of <see cref="AreaExperienceStripLayout.Rows"/>): the part, where its top left lies in the bottom strip and its size, master pixels. A part is a clear
-    /// layer over the strip's own unlit unit (<c>hardware.hud_rail</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
+    /// layer over the strip's own unlit unit (in <c>hardware.hud_dial</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
     public static IReadOnlyDictionary<int, (string Part, int MasterX, int MasterY, int MasterWidth, int MasterHeight)> ExperienceSections { get; } = new Dictionary<int, (string, int, int, int, int)>
     {
         [773] = ("gauge.xp_pip1", 762, 132, 138, 36), [774] = ("gauge.xp_pip2", 894, 132, 138, 36), [775] = ("gauge.xp_pip3", 1032, 132, 144, 36), [776] = ("gauge.xp_pip4", 1176, 132, 138, 36), [777] = ("gauge.xp_pip5", 1314, 132, 138, 36),
@@ -847,10 +845,10 @@ public static class SteamwovenKitTable
         [183] = new("plate.hktshon", 48, 48),
     };
 
-    /// <summary>ARC-UI-5240: the lamp's housing, a layer of the bottom strip, its master size and the centre of its socket in master px (the circle of the metal's inner edge, <c>tools/steamwoven_ui/lamp_socket.py measure</c>):
-    /// 1.51 units right of and 0.83 below the centre of the original's lamp.</summary>
+    /// <summary>The lamp's housing, a layer of the bottom strip, its master size and the place of the lens in it in master px: the centre of the original's lamp, (623, 21) units of the strip (ARC-UI-5941; <c>LAMP_SOCKET</c> of
+    /// <c>tools/steamwoven_ui/strip_details.py</c>).</summary>
     public const string LampHousing = "hardware.hud_gem";
-    public const double LampHousingWidth = 138, LampHousingHeight = 144, LampSocketX = 64.23, LampSocketY = 72.58;
+    public const double LampHousingWidth = 138, LampHousingHeight = 144, LampSocketX = 58.80, LampSocketY = 69.60;
 
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>
     public static string? GlyphOf(AreaBarButton? button, int art) =>
@@ -977,6 +975,17 @@ public static class SteamwovenKitComposer
         var frame = new PixelRect(0, 0, plan.Layout.WindowWidth, plan.Layout.WindowHeight);
         SteamwovenKitDraw?[] shadows = [EndShadow(set, spec.ShadowLeft, rect, frame, true), EndShadow(set, spec.ShadowRight, rect, frame, false)];
         return new(new SteamwovenKitStripPlan(Draw(boardPart, rect, rect), placed, [.. shadows.OfType<SteamwovenKitDraw>()]), []);
+    }
+
+    /// <summary>The place of a part of the bottom strip that is not rounded to whole pixels: a big ring with its opening on the original's ring, the lamp's housing at its table place. Null for every other layer.</summary>
+    private static SteamwovenKitPlace? PlaceOf(SteamwovenHudPlan plan, PixelRect strip, SteamwovenKitLayer layer, int masterW, int masterH)
+    {
+        var scale = (double)plan.Layout.Scale.Numerator / plan.Layout.Scale.Denominator;
+        var (width, height) = (masterW * scale, masterH * scale);
+        if (layer.Part == SteamwovenKitTable.LampHousing) return new(strip.X + layer.MasterX * scale, strip.Y + layer.MasterY * scale, width, height);
+        if (layer.Part != "hardware.hud_ring" || layer.Button is not { } button) return null;
+        var unit = (double)strip.Width / AreaGameBarLayout.ScreenWidth;
+        return new(strip.X + (button.X + RingButtonUnits / 2 + RingDiscShiftX) * unit - RingOpeningX * scale, strip.Y + (button.Y + RingButtonUnits / 2 + RingDiscShiftY) * unit - RingOpeningY * scale, width, height);
     }
 
     /// <summary>
@@ -1291,8 +1300,8 @@ public static class SteamwovenKitComposer
     public static (double X, double Y)? LampSocketCentre(SteamwovenKitStripPlan? strip)
     {
         foreach (var layer in strip?.Layers ?? [])
-            if (layer.PartId == SteamwovenKitTable.LampHousing)
-                return (layer.Rect.X + SteamwovenKitTable.LampSocketX / SteamwovenKitTable.LampHousingWidth * layer.Rect.Width, layer.Rect.Y + SteamwovenKitTable.LampSocketY / SteamwovenKitTable.LampHousingHeight * layer.Rect.Height);
+            if (layer.PartId == SteamwovenKitTable.LampHousing && layer.Place is { } at)
+                return (at.X + SteamwovenKitTable.LampSocketX / SteamwovenKitTable.LampHousingWidth * at.Width, at.Y + SteamwovenKitTable.LampSocketY / SteamwovenKitTable.LampHousingHeight * at.Height);
         return null;
     }
 

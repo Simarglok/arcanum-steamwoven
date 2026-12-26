@@ -18,7 +18,7 @@ public sealed class SteamwovenKitTests
         ("hardware.hud_plate_left", 948, 150), ("hardware.hud_plate_right", 948, 150), ("hardware.hud_top_slot", 150, 144), ("hardware.hud_top_ring", 108, 108),
         ("hardware.hud_top_clock", 486, 132), ("hardware.hud_top_infinity", 108, 108), ("hardware.hud_top_hourglass", 78, 132), ("hardware.hud_top_rivet", 30, 30),
         ("hardware.hud_vial", 204, 558), ("hardware.hud_vial_r", 204, 558), ("hardware.hud_cylinder", 108, 324), ("hardware.hud_cylinder_r", 108, 324), ("hardware.hud_wires", 114, 144),
-        ("hardware.hud_ring", 198, 192), ("hardware.hud_dial", 144, 144), ("hardware.hud_gem", 138, 144), ("hardware.hud_slot", 138, 144), ("hardware.hud_rail", 144, 48),
+        ("hardware.hud_ring", 198, 192), ("hardware.hud_dial", 144, 144), ("hardware.hud_gem", 138, 144), ("hardware.hud_slot", 138, 144),
         // ARC-UI-3260: the metal of the two-strip menu screens' strips (their top strip's rivets are the HUD's own part).
         ("hardware.menu_plate_left", 966, 150), ("hardware.menu_plate_right", 966, 150), ("hardware.menu_window", 1476, 384), ("hardware.menu_ring", 258, 258),
     ];
@@ -975,16 +975,16 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
-    [DataRow(1024, 768, SteamwovenStep.Half)]
-    public void The_hot_key_lamp_s_socket_is_in_the_housing_as_it_is_drawn(int width, int height, SteamwovenStep step)
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void The_hot_key_lamp_s_socket_is_at_the_original_s_lamp(int width, int height, SteamwovenStep step)
     {
-        // ARC-UI-5240: 1.51 units right of and 0.83 below the original's lamp (623, 21), and never more than half a pixel's rounding of the housing from it.
+        // The original's lamp stands at 623, 21 of the strip; the housing is not rounded to whole pixels. (ARC-UI-5941)
         var plan = Plan(width, height);
         var strip = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Bottom).Value!;
         var at = SteamwovenKitComposer.LampSocketCentre(strip)!.Value;
         var unit = strip.Board.Rect.Width / 800.0;
-        Assert.AreEqual(strip.Board.Rect.X + 624.51 * unit, at.X, 0.75);
-        Assert.AreEqual(strip.Board.Rect.Y + 21.83 * unit, at.Y, 0.75);
+        Assert.AreEqual(623, (at.X - strip.Board.Rect.X) / unit, 0.1);
+        Assert.AreEqual(21, (at.Y - strip.Board.Rect.Y) / unit, 0.1);
         Assert.IsNull(SteamwovenKitComposer.LampSocketCentre(strip with { Layers = [] }));
         Assert.IsNull(SteamwovenKitComposer.LampSocketCentre(null));
     }

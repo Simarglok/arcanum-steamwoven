@@ -472,8 +472,7 @@ PICTURE_SHA = "bff36c1d0457c2de9e2da10af78180f2e04d60a4769bbf8a2c808dca0a81d951"
 RELIGHT = ((2.4, 2), (1.2, 2), (0.75, 1))                        # softness in units and passes: the tone is taken broadly, no pixel of the original shows
 GAIN = (0.30, 3.2)
 CANVAS = {"left": ((588, 204), (108, 330)), "right": ((2190, 204), (108, 330)), "dial": ((576, 0), (1566, 180)), "lamp": ((2184, 6), (138, 144))}
-LAMP_SOCKET = (64.23, 72.58)                          # master px in the housing's canvas: where the game puts the lens (LampSocketX/Y of SteamwovenKitComposer.cs; a test compares them)
-LAMP_SHIFT = tuple(round((CANVAS["lamp"][0][i] + LAMP_SOCKET[i]) / KX - (622.99, 20.995)[i], 2) for i in (0, 1))      # units off the lens's place in the original; the housing goes with the lens until the code has that place (#5941)
+LAMP_SOCKET = (58.80, 69.60)                          # master px in the housing's canvas: the middle of the original's lens, where the game puts it too (LampSocketX/Y of SteamwovenKitComposer.cs; a test compares them)
 SHADE = {"left": (0.75, (1.3, 1.3), 0.7), "right": (0.75, (1.3, 1.3), 0.7), "dial": (0.92, (0.9, 1.3), 0.7), "lamp": (0.80, (0.9, 1.1), 0.7)}
 
 
@@ -602,7 +601,7 @@ def bounds(alpha: np.ndarray) -> tuple[float, float, float, float]:
     return x0, y0, x1, y1
 
 
-def housing(picture: np.ndarray, art: np.ndarray, name: str, plane: Plane, shift=(0.0, 0.0)) -> dict:
+def housing(picture: np.ndarray, art: np.ndarray, name: str, plane: Plane) -> dict:
     (left, top), (sx, sy), (w, h) = CELLS[name]
     k = (picture.shape[1] / SHEET[0], picture.shape[0] / SHEET[1])
     cell = picture[round(sy * k[1]):round((sy + h) * k[1]), round(sx * k[0]):round((sx + w) * k[0])]
@@ -610,7 +609,7 @@ def housing(picture: np.ndarray, art: np.ndarray, name: str, plane: Plane, shift
     drawn, shape = bounds(alpha), bounds(mask(name, 8))
     drawn, shape = [drawn[0] / k[0], drawn[1] / k[1], drawn[2] / k[0], drawn[3] / k[1]], [v / 8 for v in shape]
     gx, gy = (drawn[2] - drawn[0]) / (shape[2] - shape[0]), (drawn[3] - drawn[1]) / (shape[3] - shape[1])      # the drawn part is laid on the original's box
-    ux, uy = plane.x - left - shift[0], plane.y - top - shift[1]
+    ux, uy = plane.x - left, plane.y - top
     at = np.meshgrid(((uy - shape[1]) * gy + drawn[1]) * k[1] - 0.5, ((ux - shape[0]) * gx + drawn[0]) * k[0] - 0.5, indexing="ij")
     blur = 0.42 * k[0] / KX - 0.35                    # the sheet has 12 px a unit, the part 3.6
     colour = np.dstack([ndi.map_coordinates(ndi.gaussian_filter(colour[..., c], blur), at, order=1, mode="nearest") for c in range(3)])
@@ -690,10 +689,9 @@ def build(local_root: Path, out: Path) -> dict:
         if name == "dial":
             grain = ndi.gaussian_filter(np.random.default_rng(58892).normal(size=plane.out.shape[:2]), 0.6)
             lamps(plane, art, grain / grain.std())
-        places[part] = housing(picture, art, name, plane, LAMP_SHIFT if name == "lamp" else (0.0, 0.0))
+        places[part] = housing(picture, art, name, plane)
         parts[f"hardware.{part}"] = plane.out * (1, 1, 1, 255)
     parts["hardware.hud_wires"] = wires(art, bs.even_fibre(bs.fine_wood(local_root / bs.ts.WOOD)))
-    parts["hardware.hud_rail"] = np.zeros((48, 144, 4))    # every unit of the rail stands in the dial's part, at its own place
     parts["plate.hktshoff"], parts["plate.hktshon"] = lens(local_root, 182), lens(local_root, 183)
     out.mkdir(parents=True, exist_ok=True)
     files = {}
