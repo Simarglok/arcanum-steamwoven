@@ -710,8 +710,8 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   | --- | --- | --- | --- |
   | `small_kit.py` | the olive face of #3202, the ring of ARC-UI-4226 | plus and minus (624, 625), slider arrows (667, 668): 16 parts | byte for byte |
   | `ring_button_kit.py` | the tone of the rings of #2481 and #3260 | arts 9 and 10: 8 parts; `--dome olive`, a variant no part uses, takes the face of #3202 | byte for byte |
-  | `popup_kit.py` | the tone of the ring of #2481, the clock frame of #2481, the menu window of #3260 | the pop-up panels and the option plates | POPUP_RESULT |
-  | `hardware_kit.py` | the grain and tone of the rings of #3260 and #2481 | the lens arts | the same two files as before (equal hashes), not rebuilt |
+  | `popup_kit.py` | the tone of the ring of #2481, the clock frame of #2481, the menu window of #3260 | the pop-up panels and the option plates: 16 parts | byte for byte |
+  | `hardware_kit.py` | the grain and tone of the rings of #3260 and #2481 | the eight lens arts (the whole rings come from `lens_ring_build.py`) | byte for byte |
   | `disc_kit.py` | the ring of #2481 | none today: the five buttons come from `menu_backdrop.py` | nothing to compare |
 
   Recipes that still read a master of another recipe from `masters/` ([#6101](https://github.com/Simarglok/arcanum-steamwoven/issues/6101)): `schematic_surface.kit_screen` (the play strips' boards; the edge rows of the
