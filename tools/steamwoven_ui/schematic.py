@@ -271,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--local-root", help=argparse.SUPPRESS)
     refused = sub.add_parser("refused", help="set records that Codex moderation refused aside for another service: folder and common list (owner decision 2026-12-26)")
     refused.add_argument("--arts", required=True, help="ART,ART")
-    refused.add_argument("--batch", help="only the refusal of this batch (default: every one, the last one's prompt)")
+    refused.add_argument("--batch", help="take the prompt of this batch's refusal (default: the last one)")
     items = sub.add_parser("items", help="the game's own pictures of what a schematic makes and of its ingredients, 4x beside the original (schematic_items.py)")
     items.add_argument("--arts", required=True, help="ART,ART")
     items.add_argument("--out", help="default: <local root>/work/schematic-items")

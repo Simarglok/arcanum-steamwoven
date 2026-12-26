@@ -166,10 +166,10 @@ MODERATION = re.compile(r"moderation|safety|polic(y|ies)", re.I)
 LIST_FILE, LIST_HEAD = "list.tsv", ("art", "name", "refused", "batches", "last_refusal", "answer")
 
 
-def refusals(local_root: Path, art: int, batch: str | None = None) -> list[dict]:
-    """The records of the runner in which moderation refused this art, oldest first; `batch` keeps one batch."""
+def refusals(local_root: Path, art: int) -> list[dict]:
+    """The records of the runner in which moderation refused this art, oldest first."""
     found = []
-    for path in sorted((local_root / "outbox").glob(f"{batch or '*'}/art-{art}.provenance*.json")):
+    for path in sorted((local_root / "outbox").glob(f"*/art-{art}.provenance*.json")):
         record = json.loads(path.read_text(encoding="utf-8"))
         if record.get("outcome") == "refused" and MODERATION.search(record.get("refusal_text") or record.get("detail") or ""):
             found.append(record)
@@ -178,11 +178,12 @@ def refusals(local_root: Path, art: int, batch: str | None = None) -> list[dict]
 
 def set_aside(art: int, local_root: Path, pack: Path, game=None, batch: str | None = None, named: tuple[int, ...] = ()) -> Path:
     """`other-service/<art>/`: everything another service needs for a record that Codex moderation refused, and its row in the common list. The original at 1x and 4x, the
-    pack frame, the item's own pictures, the refused prompt word for word with its references, and Codex's answers. Files put there by hand stay."""
-    refused = refusals(local_root, art, batch)
-    if not refused:
+    pack frame, the item's own pictures, the refused prompt word for word with its references, and Codex's answers. `batch` chooses which refused prompt (default: the last). Files put there by hand stay."""
+    refused = refusals(local_root, art)
+    chosen = [r for r in refused if batch in (None, r["batch"])]
+    if not chosen:
         raise InputError(f"art {art}: no moderation refusal in {local_root / 'outbox'}" + (f"/{batch}" if batch else ""))
-    last = refused[-1]
+    last = chosen[-1]
     source = local_root / "inbox" / last["batch"]
     item = next((i for i in json.loads((source / "batch.json").read_text(encoding="utf-8"))["items"] if i["id"] == f"art-{art}"), None)
     if item is None:
@@ -230,16 +231,20 @@ def set_aside(art: int, local_root: Path, pack: Path, game=None, batch: str | No
 
 
 def write_list(path: Path, row: tuple[str, ...]) -> None:
-    """One row per art, sorted by number; an art's earlier row is replaced."""
-    rows = {}
+    """One row per art, sorted by number. An art's earlier row is replaced, but columns added to it by hand and lines that are no row (notes, at the end) stay."""
+    rows, notes, added = {}, [], []
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines()[1:]:
             cells = line.split("\t")
             if cells[0].isdigit():
                 rows[int(cells[0])] = line
-    rows[int(row[0])] = "\t".join(cell.replace("\t", " ") for cell in row)
+            else:
+                notes.append(line)
+    if int(row[0]) in rows:
+        added = rows[int(row[0])].split("\t")[len(LIST_HEAD):]
+    rows[int(row[0])] = "\t".join([*(cell.replace("\t", " ") for cell in row), *added])
     part = path.with_name(path.name + ".part")
-    part.write_text("\n".join(["\t".join(LIST_HEAD), *(rows[k] for k in sorted(rows))]) + "\n", encoding="utf-8")
+    part.write_text("\n".join(["\t".join(LIST_HEAD), *(rows[k] for k in sorted(rows)), *notes]) + "\n", encoding="utf-8")
     part.replace(path)
 
 
@@ -292,6 +297,7 @@ def build_edit_inbox(batch: str, art: int, base: Path, edit: dict, local_root: P
 
 EDIT_LEVELS = 24                         # levels of luminance between two drawings that are a change, after both are brought to 295 x 225 x 2 (a generator redraws every pixel a little)
 EDIT_MAX_OUTSIDE = 0.02                  # the most of the object that may change outside the allowed parts
+EDIT_MAX_SPOT = 40                       # square units: the largest single changed place outside them (a small part lost or added is far under the share)
 EDIT_SHIFT = 6                           # half units: the search for a common shift of the whole picture
 
 
@@ -324,6 +330,13 @@ def measure_edit(base: np.ndarray, result: np.ndarray, edit: dict) -> dict:
     failures = []
     if share > EDIT_MAX_OUTSIDE:
         failures.append(f"{share:.1%} of the object outside the allowed parts changed (limit {EDIT_MAX_OUTSIDE:.0%})")
+    labels, _ = ndi.label(ndi.binary_opening(changed & outside, np.ones((3, 3))), np.ones((3, 3)))
+    spots = np.bincount(labels.ravel())
+    spots[0] = 0
+    spot = float(spots.max()) / 4
+    if spot > EDIT_MAX_SPOT:
+        y, x = (int(v) // 2 for v in ndi.center_of_mass(labels == spots.argmax()))
+        failures.append(f"one place outside the allowed parts changed by {spot:.0f} square units, about x {x} y {y} (limit {EDIT_MAX_SPOT})")
     if max(abs(dx), abs(dy)) == EDIT_SHIFT:
         failures.append("the whole picture moved to the end of the searched range: it was redrawn, not edited")
     parts = []
@@ -342,7 +355,7 @@ def measure_edit(base: np.ndarray, result: np.ndarray, edit: dict) -> dict:
             if abs(ratio - claim["ratio"]) > claim.get("tolerance", 0.1):
                 failures.append(f"{part['name']}: {claim['measure']} {old:.1f} to {new:.1f} units, {ratio:.2f} times; claimed {claim['ratio']}")
         parts.append(row)
-    return {"shift": [-dx / 2, -dy / 2], "outside_changed": round(share, 4), "parts": parts, "failures": failures}
+    return {"shift": [-dx / 2, -dy / 2], "outside_changed": round(share, 4), "outside_spot": round(spot, 1), "parts": parts, "failures": failures}
 
 
 def check_edit(base: Path, result: Path, edit: dict, key: str = "border") -> dict:
