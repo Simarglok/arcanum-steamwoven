@@ -18,15 +18,17 @@ the session's state classes are closed (row `view` of the list: reading such a c
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `session-flights` | 10 | 21 | **2** | 2 | Shots, missiles and projectiles in the air, their saving. Not: what the hero throws, where a thrown item lands | 626 lines | 22 members |
 | `session-object-flags` | 10 | (41) | **4** | 3 | Flags and changed looks that spells and scripts wrote on objects | 243 lines | 11 members |
-| `session-spell-runs` | 10 | 41 | 11 | **8** | The table of running spells, the maintain bar, their events | 275 lines | 10 members |
+| `session-spell-runs` | 10 | 41 | 11, **9** with the clock and the event queue as views | 8 | The table of running spells, the maintain bar, their events | 275 lines | 10 members |
 | `session-item-weight` | 10 | 55 | **6** | 3 | What an item weighs and what the hero carries. Not: what follows from a changed load | 97 lines | 10 members |
 | `client-eye-candy` | 40 | 67 | **30** | - | Playing and drawing eye candy, and its light | 499 lines | 26 members |
 | `client-bodies` | 40 | 58 | **35** | - | Standing and walking bodies: armed, worn and changed looks | 603 lines | 34 members |
 | `client-fallen` | 40 | (58) | **35** | - | The fall and the lying body | 269 lines | 18 members |
 | `client-sound` | 40 | 39 | **39** | - | As planned before | 8 files | 95 members |
 
-- **The spell runs need one earlier step.** 11 today. The report gives 8 when `_clock`, `_events` and `_inventory` are read as views. The clock and the event
-  queue are closed classes already; the inventory has to be closed first (steps 5 to 7 below). It is used for one thing, `ReleaseRun`.
+- **The spell runs fit once two of the classes they read are handed to them**: 11 today, 9 without the reads of `_clock` and `_events` (measured with a `view` row of only
+  these two). Both are closed classes already, so no earlier step is needed. With the inventory closed too it is 8; it is used for one thing, `ReleaseRun`.
+- **Landing a thrown item stays in the session.** `LandThrownItem` puts an item on the ground, which is a rule of the inventory. With it the flights would have 7 and know the inventory.
+  It also takes the shot out of the flights' lists, three writes that step A turns into one method of the flights.
 - **Object flags are a cut of their own**, not part of the spell runs: together they have 16 (12 later). They changed with the attack files at least as often as with the spell files.
 - **The bodies become two classes.** The living one stands lower. It tells the fallen one that a look changed (`RedrawBody`, `RedrawFallen`, `_fallenStamp`),
   asks it who lies there (`_fallenBodies`, `FallenVisitorsHere`), and these five are in its 35.
@@ -35,9 +37,9 @@ the session's state classes are closed (row `view` of the list: reading such a c
 
 ### What changes together
 
-A cut that parts what always changes together would be worse than none. Counted over the merged PRs since 2026-10-01, by the member a line belongs to:
+A cut that parts what always changes together would be worse than none. Counted over the merges into `main` since 2026-10-01, by the member a line belongs to:
 
-| File | PRs | Changed the cut | Changed the rest | Both |
+| File | Merges | Changed the cut | Changed the rest | Both |
 | --- | --- | --- | --- | --- |
 | `GameSessionProjectiles.cs` | 26 | 15 | 16 | 5 |
 | `GameSessionSpellRuns.cs` | 38 | 9 | 31 | 2 |
@@ -45,8 +47,8 @@ A cut that parts what always changes together would be worse than none. Counted 
 | `GameSessionCarry.cs` | 9 | 4 | 6 | 1 |
 
 In the client, by files: the light of eye candy changed only with eye candy (4 of 4), the wisp glow never with it (0 of 4) but with the area's light (3 of 4), so it stays
-with the lighting. The fall changed with `TerrainViewerAttack.cs` in 5 of 7 PRs and with the body files in none.
-The weakest line is between eye candy and `TerrainViewerScriptEyeCandy.cs`: 6 of its 12 PRs changed both. Together they have 42, two over.
+with the lighting. The fall changed with `TerrainViewerAttack.cs` in 5 of 7 merges and with the body files in none.
+The weakest line is between eye candy and `TerrainViewerScriptEyeCandy.cs`: 6 of its 12 merges changed both. Together they have 42, two over.
 It can join when two ways back are gone.
 
 ## Why the first cuts were too wide
@@ -167,13 +169,14 @@ Counted on the source of `01f4d434c` by a script that follows types and local na
 | **All** | **59** | **27** | **291** | **63** | **153, 60** | **259** | |
 
 The study of 2026-12-25 had 34 open collections and about 232 direct writes. This count is higher because it also takes arrays, settable members, the parts that a state class holds, and
-writes through a local name. Party, danger, map changes, generators and sound are closed in all but name: only their members have to become private.
+writes through a local name. Party, generators and sound are closed in all but name: only their members have to
+become private. Danger and map changes nearly are: one callback each is set from outside (`Here` at creation and restore, `DropChanging` by the load of NPCs).
 
 Some state has no class yet and stands as fields in the session. What other files write there is work for step A of its cut:
 
 | State | Fields | Written from other files | Where |
 | --- | --- | --- | --- |
-| Flights | 9 | 15 times in 6 methods | NPC attack, strike on objects, throw at a place, goals, object lifecycle |
+| Flights | 9 | 18 times in 7 methods | NPC attack, strike on objects, throw at a place, goals, object lifecycle, and `LandThrownItem`, which the cut leaves in the session |
 | Spell runs, last college | 7 | 4 times in 2 methods | The event pass, a seam for tests |
 | Object flags, changed looks | 3 | once | Object lifecycle |
 | Goal runs | 6 | 4 times in 3 methods | The event pass, critter states, saving |
@@ -186,29 +189,34 @@ Some state has no class yet and stands as fields in the session. What other file
 
 ## The order
 
-One step is one PR, a cut is two (decision 5 of the epic). Steps 1 to 4 can go side by side: each has its own state, and they meet only in the files
-named under *Shared files*. Sizes are direct writes to replace by methods of the state class; the restore of each class moves into it in the same step.
+One step is one PR, a cut is two (decision 5 of the epic). Steps 1 to 4 can go side by side: each has its own state, and no two of them write in more than two common files, named under
+*Shared files*. Steps 5 to 7 follow step 4 one after another, because they share up to seven files with it and with each other. Sizes are direct writes to replace by methods of the state
+class; the restore of each class moves into it in the same step.
 
 | Step | What | Writes | Methods, files | PRs | Shared files | What it unblocks |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Close combat and its round | 57 | 27, 8 | 1 | Object lifecycle | No cut by its number |
-| 2 | Close story, the hero's script values | 65 | 25, 9 | 1 | Item scripts, owner | Views for item weight |
-| 3 | Close life, effects, advancement, experience, reaction; danger and party in name | 63 | 32, 15 | 1 | Danger, healing, owner | Views for item weight |
-| 4 | Close equipment and durability | 52 | 24, 18 | 1 | Object lifecycle, NPC transfer, restock | Step 5 and 6 without conflicts |
-| 5 | Inventory: gold, stacks of gold, the hero's grid, weights | 49 | 30, 13 | 1 | - | Item weight |
-| 6 | Inventory: worn by NPCs, slots, identified, item fields, item scripts, generated once | 49 | 24, 16 | 1 | - | - |
-| 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name | 19 | 10, 6 | 1 | - | Spell runs |
-| 8 | `session-flights` | 15 | 6, 5 | 2 | NPC attack | - |
+| 1 | Close combat and its round | 57 | 27, 8 | 1 | AI and danger (3), object lifecycle (4) | All session cuts, by decision 4 |
+| 2 | Close story, the hero's script values | 65 | 25, 9 | 1 | Owner (3, 4), item scripts (6) | All session cuts, by decision 4 |
+| 3 | Close life, effects, advancement, experience, reaction; danger and party in name | 63 | 32, 15 | 1 | AI and danger (1), owner (2, 4), healing (4) | All session cuts, by decision 4 |
+| 4 | Close equipment and durability | 52 | 24, 18 | 1 | Object lifecycle (1), healing (3), owner (2, 3) | Steps 5 to 7 without conflicts; all session cuts, by decision 4 |
+| 5 | Inventory: gold, stacks of gold, the hero's grid, weights | 49 | 30, 13 | 1 | Seven with step 4 | Step 6 |
+| 6 | Inventory: worn by NPCs, slots, identified, item fields, item scripts, generated once | 49 | 24, 16 | 1 | Six with step 5 | Step 7 |
+| 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
+| 8 | `session-flights` | 18 | 7, 6 | 2 | NPC attack | - |
 | 9 | `session-object-flags` | 1 | 1, 1 | 2 | - | - |
-| 10 | `session-spell-runs` | 3 | 2, 2 | 2 | - | - |
-| 11 | `session-item-weight` | 0 | 0, 0 | 2 | - | - |
+| 10 | `session-spell-runs` | 4 | 2, 2 | 2 | - | - |
+| 11 | `session-item-weight` | 1 | 1, 1 | 2 | - | - |
 | 12 | `client-eye-candy`, `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
 - All session cuts wait for `SessionCore` (#5913), all client cuts for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
-- By the numbers only the spell runs need a closed domain. That flights, object flags and item weight wait for steps 1 to 7 too is decision 4 of the epic, not a result of the measurement.
+- **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
+  smaller number (column *Later*) and that nobody changes the state they read behind their back.
 - The seven closing steps replace 354 writes. They are more work than the four session cuts, and they are what keeps rules from being changed past their owner.
 - `session-flights` comes first among the cuts: most state, fewest ways back, and its other half (what the hero throws) is a rule that stays beside the attack.
 - `client-bodies` goes before `client-fallen`, which uses it.
+- Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 3
+  (companions, worn companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses. Eye candy: `_eyeCandies` and
+  `_eyeCandyTakenEarly`, once each in the casting of spells.
 
 ## What the numbers do not say
 

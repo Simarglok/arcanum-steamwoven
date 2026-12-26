@@ -178,6 +178,8 @@ public sealed class PortsTests
             Assert.AreEqual("  its own that the rest uses: Launch", ports.Report(new("whole", "Game.Owner", 5, ["Flights.cs:..Note", "Flights.cs:Note"], new HashSet<string>()))[5]);
             Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("late", "Game.Owner", 5, ["Flights.cs:Launch..Gone"], new HashSet<string>())));
             Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("none", "Game.Owner", 5, ["Flights.cs:Note..Launch"], new HashSet<string>())), "a part that holds nothing");
+            foreach (var unread in new[] { "Flights.cs:Launch..Note.._next", "Flights.cs:Launch:Note", "Flights.cs:", "Flights.cs:Launch.." })
+                Assert.Contains("is not File.cs, File.cs:First", Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("late", "Game.Owner", 5, [unread], new HashSet<string>()))).Message, unread);
             // What will be a class below the planned one: reading it is no way back then, changing it still is.
             var view = ports.Report(new("flights", "Game.Owner", 5, ["Flights.cs"], new HashSet<string> { "Revise" }) { Views = new HashSet<string> { "_bag", "_marks" } });
             Assert.AreEqual(report[0], view[0]);

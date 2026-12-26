@@ -38,6 +38,7 @@ internal sealed partial class Ports
         // Where a member begins in a file: its field's line, or the first line of a method's code.
         int At(string file, string name) => methods.Where(m => m.Name == name).Select(m => code.Place(m.Method)).Where(p => p is { } at && Bare(at.File) == file).Select(p => p!.Value.Line)
             .Concat(fields.Contains(name) ? Enumerable.Range(1, texts[file].Length).Where(l => Declares(texts[file][l - 1], name)) : []).DefaultIfEmpty(0).Min() is var at and > 0 ? at : throw new InvalidDataException($"{file} has no member {name}");
+        if (slice.Files.FirstOrDefault(f => f.Count(c => c == ':') > 1 || Regex.Count(f, @"\.\.") > 1 || f[^1] is ':' or '.') is { } unread) throw new InvalidDataException($"{unread} is not File.cs, File.cs:First, File.cs:First..Next or File.cs:..Next");
         var parts = slice.Files.Select(f => (Text: f, File: f.Split(':')[0], Ends: f.Split(':') is [_, var span] ? span.Split("..") : []))
             .Select(f => (f.Text, f.File, From: f.Ends is ["", _] or [] ? 1 : At(f.File, f.Ends[0]), Until: f.Ends is [_, var next] ? At(f.File, next) : int.MaxValue)).ToArray();
         bool Inside(string file, int line) => Bare(file) is var bare && parts.Any(p => p.File == bare && line >= p.From && line < p.Until);
