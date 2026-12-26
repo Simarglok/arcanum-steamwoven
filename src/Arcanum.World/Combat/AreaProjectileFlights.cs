@@ -109,16 +109,22 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     private Action? _thrownScriptAfterStrike;
 
     /// <summary>
-    /// ARC-MAGIC-5631 (ledger PF1, PF2): the row of a flight's shooter, thrower or target by its session entity: the shown map's own, else that of a critter the session created there and has not destroyed
-    /// (it has no map row; <see cref="PressedRow"/>); null for any other entity.
+    /// ARC-MAGIC-5631, ARC-COMBAT-5823 (ledger PF1, PF2): the row of a flight's shooter, thrower or target by its session entity: the shown map's own, else that of a critter standing here which the shown map does not list
+    /// (a companion carried from another map, a critter the session created and has not destroyed; <see cref="IAreaKnownObjects"/>); null for any other entity.
     /// </summary>
     public AreaObjectRecord? CritterRow(GameSessionOwner owner, string entity)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(entity);
         if (live.MapRows is { } map && map.TryGetRow(entity, out var row)) return row;
-        return SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && live.Combat?.RowKey(live.Map, entity) is { } key ? PressedRow(owner, key) : null;
+        return live.Combat?.Known(owner, live.Map) is { } known && known.StandsHere(entity) ? known.Critter(entity) : null;
     }
+
+    /// <summary>ARC-COMBAT-5823: where a companion carried here from another map lies when the group no longer holds it (it died, so the group was built again without it): the cell the session recorded, since its row has
+    /// its home map's; null for any other row.</summary>
+    private static CellCoord? CarriedBodyCell(IProjectileLive live, GameSessionOwner owner, AreaObjectRecord row) =>
+        row.Type is 15 or 16 && row.Key.RuntimeMap != live.Map && row.Key != HeroRow.Key && row.Key.SourceSha256 != Arcanum.Data.Objects.CreatedObjectRows.Source && !live.IsCompanion(row.Key)
+            ? live.Combat?.Known(owner, live.Map).Place(AreaConversationState.EntityId(row))?.Cell : null;
 
     public bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination)
     {
@@ -136,7 +142,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
 
     /// <summary>ARC-RENDER-2035: the prototype number of the weapon an NPC wields now (its weapon-slot item), null for none; the fallback when the AI host names none (a launch outside its attack); its attack hands the weapon read before the strike (<see cref="AreaAiHost.LaunchingWeapon"/>).</summary>
     private int? NpcWieldedWeaponPrototype(GameSessionOwner owner, string npc) =>
-        live.Combat?.Worn(owner, live.Map, npc)?.FirstOrDefault(item => item.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && item.Entity is not null) is { Entity: not null } weapon
+        live.Combat?.Worn(owner, npc)?.FirstOrDefault(item => item.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && item.Entity is not null) is { Entity: not null } weapon
             ? weapon.Fields.Object.Prototype : null;
 
     private bool AiFlyShot(string shooter, string target, AreaObjectRecord targetRow, AreaObjectAttackTarget? obj, SessionShot shot, CellCoord from, CellCoord destination)
@@ -145,7 +151,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             || owner.QueryNpcShot(shot) is not { } facts) return false;
         // ARC-COMBAT-2979: a critical miss's shot has the shooter's own tile as its destination.
         if (owner.QueryShotTurnedBack(shot)) destination = from;
-        var art = live.Combat?.WornItems(owner, live.Map, shooter)?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt;
+        var art = live.Combat?.WornItems(owner, shooter)?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt;
         var direction = ProjectileRules.Direction(from, destination);
         var faced = art is { } raw ? ProjectileRules.FacedArt(raw, direction) : null;
         var atObject = targetRow.Type != 15 && targetRow.Type != 16;
@@ -687,9 +693,9 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
                     return owner.Rules.Combat.ShotStrikesGoneTarget && live.ObjectTargets?.GoneAs(owner, target.Key) is not null && target is { WorldX: { } x, WorldY: { } y } ? new(checked((int)x), checked((int)y)) : null;
                 }
                 var presence = PresenceOf(owner, live.Map, live.IsCompanion(target.Key), target);
-                if (presence == CritterPresence.Here) return projectile.TargetSeen = live.LiveCell(owner, target);
+                if (presence == CritterPresence.Here) return projectile.TargetSeen = CarriedBodyCell(live, owner, target) ?? live.LiveCell(owner, target);
                 if (presence == CritterPresence.Away || !owner.Rules.Combat.ShotStrikesGoneTarget) return null;
-                return presence == CritterPresence.Destroyed && projectile.TargetSeen is { } seen ? seen : live.NpcCell(target);
+                return presence == CritterPresence.Destroyed && projectile.TargetSeen is { } seen ? seen : CarriedBodyCell(live, owner, target) ?? live.NpcCell(target);
             }
         }
 
