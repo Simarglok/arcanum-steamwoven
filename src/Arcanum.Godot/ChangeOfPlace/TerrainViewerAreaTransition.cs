@@ -164,7 +164,7 @@ public partial class TerrainViewerApp
         _exteriorArea = null; _caveLoad = null; _areaUseStatus = "cave: not loaded"; _companionTemplates = [];
         // ARC-RENDER-3129: a window move under the same session (the swap callback, `_streamSwapActive`) is no map change; the song and the sector it follows go on (KeepAreaSoundAcrossWindowMove).
         if (!_streamSwapActive || _schemePlayer is null) RetireAreaSound();
-        _tileArt = null; // the scene's terrain must not outlive it (reload retention check)
+        ForgetSceneTiles(); // the scene's terrain must not outlive it (reload retention check)
     }
 
     /// <summary>A guarded left press (see <c>WorldRouteClick</c>) on a trigger sprite: the hero's use goal 38 (ARC-DEV-174, <see cref="StartUseClick"/>).

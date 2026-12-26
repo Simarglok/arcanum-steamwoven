@@ -7,11 +7,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-041: the session's music and ambient schemes play in the AREA viewer (exterior, cave and map mode;
-// docs/audio/scheme-player.md). The viewer tells the session when a map opens (its default pair from the map info, read
-// through the universal map catalogue) and when the PC enters another sector (the sector's sound record); the
-// Godot-free SchemePlayer turns the session's slots, the game hour and real time into song, ambient and combat commands,
-// which this file plays through the backend. A quick load keeps the loaded state; only the player starts afresh.
+// The session's music and ambient schemes play in the area view (exterior, cave and map mode; docs/audio/scheme-player.md). The client tells the session when a map opens (its default pair from the map info) and when the hero enters another
+// sector (its sound record); SchemePlayer turns the session's slots, the game hour and real time into song, ambient and combat commands, which are played here. A quick load keeps the loaded state; only the player starts afresh (ARC-UI-041).
 public partial class TerrainViewerApp
 {
     private protected SchemePlayer? _schemePlayer;
@@ -65,7 +62,7 @@ public partial class TerrainViewerApp
     /// default pair; every sound of the scene stops; the arrival sector applies.</summary>
     private void EnterAreaMapSound(int catalogueMap)
     {
-        if (_areaSession is not { } session || _audio is null || AreaSoundCatalog() is not { } catalog) return;
+        if (_scene.Session is not { } session || _audio is null || AreaSoundCatalog() is not { } catalog) return;
         session.AttachSoundSchemes(new CatalogSchemes(catalog));
         var mapDefault = MapSoundDefault(catalogueMap);
         var result = session.EnterMapSound(session.Version, mapDefault);
@@ -78,7 +75,7 @@ public partial class TerrainViewerApp
     /// <summary>A quick load replaced the session: it already holds the loaded sound state; the scene starts afresh.</summary>
     private void RebindAreaSound()
     {
-        if (_areaSession is not { } session || AreaSoundCatalog() is not { } catalog) return;
+        if (_scene.Session is not { } session || AreaSoundCatalog() is not { } catalog) return;
         session.AttachSoundSchemes(new CatalogSchemes(catalog));
         StopSceneSound();
         _soundSector = CurrentSoundSector();
@@ -114,15 +111,25 @@ public partial class TerrainViewerApp
         StopAllSounds();
         _schemeVoices.Clear(); _combatStinger = _combatLoop = null;
         StopPositionalSound();
-        _schemePlayer = new SchemePlayer(WrapReversedWindows, _areaSession?.QuerySound().CombatStarts ?? 0);
+        _schemePlayer = new SchemePlayer(WrapReversedWindows, _scene.Session?.QuerySound().CombatStarts ?? 0);
+    }
+
+    /// <summary>ARC-UI-3604: every sound stops but combat music (SN10); the scheme player forgets its slots, so the pair the unlock
+    /// requests starts its songs again although the slots hold the same schemes as before the movie.</summary>
+    private void SilenceForMovie()
+    {
+        StopMenuMusic();
+        _audio?.StopAllExcept(new[] { _combatStinger, _combatLoop }.OfType<ViewerAudioHandle>());
+        _schemeVoices.Clear(); _schemePlayer?.ForgetSchemes();
+        StopPositionalSound();
     }
 
     // Steamwoven runs a reversed hour window past midnight; the Original setting keeps the original's silence (SN14).
-    private protected bool WrapReversedWindows => _areaSession?.Rules.Sound.HourWindowsNeverWrap != true;
+    private protected bool WrapReversedWindows => _scene.Session?.Rules.Sound.HourWindowsNeverWrap != true;
 
     private protected (int Map, long Sector)? CurrentSoundSector()
     {
-        if (_readyArea is not { } area || _worldActor.Session is not AreaGridSession grid) return null;
+        if (_scene.Area is not { } area || _scene.Actor.Session is not AreaGridSession grid) return null;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
         return (area.Snapshot.CatalogueMap, new WorldSectorCoordinate((int)(cell.X / 64), (int)(cell.Y / 64)).Id);
     }
@@ -130,7 +137,7 @@ public partial class TerrainViewerApp
     /// <summary>The PC entered another sector: its sound record's pair plays unless both ids are 0.</summary>
     private void FollowAreaSound()
     {
-        if (_areaSession is not { } session || CurrentSoundSector() is not { } current || current == _soundSector) return;
+        if (_scene.Session is not { } session || CurrentSoundSector() is not { } current || current == _soundSector) return;
         _soundSector = current;
         if (SectorSound(current) is not { } record) return;
         var result = session.EnterSectorSound(session.Version, record.MusicScheme, record.AmbientScheme);
@@ -170,7 +177,7 @@ public partial class TerrainViewerApp
     /// <summary>One frame of scheme sound: the PC's sector, then the player's commands.</summary>
     private protected void TickSceneSound()
     {
-        if (_areaSession is not { } session || _audio is null || _schemePlayer is null || AreaSoundCatalog() is not { } catalog) return;
+        if (_scene.Session is not { } session || _audio is null || _schemePlayer is null || AreaSoundCatalog() is not { } catalog) return;
         FollowAreaSound();
         // Song voices the backend released (a finished one-shot, a faded loop) leave the map.
         foreach (var (voice, handle) in _schemeVoices.ToArray()) if (_audio.Volume(handle) is null) _schemeVoices.Remove(voice);
@@ -237,7 +244,7 @@ public partial class TerrainViewerApp
 
     private string SchemeStatus()
     {
-        if (_areaSession is not { } session || _schemePlayer is null) return "";
+        if (_scene.Session is not { } session || _schemePlayer is null) return "";
         var state = session.QuerySound().State;
         return $" | music/ambient: slots {state.Slot0}/{state.Slot1}{(state.CombatMusic ? ", combat" : "")}, voices {_schemeVoices.Count}"
             + (_schemeNotice is null ? "" : "; " + _schemeNotice);

@@ -268,12 +268,6 @@ public partial class TerrainViewerApp
         return found?.Name;
     }
 
-    private protected void StopDeathSound(ref ViewerAudioHandle? handle)
-    {
-        if (handle is { } playing) _audio?.Stop(playing);
-        handle = null;
-    }
-
     /// <summary>The viewer as the death's host.</summary>
     private protected sealed class DeathHost(TerrainViewerApp app) : IAreaDeathHost
     {
@@ -329,9 +323,7 @@ public partial class TerrainViewerApp
             // The original stops the music and loops the slides' music (PD6); the viewer stops every sound of the scene, whose
             // players stand still under the screen.
             app.StopSceneSound();
-            if (app._audio is not { } audio || app.AreaSoundCatalog() is not { } catalog) return;
-            var result = audio.Play(catalog.OpenPayload(catalog.ResolveFile(DeathSlidesMusic)), AudioChannel.Music,
-                AudioVolumeRules.ChannelVolume(app._audioVolumes, AudioChannel.Music), loop: true);
+            if (app.PlaySlideSound(DeathSlidesMusic, AudioChannel.Music, loop: true) is not { } result) return;
             app._deathMusic = result.Handle;
             GD.Print($"ARC-UI-026 slides music {DeathSlidesMusic}: {result.Status}");
         }
@@ -361,9 +353,7 @@ public partial class TerrainViewerApp
         {
             app.StopDeathSound(ref app._deathVoice);
             if (app._deathVoiceForSelfTest is { } synthetic) return synthetic(slide);
-            if (app._audio is not { } audio || app.AreaSoundCatalog() is not { } catalog) return false;
-            var result = audio.Play(catalog.OpenPayload(catalog.ResolveFile(slide.Voice)), AudioChannel.Voice,
-                AudioVolumeRules.ChannelVolume(app._audioVolumes, AudioChannel.Voice));
+            if (app.PlaySlideSound(slide.Voice, AudioChannel.Voice) is not { } result) return false;
             app._deathVoice = result.Handle;
             GD.Print($"ARC-UI-026 slide {slide.Id} voice {slide.Voice}: {result.Status}");
             return result.Started;

@@ -32,7 +32,7 @@ the session's state classes are closed (row `view` of the list: reading such a c
 - **Object flags are a cut of their own**, not part of the spell runs: together they have 16 (12 later). They changed with the attack files at least as often as with the spell files.
 - **The bodies become two classes.** The living one stands lower. It tells the fallen one that a look changed (`RedrawBody`, `RedrawFallen`, `_fallenStamp`),
   asks it who lies there (`_fallenBodies`, `FallenVisitorsHere`), and these five are in its 35.
-- **The sound has no room.** With `TerrainViewerEyeCandySounds.cs` it has 41. That file stays in the client until the sound cut has given up one way back.
+- **The sound had no room.** With `TerrainViewerEyeCandySounds.cs` it had 41, until two members that are not sound left it (step A, below). That file belongs to the cut now.
 - *Open side* is how many of its members the rest of the old class uses. They become the public side of the new class or forwarders.
 
 ### What changes together
@@ -227,6 +227,9 @@ class; the restore of each class moves into it in the same step.
 - `client-eye-candy` is done (#6079, #6080): the class `ViewerEyeCandy`, [the shape of the client cuts](code-structure.md#a-class-cut-out-of-the-client). It had 34 ways back on `main` before the cut (the 30 above are of `7aec57e70`). As a class it has 23: a field that is read and changed counts once in the port.
 - Step A of `client-bodies` is done (#6081): the cut is its five whole files. The rest of the client calls `NoteRewielded`, `WasRewielded` and `CloseBodyArchives` and reads art through `ReadFallenPose` and `ReadCritterArt`; the
   bodies tell the fallen ones that a look changed (`RedrawFallen`, `RecheckFallenBodies`, both now with the fallen bodies). It has 34 ways back on `main` of 2026-12-26, 35 before the step; `client-fallen` has 32, 35 before.
+- Step A of `client-sound` is done (#6085): the cut is its nine whole files, `TerrainViewerEyeCandySounds.cs` among them. It has 38 ways back on `main` of 2026-12-26; without that file it had 39 before the step, with it 41.
+  Three came off because the palette's view of the sound (`BindAudioPalette`) and the map row of an entity (`EntityRow`) are no sound and went to the panel and to the inventory. The movies, the slides of a death, the end of
+  a dialog and the change of place call methods of the sound (`SilenceForMovie`, `PlaySlideSound`, `StopDeathSound`, `VoiceFinalLine`, `ReleaseDialogVoice`, `ForgetSceneTiles`, `ForgetDyingBarks`) instead of changing its state.
 - Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 1
   (companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses.
 
