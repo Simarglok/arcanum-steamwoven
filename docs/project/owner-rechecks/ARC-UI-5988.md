@@ -5,3 +5,4 @@ The HD backgrounds of the save, load, pre-made and new character screens had a s
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | After #5888, with HD on, open the save, the load, the pre-made and the new character screen from the main menu and look at the first and the last rows of wood at the two strips. | The wood goes on evenly to both strips; one crisp light line at the lower strip, one dark line at the upper one, no glow and no dark band. | open |
+| 2 | With HD on, open the character editor and the shop before a new game (from the main menu) and look at the two iron plates of the upper strip. | A black line under both plates; a black edge and a soft shadow on the wood round the left plate's end; the right plate's end is dark at the top and has a pale lit edge at its side. | open |
