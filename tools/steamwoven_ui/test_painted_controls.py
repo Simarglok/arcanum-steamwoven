@@ -304,6 +304,24 @@ class HardwareTests(unittest.TestCase):
                 painted[y:y + face.shape[0], x:x + face.shape[1], :3][shape] = (face[..., :3][shape] * gain).astype(np.uint8)
                 self.assertIn(24, [f.art for f in self.report(painted, name, Path(folder)).findings], gain)
 
+    def test_one_bar_ring_inside_a_bars_bright_rim_is_named_at_each_of_its_places(self) -> None:
+        """ARC-DEV-5891: the ring stands inside the bar's own rounded rim, so it does not stand out from the ground on both sides; no part of the ring is on disk."""
+        name = "backdrop.createcharacterbase"
+        places = [(52.4, 250.2), (52.4, 300.2), (52.4, 351.2), (266.4, 251.2), (266.4, 301.2), (266.4, 351.2)]
+        ys, xs = np.mgrid[0:1440, 0:2880] / pc.UNIT
+        bars = self.wood.copy()
+        for row in range(3):        # a black bar from ring to ring in a brass rim, close round the rings at both ends
+            (left, high), (right, low) = places[row], places[row + 3]
+            away = np.hypot(xs - np.clip(xs, left + 2, right - 2), ys - (high + low) / 2)
+            bars[..., :3][away < 16] = 120
+            bars[..., :3][away < 13] = 0
+        self.assertEqual([f for f in self.report(bars, name).findings if f.art == "bar_ring"], [])
+        control = next(c for c in pc.controls_on(name) if c.key == "bar_ring")
+        self.assertLess(pc.best_ring(self.loaded(bars), control).reading, 0.9)
+        for x, y in places:
+            found = [f for f in self.report(self.ringed(bars, x, y, 11.5, 12.7), name).findings if f.art == "bar_ring"]
+            self.assertEqual(len(found), 1, (x, y))
+
     def test_a_brass_fitting_is_compared_by_its_own_part(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             gear = next(c for c in pc.WINDOWS["schematic"] if c.key == "gear_hat")

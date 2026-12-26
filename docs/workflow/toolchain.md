@@ -3070,7 +3070,7 @@ then goes through `hd_pack.py plan` and `apply` ([HD pack](hd-pack.md)). Inputs:
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
 No window background of the kit may have a button, an arrow, a tab, a lens or socket ring or another brass fitting painted in ([TRD SWI-VER-12](../ui/steamwoven-interface-trd.md#verification)). The check lays every face of a window's controls (the kit's parts and the original's
-frames of the local census) over the background at and up to 60 units round the control's place and names each one it finds. A ring is found by its shape (a band brighter than the ground on both sides of it), a fitting by the kit's own part (ARC-UI-4407). It reads only the local kit, writes nothing, and takes 10 to 20 seconds;
+frames of the local census) over the background at and up to 60 units round the control's place and names each one it finds. A ring is found by its shape (a band brighter than the ground on both sides of it, or all round its opening when it stands inside a bright rim, ARC-DEV-5891), a fitting by the kit's own part (ARC-UI-4407). It reads only the local kit, writes nothing, and takes 10 to 20 seconds;
 `kit_check.py` runs it over the masters folder it checks, so a painted-in part fails the kit check too:
 
 ```sh

@@ -61,6 +61,7 @@ RING_MARGIN = 3.0  # units of ground looked at inside and outside a ring's band
 RING_WHOLE = 0.4   # least correlation of a flat band with the ground
 RING_SHARE = 0.6   # least share of the rays on which the band stands out
 RING_STEP = 12.0   # luma: how much brighter the band is than the ground on both sides of it
+RING_INNER = 0.9   # least share of the rays on which the band stands out from what lies inside it, for a ring found by its opening (`best_ring`)
 RAYS = 120
 WELL_STEP = 2.0    # luma: ground whose 3 x 3 px neighbourhoods differ by no more is flat
 WELL_SHARE = 0.15  # least share of a face's shape a flat well covers to be looked at
@@ -432,52 +433,57 @@ def best_match(picture, control: Control, looks) -> Match:
     return best
 
 
-def ring_face(inner: float, outer: float):
-    """A flat bright band on dark ground, `RING_MARGIN` units of ground on both sides, as a face."""
+def ring_face(inner: float, outer: float, outside: bool = True):
+    """A flat bright band on dark ground, `RING_MARGIN` units of ground on both sides (without `outside`: inside only), as a face."""
     reach = outer + RING_MARGIN
     half = int(np.ceil(reach * SCALE))
     ys, xs = np.mgrid[-half:half + 1, -half:half + 1]
     radius = np.hypot(xs, ys) / SCALE
     face = np.zeros((*radius.shape, 4))
     face[..., :3] = np.where((radius >= inner) & (radius <= outer), 200.0, 40.0)[..., None]
-    face[..., 3] = np.where((radius <= reach) & (radius >= inner - RING_MARGIN), 255.0, 0.0)
+    face[..., 3] = np.where((radius <= (reach if outside else outer)) & (radius >= inner - RING_MARGIN), 255.0, 0.0)
     return face
 
 
-def ring_share(ground, x: float, y: float, inner: float, outer: float) -> float:
-    """The share of the rays from (x, y) units on which the band's brightest sample is `RING_STEP` above the mean ground inside and outside of it."""
+def ring_shares(ground, x: float, y: float, inner: float, outer: float) -> tuple[float, float]:
+    """The shares of the rays from (x, y) units on which the band's brightest sample is `RING_STEP` above the mean ground on both sides of it, and above that inside it alone."""
     angles = np.linspace(0, 2 * np.pi, RAYS, endpoint=False)
 
     def samples(start: float, stop: float):
         radii = np.arange(start, stop + 0.01, 0.5)[:, None]
         return map_coordinates(ground, [(y + radii * np.sin(angles)) * SCALE - 0.5, (x + radii * np.cos(angles)) * SCALE - 0.5], order=1, mode="nearest")
 
-    sides = np.maximum(samples(inner - RING_MARGIN - 0.5, inner - 1.5).mean(axis=0), samples(outer + 1.5, outer + RING_MARGIN + 0.5).mean(axis=0))
-    return float((samples(inner, outer).max(axis=0) - sides > RING_STEP).mean())
+    band, inside, outside = samples(inner, outer).max(axis=0), samples(inner - RING_MARGIN - 0.5, inner - 1.5).mean(axis=0), samples(outer + 1.5, outer + RING_MARGIN + 0.5).mean(axis=0)
+    return float((band - np.maximum(inside, outside) > RING_STEP).mean()), float((band - inside > RING_STEP).mean())
 
 
 def best_ring(picture, control: Control) -> Match:
-    """The best place of a ring's band within `REACH` of the control's place: `whole` the correlation, `fine` the share of rays."""
+    """The best place of a ring's band within `REACH` of the control's place: `whole` the correlation, `fine` the share of rays. It is looked for twice (ARC-DEV-5891): with the ground on both sides, and by its opening alone, the
+    band and what lies inside it. A ring inside a bright rim (the bars of the new character screen) does not stand out from the ground outside it, but its band is there all round its opening: `RING_INNER` of the rays, besides
+    `RING_SHARE` of them on both sides, which tells it from the end of the bar's own rim or a dark socket in lighter wood."""
     ground = gaussian_filter(luma(picture) * picture[..., 3] / 255, 0.4 * SCALE)
     middle = (control.x + control.size[0] / 2, control.y + control.size[1] / 2)
     best = Match(limits=(RING_WHOLE, RING_SHARE))
     for size in RING_SIZES:
         inner, outer = (radius * size for radius in control.band)
-        face = ring_face(inner, outer)
-        side = face.shape[0]
-        # the band must lie on the background; the margin may hang over its edge
-        pad = int(np.ceil(RING_MARGIN * SCALE)) + 1
-        padded = np.pad(ground, pad, mode="edge")
-        x0, y0 = (max(0, round((at - REACH) * SCALE - side / 2) + pad) for at in middle)
-        x1, y1 = (min(limit, round((at + REACH) * SCALE + side / 2) + pad) for at, limit in zip(middle, padded.shape[::-1]))
-        if x1 - x0 < side or y1 - y0 < side:
-            continue
-        scores = correlation(padded[y0:y1, x0:x1], face)
-        for j, i in peaks(scores, (3, 3)):
-            x, y = (x0 + i - pad + side / 2) / SCALE, (y0 + j - pad + side / 2) / SCALE
-            match = Match(float(scores[j, i]), ring_share(ground, x, y, inner, outer), x - control.size[0] / 2, y - control.size[1] / 2, f"a ring of {inner:.1f} to {outer:.1f} units", best.limits)
-            if match.reading > best.reading:
-                best = match
+        for outside in (True, False):
+            face = ring_face(inner, outer, outside)
+            side = face.shape[0]
+            # the band must lie on the background; the margin may hang over its edge
+            pad = int(np.ceil(RING_MARGIN * SCALE)) + 1
+            padded = np.pad(ground, pad, mode="edge")
+            x0, y0 = (max(0, round((at - REACH) * SCALE - side / 2) + pad) for at in middle)
+            x1, y1 = (min(limit, round((at + REACH) * SCALE + side / 2) + pad) for at, limit in zip(middle, padded.shape[::-1]))
+            if x1 - x0 < side or y1 - y0 < side:
+                continue
+            scores = correlation(padded[y0:y1, x0:x1], face)
+            for j, i in peaks(scores, (3, 3)):
+                x, y = (x0 + i - pad + side / 2) / SCALE, (y0 + j - pad + side / 2) / SCALE
+                both, opening = ring_shares(ground, x, y, inner, outer)
+                share = both if outside else min(both, opening * RING_SHARE / RING_INNER)
+                match = Match(float(scores[j, i]), share, x - control.size[0] / 2, y - control.size[1] / 2, f"a ring of {inner:.1f} to {outer:.1f} units" + ("" if outside else ", by its opening"), best.limits)
+                if match.reading > best.reading:
+                    best = match
     return best
 
 
