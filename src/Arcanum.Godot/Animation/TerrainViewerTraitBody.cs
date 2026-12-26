@@ -37,13 +37,11 @@ public partial class TerrainViewerApp
     internal static uint TraitArtId(uint old, SessionTraitArt art) =>
         (12u << 28) | ((uint)art.Species << 23) | ((uint)AreaScenePlan.ArtRotation(old) << 11) | ((uint)WeaponArtRules.AnimationOf(old) << 6) | ((old & 0xFu) != 0 ? 1u : 0u) | ((uint)art.Palette << 4);
 
-    /// <summary>
-    /// Brings the monster bodies of the shown map up to date with the session's records: built for each hosted NPC that has one, dropped for each that lost it. Returns whether the set changed (the canvas is then
-    /// republished). Cheap when no record exists and none was drawn: one query.
-    /// </summary>
+    /// <summary>Brings the monster bodies of the shown map up to date with the session's records: built for each hosted NPC that has one, dropped for each that lost it. Returns whether the set changed (the canvas
+    /// is then republished). Cheap when no record exists and none was drawn: one query.</summary>
     private bool SyncTraitBodies()
     {
-        var records = _areaSession?.QueryAllTraitArt() ?? [];
+        var records = _scene.Session?.QueryAllTraitArt() ?? [];
         var host = _aiHost;
         var ready = _areaOverlay is not null && host is not null && ExtraArt() is not null;
         if (!ready || records.Count == 0)
@@ -52,7 +50,7 @@ public partial class TerrainViewerApp
             foreach (var key in _traitBodies.Keys) _bodyCycles.Remove(key);
             _traitBodies = []; _traitBodiesFrom = []; return true;
         }
-        var shown = _readyArea!;
+        var shown = _scene.Area!;
         if (TraitBodiesForIs(shown, host!, host!.Scene) && _traitBodiesFrom.SequenceEqual(records)) return false;
         if (!ReferenceEquals(_traitBodiesFor.Area?.Target, shown)) _traitArtLoads.Clear();
         _traitBodiesFor = (new WeakReference(shown), new WeakReference(host), new WeakReference(host.Scene));
@@ -67,7 +65,7 @@ public partial class TerrainViewerApp
             var aid = TraitArtId(own, record.Art);
             if (!_traitArtLoads.TryGetValue(aid, out var load))
             {
-                _traitArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, shown.ArtSources, extra.MappedName, _bodyArchives);
+                _traitArtLoads[aid] = load = ReadCritterArt(aid, shown, extra);
                 GD.Print($"ARC-MAGIC-046 trait-art art=0x{aid:X8} species={record.Art.Species} palette={record.Art.Palette} status={load.Status} detail={load.Detail}");
             }
             if (load.Visual is not { } visual || load.Pose is not { } pose) continue;

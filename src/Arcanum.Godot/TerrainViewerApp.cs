@@ -360,6 +360,7 @@ public partial class TerrainViewerApp : Node
         var heroTextures = windowMove ? (_readyActorPlan?.Catalog.Values ?? []).Concat(_humanActorFrames ?? []).Select(frame => frame.TextureKey).ToArray() : null;
         lap.Step("lifecycle");
         RetireWorldLifecycle();
+        if (windowMove) _windows.MapWindowMoved(); else _windows.SceneClosed();
         lap.Step("session");
         _worldActor.DisposeSession(); _worldGridInput = new();
         // A disposed session's follower must not keep its step snapshot reachable.
@@ -430,7 +431,7 @@ public partial class TerrainViewerApp : Node
             // ARC-UI-3507: until the start-up loading has begun there is no world to update (the logos play before it).
             if (_startupLoadAwaited) return;
             TickTransitionScreen(delta * 1000);
-            try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); SyncAreaFate(); SyncScriptFades(); SyncAreaWorldMap(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); TickDirectFrameWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
+            try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); _fate.Sync(); SyncScriptFades(); SyncAreaWorldMap(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); TickDirectFrameWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
             catch (Exception exception) when (exception is InvalidOperationException or GridReplayCapacityException or OverflowException)
             {
                 GD.Print($"ARC-WORLD-003 runtime FAIL {exception.GetType().Name} (no state/arrival fabrication)");
@@ -555,7 +556,7 @@ public partial class TerrainViewerApp : Node
         _conversationHost = null; ReleaseConversationContent(); ReleaseShopContent();
         DisposeAudio();
         // ARC-RENDER-3414: the body loaders' open art archives.
-        _bodyArchives.Dispose();
+        CloseBodyArchives();
         // ARC-RENDER-033: the extra art's content stack.
         _extraArt?.Dispose(); _extraArt = null;
         // ARC-WORLD-081: the created items' prototypes.

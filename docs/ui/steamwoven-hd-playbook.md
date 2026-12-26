@@ -34,8 +34,8 @@ Animation art (stealth walk, armed walk) and script sounds are not HD work: they
   window's fixtures, fields and many of its parts are drawn only over the kit background. So accepted parts
   of a window without its background stay invisible in the game (#3341, #3358): plan by window, not by
   batch of parts.
-- An accepted master reaches the game only when it is installed into the baked set (`kit_install.py`,
-  run by `./arcanum package`; the viewer's start-up `kit:` line and its per-part skip lines,
+- An accepted master reaches the game only when it is installed into the baked set (`kit_install.py parts`,
+  [Accepted results](#running-an-hd-task-in-orca); `./arcanum package` bakes what is still stale; the viewer's start-up `kit:` line and its per-part skip lines,
   ARC-DEV-3475).
 
 ## Where a part comes from
@@ -88,9 +88,11 @@ player's own data at run time through the repository's readers (`tools/steamwove
 for schematic records). The review sheets carry it as a "context" line per record (the ingredients are never
 cut); the prompt subject is written from it in our own words, never pasted. Nothing read goes into git.
 Without the data the sheet says "context unavailable" and the drawing is judged on the original alone.
+**A moderation refusal is set aside at once (owner decision 2026-12-26, #2486).** The owner's words: «Чертежи где Codex сообщит об отказе модерации откладывать, будем делать через другой сервис.» So no second attempt and no other wording: run `python3 -B tools/steamwoven_ui/schematic.py refused --arts ART`, which puts everything another service needs into `local/steamwoven-ui/work/ARC-UI-2486/other-service/<art>/` and a row into its `list.tsv`, name the record in the report and go on with the next one. `tidy` of #2486 waits until those records are done.
+
 Composition first: before accepting a generated redraw, write down the original's composition (which parts exist, how many, where they sit, how they connect) and check the result against it part by part; redraw when it differs.
 
-Detail reference for a schematic redraw (owner method, 2026-12-10): search the game's art for pictures of the item the schematic creates (inventory icon, paper-doll or worn art, ground art, related items), choose those that look the same as the schematic drawing or close to it, and pass them as the reference: they have better detail. The game art of the item gives what to depict (construction, silhouette, details); the schematic stays the source of how (style: palette, parchment, grid, lighting). From the owner's lesson file: point corrections are checked against the originals, not against the previous generation; a second original picture of the item helps more than more prompt text; the owner accepts the result. A drawing that follows the item's game art more closely than the old schematic outline may fail the outline gates: report the gate numbers per region and do not bend the drawing to pass. How the reference is found (514, Mind Marvel): the schematic's product item comes from the schematic data (name key and product id); its prototype holds the item art id, which the item-art rule turns into the inventory, ground and paper-doll art names (`AreaObjectArt.ResolveItemInventory`, the tables `art/item/item_inven.mes`, `item_ground.mes`, `item_paper.mes`); the related items' arts (ingredients) are candidates too. Each candidate is shown at 4x nearest beside the schematic original and judged by region (parts, count, arrangement, viewpoint) by the worker; that judgement is the default. A Codex text assessment needs a runner change (the runner only generates images) and is not used unless the owner asks for it. What the 514 run showed (facts): the icon (46 x 32) gave the make of the parts and the liquid-filled glass but not the tube routes, which came from the schematic and the 3D sketch; the first two attempts took the icon's arrangement (parallel horizontal flasks filling the width) as the layout and were rejected, and the third, with the prompt stating that the icon's arrangement is not the layout and giving the measured part boxes, matched the original's parts on the outline overlay; a drawing that shows full glass where the original shows almost none cannot pass the silhouette and outline gates (they measure the original's ink), so those two gates are reported per region and the drawing is not bent to pass. The record was then corrected by the owner's remarks and edited locally (batch runner, the accepted picture as the base, only the named parts changed): the fourth attempt made the two flasks identical in glass and liquid and the tubes long S-curves, two further edits added the brass sleeves on the left flask ends and shortened the right ones (measured about a half of the old length, the owner asked for a third and accepted the result); the owner accepted the final picture with the failed gates (silhouette overlap, outline, fit bound) recorded as his decision. Sheets for the owner: the first line of every sheet says what he must decide (`DECIDE: ...`) or that it is reference only; a full-slice list page opens with "REFERENCE: all records of the slice, nothing to decide here" and labels a row only with what needs his eye (`CHANGED THIS ROUND`); the long notes go to a notes file, and only the question's own sheet is shown for a question.
+Detail reference for a schematic redraw (owner method, 2026-12-10): search the game's art for pictures of the item the schematic creates (inventory icon, paper-doll or worn art, ground art, related items), choose those that look the same as the schematic drawing or close to it, and pass them as the reference: they have better detail. The game art of the item gives what to depict (construction, silhouette, details); the schematic stays the source of how (style: palette, parchment, grid, lighting). From the owner's lesson file: point corrections are checked against the originals, not against the previous generation; a second original picture of the item helps more than more prompt text; the owner accepts the result. A drawing that follows the item's game art more closely than the old schematic outline may fail the outline gates: report the gate numbers per region and do not bend the drawing to pass. `python3 -B tools/steamwoven_ui/schematic.py items --arts ART` finds and draws the candidates; the chosen one becomes the record's `detail_art` in `prompts/schematic/records.json`. How the reference is found (514, Mind Marvel): the schematic's product item comes from the schematic data (name key and product id); its prototype holds the item art id, which the item-art rule turns into the inventory, ground and paper-doll art names (`AreaObjectArt.ResolveItemInventory`, the tables `art/item/item_inven.mes`, `item_ground.mes`, `item_paper.mes`); the related items' arts (ingredients) are candidates too. Each candidate is shown at 4x nearest beside the schematic original and judged by region (parts, count, arrangement, viewpoint) by the worker; that judgement is the default. A Codex text assessment needs a runner change (the runner only generates images) and is not used unless the owner asks for it. What the 514 run showed (facts): the icon (46 x 32) gave the make of the parts and the liquid-filled glass but not the tube routes, which came from the schematic and the 3D sketch; the first two attempts took the icon's arrangement (parallel horizontal flasks filling the width) as the layout and were rejected, and the third, with the prompt stating that the icon's arrangement is not the layout and giving the measured part boxes, matched the original's parts on the outline overlay; a drawing that shows full glass where the original shows almost none cannot pass the silhouette and outline gates (they measure the original's ink), so those two gates are reported per region and the drawing is not bent to pass. The record was then corrected by the owner's remarks and edited locally (batch runner, the accepted picture as the base, only the named parts changed): the fourth attempt made the two flasks identical in glass and liquid and the tubes long S-curves, two further edits added the brass sleeves on the left flask ends and shortened the right ones (measured about a half of the old length, the owner asked for a third and accepted the result); the owner accepted the final picture with the failed gates (silhouette overlap, outline, fit bound) recorded as his decision. Sheets for the owner: the first line of every sheet says what he must decide (`DECIDE: ...`) or that it is reference only; a full-slice list page opens with "REFERENCE: all records of the slice, nothing to decide here" and labels a row only with what needs his eye (`CHANGED THIS ROUND`); the long notes go to a notes file, and only the question's own sheet is shown for a question.
 
 ## Look rules of 2026-12-25
 
@@ -271,7 +273,7 @@ steps, minus the card) that runs `steamwoven-hd`
     never the workspace, `/tmp`, `composites/` or another task's folder. The ones worth keeping go into the
     archive with `image_archive.py add`.
   - *Accepted results* are placed after the owner's OK on the look and before the PR is opened: the accepted
-    masters are copied to the shared `masters/` (the replaced ones first to `backup-pre-<TASK>/`) and registered with
+    masters are installed into the shared kit with `kit_install.py parts` (below) and registered with
     `image_archive.py pipeline <TASK> MAIN/local/steamwoven-ui/masters/NAME.png --status final` (`MAIN` is the
     absolute path of the main checkout). `pipeline` leaves a path that already has a row unchanged, `--status`
     included: when it counts the file as left alone, set that row with
@@ -279,14 +281,33 @@ steps, minus the card) that runs `steamwoven-hd`
     The accepted image is marked with `image_archive.py mark <TASK> composite/NAME.png final`, which puts it into
     `archive/<TASK>/final/`. Nothing goes there before the OK; if a PR is already open and waits for the OK, do
     this right after the OK and before the merge.
+  - *Install into the shared kit* (ARC-UI-6065) only with this command, never with a script of the task or a copy by hand:
+
+    ```sh
+    python3 -B tools/steamwoven_ui/kit_install.py hashes --parts ID,ID > WORK/expect.json   # when you take the kit's masters as the base
+    python3 -B tools/steamwoven_ui/kit_install.py parts <TASK> --from WORK/accepted --parts ID,ID --expect WORK/expect.json
+    ```
+
+    `WORK/accepted` is laid out like the kit's `masters/` (`ID.png`, a part's own `steps/STEP/ID.png` with its `.json`), with
+    provenance records under `provenance/<kind>/`. The run waits up to 15 minutes (`--timeout`) for the lock
+    `work/kit-install.lock`, so sessions start it at once and do not wait for each other. Under the lock it stops before
+    writing when a part changed since `expect.json` was taken (another task installed it: rebuild on the new master, take
+    the hashes again), copies what it replaces to `backup-pre-<TASK>/` (`-2`, `-3` for a later round), writes, bakes
+    only these parts and compares the whole kit: a changed file that is not of the list fails the run and is named.
+    `--dry-run` checks and writes nothing; `--root COPY` rehearses on a copy of the kit. The command takes the
+    lock itself: started inside a `lockf` on the same file it stops at once and says so.
   - *The candidate set after the merge* (`work/<TASK>/masters*` and `baked*`, ARC-DEV-5388): leave it where it is and
     delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
     picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without
     `--apply`: it names each picture that is not there. For each named picture: the owner accepted it, then place it as
-    under *Accepted results* (that step was missed); the owner did not accept it, then keep it in the archive with
+    under *Accepted results* (that step was missed); it was accepted and installed and a later task has replaced it since,
+    then it stays `final` and the replacement is noted with
+    `image_archive.py replaced <TASK> master/ID.png --by <LATER TASK>` (`--part ID` when the file has another name; the later
+    task's archive must hold its own `final` picture of the part); the owner did not accept it, then keep it in the archive with
     `image_archive.py add <TASK> FILE --kind master --status rejected` (`intermediate` does not pass); it is an old copy
-    of a shared master another task has replaced since, then leave the shared one alone and add the
-    old copy as `rejected` too, with `--note "replaced by <THAT TASK>"`.
+    of a shared master of another task, then it passes by itself while that task's archive holds it as `final` or `rejected`
+    and this task never archived it; when no archive does, leave the shared one alone and add the old copy as `rejected`, with
+    `--note "replaced by <THAT TASK>"`.
     When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
     picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
     where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to

@@ -9,12 +9,13 @@ core	Arcanum.Session.GameSessionOwner	_revision _random _actor _rules _difficult
 view	Arcanum.Session.GameSessionOwner	_clock _events _maps _story _party _inventory _equipment _effects _experience _advancement _hero _life _reactions _combat _danger _durability _generators _sound
 class	Arcanum.Session.FlightDomain	10
 class	Arcanum.Session.CarryDomain	10
-slice	session-object-flags	Arcanum.Session.GameSessionOwner	10	GameSessionObjectFlags.cs:MaxObjectFlagCritters..LiveSpellRuns GameSessionObjectFlags.cs:ImportObjectFlags GameSessionObjectStandingStamp.cs GameSessionTraitArt.cs
+slice	session-object-flags	Arcanum.Session.GameSessionOwner	10	GameSessionObjectFlags.cs GameSessionObjectStandingStamp.cs GameSessionTraitArt.cs
 slice	session-spell-runs	Arcanum.Session.GameSessionOwner	10	GameSessionSpellRuns.cs GameSessionSavedSpells.cs
 core	Arcanum.TerrainViewer.TerrainViewerApp	_scene _areaSession _readyArea _readyMapName _readyMode _worldActor CurrentAreaMap _ruleMode _areaKitHealing _areaKitLockpicks _areaKitDurability _areaKitWear _areaKitGridMove _areaKitArt _areaKitMissileArt _areaKitThrowWeight _areaKitItemSpells _areaKitUse
 slice	client-sound	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAudio.cs TerrainViewerAudioCues.cs TerrainViewerAudioScheme.cs TerrainViewerSoundCallers.cs TerrainViewerScriptSounds.cs TerrainViewerInterfaceSounds.cs TerrainViewerMenuMusic.cs TerrainViewerDialogVoice.cs
 class	Arcanum.TerrainViewer.ViewerEyeCandy	40
-slice	client-bodies	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerBodyMoves.cs TerrainViewerBodyStyles.cs TerrainViewerTraitBody.cs TerrainViewerWornBody.cs:_wornBodies..RedrawBody TerrainViewerWornCompanion.cs
-slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs TerrainViewerWornBody.cs:RedrawBody
+slice	client-bodies	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerBodyMoves.cs TerrainViewerBodyStyles.cs TerrainViewerTraitBody.cs TerrainViewerWornBody.cs TerrainViewerWornCompanion.cs
+slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs
+class	Arcanum.TerrainViewer.FateWindow	40
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene

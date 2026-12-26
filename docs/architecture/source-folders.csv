@@ -425,9 +425,11 @@ Session,SessionExperienceRules.cs,Character
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
+Session,SessionObject*.cs,Objects
 Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
+Session,SessionTraitArt.cs,Magic
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
@@ -496,6 +498,7 @@ Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
+Godot,FateWindow.cs,Character
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
@@ -524,7 +527,6 @@ Godot,TerrainViewerAreaCreationEditor.cs,Character
 Godot,TerrainViewerAreaDisarm.cs,Traps
 Godot,TerrainViewerAreaEarlyMenu.cs,Menus
 Godot,TerrainViewerAreaEncounters.cs,Travel
-Godot,TerrainViewerAreaFate.cs,Character
 Godot,TerrainViewerAreaFloaters.cs,Hud
 Godot,TerrainViewerAreaGameBar.cs,Hud
 Godot,TerrainViewerAreaHero.cs,Character
@@ -684,5 +686,6 @@ Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
 Godot,WorldMapHd.cs,Hd

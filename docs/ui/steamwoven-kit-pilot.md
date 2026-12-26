@@ -2,6 +2,7 @@
 
 Status: **pilot run, 2026-11-20/21, second round 2026-11-21 (v2, not installed), third round 2026-11-21 (v3: glyphs by rule, whole plate in the game)** ([#3058](https://github.com/Simarglok/arcanum-steamwoven/issues/3058), epic [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)).
 Requirements touched (status unchanged): [FR-UI-002](../requirements/ui-media-lifecycle.md#fr-ui-002), [FR-UI-007](../requirements/ui-media-lifecycle.md#fr-ui-007).
+The pilot's ten parts (`plate.round_button`, `glyph.key` and the others below) left `kit.json` in ARC-UI-5965: the game draws the four buttons from `plate.*_button` and `glyph.*_button`.
 Every image named here is local under `local/steamwoven-ui/` (never in git); this page holds only numbers, names and findings.
 
 ## What ran

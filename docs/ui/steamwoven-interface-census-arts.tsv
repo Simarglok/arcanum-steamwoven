@@ -127,10 +127,10 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 125	s_temporal3	32x32	2	picture	B-ICONS-SPELL	H09	1	drawn	no		spell icon (2 frames: raised and pressed bevel; the grey of a not yet learned spell is a palette effect, ledger CHW20; states note)
 126	s_temporal4	32x32	2	picture	B-ICONS-SPELL	H09	1	drawn	no		spell icon (2 frames: raised and pressed bevel; the grey of a not yet learned spell is a palette effect, ledger CHW20; states note)
 127	s_temporal5	32x32	2	picture	B-ICONS-SPELL	H09	1	drawn	no		spell icon (2 frames: raised and pressed bevel; the grey of a not yet learned spell is a palette effect, ledger CHW20; states note)
-128	skill_ro	410x105	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+128	skill_ro	410x105	1	hardware				unused	no		no window: no call of the exe holds 128 and no bar mode names it (ledger BM0, R5678-1). Excluded from B-HARDWARE (#3307, #5678)
 129	tech_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the original frames, never the HD pack's, which adds shapes the original does not show (SWI-RUN-3, #5252). Excluded from B-BUTTONS (#3286)
 130	comm_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the original frames, never the HD pack's, which adds shapes the original does not show (SWI-RUN-3, #5252). Excluded from B-BUTTONS (#3286)
-131	hotkeybk	32x32	1	hardware	B-HARDWARE	H02	1	drawn	no		slot or frame housing
+131	hotkeybk	32x32	1	hardware				unused	no		no window: no call or art table of the exe holds 131, the hot key slots draw art 173 (ledger R5678-1, HK11). Excluded from B-HARDWARE (#5678)
 132	empty	48x48	1	picture	B-ICONS			no window row (kind proposed by name and size)	yes	Empty	
 133	intcedit	27x15	2	plate				unused	yes	CeD	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
 134	intinven	33x15	2	plate				unused	yes	Inven	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
@@ -139,7 +139,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 137	lilgrnbut	23x23	2	plate	B-BUTTONS	H01	1	drawn	no		button body (plate + ring + glyph + states)
 138	mapmain	800x400	1	backdrop	BD-E	G12,G13,G14	3	drawn	yes	N E S W	window backdrop layer
 139	navbutton	45x45	2	plate	B-BUTTONS	G12,G14	2	drawn	no		button body (plate + ring + glyph + states)
-140	wp_main	130x152	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+140	wp_main	130x152	1	hardware				unused	no		no window of the original draws it (ledger UA5). Excluded from B-HARDWARE (#5678)
 141	mm_chest	16x18	1	glyph	B-BUTTONS	G12	1	drawn	no		map marker
 142	mm_note	13x17	1	glyph	B-BUTTONS	G12	1	drawn	no		map marker
 143	mm_ques	11x14	1	glyph	B-BUTTONS	G12,G13,G14	3	drawn	no		map marker
@@ -181,7 +181,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 196	Cmps_Bse	81x81	1	picture	B-ICONS			no window row (kind proposed by name and size)	yes	N E S W	
 197	CompassN	75x73	16	picture	B-ICONS			no window row (kind proposed by name and size)	yes	N E S W	
 198	PCWinCvr	89x89	1	hardware	B-HARDWARE	G05,G10,G11,G12,G13,G14,H22	7	drawn	no		lens ring or cover frame
-199	WP_Cover	130x152	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+199	WP_Cover	130x152	1	hardware				unused	no		no window of the original draws it (ledger UA5). Excluded from B-HARDWARE (#5678)
 200	MpWt_Rot	410x107	1	hardware	B-HARDWARE	H09	1	drawn	no		framed pop-up panel over the board or world
 201	Cler_Big	38x37	3	plate	B-BUTTONS	H09	1	drawn	no		button body (plate + ring + glyph + states)
 202	cncl_big	38x37	3	plate	B-BUTTONS	H09	1	drawn	no		button body (plate + ring + glyph + states)
@@ -267,9 +267,9 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 282	SKL_Traps	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
 283	Big_Grn_L	34x33	3	plate	B-BUTTONS	M07,M08	2	drawn	no		button body (plate + ring + glyph + states)
 284	Big_Grn_R	34x33	3	plate	B-BUTTONS	M07,M08	2	drawn	no		button body (plate + ring + glyph + states)
-285	Comb_I1_cov	96x64	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-286	Comb_I2_cov	96x64	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-287	Comb_Result_cov	96x64	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+285	Comb_I1_cov	96x64	1	hardware				unused	no		no window: no call or art table of the exe holds 285 (ledger R5678-1). Excluded from B-HARDWARE (#5678)
+286	Comb_I2_cov	96x64	1	hardware				unused	no		no window: no call or art table of the exe holds 286 (ledger R5678-1). Excluded from B-HARDWARE (#5678)
+287	Comb_Result_cov	96x64	1	hardware				unused	no		no window: no call or art table of the exe holds 287 (ledger R5678-1). Excluded from B-HARDWARE (#5678)
 288	Combine_Rot	410x107	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
 289	Trap_Button	64x64	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
 290	Trap_Rot	410x107	1	hardware	B-HARDWARE	H09	1	drawn	no		framed pop-up panel over the board or world

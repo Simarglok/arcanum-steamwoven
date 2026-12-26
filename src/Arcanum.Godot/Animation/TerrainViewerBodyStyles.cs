@@ -15,15 +15,13 @@ public partial class TerrainViewerApp
     private protected object? _bodyStyleStamp;
     private int _bodyStyleCount;
 
-    /// <summary>
-    /// Recomputes the body styles when the session changed: for each critter standing on the shown map (<see cref="AreaBodyStyleChanges"/>) that carries written object flags, the style
-    /// its flags now ask for, less what the map data's own flags already did to its T0 body (<see cref="AreaBodyStyleRules.Delta"/>); and the hero's. The local player sees invisible objects when
-    /// its spell flags hold detects-invisible or its perception is extraordinary (0x458A80, 0x4B0EE0).
-    /// </summary>
+    /// <summary>Recomputes the body styles when the session changed: for each critter standing on the shown map (<see cref="AreaBodyStyleChanges"/>) that carries written object flags, the style its flags now ask
+    /// for, less what the map data's own flags already did to its T0 body (<see cref="AreaBodyStyleRules.Delta"/>); and the hero's. The local player sees invisible objects when its spell flags hold
+    /// detects-invisible or its perception is extraordinary (0x458A80, 0x4B0EE0).</summary>
     private protected void SyncAreaBodyStyles()
     {
         if (_canvas is null) return;
-        if (_readyArea is not { } area || _areaSession is not { } session || _combatHost is null || _inventoryHost is not { } inventory
+        if (_scene.Area is not { } area || _scene.Session is not { } session || _combatHost is null || _inventoryHost is not { } inventory
             || !inventory.Covers(area.Snapshot.RuntimeMap))
         {
             if (_bodyStyleCount > 0 || _bodyStyleStamp is not null) { _canvas.SetAreaBodyStyles(null, null); _bodyStyleCount = 0; _bodyStyleStamp = null; }
@@ -36,7 +34,7 @@ public partial class TerrainViewerApp
         // 0x458A80 with the mask 0x200: the player's spell flags hold detects-invisible, or (0x4B0EE0, stat 5) its perception is extraordinary (20 or more).
         var sees = (hero.Spell(0) & AreaBodyStyleRules.DetectsInvisibleSpell) != 0 || session.QueryHeroStats(new(0))?.Snapshot?.IsExtraordinary(CharacterStat.Perception) == true;
         // ARC-WORLD-5877: every critter standing here, a companion carried from another map too.
-        var styles = AreaBodyStyleChanges.Of(session, inventory.Known(session, CurrentAreaMap), entity => _combatHost.Fields(entity)?.Object.Flags, sees);
+        var styles = AreaBodyStyleChanges.Of(session, inventory.Known(session, _scene.CurrentMap), entity => _combatHost.Fields(entity)?.Object.Flags, sees);
         // The hero has no data flags and is never made invisible (OB1 skips the local player): its translucent bit, its don't-draw and the additive blit of Body of Air, Fire and Water are what the spells wrote.
         var heroStyle = AreaBodyStyleRules.Of(hero.Object(0), hero.Blit(0), true);
         var count = styles.Count + (heroStyle == AreaBodyStyle.Plain ? 0 : 1);

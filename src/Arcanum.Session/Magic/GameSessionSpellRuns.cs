@@ -31,6 +31,10 @@ public sealed partial class GameSessionOwner
     private void BeginRunRules(SpellRunSystem? system) { _spellRunsBusy = true; _activeSpellSystem = system; }
     private void EndRunRules() { _spellRunsBusy = false; _activeSpellSystem = null; }
 
+    // The run table as the run rules see it now: inside an action or pass the processing's own table (a component counting the runs that provide a flag must see the runs that action
+    // already ended), else the session's.
+    internal SpellRunTable LiveSpellRuns() => _activeSpellSystem?.Table ?? _spellRuns;
+
     /// <summary>The session's spell runs (ARC-MAGIC-010; not saved).</summary>
     public SpellRunTable QuerySpellRuns() { _core.ThrowIfDisposed(); return _spellRuns; }
 
