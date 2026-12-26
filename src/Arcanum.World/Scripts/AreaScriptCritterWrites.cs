@@ -78,6 +78,9 @@ public sealed class AreaScriptCritterWrites(IScriptWritesLive live)
         return WorldAssembly.Killed(killed);
     }
 
+    /// <summary>ARC-UI-5915: a script's kill (58) of the PC, which the session applied (<see cref="ScrEffectApplier.KillHero"/>): its damage step floats as an NPC's does.</summary>
+    public void HeroKilled(SessionLifeResult killed) => live.Caster?.KeepOwnStep(SessionSpellCaster.Hero, killed, fromScript: true);
+
     /// <summary>ARC-DEV-233 (S14b, GT162): a script's heal fatigue of an NPC of the shown map: the fatigue damage falls by <paramref name="amount"/> through the session's life step, which starts the
     /// get-up of a critter that comes round; false when it has no combat values or the session refuses.</summary>
     public bool HealFatigue(ScrObjectRef obj, int amount)
