@@ -67,7 +67,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
-    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cutouts cycle_ring_build doll_rim family_backdrop
+    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cover_foot cutouts cycle_ring_build doll_rim family_backdrop
     flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rule image_archive iron_panes lens_ring_build light_check logbook_backdrop
     map_backdrop map_cover menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build message_frame_build note_tab_kit olive_plate
     options_backdrop pack_plan page_plate pane_faces parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library rag_paper reading_backdrop reading_picture red_cover
