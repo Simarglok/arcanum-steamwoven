@@ -41,6 +41,7 @@ BOARD_HASH = "822bd5154fd2"
 LAYERS = (("hardware.menu_plate_left", 0, 0), ("hardware.menu_plate_right", 1914, 0), ("hardware.hud_top_rivet", 846, 0), ("hardware.hud_top_rivet", 786, 108),
           ("hardware.hud_top_rivet", 1992, 0), ("hardware.hud_top_rivet", 2052, 114))
 PLACE = (slice(0, 33), slice(1868, 1916))        # rows, columns: the wood left of the right plate's tip (x 519 to 532, y 0 to 9), relit too
+FIELD = (520, 0, 532, 9)                         # x0, y0, x1, y1, units: the place of #6007, whose light must stay within 8 levels of the art's
 BAND = 15                                        # units
 MIDDLE = (1010, 1880)                            # columns with no iron
 DOT, FOOT_DOT = 4, 12                            # levels a dot stands off the drawn wood, at least; in the last three rows, where the wood already fades to the foot
@@ -130,10 +131,24 @@ def depth(mask: np.ndarray, hidden: np.ndarray) -> np.ndarray:
     return ndi.distance_transform_edt(np.pad(mask | hidden, above, mode="edge"))[20:] / K
 
 
+def wood_of(art: np.ndarray, cover: np.ndarray) -> np.ndarray:
+    """The units where both the art and the strip show wood: no iron, no black line, not the foot."""
+    bare = (small(cover[..., None])[..., 0] < 0.6) & (art @ LUMA > 14) & (art[..., 2] < art[..., 0] - 4)
+    bare[38:] = False
+    return bare
+
+
+def worst_field(board: np.ndarray, art: np.ndarray, parts: list, place: tuple = FIELD) -> float:
+    """The largest difference in light from the art over every field of 4 x 4 units inside the place, the strip put together. Only wood counts: units of the plate's tip in a field are left out."""
+    bare, off = wood_of(art, cover_of(board.shape, parts)), (small(laid(board, parts)) - art) @ LUMA
+    x0, y0, x1, y1 = place
+    fields = [np.s_[y:y + 4, x:x + 4] for y in range(y0, y1 - 3) for x in range(x0, x1 - 3)]
+    return max(abs(off[field][bare[field]].mean()) for field in fields if bare[field].sum() >= 4)
+
+
 def relit(board: np.ndarray, art: np.ndarray, parts: list, zone: np.ndarray, fresh: np.ndarray, cover: np.ndarray) -> np.ndarray:
     """The board whose zone has, with the parts laid over it, the broad light of the art."""
-    bare = (small(cover[..., None])[..., 0] < 0.6) & (art @ LUMA > 14) & (art[..., 2] < art[..., 0] - 4)      # no iron, no black line
-    bare[38:] = False
+    bare = wood_of(art, cover)
     hidden = cover > 0.6
     lead = np.where(fresh, np.maximum(np.clip(depth(zone, hidden) / 2.5, 0, 1), np.clip(depth(fresh, hidden) / 1.5, 0, 1)), np.clip(depth(zone, hidden) / 2.5, 0, 1))
     out, light, colour = board, np.ones(bare.shape), np.ones((*bare.shape, 3))
@@ -195,12 +210,14 @@ def parts_of(local_root: Path, plates: Path) -> list:
 def build(local_root: Path, plates: Path, out: Path) -> dict:
     board = old_board(local_root)
     wood, cut, art = (picture(local_root / INPUTS[name][0], INPUTS[name][1], mode) for name, mode in (("wood", "RGB"), ("cut", "L"), ("art", "RGB")))
-    result, masks = cleaned(board[..., :3], wood, cut > 127, art, parts_of(local_root, plates))
+    parts = parts_of(local_root, plates)
+    result, masks = cleaned(board[..., :3], wood, cut > 127, art, parts)
     out.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.dstack([result, board[..., 3]]).astype(np.uint8), "RGBA").save(out / f"{BOARD}.png")
     changed = (result != board[..., :3]).any(2)
     return {"changed": int(changed.sum()), "in the zones at the plates": int((changed & masks["zone"]).sum()), "in dots": int((changed & masks["dots"]).sum()),
-            "dots": int(ndi.label(masks["dots"], np.ones((3, 3)))[1]), "elsewhere": int((changed & ~masks["zone"] & ~masks["dots"]).sum())}
+            "dots": int(ndi.label(masks["dots"], np.ones((3, 3)))[1]), "elsewhere": int((changed & ~masks["zone"] & ~masks["dots"]).sum()),
+            "worst field of wood at the right tip, levels": round(float(worst_field(result, art, parts)), 2)}
 
 
 def self_test() -> int:

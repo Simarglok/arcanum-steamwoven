@@ -45,6 +45,16 @@ class BoardTests(unittest.TestCase):
         self.assertGreater(np.abs(board - wood)[60:64, 1400:1404].max(), 40)
         self.assertLess(np.abs(self.out - wood)[60:64, 1400:1404].max(), 1)
 
+    def test_every_field_at_the_right_tip_has_the_arts_light_and_the_tip_itself_does_not_count(self):
+        board, _, _, art, parts = self.inputs
+        self.assertGreater(m.worst_field(board, art, parts, (531, 4, 544, 36)), 8)
+        self.assertLess(m.worst_field(self.out, art, parts, (531, 4, 544, 36)), 8)
+        tip = art.copy()
+        tip[4:7, 540] = (108, 105, 114)              # grey iron in the art where the strip shows wood
+        self.assertLess(m.worst_field(self.out, tip, parts, (531, 4, 544, 36)), 8)
+        tip[4:7, 540] = (190, 170, 140)              # wood that light would count
+        self.assertGreater(m.worst_field(self.out, tip, parts, (531, 4, 544, 36)), 8)
+
     def test_nothing_else_changes(self):
         same = ~(self.masks["zone"] | self.masks["dots"])
         self.assertTrue((self.out == self.inputs[0])[same].all())
