@@ -932,7 +932,7 @@ public sealed class SteamwovenKitTests
         // The bottom strip's counter pictures, one look each; the mana store's (469) stays the pack's. (ARC-UI-5928)
         int[] counters = [Arcanum.Presentation.Hud.BarCounterRules.GoldIcon, 250, 251, 252, 253];
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(469));
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677, 804, 805 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-3189: the maintain bar's slots and plugs, each its own part.
         CollectionAssert.AreEqual(new[] { "splslt1", "splslt2", "splslt3", "splslt4", "splslt5", "sp_plugged1", "sp_plugged2", "sp_plugged3", "sp_plugged4", "sp_plugged5" },

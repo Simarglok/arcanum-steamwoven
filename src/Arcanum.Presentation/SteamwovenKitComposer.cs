@@ -806,6 +806,9 @@ public static class SteamwovenKitTable
         [Hud.HotkeyBarRules.HexedMedallionIcon] = new("plate.hexedmedalionicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRingIcon] = new("plate.hexedringicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRobesIcon] = new("plate.hexedrobesicon", 228, 228),
+        // The quantity pane's minus and plus (small faces of its panel, 13 x 10 units; idle, pressed and hover), only together (AreaKitPane.LayFlat). (ARC-UI-5986)
+        [804] = new("plate.oldchar_minus", 48, 36, EveryState: true),
+        [805] = new("plate.oldchar_plus", 48, 36, EveryState: true),
         [676] = new("plate.totalattack", 192, 258, EveryState: true),
         [677] = new("plate.totaldefens", 300, 258, EveryState: true),
         // ARC-UI-5368 (#3205, parchment_kit.py): the parchment oval boxes of the inventory, loot and barter windows, 80 x 43 units: Use, Drop and Gamble at rest, lit under an item the box takes and refused. Each state is an art of
