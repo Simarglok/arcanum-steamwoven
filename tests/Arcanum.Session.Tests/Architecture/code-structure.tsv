@@ -418,4 +418,5 @@ holds-large-class	TerrainViewerApp.ViewerScriptWritesLive holds TerrainViewerApp
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds GameSessionOwner	1
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.ViewerTileScriptLive holds TerrainViewerApp	1
+holds-large-class	ViewerEyeCandy holds GameSessionOwner	1	2026-12-26: weak table _eyeCandyHosts, moved as it is; owner, 2026-12-26
 holds-large-class	ViewerScene holds GameSessionOwner	1	2026-12-26: the client parts to come read the running game from this one object instead of holding the app (#5914); owner, 2026-12-26
