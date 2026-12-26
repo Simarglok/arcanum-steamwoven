@@ -16,11 +16,12 @@ import json
 import re
 import subprocess
 
+# A file of Arcanum.World lies in a topic folder; in a commit from before the move it lies in the project's root.
 AREAS = {
     "session": r"src/Arcanum\.Session/.*\.cs$",
     "client": r"src/Arcanum\.Godot/.*\.cs$",
-    "ai": r"src/Arcanum\.World/AreaAi[^/]*\.cs$",
-    "scripts": r"src/Arcanum\.World/(Area|Scr)[^/]*Script[^/]*\.cs$|src/Arcanum\.World/Scr[^/]*\.cs$",
+    "ai": r"src/Arcanum\.World/(?:\w+/)?AreaAi[^/]*\.cs$",
+    "scripts": r"src/Arcanum\.World/(?:\w+/)?(?:(Area|Scr)[^/]*Script|Scr)[^/]*\.cs$",
 }
 CODE = re.compile(r"ARC-(?!DEV\b|RES\b)[A-Z]+-\d+")
 
@@ -40,8 +41,17 @@ def order(seed, number):
     return hashlib.sha256(f"{seed}:{number}".encode()).hexdigest()
 
 
+def paths_now(present):
+    """(project, file name) -> its path in the commit, for the names a project has once: a merge from before a file's move names the old path."""
+    found = {}
+    for path in present:
+        found.setdefault((path.split("/")[1], path.rsplit("/", 1)[-1]), []).append(path)
+    return {key: paths[0] for key, paths in found.items() if len(paths) == 1}
+
+
 def draw(commit, since, until, seed):
     present = set(git("ls-tree", "-r", "--name-only", commit, "src").splitlines())
+    moved = paths_now(present)
     log = git("log", "--first-parent", "-m", "--no-renames", "--numstat", f"--since={since}", f"--until={until}", "--format=@%H\t%s", commit)
     drawn = {area: [] for area in AREAS}
     for block in log.split("@")[1:]:
@@ -53,8 +63,11 @@ def draw(commit, since, until, seed):
         added = {}
         for row in rows:
             cells = row.split("\t")
-            if len(cells) == 3 and cells[0].isdigit() and cells[2] in present:
-                added[cells[2]] = int(cells[0])
+            if len(cells) != 3 or not cells[0].isdigit() or not cells[2].startswith("src/"):
+                continue
+            path = cells[2] if cells[2] in present else moved.get((cells[2].split("/")[1], cells[2].rsplit("/", 1)[-1]))
+            if path:
+                added[path] = added.get(path, 0) + int(cells[0])
         area = area_of(added)
         if area:
             files = sorted((p for p in added if re.match(AREAS[area], p)), key=lambda p: -added[p])

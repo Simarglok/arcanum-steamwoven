@@ -6,7 +6,7 @@ The mistake has three forms: the row is looked up in the shown map only, the see
 
 ## The query
 
-`IAreaKnownObjects` (`src/Arcanum.World/AreaKnownObjects.cs`), made by `AreaInventoryHost.Known(session, shownMap)`. It is narrow and keeps nothing, so a small class can be given it alone.
+`IAreaKnownObjects` (`src/Arcanum.World/Objects/AreaKnownObjects.cs`), made by `AreaInventoryHost.Known(session, shownMap)`. It is narrow and keeps nothing, so a small class can be given it alone.
 
 | Question | Ask |
 | --- | --- |

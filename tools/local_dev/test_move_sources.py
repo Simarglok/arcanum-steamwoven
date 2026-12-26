@@ -129,6 +129,12 @@ class SyntheticTests(unittest.TestCase):
         self.run_all()
         self.assertEqual(rows, self.text(move_sources.NAMES_ONLY))
 
+    def test_a_type_with_a_member_gets_no_folder_and_loses_a_wrong_one(self):
+        self.add(PAGE, "Arcanum.World/OrbCast#Run>Go Arcanum.World/Magic/Orb#Run Arcanum.World/Orb.cs#L3 Arcanum.World/Pits/Pit#Run\n")
+        self.run_all()
+        self.assertEqual("Arcanum.World/OrbCast#Run>Go Arcanum.World/Orb#Run Arcanum.World/Magic/Orb.cs#L3 Arcanum.World/Pits/Pit#Run\n", self.text(PAGE))
+        self.assertEqual((0, 0), self.run_all(dry_run=True))
+
     def test_a_merge_conflict_is_refused_until_it_is_resolved(self):
         identity = ("-c", "user.name=x", "-c", "user.email=x@example.invalid")
         self.git(*identity, "commit", "-qm", "base")

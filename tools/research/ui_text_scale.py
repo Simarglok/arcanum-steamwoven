@@ -69,11 +69,11 @@ WINDOWS = (
     Window("character creation and pre-made browser", (27, 171), "src/Arcanum.Presentation/AreaPremadeBrowserArt.cs"),
     Window("character sheet", (27, 229, 171), "src/Arcanum.Presentation/AreaCharacterSheetArt.cs"),
     Window("character sheet spells page", (28,), "src/Arcanum.Presentation/AreaCharacterSheetSpells.cs"),
-    Window("character sheet skills and tech pages", (300, 301, 483), "src/Arcanum.World/AreaCharacterSheetPagesLayout.cs"),
+    Window("character sheet skills and tech pages", (300, 301, 483), "src/Arcanum.World/Character/AreaCharacterSheetPagesLayout.cs"),
     Window("message window, hover names, floaters", (27, 229), "src/Arcanum.Presentation/AreaTextFonts.cs"),
     Window("combat panel", (230,), "src/Arcanum.Presentation/AreaCombatPanelLayout.cs"),
     Window("dialog box", (229,), "src/Arcanum.Presentation/AreaDialogBox.cs"),
-    Window("schematic window", (371, 229, 370, 300), "src/Arcanum.World/AreaSchematicWindowLayout.cs"),
+    Window("schematic window", (371, 229, 370, 300), "src/Arcanum.World/Technology/AreaSchematicWindowLayout.cs"),
     Window("world map", (840,), "src/Arcanum.Presentation/AreaWorldMapArt.cs"),
     # ARC-UI-1428: the reading windows (telegram 480, note 497, newspaper masthead 485/484/482 (815 alternate) and text 483/492/490, book and plaque
     # markup 478/479/28/37/171/229, Garmond6 481 for the telegram form and any markup that names it); the fallback panel draws them with its

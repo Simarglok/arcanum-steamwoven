@@ -30,10 +30,10 @@ Code:
   at the first lookup after a load, a map change, a window move or a door change, also before the cast host is built again; the cast host's own log and queued hits are read in the map it was built with (ARC-DEV-6027);
 - [`SessionSpellCaster`](../../src/Arcanum.Session/Magic/SessionSpellCaster.cs) — the run host, the damage world, the event pass's
   magic host and the casting goal;
-- [`AreaSpellCastMap`](../../src/Arcanum.World/AreaSpellCastMap.cs) — the AREA map as a cast reads it;
+- [`AreaSpellCastMap`](../../src/Arcanum.World/Magic/AreaSpellCastMap.cs) — the AREA map as a cast reads it;
 - [`SpellUiRules`](../../src/Arcanum.Simulation/Magic/SpellUiRules.cs) — the spell UI's activation, cursor mask and no-target message
   (ARC-MAGIC-015) and the cursor's pick (`Pick`, `PickTest`, `PickSpares`; ARC-MAGIC-021);
-- [`AreaSpellCasting`](../../src/Arcanum.World/AreaSpellCasting.cs) and the viewer's
+- [`AreaSpellCasting`](../../src/Arcanum.World/Magic/AreaSpellCasting.cs) and the viewer's
   [`TerrainViewerSpellCast`](../../src/Arcanum.Godot/Magic/TerrainViewerSpellCast.cs), [`AreaSpellPane`](../../src/Arcanum.Godot/Magic/AreaSpellPane.cs)
   — the viewer's casting (ARC-MAGIC-015);
 - `GameSessionOwner.PaySpellFatigue` — a payment's fatigue;

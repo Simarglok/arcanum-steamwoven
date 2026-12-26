@@ -544,7 +544,7 @@ build or a stopped run, the stage table, the grouping and the early error, the k
 ## Timing probe and the `perf` stages (ARC-DEV-367)
 
 The standing probe of the performance diagnosis (O10 of [load time and window responsiveness](../project/status/tools.md)):
-`PerfProbe` in `src/Arcanum.World/PerfProbe.cs`, godot-free so the load worker and the viewer use the same one. It measures; it is not
+`PerfProbe` in `src/Arcanum.World/Diagnostics/PerfProbe.cs`, godot-free so the load worker and the viewer use the same one. It measures; it is not
 a budget or a regression gate. Other optimisations are shown with it: run before and after, compare the lines.
 
 - **Switch.** Off by default (a call is a flag test, a lap allocates one small object, nothing is printed). On with `ARC_PERF_PROBE=1` (a player's or a

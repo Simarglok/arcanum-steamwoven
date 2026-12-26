@@ -8,7 +8,7 @@ inventory window in mode 5); `ri` opens the **item repair window** (mode 6). Wit
   with the sale check off) and `ItemDurabilityRules.RepairQuote` (0x578760) in [`Arcanum.Simulation.Items`](../../src/Arcanum.Simulation/Items/ItemServiceRules.cs).
 - **Session:** `GameSessionOwner.RepairForService` (the item part of the NPC's paid repair, 0x4C8E60: the NPC's Repair level and training, two draws, no fate, the
   forced amount) in [`GameSessionRepair.cs`](../../src/Arcanum.Session/Skills/GameSessionRepair.cs); the identify mark is `MarkItemIdentified` and the payment `GiveGoldToNpc`.
-- **World:** `AreaItemService` in [`AreaItemService.cs`](../../src/Arcanum.World/AreaItemService.cs): the window's model (the hero's items with their quotes, the original's two clicks,
+- **World:** `AreaItemService` in [`AreaItemService.cs`](../../src/Arcanum.World/Items/AreaItemService.cs): the window's model (the hero's items with their quotes, the original's two clicks,
   the kept price, the payment); the dialog host's window port offers `ii` and `ri` (`AreaConversationHost.TakeItemServiceRequest`).
 - **Viewer:** [`AreaItemServicePanel`](../../src/Arcanum.Godot/Items/AreaItemServicePanel.cs) and
   [`TerrainViewerAreaItemService.cs`](../../src/Arcanum.Godot/Items/TerrainViewerAreaItemService.cs); the windows are the interface modes `InventoryKind5` and `InventoryKind6`

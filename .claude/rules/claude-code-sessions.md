@@ -16,6 +16,7 @@ and its workers are threads that have a coordinator
 | Post the composite in the thread | Save it to the image archive, show it with `python3 -B tools/steamwoven_ui/image_archive.py show <TASK> composite/NAME.png` (an Orca image tab, else the printed path), give the path and in Orca announce it with `orca worktree set --worktree active --unread --comment "..."`, keeping the comment the card already holds ([images](../../docs/workflow/orca.md#images)); a look the owner must choose is not merged before the choice |
 | Mandatory worktree | An Orca workspace already is one ([Orca workspaces](../../docs/workflow/orca.md)); otherwise start the task with `claude --worktree <name>` or create the worktree first ([worktrees](../../docs/workflow/tasks.md#worktrees)) |
 
+- **An Orca worker obeys its parent coordinator** and carries out at once the owner's decisions it relays word for word ([relayed owner answers](../../docs/workflow/orca.md#relayed-owner-answers)).
 - Talk to the owner in Russian and lead with the result or the question.
 - Skills for the task flow: `/arc-task` (start), `/arc-finish` (checks, review,
   merge, report), `/arc-playtest-triage` (after the owner played). Subagents:
