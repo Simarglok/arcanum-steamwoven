@@ -376,7 +376,7 @@ class FaceTests(unittest.TestCase):
                     if plate.data[i * 4] > 90 and plate.data[i * 4 + 1] < 40 and math.hypot((i % plate.w + 0.5) * c.width / plate.w - c.cx, (i // plate.w + 0.5) * c.height / plate.h - c.cy) < 0.7 * c.cut]
             self.assertEqual(reds, [])
 
-    def test_one_thick_stroke_for_every_plus_and_minus_and_a_pressed_halo_tight_to_it(self):
+    def test_one_thin_stroke_cut_into_the_glass_of_every_plus_and_minus_and_a_pressed_halo_tight_to_it(self):
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder)
             frames = root / "census" / "frames"
@@ -384,17 +384,24 @@ class FaceTests(unittest.TestCase):
                 ring = rk.ring_named(name)
                 c = ring.circle
                 idle, hover, pressed = (rk.face_of(root, frames, ring, s) for s in ("idle", "hover", "pressed"))
-                length, thickness = rk.sign_size(c)
-                self.assertAlmostEqual(thickness / (2 * rk.INNER["thin"] * c.cut), 0.115)
+                length, thickness = rk.SIGN_LENGTH, rk.SIGN_THICKNESS
+                self.assertEqual((length, thickness), (5.0, 1.0))                              # the original's, on both sizes (#6103)
                 self.assertAlmostEqual(at(ring, idle, c.cx, c.cy)[0], 163, delta=8)
                 self.assertGreater(at(ring, hover, c.cx, c.cy)[0], 240)
                 self.assertGreater(at(ring, pressed, c.cx, c.cy)[1], 85)                       # the pink of the pressed sign
-                inside, outside = (c.cx + 0.3 * length, c.cy + 0.25 * thickness), (c.cx + 0.3 * length, c.cy + 0.5 * thickness + 0.7)
+                inside, outside = (c.cx - 0.3 * length, c.cy + 0.1 * thickness), (c.cx - 0.3 * length, c.cy + 0.5 * thickness + 0.7)
                 self.assertGreater(at(ring, hover, *inside)[0], 240)                           # the stroke is that thick
                 self.assertEqual(at(ring, hover, *outside), at(ring, idle, *outside))          # nothing but the sign changes on hover
                 self.assertGreater(at(ring, pressed, *outside)[0], at(ring, idle, *outside)[0] + 40)   # the red halo beside a pressed sign
                 far = (c.cx + 0.45 * c.cut, c.cy + 0.45 * c.cut)
                 self.assertLessEqual(at(ring, pressed, *far)[0], at(ring, idle, *far)[0])      # the dome further out stays dark
+                bare = rk.thin_plate(root, ring)
+                slot, glass = (c.cx - 0.3 * length, c.cy - 0.5 * thickness - 0.55), ((c.cx + 1.2, c.cy + 1.1) if "plus" in name else (c.cx + 2.4, c.cy + 0.95))
+                self.assertLess(sum(at(ring, idle, *slot)[:3]), 0.3 * sum(at(ring, bare, *slot)[:3]))        # the slot's black wall above the stroke
+                self.assertGreater(at(ring, idle, *glass)[1], at(ring, bare, *glass)[1] + 15)                # the olive light at the lower right
+                self.assertGreaterEqual(at(ring, pressed, *slot)[0], at(ring, bare, *slot)[0])               # a pressed sign is lit, not shaded
+                left = (c.cx - 1.05, c.cy + 0.3 * length)
+                self.assertEqual(sum(at(ring, idle, *left)[:3]) < 0.3 * sum(at(ring, bare, *left)[:3]), "plus" in name)      # and left of the upright one
                 upright = (c.cx, c.cy + 0.4 * length)
                 self.assertEqual(at(ring, hover, *upright)[0] > 240, "plus" in name)
 
