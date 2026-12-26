@@ -1,7 +1,7 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	40729
+lines	GameSessionOwner	40071
 lines	TerrainViewerApp	34912
-files	GameSessionOwner	188
+files	GameSessionOwner	184
 files	TerrainViewerApp	189
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
@@ -52,14 +52,11 @@ field-written-elsewhere	GameSessionOwner._generators	1
 field-written-elsewhere	GameSessionOwner._goals	1
 field-written-elsewhere	GameSessionOwner._heroOffset	1
 field-written-elsewhere	GameSessionOwner._hotkeys	1
-field-written-elsewhere	GameSessionOwner._lastMissileNumber	1
-field-written-elsewhere	GameSessionOwner._lastProjectileNumber	1
 field-written-elsewhere	GameSessionOwner._liftedNpcThrow	1
 field-written-elsewhere	GameSessionOwner._liftedThrow	1
 field-written-elsewhere	GameSessionOwner._lootedPile	2
 field-written-elsewhere	GameSessionOwner._maintainBar	1
 field-written-elsewhere	GameSessionOwner._newspaper	2
-field-written-elsewhere	GameSessionOwner._nextShot	1
 field-written-elsewhere	GameSessionOwner._objectFlags	2
 field-written-elsewhere	GameSessionOwner._passFoldTicks	1
 field-written-elsewhere	GameSessionOwner._passGoalSteps	1
