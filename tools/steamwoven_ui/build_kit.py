@@ -275,7 +275,7 @@ def hud_hardware_parts() -> list[dict]:
 def lens_ring_parts() -> list[dict]:
     """ARC-UI-3261 (B-HARDWARE slice 3): the whole lens ring, a new part of an open size (the art's square plus 18 px on every side, centred on the lens) in two looks: open circle and with the dark fill of art 367. The
     eight lens arts' own rows hold the same ring on the art's own square (a drop-in for the old art; the old art clipped the ring where the circle touches its edge, so those four places are cut there)."""
-    return [new_part(ident, "hardware", "window", used, None, "B-HARDWARE", hardware_kit.note_of(ident), master=True, provenance=hardware_kit.provenance_of(ident))
+    return [new_part(ident, "hardware", "window", used, None, "B-HARDWARE", LENS_RING_NOTE, master=True, provenance=f"rule:lens_ring_build:{ident}")
             for ident, used in (("hardware.lens_ring", ["G01", "G02", "G03", "G04", "G05", "G10", "G11", "G12", "G13", "G14", "G15", "G16", "G17", "H22", "M04", "M05", "M06", "M10"]),
                                 ("hardware.lens_ring_filled", []))]
 
@@ -547,6 +547,7 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
+LENS_RING_NOTE = "the ring round the hero's round view: a true circle with the light of the original's own ring (lens_ring_build.py, ARC-UI-5838), common brass, short soft shadow, no Codex; the art's square plus 30 px each side"
 HUD_RING_NOTE = ("the brass ring round the four round buttons of the bottom strip, round by construction, its light and its double groove read from the original's art 184 (hud_ring_build.py, ARC-UI-5881), no Codex; "
                  "a layer over the strip art; open size")
 CLOCK_SKY_NOTE = "a cut of one Victorian fresco, day | night | day without a visible join, clock_fresco.py (ARC-UI-5921): the owner's day picture B2, the night and both joins one Codex picture, moons on the original's places"
