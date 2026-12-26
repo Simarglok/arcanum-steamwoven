@@ -2,11 +2,17 @@
 
 Epic [#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894) cut the first classes out of `GameSessionOwner` and `TerrainViewerApp`. Its stop rule says when that
 ends, and one of three is enough: a defect of a pilot that escaped every proof, a reading cost in the pilot areas that fell by less than 15 % against the state after stage 1, or a game over 2 % slower. This page holds the numbers,
-answers the rule point by point and recommends. The decision is the owner's (ARC-DEV-6138).
+answers the rule point by point and recommends (ARC-DEV-6138).
 
 **In short.** One of the three points stops the cuts: finding code in the pilot areas did not become cheaper (-0.8 %, wanted -15 %). The game is not slower, and no defect of a pilot is known, though game work has not tested that yet.
 Recommended: no more class cuts for their own sake; what was cut stays; go on with stage 3 as the epic describes it. Apart from the rule, the pauses of the garbage collector are about a third longer than before the whole work, not through the
 cuts ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)).
+
+**Decided.** The owner took the recommendation on 2026-12-27 (relayed by the coordinator), word for word: «да, принимаю, закрывай этап 2 и запускай игровые задачи и 6224» ("yes, I accept it, close stage 2 and start the game tasks and 6224"). So:
+
+- The result of the frame time block is accepted, with the longer collector pauses, which #6224 looks into now, and with the processor time of a frame, which the block leaves undecided (+2.3 % ± 1.5 against a limit of 2 %).
+- No more separate cuts of the two large classes. A part is taken out only together with game work that touches it.
+- Stage 2 of the epic ends with this page, and game work goes on.
 
 ## The stop rule
 
@@ -71,8 +77,8 @@ What the sides differ by is every change of `src/` merged between them, not only
 | Frames over 40 ms | 2.8 (1 to 5) | 5.3 (5 to 6) | 4.7 (4 to 6) | 4.5 (3 to 6) |
 | Frames over 100 ms, all six runs | 0 | 1 | 3 | 2 |
 
-From first to base the sum grew by 133 ms ± 21, while two copies of one package differ by 30 ± 27; from base to new it did not grow (-12 ± 28). So it came with the work before the cuts, by a cause not known yet. The rule does not name it, and
-the pauses were compared only after the long frames had differed. It is open as [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224).
+From first to base the sum grew by 133 ms ± 21, while two copies of one package differ by 30 ± 27; from base to new it did not grow (-12 ± 28). So it came with the work before the cuts, by a cause not known yet. The rule does not name it.
+**This measure was added after the numbers were seen**: the plan did not hold it, and the pauses were compared because the long frames had differed. It is open as [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224).
 
 Every run, in the order it ran. The last four columns are the other processes in the measured 60 s, in percent of one core: the mean of all together, the busiest one in any look of about 2.6 s, the mean of the window server with the kernel, and the
 mean of Time Machine, XProtect and Spotlight. [Every look](../verification/stage-2-checkpoint-load.txt) is kept as numbers.
@@ -195,7 +201,7 @@ The rule asks for one failed point, and reading cost is one. It was fixed before
 2. **What was cut stays.** It does not slow the game, every class is inside its limit, and putting it back would cost as much again. The numbers give no reason for it.
 3. **Go on with stage 3 as the epic has it**: a class is cut out only when game work goes there anyway and it fits the limit. The same for the two pilots: a window takes the common shape, and a script change takes the plan, when its code is changed
    anyway.
-4. **Find the longer collector pauses first** ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)), before more state is moved in the session: they came with the work before the cuts, and stage 3 goes on with that kind of work.
+4. **Find the cause of the longer collector pauses first** ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)), before more state is moved in the session: they came with the work before the cuts, and stage 3 goes on with that kind of work.
 5. **Look at the defects again after 7 days of game work.** A defect of a pilot then would confirm the stop; none would not lift it.
 
 What speaks against stopping: the questions do not measure how safe a change is, no question asks for most of what was cut, and four of the five session classes cannot reach into the rest of the session any more. Whoever weighs that higher than the reading cost
