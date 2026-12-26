@@ -14,6 +14,7 @@ ONE plane, so no edge between them can show:
   hash) and weaker than there; brought down to the original's size it is the original's iron. Where a part of the strip lies (rivets, rings, hourglass, counter, clock, slot
   frames: other masters, #5835) the iron goes on under it;
 - where a curve ends (the shadow beside the left end, the start of the right bevel) the original's slow light is read from its own pixels;
+- the rust at the right end (the original's last two columns, #6005): one straight edge, and patches of rust drawn at the master's size in the original's own colours; its pixel rows are no shape;
 - foot: the original's last two rows, black under the iron and dark brown under the wood, with a sharp edge.
 
 The openings (alpha) are those of the board and plates there are, but for the five slots, where the board is whole. Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes, also when the masters read are its own.
@@ -60,6 +61,12 @@ BAND = (-3.4, 4.6)                                    # units across a curve tha
 # Parts that lie on the iron (units: x0, y0, x1, y1): other masters draw them, the iron goes on under them.
 PARTS = ((0, 0, 151, 39), (154, 5, 183, 35), (186, 1, 219, 34), (235, 0, 244, 9), (217, 29, 227, 38.5), (552, 0, 562, 9), (569, 29, 579, 38.5), (576, 0, 600, 38.5), (601, 5, 630, 35), (643, 2, 780, 38))
 SLOW = ((265.4, 0, 276, 11, 0.7), (254, 5.4, 270, 12, 0.8), (553, 12, 566, 23, 0.9))   # units: x0, y0, x1, y1 and the softness of the light read there
+
+RUST = 798                                            # the first of the original's two rust columns at the right end
+RUST_FROM = 2867                                      # master px: from here to the end the strip is drawn by `rusty_end`, nothing before it
+RUST_SOFT = 1.3                                       # units down the strip: a row of the original is lost in this, its slow light and dark stay
+RUST_PATCH = ((4.2, 3.4, 1.0), (1.4, 1.0, 0.60), (0.6, 0.6, 0.35))     # master px down and across, and the strength of three sizes of rust patches
+RUST_GRAIN = 0.16                                     # share of a pixel's light: the crisp grain on the patches
 
 BUTTONS, BUTTONS_DARK = (2.0, 0.0, 151.0, 38.0), (4.0, 3.0, 3.0)   # the black bed round the four window buttons' frames
 
@@ -122,6 +129,58 @@ def sharp_iron(bare: np.ndarray, known: np.ndarray, fine: np.ndarray, size: tupl
         aim = aim + 0.7 * (whole - resized(out, units, Image.BOX))  # what the edges took from the original's pixels goes back in before the edges are drawn
     base = np.maximum(ndi.gaussian_filter(out @ LUMA, 3), 6)
     return np.maximum(out * (1 + grain * IRON_GRAIN * np.sqrt(base / 45) / base)[..., None], 0)
+
+
+def rusty_end(opened: np.ndarray, iron: np.ndarray) -> np.ndarray:
+    """The strip's last columns (from RUST_FROM): `iron` carried up to one straight edge at RUST, then the original's rust. The slow light and the change of colour across come from the original's
+    two columns; the patches are drawn (always the same) and take the original's own colours in the order of their light, so dark and bright rust keep their share."""
+    own = opened[:, RUST:, :3]
+    rows, width = own.shape[0], SIZE[0] - RUST_FROM
+    dice = np.random.default_rng(6005)
+    field = np.zeros((SIZE[1], width))
+    for down, across, strength in RUST_PATCH:
+        wave = ndi.gaussian_filter(dice.normal(size=(SIZE[1] + 40, width + 40)), (down, across))[20:-20, 20:-20]
+        field += strength * (wave - wave.mean()) / wave.std()
+    field -= ndi.gaussian_filter1d(field.mean(1), RUST_SOFT * KY)[:, None]      # no slow light of its own down the strip
+    field /= field.std()
+    light = own @ LUMA
+    slow = ndi.gaussian_filter1d(light.mean(1)[:FOOT], RUST_SOFT, mode="nearest")
+    lift = (slow - slow.mean()) / max(float(light[:FOOT].std()), 1e-6)
+    y = (np.arange(SIZE[1]) + 0.5) / KY
+    x = (np.arange(RUST_FROM, SIZE[0]) + 0.5) / KX
+    out = np.empty((SIZE[1], width, 3))
+    # Each column's own colours, sorted by light; the place of a pixel in the drawn field picks the colour.
+    drawn = field + 1.1 * np.interp(y, np.arange(FOOT) + 0.5, lift)[:, None]
+    shown = (y < FOOT)[:, None] & (x >= RUST)[None]
+    order = np.searchsorted(np.sort(drawn[shown]), drawn) / max(int(shown.sum()), 1)
+    share = np.clip(x - RUST - 0.5, 0, 1)
+    for c in range(3):
+        ramps = [np.interp(order, (np.arange(FOOT) + 0.5) / FOOT, ndi.gaussian_filter1d(own[np.argsort(light[:FOOT, k], kind="stable"), k, c], 1.0, mode="nearest")) for k in (0, 1)]
+        out[..., c] = ramps[0] * (1 - share) + ramps[1] * share
+    # The slow light and colour down the strip (redder in one place, olive in another) are the original's, each at its own height.
+    face, soft = y < FOOT, RUST_SOFT * KY
+    aim = np.column_stack([np.interp(y, np.arange(FOOT) + 0.5, ndi.gaussian_filter1d(own[:FOOT, :, c].mean(1), RUST_SOFT, mode="nearest")) for c in range(3)])
+    drawn_slow = ndi.gaussian_filter1d(out[face][:, x >= RUST].mean(1), soft, axis=0, mode="nearest")
+    out[face] *= (aim[face] / np.maximum(drawn_slow, 1.0))[:, None]
+    out *= 1 + RUST_GRAIN * np.clip(dice.normal(size=(SIZE[1], width)), -2, 2)[..., None]
+    # The rust runs down through the foot, where the original dims it.
+    dim = own[FOOT:].mean((1, 2)) / max(float(own[:FOOT].mean()), 1e-6)
+    out *= np.where(y < FOOT, 1.0, dim[np.clip(y.astype(int) - FOOT, 0, rows - FOOT - 1)])[:, None, None]
+    edge = np.clip((x - RUST) * KX + 0.5, 0, 1)[None, :, None]
+    # At the original's size the last iron column and the two rust columns keep the original's mean colour, face and foot apart.
+    first, end = RUST - 1, iron * (1 - edge) + out * edge
+    wanted = opened[:, first:, :3]
+    whole = np.zeros((SIZE[1], round(10 * KX), 3))                # ten units are a whole number of master px
+    column = np.clip(np.floor(x).astype(int) - first, 0, None)
+    inside = (x >= first)[None, :, None]
+    for _ in range(4):
+        whole[:, -width:] = end
+        small = resized(whole, (10, UNITS[1]), Image.BOX)[:, first - UNITS[0]:]
+        for part, lines in ((slice(0, FOOT), y < FOOT), (slice(FOOT, None), y >= FOOT)):
+            gain = wanted[part].mean(0) / np.maximum(small[part].mean(0), 1.0)
+            gain[0] = gain[0] if part.start == 0 else 1.0           # under the iron the foot is black and stays so
+            end = np.where(lines[:, None, None] & inside, end * gain[column][None], end)
+    return end
 
 
 # ---- the curves
@@ -353,6 +412,9 @@ def strip_plane(strip: np.ndarray, opened: np.ndarray, plugged: np.ndarray, wood
         part = under_parts(opened[..., :3], iron_known & half, rows & (inner < -1.2) & half)
         metal[half] = part[half]
     iron = sharp_iron(metal, rows & (inner < -1.2), iron_fine)
+    unrusted = metal.copy()
+    unrusted[:, RUST:] = metal[:, RUST - 1:2 * RUST - UNITS[0] - 1:-1]      # the iron before the rust, mirrored under it: no speck's edge is drawn against the rust
+    end = sharp_iron(unrusted, rows & (inner < -1.2), iron_fine)[:, RUST_FROM:]
 
     x0, y0, x1, y1 = BUTTONS
     dark = np.clip((ux - x0) * KX + 0.5, 0, 1) * np.clip((x1 - ux) * KX + 0.5, 0, 1) * np.clip((uy - y0) * KY + 0.5, 0, 1) * np.clip((y1 - uy) * KY + 0.5, 0, 1)
@@ -400,12 +462,15 @@ def strip_plane(strip: np.ndarray, opened: np.ndarray, plugged: np.ndarray, wood
     foot = foot * (1 + fibre / 25)[..., None]
     below = np.clip((uy - FOOT) * KY / 1.6 + 0.5, 0, 1)[..., None]
     shut = plane * (1 - below) + foot * below
+    end = rusty_end(opened, end * (1 - below[:, RUST_FROM:]) + foot[:, RUST_FROM:] * below[:, RUST_FROM:])
+    shut[:, RUST_FROM:] = end
     open_ = plane.copy()
     for slot in range(5):
         light, (left, top) = slot_light(opened[..., :3], plugged[..., :3], slot)
         h = min(light.shape[0], SIZE[1] - top)
         open_[top:top + h, left:left + light.shape[1]] *= light[:h]
     open_ = open_ * (1 - below) + foot * below
+    open_[:, RUST_FROM:] = end
     return np.clip(open_, 0, 255), np.clip(shut, 0, 255), cover, fits
 
 
