@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-RENDER-5871 native observation (the follower-home stage): the carried companion, turned another way than its map data draws it, is drawn in its own facing at once, by a group built again and after a quick save and load, before
+    // Native observation of the follower-home stage (ARC-RENDER-5871): the carried companion, turned another way than its map data draws it, is drawn in its own facing at once, by a group built again and after a quick save and load, before
     // it takes a step (the rotation of an object's art travels with it, 0x4D39A0); facing as its map data and unmoved it is its T0 frame. ARC_VISITOR_FACING_CAPTURE (a path prefix) saves views; they stay local.
     private async Task CheckVisitorFacingSmokeAsync(string entity, Action<bool, string> require)
     {

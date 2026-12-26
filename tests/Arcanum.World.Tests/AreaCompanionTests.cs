@@ -306,7 +306,7 @@ public sealed class AreaCompanionTests
         }
     }
 
-    // ARC-RENDER-5871: a turn in place counts for the drawing as a step does, and the group built again from the record (another map, a load) answers the same facing on a new gait clock.
+    // A turn in place counts for the drawing as a step does, and the group built again from the record (another map, a load) answers the same facing on a new gait clock (ARC-RENDER-5871).
     [TestMethod]
     public void ACompanionTurnedInPlaceKeepsItsFacingInTheGroupBuiltAgain()
     {

@@ -145,7 +145,7 @@ public sealed class AreaBodyMoveTests
         });
     }
 
-    // ARC-RENDER-5871: a body on a new gait clock (its group was built again on another map or by a load) is its T0 frame only while it stands in the facing of its map data; in any other it is drawn turned.
+    // A body on a new gait clock (its group was built again on another map or by a load) is its T0 frame only while it stands in the facing of its map data; in any other it is drawn turned (ARC-RENDER-5871).
     [TestMethod]
     public void AnUnmovedBodyIsItsT0FrameOnlyInItsMapFacing()
     {

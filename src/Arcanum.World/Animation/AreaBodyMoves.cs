@@ -333,7 +333,7 @@ public sealed class AreaBodyCycle
     /// <summary>Whether the walker has moved or turned in place since the clock began (until then one that stands facing as its map data keeps its T0 frame).</summary>
     public bool Moved { get; private set; }
 
-    /// <summary>ARC-RENDER-5871: the walker turned in place: from now on it stands on its stand ART in whatever facing, so turning back never shifts it to the T0 frame's placement.</summary>
+    /// <summary>The walker turned in place: from now on it stands on its stand ART in whatever facing, so turning back never shifts it to the T0 frame's placement (ARC-RENDER-5871).</summary>
     public void Turn() => Moved = true;
 
     /// <summary>Observes the walker's action at <paramref name="nowMs"/>, one frame of which takes <paramref name="frameMs"/> (its pace, ARC-WORLD-5458); returns the frames its gait has run.
