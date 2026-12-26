@@ -168,7 +168,7 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-2241 native-smoke visitor-bubble PASS visitor={entity} map={CurrentAreaMap} cell={cell!.Value.X},{cell.Value.Y}");
     }
 
-    // ARC-UI-5915: the number of the step that killed the visitor is floated after the group was built again without it (the frame's order): it stands over the body, in a follower's yellow.
+    // The number of the step that killed the visitor is floated after the group was built again without it (the frame's order): it stands over the body, in a follower's yellow. (ARC-UI-5915.)
     private void CheckVisitorKillNumberSmoke(string entity, SessionLifeResult killed, CellCoord? died, Action<bool, string> require)
     {
         var layer = FloaterLayer();

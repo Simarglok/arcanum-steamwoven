@@ -267,8 +267,8 @@ public sealed record LifeOutcome(LifeState Before, LifeState After, LifeEvents E
     public bool Changed => Before != After;
 
     /// <summary>
-    /// ARC-UI-5915 (0x4B4390, ledger CH12, R5915-1): the hit-point damage the damage step of a poison tick or a kill prints over the critter, also when it is 0; null when the step stopped before its floaters
-    /// (a veto, an invulnerable or a dead critter) and for every other life step, whose damage packet the caller holds.
+    /// The hit-point damage the damage step of a poison tick or a kill prints over the critter, also when it is 0; null when the step stopped before its floaters
+    /// (a veto, an invulnerable or a dead critter) and for every other life step, whose damage packet the caller holds. (0x4B4390, ledger CH12, R5915-1; ARC-UI-5915.)
     /// </summary>
     public int? StepDamage { get; init; }
 }

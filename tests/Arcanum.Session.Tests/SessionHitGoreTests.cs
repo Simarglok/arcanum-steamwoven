@@ -261,7 +261,7 @@ public sealed class SessionHitGoreTests
         CollectionAssert.AreEqual(new[] { 1 }, Asked(heroCaster, SessionSpellCaster.Hero).ToArray());
     }
 
-    // ARC-UI-5915 (0x4B1170 → 0x4B4390, ledger CH12, R5915-1): the tick's damage step waits for the floaters once, whatever it dealt; a step stopped before its floaters (veto, invulnerable, dead) leaves none.
+    // The tick's damage step waits for the floaters once, whatever it dealt; a step stopped before its floaters (veto, invulnerable, dead) leaves none. (0x4B1170 → 0x4B4390, ledger CH12, R5915-1; ARC-UI-5915.)
     [TestMethod]
     public void A_poison_tick_queues_its_number_once_for_the_hero_and_an_npc()
     {
