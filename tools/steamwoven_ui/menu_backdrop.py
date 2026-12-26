@@ -775,7 +775,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"menu_backdrop: {error}", file=sys.stderr)
         return 2
     print(json.dumps({key: record[key] for key in ("seams", "likeness")}, indent=1))
-    return 0 if max(max(v.values()) for v in record["seams"].values()) <= fb.SEAM_TARGET else 1
+    return 0 if max(max(v.values()) for v in record["seams"].values()) <= ss.SEAM_TARGET else 1
 
 
 if __name__ == "__main__":

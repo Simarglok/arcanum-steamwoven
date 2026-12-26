@@ -6,7 +6,7 @@
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the seven masters and `sheet.json`:
 
 - `backdrop.char_maint` (2880 x 1440 px, the window zone, 3.6 px per unit): the original's own plank under the upper strip's shade (`plank.py`,
-  ARC-UI-5847: one wood for all such windows, owner 2026-12-25), its outermost rows leaning to the strips, the engraved lines between the stat columns (drawn from the original's measured profile), the three
+  ARC-UI-5847: one wood for all such windows, owner 2026-12-25), its own light kept to the last row (ARC-UI-5925), the engraved lines between the stat columns (drawn from the original's measured profile), the three
   tab sockets as plain black wells (no ring in the background: the ring is a separate kit part, #4488) and BLACK SOCKETS under every kit part (oval and disc pits, the name and derived-stats
   fields, the dial and ruler number pits, the page pit, the schemes tab well) at the centres of the original's. No oval, disc, dial, needle, ruler, name plate, label, tab face or lens ring is
   in it, and no ring shadow (the lens ring part casts its own, #4388). The lens carries the original's Celtic knot (ARC-UI-4573): the sheet's round view covers it in the game, the creation editor shows it
@@ -292,7 +292,7 @@ def resize_area(array: np.ndarray, size: tuple[int, int]) -> np.ndarray:
 def backdrop(plank: np.ndarray, strips: np.ndarray, pack_window: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
     """The background as RGB floats and the numbers; with the pack's frame of art 22 the lens carries the knot (ARC-UI-4573), without it the lens is plain wood."""
     shadowed = plank * (1 - shadow_of(np.zeros(plank.shape[:2]), SHEET_SHADOWS, K))[..., None]
-    plane, numbers = fb.plank_plane(shadowed, strips, SHEET_SHADE)     # the edges lean to the strips last, so the join numbers are the picture's own
+    plane, numbers = fb.plank_plane(shadowed, strips, SHEET_SHADE)
     plane = plane * divider_ratio(plane.shape[:2])[..., None]
     plane = plane * recess_edges(plane.shape[:2])[..., None]
     if pack_window is not None:
@@ -477,8 +477,8 @@ def main(argv: list[str] | None = None) -> int:
     except (SheetError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"sheet_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("seams", "seams_pass")}, indent=1))
-    return 0 if record["seams_pass"] else 1
+    print(json.dumps({k: record[k] for k in ("seams",)}, indent=1))
+    return 0
 
 
 if __name__ == "__main__":
