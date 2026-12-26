@@ -45,6 +45,17 @@ class SymbolTests(unittest.TestCase):
         self.assertTrue(self.at("edge_dark", 9.4, 16) and self.at("edge_dark", 15, 9.4))
         self.assertTrue(self.at("edge_light", 20.6, 16) and self.at("edge_light", 15, 22.6))
 
+    def test_a_square_hole_keeps_its_corners_and_its_light(self) -> None:
+        """ARC-UI-3138: a hole of two pixels each way is part of the shape; lit from the upper left its upper edge is light and its lower one dark."""
+        art = face((8, 8, 24, 24))
+        art[14:16, 14:16] = (46, 45, 19)
+        self.regions = tp.button_regions(tp.paint_share(art, False), False, ((14, 14, 16, 16),))
+        for x, y in ((14.1, 14.1), (15.9, 14.1), (14.1, 15.9), (15.9, 15.9)):
+            self.assertFalse(self.at("paint", x, y), "a corner of the hole")
+        for x, y in ((13.8, 13.8), (16.2, 16.2), (13.8, 15), (15, 16.2)):
+            self.assertTrue(self.at("paint", x, y), "the paint round the hole")
+        self.assertTrue(self.at("edge_light", 14.3, 14.3) and self.at("edge_dark", 15.7, 15.7))
+
     def test_the_regions_part_the_whole_face(self) -> None:
         self.assertTrue(np.array_equal(sum(m.astype(int) for m in self.regions.values()), np.ones_like(self.regions["paint"], int)))
 

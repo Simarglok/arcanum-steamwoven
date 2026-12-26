@@ -9,7 +9,8 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   owner decision 2026-12-25: one wood for these windows) under the upper strip's shade. The lens is plain wood.
 - On it lies the book of the HD pack's frame of art 260 (pack first, #3206), its pages brought to the original's mean colour, exactly on the cover's rectangle; its cast shadow is the original's, measured against the plank (`BOOK_SHADOW`).
 - `sheet.book_quests` (art 261, 2022 x 1278 px): the pack's frame of the red cloth cover every tab lays round the pages, scaled to the master, the stray grey line at its left
-  edge and the ochre speck in its lower left corner covered with the cloth beside it; its hole is the original's.
+  edge and the ochre speck in its lower left corner covered with the cloth beside it, the cloth at the original's mean colour; its hole is the original's. The spine's head and foot
+  and the page edges round the hole are the black book's under it (`red_cover.py`, ARC-UI-5978): the pack's drawing has rivets, pegs and a brass wire there, the original a headband and pages.
 
 Arts 259, 262 and 263 are not made: no window of the game draws them (census status `unused`; the logbook's panel draw 0x53F490 is called with art 261 only).
 
@@ -29,6 +30,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
 import plank as pk  # noqa: E402
+import red_cover as rc  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 from cast_shadow import Shadow, book_outline, pages_shade, shadow_of  # noqa: E402
 
@@ -81,14 +83,14 @@ def scale_to(array: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return np.clip(np.rint(out), 0, 255)
 
 
-def original_book(local_root: Path) -> np.ndarray:
-    """The original's art 260, RGB at one pixel a unit."""
-    path = local_root / "census" / "frames" / "260-Book_Main" / "f0.png"
+def original_art(local_root: Path, folder: str, units: tuple[int, int], mode: str) -> np.ndarray:
+    """An art of the original at one pixel a unit."""
+    path = local_root / "census" / "frames" / folder / "f0.png"
     if not path.is_file():
         raise LogbookError(f"{path} not found")
-    art = Image.open(path).convert("RGB")
-    if art.size != (635, 400):
-        raise LogbookError(f"{path}: {art.size}, not (635, 400)")
+    art = Image.open(path).convert(mode)
+    if art.size != units:
+        raise LogbookError(f"{path}: {art.size}, not {units}")
     return np.asarray(art, float)
 
 
@@ -128,7 +130,7 @@ def compose(wood: np.ndarray, book: np.ndarray) -> np.ndarray:
 
 
 def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
-    book, gain = fit_pages(pack_frame(pack_dir, "book_main", (635, 400), "RGB"), original_book(local_root))
+    book, gain = fit_pages(pack_frame(pack_dir, "book_main", (635, 400), "RGB"), original_art(local_root, "260-Book_Main", (635, 400), "RGB"))
     book = book * pages_shade(book, COVER[:2], PACK_K)[..., None]
     strips = ss.kit_screen(local_root)
     zone = compose(desk(pk.load(local_root)), scale_to(book, (2286, 1440)))
@@ -136,7 +138,11 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     images = {ident: fb.crop_piece(zone, *place) for ident, place in PIECES.items()}
     frame = clean_frame(pack_frame(pack_dir, "book_quests", FRAME_UNITS, "RGBA"))
-    frame[..., :3] *= pages_shade(frame, (0, 0), PACK_K)[..., None]
+    red = original_art(local_root, "261-Book_Quests", FRAME_UNITS, "RGBA")
+    cloth = rc.without_wire(rc.without_smears(frame[..., :3], PACK_K), PACK_K) * rc.cloth_tone(frame, red, PACK_K)
+    cloth *= pages_shade(cloth, (0, 0), PACK_K)[..., None]
+    x, y = COVER[0] * PACK_K, COVER[1] * PACK_K
+    frame = rc.compose(frame, cloth, book[y:y + frame.shape[0], x:x + frame.shape[1]], red, PACK_K)
     images[FRAME] = scale_to(frame, FRAME_PX)
     files = {}
     for ident, image in images.items():

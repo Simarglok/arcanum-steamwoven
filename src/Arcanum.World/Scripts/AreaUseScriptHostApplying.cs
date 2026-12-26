@@ -48,7 +48,7 @@ public sealed partial class AreaUseScriptHost
 
     private bool ApplyFailed(string why) { _applyRefused = why; return false; }
 
-    private bool Apply(ScrEffects effects, Func<ScrWriteback, bool> writeSlot)
+    private bool Apply(ScrEffects effects, ObjectChangePlans? plans, Func<ScrWriteback, bool> writeSlot)
     {
         // The effect rule of every blessing or curse the run adds is known before anything applies (a missing rule refuses the run whole).
         if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return ApplyFailed("a blessing the rules do not resolve");
@@ -71,7 +71,7 @@ public sealed partial class AreaUseScriptHost
         // ARC-WORLD-081, ARC-SCRIPT-3562: creations and the sector and generator toggles go through the shared applier (Creatable and ObjectStateRefusal checked them).
         if (!ApplyCreationsAndWorldChanges(effects)) return ApplyFailed("a creation or a world toggle the session refused");
         // ARC-WORLD-114: toggle state and kill in action order (ObjectStateRefusal checked them); ARC-SCRIPT-052: destroy and stop attacking; ARC-SCRIPT-3915: the transform and the requests on the made critter.
-        if (!ApplyStatesOfRun(effects)) return ApplyFailed(RefusedRequest is ScrObjectStateRequest failed ? $"{failed.Change} of {failed.Object.Code} failed" : "an object-state change failed");
+        if (!ApplyStatesOfRun(effects, plans)) return ApplyFailed(RefusedRequest is ScrObjectStateRequest failed ? $"{failed.Change} of {failed.Object.Code} failed" : "an object-state change failed");
         // ARC-SCRIPT-046: the slots a called script's dialog action stored (an object's use slot), and (ARC-SCRIPT-047) the slots call-ex
         // runs changed, as map changes.
         foreach (var stored in effects.SlotWrites)
@@ -114,78 +114,15 @@ public sealed partial class AreaUseScriptHost
     private void ApplyReaction(ScrObjectStateRequest request) =>
         LastReaction = _world!.ScriptReaction!(request.Object.Code, request.Value, request.Change == ScrObjectStateChange.SetReaction);
 
-    /// <summary>ARC-SCRIPT-3563 (slice 2d of epic #3523): one object-state request of a run, applied as the use host applies it in action order (<see cref="ObjectStateRefusal"/> planned it); the dialog host's talk run hands every request but a transform to it through <see cref="AreaScriptHost.Apply"/>, so the two hosts cannot drift apart. False when the session refuses (the later requests do not apply).</summary>
-    internal bool ApplyObjectState(ScrObjectStateRequest request)
+    /// <summary>ARC-SCRIPT-3563 (slice 2d of epic #3523): one object-state request of a run, applied as the use host applies it in action order (<see cref="ObjectStateRefusal"/> planned it); the dialog host's talk run hands every request but a transform to it through <see cref="AreaScriptHost.Apply"/>, so the two hosts cannot drift apart. False when the session refuses (the later requests do not apply).
+    /// A destroy, kill or toggle state is made only by the step <paramref name="plans"/> brings from the check.</summary>
+    internal bool ApplyObjectState(ScrObjectStateRequest request, ObjectChangePlans? plans)
     {
         if (_thrown is { } thrown && thrown.Owns(request)) return thrown.Apply(request);
         if (request.Change is ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed or ScrObjectStateChange.CreateItem
             or ScrObjectStateChange.TransferItem or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.ToggleItemInventoryDisplay)
         {
             if (!ApplyWorldObject(request)) return false;
-            return true;
-        }
-        if (request.Change == ScrObjectStateChange.Kill && IsPc(request.Object)) return ScrEffectApplier.KillHero(_session);
-        if (request.Change == ScrObjectStateChange.Kill) { if (!_world!.Kill!(Here(request.Object))) return false; return true; }
-        // ARC-SCRIPT-3646 (ledger TZ4, 0x43CCA0): the thrown item that destroys itself leaves the ground and is deleted at the action; the hosts end its goal and spell runs.
-        if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
-        {
-            if (_session.IsItemDestroyed(request.Object.Code)) return true;
-            if (_session.DestroyLyingItem(_session.Version, request.Object.Code).Disposition == GameSessionDisposition.Rejected) return false;
-            _world?.ObjectDestroyed(request.Object);
-            return true;
-        }
-        if (request.Change == ScrObjectStateChange.Destroy)
-        {
-            // ARC-SCRIPT-1481 (VT6): the item being used goes out of the PC's list (0x43CCA0 through the session's used-item destruction).
-            if (_itemUse is { } used && used.Equals(request.Object))
-            {
-                if (_session.IsItemDestroyed(used.Code)) return true;
-                // ARC-DEV-1591 (VT8, exe read 2026-12-21: 0x43CCA0 only marks the object destroyed and takes it out of the holder, 0x461540 reads its complexity afterwards): the food script reads its power ratio (action 91) after its own destroy, so the complexity is kept for the rest of the run.
-                _destroyedUseComplexity = (used, ComplexityOf(used));
-                // ARC-SCRIPT-1590: an NPC's food leaves its own list (the item destruction 0x43CCA0, as its spent food does).
-                var removed = _itemUser is { } eater ? _session.RemoveItemFromNpc(_session.Version, eater.Code, used.Code, ItemScripts) : _session.DestroyUsedItemWithLines(_session.Version, used.Code, ItemScripts);
-                if (removed.Disposition == GameSessionDisposition.Rejected) return false;
-                _removalMessages.AddRange(removed.Messages);
-                return true;
-            }
-            // ARC-SCRIPT-2323 (KV6, 0x43CCA0): an item lying on the shown map is destroyed where it lies.
-            if (LyingScriptItem(request.Object))
-            {
-                if (_session.IsItemDestroyed(request.Object.Code)) return true;
-                if (_session.DestroyLyingItem(_session.Version, request.Object.Code).Disposition == GameSessionDisposition.Rejected) return false;
-                _world?.ObjectDestroyed(request.Object);
-                return true;
-            }
-            // ARC-SCRIPT-2501 (BS3): a scenery of the shown map; ARC-WORLD-2502: a container of it (its destroy point first, then the destroy with the drop of its invulnerable items).
-            if (ShownScenery(request.Object) || ShownContainer(request.Object) || ShownTrapObject(request.Object))
-            {
-                if (!DestroyScenery(request.Object)) return false;
-                return true;
-            }
-            // TD2: an NPC already destroyed is left as it is.
-            if (AlreadyDestroyed(request.Object)) return true;
-            // ARC-SCRIPT-3941: a created critter goes by the session's removal of it (installed: the first heartbeat 1525 of the critter 1528 makes, the heartbeat 1338).
-            if (CreatedCritter(request.Object)) return RemoveCreatedCritter(request.Object, Place(request.Object));
-            // ARC-WORLD-2493 (0x43CCA0 → 0x4639E0): the NPC's invulnerable items are dropped on its cell with the destroy; an NPC with no cell of its own is destroyed with its list.
-            // ARC-SCRIPT-4119: a companion carried from another map is destroyed on the map that keeps its record, its items dropped where it stands.
-            var kept = new SessionMapId(StateMap(request.Object));
-            var away = CarriedFromAway(request.Object);
-            // ARC-SCRIPT-2963 (0x43CCA0 at 0x43CD0E, TD2, CC1): the NPC's destroy point (2) runs before the leave and the drop; an answer 0 keeps the NPC, a run that did not apply destroys nothing on a guess. A companion's point runs too (the disband comes after it).
-            if (!away && !_nesting.IsRunning(ScrPoint.Destroy, request.Object.Code))
-            {
-                switch (RunDestroyPointGate(request.Object, false))
-                {
-                    case DestroyPointFate.Failed: return false;
-                    case DestroyPointFate.Kept: return true;
-                }
-                if (AlreadyDestroyed(request.Object)) return true;
-            }
-            var destroyed = Place(request.Object) is { } cell
-                ? NotedRemoval(_session.DestroyMapNpc(_session.Version, kept, request.Object.Code, cell, scripts: ItemScripts, dropMap: DropMapOfCarried(request.Object)))
-                : _session.ApplyChanges(_session.Version, null,
-                    [new(kept, MapChangeKey.ForEntity(request.Object.Code, DestroyedProperty), 1)]);
-            if (destroyed.Disposition == GameSessionDisposition.Rejected) return false;
-            NpcDestroyed(away ? new(_shownMap, request.Object.Code) : request.Object);
             return true;
         }
         if (request.Change == ScrObjectStateChange.StopAttacking) { if (!StopAttacking(request.Object)) return false; return true; }
@@ -312,31 +249,7 @@ public sealed partial class AreaUseScriptHost
             if (written.Disposition == GameSessionDisposition.Rejected) return false;
             return true;
         }
-        // ARC-SCRIPT-1360: the original flips the object flag "off" itself. An NPC the map data stores off is switched on (and off again) through the session's object-flag change over
-        // the data's; one the data stores on keeps the toggle key.
-        if (Row(request.Object) is { Type: NpcType } toggledNpc && ((Number(toggledNpc, ObjectFlagsSlot) ?? 0) & OffObjectFlag) != 0)
-        {
-            var data = Number(toggledNpc, ObjectFlagsSlot) ?? 0;
-            var flipped = _session.WriteObjectFlag(_session.Version, request.Object.Code, SessionObjectFlagField.Object, OffObjectFlag, !NpcOff(_session, StateMap(request.Object), request.Object.Code, data), dataHas: true);
-            if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
-            return true;
-        }
-        // ARC-SCRIPT-2324 (OT8): a scenery of the shown map flips the off flag it reads now (the map data's, or an earlier toggle's record): the record keeps 1 for off and 0 for on over a data that stores it off,
-        // and is cleared when the flag is back to what the data stores, so an even number of toggles leaves no record.
-        if (ShownScenery(request.Object) && Row(request.Object) is { } toggledScenery)
-        {
-            var dataOff = ((Number(toggledScenery, ObjectFlagsSlot) ?? 0) & OffObjectFlag) != 0;
-            var willBeOff = !_session.QueryObjectOff(new SessionMapId(request.Object.Map), request.Object.Code, dataOff);
-            var flipped = _session.ApplyChanges(_session.Version, null,
-                [new(new SessionMapId(request.Object.Map), SessionItemOff.Key(request.Object.Code), willBeOff == dataOff ? null : willBeOff ? 1 : 0)]);
-            if (flipped.Disposition == GameSessionDisposition.Rejected) return false;
-            return true;
-        }
-        var key = MapChangeKey.ForEntity(request.Object.Code, OffProperty);
-        var toggled = _session.ApplyChanges(_session.Version, null,
-            [new(new SessionMapId(StateMap(request.Object)), key, SwitchedOff(_session, request.Object.Map, request.Object.Code) ? null : 1)]);
-        if (toggled.Disposition == GameSessionDisposition.Rejected) return false;
-        return true;
+        return MakeObjectChange(request, plans);
     }
 
     /// <summary>ARC-SCRIPT-1164 (WO1): what the session answered to the last create item a run applied (smoke and test seam; null before any).</summary>

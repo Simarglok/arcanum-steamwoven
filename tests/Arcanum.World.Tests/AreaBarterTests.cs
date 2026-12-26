@@ -9,6 +9,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Settings;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -104,6 +105,28 @@ public sealed class AreaBarterTests
         int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null, SessionInsertCheck? gridCheck = null, string npc = "merchant") =>
         new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck, NpcGridInsertCheck = gridCheck is null ? null : _ => gridCheck }, data, new AreaBarterMerchant(npc, "Smith", 100, false, false, data.BuyList(set), follower),
             () => reaction, change => { changes.Add(change); return true; }, (entity, _) => entity);
+
+    [TestMethod]
+    public void The_price_option_changes_what_the_open_window_asks_and_what_is_paid_but_not_under_the_original_rules()
+    {
+        using var session = Session();
+        var barter = Barter(session, Data(), []);
+        int Asked() => barter.View().Wares.Single(line => line.Entity == "axe").Quote.Price;
+        int Offered() => barter.View().Hero.First(line => line.Quote.Price > 0).Quote.Price;
+        var (plain, offered) = (Asked(), Offered());
+        foreach (var (percent, asked) in new[] { (RuleOptions.BuyPrice.Least, 401), (200, 2 * plain), (RuleOptions.BuyPrice.Greatest, 10 * plain) })
+        {
+            session.SelectRules(session.Rules.With(RuleOptions.Standard.With(RuleOptions.BuyPrice, percent)));
+            Assert.AreEqual((asked, offered), (Asked(), Offered()), $"{percent} percent");
+            session.SelectRules(RuleMode.Original);
+            Assert.AreEqual((plain, offered), (Asked(), Offered()), $"{percent} percent under Original");
+            session.SelectRules(RuleMode.Steamwoven);
+        }
+        session.SelectRules(session.Rules.With(RuleOptions.Standard.With(RuleOptions.BuyPrice, RuleOptions.BuyPrice.Least)));
+        var gold = session.QueryGold();
+        Assert.IsTrue(barter.Buy("axe").Moved);
+        Assert.AreEqual(gold - 401, session.QueryGold());
+    }
 
     [TestMethod]
     public void The_window_quotes_the_heros_items_for_sale_and_the_merchants_unworn_wares_for_purchase()

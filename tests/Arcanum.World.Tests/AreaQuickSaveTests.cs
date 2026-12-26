@@ -3,6 +3,7 @@ using Arcanum.Input;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Settings;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -171,6 +172,19 @@ public sealed class AreaQuickSaveTests
         Assert.AreEqual(GameSessionDisposition.Changed, second.SelectRules(Arcanum.Session.RuleMode.Original));
         using var owner = AreaQuickSave.Load(Slot(), second, _ => null).Owner ?? throw new AssertFailedException("load");
         Assert.AreSame(Arcanum.Session.GameRules.Original, owner.Rules, "The rule mode is a setting, not part of the save.");
+    }
+
+    [TestMethod]
+    public void QuickLoadGoesOnWithTheOptionsOfTheRunningSession()
+    {
+        var doubled = RuleOptions.Standard.With(RuleOptions.QuestExperience, 200);
+        using var first = Session();
+        first.SelectRules(first.Rules.With(RuleOptions.Standard.With(RuleOptions.QuestExperience, 50)));
+        Assert.IsTrue(AreaQuickSave.Save(first, Outside, Slot()).Saved);
+        using var second = Session();
+        second.SelectRules(second.Rules.With(doubled));
+        using var owner = AreaQuickSave.Load(Slot(), second, _ => null).Owner ?? throw new AssertFailedException("load");
+        Assert.AreEqual(doubled, owner.Rules.Options, "a setting of the game, not of the save");
     }
 
     // ARC-DEV-077 (GI6): a quick load keeps the saved generator under Steamwoven and goes on with the running session's under
