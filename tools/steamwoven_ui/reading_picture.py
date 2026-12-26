@@ -56,10 +56,10 @@ class Picture:
 
 LOWER = ((-188, 1), ((280, 0.0), (282, 0.07), (284, 0.16), (286, 0.34), (288, 0.65), (290, 0.81), (292, 0.9), (294, 1.0)))   # rows up and columns right to that stretch, and its share by row
 PICTURES = {
-    "sheet.tarantsewer": Picture(566, "566-TarantSewer", "", lower_wood=True),
+    "sheet.tarantsewer": Picture(566, "566-TarantSewer", "038ee8af1c2a4878f7aa0248f148c4d7a3d8a9de5e9046b1ab653a5e64ce4c7f", lower_wood=True),
     "sheet.tarantmap": Picture(626, "626-TarantMap", "67925a0667e81b3812d9794920b17a2942b289c2f734f88a8b7a6101b807c6e7", lower_wood=True),
     "sheet.saltysmap": Picture(763, "763-SaltysMap", "9d9018355054e89534bcde5eee44e268d2acf72d9f143a3adcd3bcf02acf0a8a"),
-    "sheet.tollosmap": Picture(764, "764-TollosMap", "", near=15.0, rough=False),
+    "sheet.tollosmap": Picture(764, "764-TollosMap", "488cc6fd2a8058f558c95398be9ebe9bc394b3ffc9d4fe5b50ebac1320dc2aee", near=15.0, rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "e50196093dda6d723188add7237d93fb7d9585d71e391668cfa7dc3341ec5a42", box=(13, 0, 668, 400)),
     "sheet.mazzerinsmystery": Picture(803, "803-MazzerinsMystery", "5cc3963cc2846383f0825b997df5e324d19e0a2b5af6cac0df6f8a73c8813bfd"),
     "sheet.musicboxmap": Picture(806, "806-MusicBoxMap", "0c36e95bf7f7ec95d3058beedf923284e7b6168caac4aaf02e383f9a8344c8c1"),
