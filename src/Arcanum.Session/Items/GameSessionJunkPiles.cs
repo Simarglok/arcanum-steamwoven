@@ -43,13 +43,16 @@ public sealed partial class GameSessionOwner : IDropPort
     IReadOnlyList<string> IDropPort.LooseAt(SessionMapId map, CellCoord cell) => LooseAt(map, cell);
     (int Width, int Height) IDropPort.GridSize(string entity) => GridSize(entity);
     bool IDropPort.HasScript(string entity, int point) => Scripted(entity, point);
-    bool IDropPort.CanMerge(int stacks) => _durability.Count + stacks <= _limits.MaxDurabilityRecords && GoldRecordCount + stacks <= _limits.MaxGoldRecords && AmmoRecordCount + stacks <= _limits.MaxAmmoRecords;
+    // The last quarter of each record store is left to the caller: a body's or container's walk checked before its first drop that what it destroys and lays down fits.
+    bool IDropPort.CanMerge(int stacks) => Spare(_durability.Count, _limits.MaxDurabilityRecords) >= stacks && Spare(GoldRecordCount, _limits.MaxGoldRecords) >= stacks && Spare(AmmoRecordCount, _limits.MaxAmmoRecords) >= stacks;
+    private static int Spare(int count, int limit) => limit - limit / 4 - count;
     SessionJunkPile? IDropPort.CreatePile(SessionMapId map, CellCoord cell, IReadOnlyList<SessionJunkPileItem> items) => CreateJunkPile(map, cell, items);
     void IDropPort.Destroy(string entity) { CancelDecay(entity); DestroyObject(entity); }
+    long? IDropPort.DropDeadline(string entity) => NoDecay(entity) ? null : _clock.QueryClockSnapshot().GameTimestampMs + Arcanum.Simulation.Items.ItemDecayRules.DelayMs;
     long? IDropPort.DecayDeadline(string entity) => _events.QueryPending(SessionEventKinds.ItemDecay).Where(e => e.Payload.Entities[0].Code == entity).Select(e => (long?)e.DeadlineMs).FirstOrDefault();
     void IDropPort.DecayAt(string entity, SessionMapId map, long? deadlineMs)
     {
-        if (deadlineMs is { } at) ScheduleDecay(entity, map, at - _clock.QueryClockSnapshot().GameTimestampMs);
+        if (deadlineMs is { } at) ScheduleDecay(entity, map, Math.Max(0, at - _clock.QueryClockSnapshot().GameTimestampMs));
         else CancelDecay(entity);
     }
 

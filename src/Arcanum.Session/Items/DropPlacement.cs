@@ -1,5 +1,4 @@
 using Arcanum.Simulation;
-using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 
@@ -17,7 +16,7 @@ internal interface IDropPort
     /// <summary>Whether the item's attached map row shows the script point.</summary>
     bool HasScript(string entity, int point);
 
-    /// <summary>Whether the session's records have room for this many merges: the mark of each destroyed stack and the count of each grown one.</summary>
+    /// <summary>Whether the session's records have room for this many merges (the mark of each destroyed stack and the count of each grown one) and for what the caller of a drop still has to write.</summary>
     bool CanMerge(int stacks);
 
     /// <summary>A new junk pile with these items; null, and nothing written, beyond the project's bounds.</summary>
@@ -25,6 +24,9 @@ internal interface IDropPort
 
     /// <summary>The item is destroyed and its decay event goes.</summary>
     void Destroy(string entity);
+
+    /// <summary>When an item dropped now decays: two days on; null for one that never does.</summary>
+    long? DropDeadline(string entity);
 
     /// <summary>When the item decays; null when it does not.</summary>
     long? DecayDeadline(string entity);
@@ -34,10 +36,9 @@ internal interface IDropPort
 }
 
 /// <summary>Where an item that was dropped comes to lie: in a junk pile, in a stack of its kind there, or loose. It holds no state of its own.</summary>
-internal sealed class DropPlacement(SessionCore core, GameClockOwner clock, InventoryDomain inventory, IDropPort session)
+internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory, IDropPort session)
 {
     private readonly SessionCore _core = core;
-    private readonly GameClockOwner _clock = clock;
     private readonly InventoryDomain _inventory = inventory;
     private readonly IDropPort _session = session;
 
@@ -92,7 +93,7 @@ internal sealed class DropPlacement(SessionCore core, GameClockOwner clock, Inve
     {
         if (merges && _inventory.StackOf(item.Entity) is { } stack &&
             StackMergeRules.Target(pile.Items.Select(held => _inventory.StackOf(held.Entity)).ToArray(), stack) is >= 0 and var target)
-            Merge(pile.Items[target].Entity, item.Entity, pile.Map, _clock.QueryClockSnapshot().GameTimestampMs + ItemDecayRules.DelayMs);
+            Merge(pile.Items[target].Entity, item.Entity, pile.Map, _session.DropDeadline(item.Entity));
         else if (_inventory.Objects.PileItems < SessionJunkPile.MaxItems) _inventory.JoinPile(pile, item);
     }
 

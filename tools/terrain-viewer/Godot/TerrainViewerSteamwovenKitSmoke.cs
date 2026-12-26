@@ -790,7 +790,7 @@ public partial class ViewerToolsApp
     private static bool LookHolds(string id) => !KitLookCapture || !LeavesItsArt(id)
         || System.IO.File.Exists(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK")!, id + ".png"));
 
-    /// <summary>The smoke's junk pile of the hero's dropped coin (two coins dropped one after the other lie on the hero's tile as a pile; a single dropped item stays a plain ground item): the pile, the hero's gold before, and why there is none (null when there is one).</summary>
+    /// <summary>The smoke's junk pile of the hero's dropped coin (two coins dropped one after the other lie on the hero's tile as a pile, the second under a prototype of its own, so they stay two stacks and the pile outlives a closed window (R5774-1); a single dropped item stays a plain ground item): the pile, the hero's gold before, and why there is none (null when there is one).</summary>
     private (string? Pile, int GoldBefore, string? Skip) DropGoldPile()
     {
         var session = _areaSession;
@@ -799,7 +799,7 @@ public partial class ViewerToolsApp
         if (session.QueryGold() < 2) return (null, goldBefore, "the hero has fewer than two coins");
         if (!HeroLocationKnown()) return (null, goldBefore, "the hero's tile is not known");
         var dropped = session.DropHeroGold(session.Version, 1, GoldPileKind());
-        var second = session.DropHeroGold(session.Version, 1, GoldPileKind());
+        var second = session.DropHeroGold(session.Version, 1, GoldPileKind() with { Prototype = GoldPileKind().Prototype + 1 });
         var pile = dropped.Disposition == GameSessionDisposition.Changed && second.Disposition == GameSessionDisposition.Changed
             ? session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(item => item.Entity == dropped.Item || item.Entity == second.Item))?.Entity : null;
         return (pile, goldBefore, pile is null ? $"the drop makes no junk pile (dispositions {dropped.Disposition}, {second.Disposition}, piles {session.QueryJunkPiles().Count})" : null);

@@ -243,6 +243,7 @@ Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
 Session,CarryDomain.cs,Items
 Session,CombatDomain.cs,Combat
+Session,DropPlacement.cs,Items
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
 Session,EquipmentDomain.cs,Equipment

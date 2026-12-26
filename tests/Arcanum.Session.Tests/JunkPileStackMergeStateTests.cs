@@ -144,6 +144,33 @@ public sealed class JunkPileStackMergeStateTests
         DropGold(owner, 50);
         DropGold(owner, 70);
         CollectionAssert.AreEqual(new[] { 50, 70 }, Listed(owner).Select(entry => entry.Units!.Value).ToArray(), "no coin is lost at the project's bound");
+        using var roomy = Hero(limits: new GameSessionLimits(maxDurabilityRecords: 8));
+        DropGold(roomy, 50);
+        DropGold(roomy, 70);
+        Assert.AreEqual(120, Listed(roomy).Single().Units);
+        for (var i = 0; i < 8; i++) DropGold(roomy, 1);
+        var records = roomy.Capture().Durability.Items.Count + roomy.Capture().Durability.Destroyed.Count;
+        Assert.IsTrue(records <= 6 && Listed(roomy).Length > 1, $"the last quarter of the store is left to the caller of a drop ({records} records)");
+        Assert.AreEqual(128, Listed(roomy).Sum(entry => entry.Units!.Value));
+    }
+
+    [TestMethod]
+    public void A_stack_that_never_decays_makes_the_stack_it_joins_stay_in_Steamwoven()
+    {
+        foreach (var rules in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            var lasting = new SessionSeedItem("lasting", Stack(GoldPile, 9) with { NoDecay = true }, null);
+            var seed = new SessionMapInventorySeed([new SessionSeedHolder("virgil", SessionHolderKind.Npc, false, false, [], []), new SessionSeedHolder("chest", SessionHolderKind.Container, false, false, [], ["lasting"])],
+                [lasting]);
+            using var owner = Hero(rules, seed);
+            DropGold(owner, 50);
+            DropGold(owner, 70);
+            Assert.AreEqual(1, owner.QueryItemDecays().Count);
+            // As a spill of the chest drops it: the placement alone, on the stack's cell.
+            owner.SettleDrop("lasting", Exterior, Start.Cell);
+            Assert.AreEqual(129, Listed(owner).Single().Units);
+            Assert.AreEqual(rules == RuleMode.Original ? 1 : 0, owner.QueryItemDecays().Count, rules.ToString());
+        }
     }
 
     [TestMethod]

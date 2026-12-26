@@ -89,7 +89,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _carry = new(_core, hero, inventory, life, this);
         _writtenFlags = new(_core, maps);
         _spells = new(_core, clock, events, inventory, this);
-        _drops = new(_core, clock, inventory, this);
+        _drops = new(_core, inventory, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
