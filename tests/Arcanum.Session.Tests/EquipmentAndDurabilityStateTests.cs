@@ -50,6 +50,7 @@ public sealed class EquipmentAndDurabilityStateTests
         Wear(Weapon, EquipmentSlot.Weapon, Kit[0].Kind, Blade);
         Wear(Ring, EquipmentSlot.Ring1, RingKind, Band);
         Wear(Ring, EquipmentSlot.Ring2, RingKind, Band);
+        Assert.AreEqual(2, owner.QueryEquipment().Worn.Count, "the ring left the slot it was worn in");
         Wear(OtherRing, EquipmentSlot.Ring1, RingKind, Band);
         Changed(owner.DamageItem(owner.Version, Weapon, Baseline, 5).Disposition);
         Changed(owner.DamageItem(owner.Version, Ring, Baseline, 9).Disposition);
