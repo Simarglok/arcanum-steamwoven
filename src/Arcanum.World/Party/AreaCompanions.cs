@@ -45,7 +45,7 @@ public static class AreaCompanionPlacement
 
     /// <summary>
     /// ARC-WORLD-5873: the place the hero's new companion joined from: where the AI host walked or turned it on <paramref name="map"/>, while no companion cell is recorded for it. The join (0x45DE90) writes neither
-    /// the location nor the rotation. The first placement recorded (<see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/>) takes the walked place away, so only a join reads it. Null for a
+    /// the location nor the rotation. The first placement recorded (<see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/>) takes the walked place away, so only a join finds one (or, once, a save from before this rule whose companion stands as its map data has it). Null for a
     /// free NPC and for a critter the session created, which keeps starting from its template (its walked place is the session's only record of where it stands).
     /// </summary>
     internal static (CellCoord World, NeighborDirection Facing)? JoinedFrom(GameSessionOwner session, AreaCompanionTemplate template, SessionMapId map) =>

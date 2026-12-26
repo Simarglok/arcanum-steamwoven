@@ -783,7 +783,7 @@ it is now always drawn in its own (`AreaCompanion.Facing`), and a turn in place 
 
 ARC-WORLD-5873 (2026-12-27, the same reading of the join 0x45DE90, nothing read anew): it writes no location either, so an NPC with a dialog joins where it stands. Steamwoven stood it on its map data's cell in its map data's
 facing. The companion group now starts a joiner without a companion record on the place the AI host left it (`npc.pos`), records that as the companion's own (`npc.cell`), and every companion record clears `npc.pos`, so an older
-place is never taken by a later join, nor by the AI host when the NPC is its own again. Both rule modes, no switch, no save step. Not covered: a critter the session created (#6229).
+place is never taken by a later join, nor by the AI host when the NPC is its own again. Both rule modes, no switch, no save step: in an older save a companion on its home map that stands exactly as its map data has it (no `npc.cell`) takes its old `npc.pos` once, at the load. Not covered: a critter the session created (#6229).
 
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
