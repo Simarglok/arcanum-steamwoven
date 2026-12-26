@@ -7,4 +7,4 @@ With HD on, the message window in the middle of the menu screens' bottom strip h
 | 1 | Open the character editor of a new game, then the shop. | One frame: bright brass on worn grey iron. No second, blurred frame, no rivets. | open |
 | 2 | Point at Back. | Icon and text stand in the black field, clear of the frame. | open |
 | 3 | Open Load Game. | The same frame. | open |
-| 4 | Open New Character and Pick Character. | The middle is black; at its left and right end a narrow strip of the same grey iron, no line of brass. | open |
+| 4 | Open New Character and Pick Character. | The same frame with an empty black field. | open |
