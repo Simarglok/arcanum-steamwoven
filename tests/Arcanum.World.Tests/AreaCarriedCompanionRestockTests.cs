@@ -21,8 +21,11 @@ public sealed class AreaCarriedCompanionRestockTests
     private const int Source = 5, Axe = 4040;
     private static readonly SessionMapId Home = new(1), Visited = new(2);
     private static readonly AreaObjectRecord NpcRow = AreaCarriedCompanionLightTests.NpcRow(), TorchRow = AreaCarriedCompanionLightTests.TorchRow();
-    private static readonly AreaObjectRecord CharmRow = TorchRow with { Key = TorchRow.Key with { ObjectIdSha256 = new string('8', 64), SourceIndex = 8 } };
+    private static readonly AreaObjectRecord CharmRow = Persistent(TorchRow with { Key = TorchRow.Key with { ObjectIdSha256 = new string('8', 64), SourceIndex = 8 } });
     private static readonly string Companion = Id(NpcRow), Torch = Id(TorchRow), Charm = Id(CharmRow);
+
+    private static AreaObjectRecord Persistent(AreaObjectRecord row) =>
+        row with { EffectiveFields = [.. row.EffectiveFields.Select(field => field.Slot == 36 ? AreaCarriedCompanionLightTests.Field(36, 0x2000) : field)] };
 
     private static string Id(AreaObjectRecord row) => "oid:" + row.Key.ObjectIdSha256;
 
@@ -59,13 +62,13 @@ public sealed class AreaCarriedCompanionRestockTests
     // The hosts a map change or a load makes anew over the shown map; the home map is read when somebody asks for the companion.
     private sealed class Stand
     {
-        internal Stand(GameSessionOwner session)
+        internal Stand(GameSessionOwner session, bool homeRead = true, AreaInventoryMap? contents = null)
         {
             Session = session;
             var shown = session.QueryActor().Map.RuntimeMap;
-            Inventory = new([shown == Home.RuntimeMap ? HomeMap() : new AreaInventoryMap(shown, new([], []), new Dictionary<string, AreaObjectRecord>())], records: new HomeRecords());
+            Inventory = new([contents ?? (shown == Home.RuntimeMap ? HomeMap() : new AreaInventoryMap(shown, new([], []), new Dictionary<string, AreaObjectRecord>()))], records: new HomeRecords());
             Assert.AreEqual(GameSessionFailure.None, Inventory.Attach(session));
-            Inventory.AttachCompanionHome(session, Companion, Home.RuntimeMap);
+            if (homeRead) Inventory.AttachCompanionHome(session, Companion, Home.RuntimeMap);
             var combat = new AreaCombatHost(Inventory, session: () => session);
             var restock = new AreaRestockHost(session, Inventory, Data(), new Screen());
             World = new(() => combat, () => null, restock: () => restock);
@@ -172,6 +175,37 @@ public sealed class AreaCarriedCompanionRestockTests
         var result = session.RegenerateInventory(session.Version, Companion, stand.World);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
         Fresh(stand);
+    }
+
+    // A companion that stands outside the shown window of a map is bound to no group, so nobody attached its home list: the event waits a minute and fires once the list is there.
+    [TestMethod]
+    public void The_event_waits_while_the_home_list_is_not_read()
+    {
+        using var session = Led(Visited);
+        Dismiss(session);
+        Done(new Stand(session).Schedule()?.Disposition);
+        using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+        var waited = new Stand(loaded, homeRead: false).Pass().Single();
+        Assert.AreEqual((true, 0), (waited.Postponed, waited.Regenerations.Count));
+        Assert.AreEqual(Visited, loaded.QueryRestocks().Single().Map);
+        Restocked(new Stand(loaded), Visited);
+    }
+
+    // The flag belongs to the item: one of the visited map the hero hands over stays as the companion's own does.
+    [TestMethod]
+    public void A_persistent_item_of_another_map_stays_too()
+    {
+        var row = Persistent(TorchRow with { Key = TorchRow.Key with { ObjectIdSha256 = new string('9', 64), SourceIndex = 9 } });
+        var found = Id(row);
+        var ground = new AreaInventoryMap(Visited.RuntimeMap, new([], [Item(found) with { Cell = new CellCoord(12, 20) }]), new Dictionary<string, AreaObjectRecord> { [found] = row }, persistent: [found]);
+        using var session = Led(Visited);
+        var stand = new Stand(session, contents: ground);
+        Done(session.PickUpItem(session.Version, found, _ => SessionInsertVerdict.Accepted).Disposition);
+        Done(session.GiveItemToNpc(session.Version, Companion, found, _ => SessionInsertVerdict.Accepted).Disposition);
+        Dismiss(session);
+        Done(session.RegenerateInventory(session.Version, Companion, stand.World).Disposition);
+        Assert.IsTrue(stand.Holds(found) && stand.Holds(Charm));
+        Assert.IsFalse(stand.Holds(Torch));
     }
 
     [TestMethod]

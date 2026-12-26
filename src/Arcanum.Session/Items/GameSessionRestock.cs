@@ -273,7 +273,9 @@ public sealed partial class GameSessionOwner
             Report(decision, [], postponed: true, ScheduleRestockEvent(map, entity.Code, SessionEventKinds.RestockRetryDelayMs));
         var none = new RestockDecision(RestockStep.None, false);
         if (PassWorldAs<ISessionRestockWorld>() is not { RestockReady: true } world || RestockListing(entity.Code) is not var (stock, seed)) return Postpone(none);
-        if (world.RestockFacts(stock, entity.Code) is not { } facts || !Enum.IsDefined(facts.Kind)) return Report(none, []);
+        // An NPC recorded as standing here whose home list or record nobody read yet (it stands in another window of the map than the shown one) waits for it; any other object the host does not know is missing, and nothing happens.
+        if (world.RestockFacts(stock, entity.Code) is not { } facts || !Enum.IsDefined(facts.Kind))
+            return QueryEntityChanges(entity.Code, EntityAwayProperty).Any(away => away.Value == map.RuntimeMap) ? Postpone(none) : Report(none, []);
         var holder = GeneratedFacts(stock, entity.Code, facts);
         string? merchant = null;
         RestockHolder? merchantFacts = null;

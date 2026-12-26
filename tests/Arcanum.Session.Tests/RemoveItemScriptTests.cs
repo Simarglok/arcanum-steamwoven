@@ -22,6 +22,9 @@ public sealed class RemoveItemScriptTests
         public Dictionary<(string, int), int> Slots { get; } = [];
         public Dictionary<int, ScrProgram> Programs { get; } = [];
         public List<string> Asked { get; } = [];
+        /// <summary>The script points of the items whose rows the host reads from a map that is not shown.</summary>
+        public Dictionary<string, IReadOnlyList<int>> Carried { get; } = [];
+        public IReadOnlyList<int>? CarriedRowPoints(string item) => Carried.GetValueOrDefault(item);
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {

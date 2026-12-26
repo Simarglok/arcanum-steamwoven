@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
+using Arcanum.Data.Messages;
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Equipment;
@@ -304,9 +305,9 @@ public sealed class AreaRestockHost
         _ => Arcanum.Data.Lighting.CarriedLightSize.None,
     };
 
-    /// <summary>Whether a seed item carries the persistent flag 0x2000 (RK5); an item the session made carries none. Asked of <paramref name="map"/>, else of the map of that number the resolver read (the home map of an NPC dismissed elsewhere is no map of the host's own).</summary>
-    public bool Persistent(SessionMapId map, string item) =>
-        _inventory.Map(map.RuntimeMap)?.Persistent(item) == true || _inventory.Resolver.Resolve(item).Record is { } read && read.Map.RuntimeMap == map.RuntimeMap && read.Map.Persistent(item);
+    /// <summary>Whether an item carries the persistent flag 0x2000 (RK5): one of <paramref name="map"/>'s data, else by its own row whatever map it comes from (an NPC dismissed away from home, an item of another map it was given); an item the session made carries none.</summary>
+    public bool Persistent(SessionMapId map, string item) => _inventory.Map(map.RuntimeMap)?.Persistent(item) == true ||
+        _inventory.CarriedItemRow(_session, item) is { } own && FieldNumber(own.Row, ObjectDisplayName.ItemFlagsSlot) is { } flags && RestockRules.Keeps(flags);
 
     /// <summary>
     /// The set of an inventory source as the regeneration reads it (0x4BF5D0, RK6, RK7): a parsed set generates; a set the load emptied

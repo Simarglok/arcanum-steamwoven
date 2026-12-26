@@ -136,7 +136,7 @@ without its comma, which the original reads shifted by one) is the one installed
 
 ARC-WORLD-5892: the restock body 0x463C60 runs on the event's object wherever it stands, so a companion the hero dismissed on a map other than its home is scheduled and restocked there as at home. Its event is on the map it stands on:
 a pending one travels with the followers ([TL33](../architecture/original-time-loop.md)) and waits there while the hero is elsewhere. Its list, source and persistent flags are those of its home map's seed, found by identity (`NpcHolderSeed`,
-`AreaInventoryHost.HolderOn`); the scripts of the goods run on the shown map. One the hero leads is left alone at the firing (RK3). An event in an older save already names the map its NPC stands on, so it needs no
+`AreaInventoryHost.HolderOn`); the scripts of the goods run on the shown map. While that list is not read (it stands in another window of the main map than the shown one) its event waits a minute at a time. An item given to it on another map keeps its own persistent flag. One the hero leads is left alone at the firing (RK3). An event in an older save already names the map its NPC stands on, so it needs no
 conversion; one that had fired away from home before this change did nothing and is gone, and the next window open sets a new one.
 
 The session postpones a firing a minute (`SessionRestockFiring.Postponed`) when the pass has no restock host, the holder's map seed
