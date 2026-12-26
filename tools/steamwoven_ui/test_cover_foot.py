@@ -82,6 +82,12 @@ class FootTests(unittest.TestCase):
         error = np.array([[1, 5, 5, 0], [1, 5, 5, 5], [1, 5, 5, 5.0]])      # the first row's cheapest column leads into dear cloth
         self.assertEqual(cover_foot.cut_line(error).tolist(), [0, 0, 0])
 
+    def test_a_fade_gives_way_to_the_drawing(self):
+        new = cover_foot.even_foot(self.old, replace(FOOT, fade=(50.0, 70.0)), SCALE)
+        np.testing.assert_array_equal(new[:, :200], self.new[:, :200])
+        np.testing.assert_array_equal(new[:, 280:], self.old[:, 280:])
+        np.testing.assert_allclose(new[:, 239:241].mean(1), (self.old + self.new)[:, 239:241].mean(1) / 2, atol=1.0)
+
     def test_every_side_is_mended_as_the_lower_one(self):
         turned = {"upper": lambda p: p[::-1], "right": lambda p: p.swapaxes(0, 1), "left": lambda p: p[::-1].swapaxes(0, 1)}
         far = self.old.shape[0] / SCALE

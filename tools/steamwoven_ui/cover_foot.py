@@ -28,6 +28,7 @@ class Foot:
     lent: tuple[tuple[float, float], ...] = ()   # the columns the pieces for the joins may come from
     side: str = "lower"                          # which flap: lower, upper, left or right
     dyed: bool = False                           # each thread keeps the colour it has in its piece (a bright thread is paler), else the place's
+    fade: tuple[float, float] | None = None      # columns over which the mended rim gives way to the drawing's own
 
 
 def cut_line(error: np.ndarray) -> np.ndarray:
@@ -135,4 +136,8 @@ def even_foot(cloth: np.ndarray, foot: Foot, scale: int) -> np.ndarray:
     # Where the thread is the old one the pixel is the old one; else the place's colour, or the thread's own, at the new thread's light.
     new = changed & (np.abs(thread - before) > 1e-9)
     out[top:end][new] = np.clip((thread * light)[..., None] * tint * dye, 0, 255)[new]
+    if foot.fade:
+        first, stop = (v * scale for v in foot.fade)
+        keep = np.clip((np.arange(cloth.shape[1]) + 0.5 - first) / (stop - first), 0, 1)[None, :, None]
+        out[top:end] = out[top:end] * (1 - keep) + cloth[top:end] * keep
     return out

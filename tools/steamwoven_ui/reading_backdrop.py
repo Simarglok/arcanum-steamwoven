@@ -65,13 +65,14 @@ class Sheet:
     flaps: tuple[Foot, ...] = ()                 # the flaps of that cover, where the pack's weave has joins and stretched threads (`cover_foot`, ARC-UI-6055, ARC-UI-6100)
 
 
-# The green cover's flaps: whole weave in these rows. The corners and the spine's drawing stay the pack's; a piece overlaps the cloth beside the spine by `cover_foot.JOIN`.
+# The green cover's flaps: whole weave in these rows. The folds of the corners and the spine's drawing below its upper edge stay the pack's; a piece overlaps the cloth beside the spine by `cover_foot.JOIN`.
 FLAP_CLOTH = ((80.0, 129.0), (134.0, 278.0), (387.0, 590.0))
 GREEN_FOOT = Foot(clean=(367.6, 375.9), end=378.0, rims=(((46.0, 283.0), FLAP_CLOTH), ((361.0, 592.0), FLAP_CLOTH)), joins=((71.5, 78.0), (130.8, 133.2), (382.6, 384.6)), lent=FLAP_CLOTH)
 UPPER_CLOTH, SIDE_CLOTH = ((50.0, 278.0), (362.0, 584.0)), ((40.0, 360.0),)
-GREEN_RIMS = (Foot(clean=(31.8, 25.4), end=22.9, rims=(((46.0, 281.0), UPPER_CLOTH), ((357.6, 590.0), UPPER_CLOTH)), side="upper", dyed=True),
-              Foot(clean=(49.0, 42.6), end=39.9, rims=(((34.0, 364.0), SIDE_CLOTH),), side="left", dyed=True),
-              Foot(clean=(593.6, 598.0), end=600.2, rims=(((37.0, 364.0), SIDE_CLOTH),), side="right", dyed=True))
+GREEN_RIMS = (Foot(clean=(31.8, 25.4), end=22.9, rims=(((46.0, 281.0), UPPER_CLOTH), ((357.6, 596.0), UPPER_CLOTH)), side="upper", dyed=True),
+              Foot(clean=(49.0, 42.6), end=39.9, rims=(((34.0, 370.5), SIDE_CLOTH),), side="left", dyed=True),
+              Foot(clean=(593.6, 598.0), end=600.2, rims=(((37.0, 364.0), SIDE_CLOTH),), side="right", dyed=True),
+              Foot(clean=(29.4, 25.4), end=22.9, rims=(((286.0, 330.0), ((285.0, 331.0),)),), side="upper", dyed=True, fade=(313.0, 330.0)))      # the dark left part of the spine's top; from 313 on the original is light too
 
 
 # The newspapers curl at the lower right: their shadow is a polygon read off the original (ratio 0.72 of the desk), with a narrow dark one where the paper touches it.
