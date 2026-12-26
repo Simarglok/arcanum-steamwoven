@@ -3,7 +3,7 @@
 Status: **Implemented bounded component**, ARC-WORLD-054 (2026-10-21), task S7 of the skills plan
 (the shared fate owner the skills, combat and magic lanes read). The hero's fate points and armed fates live in the game
 session; the pure rules are `FateRules` in [`Arcanum.Simulation.Character`](../../src/Arcanum.Simulation/Character/FateRules.cs),
-the session API is [`GameSessionFate.cs`](../../src/Arcanum.Session/GameSessionFate.cs). The hero's attack, the conversation start
+the session API is [`GameSessionFate.cs`](../../src/Arcanum.Session/Character/GameSessionFate.cs). The hero's attack, the conversation start
 and the dialog action `fp` use it now; the skill check and magic take it through the session API. The viewer's Fate Point window (ARC-UI-1112, [terrain viewer](../rendering/terrain-viewer.md#fate-point-window-arc-ui-1112)) arms and undoes the kinds through it.
 Snapshot schema 26. Requirements: [FR-CHAR-024](../requirements/characters-skills.md#fr-char-024) (fate points),
 [FR-MAGIC-005](../requirements/combat-magic-tech.md#fr-magic-005) (the two magic fates as inputs).

@@ -101,9 +101,9 @@ class ZoneOriginTests(unittest.TestCase):
         self.assertEqual([], problems(diff, named.get))
 
     def test_each_origin_with_zones_is_asked_for(self) -> None:
-        other = "src/Arcanum.Session/GameSessionLocks.cs"
+        other = "src/Arcanum.Session/Locks/GameSessionLocks.cs"
         part = "src/Arcanum.Session/LockSteps.cs"
-        walk = "src/Arcanum.Session/GameSessionCells.cs"
+        walk = "src/Arcanum.Session/Movement/GameSessionCells.cs"
         diff = diff_of(other, minus=BODY[:10]) + diff_of(walk, minus=BODY[10:20]) + diff_of(part, plus=BODY[:20], new=True)
         said = " ".join(problems(diff, {part: f"// smoke zones: as {other}\n"}.get))
         self.assertIn(WALK, said)
@@ -112,7 +112,7 @@ class ZoneOriginTests(unittest.TestCase):
     def test_other_new_files_and_moved_files_need_nothing(self) -> None:
         self.assertEqual([], problems(diff_of(PART, plus=BODY, new=True), lambda path: ""))  # written anew
         self.assertEqual([], problems(diff_of(OWNER, minus=BODY[:4]) + diff_of(PART, plus=BODY, new=True), lambda path: ""))  # a few lines
-        plain = "src/Arcanum.Session/GameSessionHeal.cs"  # `core` alone
+        plain = "src/Arcanum.Session/Skills/GameSessionHeal.cs"  # `core` alone
         self.assertEqual([], problems(diff_of(plain, minus=BODY) + diff_of(PART, plus=BODY, new=True), lambda path: ""))
         moved = OWNER.replace("Godot/", "Godot/Travel/")
         self.assertEqual([], problems(diff_of(OWNER, minus=BODY, gone=True) + diff_of(moved, plus=BODY, new=True), lambda path: ""))

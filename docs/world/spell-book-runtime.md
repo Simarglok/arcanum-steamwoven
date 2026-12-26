@@ -15,7 +15,7 @@ Every rule below was read in the retail 1.0.7.4 `Arcanum.exe` by two independent
 [`4B1790.json`](../verification/receipts/4B1790.json); re-run with `./arcanum oracle --function 0x4B1790`, which the
 `SpellBookOriginalExeTests` compare with four planted mutants). Code: [`SpellBookRules`](../../src/Arcanum.Simulation/Magic/SpellBookRules.cs),
 [`SpellRankLane`](../../src/Arcanum.Simulation/Magic/SpellRankLane.cs),
-[`GameSessionSpellBook`](../../src/Arcanum.Session/GameSessionSpellBook.cs); tests:
+[`GameSessionSpellBook`](../../src/Arcanum.Session/Magic/GameSessionSpellBook.cs); tests:
 [`SpellBookRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellBookRulesTests.cs),
 [`SpellBookOriginalExeTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellBookOriginalExeTests.cs),
 [`SpellBookStateTests`](../../tests/Arcanum.Session.Tests/SpellBookStateTests.cs).
