@@ -286,7 +286,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-030: the character-creation rules of the rule setting the launcher and options window hold (NW4).</summary>
-    private protected CharacterCreationRuleProfile CreationRules() => GameRules.For(_ruleMode).Creation;
+    private protected CharacterCreationRuleProfile CreationRules() => _scene.ActiveRules.Creation;
 
     /// <summary>ARC-UI-030: the new character's name in the status lines (ARC-UI-033: its name field, with its race and gender).</summary>
     private static string CreationName(AreaNewCharacter creation) => $"{creation.NameText()}, a new {creation.Race} {creation.Gender} character";
