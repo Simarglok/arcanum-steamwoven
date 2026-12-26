@@ -6,11 +6,23 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.steamwoven_ui import kit_check, pngio, ring_centre, socket_check
 
 SIZE = 378          # the ring master, 3.6 px a unit
 PX_UNIT = SIZE / ring_centre.ring_units()
+
+
+EVEN = mock.patch.object(ring_centre, "LIGHT", {})       # the synthetic rings are lit evenly
+
+
+def setUpModule() -> None:
+    EVEN.start()
+
+
+def tearDownModule() -> None:
+    EVEN.stop()
 
 
 def ring(shift: tuple[float, float] = (0.0, 0.0), size: int = SIZE, filled: bool = False, shadow: bool = True) -> pngio.Image:
@@ -63,6 +75,11 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(ring_centre.check_image(ring(shift=(edge * 0.8, 0)), "hardware.lens_ring", "masters"), [])
         self.assertTrue(ring_centre.check_image(ring(shift=(edge * 1.3, 0)), "hardware.lens_ring", "masters"))
         self.assertTrue(ring_centre.check_image(ring(shift=(0, -edge * 1.3), filled=True), "hardware.lens_ring_filled", "masters"))
+
+    def test_the_bevels_light_is_taken_off_and_a_ring_without_it_fails(self) -> None:
+        with mock.patch.object(ring_centre, "LIGHT", {SIZE: (0.3, -0.2)}):
+            self.assertEqual(ring_centre.check_image(ring(shift=(0.3 * PX_UNIT, -0.2 * PX_UNIT)), "hardware.lens_ring", "masters"), [])
+            self.assertTrue(ring_centre.check_image(ring(), "hardware.lens_ring", "masters"))
 
     def test_a_step_picture_of_a_smaller_size_is_judged_in_units(self) -> None:
         for size in (252, 189, 126):
