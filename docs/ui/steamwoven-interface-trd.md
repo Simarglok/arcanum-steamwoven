@@ -948,6 +948,19 @@ Run on the five pilot records with the pilot's generations, all five pass every 
 
 The 21 accepted drawings of slice 1 were rebuilt with these rules: 13 instead of 12 pass every gate (516 now does: overlap 0.64 to 0.94, outline 0.37 to 0.79), no passing record fails, and the ragged patches of 522 and 527 are gone. 510, 513, 514, 521, 522, 529, 530 and 531 still fail, most of them because the original leaves part of the object undrawn beside open paper. The rebuilt 514, 516, 522 and 527 replaced their masters (owner decision 2026-12-26, relayed by the coordinator); the other 17 stay as accepted.
 
+#### Drawing style of the schematic records (ARC-UI-4240)
+
+Owner decision 2026-12-26 for the records drawn from then on (slices #4240 to #4244): a 19th-century **pen and wash** engineering drawing. The form is modelled by visible separate strokes: hatching that follows the form, uneven ink lines that swell and break, dry brush, scratched and pitted metal, wood grain in lines. The rough broken tone of the original is the measure. The owner refused the smooth drawings before it as "smooth, like plastic"; a prompt line that asks for smooth, quiet or bare surfaces brings that look back. The records accepted earlier stay as they are.
+
+How a slice starts a record in `prompts/schematic/records.json`:
+
+- The style text is `variants.*.style` and goes into every prompt by itself.
+- Give each record the `extra_files` entry `STYLE SAMPLE` (text of `roles.style`, local picture `refs-extra/4240/style-pen-wash.png`: close-ups of the accepted trial drawings and of old pack wood). It gives the hand only.
+- When an earlier drawing of the record has the right shapes but the wrong finish, add it as `LAYOUT` (text of `roles.layout`): the new drawing keeps its outline and places. Without it the trial drawings changed style and lost their shapes.
+- In `details` name the strokes of each surface (scratches along a blade, curved hatching on a ball), the pale parts too; name what the original leaves broken or faded.
+- Judge it by the shape gate, by eye beside the original, and by the fine detail inside the object (deviation from a local mean, at master size and at 2560x1440), which must not lie below the accepted art 537.
+- A record the picture service refuses is set aside at once: no second attempt and no other wording (owner decision 2026-12-26).
+
 #### Schematic window layers as built (ARC-UI-2933)
 
 Since ARC-UI-5833 the kit's `backdrop.schematic_base` comes from `schematic.py plank --out DIR`: the [original's own plank](#one-plank-of-the-original-arc-ui-5833) with the tabs' cast shadow below; `surface` still makes the page and its ruling.

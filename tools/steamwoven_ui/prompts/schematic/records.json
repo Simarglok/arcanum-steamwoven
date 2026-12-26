@@ -5,7 +5,8 @@
   "schematic": "SCHEMATIC (the ORIGINAL) = the original record picture enlarged 4 times; it shows the object over aged paper with a ruled grid: the truth for the layout (position, size, angle, outline) and for the style (sepia drawing, light and dark areas).",
   "sketch": "SKETCH = a plain diagram of the layout: the arrangement, axes and proportions of the parts. Take the geometry from it, not its lines, colours or labels.",
   "pack": "PACK = an earlier higher-resolution redraw of the same record: a sample of how the details of this object read.",
-  "style": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+  "style": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it.",
+  "layout": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
  },
  "variants": {
   "pack": {
@@ -581,7 +582,7 @@
   "538": {
    "ground": "green",
    "subject": "a hand-held detector instrument: a glass globe held between the two arms of a metal fork on a straight handle, seen from the front.",
-   "details": "the globe is a clear pale glass ball, centre (0.48, 0.23), about 0.31 of the picture width across, x 0.32 to 0.64, y 0.03 to 0.43, with faint swirling smoky reflections inside, a darker edge at the upper left and at the bottom, and an almost vanishing outline at the lower left. The dark fork: two upright arms at x 0.27 to 0.29 and 0.68 to 0.70, y 0.23 to 0.57, each with a short pin at the top going inwards into the globe, the lower corners cut at an angle, both arms meeting in the centre at (0.49, 0.63). Between the globe and the fork a dark turned stem, and at each side of it ONE thin wavy pale spring wire. Below, the dark handle x 0.45 to 0.52 goes down to a round paler knob at (0.48, 0.92). The fork is dark, the globe is the palest part.",
+   "details": "the globe is a pale glass ball, centre (0.48, 0.23), about 0.31 of the picture width across, x 0.32 to 0.64, y 0.03 to 0.43, with clearly visible swirling smoky reflections and an inner light, drawn as curved broken strokes, a darker edge at the upper left and at the bottom, and an almost vanishing outline at the lower left. The dark fork: two upright arms at x 0.27 to 0.29 and 0.68 to 0.70, y 0.23 to 0.57, each with a short pin at the top going inwards into the globe, the lower corners cut at an angle, both arms meeting in the centre at (0.49, 0.63). Between the globe and the fork a THICK dark turned body, about 0.07 of the picture width wide below and stepping narrower towards the globe, and at each side of it ONE thin wavy pale spring wire. Below, the dark handle x 0.45 to 0.52 goes down to a round paler knob at (0.48, 0.92). The fork is dark worn iron with scratches and hatching, the globe is the palest part.",
    "detail_art": {
     "path": "refs-extra/4240/i_magic_detector01.png",
     "text": "The same instrument; its globe glows, in your picture the globe is plain glass as in the ORIGINAL."
@@ -632,12 +633,24 @@
       220
      ]
     }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/layout-538.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
    ]
   },
   "539": {
    "ground": "green",
    "subject": "a hand-held detector instrument lying on its side: a round open drum head with a tilted ring at the left, a thin turned axle in the middle, and a plain square bracket at the right; the head spins, so faint arcs of motion stand around it.",
-   "details": "the head, x 0.02 to 0.41 of the width, y 0.25 to 0.74 of the height: at its front a tall narrow tilted ring (x 0.07 to 0.23, y 0.29 to 0.74) through which a round pale boss is seen low at (0.14, 0.55); behind the ring a round drum with a black opening at the upper right, a small ball in it at (0.27, 0.41), a second dark opening below at (0.26, 0.61), and a pale socket at the right. Thin broken pale arc lines around the drum, at the far left, above and at the lower right, are motion marks: keep them faint and thin, the PACK draws them as well. The axle, x 0.41 to 0.70, y 0.39 to 0.64, is thin and very pale: small turned knobs, little prongs and a short screw thread; do not make it heavier. The bracket, x 0.70 to 0.96, y 0.38 to 0.64: a flat U-shaped bar painted VERY DARK, nearly black-brown like the openings of the drum, open at the top, its left upright a little higher and wider; inside it a soft grey sloping shade fills the lower left corner like a triangle and fades to the right. Two or three short faint dashes above the bracket. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale and quiet, with their soft edge, never as open ground.",
+   "details": "the head, x 0.02 to 0.41 of the width, y 0.25 to 0.74 of the height: at its front a tall narrow tilted ring (x 0.07 to 0.23, y 0.29 to 0.74) through which a round pale boss is seen low at (0.14, 0.55); behind the ring a round drum with a black opening at the upper right, a small ball in it at (0.27, 0.41), a second dark opening below at (0.26, 0.61), and a pale socket at the right. Thin broken pale arc lines around the drum, at the far left, above and at the lower right, are motion marks: keep them faint and thin, the PACK draws them as well. The axle, x 0.41 to 0.70, y 0.39 to 0.64, is thin and very pale: small turned knobs, little prongs and a short screw thread; do not make it heavier. The bracket, x 0.70 to 0.96, y 0.38 to 0.64: a flat U-shaped iron bar with SQUARE, sharp corners, hatched and scratched, VERY DARK, nearly black-brown like the openings of the drum, open at the top, its left upright a little higher and wider; inside it a soft grey sloping shade fills the lower left corner like a triangle and fades to the right. Two or three hair-thin broken horizontal pen lines above the bracket. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale, with a few thin broken pen strokes on them, never as open ground.",
    "regions": [
     {
      "name": "ring",
@@ -674,6 +687,18 @@
       285,
       146
      ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/layout-539.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
    ]
   },
@@ -762,7 +787,7 @@
   "541": {
    "ground": "green",
    "subject": "a laboratory apparatus of an elixir: an upright glass cylinder with a pump knob on top, and a round flask at each side held by one long pointed frame, seen from the front.",
-   "details": "THE CYLINDER, x 0.42 to 0.62 of the width: a flat dark pump knob on a ribbed shaft at the top (y 0.03 to 0.22); a dark domed lid with a row of small pale beads along its lower edge (y 0.25 to 0.40); clear pale glass below it with a dark rod inside; dark liquid in the lower part from y 0.67, darkest at the left, a pale lit stripe at the right; a flat beaded foot at y 0.88 to 0.98. THE FRAME: a thin flat band around the cylinder at y 0.55, reaching left to a pointed dark end at (0.16, 0.53) and right to a dark blunt end at (0.90, 0.55), lying slightly tilted down to the right. THE FLASKS: one round ball with a dark cap at each side sitting in the band, left centre (0.29, 0.51), right centre (0.77, 0.54), the right one a little larger and paler in its middle; a short nozzle on top of each. THE HOSES: from the left flask a hose goes up, bends over at (0.32, 0.11) and comes down to the lid at the upper left; a second short dark hose arches from (0.41, 0.13) to the shaft; at the right a thin pale hose starts at the lid at (0.61, 0.28), waves to the right and rises into a large faint loop, highest at (0.80, 0.09), that comes down to the right flask; this loop is very pale, only thin outlines. The lower half of the cylinder is GLASS with dark liquid, not metal. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale and quiet, with their soft edge, never as open ground.",
+   "details": "THE CYLINDER, x 0.42 to 0.62 of the width: a flat dark pump knob on a ribbed shaft at the top (y 0.03 to 0.22); a dark domed lid with a row of small pale beads along its lower edge (y 0.25 to 0.40); clear pale glass below it with a dark rod inside; dark liquid in the lower part from y 0.67, darkest at the left, a pale lit stripe at the right; a flat beaded foot at y 0.88 to 0.98. THE FRAME: a thin flat band around the cylinder at y 0.55, reaching left to a pointed dark end at (0.16, 0.53) and right to a dark blunt end at (0.90, 0.55), lying slightly tilted down to the right. THE FLASKS: one round ball with a dark cap at each side sitting in the band, left centre (0.29, 0.51), right centre (0.77, 0.54), the right one a little larger and paler in its middle; a short nozzle on top of each. THE HOSES: from the left flask a hose goes up, bends over at (0.32, 0.11) and comes down to the lid at the upper left; a second short dark hose arches from (0.41, 0.13) to the shaft; at the right a thin pale hose starts at the lid at (0.61, 0.28), waves to the right and rises into a large faint loop, highest at (0.80, 0.09), that comes down to the right flask; this hose is as thin as a single pen line pair, hardly 0.01 of the width, and very pale. The lower half of the cylinder is GLASS with dark liquid, not metal. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale, with a few thin broken pen strokes on them, never as open ground.",
    "detail_art": {
     "path": "refs-extra/4240/i_perception_booster.png",
     "text": "The same apparatus; it shows the glass, the liquid and the two round flasks."
@@ -830,6 +855,18 @@
       262,
       85
      ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/layout-541.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
    ]
   },
@@ -1103,7 +1140,7 @@
   "546": {
    "ground": "green",
    "subject": "a stick-shaped canister of the fantasy game that makes harmless stage smoke, as pictured in the in-game catalogue: a metal canister with a domed cap on a short thin handle, standing upright, seen from the front.",
-   "details": "all parts stand on one vertical axis at x 0.53 of the width. THE CAP, y 0.03 to 0.16 of the height: a low dome with sloping facets and a flat top on a thin flat flange, x 0.36 to 0.69. THE CANISTER, y 0.16 to 0.60: one straight round cylinder a little narrower than the flange, x 0.38 to 0.67, with a thin flange at its foot at y 0.60. THE HANDLE, x 0.50 to 0.56, y 0.60 to 0.86, thin; at its end a small ribbed knob, y 0.86 to 0.95, x 0.48 to 0.57. LIGHT: strong light from the left burns out the left side: the LEFT THIRD of the cap and of the canister (x 0.38 to 0.48) is nearly WHITE, the paint left out: bare smooth metal with no brush marks and no grey tone, only its thin outline and two or three faint thin horizontal dashes; the change to the shade at x 0.48 is abrupt, along one fine ribbed vertical line like a row of tiny teeth; to the right of it the metal is very dark, almost black, with one softer pale vertical reflection at x 0.51. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale and quiet, with their soft edge, never as open ground.",
+   "details": "all parts stand on one vertical axis at x 0.53 of the width. THE CAP, y 0.03 to 0.16 of the height: a low dome with sloping facets and a flat top on a thin flat flange, x 0.36 to 0.69. THE CANISTER, y 0.16 to 0.60: one straight round cylinder a little narrower than the flange, x 0.38 to 0.67, with a thin flange at its foot at y 0.60. THE HANDLE, x 0.50 to 0.56, y 0.60 to 0.86, thin; at its end a small ribbed knob, y 0.86 to 0.95, x 0.48 to 0.57. LIGHT: strong light from the left burns out the left side: the LEFT THIRD of the cap and of the canister (x 0.38 to 0.48) is nearly WHITE, bare worn metal with only a thin broken outline, a few faint thin horizontal scratches and dashes; the change to the shade at x 0.48 is a RAGGED, uneven border of short horizontal brush strokes of different length, no line, no teeth, no ladder; to the right of it the metal is very dark, almost black, built of dense hatching, with one softer pale vertical reflection at x 0.51. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale, with a few thin broken pen strokes on them, never as open ground.",
    "detail_art": {
     "path": "refs-extra/4240/i_smoke_grenade.png",
     "text": "The same item; it shows the plain bright metal at the left, the shade at the right, the domed cap and the thin handle."
@@ -1153,6 +1190,18 @@
       170,
       216
      ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/layout-546.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
    ]
   },
@@ -1233,7 +1282,7 @@
   "548": {
    "ground": "green",
    "subject": "a dark metal device of the fantasy game shaped like a big seed whose shell stands open, as pictured in the in-game catalogue: a dark rod in the middle, curved shell pieces like petals around it, a thin cord on top.",
-   "details": "count the parts. THE CORE: one dark upright rod with a rounded lower end, x 0.42 to 0.53 of the width, y 0.32 to 0.80 of the height, and a small paler round ring cap on top at (0.45, 0.25). THE SHELL: curved pieces like the wing cases of a beetle around the core: a mottled one at the back left, x 0.19 to 0.36, y 0.14 to 0.68, flat cut dark top; one in front of the core at the left, x 0.30 to 0.44, y 0.35 to 0.96, with a bright pale streaked edge at its upper left and a pointed lower end; a dark block runs from the core to the left across the TOP of this piece, its lower edge ragged and slanting, and the pale edge begins only below it; one at the right, a dark shoulder at the top (x 0.47 to 0.60, y 0.09 to 0.35), a dark outer edge and a mottled pale brown inner side, x 0.53 to 0.73, y 0.30 to 0.86, pale and cut at an angle at its lower end. THE CORD: one thin pale cord from the ring cap up and over to the left, ending at (0.26, 0.08), with a hair-thin wire crossing it. No other parts, no smoke, no sparks.",
+   "details": "count the parts. THE CORE: one dark upright rod with a rounded lower end, x 0.42 to 0.53 of the width, y 0.32 to 0.80 of the height, and one small pale round ring as its cap at (0.45, 0.25), a single step, dark inside at its top. THE SHELL: curved pieces like the wing cases of a beetle around the core: a mottled one at the back left, x 0.19 to 0.36, y 0.14 to 0.68, flat cut dark top; one in front of the core at the left, x 0.30 to 0.44, y 0.35 to 0.96, with a bright pale streaked edge at its upper left and a pointed lower end; a dark block runs from the core to the left across the TOP of this piece, its lower edge ragged and slanting, and the pale edge begins only below it; one at the right, a dark shoulder at the top (x 0.47 to 0.60, y 0.09 to 0.35), a dark outer edge and a mottled pale brown inner side, x 0.53 to 0.73, y 0.30 to 0.86, pale and cut at an angle at its lower end. THE CORD: one thin pale cord from the ring cap up and over to the left, ending at (0.26, 0.08), with a hair-thin wire crossing it. THE STRAP: a short thin pale strap runs from the back left shell to the ring cap, from (0.35, 0.26) to (0.42, 0.29), above the front piece. The worn patches of the shell have soft, broken edges; no pale double rim line along the right piece. No other parts, no smoke, no sparks.",
    "detail_art": {
     "path": "refs-extra/4240/i_stun_grenade.png",
     "text": "The same item closed; it shows the metal shell pieces, the dark core and the cord."
@@ -1296,7 +1345,12 @@
    ],
    "extra_files": [
     {
-     "path": "refs-extra/4240/style-strokes.png",
+     "path": "refs-extra/4240/layout-548.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
      "label": "STYLE SAMPLE",
      "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
@@ -1305,7 +1359,7 @@
   "549": {
    "ground": "green",
    "subject": "a long straight sword with a finely made hilt, lying at a slant: the point at the lower left, the hilt at the upper right.",
-   "details": "the blade runs straight from its point at (0.02, 0.97) of the picture to the guard at (0.73, 0.28), widening evenly: measured across the blade it is 0.045 of the picture width wide close to the point, 0.07 in its middle and 0.085 at the guard, the point itself short like a leaf tip, smooth dark steel, darkest along its middle and a little softer towards both edges, with a thin pale edge line near the point. The guard is a straight bar across the blade with a small square end block at each end, at (0.67, 0.14) and (0.82, 0.41); two curved hooks bend from the guard back along the blade, one above at (0.62, 0.23) and one below at (0.75, 0.43), like a pair of small horns. A dark spindle-shaped grip, thicker in its middle, goes to the upper right and ends in a square capped pommel with a small ring at (0.93, 0.09).",
+   "details": "the blade runs straight from its point at (0.02, 0.97) of the picture to the guard at (0.73, 0.28), widening evenly: measured across the blade it is 0.045 of the picture width wide close to the point, 0.07 in its middle and 0.085 at the guard, the point itself short like a leaf tip, dark worn steel with long scratches and hatching along the blade, small nicks at the edges, darkest along its middle and a little softer towards both edges, with a thin pale edge line near the point. The guard is a straight bar across the blade with a small square end block at each end, at (0.67, 0.14) and (0.82, 0.41); two curved hooks bend from the guard back along the blade, one above at (0.62, 0.23) and one below at (0.75, 0.43), like a pair of small horns. A dark spindle-shaped grip, thicker in its middle, goes to the upper right and ends in a square capped pommel with a small ring at (0.93, 0.09).",
    "detail_art": {
     "path": "refs-extra/4240/i_sword_of_balance.png",
     "text": "The same sword; it shows the guard, the two hooks and the pommel."
@@ -1347,12 +1401,24 @@
       34
      ]
     }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/layout-549.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
    ]
   },
   "550": {
    "ground": "green",
    "subject": "an electrical rod of the fantasy game: a thin long metal rod with a polished metal ball at its upper end and a loose brass spiral wound under the ball, lying at a slant from the lower left to the upper right.",
-   "details": "the rod is thin, straight and pale, from its end at (0.04, 0.93) of the picture to (0.60, 0.42); near its lower end one small collar at (0.11, 0.86) and a slightly thicker darker handle below it with a small end cap. THE SPIRAL: ONE continuous thick wire wound FOUR times loosely around the rod between (0.61, 0.41) and (0.79, 0.26): four round tilted turns, each about 0.05 wide and 0.13 high, each turn passing in front of the rod and behind it, and joined to the next turn by the wire crossing the rod; the wire is as thick as the rod, dark brown with a pale highlight, clearly darker than the rod below. THE BALL: a worn pale metal sphere, x 0.79 to 0.96, y 0.07 to 0.30, with one bright soft highlight at its upper left and a darker right edge, held at its lower left in a dark cup with small beads. The ball is plain, without any letter or mark.",
+   "details": "the rod is thin, straight and pale, from its end at (0.04, 0.93) of the picture to (0.60, 0.42); near its lower end one small collar at (0.11, 0.86) and a slightly thicker darker handle below it with a small end cap. THE SPIRAL: ONE continuous thick wire wound FOUR times loosely around the rod between (0.61, 0.41) and (0.79, 0.26): four round tilted turns, each about 0.05 wide and 0.13 high, each turn passing in front of the rod and behind it, and joined to the next turn by the wire crossing the rod; the wire is as thick as the rod, dark brown with a pale highlight, clearly darker than the rod below. THE BALL: a worn, dented and scratched pale metal sphere shaded with curved hatching, x 0.79 to 0.96, y 0.07 to 0.30, with one bright soft highlight at its upper left and a darker right edge, held at its lower left in a dark cup with small beads. The ball is plain, without any letter or mark.",
    "detail_art": {
     "path": "refs-extra/4240/i_tesla_rod.png",
     "text": "The same rod; the yellow mark on its ball is not to be drawn."
@@ -1394,12 +1460,24 @@
       218
      ]
     }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/layout-550.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
    ]
   },
   "551": {
    "ground": "green",
    "subject": "a light axe of the fantasy game, standing upright, seen from the side: a crescent blade held away from the head by thin metal rods, and a curved wooden handle.",
-   "details": "THE BLADE at the left, x 0.24 to 0.46 of the width, y 0.04 to 0.50 of the height: a crescent with its cutting edge to the left, upper tip at (0.45, 0.04), lower tip at (0.46, 0.49), dark at the top and in the middle, pale and mottled at the lower third; an open slit between the crescent and its inner mount. THE RODS: two parallel thin horizontal rods, at y 0.20 and y 0.33, from the blade to the head, joined by two thin upright bars at x 0.45 and x 0.56; the field between them is open ground. THE HEAD at the right, x 0.55 to 0.67, y 0.07 to 0.42: a dark round boss at (0.57, 0.20) and a second one at (0.61, 0.36), joined at the right; above them a pale faceted point at (0.61, 0.11). The rods, bars and struts are thin flat dark iron bars, clearly darker than the handle, the two horizontal rods only 0.01 of the picture width thick, without a pale middle. TWO thin slanting struts go from the lower rod, at x 0.46 and x 0.52, down to the handle at (0.50, 0.58) and (0.54, 0.50). THE HANDLE: wood, from the lower boss curving down to the left and then straight down to a flared foot at (0.52, 0.96), slim (0.04 wide), pale at the top, dark brown in its lower half. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale and quiet, with their soft edge, never as open ground.",
+   "details": "THE BLADE at the left, x 0.24 to 0.46 of the width, y 0.04 to 0.50 of the height: a crescent with its cutting edge to the left, upper tip at (0.45, 0.04), lower tip at (0.46, 0.49), dark at the top and in the middle, pale and mottled at the lower third; an open slit between the crescent and its inner mount; between the two dark lobes of the mount ONE pale grey pointed spike sticks out to the right at y 0.25, from x 0.36 to a point at x 0.45. The lower third of the blade is covered with scratches and short strokes, its edge broken. The lower tip ends left of the front strut and does not touch it. THE RODS: two parallel thin horizontal rods, at y 0.20 and y 0.33, from the blade to the head, joined by two thin upright bars at x 0.45 and x 0.56; the field between them is open ground. THE HEAD at the right, x 0.55 to 0.67, y 0.07 to 0.42: a dark round boss at (0.57, 0.20) and a second one at (0.61, 0.36), joined at the right; both bosses are rough near-black ink blots, not shiny balls; above them a pale faceted point at (0.61, 0.11), its outline faded and broken, scratched. The rods, bars and struts are thin flat dark iron bars, clearly darker than the handle, the two horizontal rods only 0.01 of the picture width thick, without a pale middle. TWO thin slanting struts go from the lower rod, at x 0.46 and x 0.52, down to the handle at (0.50, 0.58) and (0.54, 0.50). THE HANDLE: wood, from the lower boss curving down to the left and then straight down to a flared foot at (0.52, 0.96), slim (0.04 wide), pale at the top, dark brown in its lower half. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale, with a few thin broken pen strokes on them, never as open ground.",
    "detail_art": {
     "path": "refs-extra/4240/i_ultralite_axe.png",
     "text": "The same axe; it shows the steel of the blade, the metal rods, the head and the wooden handle."
@@ -1453,7 +1531,12 @@
    ],
    "extra_files": [
     {
-     "path": "refs-extra/4240/style-strokes.png",
+     "path": "refs-extra/4240/layout-551.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
      "label": "STYLE SAMPLE",
      "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
@@ -1569,12 +1652,24 @@
       208
      ]
     }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/layout-553.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
    ]
   },
   "554": {
    "ground": "green",
    "subject": "a small round tin of a patent remedy, squat and wide, seen from slightly above.",
-   "details": "the tin fills exactly x 0.16 to 0.75 of the width, y 0.09 to 0.96 of the height: the far edge of the lid is at y 0.09, the widest place is the lid edge at y 0.25, the foot is a little narrower (x 0.18 to 0.73). THE TOP: a flat round lid seen as a wide ellipse, dark at the left and at the right, a bright pale ring in the middle around a round pale knob like a small mushroom cap, x 0.41 to 0.52, y 0.08 to 0.17, its top just above the far edge of the lid, lit nearly as pale as the paper; a fine row of small pale stitches or beads along the front edge of the lid at y 0.30. THE SIDE: an ornamented band under the lid with engraved scrolls as quick broken pale strokes, irregular, not a neat leaf pattern (y 0.32 to 0.49), a worn, scratched middle covered with thin pale horizontal lines that narrows a little, lighter brown at y 0.52 and almost black at y 0.65, a second beaded line at y 0.79, and a second ornamented band at the foot (y 0.80 to 0.95). The left side is the darkest; one bright pale crescent reflection sits at the right edge at (0.70, 0.67). No label, no letters. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale and quiet, with their soft edge, never as open ground.",
+   "details": "the tin fills exactly x 0.16 to 0.75 of the width, y 0.09 to 0.96 of the height: the far edge of the lid is at y 0.09, the widest place is the lid edge at y 0.25, the foot is a little narrower (x 0.18 to 0.73). THE TOP: a flat round lid seen as a wide ellipse, dark at the left and at the right, a bright pale ring in the middle around a round pale knob like a small mushroom cap, x 0.41 to 0.52, y 0.08 to 0.17, its top just above the far edge of the lid, lit nearly as pale as the paper; a row of uneven, broken small pale dashes along the front edge of the lid at y 0.30. THE SIDE: an ornamented band under the lid with engraved scrolls as quick broken pale strokes, irregular, not a neat leaf pattern (y 0.32 to 0.49), a worn, scratched middle covered with thin pale horizontal lines that narrows a little, lighter brown at y 0.52 and almost black at y 0.65, a second line of broken dashes at y 0.79, and a second ornamented band at the foot (y 0.80 to 0.95). The left side is the darkest; one bright pale crescent reflection sits at the right edge at (0.70, 0.67). No label, no letters. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale, with a few thin broken pen strokes on them, never as open ground.",
    "detail_art": {
     "path": "refs-extra/4240/i_wonder_drug.png",
     "text": "The same tin; it shows the metal, the ornamented bands and the reflection at the right."
@@ -1628,7 +1723,12 @@
    ],
    "extra_files": [
     {
-     "path": "refs-extra/4240/style-strokes.png",
+     "path": "refs-extra/4240/layout-554.png",
+     "label": "LAYOUT",
+     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
+    },
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
      "label": "STYLE SAMPLE",
      "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
