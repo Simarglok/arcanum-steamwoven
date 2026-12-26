@@ -39,8 +39,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.KnownAreas.Contains(area)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.KnownAreas.Add(area);
-        _story.LastArea = area;
+        _story.DiscoverArea(area);
         return Changed();
     }
 
@@ -53,7 +52,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.LastArea == 0) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.LastArea = 0;
+        _story.ClearLastDiscoveredArea();
         return Changed();
     }
 }

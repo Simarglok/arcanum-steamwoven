@@ -37,15 +37,13 @@ public sealed partial class GameSessionOwner
             for (var i = 0; i < held.Count; i++) logbook = unchecked(logbook * 31 + HashCode.Combine(held[i].Number, held[i].Effect, held[i].TimeMs));
         }
         logbook = unchecked(logbook * 31 + 7);
-        foreach (var reputation in _story.Reputations) logbook = unchecked(logbook * 31 + HashCode.Combine(reputation.Reputation, reputation.TimestampMs));
+        var reputations = _story.Reputations;
+        for (var i = 0; i < reputations.Count; i++) logbook = unchecked(logbook * 31 + HashCode.Combine(reputations[i].Reputation, reputations[i].TimestampMs));
         long inventory = 0;
         var count = 0;
         // A set: the sum of the entities' hashes does not depend on their order.
         foreach (var item in HeroHeld()) { inventory = unchecked(inventory + StringComparer.Ordinal.GetHashCode(item.Entity)); count++; }
         inventory = unchecked(inventory * 31 + count);
-        long areas = 0;
-        foreach (var area in _story.KnownAreas) areas = unchecked(areas + area * 2654435761L);
-        areas = unchecked(areas * 31 + _story.KnownAreas.Count);
-        return new(logbook, inventory, areas);
+        return new(logbook, inventory, _story.KnownAreasStamp());
     }
 }

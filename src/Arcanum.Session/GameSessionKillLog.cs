@@ -46,15 +46,7 @@ public sealed partial class GameSessionOwner
         if (nameId < 0) return Reject(GameSessionFailure.InvalidKillFacts);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        var records = _story.KillRecords;
-        if (_story.KillTotal < int.MaxValue) _story.KillTotal++;
-        // Slots: 0 highest level, 1 lowest level, 2 most positive alignment, 3 most negative alignment, 4 highest aptitude, 5 most negative aptitude.
-        if (records[0].NameId == 0 || level >= records[0].Value) records[0] = new(nameId, level);
-        if (records[1].NameId == 0 || level <= records[1].Value) records[1] = new(nameId, level);
-        if (alignment > 0 && (records[2].NameId == 0 || alignment >= records[2].Value)) records[2] = new(nameId, alignment);
-        if (alignment < 0 && (records[3].NameId == 0 || alignment <= records[3].Value)) records[3] = new(nameId, alignment);
-        if (aptitude > 0 && (records[4].NameId == 0 || aptitude >= records[4].Value)) records[4] = new(nameId, aptitude);
-        if (aptitude < 0 && (records[5].NameId == 0 || aptitude <= records[5].Value)) records[5] = new(nameId, aptitude);
+        _story.RecordKill(nameId, level, alignment, aptitude);
         return Changed();
     }
 
@@ -74,7 +66,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.Injuries.Count >= SessionStoryLimits.MaxInjuries) return Reject(GameSessionFailure.InjuryLogFull);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.Injuries.Add(new(nameId, kind));
+        _story.RecordInjury(nameId, kind);
         return Changed();
     }
 

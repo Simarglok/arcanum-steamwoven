@@ -40,7 +40,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.HeroKeys.Count >= SessionStoryLimits.MaxKeys) return Reject(GameSessionFailure.KeyRingFull);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.HeroKeys.Add(key);
+        _story.PutKeyOnRing(key);
         return Changed();
     }
 }

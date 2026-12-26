@@ -196,7 +196,7 @@ class; the restore of each class moves into it in the same step.
 | Step | What | Writes | Methods, files | PRs | Shared files | What it unblocks |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Close combat and its round (done, #6015: `CombatDomain.cs`) | 57 | 27, 8 | 1 | AI and danger (3), object lifecycle (4) | All session cuts, by decision 4 |
-| 2 | Close story, the hero's script values | 65 | 25, 9 | 1 | Owner (3, 4), item scripts (6) | All session cuts, by decision 4 |
+| 2 | Close story, the hero's script values (done, #6016: `Story.cs`) | 65 | 25, 9 | 1 | Owner (3, 4), item scripts (6) | All session cuts, by decision 4 |
 | 3 | Close life, effects, advancement, experience, reaction; danger and party in name | 63 | 32, 15 | 1 | AI and danger (1), owner (2, 4), healing (4) | All session cuts, by decision 4 |
 | 4 | Close equipment and durability (done, #6018: `EquipmentDomain.cs`, `DurabilityDomain.cs`) | 52 | 24, 18 | 1 | Object lifecycle (1), healing (3), owner (2, 3) | Steps 5 to 7 without conflicts; all session cuts, by decision 4 |
 | 5 | Inventory: gold, stacks of gold, the hero's grid, weights | 49 | 30, 13 | 1 | Seven with step 4 | Step 6 |
