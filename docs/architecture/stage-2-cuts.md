@@ -203,7 +203,7 @@ class; the restore of each class moves into it in the same step.
 | 6 | Inventory: worn by NPCs, slots, identified, item fields, item scripts, generated once (done, #6020: `InventoryDomain.NpcWear.cs`, `.Holders.cs`, `.ItemRecords.cs`) | 49 | 24, 16 | 1 | Six with step 5 | Step 7 |
 | 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name (done, #6021: `InventoryDomain.Seeds.cs`, `.Moves.cs`, `.Objects.cs`) | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
 | 8 | `session-flights` (done, #6070 and #6071: `FlightDomain.cs`) | 18 | 7, 6 | 2 | NPC attack | - |
-| 9 | `session-object-flags` (step A done, #6073: the cut is three whole files) | 1 | 1, 1 | 2 | - | - |
+| 9 | `session-object-flags` (done, #6073 and #6074: `ObjectFlagDomain.cs`) | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` | 4 | 2, 2 | 2 | - | - |
 | 11 | `session-item-weight` (done, #6077 and #6078: `CarryDomain.cs`) | 1 | 1, 1 | 2 | - | - |
 | 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |

@@ -2,112 +2,51 @@ using System.Collections.Immutable;
 
 namespace Arcanum.Session;
 
+/// <summary>
+/// The names by which the host and the rest of the session reach the flags and changed looks that spells and scripts wrote on objects. Each only passes on to <see cref="ObjectFlagDomain"/>,
+/// which holds them and says what the call does.
+/// </summary>
 public sealed partial class GameSessionOwner
 {
-    /// <summary>The most critters that carry written flags at once.</summary>
-    public const int MaxObjectFlagCritters = 4096;
+    // For the host.
 
-    private ImmutableSortedDictionary<string, SessionObjectFlags> _objectFlags = ImmutableSortedDictionary.Create<string, SessionObjectFlags>(StringComparer.Ordinal);
+    /// <inheritdoc cref="ObjectFlagDomain.MaxObjectFlagCritters"/>
+    public const int MaxObjectFlagCritters = ObjectFlagDomain.MaxObjectFlagCritters;
+    /// <inheritdoc cref="ObjectFlagDomain.MaxTraitArtCritters"/>
+    public const int MaxTraitArtCritters = ObjectFlagDomain.MaxTraitArtCritters;
 
-    /// <summary>
-    /// ARC-DEV-302: the flags the session wrote on a critter (the hero <c>pc</c> or a mobile NPC <c>oid:</c>), empty when none. A reader applies it over the value the critter's
-    /// data stores (<see cref="SessionObjectFlags.Spell"/>, <see cref="SessionObjectFlags.Critter"/>).
-    /// </summary>
-    public SessionObjectFlags QueryObjectFlags(string entity)
-    {
-        _core.ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(entity);
-        return _objectFlags.GetValueOrDefault(entity);
-    }
+    /// <inheritdoc cref="ObjectFlagDomain.QueryObjectFlags"/>
+    public SessionObjectFlags QueryObjectFlags(string entity) => _writtenFlags.QueryObjectFlags(entity);
+    /// <inheritdoc cref="ObjectFlagDomain.QueryAllObjectFlags"/>
+    public IReadOnlyList<SessionObjectFlagRecord> QueryAllObjectFlags() => _writtenFlags.QueryAllObjectFlags();
+    /// <inheritdoc cref="ObjectFlagDomain.WriteObjectFlag"/>
+    public GameSessionMutationResult WriteObjectFlag(GameSessionVersion expected, string entity, SessionObjectFlagField field, int mask, bool on, bool? dataHas = null) =>
+        _writtenFlags.WriteObjectFlag(expected, entity, field, mask, on, dataHas);
+    /// <inheritdoc cref="ObjectFlagDomain.AssignObjectFlag"/>
+    public GameSessionMutationResult AssignObjectFlag(GameSessionVersion expected, string entity, SessionObjectFlagField field, int value) =>
+        _writtenFlags.AssignObjectFlag(expected, entity, field, value);
 
-    /// <summary>The critters with written flags, ascending by entity.</summary>
-    public IReadOnlyList<SessionObjectFlagRecord> QueryAllObjectFlags()
-    {
-        _core.ThrowIfDisposed();
-        return [.. _objectFlags.Select(pair => new SessionObjectFlagRecord(pair.Key, pair.Value))];
-    }
+    /// <inheritdoc cref="ObjectFlagDomain.QueryTraitArt"/>
+    public SessionTraitArt? QueryTraitArt(string entity) => _writtenFlags.QueryTraitArt(entity);
+    /// <inheritdoc cref="ObjectFlagDomain.QueryAllTraitArt"/>
+    public IReadOnlyList<SessionTraitArtRecord> QueryAllTraitArt() => _writtenFlags.QueryAllTraitArt();
+    /// <inheritdoc cref="ObjectFlagDomain.WriteTraitArt"/>
+    public GameSessionMutationResult WriteTraitArt(GameSessionVersion expected, string entity, SessionTraitArt? art) => _writtenFlags.WriteTraitArt(expected, entity, art);
 
-    /// <summary>
-    /// ARC-DEV-302 (the field write of the ObjFlag component 0x454A10, 0x406D40): turns <paramref name="mask"/> on or off in one flag field of a critter, over what its data
-    /// stores. The decision whether to write (the reference count over the runs, 0x455100) is the caller's. One revision; the same change again is NoChange. An entity that is not
-    /// the hero or a mobile object, or a zero mask, is refused (<see cref="GameSessionFailure.InvalidChangeKey"/>), as is a new critter beyond
-    /// <see cref="MaxObjectFlagCritters"/>. <paramref name="dataHas"/>, when the caller knows it, says whether the critter's data has the bits: a write that gives back the data's
-    /// value drops the change of those bits.
-    /// </summary>
-    [Arcanum.Simulation.OriginalFunction(0x454A10, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public GameSessionMutationResult WriteObjectFlag(GameSessionVersion expected, string entity, SessionObjectFlagField field, int mask, bool on, bool? dataHas = null)
-    {
-        _core.ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(entity);
-        if (!ObjectFlagEntity(entity) || mask == 0 || !Enum.IsDefined(field)) return _core.Reject(GameSessionFailure.InvalidChangeKey);
-        if (!_core.IsCurrent(expected)) return _core.Reject(GameSessionFailure.StaleVersion);
-        var held = _objectFlags.TryGetValue(entity, out var old);
-        var now = old.With(field, mask, on, dataHas);
-        if (now == old) return _core.NoChange();
-        if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return _core.Reject(GameSessionFailure.InvalidChangeKey);
-        if (_core.Revision == long.MaxValue) return _core.Reject(GameSessionFailure.RevisionExhausted);
-        if (now.IsEmpty) DropObjectFlags(entity); else PutObjectFlags(entity, now);
-        return _core.Changed();
-    }
+    /// <inheritdoc cref="ObjectFlagDomain.ObjectStandingProperties"/>
+    public static IReadOnlyList<string> ObjectStandingProperties => ObjectFlagDomain.ObjectStandingProperties;
+    /// <inheritdoc cref="ObjectFlagDomain.ObjectStandingStamp"/>
+    public SessionObjectStandingStamp ObjectStandingStamp => _writtenFlags.ObjectStandingStamp;
 
-    /// <summary>
-    /// ARC-MAGIC-047 (MG10: the Trait component's plain writes 0x406D40 of the critter flags 2 and the blit flags for an elemental body): the field is exactly <paramref name="value"/> from now on, over whatever
-    /// the data and earlier writes held. One revision; the same assignment again is NoChange. An entity that is not the hero or a mobile object is refused (<see cref="GameSessionFailure.InvalidChangeKey"/>),
-    /// as is a new critter beyond <see cref="MaxObjectFlagCritters"/>.
-    /// </summary>
-    public GameSessionMutationResult AssignObjectFlag(GameSessionVersion expected, string entity, SessionObjectFlagField field, int value)
-    {
-        _core.ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(entity);
-        if (!ObjectFlagEntity(entity) || !Enum.IsDefined(field)) return _core.Reject(GameSessionFailure.InvalidChangeKey);
-        if (!_core.IsCurrent(expected)) return _core.Reject(GameSessionFailure.StaleVersion);
-        var held = _objectFlags.TryGetValue(entity, out var old);
-        var now = old.Assign(field, value);
-        if (now == old) return _core.NoChange();
-        if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return _core.Reject(GameSessionFailure.InvalidChangeKey);
-        if (_core.Revision == long.MaxValue) return _core.Reject(GameSessionFailure.RevisionExhausted);
-        PutObjectFlags(entity, now);
-        return _core.Changed();
-    }
+    // For the rest of the session.
+    internal bool TraitArtFull(string entity) => _writtenFlags.TraitArtFull(entity);
+    private void PutObjectFlags(string entity, SessionObjectFlags flags) => _writtenFlags.PutObjectFlags(entity, flags);
+    private void DropObjectFlags(string entity) => _writtenFlags.DropObjectFlags(entity);
+    private void DropTraitArt(string entity) => _writtenFlags.DropTraitArt(entity);
 
-    // The object flag "off" (0x2), the one written object flag the readers of the stamp ask.
-    private const int StandingObjectFlag = 0x2;
-
-    private long _standingFlagWrites;
-
-    // The one write of the critters' written flags after the load: the stamp moves here when the off bit does.
-    private void PutObjectFlags(string entity, SessionObjectFlags flags) => ReplaceObjectFlags(entity, flags, _objectFlags.SetItem(entity, flags));
-
-    private void DropObjectFlags(string entity) => ReplaceObjectFlags(entity, default, _objectFlags.Remove(entity));
-
-    private void ReplaceObjectFlags(string entity, SessionObjectFlags now, ImmutableSortedDictionary<string, SessionObjectFlags> all)
-    {
-        var old = _objectFlags.GetValueOrDefault(entity);
-        _objectFlags = all;
-        if (((old.ObjectSet ^ now.ObjectSet | old.ObjectCleared ^ now.ObjectCleared) & StandingObjectFlag) != 0) _standingFlagWrites++;
-    }
-
-    // The hero or a mobile map object: a static object has no critter flags, and its positional id repeats from map to map.
-    private static bool ObjectFlagEntity(string entity) => SessionValidation.Entity(entity)
-        && (entity == SessionEventKinds.PlayerEntity || entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal));
-
-    // The flags of a loaded save, checked by ImportObjectFlags. The stamp of a new session starts anew, so it does not move.
-    private void RestoreObjectFlags(ImmutableSortedDictionary<string, SessionObjectFlags> flags) => _objectFlags = flags;
-
-    private IReadOnlyList<SessionObjectFlagRecord> CaptureObjectFlags() => QueryAllObjectFlags();
-
-    // A save's written flags: ascending distinct entities of the kinds above, each change well formed and not empty, at most MaxObjectFlagCritters.
-    private static GameSessionFailure ImportObjectFlags(IReadOnlyList<SessionObjectFlagRecord> saved, out ImmutableSortedDictionary<string, SessionObjectFlags> flags)
-    {
-        flags = ImmutableSortedDictionary.Create<string, SessionObjectFlags>(StringComparer.Ordinal);
-        if (saved.Count > MaxObjectFlagCritters) return GameSessionFailure.InvalidSnapshot;
-        var builder = flags.ToBuilder();
-        foreach (var record in saved)
-        {
-            if (record is null || !ObjectFlagEntity(record.Entity) || !record.Flags.IsValid || record.Flags.IsEmpty || !builder.TryAdd(record.Entity, record.Flags))
-                return GameSessionFailure.InvalidSnapshot;
-        }
-        flags = builder.ToImmutable();
-        return GameSessionFailure.None;
-    }
+    // For a save.
+    private void RestoreObjectFlags(ImmutableSortedDictionary<string, SessionObjectFlags> flags) => _writtenFlags.RestoreObjectFlags(flags);
+    private void RestoreTraitArt(ImmutableSortedDictionary<string, SessionTraitArt> art) => _writtenFlags.RestoreTraitArt(art);
+    private IReadOnlyList<SessionObjectFlagRecord> CaptureObjectFlags() => _writtenFlags.CaptureObjectFlags();
+    private IReadOnlyList<SessionTraitArtRecord> CaptureTraitArt() => _writtenFlags.CaptureTraitArt();
 }

@@ -278,7 +278,7 @@ internal sealed class SessionMapChanges
 
     private void Wrote(MapChangeKey key)
     {
-        if (GameSessionOwner.ObjectStanding(key.Property)) StandingWrites++;
+        if (ObjectFlagDomain.ObjectStanding(key.Property)) StandingWrites++;
         if (key.Property == SessionObjectArt.Property) _artWrites++;
         if (key.Property is GameSessionOwner.TrapStateProperty or GameSessionOwner.ObjectConditionProperty or GameSessionOwner.UseScriptProperty) TrapWrites++;
     }

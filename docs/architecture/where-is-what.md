@@ -52,7 +52,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | World map, town maps, random encounters | `WorldTravelRules`, `EncounterRules` | `GameSessionAreas`, `GameSessionEncounters`, `GameSessionTownMaps` | `AreaWorldMap`, `AreaEncounterHost` | `TerrainViewerAreaWorldMap`, `AreaWorldMapPanel` | [world-map-travel-runtime](../world/world-map-travel-runtime.md) |
 | Day, night, lamps and glows | - | - | `AreaAmbient`, `AreaLocalLighting`, `AreaEyeCandyLights` | `TerrainViewerAreaLighting`, `TerrainViewerAreaLocalLighting` | [area-lighting](../rendering/area-lighting.md) |
 | Drawing ground, walls and roofs; what a wall or roof hides | - | - | `AreaTerrainChunks`, `AreaWallCheck`, `AreaRoofCover` | `TerrainCanvas`, `TerrainCanvasArea`, `TerrainViewerAreaRoofs`, `TerrainViewerAreaWalls` | [roofs](../rendering/roofs.md) |
-| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `GameSessionObjectFlags` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
+| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `ObjectFlagDomain` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
 
 ### Walking
 
