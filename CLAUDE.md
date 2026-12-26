@@ -48,8 +48,8 @@ yet. Current state: the component catalogue
   Real-data tests are opt-in by env vars (`DAT_ROOT`, `ARCANUM_*`, `ARC_*`) and
   categories (`RealData`, `DlgRealData`, `WholeInstall`, `OriginalExe`)
   ([opt-in original data](docs/workflow/toolchain.md#opt-in-original-data)).
-- Code: which file decides a behaviour is in
-  [where is what](docs/architecture/where-is-what.md); read it before any search.
+- Code: [where is what](docs/architecture/where-is-what.md) names the files of a
+  behaviour; before any search in `src/` look there for one plain word (door, script).
   `src/` holds `Arcanum.Data` (readers), `Arcanum.Simulation` (rules without state),
   `Arcanum.Scripting`, `Arcanum.Session` (the game's state), `Arcanum.World` (hosts),
   `Arcanum.Presentation` (window models without Godot, the headless quest kit),

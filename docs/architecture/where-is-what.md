@@ -1,6 +1,6 @@
 # Where is what: from behaviour to code
 
-Find the behaviour here first, open the files of its row, and only then search wider. Each name is a source file, `src/**/<name>.cs`.
+Look here first for one plain word of the behaviour (door, spell, script), open the files of its row, and only then search wider. Each name is a source file, `src/**/<name>.cs`.
 The first file of a cell is the entry. A large class is split into files with the same beginning, one topic each: list
 `src/**/AreaAiHost*.cs` and take the topic. The columns, and where most of their files lie:
 
@@ -60,7 +60,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | --- | --- | --- | --- | --- | --- |
 | A click or key becomes an action of the hero (walk, use, talk, attack) | `HeroClickRules`, `HeroInputRules` | `GameSessionGoals` | `HeroRequests`, `HeroAdapter`, `AreaHeroRunsHost` | `TerrainViewerHeroRequests`, `TerrainViewerHeroRuns` | [goal-table](goal-table.md) |
 | Finding a way and walking it: route, steps, pace | `RoutePlanner`, `RouteFollower`, `ImmediatePathWalk` | `GameSessionCells` | `AreaRouteSource`, `AreaRouteApproachPlanner`, `WalkPaces` | `TerrainViewerMovement`, `TerrainViewerGait` | [click-route-runtime](../world/click-route-runtime.md) |
-| Who stands where and is in the way of others | `TileSharerRules` | `GameSessionNpcPlacement` | `AreaOccupancy`, `AreaLiveCell`, `AreaAiHostOccupancy` | `TerrainViewerHeroLocation` | [click-route-runtime](../world/click-route-runtime.md) |
+| Who stands where and is in the way of others | `TileSharerRules` | `GameSessionNpcPlacement` | `AreaOccupancy`, `AreaPcOverlay` (for the hero), `AreaAiHostOccupancy` (for NPCs), `AreaLiveCell` | `TerrainViewerHeroLocation` | [click-route-runtime](../world/click-route-runtime.md) |
 | Doors and locks: open, close, lock | `LockRules`, `ExecutorDoorGoals` | `GameSessionLocks`, `GameSessionKeys` | `AreaDoorHost`, `AreaPortals`, `AreaPortalSteps`, `AreaAiHostCritters` | `TerrainViewerAreaPortals` | [lock-state-runtime](../world/lock-state-runtime.md) |
 
 ### Characters
@@ -81,7 +81,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Whether a blow hits and what it does (hit, damage, critical) | `AttackRules`, `AttackResolver`, `CriticalEffects` | `GameSessionAttack`, `GameSessionCritical` | `AreaCombat` | - | [attack-resolver-runtime](../world/attack-resolver-runtime.md) |
 | The hero attacks; line of fire | `RealTimeCombatRules`, `LineOfFireRules` | `GameSessionAttack`, `GameSessionAmmo` | `AreaHeroAttacks`, `AreaHeroBlows`, `AreaLineOfFire` | `TerrainViewerAttack` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
 | Turn-based rounds, action points | `TurnBasedRules` | `GameSessionCombat`, `GameSessionRoundCallback`, `CombatDomain` | `AreaCombatRound`, `AreaHeroCombatHost`, `AreaRoundScan` | `TerrainViewerTurnBased`, `AreaCombatHud` | [turn-based-round-runtime](../world/turn-based-round-runtime.md) |
-| Shots and throws, what a thrown thing does | `ThrowRules`, `ProjectileRules` | `GameSessionHeroThrow`, `GameSessionProjectiles` | `AreaProjectileHost`, `AreaHeldThrow`, `AreaThrownItemScripts` | `TerrainViewerProjectiles`, `TerrainViewerThrownItems` | [goal-table](goal-table.md) |
+| Shots and throws (what the script of a thrown item does: also the script rows) | `ThrowRules`, `ProjectileRules` | `GameSessionHeroThrow`, `GameSessionProjectiles` | `AreaProjectileHost`, `AreaHeldThrow`, `AreaThrownItemScripts` | `TerrainViewerProjectiles`, `TerrainViewerThrownItems` | [goal-table](goal-table.md) |
 | Wounds, falling down, dying | `LifeRules`, `DyingAnimationRules`, `KnockbackRules` | `GameSessionLife`, `GameSessionCritterStates` | `AreaHeroDeath`, `AreaHeroKnockdown`, `AreaKnockbackHost` | `TerrainViewerDyingAnimation`, `TerrainViewerHeroDeath` | [life-state-runtime](../world/life-state-runtime.md) |
 | What is left of the dead: blood, bodies | `BloodPoolRules`, `BodyDecayRules` | `GameSessionBloodPools`, `GameSessionBodyDecay` | `AreaFallenPoses` | `TerrainViewerBloodPools` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
 
@@ -126,8 +126,8 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | --- | --- | --- | --- | --- | --- |
 | A conversation: lines, replies and what a reply does | `DialogConversation` | `SessionDialogPartyPort`, `SessionDialogQuestPort` | `AreaConversation`, `AreaDialogFlow`, `AreaGreeting` | `TerrainViewerConversation`, `AreaConversationPanel` | [dialog-conversation-runtime](../scripting/dialog-conversation-runtime.md) |
 | A script runs: which one, when, in what order its effects land | `ScrDispatcher`, `ScrInterpreter` | `GameSessionItemScripts` | `AreaUseScriptHost`, `AreaScriptHost` (talk), `AreaScriptHooks` (NPCs), `AreaItemScriptHost`, `AreaUseScriptHostRunPoints`, `AreaUseScriptHostFinish`, `ScrEffectApplier` | `TerrainViewerScriptHooksLive` | [scr-dispatcher-runtime](../scripting/scr-dispatcher-runtime.md) |
-| What a script can find out about the world | `ScrWorldService` | `GameSessionScriptStats`, `GameSessionScriptItems` | `AreaUseScriptHostVicinityQueries`, `AreaUseScriptHostObjectQueries`, `AreaUseScriptHostCritterQueries`, `AreaUseScriptHostStoryQueries` | - | [scr-dispatcher-runtime](../scripting/scr-dispatcher-runtime.md) |
-| What a script remembers: flags, counters, variables | `GlobalFlagOwner` | `GameSessionScriptStores`, `GameSessionItemScripts` | `AreaUseScriptHostSlots`, `AreaUseScriptHostItemRuns` | - | [global-flag-state-runtime](../scripting/global-flag-state-runtime.md) |
+| What a script can find out about the world: objects, critters, story | `ScrWorldService` | `GameSessionScriptStats`, `GameSessionScriptItems` | `AreaUseScriptHostVicinityQueries`, `AreaUseScriptHostObjectQueries`, `AreaUseScriptHostCritterQueries`, `AreaUseScriptHostStoryQueries` | - | [scr-dispatcher-runtime](../scripting/scr-dispatcher-runtime.md) |
+| What a script remembers and changes on its object: flags, counters, variables | `GlobalFlagOwner` | `GameSessionScriptStores`, `GameSessionItemScripts` | `AreaUseScriptHostSlots`, `AreaUseScriptHostItemRuns` | - | [global-flag-state-runtime](../scripting/global-flag-state-runtime.md) |
 | Lines over heads and in the message window | `ScrPrintedLine` | - | `AreaScriptFloatActions`, `AreaScriptMessages`, `AreaFollowerSpeech` | `TextBubbles`, `TerrainViewerAreaFloaters`, `AreaMessageLog` | [terrain-viewer](../rendering/terrain-viewer.md) |
 | Quests, logbook, newspapers, books | - | `Story`, `GameSessionKillLog`, `GameSessionNewspaper`, `GameSessionReading` | `AreaScriptStory`, `AreaReading` | `TerrainViewerAreaLogbook`, `TerrainViewerAreaReading` | [reading-window-runtime](../world/reading-window-runtime.md) |
 
