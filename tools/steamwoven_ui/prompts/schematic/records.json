@@ -1746,6 +1746,1650 @@
      "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
    ]
+  },
+  "569": {
+   "ground": "green",
+   "subject": "a walking clockwork machine of the fantasy game, unfolded and standing on two legs, seen from the front: a riveted dome as its head, a barrel-shaped body lying crosswise, a round wheel at each end of the body, a three-fingered grabber on the left arm, a long curved blade on the right arm.",
+   "details": "Places are given as shares of the picture width (x) and height (y). Count the parts. (1) THE HEAD, x 0.41 to 0.55, y 0.02 to 0.22: a dome; its LEFT half is a pale riveted leather-like shell, its right half dark machinery with a small knob on the top at (0.49, 0.03) and a small dark round goggle at the right side. (2) THE BODY: a barrel lying crosswise, x 0.36 to 0.60, y 0.20 to 0.35; its left part is worn metal with ONE round porthole at (0.42, 0.30); its right part, x 0.51 to 0.60, y 0.22 to 0.35, is dark with a few thin upright bars. (3) THE LEFT WHEEL, x 0.29 to 0.36, y 0.08 to 0.42: a tall dark thick disc seen almost edge-on, rounded at the top, near black, the darkest part of the picture. (4) THE RIGHT WHEEL, x 0.59 to 0.65, y 0.12 to 0.36: a thinner, lighter disc seen edge-on, pointed oval. (5) THE HIPS, x 0.33 to 0.58, y 0.35 to 0.50: a dark crosswise beam with a round hip disc at each end, at (0.35, 0.43) and (0.54, 0.43), and one short pointed plate hanging in the middle, down to (0.45, 0.50). (6) THE LEFT ARM: a thin upper rod from the wheel at (0.28, 0.25) down to a round elbow at (0.25, 0.42), then a forearm up to the left to a small round wrist disc at (0.17, 0.35); on it THREE thin jointed fingers: one arching up and over to (0.08, 0.32), one to (0.07, 0.37), one low to (0.10, 0.43). (7) THE RIGHT ARM: a thick upper arm from the right wheel down to a round elbow at (0.68, 0.42), a forearm up to a small wrist with a thin open ring at (0.72, 0.29), and from there ONE long thin blade that runs down to the right to (0.82, 0.45) and curves back to its point at (0.78, 0.58). (8) THE LEFT LEG: a straight thigh from (0.38, 0.45) to a boxy knee joint at (0.36, 0.58), a short shin to (0.36, 0.68), then two thin struts, each with a small flat foot, at (0.30, 0.80) and (0.37, 0.83). (9) THE RIGHT LEG: a thigh from (0.51, 0.46) to a knee at (0.57, 0.59), a shin to a round ankle at (0.59, 0.74) with a paler round disc left of it at (0.55, 0.77), then two thin struts, each with a small flat foot, at (0.61, 0.95) and (0.71, 0.92). All struts, fingers, feet and the blade are thin and PALE; the wheels, the middle of the body and the knees are dark. No smoke, no fire, no other parts.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-569.png",
+    "text": "The same item in the game, very small and enlarged here: the machine folded up: the riveted leather dome, the barrel body with its round porthole and dark barred part, the wheels at the ends, the ribbed joints, the thin struts with flat feet, the curved blade."
+   },
+   "regions": [
+    {
+     "name": "head",
+     "box": [
+      122,
+      5,
+      163,
+      48
+     ]
+    },
+    {
+     "name": "body",
+     "box": [
+      104,
+      46,
+      177,
+      80
+     ]
+    },
+    {
+     "name": "left wheel",
+     "box": [
+      84,
+      16,
+      108,
+      96
+     ]
+    },
+    {
+     "name": "right wheel",
+     "box": [
+      173,
+      26,
+      194,
+      82
+     ]
+    },
+    {
+     "name": "hips",
+     "box": [
+      96,
+      78,
+      172,
+      116
+     ]
+    },
+    {
+     "name": "left arm and grabber",
+     "box": [
+      16,
+      54,
+      84,
+      102
+     ]
+    },
+    {
+     "name": "right arm and blade",
+     "box": [
+      183,
+      55,
+      248,
+      134
+     ]
+    },
+    {
+     "name": "left leg",
+     "box": [
+      80,
+      98,
+      120,
+      188
+     ]
+    },
+    {
+     "name": "right leg",
+     "box": [
+      147,
+      98,
+      217,
+      220
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "589": {
+   "ground": "green",
+   "subject": "five old brass cartridges with lead tips from the fantasy game's in-game catalogue, three standing and two lying in front of them, as a still life of small worn objects.",
+   "details": "Places are given as shares of the picture width (x) and height (y). Count: FIVE. (1) standing left, x 0.22 to 0.35, y 0.28 to 0.73; its lower right is hidden by a lying one; a pale flat rim at the bottom left. (2) standing in the middle and farther back, x 0.40 to 0.51, y 0.21 to 0.54, its lower end hidden. (3) standing right, x 0.71 to 0.83, y 0.26 to 0.69, a small rim at the bottom right. (4) lying in front at the left, x 0.28 to 0.52, y 0.53 to 0.79: its rounded tip points down to the LEFT, its rim is at the upper right; the darkest of the five along its middle. (5) lying at the right, x 0.56 to 0.77, y 0.50 to 0.75: its rounded tip points up to the LEFT and is very pale, its flat round base with one round spot in the middle faces the viewer at (0.70, 0.66). The standing ones: a dull lead tip, dark on its right side, then a brass case that is paler, with a clear seam between them. SURFACE: brass with long broken vertical strokes, dents and stains; lead tips with short curved hatches, nicks and pits; every one a little different.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-589.png",
+    "text": "The same item in the game, very small and enlarged here: dark lead tips on worn brass cases with a rim. The arrangement is another one."
+   },
+   "regions": [
+    {
+     "name": "standing left",
+     "box": [
+      63,
+      62,
+      103,
+      165
+     ]
+    },
+    {
+     "name": "standing middle",
+     "box": [
+      116,
+      46,
+      151,
+      124
+     ]
+    },
+    {
+     "name": "standing right",
+     "box": [
+      210,
+      57,
+      248,
+      157
+     ]
+    },
+    {
+     "name": "lying left",
+     "box": [
+      80,
+      118,
+      154,
+      179
+     ]
+    },
+    {
+     "name": "lying right",
+     "box": [
+      163,
+      111,
+      228,
+      170
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "590": {
+   "ground": "green",
+   "subject": "an old metal battery of the fantasy game: an upright can with a flat lid, two terminals on the lid and a painted lightning mark on its side.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE LID, x 0.38 to 0.67, y 0.24 to 0.41: a flat round lid seen a little from above, its thick rim standing out beyond the can; pale, mottled metal; a thin bright line along its front edge. (2) TWO TERMINALS on the lid: at the LEFT, x 0.44 to 0.50, y 0.22 to 0.29, a short stub so brightly lit that it is nearly bare paper colour, with a thin broken outline and a small dark shadow to its right at (0.50, 0.27); at the RIGHT, x 0.56 to 0.62, y 0.24 to 0.32, a short dark round stub with a hole in its top, its shadow to the right. (3) THE CAN, x 0.39 to 0.66, y 0.35 to 0.73: a plain cylinder; near-black broad shade right of its middle ((0.57, 0.52)), lighter on its left side and at the right edge. (4) THE MARK: one narrow pale zigzag lightning sign painted on the left part of the can, from (0.48, 0.42) down to (0.45, 0.71), its kink at (0.48, 0.56); worn, partly rubbed off, drawn as paler hatching without an outline. (5) THE FOOT RING, x 0.38 to 0.67, y 0.66 to 0.79: a thick pale ring at the bottom with a thin bright line along its upper edge. SURFACE: scratched painted tin with chips, rust specks and dents; curved strokes on the rings, long broken upright strokes on the can.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-590.png",
+    "text": "The same item in the game, very small and enlarged here: a grey can with a rim above and below, one bright and one dark terminal on the lid, a painted lightning mark."
+   },
+   "regions": [
+    {
+     "name": "lid",
+     "box": [
+      110,
+      52,
+      200,
+      94
+     ]
+    },
+    {
+     "name": "left terminal",
+     "box": [
+      128,
+      50,
+      150,
+      66
+     ]
+    },
+    {
+     "name": "right terminal",
+     "box": [
+      162,
+      54,
+      188,
+      73
+     ]
+    },
+    {
+     "name": "can",
+     "box": [
+      112,
+      80,
+      197,
+      165
+     ]
+    },
+    {
+     "name": "lightning mark",
+     "box": [
+      128,
+      94,
+      152,
+      162
+     ]
+    },
+    {
+     "name": "foot ring",
+     "box": [
+      112,
+      147,
+      198,
+      179
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ],
+   "no_pack": true
+  },
+  "591": {
+   "ground": "green",
+   "subject": "an old tin fuel can of the fantasy game, like an oil can: a wide short spout at the left, a cone-shaped top with a screw cap, a strap handle at the right.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE CAP, x 0.43 to 0.65, y 0.13 to 0.29: a round flat screw cap seen a little from above, dark, its side near black at the right, a thin bright line along the front edge of its top. (2) THE SHOULDER, x 0.34 to 0.73, y 0.23 to 0.44: a cone of bare metal below the cap, brightly lit: a big nearly bare patch at the left front (0.47, 0.34) and a smaller one at (0.62, 0.31), dark at both ends. (3) THE BODY, x 0.35 to 0.72, y 0.35 to 0.79: a round wall that narrows a little, near black along its right side, a pale patch low at the left (0.48, 0.74). (4) A SEAM on the wall: FOUR small bright rivets one below the other at (0.61, 0.49), (0.61, 0.57), (0.61, 0.65) and (0.61, 0.73). (5) THE SPOUT, x 0.20 to 0.48, y 0.37 to 0.79: a wide cone that grows out of the body's left side and rises to the LEFT; a round open mouth with a thick ring at its end, (0.23, 0.43), dark inside; the top of the spout is pale. (6) THE BOTTOM RING, x 0.35 to 0.71, y 0.73 to 0.87: a band with a thin bright line along its upper edge. (7) THE HANDLE, x 0.71 to 0.80, y 0.28 to 0.63: a flat strap bent like a question mark: from the shoulder at (0.73, 0.29) its upper piece is burnt out by light and shows only as a thin faint line to (0.77, 0.31), then it goes down dark, and curls back to the body at (0.71, 0.60). SURFACE: dented painted tin, chipped at the edges, with long curved strokes around the body, scratches along the spout, short broken hatches in the shade, spots of rust.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-591.png",
+    "text": "The same item in the game, very small and enlarged here: the red tin can with a grey metal shoulder, a flat cap, the seam with four rivets, the open spout and the strap handle."
+   },
+   "regions": [
+    {
+     "name": "cap",
+     "box": [
+      126,
+      28,
+      192,
+      66
+     ]
+    },
+    {
+     "name": "shoulder",
+     "box": [
+      99,
+      51,
+      218,
+      100
+     ]
+    },
+    {
+     "name": "body",
+     "box": [
+      101,
+      80,
+      214,
+      179
+     ]
+    },
+    {
+     "name": "spout",
+     "box": [
+      56,
+      81,
+      117,
+      178
+     ]
+    },
+    {
+     "name": "bottom ring",
+     "box": [
+      101,
+      163,
+      212,
+      196
+     ]
+    },
+    {
+     "name": "handle",
+     "box": [
+      211,
+      62,
+      239,
+      142
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "593": {
+   "ground": "green",
+   "subject": "a small mechanical set of skeleton keys of the fantasy game: a cone-shaped metal casing from which three thin wire keys come out to the upper right, each with a finger ring at the other end at the lower left.",
+   "details": "Places are given as shares of the picture width (x) and height (y). The whole thing lies on a slant from the lower left to the upper right. (1) THE CASING, x 0.33 to 0.58, y 0.34 to 0.66: a short cone, its WIDE end at the lower left closed by a thin pale rim from (0.34, 0.42) to (0.43, 0.66), its narrow end at the right with a thin pale rim from (0.52, 0.34) to (0.58, 0.49); its upper left side is burnt out by light and nearly bare paper colour with thin outlines, the rest is near black. (2) THE WINDOW in the casing: two slanting rows of short pale ticks, like the slits of a grille, each row on a thin bright line: the upper row from (0.41, 0.50) to (0.51, 0.44) with its line below it, the lower row from (0.43, 0.55) to (0.52, 0.49). No letters, no digits. (3) THREE STRAIGHT THIN RODS from the wide end: to a ring at (0.10, 0.55), to a ring at (0.19, 0.68), to a ring at (0.30, 0.75). (4) THREE ROUND FINGER RINGS of plain thin wire, each about 0.10 of the picture width across, open in the middle; the first and the third have a tiny pale spur at the outer side, at (0.04, 0.61) and (0.24, 0.78). (5) THE KEYS: from the narrow end, a dark pointed collar (0.57, 0.40), three thin wires run together and cross near (0.69, 0.32); one goes on straight to (0.88, 0.18); one is bent into zigzag teeth: (0.69, 0.30), up to (0.72, 0.22), down to (0.78, 0.25), up to (0.82, 0.17), along to (0.89, 0.18), up to (0.91, 0.12) and ends at (0.95, 0.11); one short end at (0.82, 0.26). Wires, rods and rings are THIN (0.006 to 0.012 of the width) and PALE brown; they are drawn with two broken ink lines and a few cross strokes, never thick black. SURFACE of the casing: worn iron with scratches along the cone and cross hatching.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-593.png",
+    "text": "The same item in the game, very small and enlarged here: the dark bell-shaped casing, three rods with rings on one side and the toothed keys on the other. It stands upright there; in your picture it lies on a slant."
+   },
+   "regions": [
+    {
+     "name": "casing",
+     "box": [
+      94,
+      76,
+      172,
+      150
+     ]
+    },
+    {
+     "name": "window",
+     "box": [
+      116,
+      91,
+      157,
+      131
+     ]
+    },
+    {
+     "name": "ring 1",
+     "box": [
+      7,
+      107,
+      43,
+      140
+     ]
+    },
+    {
+     "name": "ring 2",
+     "box": [
+      37,
+      137,
+      70,
+      168
+     ]
+    },
+    {
+     "name": "ring 3",
+     "box": [
+      64,
+      154,
+      104,
+      184
+     ]
+    },
+    {
+     "name": "rods",
+     "box": [
+      40,
+      102,
+      123,
+      164
+     ]
+    },
+    {
+     "name": "keys",
+     "box": [
+      157,
+      24,
+      284,
+      101
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "594": {
+   "ground": "green",
+   "subject": "an old toothed iron animal trap of the fantasy game, open and lying flat, seen from above at a slant: two curved toothed jaws, a round plate in the middle, two spring clips.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE LEFT JAW, a wide C open to the right: its upper arm, x 0.07 to 0.46, y 0.16 to 0.43, is a flat iron band with about SEVENTEEN pointed teeth standing up from its outer edge, large at the right end, small at the left; its lower arm, x 0.07 to 0.27, y 0.43 to 0.69, has about SEVEN teeth pointing up into the inside. (2) THE RIGHT JAW, a wide C open to the left: its upper arm, x 0.69 to 0.94, y 0.26 to 0.56, has about ELEVEN teeth on the outer edge; its lower arm, x 0.54 to 0.93, y 0.62 to 0.82, has about TEN teeth pointing up into the inside, large at the left. The narrow bends of both jaws at the far left (0.07, 0.45) and at the far right (0.93, 0.57) are thin and pale. (3) THE CROSS BAR: a flat pale bar from the left jaw at (0.11, 0.37) to the right jaw at (0.92, 0.62), passing under the plate. (4) THE PLATE, x 0.37 to 0.63, y 0.37 to 0.62: a flat oval sheet, mottled mid brown, darker at its left end. (5) TWO SPRING CLIPS, one at the top, x 0.44 to 0.71, y 0.24 to 0.42, one at the bottom, x 0.25 to 0.56, y 0.66 to 0.87: in each, two thin curved rods from the ends of the jaws CROSS and end in a small round knob at each end of a short dark lever; below the lever hangs one thin pale coil spring with many narrow turns: from (0.49, 0.34) to (0.67, 0.40) above and from (0.31, 0.78) to (0.50, 0.86) below. All gaps between the parts are open ground. SURFACE: hand-forged rusty iron: pits, flakes, hammer marks, a few scratches along the bands; the teeth pale at the points, dark at the roots; the plate with cloudy stains and scratches.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-594.png",
+    "text": "The same item in the game, very small and enlarged here: the brown forged jaws with teeth, the plate on its bar and the knobbed clips. It is seen from another side."
+   },
+   "regions": [
+    {
+     "name": "left jaw, upper",
+     "box": [
+      16,
+      34,
+      137,
+      97
+     ]
+    },
+    {
+     "name": "left jaw, lower",
+     "box": [
+      16,
+      97,
+      81,
+      156
+     ]
+    },
+    {
+     "name": "right jaw, upper",
+     "box": [
+      204,
+      57,
+      281,
+      126
+     ]
+    },
+    {
+     "name": "right jaw, lower",
+     "box": [
+      158,
+      126,
+      278,
+      185
+     ]
+    },
+    {
+     "name": "plate",
+     "box": [
+      107,
+      83,
+      188,
+      141
+     ]
+    },
+    {
+     "name": "cross bar",
+     "box": [
+      28,
+      80,
+      274,
+      142
+     ]
+    },
+    {
+     "name": "upper clip",
+     "box": [
+      129,
+      54,
+      212,
+      95
+     ]
+    },
+    {
+     "name": "lower clip",
+     "box": [
+      72,
+      148,
+      166,
+      197
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "595": {
+   "ground": "green",
+   "subject": "a heavy metal finger ring of the fantasy game, seen from above at a slant, with a flat angular front that carries one oval setting.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE TOP FACE of the band: a flat wide ring, x 0.10 to 0.92, y 0.10 to 0.68: round at the back and at the sides, but in FRONT it runs straight and angular: from the notch at (0.17, 0.55) a straight front edge goes down to the right to the corner at (0.60, 0.67) and from there turns up to the right; mid brown, darker at the left and the right. (2) THE HOLE, open ground, x 0.24 to 0.78, y 0.31 to 0.56: its lower edge has corners: a step at (0.27, 0.45), a straight edge to the corner (0.56, 0.56), then up to (0.61, 0.50) and to the point (0.78, 0.42). (3) THE INNER WALL behind the hole, x 0.20 to 0.79, y 0.15 to 0.42: near BLACK at its left end up to a curved pale border at (0.34, 0.23), then pale brushed metal, a dark point at the right end (0.78, 0.39). (4) THE FRONT FACE below the top face, x 0.16 to 0.61, y 0.55 to 0.92: brightly lit, very pale, nearly bare, its lower left edge lost in light; a thin bright line along its upper edge. (5) THE OVAL SETTING in the front face, x 0.24 to 0.49, y 0.61 to 0.87: a slanting oval ring frame drawn with two or three thin lines around a polished oval dome with a dark left side and a big bare highlight; no gem facets, no pattern. (6) THE RIGHT SIDE FACE, right of the corner, x 0.60 to 0.90, y 0.53 to 0.88: a curved wall, a dark shade next to the corner, then paler, brown at the right. SURFACE: old worn copper: fine scratches that follow the band, nicks at the edges, dents, cross hatching in the shade.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-595.png",
+    "text": "The same item in the game, very small and enlarged here: a plain copper ring: take only its worn copper from it, not its round shape."
+   },
+   "regions": [
+    {
+     "name": "top face, back",
+     "box": [
+      25,
+      21,
+      275,
+      96
+     ]
+    },
+    {
+     "name": "hole",
+     "box": [
+      67,
+      68,
+      232,
+      127
+     ]
+    },
+    {
+     "name": "inner wall, dark end",
+     "box": [
+      57,
+      35,
+      114,
+      86
+     ]
+    },
+    {
+     "name": "front face",
+     "box": [
+      45,
+      122,
+      182,
+      207
+     ]
+    },
+    {
+     "name": "oval setting",
+     "box": [
+      67,
+      136,
+      147,
+      196
+     ]
+    },
+    {
+     "name": "right side face",
+     "box": [
+      178,
+      116,
+      268,
+      200
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "596": {
+   "ground": "green",
+   "subject": "a tonic flask of the fantasy game: a glass ball with a metal cap on top of a glass jar with a metal lid, and a thin rubber tube that loops at the left from the cap to the lid.",
+   "details": "Places are given as shares of the picture width (x) and height (y). From top to bottom. (1) THE TUBE: thin, about 0.012 of the width, pale brown: it starts at a small socket on the cap (0.50, 0.17), arches up over (0.42, 0.03), goes down the left at (0.36, 0.14) to (0.34, 0.25), makes ONE small loop around (0.30, 0.20), goes on down through (0.29, 0.29) and (0.27, 0.36) to (0.36, 0.48), and ends in a small socket on the lid (0.39, 0.52); beside it stands ONE small pointed leaf-shaped clip at (0.35, 0.40). (2) THE CAP, x 0.40 to 0.59, y 0.19 to 0.33: a round metal cap on the glass ball, near black at the right, a pale patch at the lower left. (3) THE GLASS BALL, x 0.38 to 0.61, y 0.26 to 0.52: clear glass, almost bare paper colour, with one soft shade at the upper right (0.56, 0.34) and a thin outline; a dark curved band under it at the left (0.44, 0.48). (4) THE LID of the jar, x 0.36 to 0.63, y 0.49 to 0.73: a wide domed metal lid, mid brown, near black at the right, one large pale highlight at the left (0.43, 0.65) and one tiny bright nick at (0.52, 0.55), a thin double line along its lower edge. (5) THE JAR, x 0.35 to 0.64, y 0.67 to 0.93: clear glass, almost bare, its upper sides so pale that only a thin line shows; reflections: a dark spot at (0.56, 0.74) and a slanting brown shade low from (0.37, 0.80) to (0.52, 0.88). (6) THE FOOT, x 0.36 to 0.64, y 0.86 to 0.99: a pale metal ring with short upright milled notches, clearest at the left and the right. SURFACE: glass with a few quick curved strokes; cap and lid with curved scratches, dents and cross hatching.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-596.png",
+    "text": "The same item in the game, very small and enlarged here: the glass ball on the jar, both under metal, and the thin looped tube. There is no blue in your picture."
+   },
+   "regions": [
+    {
+     "name": "tube, upper arch",
+     "box": [
+      77,
+      3,
+      152,
+      62
+     ]
+    },
+    {
+     "name": "tube, lower",
+     "box": [
+      76,
+      61,
+      120,
+      118
+     ]
+    },
+    {
+     "name": "cap",
+     "box": [
+      117,
+      42,
+      175,
+      74
+     ]
+    },
+    {
+     "name": "glass ball",
+     "box": [
+      110,
+      74,
+      182,
+      114
+     ]
+    },
+    {
+     "name": "lid",
+     "box": [
+      105,
+      111,
+      187,
+      164
+     ]
+    },
+    {
+     "name": "jar",
+     "box": [
+      102,
+      164,
+      190,
+      194
+     ]
+    },
+    {
+     "name": "foot",
+     "box": [
+      103,
+      194,
+      190,
+      222
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "597": {
+   "ground": "green",
+   "subject": "a bundle of three old paper-wrapped tubes tied together with thin string, a fictional item of the fantasy game's in-game catalogue, drawn as a still life of worn paper and string.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THREE upright round tubes of coarse wrapping paper: the LEFT one, x 0.31 to 0.44, y 0.10 to 0.92, a little lower than the others; the FRONT one, x 0.42 to 0.57, y 0.13 to 0.98, its flat crumpled paper end seen from above at the top; the BACK one behind the front one, only its top, x 0.44 to 0.59, y 0.06 to 0.19, and a narrow strip of its right side, x 0.56 to 0.59, y 0.08 to 0.89, are seen. (2) THE DARKEST place is the long gap between the left and the front tube, x 0.42, from y 0.17 to 0.70. The front tube is pale in its middle and right; its bottom end is very pale. (3) THE TOP ENDS: folded and pressed paper with small wrinkles. (4) THE STRING: thin and bright, wound around TWICE: across the left tube two curved lines at y 0.46 and 0.51, across the front tube two deeper curved lines, the lowest points at (0.49, 0.56) and (0.49, 0.59); a little shade under them. Nothing else: no cord at the top, no label. SURFACE: creased coarse paper: long broken upright strokes, wrinkles, small tears, stains.",
+   "regions": [
+    {
+     "name": "left tube",
+     "box": [
+      88,
+      22,
+      129,
+      208
+     ]
+    },
+    {
+     "name": "front tube",
+     "box": [
+      123,
+      29,
+      170,
+      220
+     ]
+    },
+    {
+     "name": "back tube, top",
+     "box": [
+      128,
+      12,
+      174,
+      44
+     ]
+    },
+    {
+     "name": "string",
+     "box": [
+      90,
+      98,
+      174,
+      136
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "598": {
+   "ground": "green",
+   "subject": "the eye gear of the fantasy game, odd mechanical goggles seen from the front: a deep round lens at the left, an open toothed ring under a dark curved hood at the right, a small spool on a crossed brace above them, and two leather straps hanging down.",
+   "details": "Places are given as shares of the picture width (x) and height (y). Count the parts. (1) THE LEFT LENS, x 0.16 to 0.43, y 0.26 to 0.65: a round deep metal cup of several rings, one inside the other, with a dark polished glass eye in it; a small bright crooked reflection at (0.24, 0.48) and (0.26, 0.53); darker at the upper left and in the middle. (2) THE RIGHT RING, x 0.56 to 0.81, y 0.32 to 0.67: an OPEN ring with a band of many small short teeth or notches all around its inside; inside it is open ground except (3) A DARK BAR, x 0.59 to 0.80, y 0.50 to 0.60, that runs across the lower half of the ring, near black. (4) THE HOOD: a wide dark crescent of bent plates around the RIGHT and the LOWER side of the ring, from its cut flat end at (0.72, 0.22) around the right side at (0.90, 0.47) to its pointed end at the lower left (0.57, 0.68); two or three plates overlap, a thin bright curved line on the upper one. (5) A SHORT THIN PALE ARC left above the ring, from (0.54, 0.45) to (0.67, 0.30), with a small cross piece at (0.57, 0.37). (6) THE LOWER BRIDGE: a flat riveted bar from the left lens to the ring, x 0.42 to 0.58, y 0.48 to 0.59, FOUR small bright domed rivets on it. (7) THE UPPER BRACE: two thin riveted strips that cross like scissors at (0.57, 0.23): one from the left lens (0.39, 0.31) up to the right, one from the hood (0.69, 0.30) up to the left; small bright rivets along them. (8) THE SPOOL on the crossing, x 0.44 to 0.70, y 0.02 to 0.24: two round discs seen almost edge-on, at (0.48, 0.12) and (0.67, 0.13), joined by a thick horizontal cylinder whose UPPER half is burnt out by light and whose lower half is near black; a small point sticks out at the right (0.70, 0.13). (9) TWO STRAPS: pale worn leather bands hanging a little slanted: the left one, x 0.16 to 0.23, y 0.62 to 0.88, with TWO pairs of small bright studs and the right one, x 0.79 to 0.87, y 0.67 to 0.98, with THREE pairs; a piece of strap also shows at the right behind the hood, (0.90, 0.37). SURFACE: dark iron and brass with curved scratches around the rings, dents, chipped edges; leather creased with cracked edges.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-598.png",
+    "text": "The same item in the game, very small and enlarged here: the two round eyepieces, the right one under a dark hood, the bridge between them and the small spool on top."
+   },
+   "regions": [
+    {
+     "name": "left lens",
+     "box": [
+      44,
+      58,
+      128,
+      147
+     ]
+    },
+    {
+     "name": "right ring",
+     "box": [
+      164,
+      72,
+      240,
+      150
+     ]
+    },
+    {
+     "name": "dark bar",
+     "box": [
+      172,
+      112,
+      238,
+      135
+     ]
+    },
+    {
+     "name": "hood",
+     "box": [
+      168,
+      48,
+      270,
+      172
+     ]
+    },
+    {
+     "name": "thin arc",
+     "box": [
+      156,
+      66,
+      201,
+      102
+     ]
+    },
+    {
+     "name": "lower bridge",
+     "box": [
+      123,
+      108,
+      172,
+      134
+     ]
+    },
+    {
+     "name": "upper brace",
+     "box": [
+      113,
+      37,
+      212,
+      76
+     ]
+    },
+    {
+     "name": "spool",
+     "box": [
+      129,
+      2,
+      210,
+      53
+     ]
+    },
+    {
+     "name": "left strap",
+     "box": [
+      44,
+      138,
+      68,
+      198
+     ]
+    },
+    {
+     "name": "right strap",
+     "box": [
+      233,
+      150,
+      261,
+      222
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "599": {
+   "ground": "green",
+   "subject": "an odd trap of the fantasy game: a round wheel of thin iron spokes and wire rings lying flat, seen at a slant from above, held in a square of four coil springs between four iron rail spikes, with one long spike standing upright in the middle.",
+   "details": "Places are given as shares of the picture width (x) and height (y). Every gap between spokes, wires and spring turns is open ground. (1) THE HUB, near black, at (0.52, 0.43), x 0.44 to 0.61, y 0.37 to 0.48. (2) FIFTEEN flat straight SPOKES run from the hub to the outer rim, dark brown, a little wider at the rim. (3) THE RINGS: about FIVE thin concentric oval wires laid over the spokes, thinner towards the hub; the outer RIM, x 0.19 to 0.84, y 0.13 to 0.78, is a band: thin and pale at the upper left and at the right, thick and dark at the lower left; a wide near-black curved plate lies on it at the upper right from (0.61, 0.12) to (0.82, 0.30). (4) THE UPRIGHT SPIKE from the hub straight up: pale and bright at its foot (0.53, 0.37), near black at (0.51, 0.19), then a thin pale point up to (0.52, 0.02). (5) FOUR RAIL SPIKES, short thick square bars with a flat pale head, at the four corners of a square standing on its tip: at the left (0.14, 0.50), at the top (0.59, 0.09), at the right (0.87, 0.36), at the bottom (0.41, 0.87). (6) FOUR COIL SPRINGS, thin round wire with clear open turns, are stretched between them as the sides of the square: from the left corner to the bottom corner (clear and pale, OUTSIDE the wheel, along (0.25, 0.67) and (0.35, 0.84)), from the bottom corner to the right corner (pale, over the wheel, along (0.58, 0.72) and (0.75, 0.54)), from the left corner to the top corner (over the wheel, along (0.33, 0.38) and (0.47, 0.24)), from the top corner to the right corner (along (0.67, 0.19) and (0.81, 0.27)), and one more dark spring lies across the wheel from (0.47, 0.65) to (0.77, 0.29). (7) Small flat pale clamps on the rim at (0.30, 0.19), (0.19, 0.38) and (0.84, 0.29). SURFACE: rusty forged iron: rough broken strokes, pits and flakes on spokes and spikes; the wire is drawn with a single swelling pen line, never a grey blur.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-599.png",
+    "text": "The same item in the game, very small and enlarged here: the dark wire wheel with the bright foot of the standing spike in the middle and brown spikes at the four corners."
+   },
+   "regions": [
+    {
+     "name": "hub",
+     "box": [
+      130,
+      81,
+      181,
+      110
+     ]
+    },
+    {
+     "name": "upright spike",
+     "box": [
+      147,
+      4,
+      162,
+      91
+     ]
+    },
+    {
+     "name": "rim and spokes, left",
+     "box": [
+      54,
+      30,
+      152,
+      176
+     ]
+    },
+    {
+     "name": "rim and spokes, right",
+     "box": [
+      152,
+      25,
+      252,
+      176
+     ]
+    },
+    {
+     "name": "left corner",
+     "box": [
+      24,
+      80,
+      64,
+      122
+     ]
+    },
+    {
+     "name": "top corner",
+     "box": [
+      157,
+      12,
+      187,
+      44
+     ]
+    },
+    {
+     "name": "right corner",
+     "box": [
+      237,
+      57,
+      273,
+      101
+     ]
+    },
+    {
+     "name": "bottom corner",
+     "box": [
+      111,
+      166,
+      137,
+      215
+     ]
+    },
+    {
+     "name": "lower left spring",
+     "box": [
+      34,
+      118,
+      117,
+      205
+     ]
+    },
+    {
+     "name": "lower right spring",
+     "box": [
+      127,
+      96,
+      261,
+      198
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "600": {
+   "ground": "green",
+   "subject": "a trap-springing tool of the fantasy game shown with its pieces lying apart: at the left a long thin coil spring between two round eyelets, at the right an open toothed ring around a round knob with two long prongs.",
+   "details": "Places are given as shares of the picture width (x) and height (y). Pieces apart, open ground between them. (1) THE UPPER EYELET, x 0.20 to 0.37, y 0.02 to 0.25: a round disc: a brown outer ring, a thin bright broken circle, a near-BLACK centre with one tiny bright dot at (0.28, 0.13). From its right side a short broken stub of an arm goes to (0.44, 0.19): dark at its root, very pale, only a few thin lines, at its end (0.46, 0.22). (2) THE SPRING, x 0.23 to 0.31, y 0.24 to 0.75: one thin wire in about FOURTEEN open zigzag turns, pale, narrow, straight up and down between the two eyelets. (3) THE LOWER EYELET, x 0.21 to 0.37, y 0.73 to 0.95: the same disc, but with a bright small ring in its centre (0.29, 0.85) and brown around it; a bent arm goes from it to the right, x 0.36 to 0.49, y 0.76 to 0.85, dark at its root and pale at its flat cut end with a small notch. (4) THE TOOTHED RING, x 0.37 to 0.71, y 0.23 to 0.75: a thick flat band bent to a C, open at the RIGHT: from its cut upper end at (0.67, 0.35) over the top, down the left side to the lower end at (0.51, 0.73); about ELEVEN short square teeth on its OUTER edge, evenly spaced; dark brown. (5) THE KNOB inside it, x 0.50 to 0.64, y 0.42 to 0.61: a collar, a thin bright ring and in it a dark ball with one bright spot at (0.55, 0.48) and one fine slanting scratch; a short thick arm from it up to the left (0.54, 0.35) and one down to the left, paler, joining the lower end of the ring (0.53, 0.65). (6) TWO PRONGS from the knob to the right, nearly parallel, x 0.62 to 0.91, y 0.45 to 0.58: slim flat bars, the upper ends at (0.91, 0.47) with its tip bent UP, the lower at (0.91, 0.57) with its tip bent DOWN; open ground between them. SURFACE: worn dark iron and brass: short strokes across the band, nicks on the teeth, curved scratches on discs and ball, long broken strokes along the prongs.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-600.png",
+    "text": "The same item in the game, very small and enlarged here: the same tool put together: the two eyelets with the spring, the brass toothed ring, the round knob and the two prongs. In your picture the pieces lie APART as in the ORIGINAL."
+   },
+   "regions": [
+    {
+     "name": "upper eyelet",
+     "box": [
+      58,
+      3,
+      110,
+      57
+     ]
+    },
+    {
+     "name": "upper arm stub",
+     "box": [
+      104,
+      32,
+      137,
+      56
+     ]
+    },
+    {
+     "name": "spring",
+     "box": [
+      66,
+      56,
+      92,
+      166
+     ]
+    },
+    {
+     "name": "lower eyelet",
+     "box": [
+      60,
+      164,
+      110,
+      214
+     ]
+    },
+    {
+     "name": "lower arm",
+     "box": [
+      104,
+      170,
+      144,
+      192
+     ]
+    },
+    {
+     "name": "toothed ring",
+     "box": [
+      108,
+      51,
+      211,
+      170
+     ]
+    },
+    {
+     "name": "knob",
+     "box": [
+      146,
+      76,
+      192,
+      148
+     ]
+    },
+    {
+     "name": "prongs",
+     "box": [
+      183,
+      100,
+      271,
+      132
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "618": {
+   "ground": "green",
+   "subject": "a fictional revolver of the fantasy game's in-game catalogue with a big round engine muffler on its barrel, as pictured in the catalogue of the game.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE GRIP, x 0.03 to 0.19, y 0.47 to 0.97: a curved wooden handle at the lower left, dark in its middle, with a pale edge at the left and at the bottom, one small bright pin at (0.09, 0.74). (2) THE DRUM, x 0.16 to 0.41, y 0.28 to 0.60: a fluted round drum, near black in its hollows, bright on its ribs. (3) THE FRAME right of and below the drum with small domed screws; below it the thin pale loop with a lever, x 0.22 to 0.32, y 0.59 to 0.69, drawn with thin lines. (4) THE ROD under the barrel with its hinge piece, x 0.36 to 0.54, y 0.44 to 0.57, open ground above it. (5) THE NECK: near black, x 0.48 to 0.56, y 0.32 to 0.40. (6) THE MUFFLER, x 0.55 to 0.96, y 0.20 to 0.52: a large metal can, brown at its upper side, with a near-black broad band along its lower middle and one bare highlight low at (0.79, 0.43); at its right end a wide round flange with a deep dish, in which FOUR or more bright flat spokes lead to a small bright ring in the middle (0.94, 0.33). SURFACE: scratched worn iron, dents, rust spots; the grip with drawn wood grain. It is a museum-like still life of a worn antique prop.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-618.png",
+    "text": "The same item in the game, very small and enlarged here: take the parts, the scratches and the rivets from it."
+   },
+   "regions": [
+    {
+     "name": "grip",
+     "box": [
+      6,
+      105,
+      57,
+      218
+     ]
+    },
+    {
+     "name": "drum",
+     "box": [
+      43,
+      61,
+      123,
+      138
+     ]
+    },
+    {
+     "name": "frame loop",
+     "box": [
+      62,
+      132,
+      94,
+      156
+     ]
+    },
+    {
+     "name": "rod",
+     "box": [
+      103,
+      98,
+      161,
+      129
+     ]
+    },
+    {
+     "name": "muffler",
+     "box": [
+      162,
+      44,
+      260,
+      116
+     ]
+    },
+    {
+     "name": "flange",
+     "box": [
+      247,
+      36,
+      288,
+      117
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "619": {
+   "ground": "green",
+   "subject": "an old open iron helmet of the fantasy game in the ancient Greek manner, empty, without a wearer, turned a little to the left: a dome with a low point on top, two almond-shaped eye openings, a long nose guard, two long cheek pieces that flare out at the bottom.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE DOME, x 0.29 to 0.77, y 0.03 to 0.43: rises to a low blunt point at (0.53, 0.03); near black at the right and along the top; one broad mottled bright patch on the forehead at (0.49, 0.30). (2) TWO EYE OPENINGS, near black inside: a narrow one at the left, x 0.31 to 0.38, y 0.42 to 0.62, and a wide one at the right, x 0.48 to 0.71, y 0.42 to 0.64; each has a thick pale raised RIM: over the right one the rim runs from the nose up in a curve to (0.59, 0.42) and fades there; from the outer end of the right opening (0.70, 0.50) a straight pale rim goes down to the LEFT to (0.49, 0.69). (3) THE NOSE GUARD, x 0.39 to 0.49, y 0.43 to 0.72: a long tongue between the openings, rounded at its lower end; below it a dark gap, x 0.39 to 0.49, y 0.72 to 0.79, then open ground. (4) THE LEFT CHEEK PIECE, x 0.23 to 0.39, y 0.56 to 0.95: narrow, curves outward to a foot at the lower left (0.24, 0.86), with a pale rim along its inner edge. (5) THE RIGHT CHEEK PIECE, x 0.49 to 0.83, y 0.52 to 0.98: large, its front edge straight and upright at x 0.49 with a thin pale rim, its lower edge curves up to the flared point at (0.82, 0.87); dark at the upper middle, mottled bright spots at its lower left. (6) A small bright nick at the right side (0.74, 0.54), where the dome meets the cheek piece. The space between the cheek pieces is open ground. No plume, no strap, no lining, no rivets in rows. SURFACE: old beaten bronze or iron: hammer dents, pits, cloudy stains, scratches that follow the dome, chipped rims.",
+   "regions": [
+    {
+     "name": "dome",
+     "box": [
+      84,
+      6,
+      230,
+      94
+     ]
+    },
+    {
+     "name": "left eye opening",
+     "box": [
+      88,
+      90,
+      114,
+      151
+     ]
+    },
+    {
+     "name": "right eye opening",
+     "box": [
+      134,
+      87,
+      212,
+      157
+     ]
+    },
+    {
+     "name": "nose guard",
+     "box": [
+      112,
+      96,
+      144,
+      178
+     ]
+    },
+    {
+     "name": "left cheek piece",
+     "box": [
+      66,
+      126,
+      116,
+      216
+     ]
+    },
+    {
+     "name": "right cheek piece",
+     "box": [
+      143,
+      116,
+      247,
+      222
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "621": {
+   "ground": "green",
+   "subject": "a fictional antique revolver of the fantasy game's in-game catalogue, as pictured in the catalogue of the game, lying on a slant and pointing to the upper right.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE GRIP, x 0.06 to 0.19, y 0.45 to 0.90: a curved wooden handle at the lower left, one small bright pin at (0.10, 0.77). (2) THE DRUM, x 0.13 to 0.39, y 0.19 to 0.49: a fluted round drum, near black at its left end. (3) THE FRAME with small domed screws at (0.34, 0.36), (0.47, 0.33) and (0.52, 0.37); below it a thin pale loop with a small lever, x 0.22 to 0.34, y 0.55 to 0.68. (4) THE BARREL, x 0.39 to 0.95, y 0.04 to 0.29: a round tube, near black along its middle, pale along its upper and lower side; a pale ring around its open end, (0.93, 0.12); one low rounded sight on top at (0.82, 0.05). (5) THE ROD under it with its hinge, x 0.35 to 0.81, y 0.25 to 0.48. SURFACE: worn iron with scratches along the barrel, dents, rust; the grip with drawn wood grain. It is a museum-like still life of a worn antique prop.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-621.png",
+    "text": "The same item in the game, very small and enlarged here: take the parts, the scratches and the wood from it."
+   },
+   "regions": [
+    {
+     "name": "grip",
+     "box": [
+      16,
+      101,
+      57,
+      204
+     ]
+    },
+    {
+     "name": "drum",
+     "box": [
+      36,
+      42,
+      117,
+      112
+     ]
+    },
+    {
+     "name": "frame loop",
+     "box": [
+      63,
+      124,
+      100,
+      154
+     ]
+    },
+    {
+     "name": "barrel",
+     "box": [
+      113,
+      4,
+      285,
+      67
+     ]
+    },
+    {
+     "name": "rod",
+     "box": [
+      101,
+      55,
+      243,
+      110
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "622": {
+   "ground": "green",
+   "subject": "a fictional crude antique pistol of the fantasy game's in-game catalogue, put together from old pieces and wound with cord, as pictured in the catalogue of the game.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE GRIP, x 0.02 to 0.25, y 0.35 to 0.88: a curved dark handle, pale at its left edge, with a wide pale ringed cap at the bottom, x 0.02 to 0.20, y 0.75 to 0.88. (2) THE HAMMER, x 0.21 to 0.29, y 0.16 to 0.35: a thin upright piece standing up at the back, two small bright spots below it at (0.25, 0.31) and (0.31, 0.33). (3) THE BARREL, x 0.30 to 0.96, y 0.21 to 0.37: a thick round tube, dark, with a narrow band around it at (0.49, 0.27) and a round open mouth at the right end (0.93, 0.28). (4) THE WOODEN BODY below it, dark, x 0.24 to 0.81, y 0.35 to 0.53. (5) THE CORD: pale thin cord wound around the body in two groups, a slanting one at x 0.42 to 0.58, y 0.36 to 0.53 and a longer one at x 0.52 to 0.80, y 0.33 to 0.46; every turn drawn singly. (6) THE FITTING under the mouth, x 0.79 to 0.94, y 0.37 to 0.50: two small rounded lugs with an opening between them. (7) THE LOOP, x 0.23 to 0.33, y 0.52 to 0.69: a thin pale round ring with a curved lever in it. SURFACE: rusty iron with pits and scratches, worn wood with grain, frayed cord. It is a museum-like still life of a worn antique prop.",
+   "detail_art": {
+    "path": "refs-extra/4241/item-622.png",
+    "text": "The same item in the game, very small and enlarged here: take the parts, the winding and the wood from it."
+   },
+   "regions": [
+    {
+     "name": "grip",
+     "box": [
+      3,
+      77,
+      73,
+      199
+     ]
+    },
+    {
+     "name": "hammer",
+     "box": [
+      58,
+      36,
+      93,
+      80
+     ]
+    },
+    {
+     "name": "barrel",
+     "box": [
+      86,
+      46,
+      288,
+      85
+     ]
+    },
+    {
+     "name": "cord",
+     "box": [
+      117,
+      72,
+      240,
+      120
+     ]
+    },
+    {
+     "name": "fitting",
+     "box": [
+      234,
+      83,
+      282,
+      112
+     ]
+    },
+    {
+     "name": "loop",
+     "box": [
+      64,
+      116,
+      98,
+      156
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "657": {
+   "ground": "green",
+   "subject": "the emblem of the chemistry chapter of the game's catalogue: the plain silhouette of a conical laboratory flask.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE FLASK, x 0.27 to 0.73, y 0.03 to 0.97: an upright neck, x 0.41 to 0.57, y 0.06 to 0.33, flowing in a soft curve into a cone that widens to the foot, whose lower edge is one wide shallow curve with rounded corners at (0.28, 0.88) and (0.72, 0.88). (2) THE MOUTH: a thin pale oval lip, x 0.40 to 0.57, y 0.03 to 0.08, open ground colour inside the lip is NOT wanted: paint it as very pale paper-like wash. (3) ONE bright reflection at the right shoulder: a slim slanting drop, x 0.55 to 0.59, y 0.40 to 0.54, very pale. (4) ONE thin bright curved line inside near the foot, from (0.32, 0.85) over (0.52, 0.80) to (0.69, 0.84). The darkest place is the neck and the middle of the cone. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The tone is darkest in the MIDDLE of the shape and grows lighter towards every edge, where a border band of about 0.03 of the picture width is only thinly hatched and pale brown. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "neck and mouth",
+     "box": [
+      117,
+      6,
+      172,
+      74
+     ]
+    },
+    {
+     "name": "cone",
+     "box": [
+      78,
+      74,
+      217,
+      196
+     ]
+    },
+    {
+     "name": "reflection",
+     "box": [
+      161,
+      88,
+      176,
+      124
+     ]
+    },
+    {
+     "name": "foot",
+     "box": [
+      77,
+      176,
+      218,
+      218
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "658": {
+   "ground": "green",
+   "subject": "the emblem of the electricity chapter of the game's catalogue: the plain silhouette of one lightning bolt.",
+   "details": "Places are given as shares of the picture width (x) and height (y). ONE flat shape with straight sides and exactly these corners, in order: (0.85, 0.04) (the upper right point), (0.54, 0.79) (the lower inner point), (0.46, 0.57) (notch), (0.15, 0.97) (the lower left point), (0.46, 0.24) (the upper inner point), (0.55, 0.42) (notch), and back to the upper right point. No other corners, no glow, no sparks. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The tone is darkest in the MIDDLE of the shape and grows lighter towards every edge, where a border band of about 0.03 of the picture width is only thinly hatched and pale brown. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "upper right point",
+     "box": [
+      162,
+      7,
+      253,
+      96
+     ]
+    },
+    {
+     "name": "middle",
+     "box": [
+      111,
+      52,
+      212,
+      178
+     ]
+    },
+    {
+     "name": "lower left point",
+     "box": [
+      42,
+      128,
+      136,
+      218
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "659": {
+   "ground": "green",
+   "subject": "the emblem of the explosives chapter of the game's catalogue: the classic cartoon symbol of a round ball with a short curling cord and a small star of straight rays at its end; a symbol with no mechanism.",
+   "details": "Places are given as shares of the picture width (x) and height (y). One flat silhouette as in the ORIGINAL: the ball, its short square neck, the curling cord and the star of short straight rays. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The tone is darkest in the MIDDLE of the shape and grows lighter towards every edge, where a border band of about 0.03 of the picture width is only thinly hatched and pale brown. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "ball",
+     "box": [
+      72,
+      58,
+      222,
+      222
+     ]
+    },
+    {
+     "name": "cord and star",
+     "box": [
+      137,
+      0,
+      197,
+      61
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "660": {
+   "ground": "green",
+   "subject": "the emblem of the gunsmith chapter of the game's catalogue: the plain silhouette of an old revolver with an open wire frame as its handle.",
+   "details": "Places are given as shares of the picture width (x) and height (y). One flat silhouette pointing to the UPPER LEFT: a straight barrel, x 0.16 to 0.61, y 0.01 to 0.28, a body around (0.56, 0.36) which is the darkest place, a small spur at the upper right (0.69, 0.28), a round loop, x 0.45 to 0.57, y 0.44 to 0.60, with a small curved tongue in it and open ground inside, and the handle: an OPEN frame, only a pale band along its outline, x 0.62 to 0.84, y 0.43 to 0.99, with open ground inside. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The tone is darkest in the MIDDLE of the shape and grows lighter towards every edge, where a border band of about 0.03 of the picture width is only thinly hatched and pale brown. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "barrel",
+     "box": [
+      44,
+      1,
+      182,
+      64
+     ]
+    },
+    {
+     "name": "body",
+     "box": [
+      127,
+      56,
+      213,
+      126
+     ]
+    },
+    {
+     "name": "loop",
+     "box": [
+      132,
+      99,
+      170,
+      136
+     ]
+    },
+    {
+     "name": "handle frame",
+     "box": [
+      182,
+      96,
+      251,
+      223
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "661": {
+   "ground": "green",
+   "subject": "the emblem of the herbal chapter of the game's catalogue: the plain silhouette of an apothecary's mortar with its pestle.",
+   "details": "Places are given as shares of the picture width (x) and height (y). One flat silhouette. (1) THE PESTLE leans out of the mortar to the upper RIGHT: a straight thick stick from (0.60, 0.25) to (0.69, 0.12) with a slanting oval knob at its end, x 0.64 to 0.76, y 0.03 to 0.16. (2) THE RIM: a wide bar with round ends, x 0.22 to 0.78, y 0.25 to 0.38. (3) THE BODY: narrows in a soft curve from x 0.28 to 0.73, y 0.38 to 0.38 at the top to x 0.32 to 0.70, y 0.84 to 0.84 near the foot. (4) THE FOOT: a wide low rectangular block with rounded upper corners, x 0.27 to 0.75, y 0.86 to 0.97, the palest part. Pestle, rim, body and foot are one connected shape with no lines between them; only the tone hints at the parts: the rim and the upper body are the darkest. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The tone is darkest in the MIDDLE of the shape and grows lighter towards every edge, where a border band of about 0.03 of the picture width is only thinly hatched and pale brown. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "pestle",
+     "box": [
+      162,
+      5,
+      227,
+      57
+     ]
+    },
+    {
+     "name": "rim",
+     "box": [
+      63,
+      56,
+      232,
+      85
+     ]
+    },
+    {
+     "name": "body",
+     "box": [
+      82,
+      84,
+      218,
+      192
+     ]
+    },
+    {
+     "name": "foot",
+     "box": [
+      78,
+      192,
+      222,
+      220
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "662": {
+   "ground": "green",
+   "subject": "the emblem of the mechanical chapter of the game's catalogue: the plain silhouettes of two toothed gear wheels, one at the upper left and one at the lower right, which mesh without touching.",
+   "details": "Places are given as shares of the picture width (x) and height (y). (1) THE UPPER LEFT WHEEL, x 0.18 to 0.57, y 0.06 to 0.57, centre (0.37, 0.32): exactly EIGHT teeth, turned as in the ORIGINAL (none straight up), one round open hole, x 0.33 to 0.42, y 0.26 to 0.37. (2) THE LOWER RIGHT WHEEL, x 0.42 to 0.82, y 0.41 to 0.94, centre (0.62, 0.68): exactly EIGHT teeth, one of them straight up, one straight down, one to each side, four between; one round open hole, x 0.58 to 0.66, y 0.62 to 0.73. The teeth are blunt, a little narrower at the tip; the valleys between them are curved. A narrow strip of open ground separates the wheels at (0.47, 0.47). No spokes, no bolts. Each wheel is darkest in a ring half way between hole and teeth, and pale at the teeth and around the hole. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "upper left wheel",
+     "box": [
+      50,
+      12,
+      169,
+      130
+     ]
+    },
+    {
+     "name": "upper left hole",
+     "box": [
+      96,
+      57,
+      124,
+      85
+     ]
+    },
+    {
+     "name": "lower right wheel",
+     "box": [
+      123,
+      92,
+      244,
+      213
+     ]
+    },
+    {
+     "name": "lower right hole",
+     "box": [
+      170,
+      138,
+      198,
+      166
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "663": {
+   "ground": "green",
+   "subject": "the emblem of the smithy chapter of the game's catalogue: the plain silhouette of an anvil seen from the side, its horn to the right.",
+   "details": "Places are given as shares of the picture width (x) and height (y). One flat silhouette with straight cut edges. (1) THE FACE BLOCK, x 0.17 to 0.62, y 0.24 to 0.47, its top flat, its left end cut upright. (2) THE HORN to the right: its top is one step LOWER, from (0.62, 0.28) straight to (0.87, 0.28), blunt end down to (0.87, 0.32), then back in a curve below to (0.63, 0.47); a small square step below it down to (0.63, 0.52). (3) THE WAIST, narrowest at y 0.59, from (0.36, 0.59) to (0.54, 0.57). (4) THE FOOT, x 0.24 to 0.66, y 0.66 to 0.76, a flat wide base with sloping shoulders. The darkest place is the face block and the waist; the foot and the tip of the horn are pale. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The tone is darkest in the MIDDLE of the shape and grows lighter towards every edge, where a border band of about 0.03 of the picture width is only thinly hatched and pale brown. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "face block",
+     "box": [
+      48,
+      53,
+      185,
+      106
+     ]
+    },
+    {
+     "name": "horn",
+     "box": [
+      184,
+      63,
+      260,
+      119
+     ]
+    },
+    {
+     "name": "waist",
+     "box": [
+      94,
+      106,
+      167,
+      151
+     ]
+    },
+    {
+     "name": "foot",
+     "box": [
+      70,
+      148,
+      195,
+      172
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
+  },
+  "664": {
+   "ground": "green",
+   "subject": "the emblem of the healing chapter of the game's catalogue: the plain silhouette of a winged staff with two snakes wound around it.",
+   "details": "Places are given as shares of the picture width (x) and height (y). One flat silhouette. (1) THE STAFF, thin and pale: a round knob at the top, x 0.48 to 0.53, y 0.12 to 0.19, a small gap line, the staff down to a thin end at (0.51, 0.94). (2) TWO PLAIN WINGS, x 0.14 to 0.87, y 0.10 to 0.37: the left one from its rounded top (0.39, 0.10) to its point at the far left (0.14, 0.24), the right one mirrored to (0.87, 0.25); smooth outlines, NO separate feathers; the darkest parts of the picture. (3) TWO SNAKES wound around the staff below the wings, x 0.39 to 0.61, y 0.37 to 0.91: their heads meet under the wings with TWO tiny bright eyes at (0.47, 0.38) and (0.54, 0.38); their coils make a ladder that grows narrower downwards, with SIX rows of openings, each a pair, one left and one right of the staff, at y 0.45, 0.55, 0.64, 0.73, 0.80 and 0.87, open ground inside; a tiny tail end at the lower right (0.54, 0.92). The snakes are paler than the wings, no scales. SURFACE: this is a chapter emblem, one FLAT inked silhouette, not a solid thing: no thickness, no bevel, no edge highlight, no shadow. It is filled with pen strokes over a rough brown wash: short crossing hatches in several directions, dry brush patches, small blots and scratches, uneven as on old paper. The tone is darkest in the MIDDLE of the shape and grows lighter towards every edge, where a border band of about 0.03 of the picture width is only thinly hatched and pale brown. The outline itself is sharp.",
+   "regions": [
+    {
+     "name": "left wing",
+     "box": [
+      38,
+      21,
+      137,
+      84
+     ]
+    },
+    {
+     "name": "right wing",
+     "box": [
+      161,
+      21,
+      260,
+      84
+     ]
+    },
+    {
+     "name": "staff top",
+     "box": [
+      140,
+      26,
+      158,
+      67
+     ]
+    },
+    {
+     "name": "snakes, upper",
+     "box": [
+      114,
+      82,
+      182,
+      151
+     ]
+    },
+    {
+     "name": "snakes, lower",
+     "box": [
+      125,
+      151,
+      174,
+      212
+     ]
+    }
+   ],
+   "extra_files": [
+    {
+     "path": "refs-extra/4240/style-pen-wash.png",
+     "label": "STYLE SAMPLE",
+     "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
+    }
+   ]
   }
  }
 }
