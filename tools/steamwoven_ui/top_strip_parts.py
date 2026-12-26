@@ -37,6 +37,7 @@ SS = 4                                                # the drawing is made this
 LUMA = np.array([0.299, 0.587, 0.114])
 CELLS, FACE = 34, 120                                 # a window button: units, master px
 BUTTONS = {"char_but": (169, 561), "log_but": (187, 560), "tmap_but": (193, 558), "invn_but": (186, 559), "wmap_but": (194, 195)}
+HOLES = {"log_but": ((18, 22, 20, 24), (22.6, 22, 25, 24))}   # units: the two square holes in the book's cover, two pixels each way (ARC-UI-3138)
 GRAIN = 0.035                                         # the plate's grain, share of its light
 SLOTS = ((3, 1), (40, 1), (77, 1), (114, 1))          # units: the outer corner of each window button's frame
 SLOT_SIZE = (36, 36)
@@ -139,9 +140,15 @@ def plate_regions() -> dict[str, np.ndarray]:
     return regions
 
 
-def button_regions(share: np.ndarray, blue: bool) -> dict[str, np.ndarray]:
-    """name -> mask; the masks part the whole face."""
+def button_regions(share: np.ndarray, blue: bool, holes: tuple = ()) -> dict[str, np.ndarray]:
+    """name -> mask; the masks part the whole face. `holes`: boxes (left, top, right, bottom, units) that are square in the original: cut into the paint with straight sides."""
     paint = outline(share, 0.5 if blue else 0.46)
+    for left, top, right, bottom in holes:
+        unit = FACE * SS / CELLS
+        x0, y0, x1, y1 = (round(v * unit) for v in (left, top, right, bottom))
+        rim = round(0.7 * unit)
+        paint[y0 - rim:y1 + rim, x0 - rim:x1 + rim] = True
+        paint[y0:y1, x0:x1] = False
     regions = plate_regions()
     dark = (moved(paint, -1.0, -0.15) | moved(paint, -0.15, -1.0) | moved(paint, -0.8, -0.8)) & ~paint
     light = (moved(paint, 0.85, 0.1) | moved(paint, 0.1, 0.85) | moved(paint, 0.65, 0.65)) & ~paint & ~dark
@@ -187,7 +194,7 @@ def button_faces(frames: Path, name: str) -> dict[str, np.ndarray]:
     art, lit = BUTTONS[name]
     blue = name == "wmap_but"
     idle = frame(frames, art)[..., :3]
-    regions = button_regions(paint_share(idle, blue), blue)
+    regions = button_regions(paint_share(idle, blue), blue, HOLES.get(name, ()))
     shares = {key: boxed(sized(mask.astype(float), (CELLS * 16, CELLS * 16), Image.BOX), 16) for key, mask in regions.items()}
     texture = 1 + grain((FACE, FACE), 5835)[..., None] * GRAIN
 

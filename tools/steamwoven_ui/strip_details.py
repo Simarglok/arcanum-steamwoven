@@ -187,7 +187,7 @@ SIGNS = {
     "combat_button": (470, [[(11, 9), (29.8, 9), (29.8, 9.2), (11.3, 24.0), (11, 24.0)],
                             [(30, 14.3), (30, 26.3), (29.4, 28.4), (28.1, 30.4), (26.2, 32.2), (23.8, 33.5), (21.2, 34.0), (18.8, 33.0), (16.4, 31.0), (14.4, 28.9), (13.2, 27.2)]], []),
     "schematics_button": (471, [gear()], [circle(19.55, 20.0, 4.6)]),
-    "skills_button": (472, [key()], [circle(8.8, 20.3, 1.55)]),
+    "skills_button": (472, [key()], [[(7, 19), (10, 19), (10, 22), (7, 22)]]),            # the eye is a square of 3 x 3 pixels in the original (ARC-UI-3138)
     "spells_button": (473, [sigil()], []),
 }
 
@@ -218,7 +218,7 @@ def dome(local_root: Path, state: int) -> np.ndarray:
     samples = []
     for number, outlines, holes in SIGNS.values():
         frame = button_frame(local_root, number, state)
-        sign = cover(outlines, holes, 39, 1.0, corner=(0, 0))
+        sign = cover(outlines, [hole for hole in holes if np.ptp(np.array(hole), axis=0).min() > 4], 39, 1.0, corner=(0, 0))       # a small hole shows its own shade, not the dome
         free = (ndi.maximum_filter(sign, 3) < 0.05) & (frame[..., 3] > 0)
         samples.append(np.column_stack((gx[free], gy[free], frame[free][:, :3])))
     samples = np.vstack(samples)
