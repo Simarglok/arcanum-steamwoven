@@ -91,7 +91,7 @@ class SheetTabSignTests(unittest.TestCase):
 
     def test_both_lit_looks_keep_the_strips_share_of_the_contrast(self) -> None:
         out = self.root / "cand"
-        st.write(self.parts, out, self.root)
+        st.write(self.parts, out, self.root, self.masters)
         for name, twin in st.TWINS.items():          # the strip's own layers, from the same pictures
             folder = next((self.root / "census" / "frames").glob(f"{st.TABS[name][0]}-*"))
             strip = self.root / "census" / "frames" / f"{sd.SIGNS[twin][0]}-strip"
@@ -117,21 +117,29 @@ class SheetTabSignTests(unittest.TestCase):
 
     def test_the_shade_is_never_read_from_the_tools_own_output(self) -> None:
         own = self.root / "own"
-        st.write(self.parts, own, self.root)
+        st.write(self.parts, own, self.root, self.masters)
         for name in st.TABS:
             Image.open(self.masters / f"plate.{name}.png").save(own / f"plate.{name}.png")
         with self.assertRaisesRegex(st.SignError, "before ARC-UI-5961"):
             st.build(self.root, own)
 
     def test_the_shared_sets_are_never_written(self) -> None:
-        for folder in (self.masters, self.root / "baked" / "x1", self.root, self.root.parent):
+        source, backup = self.root / "set", self.root / "backup-pre-X"
+        for folder in (source, backup, self.root / "baked"):
+            folder.mkdir()
+        alias = self.root / "alias"
+        alias.symlink_to(self.masters)
+        folders = [self.masters, self.root / "baked" / "x1", source, source / "inner", backup, alias, self.root, self.root.parent]
+        if (self.root / "MASTERS").exists():             # a disk that does not tell the case
+            folders.append(self.root / "MASTERS")
+        for folder in folders:
             with self.subTest(folder=folder.name), self.assertRaises(st.SignError):
-                st.write(self.parts, folder, self.root)
+                st.write(self.parts, folder, self.root, source)
         out, kept = self.root / "linked", self.masters / "plate.char_tech_skills_pressed.png"
         out.mkdir()
         before = kept.read_bytes()
         (out / kept.name).symlink_to(kept)
-        st.write(self.parts, out, self.root)
+        st.write(self.parts, out, self.root, self.masters)
         self.assertEqual(before, kept.read_bytes())
         self.assertFalse((out / kept.name).is_symlink())
 

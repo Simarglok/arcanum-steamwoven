@@ -149,11 +149,13 @@ def on_cells(layers, shift) -> np.ndarray:
     return big.reshape(39, 12, 39, 12, 3).mean((1, 3))
 
 
-def write(parts: dict[str, np.ndarray], folder: Path, local_root: Path) -> None:
-    """Into a folder of its own in the ignored `local_root`, never into the shared masters or a baked set, and never through a link."""
+def write(parts: dict[str, np.ndarray], folder: Path, local_root: Path, source: Path) -> None:
+    """Into a folder of its own in the ignored `local_root`, never into the shared masters, a baked set, a backup or `source` (the masters read), and never through a link."""
     here, root = folder.resolve(), local_root.resolve()
-    if root not in here.parents or any(here == shared or shared in here.parents for shared in (root / "masters", root / "baked")):
-        raise SignError(f"{folder} must be a folder of its own in the ignored {local_root}, not the shared masters or baked set")
+    kept = [p for p in (root / "masters", root / "baked", source, *root.glob("backup-*")) if p.exists()]
+    held = [p for p in (here, *here.parents) if p.exists()]          # by identity: a disk may not tell `Masters` from `masters`
+    if root not in here.parents or any(p.samefile(k) for p in held for k in kept):
+        raise SignError(f"{folder} must be a folder of its own in the ignored {local_root}, not the masters read, the shared masters, a baked set or a backup")
     here.mkdir(parents=True, exist_ok=True)
     for ident, part in parts.items():
         fresh = here / f"{ident}.png.new"
@@ -211,7 +213,7 @@ def run(args: argparse.Namespace, folder: Path, masters: Path) -> int:
     if args.masters is None:
         raise SignError("build needs --masters, the set from before ARC-UI-5961")
     parts = build(args.local_root, masters)
-    write(parts, folder, args.local_root)
+    write(parts, folder, args.local_root, masters)
     print(f"SHEET TAB SIGNS {len(parts)} layers in {folder}")
     return 0
 
