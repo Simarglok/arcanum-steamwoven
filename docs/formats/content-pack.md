@@ -154,9 +154,9 @@ pictures and sounds are unpacked, inside their readers' limits (`ArtDecoderOptio
 
 | A pack must never | What refuses it today |
 | --- | --- |
-| run native code, C#, GDScript or a shell | nothing looks for such files: `src/` holds no `ResourceLoader`, `GD.Load`, resource pack or assembly load. The list of file kinds above has to refuse them by name. The original's scripts and dialogs are interpreted, at most 1,000 lines a run (`ScrRunOptions.OriginalLineBudget`) |
+| run native code, C#, GDScript or a shell | nothing looks for such files: `src/` holds no `ResourceLoader`, `GD.Load`, resource pack or assembly load. The list of file kinds above has to refuse them by name. The original's scripts and dialogs are interpreted: a script run ends after 1,000 lines (`ScrRunOptions.OriginalLineBudget`), a dialog has limits of turns and effects (`DialogConversationOptions`) |
 | be loaded by Godot (`.pck`, `.tscn`, `.res`) | the same: no such call in `src/`; keep it so |
-| read outside its folder | paths with `..`, a drive or a leading slash are refused (`ContentStack.Resolve`); links inside a source are skipped (`IndexDirectory`). **Nothing refuses** a pack folder that is itself a link, or a file exchanged for a link after the start; `HdPackPath` has the test to reuse |
+| read outside its folder | paths with `..`, a drive or a leading slash are refused (`ContentStack.Resolve`); links inside a source are skipped (`IndexDirectory`). **Nothing refuses** a pack folder that is itself a link, or a file exchanged for a link after the start; `HdPackPath.HasLink` can be reused, but it tests only what lies below the root it is given, so the pack folder needs its own test |
 | write anywhere | the stack opens files for reading only; no data file names a place to write to |
 | change the installation, settings, other saves or other packs | the same; a script changes only the running game, which is what it is for |
 | open the network or a web address | no network call in `src/`; `OS.ShellOpen` is called once, with a fixed Steam address |
@@ -173,10 +173,10 @@ picture, no stored fields and no right price; a missing script would not run. It
 takes no unknown field, so remembering packs needs a new schema with an upgrade step (older
 saves: an empty list). This page changes no schema.
 
-**[P]** The snapshot, not the details file beside it, holds the active packs in order, each as
-`{ id, version, sha256 }`. The details file is for display and may be missing or old
-(`GameSaveLibrary`). A list of packs is not a rule mode, so safety rule 3 of the
-[rule modes](../world/rule-modes.md) stays as it is.
+**[P]** The snapshot, not the details file beside it (display only, `GameSaveLibrary`), holds the
+active packs in order, each as `{ id, version, sha256, numbers, folders }`: S1 b) and S2 a) need
+the last two when the pack itself is gone. A list of packs is not a rule mode, so safety rule 3
+of the [rule modes](../world/rule-modes.md) stays as it is.
 
 | At a load | Variants **[O]**, the recommended one first |
 | --- | --- |
@@ -214,8 +214,8 @@ Read in the code, not run. "Today" means the same file put into the installation
   the prototype's script list attaches it (`AreaPrototypeItem.Scripts`).
 - **Into the world:** made by a script (create object), or by an entry of
   `rules/invensource.mes`.
-- **In the way:** `ScriptNameIndex.IsBase` lists the base roles by name, so a script from 1000
-  up in a source of a new role is never found (#6044). A shop or loot set that names the item
+- **In the way:** `ScriptNameIndex.IsBase` lists the base roles by name, so a new script from 1000
+  up that only a source of a new role holds is never found (#6044). A shop or loot set that names the item
   is emptied whole (`InventorySourceBuyRules.LootLineFails`), and `AreaBarterData.Load` skips
   its fields, so it is priced as unidentified (#6046). `AreaMapPlans.CreateChecked` ties each
   art name table to one file and its hash, so a joined table is refused (#6045).
