@@ -34,17 +34,17 @@ class MenuSocketBuild(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.art = strip()
-        cls.old = np.full((ms.SIZE[1], ms.SIZE[0], 4), 90, np.uint8)
-        cls.old[..., 3] = 255
+        cls.old = np.random.default_rng(3).integers(90, 256, (ms.SIZE[1], ms.SIZE[0], 4), np.uint8)
         cls.x, cls.y = ms.places()
         cls.made = ms.board(cls.art, cls.old, np.random.default_rng(2).normal(size=ms.SIZE[::-1]))
 
     def test_the_message_window_keeps_its_pixels_and_nothing_else_does(self) -> None:
-        inside = ms.window(self.x, self.y)
-        self.assertTrue(np.array_equal(self.made[inside > 0.5], self.old[inside > 0.5]))
-        self.assertTrue((self.made[..., 3] == 255).all())
-        self.assertLess(self.made[inside < -0.5][:, 0].min(), 40)
-        self.assertLess((self.made[inside < -0.5][:, :3] == 90).all(1).mean(), 0.001)
+        left, top, right, foot = ms.WINDOW
+        inside = (self.x >= left) & (self.x <= right) & (self.y >= top) & (self.y <= foot)
+        self.assertTrue(np.array_equal(self.made[inside], self.old[inside]))
+        self.assertTrue(np.array_equal(self.made[..., 3], self.old[..., 3]))
+        self.assertLess(self.made[~inside][:, 0].min(), 40)
+        self.assertLess((self.made[~inside][:, :3] == self.old[~inside][:, :3]).all(1).mean(), 0.001)
 
     def test_the_window_does_not_shine_into_the_wood(self) -> None:
         beside = (ms.window(self.x, self.y) < -0.5) & (ms.window(self.x, self.y) > -6)

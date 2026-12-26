@@ -237,8 +237,8 @@ def board(art: np.ndarray, old: np.ndarray, fibre: np.ndarray) -> np.ndarray:
         hole = step(HOLE - np.hypot(x - socket.corner[0] - mr.DOME[0], y - socket.corner[1] - mr.DOME[1]))[..., None]
         plane = plane * (1 - hole) + WELL * hole
     out = old.astype(float).copy()
-    kept = step(window(x, y))[..., None]
-    out[..., :3] = np.clip(plane, 0, 255) * (1 - kept) + out[..., :3] * kept
+    made = window(x, y) < 0  # a hard edge: every pixel whose middle is in the window stays as it is
+    out[made, :3] = np.clip(plane, 0, 255)[made]
     return out
 
 
