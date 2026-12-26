@@ -2,7 +2,7 @@ namespace Arcanum.IlCompare.Tests;
 
 /// <summary>The port report: what counts as a way back, that no regrouping makes it fewer, and what a planned slice uses outside itself.</summary>
 [TestClass]
-public sealed class PortsTests
+public sealed partial class PortsTests
 {
     private const string Ports = """
         using System; using System.Collections.Generic;
@@ -13,7 +13,7 @@ public sealed class PortsTests
         public record Bundle(Func<int> Count, Action Done); public record Everything(IPort Port, Bundle Rest);
         public sealed class Options { public required IPort Port { get; init; } public Func<int>? Count { get; set; } public Action? Done { get; set; } }
         public readonly record struct Pair(Func<int> Count, Action Done);
-        public record Limits(int Most, int Least); public sealed class Peer { public void Work() { } }
+        public record Limits(int Most, int Least); public sealed class Peer { public void Work() { } } public sealed class Job(IPort port, Limits limits) { public Limits Limits { get; private set; } = limits; public void Do() { port.Revise(); Limits = new(port.Cell, 1); } }
         public record Upper(IPort Port, Func<int> Count); public record Lower(IPort Port, Func<int> Count, Action Done) : Upper(Port, Count);
         public class OptionsBase { public IPort? Port { get; set; } public Func<int>? Count { get; set; } } public sealed class OptionsBelow : OptionsBase { public Action? Done { get; set; } }
         public sealed class OptionsThatWork { public IPort? Port { get; set; } public Func<int>? Count { get; set; } public Action? Done { get; set; } public bool Ready() => Port != null; }
@@ -34,7 +34,13 @@ public sealed class PortsTests
         return new Ports([code], Path.GetTempPath()).Report("Game.Part", 10);
     }
 
-    private static int Sum(string members) => int.Parse(Class(members)[0].Split(": ")[1].Split(' ')[0]);
+    /// <summary>What it keeps and what is passed to it with calls.</summary>
+    private static (int Kept, int Passed) Both(IReadOnlyList<string> report) => Numbers().Match(report[0]) is { Success: true } m ? (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)) : throw new AssertFailedException(report[0]);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@": (\d+) ways back kept \(limit [^)]*\), (\d+) passed with calls")]
+    private static partial System.Text.RegularExpressions.Regex Numbers();
+
+    private static int Sum(string members) => Both(Class(members)) is var (kept, passed) ? kept + passed : 0;
 
     [TestMethod]
     [DataRow("public Part(IPort port, Func<int> count, Action done) { }", DisplayName = "a port of three members and two delegates")]
@@ -64,14 +70,92 @@ public sealed class PortsTests
     [DataRow("public Part(Hidden all) { }", DisplayName = "a struct that keeps them to itself")]
     public void Regrouping_does_not_lower_the_number(string members) => Assert.IsGreaterThanOrEqualTo(5, Sum(members), string.Join('\n', Class(members)));
 
+    private const string Kept = "Cell, Revise, Say";
+
+    [TestMethod]
+    [DataRow("private readonly IPort _p; public Part(IPort port) { _p = port; }", "constructor(port)", DisplayName = "given to the constructor")]
+    [DataRow("public IPort? Port { private get; set; }", "Port", DisplayName = "a member that is set")]
+    [DataRow("private IPort? _p; public void Attach(IPort port) { _p = port; }", "Attach(port)", DisplayName = "put into a field")]
+    [DataRow("private static IPort? _p; public void Attach(IPort port) { _p = port; }", "Attach(port)", DisplayName = "put into a static field")]
+    [DataRow("private static IPort? _p; public void Attach(IPort port) => Put(port); private static void Put(IPort port) => _p = port;", "Attach(port)", DisplayName = "put into a static field by a static method")]
+    [DataRow("private IPort? _p; public void Attach(IPort port) => Put(port); private void Put(IPort port) => _p = port;", "Attach(port)", DisplayName = "by a method it calls")]
+    [DataRow("private readonly List<object> _all = []; public void Attach(IPort port) => _all.Add(port);", "Attach(port)", DisplayName = "in a list")]
+    [DataRow("private Action? _later; public void Attach(IPort port) => _later = () => port.Revise();", "Attach(port)", DisplayName = "in a lambda")]
+    [DataRow("private Action? _later; public void Attach(IPort port) => Put(() => port.Revise()); private void Put(Action later) => _later = later;", "Attach(port)", DisplayName = "in a lambda given to another method")]
+    [DataRow("private Upper? _box; public void Attach(IPort port) => Put(new Upper(port, () => 1)); private void Put(Upper box) => _box = box;", "Attach(port)", DisplayName = "in an object given to another method")]
+    [DataRow("private readonly List<Action> _all = []; public void Attach(IPort port) { var made = new List<Action> { port.Revise }; _all.AddRange(made); }", "Attach(port)", DisplayName = "as a method of it, in a list made here")]
+    [DataRow("private (int N, IPort P)? _pair; public void Attach(IPort port) { var pair = (1, port); _pair = pair; }", "Attach(port)", DisplayName = "in a tuple")]
+    [DataRow("private IPort? _p; public void Attach(IPort port) { _p = port; try { port.Revise(); } catch { _p = null; } }", "Attach(port)", DisplayName = "taken out only when the call fails")]
+    [DataRow("private IPort? _p; public async System.Threading.Tasks.Task Attach(IPort port) { await System.Threading.Tasks.Task.Yield(); _p = port; }", "Attach(port)", DisplayName = "in an async method")]
+    [DataRow("private IPort? _p; public void Attach(IPort port) { Run(port); _p = port; } public void Run(IPort port) => port.Revise();", "Attach(port)", DisplayName = "kept by one method and passed to another: kept")]
+    [DataRow("private IPort? _p; public void Run(IPort port) { _p = port; port.Revise(); _p = null; }", "Run(port)", DisplayName = "taken out again, but not when the call fails")]
+    [DataRow("private IPort? _p; public void Run(IPort port) { try { port.Revise(); } finally { _p = null; } _p = port; }", "Run(port)", DisplayName = "put in after the finally")]
+    [DataRow("private IPort? _p; public void Run(IPort port, int n) { _p = port; if (n > 1) return; try { port.Revise(); } finally { _p = null; } }", "Run(port)", DisplayName = "a way out before the try")]
+    [DataRow("private IPort? _p; public void Run(IPort port, int n) { _p = port; try { port.Revise(); } finally { if (n > 1) _p = null; } }", "Run(port)", DisplayName = "taken out on a condition only")]
+    [DataRow("private IPort? _p, _q; public void Run(IPort port) { _p = port; _q = port; try { port.Revise(); } finally { _p = null; } }", "Run(port)", DisplayName = "taken out of one of two fields")]
+    public void What_a_class_keeps_counts_against_the_limit(string members, string by)
+    {
+        var report = Class(members);
+        Assert.AreEqual((3, 0), Both(report), string.Join('\n', report));
+        Assert.AreEqual($"  kept, 3 by {by}: IPort: {Kept}", report[1]);
+    }
+
+    [TestMethod]
+    [DataRow("public void Run(IPort port) => port.Revise();", DisplayName = "used by the call")]
+    [DataRow("private int _n; public void Run(IPort port) => _n = port.Cell;", DisplayName = "an answer of it is kept, not itself")]
+    [DataRow("private Limits? _l; public void Run(IPort port) { var made = new Job(port, new(1, 2)); made.Do(); _l = made.Limits; }", DisplayName = "data of an object that had it")]
+    [DataRow("public void Run(IPort port) => Go(port); private static void Go(IPort port) { var all = new List<IPort> { port }; all[0].Revise(); }", DisplayName = "in a list made by the call")]
+    [DataRow("private IPort? _p; public void Run(IPort port) { _p = port; try { Go(); } finally { _p = null; } } private void Go() => _p!.Revise();", DisplayName = "in a field that a finally sets back")]
+    [DataRow("private IPort? _p; public void Run(IPort port) { Begin(port); try { Go(); } finally { End(); } } private void Begin(IPort port) => _p = port; private void End() => _p = null; private void Go() => _p!.Revise();", DisplayName = "the same by methods of its own")]
+    public void What_is_only_passed_with_a_call_is_printed_beside_the_limit(string members)
+    {
+        var report = Class(members);
+        Assert.AreEqual((0, 3), Both(report), string.Join('\n', report));
+        Assert.AreEqual($"  passed, 3 by Run(port): IPort: {Kept}", report[1]);
+    }
+
+    [TestMethod]
+    [DataRow("public sealed class Old : IPort { public int Cell => 1; public void Revise() { } public void Say(string text) { } }", " (leads back to Old)", DisplayName = "the old class answers it")]
+    [DataRow("public sealed class Old { } public interface IOld { } public sealed class Mid(Old old) : IOld { public Old O => old; } public sealed class Host(IOld mid) : IPort { public int Cell => mid.GetHashCode(); public void Revise() { } public void Say(string text) { } }", " (leads back to Old through Host, Mid)", DisplayName = "through what answers it")]
+    [DataRow("public sealed class Old { } public sealed class Host : IPort { public int Cell => 1; public void Revise() { } public void Say(string text) { } }", "", DisplayName = "another class answers it")]
+    public void A_passed_interface_that_leads_back_to_the_old_class_is_marked(string others, string mark)
+    {
+        using var code = Fixture.Code([new("A.cs", $"{Ports}{others} public sealed class Part {{ public void Run(IPort port) => port.Revise(); }}")]);
+        Assert.AreEqual($"  passed, 3 by Run(port): IPort{mark}: {Kept}", new Ports([code], Path.GetTempPath()) { Owners = ["Game.Old"] }.Report("Game.Part", 10)[1]);
+    }
+
+    [TestMethod]
+    public void A_planned_cut_says_the_same_two_numbers_as_the_class_it_becomes()
+    {
+        const string port = "public interface IHost { int Cell { get; } void Say(); } public interface IWorld { void Go(); void Stay(); void Leave(); }";
+        const string body = "private IHost? _kept; public System.Action? Hook { get; set; } public void Attach(IHost host) => _kept = host; private void Run(IWorld world) { world.Go(); _kept?.Say(); Hook?.Invoke(); } private void Alone(IOther other) => other.Do();";
+        const string main = $"namespace Game; {port} public interface IOther {{ void Do(); }} public partial class Owner : IWorld {{ public void Go() {{ }} public void Stay() {{ }} public void Leave() {{ }} public void Use() => Run(this); }}";
+        var folder = Directory.CreateTempSubdirectory("arc-ports-").FullName;
+        try
+        {
+            string part = $"namespace Game; public partial class Owner {{\n{body.Replace("; ", ";\n")}\n}}";
+            File.WriteAllText(Path.Combine(folder, "Part.cs"), part);
+            using var code = Fixture.Code([new("Main.cs", main), new("Part.cs", part)]);
+            var slice = new Ports([code], folder).Report(new("part", "Game.Owner", 10, ["Part.cs"], new HashSet<string>()));
+            Assert.AreEqual((3, 3), Both(slice), string.Join('\n', slice));
+            string[] given = ["  kept, 1 by Hook: Action: Hook", "  kept, 2 by Attach(host): IHost: Cell, Say", "  passed, 3 by Run(world): IWorld (leads back to Owner): Go, Stay, Leave"];
+            Assert.AreEqual(string.Join('\n', given), string.Join('\n', slice.Skip(3).Take(3)));
+            using var cut = Fixture.Code([new("Main.cs", main.Replace("Run(this)", "GetHashCode()")), new("Cut.cs", $"namespace Game; public sealed class Cut {{ {body.Replace("private void Run", "internal void Run")} }}")]);
+            var made = new Ports([cut], folder) { Owners = ["Game.Owner"] }.Report("Game.Cut", 10);
+            Assert.AreEqual(Both(slice), Both(made));
+            Assert.AreEqual(string.Join('\n', given), string.Join('\n', made.Skip(1).Take(3)));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [TestMethod]
     public void Plain_data_counts_in_a_record_and_a_class_with_methods_is_named_whole()
     {
         Assert.AreEqual(2, Sum("public Part(Limits limits, int one, string two) { }"));
         var report = Class("public Part(Peer peer) { } private Func<int>? _own; public static void Help(Action a) { }");
-        Assert.StartsWith("class Game.Part: 0 ways back", report[0]);
+        Assert.StartsWith("class Game.Part: 0 ways back kept", report[0]);
         Assert.Contains("also given, whole classes: Peer", report[^1]);
-        Assert.StartsWith("class Game.Part: 6 ways back (limit 5, 1 over)", Fixtured("public Part(IPort port, Bundle rest, Action more) { }"));
+        Assert.StartsWith("class Game.Part: 6 ways back kept (limit 5, 1 over), 0 passed with calls", Fixtured("public Part(IPort port, Bundle rest, Action more) { }"));
         static string Fixtured(string members) { using var code = Fixture.Code([new("A.cs", $"{Ports}public sealed class Part {{ {members} }}")]); return new Ports([code], Path.GetTempPath()).Report("Game.Part", 5)[0]; }
     }
 
@@ -79,7 +163,7 @@ public sealed class PortsTests
     public void A_member_of_an_interface_alone_counts()
     {
         using var code = Fixture.Code([new("A.cs", $"{Ports}public sealed class Part : IAttach {{ void IAttach.Attach(IPort port, Func<int> count, Action done) {{ }} }}")]);
-        Assert.StartsWith("class Game.Part: 5 ways back", new Ports([code], Path.GetTempPath()).Report("Game.Part", 10)[0]);
+        Assert.StartsWith("class Game.Part: 0 ways back kept (limit 10), 5 passed with calls", new Ports([code], Path.GetTempPath()).Report("Game.Part", 10)[0]);
     }
 
     [TestMethod]
@@ -101,7 +185,7 @@ public sealed class PortsTests
     public void State_of_other_libraries_is_named()
     {
         var report = Class("public Part(List<int> a, int[] b, System.Text.StringBuilder c, IProgress<int> d, IReadOnlyList<int> e, string f) { }");
-        Assert.StartsWith("class Game.Part: 0 ways back", report[0]);
+        Assert.StartsWith("class Game.Part: 0 ways back kept", report[0]);
         Assert.AreEqual("  also given, state of other libraries: Int32[], List`1, IProgress`1, StringBuilder", report[^1]);
     }
 
@@ -109,7 +193,7 @@ public sealed class PortsTests
     public void What_the_base_class_is_given_counts()
     {
         using var code = Fixture.Code([new("A.cs", $"{Ports}public sealed class Part : PartBase {{ }}")]);
-        Assert.StartsWith("class Game.Part: 5 ways back", new Ports([code], Path.GetTempPath()).Report("Game.Part", 10)[0]);
+        Assert.StartsWith("class Game.Part: 4 ways back kept (limit 10), 1 passed with calls", new Ports([code], Path.GetTempPath()).Report("Game.Part", 10)[0]);
     }
 
     [TestMethod]
@@ -165,7 +249,7 @@ public sealed class PortsTests
             using var code = Fixture.Code([new("Main.cs", main), new("Flights.cs", flights)]);
             var ports = new Ports([code], folder);
             var report = ports.Report(new("flights", "Game.Owner", 5, ["Flights.cs"], new HashSet<string> { "Revise" }));
-            Assert.StartsWith("slice flights: 8 members outside itself, 3 read and 5 that change state (limit 5, 3 over); 2 members and 2 fields of its own, 1 of them used by the rest", report[0], string.Join('\n', report));
+            Assert.StartsWith("slice flights: 8 ways back kept (limit 5, 3 over), 0 passed with calls; outside itself 3 read and 5 that change state; 2 members and 2 fields of its own, 1 of them used by the rest", report[0], string.Join('\n', report));
             Assert.AreEqual("  change: Far, Name, _bag.Put, _marks.Clear, _seen", report[1]);
             Assert.AreEqual("  read: Deep, _bag, _marks", report[2]);
             Assert.EndsWith(": Revise", report[3]);

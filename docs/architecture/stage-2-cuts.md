@@ -227,11 +227,24 @@ class; the restore of each class moves into it in the same step.
 - `client-eye-candy` is done (#6079, #6080): the class `ViewerEyeCandy`, [the shape of the client cuts](code-structure.md#a-class-cut-out-of-the-client). It had 34 ways back on `main` before the cut (the 30 above are of `7aec57e70`). As a class it has 23: a field that is read and changed counts once in the port.
 - Step A of `client-bodies` is done (#6081): the cut is its five whole files. The rest of the client calls `NoteRewielded`, `WasRewielded` and `CloseBodyArchives` and reads art through `ReadFallenPose` and `ReadCritterArt`; the
   bodies tell the fallen ones that a look changed (`RedrawFallen`, `RecheckFallenBodies`, both now with the fallen bodies). It has 34 ways back on `main` of 2026-12-26, 35 before the step; `client-fallen` has 32, 35 before.
-- Step A of `client-sound` is done (#6085): the cut is its nine whole files, `TerrainViewerEyeCandySounds.cs` among them. It has 38 ways back on `main` of 2026-12-26; without that file it had 39 before the step, with it 41.
+- Step A of `client-sound` is done (#6085): the cut is its nine whole files, `TerrainViewerEyeCandySounds.cs` among them. It has 38 ways back on `main` of 2026-12-26 (39 kept since the report also counts `_audioRandom`, which a smoke test sets); without that file it had 39 before the step, with it 41.
   Three came off because the palette's view of the sound (`BindAudioPalette`) and the map row of an entity (`EntityRow`) are no sound and went to the panel and to the inventory. The movies, the slides of a death, the end of
   a dialog and the change of place call methods of the sound (`SilenceForMovie`, `PlaySlideSound`, `StopDeathSound`, `VoiceFinalLine`, `ReleaseDialogVoice`, `ForgetSceneTiles`, `ForgetDyingBarks`) instead of changing its state.
 - Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 1
   (companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses.
+
+### The classes after the cut
+
+The report tells apart what a class keeps and what callers pass to it with a call ([the two numbers](../workflow/port-report.md#the-two-numbers)). The limit is for what is kept. Measured on
+`main` of 2026-12-26 with the spell runs cut out (#6076):
+
+| Class | Limit | Kept | Passed with calls | What is passed |
+| --- | --- | --- | --- | --- |
+| `FlightDomain` | 10 | 2 | 0 | - |
+| `CarryDomain` | 10 | 3 | 0 | - |
+| `SpellRunDomain` | 10 | 3 | 31 | `ISpellRunHost` (27) and `ISpellInvocationWorld` (4); both lead back to `GameSessionOwner` |
+| `ViewerEyeCandy` | 40 | 22 | 1 | The question whether a light is near enough (`near` of `AddEyeCandyLights`) |
+| `FateWindow` | 40 | 12 | 0 | - |
 
 ## What the numbers do not say
 
