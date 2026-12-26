@@ -120,7 +120,7 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-WORLD-099: the subturn ends among <paramref name="events"/> (a round call's): an NPC's end runs its end-combat script (point 16,
-    /// 0x4B7630: the NPC as attachee and triggerer; the PC's end calls the interface's callback instead). The scene's combat script (<see cref="AreaAiScene.CombatScript"/>) runs it; the trace counts it too. The host passes the events of its own round calls (the
+    /// 0x4B7630: the NPC as attachee and triggerer; the PC's end calls the interface's callback instead). The scene's combat script (<see cref="AreaAiSharedPorts.CombatScript"/>) runs it; the trace counts it too. The host passes the events of its own round calls (the
     /// executor's consumes and subturn ends, a turn set's completion check); the round host those of its calls.
     /// </summary>
     public void SubturnsEnded(IEnumerable<SessionCombatEvent> events)

@@ -129,7 +129,8 @@ public sealed partial class QuestWorld
         next.BindCompanions();
         var step = slot.Decide(next.AiStamp(), next.Area);
         if (step != AreaAiHostStep.Rebind) throw new InvalidOperationException("QUEST_AI_NOT_KEPT " + step);
-        var rebound = next.AiScene();
+        // The kept host goes on with the requests that still wait, as the viewer's does.
+        var rebound = next.AiScene() with { Homecomings = slot.Host.Scene.Homecomings, ScriptTeleports = slot.Host.Scene.ScriptTeleports };
         slot.Host.Regroup(rebound); // ARC-COMBAT-4135: a joiner or leaver of the companion group is taken before the window's scene
         slot.Rebound(rebound, next.Area);
         next.WireAi(slot.Host);

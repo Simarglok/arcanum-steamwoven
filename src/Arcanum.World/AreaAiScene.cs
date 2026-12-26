@@ -35,7 +35,7 @@ public sealed record AreaAiScene
     /// <summary>ARC-DEV-118: told after the host touched sectors in the session's cache (a planner reading a goal in an unloaded sector, RL11), so the
     /// chart reads what entered the cache. Null: the map is loaded whole.</summary>
     public required Action? SectorsTouched { get; init; }
-    /// <summary>The NPCs the host runs (companions are left out: ARC-WORLD-115 runs the hero's through <see cref="Followers"/>).</summary>
+    /// <summary>The NPCs the host runs (companions are left out: ARC-WORLD-115 runs the hero's through <see cref="AreaAiSharedPorts.Followers"/>).</summary>
     public required IReadOnlyList<AreaAiNpc> Npcs { get; init; }
     /// <summary>ARC-COMBAT-4127: the hero's followers (following or waiting) outside the companion group; <see cref="Npcs"/> leaves them out and the host runs none of them.</summary>
     public required IReadOnlyCollection<string> LedOut { get; init; }
@@ -193,7 +193,7 @@ public sealed record AreaAiSharedPorts
     public required Func<IReadOnlySet<CellCoord>> Pieces { get; init; }
     /// <summary>ARC-WORLD-5470: the chart cells of the shown map's traps by who knows them (<see cref="AreaPcOverlay.KnownTraps(AreaChart)"/>), read by each plan.</summary>
     public required Func<AreaTrapCells> KnownTraps { get; init; }
-    /// <summary>The AI parameter table; null: every NPC reads row values 0 (the original's out-of-table read is refused as data).</summary>
+    /// <summary>The AI parameter table; null (the module has none that reads): every NPC reads row values 0 (the original's out-of-table read is refused as data).</summary>
     public required AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null (the hero's own grid has no timing): <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>
     public required GaitTiming? Timing { get; init; }

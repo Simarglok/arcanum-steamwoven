@@ -35,7 +35,7 @@ namespace Arcanum.World;
 /// a "default throws" weapon plays the throw goal 37 (<see cref="ThrowItem"/>, the session's <see cref="GameSessionOwner.ThrowByNpc"/>).
 /// ARC-WORLD-108: the NPCs' items are listed (<see cref="Inventory"/>, <see cref="Item"/>), the pass's heal step chooses among them
 /// (<see cref="Heal"/>), perform casts from an item (<see cref="Cast"/>) and goal 39 uses one through the cast host's item use.
-/// ARC-WORLD-115 (I9's host part): the companions of the shown map are run too (<see cref="AreaAiScene.Followers"/>): their ticks, passes
+/// ARC-WORLD-115 (I9's host part): the companions of the shown map are run too (<see cref="AreaAiSharedPorts.Followers"/>): their ticks, passes
 /// and goal runs, their steps and turns through their own walk, which the host holds while they fight (<see cref="Holds"/>); every
 /// attack event tells the attacker's and the victim's followers (the follower rule, <see cref="TellFollowers"/>).
 /// ARC-WORLD-119: free companions are run as any leaderless NPC; a leave ends the leaver's run (<see cref="ObserveLeaves"/>), and an
@@ -399,7 +399,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private bool CreatedGone(string npc) => npc.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) && _session.QueryCreatedObject(npc) is null;
 
     /// <summary>ARC-WORLD-114: the first-heartbeat and heartbeat points run the NPC's script through the scene's
-    /// <see cref="AreaAiScene.Heartbeat"/> (true: continue). ARC-SCRIPT-2820: the start-combat and end-combat points run through <see cref="AreaAiScene.CombatScript"/> and always continue (the original ignores their answer);
+    /// <see cref="AreaAiSharedPorts.Heartbeat"/> (true: continue). ARC-SCRIPT-2820: the start-combat and end-combat points run through <see cref="AreaAiSharedPorts.CombatScript"/> and always continue (the original ignores their answer);
     /// the other points run no script yet and continue.</summary>
     public bool RunScript(AiScriptPoint point, string npc, string? triggerer)
     {
