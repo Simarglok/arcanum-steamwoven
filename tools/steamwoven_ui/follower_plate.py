@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""ARC-UI-4716: the follower barter's brass plate round the merchant's picture and the ring of its two cycle-button sockets, cut from the player's own HD frame of art 825.
+"""ARC-UI-4716: the follower barter's brass plate round the merchant's picture, cut from the player's own HD frame of art 825.
 
     python3 -B tools/steamwoven_ui/follower_plate.py build --pack HD_PACK_DIR --original FRAME825.png --out DIR
     python3 -B tools/steamwoven_ui/follower_plate.py self-test
 
-Rule P (pack first): the HD frame of art 825 gives the plate's grain and the ring. Two parts, in original units:
+Rule P (pack first): the HD frame of art 825 gives the plate's grain. In original units:
 
   - `fixture.follower_plate` (box at 145, 26, 140 x 80): the plate (a flat brass frame round the black picture box and a round lobe with the socket on each side), its outline an analytic union at the original's edges. The pack's plate
     lacks the original's bright edge lines and carries its old ring's groove, so the brass is drawn from the original's own cross-sections (one colour per unit of depth from each edge, smoothed along it) with the pack's fine grain;
     its shadow is a soft offset of the outline. **No ring is baked into it** (owner rule 2026-12-11): the disc under the cycle button is dark, the brass round it flat.
-  - `hardware.cycle_ring` (30 x 30, the opening's centre in the middle): the one brass ring of a socket, the pack's ring re-toned by radius to the original's radial profile (as `ring_retone.py` does for the strips' rings), laid twice
-    by the viewer, centred on each cycle button.
+  - `hardware.cycle_ring` (30 x 30, the opening's centre in the middle): the one brass ring of a socket, laid twice by the viewer, centred on each cycle button; made by `cycle_ring_build.py` (ARC-UI-5976), not here.
 
 No original or derived pixel is in git: this file holds the rule and the places. `--original` is the player's own art frame (cross-sections and tone measured from it). Standard library only, on `pngio`. Same input gives the same bytes.
 """
@@ -29,15 +28,14 @@ except ImportError:  # run as a script
     import pngio  # type: ignore
 
 PLATE, RING = "fixture.follower_plate", "hardware.cycle_ring"
-BY_ID = {PLATE: (PLATE, RING)}  # build_kit.fixture_tool asks which module cuts a fixture
+BY_ID = {PLATE: (PLATE,)}  # build_kit.fixture_tool asks which module cuts a fixture
 PACK_PER_UNIT = 4  # the HD pack's pixels per original unit
 PACK_FRAME = "barter-loot/gauges/barter_follower-f000.png"  # under the pack's `interface`
 PER_UNIT = 3.6
 PLATE_BOX = (145, 26, 140, 80)  # x, y, width, height, units
 RING_UNITS = 30
-# The sockets' centres in units: measured on the original (the dome's centre, ring_kit.ORIGINAL_DOME on the button's table position (155, 55) and (253, 55)) and on the pack frame.
+# The sockets' centres in units: measured on the original (the dome's centre, ring_kit.ORIGINAL_DOME on the button's table position (155, 55) and (253, 55)).
 SOCKETS = ((166.42, 66.17), (264.42, 66.17))
-PACK_SOCKETS = ((166.15, 66.15), (264.2, 66.1))
 # The original's edges (units, its own pixel rows): the frame and the black picture box, the round lobes.
 FRAME_OUTER = (179.0, 29.0, 251.0, 100.0)  # left, top, right, bottom
 OPENING = (183.0, 33.0, 247.0, 97.0)
@@ -55,12 +53,10 @@ GRAIN_BOX = (188.0, 29.6, 242.0, 32.0)  # the pack's clean top bar (pack units)
 GRAIN_LIMIT, GRAIN_STRENGTH = 0.08, 0.5
 UNDER_DOME = 11.0  # units: inside this the plate is the dark of the socket (the button covers it)
 DARK = (26.0, 23.0, 5.0)
-RING_IN, RING_OUT, FEATHER = 10.8, 13.4, 0.25  # units: the ring's brass, from inside the button's edge to outside
-RING_SHADE_OUT, RING_SHADE = 14.4, 0.28  # the ring's own dark line round it
+RING_IN, RING_OUT = 10.8, 13.4  # units: the ring's brass, from inside the button's edge to outside (`cycle_ring_build.py`)
 SHADOW_OFFSET, SHADOW_SIGMA = (1.0, 3.1), 0.9  # units: the plate's cast shadow (down and a little right)
 SHADOW_ALPHA = 0.7
 SUPER = 2  # samples a master pixel per axis
-PROFILE_ANGLES = 120
 
 
 class PlateError(Exception):
@@ -281,58 +277,6 @@ def build_plate(frame: pngio.Image, original: pngio.Image) -> pngio.Image:
     return out
 
 
-def radial(image: pngio.Image, per_unit: float, centre: tuple[float, float], radius: float) -> tuple[float, float, float]:
-    """The mean colour on the circle of `radius` units round `centre`."""
-    total = [0.0] * 3
-    for k in range(PROFILE_ANGLES):
-        a = 2 * math.pi * k / PROFILE_ANGLES
-        c = sample(image, (centre[0] + radius * math.cos(a)) * per_unit, (centre[1] + radius * math.sin(a)) * per_unit)
-        for i in range(3):
-            total[i] += c[i] / PROFILE_ANGLES
-    return tuple(total)  # type: ignore[return-value]
-
-
-def build_ring(frame: pngio.Image, original: pngio.Image) -> pngio.Image:
-    radii = [RING_IN - 0.4 + 0.2 * k for k in range(int((RING_OUT - RING_IN + 0.8) / 0.2) + 1)]
-    theirs = [[sum(radial(original, 1, s, r)[i] for s in SOCKETS) / 2 for i in range(3)] for r in radii]
-    ours = [radial(frame, PACK_PER_UNIT, PACK_SOCKETS[0], r) for r in radii]
-    gains = [[max(0.4, min(2.5, theirs[k][i] / max(ours[k][i], 1.0))) for i in range(3)] for k in range(len(radii))]
-
-    def gain_at(r: float) -> list[float]:
-        t = max(0.0, min((r - radii[0]) / 0.2, len(radii) - 1.001))
-        k = int(t)
-        return [gains[k][i] * (1 - (t - k)) + gains[k + 1][i] * (t - k) for i in range(3)]
-
-    side = fixtures.snap(RING_UNITS)
-    out = pngio.Image.blank(side, side)
-    pixel = 1.0 / PER_UNIT
-    for y in range(side):
-        for x in range(side):
-            colour, alpha = [0.0] * 3, 0.0
-            for j in range(SUPER * 2):
-                for i in range(SUPER * 2):
-                    dx = (x + (i + 0.5) / (SUPER * 2)) / PER_UNIT - RING_UNITS / 2
-                    dy = (y + (j + 0.5) / (SUPER * 2)) / PER_UNIT - RING_UNITS / 2
-                    r = math.hypot(dx, dy)
-                    brass = cover(RING_IN - r, FEATHER) * cover(r - RING_OUT, FEATHER)
-                    shade = RING_SHADE * cover(r - RING_SHADE_OUT, 0.8) * cover(RING_OUT - r, FEATHER) if r >= RING_OUT - FEATHER else 0.0
-                    a = brass + shade * (1 - brass)
-                    if a <= 0:
-                        continue
-                    if brass > 0:
-                        c = sample(frame, (PACK_SOCKETS[0][0] + dx) * PACK_PER_UNIT, (PACK_SOCKETS[0][1] + dy) * PACK_PER_UNIT)
-                        g = gain_at(r)
-                        for k in range(3):
-                            colour[k] += min(255.0, c[k] * g[k]) * brass
-                    alpha += a
-            n = (SUPER * 2) ** 2
-            if alpha <= 0:
-                continue
-            i4 = (y * side + x) * 4
-            out.data[i4:i4 + 4] = bytes([min(255, int(colour[k] / alpha + 0.5)) for k in range(3)] + [int(alpha / n * 255 + 0.5)])
-    return out
-
-
 def build(pack: Path, original: Path, out: Path) -> list[str]:
     frame = pngio.read(pack / "interface" / PACK_FRAME)
     if (frame.w, frame.h) != (358 * PACK_PER_UNIT, 400 * PACK_PER_UNIT):
@@ -342,22 +286,21 @@ def build(pack: Path, original: Path, out: Path) -> list[str]:
         raise PlateError(f"the original frame of art 825 must be 358 x 400, got {art.w} x {art.h}")
     out.mkdir(parents=True, exist_ok=True)
     pngio.write(out / f"{PLATE}.png", build_plate(frame, art))
-    pngio.write(out / f"{RING}.png", build_ring(frame, art))
-    return [PLATE, RING]
+    return [PLATE]
 
 
 def self_test() -> int:
     """Synthetic pictures only (no game pixel): a brass-coloured pack frame and a darker original, the parts' places and alphas."""
     frame = pngio.Image.blank(358 * PACK_PER_UNIT, 400 * PACK_PER_UNIT, (120, 90, 50, 255))
     art = pngio.Image.blank(358, 400, (60, 45, 25, 255))
-    plate, ring = build_plate(frame, art), build_ring(frame, art)
+    plate = build_plate(frame, art)
     problems = []
 
     def at(image: pngio.Image, origin: tuple[float, float], u: float, v: float) -> tuple[int, int, int, int]:
         return image.pixel(int((u - origin[0]) * PER_UNIT), int((v - origin[1]) * PER_UNIT))
 
     origin = (PLATE_BOX[0], PLATE_BOX[1])
-    if (plate.w, plate.h) != (fixtures.snap(PLATE_BOX[2]), fixtures.snap(PLATE_BOX[3])) or (ring.w, ring.h) != (108, 108):
+    if (plate.w, plate.h) != (fixtures.snap(PLATE_BOX[2]), fixtures.snap(PLATE_BOX[3])):
         problems.append("a part has the wrong size")
     if at(plate, origin, 215, 65) != (0, 0, 0, 255):
         problems.append("the picture box is not black")
@@ -369,20 +312,13 @@ def self_test() -> int:
         problems.append("the wood outside the plate is not see-through")
     if not 0 < at(plate, origin, 215, 101.6)[3] < 255:
         problems.append("there is no shadow under the frame")
-    centre = (RING_UNITS / 2 - RING_UNITS / 2, 0.0)
-    if at(ring, centre, 15, 15)[3] != 0:
-        problems.append("the ring's opening is not see-through")
-    if at(ring, centre, 15 + 12.0, 15)[3] != 255:
-        problems.append("the ring's brass is not opaque")
-    if at(ring, centre, 15 + 12.0, 15)[:3] != (60, 45, 25):
-        problems.append("the ring is not re-toned to the original")
     if build_plate(frame, art).data != plate.data:
         problems.append("the cut is not deterministic")
     for problem in problems:
         print("FOLLOWER PLATE FAIL:", problem)
     if problems:
         return 1
-    print("FOLLOWER PLATE PASS: sizes, black picture box, dark socket, brass tone, outline, shadow, ring opening and tone, deterministic")
+    print("FOLLOWER PLATE PASS: sizes, black picture box, dark socket, brass tone, outline, shadow, deterministic")
     return 0
 
 

@@ -2010,8 +2010,8 @@ checkout, never git.
   other pixel is the exact area average of the master pixels it covers in integer weights, taken in linear light (16-bit table) with premultiplied alpha, so no dark fringe and no
   colour from transparent pixels; a fully transparent result has colour 0 (not at x1, which is the master unchanged). Two runs give identical bytes. Speed: pure Python, under a minute for all four sets of one 2880 x 2160 master (a full-screen plate); a
   second bake reuses what is unchanged.
-- **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ..., "bake_version": ...}`), replaces the area average for that step; files under `steps/` are not masters (copy and back them up with the masters). A picture of another master or bake version, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. Only `hardware_kit.py rule` writes them (the whole lens rings' grain).
-- **Delivering the lens rings' grain** (ARC-UI-4405): the pictures are local, so merging the code changes no kit. After the merge, from the merged code, with a copy of the two masters, their provenance and the six baked files kept as a backup: `python3 -B tools/steamwoven_ui/hardware_kit.py rule --only hardware.lens_ring,hardware.lens_ring_filled` (both rings; the masters stay the same bytes), then `python3 -B tools/steamwoven_ui/kit_install.py`, then `python3 -B tools/steamwoven_ui/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without the `rule` step `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
+- **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ..., "bake_version": ...}`), replaces the area average for that step; files under `steps/` are not masters (copy and back them up with the masters). A picture of another master or bake version, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. `lens_ring_build.py` writes them for the whole lens rings.
+- **Delivering the lens rings' step pictures** (since ARC-UI-5838 `lens_ring_build.py build` writes them; `hardware_kit.py rule` leaves both rings alone, so read the command below as that one) (ARC-UI-4405): the pictures are local, so merging the code changes no kit. After the merge, from the merged code, with a copy of the two masters, their provenance and the six baked files kept as a backup: `python3 -B tools/steamwoven_ui/hardware_kit.py rule --only hardware.lens_ring,hardware.lens_ring_filled` (both rings; the masters stay the same bytes), then `python3 -B tools/steamwoven_ui/kit_install.py`, then `python3 -B tools/steamwoven_ui/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without the `rule` step `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
 - **Checks** against `kit.json`: the id must be a manifest part and a master of `units` size basis must have the manifest size (`provisional` only warns; `--no-kit` skips this for scratch masters).
 
 ```sh
@@ -2820,6 +2820,33 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 ```
 
 Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Captures: the variant `toprounds` of the section below. Tests: `tools.steamwoven_ui.test_hud_ring_build`.
+
+## Steamwoven ring of the hero's round view (ARC-UI-5838)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/lens_ring_build.py build --out <dir>      # hardware.lens_ring, hardware.lens_ring_filled and their pictures of the reduced steps, about ten seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/lens_ring_build.py compare <picture>      # luma by angle and radius against the original
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the masters. Tests: `tools.steamwoven_ui.test_lens_ring_build`.
+
+## Steamwoven ring of the follower barter's cycle buttons (ARC-UI-5976)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/cycle_ring_build.py build --out <dir>      # hardware.cycle_ring and its pictures of the reduced steps, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/cycle_ring_build.py compare <picture>      # luma by angle and radius against the original, both at the original's pixels
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the master. Tests: `tools.steamwoven_ui.test_cycle_ring_build`.
+
+## Steamwoven one light for the kit (ARC-UI-5838)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/light_check.py check [--masters <dir> ...] [--out <table.tsv>] [--all]      # every idle part against its original, about three seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/light_check.py shadows <original.png> <kit.png> --at X,Y,RADIUS ...          # the shadow the game draws round a button, in two captures of one window
+```
+
+Run with the private venv of `schematic.py`. The rule and the bounds are SWI-VER-14. A later `--masters` folder goes over an earlier one, so the candidates of a task are measured over the installed kit (name `masters/` first). `X,Y,RADIUS` are the button's middle and radius in the window's 800 x 600 units; a capture may have any size. Tests: `tools.steamwoven_ui.test_light_check`.
 
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 
