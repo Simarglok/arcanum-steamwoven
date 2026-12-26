@@ -102,9 +102,16 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool OffCentreWalkLosesClick { get; init; }
 
+    /// <summary>
+    /// ARC-WORLD-5747 (ledger R5747-1, 0x4305D0 and 0x426560): the original's walk moves by its ART's frames and seldom ends a step exactly on the centre; a retarget on a straight way (a second click, the held button) plans with what is
+    /// left there, so the hero takes one more tile straight on before it turns, and loses the click when that tile refuses the step (<see cref="OffCentreWalkLosesClick"/>). Whether it does depends on the frame the walk is on. Original
+    /// keeps it; Steamwoven turns at the centre at once. The owner's rule for doubtful behaviour of 2026-12-27. Read when a retargeted walk is planned.
+    /// </summary>
+    public bool RetargetWalksOneMoreTile { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

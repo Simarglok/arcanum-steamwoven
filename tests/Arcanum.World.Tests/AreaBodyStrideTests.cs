@@ -41,7 +41,7 @@ public sealed class AreaBodyStrideTests
                 var timing = moves.Timing(raw);
                 Assert.AreEqual(bonus, timing.RateBonus);
                 Assert.AreEqual((walkMs, runMs, sneakMs), (timing.FrameMs(MovementGait.Walk), timing.FrameMs(MovementGait.Run), timing.FrameMs(MovementGait.Sneak)));
-                Assert.AreEqual(new GaitStride(1, 17, 20, 10, 40), timing.Walk);
+                Assert.AreEqual(new GaitStride(1, 17, 20, 10, 40), timing.Walk with { Frames = null });
                 // Half a tile, two tiles and a quarter of one on an axis; half, two and a fifth on a diagonal, a cycle of one frame.
                 Assert.AreEqual(StepDuration.Of(walkMs * 2, 1000), timing.For(MovementGait.Walk, NeighborDirection.XPlus));
                 Assert.AreEqual(StepDuration.Of(walkMs * 2, 1000), timing.For(MovementGait.Walk, NeighborDirection.XPlusYPlus));
