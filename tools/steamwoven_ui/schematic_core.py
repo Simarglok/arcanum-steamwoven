@@ -40,7 +40,9 @@ PARCHMENT_MIN_PART, PARCHMENT_MIN_HOLE = 12, 40    # units squared: smaller part
 POCKET_CORE = 0.5                       # the key's share of a pixel out of the fit tool's reach that makes it ground
 POCKET_TINT = 0.2                       # the least share of a pocket paler or darker than the key, where it is at least 3 x 3 px
 POCKET_SATURATION = 0.3                 # ... and the least lean to the key against its own brightness (a shaded pocket; dull green or violet art has less)
-POCKET_MAX_SHARE = 0.002                # of the picture: a larger pale or dark key-coloured area is not cleared but fails the gate (it may be art)
+POCKET_PURE = 0.8                       # from this share a pixel is the ground itself, however large the pocket
+POCKET_MAX_SHARE = 0.00025              # of the picture (about 390 px of a generated one; the largest true pocket so far had 173): a larger area of impure key colour is not
+#                                         cleared but fails the gate, for it may be art of a colour near the key (violet or pink on magenta, leaves on green)
 MAX_SCALE = 0.03                        # fit bounds
 MAX_SHIFT = 5.0
 RAMP_BINS = 64
@@ -169,7 +171,8 @@ def pad_drawing(image: pngio.Image) -> tuple[pngio.Image, tuple[int, int, int, i
 
 def clear_pockets(image: pngio.Image, key: str) -> tuple[pngio.Image, dict]:
     """Key-coloured pockets out of the fit tool's reach (it keys what is the ground's exact colour and cleans `KEY_REACH` px round that) become plain ground: pixels more
-    than half key, and paler or shaded areas of it at least 3 x 3 px, between thin parts. A larger area of that kind may be art: it stays, is counted as `left` and fails."""
+    than half key, and paler or shaded areas of it at least 3 x 3 px, between thin parts. An area of impure key colour larger than `POCKET_MAX_SHARE` may be art: it stays, is counted as `left`
+    and fails the gate."""
     try:
         colour, spread = fit.parse_key(key, image)
         strong, weak = fit.key_channels(colour)
@@ -184,12 +187,12 @@ def clear_pockets(image: pngio.Image, key: str) -> tuple[pngio.Image, dict]:
     share = tint / (min(colour[c] for c in strong) - max(colour[c] for c in weak))
     core = beyond & (share >= POCKET_CORE)
     faint = ndi.binary_opening(beyond & (share >= POCKET_TINT) & (tint >= POCKET_SATURATION * rgb.max(-1)), square)
-    labels, _ = ndi.label(faint | core, square)
+    found = core | faint
+    labels, _ = ndi.label(ndi.binary_opening(found & (share < POCKET_PURE), square), square)
     size = np.bincount(labels.ravel())
     size[0] = 0
-    small = (size <= POCKET_MAX_SHARE * image.w * image.h)[labels]
-    cleared = core | (faint & small)
-    left = faint & ~cleared
+    left = (size > POCKET_MAX_SHARE * image.w * image.h)[labels]
+    cleared = found & ~left
     data[cleared, :3] = colour
     return pngio.Image(image.w, image.h, bytearray(data.tobytes()), image.source_alpha), {"cleared": int(cleared.sum()), "left": int(left.sum())}
 

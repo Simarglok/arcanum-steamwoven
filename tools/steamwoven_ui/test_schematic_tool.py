@@ -78,7 +78,7 @@ class OriginalShape(unittest.TestCase):
 class KeyPockets(unittest.TestCase):
     """#4254."""
 
-    def pocketed(self, colour, box=(200, 212, 200, 230)) -> pngio.Image:
+    def pocketed(self, colour, box=(200, 206, 200, 210)) -> pngio.Image:
         rgb = np.tile(np.array(GREEN, float), (450, 600, 1))
         rgb[100:350, 150:400] = BROWN
         y0, y1, x0, x1 = box
@@ -90,16 +90,20 @@ class KeyPockets(unittest.TestCase):
             image, report = core.clear_pockets(self.pocketed(colour), "border")
             pixels = np.frombuffer(bytes(image.data), np.uint8).reshape(450, 600, 4)
             self.assertEqual(report["left"], 0)
-            self.assertTrue((pixels[202:210, 202:228, :3] == GREEN).all(), colour)
-            self.assertTrue((pixels[195:199, 202:228, :3] == BROWN).all(), colour)
+            self.assertTrue((pixels[200:206, 200:210, :3] == GREEN).all(), colour)
+            self.assertTrue((pixels[195:200, 200:210, :3] == BROWN).all(), colour)
         cutout, report = core.cut(self.pocketed((150, 235, 130)))
         self.assertEqual(report["gates"], [])
-        self.assertLess(cutout[round(206 / 450 * core.MH), round((215 - 5) / 590 * core.MW), 3], 30)
+        self.assertLess(cutout[round(203 / 450 * core.MH), round((205 - 5) / 590 * core.MW), 3], 60)
 
     def test_a_large_key_coloured_area_fails_instead(self):
-        _, report = core.cut(self.pocketed((120, 200, 110), (150, 300, 200, 350)))
-        self.assertEqual(report["pockets"]["cleared"], 0)
+        for colour in ((120, 200, 110), (40, 150, 60), (40, 220, 60)):      # washed out, darker, and more than half key
+            _, report = core.clear_pockets(self.pocketed(colour, (200, 220, 200, 220)), "border")
+            self.assertEqual(report, {"cleared": 0, "left": 400}, colour)
+        _, report = core.cut(self.pocketed((40, 150, 60), (200, 220, 200, 220)))
         self.assertTrue(any("key-coloured area" in g for g in report["gates"]))
+        _, report = core.clear_pockets(self.pocketed((4, 240, 6), (150, 300, 200, 350)), "border")      # the ground itself, a little off: any size
+        self.assertEqual(report["left"], 0)
 
     def test_a_plain_object_and_dull_green_art_are_left_alone(self):
         for colour in (BROWN, (95, 105, 70)):
@@ -411,6 +415,18 @@ class OtherService(unittest.TestCase):
             lines = (made.parent / "list.tsv").read_text().splitlines()
             self.assertEqual((len(lines), lines[1].split("\t")[:4]), (2, ["700", "thing", "2", "b1,b2"]))
 
+    def test_an_older_batch_chooses_the_prompt_only_and_notes_in_the_list_stay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.local(folder)
+            path = schematic_batch.set_aside(700, root, root / "no-pack").parent / "list.tsv"
+            path.write_text(path.read_text().rstrip("\n") + "\tasked on Monday\n# a note\n")
+            made = schematic_batch.set_aside(700, root, root / "no-pack", batch="b1")
+            self.assertEqual((made / "prompt.txt").read_text(), "first")
+            self.assertIn("blocked by the safety system", (made / "codex-answer.txt").read_text())
+            lines = path.read_text().splitlines()
+            self.assertEqual(lines[1].split("\t")[2:4] + lines[1].split("\t")[6:], ["2", "b1,b2", "asked on Monday"])
+            self.assertEqual(lines[2:], ["# a note"])
+
     def test_what_was_not_refused_is_not_set_aside(self):
         with tempfile.TemporaryDirectory() as folder:
             root = self.local(folder)
@@ -445,6 +461,11 @@ class LocalEdit(unittest.TestCase):
         other = self.shortened(29)
         other[int(130 * core.K):int(160 * core.K), int(90 * core.K):int(130 * core.K), :3] = 230
         self.assertIn("outside the allowed parts", schematic_batch.measure_edit(base, other, self.EDIT)["failures"][0])
+        lost = self.shortened(29)
+        lost[int(130 * core.K):int(140 * core.K), int(90 * core.K):int(100 * core.K), 3] = 0        # 10 x 10 units: under the share, yet a part is gone
+        report = schematic_batch.measure_edit(base, lost, self.EDIT)
+        self.assertLess(report["outside_changed"], schematic_batch.EDIT_MAX_OUTSIDE)
+        self.assertIn("one place outside", report["failures"][0])
         self.assertTrue(any("nothing changed" in f for f in schematic_batch.measure_edit(base, base.copy(), self.EDIT)["failures"]))
 
     def test_the_edit_prompt_and_batch(self):
