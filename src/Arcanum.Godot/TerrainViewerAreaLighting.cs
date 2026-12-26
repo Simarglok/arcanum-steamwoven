@@ -178,7 +178,8 @@ public partial class TerrainViewerApp
     // ARC-DEV-124 (MIG12 S5): the frame source of a scene with a session and no ambient driver (a map drawn unlit, or a lit map whose driver was stopped by an
     // unlit one and not rebound); it is bound to one session and map (a window move of the same map keeps it, as it keeps a lit map's driver), and the game does not depend on the lighting: the clocks, the event passes,
     // the real-time steps and the AI run on it all the same.
-    private (GameSessionOwner Session, int Map, AreaFrameDriver Driver, FrameClockTap? Tap)? _unlitFrame;
+    private (int Map, FrameClockTap? Tap)? _unlitFrame;
+    private readonly KeptWith<GameSessionOwner, AreaFrameDriver> _unlitDriver = new();
 
     // The unlit driver's frame step is gone with it, and so is its own tap (a stale tap would hold the world time still); a tap a lit driver has bound since stays.
     private void DropUnlitFrame()
@@ -195,16 +196,16 @@ public partial class TerrainViewerApp
     private void TickUnlitFrame(long hostMilliseconds)
     {
         if (_areaSession is not { } session) { DropUnlitFrame(); return; }
-        if (_unlitFrame is not { } held || !ReferenceEquals(held.Session, session) || held.Map != CurrentAreaMap)
+        if (_unlitFrame is not { } held || _unlitDriver.Of(session) is not { } driver || held.Map != CurrentAreaMap)
         {
             DropUnlitFrame();
             // A new driver's first frame admits nothing, as an ambient driver's does on a new scene.
-            var driver = AreaFrameDriver.Create(session, AreaEvents, SpellCasterForEvents, PingNpcChangeOfPlace);
+            driver = _unlitDriver.Set(session, AreaFrameDriver.Create(session, AreaEvents, SpellCasterForEvents, PingNpcChangeOfPlace));
             BindFrameParticipants(driver.Frame);
-            _unlitFrame = held = (session, CurrentAreaMap, driver, _frameTap);
+            _unlitFrame = (CurrentAreaMap, _frameTap);
         }
-        held.Driver.Tick(hostMilliseconds, WorldMenuPause, WorldFrozenFrame);
-        LogAreaEvents(held.Driver.Frame);
+        driver.Tick(hostMilliseconds, WorldMenuPause, WorldFrozenFrame);
+        LogAreaEvents(driver.Frame);
     }
 
     // One production tick at the given host time; the frame loop passes the monotonic engine clock. The order is AreaClockOrder's (ARC-DEV-4424).
@@ -322,7 +323,7 @@ public partial class TerrainViewerApp
     // ARC-RENDER-5795: Lies: the body of a companion that died away from its home map, which neither the scene nor the group lists: the light stands where the body lies, no pose moves it.
     private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY, bool Lies = false);
 
-    private (GameSessionOwner? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, AreaCompanionGroup? Group, long Seeds)? _npcLightRead;
+    private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
     // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead.
@@ -331,9 +332,9 @@ public partial class TerrainViewerApp
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
     {
         if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
-        var read = (session, ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, _areaCompanions, session.QueryInventorySeedGeneration());
-        if (_npcLightRead is { } known && ReferenceEquals(known.Session, session) && ReferenceEquals(known.Host, read.Item2) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
-            && ReferenceEquals(known.Group, read._areaCompanions) && known.Seeds == read.Item7) return (_npcLights, _npcLightsKey);
+        var read = (ObjectMark.Of(session), ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, ObjectMark.Of(_areaCompanions), session.QueryInventorySeedGeneration());
+        if (_npcLightRead is { } known && ReferenceEquals(known.Session, read.Item1) && ReferenceEquals(known.Host, read.Item2) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
+            && ReferenceEquals(known.Group, read.Item6) && known.Seeds == read.Item7) return (_npcLights, _npcLightsKey);
         var npcs = AreaCompanionGroup.WithCarried(ai.Scene.Npcs, _areaCompanions);
         // The restock host still loading: nothing is known, nothing is kept (the saved lights stand) and the next frame asks again.
         var fallen = _inventoryHost?.FallenStands(session, CurrentAreaMap) ?? [];

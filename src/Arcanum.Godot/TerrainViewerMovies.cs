@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
     private protected bool _startupMoviesDone;
     // ARC-UI-3604: the running queue holds a movie (not the loading picture alone), and the session whose sound it locked.
     private bool _movieLocksSound;
-    private GameSessionOwner? _movieLockedSession;
+    private ObjectMark? _movieLockedSession;
     // ARC-UI-3453: why the start-up movies are skipped (the command line or the launcher settings), null to play them.
     private protected string? _startupMoviesSkip;
 
@@ -181,7 +181,7 @@ public partial class TerrainViewerApp
     private void LockMovieSound()
     {
         if (!_movieLocksSound || _areaSession is not { } session || session.QuerySound().LockDepth > 0) return;
-        if (session.LockSound(session.Version).Disposition == GameSessionDisposition.Changed) _movieLockedSession = session;
+        if (session.LockSound(session.Version).Disposition == GameSessionDisposition.Changed) _movieLockedSession = ObjectMark.Of(session);
     }
 
     /// <summary>The movies ended (0x41C660). A session the scene dropped or replaced meanwhile is gone with its lock.</summary>
@@ -189,7 +189,7 @@ public partial class TerrainViewerApp
     {
         var locked = _movieLockedSession;
         (_movieLocksSound, _movieLockedSession) = (false, null);
-        if (locked is not null && ReferenceEquals(locked, _areaSession)) locked.UnlockSound(locked.Version);
+        if (_areaSession is { } session && ReferenceEquals(locked, ObjectMark.Of(session))) session.UnlockSound(session.Version);
     }
 
     private AreaMoviePanel NewMoviePanel()

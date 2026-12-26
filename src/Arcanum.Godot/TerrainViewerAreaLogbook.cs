@@ -18,9 +18,9 @@ public partial class TerrainViewerApp
 {
     private protected AreaLogbookPanel? _logbookPanel;
     private protected string? _logbookStatus;
-    private protected (GameSessionOwner Session, long Revision, AreaLogbookTab Tab, LogbookTexts? Texts)? _logbookStamp;
+    private protected (ObjectMark Session, long Revision, AreaLogbookTab Tab, LogbookTexts? Texts)? _logbookStamp;
     private protected AreaLogbookTab _logbookTab;
-    private GameSessionOwner? _logbookTabSession;
+    private ObjectMark? _logbookTabSession;
     private protected Task<AreaLogbookTextsLoad>? _logbookTextsTask;
     private string? _logbookTextsModule;
     private protected AreaLogbookTextsLoad? _logbookTexts;
@@ -60,7 +60,7 @@ public partial class TerrainViewerApp
     {
         if (!LogbookActive || !WindowCanOpen(InterfaceMode.Logbook)) return;
         AdoptLogbookTexts();
-        if (!ReferenceEquals(_logbookTabSession, _areaSession)) { _logbookTab = AreaLogbookTab.Rumors; _logbookTabSession = _areaSession; _logbookPanel?.ResetPages(); }
+        if (!ReferenceEquals(_logbookTabSession, ObjectMark.Of(_areaSession))) { _logbookTab = AreaLogbookTab.Rumors; _logbookTabSession = ObjectMark.Of(_areaSession); _logbookPanel?.ResetPages(); }
         var build = BuildLogbook();
         if (build.View is not { } view)
         {
@@ -102,8 +102,8 @@ public partial class TerrainViewerApp
         else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "logbook hint");
     }
 
-    private (GameSessionOwner, long, AreaLogbookTab, LogbookTexts?) Stamp() =>
-        (_areaSession!, _areaSession!.Version.Revision, _logbookTab, _logbookTexts?.Texts);
+    private (ObjectMark, long, AreaLogbookTab, LogbookTexts?) Stamp() =>
+        (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision, _logbookTab, _logbookTexts?.Texts);
 
     private protected void SelectLogbookTab(AreaLogbookTab tab)
     {

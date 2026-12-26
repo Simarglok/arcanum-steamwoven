@@ -21,19 +21,19 @@ public partial class TerrainViewerApp
 {
     private protected AreaSchematicsPanel? _schematicsPanel;
     private protected string? _schematicsStatus;
-    private protected (GameSessionOwner Session, long Revision, AreaSchematicTab Tab, int Discipline, int Page, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? _schematicsStamp;
+    private protected (ObjectMark Session, long Revision, AreaSchematicTab Tab, int Discipline, int Page, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? _schematicsStamp;
     // ARC-TECHNOLOGY-006: the NPC crafter of the open window, null for the hero.
     private protected SessionNpcCrafter? _schematicCrafter;
     private protected AreaSchematicTab _schematicTab;
     private protected readonly (int Discipline, int Page)[] _schematicTabState = new (int, int)[2];
-    private GameSessionOwner? _schematicSession;
+    private ObjectMark? _schematicSession;
     private protected Task<AreaSchematicDataLoad>? _schematicDataTask;
     private string? _schematicDataModule;
     private protected AreaSchematicDataLoad? _schematicData;
     private protected string? _schematicMessage;
     // SW8: the session whose script or dialog asked to open the window and the NPC crafter it named (null for the PC); a replaced
     // session (a quick load) drops the request.
-    private protected (GameSessionOwner Session, SessionNpcCrafter? Crafter)? _schematicScriptOpen;
+    private protected (ObjectMark Session, SessionNpcCrafter? Crafter)? _schematicScriptOpen;
     // The window's sound requests, newest last (the self-test and the smoke read them; the audio may be absent).
     private protected readonly Queue<int> _schematicSounds = new();
     private protected bool SchematicsOpen => WindowOpen(InterfaceMode.Schematic);
@@ -78,9 +78,9 @@ public partial class TerrainViewerApp
         if (!SchematicsActive || !replaceWindows && !WindowCanOpen(InterfaceMode.Schematic)) return;
         AdoptSchematicData();
         // NC5: an NPC crafter resets the tab, discipline and page on every open (the state is the window's, shared with the hero's).
-        if (!ReferenceEquals(_schematicSession, _areaSession) || crafter is not null)
+        if (!ReferenceEquals(_schematicSession, ObjectMark.Of(_areaSession)) || crafter is not null)
         {
-            _schematicTab = AreaSchematicTab.Learned; _schematicTabState[0] = (0, 0); _schematicTabState[1] = (0, 0); _schematicSession = _areaSession;
+            _schematicTab = AreaSchematicTab.Learned; _schematicTabState[0] = (0, 0); _schematicTabState[1] = (0, 0); _schematicSession = ObjectMark.Of(_areaSession);
         }
         _schematicCrafter = crafter;
         var build = BuildSchematics();
@@ -132,8 +132,8 @@ public partial class TerrainViewerApp
         PlayInterfaceSound(id, what);
     }
 
-    private (GameSessionOwner, long, AreaSchematicTab, int, int, AreaSchematicData?, SessionNpcCrafter?) SchematicStamp() =>
-        (_areaSession!, _areaSession!.Version.Revision, _schematicTab, SchematicPosition.Discipline, SchematicPosition.Page, _schematicData?.Data, _schematicCrafter);
+    private (ObjectMark, long, AreaSchematicTab, int, int, AreaSchematicData?, SessionNpcCrafter?) SchematicStamp() =>
+        (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision, _schematicTab, SchematicPosition.Discipline, SchematicPosition.Page, _schematicData?.Data, _schematicCrafter);
 
     /// <summary>SW4: a list tab press acts only from the other tab, keeps each tab's own discipline and page, and plays 3011.</summary>
     private protected void SelectSchematicTab(AreaSchematicTab tab)
@@ -239,7 +239,7 @@ public partial class TerrainViewerApp
         if (_conversationHost is { } talk) QueueScriptSchematics(talk.Scripts.TakeSchematics());
         if (_useScriptHost is { } use) QueueScriptSchematics(use.Host.TakeSchematics());
         if (_schematicScriptOpen is not { } pending) return;
-        if (!ReferenceEquals(pending.Session, _areaSession)) { _schematicScriptOpen = null; return; }
+        if (!ReferenceEquals(pending.Session, ObjectMark.Of(_areaSession))) { _schematicScriptOpen = null; return; }
         // ARC-UI-1125: an open window does not hold the request (its opener replaces it; the schematic opener toggles, 0x56D130 closes its own open window);
         // the panels outside the stack still do (ARC-UI-1467: an open dialog does not, the opener pops it).
         if (ProgrammaticOpenBlocked) return;
@@ -254,7 +254,7 @@ public partial class TerrainViewerApp
     {
         if (AreaNpcCrafter(npc) is not { } crafter) { _schematicsStatus = "su: no data of the NPC crafter"; RefreshAreaStatus(); return; }
         GD.Print($"ARC-TECHNOLOGY-006 dialog schematics crafter={npc}");
-        _schematicScriptOpen = (_areaSession!, crafter);
+        _schematicScriptOpen = (ObjectMark.Of(_areaSession!), crafter);
     }
 
     private protected void QueueScriptSchematics(IEnumerable<AreaSchematicScriptOpen> requests)
@@ -263,8 +263,8 @@ public partial class TerrainViewerApp
         {
             GD.Print($"ARC-TECHNOLOGY-005 script schematics crafter={request.Crafter.Code} viewer={request.Viewer.Code} status={request.Status}");
             if (request.Status != AreaSchematicScriptStatus.Open || _areaSession is null) continue;
-            if (request.Crafter == request.Viewer) _schematicScriptOpen = (_areaSession, null);
-            else if (AreaNpcCrafter(request.Crafter.Code) is { } crafter) _schematicScriptOpen = (_areaSession, crafter);
+            if (request.Crafter == request.Viewer) _schematicScriptOpen = (ObjectMark.Of(_areaSession), null);
+            else if (AreaNpcCrafter(request.Crafter.Code) is { } crafter) _schematicScriptOpen = (ObjectMark.Of(_areaSession), crafter);
             else { _schematicsStatus = "script 129: no data of the NPC crafter"; RefreshAreaStatus(); }
         }
     }

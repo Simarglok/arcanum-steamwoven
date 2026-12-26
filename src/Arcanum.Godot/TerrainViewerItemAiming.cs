@@ -24,15 +24,13 @@ public partial class TerrainViewerApp
     /// <summary>The item cursor or armed lockpicks hold interface mode 16.</summary>
     private protected bool ItemTargetOpen => _lockpickArmed is not null || _itemAiming is not null;
 
-    private (SessionSpellCaster Caster, SessionItemTileUse Use)? _itemTileUse;
+    private readonly KeptWith<SessionSpellCaster, SessionItemTileUse> _itemTileUse = new();
 
     private protected SessionItemTileUse? ItemTileUseNow()
     {
         if (SpellCasterNow() is not { } caster || _readyArea is not { } area) return null;
-        if (_itemTileUse is { } known && ReferenceEquals(known.Caster, caster)) return known.Use;
-        var use = new SessionItemTileUse(caster, new AreaCombatWorld(area.Snapshot.RuntimeMap, AreaScanCritters, AreaCombatantFacts));
-        _itemTileUse = (caster, use);
-        return use;
+        if (_itemTileUse.Of(caster) is { } known) return known;
+        return _itemTileUse.Set(caster, new(caster, new AreaCombatWorld(area.Snapshot.RuntimeMap, AreaScanCritters, AreaCombatantFacts)));
     }
 
     private void ItemAimNotice(string text) => ItemAimHost.Notice(text);

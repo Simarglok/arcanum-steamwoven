@@ -27,15 +27,16 @@ public partial class ViewerToolsApp
         // The load whose end runs the smoke: its unfinished task holds the running stage's own locals. A finished load's task holds nothing.
         (typeof(TerrainViewerApp), "_lastLoad")];
 
+    // The one field that keeps a replaced session on purpose: the cast map answers with its map's rows until the first world frame after a load builds the next one
+    // (TerrainViewerSpellCast.cs, #6027). Every other way to such a session fails.
+    private static readonly HashSet<(Type, string)> s_keepsSession = [.. s_allowed, (typeof(TerrainViewerApp), "_spellCastMap")];
+
     private static OwnedObjectWalk ProjectWalk(params Type[] wanted) => new(IsProjectAssembly, wanted) { Allowed = s_allowed };
 
-    /// <summary>What the viewer owns that names a map or a session (<paramref name="counts"/>; any when null) other than, for a session, through a known holder. The
-    /// known fields are not read at all: a new holder that shares an object with a known one has its own way to it and is seen.</summary>
-    private OwnedObjectReport UnknownHolders(Func<object, bool>? counts = null)
+    /// <summary>What the viewer owns that names a map or a session (<paramref name="counts"/>; any when null). Two walks, as a session leads to maps.</summary>
+    private OwnedObjectReport Holders(Func<object, bool>? counts = null)
     {
-        OwnedObjectReport Judge(Type[] wanted, HashSet<string> known) =>
-            new OwnedObjectWalk(IsProjectAssembly, wanted) { Allowed = new HashSet<(Type, string)>(s_allowed.Concat(known.Select(name => (typeof(TerrainViewerApp), name)))) }.Find(this, counts);
-        var maps = Judge(s_mapTypes, []); var sessions = Judge(s_sessionTypes, SessionHolders);
+        var maps = ProjectWalk(s_mapTypes).Find(this, counts); var sessions = new OwnedObjectWalk(IsProjectAssembly, s_sessionTypes) { Allowed = s_keepsSession }.Find(this, counts);
         return new([.. maps.Held, .. sessions.Held], maps.Objects + sessions.Objects, maps.Milliseconds + sessions.Milliseconds);
     }
 
@@ -81,16 +82,15 @@ public partial class ViewerToolsApp
     private void RequireRetired(SceneToRetire before)
     {
         var alive = new HashSet<object>(before.Objects.Select(weak => weak.Target).OfType<object>(), ReferenceEqualityComparer.Instance);
-        if (HoldsUnknown($"ARC-DEV-5897 retired-scene change={before.Change} alive={alive.Count}/{before.Objects.Length}", alive.Contains))
+        if (AnyHolder($"ARC-DEV-5897 retired-scene change={before.Change} alive={alive.Count}/{before.Objects.Length}", alive.Contains))
             throw new InvalidOperationException("RETIRED_SCENE_HELD_AFTER_" + before.Change.ToUpperInvariant().Replace('-', '_'));
     }
 
-    // One line for the log: the holders the guard fails for, every way of a walk that reads the known fields too, and the cost. Whether there are any of the first.
-    private bool HoldsUnknown(string what, Func<object, bool>? counts = null)
+    // One line for the log: the holders and the cost. Whether there are any.
+    private bool AnyHolder(string what, Func<object, bool>? counts = null)
     {
-        var unknown = UnknownHolders(counts);
-        var all = ProjectWalk([.. s_mapTypes, .. s_sessionTypes]).Find(this, counts);
-        GD.Print($"{what} held={unknown.Paths} all={all.Paths} objects={unknown.Objects + all.Objects} ms={unknown.Milliseconds + all.Milliseconds:F0}");
+        var unknown = Holders(counts);
+        GD.Print($"{what} held={unknown.Paths} objects={unknown.Objects} ms={unknown.Milliseconds:F0}");
         return unknown.Held.Count != 0;
     }
 

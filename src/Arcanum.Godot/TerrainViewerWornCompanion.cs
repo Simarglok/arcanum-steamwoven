@@ -15,7 +15,7 @@ public partial class TerrainViewerApp
     private protected sealed record WornCompanion(uint Art, AreaVisualRecord Visual, AreaBodyPose Pose);
 
     private protected readonly Dictionary<string, WornCompanion> _wornCompanions = [];
-    private (GameSessionOwner Session, long Revision, ObjectMark Area, AreaCompanionGroup? Group, int Count)? _wornCompanionsStamp;
+    private (ObjectMark Session, long Revision, ObjectMark Area, ObjectMark? Group, int Count)? _wornCompanionsStamp;
 
     /// <summary>Drops the redressed bodies and the stamp, which holds the session and the group.</summary>
     private void ForgetWornCompanions() { _wornCompanions.Clear(); _wornCompanionsStamp = null; }
@@ -31,9 +31,9 @@ public partial class TerrainViewerApp
             _wornCompanions.Clear(); _wornCompanionsStamp = null;
             return;
         }
-        var stamp = (session, session.Version.Revision, Area: ObjectMark.Of(area), group, Count: group?.Companions.Count ?? 0);
-        if (_wornCompanionsStamp is { } known && ReferenceEquals(known.Session, stamp.session) && known.Revision == stamp.Revision && ReferenceEquals(known.Area, stamp.Area)
-            && ReferenceEquals(known.Group, group) && known.Count == stamp.Count) return;
+        var stamp = (Session: ObjectMark.Of(session), session.Version.Revision, Area: ObjectMark.Of(area), Group: ObjectMark.Of(group), Count: group?.Companions.Count ?? 0);
+        if (_wornCompanionsStamp is { } known && ReferenceEquals(known.Session, stamp.Session) && known.Revision == stamp.Revision && ReferenceEquals(known.Area, stamp.Area)
+            && ReferenceEquals(known.Group, stamp.Group) && known.Count == stamp.Count) return;
         _wornCompanionsStamp = stamp;
         var found = new HashSet<string>(StringComparer.Ordinal);
         var bodies = (group?.Companions ?? []).Select(c => (c.Entity, c.Speaker.Row));

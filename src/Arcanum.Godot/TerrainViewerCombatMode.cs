@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private bool _rightPressTaken;
     // ARC-DEV-201: the right press closed a window on a bar, so its release is no game-view release.
     private bool _rightPressPoppedWindow;
-    private (GameSessionOwner Session, long Revision, string Text)? _combatModeStatus;
+    private (ObjectMark Session, long Revision, string Text)? _combatModeStatus;
 
     private protected bool CombatModeActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
@@ -79,11 +79,11 @@ public partial class TerrainViewerApp
     {
         if (!CombatModeActive) return string.Empty;
         var session = _areaSession!;
-        if (_combatModeStatus is not { } cached || !ReferenceEquals(cached.Session, session) || cached.Revision != session.Version.Revision)
+        if (_combatModeStatus is not { } cached || !ReferenceEquals(cached.Session, ObjectMark.Of(session)) || cached.Revision != session.Version.Revision)
         {
             var text = session.QueryHero() is null ? "combat mode: needs a hero"
                 : $"combat mode: {(session.QueryCombatMode(SessionCombatant.Hero) ? session.QueryCombatRound() is null ? "ON (real time)" : "ON (turn-based)" : "off")}, fatigue {HeroFatigue()}/{session.QueryHeroLife()?.Status.MaxFatigue}";
-            _combatModeStatus = cached = (session, session.Version.Revision, text);
+            _combatModeStatus = cached = (ObjectMark.Of(session), session.Version.Revision, text);
         }
         return $" | {cached.Text} ({_combatModeNotice})";
     }

@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaBarCounterView? _barCountersView;
-    private ((GameSessionOwner, long, string?, bool, object?, object?, object?) Stamp, AreaBarCounterLook Look)? _barCountersShown;
+    private ((ObjectMark, long, string?, bool, object?, object?, object?) Stamp, AreaBarCounterLook Look)? _barCountersShown;
 
     /// <summary>Per frame while the bars show (after the weapon parts, whose mode it reads): the two counters.</summary>
     private void SyncBarCounters()
@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
         AdoptBarterData();
         var font = TextFonts()?.Bar;
         var mode8 = _weaponBarShown is { Open: true } && _itemPaneItem is not null;
-        var stamp = (session, session.Version.Revision, mode8 ? _itemPaneItem : null, mode8, (object?)_hotkeyBarArt, (object?)_barterData?.Data, (object?)font);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, mode8 ? _itemPaneItem : null, mode8, (object?)_hotkeyBarArt, (object?)_barterData?.Data, (object?)font);
         if (_barCountersShown is { } known && known.Stamp.Equals(stamp))
         {
             if (!_barCountersView.Visible) _barCountersView.Visible = true;

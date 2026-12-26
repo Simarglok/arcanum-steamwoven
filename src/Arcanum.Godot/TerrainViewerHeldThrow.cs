@@ -295,17 +295,17 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-DEV-317 throw-adopt item={item} node=1 count={back.Count?.ToString() ?? "-"}");
         }
         if (_gameCursorItem is not { } held || held.Item != item || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession) return null;
-        _throwOwner = owner;
+        _throwOwner = ObjectMark.Of(owner);
         return BeginThrowSwing(held, tile, replay: false);
     }
 
     // ARC-DEV-317 (MIG14 S9b): the session whose throws the viewer has seen (set at the press and at the swing's start); a throw run of another session is one a load restored (the cursor and the swing are not saved).
-    private GameSessionOwner? _throwOwner;
+    private ObjectMark? _throwOwner;
 
     private bool RestoredThrow(GameSessionOwner owner, string item)
     {
-        if (ReferenceEquals(_throwOwner, owner) || HeroRunsHost()?.ThrowRun is not { } run || run.Bottom.Item != item) return false;
-        _throwOwner = owner;
+        if (ReferenceEquals(_throwOwner, ObjectMark.Of(owner)) || HeroRunsHost()?.ThrowRun is not { } run || run.Bottom.Item != item) return false;
+        _throwOwner = ObjectMark.Of(owner);
         _throwPressed = null; // a throw run a load restored holds no pressed object (TT6: not saved)
         return true;
     }
@@ -426,7 +426,7 @@ public partial class TerrainViewerApp
     private void EndHeroThrow(string why)
     {
         _throwPressed = null;
-        try { _heroRunsHost?.EndThrow("ROUTE_STOPPED_BY_THROW_END"); }
+        try { _heroRunsHost.Last?.EndThrow("ROUTE_STOPPED_BY_THROW_END"); }
         catch (ObjectDisposedException) { /* a replaced session */ }
         if (_throwSwing is not null) { _throwSwing = null; _worldActor.AttackPose = null; GD.Print("ARC-DEV-182 throw-cancel " + why); PublishWorldSelection(); }
     }

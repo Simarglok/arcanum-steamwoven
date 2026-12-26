@@ -47,13 +47,14 @@ public sealed class AreaSpellMissiles
 {
     private readonly IAreaSpellMissileLive _live;
     private readonly Queue<Action> _afterEnds = new();
-    private AreaMissileHost? _host;
+    // Kept with the session it was built for.
+    private readonly KeptWith<object, AreaMissileHost> _host = new();
     private int _seenSteps;
 
     public AreaSpellMissiles(IAreaSpellMissileLive live) => _live = live ?? throw new ArgumentNullException(nameof(live));
 
     /// <summary>The missile host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed).</summary>
-    public AreaMissileHost? Shown => _host is { } host && ReferenceEquals(host.Session, _live.Session) ? host : null;
+    public AreaMissileHost? Shown => _host.Of(_live.Session);
 
     /// <summary>The missiles in flight now (the shown session's host, in the order they left); none without one (ARC-DEV-240: a host of a replaced session shows none).</summary>
     public IReadOnlyList<SpellMissile> Missiles => Shown?.Missiles ?? [];
@@ -62,14 +63,14 @@ public sealed class AreaSpellMissiles
     public AreaMissileHost Host()
     {
         var session = _live.Session ?? throw new InvalidOperationException("AREA_SPELL_MISSILE_NO_SESSION");
-        if (_host is { } host && ReferenceEquals(host.Session, session)) return host;
-        _host?.LoseAll("the session changed");
+        if (_host.Of(session) is { } host) return host;
+        _host.Last?.LoseAll("the session changed");
         _seenSteps = 0;
         _afterEnds.Clear();
-        _host = new(session, _live.Lines, id => _live.CellOf(session, id), OnFinished);
+        var made = _host.Set(session, new(session, _live.Lines, id => _live.CellOf(session, id), OnFinished));
         // ARC-DEV-289: a restored session's missiles in flight join the new host before their runs step.
-        AdoptRestored(_host);
-        return _host;
+        AdoptRestored(made);
+        return made;
     }
 
     /// <summary>ARC-DEV-289: the missile host the goal-step router hands a missile's run to: the shown one, or for a restored session that holds missiles in flight the new host that
@@ -175,7 +176,7 @@ public sealed class AreaSpellMissiles
     public bool Process()
     {
         while (_afterEnds.Count > 0) _afterEnds.Dequeue()();
-        if (_host is not { } host || host.Steps == _seenSteps) return false;
+        if (_host.Last is not { } host || host.Steps == _seenSteps) return false;
         _seenSteps = host.Steps;
         return true;
     }
@@ -184,7 +185,7 @@ public sealed class AreaSpellMissiles
     public void EndNodes(GoalRunEnd end) => StepHost()?.EndNodes(end);
 
     /// <summary>Every missile is lost (a map change, a quick load, a replaced session).</summary>
-    public void LoseAll(string why) => _host?.LoseAll(why);
+    public void LoseAll(string why) => _host.Last?.LoseAll(why);
 
     private void OnFinished(MissileFinished end)
     {

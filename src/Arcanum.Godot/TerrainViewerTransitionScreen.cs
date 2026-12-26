@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private bool _saveLoadingTextRead;
     // A hero change that waits for its fade-out: runs when the screen is black.
     private Func<bool>? _fadingChange;
-    private GameSessionOwner? _fadingOwner;
+    private ObjectMark? _fadingOwner;
     private object? _fadingGrid;
     private protected int _transitionLoads;
     private protected int _transitionClockFramesDrawn;
@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
         // A frame that took long (a map published on the main thread) does not eat a fade: one step is at most a quarter of a second.
         _transitionScreen.Advance(Math.Min(milliseconds, 250));
         // The change that waited is the session's and the actor's of the request: a load, a reset or a death that replaced them drops it.
-        if (_fadingChange is not null && (!ReferenceEquals(_fadingOwner, _areaSession) || !ReferenceEquals(_fadingGrid, _worldActor.Session)
+        if (_fadingChange is not null && (!ReferenceEquals(_fadingOwner, ObjectMark.Of(_areaSession)) || !ReferenceEquals(_fadingGrid, _worldActor.Session)
             || _worldLifecycleSession is not null || _worldResetPending || _worldReloadPending))
         {
             GD.Print("ARC-DEV-204 change after the fade-out dropped: the session or the actor was replaced");

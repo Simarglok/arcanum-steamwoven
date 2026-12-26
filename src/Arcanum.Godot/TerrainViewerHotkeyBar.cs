@@ -27,9 +27,9 @@ public partial class TerrainViewerApp
     private AreaItemIcons? _hotkeyItemIcons;
     private readonly Dictionary<string, (Texture2D[]? Icon, string Detail, int? TypeIcon)> _hotkeyItemIconCache = new(StringComparer.Ordinal);
     // The session the cache was filled for: kit:n and made:n name other items in another session (a load, a new game).
-    private GameSessionOwner? _hotkeyItemIconSession;
+    private ObjectMark? _hotkeyItemIconSession;
     private protected (HotkeyDragSourceKind Kind, int Entry, HotkeyEntry? Payload)? _hotkeyDrag;
-    private (AreaHotkeyBarView View, GameSessionOwner Session, GameSessionVersion Version, bool Dragging, bool Names)? _hotkeyBarShown;
+    private (AreaHotkeyBarView View, ObjectMark Session, GameSessionVersion Version, bool Dragging, bool Names)? _hotkeyBarShown;
     private protected int _hotkeyBarClicksForSelfTest;
 
     /// <summary>Per frame while the bars show: the bar's view on the bottom strip.</summary>
@@ -136,7 +136,7 @@ public partial class TerrainViewerApp
             // ARC-UI-053: the spell pane draws the same art.
             _spellBarShown = null;
         }
-        var shown = (view, session, session.Version, _hotkeyDrag is not null, InventoryActive);
+        var shown = (view, ObjectMark.Of(session), session.Version, _hotkeyDrag is not null, InventoryActive);
         if (_hotkeyBarShown == shown) return;
         _hotkeyBarShown = shown;
         view.Bind(HotkeyBarLook(session));
@@ -195,7 +195,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session || _hotkeyItemIcons is not { } icons || HeroItemKind(session, item) is not { } kind)
             return (null, "no item icons", null);
-        if (!ReferenceEquals(_hotkeyItemIconSession, session)) { _hotkeyItemIconCache.Clear(); _hotkeyItemIconSession = session; }
+        if (!ReferenceEquals(_hotkeyItemIconSession, ObjectMark.Of(session))) { _hotkeyItemIconCache.Clear(); _hotkeyItemIconSession = ObjectMark.Of(session); }
         var identified = session.QueryItemIdentified(item);
         // ARC-WORLD-5810: the item's own row, wherever its map is; an icon made while the row was not read yet is not kept for the time after.
         var found = _inventoryHost?.KnownRow(item);

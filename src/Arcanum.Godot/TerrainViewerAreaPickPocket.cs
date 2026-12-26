@@ -92,7 +92,7 @@ public partial class TerrainViewerApp
     private protected void CancelPickPocket(string why)
     {
         // The skill run waiting or walking on the table goes with the cancel; so does an attempt not yet made.
-        try { _heroRunsHost?.EndSkill("ROUTE_STOPPED_BY_SKILL_END"); }
+        try { _heroRunsHost.Last?.EndSkill("ROUTE_STOPPED_BY_SKILL_END"); }
         catch (ObjectDisposedException) { /* a replaced session */ }
         _pickPocketPending = null; _pickPocketTrying = false;
         if (!PickPocketArmed) return;

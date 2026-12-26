@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaWeaponBarView? _weaponBarView;
-    private (GameSessionOwner Session, AreaWeaponSpellPane? Pane, bool Button, bool Open, object? Data)? _weaponBarShown;
+    private (ObjectMark Session, AreaWeaponSpellPane? Pane, bool Button, bool Open, object? Data)? _weaponBarShown;
 
     /// <summary>Whether the bottom strip draws the weapon button and pane: the bars show and the button's and the pane's arts read.</summary>
     private bool WeaponPaneInStrip =>
@@ -49,7 +49,7 @@ public partial class TerrainViewerApp
         var pane = WeaponPaneNow();
         var button = pane is { ButtonShown: true };
         var open = _itemPaneItem is not null && pane is { Open: true } && _messageLog.PaneMode;
-        var stamp = (session, pane, button, open, (object?)_spellData?.Data);
+        var stamp = (ObjectMark.Of(session), pane, button, open, (object?)_spellData?.Data);
         if (_weaponBarShown == stamp) return;
         _weaponBarShown = stamp;
         _weaponBarView.Bind(WeaponBarLook(pane, button, open));

@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     public const int BookOpenSound = 3008, BookCloseSound = 3009, BookPageSound = 3010, BookSwitchSound = 3011, LevelUpSound = 3005, QuestCompleteSound = 3028;
-    private (GameSessionOwner Session, long Revision, IReadOnlySet<int> Completed)? _interfaceWatch;
+    private (ObjectMark Session, long Revision, IReadOnlySet<int> Completed)? _interfaceWatch;
     private protected int _interfaceSoundsPlayed;
 
     /// <summary>Plays an interface sound; true when it started.</summary>
@@ -30,13 +30,13 @@ public partial class TerrainViewerApp
     private void TickInterfaceSounds()
     {
         if (_areaSession is not { } session) { _interfaceWatch = null; return; }
-        if (_interfaceWatch is { } seen && ReferenceEquals(seen.Session, session) && seen.Revision == session.Version.Revision) return;
+        if (_interfaceWatch is { } seen && ReferenceEquals(seen.Session, ObjectMark.Of(session)) && seen.Revision == session.Version.Revision) return;
         IReadOnlySet<int> completed = session.QueryStory().Quests.Where(q => q.Effective == SessionQuestState.Completed).Select(q => q.Quest).ToHashSet();
-        if (_interfaceWatch is { } before && ReferenceEquals(before.Session, session))
+        if (_interfaceWatch is { } before && ReferenceEquals(before.Session, ObjectMark.Of(session)))
         {
             if (completed.Any(q => !before.Completed.Contains(q))) PlayInterfaceSound(QuestCompleteSound, "quest completed");
         }
-        _interfaceWatch = (session, session.Version.Revision, completed);
+        _interfaceWatch = (ObjectMark.Of(session), session.Version.Revision, completed);
     }
 
     /// <summary>A volume setting changed in the palette (SN8): it is saved, every live sound of its channel takes the bare

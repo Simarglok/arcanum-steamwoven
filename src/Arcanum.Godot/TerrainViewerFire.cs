@@ -7,20 +7,18 @@ namespace Arcanum.TerrainViewer;
 // through the cast host's damage step. One burner per session, shared by the scenery and eye-candy hosts, reading the AI host and the cast host as they are now (both are rebuilt on a reload).
 public partial class TerrainViewerApp
 {
-    private AreaFireBurner? _fireBurner;
-    private GameSessionOwner? _fireBurnerSession;
+    private readonly KeptWith<GameSessionOwner, AreaFireBurner> _fireBurner = new();
 
     private AreaFireBurner FireBurnerFor(GameSessionOwner session)
     {
-        if (_fireBurner is { } burner && ReferenceEquals(_fireBurnerSession, session)) return burner;
-        _fireBurnerSession = session;
-        return _fireBurner = new(session,
+        if (_fireBurner.Of(session) is { } burner) return burner;
+        return _fireBurner.Set(session, new(session,
             () => _spellCaster is { } caster && ReferenceEquals(caster.Owner, session) ? caster : null,
             cell => _aiHost?.CrittersOn(cell) ?? [],
             owner => _aiHost?.Tile(owner),
             // ARC-COMBAT-025: the items lying on the tile burn through the cast host's item rules.
             cell => _spellCaster is { } caster && ReferenceEquals(caster.Owner, session) ? _spellCastMap?.GroundItemsAt(cell) ?? [] : [],
             // The burn's hits on objects and items are logged and the view redrawn at once (no spell flush follows a burn).
-            () => { LogObjectHits(); LogItemHits(); });
+            () => { LogObjectHits(); LogItemHits(); }));
     }
 }
