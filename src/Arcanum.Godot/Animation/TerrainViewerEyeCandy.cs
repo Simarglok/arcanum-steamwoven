@@ -10,15 +10,13 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-MAGIC-017: the spells' eye candy in the AREA view (ledger EC rows). The casting goal plays the cast entry (6·spell) on the hero
-// and is timed by it (CastEyeCandyAnimation: the release at the timing part's action frame, the end one pace after the step
-// that finds its last frame);
-// the release plays the secondary cast entry (6·spell + 4) on the hero and the EyeCandy components of the run play or remove their
-// entries on their targets, each as an overlay goal run of its own (goals 45-48, 58, 59, 75, 76, ARC-DEV-143, AreaEyeCandyHost). Each part (foreground, background, underlay) is drawn as an
-// extra-art body at its object's tile: the background and the underlay right before the object, the foreground right after it
-// (the object's own draw order), additive when translucent, at the art id's scale. A play needs a free slot of each list it places
-// in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate) also keeps a live light on its object while its run is shown (ARC-MAGIC-1229, TerrainViewerEyeCandyLight.cs). The sounds are in TerrainViewerEyeCandySounds.cs (ARC-MAGIC-5457). Not ready: tinting, turning a multi-rotation eye
-// candy to its object's facing, the object's scale and offsets, the eye-candy callbacks into the spell run (the host counts them), the AGoal hover's raised body (the host keeps its offset).
+// Playing and drawing the eye candy of the area view (ledger EC rows); its light is in TerrainViewerEyeCandyLight.cs. The two files share their state, which nothing else in the game writes (smoke stages do), and read what runs now from the scene.
+// The casting goal plays the cast entry (6·spell) on the hero and is timed by it (CastEyeCandyAnimation: the release at the timing part's action frame, the end one pace after the step that finds its last frame);
+// the release plays the secondary cast entry (6·spell + 4) on the hero and the EyeCandy components of the run play or remove their entries on their targets, each as an overlay goal run of its own (goals 45-48, 58, 59,
+// 75, 76, AreaEyeCandyHost). Each part (foreground, background, underlay) is drawn as an extra-art body at its object's tile: the background and the underlay right before the object, the foreground right after it (the
+// object's own draw order), additive when translucent, at the art id's scale. A play needs a free slot of each list it places in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate)
+// also keeps a live light on its object while its run is shown. The sounds are in TerrainViewerEyeCandySounds.cs. Not ready: tinting, turning a multi-rotation eye candy to its object's facing, the object's scale, the
+// AGoal hover's raised body (the host keeps its offset).
 public partial class TerrainViewerApp
 {
     /// <summary>One cast eye candy shown on an object (the casting goal's own animation): the entry (table index), its art id (frame 0), its parts and its timing. The eye candy of a goal run of its own is
@@ -94,8 +92,7 @@ public partial class TerrainViewerApp
     // ARC-DEV-4420: the choice of the clips is the shared AreaCastEyeCandy, the headless quest kit's too.
     private protected (EyeCandyClip? Timing, EyeCandyClip? Background, EyeCandyClip? Pace) EyeCandyClips(uint art, EyeCandyParts parts) => AreaCastEyeCandy.Clips(art, parts, EyeCandyClipOf);
 
-    /// <summary>The casting goal's eye candy (goal 27, 0x429F00): the cast entry on the hero, which times the release and the end. A
-    /// spell without one (no art, no part, an ART that does not read, no table) releases at once.</summary>
+    /// <summary>The casting goal's eye candy (goal 27, 0x429F00): the cast entry on the hero, which times the release and the end. A spell without one (no art, no part, an ART that does not read, no table) releases at once.</summary>
     private CastEyeCandyAnimation StartCastEyeCandy(int run, int spell, long now, out CastEyeCandyAnimation probe)
     {
         var entry = EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
@@ -113,8 +110,10 @@ public partial class TerrainViewerApp
         return animation;
     }
 
-    /// <summary>ARC-WORLD-102: an NPC's casting goal's eye candy (the cast entry on the NPC, its own slots), started at 0 ms for the AI
-    /// host's timing of the goal; null when none plays (no table, art, part or free slot). It is not drawn on the NPC yet.</summary>
+    /// <summary>The casting goal of <paramref name="run"/> is over: its own eye candy goes at once.</summary>
+    private void EndCastEyeCandy(int run) => _eyeCandies.RemoveAll(e => e.Run == run);
+
+    /// <summary>ARC-WORLD-102: an NPC's casting goal's eye candy (the cast entry on the NPC, its own slots), started at 0 ms for the AI host's timing of the goal; null when none plays (no table, art, part or free slot). It is not drawn on the NPC yet.</summary>
     private CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell)
     {
         var entry = EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
@@ -133,12 +132,12 @@ public partial class TerrainViewerApp
     private readonly Dictionary<(uint Art, EyeCandyParts Parts), EyeCandyFacts?> _eyeCandyFacts = [];
 
     /// <summary>The overlay host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed, so reading its goals throws). Read-only users go through this; <see cref="EyeCandyHostNow"/> replaces the stale host.</summary>
-    private protected AreaEyeCandyHost? ShownEyeCandyHost => _eyeCandyHosts.Of(_areaSession);
+    private protected AreaEyeCandyHost? ShownEyeCandyHost => _eyeCandyHosts.Of(_scene.Session);
 
     /// <summary>The overlay host of the shown session: a new session (a reload, a carried session) gives up the old host's runs first.</summary>
     private protected AreaEyeCandyHost? EyeCandyHostNow()
     {
-        if (_areaSession is not { } session) return null;
+        if (_scene.Session is not { } session) return null;
         if (_eyeCandyHosts.Of(session) is { } host) return host;
         _eyeCandyHost?.LoseAll();
         _eyeCandyFacts.Clear();
@@ -150,13 +149,13 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-MAGIC-1280: the overlay runs of a loaded session are stepped before anything asked for its overlay host (built by the first play), so the goal-step router builds it when it meets one.</summary>
-    private AreaEyeCandyHost? RestoredEyeCandyHost() => _areaSession is not null ? EyeCandyHostNow() : null;
+    private AreaEyeCandyHost? RestoredEyeCandyHost() => _scene.Session is not null ? EyeCandyHostNow() : null;
 
     /// <summary>ARC-MAGIC-1229: the overlay light slots of an owner's own record that hold a light (bit i for slot i): a lit eye candy takes another, and with all four taken its add refuses (IW2).</summary>
     private int SavedOverlayLightSlots(string owner) =>
         // ARC-MAGIC-1280: the cast map is the loaded session's only once its cast host is built (the goal-step router builds the overlay host first): until then the answer is not known (-1), and the host waits.
-        _spellCaster is null || !ReferenceEquals(_spellCaster.Owner, _areaSession) ? -1 :
-        _spellCastMap?.Row(owner) is { } row && _readyArea?.Lighting?.Local is { } local ? local.OverlaySlotMask(row.Key) : 0;
+        _spellCaster is null || !ReferenceEquals(_spellCaster.Owner, _scene.Session) ? -1 :
+        _spellCastMap?.Row(owner) is { } row && _scene.Area?.Lighting?.Local is { } local ? local.OverlaySlotMask(row.Key) : 0;
 
     /// <summary>The ART facts of an entry's parts for the goals' nodes (the header reads, cached): the timing part's frames and action frame, the background that animates beside a foreground, the pace; null when the art does not read or its rate is 0.</summary>
     private EyeCandyFacts? EyeCandyFactsOf(uint art, EyeCandyParts parts)
@@ -223,7 +222,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-MAGIC-5467: the eye candy entries of the cast host's log nobody posted yet, before the host is replaced or its map left: a spell that ended just then still takes its looping eye candy off (an entry is taken once).</summary>
     private void TakeUnpostedEyeCandy()
     {
-        if (_spellCaster is not { } caster || !ReferenceEquals(caster.Owner, _areaSession)) return;
+        if (_spellCaster is not { } caster || !ReferenceEquals(caster.Owner, _scene.Session)) return;
         // Only this log's entries can come again.
         _eyeCandyTakenEarly.IntersectWith(caster.Log);
         foreach (var entry in caster.Log.Skip(_spellLogSeen).ToArray())
@@ -237,6 +236,9 @@ public partial class TerrainViewerApp
     // ARC-MAGIC-5467: the entries TakeUnpostedEyeCandy took before their post: the post leaves out their eye candy and their freed run (a run started since may hold its slot).
     private readonly HashSet<SpellCastEvent> _eyeCandyTakenEarly = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The cast log posts <paramref name="entry"/>: whether <see cref="TakeUnpostedEyeCandy"/> took its eye candy before. Asked once per entry, at its post.</summary>
+    private bool PostsEyeCandyTakenEarly(SpellCastEvent entry) => _eyeCandyTakenEarly.Remove(entry);
+
     /// <summary>Per frame: the cast eye candies' own timing steps with their goal; the overlay runs step on the animation clock inside the frame step. Here the ended cast ones go and the parts of both are drawn.</summary>
     private protected void ProcessAreaEyeCandy()
     {
@@ -245,23 +247,21 @@ public partial class TerrainViewerApp
         if (!SpellMapActive) { ClearEyeCandy("the map changed"); return; }
         // A quick load replaced the session: its eye candy goes with it.
         // ARC-MAGIC-1280: the overlay runs a load restored are drawn and ended through the loaded session's cast host: it is built now, when none of its own runs would have built it (the first build keeps them, SpellCasterNow).
-        if (overlays && (_spellCaster is null || !ReferenceEquals(_spellCaster.Owner, _areaSession)) && SpellCasterNow() is null) return;
-        if (_spellCaster is null || !ReferenceEquals(_spellCaster.Owner, _areaSession)) { ClearEyeCandy("the session changed"); return; }
+        if (overlays && (_spellCaster is null || !ReferenceEquals(_spellCaster.Owner, _scene.Session)) && SpellCasterNow() is null) return;
+        if (_spellCaster is null || !ReferenceEquals(_spellCaster.Owner, _scene.Session)) { ClearEyeCandy("the session changed"); return; }
         _eyeCandies.RemoveAll(e => !e.Shown);
         // ARC-MAGIC-1280: the cast host is the loaded session's now: the restored lit runs take their overlay slots, in table order.
         if (ShownEyeCandyHost is { } adopting && !ReferenceEquals(_eyeCandyAdopted, ObjectMark.Of(adopting))) { adopting.AdoptRestored(); _eyeCandyAdopted = ObjectMark.Of(adopting); }
         SyncEyeCandyBodies();
     }
 
-    /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the
-    /// background and the underlay ordered right before the object and the foreground right after it (0x43B390's lists: the
-    /// object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the
-    /// foreground and background at the art id's draw scale (0x5A548C; the object's own scale is taken as 100 %), the underlay
-    /// unscaled; translucent parts additive and unlit.</summary>
+    /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the background and the underlay ordered right before the object and the foreground right after it
+    /// (0x43B390's lists: the object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the foreground and background at the art id's draw scale
+    /// (0x5A548C; the object's own scale is taken as 100 %), the underlay unscaled; translucent parts additive and unlit.</summary>
     private void SyncEyeCandyBodies(bool publish = true)
     {
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
-        if (_readyArea is { } area && _areaSession is { } owner && ExtraArt() is { } extra)
+        if (_scene.Area is { } area && _scene.Session is { } owner && ExtraArt() is { } extra)
         {
             var frames = (AreaFrameOverlay)AreaFrames();
             var draws = _eyeCandies.Select(c => new EyeCandyDraw($"c{c.Sequence}", c.Object, c.Index, c.Art, c.Parts, c.Cast.Frame, c.Cast.BackgroundFrame))
@@ -333,7 +333,7 @@ public partial class TerrainViewerApp
         if (obj == SessionSpellCaster.Hero)
         {
             // The placement's cell is the committed one, which HeroWorldCell gives in world cells.
-            var placement = _worldActor.Placement();
+            var placement = _scene.Actor.Placement();
             var (heroX, heroY) = (placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0);
             return (cell, heroX, heroY, (heroX, heroY));
         }
@@ -366,7 +366,7 @@ public partial class TerrainViewerApp
             && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && (c.Phase == 4 || row.Type is 2 or 3 or 17)) is { } body)
         {
             // ARC-RENDER-5144: an NPC that walked back to its map cell ranks without the map's pixel offset, so its parts do too.
-            if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Movers.Of(obj) is { } mover && mover.RestPixels(ai.NowMs) is var left && left != mover.MapOffset)
+            if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _scene.Session) && ai.Movers.Of(obj) is { } mover && mover.RestPixels(ai.NowMs) is var left && left != mover.MapOffset)
             {
                 var (first, second) = AreaScenePlan.SameCellRanks(left.X, left.Y);
                 return (body.MapX, body.MapY, first, second);
@@ -393,7 +393,7 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-1829: a created critter (where its mover stands, else its created cell) and an item lying on the shown map (made, created or dropped: the placed item's cell); an item nobody has put on the ground has no place to draw.
         if (CreatedCritterCell(owner, obj) is { } critter) return critter;
         if (_spellCastMap?.Row(obj) is { } row) return row.Type is >= 5 and <= 14 ? GroundItemEyeCandyCell(owner, obj, row) : LiveCell(owner, row);
-        return owner.QueryPlacedItems().FirstOrDefault(i => i.Entity == obj && i.Map == new SessionMapId(CurrentAreaMap)) is { } item ? item.Cell : null;
+        return owner.QueryPlacedItems().FirstOrDefault(i => i.Entity == obj && i.Map == new SessionMapId(_scene.CurrentMap)) is { } item ? item.Cell : null;
     }
 
     private (ObjectMark Session, long Revision, long Seeds, int Map, IReadOnlyDictionary<string, SessionGroundItem>? Ground)? _eyeCandyGround;
@@ -405,18 +405,18 @@ public partial class TerrainViewerApp
     /// </summary>
     private CellCoord? GroundItemEyeCandyCell(GameSessionOwner owner, string obj, AreaObjectRecord row)
     {
-        var stamp = (Session: ObjectMark.Of(owner), owner.Version.Revision, owner.QueryInventorySeedGeneration(), CurrentAreaMap);
-        if (_eyeCandyGround is not { } known || known.Session != stamp.Session || known.Revision != stamp.Revision || known.Seeds != stamp.Item3 || known.Map != stamp.CurrentAreaMap)
-            _eyeCandyGround = known = (stamp.Session, stamp.Revision, stamp.Item3, CurrentAreaMap, owner.QueryMapInventory(new SessionMapId(CurrentAreaMap))?.Ground.GroupBy(g => g.Item.Entity).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal));
+        var stamp = (Session: ObjectMark.Of(owner), owner.Version.Revision, owner.QueryInventorySeedGeneration(), _scene.CurrentMap);
+        if (_eyeCandyGround is not { } known || known.Session != stamp.Session || known.Revision != stamp.Revision || known.Seeds != stamp.Item3 || known.Map != stamp.CurrentMap)
+            _eyeCandyGround = known = (stamp.Session, stamp.Revision, stamp.Item3, _scene.CurrentMap, owner.QueryMapInventory(new SessionMapId(_scene.CurrentMap))?.Ground.GroupBy(g => g.Item.Entity).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal));
         if (known.Ground is not { } ground) return LiveCell(owner, row);
-        if (!ground.TryGetValue(obj, out var lying) || owner.QueryItemOff(new SessionMapId(CurrentAreaMap), obj, lying.Item.Facts.OffInData)) return null;
+        if (!ground.TryGetValue(obj, out var lying) || owner.QueryItemOff(new SessionMapId(_scene.CurrentMap), obj, lying.Item.Facts.OffInData)) return null;
         return lying.Cell;
     }
 
     /// <summary>ARC-SCRIPT-1829: the cell of a critter the session created on the shown map (a summoned or generated one), where the AI has moved it, else where it was made; null for another kind, another map or one that is gone.</summary>
     private CellCoord? CreatedCritterCell(GameSessionOwner owner, string entity)
     {
-        if (SessionCreatedObject.KindOf(entity) is not SessionCreatedKind.Critter || owner.QueryCreatedObject(entity) is not { } made || made.Map != new SessionMapId(CurrentAreaMap)) return null;
+        if (SessionCreatedObject.KindOf(entity) is not SessionCreatedKind.Critter || owner.QueryCreatedObject(entity) is not { } made || made.Map != new SessionMapId(_scene.CurrentMap)) return null;
         if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, owner) && ai.Movers.Of(entity) is { } mover) return new(checked((int)mover.Cell.X), checked((int)mover.Cell.Y));
         return made.Cell;
     }
