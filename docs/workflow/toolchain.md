@@ -2464,7 +2464,7 @@ Local (`local/steamwoven-ui/`, never in git), standard-library Python plus Image
 python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       # the inbox of batch B-BUTTONS-RING (one sheet: prompt, original and pack references)
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
 python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
-python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # the 57 parts -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 54 parts (the three arrow faces come from pane_faces.py) -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a part in a socket (the domes, the sheet's plus and minus); --real: every button at its size on a 2560 x 1440 screen (English labels)
 ```
 
@@ -2982,6 +2982,20 @@ It writes the frame of the bottom strip's message window (art 354) twice from th
 ```
 
 It writes the kit masters `hardware.privmes_window.png` (art 642, 1476 x 384 px) and `hardware.multimove_base.png` (art 298, 1500 x 402 px), and `multimove_base-f000.png` (1664 x 448 px), the quantity pane as a frame of the HD pack: the game draws that one (`interface/hud-bar/panels/multimove_base-f000.png`; `AreaKitPanels.Table` has no row for art 298), and it draws art 642 nowhere. The frame of 642 is the rule of [`message_frame_build.py`](#steamwoven-message-window-frame-arc-ui-5834) with this window's measures. Inputs, below `local/steamwoven-ui/`: the census frames of both arts, the pinned iron grain, the HD pack's frame of art 298 of before (`archive/ARC-UI-5980/master/multimove_base-f000-pack-before.png`, pinned by hash: the light of its fine relief alone), and `archive/ARC-UI-3278/master/hardware.multimove_base-4bbc6ea5.png` for the plus and the minus, which the game covers with arts 804 and 805 ([#5981](https://github.com/Simarglok/arcanum-steamwoven/issues/5981)). `fit.py` and `popup_kit.py` do not make these parts. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_iron_panes`.
+
+## Steamwoven button faces of the quantity pane (ARC-UI-5993)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/pane_faces.py --out DIR                     # about 1 s
+python3 -B tools/hd_pack/hd_pack.py stage --plan DIR/plan.json --staging local/.../pack-out/interface-redraw-4x --fresh
+"$SCHEM_PY" -B tools/steamwoven_ui/pane_faces.py --out DIR --staging local/.../pack-out/interface-redraw-4x
+python3 -B tools/hd_pack/hd_pack.py refresh --installed local/.../pack-out/interface-redraw-4x --backup-root local/.../refresh-backups --task ARC-UI-5993
+```
+
+It writes nine frames for the HD pack (`done_big`, `cncl_big`, `sm_rightarrow`, three states each) with the importer's `plan.json` and masks, and the kit masters `plate.sm_rightarrow`, `_pressed` and `_hover` (84 x 84 px).
+The third command lays the frames as they are over the importer's, which cuts a face to the original's outline cell by cell; the reader's `masked` rule allows one original pixel more, and a test holds the frames to it. The staging pack
+then goes through `hd_pack.py plan` and `apply` ([HD pack](hd-pack.md)). Inputs: the census frames of arts 32, 33, 201 and 299. `ring_kit.py` passes the arrow by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_pane_faces`.
+[How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

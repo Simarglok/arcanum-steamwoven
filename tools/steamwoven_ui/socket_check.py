@@ -9,6 +9,7 @@ The socketed parts and their centres come from the tools and the viewer that pla
 
 * the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
   face centred on its circle is centred in its socket); a face `big_button_kit` cuts smaller than that circle (813, ARC-UI-5863) is judged at its own size;
+* the arrow of the quantity pane (art 299, ARC-UI-5993): the middle of the ring the pane's picture has there (`PAINTED_SOCKETS`);
 * the menu strips' NextBut and BackBut of `big_button_kit` (arts 321 and 323, ARC-UI-5203): the art's circle, as the rings;
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
 * the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round;
@@ -96,6 +97,9 @@ class Report:
 
 # ARC-UI-5869: the original's dome and ring stand at 10.55, 10.37 units in the 23 unit art 137 (`top_round_build.CENTRE`; `SteamwovenKitComposer.TopRingDiscShiftX/Y`; a test holds the three equal).
 BALL_SOCKET = (-0.95, -1.13)
+# ARC-UI-5993: the quantity pane's arrow is drawn at the art's own place, and the ring painted there has its middle at 11.55, 11.40 units of the 23 unit art, not at the art's middle: {art: the dome's circle}
+# (`iron_panes.ROUNDS` less the button's place 168, 56; `pane_faces.SMALL_AT`, `SMALL_RADIUS`; a test holds them equal).
+PAINTED_SOCKETS = {299: school_kit.Circle(23, 23, 11.55, 11.40, 10.9, 0.0)}
 
 
 def socketed() -> list[Socketed]:
@@ -104,7 +108,7 @@ def socketed() -> list[Socketed]:
     out: dict[str, Socketed] = {}
     named: set[int] = set()
     for art, name in [(t.art, t.name) for t in school_kit.TABS] + [(r.art, r.name) for r in ring_kit.RINGS]:
-        circle = viewer.get(art) or next(r.circle for r in ring_kit.RINGS if r.art == art)
+        circle = PAINTED_SOCKETS.get(art) or viewer.get(art) or next(r.circle for r in ring_kit.RINGS if r.art == art)
         out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False, art)
         named.add(art)
     # ARC-UI-5203: the menu strips' NextBut 321 and BackBut 323 are round parts of the viewer's table, cut on the original's face circle (big_button_kit); their states are whole faces.
