@@ -124,7 +124,7 @@ public partial class ViewerToolsApp
         Raise();
 
         require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 600).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");
-        session.AdvanceGameTime(session.QueryClockSnapshot().Token, SessionEventKinds.PoisonDamageDelayMs, ClockAdvanceReason.OrdinaryAdvance);
+        require(session.JumpClocks(session.QueryClockSnapshot().Token, SessionEventKinds.PoisonDamageDelayMs).Disposition == Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, "the game clock moved to the tick");
         var ticks = caster.ProcessEvents().Life.Where(f => f.Event.Kind == SessionEventKinds.HeroPoisonDamage).ToArray();
         require(ticks.Length == 1 && ticks[0].Life.Outcome is { StepDamage: > 0 }, $"one poison tick hurt the hero ({ticks.Length})");
         TickCasterDamage();
