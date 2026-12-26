@@ -230,6 +230,62 @@ class InstallPartsTests(unittest.TestCase):
             self.run_parts(["plate.a"])
         self.assertEqual(kit_install.tree(self.root), before)
 
+    def test_a_restore_keeps_what_another_bake_wrote(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        old, real, calls = self.master("plate.a"), bake.bake, []
+
+        def blocked(masters, out, *args, **options):
+            if out != self.root / "baked":
+                return real(masters, out, *args, **options)
+            calls.append(1)
+            self.picture(self.root / "masters", "plate.b", 5)  # a bake.py by hand bakes another part, and ours finds its lock
+            self.assertEqual(real(masters, out, list(bake.STEPS), {"plate.b"}, kit=self.kit).errors, [])
+            return bake.Report(errors=["another bake holds the lock"])
+        with mock.patch.object(bake, "bake", blocked), self.assertRaisesRegex(kit_install.InstallError, "back as they were"):
+            self.run_parts(["plate.a"])
+        self.assertEqual((calls, self.master("plate.a")), ([1], old))
+        report = bake.verify(self.root / "masters", self.root / "baked", list(bake.STEPS))
+        self.assertEqual((report.errors, report.warnings), ([], []))
+
+    def test_an_unfinished_restore_goes_on_and_is_named(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        self.picture(self.source, "plate.b", 9)
+        old, real_bake, real_write, broken = self.master("plate.b"), bake.bake, bake._write_atomic, []
+
+        def failing(masters, out, *args, **options):
+            report = real_bake(masters, out, *args, **options)
+            if out == self.root / "baked":
+                report.errors.append("disk full")
+                broken.append(1)
+            return report
+
+        def write(path, data):
+            if broken and path == self.root / "masters/plate.a.png":
+                raise OSError("no space")
+            real_write(path, data)
+        with mock.patch.object(bake, "bake", failing), mock.patch.object(bake, "_write_atomic", write), \
+                self.assertRaisesRegex(kit_install.InstallError, "HALF INSTALLED, not put back: masters/plate.a.png .no space.*backup-pre-ARC-UI-1"):
+            self.run_parts(["plate.a", "plate.b"])
+        self.assertEqual(self.master("plate.b"), old)
+
+    def test_a_candidate_changed_during_the_wait_is_not_installed(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        checked, real = (self.source / "plate.a.png").read_bytes(), kit_install.kit_lock
+
+        def late(root, timeout):
+            self.picture(self.source, "plate.a", 50)
+            return real(root, timeout)
+        with mock.patch.object(kit_install, "kit_lock", late):
+            self.run_parts(["plate.a"])
+        self.assertEqual(self.master("plate.a"), checked)
+
+    def test_hashes_of_a_held_kit_fail_in_words(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with kit_install.kit_lock(self.root, 1), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(kit_install.main(["hashes", "--root", str(self.root), "--parts", "plate.a", "--timeout", "0"]), 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("another install holds", err.getvalue())
+
     def test_a_changed_file_that_is_not_on_the_list_is_named(self) -> None:
         self.picture(self.source, "plate.a", 9)
         real = bake.bake

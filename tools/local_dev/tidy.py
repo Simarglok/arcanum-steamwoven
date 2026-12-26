@@ -324,6 +324,7 @@ class _Archive:
     """What the image archive proves about a picture by its content (ARC-DEV-5388, ARC-UI-6090). A row counts only while its
     file, a plain one inside its own task's folder, still has the registered content; files are hashed when asked for.
 
+    A pipeline row (a file the pipeline may rewrite) says what the task accepted, and never that a file is kept.
     `intermediate` proves nothing: at the merge a task marks everything that is not final so, a forgotten master too."""
 
     def __init__(self, main: Path, task: str) -> None:
@@ -336,10 +337,12 @@ class _Archive:
         except (OSError, ValueError):
             rows = []
         for row in rows:
-            if isinstance(row, dict) and all(isinstance(row.get(key), str) for key in ("task", "file", "sha256")) and row.get("location", "archive") == "archive":
+            if isinstance(row, dict) and all(isinstance(row.get(key), str) for key in ("task", "file", "sha256")):
                 self.rows.setdefault(row["sha256"], []).append(row)
 
     def holds(self, row: dict) -> bool:
+        if row.get("location", "archive") != "archive":
+            return False
         home, stored = self.root / row["task"], self.root / row["task"] / row["file"]
         if stored not in self.known:
             self.known[stored] = (not home.is_symlink() and _plain_file(stored) and home.resolve() in stored.resolve().parents
@@ -352,7 +355,7 @@ class _Archive:
         if not (isinstance(by, dict) and isinstance(by.get("task"), str) and isinstance(by.get("part"), str)):
             return False, "is accepted (final) in the task's archive and not in the shared masters/: install it, or note the later task that replaced it (image_archive.py replaced)"
         new = [r for rows in self.rows.values() for r in rows if r["task"] == by["task"] != self.task and r.get("status") == "final"
-               and r["sha256"] != row["sha256"] and image_archive.names_part(r["file"], by["part"])]
+               and r["sha256"] != row["sha256"] and image_archive.shows_part(r, by["part"])]
         if any(self.holds(r) for r in new):
             return True, f"the task's archive holds it as accepted, and {by['task']} replaced it"
         return False, f"is noted as replaced by {by['task']}, whose archive holds no accepted picture of {by['part']}"
@@ -368,7 +371,7 @@ class _Archive:
         accepted = [row for row in own if row.get("status") == "final"]
         if accepted:
             if not any(self.holds(row) for row in accepted):
-                return False, "is accepted (final) in the task's archive, whose file is missing or changed"
+                return False, "is accepted (final) by the task, and no file of its archive holds it as final (missing, changed or never added)"
             answers = [self._replacement(row) for row in accepted if self.holds(row)]
             return next((a for a in answers if a[0]), next((a for a in answers if "noted" in a[1]), answers[0]))
         if any(row.get("status") == "rejected" and self.holds(row) for row in own):

@@ -59,6 +59,7 @@ except ImportError:  # run as a script
     import prompt_library  # type: ignore
 
 KINDS = ("raw-codex", "collage", "master", "composite", "screenshot", "reference", "unknown")
+SHEET_KINDS = ("collage", "composite", "screenshot", "reference")  # pictures that show parts and are none
 STATUSES = ("final", "rejected", "intermediate", "unknown")
 NEW_KINDS = tuple(k for k in KINDS if k != "unknown")  # the CLI takes no new row of an unknown kind
 PIPELINE_STATUSES = tuple(s for s in STATUSES if s != "unknown")  # a pipeline row is never unknown, neither new nor marked
@@ -549,16 +550,16 @@ def forget(registry: Registry, task: str, rels: list[str], *, pipeline: bool = F
     return plan
 
 
-def names_part(rel: str, part: str) -> bool:
-    """The archive file `rel` is a picture of the kit part: named after it, with or without a suffix `-...` (`plate.a-B.png`)."""
-    stem = Path(rel).stem
-    return Path(rel).suffix == ".png" and (stem == part or stem.startswith(part + "-"))
+def shows_part(row: dict, part: str) -> bool:
+    """The row is a picture of the kit part itself: named after it, with or without a suffix `-...` (`plate.a-B.png`), and no sheet or capture."""
+    path = Path(row["file"])
+    return path.suffix == ".png" and (path.stem == part or path.stem.startswith(part + "-")) and row.get("kind") not in SHEET_KINDS
 
 
 def accepted_picture(registry: Registry, task: str, part: str, but: str) -> dict | None:
     """The `final` archive row of `task` for the kit part whose own file still has its bytes, other than the content `but`."""
     for (location, t, rel), row in sorted(registry.rows.items()):
-        if (location == "archive" and t == task and row["status"] == "final" and row["sha256"] != but and names_part(rel, part)
+        if (location == "archive" and t == task and row["status"] == "final" and row["sha256"] != but and shows_part(row, part)
                 and _holds(registry, row) and not _through_link(registry, row)):
             return row
     return None

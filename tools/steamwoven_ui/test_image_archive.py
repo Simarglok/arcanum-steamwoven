@@ -672,9 +672,11 @@ class RepairTests(unittest.TestCase):
 
     def test_replaced_notes_an_accepted_picture_and_keeps_it_final(self) -> None:  # ARC-UI-6090
         old = self.add("ARC-UI-1", status="final")
+        for row in self.reg.rows.values():
+            row["kind"] = "master"
         with self.assertRaisesRegex(ValueError, "holds no other `final` picture of a"):
             ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
-        self.add("ARC-UI-2", "a.png", 5)
+        self.add("ARC-UI-2", "a.png", 5)["kind"] = "master"
         with self.assertRaisesRegex(ValueError, "holds no other `final` picture of a"):  # there, but not accepted
             ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
         ia.mark(self.reg, "ARC-UI-2", "composite/a.png", "final")
@@ -693,11 +695,10 @@ class RepairTests(unittest.TestCase):
             ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
         self.assertIsNone(self.reg.rows[("archive", "ARC-UI-1", "composite/a.png")]["replaced_by"])
 
-    def test_names_part(self) -> None:
-        self.assertTrue(ia.names_part("final/plate.a.png", "plate.a"))
-        self.assertTrue(ia.names_part("master/plate.a-installed.png", "plate.a"))
-        self.assertFalse(ia.names_part("master/plate.a_hover.png", "plate.a"))
-        self.assertFalse(ia.names_part("master/old-plate.a.png", "plate.a"))
+    def test_shows_part(self) -> None:
+        for name, kind, shown in (("final/plate.a.png", "unknown", True), ("master/plate.a-installed.png", "master", True), ("master/plate.a_hover.png", "master", False),
+                                  ("master/old-plate.a.png", "master", False), ("final/plate.a-before-after.png", "composite", False), ("final/plate.a-1.png", "screenshot", False)):
+            self.assertEqual(ia.shows_part({"file": name, "kind": kind}, "plate.a"), shown, name)
 
     def verify(self) -> tuple[int, str]:
         out = io.StringIO()

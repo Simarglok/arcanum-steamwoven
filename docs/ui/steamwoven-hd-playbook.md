@@ -292,8 +292,8 @@ steps, minus the card) that runs `steamwoven-hd`
     writing when a part changed since `expect.json` was taken (another task installed it: rebuild on the new master, take
     the hashes again), copies what it replaces to `backup-pre-<TASK>/` (`-2`, `-3` for a later round), writes, bakes
     only these parts and compares the whole kit: a changed file that is not of the list fails the run and is named.
-    `--dry-run` checks and writes nothing; `--root COPY` rehearses on a copy of the kit. A task that runs its own command on
-    the kit takes the same lock (`/usr/bin/lockf -k`).
+    `--dry-run` checks and writes nothing; `--root COPY` rehearses on a copy of the kit. The command takes the
+    lock itself: started inside a `lockf` on the same file it would wait for its own caller.
   - *The candidate set after the merge* (`work/<TASK>/masters*` and `baked*`, ARC-DEV-5388): leave it where it is and
     delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
     picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without

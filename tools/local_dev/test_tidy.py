@@ -344,10 +344,25 @@ class TaskAndScratchTests(unittest.TestCase):
         put(self.archive / "T2/final/plate.a-B.png", "A2")
         self.assertIn("masters/plate.a.png goes: the task's archive holds it as accepted, and T2 replaced it", self.task(strict=True)[1])
         (self.archive / "T1/master/plate.a.png").unlink()
-        self.refused("whose file is missing or changed")
+        self.refused("no file of its archive holds it as final")
         put(self.archive / "T1/master/plate.a.png", "A")
         self.assertEqual(self.task(apply=True, strict=True)[0], 0)
         self.assertTrue((self.archive / "T1/master/plate.a.png").exists())
+
+    def test_a_comparison_sheet_replaces_nothing(self):
+        self.candidate({"plate.a.png": "A"})
+        self.row("A", "final", "master/plate.a.png", replaced_by={"task": "T2", "part": "plate.a"})
+        self.row("sheet", "final", "final/plate.a-before-after.png", task="T2", kind="composite")
+        self.refused("holds no accepted picture of plate.a")
+
+    def test_an_accepted_pipeline_row_of_the_task_stops(self):
+        self.candidate({"plate.a.png": "A"})
+        with (self.archive / "registry.jsonl").open("a") as out:
+            out.write(json.dumps({"task": "T1", "file": "outbox/x.png", "location": "pipeline", "status": "final", "sha256": sha("A")}) + "\n")
+        self.row("A", "rejected", "master/old-plate.a.png", task="T3")
+        self.refused("is accepted (final) by the task")
+        self.row("A", "rejected", "master/plate.a.png")
+        self.refused("is accepted (final) by the task")
 
     def test_a_task_does_not_replace_its_own_accepted_picture(self):
         self.candidate({"plate.a.png": "A"})
