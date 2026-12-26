@@ -5,8 +5,8 @@
 
 Run both with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the eight BD-A masters and `family.json`:
 
-- One plane of 2880 x 1440 px (the window zone): the plank the original paints into all these arts (`plank.py`; one wood for all such windows, owner 2026-12-25) under the upper strip's shade, its
-  outermost rows leaning to the HUD strips' adjacent rows (the seam ratios with the kit's strips are in the record).
+- One plane of 2880 x 1440 px (the window zone): the plank the original paints into all these arts (`plank.py`; one wood for all such windows, owner 2026-12-25) under the upper strip's shade; it keeps
+  its own light to the last row, as the original's does, and there the strip's crisp line stands (ARC-UI-5925; `strip_seams.py` compares the edges with the original).
 - Each art paints the plank in a palette of its own, up to 11 levels lighter in green and blue (greyer) than the reading window's. The drawing and its fine detail are the shared ones; each piece takes the tone of its own art
   (`ARTS`), the dark figure and the light ground each with its own shift, and leads over to its neighbour's where two pieces meet (`MEETS`).
 - The background carries NO kit part and no part's shadow: no socket, grid, doll corner frame, slot cover, pit, counter field or button (#3207, #3342, #3360, #3338, #3358, #3474); under them is
@@ -67,32 +67,18 @@ MEETS = {
     "backdrop.pd_cover4inven": (("left", "backdrop.inventor"), ("right", "backdrop.inventor")),
 }
 LEAD = 144                          # px (40 units) over which it does
-SEAM_TARGET = ss.SEAM_TARGET
-# the share of the neighbouring strip's row in the zone's outermost 8 px (2.2 units), from the join inward: the original's own rows under the top strip darken over about 6 px, and the
-# schematic's 4 px ramp leaves the top join at 1.73 here (the gate is 1.5)
-EDGE_RAMP = (0.9, 0.75, 0.6, 0.45, 0.3, 0.2, 0.1, 0.05)
 
 
 class FamilyError(Exception):
     """An input that cannot be used."""
 
 
-def ramp_edges(surface: np.ndarray, strips: np.ndarray) -> np.ndarray:
-    """The outermost rows of the zone lean to the strip row beyond the join (EDGE_RAMP), so the strips' own edge lines meet the wood without a step (SWI-VER-5)."""
-    out = surface.copy()
-    for i, share in enumerate(EDGE_RAMP):
-        out[i] = surface[i] * (1 - share) + strips[ss.SCREEN_ZONE[0] - 1] * share
-        out[-1 - i] = surface[-1 - i] * (1 - share) + strips[ss.SCREEN_ZONE[1]] * share
-    return out
-
-
 def plank_plane(plank: np.ndarray, strips: np.ndarray, shade=None) -> tuple[np.ndarray, dict]:
-    """The original's plank (`plank.load`) under the upper strip's shade, its outermost rows leaning to the strips, and the numbers of the joins (ARC-UI-5847); `shade` is
-    an art's own light by row where it differs from `plank.TOP_SHADE`."""
+    """The original's plank (`plank.load`) under the upper strip's shade, its own light kept to the last row (ARC-UI-5925), and the seam ratios of the joins as numbers without a bound;
+    `shade` is an art's own light by row where it differs from `plank.TOP_SHADE`."""
     import plank as pk                            # plank.py takes this module's zone
-    out = np.clip(np.rint(ramp_edges(pk.shaded(plank, shade or pk.TOP_SHADE), strips)), 0, 255)
-    seams = ss.seams_in(strips, out)
-    return out, {"seams": seams, "seam_target": SEAM_TARGET, "seams_pass": max(seams.values()) <= SEAM_TARGET}
+    out = np.clip(np.rint(pk.shaded(plank, pk.TOP_SHADE if shade is None else shade)), 0, 255)
+    return out, {"seams": ss.seams_in(strips, out)}
 
 
 def crop_piece(plane: np.ndarray, x0: int, y0: int, width: int, height: int) -> np.ndarray:
@@ -136,17 +122,17 @@ def build(local_root: Path, out: Path) -> dict:
         tones[ident] = pk.art_tone(np.asarray(Image.open(path).convert("RGB"), float), bare, x, y)
     out.mkdir(parents=True, exist_ok=True)
     files = {}
-    numbers = {"seams": {}, "seam_target": SEAM_TARGET, "seams_pass": True}
+    seams = {}
     for ident, (x0, y0, width, height) in PIECES.items():
         tone = np.empty((ZONE[1], ZONE[0], 2, 3), np.float32)
         tone[:] = tones[ident]
         field = tone_field(ident, tones)[:ZONE[1] - y0, :ZONE[0] - x0]
         tone[y0:y0 + field.shape[0], x0:x0 + field.shape[1]] = field
         plane, joins = plank_plane(pk.in_tone(wood, tone), strips)
-        numbers["seams"][ident], numbers["seams_pass"] = joins["seams"], numbers["seams_pass"] and joins["seams_pass"]
+        seams[ident] = joins["seams"]
         save_rgba(crop_piece(plane, x0, y0, width, height), out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
-    record = {"schema": "steamwoven-family-backdrop/3", "likeness": {"original": pk.likeness(bare, bare), "plank": pk.likeness(wood, bare)}, "tones": {k: np.round(v, 4).tolist() for k, v in tones.items()}, **numbers,
+    record = {"schema": "steamwoven-family-backdrop/3", "likeness": {"original": pk.likeness(bare, bare), "plank": pk.likeness(wood, bare)}, "tones": {k: np.round(v, 4).tolist() for k, v in tones.items()}, "seams": seams,
               "pieces": {k: list(v) for k, v in PIECES.items()}, "outputs": files}
     (out / "family.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
@@ -193,8 +179,8 @@ def main(argv: list[str] | None = None) -> int:
     except (FamilyError, pk.PlankError, ss.SurfaceError) as error:
         print(f"family_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass")}, indent=1))
-    return 0 if record["seams_pass"] else 1
+    print(json.dumps({k: record[k] for k in ("likeness", "seams")}, indent=1))
+    return 0
 
 
 if __name__ == "__main__":

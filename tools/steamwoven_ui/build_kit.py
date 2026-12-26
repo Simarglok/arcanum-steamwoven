@@ -268,7 +268,7 @@ def hud_hardware_parts() -> list[dict]:
         top = info["strip"] in ("board.inttop", "board.charcreatetopbar")
         what = "mirror of " + info["mirror_of"].split(".")[1] if info.get("mirror_of") else "drawn once"
         parts.append(new_part(ident, "hardware", "top-strip" if top else "bottom-strip", used_by, None, "B-HARDWARE",
-                              f"{info['note']}; a layer over the strip art ({what}); hardware_build.py, {'ARC-UI-3260' if info['strip'].startswith('board.charcreate') else 'ARC-UI-2481'}; open size", master=True))
+                              f"{info['note']}; a layer over the strip art ({what}); hardware_build.py, {'ARC-UI-3260' if info['strip'].startswith('board.charcreate') else 'ARC-UI-2481'}{', edges by menu_plate_edge.py, ARC-UI-5988' if ident.startswith('hardware.menu_plate') else ''}; open size", master=True))
     return parts
 
 

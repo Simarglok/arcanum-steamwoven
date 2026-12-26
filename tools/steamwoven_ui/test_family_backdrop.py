@@ -44,21 +44,11 @@ class FamilyBackdropTests(unittest.TestCase):
         self.assertEqual(out.shape, (4, 4, 3))
         self.assertTrue((out[2] == plane[4]).all() and (out[3] == plane[4]).all())
 
-    def test_ramp_edges_leans_to_the_strip_rows(self):
-        strips = np.zeros((2160, 8, 3))
-        strips[f.ss.SCREEN_ZONE[1]] = 200
-        zone = np.full((1440, 8, 3), 100.0)
-        out = f.ramp_edges(zone, strips)
-        self.assertEqual(out[0, 0, 0], 100 * (1 - f.EDGE_RAMP[0]))
-        self.assertEqual(out[-1, 0, 0], 100 * (1 - f.EDGE_RAMP[0]) + 200 * f.EDGE_RAMP[0])
-        self.assertEqual(out[len(f.EDGE_RAMP), 0, 0], 100.0)
-
-    def test_the_plane_is_the_shaded_plank_and_leans_to_the_strips(self):
+    def test_the_plane_is_the_shaded_plank_and_keeps_its_light_to_the_last_row(self):
         plank = np.full((1440, 16, 3), 100.0)
         out, numbers = f.plank_plane(plank, np.full((2160, 16, 3), 50.0))
-        self.assertEqual(out[0, 0, 0], round(62 * (1 - f.EDGE_RAMP[0]) + 50 * f.EDGE_RAMP[0]))
-        self.assertEqual((out[30, 0, 0], out[700, 0, 0]), (62, 100))
-        self.assertEqual(numbers["seams_pass"], max(numbers["seams"].values()) <= f.SEAM_TARGET)
+        self.assertEqual((out[0, 0, 0], out[30, 0, 0], out[700, 0, 0], out[-1, 0, 0]), (62, 62, 100, 100))
+        self.assertEqual(set(numbers["seams"]), {f"y={row}" for row in f.ss.SCREEN_ZONE})
 
     def test_every_piece_has_an_art_and_meets_only_pieces(self):
         self.assertEqual(set(f.ARTS), set(f.PIECES))

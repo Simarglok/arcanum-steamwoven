@@ -2806,8 +2806,17 @@ python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>             
 python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
 ```
 
-Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the joins with the menu strips and the likeness to the original, and fails when a join is over 1.5.
+Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the seam ratios of the joins with the menu strips (numbers without a bound; `strip_seams.py` is the gate, TRD SWI-VER-5) and the likeness to the original. The masters the owner's look was judged on (archive `ARC-UI-5988/master/`) are the accepted ones of ARC-UI-2934 with new edge rows: made by the recipe as of commit `2fa208d40` without its lean. A build of today also differs a little inside the picture (up to 105 levels in single pixels), because ARC-UI-5847 mended the shared plank later.
 `--shown` is for captures only: its backgrounds have the socket rings, and the save window the kit's lens ring over a black lens, painted in; they are never masters.
+
+## Steamwoven menu strip plates (ARC-UI-5988)
+
+```sh
+python3 -B tools/steamwoven_ui/menu_plate_edge.py build --out <dir>     # hardware.menu_plate_left and _right with the edges of art 336
+python3 -B tools/steamwoven_ui/menu_plate_edge.py self-test
+```
+
+Run with the private venv of `schematic.py`; the folder must lie below `local/steamwoven-ui`. The input is the pair of ARC-UI-3260, pinned by hash, from the kit or from `backup-pre-ARC-UI-5988`. `hardware_build.py` still makes that pair, so run this after a new fit (and pin the new hashes).
 
 ## Steamwoven common brass (ARC-UI-2934)
 
@@ -2836,11 +2845,11 @@ The variant `toprounds` (about 30 s) saves the six round bar buttons idle, hover
 ## Steamwoven strip seams and top strip board (ARC-UI-3189)
 
 ```sh
-python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json OUT]     # SWI-VER-5 at both strip joins of every kit window and two-strip screen, about 10 s; exit 1 while a join fails
+python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--originals DIR] [--bare] [--json OUT]     # SWI-VER-5: the wood at both strip joins of every kit window and two-strip screen against the original's, about 6 s; exit 1 while a join fails
 "$SCHEM_PY" -B tools/steamwoven_ui/top_strip_build.py --out DIR [--masters DIR]         # the top strip's board, iron ends, slots and plugs from the original's strip, about 6 s (SCHEM_PY: the private venv of schematic.py)
 ```
 
-Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
+Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. It needs the census frames (the original's window arts). The seam ratio is a number without a bound. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
 
 ## Steamwoven top strip small parts (ARC-UI-5835)
 
