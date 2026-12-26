@@ -1,6 +1,6 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	38926
-lines	TerrainViewerApp	32505
+lines	GameSessionOwner	38921
+lines	TerrainViewerApp	32459
 files	GameSessionOwner	181
 files	TerrainViewerApp	175
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
@@ -202,7 +202,6 @@ field-written-elsewhere	TerrainViewerApp._shopInventoryHost	1
 field-written-elsewhere	TerrainViewerApp._shopInventorySession	1
 field-written-elsewhere	TerrainViewerApp._spellBarShown	1
 field-written-elsewhere	TerrainViewerApp._spellNotice	5
-field-written-elsewhere	TerrainViewerApp._spellRecords	1
 field-written-elsewhere	TerrainViewerApp._startLoadLazy	1
 field-written-elsewhere	TerrainViewerApp._startLoadPending	1
 field-written-elsewhere	TerrainViewerApp._steamWatchAtPlay	1
@@ -236,8 +235,6 @@ defaulted-rules	GameSessionDescriptor..ctor(Rules)	1
 defaulted-rules	GameSessionRestoreOptions..ctor(Rules)	1
 defaulted-rules	ScrRunOptions.Rules	1
 defaulted-rules	ScriptContent.Dialog(rules)	1
-defaulted-rules	SpellData.Create(fixes)	1
-defaulted-rules	SpellData.Open(fixes)	1
 defaulted-rules	TerrainViewerArguments.DataRules	1
 holds-large-class	AreaAiAssembly.PassageViews holds GameSessionOwner	1
 holds-large-class	AreaAiHost holds GameSessionOwner	1

@@ -175,6 +175,12 @@ public sealed record MagicAnomalyProfile
     /// </summary>
     public bool LeavingTheMapLosesTheDestroy { get; init; }
 
+    /// <summary>
+    /// MG52 (ARC-RENDER-5832, ledger R5832-3; doubtful behaviour, the owner's rule of 2026-12-27): the draw 0x43B390 halves the rectangle of an underlay eye candy of a shrunk object but not its source, so only the top left quarter of the picture is
+    /// drawn, at full size and off its place. Steamwoven draws the whole underlay at half size about its hotspot, as the body and its other eye candy are.
+    /// </summary>
+    public bool ShrunkUnderlayIsCropped { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly MagicAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -186,7 +192,7 @@ public sealed record MagicAnomalyProfile
         FreeKeepsOtherEvents = true, DifficultyScalesKillDamage = true, SpellDamageUsesCastersWeapon = true, MarginTakesFromNoDamage = true,
         AcidIgnoresBodyArmour = true, ResistedReflectionKeepsSwap = true, GoalRefusalChargesBegin = true, GoalEndChargesAnyRun = true,
         ItemRunDamageFiresHooks = true, AiItemCastClearsAnySource = true, ReResistReadsCachedTargetType = true, ElementalFlagsAssigned = true,
-        EyeCandyDestroysTheLiving = true, NoPcNeedsCritterBit = true, LeavingTheMapLosesTheDestroy = true,
+        EyeCandyDestroysTheLiving = true, NoPcNeedsCritterBit = true, LeavingTheMapLosesTheDestroy = true, ShrunkUnderlayIsCropped = true,
     };
 
     /// <summary>Both settings, default first.</summary>

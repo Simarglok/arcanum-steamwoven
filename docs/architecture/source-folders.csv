@@ -113,6 +113,7 @@ World,AreaNewGameStart.cs,ChangeOfPlace
 World,AreaNpcSheet.cs,Character
 World,AreaNpcWornArt.cs,Equipment
 World,AreaObjectBreakHost.cs,Objects
+World,AreaObjectFlags.cs,Objects
 World,AreaObjectRunEnds.cs,Goals
 World,AreaObjectTargets.cs,Objects
 World,AreaOccupancy.cs,Movement
