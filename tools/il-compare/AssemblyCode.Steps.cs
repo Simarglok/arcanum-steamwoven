@@ -126,6 +126,7 @@ internal sealed partial class AssemblyCode
             if (owner._md.GetMethodDefinition(handle).RelativeVirtualAddress == 0) return "";
             _inside.Add(handle);
             var code = owner.Decode(handle);
+            if (owner._moved) owner.WithoutCopies(code, empties: false);
             var (il, regions) = (code.Il, code.Body.ExceptionRegions);
             var (stack, incoming, open) = (new List<string>(), new Dictionary<int, List<string>>(), new List<(int To, Step Step, string End)>());
             var (locals, result, falls) = (new Dictionary<int, string>(), new HashSet<string>(), true);
@@ -224,6 +225,11 @@ internal sealed partial class AssemblyCode
                         var on = Pop();
                         foreach (var (target, index) in ((int[])operand!).Select((t, k) => (t, k))) Jump(at, code.At(target), $"{on} is {index}");
                         return;
+                    // The property a moved value is read through, without the copy: the value of the property itself.
+                    case "ldflda" when op.OperandType == OperandType.InlineField && owner._names.OwnMethod((EntityHandle)operand!) is not null:
+                        Call("call", (EntityHandle)operand!);
+                        stack[^1] = $"ref {stack[^1]}";
+                        return;
                     case "ldfld" or "ldflda" or "ldsfld" or "ldsflda": Read((EntityHandle)operand!, name[2] == 's' ? null : Pop(), name[^1] == 'a'); return;
                     case "stfld" or "stsfld":
                         var value = Pop();
@@ -232,7 +238,10 @@ internal sealed partial class AssemblyCode
                         var field = Field((EntityHandle)operand!);
                         Write(target2 is null ? field : $"{Plain(target2)}->{field}", field, value);
                         return;
-                    case "initobj": Through(Pop(), "default"); return;
+                    case "initobj":
+                        if (at > 0 && Slot(il[at - 1], "ldloca") is var empty and >= 0) locals[empty] = "default";
+                        Through(Pop(), "default");
+                        return;
                     case "ldftn" or "ldvirtftn":
                         if (name == "ldvirtftn") Pop();
                         var pointer = $"&{owner._names.Member((EntityHandle)operand!)}";

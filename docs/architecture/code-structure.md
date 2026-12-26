@@ -18,6 +18,7 @@ broke a rule on 2026-12-26 is listed in [`code-structure.tsv`](../../tests/Arcan
 | `GameSessionOwner` and `TerrainViewerApp` do not grow, in lines or in files | `lines`, `files` | New behaviour goes into a class of its own |
 | A source file has at most 1,000 lines | `long-file` | One topic, read in one go |
 | A field of these two classes is set only in the file that declares it | `field-written-elsewhere`, the number of other files that set it | Who changes it is seen in one place |
+| The running scene (`ViewerScene`: game, map, mode, walker, kit, rules) is set only by `TerrainViewerApp`; every other part of the client reads it | `scene-write`, the places in one file that set it or name a method that does | A part cannot switch the game or the map under the others |
 | A session state class (`PartyDomain`, `Story` ...) is changed only by itself | `state-write`, the places in one file that set its members or change its collections | Its rules cannot be passed by |
 | What all parts of the session share (`SessionCore`: version, hero's place, random numbers, rules, difficulty) is set only by `GameSessionOwner`; the random numbers are every part's to use | `core-write`, the places in one file that set it | A part cannot move the hero or switch the rules under the others |
 | `SessionCore` knows no session state class and no large class, not even through the types of its members | `core-reaches` | A part names each class it uses |
