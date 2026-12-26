@@ -649,58 +649,71 @@
   },
   "539": {
    "ground": "green",
-   "subject": "a hand-held detector instrument lying on its side: a round open drum head with a tilted ring at the left, a thin turned axle in the middle, and a plain square bracket at the right; the head spins, so faint arcs of motion stand around it.",
-   "details": "the head, x 0.02 to 0.41 of the width, y 0.25 to 0.74 of the height: at its front a tall narrow tilted ring (x 0.07 to 0.23, y 0.29 to 0.74) through which a round pale boss is seen low at (0.14, 0.55); behind the ring a round drum with a black opening at the upper right, a small ball in it at (0.27, 0.41), a second dark opening below at (0.26, 0.61), and a pale socket at the right. Thin broken pale arc lines around the drum, at the far left, above and at the lower right, are motion marks: keep them faint and thin, the PACK draws them as well. The axle, x 0.41 to 0.70, y 0.39 to 0.64, is thin and very pale: small turned knobs, little prongs and a short screw thread; do not make it heavier. The bracket, x 0.70 to 0.96, y 0.38 to 0.64: a flat U-shaped iron bar with SQUARE, sharp corners, hatched and scratched, VERY DARK, nearly black-brown like the openings of the drum, open at the top, its left upright a little higher and wider; inside it a soft grey sloping shade fills the lower left corner like a triangle and fades to the right. Two or three hair-thin broken horizontal pen lines above the bracket. The very pale parts of the ORIGINAL are lit surfaces of the object, not holes: paint them pale, with a few thin broken pen strokes on them, never as open ground.",
+   "subject": "a hand-held brass and glass detector lamp of the fantasy game, lying on its side: a round glass lens in a tilted brass rim with a round housing behind it at the left, a thick turned metal neck with a small lamp on it in the middle, and a flat rectangular handle at the right, which is a dark frame around a glass plate.",
+   "details": "Read from left to right. (1) THE LENS: a tall narrow tilted brass rim, x 0.06 to 0.23 of the picture width, y 0.29 to 0.74 of its height, around grey glass: smoky dark streaks in its upper part, one big round pale reflection low at (0.14, 0.55) and a dark shade under it. It is glass with reflections: no boss, no wheel, no hose, no screw in it. (2) THE HOUSING behind the lens: a round metal bowl like the back of a headlamp, x 0.15 to 0.41, y 0.27 to 0.75; two large near-black fields, an upper one at x 0.19 to 0.36, y 0.29 to 0.45 and a lower one at x 0.23 to 0.31, y 0.53 to 0.70, with a broad pale polished band between them that runs to the neck; a thin bright line and one small round highlight in the upper field; around the bowl two or three thin bright bands parallel to its outline. No rivets, no holes. (3) THE SOCKET: a dark collar at (0.37, 0.50) where the bowl ends. (4) THE NECK, x 0.41 to 0.70, y 0.45 to 0.61: ONE thick solid turned metal cylinder of several rings and collars of slightly different height, brightly lit and pale, with small dark shadows in the grooves between the rings, mostly along its middle and its lower side; no thin axle, no levers, no arms, no loose spring, nothing hanging below it. (5) THE LAMP: a small pale glass dome on top of the neck, x 0.43 to 0.51, y 0.37 to 0.45, drawn with a thin outline only. (6) THE HANDLE, x 0.70 to 0.97, y 0.36 to 0.63: a flat rectangular frame with FOUR sides: the left, the lower and the right bar are thick and near black, the UPPER bar is burnt out by strong light, pale, drawn only with thin broken outlines, but it closes the frame. In the frame lies a pane of glass over a plate: a straight diagonal from its upper left corner to its lower right corner splits it, a brown shade below the diagonal, bright and nearly bare glass above it.",
    "regions": [
     {
-     "name": "ring",
+     "name": "lens and rim",
      "box": [
-      18,
-      60,
-      68,
-      172
+      15,
+      62,
+      70,
+      168
      ]
     },
     {
-     "name": "drum",
+     "name": "housing",
      "box": [
       52,
-      60,
-      120,
-      165
+      58,
+      122,
+      166
      ]
     },
     {
-     "name": "axle",
+     "name": "neck",
      "box": [
-      120,
-      85,
-      208,
-      145
-     ]
-    },
-    {
-     "name": "bracket",
-     "box": [
+      118,
+      98,
       206,
-      85,
-      285,
-      146
+      140
+     ]
+    },
+    {
+     "name": "lamp",
+     "box": [
+      125,
+      80,
+      154,
+      102
+     ]
+    },
+    {
+     "name": "handle",
+     "box": [
+      204,
+      79,
+      287,
+      144
      ]
     }
    ],
    "extra_files": [
     {
-     "path": "refs-extra/4240/layout-539.png",
-     "label": "LAYOUT",
-     "text": "LAYOUT = an earlier drawing of the same object: its outline, the place and the size of every part are right, keep them exactly; its finish is WRONG (too smooth, like plastic): take no surface, gradient or gloss from it."
-    },
-    {
      "path": "refs-extra/4240/style-pen-wash.png",
      "label": "STYLE SAMPLE",
      "text": "STYLE SAMPLE = close-ups of other drawings of the same catalogue: copy ONLY their hand, that is how pen strokes, hatching, scratches and wood grain model metal, leather and wood. Take no object, part, position, paper, grid or colour from it."
     }
-   ]
+   ],
+   "no_pack": true,
+   "detail_art": {
+    "path": "refs-extra/4240/i_magic_detector02.png",
+    "text": "The same lamp in the same position, very small in the game and enlarged here: the lens in its bright rim, the dark bowl, the neck with the glowing lamp on it, the framed handle with the diagonal reflection. The lamp does not glow in your picture."
+   },
+   "sketch": {
+    "path": "refs-extra/4240/sketch-539.png",
+    "text": "The handle at the right is a closed frame, the neck is one thick body."
+   }
   },
   "540": {
    "ground": "green",
@@ -1282,7 +1295,7 @@
   "548": {
    "ground": "green",
    "subject": "a dark metal device of the fantasy game shaped like a big seed whose shell stands open, as pictured in the in-game catalogue: a dark rod in the middle, curved shell pieces like petals around it, a thin cord on top.",
-   "details": "count the parts. THE CORE: one dark upright rod with a rounded lower end, x 0.42 to 0.53 of the width, y 0.32 to 0.80 of the height, and one small pale round ring as its cap at (0.45, 0.25), a single step, dark inside at its top. THE SHELL: curved pieces like the wing cases of a beetle around the core: a mottled one at the back left, x 0.19 to 0.36, y 0.14 to 0.68, flat cut dark top; one in front of the core at the left, x 0.30 to 0.44, y 0.35 to 0.96, with a bright pale streaked edge at its upper left and a pointed lower end; a dark block runs from the core to the left across the TOP of this piece, its lower edge ragged and slanting, and the pale edge begins only below it; one at the right, a dark shoulder at the top (x 0.47 to 0.60, y 0.09 to 0.35), a dark outer edge and a mottled pale brown inner side, x 0.53 to 0.73, y 0.30 to 0.86, pale and cut at an angle at its lower end. THE CORD: one thin pale cord from the ring cap up and over to the left, ending at (0.26, 0.08), with a hair-thin wire crossing it. THE STRAP: a short thin pale strap runs from the back left shell to the ring cap, from (0.35, 0.26) to (0.42, 0.29), above the front piece. The worn patches of the shell have soft, broken edges; no pale double rim line along the right piece. No other parts, no smoke, no sparks.",
+   "details": "count the parts. THE CORE: one dark upright rod with a rounded lower end, x 0.42 to 0.53 of the width, y 0.32 to 0.80 of the height, and one small pale round ring as its cap at (0.45, 0.25), a single step, dark inside at its top. THE SHELL: curved pieces like the wing cases of a beetle around the core: a mottled one at the back left, x 0.19 to 0.36, y 0.14 to 0.68, flat cut dark top; one in front of the core at the left, x 0.30 to 0.44, y 0.35 to 0.96, with a bright pale streaked edge at its upper left and a pointed lower end; a dark block runs from the core to the left across the TOP of this piece, its lower edge ragged and slanting, and the pale edge begins only below it; one at the right, a dark shoulder at the top (x 0.47 to 0.60, y 0.09 to 0.35), a dark outer edge and a mottled pale brown inner side, x 0.53 to 0.73, y 0.30 to 0.86, pale and cut at an angle at its lower end. THE CORD: one thin pale cord from the ring cap up and over to the left, ending at (0.26, 0.08), with a hair-thin wire crossing it. THE STRAP: a short thin pale strap runs from the back left shell to the ring cap, from (0.35, 0.26) to (0.42, 0.29), above the front piece. The worn patches of the shell have soft, broken edges; no pale double rim line along the right piece. No other parts, no smoke, no sparks. SURFACE: mottled cast metal, like old bronze: large irregular cloudy patches, light on dark, with soft broken edges, shallow dents, a few long scratches and pits; the strokes are few, broad and follow the form. NOT fur, feathers, hair or leaf veins: no dense rows of fine parallel hairs. The left side of the front piece is a BRIGHT, nearly bare streak of polished metal from its top shade down to y 0.70.",
    "detail_art": {
     "path": "refs-extra/4240/i_stun_grenade.png",
     "text": "The same item closed; it shows the metal shell pieces, the dark core and the cord."
@@ -1418,7 +1431,7 @@
   "550": {
    "ground": "green",
    "subject": "an electrical rod of the fantasy game: a thin long metal rod with a polished metal ball at its upper end and a loose brass spiral wound under the ball, lying at a slant from the lower left to the upper right.",
-   "details": "the rod is thin, straight and pale, from its end at (0.04, 0.93) of the picture to (0.60, 0.42); near its lower end one small collar at (0.11, 0.86) and a slightly thicker darker handle below it with a small end cap. THE SPIRAL: ONE continuous thick wire wound FOUR times loosely around the rod between (0.61, 0.41) and (0.79, 0.26): four round tilted turns, each about 0.05 wide and 0.13 high, each turn passing in front of the rod and behind it, and joined to the next turn by the wire crossing the rod; the wire is as thick as the rod, dark brown with a pale highlight, clearly darker than the rod below. THE BALL: a worn, dented and scratched pale metal sphere shaded with curved hatching, x 0.79 to 0.96, y 0.07 to 0.30, with one bright soft highlight at its upper left and a darker right edge, held at its lower left in a dark cup with small beads. The ball is plain, without any letter or mark.",
+   "details": "the rod is thin, straight and pale, from its end at (0.04, 0.93) of the picture to (0.60, 0.42); near its lower end one small collar at (0.11, 0.86) and a slightly thicker darker handle below it with a small end cap. THE SPIRAL: ONE continuous thick brass wire, a helix like a corkscrew (see the DETAIL ART), wound FOUR times loosely around the rod between (0.61, 0.41) and (0.79, 0.26): four round tilted turns, each about 0.05 wide and 0.13 high, each turn passing in front of the rod and behind it, and joined to the next turn by the wire crossing the rod; the wire is as thick as the rod, dark brown with a pale highlight, clearly darker than the rod below. THE BALL: a worn, dented and scratched pale metal sphere shaded with curved hatching, x 0.79 to 0.96, y 0.07 to 0.30, with one bright soft highlight at its upper left and a darker right edge, held at its lower left in a dark cup with small beads. The ball is plain, without any letter or mark.",
    "detail_art": {
     "path": "refs-extra/4240/i_tesla_rod.png",
     "text": "The same rod; the yellow mark on its ball is not to be drawn."
