@@ -151,7 +151,7 @@ public partial class ViewerToolsApp
             {
                 using var surface = Image.LoadFromFile(look);
                 surface.Convert(Image.Format.Rgba8);
-                // ARC-DEV-6111: the folder holds masters or this step's baked parts; a picture of any other size means the part changed and its row above did not, and is never squeezed into the old size.
+                // The folder holds masters or this step's baked parts; a picture of any other size means the part changed and its row above did not, and is never squeezed into the old size (ARC-DEV-6111).
                 var (lookWidth, lookHeight) = (surface.GetWidth(), surface.GetHeight());
                 if ((lookWidth, lookHeight) != (width, height) && (lookWidth, lookHeight) != (baked, bakedHeight))
                 {

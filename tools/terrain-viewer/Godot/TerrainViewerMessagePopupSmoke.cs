@@ -22,8 +22,8 @@ public partial class ViewerToolsApp
         {
             Require(_interfaceWindows.Bar.Hidden && !Up(), "the bar hidden and no popup before a message");
             ClearLevelMessages();
-            // ARC-DEV-6119: the checks before this one post messages and open windows faster than a player can, and without captures between them their one-shots (a message's sound lasts 1.78 s) can hold all voices.
-            // The popup's sound is asked for once one of them has ended; a voice that never ends still fails the check below.
+            // Waits for a free voice: the checks before this one post messages and open windows faster than a player can, and without captures between them their one-shots (a message's sound lasts 1.78 s) can hold all voices.
+            // The popup's sound is asked for once one of them has ended; a voice that never ends still fails the check below (ARC-DEV-6119).
             for (long until = 0; _audio?.ActiveVoices == ViewerAudioBackend.MaxVoices && SmokeWaiting(ref until);) await frames(1);
             var played = _interfaceSoundsPlayed;
             PostMessage(AreaLevelMessages.Encumbrance(1, texts), "smoke message");
@@ -74,7 +74,7 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-3740 native-smoke message-popup PASS capture={capture}");
     }
 
-    /// <summary>ARC-DEV-6119: the voices of the sound output busy now, grouped by bus and length: how many, whether they loop and how far they have played.</summary>
+    /// <summary>The voices of the sound output busy now, grouped by bus and length: how many, whether they loop and how far they have played.</summary>
     private string BusyVoices()
     {
         var players = GetTree().Root.FindChildren("*", nameof(AudioStreamPlayer), true, false).OfType<AudioStreamPlayer>().Where(player => player.Stream is not null).ToArray();
