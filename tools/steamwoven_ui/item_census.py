@@ -25,7 +25,7 @@ SETS = ("inventory", "paper")
 BROKEN = 10000                       # numbers from here on name the pictures of broken items; no code asks for them (0x4EC290 leaves the destroyed bit out)
 QUANTITY_ICONS = (1000, 1001, 1002, 1003, 3000)          # the worn numbers the quantity pane draws (0x551210): ammunition kinds and gold
 SAME_MASK, SAME_LIGHT = 0.995, 0.80                      # a recolour: the same outline and the same light and shade
-SIZE_MASK, SIZE_ASPECT = 0.95, 0.08                      # a size of one garment: the same outline when stretched, nearly the same proportions
+RULES = HERE / "item_rules.tsv"                          # which sizes a rule makes from which (measured by `item_batch.py sizes`, then looked at), and what looks like a recolour but is drawn
 ARMOUR_FLAGS = 59                                        # 1, 2, 4 small, medium, large; 8 men only, 16 women only
 MOST_ITEMS = 6
 
@@ -115,8 +115,31 @@ def family(file: str) -> str | None:
     return match[1].lower() if match else None
 
 
-def relate(rows: list[dict], pictures: dict[str, Picture]) -> None:
+def read_rules(text: str) -> tuple[set[tuple[str, str]], set[str]]:
+    """((from, file) of every size a rule makes, the files that are drawn although they look like a recolour), in lower case."""
+    sizes, drawn = set(), set()
+    for number, line in enumerate(text.splitlines()[1:], 2):
+        cells = line.lower().split("\t")
+        if len(cells) != 6 or cells[0] not in ("size", "draw"):
+            raise items.ItemError(f"{RULES.name}:{number}: not a rule")
+        if cells[1] in drawn or cells[0] == "draw" and any(cells[1] == file for _, file in sizes) or (cells[2], cells[1]) in sizes:
+            raise items.ItemError(f"{RULES.name}:{number}: {cells[1]} has a rule already")
+        if cells[0] == "size":
+            sizes.add((cells[2], cells[1]))
+        else:
+            drawn.add(cells[1])
+    return sizes, drawn
+
+
+def check_rules(rules: tuple[set[tuple[str, str]], set[str]], files: set[str]) -> None:
+    """A rule for a file no table names would do nothing and say nothing: refused."""
+    if unknown := sorted(({file for pair in rules[0] for file in pair} | rules[1]) - files):
+        raise items.ItemError(f"{RULES.name}: no table names {', '.join(unknown)}")
+
+
+def relate(rows: list[dict], pictures: dict[str, Picture], rules: tuple[set[tuple[str, str]], set[str]]) -> None:
     """Fills `make` and `master` of the rows that need a picture (`make` is `draw`); a master stands before its followers: the larger picture, then the smaller number."""
+    sizes, drawn = rules
     placed: list[dict] = []
     first: dict[bytes, dict] = {}
     todo = sorted((r for r in rows if r["make"] == "draw"), key=lambda r: (r["reach"] != "yes", r["set"] != "inventory", -(r["width"] * r["height"]), r["number"]))
@@ -127,19 +150,18 @@ def relate(rows: list[dict], pictures: dict[str, Picture]) -> None:
             row["make"], row["master"] = "same", name_of(first[key])
             continue
         first[key] = row
+        file = row["file"].lower()
         for other in placed:
-            if other["set"] != row["set"] or other["kind"] != row["kind"]:
+            if other["set"] != row["set"] or other["kind"] != row["kind"] or file in drawn:
                 continue
             that = pictures[other["file"].lower()]
-            if (that.width, that.height) == (picture.width, picture.height):
-                if row["number"] not in EMBLEMS and overlap(picture, that) >= SAME_MASK and same_light(picture, that) >= SAME_LIGHT:
-                    row["make"], row["master"] = "recolour", name_of(other)
-                    break
-            elif family(row["file"]) and family(row["file"]) == family(other["file"]):
-                aspect = picture.width * that.height / (picture.height * that.width)
-                if abs(aspect - 1) <= SIZE_ASPECT and overlap(picture, that) >= SIZE_MASK:
-                    row["make"], row["master"] = "size", name_of(other)
-                    break
+            if (other["file"].lower(), file) in sizes:
+                row["make"], row["master"] = "size", name_of(other)
+                break
+            if ((that.width, that.height) == (picture.width, picture.height) and row["number"] not in EMBLEMS
+                    and overlap(picture, that) >= SAME_MASK and same_light(picture, that) >= SAME_LIGHT):
+                row["make"], row["master"] = "recolour", name_of(other)
+                break
         placed.append(row)
 
 
@@ -156,7 +178,8 @@ def reach_of(users: list[tuple[str, str]]) -> tuple[str, str]:
     return "no-user", "only items that nothing gives use it" if users else "no prototype and no placed item uses it"
 
 
-def build_rows(tables: dict[str, dict[int, str]], found: "sources.Sources", names: dict[int, str], pictures: dict[str, Picture], problems: dict[str, str]) -> list[dict]:
+def build_rows(tables: dict[str, dict[int, str]], found: "sources.Sources", names: dict[int, str], pictures: dict[str, Picture], problems: dict[str, str],
+               rules: tuple[set[tuple[str, str]], set[str]] | None = None) -> list[dict]:
     """The rows without groups, sorted by set and number."""
     users: dict[tuple[str, int], list[dict]] = {}
 
@@ -202,7 +225,10 @@ def build_rows(tables: dict[str, dict[int, str]], found: "sources.Sources", name
                 "size": "".join(letter for bit, letter in ((1, "S"), (2, "M"), (4, "L")) if any(f & bit for f in flags)) or (family(file) and file[-5].upper()) if wear else "-",
                 "wearer": ("female" if all(f & 16 for f in flags) else "male" if all(f & 8 for f in flags) else "any") if flags else "-",
                 "partners": partners, "items": labels[:MOST_ITEMS] + ([f"+{len(labels) - MOST_ITEMS}"] if len(labels) > MOST_ITEMS else []), "reach": reach, "reason": reason})
-    relate(rows, pictures)
+    if rules is None:
+        rules = read_rules(RULES.read_text(encoding="utf-8"))
+        check_rules(rules, {row["file"].lower() for row in rows})
+    relate(rows, pictures, rules)
     by_name = {name_of(r): r for r in rows}
     for row in rows:                                                 # a colour only a twin's items use still has to be made: once, at the master
         if row["make"] == "same":

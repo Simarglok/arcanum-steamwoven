@@ -3,14 +3,13 @@ reads, the folder of a refused record for another service, and local edits of an
 from __future__ import annotations
 
 import json
-import re
-import shutil
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
+import batch_folder
 import pngio
 import prompt_library
 import schematic_core as core
@@ -101,48 +100,6 @@ def reference_pictures(data: dict, art: int, local_root: Path, pack: Path) -> tu
     return out, found is not None
 
 
-def check_batch_name(name: str) -> str:
-    if not name or not name.replace("-", "").replace("_", "").replace(".", "").isalnum() or name.startswith("."):
-        raise InputError(f"batch name {name!r}: letters, digits, '-', '_' and '.' only")
-    return name
-
-
-def write_item(root: Path, batch: str, item: str, title: str, text: str, pictures: list[tuple[str, str, Image.Image]]) -> dict:
-    refs = root / "refs" / item
-    refs.mkdir(parents=True)
-    rows = []
-    for slot, file, picture in pictures:
-        if (refs / file).exists():
-            raise InputError(f"{item}: two references are named {file}")
-        picture.save(refs / file)
-        rows.append({"slot": slot, "file": f"refs/{item}/{file}", "sha256": prompt_library.sha256_file(refs / file)})
-    (root / "prompts").mkdir(exist_ok=True)
-    (root / "prompts" / f"{item}.txt").write_text(text, encoding="utf-8")
-    return {"id": item, "title": title, "prompt_file": f"prompts/{item}.txt", "prompt_sha256": prompt_library.sha256_text(text), "size": list(CANVAS),
-            "references": rows, "outbox_file": f"outbox/{batch}/{item}.png"}
-
-
-def write_batch(local_root: Path, batch: str, make) -> Path:
-    """`make(root)` returns the items; the folder appears whole or not at all, and an existing batch is never touched."""
-    check_batch_name(batch)
-    root = local_root / "inbox" / batch
-    for taken in (root, local_root / "outbox" / batch):
-        if taken.exists():
-            raise InputError(f"{taken} exists: choose another batch name")
-    part = root.with_name(f".{batch}.part")
-    if part.exists():
-        raise InputError(f"{part} is left of a stopped run: look at it and remove it")
-    part.mkdir(parents=True)
-    try:
-        items = make(part)
-        (part / "batch.json").write_text(json.dumps({"batch": batch, "items": items}, indent=1) + "\n", encoding="utf-8")
-        part.rename(root)
-    except BaseException:
-        shutil.rmtree(part)                              # made by this call only
-        raise
-    return root
-
-
 def build_inbox(batch: str, arts: list[int], local_root: Path, pack: Path, folder: Path = FOLDER) -> Path:
     """`inbox/<batch>/`: per record the prompt and its references, and batch.json for `codex_batch.py run`."""
     data = load(folder)
@@ -153,44 +110,27 @@ def build_inbox(batch: str, arts: list[int], local_root: Path, pack: Path, folde
         items = []
         for art in arts:
             pictures, has_pack = reference_pictures(data, art, local_root, pack)
-            items.append(write_item(root, batch, f"art-{art}", f"schematic record {art}", compose(data, art, has_pack, folder), pictures))
+            items.append(batch_folder.write_item(root, batch, f"art-{art}", f"schematic record {art}", compose(data, art, has_pack, folder), pictures, CANVAS, InputError))
         return items
 
-    return write_batch(local_root, batch, make)
+    return batch_folder.write_batch(local_root, batch, make, error=InputError)
 
 
 # --- records a moderation refusal sets aside ------------------------------------------------------------------------------------------------
 
 OTHER_SERVICE = Path("work") / "ARC-UI-2486" / "other-service"
-MODERATION = re.compile(r"moderation|safety|polic(y|ies)", re.I)
 LIST_FILE, LIST_HEAD = "list.tsv", ("art", "name", "refused", "batches", "last_refusal", "answer")
-
-
-def refusals(local_root: Path, art: int) -> list[dict]:
-    """The records of the runner in which moderation refused this art, oldest first."""
-    found = []
-    for path in sorted((local_root / "outbox").glob(f"*/art-{art}.provenance*.json")):
-        record = json.loads(path.read_text(encoding="utf-8"))
-        if record.get("outcome") == "refused" and MODERATION.search(record.get("refusal_text") or record.get("detail") or ""):
-            found.append(record)
-    return sorted(found, key=lambda r: (r.get("run") or r.get("date") or "", r["batch"]))
 
 
 def set_aside(art: int, local_root: Path, pack: Path, game=None, batch: str | None = None, named: tuple[int, ...] = ()) -> Path:
     """`other-service/<art>/`: everything another service needs for a record that Codex moderation refused, and its row in the common list. The original at 1x and 4x, the
     pack frame, the item's own pictures, the refused prompt word for word with its references, and Codex's answers. `batch` chooses which refused prompt (default: the last). Files put there by hand stay."""
-    refused = refusals(local_root, art)
+    refused = batch_folder.refusals(local_root, f"art-{art}")
     chosen = [r for r in refused if batch in (None, r["batch"])]
     if not chosen:
         raise InputError(f"art {art}: no moderation refusal in {local_root / 'outbox'}" + (f"/{batch}" if batch else ""))
     last = chosen[-1]
-    source = local_root / "inbox" / last["batch"]
-    item = next((i for i in json.loads((source / "batch.json").read_text(encoding="utf-8"))["items"] if i["id"] == f"art-{art}"), None)
-    if item is None:
-        raise InputError(f"{source}/batch.json has no item art-{art}")
-    prompt = (source / item["prompt_file"]).read_text(encoding="utf-8")
-    if prompt_library.sha256_text(prompt) != last["prompt_sha256"]:
-        raise InputError(f"{source / item['prompt_file']} is not the prompt that was refused (its hash differs)")
+    source, item, prompt = batch_folder.refused_item(local_root, last, f"art-{art}", InputError)
     frame = schematic_run.frame_path(local_root, art)
     name = frame.parent.name.split("-", 1)[1]
     root = local_root / OTHER_SERVICE
@@ -214,39 +154,15 @@ def set_aside(art: int, local_root: Path, pack: Path, game=None, batch: str | No
             notes += schematic_items.describe(rows)
         except schematic_items.ItemError as error:
             notes.append(f"no item pictures: {error}")
-    (folder / "refs").mkdir(exist_ok=True)
-    for ref in item["references"]:
-        shutil.copyfile(source / ref["file"], folder / "refs" / Path(ref["file"]).name)
-    (folder / "prompt.txt").write_text(prompt, encoding="utf-8")
-    answers = [f"{r['batch']} ({r.get('date')}): {r.get('refusal_text') or r.get('detail')}\n{r.get('codex_text') or ''}".strip() for r in refused]
-    (folder / "codex-answer.txt").write_text("\n\n".join(answers) + "\n", encoding="utf-8")
+    answer = batch_folder.write_refusal(folder, source, item, prompt, refused)
     (folder / "contents.txt").write_text("\n".join([
         f"Schematic record {art} {name}: refused by Codex moderation, set aside for another service.",
         "original-1x.png, original-4x.png: the record picture. pack.png: the frame of today's HD pack. item-*.png: the game's pictures of the item and its ingredients.",
         "prompt.txt: the refused prompt, word for word; refs/: the references it was sent with. codex-answer.txt: every refusal.",
         f"Save the result here as result.png (4:3, flat ground), then: schematic.py build --record {art}=result.png", *notes]) + "\n", encoding="utf-8")
     newest = refused[-1]                 # the list tells the last refusal, whichever prompt `batch` chose
-    answer = " ".join((newest.get("refusal_text") or newest.get("detail") or "").split())
-    write_list(root / LIST_FILE, (str(art), name, str(len(refused)), ",".join(dict.fromkeys(r["batch"] for r in refused)), str(newest.get("date")), answer))
+    batch_folder.write_list(root / LIST_FILE, LIST_HEAD, (str(art), name, str(len(refused)), ",".join(dict.fromkeys(r["batch"] for r in refused)), str(newest.get("date")), answer))
     return folder
-
-
-def write_list(path: Path, row: tuple[str, ...]) -> None:
-    """One row per art, sorted by number. An art's earlier row is replaced, but columns added to it by hand and lines that are no row (notes, at the end) stay."""
-    rows, notes, added = {}, [], []
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines()[1:]:
-            cells = line.split("\t")
-            if cells[0].isdigit():
-                rows[int(cells[0])] = line
-            else:
-                notes.append(line)
-    if int(row[0]) in rows:
-        added = rows[int(row[0])].split("\t")[len(LIST_HEAD):]
-    rows[int(row[0])] = "\t".join([*(cell.replace("\t", " ") for cell in row), *added])
-    part = path.with_name(path.name + ".part")
-    part.write_text("\n".join(["\t".join(LIST_HEAD), *(rows[k] for k in sorted(rows)), *notes]) + "\n", encoding="utf-8")
-    part.replace(path)
 
 
 # --- local edits of an accepted drawing -----------------------------------------------------------------------------------------------------
@@ -303,7 +219,8 @@ def build_edit_inbox(batch: str, art: int, base: Path, edit: dict, local_root: P
     text = compose_edit(data, art, edit, base_ground(rgb), folder)
     with Image.open(schematic_run.frame_path(local_root, art)) as frame:
         original = on_canvas(frame)
-    return write_batch(local_root, batch, lambda root: [write_item(root, batch, f"art-{art}", f"local edit of schematic record {art}", text, [("BASE", "base.png", rgb), ("SCHEMATIC", "original.png", original)])])
+    return batch_folder.write_batch(local_root, batch, lambda root: [batch_folder.write_item(
+        root, batch, f"art-{art}", f"local edit of schematic record {art}", text, [("BASE", "base.png", rgb), ("SCHEMATIC", "original.png", original)], CANVAS, InputError)], error=InputError)
 
 
 EDIT_LEVELS = 24                         # levels of luminance between two drawings that are a change, after both are brought to 295 x 225 x 2 (a generator redraws every pixel a little)
