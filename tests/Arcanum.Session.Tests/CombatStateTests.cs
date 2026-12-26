@@ -11,8 +11,8 @@ namespace Arcanum.Session.Tests;
 [TestClass]
 public sealed class CombatStateTests
 {
-    // The save of Fighting() as the code before CombatDomain's own methods wrote it (save schema 115). A change of the save schema makes this text unreadable: that change,
-    // and no other, writes it anew from Fighting(). When the text differs without one, the state is saved differently: correct the code, not the file.
+    // The save of Fighting() as the code before CombatDomain's own methods wrote it (save schema 115). A change of the save schema changes how this save is written (the old
+    // text still loads through the upgrade): that change, and no other, writes it anew from Fighting(). When the text differs without one, correct the code, not the file.
     private const string SavedText = "CombatStateBeforeOwnMethods.json";
     private static readonly SessionCombatant Hero = SessionCombatant.Hero;
     private static readonly SessionCombatant Wolf = SessionCombatant.Critter("oid:wolf");
