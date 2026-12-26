@@ -357,7 +357,12 @@ class FaceTests(unittest.TestCase):
             frames = root / "census" / "frames"
             minus, plus = rk.ring_named("char_minus"), rk.ring_named("char_htftplus")
             a, b = rk.face_of(root, frames, minus, "idle"), rk.face_of(root, frames, plus, "hover")
-            ring_a, ring_b = at(minus, a, minus.circle.cx - 0.9 * minus.circle.cut, minus.circle.cy), at(plus, b, plus.circle.cx - 0.9 * plus.circle.cut, plus.circle.cy)
+
+            def brass(ring, face):      # the mean of the ring, sampled evenly round it and across it
+                points = [(ring.circle.cx + share / 100 * ring.circle.cut * math.cos(math.radians(turn)), ring.circle.cy + share / 100 * ring.circle.cut * math.sin(math.radians(turn))) for turn in range(0, 360, 5) for share in range(84, 97)]
+                return [sum(at(ring, face, x, y)[i] for x, y in points) / len(points) for i in range(3)]
+
+            ring_a, ring_b = brass(minus, a), brass(plus, b)
             self.assertLess(max(abs(x * rk.THIN_LARGE - y) for x, y in zip(ring_a, ring_b)), 6)       # the sheet's blue Plus ring is never used; the larger pair is as much darker
             self.assertGreater(ring_b[0], ring_b[2])
 
