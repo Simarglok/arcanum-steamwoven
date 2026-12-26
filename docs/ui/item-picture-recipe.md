@@ -1,0 +1,97 @@
+# HD item pictures: the recipe
+
+How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/item_batch.py`; its input is the census table of the item pictures ([#6176](https://github.com/Simarglok/arcanum-steamwoven/issues/6176)), read by column names.
+
+Status: the tools and the pilot batch are ready. **No item picture is drawn yet**: drawing starts only on the owner's word, with the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219). NOT READY: the look (the pilot settles it), the limits of the checks (set on synthetic items), and the drawing of the masters by the client.
+
+## The look
+
+As in the original: a full-colour painted picture with the same light and material, but crisp. Not a pen drawing like the [schematic records](steamwoven-interface-trd.md#schematic-constructor-as-built-arc-ui-4229), and nothing smooth like plastic. The [look rules](steamwoven-hd-playbook.md#look-rules-of-2026-12-25) hold.
+
+Rules learned with the schematic drawings, all of them in the prompt template `tools/steamwoven_ui/prompts/item/`:
+
+- **Name the item first.** The name comes from the game; `words.json` holds a better `subject` and the `details` to keep where the name says too little. Look at every picture of the item before writing them. The tool refuses an item without a name.
+- **The material is seen in the strokes and in the surface.** Every kind of item has its sentence (scratches along a blade, rings with dark gaps, weave and folds). Words such as smooth, quiet or clean bring the plastic look back.
+- **One light from the upper left**, light and dark where the original has them.
+- **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
+- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
+
+## Steps of a group
+
+1. `inbox --list LIST.tsv --group G --batch ARC-UI-N-NAME` writes the batch: only rows with `make` = `draw`. Read the prompts and look at the references; missing `details` go into `words.json`, then build the batch again under a new name.
+2. Run it once with the [batch runner](../workflow/toolchain.md#steamwoven-codex-batch-runner-arc-dev-3001). A batch made with `--hold REASON` is refused by the runner until the `hold` line is taken out of its `batch.json`.
+3. `refused --batch B` sets every refused picture aside, at once.
+4. `build --batch B` cuts the results into masters and writes the numbers. A failed check is named with its number; look at the picture before drawing it again.
+5. `variants --list LIST.tsv --masters DIR --group G` makes the further palettes and the rows `recolour` and `size`. What fails is drawn on its own.
+6. Worn pictures of the same item: `inbox --accepted DIR` shows the painter the accepted inventory picture, so both views stay one item.
+7. `sheet --list LIST.tsv --masters DIR --only SET:N,... --out SHEET.png`: 5 to 10 items, ORIGINAL and NEW large and as the game draws them at 2560x1440, on the inventory's own cells. A failed check stands on the sheet in red.
+
+## References of a picture
+
+The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its place on the flat ground, on a canvas of a size the generator really returns. The others show only the make: the accepted new picture of the other view, the accepted HD schematic drawing (or the game's own one), the worn or inventory picture, the picture of the workshop window. Left out are:
+
+- a ground picture that serves several items (most do) or is smaller than the picture itself;
+- a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
+
+The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 24 of the 725 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
+
+## Several items in one picture
+
+Allowed for an item whose both sides are **at most 56 units: up to six in one picture** (3 x 2 on 1448 x 1086, at least 6 source px a unit, a fifth of the cell stays empty). Everything larger has a picture of its own. So has every weapon, ammunition, explosive, trap and broken item of any size: moderation refuses a whole picture, and one refusal would take five other items with it.
+
+`item_batch.py study` measured the layout on items drawn by rule (four shapes, each checked for shape, outline, colour, dark line and fine detail):
+
+| Items in the picture | Item, units | Source px a unit | Moved by 0 to 6 % of its side | Moved by 12 % | Fine detail kept |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 28, 56 | 33, 16 | passes | passes | 0.96 to 0.97 |
+| 4 | 28, 56 | 15, 7 | passes | passes | 0.95 |
+| 6 | 28, 48, 56 | 13, 8, 6 | passes | passes | 0.92 to 0.95 |
+| 12 | 28, 36, 56 | 10, 8, 5 | passes | 36 units: neighbours touch, refused | 0.92 to 0.96 |
+
+So the cut and the resampling are not the limit up to six. The study cannot say how well a generator paints a small cell: the pilot has one full sheet of six to judge that, and until then twelve are not used.
+
+In the census of 2026-12-26 the 725 pictures to draw make 614 images this way.
+
+## From the result to the master
+
+A master has 4 px a unit and exactly the original's frame, so the place, the cells and the click area do not change. The steps of `build` (`item_core.py`):
+
+1. **Cut**: loose parts go to the cell that holds most of them; touching items refuse the sheet. The kit's fit tool takes the ground off and leaves a soft edge ([fit tool](steamwoven-interface-trd.md#asset-kit)).
+2. **Fit**: size, place and a small stretch are found by the outline first and light and dark second; one resampling. More than 15 % of size or shift, or other proportions, fails.
+3. **Colour**: one smooth shift to the original's colour over about 3 units, never pixel by pixel.
+4. **Outline and shadow**: the original's pictures have a dark rim one pixel wide, mixed with black, and no drop shadow. The rim belongs to the shape (the master fills the whole silhouette) but not to the look: it hardly counts in the colour, no line is drawn, and a dark line in the result fails. No shadow is added either.
+5. **Checks**, all in `metrics.json`:
+
+| Number | Meaning | Limit |
+| --- | --- | --- |
+| `misfit` | share of the shape more than one unit off the original's | 5 % |
+| `outline_p95` | distance of the outlines, 95th percentile, both ways | 1.5 units |
+| `clipped` | share of the drawing the frame cuts off | 2 % |
+| `colour` | mean CIE76 over 1.5 units, the rim left out | 9 |
+| `rim` | light of the outermost unit against the next two | at least 0.45 |
+| `detail_ratio` | fine detail against the original enlarged smoothly | at least 1.2 |
+
+The limits come from synthetic items; a smooth drawing of them has a `detail_ratio` of 0.4 to 1.0, a textured one 2.4 to 2.9. Busy originals (mail, small gears) are already full of contrast, so the last limit is the first one the pilot corrects.
+
+## One drawing, several pictures
+
+- **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5.
+- **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 64 of 90 pairs `_M` to `_S` or `_L` pass, among them every plate armour. The leather and mail in the inventory view mostly fail and are drawn. Where a rule passes, draw the largest size when you can: made smaller, it keeps all its detail.
+
+## Files
+
+All below the ignored `local/steamwoven-ui/` of the main checkout, never in git:
+
+| What | Where |
+| --- | --- |
+| batch: prompts, references, `layout.json`, the originals | `inbox/<batch>/` |
+| results and their records | `outbox/<batch>/` |
+| masters and `metrics.json` | `work/<TASK>/...` with `--out`, by default `work/item-pictures/<batch>/` |
+| refused pictures, one folder each, and `list.tsv` | `work/ARC-UI-6175/other-service/` |
+| every image of the task, the accepted ones as `final` | `archive/<TASK>/` ([image archive](steamwoven-hd-playbook.md#how-a-look-is-approved)) |
+
+In git are only text files: `words.json`, the template and the pilot's list.
+
+## The pilot
+
+The batch `ARC-UI-6219-pilot` is made from `tools/steamwoven_ui/prompts/item/pilot.tsv` and on hold. 14 items, 18 drawn pictures in 13 images, and 15 more pictures by rule (nine palettes, and four sizes, two of them in a second palette). The column `why` gives the reason for each choice; together they test every kind of material, a firearm, a grenade and ammunition with moderation, both views of four items, one full sheet of six small items, and the palettes and sizes made by rule.
