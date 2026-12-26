@@ -188,7 +188,7 @@ public sealed partial class GameSessionOwner
                 var alignment = MapChangeKey.ForEntity(entity, SessionCritterIndexedWrites.StatProperty(ScriptStatAlignment));
                 if (_maps.RecordMap(alignment) is { } written) _maps.Remove(written, alignment);
                 // ARC-MAGIC-040: the monster body a Trait component put on it goes too (the same bound).
-                _traitArt = _traitArt.Remove(entity);
+                DropTraitArt(entity);
                 // ARC-WORLD-1157 (PO7): the slot mark goes with the critter; a destroy releases nothing (the count of its slot stays).
                 _generators.DropCopy(entity);
                 // ARC-WORLD-1158 (0x45EC80): a pending Decay Dead Bodies event of the critter goes before its destroy.

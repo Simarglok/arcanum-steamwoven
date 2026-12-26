@@ -1,6 +1,4 @@
 using System.Collections.Immutable;
-using Arcanum.Simulation.Combat;
-using Arcanum.Simulation.Magic;
 
 namespace Arcanum.Session;
 
@@ -87,7 +85,7 @@ public sealed partial class GameSessionOwner
     /// </summary>
     public SessionObjectFlags QueryObjectFlags(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
         return _objectFlags.GetValueOrDefault(entity);
     }
@@ -95,7 +93,7 @@ public sealed partial class GameSessionOwner
     /// <summary>The critters with written flags, ascending by entity.</summary>
     public IReadOnlyList<SessionObjectFlagRecord> QueryAllObjectFlags()
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return [.. _objectFlags.Select(pair => new SessionObjectFlagRecord(pair.Key, pair.Value))];
     }
 
@@ -109,17 +107,17 @@ public sealed partial class GameSessionOwner
     [Arcanum.Simulation.OriginalFunction(0x454A10, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     public GameSessionMutationResult WriteObjectFlag(GameSessionVersion expected, string entity, SessionObjectFlagField field, int mask, bool on, bool? dataHas = null)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
-        if (!ObjectFlagEntity(entity) || mask == 0 || !Enum.IsDefined(field)) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (!ObjectFlagEntity(entity) || mask == 0 || !Enum.IsDefined(field)) return _core.Reject(GameSessionFailure.InvalidChangeKey);
+        if (!_core.IsCurrent(expected)) return _core.Reject(GameSessionFailure.StaleVersion);
         var held = _objectFlags.TryGetValue(entity, out var old);
         var now = old.With(field, mask, on, dataHas);
-        if (now == old) return NoChange();
-        if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        if (now == old) return _core.NoChange();
+        if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return _core.Reject(GameSessionFailure.InvalidChangeKey);
+        if (_core.Revision == long.MaxValue) return _core.Reject(GameSessionFailure.RevisionExhausted);
         if (now.IsEmpty) DropObjectFlags(entity); else PutObjectFlags(entity, now);
-        return Changed();
+        return _core.Changed();
     }
 
     /// <summary>
@@ -129,69 +127,44 @@ public sealed partial class GameSessionOwner
     /// </summary>
     public GameSessionMutationResult AssignObjectFlag(GameSessionVersion expected, string entity, SessionObjectFlagField field, int value)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
-        if (!ObjectFlagEntity(entity) || !Enum.IsDefined(field)) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (!ObjectFlagEntity(entity) || !Enum.IsDefined(field)) return _core.Reject(GameSessionFailure.InvalidChangeKey);
+        if (!_core.IsCurrent(expected)) return _core.Reject(GameSessionFailure.StaleVersion);
         var held = _objectFlags.TryGetValue(entity, out var old);
         var now = old.Assign(field, value);
-        if (now == old) return NoChange();
-        if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        if (now == old) return _core.NoChange();
+        if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return _core.Reject(GameSessionFailure.InvalidChangeKey);
+        if (_core.Revision == long.MaxValue) return _core.Reject(GameSessionFailure.RevisionExhausted);
         PutObjectFlags(entity, now);
-        return Changed();
+        return _core.Changed();
+    }
+
+    // The object flag "off" (0x2), the one written object flag the readers of the stamp ask.
+    private const int StandingObjectFlag = 0x2;
+
+    private long _standingFlagWrites;
+
+    // The one write of the critters' written flags after the load: the stamp moves here when the off bit does.
+    private void PutObjectFlags(string entity, SessionObjectFlags flags) => ReplaceObjectFlags(entity, flags, _objectFlags.SetItem(entity, flags));
+
+    private void DropObjectFlags(string entity) => ReplaceObjectFlags(entity, default, _objectFlags.Remove(entity));
+
+    private void ReplaceObjectFlags(string entity, SessionObjectFlags now, ImmutableSortedDictionary<string, SessionObjectFlags> all)
+    {
+        var old = _objectFlags.GetValueOrDefault(entity);
+        _objectFlags = all;
+        if (((old.ObjectSet ^ now.ObjectSet | old.ObjectCleared ^ now.ObjectCleared) & StandingObjectFlag) != 0) _standingFlagWrites++;
     }
 
     // The hero or a mobile map object: a static object has no critter flags, and its positional id repeats from map to map.
     private static bool ObjectFlagEntity(string entity) => SessionValidation.Entity(entity)
         && (entity == SessionEventKinds.PlayerEntity || entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal));
 
+    // The flags of a loaded save, checked by ImportObjectFlags. The stamp of a new session starts anew, so it does not move.
+    private void RestoreObjectFlags(ImmutableSortedDictionary<string, SessionObjectFlags> flags) => _objectFlags = flags;
+
     private IReadOnlyList<SessionObjectFlagRecord> CaptureObjectFlags() => QueryAllObjectFlags();
-
-    // The run table as the run rules see it now: inside an action or pass the processing's own table (a component counting the runs that provide a flag must see the runs that action
-    // already ended), else the session's.
-    internal SpellRunTable LiveSpellRuns() => _activeSpellSystem?.Table ?? _spellRuns;
-
-    // ARC-DEV-302: a critter's life facts with the hold flags the session wrote: stoned (spell flag 0x10000) and paralysed (critter flag 0x40) on or off over the traits its data gives, so
-    // the life's activity (0x45D790), its damage and its stun read them.
-    // ARC-DEV-348: and the maxima of the NPC's effect list (WithWrittenEffects: the session's, else <paramref name="loaded"/>, the one its data stores), which replace the host's.
-    // ARC-MAGIC-5047: the monstrous test's flip comes first, so the effect list is laid over the normal resistance with the clamp the layered critter flags give.
-    private LifeFacts WithWrittenHolds(string entity, LifeFacts facts, IReadOnlyList<SessionEffect> loaded) => WithHoldFlags(entity, WithWrittenEffects(entity, WithWrittenMonstrous(entity, facts), loaded));
-
-    private const uint MonstrousTestMask = Arcanum.Simulation.Sound.SoundCueRules.MonstrousCritterFlags;
-
-    // ARC-MAGIC-5047 (VC26, 0x45F730): the monstrous test over the critter flags the session holds (the written flags over the data's) rather than the data's alone. When it flips, the normal
-    // resistance a poison tick meets is rebuilt from its base under the new clamp (a monstrous NPC's is not cut at 0); the effect list is laid afterwards over the rebuilt facts. A no-op once
-    // the facts carry the layered test, so it can run on facts that already went through it. Facts with no base or no stored bits (a host that gives none) keep their value.
-    private LifeFacts WithWrittenMonstrous(string entity, LifeFacts facts)
-    {
-        var written = _objectFlags.GetValueOrDefault(entity);
-        if (written.IsEmpty || facts.NormalResistanceBase is not { } baseResistance || facts.MonstrousBits == 0 && facts.NormalResistanceUnclamped) return facts;
-        var layered = unchecked((uint)written.Critter(unchecked((int)facts.MonstrousBits))) & MonstrousTestMask;
-        var monstrous = layered != 0;
-        if (monstrous == facts.NormalResistanceUnclamped) return facts;
-        return facts with { NormalResistanceUnclamped = monstrous, MonstrousBits = layered, NormalResistance = CombatantRules.NormalResistance(baseResistance, monstrous, []) };
-    }
-
-    // The hold flags alone, over facts as the host gave them (an effect list's change of an NPC's stats must be laid over those, once: ChangeNpc).
-    private LifeFacts WithHoldFlags(string entity, LifeFacts facts)
-    {
-        var written = _objectFlags.GetValueOrDefault(entity);
-        if (written.IsEmpty) return facts;
-        facts = WithWrittenMonstrous(entity, facts);
-        var traits = facts.Traits;
-        static LifeTraits Trait(LifeTraits traits, LifeTraits trait, int set, int cleared, int bit) =>
-            (set & bit) != 0 ? traits | trait : (cleared & bit) != 0 ? traits & ~trait : traits;
-        traits = Trait(traits, LifeTraits.Stoned, written.SpellSet, written.SpellCleared, SessionSpellCaster.StonedSpellFlag);
-        // ARC-MAGIC-1323: Create Undead's critter flag 0x4 over the data's (the unconscious test 0x45D800, the poison and heal rules, the undead hit effects read the trait).
-        traits = Trait(traits, LifeTraits.Undead, written.CritterSet, written.CritterCleared, SessionSpellCaster.UndeadCritterFlag);
-        traits = Trait(traits, LifeTraits.Paralyzed, written.CritterSet, written.CritterCleared, SessionSpellCaster.ParalysedCritterFlag);
-        // ARC-COMBAT-1832: the object flag 0x400000 (invulnerable, field 0x13) a script's toggle wrote lies over the data's, so the damage step (0x4B4390) and the life's damage read it.
-        traits = Trait(traits, LifeTraits.Invulnerable, written.ObjectSet, written.ObjectCleared, InvulnerableObjectFlag);
-        return traits == facts.Traits ? facts : facts with { Traits = traits };
-    }
-
-    private const int InvulnerableObjectFlag = 0x400000;
 
     // A save's written flags: ascending distinct entities of the kinds above, each change well formed and not empty, at most MaxObjectFlagCritters.
     private static GameSessionFailure ImportObjectFlags(IReadOnlyList<SessionObjectFlagRecord> saved, out ImmutableSortedDictionary<string, SessionObjectFlags> flags)

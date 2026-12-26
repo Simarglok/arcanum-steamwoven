@@ -36,7 +36,7 @@ public sealed partial class GameSessionOwner
     /// <summary>ARC-MAGIC-040: the monster body a Trait component put on the hero (<c>pc</c>) or a mobile NPC (<c>oid:</c>), null when it has its own body.</summary>
     public SessionTraitArt? QueryTraitArt(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
         return _traitArt.TryGetValue(entity, out var art) ? art : null;
     }
@@ -44,7 +44,7 @@ public sealed partial class GameSessionOwner
     /// <summary>The critters with a monster body, ascending by entity.</summary>
     public IReadOnlyList<SessionTraitArtRecord> QueryAllTraitArt()
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return [.. _traitArt.Select(pair => new SessionTraitArtRecord(pair.Key, pair.Value))];
     }
 
@@ -55,24 +55,30 @@ public sealed partial class GameSessionOwner
     /// </summary>
     public GameSessionMutationResult WriteTraitArt(GameSessionVersion expected, string entity, SessionTraitArt? art)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
-        if (!ObjectFlagEntity(entity) || art is { IsValid: false }) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (!ObjectFlagEntity(entity) || art is { IsValid: false }) return _core.Reject(GameSessionFailure.InvalidChangeKey);
+        if (!_core.IsCurrent(expected)) return _core.Reject(GameSessionFailure.StaleVersion);
         var held = _traitArt.TryGetValue(entity, out var old);
         if (art is null)
         {
-            if (!held) return NoChange();
+            if (!held) return _core.NoChange();
         }
-        else if (held && old == art) return NoChange();
-        else if (!held && _traitArt.Count >= MaxTraitArtCritters) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        else if (held && old == art) return _core.NoChange();
+        else if (!held && _traitArt.Count >= MaxTraitArtCritters) return _core.Reject(GameSessionFailure.InvalidChangeKey);
+        if (_core.Revision == long.MaxValue) return _core.Reject(GameSessionFailure.RevisionExhausted);
         _traitArt = art is { } now ? _traitArt.SetItem(entity, now) : _traitArt.Remove(entity);
-        return Changed();
+        return _core.Changed();
     }
 
     // ARC-SCRIPT-4679: whether a first record for the critter would not fit (<see cref="WriteTraitArt"/> would refuse it).
     internal bool TraitArtFull(string entity) => !_traitArt.ContainsKey(entity) && _traitArt.Count >= MaxTraitArtCritters;
+
+    // The critter is destroyed: its monster body goes with it. The caller counts the change.
+    private void DropTraitArt(string entity) => _traitArt = _traitArt.Remove(entity);
+
+    // The monster bodies of a loaded save, checked by ImportTraitArt.
+    private void RestoreTraitArt(ImmutableSortedDictionary<string, SessionTraitArt> art) => _traitArt = art;
 
     private IReadOnlyList<SessionTraitArtRecord> CaptureTraitArt() => QueryAllTraitArt();
 
