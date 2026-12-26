@@ -102,10 +102,10 @@ change no price and no item name.
   changes only from the main menu, because prototypes and tables are read once.
 - **[P]** Two packs that change the same installed entry or file: the later one wins and the
   launcher says so. Order can decide here, as both mean the same thing.
-- **[D 12-26]** Two packs that add the same **new** number cannot be on together: refused, both
-  are named; **[P]** the same for a new path. Order must not decide here, because saves keep the number and would change meaning.
-- **[D 12-26]** The author picks the numbers and declares them in `numbers`; there is no public
-  list of reserved ranges. **[P]** An added number outside the pack's `numbers` is refused.
+- **[D 12-26]** Two packs that add the same **new** number cannot be on together. **[P]** The
+  refusal names both, and the same holds for a new path. Order must not decide here, because saves keep the number and would change meaning.
+- **[D 12-26]** The author picks the numbers and declares them in `numbers`. **[P]** There
+  is no public list of reserved ranges; an added number outside the pack's `numbers` is refused.
 
 ## Number ranges for new things
 
@@ -181,12 +181,12 @@ saves: an empty list): [#6053](https://github.com/Simarglok/arcanum-steamwoven/i
 active packs in order, each as `{ id, version, sha256, numbers }`; S2 compares the `numbers`. A list of packs is not a rule mode, so safety rule 3
 of the [rule modes](../world/rule-modes.md) stays as it is.
 
-| At a load | What happens **[D 12-26]** |
-| --- | --- |
-| **S1.** A pack of the save is missing or switched off | refuse and name the pack and version; the save stays untouched |
-| **S2.** The same pack, other version or hash | say so, let the player go on or cancel; go on only when the new `numbers` still cover the old ones |
-| **S3.** A pack is active that the save does not know | open and say so; the next save lists it |
-| **S4.** Only the order differs | use the launcher's order and say so |
+| At a load | Decided **[D 12-26]** | Details **[P]** |
+| --- | --- | --- |
+| **S1.** A pack of the save is missing or switched off | refuse and name what is missing; the save stays untouched | the version is named too |
+| **S2.** Another version of the pack | say so and let the player go on when the numbers of the old items and scripts are still in it | the same for another hash; the test is that the new `numbers` cover the old ones, else the load is refused; the player can cancel |
+| **S3.** A pack is active that the save does not know | open and say so | the next save lists it |
+| **S4.** Only the order differs | use the launcher's order and say so | |
 
 ## Three examples against today's readers
 
