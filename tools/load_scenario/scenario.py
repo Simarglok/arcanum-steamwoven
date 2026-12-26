@@ -137,6 +137,9 @@ def run(work, sides, rounds, phases, slot):
     if old := sorted(p.name for side in sides for p in work.glob(f"{side}-*.log")):
         raise SystemExit(f"{work} holds the logs of an earlier block ({', '.join(old[:3])} ...): take another folder or move them away")
     good = play(work, sides[0], "warm", phases, slot)
+    warm = work / f"{sides[0]}-warm.log"
+    if warm.exists() and (why := held(warm.read_text(errors="replace"))):
+        raise SystemExit(f"the block stops after its warm-up: {why}")
     for number, order in enumerate(turns(sides, rounds), 1):
         for side in order:
             if locked():
@@ -146,6 +149,20 @@ def run(work, sides, rounds, phases, slot):
     return 0 if good else 1
 
 
+def held(text):
+    """Why the display and not the game set the pace of a phase, or None. The game aims at the display's rate while the hero walks and prints that aim with the
+    frames of every second; without a limit it runs well past it, and no two seconds are alike. Half of a phase's seconds at that rate are a ceiling."""
+    seconds = re.findall(r"PERF (\S+) t=\d+ fps=(\d+) pacing=(\d+)/", text)
+    if not seconds:
+        return "no frame rate by the second"
+    rate = max(int(aim) for _, _, aim in seconds)
+    for phase in dict.fromkeys(name for name, _, _ in seconds):
+        paces = [int(fps) for name, fps, _ in seconds if name == phase]
+        if 2 * sum(abs(fps - rate) <= 0.01 * rate for fps in paces) >= len(paces):
+            return f"{phase} was held at the display's {rate} frames a second: look for a system dialog or another window over the game"
+    return None
+
+
 def refusal(text):
     """Why a log is no measurement, or None: every phase reported whole, to the end, with the window in focus."""
     phases = re.findall(r"PERF phase (\S+) begin", text)
@@ -153,6 +170,8 @@ def refusal(text):
         return "the run did not reach its end"
     if lost := [int(n) for n in re.findall(r"PERF SUMMARY .* unfocused=(\d+)", text) if int(n)]:
         return f"the window was without focus in {sum(lost)} frames"
+    if why := held(text):
+        return why
     found = measures(text)
     missing = [f"{phase} {name}" for phase in phases for name in MEASURES if name not in found.get(phase, {})]
     return f"no value for {', '.join(missing)}" if missing else None
