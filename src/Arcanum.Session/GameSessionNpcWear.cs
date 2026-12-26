@@ -68,7 +68,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
-        if (!_inventory.NpcWorn.TryGetValue(npc, out var worn)) return null;
+        if (_inventory.WornBy(npc) is not { } worn) return null;
         return new(npc, Array.AsReadOnly(worn.Where(pair => _inventory.NpcOf(pair.Value) == npc || SeedListing(npc, pair.Value) is not null)
             .Select(pair => new SessionNpcWornItem(pair.Key, pair.Value)).ToArray()));
     }
@@ -85,22 +85,23 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
-        var dressed = _inventory.NpcWorn.TryGetValue(npc, out var record);
+        var record = _inventory.WornBy(npc);
         var stamp = new HashCode();
         var written = false;
         if (_maps.MayHaveIndexedWrites(npc))
             for (var stat = ScriptStatMagickPoints; stat <= ScriptStatTechPoints; stat++)
                 foreach (var (_, value) in QueryEntityChanges(npc, SessionCritterIndexedWrites.StatProperty(stat))) { written = true; stamp.Add(stat); stamp.Add(value); }
-        if (!dressed && !written) return null;
+        if (record is null && !written) return null;
         if (_advancement.Npcs.TryGetValue(npc, out var level)) { stamp.Add(SheetStat(level.Sheet, ScriptStatMagickPoints)); stamp.Add(SheetStat(level.Sheet, ScriptStatTechPoints)); }
         void Add(int slot, string item)
         {
             if (_durability.Destroyed.Contains(item) || _durability.Records.TryGetValue(item, out var condition) && condition.Broken) return;
             stamp.Add(slot); stamp.Add(item, StringComparer.Ordinal);
         }
-        if (dressed)
+        if (record is not null)
         {
-            foreach (var (slot, item) in record!) if (_inventory.NpcOf(item) == npc || SeedListing(npc, item) is not null) Add((int)slot, item);
+            // By slot, not over the record: asked every frame, and an enumerator would be an allocation each time.
+            for (var slot = EquipmentSlot.Helmet; slot <= EquipmentSlot.Boots; slot++) if (record.TryGetValue(slot, out var item) && (_inventory.NpcOf(item) == npc || SeedListing(npc, item) is not null)) Add((int)slot, item);
         }
         else if (NpcHolderSeed(npc, out var map, out var seed, out var row))
             foreach (var item in row.Items)
@@ -117,7 +118,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
-        if (_inventory.NpcWorn.ContainsKey(npc) || !NpcHolderSeed(npc, out var map, out var seed, out var row)) return false;
+        if (_inventory.WornBy(npc) is not null || !NpcHolderSeed(npc, out var map, out var seed, out var row)) return false;
         var data = row.Items.Where(entity => seed.Items[entity].Facts.InventoryLocation == (int)EquipmentSlot.Armor).ToList();
         if (data.Count == 0) return false;
         var now = _inventory.Current(seed, row, entry => DroppedCell(map, seed, entry)).Where(entry => entry.Facts.InventoryLocation == (int)EquipmentSlot.Armor).Select(entry => entry.Entity).ToHashSet(StringComparer.Ordinal);
@@ -138,7 +139,7 @@ public sealed partial class GameSessionOwner
         foreach (var entity in row.Items)
             if (seed.Items[entity].Facts.InventoryLocation == (int)EquipmentSlot.Armor) { data = entity; break; }
         string? now;
-        if (_inventory.NpcWorn.TryGetValue(npc, out var worn))
+        if (_inventory.WornBy(npc) is { } worn)
             now = worn.TryGetValue(EquipmentSlot.Armor, out var item) && (_inventory.NpcOf(item) == npc || SeedListing(npc, item) is not null) ? item : null;
         else now = data is not null && !_inventory.Taken.Contains(data) && DroppedCell(map, seed, data) is null ? data : null;
         if (now is not null && _durability.Records.TryGetValue(now, out var condition) && condition.Broken) now = null;
@@ -153,13 +154,12 @@ public sealed partial class GameSessionOwner
     private void SetNpcWorn(string npc, SortedDictionary<EquipmentSlot, string> record)
     {
         string? before = null;
-        if (_inventory.NpcWorn.TryGetValue(npc, out var old)) old.TryGetValue(EquipmentSlot.Armor, out before);
+        if (_inventory.WornBy(npc) is { } old) old.TryGetValue(EquipmentSlot.Armor, out before);
         else if (NpcHolderSeed(npc, out _, out var seed, out var row))
             foreach (var entity in row.Items)
                 if (seed.Items[entity].Facts.InventoryLocation == (int)EquipmentSlot.Armor) { before = entity; break; }
         record.TryGetValue(EquipmentSlot.Armor, out var after);
-        if (!string.Equals(before, after, StringComparison.Ordinal) && _inventory.NpcBodyArt.Count < SessionInventoryState.MaxNpcWorn) _inventory.NpcBodyArt.Add(npc);
-        _inventory.NpcWorn[npc] = record;
+        _inventory.Dress(npc, record, newBodyArt: !string.Equals(before, after, StringComparison.Ordinal) && _inventory.NpcBodyArt.Count < SessionInventoryState.MaxNpcWorn);
     }
 
     // ARC-WORLD-103: whether an item of the NPC's list is worn, as the session's lists show it (a dressed NPC's record, else the map data).
@@ -216,7 +216,7 @@ public sealed partial class GameSessionOwner
         if (!planned.Changed) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, planned.Steps, Version);
         if (_revision == long.MaxValue) return RejectBest(GameSessionFailure.RevisionExhausted);
         // A first record for an NPC the session never dressed counts against the saved budget (a save holds at most MaxNpcWorn, as the restock's wield checks).
-        if (!_inventory.NpcWorn.ContainsKey(npc) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectBest(GameSessionFailure.BudgetExceeded);
+        if (!_inventory.CanDress(npc)) return RejectBest(GameSessionFailure.BudgetExceeded);
         SetNpcWorn(npc, planned.Record!);
         foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
         Revise();

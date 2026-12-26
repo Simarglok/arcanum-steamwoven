@@ -110,7 +110,7 @@ public sealed partial class GameSessionOwner
         }
         SessionBarterOpenResult SourceMovedEnd(InventoryMutationResult refusal, long movedCoins, int movedPiles)
         {
-            _inventory.Identified.UnionWith(marked);
+            _inventory.Identify(marked);
             Revise();
             var ended = insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version));
             return new(GameSessionDisposition.Changed, ended.Failure != GameSessionFailure.None ? ended.Failure : refusal.Failure, (int)movedCoins, movedPiles, null, marked.Count, Version) { Messages = [.. ended.Messages, .. refusal.Messages, .. report.Messages] };
@@ -201,7 +201,7 @@ public sealed partial class GameSessionOwner
                 if (onTile) pile = null;
                 if (insert.Runs!.Failure != GameSessionFailure.None) break;
             }
-            _inventory.Identified.UnionWith(marked);
+            _inventory.Identify(marked);
             Revise();
             var end = insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version));
             var endFailure = end.Failure != GameSessionFailure.None ? end.Failure : report.Failure != GameSessionFailure.None ? report.Failure : refusedPile?.Failure ?? GameSessionFailure.None;
@@ -217,7 +217,7 @@ public sealed partial class GameSessionOwner
             if (identify) marked.Add(pile);
         }
         if (pile is not null && !IsItemDestroyed(pile)) _inventory.PayIntoPile(pile, target?.Quantity ?? 0, (int)coins);
-        _inventory.Identified.UnionWith(marked);
+        _inventory.Identify(marked);
         Revise();
         return new(GameSessionDisposition.Changed, report.Failure, (int)coins, piles.Length, pile, marked.Count, Version) { Messages = [.. insert.Runs?.Messages ?? [], .. report.Messages] };
     }
@@ -410,8 +410,8 @@ public sealed partial class GameSessionOwner
         foreach (var held in listed)
             if (held.Facts.Worn && held.Facts.InventoryLocation is >= (int)EquipmentSlot.Helmet and <= (int)EquipmentSlot.Boots) record[(EquipmentSlot)held.Facts.InventoryLocation] = held.Entity;
         if (record.ContainsKey(slot)) return RejectItem(GameSessionFailure.InvalidEquipment);
-        var had = _inventory.NpcWorn.TryGetValue(npc, out var before);
-        if (!had && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectItem(GameSessionFailure.BudgetExceeded);
+        var before = _inventory.WornBy(npc);
+        if (!_inventory.CanDress(npc)) return RejectItem(GameSessionFailure.BudgetExceeded);
         record[slot] = item;
         var hadBodyArt = _inventory.NpcBodyArt.Contains(npc);
         SetNpcWorn(npc, record);
@@ -425,7 +425,7 @@ public sealed partial class GameSessionOwner
         catch
         {
             // A host callback that throws leaves the item with the hero: the record is as it was.
-            { if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc); if (!hadBodyArt) _inventory.NpcBodyArt.Remove(npc); }
+            _inventory.UndoDress(npc, before, hadBodyArt);
             throw;
         }
         // A payment that failed after the move leaves the item on the slot and its spell steps still run (the move happened).
@@ -445,18 +445,10 @@ public sealed partial class GameSessionOwner
         }
         // The item reached the NPC's list (a sale, or a payment that failed after the move): it stays on the slot; else the record is as it was. A record the merchant's runs changed at their lines (ARC-SCRIPT-4094: one that destroyed the sold item) keeps
         // their changes and only loses the sold item.
-        if (_inventory.NpcOf(item) != npc && _inventory.NpcWorn.TryGetValue(npc, out var now))
+        if (_inventory.NpcOf(item) != npc && _inventory.WornBy(npc) is { } now)
         {
-            if (now.SequenceEqual(written))
-            {
-                { if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc); if (!hadBodyArt) _inventory.NpcBodyArt.Remove(npc); }
-            }
-            else if (now.TryGetValue(slot, out var worn) && worn == item)
-            {
-                var kept = new SortedDictionary<EquipmentSlot, string>(now);
-                kept.Remove(slot);
-                _inventory.NpcWorn[npc] = kept;
-            }
+            if (now.SequenceEqual(written)) _inventory.UndoDress(npc, before, hadBodyArt);
+            else if (now.TryGetValue(slot, out var worn) && worn == item) _inventory.TakeOff(npc, slot);
         }
         return result;
     }

@@ -20,7 +20,7 @@ public sealed partial class GameSessionOwner
     // ARC-SCRIPT-2885: whether the NPC wears the item as the removal sees it (inventory location 1000..1008): the record of an NPC the session dressed decides (ARC-WORLD-103), else the item's row in the attached seed that lists the NPC (ARC-WORLD-5733: a companion's own of its home map too); body armour (slot 1006) the
     // session's durability record shows broken was taken off by the break (its original location -1 then, ledger AR8, QueryNpcBodyArmorTakenOff), so no 25 runs for it again.
     private bool NpcItemWorn(string npc, string item) =>
-        _inventory.NpcWorn.TryGetValue(npc, out var worn) ? worn.ContainsValue(item)
+        _inventory.WornBy(npc) is { } worn ? worn.Values.Contains(item)
             : WornRowOf(npc, item) is { } row && row.Facts.Worn && !(row.Facts.InventoryLocation == (int)EquipmentSlot.Armor && _durability.Records.TryGetValue(item, out var condition) && condition.Broken);
 
     // The row of the NPC's own item in the attached seed that lists the NPC, unless it was taken. A dropped item still answers: a body's walk (0x4639E0) asks after it laid the item down.
