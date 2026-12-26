@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
