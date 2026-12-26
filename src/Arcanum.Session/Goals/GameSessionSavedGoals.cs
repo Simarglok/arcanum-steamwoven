@@ -69,7 +69,7 @@ public sealed partial class GameSessionOwner
     // ARC-MAGIC-5821: so is the tag of a run the save cuts (<paramref name="spells"/> are those it writes) on an eye candy that destroys its object, which is saved all the same.
     private GoalRun SavedOverlayRun(GoalRun run, HashSet<int> spells)
     {
-        bool Untied(GoalFrame f) => f.EyeCandy is { Tag: >= 0 } eye && (_spellRuns[eye.Tag] is null || !spells.Contains(eye.Tag));
+        bool Untied(GoalFrame f) => f.EyeCandy is { Tag: >= 0 } eye && (_spells.Table[eye.Tag] is null || !spells.Contains(eye.Tag));
         return AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) && run.Frames.Any(Untied)
             ? run.WithFrames([.. run.Frames.Select(f => Untied(f) ? f with { EyeCandy = f.EyeCandy! with { Tag = -1 } } : f)]) : run;
     }

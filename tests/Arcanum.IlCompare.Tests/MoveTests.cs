@@ -359,6 +359,38 @@ public sealed class MoveTests
         }
     }
 
+    /// <summary>`?.` on a nullable value whose field moved asks a copy of it. Only that is the same: every other difference beside it is still told.</summary>
+    [TestMethod]
+    [DataRow("", "", true, DisplayName = "the same")]
+    [DataRow("=> _core.At;", "{ get { _core.N++; return _core.At; } }", false, DisplayName = "the property does more than return the field")]
+    [DataRow("=> _core.At;", "=> _core.At ?? (1, null, null);", false, DisplayName = "the property returns something else where there is nothing")]
+    [DataRow("=> _core.At;", "=> _core.Other;", false, DisplayName = "the property returns another field")]
+    [DataRow("_at?.Name", "_other?.Name", false, DisplayName = "another field is asked")]
+    [DataRow("_at?.Name", "_at?.Title", false, DisplayName = "another member after the question")]
+    [DataRow("_at?.Name", "_at!.Value.Name", false, DisplayName = "no question at all")]
+    [DataRow("?? \"none\"", "?? \"nothing\"", false, DisplayName = "another answer where there is nothing")]
+    public void A_nullable_value_that_moved_is_asked_for_a_member_of_it(string from, string to, bool same)
+    {
+        const string body = "public void Ready() { } public void Frame() { } public void Reset() { _text = _at?.Name ?? \"none\"; if (_at?.Number is { } n) _n = n; } public string? Text() => _at?.Name ?? \"none\"; }";
+        const string value = "(int Number, string? Name, string? Title)?";
+        const string before = $"namespace Game; public class App {{ private string? _text; private int _n; private {value} _at; private {value} _other; " + body;
+        var after = $"namespace Game; public class Core {{ public {value} At; public {value} Other; public int N; }} public class App {{ private string? _text; private int _n; private readonly Core _core = new(); private {value} _at => _core.At; private {value} _other => _core.Other; "
+            + body;
+        if (!same)
+        {
+            Assert.Contains(from, after);
+            after = after.Replace(from, to, StringComparison.Ordinal);
+        }
+        string[] map = ["member\tGame.App._at\tGame.Core.At", "member\tGame.App._other\tGame.Core.Other"];
+        foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+        {
+            var report = Fixture.Compare([new("A.cs", before)], [new("A.cs", after)], level: level, map: new MoveMap(map));
+            Assert.AreEqual(same, !report.Differences.Any(d => d.Contains("App.Text", StringComparison.Ordinal) || d.Contains("App._at", StringComparison.Ordinal) || d.Contains("get__at", StringComparison.Ordinal)), $"{level}: {string.Join('\n', report.Differences)}");
+        }
+        if (same) Assert.EndsWith("equal", Compare(before, after, map).Pins, string.Join('\n', Compare(before, after, map).Differences));
+        else if (from[0] != '=') Assert.DoesNotEndWith("equal", Compare(before, after, map).Pins, to);
+    }
+
     [TestMethod]
     public void A_type_with_a_new_name_is_the_same_type_everywhere()
     {

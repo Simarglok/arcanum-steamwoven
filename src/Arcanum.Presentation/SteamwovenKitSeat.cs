@@ -26,9 +26,22 @@ public static class SteamwovenKitSeat
             var ring = rings[x < 400 ? 0 : 1].Rect;
             return (ring.X + SteamwovenKitComposer.MenuRingOpeningX / SteamwovenKitComposer.MenuRingMaster * ring.Width, ring.Y + SteamwovenKitComposer.MenuRingOpeningY / SteamwovenKitComposer.MenuRingMaster * ring.Height);
         }
-        var bodies = draws.Where(draw => draw.PartId.StartsWith("backdrop.", StringComparison.Ordinal)).ToList();
-        if (y < SteamwovenKitTable.TwoStripBodyTopUnits || bodies.Count != 1) return null;
-        var body = bodies[0].Rect;
+        if (y < SteamwovenKitTable.TwoStripBodyTopUnits || Body(draws) is not { } body) return null;
         return (body.X + x / 800 * body.Width, body.Y + (y - SteamwovenKitTable.TwoStripBodyTopUnits) / (SteamwovenKitTable.TwoStripBodyBottomUnits - SteamwovenKitTable.TwoStripBodyTopUnits) * body.Height);
+    }
+
+    /// <summary>The rectangle in device px of a part laid on the screen's body as it is drawn, or null when the body is in several pieces.</summary>
+    public static (double X, double Y, double Width, double Height)? OnBody(IReadOnlyList<SteamwovenKitDraw> draws, SteamwovenMenuPart part)
+    {
+        ArgumentNullException.ThrowIfNull(draws);
+        if (Body(draws) is not { } body) return null;
+        var (across, down) = (body.Width / 800.0, body.Height / (double)(SteamwovenKitTable.TwoStripBodyBottomUnits - SteamwovenKitTable.TwoStripBodyTopUnits));
+        return (body.X + part.X * across, body.Y + (part.Y - SteamwovenKitTable.TwoStripBodyTopUnits) * down, part.Width * across, part.Height * down);
+    }
+
+    private static PixelRect? Body(IReadOnlyList<SteamwovenKitDraw> draws)
+    {
+        var bodies = draws.Where(draw => draw.PartId.StartsWith("backdrop.", StringComparison.Ordinal)).ToList();
+        return bodies.Count == 1 ? bodies[0].Rect : null;
     }
 }

@@ -69,6 +69,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly FlightDomain _flights;
     private readonly CarryDomain _carry;
     private readonly ObjectFlagDomain _writtenFlags;
+    private readonly SpellRunDomain _spells;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -88,6 +89,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _flights = new(_core, this);
         _carry = new(_core, hero, inventory, life, this);
         _writtenFlags = new(_core, maps);
+        _spells = new(_core, clock, events, inventory, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
@@ -207,7 +209,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = CheckMissileRuns(snapshot.Flights, goalTable);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportSpells(snapshot.Spells, out var spellTable, out var maintainBar);
+        failure = SpellRunDomain.ImportSpells(snapshot.Spells, out var spellTable, out var maintainBar);
         var objectFlags = ImmutableSortedDictionary.Create<string, SessionObjectFlags>(StringComparer.Ordinal);
         if (failure == GameSessionFailure.None) failure = ObjectFlagDomain.ImportObjectFlags(snapshot.Spells.ObjectFlags, out objectFlags);
         var traitArt = ImmutableSortedDictionary.Create<string, SessionTraitArt>(StringComparer.Ordinal);
@@ -1668,7 +1670,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(world);
         // A pass inside the spell-run rules (a host port) is refused: it would consume their events without running them.
-        if (_passWorld is not null || _spellRunsBusy || budget < 1 || budget > _events.Limits.MaxPerPass)
+        if (_passWorld is not null || _spells.Busy || budget < 1 || budget > _events.Limits.MaxPerPass)
             return new(GameSessionFailure.InvalidEventPass, null, Array.Empty<SessionLifeFiring>(), new(_identity, _revision));
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         ReturnWaitingTimers(now);
@@ -2745,7 +2747,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     {
         var saved = _events.CaptureSnapshot();
         var runs = SavedSpellRunSlots();
-        return new(saved.RegistryVersion, saved.NextSequence, saved.Events.Where(e => KeepEvent(e, runs))
+        return new(saved.RegistryVersion, saved.NextSequence, saved.Events.Where(e => SpellRunDomain.KeepEvent(e, runs))
             .Select(e => new SessionPendingEvent(e.Sequence, e.Kind, e.DeadlineMs, e.Payload.Entities, e.Payload.Values)).ToArray());
     }
 

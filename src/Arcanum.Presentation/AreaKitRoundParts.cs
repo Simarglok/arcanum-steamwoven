@@ -80,7 +80,7 @@ public static class AreaKitRoundParts
         [146] = new(23, 23, 11.5f, 11.5f, 10.7f),
         [147] = new(23, 23, 11.5f, 11.5f, 10.7f),
         [148] = new(23, 23, 11.5f, 11.5f, 10.7f),
-        [299] = new(23, 23, 11.5f, 11.5f, 11.1f),
+        [299] = new Part(23, 23, 11.5f, 11.5f, 11.1f) with { Shadowless = true },   // a bare dome in the ring of the quantity pane
         [757] = new(23, 23, 11.5f, 11.5f, 10.7f),
         [758] = new(23, 23, 11.5f, 11.5f, 10.7f),
         [338] = new(28, 27, 13.4f, 12.1f, 12.8f),
@@ -123,7 +123,7 @@ public static class AreaKitRoundParts
     public static bool IsSocketDome(int art) => art is >= 145 and <= 148 or 757 or 758;
 
     // The centres of the sockets' gold rings (about 22 units inside, 26 outside) as the screens draw them, in units from the button's table position: fitted on the HD pack's arts 200, 765 and 825 at 4 px to the unit. The original arts' sockets
-    // lie up to 1.4 units elsewhere; a background that replaces one of these screens brings its own numbers here.
+    // lie up to 1.4 units elsewhere; over the kit's background of the new character screen its six stand in the original's sockets (<see cref="SteamwovenMenuParts.Sockets"/>).
     private static readonly (float X, float Y) MarkerSocket = (11.61f, 11.18f);
 
     /// <summary>The sockets of the cycle buttons by table position: the new character screen's gender, race and background (art 765), then the follower barter's (art 825, the original art's places), left and right.</summary>

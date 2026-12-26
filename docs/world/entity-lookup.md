@@ -37,7 +37,7 @@ another method under a new name, or a list walked by hand, is not found.
 | Reader | What the player saw |
 | --- | --- |
 | `TerrainViewerBloodPools` (#5824) | a companion killed on another map, and a created critter, left no pool of blood |
-| `TerrainViewerBodyStyles` | a translucent, shrunk or invisible companion was drawn as a plain one |
+| `ViewerBodiesStyles` | a translucent, shrunk or invisible companion was drawn as a plain one |
 | `ParticipantName`, `AiName` | the list of a turn-based round showed the companion's internal id instead of its name |
 | `BubbleOwnerGone` | the text over a companion that was destroyed or switched off stayed |
 | `AreaCompanionOrders.Target` | an attack order at a companion or created critter under the pointer had no target |
