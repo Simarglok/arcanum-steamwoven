@@ -51,33 +51,26 @@ public sealed record SessionHeroCarry(int Weight, int CarryWeight, int Level)
     public bool CanRun => CarryRules.CanRun(Level);
 }
 
+// What an item weighs and what the hero carries: the weight facts of the session's objects, the host's facts by prototype for those it creates, and the hero's load with the insert check's
+// weight part. What follows from a changed load (levels, effects, the drain) is not here.
 public sealed partial class GameSessionOwner
 {
     private Func<int, SessionItemWeight?>? _itemWeights;
 
-    /// <summary>
-    /// ARC-WORLD-085: attaches the host's weight facts by prototype (its prototype data), which the session reads for an object it creates
-    /// from a prototype: an assembly product, a new ammunition stack, a made item it adds to an NPC. Not state: it is never saved and is
-    /// attached again after a restore; null detaches it. Without one, or for a prototype it answers null or invalid facts for, a created
-    /// object weighs 0 (the original's object would have its prototype's weight).
-    /// </summary>
-    public void AttachItemWeights(Func<int, SessionItemWeight?>? weights)
-    {
-        ThrowIfDisposed();
-        _itemWeights = weights;
-        // ARC-COMBAT-5726: the backfill below writes weights without an item move.
-        _npcLevels.Clear();
-        if (weights is not null) BackfillMadeWeights();
-    }
+    // The host's prototype data weighs what the session creates from now on; null: nothing does.
+    private void WeighCreatedItemsBy(Func<int, SessionItemWeight?>? weights) => _itemWeights = weights;
+
+    // What the host's prototype data says an object of this prototype weighs; null without a source or when the rules refuse its answer.
+    private SessionItemWeight? PrototypeWeight(int prototype) => _itemWeights?.Invoke(prototype) is { IsValid: true } facts ? facts : null;
 
     /// <summary>ARC-SCRIPT-4040: whether a prototype weight source is attached.</summary>
-    public bool HasItemWeightSource { get { ThrowIfDisposed(); return _itemWeights is not null; } }
+    public bool HasItemWeightSource { get { _core.ThrowIfDisposed(); return _itemWeights is not null; } }
 
     /// <summary>ARC-WORLD-085: the hero's carried weight, carry weight and encumbrance level, or null without a hero. The session takes
     /// the stats without a sector's aptitude adjustment (it does not know the hero's sector).</summary>
     public SessionHeroCarry? QueryHeroCarry()
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         if (HeroCarryFacts() is not { } facts) return null;
         return new(facts.Weight, facts.CarryWeight, CarryRules.Level(facts.Weight, facts.CarryWeight));
     }
@@ -85,7 +78,7 @@ public sealed partial class GameSessionOwner
     /// <summary>ARC-WORLD-085: the weight facts the session keeps for an object (its row), or null when it keeps none (it weighs 0).</summary>
     public SessionItemWeight? QueryItemWeight(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         if (!SessionValidation.Entity(entity)) throw new ArgumentException("Invalid entity id.", nameof(entity));
         return _inventory.Weights.TryGetValue(entity, out var row) ? row : null;
     }
@@ -150,7 +143,7 @@ public sealed partial class GameSessionOwner
     private SessionItemWeight CreatedWeight(int prototype, int? complexity = null)
     {
         var facts = _itemWeights?.Invoke(prototype);
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return facts is { IsValid: true } valid ? valid with { Complexity = complexity ?? valid.Complexity } : new(0, 0, complexity ?? 0);
     }
 
