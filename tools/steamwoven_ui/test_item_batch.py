@@ -18,6 +18,7 @@ import batch_folder  # noqa: E402
 import codex_batch  # noqa: E402
 import item_batch  # noqa: E402
 import item_core as core  # noqa: E402
+import item_sheet  # noqa: E402
 import item_source  # noqa: E402
 import item_study as study  # noqa: E402
 
@@ -161,6 +162,13 @@ class Results(Case):
             drawings = [self.game.drawn[p["file"]] for p in sheet["pictures"]]
             study.generated(drawings, sheet["pictures"], tuple(sheet["canvas"]), sheet["key"], shift=0.03).save(out / f"{sheet['id']}.png")
 
+    def test_the_original_is_drawn_by_the_nearest_pixel_and_the_master_linear(self):
+        steps = np.zeros((4, 4, 4), np.float32)
+        steps[..., 3] = 255
+        steps[:, 2:, :3] = 200
+        self.assertEqual(len(np.unique(np.asarray(item_sheet.drawn(steps, 1, 2.4))[..., 0])), 2)
+        self.assertGreater(len(np.unique(np.asarray(item_sheet.drawn(steps, 2, 3.0))[..., 0])), 2)
+
     def test_from_the_outbox_to_the_owner_sheet(self):
         self.inbox(only="inventory:1,inventory:2")
         self.results("ARC-UI-1-a")
@@ -175,18 +183,64 @@ class Results(Case):
             metrics[name]["failures"] = ["a remark"] if name == "inventory-4" else []
         (out / "metrics.json").write_text(json.dumps(metrics))
         sheet = self.root / "sheet.png"
-        item_batch.owner_sheet(item_source.choose(self.rows, "inventory:1,inventory:4"), self.pictures, out, self.root, sheet, "DECIDE: test")
+        item_batch.owner_sheet(item_batch.with_palettes(self.rows, "inventory:1,inventory:1:2,inventory:4"), self.pictures, out, self.root, sheet, "DECIDE: test")
         with Image.open(sheet) as picture:
             self.assertGreater(picture.height, 2 * 32 * core.K)
-            self.assertEqual(picture.mode, "RGB")
+            red = lambda image: int((np.abs(np.asarray(image, int) - item_sheet.BAD).max(-1) < 8).sum())
+            self.assertGreater(red(picture), 30)
+        metrics["inventory-4"]["failures"] = []
+        (out / "metrics.json").write_text(json.dumps(metrics))
+        item_batch.owner_sheet(item_batch.with_palettes(self.rows, "inventory:4"), self.pictures, out, self.root, sheet, "DECIDE: test")
+        with Image.open(sheet) as picture:
+            self.assertEqual(red(picture), 0)
+        for wrong in ("inventory:1:3", "inventory:1:x", "inventory"):
+            with self.assertRaises(ValueError):
+                item_batch.with_palettes(self.rows, wrong)
         with self.assertRaisesRegex(ValueError, "no .*inventory-3.png"):
-            item_batch.owner_sheet(item_source.choose(self.rows, "inventory:3"), self.pictures, out, self.root, sheet, "DECIDE: test")
+            item_batch.owner_sheet(item_batch.with_palettes(self.rows, "inventory:3"), self.pictures, out, self.root, sheet, "DECIDE: test")
 
     def test_a_missing_result_and_a_missing_master_are_failures(self):
         self.inbox(only="inventory:3")
         self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, self.root / "m", say=self.said.append), 1)
         self.assertIn("no result", self.said[-1])
         self.assertEqual(item_batch.make_variants(self.rows, [self.rows[4]], self.pictures, self.root / "m", say=self.said.append), 1)
+
+    def test_what_is_made_from_a_failed_master_fails(self):
+        self.inbox(only="inventory:1")
+        self.results("ARC-UI-1-a")
+        out = self.root / "m"
+        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append), 0)
+        numbers = item_batch.read_metrics(out)
+        numbers["inventory-1"]["failures"] = ["smooth"]
+        item_batch.write_metrics(out, numbers)
+        self.assertEqual(item_batch.make_variants(self.rows, [self.rows[0], self.rows[4]], self.pictures, out, say=self.said.append), 2)
+        for name in ("inventory-1-p2", "inventory-4"):
+            self.assertEqual(item_batch.read_metrics(out)[name]["failures"], ["its master inventory-1: smooth"])
+
+    def test_a_result_that_cannot_be_cut_marks_the_older_master(self):
+        self.inbox(only="inventory:1")
+        self.results("ARC-UI-1-a")
+        out, result = self.root / "m", self.root / "outbox/ARC-UI-1-a/inventory-1.png"
+        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append), 0)
+        with Image.open(result) as picture:
+            blank = Image.new("RGB", picture.size, (0, 255, 0))
+        blank.save(result)
+        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append), 1)
+        self.assertIn("not cut", item_batch.read_metrics(out)["inventory-1"]["failures"][0])
+
+    def test_a_master_made_by_a_rule_comes_before_what_is_made_from_it(self):
+        self.game.small["i_blue.art"] = self.game.small["i_flask.art"][..., [2, 1, 0, 3]]
+        rows = [item_source.Row("inventory", 4, "i_flask_s.art", "potion", make="size", master="inventory:6"), item_source.Row("inventory", 6, "i_blue.art", "potion", make="recolour", master="inventory:1"),
+                item_source.Row("inventory", 1, "i_flask.art", "potion"), item_source.Row("paper", 1, "i_flask.art", "potion", make="same", master="inventory:1")]
+        self.inbox(only="inventory:1")
+        self.results("ARC-UI-1-a")
+        out = self.root / "m"
+        item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append)
+        self.said.clear()
+        item_batch.make_variants(rows, rows, self.pictures, out, say=self.said.append)
+        self.assertEqual([line.split()[0] for line in self.said], ["inventory-6", "inventory-4", "item"])
+        self.assertTrue((out / "inventory-4.png").is_file())
+        self.assertIn("1 rows are the same picture", self.said[-1])
 
     def test_a_refusal_is_set_aside_at_once_picture_by_picture(self):
         self.inbox()
@@ -200,12 +254,12 @@ class Results(Case):
         self.assertEqual(sorted(p.name for p in aside.iterdir()), ["inventory-1", "inventory-2", "list.tsv"])
         self.assertEqual(sorted(p.name for p in (aside / "inventory-1").iterdir()), ["codex-answer.txt", "contents.txt", "original-1x.png", "prompt.txt", "refs"])
         with (aside / "list.tsv").open("a") as notes:
-            notes.write("a note\n")
+            notes.write("a note\nsee\tone\nsee\ttwo\n")
         text = (aside / "list.tsv").read_text().replace("content policy", "content policy\ttried elsewhere", 1)
         (aside / "list.tsv").write_text(text)
         item_batch.set_aside(batch, self.root, sheet, say=self.said.append)
         lines = (aside / "list.tsv").read_text().splitlines()
-        self.assertEqual([line.split("\t")[0] for line in lines], ["picture", "inventory-1", "inventory-2", "a note"])
+        self.assertEqual([line.split("\t")[0] for line in lines], ["picture", "inventory-1", "inventory-2", "a note", "see", "see"])
         self.assertIn("tried elsewhere", lines[1])
         with self.assertRaisesRegex(ValueError, "no moderation refusal"):
             item_batch.set_aside(batch, self.root, "inventory-3")

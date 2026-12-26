@@ -4,7 +4,7 @@
     python3 -B tools/steamwoven_ui/item_batch.py build --batch NAME [--only SHEET,...] [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/item_batch.py variants --list LIST.tsv --masters DIR [--only SET:N,... | --group G] [--local-root DIR]
     python3 -B tools/steamwoven_ui/item_batch.py sizes [--part N/M]
-    python3 -B tools/steamwoven_ui/item_batch.py sheet --list LIST.tsv --masters DIR --only SET:N,... --out SHEET.png [--decide TEXT]
+    python3 -B tools/steamwoven_ui/item_batch.py sheet --list LIST.tsv --masters DIR --only SET:N[:PALETTE],... --out SHEET.png [--decide TEXT]
     python3 -B tools/steamwoven_ui/item_batch.py refused --batch NAME [--only SHEET,...]
     python3 -B tools/steamwoven_ui/item_batch.py study [--part N/M]
     python3 -B tools/steamwoven_ui/item_batch.py self-test
@@ -17,7 +17,6 @@ refused aside at once. Everything is written below the ignored `local/` only. Ex
 from __future__ import annotations
 
 import argparse
-import datetime
 import json
 import os
 import re
@@ -173,10 +172,15 @@ def stem_of(picture: dict) -> str:
     return f"{picture['set']}-{picture['number']}"
 
 
+def read_metrics(folder: Path) -> dict:
+    path = folder / "metrics.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def write_metrics(out: Path, new: dict) -> None:
     """`metrics.json` of a folder of masters: the entries of this run replace their earlier ones, the others stay."""
     path = out / "metrics.json"
-    known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    known = read_metrics(out)
     part = path.with_name("metrics.json.part")
     part.write_text(json.dumps(dict(sorted((known | new).items())), indent=1) + "\n", encoding="utf-8")
     part.replace(path)
@@ -189,11 +193,22 @@ def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=
     root, sheets = read_layout(local_root, batch, only)
     out.mkdir(parents=True, exist_ok=True)
     metrics, failed = {}, 0
+    known = read_metrics(out)
+
+    def lost(at: dict, sheet: dict, why: str, seen: bool) -> None:
+        """A picture without a new master. An older one may lie in the folder: its numbers must not say that this result passed."""
+        stem = stem_of(at)
+        if seen or known.get(stem, {}).get("batch", batch) == batch:
+            metrics[stem] = {"file": at["file"], "palette": at["palette"], "made": "drawn", "batch": batch, "sheet": sheet["id"], "failures": [why]}
+
     for sheet in sheets:
         result = local_root / "outbox" / batch / f"{sheet['id']}.png"
         if not result.is_file():
             refused = [r for r in batch_folder.refusals(local_root, sheet["id"]) if r["batch"] == batch]
-            say(f"{sheet['id']}: " + ("REFUSED by moderation: set it aside with 'refused', no second attempt" if refused else "no result in the outbox"))
+            why = "REFUSED by moderation: set it aside with 'refused', no second attempt" if refused else "no result in the outbox"
+            say(f"{sheet['id']}: {why}")
+            for at in sheet["pictures"]:
+                lost(at, sheet, why, False)
             failed += 1
             continue
         canvas = tuple(sheet["canvas"])
@@ -202,6 +217,8 @@ def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=
                 alone = core.cut_apart(picture, sheet["pictures"], canvas)
         except (core.ItemPictureError, OSError) as error:
             say(f"{sheet['id']}: FAILED: {error}")
+            for at in sheet["pictures"]:
+                lost(at, sheet, f"not cut: {error}", True)
             failed += 1
             continue
         for at, picture in zip(sheet["pictures"], alone):
@@ -215,6 +232,7 @@ def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=
                 master, report = core.make_master(picture, at, original, canvas, sheet["key"])
             except core.ItemPictureError as error:
                 say(f"{stem} {at['file']}: FAILED: {error}")
+                lost(at, sheet, f"no master: {error}", True)
                 failed += 1
                 continue
             core.image(master).save(out / f"{stem}.png")
@@ -227,80 +245,84 @@ def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=
 
 
 def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) -> int:
-    """Rows `size` and `recolour`, and the further palettes of every row that has a master: `<set>-<number>[-p<palette>].png` in the folder of the masters."""
+    """Rows `size` and `recolour`, and the further palettes of every row that has a master: `<set>-<number>[-p<palette>].png` in the folder of the masters. What is made from a
+    master that failed fails too: a rule repairs nothing."""
     from PIL import Image
     import item_core as core
     known = {row.ident: row for row in rows}
-    metrics, failed, made = {}, 0, 0
+    metrics, failed, made = read_metrics(masters), 0, 0
+    new = {}
 
-    def load(row, palette):
-        path = masters / f"{row.stem}.png"
-        if not path.is_file():
-            return None
-        with Image.open(path) as image:
-            return core.rgba(image)
+    def steps(row) -> int:
+        """How many rules lie between the row and a drawing: a master may itself be made from another, which is made first."""
+        seen = set()
+        while row is not None and row.make in ("size", "recolour") and row.ident not in seen:
+            seen.add(row.ident)
+            row = known.get(row.master)
+        return len(seen)
 
-    def keep(stem, row, palette, how, picture, report):
+    def make(stem, row, palette, parent, how, rule):
+        """`rule(base master, the parent's original, the own original)` gives (picture, report)."""
         nonlocal failed, made
-        core.image(picture).save(masters / f"{stem}.png")
-        metrics[stem] = {"file": row.file, "palette": palette, "made": how, **report}
-        failed += bool(report["failures"])
-        made += 1
-        say(f"{stem} {row.file} ({how}): " + ("ok" if not report["failures"] else "FAILED, draw it on its own: " + "; ".join(report["failures"])) + f" {({k: v for k, v in report.items() if k != 'failures'})}")
-
-    for row in sorted(chosen, key=lambda r: ("draw", "size", "recolour", "same", "none").index(r.make)):
-        original = lambda palette, r=row: core.rgba(pictures.picture(r.file, palette))
-        if row.make in ("size", "recolour"):
-            parent = known.get(row.master)
-            base = None if parent is None else load(parent, parent.palettes[0])
-            if base is None:
-                say(f"{row.stem} {row.file}: no master of {row.master} in {masters}")
-                failed += 1
-                continue
-            small, own = core.rgba(pictures.picture(parent.file, parent.palettes[0])), original(row.palettes[0])
+        entry = {"file": row.file, "palette": palette, "made": how}
+        path = masters / f"{parent.stem}.png" if parent is not None else None
+        if path is None or not path.is_file():
+            entry["failures"] = [f"no master of {row.master if parent is None else parent.ident}"]
+        else:
+            with Image.open(path) as image:
+                base = core.rgba(image)
             try:
-                if row.make == "size":
-                    how = core.find_size(small, own)
-                    picture = core.make_size(base, own, how)
-                    report = core.check_size(picture, own, how)
-                else:
-                    picture = core.recolour(base, small, own)
-                    report = core.check_recolour(picture, own, base, small)
+                picture, report = rule(base, core.rgba(pictures.picture(parent.file, parent.palettes[0])), core.rgba(pictures.picture(row.file, palette)))
+                core.image(picture).save(masters / f"{stem}.png")
+                made += 1
+                entry |= report
             except core.ItemPictureError as error:
-                say(f"{row.stem} {row.file}: FAILED, draw it on its own: {error}")
-                failed += 1
-                continue
-            keep(row.stem, row, row.palettes[0], f"{row.make} of {parent.stem}", picture, report)
-        if row.make in ("same", "none") or len(row.palettes) < 2:
+                entry["failures"] = [f"draw it on its own: {error}"]
+            of_parent = metrics.get(parent.stem, {}).get("failures", ["no numbers"])
+            entry["failures"] = entry["failures"] + [f"its master {parent.stem}: {text}" for text in of_parent]
+        metrics[stem] = new[stem] = entry
+        failed += bool(entry["failures"])
+        numbers = {k: v for k, v in entry.items() if k not in ("failures", "file", "palette", "made")}
+        say(f"{stem} {row.file} ({how}): " + ("ok" if not entry["failures"] else "FAILED: " + "; ".join(entry["failures"])) + f" {numbers}")
+
+    def by_palette(base, small, own):
+        picture = core.recolour(base, small, own)
+        return picture, core.check_recolour(picture, own, base, small)
+
+    def by_size(base, small, own):
+        how = core.find_size(small, own)
+        picture = core.make_size(base, own, how)
+        return picture, core.check_size(picture, own, how)
+
+    for row in sorted(chosen, key=steps):
+        if row.make in ("same", "none"):
             continue
-        base = load(row, row.palettes[0])
-        if base is None:
-            say(f"{row.stem} {row.file}: no master in {masters}")
-            failed += 1
-            continue
-        small = original(row.palettes[0])
+        if row.make in ("size", "recolour"):
+            make(row.stem, row, row.palettes[0], known.get(row.master), f"{row.make} of {row.master.replace(':', '-')}", by_size if row.make == "size" else by_palette)
         for palette in row.palettes[1:]:
-            own = original(palette)
-            if (own == small).all():
+            if pictures.picture(row.file, palette).tobytes() == pictures.picture(row.file, row.palettes[0]).tobytes():
                 say(f"{row.stem} palette {palette}: the same picture, nothing to make")
-                continue
-            picture = core.recolour(base, small, own)
-            keep(f"{row.stem}-p{palette}", row, palette, f"palette of {row.stem}", picture, core.check_recolour(picture, own, base, small))
-    if metrics:
-        write_metrics(masters, metrics)
-    say(f"item variants: {made} made, {failed} failed")
+            else:
+                make(f"{row.stem}-p{palette}", row, palette, row, f"palette of {row.stem}", by_palette)
+    if new:
+        write_metrics(masters, new)
+    same = sum(row.make == "same" for row in chosen)
+    say(f"item variants: {made} made, {failed} failed" + (f"; {same} rows are the same picture as their master, nothing to make" if same else ""))
     return failed
 
 
 def size_survey(pictures, part: int = 0, parts: int = 1, say=print) -> int:
-    """Which sizes `<name>_S`, `<name>_L` of the game a rule makes from `<name>_M`: tab-separated, on the originals themselves."""
+    """Which smaller size of a garment (`_L`, `_M`, `_S`) a rule makes from which larger one: tab-separated, measured on the originals themselves."""
     import item_core as core
     import schematic_items
-    pairs = []
+    pairs = {}
     for place in ("inventory", "paper"):
         names = {name.lower(): name for name in pictures.game.tables[place].values()}
-        pairs += [(place, names[m], names[f"{m[:-6]}_{s}.art"]) for m in sorted(names) if m.endswith("_m.art") for s in "sl" if f"{m[:-6]}_{s}.art" in names]
-    pairs = list({(base, other): (place, base, other) for place, base, other in reversed(pairs)}.values())[::-1]     # one file may serve both sets
+        for stem in sorted({name[:-6] for name in names if re.search(r"_[sml]\.art$", name)}):
+            held = [names[f"{stem}_{s}.art"] for s in "lms" if f"{stem}_{s}.art" in names]
+            for n, base in enumerate(held):
+                pairs |= {(base, other): place for other in held[n + 1:] if (base, other) not in pairs}      # one file may serve both sets
+    pairs = [(place, *pair) for pair, place in pairs.items()]
     good = 0
     for place, base, other in pairs[part::parts]:
         try:
@@ -315,20 +337,37 @@ def size_survey(pictures, part: int = 0, parts: int = 1, say=print) -> int:
     return 0
 
 
+def with_palettes(rows: list, only: str) -> list[tuple]:
+    """(row, palette) of `SET:N` or `SET:N:PALETTE`, in the order given."""
+    import item_source
+    out = []
+    for name in (part.strip() for part in only.split(",") if part.strip()):
+        match = re.fullmatch(r"([a-z]+:\d+)(?::([0-3]))?", name)
+        if not match:
+            raise ValueError(f"{name!r}: give SET:N or SET:N:PALETTE")
+        row = item_source.choose(rows, match[1])[0]
+        palette = int(match[2]) if match[2] else row.palettes[0]
+        if palette not in row.palettes:
+            raise ValueError(f"{row.ident} does not use palette {palette}")
+        out.append((row, palette))
+    return out
+
+
 def owner_sheet(rows: list, pictures, masters: Path, local_root: Path, out: Path, decide: str) -> None:
     from PIL import Image
     import item_core as core
     import item_sheet
-    metrics = json.loads((masters / "metrics.json").read_text(encoding="utf-8")) if (masters / "metrics.json").is_file() else {}
+    metrics = read_metrics(masters)
     items = []
-    for row in rows:
-        path = masters / f"{row.stem}.png"
+    for row, palette in rows:
+        stem = row.stem if palette == row.palettes[0] else f"{row.stem}-p{palette}"
+        path = masters / f"{stem}.png"
         if not path.is_file():
             raise ValueError(f"no {path}")
         with Image.open(path) as image:
             master = core.rgba(image)
-        label = f"{row.name or row.file} ({'worn' if row.set == 'paper' else 'inventory'} {row.number})"
-        items.append({"name": label, "original": core.rgba(pictures.picture(row.file, row.palettes[0])), "master": master, "failures": metrics.get(row.stem, {}).get("failures", ["no numbers"])})
+        label = f"{row.name or row.file} ({'worn' if row.set == 'paper' else 'inventory'} {row.number}{'' if palette == row.palettes[0] else f', palette {palette}'})"
+        items.append({"name": label, "original": core.rgba(pictures.picture(row.file, palette)), "master": master, "failures": metrics.get(stem, {}).get("failures", ["no numbers"])})
     out.parent.mkdir(parents=True, exist_ok=True)
     item_sheet.owner_sheet(items, local_root, decide).save(out)
 
@@ -357,7 +396,7 @@ def set_aside(batch: str, local_root: Path, only: str | None = None, say=print) 
                 "original-1x.png: the game's picture. prompt.txt: the refused prompt, word for word; refs/: the references it was sent with. codex-answer.txt: every refusal.",
                 f"In refs/original.png ({sheet['canvas'][0]}x{sheet['canvas'][1]}) the item stands at x {x}, y {y}, {w}x{h}, on the {sheet['key']} ground.",
                 f"Save a result of the same aspect and place as {local_root / 'outbox' / batch / (sheet['id'] + '.png')}, then: item_batch.py build --batch {batch} --only {sheet['id']}"]) + "\n", encoding="utf-8")
-            batch_folder.write_list(local_root / ASIDE / "list.tsv", ASIDE_HEAD, (stem_of(at), at["name"] or at["file"], str(len(here)), ",".join(dict.fromkeys(r["batch"] for r in here)), str(here[-1].get("date")), answer))
+            batch_folder.write_list(local_root / ASIDE / "list.tsv", ASIDE_HEAD, (stem_of(at), at["name"] or at["file"], str(len(here)), ",".join(dict.fromkeys(r["batch"] for r in here)), str(here[-1].get("date")), answer), r"(inventory|paper)-\d+")
             say(f"item refused: wrote {folder}")
             done += 1
     say(f"item refused: {done} picture(s) set aside")
@@ -418,6 +457,11 @@ def run(args: argparse.Namespace) -> int:
     if args.command == "refused":
         return set_aside(args.batch, root, args.only)
     rows = item_source.read_list(Path(args.list).expanduser())
+    masters = schematic.checked_out_dir(Path(args.masters)) if hasattr(args, "masters") else None
+    if args.command == "sheet":
+        owner_sheet(with_palettes(rows, args.only), pictures, masters, root, schematic.checked_out_dir(Path(args.out)), args.decide)
+        print(f"item sheet: wrote {args.out}")
+        return 0
     chosen = item_source.choose(rows, args.only, getattr(args, "group", None))
     if args.command == "inbox":
         drawn = [row for row in chosen if row.make == "draw"]
@@ -426,12 +470,7 @@ def run(args: argparse.Namespace) -> int:
         made = build_inbox(args.batch, drawn, pictures, root, Path(args.accepted).expanduser() if args.accepted else None, args.hold)
         print(f"item inbox: wrote {made}, {len(drawn)} pictures to draw" + (", ON HOLD" if args.hold else ""))
         return 0
-    masters = schematic.checked_out_dir(Path(args.masters))
-    if args.command == "variants":
-        return int(make_variants(rows, chosen, pictures, masters) > 0)
-    owner_sheet(chosen, pictures, masters, root, schematic.checked_out_dir(Path(args.out)), args.decide)
-    print(f"item sheet: wrote {args.out} ({datetime.date.today()})")
-    return 0
+    return int(make_variants(rows, chosen, pictures, masters) > 0)
 
 
 def main(argv: list[str] | None = None) -> int:

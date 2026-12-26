@@ -69,6 +69,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [HD world map and town maps: town-map tiles are a pure render, world-map x4 upscale compared (ARC-RES-2992)](rendering/hd-world-town-map.md)
 - [HD pack audit against the 4:3 composition: verdicts per kind, sampling at fractional scale, the main-menu plate, kit master scale (ARC-RES-2949)](rendering/hd-pack-4x3-audit.md)
 - [HD upscale methods at 2×: AI vs pixel-art scalers, alpha, palette slots, terrain seams, licences (ARC-RES-033) — research only](rendering/hd-upscale-research.md)
+- [HD item pictures: the census of the inventory and worn pictures and their drawing groups (ARC-RES-6176)](ui/item-pictures.md)
 - [Original look of the inventory, loot, character, logbook and world-map windows (ARC-UI-051: plan; inventory done; ARC-UI-052: loot done; ARC-UI-065: steal done)](ui/original-windows.md)
 - [ARC-UI-001 display/UI validation](input/display-ui-validation.md)
 - [Gamepad prototype evidence](input/gamepad-prototype.md)

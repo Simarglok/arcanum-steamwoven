@@ -36,6 +36,7 @@ COLOUR_SIGMA, COLOUR_CAP = 3.0, 48.0    # units the original's colour is taken o
 RIM_WEIGHT = 0.05                       # of the original's one-unit dark rim in its colour
 RECOLOUR_REACH, RECOLOUR_TONE = 2, 28.0 # units, levels: how a master pixel finds the original pixels whose palette change it takes
 PINHOLE = 6                             # square units
+RECOLOUR_OUTLINE = 0.01                 # share of the pixels in which the outlines of the two pictures of a recolour may differ
 LIMITS = {"misfit": 0.05, "outline_p95": 1.5, "clipped": 0.02, "colour": 9.0, "rim": 0.45, "detail": 1.2}
 VARIANT_WORSE = 4.0                     # dE a recoloured master may be farther from its original than the base master from its own
 GOES_ON = 1.5                           # units: the master goes on where it reaches farther than this past the other size's outline
@@ -446,10 +447,13 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
 def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray) -> np.ndarray:
     """The master in the colours of another palette. Each master pixel takes the change (variant minus base) of the original pixels round it, those of its own colour first,
     so the border between a part that changes and one that does not stays as sharp as in the master."""
-    if base.shape != variant.shape or (base[..., 3] != variant[..., 3]).any():
-        raise ItemPictureError("the two palettes do not show the same picture")
+    if base.shape != variant.shape:
+        raise ItemPictureError("the two pictures differ in size: no recolour")
     r = RECOLOUR_REACH
-    solid = base[..., 3] > 127
+    solid, other = base[..., 3] > 127, variant[..., 3] > 127
+    if (solid ^ other).sum() > RECOLOUR_OUTLINE * solid.sum():
+        raise ItemPictureError("the two pictures do not have the same outline: no recolour")
+    solid &= other                                                # a variant may be a file of its own with a few other edge pixels
     change = variant[..., :3] - base[..., :3]
     h, w = solid.shape
     total, weights = np.zeros(master.shape[:2] + (3,)), np.zeros(master.shape[:2])

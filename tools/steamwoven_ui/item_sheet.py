@@ -35,7 +35,10 @@ def cells(local_root: Path, columns: int, rows: int, scale: float) -> Image.Imag
 
 
 def drawn(picture: np.ndarray, step: int, scale: float) -> Image.Image:
-    """The picture as the viewer draws it: linear, a larger texture through its mipmaps (area average, then linear)."""
+    """The picture as the viewer draws it: the original (one step a unit) by the nearest pixel, a master linear through its mipmaps like the kit (area average, then linear)."""
+    if step == 1:
+        h, w = round(picture.shape[0] * scale), round(picture.shape[1] * scale)
+        return core.image(picture[((np.arange(h) + 0.5) * picture.shape[0] / h).astype(int)][:, ((np.arange(w) + 0.5) * picture.shape[1] / w).astype(int)])
     p = core.premultiplied(picture)
     while step / scale >= 2:
         p, step = p[:p.shape[0] // 2 * 2, :p.shape[1] // 2 * 2].reshape(p.shape[0] // 2, 2, p.shape[1] // 2, 2, 4).mean((1, 3)), step // 2

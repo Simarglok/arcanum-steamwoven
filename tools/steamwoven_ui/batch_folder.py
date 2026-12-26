@@ -93,14 +93,14 @@ def write_refusal(folder: Path, source: Path, row: dict, prompt: str, refused: l
     return " ".join((refused[-1].get("refusal_text") or refused[-1].get("detail") or "").split())
 
 
-def write_list(path: Path, head: tuple[str, ...], row: tuple[str, ...]) -> None:
-    """One row per key (the first cell), sorted, numbers by value. A key's earlier row is replaced, but columns added to it by hand stay, and so do lines that are no row
-    (fewer than two cells: notes, at the end)."""
+def write_list(path: Path, head: tuple[str, ...], row: tuple[str, ...], key: str = r"\d+") -> None:
+    """One row per key (the first cell), sorted, numbers by value. A key's earlier row is replaced, but columns added to it by hand stay, and so do lines whose first
+    cell is no key (the pattern `key`): notes, at the end."""
     rows, notes, added = {}, [], []
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines()[1:]:
             cells = line.split("\t")
-            if len(cells) > 1 and cells[0]:
+            if re.fullmatch(key, cells[0]):
                 rows[cells[0]] = line
             else:
                 notes.append(line)

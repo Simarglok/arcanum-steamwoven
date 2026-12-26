@@ -1,6 +1,6 @@
 # HD item pictures: the recipe
 
-How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/item_batch.py`; its input is the census table of the item pictures ([#6176](https://github.com/Simarglok/arcanum-steamwoven/issues/6176)), read by column names.
+How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/item_batch.py`; its input is the [census table](item-pictures.md) of the item pictures, read by column names.
 
 Status: the tools and the pilot batch are ready. **No item picture is drawn yet**: drawing starts only on the owner's word, with the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219). NOT READY: the look (the pilot settles it), the limits of the checks (set on synthetic items), and the drawing of the masters by the client.
 
@@ -22,9 +22,9 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 2. Run it once with the [batch runner](../workflow/toolchain.md#steamwoven-codex-batch-runner-arc-dev-3001). A batch made with `--hold REASON` is refused by the runner until the `hold` line is taken out of its `batch.json`.
 3. `refused --batch B` sets every refused picture aside, at once.
 4. `build --batch B` cuts the results into masters and writes the numbers. A failed check is named with its number; look at the picture before drawing it again.
-5. `variants --list LIST.tsv --masters DIR --group G` makes the further palettes and the rows `recolour` and `size`. What fails is drawn on its own.
+5. `variants --list LIST.tsv --masters DIR --group G` makes the further palettes and the rows `recolour` and `size`, each after its master. What fails is drawn on its own; a master with a failed check fails everything made from it. Rows `same` need nothing.
 6. Worn pictures of the same item: `inbox --accepted DIR` shows the painter the accepted inventory picture, so both views stay one item.
-7. `sheet --list LIST.tsv --masters DIR --only SET:N,... --out SHEET.png`: 5 to 10 items, ORIGINAL and NEW large and as the game draws them at 2560x1440, on the inventory's own cells. A failed check stands on the sheet in red.
+7. `sheet --list LIST.tsv --masters DIR --only SET:N[:PALETTE],... --out SHEET.png`: 5 to 10 items, ORIGINAL and NEW large and as the game draws them at 2560x1440, on the inventory's own cells. The original is drawn by the nearest pixel, as the client does today; the new one linear like the kit, which [#6180](https://github.com/Simarglok/arcanum-steamwoven/issues/6180) has to do too. A failed check stands on the sheet in red.
 
 ## References of a picture
 
@@ -33,7 +33,7 @@ The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its pl
 - a ground picture that serves several items (most do) or is smaller than the picture itself;
 - a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
 
-The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 24 of the 725 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
+The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 15 of the 701 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
 
 ## Several items in one picture
 
@@ -50,7 +50,7 @@ Allowed for an item whose both sides are **at most 56 units: up to six in one pi
 
 So the cut and the resampling are not the limit up to six. The study cannot say how well a generator paints a small cell: the pilot has one full sheet of six to judge that, and until then twelve are not used.
 
-In the census of 2026-12-26 the 725 pictures to draw make 614 images this way.
+In the census of 2026-12-26 the 701 pictures to draw make 589 images this way.
 
 ## From the result to the master
 
@@ -76,7 +76,8 @@ The limits come from synthetic items; a smooth drawing of them has a `detail_rat
 ## One drawing, several pictures
 
 - **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5.
-- **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 64 of 90 pairs `_M` to `_S` or `_L` pass, among them every plate armour. The leather and mail in the inventory view mostly fail and are drawn. Where a rule passes, draw the largest size when you can: made smaller, it keeps all its detail.
+- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 20 stay, ten with a sign, an emblem or another weave are drawn.
+- **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 96 of 121 pairs from a larger to a smaller size pass. A sign or an ornament can be wrong and still pass, so each pair was looked at; 92 are confirmed in [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv), which the census reads. The largest size is the master: made smaller, it keeps all its detail.
 
 ## Files
 
