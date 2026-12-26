@@ -1,38 +1,82 @@
 namespace Arcanum.Presentation.Steamwoven;
 
 /// <summary>
-/// The ink of a schematic record's opaque picture, for a record the kit has no picture of: the drawing alone, as the multiply layer the kit's records are (white where nothing is drawn). The picture's own paper, its light rim and its ruling are left out,
-/// so the kit's one sheet and ruling show round the drawing. The paper's colour is read from the picture itself; what is darker than the paper and no ruling, edge or corner stain of the sheet is the drawing. Godot-free. (ARC-UI-5953)
+/// The ink of a schematic record's opaque picture, for a record the kit has no picture of: the drawing alone, as the multiply layer the kit's records are (white where nothing is drawn), so the kit's one sheet and ruling show round it. The original painted every record on
+/// one bare sheet, and that sheet is an art of its own (<see cref="BareSheetArt"/>): what an original record is darker than it, is the drawing. A redraw of the HD pack has a paper of its own, read from the picture where the original draws nothing; its rim, stains and ruling
+/// are no part of the drawing, because the original's lies elsewhere. Godot-free. (ARC-UI-5953)
 /// </summary>
 public static class SchematicRecordInk
 {
+    /// <summary>The bare sheet the original painted every record on: art 562, the record without a drawing.</summary>
+    public const int BareSheetArt = 562;
+
     /// <summary>The record's size in original units, in which the drawing is found.</summary>
     private const int Width = 295, Height = 225, Count = Width * Height;
 
-    /// <summary>The ruling inside a record (TRD "Schematic record constructor"): the first line of each direction, the pitch, and how far a redrawn line may lie from its place, units.</summary>
-    private const int LineX = 19, LineY = 4, Pitch = 32, LineReach = 2;
+    /// <summary>The ruling inside a record (TRD "Schematic record constructor"): the first line of each direction, the pitch, and how far a line may lie from its place, units: the original's and a redraw's.</summary>
+    private const int LineX = 19, LineY = 4, Pitch = 32, OwnReach = 1, LineReach = 2;
 
-    /// <summary>Shares of the paper's light: below the first a place may be paper, below the second it is drawn, and a drawing has a place below the third.</summary>
-    private const float PaperLight = 0.85f, Drawn = 0.90f, Deep = 0.80f;
+    /// <summary>The original: a place under this share of the bare sheet's light is drawn, in a piece of at least so many units squared.</summary>
+    private const float OwnDrawn = 0.95f;
+    private const int Least = 20;
 
-    /// <summary>The old sheet darkens this near its edge, units: there a place lighter than the share <see cref="Firm"/> belongs to the drawing only within two units of a darker one.</summary>
-    private const int EdgeReach = 16;
-    private const float Firm = 0.75f;
+    /// <summary>A redraw: paper is lighter than the first share of the picture's middle light; a place is drawn under the second share of the paper's light this near to the original's drawing, and under the third as far as a redraw may reach over it.</summary>
+    private const float PaperLight = 0.85f, Drawn = 0.90f, Firm = 0.75f;
+    private const int Near = 3, Far = 16;
 
-    /// <summary>The least drawing, units squared; the ink fades in between these two shares of the paper's light, so the paper's own grain leaves no trace.</summary>
-    private const int Least = 30;
+    /// <summary>The ink of a redraw fades in between these two shares of the paper's light, so the paper's own grain leaves no trace.</summary>
     private const float InkFrom = 0.99f, InkFull = 0.89f;
 
     /// <summary>The box blur's half width, units: three passes stand for a Gaussian of 12 units.</summary>
     private const int Soft = 11;
 
-    /// <summary>The ink of <paramref name="rgba"/> (<paramref name="width"/> x <paramref name="height"/>, straight, opaque) at its own size, or null for a picture smaller than the record's 295 x 225 units.</summary>
-    public static byte[]? Of(ReadOnlySpan<byte> rgba, int width, int height)
+    /// <summary>
+    /// The ink of <paramref name="rgba"/> (<paramref name="width"/> x <paramref name="height"/>, straight, opaque) at its own size: the record's <paramref name="original"/> itself or a larger redraw of it. <paramref name="original"/> and
+    /// <paramref name="bare"/> (<see cref="BareSheetArt"/>) are the original's pixels, 295 x 225; null when a picture has another size.
+    /// </summary>
+    public static byte[]? Of(ReadOnlySpan<byte> rgba, int width, int height, ReadOnlySpan<byte> original, ReadOnlySpan<byte> bare)
     {
-        if (width < Width || height < Height || rgba.Length != width * height * 4) return null;
+        if (width < Width || height < Height || rgba.Length != width * height * 4 || original.Length != Count * 4 || bare.Length != Count * 4) return null;
+        var own = OwnInk(original, bare);
+        var body = OwnDrawing(own);
+        return width == Width && height == Height ? Original(own, body) : Redraw(rgba, width, height, body);
+    }
+
+    /// <summary>The original's three channels as shares of the bare sheet's. On the ruling's lines, where the sheet has no light to compare with, what stands on the two sides goes straight across.</summary>
+    private static float[][] OwnInk(ReadOnlySpan<byte> original, ReadOnlySpan<byte> bare)
+    {
+        float[][] ink = [new float[Count], new float[Count], new float[Count]];
+        for (var i = 0; i < Count; i++)
+            for (var k = 0; k < 3; k++) ink[k][i] = Math.Min(1f, original[i * 4 + k] / (float)Math.Max(bare[i * 4 + k], (byte)1));
+        foreach (var channel in ink) AcrossRuling(channel, OwnReach, keepLighter: false);
+        return ink;
+    }
+
+    private static bool[] OwnDrawing(float[][] ink)
+    {
+        var light = Boxed(Boxed(Light(ink), 1, Width, 1, Height, Width), 1, Height, Width, Width, 1);
+        var dark = new bool[Count];
+        for (var i = 0; i < Count; i++) dark[i] = light[i] < OwnDrawn;
+        return Filled(Grown(Pieces(dark, piece => piece.Count >= Least), 1));
+    }
+
+    private static byte[] Original(float[][] own, bool[] body)
+    {
+        var (share, ink) = (Edged(body), new byte[Count * 4]);
+        for (var i = 0; i < Count; i++)
+        {
+            for (var k = 0; k < 3; k++) ink[i * 4 + k] = (byte)MathF.Round(255 * (1 - (1 - own[k][i]) * share[i]));
+            ink[i * 4 + 3] = 255;
+        }
+        return ink;
+    }
+
+    private static byte[] Redraw(ReadOnlySpan<byte> rgba, int width, int height, bool[] body)
+    {
         var small = Reduced(rgba, width, height);
-        var paper = Paper(small, out var light);
-        var share = Drawing(light, paper);
+        var (light, near) = (Light(small), Grown(body, Near));
+        var paper = Paper(small, light, near);
+        var share = RedrawDrawing(light, paper, body, near);
         var ink = new byte[rgba.Length];
         var (stepX, stepY) = ((float)Width / width, (float)Height / height);
         Span<float> of = stackalloc float[3];
@@ -58,6 +102,13 @@ public static class SchematicRecordInk
     }
 
     private static float Luma(float r, float g, float b) => 0.299f * r + 0.587f * g + 0.114f * b;
+
+    private static float[] Light(float[][] channels)
+    {
+        var light = new float[Count];
+        for (var i = 0; i < Count; i++) light[i] = Luma(channels[0][i], channels[1][i], channels[2][i]);
+        return light;
+    }
 
     private static (int First, int Second, float Share) Between(float at, int length)
     {
@@ -86,28 +137,15 @@ public static class SchematicRecordInk
         return sums;
     }
 
-    /// <summary>The paper's colour at every unit: the mean of the light places round it, and where a drawing leaves few of them the whole picture's paper.</summary>
-    private static float[][] Paper(float[][] small, out float[] light)
+    /// <summary>The redraw's paper at every unit: the mean of the bare places round it, and where a drawing leaves few of them the whole picture's paper.</summary>
+    private static float[][] Paper(float[][] small, float[] light, bool[] near)
     {
-        light = new float[Count];
-        for (var i = 0; i < Count; i++) light[i] = Luma(small[0][i], small[1][i], small[2][i]);
-        var sorted = (float[])light.Clone();
-        Array.Sort(sorted);
-        var bright = sorted[(int)(Count * 0.6)];
-        var whole = new float[3];
+        var least = PaperLight * Middle(light, near);
+        var (weight, whole, paper) = (new float[Count], new float[3], new float[3][]);
+        for (var i = 0; i < Count; i++) weight[i] = !near[i] && light[i] > least ? 1f : 0f;
         for (var k = 0; k < 3; k++)
         {
-            var most = new List<float>(Count / 2);
-            for (var i = 0; i < Count; i++) if (light[i] > bright) most.Add(small[k][i]);
-            most.Sort();
-            whole[k] = Math.Max(1f, most.Count > 0 ? most[most.Count / 2] : small[k][0]);
-        }
-        var least = PaperLight * Luma(whole[0], whole[1], whole[2]);
-        var weight = new float[Count];
-        for (var i = 0; i < Count; i++) weight[i] = light[i] > least ? 1f : 0f;
-        var paper = new float[3][];
-        for (var k = 0; k < 3; k++)
-        {
+            whole[k] = Math.Max(1f, Middle(small[k], near));
             var sum = new float[Count];
             for (var i = 0; i < Count; i++) sum[i] = weight[i] * small[k][i];
             paper[k] = Blurred(sum, Soft);
@@ -121,41 +159,52 @@ public static class SchematicRecordInk
         return paper;
     }
 
-    /// <summary>How much of each unit belongs to the drawing, 0 to 1 with a soft edge.</summary>
-    private static float[] Drawing(float[] light, float[][] paper)
+    // The middle value of the places outside a drawing; of all of them when it leaves none.
+    private static float Middle(float[] values, bool[] drawing)
     {
-        var share = new float[Count];
+        var most = new List<float>(Count);
+        for (var i = 0; i < Count; i++) if (!drawing[i]) most.Add(values[i]);
+        if (most.Count == 0) most.AddRange(values);
+        most.Sort();
+        return most[most.Count / 2];
+    }
+
+    /// <summary>How much of each unit belongs to the redraw's drawing, 0 to 1 with a soft edge.</summary>
+    private static float[] RedrawDrawing(float[] light, float[][] paper, bool[] body, bool[] near)
+    {
+        var (share, calm, dark, far) = (new float[Count], new float[Count], new bool[Count], Grown(body, Far));
         for (var i = 0; i < Count; i++) share[i] = light[i] / Luma(paper[0][i], paper[1][i], paper[2][i]);
-        for (var line = LineX; line < Width + LineReach; line += Pitch) Across(share, line, Width, 1, Height, Width);
-        for (var line = LineY; line < Height + LineReach; line += Pitch) Across(share, line, Height, Width, Width, 1);
-        var calm = new float[Count];
-        var dark = new bool[Count];
+        AcrossRuling(share, LineReach, keepLighter: true);
         for (var y = 0; y < Height; y++)
             for (var x = 0; x < Width; x++)
             {
                 var (up, left) = (Math.Max(y - 1, 0) * Width, Math.Max(x - 1, 0));
                 var i = y * Width + x;
                 calm[i] = (share[i] + share[up + x] + share[y * Width + left] + share[up + left]) / 4;
-                dark[i] = calm[i] < Drawn;
+                dark[i] = (near[i] && calm[i] < Drawn) || (far[i] && calm[i] < Firm);
             }
-        var firm = new bool[Count];
-        for (var i = 0; i < Count; i++) firm[i] = calm[i] < Firm;
-        firm = Grown(firm, 2);
+        var drawn = Edged(Filled(Shrunk(Grown(Pieces(dark, piece => piece.Exists(at => body[at])), 2), 2)));
+        // The redraw's own ruling runs on over the bare paper beside the drawing: on a line only what is dark on both sides of it stays.
         for (var i = 0; i < Count; i++)
         {
             var (y, x) = Math.DivRem(i, Width);
-            if (!firm[i] && Math.Min(Math.Min(x, Width - 1 - x), Math.Min(y, Height - 1 - y)) < EdgeReach) dark[i] = false;
+            if (OnLine(x, LineX) || OnLine(y, LineY)) drawn[i] *= Math.Clamp((0.98f - calm[i]) / 0.08f, 0f, 1f);
         }
-        var body = Pieces(Opened(dark), calm);
-        body = Filled(Grown(Shrunk(Grown(body, 2), 2), 1));
-        for (var i = 0; i < Count; i++) share[i] = body[i] ? 1f : 0f;
-        return Blurred(share, 1, passes: 2);
+        return drawn;
     }
 
-    // A ruling line lets what stands on its two sides through: from side to side of the line's reach, never darker than it is.
-    private static void Across(float[] share, int line, int length, int step, int lines, int next)
+    private static bool OnLine(int at, int first) => (at - first + LineReach + Pitch) % Pitch <= 2 * LineReach;
+
+    private static void AcrossRuling(float[] share, int reach, bool keepLighter)
     {
-        var (low, high) = (line - LineReach - 1, line + LineReach + 1);
+        for (var line = LineX; line < Width + reach; line += Pitch) Across(share, line, reach, keepLighter, Width, 1, Height, Width);
+        for (var line = LineY; line < Height + reach; line += Pitch) Across(share, line, reach, keepLighter, Height, Width, Width, 1);
+    }
+
+    // A ruling line lets what stands on its two sides through: from side to side of the line's reach; what is lighter there may stay.
+    private static void Across(float[] share, int line, int reach, bool keepLighter, int length, int step, int lines, int next)
+    {
+        var (low, high) = (line - reach - 1, line + reach + 1);
         for (var n = 0; n < lines; n++)
         {
             var start = n * next;
@@ -165,79 +214,55 @@ public static class SchematicRecordInk
             for (var at = Math.Max(low + 1, 0); at < Math.Min(high, length); at++)
             {
                 var t = (float)(at - low) / (high - low);
-                share[start + at * step] = Math.Max(share[start + at * step], before * (1 - t) + after * t);
+                var through = before * (1 - t) + after * t;
+                share[start + at * step] = keepLighter ? Math.Max(share[start + at * step], through) : through;
             }
         }
     }
 
-    // Takes out what is less than two units wide.
-    private static bool[] Opened(bool[] dark)
-    {
-        var opened = new bool[Count];
-        for (var y = 0; y < Height - 1; y++)
-            for (var x = 0; x < Width - 1; x++)
-            {
-                var i = y * Width + x;
-                if (dark[i] && dark[i + 1] && dark[i + Width] && dark[i + Width + 1]) opened[i] = opened[i + 1] = opened[i + Width] = opened[i + Width + 1] = true;
-            }
-        return opened;
-    }
-
-    // The connected pieces that are a drawing and no mark of the old sheet.
-    private static bool[] Pieces(bool[] dark, float[] calm)
+    // The connected pieces that `keep` takes.
+    private static bool[] Pieces(bool[] dark, Predicate<List<int>> keep)
     {
         var (kept, seen, piece) = (new bool[Count], new bool[Count], new List<int>());
         for (var first = 0; first < Count; first++)
         {
             if (!dark[first] || seen[first]) continue;
             piece.Clear(); piece.Add(first); seen[first] = true;
-            int left = Width, right = 0, top = Height, bottom = 0;
-            var deepest = 1f;
             for (var n = 0; n < piece.Count; n++)
             {
                 var (y, x) = Math.DivRem(piece[n], Width);
-                (left, right, top, bottom) = (Math.Min(left, x), Math.Max(right, x), Math.Min(top, y), Math.Max(bottom, y));
-                deepest = Math.Min(deepest, calm[piece[n]]);
                 for (var dy = Math.Max(y - 1, 0); dy <= Math.Min(y + 1, Height - 1); dy++)
                     for (var dx = Math.Max(x - 1, 0); dx <= Math.Min(x + 1, Width - 1); dx++)
                         if (dy * Width + dx is var beside && dark[beside] && !seen[beside]) { seen[beside] = true; piece.Add(beside); }
             }
-            if (piece.Count >= Least && deepest < Deep && !IsSheet(left, top, right + 1, bottom + 1, piece.Count, deepest)) foreach (var at in piece) kept[at] = true;
+            if (keep(piece)) foreach (var at in piece) kept[at] = true;
         }
         return kept;
     }
 
-    /// <summary>True for a mark of the old sheet by its box in units: a rest of the ruling, the stain in a corner (the upper left one is the largest), a strip along an edge, a speck beside an edge.</summary>
-    private static bool IsSheet(int left, int top, int right, int bottom, int area, float deepest)
+    // A unit more on every side, with a soft edge.
+    private static float[] Edged(bool[] body)
     {
-        var (wide, high) = (right - left, bottom - top);
-        var (thin, along) = (Math.Min(wide, high), Math.Max(wide, high));
-        var (sideways, upright) = (Math.Min((left + right) / 2f, Width - (left + right) / 2f), Math.Min((top + bottom) / 2f, Height - (top + bottom) / 2f));
-        if (along >= 4 * thin && thin <= 5) return true;
-        if (wide < 80 && high < 50 && left + right < 84 && top + bottom < 60 && deepest > 0.55f) return true;
-        return thin <= 3 || (wide < 75 && high < 40 && sideways < 40 && upright < 22) || (thin <= 14 && along > 100 && Math.Min(sideways, upright) < 18) || (area < 300 && Math.Min(sideways, upright) < 12);
+        var (share, grown) = (new float[Count], Grown(body, 1));
+        for (var i = 0; i < Count; i++) share[i] = grown[i] ? 1f : 0f;
+        return Blurred(share, 1, passes: 2);
     }
 
-    private static bool[] Grown(bool[] body, int times) => Spread(body, times, true);
+    // Every place with one of the body within `reach` units along both directions.
+    private static bool[] Grown(bool[] body, int reach) => Spread(body, reach, true);
 
-    private static bool[] Shrunk(bool[] body, int times) => Spread(body, times, false);
+    private static bool[] Shrunk(bool[] body, int reach) => Spread(body, reach, false);
 
-    // Each time a unit takes the value `to` when one of its eight neighbours has it; outside the picture there is none.
-    private static bool[] Spread(bool[] body, int times, bool to)
+    private static bool[] Spread(bool[] body, int reach, bool to)
     {
-        for (var n = 0; n < times; n++)
-        {
-            var next = (bool[])body.Clone();
-            for (var y = 0; y < Height; y++)
-                for (var x = 0; x < Width; x++)
-                {
-                    if (body[y * Width + x] != to) continue;
-                    for (var dy = Math.Max(y - 1, 0); dy <= Math.Min(y + 1, Height - 1); dy++)
-                        for (var dx = Math.Max(x - 1, 0); dx <= Math.Min(x + 1, Width - 1); dx++) next[dy * Width + dx] = to;
-                }
-            body = next;
-        }
-        return body;
+        var share = new float[Count];
+        for (var i = 0; i < Count; i++) share[i] = body[i] == to ? 1f : 0f;
+        share = Boxed(share, reach, Width, 1, Height, Width);
+        for (var i = 0; i < Count; i++) share[i] = share[i] > 0f ? 1f : 0f;        // whole numbers, so the running sum stays exact
+        share = Boxed(share, reach, Height, Width, Width, 1);
+        var next = new bool[Count];
+        for (var i = 0; i < Count; i++) next[i] = share[i] > 0f == to;
+        return next;
     }
 
     // What the drawing encloses belongs to it: everything the picture's edge does not reach.

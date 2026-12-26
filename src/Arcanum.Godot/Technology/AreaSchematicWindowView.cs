@@ -375,10 +375,11 @@ public partial class AreaSchematicWindowView : Control
                 AreaKitFixtures.MarkDrawn(record.Part);
                 layered = true;
             }
-            else if (view.RecordArt > 0 && Art(view.RecordArt) is HdInterfaceTexture picture && (picture.GetWidth(), picture.GetHeight()) == SteamwovenKitTable.SchematicRecordUnits)
+            else if (view.RecordArt > 0 && Art(view.RecordArt) is HdInterfaceTexture { FrameForBoard: { } original } picture && Art(SchematicRecordInk.BareSheetArt) is HdInterfaceTexture { FrameForBoard: { } bare }
+                && (original.Width, original.Height) == SteamwovenKitTable.SchematicRecordUnits && (bare.Width, bare.Height) == SteamwovenKitTable.SchematicRecordUnits)
             {
                 var place = new Rect2(AreaSchematicWindowLayout.RecordArtAt.X, AreaSchematicWindowLayout.RecordArtAt.Y, picture.GetWidth(), picture.GetHeight());
-                if (OwnInk(picture) is { } drawn) own.Add(new(string.Empty, drawn, place));
+                if (OwnInk(picture, original, bare) is { } drawn) own.Add(new(string.Empty, drawn, place));
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, place, picture);
                 layered = true;
             }
@@ -389,12 +390,12 @@ public partial class AreaSchematicWindowView : Control
     }
 
     /// <summary>The ink of a record's own picture (<see cref="SchematicRecordInk"/>), made once for the picture it shows; null while a worker still makes them for this scale (the window then draws again). (ARC-UI-5953)</summary>
-    private CanvasTexture? OwnInk(HdInterfaceTexture picture)
+    private CanvasTexture? OwnInk(HdInterfaceTexture picture, AreaInterfaceFrame original, AreaInterfaceFrame bare)
     {
         if (picture.DrawnSource() is not { } source) return null;
         if (_ownInkMade is { } made && ReferenceEquals(made.From, source)) return made.Texture;
         if (picture.DrawnPixels() is not var (rgba, width, height)) return null;
-        if (SchematicRecordInk.Of(rgba, width, height) is not { } ink) return null;
+        if (SchematicRecordInk.Of(rgba, width, height, original.Rgba, bare.Rgba) is not { } ink) return null;
         using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, ink);
         // Drawn as its picture was: a redraw through its mip chain, for it is larger than the screen shows it, and the original's own pixels as pixels.
         var redraw = width > picture.GetWidth();
