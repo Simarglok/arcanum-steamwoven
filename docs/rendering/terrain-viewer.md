@@ -3202,8 +3202,8 @@ while it is unchanged); the smoke step of the `bar` stage checks the "00" at zer
 
 The window the Fate Points button and the key `F` open, as the 1.0.7.4 executable builds and answers it (ledger
 [FW1–FW6](../research/ledger/ui-audio.md#fate-point-window-arc-ui-1112)); `AreaFateWindow.cs` (Core, Godot-free: `AreaFateLayout`, `AreaFateTexts`,
-`AreaFateContent`, `AreaFateButtons`, `AreaFateWindowRules`), `AreaFateView` (the drawing and the pointer) and `TerrainViewerAreaFate.cs` (the opening,
-the session calls and the key). The rules and the session calls exist since ARC-WORLD-054 ([fate points](../world/fate-points-runtime.md)).
+`AreaFateContent`, `AreaFateButtons`, `AreaFateWindowRules`), `AreaFateView` (the drawing and the pointer) and `FateWindow` (the opening,
+the closing, the session calls and the key; a window in the [common shape](../architecture/code-structure.md#a-window)). The rules and the session calls exist since ARC-WORLD-054 ([fate points](../world/fate-points-runtime.md)).
 
 - **The window.** The interface art 292 at (0, 41) of the original's screen (the bars' whole factor, standing under the top strip), of its art's size;
   twelve lines of `mes\fate_ui.mes` (0..11, one for each fate kind; the project's English names stand in when the file does not read) in the

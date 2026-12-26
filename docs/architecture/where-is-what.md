@@ -136,6 +136,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
 | What the pointer is on, cursor, open window (interface mode) | - | - | `AreaHover`, `AreaHoverIndex`, `PickHideRules`, `InterfaceModes` | `TerrainViewerAreaHover`, `TerrainViewerCursor`, `TerrainViewerInterfaceModes` | [interface-modes](interface-modes.md) |
+| A window of the game as a class: closing, a closed scene, another game (the Fate Point window is the first) | `FateRules` | `GameSessionFate` | - | `ViewerWindows` (the shape and the list), `FateWindow`, `AreaFateView`, `AreaFateWindow` | [a window](code-structure.md#a-window) |
 | Bars of the game view: hotkeys, counters, lights, life bars | `HotkeyRules` | `GameSessionHotkeys`, `GameSessionBarLights` | `InterfaceBarVisibility` | `TerrainViewerAreaGameBar`, `AreaGameBarPanel`, `TerrainViewerHotkeyBar`, `TerrainViewerBarCounters` | [terrain-viewer](../rendering/terrain-viewer.md) |
 | Music, voices and sound effects | `SoundCueRules` | `GameSessionSound`, `SessionSoundCues` | `AreaSoundListener`, `AreaStrikeWeapon` | `TerrainViewerAudio`, `TerrainViewerAudioScheme`, `TerrainViewerSoundCallers`, `TerrainViewerDialogVoice` | [sound-cues](../audio/sound-cues.md) |
 | HD pictures and the Steamwoven look of windows | - | - | `HdPresentation` | `HdPackSource`, `TerrainViewerHd`, `SteamwovenKit`, `SteamwovenLayout`, `SteamwovenKitStore` | [hd-pack](../formats/hd-pack.md) |

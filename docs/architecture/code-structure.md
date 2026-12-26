@@ -37,6 +37,30 @@ A part that a state class holds (`HeroLists`, `ObjectRecords` ...) counts as the
 The tests cannot see a change through a local name (`var order = _party.Order; order.Add(x)`), nor a collection that a method hands out
 through one, and they do not read `tools/terrain-viewer`, whose app derives from the client's.
 
+## A window
+
+A new window, and an old one when it is rewritten anyway, is a class of its own in the shape `IViewerWindow`
+([`ViewerWindows.cs`](../../src/Arcanum.Godot/Interface/ViewerWindows.cs)); the first is
+[`FateWindow.cs`](../../src/Arcanum.Godot/Character/FateWindow.cs). It gets the `ViewerScene` and one port with what it asks of
+the client, at most 40 members (`./arcanum port-report`, a `class` row in `tools/il-compare/ports.tsv`), never the client or the session's owner.
+
+| The shape asks | What the window answers |
+| --- | --- |
+| `IsOpen` | Is it on screen |
+| `Close(reason)` | It closes, or does nothing when it stays open for this reason. Called only while it is open |
+| `SceneClosed()` | The map on screen goes away: a load, a failure, the end of the program |
+| `SessionReplaced()` | Another game runs on the map that stays on screen |
+| `MapWindowMoved()` | The same game goes on in another part of the same map |
+
+- The three events stay apart, because windows forget different things at each. None has a default: a new window that forgets one does not
+  compile, and an empty answer says why it is empty.
+- `TerrainViewerApp` holds one written, ordered list, `_windows`, and uses it for closing and for these events only. The frame, the order of
+  drawing, the keys and the bar's buttons stay calls by name at their written place. No window enters itself in the list, and there is no event bus.
+- A load that opens another map closes the scene; it does not call `SessionReplaced`. A window that keeps something of a game compares the
+  game's mark (`ObjectMark`) with the scene's when it uses it.
+- The client still names a window where it stands in the frame, takes keys, has a button, starts reading its art and is left out of
+  the save's picture. The port is answered in `TerrainViewerInterfaceModes.cs`, beside the list.
+
 ## When the test is red
 
 - **MORE**: the change broke a rule at the place named. Correct the code, not the list.
