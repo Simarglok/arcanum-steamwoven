@@ -125,13 +125,13 @@ public partial class ViewerToolsApp
         .. SteamwovenKitTable.LampFaces.Select(pair => (pair.Value.Part, pair.Value.MasterWidth, pair.Value.MasterHeight, pair.Key == HotkeyBarRules.LitLightArt ? KitRingPressed : KitRing)),
     ];
 
-    /// <summary>ARC-DEV-6159: the parts of a bar button's face by its art: the face, its pressed overlay, for an idle face (plate) the hover overlay, which a lit face (state) lacks in the kit, and the glyph. The bottom strip's arts
+    /// <summary>ARC-DEV-6159: the parts of a bar button's face by its art: the face, its pressed overlay, for an idle face (plate) the hover overlay, which a lit face (state) lacks in the kit, and the glyph. The Character button's lit art 561 has one frame, so no pressed overlay either. The bottom strip's arts
     /// are 39 units, the light buttons' 33.</summary>
     private static IEnumerable<(string Id, int Width, int Height, Color Colour)> BarButtonParts(int art, string face)
     {
         var side = SteamwovenKitTable.MasterOf(art is >= 470 and <= 473 ? (int)SteamwovenKitComposer.RingButtonUnits : 33);
         yield return (face, side, side, KitPlate);
-        yield return (face + "_pressed", side, side, KitRingPressed);
+        if (art != 561) yield return (face + "_pressed", side, side, KitRingPressed);
         if (face.StartsWith("plate.", StringComparison.Ordinal)) yield return (face + "_hover", side, side, KitHover);
         yield return (SteamwovenKitTable.ButtonGlyphs[art], side, side, KitGlyph);
     }
