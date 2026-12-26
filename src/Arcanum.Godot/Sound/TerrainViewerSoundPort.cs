@@ -37,7 +37,7 @@ public partial class TerrainViewerApp : ISoundPort
     AreaCombatHost? ISoundPort.CombatHost => _combatHost;
     AreaAiHost? ISoundPort.AiHost => _aiHost;
     bool ISoundPort.ObserveStealthDraws => _observeStealthDraws;
-    (AreaSnapshot Snapshot, GameSessionOwner Session, Arcanum.Data.Scripts.ScriptContent? Content, AreaInventoryHost? Inventory, AreaUseScriptHost Host)? ISoundPort.UseScriptHost => _useScriptHost;
+    AreaUseScriptHost? ISoundPort.UseScriptHost => _useScriptHost?.Host;
     bool ISoundPort.ConversationOpen => ConversationOpen;
     AreaConversationHost? ISoundPort.ConversationHost => _conversationHost;
     AreaConversationPanel? ISoundPort.ConversationPanel => _conversationPanel;

@@ -57,7 +57,7 @@ HOST_READS = {
     "TerrainViewerWorld.cs": (1, "the world clock's fallback where no frame runs"),
     "ViewerAudioBackend.cs": (2, "how long a voice has played and faded"),
     "ViewerSoundMenuMusic.cs": (1, "the menu music's scheduler"),
-    "ViewerSoundSchemes.cs": (1, "the music's scheduler, which follows playing sound"),
+    "ViewerSoundAreaMusic.cs": (1, "the music's scheduler, which follows playing sound"),
 }
 HOST_CALL = re.compile(r"\bGetTicks(?:Msec|Usec)\b")
 CODE_LINE = re.compile(r"^\s*(?!//)")

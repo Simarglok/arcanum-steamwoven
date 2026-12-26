@@ -16,7 +16,7 @@ internal sealed partial class ViewerSound
     {
         // ARC-SCRIPT-3561: the use host's runs (use, placed, dying, combat) leave their effect sounds as the dialog host's do; the original gates no sound by point.
         if (_client.UseScriptHost is { } use)
-            foreach (var sound in use.Host.TakeSounds()) PlayScriptSound(sound, target => target == use.Host.Pc ? _client.ActorCell() : use.Host.CellOf(target) is { } cell ? (cell.X, cell.Y) : null);
+            foreach (var sound in use.TakeSounds()) PlayScriptSound(sound, target => target == use.Pc ? _client.ActorCell() : use.CellOf(target) is { } cell ? (cell.X, cell.Y) : null);
         if (_client.ConversationHost?.Scripts is not { } scripts) return;
         foreach (var sound in scripts.TakeSounds()) PlayScriptSound(sound, target => PositionInDialog(scripts, target));
     }

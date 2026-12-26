@@ -682,14 +682,14 @@ Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
 Godot,ViewerSound.cs,Sound
-Godot,ViewerSoundCallers.cs,Sound
-Godot,ViewerSoundCues.cs,Sound
+Godot,ViewerSoundAreaCues.cs,Sound
+Godot,ViewerSoundAreaMusic.cs,Sound
 Godot,ViewerSoundDialogVoice.cs,Dialog
 Godot,ViewerSoundEyeCandy.cs,Sound
 Godot,ViewerSoundInterface.cs,Sound
 Godot,ViewerSoundMenuMusic.cs,Sound
-Godot,ViewerSoundSchemes.cs,Sound
 Godot,ViewerSoundScripts.cs,Sound
+Godot,ViewerSoundWorldEvents.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
 Godot,WorldMapHd.cs,Hd

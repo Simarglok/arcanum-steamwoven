@@ -54,8 +54,8 @@ internal interface ISoundPort
     /// <summary>Whether a smoke counts the footsteps of each body.</summary>
     bool ObserveStealthDraws { get; }
 
-    /// <summary>The host of the scripts of used objects, with what it was built for.</summary>
-    (AreaSnapshot Snapshot, GameSessionOwner Session, Arcanum.Data.Scripts.ScriptContent? Content, AreaInventoryHost? Inventory, AreaUseScriptHost Host)? UseScriptHost { get; }
+    /// <summary>The host of the scripts of used objects; null until one is made.</summary>
+    AreaUseScriptHost? UseScriptHost { get; }
     /// <summary>Whether a dialog is on screen.</summary>
     bool ConversationOpen { get; }
     /// <summary>The host of the dialogs and of their scripts.</summary>
