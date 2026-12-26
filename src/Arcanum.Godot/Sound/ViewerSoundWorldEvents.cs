@@ -13,14 +13,14 @@ namespace Arcanum.TerrainViewer;
 // World events that sound on their object's tile (docs/audio/positional-sound.md; checked in the 1.0.7.4 executable, docs/research/audio-evidence.md SN23-SN26): the looping sound of an animated scenery (0x42DA50), the busting and
 // destroying of an object (0x43F1C0), the footsteps of NPCs and companions on walk and run frames 3 and 8 (0x4305D0), an item dropped from the inventory window (the release 0x575930), and the barks of NPCs: fidget (0x42CF40),
 // attacking (1 attack in 4, 0x432700) and alerted (the combat approach goal, 0x4296D0). The rules are SoundCueRules and SceneryLoopSoundRules; the callers here read the object's sound fields and play through PlayCueAt (ARC-RENDER-1126).
-public partial class TerrainViewerApp
+internal sealed partial class ViewerSound
 {
     // The looping voices of the shown map's sceneries, by entity: the begin node starts one only when it has none (0x42DA50 tests its handle).
     private readonly Dictionary<string, ViewerAudioHandle> _sceneryVoices = new(StringComparer.Ordinal);
     // The gait frame each moving body drew last (action and frame), so a footstep sounds once per frame change.
-    private protected readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
+    internal readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
     // ARC-RENDER-1126 smoke observations: the begin nodes decided and the footsteps and barks of NPCs played.
-    private protected int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds, _dropSounds;
+    internal int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds, _dropSounds;
 
     // ---- scenery loops (0x42DA50) ----
 
@@ -29,7 +29,7 @@ public partial class TerrainViewerApp
     /// within the sound's range of the local PC it starts a looping positional voice on the scenery's tile unless one sounds already, beyond it
     /// it stops the one it has. The begins wait in the host while there is no audio backend or catalogue.
     /// </summary>
-    private void TickSceneryLoopSounds(AreaSceneryHost host)
+    internal void TickSceneryLoopSounds(AreaSceneryHost host)
     {
         StopKilledSceneryVoices(host);
         if (_audio is null || AreaSoundCatalog() is not { } catalog) return;
@@ -50,7 +50,7 @@ public partial class TerrainViewerApp
 
     private void BeginSceneryLoopSound(AreaSceneryHost host, string entity, SoundCatalog catalog)
     {
-        if (_audio is null || host.LoopOf(entity)?.Row is not { WorldX: { } x, WorldY: { } y } row || HeroWorldCell() is not { } pc) return;
+        if (_audio is null || host.LoopOf(entity)?.Row is not { WorldX: { } x, WorldY: { } y } row || _client.HeroWorldCell() is not { } pc) return;
         if (ObjectSoundReader.Read(row).Fields is not { } fields || SoundCueRules.Misc(fields.Type, fields.SoundEffect, MiscSoundAction.Animating) is not { } cue) return;
         var size = PositionalSoundRules.Size(fields.Type, fields.SceneryFlags);
         var sounding = _sceneryVoices.TryGetValue(entity, out var voice) && _audio.Volume(voice) is not null;
@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The scenery loops' voices stop with their runs (the loop's end node 0x42DED0 stops the run's sound handle): the window moved, the map left or the loops given up.</summary>
-    private void StopSceneryVoices()
+    internal void StopSceneryVoices()
     {
         if (_audio is not null)
             foreach (var voice in _sceneryVoices.Values) { _audio.Stop(voice); _positionalVoices.RemoveAll(v => v.Handle == voice); }
@@ -84,11 +84,11 @@ public partial class TerrainViewerApp
     /// destroying sound for <see cref="SessionObjectHostSteps.DestroySound"/>, on the object's tile (none for a portal or an object with no
     /// sound base, and nothing when the id has no file). The original plays it after the BUST script (OD15).
     /// </summary>
-    private void PlayObjectBreakSounds(AreaObjectRecord row, SessionObjectHostSteps steps)
+    internal void PlayObjectBreakSounds(AreaObjectRecord row, SessionObjectHostSteps steps)
     {
         if ((steps & (SessionObjectHostSteps.BustSound | SessionObjectHostSteps.DestroySound)) == 0 || _audio is null) return;
         if (row.WorldX is null || row.WorldY is null || ObjectSoundReader.Read(row).Fields is not { } fields) return;
-        var (x, y) = LiveWorldCell(row);
+        var (x, y) = _client.LiveWorldCell(row);
         var size = PositionalSoundRules.Size(fields.Type, fields.SceneryFlags);
         foreach (var (flag, action, kind) in new[] { (SessionObjectHostSteps.BustSound, MiscSoundAction.Busting, "busting"), (SessionObjectHostSteps.DestroySound, MiscSoundAction.Destroying, "destroying") })
         {
@@ -99,10 +99,10 @@ public partial class TerrainViewerApp
 
     // ---- footsteps of NPCs and companions (0x4305D0) ----
 
-    /// <summary>The footsteps that sounded per body while a smoke observes the stealth walk (<see cref="_observeStealthDraws"/>).</summary>
-    private protected readonly Dictionary<AreaObjectKey, int> _npcFootstepsOf = [];
+    /// <summary>The footsteps that sounded per body while a smoke observes the stealth walk (<see cref="ISoundPort.ObserveStealthDraws"/>).</summary>
+    internal readonly Dictionary<AreaObjectKey, int> _npcFootstepsOf = [];
     /// <summary>ARC-RENDER-5383: the world cell and the sound id of the last such footstep of a body.</summary>
-    private protected readonly Dictionary<AreaObjectKey, (CellCoord Cell, int Id)> _npcFootstepAt = [];
+    internal readonly Dictionary<AreaObjectKey, (CellCoord Cell, int Id)> _npcFootstepAt = [];
 
     /// <summary>
     /// A moving body drew frame <paramref name="frame"/> of its <paramref name="action"/> cycle at the world cell <paramref name="cell"/>: on frames 3 and 8 of a
@@ -110,7 +110,7 @@ public partial class TerrainViewerApp
     /// monstrous now (critter flags undead, animal, monster or mechanical, 0x45F730; <see cref="AreaCritterFlags"/>), by the ground tile's class and the armour its art shows; no sound while the
     /// local PC is absent or off.
     /// </summary>
-    private void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell)
+    internal void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell)
     {
         if (action is not (ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run)) { _gaitFrames.Remove(key); return; }
         var now = (action, frame);
@@ -123,26 +123,26 @@ public partial class TerrainViewerApp
         var played = PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "npc footstep");
         if (played.Result?.Started != true) return;
         _npcFootsteps++;
-        if (_observeStealthDraws) { _npcFootstepsOf[key] = _npcFootstepsOf.GetValueOrDefault(key) + 1; _npcFootstepAt[key] = (cell, played.Id); }
+        if (_client.ObserveStealthDraws) { _npcFootstepsOf[key] = _npcFootstepsOf.GetValueOrDefault(key) + 1; _npcFootstepAt[key] = (cell, played.Id); }
     }
 
     // ---- barks of the AI (0x42CF40, 0x432700, 0x4296D0) ----
 
     /// <summary>The world cell a grid session's body stands on (its committed chart cell).</summary>
-    private static CellCoord WorldCellCoord(AreaGridSession grid)
+    internal static CellCoord WorldCellCoord(AreaGridSession grid)
     {
         var world = grid.Chart.ToWorld(grid.State.CommittedCell);
         return new(checked((int)world.X), checked((int)world.Y));
     }
 
-    private AreaAiNpc? NpcOf(AreaAiHost host, string entity) => host.Scene.Npcs.FirstOrDefault(n => n.Entity == entity);
+    internal AreaAiNpc? NpcOf(AreaAiHost host, string entity) => host.Scene.Npcs.FirstOrDefault(n => n.Entity == entity);
 
     /// <summary>The sound id of an NPC's alerted bark (its sound base + 5), stored by the setter when the danger update makes it hostile (<see cref="AreaAiScene.AlertedSound"/>);
     /// null without a sound base, or while the local PC is absent or off.</summary>
-    private int? AiAlertedSound(string entity)
+    internal int? AiAlertedSound(string entity)
     {
         // The danger update asks inside the session's frame step: without a backend nothing is read, and a failing audio content read changes no AI state.
-        if (_audio is null || _aiHost is not { } host || NpcOf(host, entity) is not { } npc) return null;
+        if (_audio is null || _client.AiHost is not { } host || NpcOf(host, entity) is not { } npc) return null;
         try
         {
             return ObjectSoundReader.Read(npc.Row).Fields is { } fields
@@ -157,13 +157,13 @@ public partial class TerrainViewerApp
 
     /// <summary>The fidget the AI host started for an NPC: its fidget bark at its tile (the original plays it on frame 1 of the fidget animation, which is not drawn
     /// for an NPC, so the bark sounds with the fidget's start).</summary>
-    private void PlayNpcFidgetBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Fidget, "fidget bark");
+    internal void PlayNpcFidgetBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Fidget, "fidget bark");
 
     /// <summary>ARC-COMBAT-4060 (sound kind 3 at the step leaving frame 1, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
-    private void PlayHeroFidgetSound()
+    internal void PlayHeroFidgetSound()
     {
         var hero = HeroSounds();
-        if (ActorCell() is not { } cell || SoundCueRules.Critter(CritterSoundAction.Fidget, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
+        if (_client.ActorCell() is not { } cell || SoundCueRules.Critter(CritterSoundAction.Fidget, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
         var started = _audio is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "hero fidget bark").Result?.Started == true;
         GD.Print($"ARC-COMBAT-4060 hero-fidget-sound id={cue.Id} started={started}");
     }
@@ -174,13 +174,13 @@ public partial class TerrainViewerApp
     /// <summary>
     /// ARC-COMBAT-5011 (the dispatcher's use sound, action 2): an NPC's attack began: its wielded weapon's use sound on the NPC, then the attacking bark when its roll came up 1 (an NPC's arrow shot starts the same way).
     /// </summary>
-    private void PlayNpcAttackStartSounds(AreaAiHost host, string entity, bool bark)
+    internal void PlayNpcAttackStartSounds(AreaAiHost host, string entity, bool bark)
     {
-        if (_audio is not null && _scene.Session is { } session && _combatHost?.Worn(session, entity) is { } worn && EntityRow(entity) is { WorldX: not null } row
+        if (_audio is not null && _scene.Session is { } session && _client.CombatHost?.Worn(session, entity) is { } worn && _client.EntityRow(entity) is { WorldX: not null } row
             && worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is { Entity: { } weapon }
             && SessionSoundCues.AttackStart(EntitySounds(weapon, entity)) is { } start)
         {
-            var (x, y) = LiveWorldCell(row);
+            var (x, y) = _client.LiveWorldCell(row);
             PlayCueAt(start.Cue, x, y, PositionalSize.Large, "attack");
         }
         if (bark) PlayNpcAttackBark(host, entity);
@@ -190,15 +190,15 @@ public partial class TerrainViewerApp
     {
         if (_audio is null || NpcOf(host, entity) is not { } npc || npc.Row.WorldX is null || ObjectSoundReader.Read(npc.Row).Fields is not { } fields) return;
         if (SoundCueRules.Critter(action, SessionSoundCues.Critter(fields), SessionSoundCues.LocalPc(HeroSounds())) is not { } cue) return;
-        var (x, y) = LiveWorldCell(npc.Row);
+        var (x, y) = _client.LiveWorldCell(npc.Row);
         if (PlayCueAt(cue, x, y, PositionalSize.Large, kind).Result?.Started == true) _npcBarks++;
     }
 
     /// <summary>A sound id a goal asked for on an NPC (the alerted bark of the approach goal): played on its tile, nothing without an audio backend.</summary>
-    private void PlayNpcSoundId(AreaAiHost host, string entity, int? id, string kind)
+    internal void PlayNpcSoundId(AreaAiHost host, string entity, int? id, string kind)
     {
         if (_audio is null || id is not { } sound || NpcOf(host, entity) is not { } npc || npc.Row.WorldX is null) return;
-        var (x, y) = LiveWorldCell(npc.Row);
+        var (x, y) = _client.LiveWorldCell(npc.Row);
         if (PlayCueAt(new SoundCue(sound), x, y, PositionalSize.Large, kind).Result?.Started == true) _npcBarks++;
     }
 
@@ -206,12 +206,12 @@ public partial class TerrainViewerApp
 
     /// <summary>The sound facts of an item the hero is about to drop (read before the drop moves it): null for the coins, which sound as gold, and for an item whose
     /// facts do not read.</summary>
-    private SoundItem? DropSoundFacts(string item) =>
+    internal SoundItem? DropSoundFacts(string item) =>
         item == SessionHeroGrid.GoldEntity ? new SoundItem(0, 0, 0, SoundCueRules.GoldDescription) : EntitySounds(item) is { } fields ? SessionSoundCues.Item(fields) : null;
 
     /// <summary>An item the hero dropped to the ground from the inventory window: its drop sound (5960 + material class, gold 5968), not positional, as the original's
     /// release of a held item plays it (0x41B780).</summary>
-    private void PlayDroppedItemSound(SoundItem? sounding)
+    internal void PlayDroppedItemSound(SoundItem? sounding)
     {
         if (_audio is null || sounding is null || SoundCueRules.Item(ItemSoundAction.Drop, sounding) is not { } cue) return;
         if (PlayInterfaceSound(cue.Id, "item dropped")) _dropSounds++;

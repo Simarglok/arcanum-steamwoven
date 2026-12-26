@@ -370,7 +370,7 @@ Installed and audible (the id has a named file): 93 cast entries (all 80 college
 inherited ids have an empty record (Jolt's hit 15025) and are silent.
 
 Built: `AreaEyeCandyHost` asks for the one-shots (`TakeSounds`, `CastSound`) and names the looping runs that hold a sound (`LoopSounds`, `TakeSoundCycles`), the shared missile lifecycle asks for the missile's
-(`IAreaSpellMissileLive.PlayMissileSound`), and the viewer plays them (`TerrainViewerEyeCandySounds.cs`) for every list: a script's, a weapon's and a trap's eye candy sound at the run's begin now, loop and start again
+(`IAreaSpellMissileLive.PlayMissileSound`), and the viewer plays them (`ViewerSoundEyeCandy.cs`) for every list: a script's, a weapon's and a trap's eye candy sound at the run's begin now, loop and start again
 after a load like a spell's. Across a window move, a door change and a map change: [ES10 and ES11](#lasting-eye-candy-across-a-window-a-door-and-a-map-change-arc-magic-5467).
 
 ### Lasting eye candy across a window, a door and a map change (ARC-MAGIC-5467)
