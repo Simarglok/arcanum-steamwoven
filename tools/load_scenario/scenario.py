@@ -26,6 +26,7 @@ SUPPORT = Path.home() / "Library/Application Support"
 PLAYER, OWN = "Arcanum Steamwoven Game", "Arcanum Steamwoven Perf5905"
 APP, PROJECT = "TerrainViewerApp.cs", "src/Arcanum.Godot/project.godot"
 SCAFFOLD = PROJECT.replace("project.godot", "TerrainViewerPerfRun.cs")  # exists only in the local commit
+KIT_TOOL = "tools/steamwoven_ui/kit_install.py"  # left out of the local commit: the package step of an old commit would bake ITS kit list into the shared kit
 PHASES = "travel:60"
 IDLE_AIM = 60  # frames a second the game aims at when nothing moves (FramePacingPolicy); it aims at the display's rate otherwise
 SMALLER_IS_BETTER = ("median ms", "p95 ms", "cpu ms", "KiB/frame")
@@ -63,6 +64,7 @@ def scaffolded(commit, index):
     for path, text in files.items():
         blob = git("hash-object", "-w", "--stdin", input=text)
         git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=environment)
+    git("update-index", "--force-remove", KIT_TOOL, env=environment)
     tree = git("write-tree", env=environment)
     Path(index).unlink()
     return git("commit-tree", tree, "-p", commit, "-m", f"TEMPORARY load scenario on {commit}, never push")

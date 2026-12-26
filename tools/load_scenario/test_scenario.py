@@ -95,6 +95,15 @@ class LoadScenarioTests(unittest.TestCase):
         listing = "  7  90.0 /a/game\n  8  12.5 /b/some tool\n  9   5.0 /c/x\n 10   0.5 /c/y\n"
         self.assertEqual("18 % in all, 1 over 5 %: 12.5 some tool, 5.0 x, 0.5 y", scenario.others(7, listing))
 
+    def test_the_measured_commit_cannot_write_into_the_shared_kit(self):
+        from tools.local_dev import package
+        self.assertEqual(package.KIT_TOOL.as_posix(), scenario.KIT_TOOL, "the package skips the kit of a commit without this file")
+        with tempfile.TemporaryDirectory() as folder:
+            made = scenario.scaffolded("HEAD", Path(folder) / "index")
+        changed = scenario.git("diff", "--name-status", "--no-renames", "HEAD", made).splitlines()
+        self.assertIn(f"D\t{scenario.KIT_TOOL}", changed)
+        self.assertEqual(4, len(changed), changed)
+
     def test_the_measuring_code_needs_exactly_one_place(self):
         self.assertEqual("a X c", scenario.replaced("a b c", "b", "X"))
         for text in ("a c", "b b"):

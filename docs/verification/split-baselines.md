@@ -136,7 +136,7 @@ python3 -B tools/load_scenario/scenario.py settings --delete
   another line had cut a line of numbers.
 - **A slow run** is not taken out by hand after its numbers are seen. Run the whole block again when the printed processes show a cause.
 - **The base can always be built again.** The measuring code is in the repository ([`measuring-code.txt`](../../tools/load_scenario/measuring-code.txt)); on `f796abcf0` the script
-  makes exactly the source tree measured here (compared by its git tree). `settings` clones the player's own folder, so the save `slot0014` must still be the same file (SHA-256 begins `563e188916ae`).
+  makes the source measured here (compared by its git tree; since ARC-DEV-6138 without the kit install tool, so that packing an old commit does not write into the shared kit). `settings` clones the player's own folder, so the save `slot0014` must still be the same file (SHA-256 begins `563e188916ae`).
 - **After the split** the measuring code may need new names: it reads private fields of the client. Such an edit must leave what it measures alone.
 
 ## Complete smoke and data-checks
