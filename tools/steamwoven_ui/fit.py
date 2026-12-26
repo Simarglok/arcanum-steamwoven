@@ -142,7 +142,8 @@ OWN_WRITERS = {**SHEET_TAB_SIGNS,
                **{f"plate.{name}{state}": "olive_plate" for name in ("oldchar_minus", "oldchar_plus", "followercycleleft", "followercycleright") for state in ("", "_hover", "_pressed")},
                **{f"plate.{name}{state}": "stone_sign" for name in ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off",
                                                                     "followerarrow_dwn", "followerarrow_up") for state in ("", "_hover", "_pressed")},
-               "hardware.lens_ring": "lens_ring_build", "hardware.lens_ring_filled": "lens_ring_build", "hardware.cycle_ring": "cycle_ring_build"}
+               "hardware.lens_ring": "lens_ring_build", "hardware.lens_ring_filled": "lens_ring_build", "hardware.cycle_ring": "cycle_ring_build",
+               "hardware.texttoggle": "toggle_kit", "hardware.texttoggle_down": "toggle_kit"}
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
 MENU_RING = "hardware.menu_ring"   # ARC-UI-5992: made by menu_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))

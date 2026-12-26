@@ -81,6 +81,7 @@ PLACES: dict[str, tuple[str, ...]] = {
 SKIPS: dict[str, tuple[int, str]] = {
     "tools.hd_pack.res095.test_fit_guard": (4, "scikit-image is in no locked environment"),
     "tools.steamwoven_ui.test_idle_centre": (2, "opt-in: frames of the owner's own kit"),
+    "tools.steamwoven_ui.test_pane_faces": (5, "the measures of the faces read the original's arts, which only the owner's Mac has"),
 }
 
 
