@@ -16,7 +16,7 @@ viewer puts the dome's centre on the socket's centre and casts no shadow for it 
 * `arrow`  299: the same generated button with its whole ring, the bar taken out, the arrow by rule: a straight outline fitted to the original's red cells, the original's cells inside as even squares (rule E), a soft glow where the original lights up.
 * `pack`   338 to 340, 823, 824: the player's own HD-pack frames, the pack's own alpha not used.
 
-Every ring is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware_build.brass_match`); the dome inside is not recoloured.
+Every ring but the thin one of the plus and minus, which has the original's own light and brass (`THIN_RELIEF`, `THIN_BRASS`, ARC-UI-5975), is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware_build.brass_match`); the dome inside is not recoloured.
 
     python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       (the inbox of batch B-BUTTONS-RING: prompt and references)
     python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             (the owner's Codex subscription: one sheet)
@@ -316,31 +316,41 @@ def thin_ringed(frame: Image, circle: school_kit.Circle) -> Image:
     return out
 
 
-THIN_LIGHT = (66, 54, 50, 72, 79, 97, 107, 94)   # the thin ring's mean luma by direction, from the right clockwise in steps of 45 degrees (right, lower right, lower, ...), measured on the original (frame 0 of arts 23, 24, 770 and 771): light from the upper left (SWI-KIT-8)
-THIN_WEAR = 0.2              # the fine wear the thin ring keeps: a pixel's luma against the band's own mean round it, at most this share either way
+# The thin ring's own light on the original (ARC-UI-5975), fitted to the pixels of art 23, frame 0 (each pixel the mean of what it covers, error 4.7 levels) and evened round the ring: its luma by direction, from the right clockwise in steps of
+# 22.5 degrees, and across its width at THIN_SHARES of the cut's radius. A lit crest, dark to both sides: bright from the left over the top, brown at the lower right, its outer foot in shade below. The larger pair takes it too: the original
+# draws the small pair on the discs as well.
+THIN_SHARES = (0.80, 0.85, 0.90, 0.95, 1.0)
+THIN_RELIEF = ((28, 75, 98, 76, 27), (37, 72, 81, 54, 8), (44, 69, 70, 39, 8), (48, 70, 67, 34, 8), (51, 75, 72, 38, 8), (52, 81, 83, 48, 8), (52, 87, 94, 62, 12), (50, 89, 103, 77, 30),
+               (44, 87, 109, 93, 53), (35, 81, 112, 110, 79), (23, 76, 116, 125, 103), (22, 72, 121, 137, 118), (22, 72, 127, 142, 119), (22, 74, 129, 138, 106), (22, 77, 125, 123, 82), (22, 77, 114, 101, 53))
+THIN_LARGE = 0.9             # the larger pair's share of that light: beside the discs the original's rings are as much darker (mean luma 70 against 75, and the wider ring shows more of its crest)
+THIN_BRASS = ((1.31, 0.95, 0.42), (1.32, 0.95, 0.42), (1.31, 0.95, 0.43), (1.30, 0.96, 0.44), (1.30, 0.96, 0.44), (1.31, 0.95, 0.42), (1.34, 0.94, 0.41), (1.36, 0.93, 0.40),
+              (1.36, 0.93, 0.40), (1.33, 0.94, 0.42), (1.28, 0.96, 0.46), (1.23, 0.98, 0.48), (1.20, 1.00, 0.49), (1.21, 0.99, 0.48), (1.24, 0.98, 0.46), (1.28, 0.97, 0.43))   # its red, green and blue as shares of its luma, by the same directions
+THIN_WEAR = 0.08             # the fine wear the thin ring keeps: a pixel's luma against the band's own mean round it, at most this share either way
 THIN_BANDS = 5               # the band's own mean luma across its width is taken in so many steps, blended between them
 THIN_SECTORS, THIN_SMOOTH = 72, 5   # the generated band's own broad light is its mean luma in so many directions, averaged over this many neighbours to each side (25 degrees), and is divided out first
 THIN_REFLECTION = 1.35   # the dome's pale arc, weaker than the original's on the generated dome, lifted as on the cycle arrows (the pressed face dims it, `codex_face`)
 
 
-THIN_PROFILE = ((0.81, 0.90), (0.86, 1.10), (0.91, 1.14), (0.955, 0.95), (1.0, 0.78))   # the thin ring's mean luma across its width (share of the cut's radius, factor of the ring's mean), measured on the same frames: a rounded ring whose crest lies nearer the dome and which falls off to the brass round it
+def thin_turn(degrees: float) -> tuple[int, int, float]:
+    """The two measured directions a direction (degrees clockwise from the right) lies between and how far it is from the first to the second, as a soft step."""
+    at = (degrees % 360.0) * len(THIN_BRASS) / 360.0
+    first = int(at) % len(THIN_BRASS)
+    return first, (first + 1) % len(THIN_BRASS), (1.0 - math.cos(math.pi * (at - int(at)))) / 2.0
 
 
-def thin_profile(share: float) -> float:
-    if share <= THIN_PROFILE[0][0]:
-        return THIN_PROFILE[0][1]
-    for (a, fa), (b, fb) in zip(THIN_PROFILE, THIN_PROFILE[1:]):
-        if share <= b:
-            return fa + (fb - fa) * (share - a) / (b - a)
-    return THIN_PROFILE[-1][1]
+def thin_light(degrees: float, share: float) -> float:
+    """The original ring's luma in a direction and at a share of the cut's radius (`THIN_RELIEF`)."""
+    first, second, turn = thin_turn(degrees)
+    at = min(len(THIN_SHARES) - 1.0, max(0.0, (share - THIN_SHARES[0]) / (THIN_SHARES[1] - THIN_SHARES[0])))
+    low = min(len(THIN_SHARES) - 2, int(at))
+    a, b = (row[low] + (row[low + 1] - row[low]) * (at - low) for row in (THIN_RELIEF[first], THIN_RELIEF[second]))
+    return a + (b - a) * turn
 
 
-def thin_light(degrees: float) -> float:
-    """The original ring's luma in a direction (degrees clockwise from the right), a soft step between the measured ones."""
-    at = (degrees % 360.0) / 45.0
-    first, part = int(at) % 8, at - int(at)
-    soft = (1.0 - math.cos(math.pi * part)) / 2.0
-    return THIN_LIGHT[first] * (1.0 - soft) + THIN_LIGHT[(first + 1) % 8] * soft
+def thin_brass(degrees: float) -> tuple[float, ...]:
+    """The original ring's red, green and blue in a direction, as shares of its luma."""
+    first, second, turn = thin_turn(degrees)
+    return tuple(a + (b - a) * turn for a, b in zip(THIN_BRASS[first], THIN_BRASS[second]))
 
 
 def thin_lit(plate: Image, ring: Ring) -> Image:
@@ -370,23 +380,21 @@ def thin_lit(plate: Image, ring: Ring) -> Image:
                 count[i][j] += part * plate.data[k + 3]
     near = range(-THIN_SMOOTH, THIN_SMOOTH + 1)
     own = [[sum(total[(i + n) % THIN_SECTORS][j] for n in near) / max(1e-6, sum(count[(i + n) % THIN_SECTORS][j] for n in near)) for j in range(THIN_BANDS)] for i in range(THIN_SECTORS)]
-    solid = [k for k, weight, *_ in places if weight >= 1.0] or [k for k, *_ in places]
-    brass = [sum(plate.data[k + i] for k in solid) / len(solid) for i in range(3)]      # one brass for the whole ring: the dome's olive next to it never shows in it
-    brass_luma = max(1.0, 0.3 * brass[0] + 0.59 * brass[1] + 0.11 * brass[2])
+    bright = THIN_LARGE if ring.art in (770, 771) else 1.0
     for k, weight, angle, share, luma, corners in places:
         wear = luma / max(1.0, sum(own[i][j] * part for i, j, part in corners))
-        light = thin_light(angle) * thin_profile(share) * max(1.0 - THIN_WEAR, min(1.0 + THIN_WEAR, wear)) / brass_luma
-        for i in range(3):
-            out.data[k + i] = max(0, min(255, int(round(brass[i] * light * weight + out.data[k + i] * (1 - weight)))))
+        light = bright * thin_light(angle, share) * max(1.0 - THIN_WEAR, min(1.0 + THIN_WEAR, wear))
+        for i, part in enumerate(thin_brass(angle)):
+            out.data[k + i] = max(0, min(255, int(round(part * light * weight + out.data[k + i] * (1 - weight)))))
     return out
 
 
 def thin_plate(local_root: Path, ring: Ring) -> Image:
-    """The plate of the plus and minus: the generated button with its bar taken out, drawn so large that the outer lip of its ring falls outside the circle (`THIN_RING`), so the ring is one thin band as wide as the original's; in the accepted brass and cut to this circle."""
+    """The plate of the plus and minus: the generated button with its bar taken out, drawn so large that the outer lip of its ring falls outside the circle (`THIN_RING`), so the ring is one thin band as wide as the original's; in the original's light and brass (`thin_lit`) and cut to this circle."""
     c = ring.circle
     large = school_kit.Circle(c.width, c.height, c.cx, c.cy, round(c.cut / THIN_RING - c.trim, 3), c.trim)
     placed = placed_minus(local_root, large)
-    return thin_lit(toned(part_of(ring, thin_ringed(without_bar(centred(placed, large, symbol_offset(placed, large)), large), c)), c, INNER["thin"]), ring)
+    return thin_lit(part_of(ring, thin_ringed(without_bar(centred(placed, large, symbol_offset(placed, large)), large), c)), ring)
 
 
 def empty_plate(local_root: Path, ring: Ring) -> Image:

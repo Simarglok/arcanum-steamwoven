@@ -144,6 +144,17 @@ class ThinRingLightTests(unittest.TestCase):
         self.assertGreater(at(ring, lit, c.cx - at_ring, c.cy - at_ring)[0], 1.6 * at(ring, lit, c.cx + at_ring, c.cy + at_ring)[0])
         self.assertEqual(at(ring, lit, c.cx, c.cy)[:3], (120, 90, 50))
 
+    def test_the_light_is_a_crest_with_a_shaded_foot_and_turns_evenly_round_the_ring(self):
+        self.assertEqual((len(rk.THIN_RELIEF), {len(row) for row in rk.THIN_RELIEF}), (len(rk.THIN_BRASS), {len(rk.THIN_SHARES)}))
+        for degrees in range(0, 360, 5):
+            crest = max(rk.thin_light(degrees, share / 100) for share in range(80, 101))
+            self.assertGreater(crest, 1.15 * rk.thin_light(degrees, 0.80))
+            self.assertGreater(crest, 1.1 * rk.thin_light(degrees, 1.0))
+            for share in rk.THIN_SHARES:
+                self.assertLess(abs(rk.thin_light(degrees, share) - rk.thin_light(degrees + 5, share)), 15)      # no step
+            self.assertAlmostEqual(sum(a * b for a, b in zip(rk.thin_brass(degrees), (0.299, 0.587, 0.114))), 1.0, delta=0.02)
+        self.assertAlmostEqual(rk.thin_light(-90, 0.95), rk.thin_light(270, 0.95))
+
 
 class TableTests(unittest.TestCase):
     def test_the_sixteen_arts_of_the_issue_once_each_by_the_owners_methods(self):
