@@ -464,6 +464,9 @@ public sealed class QuestScenarioHeroShotRealDataTests
         var end = world.Flights.TrapShotEnds.Single();
         Assert.IsTrue(end is { Strike: ProjectileStrikeKind.Target, Struck: SessionSpellCaster.Hero, Hit: SessionTrapHit.Damaged }, $"the missile struck the hero where it met it ({end.Strike}:{end.Struck} {end.Hit})");
         Assert.AreEqual(struck.Amount, hp - HeroHp(), "for the drawn amount");
+        // The hit is heard once, from the shooter object.
+        string[] Heard() => world.Log.Of("trap-shot-hit").Select(e => $"{e.Subject}: {e.Detail}").ToArray();
+        CollectionAssert.AreEqual(new[] { $"{id}: 15 from {shooterCell.X},{shooterCell.Y}" }, Heard());
 
         // A hero that left the line is not struck.
         Assert.IsNotNull(aside, "a standable cell lies two cells off the line");
@@ -474,6 +477,7 @@ public sealed class QuestScenarioHeroShotRealDataTests
         Flown();
         var passed = world.Flights.TrapShotEnds.Single();
         Assert.IsTrue(passed.Struck != SessionSpellCaster.Hero && HeroHp() == hp, $"the hero that left the line was not struck ({passed.Strike}:{passed.Struck ?? "none"})");
+        Assert.AreEqual(passed.Strike is ProjectileStrikeKind.Stray or ProjectileStrikeKind.Obstruction ? 2 : 1, Heard().Length, "a shot that met nothing is silent");
 
         // A shot in flight is saved, and after the load strikes as the live one did.
         for (var tries = 0; ; tries++)

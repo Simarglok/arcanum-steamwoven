@@ -259,6 +259,18 @@ internal sealed partial class ViewerSound
     internal void PlayObjectStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord struck, SessionObjectAttackResult result) =>
         PlayStrikeSounds(attacker, weapon, struck, $"{struck.Type}:{struck.Key.SourceIndex}", result.Resolution, result.Shots.Count > 0);
 
+    /// <summary>The hit of a trap's shot on <paramref name="struck"/> (<see cref="SessionSoundCues.TrapShotHit"/>), heard from the shooter object's cell. The hero comes as the projectiles' own row for it.</summary>
+    internal void PlayTrapShotHitSound(string shooter, CellCoord from, AreaObjectRecord struck)
+    {
+        if (_audio is null) return;
+        var target = struck.Key == AreaProjectileFlights.HeroRow.Key ? null : struck;
+        var critter = target is null || target.Type is SoundCueRules.PcType or SoundCueRules.NpcType;
+        var armor = critter ? WornArmorSounds(target is null ? null : AreaConversationState.EntityId(target)) : null;
+        if (SessionSoundCues.TrapShotHit(StrikeFields(target), armor) is not { } placed) return;
+        var played = PlayCueAt(placed.Cue, from.X, from.Y, PositionalSize.Large, "trap shot");
+        GD.Print($"ARC-UI-5865 trap-shot-sound shooter={shooter} at={from.X},{from.Y} struck={struck.Type}:{struck.Key.SourceIndex} id={played.Id}");
+    }
+
     // The live cell and the sound fields of an attack's side: the hero's for no row.
     private (long X, long Y)? StrikeCell(bool hero, AreaObjectRecord? row) =>
         hero ? _client.ActorCell() is { } cell ? (cell.X, cell.Y) : null : row is { WorldX: not null, WorldY: not null } ? _client.LiveWorldCell(row) : null;

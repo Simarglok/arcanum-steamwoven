@@ -93,6 +93,7 @@ public partial class TerrainViewerApp
             DamageStepApplied = AskNearDeathOfCastStep,
             UseObject = UseScriptOfCast,
             LaunchTrapShot = Flights.LaunchTrapShot,
+            TrapFires = firing => EyeCandyHostNow()?.PlayTrapFired(firing),
             Teleport = NewSpellTeleportHost(),
             // The hero's effect tables (effect.mes, the module's gameeffect.mes); a rule the session refuses is none.
             EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_areaEffectRules, number),
