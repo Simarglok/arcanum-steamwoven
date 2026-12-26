@@ -156,6 +156,7 @@ public partial class TerrainViewerApp
         var created = AreaTransitionCoordinator.CreateSession(recipe.Clock, Guid.NewGuid(), recipe.Module, new AreaStepCell(map.Start.X, map.Start.Y), map.RuntimeMap,
             hero, recipe.Reputations, NewSessionSeed(), NewSessionThrowsGamblingRoll());
         if (created.Owner is not { } owner) { why = $"the session was not created ({created.Failure})"; return null; }
+        owner.SelectRules(owner.Rules.With(_scene.ActiveRules.Options)); // the shop's prices; the player's other settings come when the game starts
         if (creation.Apply(owner, hero.Effects ?? (_ => null)) is { } applied) { owner.Dispose(); why = applied; return null; }
         var catalog = _hoverNames?.Catalog;
         var names = new AreaInventoryHost([map.Inventory]) { PortraitCatalogueSource = PortraitCatalogueNow };

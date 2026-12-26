@@ -172,13 +172,7 @@ public sealed partial class GameSessionOwner
         {
             var carried = new NpcArrow(attacker.Entity!, values with { Weapon = weapon }, resolution, resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, struckKey,
                 attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity) { Boomerang = boomerang };
-            var shots = new SessionShot[projectiles];
-            for (var i = 0; i < projectiles; i++)
-            {
-                shots[i] = new SessionShot(++_nextShot);
-                _npcArrows.Add(shots[i], carried);
-            }
-            flying = shots;
+            flying = LaunchNpcArrows(carried, projectiles, null);
         }
         // ARC-SCRIPT-1483: the hit's combat-point scripts run before the damage step; a shot that flies asks at its strike.
         // ARC-COMBAT-2538 (RH5): a wall's hit offers them too (the weapon's scripts with the wall as the extra object), as the hero's does (ARC-COMBAT-1973).

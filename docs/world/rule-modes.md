@@ -48,7 +48,7 @@ MG43 (ARC-MAGIC-019). Switches recorded before the rule keep their owner decisio
   them and `GameSessionOwner.SelectRules(mode)` switches at once (`Changed`, `NoChange`, or `Rejected` for an
   undefined value).
 - The player's choice is stored in the launcher's settings (`rules.active`, below). The settings menu writes it and
-  calls `SelectRules`; the next new game or load passes it to the descriptor or restore options.
+  calls `SelectRules`; the next new game or load takes it with the player's other settings, the options below included.
 
 ### Rules that make switching safe without a restart
 
@@ -60,6 +60,45 @@ MG43 (ARC-MAGIC-019). Switches recorded before the rule keep their owner decisio
    revision and draws no random number.
 4. **One switch, one difference.** A domain adds a switch only for a ledger row whose verdict makes it a mode
    difference (table above), and adds its profile to `GameRules` in the same PR, with tests for both modes.
+
+## Rule options
+
+A **rule option** is a number of the balance that the player may change, in percent for the three there are:
+
+| Option | Range | What it changes |
+| --- | --- | --- |
+| `kill-experience` | 0..1000 | All experience of a fight: the share each hit earns and the award at the enemy's death. The NPC's pool and worth fall as without the option, so nothing pays twice |
+| `quest-experience` | 0..1000 | The experience of a quest level, however it comes: a completed quest, a dialog, a script, an item's script |
+| `buy-price` | 10..1000 | What a merchant asks for one unit, in the opening shop too. Never less than the item's worth + 1, the original's own floor: else an item bought and sold back would make money. The stake of a gamble and the gift of a generous price follow the price asked |
+
+100 is the standard value of each and plays as the game does without options.
+
+- **The Original rules take only repairs of what is clearly a bug.** No option acts under them, whatever the settings say
+  (`GameRules.Options` is then the standard); the choice waits for the Steamwoven rules (`GameRules.Chosen`).
+- **An option is a setting of the game, never of a save.** No option may change what a save holds or which saves load: the
+  snapshot and its schema do not know the options, and every save loads under every setting. What was given or paid before a change
+  stays as it was.
+- An option is no fix and no taste put into the original: a `*Profile` holds the switches of the original's bugs and nothing
+  else, and a formula of the original is never edited for an option.
+
+How one goes through the code (ARC-DEV-6063):
+
+1. **The list**: a row of `RuleOptions` (`Arcanum.Simulation.Settings`) with a lasting name, the standard, least and greatest value and
+   the text the player reads. A name in use is never given another meaning.
+2. **The number**: one function beside the original formula applies it and carries `AppliesRuleOption`, which names the option and the
+   formula (`TradeRules.TunedPrice` for `Price`). A test of the [code structure](../architecture/code-structure.md) fails when anything
+   else calls the formula, when the rules, the session or the world read an option outside such a function, and when an award is scaled
+   twice; another fails when the standard value changes the result. Neither sees a call that is given other options than the session's.
+3. **The way to it**: the caller hands on `Rules.Options` of the session, read at the decision like a profile. `GameRules.With(options)`
+   makes the rules with a choice and `GameSessionOwner.SelectRules(rules)` puts them in force at once, without a revision; a window that
+   shows a number compares the session's `Rules` object, which a change replaces.
+
+So a fourth option takes three files: the list, the formula's file and the caller. A formula with callers in several files takes each of them.
+
+The launcher's settings hold the values that differ from the standard: `"rules":{"active":"steamwoven","options":{"kill-experience":200}}`.
+A value outside the range or of another kind counts as standard and is listed with the defaulted keys in the start log; so do all
+options when one name stands there twice. A name this build does not know is listed too and kept in the file. A window for the options is
+[#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064); until then the file is edited by hand.
 
 ## Registry
 

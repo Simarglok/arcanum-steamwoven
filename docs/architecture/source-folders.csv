@@ -421,6 +421,7 @@ Session,Launcher*.cs,Launcher
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
+Session,SessionExperienceRules.cs,Character
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items

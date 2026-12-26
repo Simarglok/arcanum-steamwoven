@@ -59,7 +59,7 @@ field-written-elsewhere	GameSessionOwner._liftedThrow	1
 field-written-elsewhere	GameSessionOwner._lootedPile	2
 field-written-elsewhere	GameSessionOwner._maintainBar	1
 field-written-elsewhere	GameSessionOwner._newspaper	2
-field-written-elsewhere	GameSessionOwner._nextShot	5
+field-written-elsewhere	GameSessionOwner._nextShot	1
 field-written-elsewhere	GameSessionOwner._objectFlags	2
 field-written-elsewhere	GameSessionOwner._passFoldTicks	1
 field-written-elsewhere	GameSessionOwner._passGoalSteps	1

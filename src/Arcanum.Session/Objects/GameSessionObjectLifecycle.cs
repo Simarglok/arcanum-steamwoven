@@ -197,10 +197,10 @@ public sealed partial class GameSessionOwner
                 EndAiTicksOfDestroyed(entity);
                 return;
             case SessionObjectOrigin.Missile:
-                _missileObjects.Remove(entity);
+                DestroyMissile(entity);
                 return;
             case SessionObjectOrigin.Projectile:
-                _projectileObjects.Remove(entity);
+                DestroyProjectile(entity);
                 return;
         }
         DestroyItem(entity, windowShowsContainer);

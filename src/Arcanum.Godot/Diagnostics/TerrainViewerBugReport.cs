@@ -175,7 +175,7 @@ public partial class TerrainViewerApp
         other.Add(("Report key", BugReportKeyName));
         other.Add(("Resources", ResourceReportText())); // ARC-DEV-1398
         return new(build.IsPackage ? $"{build.Text} (commit {build.Commit})" : build.Text,
-            session?.Rules.Mode.ToString() ?? "no game session",
+            session?.Rules.Description ?? "no game session",
             _readyArea is null ? "no map shown" : $"{SaveLocation()} (runtime map {CurrentAreaMap})", hero, combat, other);
     }
 

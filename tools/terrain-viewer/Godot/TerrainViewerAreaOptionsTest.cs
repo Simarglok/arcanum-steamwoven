@@ -5,6 +5,7 @@ using Arcanum.Presentation;
 using GamepadLab.Core;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Settings;
 using Arcanum.World;
 using Godot;
 using Arcanum.World.Tests;
@@ -112,6 +113,17 @@ public partial class ViewerToolsApp
             Require(_ruleMode == RuleMode.Original && _areaSession!.Rules.Mode == RuleMode.Original && Controls()[7] == "Rules: Original", "Original on the session");
             panel.ChangeForSelfTest(7, 1);
             Require(_ruleMode == RuleMode.Steamwoven && _areaSession!.Rules.Mode == RuleMode.Steamwoven && Controls()[7] == "Rules: Steamwoven", "the list wrapped to Steamwoven");
+            // The player's balance options reach the running session, wait while it plays by the Original rules and act again after them.
+            var doubled = RuleOptions.Standard.With(RuleOptions.KillExperience, 200);
+            _scene.ChosenRules = _scene.ChosenRules.With(doubled);
+            ApplySessionSettings(_areaSession!);
+            Require(_areaSession!.Rules.Options.Equals(doubled), "the options on the session");
+            panel.ChangeForSelfTest(7, 1);
+            Require(_ruleMode == RuleMode.Original && _areaSession!.Rules.Options.IsStandard, "no option under the Original rules");
+            panel.ChangeForSelfTest(7, 1);
+            Require(_ruleMode == RuleMode.Steamwoven && _areaSession!.Rules.Options.Equals(doubled), "the options again");
+            _scene.ChosenRules = _scene.ChosenRules.With(RuleOptions.Standard);
+            ApplySessionSettings(_areaSession!);
 
             // ARC-UI-146: the HD lines (HD, HD pack, generated interface) are no longer in this window: the Game page ends with Rules (ARC-UI-1737: the Controls line and the evidence log's two lines are the Video page's).
             Require(Controls().Length == 8 && !Controls().Any(line => line.StartsWith("HD ", StringComparison.Ordinal)), "no HD line: " + string.Join("|", Controls()));

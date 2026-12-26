@@ -38,10 +38,10 @@ public sealed partial class GameSessionOwner
     /// </summary>
     public string? CreateMissile(CellCoord cell)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         if (!DropCellFits(cell) || _missileObjects.Count >= SessionMissile.MaxMissiles || _lastMissileNumber == int.MaxValue - 1) return null;
         var entity = SessionMissile.EntityPrefix + (++_lastMissileNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _missileObjects.Add(entity, new(entity, _actor.Map, cell, 0, 0));
+        _missileObjects.Add(entity, new(entity, _core.Actor.Map, cell, 0, 0));
         return entity;
     }
 
@@ -49,7 +49,7 @@ public sealed partial class GameSessionOwner
     /// hold or a cell out of range. No revision. ARC-DEV-289: <paramref name="flight"/> is the host's flight state after the move (null keeps the one written before).</summary>
     public bool MoveMissile(string entity, CellCoord cell, int offsetX, int offsetY, SessionMissileFlight? flight = null)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         if (!_missileObjects.TryGetValue(entity ?? "", out var missile) || !DropCellFits(cell)) return false;
         _missileObjects[entity!] = missile with { Cell = cell, OffsetX = offsetX, OffsetY = offsetY, Flight = flight ?? missile.Flight };
         return true;
@@ -58,21 +58,21 @@ public sealed partial class GameSessionOwner
     /// <summary>ARC-DEV-139: destroys a missile (the one destroy path, TM4: <see cref="DestroyObject"/>). False when the session holds none of that entity. The run that names it is the host's to end. No revision.</summary>
     public bool DestroyMissile(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return entity is not null && _missileObjects.Remove(entity);
     }
 
     /// <summary>ARC-DEV-139: a missile of the session by its entity, or null.</summary>
     public SessionMissile? QueryMissile(string entity)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return entity is not null && _missileObjects.TryGetValue(entity, out var missile) ? missile : null;
     }
 
     /// <summary>ARC-DEV-139: the missiles the session holds, in the order they were created.</summary>
     public IReadOnlyList<SessionMissile> QueryMissiles()
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         return Array.AsReadOnly(_missileObjects.Values.OrderBy(m => SessionMissile.Number(m.Entity)).ToArray());
     }
 }
