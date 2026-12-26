@@ -920,7 +920,7 @@ The rules and what is built are in [the cast host](../world/spell-cast-host.md#h
 | 3 | Cast Invisibility (69) on a friendly companion or NPC. | Without detection the creature is not drawn at all (a creature of high perception, 20 or more, or a Detect Invisible effect shows it half transparent). | open |
 | 4 | Cast the spell that shrinks a creature (the one with the shrunk flag; the player's spell list names it) on a creature. | It is drawn at half size, standing on its tile. | open |
 | 5 | Cast Disintegrate (34) on a creature that stands near an eye candy (a burning or magic overlay). | The body lies there while the effect plays and is gone at its end (ARC-MAGIC-5821); the overlay on the neighbour goes on. | open |
-| 6 | Attack the creature of step 4 in melee while it is shrunk, and again after the spell has ended. | The swings at the shrunk creature are the low attack, as at one that lies on the ground; after the spell they are the ordinary attack (ARC-COMBAT-5831). | open |
+| 6 | Attack the creature of step 4 (a human or another of normal height; a short one always gets the low attack) in melee while it is shrunk, and again after the spell has ended. | The swings at the shrunk creature are the low attack, as at one that lies on the ground; after the spell they are the ordinary attack (ARC-COMBAT-5831). | open |
 | 7 | Cast Shield of Protection (30) on the shrunk creature and hit it. | The shield's flash is as small as the body, half its usual size (ARC-RENDER-5832). | open |
 
 Known differences (documented, not bugs):
