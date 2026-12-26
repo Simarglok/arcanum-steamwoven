@@ -12,7 +12,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   in it, and no ring shadow (the lens ring part casts its own, #4388). The lens carries the original's Celtic knot (ARC-UI-4573): the sheet's round view covers it in the game, the creation editor shows it
   through the lens ring part.
 - the four pages of 235 x 325 units (846 x 1170 px): `sheet.skills_window` (art 29), `.disciplines_window` (30), `.char_spells` (31) and `.scheme_rot` (567); the creation editor draws the skill and
-  discipline pages (arts 29 and 30) from the kit too (the original has no other skill pages: `char_skill_comm` and `char_skill_tech` are shipped but unreferenced, #4857): the HD pack's frame (pack first, #3206) with the round buttons the game draws over it taken out: the eight + and - discs of the skills page and the sixteen
+  discipline pages (arts 29 and 30) from the kit too (the original has no other skill pages: `char_skill_comm` and `char_skill_tech` are shipped but unreferenced, #4857): the HD pack's frame (pack first, #3206) with the round buttons the game draws over it taken out: the wells of the four group buttons and the eight + and - discs of the skills page and the sixteen
   college rings of the spells page are inpainted from their surround and replaced by a black socket at the original's centre. Everything else of the frame (iron, the row frames with their
   tubes, the wells, the slots, the name plate of the schemes page) stays as the pack has it.
 
@@ -33,6 +33,7 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
+import iron_fill  # noqa: E402
 import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 from cast_shadow import Shadow, shadow_of  # noqa: E402
@@ -102,9 +103,13 @@ RECESS_EDGES = ((PAGE_PIT, 0.49, 2.05), (SCHEMES_WELL, 1.0, 1.7))
 SKILL_DISC_X = ((31.99, 98.35), (205.75, 98.57))   # row 0 centres (left = minus, right = plus) in panel units; rows 66 apart
 SKILL_DISC_PIT = 14.4
 SKILL_DISC_ERASE = 15.6
-SKILL_TAB_PITS = ((38.07, 34.41), (92.01, 34.33), (146.29, 34.27), (200.36, 34.35))   # ARC-UI-4571: the four tab sockets' centres in the master (units), fitted approximately to the hand-edited master of #3182 (centres within 0.02 units; the rebuild differs from it inside the sockets, see the PR)
-SKILL_TAB_PIT = 15.17                            # the socket's radius: the pack's well is 16.1 units, a 1 unit halo of its shadow rim lay round the socket the kit face fills
-SKILL_TAB_ERASE = 16.4                           # the circle refilled from the iron round it
+# ARC-UI-5969: the four group buttons (arts 302 to 305) stand on the iron itself. The original's page has only a shadow at their lower right, which the viewer casts (#3270).
+SKILL_TAB_WELLS = ((37.5, 34.1), (91.6, 34.1), (146.0, 34.1), (200.0, 34.1))   # the pack's painted wells (radius 16.4 with their light rim)
+SKILL_TAB_ERASE = 20.5                           # the well, its rim and its painted shadow
+SKILL_TAB_PITS = ((37.05, 33.15), (91.45, 33.0), (146.8, 33.1), (200.65, 33.2))   # the button circles' centres in the original: the button's corner + its circle (AreaKitRoundParts.Parts)
+SKILL_TAB_PIT = 12.5                             # the black under the button: it stays hidden (cut radius 14.5 to 14.7) at the original's place and at the place the viewer's PageSockets gives it, up to 1.7 units away
+SKILL_IRON = (5.0, 5.0, 230.0, 60.0)             # the bare iron of the page's head, the texture's source, without the five rivets
+SKILL_RIVETS = ((65.0, 17.8), (119.0, 17.8), (173.8, 17.8), (6.3, 5.3), (231.3, 5.2))
 SPELL_TABS_ONE = (13, 38, 63, 88, 113, 138, 162, 187)
 SPELL_TABS_TWO = (25, 50, 75, 100, 124, 149, 174, 199)
 SPELL_CENTRE = (12.0, 11.8)                       # the college art's ring centre (AreaKitRoundParts, median over the 16 arts)
@@ -376,17 +381,23 @@ def skills_page(page: np.ndarray) -> tuple[np.ndarray, dict]:
     return page, centres
 
 
-def skills_tab_halo(master: np.ndarray) -> np.ndarray:
-    """ARC-UI-4571: the halo of the skills page's four tab sockets. The pack's well (16.1 units) is wider than the socket the kit's tab face fills (15.2), so a dark rim showed round the face. On the master (RGB, 846 x 1170) the circle of
-    `SKILL_TAB_ERASE` units at each socket is refilled from the iron round it (`inpaint`) and the black socket of `SKILL_TAB_PIT` is put back; the erase radius covers the whole well plus 0.3 units. The hand edit of #3182 was not scripted, so this step reproduces it only approximately."""
-    shape = master.shape[:2]
-    mask = np.zeros(shape, bool)
-    for cx, cy in SKILL_TAB_PITS:
-        mask |= cov_ellipse(shape, cx, cy, SKILL_TAB_ERASE, SKILL_TAB_ERASE) > 0.5
-    out = inpaint(master, mask)
-    for cx, cy in SKILL_TAB_PITS:
-        out = over(out, 0.0, cov_ellipse(shape, cx, cy, SKILL_TAB_PIT, SKILL_TAB_PIT))
-    return out
+def skills_tabs(page: np.ndarray) -> np.ndarray:
+    """ARC-UI-5969: the head of the skills page (the pack's frame, 4 px per unit) without the four painted wells: the iron goes on under the buttons (`iron_fill`), and a small black pit the button always covers
+    marks its place for `page_sockets.py`. Replaces the flat ring of ARC-UI-4571, round which the well's dark rim showed as an arc."""
+    head = page[:int(62 * 4)]
+    shape = head.shape[:2]
+    yy, xx = (np.mgrid[:shape[0], :shape[1]] + 0.5) / 4
+    hole = np.zeros(shape, bool)
+    for x, y in SKILL_TAB_WELLS:
+        hole |= np.hypot(xx - x, yy - y) < SKILL_TAB_ERASE
+    x0, y0, x1, y1 = SKILL_IRON
+    iron = (xx > x0) & (xx < x1) & (yy > y0) & (yy < y1)
+    for x, y in SKILL_RIVETS:
+        iron &= np.hypot(xx - x, yy - y) > 4
+    head = iron_fill.fill(head, hole, iron)
+    for x, y in SKILL_TAB_PITS:
+        head = over(head, 0.0, cov_ellipse(shape, x, y, SKILL_TAB_PIT, SKILL_TAB_PIT, scale=4.0))
+    return np.concatenate([head, page[head.shape[0]:]])
 
 
 def spells_page(page: np.ndarray) -> tuple[np.ndarray, dict]:
@@ -409,11 +420,10 @@ def pages(pack_dir: Path) -> dict[str, tuple[np.ndarray, dict]]:
         page, info = pack_page(path), {}
         if ident == "sheet.skills_window":
             page, info = skills_page(page)
+            page = skills_tabs(page)
         elif ident == "sheet.char_spells":
             page, info = spells_page(page)
         rgb = np.clip(np.rint(resize_area(page, PAGE_PX)), 0, 255)
-        if ident == "sheet.skills_window":
-            rgb = np.clip(np.rint(skills_tab_halo(rgb)), 0, 255)
         out[ident] = (np.dstack([rgb, np.full(rgb.shape[:2], 255.0)]), info)
     return out
 
