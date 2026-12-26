@@ -148,6 +148,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-UI-019: the kit takes its grid slots in kit order.
         owner.SettleHeroGrid();
         owner.MarkEncumbranceOfNewHero();
+        GameSessionTrace.Recorder?.Opened(owner, restored: false);
         return new(owner, GameSessionFailure.None, ClockFailure.None, GlobalFlagReason.None);
     }
 
@@ -307,6 +308,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // GQ7 B (GR36): the saved map opens; the Original setting forgets the links to objects that are not there (ARC-DEV-095).
         owner.ApplyOpenMapLinkRule(snapshot.Actor.Map, owner._party.Order);
         owner.MarkHotkeyPlaces();
+        GameSessionTrace.Recorder?.Opened(owner, restored: true);
         return new(owner, GameSessionFailure.None, ClockFailure.None, GlobalFlagReason.None);
     }
 
@@ -1995,6 +1997,7 @@ public sealed partial class GameSessionOwner : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
+        GameSessionTrace.Recorder?.Closing(this);
         _disposed = true;
         _clock.Dispose();
         _flags.Dispose();

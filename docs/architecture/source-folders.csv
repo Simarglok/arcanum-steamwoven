@@ -392,6 +392,7 @@ Session,GameSessionTeleportMap.cs,ChangeOfPlace
 Session,GameSessionTeleportedMark.cs,ChangeOfPlace
 Session,GameSessionTestSeams.cs,Diagnostics
 Session,GameSessionTownMaps.cs,Travel
+Session,GameSessionTrace.cs,Diagnostics
 Session,GameSessionTraitArt.cs,Magic
 Session,GameSessionTraitIndexWrites.cs,Character
 Session,GameSessionTransfer.cs,ChangeOfPlace
