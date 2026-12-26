@@ -72,7 +72,7 @@ public sealed partial class AreaAiHost
     // critter whose first run is the fidget.
     private void CombatModeChanged(string id, bool entered, bool turnBased = false)
     {
-        if (entered) { if (!turnBased && _scene.HeroTurnBased?.Invoke() != true) HoldFidget(id); }
+        if (entered) { if (!turnBased && !_scene.HeroTurnBased()) HoldFidget(id); }
         else if (_session.QueryGoals().RunRunningGoal(id, GoalType.Fidget) is not null) InterruptRuns(id, FidgetLeaveLevel);
         if (id == Pc && _heroCombat is not null) _heroCombat = entered;
     }

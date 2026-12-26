@@ -44,7 +44,7 @@ public sealed partial class AreaAiHost
         var target = state == DangerState.CombatFocus ? HostilityRules.FocusTarget(plan, choice?.Target ?? plan.Target, _session.Rules.Combat) : null;
         // ARC-RENDER-1126: the danger update's setter call asks for the alerted sound (0x4A92D0 passes the pass record's bark slot); the setter gives it when it made the NPC hostile (rule 7).
         var result = SetDanger(npc, state, target, alertSound: true);
-        if (result.Transition is { AlertSound: true } && _scene.AlertedSound?.Invoke(npc) is { } bark) _passSounds[npc] = bark;
+        if (result.Transition is { AlertSound: true } && _scene.AlertedSound(npc) is { } bark) _passSounds[npc] = bark;
         if (choice is not null && (result.Transition is not { } transition || HostilityRules.KeepsChosenAction(transition, _session.Rules.Combat)))
             _passChoices[npc] = choice;
     }

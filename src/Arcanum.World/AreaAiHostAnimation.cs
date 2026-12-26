@@ -85,7 +85,7 @@ public sealed partial class AreaAiHost
     /// <summary>ARC-UI-1737 (ledger OH2): the "violence filter" setting the dying goal's art node reads when it runs (the viewer sets it at the start and at every change of the option).</summary>
     public bool ViolenceFilter { get; set; }
 
-    public AiAnimationClip? Clip(string id, int animation) => _scene.AnimationClip?.Invoke(id, animation);
+    public AiAnimationClip? Clip(string id, int animation) => _scene.AnimationClip(id, animation);
 
     /// <summary>
     /// ARC-COMBAT-1741: the hero's stun run (goal 57, started by the session's life step) stepped by the NPC's stun nodes over this host's ports (the art writes, the clip of the hero's stunned ART, the round test), so the stun
@@ -141,7 +141,7 @@ public sealed partial class AreaAiHost
 
     /// <summary>ARC-MAGIC-3592: the dying goal's last node (0x42FF40): a critter that is still dead gets the dying item event of its worn items with no other object
     /// (<see cref="SessionSpellCaster.DyingAnimationEnded"/>). Nothing fires without a cast host; the node's flags are the session's kill's.</summary>
-    public void DyingFinished(string id) => _scene.Spells?.Invoke()?.DyingAnimationEnded(id);
+    public void DyingFinished(string id) => _scene.Spells()?.DyingAnimationEnded(id);
 
     public void Face(string id, string toward)
     {
@@ -168,7 +168,7 @@ public sealed partial class AreaAiHost
     // The turn of a walked NPC toward a world cell: a map NPC's mover, a companion's own walk.
     private void FaceNpc(AreaAiNpc npc, CellCoord there)
     {
-        if (_followers.ContainsKey(npc.Entity)) _scene.Followers!.Face(npc.Entity, there);
+        if (_followers.ContainsKey(npc.Entity)) _scene.Shared.Followers!.Face(npc.Entity, there);
         // ARC-DEV-281: a goal's or an action's turn cuts the step the NPC is in the middle of (the mover snaps to its cell); a turn of the rotate starter (StartTurn) is refused during a step, so an attack event does not snap a running animal.
         else { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there, npc.MapOffset); RecordPlace(npc.Entity); }
     }

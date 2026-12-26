@@ -35,7 +35,7 @@ public sealed class AreaAiHostBackstabFactsTests
     {
         var f = AreaAiHostRebindTests.Open(perceptionA: perception);
         var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [FacingXPlus(AreaAiHostRebindTests.NpcA(f))])
-            with { HeroCell = () => new CellCoord(heroX, 10), LineOfFire = lineOfFire ? () => new OpenMap() : null, HeroRotation = () => 5 };
+            with { HeroCell = () => new CellCoord(heroX, 10), LineOfFire = lineOfFire ? () => new OpenMap() : () => null, HeroRotation = () => 5 };
         return (f, f.Build(scene));
     }
 

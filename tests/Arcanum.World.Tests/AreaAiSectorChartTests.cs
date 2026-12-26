@@ -90,9 +90,9 @@ public sealed class AreaAiSectorChartTests
             Assert.AreEqual(GameSessionFailure.None, session.TouchSectors(session.Version, new(Map), [NpcCell]).Failure);
         }
         Scene? scene = null;
-        var aiScene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(Map, new AreaChart(0, 0, new(0, 0), "TEST"), own, [new(Entity(0), row, NpcCell)], combat, () => HeroCell);
+        var aiScene = empty with
         {
-            RuntimeMap = Map, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = own, Npcs = [new(Entity(0), row, NpcCell)], Combat = combat, HeroCell = () => HeroCell,
             LoadedSteps = withChart ? () => scene!.Loaded : null, SectorsTouched = withChart ? () => scene!.Touched++ : null,
         };
         AreaAiHost? host = null;

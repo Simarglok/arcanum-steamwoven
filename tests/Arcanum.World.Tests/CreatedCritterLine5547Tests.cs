@@ -169,7 +169,7 @@ public sealed class CreatedCritterLine5547Tests
         var companion = group.Companions.Single();
         var (x, y) = group.WorldCell(companion.Speaker);
         var stands = new CellCoord(checked((int)x), checked((int)y));
-        var host = world.Fixture.Build(world.Host.Scene with { Npcs = [new(companion.Entity, companion.Speaker.Row, stands)], Followers = null });
+        var host = world.Fixture.Build(world.Host.Scene with { Npcs = [new(companion.Entity, companion.Speaker.Row, stands)], Shared = world.Host.Scene.Shared with { Followers = null } });
         host.Movers.Step(companion.Entity, companion.Speaker.Row.Key, stands, new(stands.X, stands.Y + 1), 0, 100);
         var grid = new AreaGridSession(AreaAiHostRebindTests.Sector(0, 0), SimulationTime.At(0), StepDuration.Of(1), chart: host.Scene.Chart, start: From);
         var line = AreaLineOfFireNow.Build(grid, [], world.Session, null, group, host, null, world.Fixture.Combat, Map, null, NoSceneries)!;

@@ -191,12 +191,14 @@ public sealed class AreaAiShotTests
             terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, steps, bystander ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), Npc(3, BystanderCell, faction), BystanderCell)] : [new(Entity(0), Npc(0, offset: shooterOffset), NpcCell)], combat, () => HeroCell);
+        var scene = empty with
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = steps, Npcs = bystander ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), Npc(3, BystanderCell, faction), BystanderCell)] : [new(Entity(0), Npc(0, offset: shooterOffset), NpcCell)], Combat = combat,
-            HeroCell = () => HeroCell, LaunchShot = launch,
-            LineOfFire = line is not null ? () => line(session, steps) : blockerRow is not null ? () => new Line(blockerRow) : bystander && bystanderOnLine ? () => new Line(Npc(3, BystanderCell)) : null,
-            ObjectTarget = objectTarget, LaunchShotAtObject = launchAtObject, ObjectStruck = struck, HitScripts = hitScripts, TakingDamage = takingDamage, LootWindowOpen = lootWindowOpen, ItemScripts = itemScripts is null ? null : () => itemScripts,
+            LaunchShot = launch,
+            LineOfFire = line is not null ? () => line(session, steps) : blockerRow is not null ? () => new Line(blockerRow) : bystander && bystanderOnLine ? () => new Line(Npc(3, BystanderCell)) : empty.LineOfFire,
+            ObjectTarget = objectTarget, LaunchShotAtObject = launchAtObject, ObjectStruck = struck ?? empty.ObjectStruck, HitScripts = hitScripts ?? empty.HitScripts,
+            TakingDamage = takingDamage ?? empty.TakingDamage, LootWindowOpen = lootWindowOpen ?? empty.LootWindowOpen,
+            ItemScripts = itemScripts is null ? empty.ItemScripts : () => itemScripts,
         };
         // ARC-AI-1139: the restock host answers the NPC wield the AI gate's re-wield asks for (no barter data: the map's own rows are the items).
         var restock = new AreaRestockHost(session, inventory, null, new NoScreen());

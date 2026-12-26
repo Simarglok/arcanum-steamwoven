@@ -32,7 +32,7 @@ public sealed class AreaAiNpcTurnTests
         var f = AreaAiHostRebindTests.Open();
         var b = new AreaAiNpc(f.B, f.RowB, new CellCoord(63, 10));
         var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), b]);
-        var host = f.Build(hero is { } cell ? scene with { HeroCell = () => cell, LineOfFire = () => new AreaAiHostSneakTests.OpenMap(), Parameters = AreaAiFollowerTests.CalmTable() } : scene);
+        var host = f.Build(hero is { } cell ? scene with { HeroCell = () => cell, LineOfFire = () => new AreaAiHostSneakTests.OpenMap(), Shared = scene.Shared with { Parameters = AreaAiFollowerTests.CalmTable() } } : scene);
         foreach (var npc in new[] { AreaAiHostRebindTests.NpcA(f), b }) host.Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, new(npc.Origin.X, npc.Origin.Y - 5));
         return (f, host);
     }

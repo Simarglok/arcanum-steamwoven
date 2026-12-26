@@ -12,7 +12,7 @@ internal sealed class Measures(SourceModel model)
 {
     public const int LongFile = 1000;
     private const string Owner = "Arcanum.Session.GameSessionOwner", App = "Arcanum.TerrainViewer.TerrainViewerApp";
-    private static readonly string[] PortRecords = ["Arcanum.World.AreaScriptWorld", "Arcanum.World.AreaAiScene"];
+    private static readonly string[] PortRecords = ["Arcanum.World.AreaScriptWorld", "Arcanum.World.AreaAiScene", "Arcanum.World.AreaAiSharedPorts"];
 
     private readonly INamedTypeSymbol[] _large = [Need(model, Owner), Need(model, App)];
     // The rule mode, the rules of a session and the profile of every domain in them.

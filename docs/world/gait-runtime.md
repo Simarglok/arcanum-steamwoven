@@ -127,7 +127,7 @@ An NPC and a companion step with the ARTs they are drawn with, as the hero does 
 
 - `AreaBodyMoves.Timing` gives the timing from the strides of the body's walk, run and stealth ART (`AreaBodyArt.Stride`, summed once when the ART is read), with the 4
   frames a second of a critter art of body 1 or 2. A body without a run or stealth ART takes the stride of its walk at the gait's own rate, as it is drawn.
-- It is asked at each step (`AreaAiScene.BodyTiming`, `AreaCompanionGroup.TimingOf`), so other armour, another shown weapon or a polymorph counts from the next tile. The
+- It is asked at each step (`AreaAiSharedPorts.BodyTiming`, `AreaCompanionGroup.TimingOf`), so other armour, another shown weapon or a polymorph counts from the next tile. The
   step under way keeps its duration, and the grid keeps the timing it was admitted with for the drawing.
 - An ART that does not read keeps the human timing; an ART without a stride keeps the human's stride for its gait. The original walks such a body on the spot and it never
   arrives: of the installed walk ARTs these are the unique NPC bodies `ghmst`, `Kr1uw` and `Kr3uw`.

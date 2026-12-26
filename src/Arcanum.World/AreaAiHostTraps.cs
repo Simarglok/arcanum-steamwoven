@@ -18,7 +18,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public bool TrapSpottedOn(string id, CellCoord next)
     {
-        if (id == Pc || _scene.Traps?.Invoke() is not { } traps || TrapWalker(id)?.Spot is not { } spot) return false;
+        if (id == Pc || _scene.Traps() is not { } traps || TrapWalker(id)?.Spot is not { } spot) return false;
         var walk = traps.WalkCheckNpc(spot, next);
         if (walk.Spotted is null) return false;
         Trace(id).Step = $"spotted a trap on {next.X},{next.Y}: the walk stops";
@@ -31,7 +31,7 @@ public sealed partial class AreaAiHost
         if (id == Pc) return null;
         // TT2: an NPC with a player character at the top of its chain (0x45DDA0).
         var led = PcLeader(id) == Pc;
-        SessionNpcSpot? spot = _scene.NpcSheet?.Invoke(id) is { } sheet && RawBuild(id)?.Target is { } life ? new(life, sheet.Loaded, sheet.Modifiers, led) : null;
+        SessionNpcSpot? spot = _scene.Shared.NpcSheet(id) is { } sheet && RawBuild(id)?.Target is { } life ? new(life, sheet.Loaded, sheet.Modifiers, led) : null;
         return new(id, led, spot);
     }
 
@@ -43,7 +43,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public bool TrapMetOn(string id, CellCoord cell)
     {
-        if (TrapWalker(id) is not { } walker || _scene.Traps?.Invoke() is not { } traps) return false;
+        if (TrapWalker(id) is not { } walker || _scene.Traps() is not { } traps) return false;
         // ARC-WORLD-1582 (TT17): the walk ends on any trap object's tile the walker does not step over, also where no meeting was made.
         var ends = traps.StepEndsWalk(cell, walker);
         if (traps.StepNpc(walker, cell) is not { } met) return ends;
@@ -58,7 +58,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public bool TrapMetByUse(string id, AreaObjectRecord row)
     {
-        if (TrapWalker(id) is not { } walker || _scene.Traps?.Invoke() is not { } traps || traps.UseNpc(row, walker) is not { } met) return false;
+        if (TrapWalker(id) is not { } walker || _scene.Traps() is not { } traps || traps.UseNpc(row, walker) is not { } met) return false;
         Trace(id).Step = $"used a trapped object: {met.Describe()}";
         _trapMeetings.Add(new(id, met));
         return met.Cancels;

@@ -107,13 +107,18 @@ public sealed class AreaAiRouteTests
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             objects ?? new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), walls ?? new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
         var walks = new Walks(new(Entity(0), row, NpcCell));
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(Map, new AreaChart(0, 0, new(0, 0), "TEST"), steps, companion ? [] : [new(Entity(0), row, NpcCell)], combat, hero ?? (() => HeroCell));
+        var scene = empty with
         {
-            RuntimeMap = Map, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = companion ? [] : [new(Entity(0), row, NpcCell)], Combat = combat,
-            HeroCell = hero ?? (() => HeroCell), MapListed = mapListed, Homecomings = [], ScriptTeleports = [], HeroPush = heroPush, Beds = beds, TakingDamage = takingDamage, Traps = traps, NpcSheet = sheet,
-            Companions = companion ? () => [(Entity(0), Key(0), walks.Cells[Entity(0)])] : others,
-            Removed = removed, Passages = passages,
-            Followers = companion ? walks : null,
+            MapListed = mapListed ?? empty.MapListed, HeroPush = heroPush, Beds = beds, TakingDamage = takingDamage ?? empty.TakingDamage,
+            Traps = traps ?? empty.Traps,
+            Shared = empty.Shared with
+            {
+                NpcSheet = sheet ?? empty.Shared.NpcSheet,
+                Companions = companion ? () => [(Entity(0), Key(0), walks.Cells[Entity(0)])] : others ?? empty.Shared.Companions,
+                Removed = removed ?? empty.Shared.Removed, IsRemoved = removed is null ? empty.Shared.IsRemoved : key => removed().Contains(key),
+                PassagesOf = passages is null ? empty.Shared.PassagesOf : _ => passages(), Followers = companion ? walks : null,
+            },
         };
         if (adjust is not null) scene = adjust(session, scene);
         AreaAiHost? host = null;
@@ -792,7 +797,7 @@ public sealed class AreaAiRouteTests
         var scene = Open(row, adjust: (session, s) =>
         {
             var targets = new AreaObjectTargets(Map, [row], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
-            return s with { IsRemoved = key => targets.IsGone(session, key) };
+            return s with { Shared = s.Shared with { IsRemoved = key => targets.IsGone(session, key) } };
         });
         var target = new CellCoord(20, 20);
         if (flags != 1) Assert.IsTrue(scene.Host.Gone(scene.Npc), "off in its map data");

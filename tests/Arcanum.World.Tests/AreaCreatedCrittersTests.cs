@@ -194,7 +194,7 @@ public sealed class AreaCreatedCrittersTests
         using var f = AreaAiHostRebindTests.Open();
         var created = new AreaCreatedCritters(f.Session, Row);
         AreaAiScene Scene(params AreaAiNpc[] followers) => f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)])
-            with { Followers = followers.Length == 0 ? null : new AreaAiRouteTests.Walks(followers[0]) };
+            with { Shared = AreaAiEmptyScene.Shared with { Followers = followers.Length == 0 ? null : new AreaAiRouteTests.Walks(followers[0]) } };
         var host = f.Build(Scene());
         void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host.SyncCreated(created.Npcs(new(Map))); }
         void Party(params AreaAiNpc[] followers)
@@ -283,13 +283,16 @@ public sealed class AreaCreatedCrittersTests
         void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host!.SyncCreated(created.Npcs(new(Map))); }
         host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with
         {
-            Heartbeat = (_, npc) =>
+            Shared = AreaAiEmptyScene.Shared with
             {
-                if (npc != old || made is not null) return true;
-                made = Make(f, new(56, 14)).Entity;
-                Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, npc).Disposition);
-                Sync();
-                return true;
+                Heartbeat = (_, npc) =>
+                {
+                    if (npc != old || made is not null) return true;
+                    made = Make(f, new(56, 14)).Entity;
+                    Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, npc).Disposition);
+                    Sync();
+                    return true;
+                },
             },
         });
         old = Make(f, new(60, 14)).Entity;

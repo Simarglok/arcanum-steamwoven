@@ -71,7 +71,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     private string LineOfFireStruck(string id, string target)
     {
-        if (Distance(id, target) <= 1 || Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire?.Invoke() is not { } map) return target;
+        if (Distance(id, target) <= 1 || Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map) return target;
         var trace = ShooterTrace(id, from, to, map);
         if (trace.Blocker is not { Type: 15 or 16 } blocker || blocker.Key == Key(target)) return target;
         var other = AreaConversationState.EntityId(blocker);
@@ -124,7 +124,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     private bool HitBlockingObject(string id, string target)
     {
-        if (_scene.ObjectTarget is not { } objectOf || Distance(id, target) <= 1 || Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire?.Invoke() is not { } map) return false;
+        if (_scene.ObjectTarget is not { } objectOf || Distance(id, target) <= 1 || Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map) return false;
         var trace = ShooterTrace(id, from, to, map);
         if (trace.Blocker is not { } blocker || blocker.Type is 15 or 16 || blocker.Key == Key(target) || blocker.WorldX is not { } bx || blocker.WorldY is not { } by) return false;
         AreaObjectAttackTarget? info = null;
@@ -151,7 +151,7 @@ public sealed partial class AreaAiHost
         var victim = struck?.Entity ?? (info is null ? AreaUseScriptHost.EntityId(blocker) : null);
         var result = _session.AttackObjectByNpc(_session.Version, new SessionNpcObjectAttack(attacker)
         {
-            Target = struck, Wall = struck is null, Distance = AiExecutorRules.Distance(from, cell), AttackerWorn = _scene.Combat.WornItems(_session, id), AttackerCell = from, DropMap = _scene.DropMap?.Invoke(),
+            Target = struck, Wall = struck is null, Distance = AiExecutorRules.Distance(from, cell), AttackerWorn = _scene.Combat.WornItems(_session, id), AttackerCell = from, DropMap = _scene.DropMap(),
             BoomerangWeight = BoomerangWeight(id),
             Flight = _scene.LaunchShotAtObject is not null, TakingDamage = TakingDamageOfObject(id, victim), HitScripts = HitScriptsOf(id, victim), ArmourScripts = ArmourScriptsOf(id, null),
         });
@@ -160,7 +160,7 @@ public sealed partial class AreaAiHost
         if (result.Disposition == GameSessionDisposition.Rejected) return result;
         // ARC-RENDER-2011 (0x4B3170): the swing effect of an attack on an object or a wall too, unless the attack was refused (out of ammunition).
         if (result.Resolution?.Refusal == AttackRefusal.None) WeaponAttackEffect(id, WeaponHitEffectRules.Swing, weapon, to);
-        if ((result.Shots.Count == 0 || result.Life is not null) && result.Resolution?.Refusal == AttackRefusal.None) _scene.ObjectStruck?.Invoke(id, blocker, info, result, strikeWeapon);
+        if ((result.Shots.Count == 0 || result.Life is not null) && result.Resolution?.Refusal == AttackRefusal.None) _scene.ObjectStruck(id, blocker, info, result, strikeWeapon);
         // The arrows leave the shooter's tile for the aimed target's; one the viewer cannot fly strikes the blocker at once.
         LaunchingWeapon = (id, weapon);
         try
@@ -168,7 +168,7 @@ public sealed partial class AreaAiHost
             foreach (var shot in result.Shots)
                 if (_scene.LaunchShotAtObject?.Invoke(id, blocker, shot, from, to) != true)
                 {
-                    if (LandShotOnObject(id, shot, struck, struck is null, blocker) is { } landed && landed.Disposition != GameSessionDisposition.Rejected) _scene.ObjectStruck?.Invoke(id, blocker, info, landed, strikeWeapon);
+                    if (LandShotOnObject(id, shot, struck, struck is null, blocker) is { } landed && landed.Disposition != GameSessionDisposition.Rejected) _scene.ObjectStruck(id, blocker, info, landed, strikeWeapon);
                     _session.EndShot(shot);
                 }
         }
@@ -184,8 +184,8 @@ public sealed partial class AreaAiHost
     /// </summary>
     private string? OccupantInPlaceOf(string attacker, string target)
     {
-        if (target == Pc || _scene.Beds is not { } beds || _scene.ObjectFacts?.Invoke(target) is not { Type: 3 }
-            || _scene.ObjectAttackTarget?.Invoke(target) is not { } info) return null;
+        if (target == Pc || _scene.Beds is not { } beds || _scene.ObjectFacts(target) is not { Type: 3 }
+            || _scene.ObjectAttackTarget(target) is not { } info) return null;
         // The host's first bed question syncs the shared occupancy with the NPCs' saved sleeping state (a load), so the occupant is read after it.
         ReconcileBeds(beds);
         if (beds.Occupancy.Occupant(info.Row.Key) is not { } occupant) return null;
@@ -226,7 +226,7 @@ public sealed partial class AreaAiHost
     private void HitObjectFocus(string id, string target)
     {
         if (Tile(id) is not { } from || Tile(target) is not { } cell) return;
-        if (_scene.ObjectAttackTarget?.Invoke(target) is not { Refusal: null, Object: not null } info || info.Kind == DamageableObjectKind.Item)
+        if (_scene.ObjectAttackTarget(target) is not { Refusal: null, Object: not null } info || info.Kind == DamageableObjectKind.Item)
         {
             Trace(id).Hit = $"attack on object {target}: nothing the session damages";
             return;
@@ -235,8 +235,11 @@ public sealed partial class AreaAiHost
         if (result is { Disposition: not GameSessionDisposition.Rejected } && result.Resolution?.Refusal == AttackRefusal.None) AttackEvent(id, target);
     }
 
-    private Func<bool>? TakingDamageOfObject(string attacker, string? victim) =>
-        _scene.TakingDamage is { } asks && victim is not null ? () => asks(victim, attacker) : null;
+    private Func<bool>? TakingDamageOfObject(string attacker, string? victim)
+    {
+        var asks = _scene.TakingDamage;
+        return victim is not null ? () => asks(victim, attacker) : null;
+    }
 
     /// <summary>
     /// ARC-COMBAT-1140 (PF8, RH5, OD1–OD5; tail T4e): an arrow or bullet of <paramref name="shooter"/> reached an object it met: the one the shot was decided for (<see cref="HitBlockingObject"/>) takes the carried hit, another
@@ -252,7 +255,7 @@ public sealed partial class AreaAiHost
         if (Build(shooter) is not { } attacker) { EndStruckShot(shot); return null; }
         var result = _session.LandNpcShotOnObject(_session.Version, shot, new SessionNpcObjectAttack(attacker)
         {
-            Target = target, Wall = wall, AttackerWorn = _scene.Combat.WornItems(_session, shooter), AttackerCell = Tile(shooter), DropMap = _scene.DropMap?.Invoke(),
+            Target = target, Wall = wall, AttackerWorn = _scene.Combat.WornItems(_session, shooter), AttackerCell = Tile(shooter), DropMap = _scene.DropMap(),
             TakingDamage = TakingDamageOfObject(shooter, victim), HitScripts = HitScriptsOf(shooter, victim), ArmourScripts = ArmourScriptsOf(shooter, null),
         });
         EndStruckShot(shot);
@@ -294,17 +297,17 @@ public sealed partial class AreaAiHost
             Distance = Tile(id) is { } a && Tile(target) is { } b ? AiExecutorRules.Distance(a, b) : 1,
             AttackerWorn = _scene.Combat.WornItems(_session, id),
             BoomerangWeight = BoomerangWeight(id),
-            TargetWorn = target == Pc ? _scene.HeroWorn?.Invoke() : _scene.Combat.WornItems(_session, target),
+            TargetWorn = target == Pc ? _scene.HeroWorn() : _scene.Combat.WornItems(_session, target),
             AttackerCell = Tile(id),
             TargetCell = target == Pc ? null : Tile(target),
-            DropMap = _scene.DropMap?.Invoke(),
+            DropMap = _scene.DropMap(),
             TakingDamage = TakingDamageOf(id, target),
             HitScripts = HitScriptsOf(id, target),
             ArmourScripts = ArmourScriptsOf(id, target),
             // ARC-MAGIC-1188: the damage step's item events (the NPC's worn items fire as any attacker's, 0x4B4390) through the cast host's trigger host.
-            ItemTriggers = _scene.Spells?.Invoke()?.ItemTriggers,
+            ItemTriggers = _scene.Spells()?.ItemTriggers,
             // ARC-DEV-273 (RA4): a bow or firearms attack reads the line to the target (a melee one ignores it).
-            LineOfFire = Distance(id, target) > 1 && Tile(id) is { } from && Tile(target) is { } to && _scene.LineOfFire?.Invoke() is { } map ? LineTo(id, from, to, Key(target), map) : null,
+            LineOfFire = Distance(id, target) > 1 && Tile(id) is { } from && Tile(target) is { } to && _scene.LineOfFire() is { } map ? LineTo(id, from, to, Key(target), map) : null,
             Flight = flight,
             // ARC-COMBAT-1942 (0x4B2210): the backstab bit is built for the clicked target (a bed is no PC or NPC) before 0x4B3170 retargets, so an occupant pulled out of a bed is no backstab.
             Backstab = inBed ? null : BackstabFacts(id, target),
@@ -324,7 +327,7 @@ public sealed partial class AreaAiHost
     public SessionBackstabFacts? BackstabFacts(string attacker, string target)
     {
         // Without a line-of-fire map sight and hearing answer 'not perceived', which would over-grant true backstabs: no facts, no backstab.
-        if (attacker == target || Tile(attacker) is not { } from || Tile(target) is not { } to || _scene.LineOfFire?.Invoke() is null) return null;
+        if (attacker == target || Tile(attacker) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is null) return null;
         return new(() => AwarenessRules.Faces(to, ObserverRotation(target, null), from),
             () => See(target, attacker).Perceived || Hear(target, attacker, Loudness.Silent).Perceived);
     }
@@ -333,7 +336,7 @@ public sealed partial class AreaAiHost
     private LineOfFireTrace<AreaObjectRecord>? Line(string id, string target, out AreaObjectRecord? targetRow)
     {
         targetRow = TryNpc(target, out var npc) ? npc.Row : null;
-        if (Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire?.Invoke() is not { } map) return null;
+        if (Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map) return null;
         return ShooterTrace(id, from, to, map);
     }
 

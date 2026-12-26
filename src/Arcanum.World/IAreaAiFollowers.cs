@@ -7,7 +7,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-WORLD-115: the companions of the shown map as the AI host runs them (ARC-WORLD-119: whether the hero leads them or they are
 /// free, released or cursed: the removal leaves no mark but the null leader, which the AI's follower branches read, FO20). A companion stands where its own walk put it (the
-/// scene's <see cref="AreaAiScene.Companions"/> answers its cell); the host's step and turn of one go through the viewer's walk of
+/// scene's <see cref="AreaAiSharedPorts.Companions"/> answers its cell); the host's step and turn of one go through the viewer's walk of
 /// that companion, which follows nothing else while the host holds it (<see cref="AreaAiHost.Holds"/>).
 /// </summary>
 public interface IAreaAiFollowers

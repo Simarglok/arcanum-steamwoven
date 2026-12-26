@@ -19,7 +19,7 @@ public sealed partial class AreaAiHost
 
     private IReadOnlySet<CellCoord> Pieces()
     {
-        if (_scene.Pieces?.Invoke() is not { Count: > 0 } world) return AreaOccupancy.None.Pieces;
+        if (_scene.Shared.Pieces() is not { Count: > 0 } world) return AreaOccupancy.None.Pieces;
         if (_pieces is { } known && ReferenceEquals(known.World, world) && known.Chart == _scene.Chart) return known.Cells;
         var cells = world.Select(ToChart).ToHashSet();
         _pieces = (world, _scene.Chart, cells);
@@ -27,7 +27,7 @@ public sealed partial class AreaAiHost
     }
 
     // ARC-WORLD-5470 (0x4BBFE0): the trap cells the walker's plans go round: the PC's side's for the hero and an NPC with a PC at the top of its chain, else a free NPC's.
-    private IReadOnlySet<CellCoord>? KnownTrapCells(string id) => _scene.KnownTraps?.Invoke().For(id == Pc || PcLeader(id) == Pc);
+    private IReadOnlySet<CellCoord>? KnownTrapCells(string id) => _scene.Shared.KnownTraps().For(id == Pc || PcLeader(id) == Pc);
 
     // ARC-MAGIC-5460 (0x427110, ledger CPB2): a piece on a step the walk planned before the piece came. A flight tests every step in both modes.
     private bool PieceOnStep(CellCoord from, CellCoord next) =>
@@ -97,11 +97,11 @@ public sealed partial class AreaAiHost
         var direction = AreaCombatHost.Facing(from, next) ?? NeighborDirection.XPlus;
         // ARC-WORLD-5458: a follower's own grid asks the same pace when it admits the step.
         // ARC-WORLD-5468: and the same body's timing (the group's TimingOf).
-        var timing = (_scene.Timing is null ? null : _scene.BodyTiming?.Invoke(id) ?? _scene.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
+        var timing = (_scene.Shared.Timing is null ? null : _scene.Shared.BodyTiming(id) ?? _scene.Shared.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.
-        if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
+        if (_followers.ContainsKey(id)) { if (_scene.Shared.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
         else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
