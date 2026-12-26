@@ -203,7 +203,11 @@ public static class SchematicRecordInk
         for (var i = 0; i < Count; i++) whole[i] = dark[i] || solid[i];
         whole = Shrunk(Shrunk(Grown(whole, 2), 2), Inside);
         for (var i = 0; i < Count; i++) line[i] &= !whole[i];
-        return Edged(Filled(Shrunk(Grown(dark, 2), 2)));
+        dark = Shrunk(Grown(dark, 2), 2);
+        // A light place inside a drawing is the drawing's where the original's drawing holds it too: between a bow and its string lies paper.
+        var held = Filled(dark);
+        for (var i = 0; i < Count; i++) held[i] = dark[i] || (held[i] && body[i]);
+        return Edged(held);
     }
 
     // The darker lines of the ruling are a full orange red.
