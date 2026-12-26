@@ -84,10 +84,12 @@ internal sealed class Measures(SourceModel model)
         }
     }
 
-    // The types a type is made of or hands out: base, interfaces, type arguments, elements, and those of all fields, properties, parameters and results. Of a library's type only the arguments.
+    // The types a type is made of or hands out: the type around it, base, interfaces, type arguments, elements, and those of all fields, properties, parameters and results. Of a library's type only the arguments.
     private static IEnumerable<ITypeSymbol> Held(ITypeSymbol type)
     {
         var parts = type switch { IArrayTypeSymbol array => [array.ElementType], INamedTypeSymbol named => named.TypeArguments, _ => Enumerable.Empty<ITypeSymbol>() };
+        // Dictionary<int, X>.ValueCollection names X only in the type around it.
+        if (type.ContainingType is { } around) parts = parts.Append(around);
         if (!type.Locations.Any(place => place.IsInSource)) return parts;
         return parts.Concat(type.AllInterfaces).Concat(type.BaseType is { } under ? [under] : []).Concat(type.GetMembers().SelectMany(member => member switch
         {
@@ -179,13 +181,15 @@ internal sealed class Measures(SourceModel model)
     // What an assignment, a step up or down, or a ref or out argument sets.
     private static IEnumerable<ExpressionSyntax> Written(SourceFile file) => file.Tree.GetRoot().DescendantNodes().SelectMany(node => node switch
     {
-        AssignmentExpressionSyntax { Left: TupleExpressionSyntax tuple } => tuple.Arguments.Select(part => part.Expression),
-        AssignmentExpressionSyntax set => [set.Left],
+        AssignmentExpressionSyntax set => Targets(set.Left),
         PrefixUnaryExpressionSyntax step when step.IsKind(SyntaxKind.PreIncrementExpression) || step.IsKind(SyntaxKind.PreDecrementExpression) => [step.Operand],
         PostfixUnaryExpressionSyntax step when step.IsKind(SyntaxKind.PostIncrementExpression) || step.IsKind(SyntaxKind.PostDecrementExpression) => [step.Operand],
         ArgumentSyntax given when given.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) || given.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) => [given.Expression],
         _ => Enumerable.Empty<ExpressionSyntax>(),
     }).Select(Bare);
+
+    // The parts of a tuple, also of one inside another, or the one thing that is set.
+    private static IEnumerable<ExpressionSyntax> Targets(ExpressionSyntax left) => Bare(left) is TupleExpressionSyntax tuple ? tuple.Arguments.SelectMany(part => Targets(part.Expression)) : [left];
 
     // The collection a call such as Add or Remove changes.
     private static IEnumerable<ExpressionSyntax> Changed(SourceFile file) => file.Nodes<InvocationExpressionSyntax>()

@@ -101,6 +101,8 @@ public sealed class PlantedFaultTests
     [DataRow("field-written-elsewhere GameSessionOwner._luck", "Arcanum.Session/Party.cs", "public sealed partial class GameSessionOwner { public void Roll() => _luck = 6; }")]
     [DataRow("core-write Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class Flights(SessionCore core) { internal void Land() => core.Actor = 0; }")]
     [DataRow("core-write Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class Flights(SessionCore? core) { internal void Land() { if (core is not null) (core.Actor, _) = (1, 2); } }")]
+    [DataRow("core-write Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class Flights(SessionCore core) { internal void Land() => ((core.Actor, _), _) = ((1, 2), 3); }")]
+    [DataRow("core-reaches PartyDomain", "Arcanum.Session/Owner.cs", "", "internal void Revise()", "internal Dictionary<int, PartyDomain>.ValueCollection? Guests { get; } internal void Revise()")]
     [DataRow("core-reaches PartyDomain", "Arcanum.Session/Owner.cs", "", "internal void Revise()", "internal PartyDomain? Party { get; } internal void Revise()")]
     [DataRow("core-reaches PartyDomain", "Arcanum.Session/Owner.cs", "internal interface IRoom { Func<IReadOnlyList<PartyDomain>> Guests(); }", "internal void Revise()", "internal IRoom? Room { get; } internal void Revise()")]
     [DataRow("core-reaches GameSessionOwner", "Arcanum.Session/Owner.cs", "", "internal void Revise()", "internal void Revise(GameSessionOwner owner)")]
