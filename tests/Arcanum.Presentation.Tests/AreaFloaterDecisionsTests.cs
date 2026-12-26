@@ -68,7 +68,7 @@ public sealed class AreaFloaterDecisionsTests
         Assert.AreEqual((Hero, true), (hero.Struck, hero.Killed));
     }
 
-    // ARC-UI-5915 (TB34): a script's kill or a lethal poison tick over a critter whose newest line is still low: its number is made first and trimmed by its own kill; alone it stands at 4 heights and stays.
+    // A script's kill or a lethal poison tick over a critter whose newest line is still low: its number is made first and trimmed by its own kill; alone it stands at 4 heights and stays. (TB34; ARC-UI-5915.)
     [TestMethod]
     public void A_kills_own_number_stays_alone_and_goes_when_it_was_queued_below_another()
     {

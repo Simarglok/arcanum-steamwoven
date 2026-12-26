@@ -371,7 +371,7 @@ public partial class TerrainViewerApp
         if (_inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && row.WorldX is not null && row.WorldY is not null) return MapPlace(row);
         if (_areaSession?.QueryCreatedObject(owner) is { } made && made.Map.RuntimeMap == CurrentAreaMap)
             return (made.Cell.X, made.Cell.Y, made.OffsetX, made.OffsetY);
-        // ARC-UI-5915: a companion carried here that died is in no group and on no row of this map; it lies where the session recorded it, so the number that killed it has a place.
+        // A companion carried here that died is in no group and on no row of this map; it lies where the session recorded it, so the number that killed it has a place. (ARC-UI-5915.)
         if (KnownObjects()?.Place(owner) is { } lies) return (lies.Cell.X, lies.Cell.Y, lies.OffsetX, lies.OffsetY);
         return _floaterCells.TryGetValue(owner, out var kept) ? kept : null;
     }

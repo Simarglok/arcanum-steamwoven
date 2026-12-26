@@ -54,8 +54,8 @@ public sealed partial class SessionSpellCaster
     }
 
     /// <summary>
-    /// ARC-UI-5915 (0x4B1170, 0x45D900 → 0x4B4390; ledger CH12, R5915-1): queues the damage step of a poison tick or of a script's kill, whose life step the session applied itself (<paramref name="applied"/>), with no attacker, so that its
-    /// number floats over <paramref name="victim"/> as any other step's. Nothing for a step that stopped before its floaters (<see cref="LifeOutcome.StepDamage"/> null: a veto, an invulnerable or a dead victim) or a refused one.
+    /// Queues the damage step of a poison tick or of a script's kill, whose life step the session applied itself (<paramref name="applied"/>), with no attacker, so that its
+    /// number floats over <paramref name="victim"/> as any other step's. Nothing for a step that stopped before its floaters (<see cref="LifeOutcome.StepDamage"/> null: a veto, an invulnerable or a dead victim) or a refused one. (0x4B1170, 0x45D900 → 0x4B4390; ledger CH12, R5915-1; ARC-UI-5915.)
     /// </summary>
     public void KeepOwnStep(string victim, SessionLifeResult applied, bool fromScript)
     {

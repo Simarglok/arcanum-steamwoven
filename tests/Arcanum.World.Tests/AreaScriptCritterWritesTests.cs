@@ -101,7 +101,7 @@ public sealed class AreaScriptCritterWritesTests
         Assert.AreEqual(f.A, live.Deaths.Single().Id);
     }
 
-    // ARC-UI-5915 (0x45D900 → 0x4B4390, ledger CH12, R5915-1): the kill's step takes and prints the hit points the victim still has; a vetoed kill (pinned dead) and one of a dead NPC print nothing.
+    // The kill's step takes and prints the hit points the victim still has; a vetoed kill (pinned dead) and one of a dead NPC print nothing. (0x45D900 → 0x4B4390, ledger CH12, R5915-1; ARC-UI-5915.)
     [TestMethod]
     public void A_scripts_kill_queues_the_hit_points_it_took_and_a_vetoed_or_second_one_nothing()
     {

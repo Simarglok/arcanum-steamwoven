@@ -94,7 +94,7 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
-    /// ARC-UI-5915 (ledger R5915-1): a poison tick floats its number once in red over the hero, a script's kill the hit points it took in white over the NPC, and a vetoed kill nothing. Both are healed again.
+    /// A poison tick floats its number once in red over the hero, a script's kill the hit points it took in white over the NPC, and a vetoed kill nothing. Both are healed again. (ledger R5915-1; ARC-UI-5915.)
     /// </summary>
     private async Task FloatersOwnStepSmokeAsync(GameSessionOwner session, string entity, SessionCritterCombat combat, AreaCombatTexts texts, Action<bool, string> require, Func<string, Task>? capture)
     {
