@@ -24,6 +24,7 @@ SIZE = (235, 325)
 ARTS = {"skills": "29-Skills_Window", "technology": "30-Disciplines_Window", "spells": "31-char_spells"}
 LUMA = np.array([0.299, 0.587, 0.114])
 PANEL_ROWS = (63, 129, 195, 261)                 # the skills page's machinery panels: x 12..225, 56 units high, their brass foot (x 50..189) 5 units lower
+FOOT = ((51.35, 56.1, 60.95), (182.4, 187.0, 60.95), (55.0, 183.5, 59.95))   # the foot in the accepted master: its two posts and the plates between them (left, right, bottom under the panel's top row)
 SKILL_WELLS = ((37.0, 33.5), (92.0, 33.5), (147.0, 33.5), (201.0, 33.5))
 TECH_WELLS = ((25.5, 23.5), (51.5, 45.5), (79.5, 23.5), (105.5, 45.5), (133.5, 23.5), (160.0, 45.5), (188.5, 23.5), (215.5, 45.5))   # the painted shadow discs, radius 16
 SPECKS = ((21.5, 17.5), (75.5, 17.5), (129.5, 17.5), (185.5, 17.5), (17.0, 61.5))    # single black and brass pixels of the arts
@@ -36,11 +37,14 @@ RIGHT = {"skills": 234.0, "technology": 234.0, "spells": 233.0}                 
 BOTTOM = 324.5
 CORNER = 3.0
 
-# The black pits under the buttons: the button always covers them; they mark the places of the original (the button's corner + its circle's centre, `AreaKitRoundParts.Parts`) for `page_sockets.py`.
+# The black pits under the buttons: the button always covers them; they mark its place for `page_sockets.py`. For the skill groups and technologies that is the original's (the button's corner + its circle's centre,
+# `AreaKitRoundParts.Parts`); the colleges stay where the viewer's `PageSockets` has them (the tool's fit, so a pit may lie up to 0.03 off the number), within 0.5 units of theirs.
 SKILL_PITS = ((37.05, 33.15), (91.45, 33.0), (146.8, 33.1), (200.65, 33.2))
 TECH_PITS = ((23.8, 22.05), (49.4, 43.95), (77.6, 22.1), (103.8, 42.95), (131.6, 22.0), (158.05, 43.9), (186.9, 22.0), (213.55, 43.9))
 PIT = 12.5                                       # hidden also where the viewer's PageSockets still put these buttons, up to 1.7 units off (their drawn radius is 14.9 to 15.3)
-SPELL_PIT = 10.5                                 # the college buttons' drawn radius is 11.5 and more, their places are the original's within 0.5
+SPELL_PITS = ((25.01, 26.84), (49.97, 26.83), (74.95, 26.85), (99.96, 26.82), (124.95, 26.84), (149.98, 26.85), (173.94, 26.85), (198.99, 26.85),
+              (37.03, 51.83), (62.02, 51.83), (86.98, 51.83), (111.98, 51.83), (135.94, 51.81), (160.94, 51.79), (185.94, 51.83), (210.97, 51.82))
+SPELL_PIT = 10.5                                 # the college buttons' drawn radius is 11.7 and more
 
 
 def art(local_root: Path, page: str) -> np.ndarray:
@@ -189,7 +193,7 @@ def edge(plate: np.ndarray, original: np.ndarray, page: str, *, seed: int) -> np
 def cells(plate: np.ndarray, boxes, width: float, *, sunk: float = 1.0, dark: float = 0.52, light: float = 1.62) -> np.ndarray:
     """The engraved frames: a dark line at the top and left, a light one at the bottom and right, mitred at the corners; `sunk` darkens the ground inside."""
     yy, xx = _grid(plate.shape[:2])
-    cover = lambda x0, y0, x1, y1: np.clip((xx - x0) * K + 0.5, 0, 1) * np.clip((x1 - xx) * K + 0.5, 0, 1) * np.clip((yy - y0) * K + 0.5, 0, 1) * np.clip((y1 - yy) * K + 0.5, 0, 1)
+    cover = lambda *box: _cover(yy, xx, *box)
     gain = np.ones(plate.shape[:2])
     for x0, y0, x1, y1 in boxes:
         whole, inner = cover(x0, y0, x1, y1), cover(x0 + width, y0 + width, x1 - width, y1 - width)
@@ -199,6 +203,11 @@ def cells(plate: np.ndarray, boxes, width: float, *, sunk: float = 1.0, dark: fl
         shade = upper * (dark + 0.12 * (1 - deep)) + (1 - upper) * (light - 0.18 * np.abs(deep - 0.4))
         gain = gain * (1 - line + line * shade) * (1 - inner + inner * sunk)
     return plate * gain[..., None]
+
+
+def _cover(yy, xx, x0: float, y0: float, x1: float, y1: float) -> np.ndarray:
+    """A rectangle in units, its edges one pixel soft."""
+    return np.clip((xx - x0) * K + 0.5, 0, 1) * np.clip((x1 - xx) * K + 0.5, 0, 1) * np.clip((yy - y0) * K + 0.5, 0, 1) * np.clip((y1 - yy) * K + 0.5, 0, 1)
 
 
 def panels(page: np.ndarray) -> np.ndarray:
@@ -212,24 +221,22 @@ def panels(page: np.ndarray) -> np.ndarray:
         def first(rows, cols, axis, back):
             block = brass[px(rows[0]):px(rows[1]), px(cols[0]):px(cols[1])].mean(axis) > 0.45
             hits = np.nonzero(block)[0]
+            if len(hits) == 0:
+                raise ValueError(f"no brass frame of the panel at row {y} near units {rows} x {cols}")
             return (rows, cols)[1 - axis][0] + ((hits.max() + 1) if back else hits.min()) / K
         top, bottom = first((y - 2, y + 3), (20, 200), 1, False), first((y + 53, y + 58), (18, 46), 1, True)
         left, right = first((y + 8, y + 50), (10, 15), 0, False), first((y + 8, y + 50), (221, 228), 0, True)
         qx, qy = np.abs(xx - (left + right) / 2) - (right - left) / 2 + 0.8, np.abs(yy - (top + bottom) / 2) - (bottom - top) / 2 + 0.8
         gap = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - 0.8
         alpha = np.maximum(alpha, np.clip(0.5 - gap * K, 0, 1))
-        box = np.s_[px(y + 50):px(y + 64), px(49.5):px(190)]
-        foot = ndi.binary_fill_holes(ndi.binary_closing(np.pad(brass[box] | ((page[box] @ LUMA) > 75), 8), iterations=5))[8:-8, 8:-8]
-        foot = ndi.binary_opening(foot, iterations=2)
-        alpha[box] = np.maximum(alpha[box], np.clip(ndi.gaussian_filter(foot.astype(float), 0.8) * 1.6 - 0.45, 0, 1))
+        for x0, x1, low in FOOT:
+            alpha = np.maximum(alpha, _cover(yy, xx, x0, y + 50, x1, y + low))
     return alpha
 
 
 def strip(page: np.ndarray) -> np.ndarray:
     """The alpha of the technology page's blue strip in the accepted master: the rectangle of its brass frame, without the waves over it."""
-    yy, xx = _grid(page.shape[:2])
-    x0, y0, x1, y1 = 8.2, 63.55, 230.2, 95.1
-    return np.clip((xx - x0) * K + 0.5, 0, 1) * np.clip((x1 - xx) * K + 0.5, 0, 1) * np.clip((yy - y0) * K + 0.5, 0, 1) * np.clip((y1 - yy) * K + 0.5, 0, 1)
+    return _cover(*_grid(page.shape[:2]), 8.2, 63.55, 230.2, 95.1)
 
 
 def lay(plate: np.ndarray, page: np.ndarray, alpha: np.ndarray, *, shadow: float) -> np.ndarray:
@@ -257,6 +264,6 @@ def build(local_root: Path, accepted: dict[str, np.ndarray], *, relief: float = 
         elif page == "technology":
             full = pits(lay(cells(full, TECH_CELLS, 1, sunk=TECH_CELL_TONE), accepted[page], strip(accepted[page]), shadow=0.0), TECH_PITS, PIT)
         else:
-            full = pits(cells(full, SPELL_CELLS, 2), SPELL_WELLS, SPELL_PIT)
+            full = pits(cells(full, SPELL_CELLS, 2), SPELL_PITS, SPELL_PIT)
         out[page] = np.clip(np.rint(full), 0, 255)
     return out

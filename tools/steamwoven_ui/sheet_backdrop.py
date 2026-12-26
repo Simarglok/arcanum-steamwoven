@@ -404,8 +404,10 @@ def default_local_root() -> Path:
 
 def self_test() -> int:
     import unittest
+    import test_page_plate
     import test_sheet_backdrop
-    result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_sheet_backdrop))
+    load = unittest.defaultTestLoader.loadTestsFromModule
+    result = unittest.TextTestRunner(verbosity=1).run(unittest.TestSuite([load(test_sheet_backdrop), load(test_page_plate)]))
     return 0 if result.wasSuccessful() else 1
 
 

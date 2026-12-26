@@ -63,6 +63,64 @@ class PagePlateTests(unittest.TestCase):
         for x, y in p.SKILL_PITS + p.TECH_PITS:
             self.assertLess(min(np.hypot(x - a, y - b) for a, b in now) + p.PIT, 14.9 - 0.5)
 
+    def test_panels_and_strip_keep_every_accepted_pixel_and_end_at_the_brass(self):
+        """A synthetic page: grey iron, four brass frames with a dark inside and their feet; the alpha is whole over all of them and nothing beyond one pixel round them."""
+        yy, xx = p._grid((1170, 846))
+        page, part = np.full((1170, 846, 3), 50.0), np.zeros((1170, 846), bool)
+        for y in p.PANEL_ROWS:
+            outer, inner = p._cover(yy, xx, 12, y, 226, y + 56) > 0.5, p._cover(yy, xx, 13, y + 1, 225, y + 55) > 0.5
+            page[outer], page[inner] = (180, 130, 60), (12, 9, 6)
+            part |= p._cover(yy, xx, 13, y + 1, 225, y + 55) > 0.5
+            for x0, x1, low in p.FOOT:
+                foot = p._cover(yy, xx, x0, y + 50, x1, y + low) > 0.99
+                page[foot] = (60, 42, 25)                                   # dark bronze: a threshold on brass would lose it (review of #6102)
+                part |= foot
+        alpha = p.panels(page)
+        self.assertGreater(alpha[part].min(), 0.99)
+        near = p.ndi.binary_dilation(part, np.ones((3, 3)), iterations=7)
+        self.assertLess(alpha[~near].max(), 0.01)
+        out = p.lay(np.full((1170, 846, 3), 99.0), page, alpha, shadow=0.6)
+        self.assertLess(abs(out[part] - page[part]).max(), 1.0)
+        self.assertAlmostEqual(out[400, 838, 0], 99, delta=1)
+        band = p.strip(page)
+        self.assertEqual(band[round(80 * p.K), round(120 * p.K)], 1)
+        self.assertEqual(band[round(62.5 * p.K), round(120 * p.K)], 0)       # the pack's waves over the frame are left out
+        with self.assertRaisesRegex(ValueError, "panel at row 63"):
+            p.panels(np.full((1170, 846, 3), 50.0))
+
+    def test_pits_are_black_and_nothing_else_changes(self):
+        for places, radius in ((p.SKILL_PITS, p.PIT), (p.TECH_PITS, p.PIT), (p.SPELL_PITS, p.SPELL_PIT)):
+            page = p.pits(np.full((1170, 846, 3), 50.0), places, radius)[..., 0]
+            yy, xx = p._grid(page.shape)
+            far = np.full(page.shape, np.inf)
+            for x, y in places:
+                self.assertEqual(page[round(y * p.K), round(x * p.K)], 0)
+                far = np.minimum(far, np.hypot(xx - x, yy - y))
+            self.assertTrue((page[far > radius + 0.3] == 50).all())
+            self.assertTrue((page[far < radius - 0.3] == 0).all())
+
+    def test_clean_plates_hold_no_button_panel_strip_or_line(self):
+        shape = (325, 235)
+        base = np.repeat(np.random.default_rng(5).normal(45, 2, shape)[..., None], 3, -1)
+        arts = {page: base.copy() for page in p.ARTS}
+        arts["skills"][p._discs(shape, p.SKILL_WELLS, 16)] = 0
+        for y in p.PANEL_ROWS:
+            arts["skills"][y:y + 56, 12:225] = (200, 140, 40)
+            arts["skills"][y + 50:y + 61, 51:188] = (200, 140, 40)
+            arts["skills"][y + 62:y + 64, 50:190] *= np.array([0.66, 0.84])[:, None, None]
+            arts["skills"][y + 56:y + 62, 3:234] = np.minimum(arts["skills"][y + 56:y + 62, 3:234] * 0.87, 200)
+        arts["technology"][p._discs(shape, p.TECH_WELLS, 16)] *= 0.5
+        arts["technology"][p.STRIP[1]:p.STRIP[3], p.STRIP[0]:p.STRIP[2]] = (20, 25, 60)
+        arts["technology"][p._lines(shape, p.TECH_CELLS, 1)] = 5
+        arts["spells"][p._discs(shape, p.SPELL_WELLS, 12.5)] = (200, 150, 60)
+        arts["spells"][p._lines(shape, p.SPELL_CELLS, 2)] = 5
+        for x0, y0, x1, y1 in p.TECH_CELLS:
+            arts["technology"][y0 + 1:min(y1 - 1, 325), x0 + 1:x1 - 1] *= p.TECH_CELL_TONE
+        for page, plate in p.clean_plates(arts).items():
+            inner = plate[4:320, 4:228] @ p.LUMA
+            self.assertGreater(np.percentile(inner, 0.2), 33, page)
+            self.assertLess(np.percentile(inner, 99.8), 58, page)
+
     def test_iron_fill_gives_texture_repeats_and_refuses_a_hole_at_the_edge(self):
         image = np.random.default_rng(2).normal(60, 5, (90, 90, 3))
         hole = np.zeros((90, 90), bool)
