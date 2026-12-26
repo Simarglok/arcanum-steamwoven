@@ -11,7 +11,7 @@ answers the rule point by point and recommends. The decision is the owner's (ARC
 | Point | Answer | From |
 | --- | --- | --- |
 | A pilot defect that escaped every proof | PENDING | [Defects](#defects) |
-| Reading cost in the pilot areas at least 15 % lower than after stage 1 | PENDING | [Finding the code](#finding-the-code) |
+| Reading cost in the pilot areas at least 15 % lower than after stage 1 | **Not met.** -0.8 %, 95 % range -11.2 to +11.3 | [Finding the code](#finding-the-code) |
 | The game not over 2 % slower | PENDING | [Frame time](#frame-time) |
 
 ## Frame time
@@ -52,19 +52,32 @@ PENDING
 
 The sixteen questions of [the baselines](../verification/split-baselines.md#finding-the-code), ten new agents each, all answers in [`tools/code_questions/`](../../tools/code_questions/).
 
-| Tokens read for one answer | Before stage 1 `f796abcf0` | After the folders `03b8169c0` | After stage 1 `2ee1b74b7` | After stage 2 `bd3912ff0` |
-| --- | --- | --- | --- | --- |
-| All sixteen | 13,670 | 14,199 | 13,413 | |
-| Session | 14,041 | 15,403 | 14,563 | |
-| Client | 9,496 | 9,055 | 8,444 | |
-| World scripts | 17,694 | 17,899 | 17,045 | |
-| AI | 13,449 | 14,439 | 13,600 | |
-| Right answers | 160 of 160 | 160 of 160 | 160 of 160 | |
+| Tokens read for one answer | Before stage 1 `f796abcf0` | After the folders `03b8169c0` | After stage 1 `2ee1b74b7` | After stage 2 `bd3912ff0` | Stage 2 against stage 1 (95 % range) |
+| --- | --- | --- | --- | --- | --- |
+| All sixteen | 13,670 | 14,199 | 13,413 | 13,527 | +0.8 % (-6.6 to +8.8) |
+| Session | 14,041 | 15,403 | 14,563 | 15,435 | +6.0 % (-9.3 to +23.2) |
+| Client | 9,496 | 9,055 | 8,444 | 7,383 | -12.6 % (-23.0 to +0.3) |
+| **Session and client, the pilot areas** | 11,768 | 12,229 | 11,504 | 11,409 | **-0.8 % (-11.2 to +11.3)** |
+| World scripts | 17,694 | 17,900 | 17,045 | 18,219 | +6.9 % (-5.2 to +21.9) |
+| AI | 13,449 | 14,440 | 13,601 | 13,071 | -3.9 % (-19.0 to +13.7) |
+| Right answers | 160 of 160 | 160 of 160 | 160 of 160 | 160 of 160 | |
 
-- **Stage 1 did not make finding code cheaper.** All sixteen: -1.9 % with an error of 7.2 % (twice the standard error, as everywhere on this page). No area moved by more than its error; the client
-  came nearest, -11.1 % ± 14.1. The page [where is what](where-is-what.md) and the topic folders are both in that state.
-- **The questions hardly touch the pilots.** They were drawn from game tasks before the cuts were chosen. Only C1 (`ViewerEyeCandy`) and C3 (`ViewerSound`) have their answer in a class that was cut out; no question asks for
-  flights, object flags, the spell run table, item weight or the bodies.
+The mean of the questions' means; the range by drawing the ten agents of each question again 4,000 times (bootstrap). Model and effort were the same each time, Claude Code 2.1.357 for the first column and 2.1.358 for the others.
+
+- **The pilot areas did not become cheaper**, and 15 % less lies outside the range: this point of the rule is answered, not open.
+- **The client alone looks cheaper**: -12.6 % against after stage 1, at the edge of what the questions can show, and -22.2 % (-31.1 to -12.5) against before the split.
+- **But that does not come from the cuts.** Two of the sixteen questions have their answer in a class that was cut out, C1 (`ViewerEyeCandy`) and C3 (`ViewerSound`). As an observation, not as a new rule:
+
+| Tokens read | Before stage 1 | After stage 1 | After stage 2 | Stage 2 against stage 1 |
+| --- | --- | --- | --- | --- |
+| C1 and C3, in classes that were cut out | 10,057 | 8,797 | 9,312 | +5.9 % (-6.2 to +20.3) |
+| C2 and C4, in window classes that no cut touched | 8,936 | 8,092 | 5,455 | -32.6 % (-46.3 to -13.0) |
+
+  The whole gain of the client in stage 2 is in C2 and C4, the list of saves and the character sheet. Why is not known. Two questions a side are few, and groups made after the numbers were seen prove nothing.
+- **Most of what was cut is not asked for.** The four session questions still have their answers in `GameSessionOwner` or in the spells' host, which stayed where they were. No question asks for flights, object flags, the spell run table, item weight,
+  the reading of a save, the bodies or the Fate window. The questions were drawn from game tasks before the cuts were chosen.
+- **Stage 1 did not make finding code cheaper either**: -1.9 % for all sixteen, inside the error. The topic folders and the page [where is what](where-is-what.md) are both in that state.
+- **What the questions do not measure**: how safe or how quick a change is. They ask only where something is decided, and every answer was right from the beginning.
 
 ## Sizes
 
