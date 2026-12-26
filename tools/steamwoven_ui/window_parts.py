@@ -15,6 +15,7 @@ channel and the two gears. The rule-drawn stand-ins of ARC-UI-3098 are flat shap
   - **shapes**: a sign on the wood whose dark or rusty pixels are the wood's own colours (the gears, the legend): outlines traced round it (HD px), minus the holes that show the wood.
 
 The three item-grid pits (`fixture.pack_pit`, `fixture.holder_pit_loot`, `fixture.holder_pit_barter`) are then re-ruled by `pit_rim.py` (ARC-UI-4615): the HD frame's rim is 3.1 units thick and casts a shadow lower right, the original's is 2 units with a shadow only below.
+The assemble bar (`fixture.schem_channel`) in the kit comes from `schem_rounds.py` (ARC-UI-5742); `build` writes the cut only into an --out outside the shared `masters/`.
 The paper doll's three frames (`fixture.doll_pit`, `fixture.weapon_frame`, `fixture.shield_frame`) are re-ruled by `doll_rim.py` (ARC-UI-5443): rims, shadow and grid as in the original; this cut gives their curls and grain.
 
 The five count signs are not cut here: `count_icons.py` makes them (ARC-UI-3315).
@@ -213,6 +214,7 @@ PARTS: tuple[WindowPart, ...] = (
 )
 BY_ID = {part.ident: part for part in PARTS}
 IDENTS = tuple(BY_ID)
+MOVED = "fixture.schem_channel"  # the kit's bar is made by schem_rounds.py (ARC-UI-5742)
 
 
 # ---------------------------------------------------------------- finding a part
@@ -336,7 +338,7 @@ def build(pack: Path, out: Path, only: set[str] | None = None) -> list[str]:
     frames: dict[int, pngio.Image] = {}
     written = []
     for part in PARTS:
-        if only and part.ident not in only:
+        if only and part.ident not in only or part.ident == MOVED and out.resolve() == fixtures.default_out().resolve():
             continue
         if part.art not in frames:
             frames[part.art] = read_frame(pack, part.art)

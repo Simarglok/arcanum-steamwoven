@@ -13,7 +13,7 @@ Two cuts, by the art:
 
 * `round` (NextBut, BackBut, MapTravelBut: an olive dome in a black outline; navbutton: a bronze ball in a gold ring; MagickWeapon_Butt: a silver ring round a black well): the circle the runtime's round-part layer cuts (`AreaKitRoundParts`:
   centre and the gold's or the dome's radius in units from the art's corner, plus the half unit `Trim`), measured on the original's frames and checked on the pack's (`measure`). The olive domes' circle is the dome's face plus its black outline
-  (1.5 units); the old drop shadow that the original paints lower right inside its frame lies outside the cut and is dropped. NextBut and BackBut are ONE picture in the original (the two frames are identical apart from the arrow), but the pack
+  (1.5 units; MapTravelBut ends at 27.2 units, inside the runtime's circle, ARC-UI-5863); the old drop shadow that the original paints lower right inside its frame lies outside the cut and is dropped. NextBut and BackBut are ONE picture in the original (the two frames are identical apart from the arrow), but the pack
   redrew them at two sizes (the dome's face is 1.0 unit smaller in the pack's NextBut, TRD `MenuBackButton`), so each pack frame of the three olive domes is put onto the ORIGINAL's face circle (a similarity: shift and scale, Catmull-Rom) before the cut.
 TakeAllButt has a cut of its own: the original paints a ragged disc of its wood round the gold ring, redder than the window's. The part ends at the ring's outer edge and casts a soft short shadow to the lower right, baked in because the runtime draws this art `Uncut` and
 `Shadowless` (ARC-UI-5847, owner 2026-12-26).
@@ -86,10 +86,17 @@ class Button:
     rim: tuple = ()                                # ((state, dx, dy), ...): the state's rim and body are moved by (dx, dy) units, the sign and the alpha stay (ARC-UI-5203: the pack's pressed Next frame has its rim off the original's)
     shadow: object = None                          # `school_kit.Shadow`, units: a soft shadow baked in under the cut (None: the runtime casts it)
     fit: bool = True                               # put every pack frame onto the original's face circle (a similarity); False: the frame stays on the art's grid as the pack has it (the face circle is read only to find the dome the grain smoothing covers)
+    gap: tuple[float, float] | None = None         # units from the face circle's centre: the colour is the frame's own up to the first radius and black from the second (ARC-UI-5863; None: the frame's own gap)
 
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
 OLIVE_FACE = 26.63
+# ARC-UI-5863: the pack's frames of 813 keep dashes of the old brass ring (luma up to 88) in the black gap outside the dome; the original's gap is black and the dome's edge a circle.
+# The step starts 0.23 unit inside the face's radius, on the dome's own falling edge: from the radius itself the pack's wobble of the edge stays.
+GAP_TRAVEL = (26.4, 27.0)
+# The face ends just outside its black edge: the ring's metal in `backdrop.mapmain` starts 27.5 units from the dome's centre at the upper left (27.1 to 27.8 in the original), and a face cut at the
+# other olive domes' 28.13 lays black over it, which doubles the thin line there. The runtime's own cut (28.13) stays outside this one.
+CUT_TRAVEL = 27.2
 
 
 def _excess(index: int):
@@ -116,7 +123,7 @@ TAKE_ALL_SHADOW = school_kit.Shadow(2.4, 1.4, 0.8)
 BUTTONS = (
     Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True, RIM_SHIFT_NEXT_PRESSED),
     Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
-    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False),
+    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, CUT_TRAVEL - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False, gap=GAP_TRAVEL),
     Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, None),
     Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, None, _excess(2)),
     Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, TAKE_ALL, None, None, None, shadow=TAKE_ALL_SHADOW),
@@ -366,6 +373,13 @@ def clamp8(v: float) -> int:
     return 0 if v < 0 else 255 if v > 255 else int(round(v))
 
 
+def gap_light(b: Button, distance: float) -> float:
+    """The share of its own light a pixel keeps at this distance (units) from the dome's centre: whole on the dome, none in the black gap, a smooth step between."""
+    near, far = b.gap  # type: ignore[misc]
+    t = max(0.0, min(1.0, (far - distance) / (far - near)))
+    return t * t * (3.0 - 2.0 * t)
+
+
 def round_part(frame: Image, b: Button, master: tuple[int, int], pack_face: tuple[float, float, float] | None) -> Image:
     """A pack frame as a round kit part: the frame at the master's scale (put onto the original's face circle when `pack_face` says where its own face is), the colour beyond the cut carried outwards, the analytic round alpha."""
     circle = b.circle
@@ -378,13 +392,14 @@ def round_part(frame: Image, b: Button, master: tuple[int, int], pack_face: tupl
     for j in range(mh):
         for i in range(mw):
             u, v = (i + 0.5) * ux, (j + 0.5) * uy
+            light = 1.0 if b.gap is None else gap_light(b, math.hypot(u - b.face[0], v - b.face[1]))  # type: ignore[index]
             d = math.hypot(u - circle.cx, v - circle.cy)
             if d > clamp_r:           # outside the cut: the colour at the edge, so no old background reaches the smoothed alpha
                 u, v = circle.cx + (u - circle.cx) * clamp_r / d, circle.cy + (v - circle.cy) * clamp_r / d
             if pack_face is not None:
                 k = pack_face[2] / b.face[2]  # type: ignore[index]
                 u, v = pack_face[0] + (u - b.face[0]) * k, pack_face[1] + (v - b.face[1]) * k  # type: ignore[index]
-            r, g, bl = sample(frame, u * PACK_PX, v * PACK_PX)
+            r, g, bl = (c * light for c in sample(frame, u * PACK_PX, v * PACK_PX))
             o = (j * mw + i) * 4
             out.data[o], out.data[o + 1], out.data[o + 2] = clamp8(r), clamp8(g), clamp8(bl)
             out.data[o + 3] = int(round(255 * school_kit.coverage(circle, master, i + 0.5, j + 0.5)))
@@ -639,6 +654,8 @@ def record_of(local_root: Path, b: Button, ident: str, image_path: Path, image: 
         parameters["shadow_units"] = {"offset": b.shadow.offset, "sigma": b.shadow.sigma, "strength": b.shadow.strength}
     if b.face is not None:
         parameters["original_face_circle_units"] = list(b.face)
+    if state is not None and b.gap is not None:
+        parameters["black_gap_units"] = list(b.gap)
     if state is not None and any(entry[0] == state for entry in b.rim):
         parameters["rim_shift_units"] = [[entry[1], entry[2]] for entry in b.rim if entry[0] == state]
     return {"part": ident, "rule": "big_button_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": "pack" if state is not None else "none (empty layer)",
