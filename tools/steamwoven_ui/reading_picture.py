@@ -62,7 +62,7 @@ PICTURES = {
     "sheet.tollosmap": Picture(764, "764-TollosMap", "", near=15.0, rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "e50196093dda6d723188add7237d93fb7d9585d71e391668cfa7dc3341ec5a42", box=(13, 0, 668, 400)),
     "sheet.mazzerinsmystery": Picture(803, "803-MazzerinsMystery", "5cc3963cc2846383f0825b997df5e324d19e0a2b5af6cac0df6f8a73c8813bfd"),
-    "sheet.musicboxmap": Picture(806, "806-MusicBoxMap", ""),
+    "sheet.musicboxmap": Picture(806, "806-MusicBoxMap", "0c36e95bf7f7ec95d3058beedf923284e7b6168caac4aaf02e383f9a8344c8c1"),
     "sheet.bloodstone": Picture(816, "816-BloodStone", "ca8c8c8b5b46bf7d44f698a9f8372b81a21a6808c44bc707b4aca64fcde6ddc7", strip_shade=True, lower_wood=True, black=0.3),
     "sheet.vorman": Picture(829, "829-Vorman", "f871c09252323ff6c39e310f038de5583474de32c347f4ce7b621fc94e739c6c", box=(186, 4, 473, 396)),
 }
