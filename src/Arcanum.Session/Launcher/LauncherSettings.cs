@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Arcanum.Data.Content;
+using Arcanum.Simulation.Settings;
 
 namespace Arcanum.Session.Launcher;
 
@@ -25,9 +26,9 @@ public sealed record LauncherDisplay(LauncherWindowMode WindowMode, LauncherMoni
 /// profiles are a later schema), the display at start and the debug mode (ARC-DEV-050). Player preferences outside saves
 /// (FR-LIFECYCLE-004); the session never reads this file and no snapshot holds any of it.</summary>
 public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, GameFolderIdentity? GameIdentity, bool ShowAtStart,
-    RuleMode Rules, LauncherDisplay Display)
+    RuleMode Rules, RuleOptions RuleOptions, LauncherDisplay Display)
 {
-    public static readonly LauncherSettings Defaults = new(null, GameSource.Other, null, false, RuleMode.Steamwoven, LauncherDisplay.Default);
+    public static readonly LauncherSettings Defaults = new(null, GameSource.Other, null, false, RuleMode.Steamwoven, RuleOptions.Standard, LauncherDisplay.Default);
 
     /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk.</summary>
     public static LauncherSettings DefaultsKeeping(LauncherMonitor? monitor)
@@ -71,7 +72,7 @@ public enum LauncherSettingsReadStatus { Missing, Read, Invalid, OtherSchema, Un
 
 /// <param name="Defaulted">The keys present with a value this build cannot use, which took their default.</param>
 /// <param name="UnknownKeys">The keys this build does not know (top level, and inside the <c>rules</c> and <c>display</c> objects as
-/// <c>rules.KEY</c>, <c>display.KEY</c>); a rewrite keeps them, so an older build does not erase a newer build's settings. Keys inside
+/// <c>rules.KEY</c>, <c>rules.options.KEY</c>, <c>display.KEY</c>); a rewrite keeps them, so an older build does not erase a newer build's settings. Keys inside
 /// <c>gameIdentity</c> are not kept (the identity is rewritten whole from a check), nor is a <c>rules</c> or <c>display</c> value that is
 /// not an object.</param>
 public sealed record LauncherSettingsRead(LauncherSettingsReadStatus Status, LauncherSettings Settings, IReadOnlyList<string> Defaulted,
@@ -83,7 +84,7 @@ public sealed record LauncherSettingsRead(LauncherSettingsReadStatus Status, Lau
 /// <summary>The text of the <c>launcher</c> line (once <c>launcher_v1.json</c>): a JSON object with <c>schema</c> 1, <c>gameRoot</c> (a path or null),
 /// <c>gameSource</c> (<c>gog</c>, <c>other</c>), <c>gameIdentity</c> (null or <c>version</c>, <c>exeBytes</c>, <c>exeSha256</c>,
 /// <c>gog</c>, <c>archives</c>: <c>[{"name","bytes"}]</c> in mount order), <c>showAtStart</c>, <c>rules</c>
-/// (<c>{"active":"steamwoven"|"original"}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>monitor</c>: -1 for the system's
+/// (<c>{"active":"steamwoven"|"original"}</c>, and <c>options</c> with the numbers of <see cref="RuleOptions"/> that differ from the standard ones: <c>{"kill-experience":200}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>monitor</c>: -1 for the system's
 /// choice, else the number with <c>monitorName</c>, <c>monitorX</c> and <c>monitorY</c>, ARC-UI-5789; an older file's <c>uiScale</c> is ignored and not written again) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) <c>skipStartupMovies</c> (ARC-UI-3453; absent is off) and <c>hdTextFont</c> (ARC-UI-4332: <c>alegreya</c>, <c>cantora</c>, <c>yrsa</c>, <c>gentium</c>, <c>grenze</c>, <c>old</c>; absent or unknown is <c>alegreya</c>). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
 public static class LauncherSettingsCodec
 {
@@ -158,13 +159,16 @@ public static class LauncherSettingsCodec
                 else defaulted.Add("hdTextFont");
             }
             var unknownRules = new JsonObject();
+            var unknownOptions = new JsonObject();
             if (root.TryGetPropertyValue("rules", out var rules))
             {
                 if (rules is JsonObject block && block.TryGetPropertyValue("active", out var active) && RuleModeNames.TryParse(Text(active), out var mode))
                     settings = settings with { Rules = mode };
                 else defaulted.Add("rules");
                 if (rules is JsonObject kept)
-                    foreach (var property in kept.Where(property => property.Key != "active")) unknownRules[property.Key] = property.Value?.DeepClone();
+                    foreach (var property in kept.Where(property => property.Key is not ("active" or "options"))) unknownRules[property.Key] = property.Value?.DeepClone();
+                if (rules is JsonObject held && held.TryGetPropertyValue("options", out var options))
+                    settings = settings with { RuleOptions = Options(options, defaulted, unknownOptions) };
             }
             var unknownDisplay = new JsonObject();
             if (root.TryGetPropertyValue("display", out var display))
@@ -180,10 +184,11 @@ public static class LauncherSettingsCodec
             }
             var unknown = new JsonObject();
             foreach (var name in names.Where(name => !KnownKeys.Contains(name, StringComparer.Ordinal))) unknown[name] = root[name]?.DeepClone();
+            if (unknownOptions.Count > 0) unknownRules["options"] = unknownOptions;
             if (unknownRules.Count > 0) unknown["rules"] = unknownRules;
             if (unknownDisplay.Count > 0) unknown["display"] = unknownDisplay;
             var unknownKeys = names.Where(name => !KnownKeys.Contains(name, StringComparer.Ordinal))
-                .Concat(unknownRules.Select(property => "rules." + property.Key)).Concat(unknownDisplay.Select(property => "display." + property.Key)).ToArray();
+                .Concat(unknownRules.Where(property => property.Key != "options").Select(property => "rules." + property.Key)).Concat(unknownOptions.Select(property => "rules.options." + property.Key)).Concat(unknownDisplay.Select(property => "display." + property.Key)).ToArray();
             return new(LauncherSettingsReadStatus.Read, settings, defaulted.AsReadOnly(), unknownKeys) { Unknown = unknown };
         }
         // Text that is not valid UTF-16 is unreadable too, and so is a repeated key.
@@ -205,6 +210,8 @@ public static class LauncherSettingsCodec
         var rules = new JsonObject { ["active"] = RuleModeNames.Name(settings.Rules) };
         if (kept?["rules"] is JsonObject unknownRules)
             foreach (var property in unknownRules) rules[property.Key] = property.Value?.DeepClone();
+        foreach (var option in RuleOptions.All.Where(option => settings.RuleOptions[option] != option.Standard))
+            (rules["options"] ??= new JsonObject())[option.Name] = settings.RuleOptions[option];
         var root = new JsonObject
         {
             ["schema"] = Schema,
@@ -249,6 +256,23 @@ public static class LauncherSettingsCodec
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
     private static bool? Boolean(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
     private static long? Integer(JsonNode? node) => node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue<long>(out var number) ? number : null;
+
+    /// <summary>The options of the rules. A row that names no option goes to <paramref name="unknown"/>, a value outside its option's range to
+    /// <paramref name="defaulted"/>: both are reported and change nothing.</summary>
+    private static RuleOptions Options(JsonNode? node, List<string> defaulted, JsonObject unknown)
+    {
+        var options = RuleOptions.Standard;
+        if (node is not JsonObject rows)
+        {
+            defaulted.Add("rules.options");
+            return options;
+        }
+        foreach (var (name, value) in rows)
+            if (RuleOptions.Find(name) is not { } option) unknown[name] = value?.DeepClone();
+            else if (Integer(value) is { } number && option.Allows(number)) options = options.With(option, (int)number);
+            else defaulted.Add("rules.options." + name);
+        return options;
+    }
 
     /// <summary>A full path of this system (a relative path or another system's would resolve against the working folder).</summary>
     private static bool SafePath(string path) => path.Length is > 0 and <= GameFolderLocator.MaxPathLength && !path.Any(char.IsControl) && path.Trim().Length > 0

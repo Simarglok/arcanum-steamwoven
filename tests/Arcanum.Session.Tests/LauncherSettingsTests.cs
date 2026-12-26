@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Arcanum.Data.Content;
 using Arcanum.Session.Launcher;
 using Arcanum.Session.Settings;
+using Arcanum.Simulation.Settings;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Session.Tests;
@@ -23,6 +24,7 @@ public sealed class LauncherSettingsTests
         [new("tig.dat", 3), new("arcanum1.dat", 5), new("modules/Arcanum.dat", 11)]);
 
     private static readonly LauncherSettings Full = new(Path.Combine(Path.GetTempPath(), "Arcanum"), GameSource.Gog, Identity, true, RuleMode.Original,
+        RuleOptions.Standard.With(RuleOptions.KillExperience, 200).With(RuleOptions.BuyPrice, 50),
         new(LauncherWindowMode.Fullscreen, new(1, "DELL U2720Q", 1512, -20))) { DebugMode = true };
 
     private static string Game(string folder, int terrainBytes = 7)
@@ -165,6 +167,24 @@ public sealed class LauncherSettingsTests
         Assert.AreEqual(0, (int)root["display"]!["monitor"]!);
         Assert.IsFalse(root["display"]!.AsObject().ContainsKey("uiScale"), "ARC-UI-5789: the unused UI scale is not written again");
         Assert.IsFalse(JsonNode.Parse(LauncherSettingsCodec.Serialize(read.Settings))!.AsObject().ContainsKey("future"), "only a read passed in is kept");
+    }
+
+    [TestMethod]
+    public void The_options_of_the_rules_are_stored_by_name_and_a_row_that_cannot_be_used_is_reported_and_ignored()
+    {
+        Assert.AreEqual("{\"active\":\"original\",\"options\":{\"kill-experience\":200,\"buy-price\":50}}", JsonNode.Parse(LauncherSettingsCodec.Serialize(Full))!["rules"]!.ToJsonString());
+        Assert.AreEqual("{\"active\":\"steamwoven\"}", JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!["rules"]!.ToJsonString(), "standard values are not written");
+
+        var read = LauncherSettingsCodec.Deserialize("""{"schema":1,"rules":{"active":"steamwoven","options":{"kill-experience":0,"quest-experience":1001,"buy-price":"50","jump-height":3}}}""");
+        Assert.AreEqual(RuleOptions.Standard.With(RuleOptions.KillExperience, 0), read.Settings.RuleOptions);
+        CollectionAssert.AreEqual(new[] { "rules.options.quest-experience", "rules.options.buy-price" }, read.Defaulted.ToArray());
+        CollectionAssert.AreEqual(new[] { "rules.options.jump-height" }, read.UnknownKeys.ToArray());
+        var rewritten = JsonNode.Parse(LauncherSettingsCodec.Serialize(read.Settings with { RuleOptions = RuleOptions.Standard.With(RuleOptions.BuyPrice, 150) }, read))!["rules"]!["options"]!;
+        Assert.AreEqual("{\"jump-height\":3,\"buy-price\":150}", rewritten.ToJsonString(), "a newer build's option is kept");
+
+        read = LauncherSettingsCodec.Deserialize("""{"schema":1,"rules":{"active":"original","options":[200]}}""");
+        Assert.AreEqual((RuleMode.Original, RuleOptions.Standard), (read.Settings.Rules, read.Settings.RuleOptions));
+        CollectionAssert.AreEqual(new[] { "rules.options" }, read.Defaulted.ToArray());
     }
 
     [TestMethod]

@@ -9,6 +9,7 @@ using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Party;
+using Arcanum.Simulation.Settings;
 using Arcanum.Simulation.Technology;
 using Arcanum.Simulation.Travel;
 using Arcanum.Simulation.Reaction;
@@ -122,6 +123,27 @@ public sealed class GameRules
 
     /// <summary>Interface (ARC-UI-056): CUA1, the called-shot cursors of the <c>.</c> and <c>/</c> keys show the other location's picture.</summary>
     public InterfaceRuleProfile Interface { get; }
+
+    /// <summary>The options in force. The Original rules take only repairs of what is clearly a bug, so with them every option stands at its standard value.</summary>
+    public RuleOptions Options => Mode == RuleMode.Original ? RuleOptions.Standard : Chosen;
+
+    /// <summary>The options the player chose, kept while the Original rules pass them by.</summary>
+    public RuleOptions Chosen { get; private set; } = RuleOptions.Standard;
+
+    /// <summary>The mode with the options in force, for reports and the log: <c>Steamwoven</c>, <c>Steamwoven (kill-experience 200)</c>.</summary>
+    public string Description => Options.IsStandard ? Mode.ToString() : $"{Mode} ({Options})";
+
+    /// <summary>The rules of another mode with the same chosen options; an undefined mode throws.</summary>
+    public GameRules With(RuleMode mode) => mode == Mode ? this : For(mode).With(Chosen);
+
+    /// <summary>These rules with other chosen options.</summary>
+    public GameRules With(RuleOptions chosen)
+    {
+        if (chosen.Equals(Chosen)) return this;
+        var rules = (GameRules)MemberwiseClone();
+        rules.Chosen = chosen;
+        return rules;
+    }
 
     /// <summary>The default mode: the original with every recorded fix.</summary>
     public static GameRules Steamwoven { get; } = new(RuleMode.Steamwoven, CombatAnomalyProfile.Steamwoven, GameEventQueueProfile.Steamwoven, ScrRuleProfile.Steamwoven,
