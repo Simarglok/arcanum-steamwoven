@@ -326,8 +326,7 @@ public partial class TerrainViewerApp
     private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
-    // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead.
-    // And those of the critters the session created here, which no plan has (ARC-RENDER-5857).
+    // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead; and those of the critters the session created here, which no plan has (ARC-RENDER-5857).
     private IReadOnlyList<(ObjectLight Light, bool Lies)> _visitorLights = [];
 
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
