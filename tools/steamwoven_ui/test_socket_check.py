@@ -158,6 +158,35 @@ class FolderTests(unittest.TestCase):
         pngio.write(self.folder / f"{plate.name}_pressed.png", disc(circle=circle, size=96))
         self.assertEqual([(f.state, f.check) for f in socket_check.check_folder(self.folder).findings], [("pressed", "input")])
 
+    def test_the_ball_is_judged_on_its_ring(self) -> None:
+        """ARC-UI-5930: the ball's edge in the ring's own light colour is no fringe; the same edge without the ring, on a darker ring or on the ring's translucent shadow, or lighter than the ring, is one."""
+        circle, lit, name = school_kit.Circle(84 / 3.6, 84 / 3.6, 42 / 3.6, 42 / 3.6, 11.5, 0.0), (200, 200, 200), "plate.lilgrnbut"
+
+        def found(edge: tuple[int, int, int], ring: tuple[int, int, int, int] | None) -> list[tuple[str, str]]:
+            pngio.write(self.folder / f"{name}.png", disc(circle=circle, size=84))
+            pngio.write(self.folder / f"{name}_pressed.png", disc(edge=edge, circle=circle, size=84))
+            path = self.folder / f"{socket_check.BALL_RING}.png"
+            path.unlink(missing_ok=True)
+            if ring is not None:
+                pngio.write(path, pngio.Image(108, 108, bytearray(bytes(ring) * (108 * 108))))
+            return [(f.state, f.check) for f in socket_check.check_folder(self.folder, {name}).findings]
+
+        fringe = [("pressed", "light fringe")]
+        self.assertEqual(found(lit, (*lit, 255)), [])
+        self.assertEqual(found(lit, None), fringe)
+        self.assertEqual(found(lit, (*BODY, 255)), fringe)
+        self.assertEqual(found(lit, (*lit, 128)), fringe)
+        self.assertEqual(found((250, 250, 250), (150, 150, 150, 255)), fringe)
+
+    def test_the_ground_under_a_face_is_read_middle_on_middle(self) -> None:
+        ring = pngio.Image(108, 108, bytearray(bytes((*BODY, 255)) * (108 * 108)))
+        for y in range(54):  # the ring's upper half is light, so only the upper half of a light edge is its colour
+            ring.data[y * 108 * 4:(y + 1) * 108 * 4] = bytes((200, 200, 200, 255)) * 108
+        circle = school_kit.Circle(24, 24, 12.0, 12.0, 11.5, 0.0)
+        light, _ = socket_check.worst_fringe(disc(edge=(200, 200, 200), circle=circle, size=84), under=ring)
+        self.assertGreater(light[0], socket_check.LIGHT_LIMIT)
+        self.assertGreaterEqual(light[2], 42)
+
     def test_kit_check_fails_with_the_id_the_state_and_the_number(self) -> None:
         self.write("plate.mmb_note")
         self.write("plate.mmb_note_pressed", 0.2)
