@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
     private void ProcessEyeCandySounds()
     {
         var host = ShownEyeCandyHost;
-        if (host is null || _areaSession is not { } session || _readyMode != TerrainViewerMode.Area) { StopEyeCandyVoices(_ => true); return; }
+        if (host is null || _scene.Session is not { } session || _scene.Mode != TerrainViewerMode.Area) { StopEyeCandyVoices(_ => true); return; }
         foreach (var sound in host.TakeSounds())
             if (EyeCandyCell(session, sound.Owner) is { } cell) AskEyeCandySound(sound.Owner, sound.Entry, sound.Sound, cell, loop: false);
         var cycles = host.TakeSoundCycles();

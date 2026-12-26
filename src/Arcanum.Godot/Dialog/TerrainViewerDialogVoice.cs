@@ -30,6 +30,16 @@ public partial class TerrainViewerApp
         foreach (var command in _dialogVoice.Update(conversation, conversation.Turn, identity)) ExecuteVoice(command);
     }
 
+    /// <summary>The dialog ends on a line of the NPC: its voice starts here, no frame of the dialog follows that would start it.</summary>
+    private void VoiceFinalLine(DialogConversation conversation)
+    {
+        if (_audio is not null && _voiceStart is { } start && ReferenceEquals(start.Conversation, conversation))
+            foreach (var command in _dialogVoice.Update(conversation, conversation.Turn, start.VoiceIdentity(conversation.NpcLine))) ExecuteVoice(command);
+    }
+
+    /// <summary>The dialog is over: the player of its voices forgets it; a voice still playing plays on.</summary>
+    private void ReleaseDialogVoice() => _dialogVoice.Release();
+
     private protected void ExecuteVoice(DialogVoiceCommand command, SpeechGender? listenerGender = null)
     {
         if (_voiceHandle is { } playing) { _audio!.Stop(playing); _voiceHandle = null; }

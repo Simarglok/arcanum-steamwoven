@@ -32,7 +32,7 @@ the session's state classes are closed (row `view` of the list: reading such a c
 - **Object flags are a cut of their own**, not part of the spell runs: together they have 16 (12 later). They changed with the attack files at least as often as with the spell files.
 - **The bodies become two classes.** The living one stands lower. It tells the fallen one that a look changed (`RedrawBody`, `RedrawFallen`, `_fallenStamp`),
   asks it who lies there (`_fallenBodies`, `FallenVisitorsHere`), and these five are in its 35.
-- **The sound has no room.** With `TerrainViewerEyeCandySounds.cs` it has 41. That file stays in the client until the sound cut has given up one way back.
+- **The sound had no room.** With `TerrainViewerEyeCandySounds.cs` it had 41, until two members that only serve others went to them (step A, below). That file belongs to the cut now.
 - *Open side* is how many of its members the rest of the old class uses. They become the public side of the new class or forwarders.
 
 ### What changes together
