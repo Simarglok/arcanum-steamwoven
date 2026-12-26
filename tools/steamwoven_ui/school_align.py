@@ -4,8 +4,9 @@
     python3 -B tools/steamwoven_ui/school_align.py measure [--masters DIR] [--only NAME,...] [--limit UNITS] [--local-root DIR]
 
 Finds the ring's inner edge (gold against the dark groove round the dome) and the dome's own edge in every direction and prints their centres against the circle, their radii and how far they leave a true circle, in original units:
-of finished masters (`--masters`; with `--limit` an offset above it fails), or of the old HD pack's frames. The three states count one by one for the ring, together for the dome (one state alone shows its edge too weakly).
-Standard library only. Exit 0 = done, 1 = an offset above `--limit`, 2 = an input could not be used.
+of finished masters (`--masters`; with `--limit` a ring further off fails), or of the old HD pack's frames. The three states count one by one for the ring, together for the dome (one state alone shows its edge too weakly).
+The limit judges the rings alone: the dome's edge has no brass to tell it by, so black glass or a symbol beside it moves the reading by up to about 0.1 units.
+Standard library only. Exit 0 = done, 1 = a ring above `--limit`, 2 = an input could not be used.
 """
 from __future__ import annotations
 
@@ -79,15 +80,13 @@ def smoothed(values: list[float], order: int = ORDER) -> tuple[float, ...]:
     return tuple(course)
 
 
-def _signals(frame: Image) -> tuple[list[float], list[float]]:
-    """Per pixel how much it looks like lit brass: for the inner edge (lightness + warmth) and for the outer one (mostly warmth: the ground outside may be grey)."""
-    inner, outer = [], []
+def _signal(frame: Image) -> list[float]:
+    """Per pixel how much it looks like lit brass: lightness + warmth."""
+    out = []
     for k in range(0, len(frame.data), 4):
         r, g, b, a = frame.data[k:k + 4]
-        light, warm = 0.299 * r + 0.587 * g + 0.114 * b, min(r, g) - b
-        inner.append((light + warm) * a / 255)
-        outer.append((0.5 * light + warm) * a / 255)
-    return inner, outer
+        out.append((0.299 * r + 0.587 * g + 0.114 * b + min(r, g) - b) * a / 255)
+    return out
 
 
 def _polar(values: list[float], w: int, h: int, circle: school_kit.Circle, radii: list[float], blur: float = BLUR) -> list[list[float]]:
@@ -155,8 +154,8 @@ def _course(score: list[list[float]], radii: list[float], frames: int) -> list[f
     return out
 
 
-def _brass_score(lines: list[list[float]], radii: list[float], sign: int, allowed) -> list[list[float]]:
-    """How steeply the brass changes along the radius (`sign` 1 = brass outside, -1 = brass inside), each direction judged against its own brightest brass."""
+def _brass_score(lines: list[list[float]]) -> list[list[float]]:
+    """How steeply the brass changes along the radius (the brass outside), each direction judged against its own brightest brass."""
     peaks = [max(line) for line in lines]
     n = len(lines)
     weights = [math.exp(-0.5 * (k / 12) ** 2) for k in range(-36, 37)]
@@ -164,14 +163,14 @@ def _brass_score(lines: list[list[float]], radii: list[float], sign: int, allowe
     score = []
     for i, line in enumerate(lines):
         local = max(1.0, sum(peaks[(i + k - 36) % n] * weight for k, weight in enumerate(weights)) / total)
-        score.append([max(0.0, sign * (line[min(m + 1, len(line) - 1)] - line[max(m - 1, 0)]) / (2 * STEP) / local) if allowed(i, radii[m]) else -5.0 for m in range(len(line))])
+        score.append([max(0.0, (line[min(m + 1, len(line) - 1)] - line[max(m - 1, 0)]) / (2 * STEP) / local) for m in range(len(line))])
     return score
 
 
 def inner_edge(frames: list[Image], circle: school_kit.Circle) -> Edge:
     """The gold's inner edge, one course for all `frames` (the states of a button show one ring)."""
     radii = [circle.radius - INNER_REACH[0] + STEP * i for i in range(int((INNER_REACH[0] - INNER_REACH[1]) / STEP) + 1)]
-    scores = [_brass_score(_polar(_signals(frame)[0], frame.w, frame.h, circle, radii), radii, 1, lambda i, r: True) for frame in frames]
+    scores = [_brass_score(_polar(_signal(frame), frame.w, frame.h, circle, radii)) for frame in frames]
     return Edge(smoothed(_course(_summed(scores), radii, len(frames))))
 
 
@@ -242,9 +241,9 @@ def main(argv: list[str] | None = None) -> int:
         for what, edge in rows:
             dx, dy = edge.offset
             off = math.hypot(dx, dy)
-            worst, bad = max(worst, off), bad + (args.limit is not None and off > args.limit)
+            worst, bad = max(worst, off if what != "dome" else 0.0), bad + (args.limit is not None and what != "dome" and off > args.limit)
             print(f"{name:18s} {what:12s} offset {dx:+.3f} {dy:+.3f} = {off:.3f}  radius {edge.radius:.3f}  out of round {edge.unround:.3f}")
-    print(f"SCHOOL ALIGN measure {'FAIL' if bad else 'PASS'}: {len(results)} buttons, greatest offset {worst:.3f} units" + (f", {bad} edge(s) above {args.limit}" if bad else ""))
+    print(f"SCHOOL ALIGN measure {'FAIL' if bad else 'PASS'}: {len(results)} buttons, greatest ring offset {worst:.3f} units" + (f", {bad} ring(s) above {args.limit}" if bad else ""))
     return 1 if bad else 0
 
 

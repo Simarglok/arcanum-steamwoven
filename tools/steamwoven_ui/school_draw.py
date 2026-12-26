@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARC-UI-4224: the 16 college tabs and 12 skill-school buttons drawn from the ORIGINAL's own frames (owner decision 2026-12-26, "C"; it replaces the old HD pack's frames of ARC-UI-3204).
 
-    python3 -B tools/steamwoven_ui/school_draw.py build --out DIR [--only NAME,...] [--local-root DIR]      (plate.<name>, _hover, _pressed)
+    python3 -B tools/steamwoven_ui/school_draw.py build --out DIR [--only NAME,...] [--local-root DIR]      (plate.<name>, _hover, _pressed; records/)
     python3 -B tools/steamwoven_ui/school_draw.py check [--masters DIR] [--only NAME,...] [--local-root DIR]   (the masters, by default the kit's, are what this tool draws)
 
 No pack frame and no generated picture is used. Per button and state, from the census frame of that state:
@@ -18,6 +18,9 @@ Private venv of `schematic.py` (numpy, scipy, Pillow). Exit 0 = done, 1 = a mast
 from __future__ import annotations
 
 import argparse
+import datetime
+import hashlib
+import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -31,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.steamwoven_ui import brass, prompt_library, school_kit  # noqa: E402
 from tools.steamwoven_ui.school_symbols import FINE, SYMBOLS, Pen  # noqa: E402
 
+TOOL_VERSION = 1
 LUMA = np.array([0.299, 0.587, 0.114])
 SUFFIX = {"idle": "", "hover": "_hover", "pressed": "_pressed"}
 SKILL_GROUPS = ("combat_but", "thieving_but", "social_but", "technological_but")   # their original ring is one pixel wide, the others' nearly two
@@ -258,6 +262,17 @@ def original_frame(local_root: Path, tab: school_kit.Tab, state: str) -> np.ndar
         return np.asarray(picture.convert("RGBA"))
 
 
+def record_of(local_root: Path, ident: str, name: str, state: str, image: Path) -> dict:
+    """The provenance record of a master (SWI-GEN-6): no generator, the rule, and the hash of the original's frame."""
+    tab = school_kit.tab_named(name)
+    circle, master = school_kit.circle_of(tab), list(school_kit.master_of(name))
+    source = f"census/frames/{tab.folder}/f{school_kit.STATE_FRAMES[state]}.png"
+    return {"part": ident, "rule": "school_draw", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": "original",
+            "sources": {source: {"sha256": hashlib.sha256((local_root / source).read_bytes()).hexdigest()}}, "empty": False,
+            "parameters": {"circle_units": {"cx": circle.cx, "cy": circle.cy, "radius": circle.radius, "art_size": [circle.width, circle.height]}, "master": master},
+            "image_sha256": hashlib.sha256(image.read_bytes()).hexdigest(), "image_size": master, "run_by": "agent"}
+
+
 def _job(job: tuple[str, str, str]) -> tuple[str, Image.Image]:
     root, name, state = job
     tab = school_kit.tab_named(name)
@@ -284,9 +299,11 @@ def main(argv: list[str] | None = None) -> int:
         with ProcessPoolExecutor(WORKERS) as pool:
             made = list(pool.map(_job, jobs))
         if args.command == "build":
-            args.out.mkdir(parents=True, exist_ok=True)
-            for ident, image in made:
-                image.save(args.out / f"{ident}.png")
+            (args.out / "records").mkdir(parents=True, exist_ok=True)
+            for (_, name, state), (ident, image) in zip(jobs, made):
+                path = args.out / f"{ident}.png"
+                image.save(path)
+                (args.out / "records" / f"{ident}.json").write_text(json.dumps(record_of(root, ident, name, state, path), indent=2) + "\n", encoding="utf-8")
             print(f"SCHOOL DRAW build PASS ({len(made)} masters written to {args.out})")
             return 0
         other = []

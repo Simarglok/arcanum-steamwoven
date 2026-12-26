@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
+import json
 import math
 import sys
 import tempfile
@@ -101,6 +103,9 @@ class CommandTests(unittest.TestCase):
             self.assertFalse((root / "masters").exists())
             self.assertEqual(self.run_tool("build", "--out", str(root / "new"), *shared)[0], 0)
             self.assertEqual(self.run_tool("check", "--masters", str(root / "new"), *shared)[0], 0)
+            record = json.loads((root / "new" / "records" / "plate.s_fire_hover.json").read_text(encoding="utf-8"))
+            self.assertEqual((record["part"], record["rule"]), ("plate.s_fire_hover", "school_draw"))
+            self.assertEqual(record["image_sha256"], hashlib.sha256((root / "new" / "plate.s_fire_hover.png").read_bytes()).hexdigest())
             Image.new("RGBA", (84, 84)).save(root / "new" / "plate.s_fire_hover.png")
             code, text = self.run_tool("check", "--masters", str(root / "new"), *shared)
             self.assertEqual(code, 1)

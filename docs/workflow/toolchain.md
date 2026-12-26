@@ -2382,10 +2382,10 @@ The kit parts of the 16 college tabs of the spell window (arts 11, 38 to 122 ste
 ```sh
 python -B tools/steamwoven_ui/school_draw.py build --out DIR [--only NAME,...]                         # plate.<name>, _hover, _pressed; refuses the shared kit's folder
 python -B tools/steamwoven_ui/school_draw.py check [--masters DIR] [--only NAME,...]                   # the masters (default: the kit's) are what the tool draws
-python3 -B tools/steamwoven_ui/school_align.py measure --masters DIR --limit 0.05                      # centre, radius and roundness of each ring (per state) and dome in original units; an offset above the limit fails. Without --masters: the old pack's frames
+python3 -B tools/steamwoven_ui/school_align.py measure --masters DIR --limit 0.05                      # centre, radius and roundness of each ring (per state) and dome in original units; a ring above the limit fails. Without --masters: the old pack's frames
 ```
 
-The symbols are shapes in original units in `school_symbols.py` (one unit is one pixel of the original). The dome's edge is drawn on the ring's own circle; where the glass is black there or a symbol comes near (Conveyance, Therapeutics, White Necromancy) `measure` reads it up to 0.11 units off, so `--limit 0.05` may name such a dome although the ring is centred.
+The symbols are shapes in original units in `school_symbols.py` (one unit is one pixel of the original). The dome's edge is drawn on the ring's own circle; where the glass is black there or a symbol comes near (Conveyance, Therapeutics, White Necromancy) `measure` reads it up to 0.11 units off, so the limit judges the rings alone. `build` also writes `records/plate.<name>.json` (rule, version, hash of the original's frame and of the master); an installation copies them to `provenance/rule/`.
 
 The older tool, `school_kit.py`, holds the buttons' table, circles, cut and shadow, makes the empty glyph layers, and still cuts the old HD pack's frames for comparison (the kit's plates from 2026-11-25 to 2026-12-26):
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for `sheet`, no Godot and no `dotnet`, so no launch queue. The pack is `local/hd-packs/interface-redraw-4x` (read only, found through its `index.tsv`).
