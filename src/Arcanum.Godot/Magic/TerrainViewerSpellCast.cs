@@ -122,7 +122,7 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
         var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
         map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
-        map.LaidTrapOfKey = key => _groundOnly.TryGetValue(key, out var laid) && laid.Row.Type == CreatedObjectRows.TrapType ? laid.Entity : null;
+        map.DrawnEntityOfKey = key => _groundOnly.TryGetValue(key, out var drawn) ? drawn.Entity : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
         map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
         return _castMaps.Set(owner, area, grid, _areaPortals, _combatHost!, map);
@@ -645,10 +645,11 @@ public partial class TerrainViewerApp
             foreach (var hit in hits)
             {
                 GD.Print($"ARC-COMBAT-025 item-damage target={hit.Id} condition={hit.Item.Condition} break={hit.Item.Break} host={hit.Host}");
-                // ARC-COMBAT-1138: an item lying on the map floats its damage line over its cell; a worn item has no row and no cell to float over.
-                if (_castHostMap?.Row(hit.Id) is { } row)
+                // ARC-COMBAT-1138: an item lying on the map floats its damage line over the cell it lay on; a worn item has no cell to float over.
+                var struck = _castHostMap?.Row(hit.Id);
+                if (struck is not null || hit.Cell is not null) FloatObjectDamage(hit.Id, struck, AreaCombatFloaters.Of(hit), hit.Cell);
+                if (struck is { } row)
                 {
-                    FloatObjectDamage(hit.Id, row, AreaCombatFloaters.Of(hit));
                     RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);
                 }
                 // ARC-SCRIPT-2722: an item with no map row has no break steps to run; show the destroy point's run its gate left (the host runs the point only for an item of the shown map's rows, so this is rare and drains a stale run).

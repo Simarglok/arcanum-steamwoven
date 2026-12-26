@@ -4,6 +4,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
 
@@ -70,9 +71,11 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-1138: the damage line of an object (or a ground item) that damage without an attacker reached (a spell, a trap, a burn, a
     /// script), over the object's cell; shown at "text floaters" 2 only, in white (CH12, CH13).</summary>
-    private void FloatObjectDamage(string target, AreaObjectRecord? row, CombatFloaterHit hit)
+    /// <param name="lay">The cell an item on the ground lay on: it may be another than its map row's, or the item has no row.</param>
+    private void FloatObjectDamage(string target, AreaObjectRecord? row, CombatFloaterHit hit, CellCoord? lay = null)
     {
         if (row is { WorldX: not null, WorldY: not null }) { _floaterCells[target] = MapPlace(row); _floaterRows[target] = row; }
+        if (lay is { } at && (row is null || row.WorldX != at.X || row.WorldY != at.Y)) _floaterCells[target] = (at.X, at.Y, 0, 0);
         Float(AreaFloaterDecisions.ObjectDamage(target, hit));
     }
 
@@ -368,6 +371,8 @@ public partial class TerrainViewerApp
         var group = _areaCompanions is { } led && led.Map.RuntimeMap == CurrentAreaMap ? led : null;
         var ai = _aiHost is { } host && ReferenceEquals(host.Session, _areaSession) && host.Scene.RuntimeMap == CurrentAreaMap ? host : null;
         if (AreaBodyStand.Moved(owner, group, ai?.Movers, ai?.NowMs ?? 0) is { } moved) return (moved.CellX, moved.CellY, moved.OffsetX, moved.OffsetY);
+        // A struck item keeps the place it lay on: its map row may name another cell.
+        if (_floaterRows.TryGetValue(owner, out var struck) && struck.Type is >= 5 and <= 14 && _floaterCells.TryGetValue(owner, out var lay)) return lay;
         if (_inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && row.WorldX is not null && row.WorldY is not null) return MapPlace(row);
         if (_areaSession?.QueryCreatedObject(owner) is { } made && made.Map.RuntimeMap == CurrentAreaMap)
             return (made.Cell.X, made.Cell.Y, made.OffsetX, made.OffsetY);
