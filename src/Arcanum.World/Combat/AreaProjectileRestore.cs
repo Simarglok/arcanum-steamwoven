@@ -9,7 +9,7 @@ public sealed partial class AreaProjectileFlights
 {
     /// <summary>
     /// ARC-DEV-288 (saved-runs.md §3.5): the projectiles the restored session brought (its objects, runs and shots came back with the save) are rebuilt for <paramref name="host"/> from their saved
-    /// flights: the rows of the launch are resolved again on the shown map by entity (the hero, an NPC or an item of the map, a critter the session created there, an attackable object), the aimed critter or object
+    /// flights: the rows of the launch are resolved again on the shown map by entity (the hero, an NPC or an item of the map, a companion carried there, a critter the session created there, an attackable object), the aimed critter or object
     /// again from that row. A flight of another map, or one whose rows are not on the shown map, is given up as a flight that lost its map (its run killed, its shot ended).
     /// </summary>
     public void Adopt(AreaProjectileHost host)
@@ -29,7 +29,7 @@ public sealed partial class AreaProjectileFlights
                 && (launch.Thrower is not { } t || (thrower = RestoredRow(owner, t)) is not null);
             // ARC-TECHNOLOGY-1635: a trap's shot flies under the shooter object's row when the shown map has it, else under the stand-in (the cast ids are not entities of the inventory).
             if (resolved && shooter is null && owner.QueryTrapShot(flight.Shot) is not null) shooter = launch.Shooter is { } trapShooter ? live.CastMap?.Row(trapShooter) ?? TrapShooterStandIn : TrapShooterStandIn;
-            var critter = resolved && launch.Critter && live.Combat?.Target(owner, target!.Key) is { Build.Combat: not null } npc ? new HeroShotCritter(npc, null) : null;
+            var critter = resolved && launch.Critter && live.Combat?.Target(owner, launch.Target!) is { Build.Combat: not null } npc ? new HeroShotCritter(npc, null) : null;
             var obj = resolved && launch.Object ? live.ObjectTargets?.Target(owner, target!.Key, live.Trapped) : null;
             resolved &= (!launch.Critter || critter is not null) && (!launch.Object || obj is not null);
             if (resolved && AreaProjectile.Rebuild(saved, owner, target!, shooter, thrower, critter, obj) is { } projectile && host.Adopt(projectile))
@@ -45,7 +45,7 @@ public sealed partial class AreaProjectileFlights
         live.BodiesChanged();
     }
 
-    // The row an entity the save kept names (RowEntity's inverse): of the shown map or of a created critter on it, or null.
+    // The row an entity the save kept names (RowEntity's inverse): of the shown map, or of a carried companion or created critter on it, or null.
     private AreaObjectRecord? RestoredRow(GameSessionOwner owner, string entity)
     {
         if (entity == AiSchedulerRules.Pc) return HeroRow;

@@ -276,6 +276,7 @@ Arcanum.Session,IsTownMapCellRevealed,,pending,
 Arcanum.Session,ItemTransformRefusal,,exempt,reference
 Arcanum.Session,ItemTriggered,,pending,
 Arcanum.Session,KeepDamageStep,,exempt,host
+Arcanum.Session,KeepOwnStep,,exempt,host
 Arcanum.Session,Knockback,,pending,
 Arcanum.Session,LandShot,,pending,
 Arcanum.Session,LandShotOnObject,,pending,
