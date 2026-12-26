@@ -2818,6 +2818,15 @@ python3 -B tools/steamwoven_ui/menu_plate_edge.py self-test
 
 Run with the private venv of `schematic.py`; the folder must lie below `local/steamwoven-ui`. The input is the pair of ARC-UI-3260, pinned by hash, from the kit or from `backup-pre-ARC-UI-5988`. `hardware_build.py` still makes that pair, so run this after a new fit (and pin the new hashes).
 
+## Steamwoven menu strip wood (ARC-UI-6007)
+
+```sh
+python3 -B tools/steamwoven_ui/menu_board_clean.py build --out <dir> --plates <dir of the ARC-UI-5988 plates>     # board.charcreatetopbar
+python3 -B tools/steamwoven_ui/menu_board_clean.py self-test
+```
+
+Run with the private venv of `schematic.py`; the output must lie below `local/steamwoven-ui`. It takes the leftovers off the wood of the menu top strip (art 336): the flat bands and the doubled scratch where the old iron plates were cut out, the old right plate's dark, and the dots the compose step pasted in. The inputs are the board of ARC-UI-3260 (from the kit or from `backup-pre-ARC-UI-6007`) and the wood of batch B-BOARD, pinned by hash. It prints how many pixels changed in the zones at the plates and in dots, and how many elsewhere (0). `hardware_build.py strips` still makes the board with the leftovers, so run this after it (and pin the new hash). It belongs to the plates of `menu_plate_edge.py`: install both together.
+
 ## Steamwoven common brass (ARC-UI-2934)
 
 `tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
