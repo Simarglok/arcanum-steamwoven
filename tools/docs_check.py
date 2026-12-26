@@ -81,8 +81,9 @@ LEDGER_FOLDER = "docs/research/ledger"
 TASK_FILE_FOLDERS = (OWNER_FOLDER, COVERAGE_FOLDER, LEDGER_FOLDER)
 COVERAGE_STATUSES = ("Implemented", "Partial — in the viewer", "Partial — no host", "Researched", "Not started")
 COVERAGE_HEADINGS = ("## Implemented", "## Left", "## Documents")
-# headings and table lines in the area files of the ledger; a task's rows go into its own file, so the number only falls
-LEDGER_AREA_LINES = 8119
+# headings and table lines in the area files of the ledger; a task's rows go into its own file. The number is exact: a change that
+# removes such a line lowers it, so that no room is left for a new one
+LEDGER_AREA_LINES = 8155
 CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?: |$)")
 OWNER_PARSER = Path(__file__).resolve().parent / "local_dev" / "owner_checks.py"
 # the pages that hold a copy of the root check block, each with the text its ```sh block follows in the same section
@@ -110,8 +111,12 @@ def coverage_problems(pages: dict[str, str]) -> list[str]:
                 if f"{COVERAGE_FOLDER}/{code}.md" not in pages]
     for page, text in pages.items():
         name = Path(page).name
-        if Path(page).parent.as_posix() != COVERAGE_FOLDER or re.fullmatch(r"[a-z-]+\.md", name):
-            continue        # the lower-case pages list the requirements of an area
+        if Path(page).parent.as_posix() != COVERAGE_FOLDER:
+            continue
+        if f"docs/requirements/{name}" in pages:        # the page that lists the requirements of an area
+            problems += [f"{page}:{number}: record: statuses and rows stand on the requirements' own pages"
+                         for number, line in enumerate(text.split("\n"), 1) if re.match(r"\s*\||Status:", line)]
+            continue
         named = re.fullmatch(r"(FR-[A-Z]+-\d+)(?:\.(ARC-[A-Z]+-\d+))?\.md", name)
         if named is None or named[1] not in registered:
             problems.append(f"{page}:1: record: the name is not a requirement's code, or that and a task code")
@@ -139,13 +144,19 @@ def ledger_problems(pages: dict[str, str], area_lines: int) -> list[str]:
     for page, text in pages.items():
         if Path(page).parent.as_posix() != LEDGER_FOLDER:
             continue
-        rows = [(number, line) for number, line in enumerate(text.split("\n"), 1) if line.startswith(("| ", "## "))]
+        rows = [(number, line) for number, line in enumerate(text.split("\n"), 1) if re.match(r" {0,3}(?:\||## )", line)]
         named = re.fullmatch(r"ARC-[A-Z]+-(\d+)", Path(page).stem)
         if named is None:
             held += len(rows)
             continue
-        problems += [f"{page}:{number}: record: a row ID here is R{named[1]}-1, R{named[1]}-2 and on" for number, line in rows
-                     if re.match(r"\| [A-Z]+\d+(?:-\d+)? \|", line) and not re.match(rf"\| R{named[1]}-\d+ \|", line)]
+        seen: set[str] = set()
+        for number, line in rows:
+            row = re.match(r"\s*\|\s*([A-Za-z]+\d+(?:-\d+)?)\s*\|", line)
+            if row and (row[1] in seen or not re.fullmatch(rf"R{named[1]}-\d+", row[1])):
+                problems.append(f"{page}:{number}: record: a row ID here is R{named[1]}-1, R{named[1]}-2 and on, each once")
+            seen |= {row[1]} if row else set()
+    if held < area_lines:
+        problems.append(f"{LEDGER_FOLDER}: record: lower LEDGER_AREA_LINES in tools/docs_check.py to {held}, the lines the area files hold")
     if held > area_lines:
         problems.append(f"{LEDGER_FOLDER}: record: the area files hold {held - area_lines} new heading or table lines; "
                         "a task's rows go into its own file, ARC-TYPE-NNN.md")
@@ -311,7 +322,7 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
         problems.extend(owner_check_problems(owner_pages))
 
     records = {page: texts[page] for page in pages if page in texts}
-    problems += coverage_problems(records) + ledger_problems(records, LEDGER_AREA_LINES)
+    problems += coverage_problems(records) + ledger_problems(records, LEDGER_AREA_LINES if known_orphans is None else 0)
 
     for page in pages:
         for number, line in enumerate(strip_fences(texts.get(page, "")).split("\n"), 1):
@@ -488,6 +499,8 @@ def self_test() -> int:
     faults = [({register: good[register] + "\n### FR-WORLD-002 — More\n"}, "FR-WORLD-002 has no page"),
               ({f"{COVERAGE_FOLDER}/FR-WORLD-009.md": main_page}, "name is not"),
               ({f"{COVERAGE_FOLDER}/ARC-DEV-1.md": task_page}, "name is not"),
+              ({f"{COVERAGE_FOLDER}/notes.md": "# Notes\n"}, "name is not"),
+              ({f"{COVERAGE_FOLDER}/world.md": "# World\n\nStatus: Implemented\n"}, ":3: record: statuses and rows"),
               ({f"{page}.ARC-DEV-2.md": task_page}, "starts with"),
               ({f"{page}.ARC-DEV-1.md": task_page + "\nStatus: Implemented\n"}, "status stands on"),
               ({f"{page}.md": main_page.replace("Implemented\n\n##", "Done\n\n##", 1)}, "one line 'Status: '"),
@@ -503,10 +516,11 @@ def self_test() -> int:
             return 1
     area, task = f"{LEDGER_FOLDER}/scripts.md", f"{LEDGER_FOLDER}/ARC-DEV-7.md"
     ledger = {area: "# S\n\n## A\n\n| ID | X |\n| --- | --- |\n| A1 | x |\n", task: "# T\n\n| ID | X |\n| --- | --- |\n| R7-1 | x |\n"}
-    if ledger_problems(ledger, 4) or len(ledger_problems(ledger, 3)) != 1:
+    if ledger_problems(ledger, 4) or any(len(ledger_problems(change, 4)) != 1 for change in (
+            ledger | {area: ledger[area] + "|A2|y|\n"}, ledger | {area: ledger[area].replace("| A1 | x |\n", "")})):
         print("self-test: the line count of the ledger's area files is wrong")
         return 1
-    if [line.split(": record:")[0] for line in ledger_problems(ledger | {task: ledger[task] + "| A2 | x |\n| R71-1 | x |\n\n| Kind | n |\n| two | 2 |\n"}, 4)] != [f"{task}:6", f"{task}:7"]:
+    if [line.split(": record:")[0] for line in ledger_problems(ledger | {task: ledger[task] + "|A2 | x |\n| R71-1 | x |\n| R7-1 | x |\n\n| Kind | n |\n| two | 2 |\n"}, 4)] != [f"{task}:{n}" for n in (6, 7, 8)]:
         print("self-test: the row IDs of a ledger task file are wrong")
         return 1
     with tempfile.TemporaryDirectory() as tmp:

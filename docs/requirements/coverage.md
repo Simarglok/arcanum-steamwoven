@@ -56,7 +56,7 @@ The first command gives the number of requirements by status, not a percentage o
 
 ## What is done, in progress and left
 
-As of **2026-12-23**, main `9e70655`. This is an overview by line of work, not a new status: a requirement's status is kept by its row in the section file. "In progress or planned" names open issues and epics; "left without an issue" repeats what the rows mark (no issue) and a player can notice.
+As of **2026-12-23**, main `9e70655`. This is an overview by line of work, not a new status: a requirement's status is kept by its [own page](#sections). "In progress or planned" names open issues and epics; "left without an issue" repeats what the pages mark (no issue) and a player can notice.
 
 | Line | Done (merged into main) | In progress or planned (open issues) | Left without an issue |
 | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ What this overview does not claim: percentages of completeness (the requirements
 
 One page per requirement, `docs/requirements/coverage/FR-WORLD-013.md`: its status, what is implemented, what is left and the documents, one statement per paragraph with a blank line between, so that two tasks that change different statements do not conflict. The area pages linked [above](#summary) list the requirements of an area.
 
-- **Read** a requirement with the task files beside it: `cat docs/requirements/coverage/FR-WORLD-013*.md`, or only what it says about a word: `grep -i "sector" docs/requirements/coverage/FR-WORLD-013*.md | cut -c1-300`.
+- **Read** a requirement with the task files beside it: `cut -c1-300 docs/requirements/coverage/FR-WORLD-013*.md` shows the status and the start of every statement (a page can hold 28,000 characters), `grep -i "sector" docs/requirements/coverage/FR-WORLD-013*.md` the whole statements about a word.
 - **Add** a statement in a file of the task, `FR-WORLD-013.ARC-WORLD-6100.md`, never at the end of the page. It holds statements only, no status; what is newly left or documented goes under the same headings as on the page:
 
   ```markdown

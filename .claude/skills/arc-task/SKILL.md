@@ -24,8 +24,8 @@ Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
 3. **Readiness** ([Definition of Ready](../../../docs/workflow/tasks.md#definition-of-ready)):
    one result, one PR, at most three components, criteria an agent can check. Find
    the `Requirements:` rows in the
-   [coverage matrix](../../../docs/requirements/coverage.md) (`cat` the requirement's
-   page, `coverage/<FR code>*.md`). A task too big is sliced; a contradiction or a missing
+   [coverage matrix](../../../docs/requirements/coverage.md) (`cut -c1-300` of the
+   requirement's page, `coverage/<FR code>*.md`). A task too big is sliced; a contradiction or a missing
    input goes to the owner with options.
 4. **Worktree and branch**: `git fetch origin main`, own worktree, branch
    `arc-type-n-slug` (or the assigned one) from `origin/main`

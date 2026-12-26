@@ -201,7 +201,7 @@ conflict either.
 | [Verification ledger](../research/original-verification-ledger.md) | inputs and method, verdicts, one line per section with its row IDs, decisions to revisit, second reading, not checked | `docs/research/ledger/<area>.md`: the sections up to ARC-DEV-6036; `docs/research/ledger/<task code>.md`: the rows of a later task |
 
 - Find a row by name, task code, requirement code or row ID in the area folder,
-  for example `cat docs/requirements/coverage/FR-WORLD-013*.md`,
+  for example `cut -c1-300 docs/requirements/coverage/FR-WORLD-013*.md`,
   `grep -n "^| WT3 " docs/research/ledger/*.md | cut -c1-300` or
   `grep -n "ARC-MAGIC-004" docs/project/status/*.md | cut -c1-300`.
 - Correct a row, statement or status where it stands. A new component adds its
