@@ -255,6 +255,7 @@ public partial class TerrainViewerApp
             app.FinishCritterHit(new(target, target.Build.Combat!, null), result, sounding, aimed, selfHitReachesTaunt, weapon);
         public void DestroyedHit(string? attacker, AreaObjectRecord struck, string entity, bool critical, AreaStrikeWeapon? weapon) =>
             app.PlayStrikeSounds(attacker, weapon, struck, entity, AttackResolver.ForcedHit(false) with { Outcome = critical ? AttackOutcome.CriticalHit : AttackOutcome.Hit }, flies: false);
+        public void TrapShotHit(string shooter, CellCoord from, AreaObjectRecord struck) => app._sound.PlayTrapShotHitSound(shooter, from, struck);
         public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon) => app.FinishObjectHit(target, result, true, weapon: weapon);
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
         {

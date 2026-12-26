@@ -442,6 +442,7 @@ Arcanum.Session,TransformPlacedItem,,pending,
 Arcanum.Session,TrapDamageHit,,exempt,host
 Arcanum.Session,TrapFlags,,exempt,reference
 Arcanum.Session,TrapShot,,exempt,host
+Arcanum.Session,TrapShotHit,,exempt,host
 Arcanum.Session,UnwaitNpcLed,,exempt,host
 Arcanum.Session,UseHeroFate,,pending,
 Arcanum.Session,UseItem,,pending,
@@ -1117,6 +1118,7 @@ Arcanum.World,PlaceTrapDeviceUse,,pending,
 Arcanum.World,PlacesFree,,pending,
 Arcanum.World,PlainSkillAttempt,,exempt,host
 Arcanum.World,Play,,pending,
+Arcanum.World,PlayTrapFired,,exempt,host
 Arcanum.World,Portal,,pending,
 Arcanum.World,Press,,pending,
 Arcanum.World,PreviewHover,,exempt,host
