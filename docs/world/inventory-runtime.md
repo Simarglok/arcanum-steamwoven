@@ -1078,7 +1078,7 @@ weight and the room for it. With no ring the key stays an ordinary item. The ses
 - **Refusals,** nothing changed: `InvalidItem` (no number, or a negative one), `KeyRingFull` (3000 numbers, project policy),
   `ItemTypeUnsupported` for a session without a hero. A number may repeat in the list.
 - **Not modelled:** the key ring item (`ItemTypeUnsupported`), a key that stays loose while the PC holds no ring, the ring merge (0x466AA0),
-  keys in NPC lists, the pick-pocket steal, assembly and a script's created items (still refused), and the followers' keys the lock check also reads.
+  keys in NPC lists, the pick-pocket steal, assembly and a script's created items (still refused): the ring as an item is [#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249). The lock check reads the followers' key items since ARC-WORLD-5755 ([lock state](lock-state-runtime.md)).
 
 ## No-drop items in transfers (ARC-WORLD-1283)
 
