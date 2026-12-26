@@ -45,7 +45,7 @@ public sealed partial class GameSessionOwner
         var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { RemovedFrom = wearer, NpcTriggerer = npcTriggerer };
         RunDropRemovalAtLine(runs, entity, triggerer, wieldOff, removeOwn);
         try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ItemRunOutput))) { }
         return true;
     }
 }

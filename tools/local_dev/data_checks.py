@@ -33,7 +33,7 @@ import tempfile
 from typing import Callable, Mapping, Sequence
 import xml.etree.ElementTree as ElementTree
 
-from . import launch, package, run_queue, viewer_tests
+from . import launch, log_watchdog, package, run_queue, viewer_tests
 
 STEP = "data-checks"
 PREFIX = "DATA-CHECKS "
@@ -285,6 +285,24 @@ def balance(quests: Sequence[float | None], results: Sequence[Result]) -> list[s
     return lines
 
 
+def host_errors(paths: Sequence[Path]) -> list[str]:
+    """The host errors the session caught and went on from in the tests' output (tests/Shared/HostErrorOutput.cs prints them), one note
+    per place and kind with its first message and test. Never a finding: a warning of the log watchdog's rule."""
+    found: dict[str, tuple[int, str, set[str]]] = {}
+    for path in paths:
+        try:
+            tree = ElementTree.parse(path).getroot()
+        except (OSError, ElementTree.ParseError):
+            continue  # read_results reports it
+        for entry in tree.iterfind(".//{*}UnitTestResult"):
+            for line in "\n".join(text.text or "" for text in entry.iterfind(".//{*}StdOut")).splitlines():
+                if (match := log_watchdog.HOST_ERROR.search(line)):
+                    key = "hook={} in={} error={} at={}".format(*match.groups())
+                    count, message, tests = found.get(key, (0, short(line[match.end():]), set()))
+                    found[key] = (count + 1, message, tests | {entry.get("testName", "?")})
+    return [f"HOST-ERROR x{count} in {len(tests)} tests ({min(tests)}): {key} message={message}" for key, (count, message, tests) in sorted(found.items())]
+
+
 def part_exit(path: Path) -> str:
     """The exit the part's shell wrote, "none" when it was cut off before it could."""
     try:
@@ -373,6 +391,7 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
         findings = [f"the installed game has no {name}" for name in area_environment(root)[1]]
         took = [part_seconds(out / f"part{number}.trx") for number in range(1, len(quests) + 1)]
         measured: list[Result] = []
+        caught = host_errors([out / f"part{number}.trx" for number in range(1, len(jobs) + 1)])
         for number, job in enumerate(jobs, 1):
             found, broken = read_results(out / f"part{number}.trx")
             results += found
@@ -392,7 +411,7 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
         return FAIL
     judged, notes = judge(results, wanted, known, is_open)
     findings += judged
-    for note in (*balance(took, measured), *notes):
+    for note in (*balance(took, measured), *caught, *notes):
         say(note)
     for finding in findings:
         say(f"FINDING {finding}")

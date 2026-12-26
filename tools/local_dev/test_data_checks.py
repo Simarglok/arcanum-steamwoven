@@ -28,6 +28,21 @@ def trx(results: list[tuple[str, str, str]], error: str = "", ran: int = 10) -> 
     return f'<TestRun xmlns="{TRX}">{times}<Results>{rows}</Results><TestDefinitions>{tests}</TestDefinitions>{info}</TestRun>'
 
 
+class HostErrorTests(unittest.TestCase):
+    def test_the_errors_the_session_caught_are_listed_by_place_from_the_tests_output(self) -> None:
+        def line(item: int, hook: str = "DropScript") -> str:
+            return f"ARC-DEV-5903 host-error hook={hook} in=Ask error=InvalidOperationException at=Host.Drop message=no row of {item}"
+        text = trx([("A", "Passed", ""), ("B", "Passed", "")])
+        for output in (f"x\n{line(1)}\n{line(2)}", line(3, "DyingScript")):
+            text = text.replace("<Output><ErrorInfo>", f"<Output><StdOut>{output}</StdOut><ErrorInfo >", 1)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "part1.trx"
+            path.write_text(text)
+            self.assertEqual(data_checks.host_errors([path, Path(folder) / "part2.trx"]), [
+                "HOST-ERROR x2 in 1 tests (M): hook=DropScript in=Ask error=InvalidOperationException at=Host.Drop message=no row of 1",
+                "HOST-ERROR x1 in 1 tests (M): hook=DyingScript in=Ask error=InvalidOperationException at=Host.Drop message=no row of 3"])
+
+
 class SelectionTests(unittest.TestCase):
     def test_every_generated_check_and_scenario_file_is_in_exactly_one_part(self) -> None:
         names = data_checks.classes()

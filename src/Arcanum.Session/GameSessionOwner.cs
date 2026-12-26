@@ -1550,7 +1550,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected) || Resolve(target, out _, out _, out _) != GameSessionFailure.None) return true;
         bool goes;
         try { goes = ask(new(entity, map > 0 ? map : _actor.Map.RuntimeMap, null)); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { goes = true; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(TakingDamageScript))) { goes = true; }
         expected = Version;
         return goes;
     }
@@ -3038,7 +3038,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (KillStarted is { } killStarted && outcome.Events.HasFlag(LifeEvents.Died))
         {
             try { killStarted(target.IsHero ? SessionSpellCaster.Hero : target.Entity!); }
-            catch (Exception) { }
+            catch (Exception error) when (SessionHostErrors.CaughtAny(error, nameof(KillStarted))) { }
         }
         // ARC-DEV-312 (exe read 2026-11-10, DY1–DY3, GT34): the dying script of the NPC with the killer as its triggerer; skip default stops the whole death processing.
         // A host that throws counts as run default: the commit below must still happen.
@@ -3046,7 +3046,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (dying)
         {
             try { deathStopped = !DyingScript!(new(target.Entity!, map, killer ?? damageStep?.Parties.Killer)); }
-            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { deathStopped = false; }
+            catch (Exception error) when (SessionHostErrors.Caught(error, nameof(DyingScript))) { deathStopped = false; }
         }
         // GT34 order: out of combat mode (4), the death time (5), the spell runs' ending (6), then the kill notice's unwaiting of the NPC (8).
         if (outcome.Events.HasFlag(LifeEvents.Died) && !deathStopped) LeaveCombatModeOnDeath(target);
@@ -3078,7 +3078,7 @@ public sealed partial class GameSessionOwner : IDisposable
         {
             // The host applies its plan to the session (a new revision of its own). The death is committed: a host that throws anything counts as no notification, so the step's own tail (the dying goal, the callers' award) still runs.
             try { notice(new(target.Entity!, map, killedBy)); }
-            catch (Exception) { }
+            catch (Exception error) when (SessionHostErrors.CaughtAny(error, nameof(KillNotice))) { }
         }
         // ARC-DEV-137 (MIG13 S6): the NPC's critter-state goals the step starts (its map is the active one: the table holds this map's runs only).
         // ARC-DEV-187 (MIG13 S13a): the hero's stun starts on the table too (the other states of the hero stay the viewer's until S13b/S13c).

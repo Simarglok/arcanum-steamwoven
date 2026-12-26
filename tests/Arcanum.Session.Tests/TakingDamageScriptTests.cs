@@ -83,8 +83,10 @@ public sealed class TakingDamageScriptTests
         Assert.IsTrue(hero.QueryHeroLife()!.Status.IsDead, "the hero has no script: its kill goes on");
         Assert.AreEqual(1, asked, "only the NPC was asked");
         using var throwing = Seeded();
+        using var watch = new HostErrorWatch();
         throwing.TakingDamageScript = _ => throw new InvalidOperationException("host failure");
         Assert.IsTrue(throwing.Kill(throwing.Version, Npc()).Outcome!.Events.HasFlag(LifeEvents.Died));
+        CollectionAssert.AreEqual(new[] { "TakingDamageScript in TakingDamageGoesOn" }, watch.Places);
     }
 
     [TestMethod]
