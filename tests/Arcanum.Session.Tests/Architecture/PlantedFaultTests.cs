@@ -51,10 +51,10 @@ public sealed class PlantedFaultTests
                 private readonly ViewerScene _scene = new();
                 private string? _mapName { get => _scene.MapName; set => _scene.MapName = value; }
                 public override void _Process(double delta) => _frame++;
-                private void Leave() { _mapName = null; _scene.MapName = null; }
+                private void Leave() { _mapName = null; _scene.MapName = null; _scene.Kit.Take(null); }
             }
             internal sealed class ViewerScene { public string? MapName { get; internal set; } public HeroKitTables Kit { get; } = new(); }
-            internal sealed class HeroKitTables { public string? Wear { get; internal set; } }
+            internal sealed class HeroKitTables { public string? Wear { get; internal set; } internal void Take(string? wear) => Wear = wear; internal string? Worn() => Wear; }
             """,
     };
 
@@ -74,6 +74,8 @@ public sealed class PlantedFaultTests
     [DataRow("field-written-elsewhere TerrainViewerApp._mapName", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; public partial class TerrainViewerApp { public void Reset() => _mapName = null; }")]
     [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Sound(ViewerScene scene) { public void Stop() => scene.MapName = null; }")]
     [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Wear = null; }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Take(null); }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene? scene) { public void Strip() => scene?.Kit.Take(null); }")]
     [DataRow("state-write PartyDomain from Arcanum.Session/Owner.cs", "Arcanum.Session/Owner.cs", "public sealed class Thief { internal void Take(PartyDomain party) => party.Size = 0; }")]
     [DataRow("open-collection PartyDomain.Led", "Arcanum.Session/Party.cs", "", "internal IReadOnlyList<string> Order", "internal Dictionary<string, int> Led { get; } = []; internal IReadOnlyList<string> Order")]
     [DataRow("open-collection WeatherDomain.Winds", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { internal readonly int[] Winds = []; }")]
@@ -99,6 +101,10 @@ public sealed class PlantedFaultTests
     [TestMethod]
     public void AListMadeForTheCallerIsNoOpenCollection() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Session/Sky.cs"] =
         "namespace Arcanum.Session; internal sealed class WeatherDomain { private readonly List<string> _winds = []; internal string[] Capture() => _winds.ToArray(); internal List<string> Copy() { return new(_winds); } }" })).All().Any(one => one.Rule == "open-collection"));
+
+    [TestMethod]
+    public void ReadingTheSceneIsNoWrite() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Godot/More.cs"] =
+        "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public string? Worn() => scene.Kit.Worn() ?? scene.MapName; }" })).All().Any(one => one.Rule == "scene-write"));
 
     [TestMethod]
     public void OverloadsThatShareANameCountTogether() => Assert.AreEqual(2, new Measures(Program(new() { ["Arcanum.World/Two.cs"] =
