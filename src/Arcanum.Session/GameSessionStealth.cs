@@ -119,10 +119,9 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         var on = !_combat.HeroConcealed;
-        _combat.HeroConcealed = on;
         // 0x45EE30 forces the state on the PC and its recursive follower list (0x441260): the followers of followers too (ARC-WORLD-2118).
-        foreach (var follower in FollowerTreeOf(SessionEventKinds.PlayerEntity))
-            if (on) AddConcealed(follower); else _combat.Concealed.Remove(follower);
+        if (on) _combat.ConcealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
+        else _combat.RevealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
         NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, on);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
@@ -213,8 +212,7 @@ public sealed partial class GameSessionOwner
         var changed = _combat.HeroConcealed || _combat.Concealed.Contains(entity);
         if (_combat.HeroConcealed)
         {
-            _combat.HeroConcealed = false;
-            foreach (var follower in FollowerTreeOf(SessionEventKinds.PlayerEntity)) _combat.Concealed.Remove(follower);
+            _combat.RevealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
             NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
         }
         // The partner's own flag is tested after the hero's clear (0x5677AF): a partner in the hero's tree is already up.
@@ -232,8 +230,7 @@ public sealed partial class GameSessionOwner
         // and calls 0x45EE30 with 0 on it only when 0x45EDE0 says the head is concealed (0x4A9816..0x4A982E).
         if (!_combat.HeroConcealed || !victim.IsHero && (victim.Entity is not { } entity || !PcLeads(entity)))
             return false;
-        _combat.HeroConcealed = false;
-        foreach (var follower in FollowerTreeOf(SessionEventKinds.PlayerEntity)) _combat.Concealed.Remove(follower);
+        _combat.RevealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
         NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
         return true;
     }
@@ -285,16 +282,8 @@ public sealed partial class GameSessionOwner
     private void SetConcealment(string critter, bool on)
     {
         foreach (var entity in FollowerTreeOf(critter).Prepend(critter))
-            if (on && PcLeads(entity)) AddConcealed(entity); else _combat.Concealed.Remove(entity);
+            if (on && PcLeads(entity)) _combat.Conceal(entity); else _combat.Reveal(entity);
         NoteConcealmentOfGroup(critter, on);
-    }
-
-    // ARC-COMBAT-4129: whether the set takes the NPC: it never grows past what restore accepts. A full set leaves the NPC unconcealed.
-    private bool ConcealedHasRoom(string npc) => _combat.Concealed.Contains(npc) || _combat.Concealed.Count < SessionConcealmentState.MaxNpcs;
-
-    private void AddConcealed(string npc)
-    {
-        if (ConcealedHasRoom(npc)) _combat.Concealed.Add(npc);
     }
 
     // The join's concealment (0x45DE90 → 0x45EE30 with the leader's 0x45EDE0 answer): the joiner and its own followers take the state of the leader they join; the hero's is its flag, an NPC's the set.
@@ -313,8 +302,8 @@ public sealed partial class GameSessionOwner
     // leaver's whole follower tree, concealed or not (the original leaves a follower of a leaver concealed that has stood up on its own). Call before the links change.
     private void DropConcealmentOfSubtree(string critter)
     {
-        _combat.Concealed.Remove(critter);
-        foreach (var entity in FollowerTreeOf(critter)) _combat.Concealed.Remove(entity);
+        _combat.Reveal(critter);
+        foreach (var entity in FollowerTreeOf(critter)) _combat.Reveal(entity);
     }
 
     // The leave's concealment (0x45E040): a level-5 interrupt of the leaver, concealed or not, then, for a concealed leaver only, 0x45EE30 with 0 on it and its followers. Call before the links change.
@@ -328,19 +317,4 @@ public sealed partial class GameSessionOwner
 
     private SessionConcealmentState CaptureConcealment() =>
         new(_hero is not null && _combat.HeroConcealed, _combat.Concealed.ToArray());
-
-    // The hero's flag needs a hero; NPC ids are valid, unique and in ordinal order. No party link is asked (ARC-COMBAT-4126): a leader handle cleared without a leave (ATB38) keeps the critter's and
-    // its followers' bit, and such a critter may hold no party record at all.
-    private static GameSessionFailure ImportConcealment(SessionConcealmentState? saved, bool hero, CombatDomain combat)
-    {
-        if (saved?.Npcs is not { } npcs) return GameSessionFailure.InvalidSnapshot;
-        if ((saved.Hero || npcs.Count > 0) && !hero) return GameSessionFailure.InvalidConcealment;
-        if (npcs.Count > SessionConcealmentState.MaxNpcs) return GameSessionFailure.BudgetExceeded;
-        for (var i = 0; i < npcs.Count; i++)
-            if (!SessionValidation.Entity(npcs[i]) || i > 0 && string.CompareOrdinal(npcs[i - 1], npcs[i]) >= 0)
-                return GameSessionFailure.InvalidConcealment;
-        combat.HeroConcealed = saved.Hero;
-        foreach (var entity in npcs) combat.Concealed.Add(entity);
-        return GameSessionFailure.None;
-    }
 }

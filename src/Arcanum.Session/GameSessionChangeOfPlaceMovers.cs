@@ -152,7 +152,7 @@ public sealed partial class GameSessionOwner
     {
         if (plan.Cleared is not null) _danger.Put(plan.Cleared);
         var entity = plan.Departure.Entity;
-        if (plan.LeavesCombat && _combat.Critters.Remove(entity)) UnlockOnCombatModeExit(entity);
+        if (plan.LeavesCombat && _combat.LeaveCombatMode(entity)) UnlockOnCombatModeExit(entity);
     }
 
     // A non-player mover's payload (CP4 to CP6 without a player character): the host's placement edits, the danger clearing and, on another map,

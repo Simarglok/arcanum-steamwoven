@@ -265,7 +265,8 @@ public sealed partial class GameSessionOwner
             if (round.Disposition == GameSessionDisposition.Rejected && !(entering && round.Failure == GameSessionFailure.CombatUnavailable))
                 return RejectCombatMode(round.Failure) with { Round = round };
         }
-        SetFlag(combatant, entering);
+        if (entering) _combat.EnterCombatMode(combatant);
+        else _combat.LeaveCombatMode(combatant);
         // ARC-WORLD-040: the toggle starts combat music for an NPC entering combat mode and stops it when the PC leaves.
         if (!combatant.IsHero && entering) _sound.StartCombatMusic();
         else if (combatant.IsHero && !entering) _sound.StopCombatMusic(_soundSchemes);
@@ -332,13 +333,6 @@ public sealed partial class GameSessionOwner
     private bool InCombatMode(SessionCombatant combatant) =>
         combatant.IsHero ? _hero is not null && _combat.HeroCombatMode : _combat.Critters.Contains(combatant.Entity!);
 
-    private void SetFlag(SessionCombatant combatant, bool on)
-    {
-        if (combatant.IsHero) _combat.HeroCombatMode = on;
-        else if (on) _combat.Critters.Add(combatant.Entity!);
-        else _combat.Critters.Remove(combatant.Entity!);
-    }
-
     // The source's death notice leaves combat mode (its toggle skips every refusal for the dead), and for the PC in combat
     // mode with turn-based on (an active round) it ends the round; the life step that killed the critter commits it with
     // its own revision.
@@ -346,12 +340,12 @@ public sealed partial class GameSessionOwner
     {
         if (!target.IsHero)
         {
-            if (_combat.Critters.Remove(target.Entity!)) UnlockOnCombatModeExit(target.Entity!);
+            if (_combat.LeaveCombatMode(target.Entity!)) UnlockOnCombatModeExit(target.Entity!);
             return;
         }
-        if (_combat.HeroCombatMode && _combat.Round is not null) { _combat.Round = null; _combat.Stall = default; _combat.LoadedRoundPending = false; }
+        if (_combat.HeroCombatMode && _combat.Round is not null) _combat.EndRound();
         if (_combat.HeroCombatMode) _sound.StopCombatMusic(_soundSchemes);
-        _combat.HeroCombatMode = false;
+        _combat.LeaveCombatMode(SessionCombatant.Hero);
     }
 
     private bool CanExit(SessionCombatExit exit)
@@ -374,18 +368,4 @@ public sealed partial class GameSessionOwner
 
     private SessionCombatModeState CaptureCombatMode() =>
         new(_hero is not null && _combat.HeroCombatMode, _combat.Critters.ToArray());
-
-    // The hero's flag needs a hero; NPC ids are valid, unique, in ordinal order and within the bound.
-    private static GameSessionFailure ImportCombatMode(SessionCombatModeState? saved, bool hero, CombatDomain combat)
-    {
-        if (saved?.Critters is not { } critters) return GameSessionFailure.InvalidSnapshot;
-        if (saved.Hero && !hero) return GameSessionFailure.InvalidCombatMode;
-        if (critters.Count > SessionCombatModeLimits.MaxCritters) return GameSessionFailure.BudgetExceeded;
-        for (var i = 0; i < critters.Count; i++)
-            if (!SessionValidation.Entity(critters[i]) || i > 0 && string.CompareOrdinal(critters[i - 1], critters[i]) >= 0)
-                return GameSessionFailure.InvalidCombatMode;
-        combat.HeroCombatMode = saved.Hero;
-        foreach (var entity in critters) combat.Critters.Add(entity);
-        return GameSessionFailure.None;
-    }
 }

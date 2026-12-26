@@ -66,7 +66,7 @@ public sealed partial class GameSessionOwner
         // The hero (or any PC) with action points keeps its turn (TB6); an inactive hero never holds the round with its points (the same rule as the completion step).
         if (round.Actor.IsHero && round.ActionPoints > 0 && HeroStatus().IsActive) return false;
         AnimationCallbacks++;
-        _combat.Stall = _combat.Stall.Observe(round.Actor, round.ActionPoints, _rules.Combat.StallCheckKeepsPreviousActionPoints);
+        _combat.WatchForStall(_rules.Combat.StallCheckKeepsPreviousActionPoints);
         return RequestTurnBasedEvent();
     }
 
