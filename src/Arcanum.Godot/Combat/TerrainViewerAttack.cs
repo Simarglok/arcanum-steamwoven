@@ -978,6 +978,9 @@ public partial class TerrainViewerApp
     private protected AreaDrawnBodies? _areaOverlay => _areaOverlays.Of(_readyArea);
     private protected object? _fallenStamp;
 
+    /// <summary>The next sync draws the fallen bodies again: what one of them is drawn with changed.</summary>
+    private void RecheckFallenBodies() => _fallenStamp = null;
+
     /// <summary>The shown map's frames with the fallen poses read so far (one instance per published map).</summary>
     private protected IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames()
     {

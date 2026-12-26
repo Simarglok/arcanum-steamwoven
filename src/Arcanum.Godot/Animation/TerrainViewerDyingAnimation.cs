@@ -107,7 +107,4 @@ public partial class TerrainViewerApp
         if (load.Pose is null) { GD.Print($"ARC-RENDER-4167 worn-body entity={entity} fallen pose not read, kept: {load.Detail}"); return; }
         _lyingShows[(runtimeMap, entity)] = show with { Load = load };
     }
-
-    /// <summary>The next sync draws the fallen bodies again: what one of them is drawn with changed.</summary>
-    private void RecheckFallenBodies() => _fallenStamp = null;
 }
