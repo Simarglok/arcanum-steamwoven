@@ -20,7 +20,8 @@ public sealed class ObjectMark
 
 /// <summary>
 /// Remembers one value worked out from an object (a map's door rows, its frames with the bodies added), and gives it back for that object only.
-/// It keeps neither: the value goes with its object, also when the value leads back to it.
+/// It keeps neither: the value goes with its object, also when the value leads back to it. The leak guards of the smoke do not see into it,
+/// so a value must not hold another map or session than the one it is kept for.
 /// </summary>
 public sealed class KeptWith<TOwner, TValue> where TOwner : class where TValue : class
 {
