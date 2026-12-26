@@ -14,8 +14,8 @@ slice	session-spell-runs	Arcanum.Session.GameSessionOwner	10	GameSessionSpellRun
 core	Arcanum.TerrainViewer.TerrainViewerApp	_scene _areaSession _readyArea _readyMapName _readyMode _worldActor CurrentAreaMap _ruleMode _areaKitHealing _areaKitLockpicks _areaKitDurability _areaKitWear _areaKitGridMove _areaKitArt _areaKitMissileArt _areaKitThrowWeight _areaKitItemSpells _areaKitUse
 slice	client-sound	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAudio.cs TerrainViewerAudioCues.cs TerrainViewerAudioScheme.cs TerrainViewerSoundCallers.cs TerrainViewerScriptSounds.cs TerrainViewerInterfaceSounds.cs TerrainViewerMenuMusic.cs TerrainViewerDialogVoice.cs
 class	Arcanum.TerrainViewer.ViewerEyeCandy	40
-slice	client-bodies	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerBodyMoves.cs TerrainViewerBodyStyles.cs TerrainViewerTraitBody.cs TerrainViewerWornBody.cs:_wornBodies..RedrawBody TerrainViewerWornCompanion.cs
-slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs TerrainViewerWornBody.cs:RedrawBody
+slice	client-bodies	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerBodyMoves.cs TerrainViewerBodyStyles.cs TerrainViewerTraitBody.cs TerrainViewerWornBody.cs TerrainViewerWornCompanion.cs
+slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs
 class	Arcanum.TerrainViewer.FateWindow	40
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene
