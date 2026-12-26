@@ -329,7 +329,7 @@ public sealed partial class GameSessionOwner
         if (current <= 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         if (!recorded && _durability.Charges.Count >= _limits.MaxItemCharges) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
         if (_revision == long.MaxValue) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
-        _durability.Charges[entity] = current - 1;
+        _durability.SpendCharge(entity, current - 1);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
@@ -358,7 +358,7 @@ public sealed partial class GameSessionOwner
         if (sum == current) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         if (!recorded && _durability.Charges.Count >= _limits.MaxItemCharges) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
         if (_revision == long.MaxValue) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
-        _durability.Charges[entity] = sum;
+        _durability.Recharge(entity, sum);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }

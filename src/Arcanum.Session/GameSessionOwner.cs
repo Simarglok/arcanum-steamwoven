@@ -214,15 +214,15 @@ public sealed partial class GameSessionOwner : IDisposable
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportResidency(snapshot.Residency, snapshot.Actor.Map, snapshot.Clock.GameTimestampMs, out var pendingHistory);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportDurability(snapshot.Durability, limits, out var durability);
+        failure = DurabilityDomain.Restore(snapshot.Durability, limits, out var durability);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportInventory(snapshot.Inventory, hero is not null, limits, durability.Destroyed, out var inventory);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = RestoreJunkPiles(inventory, snapshot.Objects.JunkPiles, durability.Destroyed);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportEquipment(snapshot.Equipment, inventory, hero is not null, out var equipment);
+        failure = EquipmentDomain.Restore(snapshot.Equipment, inventory, hero is not null, out var equipment);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportWornConditions(equipment, durability);
+        failure = equipment.CheckConditions(durability);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportHotkeys(snapshot.Hotkeys, hero is not null, inventory, equipment, out var hotkeys, out var recentActions);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -2398,7 +2398,7 @@ public sealed partial class GameSessionOwner : IDisposable
             placed = new(entity, made.Kind, SessionPlacedSource.Made, null, _actor.Map, cell, made.Complexity);
         }
         else throw new InvalidOperationException("PLACED_ITEM_NOT_HELD");
-        if (_equipment.SlotOf(entity) is { } slot) _equipment.Worn.Remove(slot);
+        _equipment.TakeOff(entity);
         _inventory.Hero.AddPlaced(placed);
         // ARC-WORLD-063: the drop's placement may put it into a junk pile; ARC-WORLD-062: every drop on the ground then schedules the
         // item's decay (ledger ID4). A thrown item's plain placement does neither.

@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	41887
+lines	GameSessionOwner	41747
 lines	TerrainViewerApp	34918
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
@@ -283,30 +283,8 @@ state-write	AdvancementDomain from Arcanum.Session/GameSessionAdvancement.cs	9
 state-write	AdvancementDomain from Arcanum.Session/GameSessionSpellBook.cs	1
 state-write	AdvancementDomain from Arcanum.Session/GameSessionTraitIndexWrites.cs	2
 state-write	DangerDomain from Arcanum.Session/GameSessionOwner.cs	2
-state-write	DurabilityDomain from Arcanum.Session/GameSessionDurability.cs	7
-state-write	DurabilityDomain from Arcanum.Session/GameSessionGeneratorItems.cs	4
-state-write	DurabilityDomain from Arcanum.Session/GameSessionHeal.cs	1
-state-write	DurabilityDomain from Arcanum.Session/GameSessionManaStores.cs	1
-state-write	DurabilityDomain from Arcanum.Session/GameSessionNpcRepair.cs	1
-state-write	DurabilityDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	5
-state-write	DurabilityDomain from Arcanum.Session/GameSessionRepair.cs	2
-state-write	DurabilityDomain from Arcanum.Session/GameSessionRestock.cs	1
-state-write	DurabilityDomain from Arcanum.Session/GameSessionSpellRuns.cs	2
-state-write	DurabilityDomain from Arcanum.Session/GameSessionTestSeams.cs	1
 state-write	EffectDomain from Arcanum.Session/GameSessionEffects.cs	11
 state-write	EffectDomain from Arcanum.Session/GameSessionNpcEffects.cs	3
-state-write	EquipmentDomain from Arcanum.Session/GameSessionBreakTakeOff.cs	1
-state-write	EquipmentDomain from Arcanum.Session/GameSessionDestroyWornAtLine.cs	1
-state-write	EquipmentDomain from Arcanum.Session/GameSessionDurability.cs	3
-state-write	EquipmentDomain from Arcanum.Session/GameSessionEquipBest.cs	2
-state-write	EquipmentDomain from Arcanum.Session/GameSessionEquipment.cs	12
-state-write	EquipmentDomain from Arcanum.Session/GameSessionHeroThrowAtLine.cs	1
-state-write	EquipmentDomain from Arcanum.Session/GameSessionNpcRepair.cs	1
-state-write	EquipmentDomain from Arcanum.Session/GameSessionNpcTransfer.cs	1
-state-write	EquipmentDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	1
-state-write	EquipmentDomain from Arcanum.Session/GameSessionOwner.cs	1
-state-write	EquipmentDomain from Arcanum.Session/GameSessionRepair.cs	2
-state-write	EquipmentDomain from Arcanum.Session/GameSessionTransferAtLine.cs	1
 state-write	ExperienceDomain from Arcanum.Session/GameSessionExperience.cs	2
 state-write	InventoryDomain from Arcanum.Session/GameSessionAmmo.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionAssembly.cs	3
@@ -364,11 +342,6 @@ open-collection	AdvancementDomain.Missed	1
 open-collection	AdvancementDomain.Npcs	1
 open-collection	DangerDomain.LinkMaps	1
 open-collection	DangerDomain.Records	1
-open-collection	DurabilityDomain.Charges	1
-open-collection	DurabilityDomain.Destroyed	1
-open-collection	DurabilityDomain.ManaStores	1
-open-collection	DurabilityDomain.Records	1
-open-collection	DurabilityDomain.Uses	1
 open-collection	EffectDomain.Applied	1
 open-collection	EffectDomain.Blessings	1
 open-collection	EffectDomain.Critters	1
@@ -376,8 +349,6 @@ open-collection	EffectDomain.Curses	1
 open-collection	EffectDomain.Definitions	1
 open-collection	EffectDomain.Entries	1
 open-collection	EffectDomain.List	1
-open-collection	EquipmentDomain.MoveScripts	1
-open-collection	EquipmentDomain.Worn	1
 open-collection	ExperienceDomain.Npcs	1
 open-collection	HeroDomain.PcFlags	1
 open-collection	HeroDomain.PcVariables	1

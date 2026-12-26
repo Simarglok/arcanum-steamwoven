@@ -61,13 +61,7 @@ public sealed partial class GameSessionOwner
         // All refusals precede the commit. The fate is used whatever the case finds (RP3).
         _random = rolls.Trial;
         if (check.Fated && FateRules.Of(SkillCheckRules.Fate(Skill.Repair)) is { } fate) hero.Apply(hero.State.WithFate(FateRules.Use(hero.State.Fate, fate).After));
-        if (changed)
-        {
-            _durability.Records[entity] = outcome.Condition;
-            // A worn item's values follow its record (a repair never breaks it).
-            if (_equipment.SlotOf(entity) is { } slot)
-                _equipment.Worn[slot] = _equipment.Worn[slot] with { Item = Conditioned(_equipment.Worn[slot].Item, outcome.Condition) };
-        }
+        if (changed) ChangeCondition(entity, outcome.Condition);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, check, outcome.Status == ItemRepairStatus.Repaired ? amount : 0, outcome.Status,
             outcome.Condition, check.Fated, Version);
@@ -131,12 +125,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectRepair(GameSessionFailure.RevisionExhausted);
 
         _random = rolls.Trial;
-        if (changed)
-        {
-            _durability.Records[entity] = outcome.Condition;
-            if (_equipment.SlotOf(entity) is { } slot)
-                _equipment.Worn[slot] = _equipment.Worn[slot] with { Item = Conditioned(_equipment.Worn[slot].Item, outcome.Condition) };
-        }
+        if (changed) ChangeCondition(entity, outcome.Condition);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, check, outcome.Status == ItemRepairStatus.Repaired ? amount : 0, outcome.Status,
             outcome.Condition, false, Version);

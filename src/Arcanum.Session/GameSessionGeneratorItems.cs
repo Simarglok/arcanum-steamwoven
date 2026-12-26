@@ -58,9 +58,6 @@ public sealed partial class GameSessionOwner
         if (_inventory.ItemFields.TryGetValue(from, out var written) && _inventory.ItemFields.Count < ItemFieldRowLimit) _inventory.ItemFields[to] = written;
         foreach (var (key, slot) in _inventory.ScriptSlots.Where(pair => pair.Key.Entity == from).OrderBy(pair => pair.Key.Point).ToArray())
             if (_inventory.ScriptSlots.Count < SessionItemScripts.MaxStoredSlots) _inventory.ScriptSlots[(to, key.Point)] = slot;
-        if (_durability.Records.TryGetValue(from, out var condition) && _durability.Count < _limits.MaxDurabilityRecords) _durability.Records[to] = condition;
-        if (_durability.Uses.TryGetValue(from, out var uses) && _durability.Count < _limits.MaxDurabilityRecords) _durability.Uses[to] = uses;
-        if (_durability.Charges.TryGetValue(from, out var charges) && _durability.Charges.Count < _limits.MaxItemCharges) _durability.Charges[to] = charges;
-        if (_durability.ManaStores.TryGetValue(from, out var store) && _durability.ManaStores.Count < _limits.MaxManaStores) _durability.ManaStores[to] = store;
+        _durability.CopyWear(from, to, _limits);
     }
 }

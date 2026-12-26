@@ -234,6 +234,8 @@ World,WorldMapPress.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
 Session,CombatDomain.cs,Combat
+Session,DurabilityDomain.cs,Items
+Session,EquipmentDomain.cs,Equipment
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
 Session,GameSessionAdvancement.cs,Character

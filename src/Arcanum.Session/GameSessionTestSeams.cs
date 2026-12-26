@@ -26,7 +26,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>The item's durability record says it is broken, as the break itself writes it.</summary>
-    internal void MarkItemBrokenForTests(string item) => _durability.Records[item] = new ItemCondition(15, 0, 0, false) with { Broken = true };
+    internal void MarkItemBrokenForTests(string item) => _durability.ChangeCondition(item, new ItemCondition(15, 0, 0, false) with { Broken = true });
 
     /// <summary>The session's record of what the NPC wears is exactly this (nothing given: it wears nothing), whatever its map data says.</summary>
     internal void SetNpcWornForTests(string npc, params (EquipmentSlot Slot, string Item)[] worn) =>
