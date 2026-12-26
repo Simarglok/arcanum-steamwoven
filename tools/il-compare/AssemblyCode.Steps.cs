@@ -363,7 +363,7 @@ internal sealed partial class AssemblyCode
             i.Op.Name is { } name && (name == kind || (name.StartsWith(kind, StringComparison.Ordinal) && name[kind.Length] == '.')) ? i.Operand as int? ?? name[^1] - '0' : -1;
 
         /// <summary>How many values an instruction takes or gives: Popref_popi_pop1 is three.</summary>
-        private static int Count(StackBehaviour behaviour) => behaviour is StackBehaviour.Pop0 or StackBehaviour.Push0 ? 0 : behaviour.ToString().Split('_').Length;
+        public static int Count(StackBehaviour behaviour) => behaviour is StackBehaviour.Pop0 or StackBehaviour.Push0 ? 0 : behaviour.ToString().Split('_').Length;
 
         /// <summary>A long text as its beginning and a number that stands for the whole.</summary>
         private static string Cap(string text)
