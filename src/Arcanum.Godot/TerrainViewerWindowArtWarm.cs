@@ -227,14 +227,14 @@ public partial class TerrainViewerApp
     // frame after it. With the art ready, no window open and a hero in play, the same work is done ahead, once per session: one frame builds the panel, one asks for the
     // hero's view, and the following ones make the pictures (with their HD redraws) of what the grid and the doll show, a few milliseconds a frame. Nothing is shown,
     // and the opening reads the view anew. An opening that comes first does all of it as before.
-    private GameSessionOwner? _inventoryOpenWarmSession;
+    private ObjectMark? _inventoryOpenWarmSession;
     // The pictures still to make: null before the view was asked, empty once the session is done.
     private Queue<string>? _inventoryOpenWarmPictures;
 
     private void TickInventoryOpenWarm()
     {
         if (!InventoryActive || InventoryOpen || WorldModal || _areaSession is not { } session) return;
-        if (!ReferenceEquals(session, _inventoryOpenWarmSession)) (_inventoryOpenWarmSession, _inventoryOpenWarmPictures) = (session, null);
+        if (!ReferenceEquals(_inventoryOpenWarmSession, ObjectMark.Of(session))) (_inventoryOpenWarmSession, _inventoryOpenWarmPictures) = (ObjectMark.Of(session), null);
         if (_inventoryOpenWarmPictures is { Count: 0 }) return;
         try
         {

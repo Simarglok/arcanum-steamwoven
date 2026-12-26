@@ -258,23 +258,23 @@ public partial class TerrainViewerApp
     }
 
     // ARC-COMBAT-008: the attackable objects of the shown map, rebuilt when the map or its portals are bound again.
-    private AreaObjectTargets? _objectTargets;
+    private readonly KeptWith<AreaLoadResult, AreaObjectTargets> _objectTargets = new();
     private object? _objectTargetsStamp;
 
     private protected AreaObjectTargets? ObjectTargets()
     {
         // The exterior and the cave have no session portals (map mode binds them): their containers and scenery are targets all the same.
         if (!AttackMapActive || _readyArea is not { } area) return null;
-        var stamp = (ObjectMark.Of(area), (object?)_areaPortals);
+        var stamp = (ObjectMark.Of(area), ObjectMark.Of(_areaPortals));
         if (!Equals(stamp, _objectTargetsStamp))
         {
             var inventory = _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap);
-            _objectTargets = _areaPortals is { } portals ? AreaObjectTargets.From(area.Snapshot, portals, inventory)
-                : new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), inventory);
+            var made = _objectTargets.Set(area, _areaPortals is { } portals ? AreaObjectTargets.From(area.Snapshot, portals, inventory)
+                : new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), inventory));
             _objectTargetsStamp = stamp;
-            GD.Print($"ARC-COMBAT-008 object-targets map={_readyMapName} objects={_objectTargets.Count}");
+            GD.Print($"ARC-COMBAT-008 object-targets map={_readyMapName} objects={made.Count}");
         }
-        return _objectTargets;
+        return _objectTargets.Of(area);
     }
 
     /// <summary>ARC-COMBAT-008: a guarded left press with Alt in combat mode on a door, window, container, scenery or (ARC-COMBAT-1941) a wall, Shift picking the attempt attack without a walk: the original's click
@@ -424,7 +424,7 @@ public partial class TerrainViewerApp
     private protected void StartAttackGoal(AttackGoal goal)
     {
         if (_worldActor.Session is not AreaGridSession || _areaSession is null || HeroRunsHost() is null) { CancelAreaAttack("no actor"); return; }
-        _attackOwner = _areaSession;
+        _attackOwner = ObjectMark.Of(_areaSession);
         goal.ClearShotStop = false; goal.TestedCell = null;
         var request = HeroRequests.Apply(new ObjectClickRequest(AttackTargetOf(goal), Alt: goal.Object is not null || goal.Wall, Shift: goal.NoWalk));
         GD.Print($"ARC-DEV-181 attack-click outcome={request.Outcome} goal={request.Click} target={goal.Entity}");
@@ -467,7 +467,7 @@ public partial class TerrainViewerApp
                 CancelApproaches();
                 CancelAreaAttack(null);
                 _attack = goal;
-                _attackOwner = owner;
+                _attackOwner = ObjectMark.Of(owner);
                 _mapFarGoal = null;
                 var started = runs.Attack(AttackTargetOf(goal), run);
                 if (!started) CancelAreaAttack(null);
@@ -486,7 +486,7 @@ public partial class TerrainViewerApp
     private AttackGoal? AttackGoalOf(string target) => _attack is { } goal ? AttackTargetOf(goal) == target ? goal : null : AdoptRestoredAttack(target);
 
     // ARC-DEV-317 (MIG14 S9b): the session whose attacks the viewer has seen (clicked or adopted); an attack run of another session found with no attack held is one a load restored.
-    private GameSessionOwner? _attackOwner;
+    private ObjectMark? _attackOwner;
 
     /// <summary>
     /// ARC-DEV-317 (MIG14 S9b): the attack a load restored. The run's target string names the session entity; the viewer's attack is rebuilt from it (an NPC with its combat values, an attackable object or a wall), with no aim (the
@@ -495,9 +495,9 @@ public partial class TerrainViewerApp
     /// </summary>
     private AttackGoal? AdoptRestoredAttack(string target)
     {
-        if (_areaSession is not { } owner || ReferenceEquals(_attackOwner, owner) || !target.StartsWith("atk:", StringComparison.Ordinal) || HeroRunsHost()?.AttackRun is not { } run
+        if (_areaSession is not { } owner || ReferenceEquals(_attackOwner, ObjectMark.Of(owner)) || !target.StartsWith("atk:", StringComparison.Ordinal) || HeroRunsHost()?.AttackRun is not { } run
             || run.Bottom.Target != target || _worldActor.Session is not AreaGridSession) return null;
-        _attackOwner = owner;
+        _attackOwner = ObjectMark.Of(owner);
         var entity = target["atk:".Length..];
         AttackGoal? goal = _combatHost?.Target(owner, entity) is { Build.Combat: { } combat } npc ? new(npc, combat, null)
             : ObjectTargets() is { } objects && objects.KeyOfEntity(entity) is { } key && objects.Target(owner, key, AreaTrapped) is { Refusal: null } thing ? new(thing, null)
@@ -947,7 +947,7 @@ public partial class TerrainViewerApp
     private protected void CancelAreaAttack(string? why)
     {
         // The hero's attack run on the table ends with it (its walk's route stops).
-        try { _heroRunsHost?.EndAttack("ROUTE_STOPPED_BY_ATTACK_END"); }
+        try { _heroRunsHost.Last?.EndAttack("ROUTE_STOPPED_BY_ATTACK_END"); }
         catch (ObjectDisposedException) { /* a replaced session */ }
         ClearAttack(why);
         EndHeroThrow(why ?? "cancelled");
@@ -970,7 +970,7 @@ public partial class TerrainViewerApp
     // with the poses added.
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _fallenBodies = [];
     private protected readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
-    private GameSessionOwner? _fallenPosesOf;
+    private ObjectMark? _fallenPosesOf;
     private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
     // What the shown map draws with: its frames with the ones added to them, its bodies and their visuals. It goes with the map; none until the first AreaFrames of a map.
     private protected sealed record AreaDrawnBodies(AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals);
@@ -1063,17 +1063,17 @@ public partial class TerrainViewerApp
         var frames = (AreaFrameOverlay)AreaFrames();
         var now = WorldMilliseconds();
         var framesStamp = LyingFramesStamp(now);
-        var stamp = (ObjectMark.Of(area), session, session.Version.Revision, framesStamp);
+        var stamp = (ObjectMark.Of(area), ObjectMark.Of(session), session.Version.Revision, framesStamp);
         if (Equals(stamp, _fallenStamp)) return;
         _fallenStamp = stamp;
         _lyingFramesDrawn = framesStamp;
         var fallen = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         _fallenVisitorVisuals.Clear();
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
-        var firstSight = !Equals((ObjectMark.Of(area), session), _lyingBaseline);
+        var firstSight = !Equals((ObjectMark.Of(area), ObjectMark.Of(session)), _lyingBaseline);
         // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
-        if (!ReferenceEquals(_fallenPosesOf, session)) { _fallenPoses.Clear(); _fallenPosesOf = session; }
-        if (firstSight) { _lyingBaseline = (ObjectMark.Of(area), session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
+        if (!ReferenceEquals(_fallenPosesOf, ObjectMark.Of(session))) { _fallenPoses.Clear(); _fallenPosesOf = ObjectMark.Of(session); }
+        if (firstSight) { _lyingBaseline = (ObjectMark.Of(area), ObjectMark.Of(session)); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
@@ -1123,7 +1123,7 @@ public partial class TerrainViewerApp
         foreach (var key in _lyingShows.Keys.Where(k => k.Map == map0.RuntimeMap && !lying.Contains(k)).ToArray()) _lyingShows.Remove(key);
         // The shows this sync started are in the stamp, so the next frame does not draw the same frames again.
         _lyingFramesDrawn = LyingFramesStamp(now);
-        _fallenStamp = (ObjectMark.Of(area), session, session.Version.Revision, _lyingFramesDrawn);
+        _fallenStamp = (ObjectMark.Of(area), ObjectMark.Of(session), session.Version.Revision, _lyingFramesDrawn);
         _fallenBodies = fallen;
     }
 

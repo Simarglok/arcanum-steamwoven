@@ -25,25 +25,21 @@ public partial class TerrainViewerApp
     /// <summary>ARC-DEV-302: the hero lives, is conscious, stands and is not stunned, and only a paralysis or stone keeps it from acting (AreaSpellHolds, ARC-DEV-4766).</summary>
     private bool HeroOnlyHeld(GameSessionOwner session) => AreaSpellHolds.HeroOnlyHeld(session, HeroLyingDown);
 
-    private protected AreaHeroRunsHost? _heroRunsHost;
+    private protected readonly KeptWith<GameSessionOwner, AreaHeroRunsHost> _heroRunsHost = new();
 
     /// <summary>ARC-DEV-149: the hero walks: a run of its walk is on the table (the table plans and gives the route its steps), or the route follows a goal of its own (an approach).</summary>
     internal bool HeroWalking => _worldRoute is { Status: RouteFollowStatus.Following } || HeroRunsHost()?.WalkRun is not null;
 
     /// <summary>The hero host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router and the smokes go through this; <see cref="HeroRunsHost"/> replaces the stale host.</summary>
-    private protected AreaHeroRunsHost? ShownHeroRunsHost => _heroRunsHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    private protected AreaHeroRunsHost? ShownHeroRunsHost => _heroRunsHost.Of(_areaSession);
 
     /// <summary>The hero host of the shown session (null without one: the synthetic fixtures have none). A new session (a reload, a carried session) gives up the old host's runs first.</summary>
     private protected AreaHeroRunsHost? HeroRunsHost()
     {
-        if (_areaSession is not { } session)
-        {
-            if (_heroRunsHost is not null) { _heroRunsHost.LoseAll("the session ended"); _heroRunsHost = null; }
-            return null;
-        }
-        if (_heroRunsHost is { } host && ReferenceEquals(host.Session, session)) return host;
-        _heroRunsHost?.LoseAll("the session changed");
-        return _heroRunsHost = new(session, HeroAdapter) { KnockbackEnds = KnockbackRunEnded };
+        if (_areaSession is not { } session) { _heroRunsHost.Last?.LoseAll("the session ended"); _heroRunsHost.Clear(); return null; }
+        if (_heroRunsHost.Of(session) is { } host) return host;
+        _heroRunsHost.Last?.LoseAll("the session changed");
+        return _heroRunsHost.Set(session, new(session, HeroAdapter) { KnockbackEnds = KnockbackRunEnded });
     }
 
     // The end nodes of a hero walk run the session ended by itself (a round's start sweep, a map's close); the shown host answers for them.

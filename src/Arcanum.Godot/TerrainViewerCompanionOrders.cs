@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
     // cursor); any non-modifier key, a modal window, focus loss, another menu choice or a rebuilt group drops it.
     private protected (string Entity, CompanionOrderType Type)? _pendingOrder;
     // The portraits' last state (session, revision, group, modal), so a frame with nothing new does not rebuild them.
-    private protected (Arcanum.Session.GameSessionOwner? Session, long Revision, AreaCompanionGroup? Group, bool Modal, bool Held, object? Names, object? Combat)? _portraitStamp;
+    private protected (ObjectMark? Session, long Revision, ObjectMark? Group, bool Modal, bool Held, ObjectMark? Names, ObjectMark? Combat)? _portraitStamp;
     // ARC-DEV-337 (B52): the process frame from which a shown follower without life values is asked again (null: none is missing). The stamp holds no
     // value of the bars, so a portrait built before the follower's record resolved (a map change, a window of the main map read later) would stay empty
     // at full health; a follower the host never has values for is asked twice a second, not every frame.
@@ -148,10 +148,10 @@ public partial class TerrainViewerApp
         // ARC-UI-020: the combat host gives the portraits' bars their values.
         // ARC-UI-2069 (DB1, DB2): the dialog leaves the panel drawn and inert; every other modal window hides it.
         var held = WorldModal && PortraitsHeldUnderDialog;
-        var stamp = (_areaSession, _areaSession?.Version.Revision ?? -1, _areaCompanions, WorldModal, held, (object?)_hoverIndex, (object?)_combatHost);
+        var stamp = (ObjectMark.Of(_areaSession), _areaSession?.Version.Revision ?? -1, ObjectMark.Of(_areaCompanions), WorldModal, held, ObjectMark.Of(_hoverIndex), ObjectMark.Of(_combatHost));
         if (_portraitStamp == stamp && (_portraitLifeRetry is not { } retry || Engine.GetProcessFrames() < retry)) return;
         // ARC-UI-1736 (FP1, the module's reset 0x56A880): a new session (a new game, a load) shows the panel again from the first follower.
-        if (_portraitStamp is { } previous && !ReferenceEquals(previous.Session, _areaSession) && _areaSession is not null) _followerPortraits?.ResetPanel();
+        if (_portraitStamp is { } previous && !ReferenceEquals(previous.Session, stamp.Item1) && _areaSession is not null) _followerPortraits?.ResetPanel();
         _portraitStamp = stamp;
         _portraitLifeRetry = null;
         if (_areaSession is not { } session || _areaCompanions is not { } group || _conversationHost is not { PartyWired: true } || WorldModal && !held)
@@ -174,7 +174,7 @@ public partial class TerrainViewerApp
             _followerPortraits.PortraitHoverLeft += FollowerPortraitHoverLeft;
             _followerPortraits.MenuFacts = FollowerMenuFacts;
             // ARC-UI-024: the frames stand at the window's top left, where the diagnostic HUD starts.
-            _followerPortraits.EdgeChanged += () => _hud?.SetLeftInset(_followerPortraits.RightEdge);
+            _followerPortraits.EdgeChanged += MoveHudBesidePortraits;
         }
         var shown = group.Companions.ToDictionary(c => c.Entity, StringComparer.Ordinal);
         var followers = session.QueryParty().Followers.Where(f => shown.ContainsKey(f.Entity)).Select(f => shown[f.Entity]).ToArray();
@@ -188,6 +188,9 @@ public partial class TerrainViewerApp
         if (held && !_followerPortraits.Inert) { _portraitHoverKey = null; _portraitAllows = null; _hoverStamp = null; }
         _followerPortraits.Inert = held;
     }
+
+    // No lambda beside the locals of a refresh: it would keep that refresh's companions, and their session, for as long as the panel lives.
+    private void MoveHudBesidePortraits() => _hud?.SetLeftInset(_followerPortraits!.RightEdge);
 
     /// <summary>ARC-UI-2069 (ledger DB1, DB2): the portraits stay drawn and inert under the open dialog while nothing else covers the screen.</summary>
     private bool PortraitsHeldUnderDialog => AreaFollowerPanelRules.HeldUnderDialog(_interfaceWindows.Stack.Current == InterfaceMode.Dialog,

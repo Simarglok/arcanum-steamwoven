@@ -40,7 +40,7 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove;
     // ARC-UI-025: the kit's use facts (the window's use paths).
     private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse;
-    private protected (GameSessionOwner Session, long Revision, int Map)? _inventoryHiddenStamp;
+    private protected (ObjectMark Session, long Revision, int Map)? _inventoryHiddenStamp;
     private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;
     // ARC-DEV-109: the one inventory panel is three modes of the stack, as the original's inventory opener has them: the hero's own list
     // (8), the loot window of a body, container or junk pile (10) and the steal window of a pocket being picked (11).
@@ -153,7 +153,7 @@ public partial class TerrainViewerApp
         _inventoryStatus = "inventory: not loaded";
     }
 
-    private (GameSessionOwner Session, long Revision, long Seed, int Map, SessionMapInventory View)? _mapInventoryNow;
+    private (ObjectMark Session, long Revision, long Seed, int Map, SessionMapInventory View)? _mapInventoryNow;
 
     /// <summary>
     /// ARC-RENDER-3362: the shown map's inventory at the session's revision, made once for the frame's readers that are keyed on it (the hidden set and the ground bodies): every AI tick moves the
@@ -163,9 +163,9 @@ public partial class TerrainViewerApp
     {
         var revision = session.Version.Revision;
         var seed = session.QueryInventorySeedGeneration();
-        if (_mapInventoryNow is { } known && ReferenceEquals(known.Session, session) && known.Revision == revision && known.Seed == seed && known.Map == map) return known.View;
+        if (_mapInventoryNow is { } known && ReferenceEquals(known.Session, ObjectMark.Of(session)) && known.Revision == revision && known.Seed == seed && known.Map == map) return known.View;
         var view = session.QueryMapInventory(new SessionMapId(map));
-        _mapInventoryNow = view is null ? null : (session, revision, seed, map, view);
+        _mapInventoryNow = view is null ? null : (ObjectMark.Of(session), revision, seed, map, view);
         return view;
     }
 
@@ -174,7 +174,7 @@ public partial class TerrainViewerApp
     {
         if (_canvas is null) return;
         if (!InventoryActive || _readyArea is null) { SyncAreaHiddenWithoutInventory(); return; }
-        var stamp = (_areaSession!, _areaSession!.Version.Revision, CurrentAreaMap);
+        var stamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision, CurrentAreaMap);
         if (!Equals(stamp, _inventoryHiddenStamp))
         {
             _inventoryHiddenStamp = stamp;
@@ -192,7 +192,7 @@ public partial class TerrainViewerApp
         if (SyncAreaGroundBodies()) _canvas.SetAreaMovingBodies(AreaMovingCommands());
     }
 
-    private (GameSessionOwner Session, long Revision, object Area)? _goneOnlyStamp;
+    private (ObjectMark Session, long Revision, object Area)? _goneOnlyStamp;
     private (object Area, AreaObjectTargets Targets)? _goneOnlyTargets;
     private IReadOnlySet<AreaObjectKey>? _goneOnlyHidden;
 
@@ -209,7 +209,7 @@ public partial class TerrainViewerApp
             if (_canvas.AreaHidden is not null) _canvas.SetAreaHidden(null);
             return;
         }
-        var stamp = (session, session.Version.Revision, (object)area);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, (object)area);
         if (!Equals(stamp, _goneOnlyStamp))
         {
             _goneOnlyStamp = stamp;
@@ -309,7 +309,7 @@ public partial class TerrainViewerApp
         if (why is not null) _inventoryStatus = "walk to pick up/loot cancelled: " + why;
     }
 
-    private GameSessionOwner? _junkPileSession;
+    private ObjectMark? _junkPileSession;
 
     /// <summary>The inventory window's panel, built at its first use: the first opening, or the background step ahead of it (ARC-UI-3419).</summary>
     [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_inventoryPanel))]
@@ -354,7 +354,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-339: the arrange button's layout flag is cleared at every open (0x57341F, ledger IW37): the first press lays out row by row.
         _arrangeLayout = InventoryArrangeLayout.Horizontal;
         // ARC-WORLD-063: a junk pile's window closes against the session it was opened on.
-        _junkPileSession = SessionJunkPile.Number(holder) is not null ? _areaSession : null;
+        _junkPileSession = SessionJunkPile.Number(holder) is not null ? ObjectMark.Of(_areaSession) : null;
         // ARC-UI-051: the player's own window shows the original look when the game's art read.
         _inventoryPanel.SetArtLook(InventoryArtLook());
         // ARC-UI-054: the open centres the game view on the window's holder, the PC (0x5732D5 → 0x4B8CE0, IW33).
@@ -378,7 +378,7 @@ public partial class TerrainViewerApp
         ClearItemStolenAtOpen();
         // ARC-WORLD-096: a loot open schedules the looted holder's restock (RK2; a junk pile is no seed holder and has none).
         if (holder is not null) ScheduleRestock(holder, "loot");
-        GD.Print($"ARC-UI-004 inventory open holder={(holder is null ? "none" : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, _areaSession) ? "container" : holder == _pickPocketVictim ? "steal" : "dead-npc")} pc={_areaSession!.QueryPcInventory().Count} loot={_inventoryPanel.ViewForSelfTest!.Loot.Count}");
+        GD.Print($"ARC-UI-004 inventory open holder={(holder is null ? "none" : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, ObjectMark.Of(_areaSession)) ? "container" : holder == _pickPocketVictim ? "steal" : "dead-npc")} pc={_areaSession!.QueryPcInventory().Count} loot={_inventoryPanel.ViewForSelfTest!.Loot.Count}");
         RefreshReadyStatus();
     }
 
@@ -651,7 +651,7 @@ public partial class TerrainViewerApp
         // ARC-WORLD-063: closing the window on a junk pile runs its dissolve check (0x573440 → 0x463540): one item or none left, it goes.
         var pileSession = _junkPileSession;
         _junkPileSession = null;
-        if (SessionJunkPile.Number(holder) is not null && _areaSession is { } session && ReferenceEquals(session, pileSession))
+        if (SessionJunkPile.Number(holder) is not null && _areaSession is { } session && ReferenceEquals(pileSession, ObjectMark.Of(session)))
         {
             var closed = session.CloseJunkPile(session.Version, holder!);
             GD.Print($"ARC-WORLD-063 junk-pile close entity={holder} disposition={closed.Disposition} failure={closed.Failure} piles={session.QueryJunkPiles().Count}");
@@ -771,15 +771,15 @@ public partial class TerrainViewerApp
 
     // The status line is rebuilt every frame: the PC's count (ARC-WORLD-027: starting kit included) is read once per
     // session revision.
-    private (GameSessionOwner Session, long Revision, int Count)? _inventoryCount;
+    private (ObjectMark Session, long Revision, int Count)? _inventoryCount;
 
     private string AreaInventoryStatus()
     {
         if (!InventoryActive) return " | " + _inventoryStatus;
         if (InventoryOpen) return " | inventory open: I closes";
         var session = _areaSession!;
-        if (_inventoryCount is not { } cached || !ReferenceEquals(cached.Session, session) || cached.Revision != session.Version.Revision)
-            _inventoryCount = cached = (session, session.Version.Revision, session.QueryHeroKit().Count + session.QueryPcInventory().Count);
+        if (_inventoryCount is not { } cached || !ReferenceEquals(cached.Session, ObjectMark.Of(session)) || cached.Revision != session.Version.Revision)
+            _inventoryCount = cached = (ObjectMark.Of(session), session.Version.Revision, session.QueryHeroKit().Count + session.QueryPcInventory().Count);
         return $" | PC items {cached.Count} | {_inventoryStatus}";
     }
 }

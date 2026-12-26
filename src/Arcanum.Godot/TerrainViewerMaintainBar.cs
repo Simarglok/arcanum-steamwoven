@@ -2,6 +2,7 @@ using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Magic;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -15,9 +16,9 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaMaintainBarView? _maintainBarView;
-    private (GameSessionOwner Session, GameSessionVersion Version, int Open, int GameArt, int HotkeyArt)? _maintainBarShown;
+    private (ObjectMark Session, GameSessionVersion Version, int Open, int GameArt, int HotkeyArt)? _maintainBarShown;
     // The open count the bar last showed (the original's 0x5CB3D0), per session.
-    private (GameSessionOwner Session, int Open)? _maintainBarOpen;
+    private (ObjectMark Session, int Open)? _maintainBarOpen;
     private protected int _maintainStopsForSelfTest;
     private string? _maintainNotice;
 
@@ -36,7 +37,7 @@ public partial class TerrainViewerApp
             _maintainBarView.SlotLeft += _ => HotkeyDescriptionLeft();
         }
         var open = session.QueryMaintainBarOpenSlots();
-        var shown = (session, session.Version, open, _gameBarContent?.Art.Count ?? 0, _hotkeyBarArt.Count);
+        var shown = (ObjectMark.Of(session), session.Version, open, _gameBarContent?.Art.Count ?? 0, _hotkeyBarArt.Count);
         if (_maintainBarShown == shown) return;
         _maintainBarShown = shown;
         var runs = session.QuerySpellRuns();
@@ -51,12 +52,12 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session) return;
         var open = session.QueryMaintainBarOpenSlots();
-        var before = _maintainBarOpen is { } known && ReferenceEquals(known.Session, session) ? known.Open : (int?)null;
+        var before = _maintainBarOpen is { } known && ReferenceEquals(known.Session, ObjectMark.Of(session)) ? known.Open : (int?)null;
         if (before == open) return;
         var closing = AreaMaintainBarLayout.ClosingRuns(session.QueryMaintainBar(), before, open);
         if (closing.Count > 0 && SpellCasterNow() is null) return;
         foreach (var slot in closing) StopMaintainSlot(session, slot, "closed");
-        if (AreaMaintainBarLayout.ClosingRuns(session.QueryMaintainBar(), before, open).Count == 0) _maintainBarOpen = (session, open);
+        if (AreaMaintainBarLayout.ClosingRuns(session.QueryMaintainBar(), before, open).Count == 0) _maintainBarOpen = (ObjectMark.Of(session), open);
     }
 
     private void MaintainSlotReleased(int slot, bool over)

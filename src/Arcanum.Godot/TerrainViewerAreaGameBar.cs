@@ -28,7 +28,7 @@ public partial class TerrainViewerApp
     private int _messagePaneMode;
     // ARC-UI-1111: the clock window's refresh chain (GB10) follows the area session; the date order is the system's (GB11).
     private protected AreaGameClock _gameClock = new();
-    private GameSessionOwner? _gameClockSession;
+    private ObjectMark? _gameClockSession;
     private readonly AreaClockDateOrder _clockDateOrder = AreaClockText.OrderOf(System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern);
     internal AreaClockDateOrder? ClockDateOrderForSelfTest { get; set; }
     internal string? ClockLineForSelfTest { get; private set; }
@@ -155,7 +155,7 @@ public partial class TerrainViewerApp
     private void SyncGameClock()
     {
         if (_areaSession is not { } session) { _gameClockSession = null; _gameClock.Reset(); return; }
-        if (!ReferenceEquals(session, _gameClockSession)) { _gameClockSession = session; _gameClock.Reset(); }
+        if (!ReferenceEquals(_gameClockSession, ObjectMark.Of(session))) { _gameClockSession = ObjectMark.Of(session); _gameClock.Reset(); }
         _gameClock.Tick(session.QueryClockSnapshot().GameTimestampMs);
     }
 

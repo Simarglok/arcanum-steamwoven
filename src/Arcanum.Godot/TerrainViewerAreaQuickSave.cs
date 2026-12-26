@@ -171,8 +171,8 @@ public partial class TerrainViewerApp
     // What the viewer and its AI host still hold for a later frame, or null.
     private string? HostHeldScriptWork(GameSessionOwner session) => AreaQuickSave.HostWaiting(
         createdInventory: _createdInventoryPending.Count > 0,
-        npcTeleport: (_scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, session) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0)
-            || (_homecomingQueue is { } homecomings && ReferenceEquals(homecomings.Session, session) && homecomings.Map == CurrentAreaMap && homecomings.Queue.Count > 0), // ARC-SCRIPT-3721
+        npcTeleport: (_scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, ObjectMark.Of(session)) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0)
+            || (_homecomingQueue is { } homecomings && ReferenceEquals(homecomings.Session, ObjectMark.Of(session)) && homecomings.Map == CurrentAreaMap && homecomings.Queue.Count > 0), // ARC-SCRIPT-3721
         // An automated run without its AI never runs the notices.
         tileScript: AiEnabled && (_npcTilePending.Pending.Any(n => n.Held) || (_arrivalTilePending.Count > 0 && _mapTransfers is not null) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)));
 
@@ -473,10 +473,6 @@ public partial class TerrainViewerApp
         RebindAreaAmbient(session);
         // ARC-WORLD-092: the AI host belongs to the replaced session; the next frame builds the new one's.
         _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null;
-        // ARC-SCRIPT-4642: the created critters' reader and the listed-speakers stamp hold the replaced session until their next use.
-        _createdCritters = null; _createdCrittersSession = null; _createdCrittersHost = null; _createdSpeakersSeen = default;
-        // ARC-DEV-4738: the led map NPCs' set and the last look at it hold the replaced session too.
-        _ledMapNpcBodies.Forget(); _ledMapNpcLooked = null;
         var previous = _areaSession;
         _areaSession = session;
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the

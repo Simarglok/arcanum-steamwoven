@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // AGoal component for goal 43 logs the request (SpellCastEventKind.Knockback); the host starts the run and the slide moves the NPC through the AI host's movers. An item lying on the ground is pushed too (ARC-MAGIC-1230); scenery, portals and containers are not.
 public partial class TerrainViewerApp
 {
-    private AreaKnockbackHost? _knockbackHost;
+    private readonly KeptWith<GameSessionOwner, AreaKnockbackHost> _knockbackHosts = new();
     // The pushes that began and ended so far, for the smoke: the pushed entity, how it ended, the tiles it was pushed over and the tile it was left on (the NPC's own goals may move it on from there at once, ARC-DEV-294).
     private protected readonly List<(string Target, KnockbackOutcome Outcome, IReadOnlyList<CellCoord> Path, CellCoord Tile)> _knockbackEndsForSelfTest = [];
     private protected int _knockbackEndCountForSelfTest;
@@ -19,15 +19,15 @@ public partial class TerrainViewerApp
     private readonly HashSet<SpellCastEvent> _knockbackTaken = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The knockback host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router goes through this; <see cref="KnockbackHost"/> replaces the stale host.</summary>
-    private AreaKnockbackHost? ShownKnockbackHost => _knockbackHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    private AreaKnockbackHost? ShownKnockbackHost => _knockbackHosts.Of(_areaSession);
 
     /// <summary>The knockback host of the shown session: a new session (a reload, a carried session) gives up the old host's pushes first.</summary>
     private protected AreaKnockbackHost KnockbackHost()
     {
-        if (_knockbackHost is { } host && ReferenceEquals(host.Session, _areaSession)) return host;
-        _knockbackHost?.LoseAll();
+        if (ShownKnockbackHost is { } host) return host;
+        _knockbackHosts.Last?.LoseAll();
         // ARC-MAGIC-1230: an item lying on the ground is pushed through the session's ground cell (Unseen Force, UO5); its bump damages it through the cast host.
-        return _knockbackHost = new(_areaSession!, new AreaAiKnockbackBodies(() => _aiHost, new AreaKnockbackItems(_areaSession!, (target, left, tested) => _aiHost?.PushBlock(target, left, tested) ?? KnockbackBlock.Terrain, () => _spellCaster)), OnKnockbackFinished, end => _aiHost?.RunEndNodes(end));
+        return _knockbackHosts.Set(_areaSession!, new(_areaSession!, new AreaAiKnockbackBodies(() => _aiHost, new AreaKnockbackItems(_areaSession!, (target, left, tested) => _aiHost?.PushBlock(target, left, tested) ?? KnockbackBlock.Terrain, () => _spellCaster)), OnKnockbackFinished, end => _aiHost?.RunEndNodes(end)));
     }
 
     /// <summary>A cast host log entry asking for a push (an AGoal component 43): the target is pushed away from the entry's source tile. Nothing without an AI host or for an object that cannot be pushed here.</summary>

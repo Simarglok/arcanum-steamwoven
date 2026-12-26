@@ -3,6 +3,7 @@ using Arcanum.Data.Audio;
 using Arcanum.Data.Traversal;
 using Arcanum.Presentation.Audio;
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
@@ -26,9 +27,10 @@ public partial class TerrainViewerApp
 {
     private protected AreaPortals? _areaPortals;
     private object? _areaPortalsStamp;
-    private protected AreaDoorHost? _areaDoors;
+    private readonly KeptWith<GameSessionOwner, AreaDoorHost> _areaDoorHosts = new();
+    private protected AreaDoorHost? _areaDoors => _areaDoorHosts.Of(_areaSession);
     // The door host of the map or window shown before: the session's own ends of a door's run (a map's close) are drained after the new portals are bound, and belong to it.
-    private AreaDoorHost? _retiredDoors;
+    private readonly KeptWith<GameSessionOwner, AreaDoorHost> _retiredDoors = new();
     private int _retiredDoorsAge;
     private AreaGoalStepRouter? _goalStepRouter;
     // The frame step's goal-step host: the doors' runs to the door host, every other run to the AI host's steps.
@@ -49,12 +51,12 @@ public partial class TerrainViewerApp
     {
         if (_readyMapName is null || _readyArea is not { } area || _areaSession is not { } session || _worldActor.Session is not AreaGridSession grid)
         {
-            if (_areaDoors is not null) { _retiredDoors = _areaDoors; _retiredDoorsAge = 0; }
-            _areaPortals = null; _areaPortalsStamp = null; _areaDoors = null; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
+            if (_areaDoorHosts.Last is { } replaced) { _retiredDoors.Set(replaced.Session, replaced); _retiredDoorsAge = 0; }
+            _areaPortals = null; _areaPortalsStamp = null; _areaDoorHosts.Clear(); _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
             DisarmLockpicks();
             return;
         }
-        var stamp = (ObjectMark.Of(area), session);
+        var stamp = (ObjectMark.Of(area), ObjectMark.Of(session));
         if (!Equals(stamp, _areaPortalsStamp))
         {
             // ARC-SCRIPT-4292: the portals, the door host and its AI-host hooks are the shared assembly's; the hero's and the openers' sides are the viewer's. Built first: a throw leaves the stamp, so the next frame retries.
@@ -65,8 +67,8 @@ public partial class TerrainViewerApp
             }, PreparedFor(area)?.TakePortals());
             _areaPortals = builtPortals;
             _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
-            if (_areaDoors is not null) { _retiredDoors = _areaDoors; _retiredDoorsAge = 0; }
-            _areaDoors = builtDoors;
+            if (_areaDoorHosts.Last is { } replaced) { _retiredDoors.Set(replaced.Session, replaced); _retiredDoorsAge = 0; }
+            _areaDoorHosts.Set(session, builtDoors);
             DisarmLockpicks();
             GD.Print($"ARC-WORLD-051 portals bound map={_readyMapName} portals={_areaPortals.All.Count} multi-frame={_areaPortals.All.Count(p => p.Frames.Count > 1)}");
         }
@@ -80,7 +82,7 @@ public partial class TerrainViewerApp
     private void DoorRunEnded(GoalRunEnd end)
     {
         // Door ids repeat across maps (sector:N:index), so the retired host answers only for the frames right after the change (the drain follows it in the same frame) and for the same session.
-        var host = _retiredDoors is { } old && old.Owns(end.Run.Owner) && ReferenceEquals(old.Session, _areaSession) ? old : _areaDoors;
+        var host = _retiredDoors.Of(_areaSession) is { } old && old.Owns(end.Run.Owner) ? old : _areaDoors;
         host?.EndNodes(end);
     }
 
@@ -320,7 +322,7 @@ public partial class TerrainViewerApp
     /// their T0 frame are drawn from their current frame.</summary>
     private void FollowAreaPortals()
     {
-        if (_retiredDoors is not null && ++_retiredDoorsAge > 3) _retiredDoors = null;
+        if (_retiredDoors.Last is not null && ++_retiredDoorsAge > 3) _retiredDoors.Clear();
         DrainDoorEnds();
         if (_areaPortals is not { } portals || _areaSession is not { } session || _readyArea is not { } area) { if (_portalBodies.Count > 0) _portalBodies = []; return; }
         // ARC-DEV-185: the lock pick goal 67 asked for lies here until the frame's safe point; a door that is no more (another map) drops it.

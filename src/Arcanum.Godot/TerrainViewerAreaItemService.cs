@@ -21,12 +21,12 @@ public partial class TerrainViewerApp
 {
     private protected AreaItemServicePanel? _servicePanel;
     private AreaItemService? _itemService;
-    private GameSessionOwner? _serviceSession;
+    private ObjectMark? _serviceSession;
     private InterfaceMode? _serviceMode;
     private long _serviceRevision = -1;
     private protected string? _serviceStatus;
     // The session and talk host whose ii or ri reply asked for the window, the window kind and the speaker (entity, index); a replaced session drops it.
-    private (GameSessionOwner Session, AreaConversationHost Host, DialogWindowKind Window, string Entity, int Speaker)? _servicePending;
+    private (ObjectMark Session, AreaConversationHost Host, DialogWindowKind Window, string Entity, int Speaker)? _servicePending;
     private protected bool ItemServiceOpen => WindowOpen(InterfaceMode.InventoryKind5) || WindowOpen(InterfaceMode.InventoryKind6);
     private bool ItemServiceActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
@@ -37,13 +37,13 @@ public partial class TerrainViewerApp
     private protected void QueueDialogItemService(AreaConversationHost host, (DialogWindowKind Window, string Entity, int Speaker) request)
     {
         GD.Print($"ARC-UI-1731 dialog item service window={request.Window} speaker={request.Entity}");
-        _servicePending = (_areaSession!, host, request.Window, request.Entity, request.Speaker);
+        _servicePending = (ObjectMark.Of(_areaSession!), host, request.Window, request.Entity, request.Speaker);
     }
 
     private protected void TakeDialogItemService()
     {
         if (_servicePending is not { } pending) return;
-        if (!ReferenceEquals(pending.Session, _areaSession) || !ItemServiceActive) { _servicePending = null; return; }
+        if (!ReferenceEquals(pending.Session, ObjectMark.Of(_areaSession)) || !ItemServiceActive) { _servicePending = null; return; }
         if (ItemServiceOpen || WorldModal) return;
         AdoptBarterData();
         if (_barterData is null) { _serviceStatus = "item service data loading"; return; }
@@ -75,7 +75,7 @@ public partial class TerrainViewerApp
         _servicePanel ??= CreateServicePanel();
         QuarantineWorld(); _quickKeys.Reset();
         var session = _areaSession!;
-        _itemService = service; _serviceSession = session; _serviceMode = mode; _serviceStatus = null;
+        _itemService = service; _serviceSession = ObjectMark.Of(session); _serviceMode = mode; _serviceStatus = null;
         // ARC-DEV-339: the arrange button's layout flag is cleared at every open (ledger IW37).
         _arrangeLayout = InventoryArrangeLayout.Horizontal;
         // ARC-UI-1765: the window shows the original look when the game's art read; the open centres the game view on the PC (0x5732D5 → 0x4B8CE0, IW33) at the current zoom, as the inventory window's.
@@ -115,7 +115,7 @@ public partial class TerrainViewerApp
     /// quote line and the item it remembers. Null without the inventory host or when the session is not the window's.</summary>
     private (AreaInventoryView Inventory, AreaServiceFrame Frame)? ServiceArt(AreaItemServiceView view)
     {
-        if (_inventoryHost is null || _areaSession is not { } session || !ReferenceEquals(_serviceSession, session) || _itemService is null) return null;
+        if (_inventoryHost is null || _areaSession is not { } session || !ReferenceEquals(_serviceSession, ObjectMark.Of(session)) || _itemService is null) return null;
         return (InventoryView(null), new AreaServiceFrame(_inventoryHost.HolderImage(CurrentAreaMap, _itemService.Merchant.Entity), view.Message, view.Selected,
             _inventoryHost.HolderPortrait(session, CurrentAreaMap, _itemService.Merchant.Entity)));
     }
@@ -123,8 +123,8 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-1765 (IW37, IW40): the arrange button of the window lays the hero's items out as the own window's does.</summary>
     private void ServiceArrange()
     {
-        if (!ItemServiceOpen || _itemService is null || !ItemServiceActive || _serviceSession is null) return;
-        ArrangeHero(_serviceSession);
+        if (!ItemServiceOpen || _itemService is null || !ItemServiceActive || _areaSession is not { } session || !ReferenceEquals(_serviceSession, ObjectMark.Of(session))) return;
+        ArrangeHero(session);
         SyncAreaItemService(force: true);
     }
 
@@ -150,8 +150,8 @@ public partial class TerrainViewerApp
     {
         TakeDialogItemService();
         if (!ItemServiceOpen) return;
-        if (!ItemServiceActive || !ReferenceEquals(_serviceSession, _areaSession) || !AreaItemService.HeroCanUse(_serviceSession!)) { EndItemService(); return; }
-        var revision = _serviceSession!.Version.Revision;
+        if (!ItemServiceActive || _areaSession is not { } session || !ReferenceEquals(_serviceSession, ObjectMark.Of(session)) || !AreaItemService.HeroCanUse(session)) { EndItemService(); return; }
+        var revision = session.Version.Revision;
         if (!force && revision == _serviceRevision) return;
         _serviceRevision = revision;
         var view = _itemService!.View();

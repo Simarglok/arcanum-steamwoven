@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The set of led map NPCs the last rebuild of the companions looked at (entities in order).
-    private (GameSessionOwner Session, int Map, string Entities)? _ledMapNpcLooked;
+    private (ObjectMark Session, int Map, string Entities)? _ledMapNpcLooked;
 
     // ARC-DEV-4527: the set and the templates are Arcanum.World's AreaLedMapNpcBodies (the quest kit builds through it too).
     private readonly AreaLedMapNpcBodies _ledMapNpcBodies = new();
@@ -33,7 +33,7 @@ public partial class TerrainViewerApp
     {
         var entities = LedMapNpcEntities(session);
         if (_readyArea is not { } area || _companionData?.Data is null) return [];
-        _ledMapNpcLooked = (session, CurrentAreaMap, LedMapNpcSignature(entities));
+        _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, LedMapNpcSignature(entities));
         return AreaLedMapNpcBodies.Templates(session, area, entities, MapCompanionFacts, line => GD.Print(line));
     }
 
@@ -42,9 +42,9 @@ public partial class TerrainViewerApp
     {
         if (_readyMapName is null || _readyArea is null || _areaCompanions is null || _companionData?.Data is null) return;
         var wanted = LedMapNpcSignature(LedMapNpcEntities(session));
-        var before = _ledMapNpcLooked is { } looked && ReferenceEquals(looked.Session, session) && looked.Map == CurrentAreaMap ? looked.Entities : string.Empty;
+        var before = _ledMapNpcLooked is { } looked && ReferenceEquals(looked.Session, ObjectMark.Of(session)) && looked.Map == CurrentAreaMap ? looked.Entities : string.Empty;
         if (before == wanted) return;
-        _ledMapNpcLooked = (session, CurrentAreaMap, wanted);
+        _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, wanted);
         RecordAreaCompanions("led map NPCs changed");
         BindAreaCompanions();
     }

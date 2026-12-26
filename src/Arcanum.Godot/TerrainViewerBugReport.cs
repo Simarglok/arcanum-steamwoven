@@ -198,7 +198,7 @@ public partial class TerrainViewerApp
         var grid = _worldActor.Session as AreaGridSession;
         var round = session?.QueryCombatRound();
         var map = _readyArea is null ? -1 : CurrentAreaMap;
-        var stamp = (session, map, grid?.State.CommittedCell, grid?.State.Phase, session is not null && HeroInCombatMode, round?.Turn, round?.Current,
+        var stamp = (ObjectMark.Of(session), map, grid?.State.CommittedCell, grid?.State.Phase, session is not null && HeroInCombatMode, round?.Turn, round?.Current,
             BugReportWindowMask());
         if (Equals(stamp, _bugReportEventStamp)) return;
         _bugReportEventStamp = stamp;

@@ -184,7 +184,7 @@ public partial class TerrainViewerApp
         }
         // A map drawn unlit has the frame driver of its session instead (a new driver's first frame admits nothing).
         if (_unlitFrame is null) TickUnlitFrame(_clockHostMs);
-        if (_unlitFrame is { } held) { held.Driver.Frame.Jump(gameMs, step); LogAreaEvents(held.Driver.Frame); }
+        if (_unlitFrame is not null && _unlitDriver.Of(_areaSession) is { } unlit) { unlit.Frame.Jump(gameMs, step); LogAreaEvents(unlit.Frame); }
     }
 
     private void ApplyRestLight()

@@ -17,12 +17,12 @@ public partial class TerrainViewerApp
     private protected AreaInventoryArtLook? _inventoryArtLookForSelfTest;
     private AreaItemIcons? _inventoryItemIcons;
     private readonly Dictionary<string, Texture2D?> _inventoryItemArtCache = new(StringComparer.Ordinal);
-    private GameSessionOwner? _inventoryItemArtSession;
+    private ObjectMark? _inventoryItemArtSession;
     private bool _inventoryItemIconsRead;
     private string? _inventoryItemIconsModule;
     private string _inventoryItemIconsDetail = "not read";
     private readonly Dictionary<(string Item, SessionItemKind Kind), (uint Width, uint Height)?> _inventoryItemSizeCache = new();
-    private GameSessionOwner? _inventoryItemSizeSession;
+    private ObjectMark? _inventoryItemSizeSession;
 
     /// <summary>The window's original look for the current module, read on first use; null when its art did not read.</summary>
     private AreaInventoryArtLook? InventoryArtLook()
@@ -89,7 +89,7 @@ public partial class TerrainViewerApp
     private protected (uint Width, uint Height)? InventoryItemArtSize(GameSessionOwner session, string item, SessionItemKind kind)
     {
         if (InventoryItemIcons() is not { } icons) return null;
-        if (!ReferenceEquals(_inventoryItemSizeSession, session)) { _inventoryItemSizeCache.Clear(); _inventoryItemSizeSession = session; }
+        if (!ReferenceEquals(_inventoryItemSizeSession, ObjectMark.Of(session))) { _inventoryItemSizeCache.Clear(); _inventoryItemSizeSession = ObjectMark.Of(session); }
         if (_inventoryItemSizeCache.TryGetValue((item, kind), out var known)) return known;
         var (frame, detail) = icons.InventoryFrame(kind, InventoryItemRow(item, session));
         (uint, uint)? size = frame is null ? null : ((uint)frame.Width, (uint)frame.Height);
@@ -116,7 +116,7 @@ public partial class TerrainViewerApp
     {
         var shown = _barterInShop && BarterOpen ? _barterSession : _areaSession;
         if (shown is not { } session || InventoryItemIcons() is not { } icons) return null;
-        if (!ReferenceEquals(_inventoryItemArtSession, session)) { _inventoryItemArtCache.Clear(); _inventoryItemArtSession = session; }
+        if (!ReferenceEquals(_inventoryItemArtSession, ObjectMark.Of(session))) { _inventoryItemArtCache.Clear(); _inventoryItemArtSession = ObjectMark.Of(session); }
         if (_inventoryItemArtCache.TryGetValue(item, out var known)) return known;
         Texture2D? texture = null;
         if (InventoryItemKind(session, item) is { } kind)
