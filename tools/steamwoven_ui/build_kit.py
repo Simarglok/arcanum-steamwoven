@@ -270,7 +270,7 @@ def hud_hardware_parts() -> list[dict]:
         top = info["strip"] in ("board.inttop", "board.charcreatetopbar")
         what = "mirror of " + info["mirror_of"].split(".")[1] if info.get("mirror_of") else "drawn once"
         parts.append(new_part(ident, "hardware", "top-strip" if top else "bottom-strip", used_by, None, "B-HARDWARE",
-                              f"{info['note']}; a layer over the strip art ({what}); hardware_build.py, {'ARC-UI-3260' if info['strip'].startswith('board.charcreate') else 'ARC-UI-2481'}; open size", master=True))
+                              f"{info['note']}; a layer over the strip art ({what}); hardware_build.py, {'ARC-UI-3260' if info['strip'].startswith('board.charcreate') else 'ARC-UI-2481'}{', edges by menu_plate_edge.py, ARC-UI-5988' if ident.startswith('hardware.menu_plate') else ''}; open size", master=True))
     return parts
 
 
@@ -802,6 +802,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
+            if part["id"] == "board.charcreatetopbar":
+                part["note"] += "; wood cleaned by menu_board_clean.py (ARC-UI-6007)"
         parts.append(part)
     parts.extend(new_parts())
     parts.append(reading_desk_part())
