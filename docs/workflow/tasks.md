@@ -237,8 +237,8 @@ many for information only.
 Owner decision 2026-10-29 (ARC-DEV-057, token audit of 2026-10-29, item 3):
 orientation does not fill the main context with search output.
 
-- Start from the entry files, types and docs the brief names (taken from the
-  previous handoff).
+- Look the behaviour up in [where is what](../architecture/where-is-what.md)
+  first; then the entry files, types and docs the brief names.
 - A search wider than a few files goes to one Explore subagent on
   Claude Sonnet (owner decision 2026-12-22, ARC-DEV-5354), with a narrow
   question. Pass `model: sonnet` in the call: without it the subagent takes

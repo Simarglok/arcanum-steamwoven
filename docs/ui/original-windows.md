@@ -260,7 +260,7 @@ window is 800 × 400 on art 365 at the screen's (0, 41): the page buttons (arts 
 its face 358 to 360 by state) and the two list tabs (art 6), the eight discipline tabs as one radio group (arts 355, 356, 361..364, 368, 369), the record's
 art, name (font 371), glyph (font 370) and description (font 229), two component slots with the found or missing overlay (831, 830), the item's picture
 and the required expertise (fonts 300 and 229), and the round view's lens (89 × 89 at (50, 26), art 231) whose release closes the window. The viewer
-([layout](../../src/Arcanum.World/AreaSchematicWindowLayout.cs), [view](../../src/Arcanum.Godot/Technology/AreaSchematicWindowView.cs)) draws it when the arts read
+([layout](../../src/Arcanum.World/Technology/AreaSchematicWindowLayout.cs), [view](../../src/Arcanum.Godot/Technology/AreaSchematicWindowView.cs)) draws it when the arts read
 and keeps the diagnostic panel as the fallback; every action, sound and key of the diagnostic window is unchanged.
 
 ## Reading window (done: ARC-UI-1877)

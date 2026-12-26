@@ -42,9 +42,9 @@ class PrFloorSelectionTests(unittest.TestCase):
         self.assertEqual(narrow.pr_zones, narrow.zones)
 
     def test_click_and_walk_files_are_named_in_the_selection(self) -> None:
-        selection = smoke_zones.select_zones(["src/Arcanum.World/AreaCellPicking.cs", "src/Arcanum.Simulation/Navigation/X.cs",
+        selection = smoke_zones.select_zones(["src/Arcanum.World/Interface/AreaCellPicking.cs", "src/Arcanum.Simulation/Navigation/X.cs",
                                               "src/Arcanum.Session/Skills/GameSessionHeal.cs"])
-        self.assertEqual(selection.click_walk, ("src/Arcanum.Simulation/Navigation/X.cs", "src/Arcanum.World/AreaCellPicking.cs"))
+        self.assertEqual(selection.click_walk, ("src/Arcanum.Simulation/Navigation/X.cs", "src/Arcanum.World/Interface/AreaCellPicking.cs"))
         self.assertEqual(smoke_zones.select_zones(["src/Arcanum.Session/Skills/GameSessionHeal.cs"]).click_walk, ())
 
 
@@ -86,6 +86,17 @@ class ZoneTableTests(unittest.TestCase):
             self.assertTrue(any(smoke_zones.pattern_matches(pattern, path) for path in tracked), f"{pattern} matches no tracked file")
         for row in smoke_zones.REGISTRATIONS:
             self.assertTrue(any(smoke_zones.pattern_matches(row, path) for path in tracked), row)
+
+    def test_a_change_to_the_docs_checker_alone_selects_no_smoke(self) -> None:  # ARC-DEV-5927
+        chosen = smoke_zones.select_zones(["tools/docs_check.py"])
+        self.assertEqual((chosen.zones, chosen.unmapped), ((), ()))
+
+    def test_every_tracked_file_directly_in_tools_has_a_row(self) -> None:  # ARC-DEV-5927
+        tracked = subprocess.run(("git", "ls-files", "tools"), cwd=REPO, capture_output=True, text=True, check=True).stdout.splitlines()
+        direct = [path for path in tracked if path.count("/") == 1]
+        self.assertIn("tools/docs_check.py", direct)
+        for path in direct:
+            self.assertIsNotNone(smoke_zones.zones_of(path), f"{path}: give it a row in TRIGGERS, without one a change to it runs the complete smoke")
 
     def test_a_row_holds_for_its_file_in_a_subfolder_and_for_no_other(self) -> None:  # ARC-DEV-5895; names no file has: move_sources.py rewrites the real ones
         row = "src/Arcanum.World/PlantedSteps.cs"
@@ -131,15 +142,15 @@ class SelectionTests(unittest.TestCase):
             self.assertIn("sheet-tabs", smoke_zones.stages_of(self.select(path).pr_zones, smoke.map_stages()), path)
 
     def test_a_heavy_trigger_adds_its_zone_beside_the_core(self) -> None:
-        selection = self.select("src/Arcanum.Simulation/Navigation/RouteFollower.cs", "src/Arcanum.World/AreaCellPicking.cs",
-                                "src/Arcanum.World/CrashSiteProfile.cs", "tools/terrain-viewer/Godot/TerrainViewerAreaMapCensus.cs")
+        selection = self.select("src/Arcanum.Simulation/Navigation/RouteFollower.cs", "src/Arcanum.World/Interface/AreaCellPicking.cs",
+                                "src/Arcanum.World/Maps/CrashSiteProfile.cs", "tools/terrain-viewer/Godot/TerrainViewerAreaMapCensus.cs")
         self.assertEqual(selection.zones, (CORE, WALK, CONTAINER_CLICK, CRASH_SITE, CENSUS))  # in zone order
         self.assertEqual(self.select("tools/terrain-viewer/Godot/TerrainViewerAreaMapWalkSmoke.cs").zones, (CORE, WALK))
 
     def test_shared_data_save_schema_render_and_project_files_select_the_complete_run(self) -> None:
         for path in ("src/Arcanum.Data/Area/AreaBuilder.cs", "src/Arcanum.Session/Saves/GameSessionSnapshotCodec.cs",
                      "src/Arcanum.Session/Saves/GameSaveLibrary.cs", "src/Arcanum.Godot/Rendering/TerrainCanvas.cs",
-                     "src/Arcanum.World/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
+                     "src/Arcanum.World/Clock/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
                      "src/Arcanum.Godot/Arcanum.TerrainViewer.csproj", "src/Arcanum.Data/packages.lock.json",
                      "tools/terrain-viewer/Godot/Main.tscn"):
             self.assertEqual(self.select(path, "docs/a.md").zones, (COMPLETE,), path)
@@ -155,7 +166,7 @@ class SelectionTests(unittest.TestCase):
                                      "tests/Arcanum.World.Tests/GridWireFixture.cs", "arcanum").zones, (CORE,))
 
     def test_neighbouring_walk_and_click_files_add_their_zones(self) -> None:
-        for path in ("src/Arcanum.World/AreaRealSteps.cs", "src/Arcanum.Simulation/Travel/WorldRoute.cs",
+        for path in ("src/Arcanum.World/Clock/AreaRealSteps.cs", "src/Arcanum.Simulation/Travel/WorldRoute.cs",
                      "src/Arcanum.Godot/ChangeOfPlace/TerrainViewerAreaMapTransfer.cs", "src/Arcanum.Session/ChangeOfPlace/GameSessionTransfer.cs"):
             self.assertIn(WALK, self.select(path).zones, path)
 
@@ -376,7 +387,7 @@ class ZonePlanTests(unittest.TestCase):
         self.assertEqual(sorted(self.stages(steps)), sorted([*smoke_zones.zone_stages(CORE, smoke.map_stages()), "walk"]))
 
     def test_click_or_walk_handling_adds_the_map_stage_to_an_auto_run(self) -> None:
-        with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", ("src/Arcanum.World/AreaCellPicking.cs",))), \
+        with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", ("src/Arcanum.World/Interface/AreaCellPicking.cs",))), \
                 mock.patch.object(smoke_zones, "changed_lines", return_value=[]):
             steps = self.plan("pr", "--auto", "--no-build")
         self.assertIn("map", self.stages(steps))

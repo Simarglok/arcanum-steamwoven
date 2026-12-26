@@ -27,16 +27,12 @@ public partial class ViewerToolsApp
         // The load whose end runs the smoke: its unfinished task holds the running stage's own locals. A finished load's task holds nothing.
         (typeof(TerrainViewerApp), "_lastLoad")];
 
-    // The one field that keeps a replaced session on purpose: the cast map answers with its map's rows until the first world frame after a load builds the next one
-    // (TerrainViewerSpellCast.cs, #6027). Every other way to such a session fails.
-    private static readonly HashSet<(Type, string)> s_keepsSession = [.. s_allowed, (typeof(TerrainViewerApp), "_spellCastMap")];
-
     private static OwnedObjectWalk ProjectWalk(params Type[] wanted) => new(IsProjectAssembly, wanted) { Allowed = s_allowed };
 
     /// <summary>What the viewer owns that names a map or a session (<paramref name="counts"/>; any when null). Two walks, as a session leads to maps.</summary>
     private OwnedObjectReport Holders(Func<object, bool>? counts = null)
     {
-        var maps = ProjectWalk(s_mapTypes).Find(this, counts); var sessions = new OwnedObjectWalk(IsProjectAssembly, s_sessionTypes) { Allowed = s_keepsSession }.Find(this, counts);
+        var maps = ProjectWalk(s_mapTypes).Find(this, counts); var sessions = ProjectWalk(s_sessionTypes).Find(this, counts);
         return new([.. maps.Held, .. sessions.Held], maps.Objects + sessions.Objects, maps.Milliseconds + sessions.Milliseconds);
     }
 
@@ -77,6 +73,19 @@ public partial class ViewerToolsApp
     {
         for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         RequireRetired(before);
+    }
+
+    /// <summary>Fails unless the lookup by object id answers right after a load, before the first world frame has built the session's cast host, from the very map that host is then built with.</summary>
+    private void RequireShownCastRows(string load)
+    {
+        if (_spellCaster is not null) throw new InvalidOperationException("SHOWN_CAST_ROWS_ASKED_TOO_LATE_AFTER_" + load);
+        var first = _spellCastMap;
+        var rows = _readyArea!.Snapshot.Objects.Where(row => row.WorldX is not null && row.WorldY is not null).ToArray();
+        var ids = rows.Select(row => first?.IdOf(row.Key)).ToArray();
+        var (named, wrong) = (ids.Count(id => id is not null), rows.Where((row, i) => ids[i] is { } id && !ReferenceEquals(first!.Row(id), row)).Count());
+        var same = SpellCasterNow() is not null && ReferenceEquals(first, _spellCastMap);
+        GD.Print($"ARC-DEV-6027 first-frame-rows load={load} rows={rows.Length} named={named} wrong={wrong} same-map-as-the-cast-host={same}");
+        if (named == 0 || wrong != 0 || !same) throw new InvalidOperationException($"SHOWN_CAST_ROWS_WRONG_AFTER_{load} named={named} wrong={wrong} same={same}");
     }
 
     private void RequireRetired(SceneToRetire before)

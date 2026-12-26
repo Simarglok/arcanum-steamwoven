@@ -8,6 +8,8 @@ World,AreaAmbient.cs,Lighting
 World,AreaArtArchives.cs,Rendering
 World,AreaArtButtonFrames.cs,Interface
 World,AreaBarter.cs,Items
+World,AreaBedAnswer.cs,Scripts
+World,AreaBedScriptRun.cs,Scripts
 World,AreaBeds.cs,Ai
 World,AreaBlessingMessages.cs,Character
 World,AreaBodyMoves.cs,Animation
@@ -15,7 +17,7 @@ World,AreaBodyStand.cs,Animation
 World,AreaBodyStyleChanges.cs,Animation
 World,AreaBodyStyleRules.cs,Animation
 World,AreaBroadcastKeywords.cs,Party
-World,AreaCanSpeak.cs,Ai
+World,AreaCanSpeak.cs,Dialog
 World,AreaCastEyeCandy.cs,Animation
 World,AreaCellPicking.cs,Interface
 World,AreaChangeOfPlace.cs,ChangeOfPlace
@@ -30,7 +32,7 @@ World,AreaConversation.cs,Dialog
 World,AreaCreated*.cs,Objects
 World,AreaCreationEditor.cs,Character
 World,AreaCritterArtFiles.cs,Animation
-World,AreaCritterFlags.cs,Ai
+World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
@@ -39,6 +41,7 @@ World,AreaDropMap.cs,Items
 World,AreaEncounter*.cs,Travel
 World,AreaEquipBestShow.cs,Equipment
 World,AreaEvents.cs,Events
+World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
@@ -80,8 +83,8 @@ World,AreaItem*.cs,Items
 World,AreaKnockback*.cs,Combat
 World,AreaKnownObjects.cs,Objects
 World,AreaKnownTraps.cs,Navigation
-World,AreaLedMapNpcBodies.cs,Ai
-World,AreaLedMapNpcs.cs,Ai
+World,AreaLedMapNpcBodies.cs,Party
+World,AreaLedMapNpcs.cs,Party
 World,AreaLensPlace.cs,Interface
 World,AreaLevelMessages.cs,Character
 World,AreaLifeBars.cs,Hud
@@ -106,19 +109,20 @@ World,AreaMissileHost.cs,Magic
 World,AreaMobileCells.cs,Maps
 World,AreaMovie*.cs,Movies
 World,AreaNewCharacter.cs,Character
-World,AreaNewGameStart.cs,Menus
+World,AreaNewGameStart.cs,ChangeOfPlace
 World,AreaNpcSheet.cs,Character
 World,AreaNpcWornArt.cs,Equipment
 World,AreaObjectBreakHost.cs,Objects
 World,AreaObjectRunEnds.cs,Goals
 World,AreaObjectTargets.cs,Objects
 World,AreaOccupancy.cs,Movement
-World,AreaOpeningShop.cs,Items
+World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaPickPocket.cs,Skills
 World,AreaPortalSteps.cs,Locks
 World,AreaPortals.cs,Locks
+World,AreaPrintedLine.cs,Scripts
 World,AreaProjectile*.cs,Combat
 World,AreaPrototypeItems.cs,Items
 World,AreaPublish*.cs,Maps
@@ -179,7 +183,7 @@ World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
 World,AreaTrap*.cs,Traps
-World,AreaUseScripts*.cs,Scripts
+World,AreaUseScript*.cs,Scripts
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
 World,AreaWindowRouteSteer.cs,Navigation
@@ -219,6 +223,7 @@ World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
 World,Scr*.cs,Scripts
 World,SectorTerrain.cs,Residency
+World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
 World,TerrainCachePolicy.cs,Rendering
@@ -498,6 +503,7 @@ Godot,Launcher*.cs,Launcher
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
+Godot,SpellTargeting.cs,Magic
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher
 Godot,TerrainCameraController.cs,Rendering
@@ -610,7 +616,7 @@ Godot,TerrainViewerInterfaceSounds.cs,Sound
 Godot,TerrainViewerItemAiming.cs,Items
 Godot,TerrainViewerKnockback.cs,Combat
 Godot,TerrainViewerLauncherHd.cs,Launcher
-Godot,TerrainViewerLedMapNpcs.cs,Ai
+Godot,TerrainViewerLedMapNpcs.cs,Party
 Godot,TerrainViewerLevelMessages.cs,Character
 Godot,TerrainViewerMaintainBar.cs,Magic
 Godot,TerrainViewerMapNoteEntry.cs,Travel

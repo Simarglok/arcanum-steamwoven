@@ -27,9 +27,9 @@ COLUMNS = ("file", "member", "lookup", "count", "verdict", "reason")
 VERDICTS = ("right", "never", "open")
 
 # The lookup itself: these files answer by identity and must read the maps one by one.
-OWNERS = ("src/Arcanum.World/RecordResolver.cs", "src/Arcanum.World/AreaInventoryHost.cs",
-          "src/Arcanum.World/AreaInventoryMap.cs", "src/Arcanum.World/AreaCombat.cs",
-          "src/Arcanum.World/AreaKnownObjects.cs")
+OWNERS = ("src/Arcanum.World/Maps/RecordResolver.cs", "src/Arcanum.World/Items/AreaInventoryHost.cs",
+          "src/Arcanum.World/Items/AreaInventoryMap.cs", "src/Arcanum.World/Combat/AreaCombat.cs",
+          "src/Arcanum.World/Objects/AreaKnownObjects.cs")
 
 _SHOWN = r"(?:app\.)?(?:CurrentAreaMap|_shownMap|MapNumber|live\.Map|_scene\.RuntimeMap|shownMap|(?:area\.)?[sS]napshot\.RuntimeMap|(?:_?session\.)?QueryActor\(\)\.Map\.RuntimeMap)"
 LOOKUPS = (
@@ -54,7 +54,7 @@ _STATEMENT = re.compile(r"^\s{8}\S.*;\s*$")
 
 GUIDE = """A reader looks a critter or a held item up on one map only, so it misses a companion carried from another map
 and a critter the session created. Do not add it to the census to silence this. Ask by identity instead:
-  a critter, alive or dead:        IAreaKnownObjects.Critter(entity)     (src/Arcanum.World/AreaKnownObjects.cs)
+  a critter, alive or dead:        IAreaKnownObjects.Critter(entity)     (src/Arcanum.World/Objects/AreaKnownObjects.cs)
   the critter drawn under a key:   IAreaKnownObjects.CritterOf(key)
   an item, held, taken or lying:   IAreaKnownObjects.Item(entity)
   its combat fields and worn set:  AreaCombatHost.Build/Fields/Worn/WornItems/HeldItemFields without a map number

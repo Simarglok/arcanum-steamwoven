@@ -90,8 +90,8 @@ domain or host that will be a class of its own. *Core*: every part gets it. *Rea
 **Eye candy** (core here is what all drawing parts share)
 - Other state, sound (13): `_audio` with `Reposition` and `Stop`, `_audioVolumes`, `_positionalVoices` with `Item` and `RemoveAll`, `_soundListener`, `AreaSoundCatalog`, `HeroDeathCovering`,
   `MovieCovering`, `PlayCueAt`, `ViewListener`.
-- Other state, hosts of the world and of casting (23): `_aiHost` with `DeadCritter` and `Gone`, `AreaAiHostNow` with `FacingOf`, `_areaCompanions` with `Moved`, `_conversationHost` with
-  `TakeEyeCandies`, `_useScriptHost` with `TakeEyeCandies`, `UseScriptHost` with `TrapBaseline`, `_spellCaster`, `_spellCasterStamp`, `SpellCasterNow` with `CastIdOf` and
+- Other state, hosts of the world and of casting (24): `_aiHost` with `DeadCritter` and `Gone`, `AreaAiHostNow` with `FacingOf`, `_areaCompanions` with `Moved`, `_conversationHost` with
+  `TakeEyeCandies`, `_useScriptHost` with `TakeEyeCandies`, `UseScriptHost` with `TrapBaseline`, `_spellCaster`, `_castHostMap`, `ShownCastMapNow`, `SpellCasterNow` with `CastIdOf` and
   `StopScriptEyeCandy`, `_spellCastMap` with `IdOf` and `Row`, `_spellData`, `_spellDataTask`.
 - Core: `_areaPortals`, `_canvas` with `SetAreaMovingBodies` and `SetAreaRelitExtra`, `_extraVisuals` with `Item`, `_groundReported` with `Add`, `AreaFrames` with `Add`, `AreaMovingCommands`,
   `CreatedCell`, `CritterPoses`, `ExtraArt` with `Add` and `Load`, `HeroWorldCell`, `LiveCell`, `SpellMapActive`.

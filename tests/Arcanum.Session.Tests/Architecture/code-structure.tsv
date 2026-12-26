@@ -21,7 +21,6 @@ long-file	Arcanum.World/AreaCompanions.cs	1
 long-file	Arcanum.World/AreaConversation.cs	1
 long-file	Arcanum.World/AreaHeroRunsHost.cs	1
 long-file	Arcanum.World/AreaInventoryHost.cs	1
-long-file	Arcanum.World/AreaUseScripts.cs	1
 field-written-elsewhere	GameSessionOwner.CritterRunEnd	1
 field-written-elsewhere	GameSessionOwner.DangerHookScript	3
 field-written-elsewhere	GameSessionOwner.DropScript	2
@@ -241,7 +240,6 @@ field-written-elsewhere	TerrainViewerApp._sleepStatus	1
 field-written-elsewhere	TerrainViewerApp._soundSector	1
 field-written-elsewhere	TerrainViewerApp._soundWorld	1
 field-written-elsewhere	TerrainViewerApp._spellBarShown	1
-field-written-elsewhere	TerrainViewerApp._spellCasterStamp	1
 field-written-elsewhere	TerrainViewerApp._spellNotice	5
 field-written-elsewhere	TerrainViewerApp._spellRecords	1
 field-written-elsewhere	TerrainViewerApp._startLoadLazy	1

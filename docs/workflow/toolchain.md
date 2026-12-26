@@ -161,7 +161,7 @@ history held about 500 runs of such copies of one template).
   as a background-only window takes `--take-focus`. `./arcanum package` loads it into the exported app of its native smoke
   (a window the queue's `export` run opened unguarded before; the library guards a process named `Godot*` or
   `Arcanum Steamwoven*`). Not guarded: the owner's own launches (priority front), a run with `--take-focus` (`./arcanum run --take-focus`,
-  `./arcanum smoke --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
+  `./arcanum smoke pr --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
   `DYLD_INSERT_LIBRARIES=` (state `replaced`, said on the run's line) and a run whose guard could not be built (state `none`,
   the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
   does not add the guard to an ad-hoc run (its smokes carry their own, from ARC-DEV-403).
@@ -398,10 +398,10 @@ history held about 500 runs of such copies of one template).
   **`--auto`** reads the diff: the merge base with `--base` (default `origin/main`; fetch first) to the working tree, untracked
   files included, and picks the zones by the table `TRIGGERS` (all matching rows of a path, as a union; a "no smoke" row such as `tests/` or
   `experiments/` beats the generic project-file rows `*.csproj`, `*.sln`, `*.props`, `*.tscn` and the lock files): ordinary game and
-  viewer code (`src/Arcanum.Simulation|Session|World|Scripting|Input|Godot`, `tools/terrain-viewer`) selects `core`, the files of a
+  viewer code (`src/Arcanum.Simulation|Session|World|Presentation|Scripting|Input|Godot`, `tools/terrain-viewer`) selects `core`, the files of a
   heavy zone add that zone (route, movement, residency, window load and hero walk files: `walk`; picking, hover, roofs, locks and
   container loot: `container-click`; the Crash Site profile, transitions, portals and area start: `crash-site`; the census stage
-  and the map row readers: `census`), a file of the shared data readers, the presentation, the save schema (`GameSaveLibrary`,
+  and the map row readers: `census`), a file of the shared data readers, the shared folders of the presentation, the save schema (`GameSaveLibrary`,
   `GameSessionSnapshot*`), the render and shared UI files or a project, package or build file selects `complete`, and so does a
   file no row names (a missing row is a safe miss, never a silent skip; at a PR `complete` runs as core + the Crash Site smoke, see the PR floor below). A file no smoke can cover (documents, unit tests, research,
   HD, oracle and inspect tools, the launcher tooling but the runner itself, the HD review viewer) selects nothing; a diff of
@@ -544,7 +544,7 @@ build or a stopped run, the stage table, the grouping and the early error, the k
 ## Timing probe and the `perf` stages (ARC-DEV-367)
 
 The standing probe of the performance diagnosis (O10 of [load time and window responsiveness](../project/status/tools.md)):
-`PerfProbe` in `src/Arcanum.World/PerfProbe.cs`, godot-free so the load worker and the viewer use the same one. It measures; it is not
+`PerfProbe` in `src/Arcanum.World/Diagnostics/PerfProbe.cs`, godot-free so the load worker and the viewer use the same one. It measures; it is not
 a budget or a regression gate. Other optimisations are shown with it: run before and after, compare the lines.
 
 - **Switch.** Off by default (a call is a flag test, a lap allocates one small object, nothing is printed). On with `ARC_PERF_PROBE=1` (a player's or a
@@ -2734,6 +2734,8 @@ To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results
 ### Real-data pins (ARC-DATA-1435)
 
 Epic [#3540](https://github.com/Simarglok/arcanum-steamwoven/issues/3540): a real-data pin is not typed by hand. A test that pins counts builds one `key|counts` line per key and hands them to `RealDataPins.Verify` ([`tests/Shared/RealDataPins.cs`](../../tests/Shared/RealDataPins.cs), linked into the test project) with the repository path of its pins file and the comment lines that say what is counted, how and from which build. A run reports every differing line at once. With `ARC_PINS_WRITE=1` the run writes the file from the installation and ends inconclusive (skipped, not a pass): find why each changed line changed, fix or file a regression, review the diff, then run again without the variable. Set it only together with a filter that selects the tests meant to be rewritten. A pins file holds counts only, never game content. A count of how many installed scripts each admission set runs whole goes through [`ScriptAdmissionPins`](../../tests/Arcanum.World.Tests/ScriptAdmissionPins.cs) in the World tests (ARC-DEV-3808): the test gives the predicate that selects its scripts and the named sets.
+
+**After a merge conflict in a `*.pins.txt` file** leave its markers, solve the other files, run the one test that writes it, `DAT_ROOT=<game folder> ARC_PINS_WRITE=1 ./arcanum run --kind dotnet -- dotnet test tests/<project> --filter "FullyQualifiedName=<namespace.class.method>" -v q --nologo` (it reads nothing of the old file and writes all of it from the merged code; skipped is its good end), explain every number that `git diff origin/main -- <file>` shows by your task's change (it moved by as much as on your branch before the merge, or you know why not), then run the test again without `ARC_PINS_WRITE`.
 
 Example, with `DAT_ROOT` already set locally:
 

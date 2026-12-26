@@ -107,6 +107,12 @@ public partial class ViewerToolsApp
             Require(_gameBar.Lights.LitMask == savedMask && _gameBar.Lights.ArtOf(AreaBarButton.Logbook) == 560 && _gameBar.Lights.MapMode == savedFace,
                 $"F8 brought back the lit buttons {savedMask} (the Logbook among them) and the Map face {savedFace}: lit {_gameBar.Lights.LitMask}, face {_gameBar.Lights.MapMode}");
             Require(_spellCollege == savedCollege && _areaSession!.QuerySpellCollege() == savedCollege, $"F8 chose the saved college {savedCollege} again: {_spellCollege}, session {_areaSession!.QuerySpellCollege()}");
+            // The same load once more, at once: the frame that ends a deferred load is a world frame already, and the check is about what the first one finds.
+            for (var i = 0; i < 3; i++) AreaSmokeFrame();
+            var loadedOnce = _areaSession;
+            QuickKey(Key.F8);
+            Require(!ReferenceEquals(loadedOnce, _areaSession) && ReferenceEquals(_readyArea, _exteriorArea), "F8 loaded the shown map again: " + _quickSaveStatus);
+            RequireShownCastRows("quick-load");
             _spellCollege = collegeBefore;
             _gameBar.Lights.Light(AreaLightSlot.Logbook, false, true); _gameBar.Lights.SetMapMode(faceBefore); RecordBarLights(_areaSession!); _gameBarPanel?.Render();
 

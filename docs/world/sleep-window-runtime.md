@@ -15,7 +15,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger SWB1–SWB13](.
 
 ## What the window does
 
-- **Open decision** ([`AreaRestRules.Decide`](../../src/Arcanum.World/AreaRest.cs), SWB2–SWB4): a dead hero does nothing; an open window is
+- **Open decision** ([`AreaRestRules.Decide`](../../src/Arcanum.World/Clock/AreaRest.cs), SWB2–SWB4): a dead hero does nothing; an open window is
   closed (the key toggles); an unconscious hero gets message 11; a town-map sector decides the kind (no town map: the **sleep window**, eight
   buttons, heals; a town map whose `townmap.mes` entry carries the wait marker: the **wait window**, seven buttons, no heal; a town map without
   the marker: message 20, refused); a hero in combat mode is asked the exit gate (an active NPC in the combat-focus state that has the hero or a
@@ -23,17 +23,17 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger SWB1–SWB13](.
   mode is never asked: enemies near do not stop the window. Other windows stay open when the decision refuses and are closed once it opens.
 - **Lengths** (SWB7): 1, 2, 4, 8 and 24 hours, until 07:00, until 20:00 and (sleep window only) until healed. The labels are the player's
   `mes\sleepUI.mes` (entries 0..7, the wait window's 12..18, the messages 9, 11 and 20; the project's English text when the file does not read,
-  [`AreaRestTexts`](../../src/Arcanum.World/AreaRest.cs)).
-- **Press** (SWB8, [`AreaRestRun.Press`](../../src/Arcanum.World/AreaRest.cs)): the pending step is removed and the first is due 50 ms of real time
+  [`AreaRestTexts`](../../src/Arcanum.World/Clock/AreaRest.cs)).
+- **Press** (SWB8, [`AreaRestRun.Press`](../../src/Arcanum.World/Clock/AreaRest.cs)): the pending step is removed and the first is due 50 ms of real time
   later, but not before the screen is black (`AreaRestRun.HoldUntil`, ARC-UI-5434: the original's fade is a blocking call inside the press, VJ8), so a second press during the fade waits for its end too and one under the black screen its 50 ms; the buttons **stay** (the handler hides nothing) and a press during a rest restarts it: the pending step is removed and re-added, event 29 and the maintained-spell ending run again; once per rest the screen fades to black (2.0 s in 48 steps, `AreaRestFade`) and the hourly light apply is held
   until the stop; script event 29 (leader sleeping) runs on the hero's followers
-  ([`AreaUseScriptHost.RunLeaderSleeping`](../../src/Arcanum.World/AreaUseScripts.cs), the heartbeat admission set, its answer decides nothing); then **the sleeper's maintained spells end**
+  ([`AreaUseScriptHost.RunLeaderSleeping`](../../src/Arcanum.World/Scripts/AreaUseScriptHostCritterRunPoints.cs), the heartbeat admission set, its answer decides nothing); then **the sleeper's maintained spells end**
   (ARC-MAGIC-1161, ledger UE6; the ending is queued by the press and told by the next frame pass of the cast host, before the first step is due: `SessionSpellCaster.EndMaintainedSpells` for the hero, 0x457450, so every run the hero is the source of ends but technology runs and item-trigger runs with no maintenance period; the
   followers' spells go on; no interrupt of the hero's actions is asked, unlike the world-map start; the same in the wait window; nothing ends when the window only opens, and a close without a press ends nothing).
 - **Step** (SWB9, TL27): the game clock jumps an hour, the hero and every follower of the hero's tree the
-  AI host runs (followers of followers too) are healed ([`AreaRestParty.Step`](../../src/Arcanum.World/AreaRest.cs), `LifeRules.RestHeal`: hit-point damage drops by the
+  AI host runs (followers of followers too) are healed ([`AreaRestParty.Step`](../../src/Arcanum.World/Clock/AreaRest.cs), `LifeRules.RestHeal`: hit-point damage drops by the
   healing rate, fatigue damage by three times that; nothing in the wait window), then the end tests
-  ([`AreaRestRules.AfterStep`](../../src/Arcanum.World/AreaRest.cs)): the hero's death ends the rest; a length counts down to its last hour;
+  ([`AreaRestRules.AfterStep`](../../src/Arcanum.World/Clock/AreaRest.cs)): the hero's death ends the rest; a length counts down to its last hour;
   until 07:00 and until 20:00 stop at the first step whose hour matches; until healed stops when hit-point damage is gone (fatigue damage is
   not looked at, and the unconscious state is not tested). A step that goes on is due 200 ms later. **Only then do the events the hour made due fire**, once and late, in the
   same frame, also after the step that ended the rest and lit the screen again (ARC-WORLD-5400, ledger VH16: the ping 0x45B370 finishes the real-time step before it walks the
@@ -49,20 +49,20 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger SWB1–SWB13](.
 ## The bed (ARC-WORLD-1162, ledger SWB1, SWB3, SWB5, SWB14–SWB16)
 
 A **bed** is scenery (object type 3) whose art id is of art type 4 with sub-type 0x16 (bits 6 to 10): the executable has no bed flag, list or type
-([`AreaBeds`](../../src/Arcanum.World/AreaBeds.cs)). A left click on one is a use click (the hero's use goal 38, the same approach and range test as an
-exit object, [`AreaMapTransfers.Beds`](../../src/Arcanum.World/AreaMapTransfers.cs)); the act node hands it to the rest hook, which here is
+([`AreaBeds`](../../src/Arcanum.World/Ai/AreaBeds.cs)). A left click on one is a use click (the hero's use goal 38, the same approach and range test as an
+exit object, [`AreaMapTransfers.Beds`](../../src/Arcanum.World/ChangeOfPlace/AreaMapTransfers.cs)); the act node hands it to the rest hook, which here is
 `TerrainViewerApp.OpenSleep(bed)` (the key S and the bar button call it with no bed). The same open decision runs with the bed, in the original's order:
 
 1. The gates of the ground rest: a dead hero does nothing, an open window is closed, an unconscious hero is refused (message 11), a hero in combat mode
    is asked the exit gate (message 9) and otherwise leaves combat mode at once. **A call with a bed skips the town-map test** (SWB3): a bed is usable in a
    town whatever its `townmap.mes` entry says, and it is never the wait window (eight buttons, until healed included).
-2. **The bed's use script** (attachment point 1, the hero as triggerer, [`AreaUseScriptHost.RunBed`](../../src/Arcanum.World/AreaUseScripts.cs), the trap
+2. **The bed's use script** (attachment point 1, the hero as triggerer, [`AreaUseScriptHost.RunBed`](../../src/Arcanum.World/Scripts/AreaUseScriptHostRunPoints.cs), the trap
    meeting and effects as for any use): the answer **1** refuses the hero with message 8 and nothing changes. The answer 1 is what the script entry point
    gives for *run default* and **for an object with no script on the point** (SA10), so a bed with no use script refuses the hero (owner decision
    2026-11-12 after the census below). Any other answer (*skip default*, a normal end, a trap that ended the call) goes on. The hero has already left combat
    mode when a bed refuses him (SWB5). A run the host cannot apply (a script it refuses, a teleport or a conversation asked from a bed) answers nothing:
    the status line says so and the bed is not used.
-3. **The seat** ([`AreaBedOccupancy.Seat`](../../src/Arcanum.World/AreaBeds.cs), 0x45F2D0): an occupied bed answers no and the hero is refused with message
+3. **The seat** ([`AreaBedOccupancy.Seat`](../../src/Arcanum.World/Ai/AreaBeds.cs), 0x45F2D0): an occupied bed answers no and the hero is refused with message
    10; otherwise he is the bed's occupant. A mode change that is refused takes him out again (SWB6).
 4. The sleep window opens as on the ground (eight lengths) and its steps heal with **kind 2** (`AreaRestRules.BedHealKind`: hit-point damage drops by twice the
    healing rate, fatigue damage by three times that, SWB9, SWB10). The close (the end of the rest, the toggle, a replaced session) takes the hero out
@@ -93,7 +93,7 @@ the body styles' don't-draw rule). The hero is not drawn differently: his window
 ## NPC beds (ARC-WORLD-1162 slice 2, ledger SWB16–SWB21)
 
 An NPC lies in a bed through the standpoint step, as the original's: the step ([`NpcRouteRules`](../../src/Arcanum.Simulation/Ai/NpcRouteRules.cs), forced at a wake-up and unforced in the routine) puts an NPC within its
-radius (1 tile, 4 for a wanderer) of the current standpoint **at** it; the AI host ([`AreaAiHostBeds`](../../src/Arcanum.World/AreaAiHostBeds.cs)) then does what 0x4ACDB0 does there:
+radius (1 tile, 4 for a wanderer) of the current standpoint **at** it; the AI host ([`AreaAiHostBeds`](../../src/Arcanum.World/Ai/AreaAiHostBeds.cs)) then does what 0x4ACDB0 does there:
 
 - **The latch (NPC flag 0x200)** is set once: while it is clear the step looks for a bed on the standpoint tile (0x4AD140: the finder tests neither the hour nor the NPC) and seats the NPC (0x45F2D0). The seat's answer is
   not read, so an NPC whose bed is taken (by the hero, by another NPC) keeps the latch, stands there and is not tried again until it leaves its radius (the far branch clears the latch). The latch is the NPC's session state
@@ -172,8 +172,8 @@ colour that 0x57B080 makes (entry 255 of each colour table). Eight rows, seven i
 never reaches the world. A button goes down on a left press, lights under the pointer and acts on the release over it ([`AreaSleepButtons`](../../src/Arcanum.Presentation/AreaSleepWindow.cs), GB3, GB4).
 The earlier note of the ledger (two art numbers 0x235 and 0x23D) read the window's x position as an art number: 0x23D is 573, the window's x.
 
-Code: [`AreaRest`](../../src/Arcanum.World/AreaRest.cs) (rules, run, fade, texts, party heal),
-[`AreaAiHost.CombatThreats`](../../src/Arcanum.World/AreaAiHostPartyOrders.cs) and `FollowerLifeTargets`,
+Code: [`AreaRest`](../../src/Arcanum.World/Clock/AreaRest.cs) (rules, run, fade, texts, party heal),
+[`AreaAiHost.CombatThreats`](../../src/Arcanum.World/Ai/AreaAiHostPartyOrders.cs) and `FollowerLifeTargets`,
 [`AreaSleepPanel`](../../src/Arcanum.Godot/Clock/AreaSleepPanel.cs) (the fade and the stand-in panel), [`AreaSleepView`](../../src/Arcanum.Godot/Clock/AreaSleepView.cs) and
 [`AreaSleepLayout`](../../src/Arcanum.Presentation/AreaSleepWindow.cs) (the original-look window and its layout), and
 [`TerrainViewerAreaSleep`](../../src/Arcanum.Godot/Clock/TerrainViewerAreaSleep.cs) (opening, keys, steps, the light hold, the bar button).

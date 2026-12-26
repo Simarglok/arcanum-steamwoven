@@ -11,7 +11,7 @@ refuses while a file is unmerged): it moves only what is not in its folder yet a
 What is rewritten in every tracked text file: the path `Arcanum.World/Name.cs` in any form (with `src/` or `../` before it, without `.cs`, with
 `.cs.uid`), a pattern `Arcanum.World/Name*`, which gets `*/` for the folder, a scene's `res://Name.cs` and the Python forms of
 CONSTANT_PATH. A permalink or `COMMIT:path` keeps the path it had in that commit,
-and the list NAMES_ONLY names files without their folders.
+`Arcanum.World/Type#Method` names a type and gets no folder, and the list NAMES_ONLY names files without their folders.
 """
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ Rules = Mapping[str, tuple[tuple[str, str], ...]]  # project -> (name pattern, f
 
 CITED = re.compile(r"(?P<head>\bArcanum\.(?P<project>World|Session|Godot)/)(?P<folder>(?:[A-Za-z]+|\*)/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\*?)")
 PINNED = re.compile(r"(?:(?:blob|tree)/[0-9a-f]{7,40}/|\b[0-9a-f]{7,40}:)(?:src/)?$")  # what stands before a path of a named commit
+TYPE_MEMBER = re.compile(r"#[A-Za-z_]")  # `Arcanum.World/Type#Method` (the script call-site census) names a type, not a file: it has no folder
 SCENE = re.compile(r"(?P<head>res://)(?P<folder>[A-Za-z]+/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\.cs)\b")
 CONSTANT_PATH = re.compile(r"(?P<head>(?:\b_C \+|\bPROJECT /|\b(?:CLIENT|client) [/+]|\"Arcanum\.Godot\" /) \")(?P<folder>(?:[A-Za-z]+|\*)/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\*?)(?=\")")
 
@@ -95,6 +96,8 @@ def rewrite(path: str, text: str, targets: Mapping[str, Mapping[str, str]]) -> s
         stem = re.sub(r"\.cs(?:\.uid)?\.*$|\.+$", "", name)
         if stem not in known:
             return match[0]
+        if stem == name and TYPE_MEMBER.match(text, match.end()):
+            return match["head"] + name
         folder = known[stem]
         return match["head"] + ("" if folder == AT_ROOT else folder + "/") + name
 
