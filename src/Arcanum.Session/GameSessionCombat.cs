@@ -157,42 +157,6 @@ public sealed record SessionCombatResult(GameSessionDisposition Disposition, Gam
     public SessionLifeResult? Life { get; init; }
 }
 
-/// <summary>The round domain of one owner: the saved round, the unsaved stalled-actor check and the saved combat-mode flags
-/// (ARC-COMBAT-004).</summary>
-internal sealed class CombatDomain
-{
-    internal CombatRound? Round { get; set; }
-    internal TurnBasedStall<SessionCombatant> Stall { get; set; }
-    internal bool HeroCombatMode { get; set; }
-    // ARC-WORLD-095: the subturns started, so a host sees each subturn start whoever began it; GR19 (ARC-DEV-078): saved with the
-    // round, so a load resumes the count.
-    internal long SubturnStarts { get; set; }
-    // GR19 (ARC-DEV-078): the round is the one a restore brought and no round call has moved it yet (not saved, no mode in it):
-    // ResumeLoadedCombatRound then applies the load rule of the mode active at that call.
-    internal bool LoadedRoundPending { get; set; }
-    internal SortedSet<string> Critters { get; } = new(StringComparer.Ordinal);
-    // ARC-SKILLS-008: the concealment flags (the source's critter flags 0x1 and 0x2, set and cleared together) of the hero and of
-    // its followers.
-    internal bool HeroConcealed { get; set; }
-    internal SortedSet<string> Concealed { get; } = new(StringComparer.Ordinal);
-}
-
-internal sealed class CombatRound(int turn, List<SessionCombatant> participants, int current, int actionPoints)
-{
-    internal int Turn { get; set; } = turn;
-    internal List<SessionCombatant> Participants { get; set; } = participants;
-    internal int Current { get; set; } = current;
-    internal int ActionPoints { get; set; } = actionPoints;
-    internal SessionCombatant Actor => Participants[Current];
-
-    internal CombatRound Clone() => new(Turn, [.. Participants], Current, ActionPoints);
-
-    internal bool SameAs(CombatRound? other) => other is not null && other.Turn == Turn && other.Current == Current &&
-        other.ActionPoints == ActionPoints && other.Participants.SequenceEqual(Participants);
-
-    internal SessionCombatRound Capture(long subturnStarts) => new(Turn, [.. Participants], Current, ActionPoints, subturnStarts);
-}
-
 public sealed partial class GameSessionOwner
 {
     /// <summary>The active round, or null when none is active.</summary>
@@ -287,9 +251,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectCombat(GameSessionFailure.StaleVersion);
         if (_combat.Round is null) return NoCombatChange();
         if (_revision == long.MaxValue) return RejectCombat(GameSessionFailure.RevisionExhausted);
-        _combat.Round = null;
-        _combat.Stall = default;
-        _combat.LoadedRoundPending = false;
+        _combat.EndRound();
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, [], Version);
     }
@@ -315,7 +277,7 @@ public sealed partial class GameSessionOwner
         if (!_combat.LoadedRoundPending || _combat.Round is not { } loaded) return NoCombatChange();
         if (!_rules.Combat.RoundRebuiltOnLoad)
         {
-            _combat.LoadedRoundPending = false;
+            _combat.ResumeLoadedRound();
             return NoCombatChange();
         }
         var saved = loaded.Actor;
@@ -461,10 +423,7 @@ public sealed partial class GameSessionOwner
         if (_combat.Round is not { } round || round.Participants.Contains(combatant)) return NoCombatChange();
         if (round.Participants.Count >= SessionCombatLimits.MaxParticipants) return RejectCombat(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectCombat(GameSessionFailure.RevisionExhausted);
-        var actor = round.Actor;
-        round.Participants = [.. TurnBasedRules.Order([.. round.Participants, combatant], InPcParty)];
-        round.Current = round.Participants.IndexOf(actor);
-        _combat.LoadedRoundPending = false;
+        _combat.JoinRound(combatant, InPcParty);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, [], Version);
     }
@@ -550,10 +509,7 @@ public sealed partial class GameSessionOwner
             var advanced = AdvanceClock(_clock.QueryClockSnapshot().Token, TurnBasedRules.RoundGameTimeMs, ClockAdvanceReason.ExplicitWait);
             if (advanced.Disposition != ClockMutationDisposition.Changed) throw new InvalidOperationException("Round clock advance failed after admission.");
         }
-        _combat.Round = plan.Round;
-        _combat.Stall = plan.Stall;
-        _combat.LoadedRoundPending = false;
-        _combat.SubturnStarts += starts;
+        _combat.MoveRoundOn(plan.Round, plan.Stall, starts);
         if (changed && !revisionTaken) Revise();
         foreach (var skipped in plan.SkippedNpcs) CountStunnedTurn(skipped);
         var disposition = changed || revisionTaken || plan.AdvancesClock ? GameSessionDisposition.Changed : GameSessionDisposition.NoChange;
@@ -714,9 +670,8 @@ public sealed partial class GameSessionOwner
     // the turn on.
     private void EndSubturnOnIncapacitation(SessionLifeTarget target, LifeOutcome outcome)
     {
-        if ((outcome.Events & (LifeEvents.LostConsciousness | LifeEvents.Stunned)) == 0 || _combat.Round is not { } round) return;
-        var combatant = target.IsHero ? SessionCombatant.Hero : SessionCombatant.Critter(target.Entity!);
-        if (round.Actor == combatant) round.ActionPoints = 0;
+        if ((outcome.Events & (LifeEvents.LostConsciousness | LifeEvents.Stunned)) == 0 || _combat.Round is null) return;
+        _combat.LoseActionPoints(target.IsHero ? SessionCombatant.Hero : SessionCombatant.Critter(target.Entity!));
     }
 
     private bool ValidCombatant(SessionCombatant? combatant) =>
@@ -732,27 +687,6 @@ public sealed partial class GameSessionOwner
 
     private SessionCombatResult RejectCombat(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, [], new(_identity, _revision));
-
-    // A saved round needs the hero, which takes part exactly once; participants are unique and valid, the index, action points
-    // and subturn starts in range. The stalled-actor check starts empty, as after the source's load; the round waits for
-    // ResumeLoadedCombatRound (GR19).
-    private static GameSessionFailure ImportCombat(SessionCombatRound? saved, bool hero, out CombatDomain combat)
-    {
-        combat = new();
-        if (saved is null) return GameSessionFailure.None;
-        if (!hero) return GameSessionFailure.InvalidCombatRound;
-        var participants = saved.Participants;
-        if (participants.Count is < 1 or > SessionCombatLimits.MaxParticipants) return GameSessionFailure.InvalidCombatRound;
-        if (participants.Any(p => p is null || !p.IsHero && !SessionValidation.Entity(p.Entity)) ||
-            participants.Distinct().Count() != participants.Count || participants.Count(p => p.IsHero) != 1)
-            return GameSessionFailure.InvalidCombatRound;
-        if (saved.Turn < 1 || saved.Current < 0 || saved.Current >= participants.Count ||
-            saved.ActionPoints is < 0 or > TurnBasedRules.MaxActionPoints || saved.SubturnStarts < 0) return GameSessionFailure.InvalidCombatRound;
-        combat.Round = new(saved.Turn, [.. participants], saved.Current, saved.ActionPoints);
-        combat.SubturnStarts = saved.SubturnStarts;
-        combat.LoadedRoundPending = true;
-        return GameSessionFailure.None;
-    }
 }
 
 /// <summary>A roll source for a step that must draw nothing (a fatigue-only damage packet).</summary>

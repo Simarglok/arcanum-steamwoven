@@ -655,7 +655,7 @@ public sealed partial class GameSessionOwner
             if (owner._revision == long.MaxValue) return reject(GameSessionFailure.RevisionExhausted);
             if (!apply) return with(result, GameSessionDisposition.Changed, owner.Version);
             foreach (var record in changed) danger.Put(record);
-            foreach (var entity in leaving) owner._combat.Critters.Remove(entity);
+            foreach (var entity in leaving) owner._combat.LeaveCombatMode(entity);
             foreach (var write in writes)
             {
                 if (write.IsBaseline) owner._reactions.Records.Remove(write.Entity);

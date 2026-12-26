@@ -326,7 +326,7 @@ public sealed partial class GameSessionOwner
         var danger = _danger.Get(npc);
         var bits = (danger.Flags & ~AiCritterFlags.CritterBits) | (flags.Danger & AiCritterFlags.CritterBits);
         var combat = _combat.Critters.Contains(npc) != flags.CombatMode;
-        var conceal = _combat.Concealed.Contains(npc) != flags.Concealed && (!flags.Concealed || PcLeads(npc) && ConcealedHasRoom(npc));
+        var conceal = _combat.Concealed.Contains(npc) != flags.Concealed && (!flags.Concealed || PcLeads(npc) && _combat.HasRoomToConceal(npc));
         if (!lifeChanges && bits == danger.Flags && !combat && !conceal) return GameSessionFailure.None;
         if (lifeChanges && !recorded && _life.Critters.Count >= _limits.MaxLifeRecords) return GameSessionFailure.BudgetExceeded;
         var next = danger with { Flags = bits };
@@ -337,10 +337,10 @@ public sealed partial class GameSessionOwner
         if (lifeChanges)
             _life.Critters[npc] = new(life!.Value.State with { Conditions = flags.Conditions }, recorded ? record.DeathTimeMs : null);
         if (bits != danger.Flags) _danger.Put(next);
-        if (combat && flags.CombatMode) _combat.Critters.Add(npc);
-        else if (combat) _combat.Critters.Remove(npc);
-        if (conceal && flags.Concealed) _combat.Concealed.Add(npc);
-        else if (conceal) _combat.Concealed.Remove(npc);
+        if (combat && flags.CombatMode) _combat.EnterCombatMode(npc);
+        else if (combat) _combat.LeaveCombatMode(npc);
+        if (conceal && flags.Concealed) _combat.Conceal(npc);
+        else if (conceal) _combat.Reveal(npc);
         Revise();
         return GameSessionFailure.None;
     }
