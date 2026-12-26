@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -34,7 +35,18 @@ class PlaceTests(unittest.TestCase):
         parts = {part["id"]: part for part in json.loads(build_kit.MANIFEST.read_text())["parts"]}
         self.assertEqual(tuple(parts[mb.COVER]["size"]), mb.COVER_PX)
         for ident in (*mb.MASTERS.values(), mb.COVER, *mb.RING_PARTS):
-            self.assertEqual(parts[ident]["status"], "master" if ident == mb.DELETE else "generated", ident)      # not installed before the viewer draws the rings (#5888); the Delete ring is also that of the panes in the bottom strip (#5932)
+            self.assertEqual(parts[ident]["status"], "master", ident)
+
+    def test_the_viewer_draws_the_rings_at_their_places_and_sizes(self):
+        source = (Path(__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenMenuParts.cs").read_text(encoding="utf-8")
+        names = {"DeleteRing": mb.DELETE, "PortraitRing": mb.PORTRAIT, "BarRing": mb.BAR}
+        found = {(names[name], float(x), float(y)) for name, x, y in re.findall(r"new\((\w+Ring), \d+, ([\d.]+), BodyTop \+ ([\d.]+)\)", source)}
+        drawn = {(ring.part, ring.x, ring.y) for ring in mb.RINGS if ring.part != mb.CHOICE and (ring.part != mb.PORTRAIT or ring.art == 766)}      # the portrait's rings of art 765 agree within 0.02
+        self.assertEqual(found, drawn)
+        fam = {disc.name: family for family in mb.disc_kit.FAMILIES for disc in family.members}
+        for name, *numbers in re.findall(r'= \("(\w+)", (\d+), (\d+), (\d+), (\d+), ([\d.]+), ([\d.]+)\)', source):
+            numbers = [float(number) for number in numbers]
+            self.assertEqual(numbers, [*fam[name].units, *fam[name].master, *fam[name].centre], name)
 
     def test_every_ring_lies_in_its_window_and_has_a_part(self):
         for ring in mb.RINGS:

@@ -191,10 +191,8 @@ def menu_ring_parts() -> list[dict]:
             ("hardware.choice_ring", [], "the ring round the two buttons of arts 322 and 333, from art 333"))
     parts = []
     for ident, windows, note in rows:
-        part = new_part(ident, "hardware", "window", windows, "BD-G", "BD-G", f"{note}; round by construction, its cast shadow with it; {MENU_WAITS}", provenance=f"rule:menu_backdrop:{ident}")
-        part["status"] = "generated"
-        if ident == "hardware.delete_ring":       # ARC-UI-5932: in the kit before the panes of the bottom strip are wired
-            part["status"], part["note"] = "master", part["note"].replace(MENU_WAITS, "menu_backdrop.py, ARC-UI-2934")
+        part = new_part(ident, "hardware", "window", windows, "BD-G", "BD-G", f"{note}; round by construction, its cast shadow with it; {MENU_MADE}", provenance=f"rule:menu_backdrop:{ident}")
+        part["status"] = "master"
         parts.append(part)
     return parts
 
@@ -628,11 +626,11 @@ READING_PICTURES = frozenset({"sheet.tarantsewer", "sheet.tarantmap", "sheet.sal
 PLANK = "the original's own plank in high resolution (plank.py, ARC-UI-5833)"
 READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 
-# ARC-UI-2934 (BD-G): the backgrounds of the two-strip menus and the save preview's cover; menu_backdrop.py holds the places (a test pins the ids). `generated`: made, but not installed, because the viewer
-# does not draw their rings (and the cover) yet: installed now, the buttons would stand in bare black holes.
+# ARC-UI-2934 (BD-G): the backgrounds of the two-strip menus and the save preview's cover; menu_backdrop.py holds the places (a test pins the ids). The viewer draws a screen from the kit only when the set holds
+# its background and every part that stands on it (`SteamwovenMenuParts`, ARC-UI-5888).
 MENU_PIECES = frozenset({"backdrop.saveloadbackground", "backdrop.pregencharacterbase", "backdrop.createcharacterbase", "backdrop.charrace_base", "backdrop.portname_base"})
 MENU_COVER = "hardware.saveshotcover"
-MENU_WAITS = "menu_backdrop.py, ARC-UI-2934; not installed before #5888"
+MENU_MADE = "menu_backdrop.py, ARC-UI-2934"
 # ARC-UI-5675: the info button of the save and load windows; toggle_kit.py makes it (a test pins the ids)
 TOGGLE = "hardware.texttoggle"
 TOGGLE_NOTE = "the whole button, art 747's own ring, groove and dome made round, the sign drawn at its cells (toggle_kit.py, ARC-UI-5675); no Codex, the old HD pack's frame is jagged"
@@ -803,10 +801,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:reading_picture:{ident}"
             part["note"] = "worked by hand from the original art, its enlargement and the HD pack's frame; its own cast shadow, clear round it; accepted by the owner, pinned and checked by reading_picture.py"
         if ident in MENU_PIECES or ident == MENU_COVER:  # ARC-UI-2934 (BD-G)
-            part["status"], part["provenance"] = "generated", f"codex:menu_backdrop:{ident}"      # the plank's fine detail has two Codex pictures (plank.py)
+            part["status"], part["provenance"] = "master", f"codex:menu_backdrop:{ident}"      # the plank's fine detail has two Codex pictures (plank.py)
             what = ("the preview's frame, a cut of the same picture as backdrop.saveloadbackground, the oval open" if ident == MENU_COVER else
                     f"{PLANK} in the art's shadows, the original's brass and black fields; no ring, dome or lens")
-            part["note"] = f"{what}; {MENU_WAITS}"
+            part["note"] = f"{what}; {MENU_MADE}"
         if ident == TOGGLE:  # ARC-UI-5675
             part["status"], part["provenance"] = "master", f"rule:toggle_kit:{ident}"
             part["note"] = f"frame 0, the save's info on show: {TOGGLE_NOTE}"

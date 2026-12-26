@@ -1,6 +1,6 @@
 ## ARC-UI-5993 — clean buttons on the quantity pane (2026-12-26)
 
-With HD on, OK, Cancel and the arrow of the quantity pane are clean domes made from the original's own pictures, with no piece of a ring on them (issue #5993). Cancel keeps its old picture, with the piece of ring, until #6002 is in: before that judge only OK, Done and the arrow. OK and Done are clean once the HD pack holds their new frames (ARC-UI-5834).
+With HD on, OK, Cancel and the arrow of the quantity pane are clean domes made from the original's own pictures, with no piece of a ring on them (issue #5993). The HD pack holds the new frames of OK and Done since ARC-UI-5834 and those of Cancel since #6002.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
