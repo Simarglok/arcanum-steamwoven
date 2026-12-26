@@ -10,7 +10,7 @@ public sealed partial class AreaAiHost
 {
     private CellCoord? CompanionCell(string id)
     {
-        foreach (var (entity, _, cell) in _scene.Companions?.Invoke() ?? [])
+        foreach (var (entity, _, cell) in _scene.Shared.Companions())
             if (entity == id) return cell;
         return null;
     }
@@ -25,7 +25,7 @@ public sealed partial class AreaAiHost
         if (Tile(Pc) == cell) found.Add(Pc);
         foreach (var npc in _scene.Npcs)
             if (!Gone(npc.Entity) && Tile(npc.Entity) == cell && !found.Contains(npc.Entity)) found.Add(npc.Entity);
-        foreach (var companion in _scene.Companions?.Invoke() ?? [])
+        foreach (var companion in _scene.Shared.Companions())
             if (companion.Cell == cell && !found.Contains(companion.Entity)) found.Add(companion.Entity);
         return found;
     }
@@ -36,7 +36,7 @@ public sealed partial class AreaAiHost
         if (mover != Pc && Tile(Pc) == cell && !(Status(Pc)?.IsDead ?? true)) return true;
         foreach (var npc in _scene.Npcs)
             if (npc.Entity != mover && Tile(npc.Entity) == cell && !Gone(npc.Entity) && !CreatedUnlisted(npc.Entity) && !(Status(npc.Entity)?.IsDead ?? true)) return true;
-        return _scene.Companions?.Invoke().Any(c => c.Cell == cell && c.Entity != mover) == true;
+        return _scene.Shared.Companions().Any(c => c.Cell == cell && c.Entity != mover);
     }
 
     // ARC-MAGIC-5584: a created critter that is destroyed or switched off; false for every other critter.
@@ -82,7 +82,7 @@ public sealed partial class AreaAiHost
             var session = _session.Version;
             var movers = Movers.Version;
             var hero = Tile(Pc);
-            var companions = _scene.Companions?.Invoke() ?? [];
+            var companions = _scene.Shared.Companions();
             if (built is { } known && known.Session == session && known.Movers == movers && known.Hero == hero
                 && (ReferenceEquals(known.Companions, companions) || known.Companions.SequenceEqual(companions))) return known.Value;
             var value = Occupancy(mover, target, companions);
@@ -110,12 +110,12 @@ public sealed partial class AreaAiHost
         }
         if (target is not null && Key(target) is { } targetKey) moved.Add(targetKey);
         // ARC-WORLD-1436: an NPC switched on from the map data's off flag stands where the data has it and holds that cell (the T0 evidence lists none for it).
-        foreach (var (_, entity, world) in _scene.SwitchedOn?.Invoke() ?? [])
+        foreach (var (_, entity, world) in _scene.Shared.SwitchedOn())
             if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity) && !MoverDead(entity)) held.Add(ToChart(world));
         // ARC-MAGIC-5584: a created critter that has not moved holds its creation cell; one in the party is the group's, above.
         foreach (var made in CreatedStanding())
             if (made.Entity != mover && made.Entity != target && !companions.Any(c => c.Entity == made.Entity)) held.Add(ToChart(made.Origin));
         var occupancy = new AreaOccupancy(moved, held).WithPieces(Pieces());
-        return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
+        return _scene.Shared.Removed() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }
 }

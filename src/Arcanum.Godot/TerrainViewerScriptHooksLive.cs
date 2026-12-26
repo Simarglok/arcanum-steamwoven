@@ -110,7 +110,7 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-AI-1530 danger-hook npc={hook.Attachee} point={point} target={(hook.Triggerer is { } who ? (who.IsHero ? "pc" : who.Entity) : "-")} outcome={ran.Outcome} run={ran.Run!.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
     }
 
-    // ARC-SCRIPT-4323: the viewer's side of the AI scene's common providers (AreaAiAssembly.Scene in Arcanum.World): its door host, portals, group, dialog state, hero cell and overlay.
+    // ARC-SCRIPT-4323: the viewer's side of the shared part of the AI scene (AreaAiAssembly.Shared in Arcanum.World): its door host, portals, group, dialog state, hero cell and overlay.
     private sealed class ViewerAiSceneLive(TerrainViewerApp app) : IAiSceneLive
     {
         public GameSessionOwner? Session => app._areaSession;
@@ -123,7 +123,7 @@ public partial class TerrainViewerApp
         public AiParameterTable? Parameters => app._companionData?.Data?.Table ?? (app._arguments is { } arguments ? app.MapCompanionData(arguments.ModulePath)?.Table : null);
         public bool HumanTiming => app._worldActor.Session is AreaGridSession grid && grid.Timing is not null;
         public GaitTiming? BodyTiming(string entity) => app.NpcBodyTiming(entity);
-        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => app.AreaFollowerSheet;
+        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet => app.AreaFollowerSheet;
         public AreaScriptHooks Hooks => app.ScriptHooks;
     }
 }

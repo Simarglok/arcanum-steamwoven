@@ -26,7 +26,7 @@ public sealed class AreaKnownTraps5470Tests
     public void An_NPC_goes_round_the_traps_its_side_knows(bool companion, bool led)
     {
         var cells = AreaTrapCells.None;
-        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new(30, 30), companion: companion, led: led, adjust: (_, s) => s with { KnownTraps = () => cells });
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new(30, 30), companion: companion, led: led, adjust: (_, s) => s with { Shared = s.Shared with { KnownTraps = () => cells } });
         using var session = scene.Session;
         bool Round(AiPathKind kind, bool shortOf = false)
         {

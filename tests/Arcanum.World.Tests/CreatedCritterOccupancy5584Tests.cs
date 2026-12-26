@@ -204,7 +204,7 @@ public sealed class CreatedCritterOccupancy5584Tests
         var joined = world.Make(Spot);
         var npc = world.Host.Scene.Npcs.Single(n => n.Entity == joined);
         var alone = world.Host.Scene;
-        world.Host.Regroup(alone with { Followers = new AreaAiRouteTests.Walks(npc) });
+        world.Host.Regroup(alone with { Shared = alone.Shared with { Followers = new AreaAiRouteTests.Walks(npc) } });
         world.Sync();
         CollectionAssert.AreEqual(new[] { Next }, world.Host.CreatedStanding().Select(n => n.Origin).ToArray(), "it is the group's");
         world.Host.Regroup(alone);

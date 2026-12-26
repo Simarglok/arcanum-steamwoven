@@ -162,7 +162,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _events = events ?? throw new ArgumentNullException(nameof(events));
         _round = round ?? throw new ArgumentNullException(nameof(round));
         _npcs = scene.Npcs.ToDictionary(n => n.Entity, StringComparer.Ordinal);
-        _followers = (scene.Followers?.Npcs ?? []).Where(n => !_npcs.ContainsKey(n.Entity)).ToDictionary(n => n.Entity, StringComparer.Ordinal);
+        _followers = (scene.Shared.Followers?.Npcs ?? []).Where(n => !_npcs.ContainsKey(n.Entity)).ToDictionary(n => n.Entity, StringComparer.Ordinal);
         _led = _followers.Keys.Where(f => _session.QueryCompanion(f).LedByPc).ToHashSet(StringComparer.Ordinal);
         _ledOut.UnionWith(scene.LedOut);
         // ARC-WORLD-1840: the NPCs of the map with a leader (an NPC summoner's summon, a script's group) at the first look.
@@ -244,14 +244,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public void CentreOnTile(string id)
     {
         if (id == Pc) _scene.HeroPush?.Centre();
-        else if (_followers.ContainsKey(id)) _scene.Followers?.Centre(id);
+        else if (_followers.ContainsKey(id)) _scene.Shared.Followers?.Centre(id);
         else if (_npcs.TryGetValue(id, out var npc) && Movers.Centre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset)) RecordPlace(id);
     }
 
     // The pixel offset and the facing the planners of goals 3, 4 and 68 (0x426560) and of the move away (0x426A80) read; null for a critter on its tile's centre and for the hero.
     private NeighborDirection? OffCentreFacing(string id)
     {
-        if (_followers.ContainsKey(id)) return _scene.Followers?.Stance(id) is { } stance && stance.Offset != (0, 0)
+        if (_followers.ContainsKey(id)) return _scene.Shared.Followers?.Stance(id) is { } stance && stance.Offset != (0, 0)
             // Its body may still be on its way to the end of a walk whose steps are all given: that end zeroes the offset.
             && !RunsOf(id).Any(run => run.Frames.Any(f => !f.Path.IsDefaultOrEmpty && f.PathIndex >= f.Path.Length)) ? stance.Facing : null;
         if (!_npcs.TryGetValue(id, out var npc)) return null;
@@ -308,7 +308,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (scene.RuntimeMap != _scene.RuntimeMap) throw new ArgumentException("A host serves one map; another map is a new host.", nameof(scene));
         ReleaseCasts();
         _autoAnimateData.Clear();
-        var followers = (scene.Followers?.Npcs ?? []).ToDictionary(n => n.Entity, StringComparer.Ordinal);
+        var followers = (scene.Shared.Followers?.Npcs ?? []).ToDictionary(n => n.Entity, StringComparer.Ordinal);
         // The NPCs the earlier windows gave that stand on their map data's cell and run nothing are forgotten (a window that holds them again gives their rows back): the
         // host keeps the NPCs that act, so the set stays that of the windows near the hero and the ones walking.
         foreach (var entity in _npcs.Keys.ToArray())
@@ -403,8 +403,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// the other points run no script yet and continue.</summary>
     public bool RunScript(AiScriptPoint point, string npc, string? triggerer)
     {
-        if (point is AiScriptPoint.StartCombat or AiScriptPoint.EndCombat) { _scene.CombatScript?.Invoke(point, npc, triggerer); return true; }
-        return point is not (AiScriptPoint.FirstHeartbeat or AiScriptPoint.Heartbeat) || _scene.Heartbeat?.Invoke(point, npc) != false;
+        if (point is AiScriptPoint.StartCombat or AiScriptPoint.EndCombat) { _scene.Shared.CombatScript(point, npc, triggerer); return true; }
+        return point is not (AiScriptPoint.FirstHeartbeat or AiScriptPoint.Heartbeat) || _scene.Shared.Heartbeat(point, npc);
     }
     // ARC-DEV-117 (MIG9 S4b): the fold's waypoint and standpoint steps (0x4ACBB0, 0x4ACDB0), in AreaAiHostRoutes.cs.
     public bool RunWaypoints(string npc) => RunRouteStep(npc, NpcRouteRules.ForcedWaypoints, waypoints: true);
@@ -433,7 +433,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-DEV-301: the destroy also tells the spell runs (0x43CCA0 calls 0x459740 three times).
     public void Destroy(string npc)
     {
-        EndNodes(_session.KillGoals(npc).Steps); _scene.Spells?.Invoke()?.ObjectGone(npc);
+        EndNodes(_session.KillGoals(npc).Steps); _scene.Spells()?.ObjectGone(npc);
         if (_created.Contains(npc) && !_destroyedCreated.Contains(npc)) _destroyedCreated.Add(npc);
     }
     // The AI tick's far path (0x424070 at level 4, TL42, GS20).
@@ -486,7 +486,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // The session entity of a map row: a row of the shown map, or the T0 row of a companion standing here (ARC-DEV-075: a visitor's is a
     // row of its home map, which the shown map's entity index does not hold).
     private string? EntityOf(AreaObjectKey key) =>
-        _scene.Combat.Entity(_scene.RuntimeMap, key) ?? _scene.Companions?.Invoke().FirstOrDefault(c => c.Key == key).Entity;
+        _scene.Combat.Entity(_scene.RuntimeMap, key) ?? _scene.Shared.Companions().FirstOrDefault(c => c.Key == key).Entity;
 
     private AreaObjectKey? Key(string id) => TryNpc(id, out var npc) ? npc.Row.Key : null;
 
@@ -498,7 +498,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private bool TryNpc(string id, out AreaAiNpc npc) => _npcs.TryGetValue(id, out npc!) || _followers.TryGetValue(id, out npc!);
 
     private AiParameterRow? Row(string npc) =>
-        _scene.Parameters is { } table && Fields(npc)?.Npc is { } fields && table.Lookup(fields) is { Status: AiParameterLookupStatus.Found, Row: { } row } ? row : null;
+        _scene.Shared.Parameters is { } table && Fields(npc)?.Npc is { } fields && table.Lookup(fields) is { Status: AiParameterLookupStatus.Found, Row: { } row } ? row : null;
 
     private CellCoord ToChart(CellCoord world) => _scene.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 

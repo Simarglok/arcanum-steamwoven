@@ -137,11 +137,11 @@ public sealed partial class AreaAiHost
         int? opponent = null;
         if (skill is < 0 or > (int)Skill.DisarmTraps || !GameSessionOwner.IsPlainNpcSkill((Skill)skill)) refusal = "not ready";
         else if (!OpposedStat(target, (Skill)skill, out opponent, out refusal)) { }
-        else if (Build(id) is not { } user || _scene.NpcSheet?.Invoke(id) is not { } sheet) refusal = "no sheet";
+        else if (Build(id) is not { } user || _scene.Shared.NpcSheet(id) is not { } sheet) refusal = "no sheet";
         else
         {
             var incapable = skill == (int)Skill.Dodge && DodgeRefused(id);
-            var trap = skill == (int)Skill.SpotTrap ? _scene.TargetTrapClass?.Invoke(target) ?? TrapClass.None : TrapClass.None;
+            var trap = skill == (int)Skill.SpotTrap ? _scene.TargetTrapClass(target) : TrapClass.None;
             roll = _session.RollNpcSkill(_session.Version, new SessionNpcSkillUser(user.Target, sheet.Loaded, sheet.Modifiers, _session.QueryCompanion(id).LedByPc), (Skill)skill, incapable, trap, opponent);
         }
         Trace(id).Skill = roll is null ? $"skill {skill} on {target}: {refusal}"
@@ -187,11 +187,11 @@ public sealed partial class AreaAiHost
         if (target == Pc) { if (_session.QueryHeroSkills() is { } heroSkills) opponent = heroSkills[Skill.Gambling].Level; else refusal = "no hero"; }
         else if (Fields(target) is not { } fields) refusal = "no target";
         else if (fields.Critter is null) opponent = 0;
-        else if (_scene.NpcSheet?.Invoke(target) is { } targetSheet) opponent = _session.QueryNpcSkills(targetSheet.Loaded, targetSheet.Modifiers)[Skill.Gambling].Level;
+        else if (_scene.Shared.NpcSheet(target) is { } targetSheet) opponent = _session.QueryNpcSkills(targetSheet.Loaded, targetSheet.Modifiers)[Skill.Gambling].Level;
         else refusal = "no target sheet";
         if (refusal is null)
         {
-            if (Build(id) is not { } user || _scene.NpcSheet?.Invoke(id) is not { } sheet) refusal = "no sheet";
+            if (Build(id) is not { } user || _scene.Shared.NpcSheet(id) is not { } sheet) refusal = "no sheet";
             else roll = _session.RollNpcGambling(_session.Version, new SessionNpcSkillUser(user.Target, sheet.Loaded, sheet.Modifiers, _session.QueryCompanion(id).LedByPc), opponent);
         }
         Trace(id).Skill = roll is null ? $"gambling on {target}: {refusal}"
@@ -211,7 +211,7 @@ public sealed partial class AreaAiHost
     {
         string? refusal = null;
         SessionNpcRepairResult? result = null;
-        if (Build(id) is not { } user || _scene.NpcSheet?.Invoke(id) is not { } sheet) refusal = "no sheet";
+        if (Build(id) is not { } user || _scene.Shared.NpcSheet(id) is not { } sheet) refusal = "no sheet";
         else if (RepairBaseline(id, target) is not { } baseline) refusal = "no item to repair";
         else result = _session.RepairByNpc(_session.Version, new SessionNpcSkillUser(user.Target, sheet.Loaded, sheet.Modifiers, _session.QueryCompanion(id).LedByPc), target, baseline);
         Trace(id).Skill = result is null ? $"repair {target}: {refusal}"
@@ -234,7 +234,7 @@ public sealed partial class AreaAiHost
         }
         if (fields is null && MapPileOf(target) is not null && MapPileHolder(target) is { } listed) fields = _scene.Combat.GroundItemFields(_scene.RuntimeMap, listed);
         fields ??= _scene.Combat.NpcItemFields(_session, target);
-        return fields is null ? _scene.HeroItemCondition?.Invoke(target) : SessionItemConditions.FromCombatFields(fields);
+        return fields is null ? _scene.HeroItemCondition(target) : SessionItemConditions.FromCombatFields(fields);
     }
 
     // The item as the standing junk pile of the map's data that lists it now holds it (its list as the session shows it), or null.
@@ -256,7 +256,7 @@ public sealed partial class AreaAiHost
         string? refusal = null;
         SessionNpcPickPocket? steal = null;
         int? victimAlignment = null;
-        if (Build(id) is not { } thief || _scene.NpcSheet?.Invoke(id) is not { } sheet) refusal = "no sheet";
+        if (Build(id) is not { } thief || _scene.Shared.NpcSheet(id) is not { } sheet) refusal = "no sheet";
         else if (Find(target) is not { } victim) refusal = "no victim";
         else if (victim.Destroyed || victim.Off) refusal = "the victim is destroyed or off";
         else
@@ -285,8 +285,8 @@ public sealed partial class AreaAiHost
         // PP7: a noticed failure's thief script (point 33, answer ignored), then the victim's script (point 11) and (unless it stopped them) the attack event of the thief on the victim (0x4C7160).
         if (result.Noticed)
         {
-            _scene.CaughtThief?.Invoke(id, target);
-            if (_scene.CatchingThief?.Invoke(target, id) ?? true) AttackEvent(id, target);
+            _scene.CaughtThief(id, target);
+            if (_scene.CatchingThief(target, id)) AttackEvent(id, target);
         }
         return result.Check?.Success == true && result.Disposition == GameSessionDisposition.Changed;
     }
@@ -320,8 +320,8 @@ public sealed partial class AreaAiHost
     {
         string? refusal = null;
         SessionPickLockResult? result = null;
-        if (Build(id) is not { } picker || _scene.NpcSheet?.Invoke(id) is not { } sheet) refusal = "no sheet";
-        else if (_scene.PickLockTarget?.Invoke(target) is not { } lockTarget) refusal = "no lock target";
+        if (Build(id) is not { } picker || _scene.Shared.NpcSheet(id) is not { } sheet) refusal = "no sheet";
+        else if (_scene.PickLockTarget(target) is not { } lockTarget) refusal = "no lock target";
         else
         {
             var lockpick = item is not null && _scene.Combat.HeldItemFields(_session, id, item) is { } fields ? AreaLockpicks.From(item, fields) : null;
@@ -363,7 +363,7 @@ public sealed partial class AreaAiHost
     private SessionHealResult? HealByNpc(string id, string target, string? item, out string refusal)
     {
         refusal = "";
-        if (Build(id) is not { } healer || _scene.NpcSheet?.Invoke(id) is not { } sheet) { refusal = "no sheet"; return null; }
+        if (Build(id) is not { } healer || _scene.Shared.NpcSheet(id) is not { } sheet) { refusal = "no sheet"; return null; }
         var life = target == Pc ? SessionLifeTarget.Hero : RawBuild(target)?.Target;
         if (life is null) { refusal = "no target"; return null; }
         if (item is null || _scene.Combat.HeldItemFields(_session, id, item) is not { } fields
@@ -382,7 +382,7 @@ public sealed partial class AreaAiHost
     private bool HeldByFlags(string id) => Stoned(id) || Stunned(id) || Paralysed(id);
 
     private SessionSkill? NpcSkill(string id, Skill skill) =>
-        _scene.NpcSheet?.Invoke(id) is { } sheet ? _session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[skill] : null;
+        _scene.Shared.NpcSheet(id) is { } sheet ? _session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[skill] : null;
 
     /// <summary>
     /// ARC-WORLD-116: the heal skill check (0x4AE570, skill 10, ledger SP3 as corrected by HI2): the item must be a generic item with the

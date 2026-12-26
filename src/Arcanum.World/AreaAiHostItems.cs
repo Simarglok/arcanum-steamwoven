@@ -64,7 +64,7 @@ public sealed partial class AreaAiHost
     {
         if (UseFacts(item) is not { } facts) return new();
         var tooHard = facts.Type == AreaItemUseFacts.ScrollType && (Find(user)?.Intelligence ?? 0) < SpellBookRules.MinimumIntelligence;
-        return AreaItemUse.Used(facts, _scene.Spells?.Invoke()?.Item(item), tooHard);
+        return AreaItemUse.Used(facts, _scene.Spells()?.Item(item), tooHard);
     }
 
     /// <summary>The use script (0x441980) of an item the NPC holds (ARC-SCRIPT-1590): run through the scene's script runner with the NPC as the user and the use's target as the extra object (<see cref="AreaAiScene.ItemUseScript"/>); false when the script skipped the default,
@@ -73,8 +73,7 @@ public sealed partial class AreaAiHost
     public bool RunUseScript(string user, string item, string? target)
     {
         if (UseFacts(item) is not { UseScript: true }) return true;
-        if (_scene.ItemUseScript is not { } run) { Trace(user).Item += $" use-script {item} not run"; return true; }
-        var goesOn = run(user, item, target);
+        var goesOn = _scene.ItemUseScript(user, item, target);
         NoteUsedItem(user, item);
         Trace(user).Item += $" use-script {item} {(goesOn ? "default" : "skipped")}";
         return goesOn;
@@ -86,7 +85,7 @@ public sealed partial class AreaAiHost
     public void UseTrapDevice(string user, string item, string? target) => Trace(user).Item += $" trap-device {item} not ready";
     public void ReadWritten(string user, string item) => Trace(user).Item += $" read {item} not ready";
     // ARC-COMBAT-1878 (0x441CF0): a lock the scene names (a door's or a container's) is lockable; any other target is not.
-    public bool Lockable(string target) => _scene.PickLockTarget?.Invoke(target) is not null;
+    public bool Lockable(string target) => _scene.PickLockTarget(target) is not null;
 
     /// <summary>
     /// ARC-COMBAT-1878 (the starter 0x4352C0, goal 40): the pick-locks skill with the lockpicks <paramref name="item"/> (null: none) on <paramref name="target"/>; the run replaces the user's current one as the other starters' do. NOT READY: the heal skill's attempt (0x428E10's heal branch)
@@ -103,7 +102,7 @@ public sealed partial class AreaAiHost
     /// deletion out of the NPC's list, then the runs' sources cleared).</summary>
     public void SpendItem(string item)
     {
-        if (_session.IsItemDestroyed(item) || _scene.Spells?.Invoke() is not { } caster) return;
+        if (_session.IsItemDestroyed(item) || _scene.Spells() is not { } caster) return;
         if (ItemHolder(item) is { } holder) NoteUsedItem(holder, item);
         caster.SpendUsedItem(item);
     }
@@ -138,7 +137,7 @@ public sealed partial class AreaAiHost
     public AiListItem Item(string item)
     {
         if (ItemFields(item) is not { Item: { } fields } all) return new();
-        var spells = _scene.Spells?.Invoke()?.Item(item);
+        var spells = _scene.Spells()?.Item(item);
         return new AiListItem
         {
             ManaStore = spells?.Charges ?? fields.SpellManaStore,
@@ -150,9 +149,9 @@ public sealed partial class AreaAiHost
         };
     }
 
-    public bool CanUseItem(string critter, string item) => _scene.Spells?.Invoke()?.AiCanUseItem(critter, item) ?? false;
+    public bool CanUseItem(string critter, string item) => _scene.Spells()?.AiCanUseItem(critter, item) ?? false;
     public int ItemFailChance(string critter, string item, string target, int spell) =>
-        _scene.Spells?.Invoke()?.AiItemFailChance(critter, item, target, spell) ?? 0;
+        _scene.Spells()?.AiItemFailChance(critter, item, target, spell) ?? 0;
 
     /// <summary>
     /// ARC-WORLD-116: the heal skill's tool (0x4C91F0 with skill 10 → 0x462760 with flag 0x8, ledger HI1): the first item of the NPC's

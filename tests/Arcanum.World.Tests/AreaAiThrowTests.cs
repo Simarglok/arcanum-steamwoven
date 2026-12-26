@@ -108,11 +108,11 @@ public sealed class AreaAiThrowTests
             terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST"), steps, victim ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), victimRow, VictimCell)] : [new(Entity(0), shooterRow, NpcCell)], combat, () => HeroCell);
+        var scene = empty with
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = victim ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), victimRow, VictimCell)] : [new(Entity(0), shooterRow, NpcCell)], Combat = combat,
-            HeroCell = () => HeroCell, LaunchThrown = launch, LineOfFire = lineOf ?? (victim ? () => new Line(victimRow) : null),
-            NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
+            LaunchThrown = launch, LineOfFire = lineOf ?? (victim ? () => new Line(victimRow) : empty.LineOfFire),
+            Shared = empty.Shared with { NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null },
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null, itemScripts: () => itemScripts), new AreaCombatWorld(1, () => [], _ => null));
         return new(session, host, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory };

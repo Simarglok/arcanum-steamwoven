@@ -35,7 +35,7 @@ public sealed partial class AreaAiHost
     public int Regroup(AreaAiScene now)
     {
         ArgumentNullException.ThrowIfNull(now);
-        var followers = (now.Followers?.Npcs ?? []).ToDictionary(n => n.Entity, StringComparer.Ordinal);
+        var followers = (now.Shared.Followers?.Npcs ?? []).ToDictionary(n => n.Entity, StringComparer.Ordinal);
         var back = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entity in followers.Keys.Where(e => !_followers.ContainsKey(e)).ToArray())
         {
@@ -51,7 +51,7 @@ public sealed partial class AreaAiHost
             if (!now.LedOut.Contains(entity) && _npcs.TryAdd(entity, now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? held)) back.Add(entity);
         RosterChanged();
         back.UnionWith(TakeLedOut(now.Npcs, now.LedOut));
-        _scene = _scene with { LedOut = now.LedOut, Followers = now.Followers };
+        _scene = _scene with { LedOut = now.LedOut, Shared = _scene.Shared with { Followers = now.Shared.Followers } };
         if (back.Count > 0) RestorePlaces(back);
         return back.Count;
     }

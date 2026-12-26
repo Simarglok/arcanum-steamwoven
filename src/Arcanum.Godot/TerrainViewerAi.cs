@@ -147,7 +147,7 @@ public partial class TerrainViewerApp
                 + (opened.Residency.Detail.Length > 0 ? $" detail={opened.Residency.Detail}" : ""));
         if (windowed) StartSectorChart(session, mapNumber, area, grid); else DropSectorChart();
         var refused = host.ScheduleTicks();
-        GD.Print($"ARC-WORLD-092 ai-host map={mapNumber} npcs={scene.Npcs.Count} companions={host.RunCompanions.Count} ticks-refused={refused} table={scene.Parameters is not null}");
+        GD.Print($"ARC-WORLD-092 ai-host map={mapNumber} npcs={scene.Npcs.Count} companions={host.RunCompanions.Count} ticks-refused={refused} table={scene.Shared.Parameters is not null}");
         SyncCreatedCritters(session, host);
         return host;
     }
@@ -194,11 +194,11 @@ public partial class TerrainViewerApp
         IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut)
     {
         var npcs = WorldAssembly.AiRoster(session, map, companions);
-        var chart = grid.Chart;
         var mapNumber = CurrentAreaMap;
-        // ARC-SCRIPT-4323: the providers the viewer and the quest kit read the same way are the shared core (Arcanum.World); the viewer adds its own below.
-        return AreaAiAssembly.Scene(new ViewerAiSceneLive(this), session, mapNumber, chart, grid.Snapshot, npcs, ledOut, combat) with
+        var live = new ViewerAiSceneLive(this);
+        return new AreaAiScene
         {
+            RuntimeMap = mapNumber, Chart = grid.Chart, Steps = grid.Snapshot, Npcs = npcs, LedOut = ledOut, Combat = combat, HeroCell = live.HeroCell, Shared = AreaAiAssembly.Shared(live, session, grid.Chart),
             // ARC-DEV-137 (MIG13 S6): the critter-state goals time the fall, the get-up and the dying animation by the NPC's ART.
             AnimationClip = NpcAnimationClip,
             // ARC-DEV-118 (MIG9 S5b): a window of the main map reads the sectors its session's cache has loaded, not the window.

@@ -90,10 +90,11 @@ public sealed class AreaAiCastTests
         Trace($"caster {casterRow.PrototypeNumber} knows {string.Join(",", known)}; lists "
             + string.Join(" ", Enum.GetValues<AiActionList>().Select(l => $"{l}:{string.Join(",", caster.AiLists[l].Where(known.Contains))}")));
         var spells = new System.Runtime.CompilerServices.StrongBox<SessionSpellCaster>(caster);
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(map, AreaChart.For(snapshot), steps, npcs, combat, () => hero);
+        var scene = empty with
         {
-            RuntimeMap = map, Chart = AreaChart.For(snapshot), Steps = steps, Npcs = npcs, Combat = combat, HeroCell = () => hero, Parameters = table,
-            LineOfFire = lineOfFire, Spells = () => spells.Value, CastEyeCandy = eyeCandy, MissileArt = missileArt,
+            LineOfFire = lineOfFire, Spells = () => spells.Value, CastEyeCandy = eyeCandy ?? empty.CastEyeCandy, MissileArt = missileArt ?? empty.MissileArt,
+            Shared = empty.Shared with { Parameters = table },
         };
         host = new AreaAiHost(session, scene, events, round);
         Assert.AreEqual(0, host.ScheduleTicks());

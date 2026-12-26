@@ -81,7 +81,7 @@ public sealed partial class AreaAiHost
     public void HitEffect(string victim, SessionAttackResult? result, int? weapon = null)
     {
         // The cast host is asked only for a hit that reached the victim: its factory rebuilds a stale host (and clears the eye candy), which a miss must not do.
-        if (AttackEndOf(result) is not null) AttackEnd(_scene.Spells?.Invoke(), victim == Pc ? SessionSpellCaster.Hero : victim, result, weapon);
+        if (AttackEndOf(result) is not null) AttackEnd(_scene.Spells(), victim == Pc ? SessionSpellCaster.Hero : victim, result, weapon);
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     private void WeaponAttackEffect(string id, int kind, int? weapon, CellCoord? toward)
     {
-        if (weapon is not { } prototype || _scene.Spells?.Invoke() is not { } caster) return;
+        if (weapon is not { } prototype || _scene.Spells() is not { } caster) return;
         var facing = Tile(id) is { } here && toward is { } there && AreaCombatHost.Facing(here, there) is { } turned ? turned : FacingOf(id) ?? NeighborDirection.XPlus;
         caster.WeaponAttackEffect(id, kind, prototype, GridActorMath.Octant(facing));
     }
@@ -213,7 +213,7 @@ public sealed partial class AreaAiHost
             var hit = _session.ReactToPcHit(_session.Version, victim, facts.Npc, facts.Pc, new(row.FollowerHitReaction, row.HostileReaction), deliberate: true);
             changed = hit.Adjustment is { Delta: not 0 };
         }
-        if (_scene.FollowFacts?.Invoke(victim) is not { } consent)
+        if (_scene.Shared.FollowFacts(victim) is not { } consent)
         {
             Trace(victim).FollowerHit = $"{(deliberate ? "deliberate" : "accidental")} reaction-changed={changed} follow check: no facts";
             return;

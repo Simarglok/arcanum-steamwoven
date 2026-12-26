@@ -191,17 +191,18 @@ public sealed class AreaAiFollowerTests
                 placed: () => { var all = built?.Movers.All.ToDictionary(m => m.Key, m => ((long X, long Y)?)(m.Cell.X, m.Cell.Y)) ?? []; all[Key(1)] = (walks.Cells[Entity(1)].X, walks.Cells[Entity(1)].Y); return all; });
             caster = new SessionSpellCaster(session, n => n == AreaHealerCastTests.Spell ? AreaHealerCastTests.Record(fleeSpell ? 5 : -1) : null, spellMap, new AreaEventWorld(() => combat, () => null, ai: () => built));
         }
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST"), steps, [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass, reactionBase: enemyReaction, race: enemyRace), enemy)], combat, () => HeroCell);
+        var scene = empty with
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass, reactionBase: enemyReaction, race: enemyRace), enemy)], Combat = combat,
-            HeroCell = () => HeroCell, LineOfFire = openLine ? () => new ClearLine() : null,
-            Companions = () => [(Entity(1), Key(1), walks.Cells[Entity(1)])],
-            Followers = followers ? walks : null,
-            ConversationPartner = dialogPartner is null ? null : () => dialogPartner, ConversationEnded = dialogEnded,
-            NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
-            AlertedSound = alertedSound, FollowFacts = followFacts, Parameters = table,
-            Spells = caster is null ? null : () => caster,
-            AttackArt = attackArt,
+            LineOfFire = openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
+            ConversationEnded = dialogEnded ?? empty.ConversationEnded, AlertedSound = alertedSound ?? empty.AlertedSound, Spells = caster is null ? empty.Spells : () => caster,
+            AttackArt = attackArt ?? empty.AttackArt,
+            Shared = empty.Shared with
+            {
+                Companions = () => [(Entity(1), Key(1), walks.Cells[Entity(1)])], Followers = followers ? walks : null,
+                NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
+                FollowFacts = followFacts ?? empty.Shared.FollowFacts, Parameters = table,
+            },
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(1, () => [], _ => null));
         built = host;
