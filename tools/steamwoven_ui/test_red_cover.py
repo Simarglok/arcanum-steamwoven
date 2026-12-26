@@ -64,6 +64,21 @@ class RedCoverTests(unittest.TestCase):
         self.assertTrue((out[:, :9 * K] == cloth[:, :9 * K]).all())
         self.assertTrue((out[round(346 * K):] == cloth[round(346 * K):]).all())
 
+    def test_the_weave_runs_on_beside_the_pages_instead_of_being_mirrored(self):
+        rows, columns = np.mgrid[0:SIZE[0], 0:SIZE[1]]
+        weave = np.repeat((40 + 20 * ((rows + columns) % 6 / 5))[..., None], 3, 2)      # a slanted thread: a mirror would turn its slant round
+        cloth = weave.copy()
+        line = round(TOP * K)
+        cloth[line - 8:line + 2, 60:2000] = 250
+        out = rc.without_wire(cloth, K)
+        self.assertTrue((out[line - 8:line + 2, 60:2000] == weave[line - 8:line + 2, 60:2000]).all())
+
+    def test_a_smear_gets_the_weave_beside_it(self):
+        cloth = np.full((*SIZE, 3), RED)
+        top, _, left, right, _ = rc.SMEARS[1]
+        cloth[round((top + 1) * K):40, round((left + 1) * K):round((right - 1) * K)] = 200
+        self.assertTrue(np.allclose(rc.without_smears(cloth, K), RED))
+
     def test_the_spine_has_the_originals_light_and_the_books_beads(self):
         cloth = np.full((*SIZE, 3), RED)
         cloth[2 * K:8 * K, 252 * K:258 * K] = 150                                     # the invented rivet

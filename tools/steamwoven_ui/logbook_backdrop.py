@@ -139,7 +139,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     images = {ident: fb.crop_piece(zone, *place) for ident, place in PIECES.items()}
     frame = clean_frame(pack_frame(pack_dir, "book_quests", FRAME_UNITS, "RGBA"))
     red = original_art(local_root, "261-Book_Quests", FRAME_UNITS, "RGBA")
-    cloth = rc.without_wire(frame[..., :3], PACK_K) * rc.cloth_tone(frame, red, PACK_K)
+    cloth = rc.without_wire(rc.without_smears(frame[..., :3], PACK_K), PACK_K) * rc.cloth_tone(frame, red, PACK_K)
     cloth *= pages_shade(cloth, (0, 0), PACK_K)[..., None]
     x, y = COVER[0] * PACK_K, COVER[1] * PACK_K
     frame = rc.compose(frame, cloth, book[y:y + frame.shape[0], x:x + frame.shape[1]], red, PACK_K)

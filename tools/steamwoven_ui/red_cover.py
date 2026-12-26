@@ -13,9 +13,11 @@ PAGES = (12.0, 12.0, 552.6, 343.9)               # the block of pages: left, top
 SEARCH = 1.2                                     # units: how far from it the drawn edge of the pages may lie
 SMOOTH = 2.0                                     # units: the drawn edge is followed this softly along the page
 CORNER = 6.0                                     # units: so near a corner the drawn edge is lost in the shade, and the edge beside it goes on straight
-CONTACT = {"top": 2.4, "left": 1.1, "foot": 1.1, "right": 1.1}      # units of cloth beside the pages where the pack draws the wire's dark line and smears; the cloth beyond is mirrored over it
+CONTACT = {"top": 2.4, "left": 1.1, "foot": 1.1, "right": 1.1}      # units of cloth beside the pages where the pack draws the wire's dark line and smears; the cloth beyond is laid over it
 SPINE = (243.6, 317.2)                           # columns the spine's cloth covers, from the groove on its left to the weave on its right
-SMEAR = (314.0, 320.6)                          # columns where the pack's weave is smeared by its rivet: the weave right of them is laid there
+SMEARS = ((0.0, 356.0, 314.0, 320.6, 6.6), (5.0, 13.0, 463.0, 482.0, 19.5))      # rows and columns where the pack's weave is smeared, and how far right of it the weave stands that is laid there
+SMEAR_SOFT = 0.8                                 # units: the ends of such a patch
+SLACK = 1.6                                      # units: how much further the weave may be shifted, out or along, so that its threads run on
 SPINE_SOFT = 0.8                                 # units: its ends
 HEADS = {"top": ((-1.0, 12.9), (7.6, 12.9)), "foot": ((342.9, 356.0), (342.9, 347.1))}      # rows of the spine beyond the pages, and of the headband in them
 CLEAR = (1, 11, 344, 354)                        # rows of the original between which its spine is cloth or headband: the outermost row is the desk's brown, the middle is pages
@@ -85,26 +87,39 @@ def pages_cover(edges: dict[str, np.ndarray], shape: tuple[int, int], scale: flo
             * np.clip((x[None, :] - edges["left"][:, None]) * scale + 0.5, 0, 1) * np.clip((edges["right"][:, None] - x[None, :]) * scale + 0.5, 0, 1))
 
 
+def without_smears(cloth: np.ndarray, scale: float) -> np.ndarray:
+    """The weave right of each smeared place laid over it, at the light the place has."""
+    out = cloth.copy()
+    for top, bottom, left, right, step in SMEARS:
+        move = round(step * scale)
+        lent = np.concatenate([cloth[:, move:], cloth[:, -move:]], 1)
+        place = box((top, bottom), (left, right), cloth.shape[:2], scale, SMEAR_SOFT)[..., None]
+        out = out * (1 - place) + lent * place
+    return out
+
+
 def without_wire(cloth: np.ndarray, scale: float) -> np.ndarray:
-    """The cloth beside the hole mirrored over the wire and its dark line, on every side."""
+    """The cloth beside the hole laid over the wire and its dark line, on every side: shifted, not mirrored, by the step at which its threads fit the cloth it joins best."""
     out = cloth.copy()
     left, top, right, bottom = PAGES
+    slack = round(SLACK * scale)
     for name, at, way, ends in (("top", top, -1, (left, right)), ("left", left, -1, (top, bottom)), ("foot", bottom, 1, (left, right)), ("right", right, 1, (top, bottom))):
         view = out if name in ("top", "foot") else out.swapaxes(0, 1)
-        contact = CONTACT[name]
-        a, b = (round(v * scale) for v in (ends[0] - contact, ends[1] + contact))
-        line = round((at + way * contact) * scale)
-        for i in range(round((contact + 1.6) * scale)):
-            to, source = (line - 1 - i, line + i) if way > 0 else (line + i, line - 1 - i)
-            view[to, a:b] = view[min(max(source, 0), view.shape[0] - 1), a:b]
+        view = view if way < 0 else view[::-1]                                         # now the cloth lies before the line and the pages after it
+        line = round(at * scale if way < 0 else view.shape[0] - at * scale) - round(CONTACT[name] * scale)
+        a, b = (round(v * scale) for v in (ends[0] - CONTACT[name], ends[1] + CONTACT[name]))
+        wide = round((CONTACT[name] + 0.6) * scale)
+        known = view[line - slack:line, a:b] @ LUMA
+        best = min(((np.square(known - view[line - slack - step:line - step, a + side:b + side] @ LUMA).mean(), step, side)
+                    for step in range(wide, min(wide + slack, line - slack) + 1) for side in range(-slack, slack + 1)))
+        _, step, side = best
+        view[line:line + wide, a:b] = view[line - step:line - step + wide, a + side:b + side].copy()
     return out
 
 
 def spine(cloth: np.ndarray, book: np.ndarray, original: np.ndarray, scale: float) -> np.ndarray:
     """The spine's cloth and the headband of the black book, in the original's light and colour of the red one, laid into the cloth."""
     out, shape = cloth.copy(), cloth.shape[:2]
-    a, b = (round(v * scale) for v in SMEAR)
-    out[:, a:b] = cloth[:, b:2 * b - a]
     drawn = book[..., :3].copy()
     head = np.arange(round(HEADS["top"][0][1] * scale))
     source = np.interp((head + 0.5) / scale, *WARP) * scale - 0.5
