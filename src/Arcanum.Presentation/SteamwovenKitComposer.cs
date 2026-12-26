@@ -886,15 +886,15 @@ public static class SteamwovenKitComposer
     /// thick at the bottom) over the 61-unit arts 321 and 323 of the bottom strip of the two-strip screens.</summary>
     public const double MenuRingOpeningX = 127.91, MenuRingOpeningY = 126.09, MenuRingButtonUnits = 61, MenuRingMaster = 258;
 
-    /// <summary>ARC-UI-5407: the same for <c>hardware.hud_slot</c> (138 x 144 master px; the transparent opening is 110 x 114 px from 14, 16) over the 32-unit hotkey slot. The opening is smaller than the slot (115.2 px), so when it
+    /// <summary>ARC-UI-5407: the same for <c>hardware.hud_slot</c> (138 x 144 master px; the transparent opening is 111.6 x 110.6 px from 11.4, 15.2 since ARC-UI-5836; the centre below is the one that puts the frame on the original's place) over the 32-unit hotkey slot. The opening is smaller than the slot (115.2 px), so when it
     /// stands on the slot's centre the icon covers its edge and no dark strip of the well shows beside the icon.</summary>
-    public const double SlotOpeningX = 69, SlotOpeningY = 73, SlotOpeningWidth = 110, SlotOpeningHeight = 114;
+    public const double SlotOpeningX = 69, SlotOpeningY = 73, SlotOpeningWidth = 111.6, SlotOpeningHeight = 110.6;
 
     /// <summary>The opening centre in master px and the button's side in units of an anchored ring part.</summary>
     private static (double X, double Y, double Units, double ShiftX, double ShiftY) RingOf(string part) =>
         part == "hardware.hud_top_ring" ? (TopRingOpeningX, TopRingOpeningY, TopRingButtonUnits, TopRingDiscShiftX, TopRingDiscShiftY)
         : part == "hardware.menu_ring" ? (MenuRingOpeningX, MenuRingOpeningY, MenuRingButtonUnits, 0, 0)
-        : part == "hardware.hud_slot" ? (SlotOpeningX, SlotOpeningY, HotkeyBarRules.IconSize, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, 0, 0);
+        : part == "hardware.hud_slot" ? (SlotOpeningX, SlotOpeningY, HotkeyBarRules.IconSize, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, RingDiscShiftX, RingDiscShiftY);
 
     /// <summary>The top left of an anchored ring: the centre of its opening (<paramref name="ring"/>'s master px, scaled by the drawn size over the master size) on the centre of the button (its top left snapped to whole pixels,
     /// <paramref name="unit"/> device px a unit) plus the shift of the dome (the layer's <paramref name="disc"/>, else the ring's own), rounded to whole device pixels (halves up).</summary>
