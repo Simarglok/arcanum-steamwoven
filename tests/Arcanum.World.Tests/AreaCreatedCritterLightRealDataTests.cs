@@ -45,7 +45,7 @@ public sealed class AreaCreatedCritterLightRealDataTests
                 scripted.AddRange(program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }).Where(c => c.Type == ScrCatalogue.Action.CreateObject && c.Kind(0) == (byte)ScrValueKind.Number)
                     .Select(c => (number, c.Value(0) + PrototypeOffset)));
 
-        var summons = SpellData.Open(stack, SpellRecordMode.LikeOriginal).Data!.Records.Records.SelectMany(r => r.Components).Select(c => c.Data).OfType<SummonData>().ToArray();
+        var summons = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Records.Records.SelectMany(r => r.Components).Select(c => c.Data).OfType<SummonData>().ToArray();
         var summoned = summons.Where(s => s.Prototype > 0).Select(s => s.Prototype + PrototypeOffset)
             .Concat(summons.Where(s => s.Prototype <= 0).SelectMany(s => SummonLists.EntriesOf(s.List)).Select(e => e.Prototype + PrototypeOffset));
         var encounters = AreaWorldMap.ReadEncounterTables(stack).Tables.SelectMany(t => t).SelectMany(r => r.Groups).Select(g => g.Prototype);
