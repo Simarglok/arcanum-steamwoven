@@ -3217,7 +3217,7 @@ the closing, the session calls and the key; a window in the [common shape](../ar
 - **Closing (ARC-UI-5101, FW5).** It closes on the button, `F` and Space (Space goes no further), when the Options window, a Load or Save screen or the
   quit question comes up (0x541D40, 0x542200, 0x541710), five seconds after the hero died (the death screen, which is the original's UI event 10 reset
   0x57D410; a dead hero keeps it until then) and when the session is replaced (load, new game). It stays open when any other interface window, the
-  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up (the original's hooks never reach 0x56FC40).
+  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up, but a map that has to be loaded still closes it ([#6121](https://github.com/Simarglok/arcanum-steamwoven/issues/6121)) (the original's hooks never reach 0x56FC40).
   PROJECT, stacking: the original's windows stack in creation order, so the window opened last is on top; the Fate window opened over another window is above
   it and goes under a window opened after it (its layer 3 under the windows' layer 4), where Space is that window's; it is on top again when nothing is open over it. Every load closes it first, a failed one too (0x542200); the quit question closes it when it comes up (the original's quit event closes it at once, 0x401F3A; the viewer's question can be cancelled, which does not bring it back). Owner choice of this look: pending
   (composite in the PR). Not read in the original: whether the key `F` acts while another window is open (the viewer ignores it then; the button works).

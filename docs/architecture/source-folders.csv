@@ -496,11 +496,11 @@ Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
+Godot,FateWindow.cs,Character
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
-Godot,FateWindow.cs,Character
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd
 Godot,Launcher*.cs,Launcher

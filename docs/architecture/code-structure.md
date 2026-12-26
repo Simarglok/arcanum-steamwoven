@@ -48,8 +48,8 @@ the client, at most 40 members (`./arcanum port-report`, a `class` row in `tools
 | --- | --- |
 | `IsOpen` | Is it on screen |
 | `Close(reason)` | It closes, or does nothing when it stays open for this reason. Called only while it is open |
-| `SceneClosed()` | The map on screen goes away: a load, a failure, the end of the program |
-| `SessionReplaced()` | Another game runs on the map that stays on screen |
+| `SceneClosed()` | The map on screen goes away: a load, a failure, the end of the program. Not sent for the walk between the Crash Site and its cave, which both stay loaded |
+| `SessionReplaced()` | Another game took over without a load of a map; the scene already holds it, its walker and its map |
 | `MapWindowMoved()` | The same game goes on in another part of the same map |
 
 - The three events stay apart, because windows forget different things at each. None has a default: a new window that forgets one does not

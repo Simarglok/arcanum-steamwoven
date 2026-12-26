@@ -21,10 +21,16 @@ internal interface IViewerWindow
     /// <summary>Called only while the window is open. One that stays open for this reason does nothing.</summary>
     void Close(WindowCloseReason reason);
 
-    /// <summary>The map on screen goes away, for a load, a failure or the end of the program. The game may go on, on another map.</summary>
+    /// <summary>
+    /// The map on screen goes away, for a load, a failure or the end of the program. The game may go on, on another map. Not called when the hero walks between
+    /// the Crash Site and its cave: both stay loaded and only <see cref="ViewerScene.Area"/> changes.
+    /// </summary>
     void SceneClosed();
 
-    /// <summary>Another game runs on the map that stays on screen; <see cref="ViewerScene.Session"/> is the new one, the old one has ended.</summary>
+    /// <summary>
+    /// Another game took over without a load of a map. The old one has ended; <see cref="ViewerScene"/> already holds the new one, its walker and its map, which
+    /// is the same one, or the other one of the Crash Site and its cave.
+    /// </summary>
     void SessionReplaced();
 
     /// <summary>The same game goes on, on the same map, in another part of it; the old part is going away.</summary>

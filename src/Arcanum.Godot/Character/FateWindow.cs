@@ -34,7 +34,8 @@ internal interface IFateWindowPort
 /// buttons, one for each fate kind: a press that turns one on arms the kind (GameSessionOwner.ArmHeroFate: a point is spent; the full heal is applied at once),
 /// turning it off undoes it (UndoHeroFate: the point comes back). The buttons follow the hero's armed kinds after each answer and each frame, so a refused press
 /// pops back and a kind used by an event (or the full heal) pops up. Space closes the window (0x56FE70). The window is no interface mode of the stack (the
-/// original's modes are the 21 of SA37): it stays while the world runs and over every other window, the dialog, the Esc menu, a map change and a teleport (FW5).
+/// original's modes are the 21 of SA37): it stays while the world runs and over every other window, the dialog, the Esc menu, a map change and a teleport (FW5;
+/// a map that has to be loaded still closes it, #6121).
 /// It closes on the button, F and Space, when the Options window, a Load or Save screen or the quit question comes up, five seconds after the hero died (the
 /// death screen), when a save is loaded and when the session is replaced.
 /// </summary>
@@ -68,7 +69,7 @@ internal sealed class FateWindow(ViewerScene scene, IFateWindowPort port) : IVie
         if (reason != WindowCloseReason.OtherWindowOpens) CloseFate();
     }
 
-    /// <summary>Stays open: a change of map does not close it (FW5). Without a game it closes in <see cref="Sync"/>.</summary>
+    /// <summary>Nothing at once: a load leaves the scene without a game, and <see cref="Sync"/> closes the window in the next frame.</summary>
     public void SceneClosed() { }
 
     /// <summary>Nothing at once: <see cref="Sync"/> closes it in the next frame, as it sees another game than the one it was opened in.</summary>
