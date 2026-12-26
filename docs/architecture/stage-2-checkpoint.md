@@ -18,9 +18,18 @@ answers the rule point by point and recommends. The decision is the owner's (ARC
 
 The walk across map windows, 60 s a run, as [the baselines](../verification/split-baselines.md#comparing-at-the-checkpoint) describe it.
 
-- **Base** `ed1f9f33d`, the main before `SessionCore` and `ViewerScene`. **Control**: a copy of the same package. **New**: PENDING.
-- **What lies between base and new** is not the cuts alone: everything merged in between is in it, pictures of the interface kit, the balance options and repairs too.
-- **What does not lie between them**: the state classes of the session were closed (#6015 to #6021) before the base. Their cost, if any, is in both sides and this block cannot show it.
+Four sides ran in turning order in one block:
+
+- **First** `f796abcf0`, the main before the whole work, the base of the checkpoint by the baselines. Against it the stop rule is answered.
+- **Base** `ed1f9f33d`, the main before `SessionCore`, `ViewerScene` and the cuts. Against it stands what the cuts cost alone. **Control**: a copy of the same package, the noise of the block.
+- **New** PENDING, the main with all cuts.
+
+What the sides differ by is every change of `src/` merged between them, not only the work it is meant to show:
+
+- **First to base**: the seven steps that closed the state classes of the session (#6015 to #6021), the ports of the AI scene that have to be made (#6032), the file and folder moves of the AI host, the session and the
+  client (#5907, #5909, #5910), the seams and the trace for the tests (#5898, #5901, #5912), and three repairs: a trace of swallowed host errors (#5903), a map and a session that are over are let go (#5918, #6012).
+- **Base to new**: `SessionCore` and `ViewerScene` (#5913, #5914), the cuts, both pilots, the connections of the script world (#6033), the moves in `Arcanum.World` (#5906, #5908), and work that is no part of the split: the rows of
+  the first frame (#6027), three balance options (#6063, #6120) and the interface kit's pictures (#5888, #5920, #5969).
 
 PENDING
 
