@@ -84,6 +84,7 @@ class Button:
     built: bool = False                            # made from the original's own frames by `menu_dome.py`, not from the pack (ARC-UI-4481)
     shadow: object = None                          # `school_kit.Shadow`, units: a soft shadow baked in under the cut (None: the runtime casts it)
     gap: tuple[float, float] | None = None         # units from the face circle's centre: the colour is the frame's own up to the first radius and black from the second (ARC-UI-5863; None: the frame's own gap)
+    rim_band: tuple[float, float, float, float] | None = None   # units on the dome (its face OLIVE_FACE): `calm_rim` starts at the first radius, is whole from the second to the third and ends at the fourth (ARC-UI-5973; None: the rim as `calm_face` leaves it)
 
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
@@ -95,6 +96,14 @@ GAP_TRAVEL = (26.4, 27.0)
 # The face ends just outside its black edge: the ring's metal in `backdrop.mapmain` starts 27.5 units from the dome's centre at the upper left (27.1 to 27.8 in the original), and a face cut at the
 # other olive domes' 28.13 lays black over it, which doubles the thin line there. The runtime's own cut (28.13) stays outside this one.
 CUT_TRAVEL = 27.2
+
+# ARC-UI-5973: the pack's upscale left a row of dots on the pressed dome's upper left band and a thin broken line 24.5 units from the centre low on the dome, both under the reach of `calm_face`'s small median. The original's rim is even along the arc.
+RIM_TRAVEL = (23.2, 23.9, 26.0, 26.4)       # ends where GAP_TRAVEL starts, so the dome's edge stays the accepted one
+RIM_ARC_SIGMA = 1.5                         # units along the arc: over the dots' step of about 1.1 units, far under the highlight's length
+RIM_LINE = 0.55                             # units: half the radial median's window; it takes off the line (0.4 unit wide) and keeps the highlight (2 units wide)
+RIM_RADIAL_SIGMA = 0.35                     # units: softens the median's steps and the pack's step of tone at the line
+RIM_LIGHT = (60.0, 100.0)                   # luma of the evened rim: under the first it is taken whole, from the second the frame's own pixels stay (the idle highlight)
+RIM_STEP = 0.125                            # units: the polar grid's step, half a pixel of the pack's frame
 
 
 def _excess(index: int):
@@ -109,7 +118,7 @@ TAKE_ALL_SHADOW = school_kit.Shadow(2.4, 1.4, 0.8)
 BUTTONS = (
     Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), menu_dome.CENTRE + (OLIVE_FACE,), built=True),
     Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), menu_dome.CENTRE + (OLIVE_FACE,), built=True),
-    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, CUT_TRAVEL - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), gap=GAP_TRAVEL),
+    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, CUT_TRAVEL - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), gap=GAP_TRAVEL, rim_band=RIM_TRAVEL),
     Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4)),
     Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, _excess(2)),
     Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, TAKE_ALL, shadow=TAKE_ALL_SHADOW),
@@ -298,6 +307,66 @@ def calm_face(frame: Image, face: tuple[float, float, float]) -> Image:
             for channel in range(3):
                 around = sorted(base.data[((y + dy) * w + x + dx) * 4 + channel] for dx, dy in small if 0 <= x + dx < w and 0 <= y + dy < h)
                 out.data[(y * w + x) * 4 + channel] = around[len(around) // 2]
+    return out
+
+
+def calm_rim(frame: Image, face: tuple[float, float, float], band: tuple[float, float, float, float]) -> Image:
+    """The dome's rim made even along the arc: on a polar grid round `face` (units of this frame) a Gaussian along the arc takes off dots, then a radial median takes off a thin line that follows the arc. Whole between the
+    middle radii of `band`, fading to nothing at its outer ones and in the highlight (RIM_LIGHT); the alpha and every pixel outside the band stay."""
+    k = face[2] / OLIVE_FACE * PACK_PX                      # px per unit of the dome
+    cx, cy = face[0] * PACK_PX, face[1] * PACK_PX
+    start, whole, last, end = band
+    margin = RIM_LINE + 3 * RIM_RADIAL_SIGMA
+    r0 = start - margin - RIM_STEP
+    rows = math.ceil((end + margin + RIM_STEP - r0) / RIM_STEP) + 1
+    mean = (start + end) / 2
+    columns = round(2 * math.pi * mean / RIM_STEP)
+    turns = [(math.cos(2 * math.pi * j / columns), math.sin(2 * math.pi * j / columns)) for j in range(columns)]
+
+    def bell(sigma: float) -> list[tuple[int, float]]:
+        reach = math.ceil(3 * sigma / RIM_STEP)
+        weights = [(i, math.exp(-(i * RIM_STEP / sigma) ** 2 / 2)) for i in range(-reach, reach + 1)]
+        total = sum(w for _, w in weights)
+        return [(i, w / total) for i, w in weights]
+
+    def at_px(x: float, y: float, channel: int) -> float:
+        x, y = min(max(x - 0.5, 0.0), frame.w - 1.001), min(max(y - 0.5, 0.0), frame.h - 1.001)
+        i, j = int(x), int(y)
+        fx, fy, o = x - i, y - j, (j * frame.w + i) * 4 + channel
+        d, w = frame.data, frame.w * 4
+        return (d[o] * (1 - fx) + d[o + 4] * fx) * (1 - fy) + (d[o + w] * (1 - fx) + d[o + w + 4] * fx) * fy
+
+    along, across, half = bell(RIM_ARC_SIGMA), bell(RIM_RADIAL_SIGMA), round(RIM_LINE / RIM_STEP)
+    grids = []
+    for channel in range(3):
+        arcs = []
+        for i in range(rows):
+            r = (r0 + i * RIM_STEP) * k
+            line = [at_px(cx + r * c, cy + r * s, channel) for c, s in turns]
+            arcs.append([sum(w * line[(j + n) % columns] for n, w in along) for j in range(columns)])
+        flat = []
+        for i in range(rows):
+            near = arcs[max(0, i - half):i + half + 1]
+            flat.append([sorted(row[j] for row in near)[len(near) // 2] for j in range(columns)])
+        grids.append([[sum(w * flat[min(max(i + n, 0), rows - 1)][j] for n, w in across) for j in range(columns)] for i in range(rows)])
+    out = Image(frame.w, frame.h, bytearray(frame.data))
+    for y in range(frame.h):
+        for x in range(frame.w):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            d = math.hypot(dx, dy) / k
+            if not start < d < end:
+                continue
+            t = min((d - start) / (whole - start), (end - d) / (end - last), 1.0)
+            t = t * t * (3.0 - 2.0 * t)
+            u, v = (d - r0) / RIM_STEP, (math.atan2(dy, dx) / (2 * math.pi) % 1.0) * columns
+            i, j = int(u), int(v)
+            fu, fv, n, j = u - i, v - j, (j + 1) % columns, j % columns
+            even = [(g[i][j] * (1 - fv) + g[i][n] * fv) * (1 - fu) + (g[i + 1][j] * (1 - fv) + g[i + 1][n] * fv) * fu for g in grids]
+            light = even[0] * 0.3 + even[1] * 0.59 + even[2] * 0.11
+            t *= min(1.0, max(0.0, (RIM_LIGHT[1] - light) / (RIM_LIGHT[1] - RIM_LIGHT[0])))
+            for channel in range(3):
+                o = (y * frame.w + x) * 4 + channel
+                out.data[o] = clamp8(frame.data[o] + (even[channel] - frame.data[o]) * t)
     return out
 
 
@@ -574,6 +643,8 @@ def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dic
             frame = pack_frame(local, b, state)[0]
             if face is not None:
                 frame = calm_face(frame, face)
+                if b.rim_band is not None:
+                    frame = calm_rim(frame, face, b.rim_band)
             parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master)
             if b.shadow is not None:
                 parts[ident_of(b, state)] = with_shadow(parts[ident_of(b, state)], b.circle, b.shadow)
@@ -610,6 +681,8 @@ def record_of(local_root: Path, frames: Path, b: Button, ident: str, image_path:
         parameters["original_face_circle_units"] = list(b.face)
     if state is not None and b.gap is not None:
         parameters["black_gap_units"] = list(b.gap)
+    if state is not None and b.rim_band is not None:
+        parameters["calm_rim_units"] = {"band": list(b.rim_band), "arc_sigma": RIM_ARC_SIGMA, "line": RIM_LINE, "radial_sigma": RIM_RADIAL_SIGMA, "light": list(RIM_LIGHT)}
     return {"part": ident, "rule": "big_button_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": "none (empty layer)" if state is None else "original" if b.built else "pack",
             "sources": sources, "empty": not any(image.data[3::4]), "parameters": parameters, "image_sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(), "image_size": [image.w, image.h], "run_by": "agent"}
 

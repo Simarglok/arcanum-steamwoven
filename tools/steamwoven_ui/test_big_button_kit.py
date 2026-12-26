@@ -170,6 +170,50 @@ class PartTests(unittest.TestCase):
                     stray += max(q[:3]) > 60
         self.assertGreater(stray, 100)      # without the gap rule the old ring shows
 
+    def test_the_travel_domes_rim_is_even_along_the_arc(self):
+        # ARC-UI-5973: dots along the upper left band and a thin line round the dome go; the highlight, the inner dome, the edge and the alpha stay
+        by = {b.name: b for b in bk.BUTTONS}
+        self.assertEqual([x.name for x in bk.BUTTONS if x.rim_band], ["maptravelbut"])
+        band = by["maptravelbut"].rim_band
+        self.assertLessEqual(band[3], by["maptravelbut"].gap[0])
+        face = (27.51, 28.05, bk.OLIVE_FACE)
+        size = 57 * bk.PACK_PX
+
+        def dome(faults: bool):
+            data = bytearray()
+            for y in range(size):
+                for x in range(size):
+                    dx, dy = (x + 0.5) / bk.PACK_PX - face[0], (y + 0.5) / bk.PACK_PX - face[1]
+                    d, turn = math.hypot(dx, dy), math.degrees(math.atan2(dy, dx)) % 360
+                    light = 30.0 if d < face[2] else 0.0
+                    if 300 < turn < 340 and 23.5 < d < 25.5:
+                        light = 220.0                                       # the highlight, 2 units wide
+                    if faults and 190 < turn < 250 and 25.0 < d < 25.8:
+                        light += 14 * (math.sin(math.radians(turn) * 25.4 * 2 * math.pi / 1.1) > 0)
+                    if faults and 40 < turn < 140 and abs(d - 24.5) < 0.2:
+                        light += 14
+                    data += bytes((round(light), round(light), 5, 200))
+            return pngio.Image(size, size, data)
+        clean, faulty = dome(False), dome(True)
+        out = bk.calm_rim(faulty, face, band)
+        lit = 0
+        for y in range(size):
+            for x in range(size):
+                dx, dy = (x + 0.5) / bk.PACK_PX - face[0], (y + 0.5) / bk.PACK_PX - face[1]
+                d, turn = math.hypot(dx, dy), math.degrees(math.atan2(dy, dx)) % 360
+                p = at(out, x, y)
+                self.assertEqual(p[3], 200)
+                if not band[0] < d < band[3]:
+                    self.assertEqual(p, at(faulty, x, y), (x, y))
+                elif band[1] < d < band[2] - 0.1 and not 285 < turn < 355:
+                    # a dot is 14 over the dome and becomes its share of the arc, about 7; the line, 14 over it too, leaves at most a few levels
+                    self.assertAlmostEqual(p[0], 30, delta=9 if 180 < turn < 260 else 4, msg=str((x, y, d, turn)))
+                elif 305 < turn < 335 and 23.9 < d < 25.1:
+                    self.assertGreaterEqual(p[0], 215, (x, y))
+                    lit += 1
+        self.assertGreater(lit, 100)
+        self.assertGreater(max(abs(a - b) for a, b in zip(clean.data, faulty.data)), 10)
+
     def test_the_glyph_is_empty_and_the_states_share_the_size(self):
         b = next(x for x in bk.BUTTONS if x.name == "magickweapon_butt")
         with tempfile.TemporaryDirectory() as folder:
