@@ -6,7 +6,7 @@ namespace Arcanum.Session;
 /// </summary>
 public readonly record struct SessionTrapShotFacts(string Shooter, string Victim, int Amount);
 
-public sealed partial class GameSessionOwner
+internal sealed partial class FlightDomain
 {
     private readonly Dictionary<SessionShot, SessionTrapShotFacts> _trapShots = [];
 
@@ -15,7 +15,7 @@ public sealed partial class GameSessionOwner
     /// <see cref="QueryTrapShot"/>; the strike is <see cref="SessionSpellCaster.StrikeTrapShot"/>, the end without one <see cref="EndShot"/>). Null, with nothing changed, when the shot cannot be kept: the shots in
     /// flight are at <see cref="MaxShotsInFlight"/>, the revision is used up, or an entity is empty or an amount negative; the trap then strikes at once.
     /// </summary>
-    public SessionShot? BeginTrapShot(string shooter, string victim, int amount)
+    internal SessionShot? BeginTrapShot(string shooter, string victim, int amount)
     {
         _core.ThrowIfDisposed();
         if (!SessionValidation.Entity(shooter) || !SessionValidation.Entity(victim) || amount < 0 || ShotsInFlight > MaxShotsInFlight - 1 || _core.Revision == long.MaxValue || _nextShot == long.MaxValue)
@@ -27,7 +27,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>ARC-TECHNOLOGY-1635: a trap's shot in flight as the projectile and its strike need it; null for a shot not in flight or one that is no trap's.</summary>
-    public SessionTrapShotFacts? QueryTrapShot(SessionShot shot)
+    internal SessionTrapShotFacts? QueryTrapShot(SessionShot shot)
     {
         _core.ThrowIfDisposed();
         return _trapShots.TryGetValue(shot, out var facts) ? facts : null;

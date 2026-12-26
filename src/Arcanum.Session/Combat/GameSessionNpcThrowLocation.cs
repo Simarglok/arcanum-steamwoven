@@ -130,9 +130,9 @@ public sealed partial class GameSessionOwner
             // A thrown weapon carries its check: a hit strikes nothing, a miss strikes the critters it passes with a forced hit (the strike is the weapon's as thrown).
             // ARC-COMBAT-2693 (0x4B2870): a generic item (a grenade) carries its check too, with the damage of its weight (WeaponKind.ThrownItem), so a critter a missed grenade passes takes a forced hit as a weapon's stray does.
             var carried = values is not null
-                ? new NpcArrow(request.Thrower.Entity!, values with { Weapon = weapon, Skill = CombatSkill.Throwing, SkillLevel = level, Training = training }, resolution, hit,
+                ? new FlightDomain.NpcArrow(request.Thrower.Entity!, values with { Weapon = weapon, Skill = CombatSkill.Throwing, SkillLevel = level, Training = training }, resolution, hit,
                     SessionNpcShotFacts.LocationTarget, request.Item) { ThrownArt = request.ThrowerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt }
-                : new NpcArrow(request.Thrower.Entity!, new SessionNpcAttackValues(thrower, weapon, CombatSkill.Throwing, level, training, 0, 0, 0, range, true), resolution, hit,
+                : new FlightDomain.NpcArrow(request.Thrower.Entity!, new SessionNpcAttackValues(thrower, weapon, CombatSkill.Throwing, level, training, 0, 0, 0, range, true), resolution, hit,
                     SessionNpcShotFacts.LocationTarget, request.Item);
             shots = LaunchNpcArrows(carried, 1, new SessionThrownShot(request.Item, range));
         }
