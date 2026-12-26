@@ -134,6 +134,18 @@ def boxed(image: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return ts.resized(image, size, Image.BOX)
 
 
+def lips(iron: np.ndarray, art: np.ndarray, x: np.ndarray, y: np.ndarray, grain: np.ndarray) -> np.ndarray:
+    """The plate's lit upper and left edge laid on the iron; `grain` has a deviation of one."""
+    for name, wide in LIP.items():
+        lines = art[:wide + 1, :, :3] if name == "top" else art[:, :wide + 1, :3].transpose(1, 0, 2)
+        lines = np.dstack([ndi.gaussian_filter1d(lines[..., c], LIP_SLOW, axis=1, mode="nearest") for c in range(3)])
+        across, along = (y, x) if name == "top" else (x, y)
+        lit = moulding(lines, across, along) * (1 + LIP_GRAIN * 0.12 * grain)[..., None]
+        share = np.clip((wide - across) / 0.6 + 0.5, 0, 1) * (1 if name == "top" else np.clip(along - x, 0, 1))
+        iron = iron * (1 - share[..., None]) + lit * share[..., None]
+    return iron
+
+
 def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int], forge: np.ndarray | None = None) -> np.ndarray:
     """The whole part, RGBA float, at `size` px. With `forge`, the relief of `iron_panes.relief`, its iron is that of the quantity pane."""
     kx, ky = size[0] / UNITS[0], size[1] / UNITS[1]
@@ -163,13 +175,7 @@ def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int], forge: 
         iron = iron_panes.forged(iron_panes.calm(art, known)[..., :3], known, forge, size, iron_panes.FORGE_AT)
     x, y = np.broadcast_arrays((np.arange(size[0]) + 0.5) / kx, ((np.arange(size[1]) + 0.5) / ky)[:, None])
     grain = np.clip(grain / grain.std(), -2.5, 2.5)
-    for name, wide in LIP.items():
-        lines = art[:wide + 1, :, :3] if name == "top" else art[:, :wide + 1, :3].transpose(1, 0, 2)
-        lines = np.dstack([ndi.gaussian_filter1d(lines[..., c], LIP_SLOW, axis=1, mode="nearest") for c in range(3)])
-        across, along = (y, x) if name == "top" else (x, y)
-        lit = moulding(lines, across, along) * (1 + LIP_GRAIN * 0.12 * grain)[..., None]
-        share = np.clip((wide - across) / 0.6 + 0.5, 0, 1) * (1 if name == "top" else np.clip(along - x, 0, 1))
-        iron = iron * (1 - share[..., None]) + lit * share[..., None]
+    iron = lips(iron, art, x, y, grain)
     low = np.clip((y - OUTER[3]) / 0.6 + 0.5, 0, 1) * np.clip((x - OUTER[0] + 0.5) / 2, 0, 1) * np.clip((OUTER[2] - x) / 2 + 0.5, 0, 1)
     iron = iron * (1 - low[..., None]) + FOOT_IRON * (1 + 0.12 * grain[..., None]) * low[..., None]
     soft, dark = FOOT

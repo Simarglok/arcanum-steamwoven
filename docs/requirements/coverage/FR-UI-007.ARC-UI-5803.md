@@ -1,0 +1,3 @@
+# [FR-UI-007](FR-UI-007.md), ARC-UI-5803
+
+With the Steamwoven look the bottom strip takes its last pack pictures from the kit: the six panes of the message window (arts 200, 274, 291, 298, 354, 564) with one whole ring round each big button (ARC-UI-5803, ARC-UI-5939), and the counter's gold and ammunition pictures (ARC-UI-5928). The four big rings and the lamp stand at the original's places at 2560x1440, 1920x1080 and 1024x768 (ARC-UI-5939, ARC-UI-5941), and an empty quick slot shows the strip's own deep well (ARC-UI-5890). Unit tests hold the places, the smoke variant `panels` every part, each button state and the fallback to the art's own frame. Open: the mana store's counter picture stays the HD pack's. The status does not change.

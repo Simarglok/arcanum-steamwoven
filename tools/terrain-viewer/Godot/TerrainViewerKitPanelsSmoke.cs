@@ -46,6 +46,7 @@ public partial class ViewerToolsApp
         }
         finally { layer.QueueFree(); quit.QueueFree(); await frames(2); }
         GD.Print($"ARC-UI-3335 native-smoke kit-panels PASS {tag}");
+        await CheckStripPanesAsync(tag, panel, frames, require);
     }
 
     private async Task CheckKitPanelAsync(string name, int art, Control view, AreaKitPanelLayer kit, Action redraw, string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
@@ -117,6 +118,7 @@ public partial class ViewerToolsApp
                 await WaitFramesResampledAsync(frames);
                 await CheckPopupScaleAsync($"kit-{size.X}x{size.Y}", panel._plan, frames, require);
                 await CheckKitPanelsAsync($"kit-{size.X}x{size.Y}", size, panel, frames, require);
+                await CaptureStripLooksAsync($"kit-{size.X}x{size.Y}", size, panel, frames, require);
             }
         }
         finally { if (_hud is not null) _hud.Visible = hudWasShown; }

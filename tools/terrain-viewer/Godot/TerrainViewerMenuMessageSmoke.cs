@@ -141,7 +141,7 @@ public partial class ViewerToolsApp
                     var tag = $"{(_mainMenu!.Window == AreaMenuWindow.PickCharacter ? "pick" : "new")}-hd{(on ? "on" : "off")}-{size.X}x{size.Y}";
                     var kit = _mainMenuPanel!._premadeArt.Visible ? _mainMenuPanel._premadeArt._kit.Active : _mainMenuPanel._newCharacterArt._kit.Active;
                     require(kit == on, $"[{tag}] the screen stands on the {(on ? "kit" : "original's arts")}");
-                    require(_mainMenuPanel._messageView._background.SelfModulate.A == (on ? 0 : 1), $"[{tag}] one frame is drawn: {(on ? "the kit's" : "art 354")}");
+                    require(_mainMenuPanel._messageView._background.SelfModulate.A == (on ? 0 : 1) && !_mainMenuPanel._messageView._kit.Shown, $"[{tag}] one frame is drawn: {(on ? "the kit's" : "art 354")}");
                     Image? rest = null;
                     await MenuMessageStatesAsync(tag, async (state, again) =>
                     {

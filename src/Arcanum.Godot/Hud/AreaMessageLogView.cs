@@ -47,6 +47,9 @@ public partial class AreaMessageLogView : Control
 
     // ARC-UI-5253: the kit's picture of a hexed item's icon, in the icon's place and under the texts.
     internal readonly AreaKitFaceLayer _kitFaces = new();
+    internal readonly AreaKitPane _kit;
+
+    public AreaMessageLogView() => _kit = new(Render);
 
     public override void _EnterTree()
     {
@@ -76,6 +79,7 @@ public partial class AreaMessageLogView : Control
         MouseFilter = MouseFilterEnum.Ignore;
         _background = new TextureRect { Name = "Background", Position = Local(AreaMessageLayout.BackgroundX, AreaMessageLayout.BackgroundY), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_background);
+        AddChild(_kit);
         var (x, y, w, h) = AreaMessageLayout.Window;
         _clear = new ColorRect { Name = "Clear", Color = InPopup ? Colors.Transparent : Colors.Black, Position = Local(x, y), Size = new(w, h), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_clear);
@@ -195,6 +199,7 @@ public partial class AreaMessageLogView : Control
         _older.Visible = _newer.Visible = !_log.PaneMode && !InPopup;
         _background.Visible = !_log.PaneMode && !InPopup;
         _background.Texture = Art(AreaMessageLayout.BackgroundArt);
+        _kit.Show(AreaMessageLayout.BackgroundArt, _background);
         _wide = false;
         // A hover's name in a pane mode: the mode's text area cleared to black and the name centred in it (0x5509C0, flags 0x4 | 0x8).
         _paneShown = _log.PaneMode && _log.PaneName is not null;
