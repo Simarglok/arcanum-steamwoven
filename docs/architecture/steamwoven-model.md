@@ -104,7 +104,7 @@ otherwise.
 | S22 | `_sound` `SoundDomain`, `_lighting` | Music and ambient slots, applied lighting | — | Scheme catalogue attached by the host (not saved) | Saved | — |
 | S23 | `_hotkeys`, `_foundSchematics` | Hotkey bar, found schematics | — | — | Saved | — |
 | S24 | `_events` `GameEventQueue` (`Simulation/Events`) | Pending events: life timers, locks, party wait, script calls, respawn, decay, restock, AI ticks, spell ticks | Kind; payload `GameEventEntity(map, code)`; scope Global, EntityMap or ActiveMapOnly | — | Saved except `magic.run` (not saved) and `ai.tick` (dropped and rebuilt on load under the Original rule) | H7+, H9+ |
-| S25 | `_spellRuns` `SpellRunTable`, `_maintainBar`, `_spellLastCost` | Active spell runs, the maintain bar | Run slot | — | **Run-local** | H9+ |
+| S25 | `_spellRuns` `SpellRunTable`, `_maintainBar`, `_spellLastCost` (`SpellRunDomain.cs`) | Active spell runs, the maintain bar | Run slot | — | **Run-local** | H9+ |
 | S26 | `_shots` (`FlightDomain.cs`) | Shots in flight | Shot id | — | **Run-local** | H9+ |
 | S27 | `SessionSpellCaster` (`SessionSpellCaster*.cs`) | One cast host's log, released runs, missiles, item chains | Run | Map facts through `ISpellCastMap` (the shown map) | Run-local, rebuilt per map | H1+, H9+ |
 | S28 | `_rules`, difficulty, `_editorFloor`, encumbrance mark | Settings and editor state | — | — | Not saved by design (settings) | — |

@@ -91,37 +91,11 @@ public partial class TerrainViewerApp
     /// a refusal is a stored type-4 message with its sound, a hover text is shown only more than 3 s after the last stored entry. Nothing without the window.</summary>
     private void MenuPost(AreaMessageEntry entry, string what)
     {
-        if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel) return;
-        var post = panel.MessageLog.Post(entry, MessageLogNow);
-        if (post.Sound is { } sound) PlayInterfaceSound(sound, what);
-        panel.RenderMessageWindow();
+        if (_mainMenuPanel?.PostMessage(entry, MessageLogNow) is { } sound) PlayInterfaceSound(sound, what);
     }
 
-    /// <summary>ARC-UI-3155 (ledger ML10): a successful + or − press of the editor blanks the menu's message window as the original does after the editor's refresh (the original's clear); the history stays.</summary>
-    private void MenuBlank()
-    {
-        if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel) return;
-        panel.MessageLog.Blank();
-        panel.RenderMessageWindow();
-    }
-
-    /// <summary>ARC-UI-3120: a hover text or entry written to the menu's message window; null: the pointer left the button, so the text area goes black and the history stays (ARC-UI-3155, ML10).</summary>
-    private void MenuHover(AreaMessageEntry? entry)
-    {
-        if (entry is not null) { MenuPost(entry, "menu hover"); return; }
-        if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel) return;
-        panel.MessageLog.Blank();
-        panel.RenderMessageWindow();
-    }
-
-    /// <summary>ARC-UI-3120 (ledger MW32): the pointer entering the Accept or Back art button of the editor and the opening shop posts its hint: <c>MainMenu.mes</c> 6999 as the title,
-    /// a new line and the hint (7003 Accept, 7002 Back), type 6; leaving it blanks the window. With no title text (6999 missing) nothing is posted.</summary>
-    private void MenuButtonHover(AreaShopArtButton? button)
-    {
-        if (button is not { } hovered || _mainMenu is not { } menu) { MenuHover(null); return; }
-        if (menu.Texts.Original(AreaMainMenuTexts.ButtonHintTitle) is not { } title || menu.Texts.Original(AreaShopArtLayout.Hint(hovered)) is not { } hint) return;
-        MenuPost(AreaMessageEntry.Text(AreaMessageKind.Hover, title + "\n" + hint), "menu button hint");
-    }
+    /// <summary>ARC-UI-3120: a hover text or entry of the sheet for the menu's message window; null: the pointer left, so the text area goes black and the history stays (ARC-UI-3155, ML10).</summary>
+    private void MenuHover(AreaMessageEntry? entry) { if (entry is null) _mainMenuPanel?.BlankMessage(); else MenuPost(entry, "menu hover"); }
 
     private AreaGameBarTexts? _editorBarTexts;
     private string? _editorBarTextsModule;
@@ -190,7 +164,7 @@ public partial class TerrainViewerApp
         // The art look re-renders the menu (its note line goes); the refusal is posted after the redraw, so the redraw's hover text does not take its place; the project's words stay on the panel (the self-tests').
         if (_editorPanel!.ArtMode) RenderMainMenu(); else RenderCharacterEditor();
         _editorPanel!.ShowSkillMessage(message, art);
-        if (_editorPressChanged && _editorPanel.ArtMode) MenuBlank();
+        if (_editorPressChanged && _editorPanel.ArtMode) _mainMenuPanel?.BlankMessage(); // ARC-UI-3155 (ML10): a successful press blanks the window as the original does
     }
 
     /// <summary>ARC-UI-3155: the last press changed the draft (a success, not a refusal); read by <see cref="PressEditor"/> after the press.</summary>

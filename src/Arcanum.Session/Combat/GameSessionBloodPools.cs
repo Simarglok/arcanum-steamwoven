@@ -54,7 +54,7 @@ public sealed partial class GameSessionOwner
         if (_inventory.Objects.Pools.FirstOrDefault(pool => pool.Critter == critter && pool.DeathTimeMs == deathMs) is { } left)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, left, BloodPoolRefusal.None, new(_identity, _revision));
         // ARC-COMBAT-1928 (0x432D90 reads the critter's own fields when the pool is made, so the bits a spell or an effect wrote count): the session's written flags go over the facts the host read from the map data.
-        var written = _objectFlags.GetValueOrDefault(critter);
+        var written = _writtenFlags.Flags.GetValueOrDefault(critter);
         if (!written.IsEmpty)
             facts = facts with
             {

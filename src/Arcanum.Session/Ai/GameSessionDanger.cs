@@ -304,7 +304,7 @@ public sealed partial class GameSessionOwner
     // Records are unique, in ordinal order, carry danger bits and nothing else (schema 65 saves the links apart), with defined bits and within the
     // caller's budgets; the link rows are by holder then field (ordinal), name a vocabulary field, a valid map and valid handles, one map per holder, one
     // target for a single-valued field and unique entries for the enemy list.
-    private static GameSessionFailure ImportDanger(SessionDangerState? saved, IReadOnlyList<SessionObjectLink>? links, GameSessionLimits limits, Func<SessionMapId> here, out DangerDomain danger)
+    internal static GameSessionFailure ImportDanger(SessionDangerState? saved, IReadOnlyList<SessionObjectLink>? links, GameSessionLimits limits, Func<SessionMapId> here, out DangerDomain danger)
     {
         danger = new(here);
         if (saved?.Records is not { } records || links is null) return GameSessionFailure.InvalidSnapshot;
@@ -673,4 +673,12 @@ public sealed partial class GameSessionOwner
             return _lockedLate is { } locked && committed.Disposition != GameSessionDisposition.Rejected ? committed with { Locked = locked } : committed;
         }
     }
+
+    /// <summary>
+    /// ARC-AI-1530 (exe read 2026-11-13, ledger VB2-6): the host's enter-combat (slot 13, 0x4AAE29) and exit-combat (slot 14, 0x4AAF32) script of an NPC the danger setter 0x4AABE0 has just put into or taken out of FIGHT, the target (the
+    /// new one, or the requested one on an exit, none when it has none) as the triggerer and the NPC as the attachee. It runs after the setter's writes are committed and its answer is ignored, as the original's: for an entering call the state bits are
+    /// written before it and rules 8 (the reaction lowered toward the hero) and 9 (the focus := the target) after it, so the session holds those two back until the script has run. With a host set, every setter call of the session (the host's own, the attack
+    /// event, the follower rule, the orders) asks it; the host runs inside the commit, after the revision: it may write the session. None set: no script and the rules are written with the rest.
+    /// </summary>
+    public Action<SessionDangerHook>? DangerHookScript { get; set; }
 }

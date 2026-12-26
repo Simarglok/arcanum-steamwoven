@@ -16,7 +16,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     private SteamwovenKitSet? _held;
     private AreaKitBackdrop? _backdrop;
     private string? _missing; // ARC-UI-4215: why the last composition gave no kit screen
-    internal readonly Dictionary<(Texture2D Texture, bool Exact), CanvasTexture> _sampled = [];
+    internal readonly Dictionary<(Texture2D Texture, bool Exact, bool Premultiplied), CanvasTexture> _sampled = [];
 
     /// <summary>True while the kit's parts are the screen's backdrop.</summary>
     internal bool Active => _parts is not null;
@@ -56,6 +56,10 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
         if (!zoned || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set) { _missing = "no layout or no kit set"; Release(); return false; }
         var result = SteamwovenKitComposer.Screen(plan, set, screen, null, bodyWindow);
         if (result.Value is not { } composed) { _missing = UiSourceReport.Reasons(set, result.Missing); Release(); return false; }
+        // The background has bare sockets: without one of the parts that stand on it the screen keeps its own arts whole.
+        if (SteamwovenMenuParts.Missing(set, screen) is { } bare) { _missing = $"{bare}: {SteamwovenKitStore.SkipReason(bare, set.Step) ?? "not in the set"}"; Release(); return false; }
+        foreach (var part in SteamwovenMenuParts.Required(screen))
+            if (SteamwovenKitStore.Texture(set, part.Part) is null) { _missing = $"{part.Part}: {SteamwovenKitStore.SkipReason(part.Part, set.Step) ?? "did not load"}"; Release(set); return false; }
         var loaded = new List<(Texture2D, SteamwovenKitDraw)>(composed.AllDraws.Count);
         foreach (var draw in composed.AllDraws)
         {
@@ -63,7 +67,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
             loaded.Add((texture, draw));
         }
         // ARC-UI-3041: a window body's content draws overlays over it (the doll view, the doll cover); one the set lacks or that does not load is left out and the frame keeps its own art for it.
-        var held = composed.BodyPieces.Select(piece => piece.PartId).ToList();
+        var held = composed.BodyPieces.Select(piece => piece.PartId).Concat(SteamwovenMenuParts.Required(screen).Select(part => part.Part)).ToList();
         AreaKitBackdrop? backdrop = null;
         if (SteamwovenKitTable.Screens[screen].BodyWindow is { } window && SteamwovenKitTable.OverlaysOf(bodyWindow ?? window) is { Count: > 0 } overlays)
         {
@@ -111,19 +115,39 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
         return item with { Rect = new Rect2(item.Rect.Position + move, item.Rect.Size), Shift = item.Shift + move };
     }
 
+    /// <summary>
+    /// The items of <paramref name="wanted"/> for the face layer of the view (its corner at <paramref name="position"/>, <paramref name="scale"/> px a unit), standing for <paramref name="art"/>: each part stands where the body as drawn has its place, not on
+    /// whole pixels, so a ring, its dome and the painted socket keep one middle. Empty while the kit is not the screen's backdrop: the view then draws the art. With the kit every part is loaded (<see cref="Compose"/>).
+    /// </summary>
+    internal IReadOnlyList<AreaKitFaceLayer.Item> OnBody(int art, IReadOnlyList<SteamwovenMenuPart> wanted, Vector2 position, Vector2 scale)
+    {
+        if (_parts is not { } parts || _held is not { } set) return [];
+        var draws = parts.Select(entry => entry.Draw).ToList();
+        var items = new List<AreaKitFaceLayer.Item>(wanted.Count);
+        foreach (var part in wanted)
+        {
+            if (SteamwovenKitStore.Texture(set, part.Part) is not { } texture || SteamwovenKitSeat.OnBody(draws, part) is not { } place) return [];
+            items.Add(new(art, texture, new Rect2(((float)place.X - position.X) / scale.X, ((float)place.Y - position.Y) / scale.Y, (float)place.Width / scale.X, (float)place.Height / scale.Y)));
+        }
+        return items;
+    }
+
     /// <summary>Draws the parts (the strips, the body, then the hardware layers), each into its device rectangle: the view is placed at the plate's corner and scale, so the rectangle is taken back into the view's own units; a part is sampled nearest only where its draw is exact (the
     /// baked pixels are the device pixels, SWI-LAY-5), else linear.</summary>
     internal void Draw(CanvasItem canvas, Vector2 position, Vector2 scale)
     {
         if (AreaSourceProbe.On) AreaSourceProbe.Screen(canvas, $"{screen} screen", Active, _missing);
         if (_parts is not { } parts) return;
+        var premultiplied = AreaKitFixtures.BlendsPremultiplied(canvas);
         foreach (var (texture, draw) in parts)
         {
+            // The hardware has soft edges in straight alpha; on a canvas that blends premultiplied they would add up to a bright broken line. The boards and the bodies are opaque and stay as they are (ARC-UI-5998).
+            var soft = premultiplied && draw.PartId.StartsWith("hardware.", StringComparison.Ordinal);
             // One sampled copy per texture and filter: a part laid several times (the rivet, the ring) may be exact at one place and scaled at another.
-            if (!_sampled.TryGetValue((texture, draw.Exact), out var sampled))
+            if (!_sampled.TryGetValue((texture, draw.Exact, soft), out var sampled))
             {
-                sampled = new CanvasTexture { DiffuseTexture = texture, TextureFilter = draw.Exact ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear };
-                _sampled[(texture, draw.Exact)] = sampled;
+                sampled = new CanvasTexture { DiffuseTexture = soft ? AreaKitFixtures.PremultipliedCopy(texture) ?? texture : texture, TextureFilter = draw.Exact ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear };
+                _sampled[(texture, draw.Exact, soft)] = sampled;
             }
             var rect = draw.Rect;
             canvas.DrawTextureRect(sampled, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), false);

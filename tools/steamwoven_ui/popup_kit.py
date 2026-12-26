@@ -128,7 +128,6 @@ RIV_L = ((14.5, 30.0), (14.5, 56.5), (14.5, 79.5))
 def face(cx: float, cy: float, rm: float) -> tuple:
     return ("ellipse", cx, cy, rm - RING_BAND / 2 + 0.3, rm - RING_BAND / 2 + 0.3)     # the original's face inside a ring (a little under the band)
 
-M7 = "dialogue/buttons/mess_rot"
 MQ = "menus/panels/menuplaque"
 SB = "world-map/panels/sleep_base"
 
@@ -207,17 +206,9 @@ def option_plate(pack: str) -> tuple:
 SPECS: tuple[Spec, ...] = (
     Spec("hardware.mess_rot", "7", "mess_rot", "rot", pack="dialogue/buttons/mess_rot", rivets=RIV_L + ((354.0, 30.0), (354.0, 56.0), (354.0, 79.5)),
          rings=((383.0, 32.3, 17.2), (383.0, 75.7, 17.2)), copies=(face(383.0, 32.3, 17.2), face(383.0, 75.7, 17.2)), note="the big message window with the riveted side tabs and two round sockets"),
-    Spec("hardware.mpwt_rot", "200", "MpWt_Rot", "rot", pack="multiplayer/buttons/mpwt_rot", rings=((101.7, 74.3, 19.3), (216.7, 75.3, 19.3), (331.7, 75.3, 19.3), (29.3, 27.8, 14.3), (28.5, 54.5, 14.3), (28.4, 81.3, 14.3)),
-         copies=(face(101.7, 74.3, 19.3), face(216.7, 75.3, 19.3), face(331.7, 75.3, 19.3), face(29.3, 27.8, 14.3), face(28.5, 54.5, 14.3), face(28.4, 81.3, 14.3)), rivets=((52.0, 28.0), (381.0, 28.0)), note="the L-shaped brass bar with three icon medallions, its dark window and three round buttons"),
-    Spec("hardware.skill_rot", "274", "Skill_Rot", "rot", pack="logbook/buttons/skill_rot", wells=((85, 16, 129, 60), (148, 16, 192, 60), (211, 16, 255, 60), (274, 16, 318, 60)), stone_wells=True, note="four recessed square slots over a text window"),
     Spec("hardware.combine_rot", "288", "Combine_Rot", "rot", pack="schematics/buttons/combine_rot", rings=((277.6, 42.1, 17.3),), wells=((9, 7, 106, 72), (155, 7, 254, 72), (303, 7, 402, 72)),
          emboss=((35, 18, 76, 62), (190, 18, 220, 62), (328, 18, 376, 62), (120, 28, 142, 50)), note="three recessed piece wells, a plus sign, a round socket opening and a text window"),
     Spec("hardware.trap_rot", "290", "Trap_Rot", "rot", pack="logbook/buttons/trap_rot", note="four square openings (transparent) over a text window"),
-    Spec("hardware.broadcast_rot", "291", "Broadcast_Rot", "rot", rivets=RIV_L + ((396.0, 30.0), (396.0, 56.0), (396.0, 79.5)), compose=(
-         Piece(M7, (0, 0, 60, 107), (0, 0, 60, 107)), Piece(M7, (60, 0, 335, 107), (60, 0, 350, 107)),      # the left tab and corner, then the bars stretched to the wider window
-         Piece(M7, (0, 0, 64, 107), (344, 0, 408, 107), flip_x=True, fade=(8.0, 0.0, 0.0, 0.0)), Piece(M7, (0, 0, 1, 107), (408, 0, 410, 107), flip_x=True)),   # the right tab: the left one mirrored
-         note="the big window with the riveted side tabs; pack mess_rot, the left tab mirrored to the right"),
-    Spec("hardware.magickweapon_rot", "564", "MagickWeapon_Rot", "rot", pack="logbook/buttons/magickweapon_rot", force_w=((32, 58, 128, 95),), wells=((155, 48, 191, 84), (204, 48, 240, 84), (253, 48, 289, 84), (303, 48, 339, 84), (352, 48, 388, 84)), stone_wells=True, note="a window, a picture field, a text window and five recessed slots"),
     Spec("hardware.mp_kickbanrotwindow", "842", "MP_KickBanRotWindow", "rot", pack="multiplayer/panels/mp_kickbanrotwindow", rings=((119.0, 63.0, 32.4), (288.0, 63.0, 32.4)), copies=(face(119.0, 63.0, 32.4), face(288.0, 63.0, 32.4)), note="two big round buttons on the plain plate"),
     Spec("hardware.dialoguebox", "822", "DialogueBox", "frame", pack="dialogue/panels/dialoguebox", note="the thin brass window frame with the original's curled corners over an iron plate"),
     Spec("hardware.follwercomandmenu", "826", "FollwerComandMenu", "list", rows=(MENU_ROWS,), compose=menu_frame(), tone="original",

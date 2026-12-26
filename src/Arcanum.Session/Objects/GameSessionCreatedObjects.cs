@@ -132,7 +132,7 @@ public sealed partial class GameSessionOwner
 
     private GameSessionFailure? CreateCritterRefusal(int prototype, SessionMapId map, CellCoord near, int count, string? summoner = null, int? run = null) =>
         CreateObjectRefusal(SessionCreatedKind.Critter, prototype, map, near, 0, 0, summoner, run, count)
-        ?? (count < 1 || (long)_objectFlags.Count + count > MaxObjectFlagCritters ? GameSessionFailure.BudgetExceeded : null);
+        ?? (count < 1 || (long)_writtenFlags.Flags.Count + count > MaxObjectFlagCritters ? GameSessionFailure.BudgetExceeded : null);
 
     /// <summary>ARC-MAGIC-053 (E1-e, SUM5): the object flag <c>OF_DONTDRAW</c> (0x100) and the critter flags 2 bit <c>OCF2_NO_PICKPOCKET</c> (0x80) the summon effect writes on every NPC it makes (0x450C40: 0x43D0E0 with 0x100, field 0xDB |= 0x80).</summary>
     public const int SummonedDontDrawFlag = 0x100, SummonedNoPickpocketFlag2 = 0x80;

@@ -66,6 +66,6 @@ public partial class TerrainViewerApp
         if (modeItem is not null && SpellCasterNow()?.ItemPane(modeItem) is { } pane)
             counter4 = BarCounterRules.Text(BarCounterRules.Counter4(pane.Gauge.Kind != ItemSpellGaugeKind.Unknown,
                 pane.Gauge.Kind == ItemSpellGaugeKind.Unlimited ? -1 : pane.Gauge.Charges), BarCounterRules.Counter4Digits);
-        return new(counter3.Icon is { } icon ? Art(icon) : null, BarCounterRules.Text(counter3.Value, BarCounterRules.Counter3Digits), counter4);
+        return new(counter3.Icon is { } icon ? Art(icon) : null, BarCounterRules.Text(counter3.Value, BarCounterRules.Counter3Digits), counter4, IconArt: counter3.Icon);
     }
 }

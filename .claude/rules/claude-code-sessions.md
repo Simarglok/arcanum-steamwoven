@@ -1,4 +1,19 @@
-# Sessions with and without a project coordinator
+# Claude Code here
+
+The rules for every agent are [`AGENTS.md`](../../AGENTS.md); this file adds only
+what Claude Code alone can use.
+
+- **Lessons.** After a caught or repeated mistake or a misleading instruction or
+  tool, write it to memory ([lessons](../../docs/workflow/tasks.md#lessons)).
+- **Configuration** (tracked): rules in `.claude/rules/` (this one and
+  [interface kit work](steamwoven-kit.md)), skills in `.claude/skills/` and
+  subagents in `.claude/agents/` (both listed below). `.claude/settings.json` and
+  `.claude/settings.local.json` are local and ignored; machine paths and personal
+  notes go into local memory, which all worktrees share, never into git. Do not
+  run `/init` or make an instructions file of Claude Code's own, tracked or local:
+  Claude Code then no longer reads `AGENTS.md`.
+
+## Sessions with and without a project coordinator
 
 The project rules speak of claude.ai project threads, where a coordinator hands
 out tasks and carries questions to the owner. In a thread that has a coordinator
@@ -19,7 +34,8 @@ and its workers are threads that have a coordinator
 - **An Orca worker obeys its parent coordinator** and carries out at once the owner's decisions it relays word for word ([relayed owner answers](../../docs/workflow/orca.md#relayed-owner-answers)).
 - Talk to the owner in Russian and lead with the result or the question.
 - Skills for the task flow: `/arc-task` (start), `/arc-finish` (checks, review,
-  merge, report), `/arc-playtest-triage` (after the owner played). Subagents:
+  merge, report), `/arc-playtest-triage` (after the owner played),
+  `/steamwoven-codex-images` (a ready interface image batch). Subagents:
   `arc-reviewer` (the independent review), `arc-exe-reader` (readings of the
   original executable), `steamwoven-hd` (one HD epic issue up to the owner
   composite) and `steamwoven-look-reviewer` (strict review of an HD look); both

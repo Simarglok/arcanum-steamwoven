@@ -185,16 +185,14 @@ def reading_desk_part() -> dict:
 
 def menu_ring_parts() -> list[dict]:
     """ARC-UI-2934: the rings of the two-strip menus' sockets, which the original paints into its backgrounds; the backgrounds carry none (owner 2026-12-11)."""
-    rows = (("hardware.delete_ring", ["H05", "H09", "M05", "M06"], "the ring round the Delete button (art 32), from arts 745 and 32; also round Done, Clear and Cancel of the panes 298 and 200 (ARC-UI-5932)"),
+    rows = (("hardware.delete_ring", ["M05", "M06"], "the ring round the Delete button (art 32), from arts 745 and 32"),
             ("hardware.portrait_ring", ["M07", "M08"], "the ring round the two portrait arrows (arts 283, 284), from art 766"),
             ("hardware.bar_ring", ["M08"], "the ring round the six arrows on the bars (arts 757, 758), from art 765"),
             ("hardware.choice_ring", [], "the ring round the two buttons of arts 322 and 333, from art 333"))
     parts = []
     for ident, windows, note in rows:
-        part = new_part(ident, "hardware", "window", windows, "BD-G", "BD-G", f"{note}; round by construction, its cast shadow with it; {MENU_WAITS}", provenance=f"rule:menu_backdrop:{ident}")
-        part["status"] = "generated"
-        if ident == "hardware.delete_ring":       # ARC-UI-5932: in the kit before the panes of the bottom strip are wired
-            part["status"], part["note"] = "master", part["note"].replace(MENU_WAITS, "menu_backdrop.py, ARC-UI-2934")
+        part = new_part(ident, "hardware", "window", windows, "BD-G", "BD-G", f"{note}; round by construction, its cast shadow with it; {MENU_MADE}", provenance=f"rule:menu_backdrop:{ident}")
+        part["status"] = "master"
         parts.append(part)
     return parts
 
@@ -227,6 +225,7 @@ def new_parts() -> list[dict]:
     parts.extend(lens_ring_parts())
     parts.extend(sheet_tab_ring_parts())
     parts.extend(cycle_ring_parts())
+    parts.extend(pane_ring_parts())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
     parts.extend(note_tab_pressed_parts())
@@ -297,6 +296,12 @@ def cycle_ring_parts() -> list[dict]:
                      "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred: a true circle with the original's light by angle, common brass; "
                      "cycle_ring_build.py, ARC-UI-5976; 108 x 108 px",
                      master=True, provenance="rule:cycle_ring_build:hardware.cycle_ring")]
+
+
+def pane_ring_parts() -> list[dict]:
+    """The one brass ring of the round buttons in the panes of the bottom strip (arts 200 and 298), laid by the game round Done, Clear, Cancel and OK (ARC-UI-5939)."""
+    return [new_part("hardware.pane_ring", "hardware", "window", ["H05", "H09"], "BD-B", "B-HARDWARE", BOTTOM_STRIP_NOTES["hardware.pane_ring"],
+                     master=True, provenance="rule:strip_panes:hardware.pane_ring")]
 
 
 def square_hud_parts() -> list[dict]:
@@ -531,7 +536,8 @@ def ring_idle_note(ring: ring_kit.Ring) -> str:
     if ring.socket_dome:
         return (f"art {ring.art}, idle face: {face}: no ring of its own, the ring is the socket's; cut to the socket's inner circle by an analytic round alpha, no shadow "
                 "(ring_kit.py, ARC-UI-3270, ARC-UI-3347)")
-    return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in the accepted brass, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
+    brass = "its light (5975)" if ring.method == "codex" else "the accepted brass"
+    return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in {brass}, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
 
 
 OLIVE_NOTE = ("a plain raised plate by rule, no pins: the original's lit left and top line and dark right and bottom line (pressed: its shadow bands), the grain of #3323's sheet, the sign at the original's place; "
@@ -563,21 +569,27 @@ BOTTOM_STRIP_NOTES = {
     "board.intbotom": "wood, bevels, slot wells and shadows of art 184 by rule (bottom_strip_build.py, ARC-UI-5836), no Codex; strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927",
     "hardware.hud_slot": "the thin brass frame of one hotkey slot (ten of them), by rule from the original (bottom_strip_build.py, ARC-UI-5836); a layer over the strip art (drawn once); open size",
     "hardware.hud_dial": "the dial at the left end of the slot panel and, in the same clear layer, the ten lamp tubes, their steel caps, the pins and the two screws under the slots, each at the original's own place; strip_details.py, ARC-UI-5889; open size",
-    "hardware.hud_rail": "an empty layer: the lamp units under the slots stand in hardware.hud_dial, since one repeated part on the 6 px grid cannot stand at the original's places nor leave out the pins after units 5 and 10 (strip_details.py, ARC-UI-5889); open size",
     "hardware.hud_wires": "the four steel rods and the thin red and green wire between the fifth and the sixth slot on the bar's dark wood, by rule from the original (strip_details.py, ARC-UI-5889); open size",
     "hardware.hud_cylinder": "the bracket with the glass tubes left of the message window; one Codex picture for outline and detail, the original for place, light and colour, the common brass (strip_details.py, ARC-UI-5889); open size",
     "hardware.hud_cylinder_r": "the bracket right of the message window: its own picture, lit from the upper left, no mirror of the left one (strip_details.py, ARC-UI-5889); open size",
-    "hardware.hud_gem": "the lamp's housing at the right end of the slot panel, its lens place black (the lamp's own art 182 or 183 lies there); one Codex picture relit to the original (strip_details.py, ARC-UI-5889); open size",
+    "hardware.hud_gem": "the lamp's housing at the right end of the slot panel, its lens place black, at 623, 21 of the strip (art 182 or 183 lies there); one Codex picture relit to the original (strip_details.py, ARC-UI-5889, ARC-UI-5941); open size",
     "plate.hktshoff": "art 182: the unlit round glass of the hot key lamp, by rule from the original (strip_details.py, ARC-UI-5889); no glyph, no hover or pressed look",
     "plate.hktshon": "art 183: the lit round glass of the hot key lamp, by rule from the original (strip_details.py, ARC-UI-5889); no glyph, no hover or pressed look",
     "hardware.hud_vial": "the health column's housing with its nozzles and its glass; a layer over the strip art (drawn once); one Codex picture relit to the original's light, the glass the original's own (column_kit.py, ARC-UI-5836); open size",
     "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
     "hardware.privmes_window": "the private message window (art 642): the message window's brass frame, cold iron, the round button and the blue typing line at the original's places, by rule from the original's own picture (iron_panes.py, ARC-UI-5980)",
-    "hardware.multimove_base": "the quantity pane (art 298): cold iron with its worn places, the sunk window, the counter and three round buttons at the original's places, by rule from the original's own picture (iron_panes.py, ARC-UI-5980)",
+    "hardware.multimove_base": "the quantity pane (art 298): cold iron, the sunk window, the counter and the arrow's ring, by rule from the original (iron_panes.py, ARC-UI-5980); black wells for OK and Cancel, whose ring is hardware.pane_ring (ARC-UI-5939)",
+    "hardware.mpwt_rot": "the map note's pane (art 200): the message window's brass frame, cold iron, three marker rings, black wells for the three round buttons, by rule from the original's own picture (strip_panes.py, ARC-UI-5803)",
+    "hardware.pane_ring": "the brass ring of Done, Clear, Cancel and OK of the panes 200 and 298, with its dim inner bevel, read from the original's Done by rule (strip_panes.py, ARC-UI-5939); 192 x 192 px; its shadow is the pane's",
+    "hardware.skill_rot": "the skill pane (art 274): the message window's brass frame, cold iron and the four square wells at the original's places, by rule from the original's own picture (strip_panes.py, ARC-UI-5803)",
+    "hardware.broadcast_rot": "the order line's pane (art 291): the message window's brass frame, cold iron and the typing line at the original's places, by rule from the original's own picture (strip_panes.py, ARC-UI-5803)",
+    "hardware.magickweapon_rot": "the magick weapon's pane (art 564): the message window's brass frame, cold iron, the five square wells and the accepted sign in the picture field, by rule from the original's own picture (strip_panes.py, ARC-UI-5803)",
+    **{f"picture.ammo_icon_{name}": f"art {art}: the {look} of the bottom strip's counter from the set of the inventory's count signs (ammo sheets of ARC-UI-3315), on black at the original's place (bar_icons.py, ARC-UI-5928)"
+       for name, art, look in (("gold", 474, "gold"), ("arrows", 250, "arrows"), ("bullets", 251, "bullets"), ("charges", 252, "charge"), ("fuel", 253, "fuel"))},
     **{f"plate.sm_rightarrow{state}": f"art 299, the {look} face of the quantity pane's arrow: a bare dome, the original's cells in a straight outline, by rule from its own frame; the ring is the "
        "pane's (pane_faces.py, ARC-UI-5993)" for state, look in (("", "idle"), ("_hover", "hover"), ("_pressed", "pressed"))},
     "hardware.dialoguewindow": "the message window's one frame (art 354): brass moulding and iron at the original's places, by rule from the original's own picture (message_frame_build.py, ARC-UI-5834)",
-    "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside (message_frame_build.py, ARC-UI-6003); open size",
+    "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside (message_frame_build.py, ARC-UI-6003, ARC-UI-6091); open size",
 }
 for _name, _art in (("combat_button", 470), ("schematics_button", 471), ("skills_button", 472), ("spells_button", 473)):  # ARC-UI-5889: by rule from the original's frames, no Codex
     BOTTOM_STRIP_NOTES.update({
@@ -627,11 +639,11 @@ READING_PICTURES = frozenset({"sheet.tarantsewer", "sheet.tarantmap", "sheet.sal
 PLANK = "the original's own plank in high resolution (plank.py, ARC-UI-5833)"
 READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 
-# ARC-UI-2934 (BD-G): the backgrounds of the two-strip menus and the save preview's cover; menu_backdrop.py holds the places (a test pins the ids). `generated`: made, but not installed, because the viewer
-# does not draw their rings (and the cover) yet: installed now, the buttons would stand in bare black holes.
+# ARC-UI-2934 (BD-G): the backgrounds of the two-strip menus and the save preview's cover; menu_backdrop.py holds the places (a test pins the ids). The viewer draws a screen from the kit only when the set holds
+# its background and every part that stands on it (`SteamwovenMenuParts`, ARC-UI-5888).
 MENU_PIECES = frozenset({"backdrop.saveloadbackground", "backdrop.pregencharacterbase", "backdrop.createcharacterbase", "backdrop.charrace_base", "backdrop.portname_base"})
 MENU_COVER = "hardware.saveshotcover"
-MENU_WAITS = "menu_backdrop.py, ARC-UI-2934; not installed before #5888"
+MENU_MADE = "menu_backdrop.py, ARC-UI-2934"
 # ARC-UI-5675: the info button of the save and load windows; toggle_kit.py makes it (a test pins the ids)
 TOGGLE = "hardware.texttoggle"
 TOGGLE_NOTE = "the whole button, art 747's own ring, groove and dome made round, the sign drawn at its cells (toggle_kit.py, ARC-UI-5675); no Codex, the old HD pack's frame is jagged"
@@ -710,7 +722,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in DISC_PLATES and not DISC_PLATES[ident][1].here:  # ARC-UI-2934: no piece of the socket's ring in the face
             part["provenance"] = f"rule:menu_backdrop:{ident}"
             part["note"] = ("a clean dark dome, no piece of ring painted in: it needs a whole ring under it, here "
-                            + ("hardware.delete_ring" if DISC_PLATES[ident][0].key == "crescent-big" else "hardware.portrait_ring") + f" (menu_backdrop.py, {'ARC-UI-5932' if ident in ('plate.done_big', 'plate.cler_big') else 'ARC-UI-2934'})" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
+                            + ("hardware.pane_ring" if ident in ("plate.done_big", "plate.cler_big") else "hardware.delete_ring, in the panes hardware.pane_ring" if DISC_PLATES[ident][0].key == "crescent-big" else "hardware.portrait_ring") + f" (menu_backdrop.py, {'ARC-UI-5932' if ident in ('plate.done_big', 'plate.cler_big') else 'ARC-UI-2934'})" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
         if ident in SCHOOL_PLATES:
             part["status"], part["provenance"] = "master", f"rule:school_draw:{ident}"
             part["note"] = ("drawn from the original's own frame of each state: symbol over its pixels, glass, highlight and ring colours read from it, a true round ring in the kit's brass "
@@ -777,10 +789,13 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident == SHEET_BACKDROP:  # ARC-UI-2929 (BD-B): the character sheet's bare wood with black sockets under the parts
             part["status"], part["provenance"] = "master", f"codex:sheet_backdrop:{ident}"
             part["note"] = f"{PLANK} (sheet_backdrop.py); no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
-        if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B): pack first, the HD pack's frame with the round buttons taken out
+        if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B), ARC-UI-6102
             part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
-            part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "
-                            "at the original's centres where the page has any (sheet_backdrop.py, ARC-UI-2929)")
+            if ident == "sheet.scheme_rot":
+                part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master (sheet_backdrop.py, ARC-UI-2929)"
+            else:  # ARC-UI-6102
+                part["note"] = ("the iron plate drawn after the original's art, a hidden black pit under each round button (page_plate.py, ARC-UI-6102); the skills page's machinery panels and the "
+                                "technology page's blue strip are the old HD pack's (sheet_backdrop.py)")
         if ident in LOGBOOK_PIECES:  # ARC-UI-2930 (BD-C): the logbook's wood with the book on it
             part["status"], part["provenance"] = "master", f"codex:logbook_backdrop:{ident}"
             part["note"] = f"{PLANK}, and the HD pack's book with the original's cast shadow on it (logbook_backdrop.py); no lens ring shadow in it"
@@ -793,14 +808,16 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:reading_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
+            if ident == "sheet.bookbackground":  # ARC-UI-6055, ARC-UI-6100
+                part["note"] += "; its flaps: cover_foot.py"
         if ident in READING_PICTURES:  # ARC-UI-5793 (BD-D): a script-given picture with its shadow, clear round it
             part["status"], part["provenance"] = "master", f"rule:reading_picture:{ident}"
             part["note"] = "worked by hand from the original art, its enlargement and the HD pack's frame; its own cast shadow, clear round it; accepted by the owner, pinned and checked by reading_picture.py"
         if ident in MENU_PIECES or ident == MENU_COVER:  # ARC-UI-2934 (BD-G)
-            part["status"], part["provenance"] = "generated", f"codex:menu_backdrop:{ident}"      # the plank's fine detail has two Codex pictures (plank.py)
+            part["status"], part["provenance"] = "master", f"codex:menu_backdrop:{ident}"      # the plank's fine detail has two Codex pictures (plank.py)
             what = ("the preview's frame, a cut of the same picture as backdrop.saveloadbackground, the oval open" if ident == MENU_COVER else
                     f"{PLANK} in the art's shadows, the original's brass and black fields; no ring, dome or lens")
-            part["note"] = f"{what}; {MENU_WAITS}"
+            part["note"] = f"{what}; {MENU_MADE}"
         if ident == TOGGLE:  # ARC-UI-5675
             part["status"], part["provenance"] = "master", f"rule:toggle_kit:{ident}"
             part["note"] = f"frame 0, the save's info on show: {TOGGLE_NOTE}"

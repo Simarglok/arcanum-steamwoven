@@ -92,7 +92,7 @@ internal static class AreaKitFixtures
         // ARC-UI-4488: a part drawn a hair larger or smaller than its units (the sheet's tab rings, placed to a fraction of a device pixel) says its own size in units.
         (float Width, float Height) units = size ?? ((float)nominal.Width, (float)nominal.Height);
         // ARC-UI-3299: a canvas item with the premultiplied-alpha material (the sheet's, for its text, <see cref="AreaArtTextDraw"/>) blends every texture as premultiplied: a straight-alpha part with soft edges (the lettering) would come out bold and bright, so it is drawn from a premultiplied copy there.
-        if (canvas.Material is CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.PremultAlpha }) texture = Premultiplied(id, texture);
+        if (BlendsPremultiplied(canvas)) texture = Premultiplied(id, texture);
         canvas.DrawTextureRect(Sampled(canvas, texture, units.Width * scale), new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), false);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
         place = new Rect2(x, y, units.Width, units.Height);
@@ -129,7 +129,7 @@ internal static class AreaKitFixtures
     internal static bool DrawRegion(CanvasItem canvas, float scale, string id, float x, float y, float fromX, float fromY, float width, float height)
     {
         if (!TryGet(id, out var texture) || SteamwovenKitTable.PartUnits(id) is not { } units) return false;
-        if (canvas.Material is CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.PremultAlpha }) texture = Premultiplied(id, texture);
+        if (BlendsPremultiplied(canvas)) texture = Premultiplied(id, texture);
         float across = texture.GetWidth() / (float)units.Width, down = texture.GetHeight() / (float)units.Height;
         texture = Sampled(canvas, texture, units.Width * scale);
         canvas.DrawTextureRectRegion(texture, new Rect2(x * scale, y * scale, width * scale, height * scale), new Rect2(fromX * across, fromY * down, width * across, height * down));
@@ -165,9 +165,18 @@ internal static class AreaKitFixtures
     private static Texture2D Premultiplied(string id, Texture2D texture)
     {
         if (HeldPremultiplied.TryGetValue(id, out var held)) return held;
+        return PremultipliedCopy(texture) is { } copy ? HeldPremultiplied[id] = copy : texture;
+    }
+
+    /// <summary>True when <paramref name="canvas"/> blends every texture as premultiplied (the material of the art text, <see cref="AreaArtTextDraw.Prepare"/>).</summary>
+    internal static bool BlendsPremultiplied(CanvasItem canvas) => canvas.Material is CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.PremultAlpha };
+
+    /// <summary>A copy of a straight-alpha texture for such a canvas, or null when its picture cannot be read. The caller keeps it.</summary>
+    internal static ImageTexture? PremultipliedCopy(Texture2D texture)
+    {
         var image = texture.GetImage();
-        if (image is null) return texture;
+        if (image is null) return null;
         image.PremultiplyAlpha();
-        return HeldPremultiplied[id] = ImageTexture.CreateFromImage(image);
+        return ImageTexture.CreateFromImage(image);
     }
 }

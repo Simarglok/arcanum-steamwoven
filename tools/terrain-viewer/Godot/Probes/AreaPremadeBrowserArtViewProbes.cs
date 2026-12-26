@@ -21,4 +21,7 @@ internal static class AreaPremadeBrowserArtViewProbes
 
     /// <summary>The window position of a screen point of the 800 × 600 screen.</summary>
     internal static Vector2 ScreenPointForSelfTest(this AreaPremadeBrowserArtView self, double x, double y) => self.GetGlobalTransform() * new Vector2((float)x, (float)y);
+
+    /// <summary>The buttons the last redraw drew from the kit, for the self-test.</summary>
+    internal static IReadOnlyList<int> RingsShownForSelfTest(this AreaPremadeBrowserArtView self) => [.. self._rings._shown, .. self._faces._items.Select(item => item.Art).Distinct()];
 }

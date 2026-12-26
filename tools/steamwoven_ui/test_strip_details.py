@@ -66,7 +66,8 @@ class ButtonTests(unittest.TestCase):
 
     def test_a_sunk_sign_is_dark_up_left_and_light_down_right_of_its_colour(self) -> None:
         sign = self.parts["glyph.combat_button"]
-        at = lambda x, y: sign[round((y - sd.DOME[1] + 19.5) * sd.S), round((x - sd.DOME[0] + 19.5) * sd.S)]
+        right, down = sd.SIGN_SHIFT["combat_button"]
+        at = lambda x, y: sign[round((y + down - sd.DOME[1] + 19.5) * sd.S), round((x + right - sd.DOME[0] + 19.5) * sd.S)]
         self.assertLess(at(10.5, 15)[:3].max(), 40)
         self.assertGreater(at(21.3, 17.3)[:3].min(), 50)
         self.assertGreater(at(16, 13)[0] - at(16, 13)[1], 40)
@@ -160,7 +161,8 @@ class HousingTests(unittest.TestCase):
         x, y = re.search(r"LampSocketX = ([\d.]+), LampSocketY = ([\d.]+)", text).groups()
         self.assertEqual((float(x), float(y)), sd.LAMP_SOCKET)
         self.assertIn('new("hardware.hud_gem", %d, %d)' % sd.CANVAS["lamp"][0], text)
-        self.assertLess(max(abs(a - b) for a, b in zip(sd.LAMP_SHIFT, (1.51, 0.83))), 0.02)
+        for at, corner, scale, original in zip(sd.LAMP_SOCKET, sd.CANVAS["lamp"][0], (sd.KX, sd.KY), (623, 21)):
+            self.assertLess(abs((corner + at) / scale - original), 0.05)
 
     def test_the_two_brackets_are_no_mirror_of_each_other(self) -> None:
         self.assertGreater(np.abs(sd.mask("left") - sd.mask("right")[:, ::-1]).mean(), 0.02)

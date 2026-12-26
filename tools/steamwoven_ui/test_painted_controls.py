@@ -268,6 +268,60 @@ class HardwareTests(unittest.TestCase):
             ringed = self.ringed(ringed, x, 30.5, 20.4, 24.6)
         self.assertEqual([f.art for f in self.report(ringed, "backdrop.char_maint").findings if f.art], ["sheet_tab_ring"] * 3)
 
+    @staticmethod
+    def dome():
+        """A small button: a dark dome with a sheen and a plus on it, in a lighter rim of its own, 19 units."""
+        side = round(19 * pc.UNIT)
+        ys, xs = (np.mgrid[:side, :side] + 0.5) / pc.UNIT - 9.5
+        radius = np.hypot(xs, ys)
+        luma = 14 + 40 * np.exp(-((xs + 2.6) ** 2 + (ys + 2.6) ** 2) / 2.5)
+        luma[(np.minimum(abs(xs), abs(ys)) < 0.6) & (np.maximum(abs(xs), abs(ys)) < 2.6)] = 34
+        luma = np.where(radius > 5.3, 62.0, luma)
+        return np.dstack([luma] * 3 + [np.where(radius < 6.6, 255, 0)]).astype(np.uint8)
+
+    @staticmethod
+    def loaded(picture):
+        with tempfile.TemporaryDirectory() as folder:
+            Image.fromarray(picture).save(Path(folder) / "ground.png")
+            return pc.load(Path(folder) / "ground.png")
+
+    def test_a_black_socket_under_a_dark_domed_button_is_no_button_and_the_button_is(self) -> None:
+        """ARC-DEV-6068: a flat well has the dome's outline and none of its drawing."""
+        name = "backdrop.char_maint"
+        plus = next(c for c in pc.controls_on(name) if c.art == 24)
+        face = self.dome()
+        x, y = round(plus.x * pc.UNIT), round(plus.y * pc.UNIT)
+        with tempfile.TemporaryDirectory() as folder:
+            Image.fromarray(face).save(Path(folder) / f"plate.{plus.names[0]}.png")
+            socket = self.ringed(self.wood, plus.x + 9.5, plus.y + 9.5, 0, 5.5, light=0)
+            looks = pc.faces(plus, Path(folder), None)
+            with mock.patch.object(pc, "beside_well", return_value=None):       # what the match alone says: the false alarm
+                self.assertGreater(pc.best_match(self.loaded(socket), plus, looks).reading, 1)
+            self.assertLess(pc.best_match(self.loaded(socket), plus, looks).reading, 0.9)
+            self.assertEqual([f.art for f in self.report(socket, name, Path(folder)).findings if f.art == 24], [])
+            for gain in (1.0, 0.5):                                             # painted in over the socket, also dimmed
+                painted, shape = socket.copy(), face[..., 3] > 0
+                painted[y:y + face.shape[0], x:x + face.shape[1], :3][shape] = (face[..., :3][shape] * gain).astype(np.uint8)
+                self.assertIn(24, [f.art for f in self.report(painted, name, Path(folder)).findings], gain)
+
+    def test_one_bar_ring_inside_a_bars_bright_rim_is_named_at_each_of_its_places(self) -> None:
+        """ARC-DEV-5891: the ring stands inside the bar's own rounded rim, so it does not stand out from the ground on both sides; no part of the ring is on disk."""
+        name = "backdrop.createcharacterbase"
+        places = [(52.4, 250.2), (52.4, 300.2), (52.4, 351.2), (266.4, 251.2), (266.4, 301.2), (266.4, 351.2)]
+        ys, xs = np.mgrid[0:1440, 0:2880] / pc.UNIT
+        bars = self.wood.copy()
+        for row in range(3):        # a black bar from ring to ring in a brass rim, close round the rings at both ends
+            (left, high), (right, low) = places[row], places[row + 3]
+            away = np.hypot(xs - np.clip(xs, left + 2, right - 2), ys - (high + low) / 2)
+            bars[..., :3][away < 16] = 120
+            bars[..., :3][away < 13] = 0
+        self.assertEqual([f for f in self.report(bars, name).findings if f.art == "bar_ring"], [])
+        control = next(c for c in pc.controls_on(name) if c.key == "bar_ring")
+        self.assertLess(pc.best_ring(self.loaded(bars), control).reading, 0.9)
+        for x, y in places:
+            found = [f for f in self.report(self.ringed(bars, x, y, 11.5, 12.7), name).findings if f.art == "bar_ring"]
+            self.assertEqual(len(found), 1, (x, y))
+
     def test_a_brass_fitting_is_compared_by_its_own_part(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             gear = next(c for c in pc.WINDOWS["schematic"] if c.key == "gear_hat")

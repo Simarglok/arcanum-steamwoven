@@ -13,7 +13,6 @@
 !.env.example
 *.local.json
 /.claude/settings.json
-CLAUDE.local.md
 /.claude/worktrees/
 *.local.yaml
 .DS_Store

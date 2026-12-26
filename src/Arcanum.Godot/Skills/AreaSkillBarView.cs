@@ -20,6 +20,9 @@ public partial class AreaSkillBarView : Control
     private AreaSkillBarLook? _look;
     // The button held down with the left button and the one under the pointer.
     private int? _held, _hovered;
+    internal readonly AreaKitPane _kit;
+
+    public AreaSkillBarView() => _kit = new(Render);
 
     /// <summary>A left press on button <c>n</c>, and its release (and whether over the button).</summary>
     public event Action<int>? ButtonPressed;
@@ -36,6 +39,7 @@ public partial class AreaSkillBarView : Control
         Size = new Vector2(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight);
         _background = new TextureRect { Name = "Background", Position = Local(SkillPaneRules.BackgroundX, SkillPaneRules.BackgroundY), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_background);
+        AddChild(_kit);
         for (var b = 0; b < SkillPaneRules.Buttons; b++)
         {
             var button = b;
@@ -100,6 +104,7 @@ public partial class AreaSkillBarView : Control
         var look = _look;
         _background.Texture = look?.Background;
         _background.Visible = look?.Background is not null;
+        _kit.Show(SkillPaneRules.BackgroundArt, _background);
         for (var b = 0; b < _buttons.Length; b++) DrawButton(_buttons[b], look?.Buttons.ElementAtOrDefault(b), b);
     }
 

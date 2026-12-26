@@ -145,6 +145,17 @@ class ThinRingLightTests(unittest.TestCase):
         self.assertGreater(at(ring, lit, c.cx - at_ring, c.cy - at_ring)[0], 1.6 * at(ring, lit, c.cx + at_ring, c.cy + at_ring)[0])
         self.assertEqual(at(ring, lit, c.cx, c.cy)[:3], (120, 90, 50))
 
+    def test_the_light_is_a_crest_with_a_shaded_foot_and_turns_evenly_round_the_ring(self):
+        self.assertEqual((len(rk.THIN_RELIEF), {len(row) for row in rk.THIN_RELIEF}), (len(rk.THIN_BRASS), {len(rk.THIN_SHARES)}))
+        for degrees in range(0, 360, 5):
+            crest = max(rk.thin_light(degrees, share / 100) for share in range(80, 101))
+            self.assertGreater(crest, 1.15 * rk.thin_light(degrees, 0.80))
+            self.assertGreater(crest, 1.1 * rk.thin_light(degrees, 1.0))
+            for share in rk.THIN_SHARES:
+                self.assertLess(abs(rk.thin_light(degrees, share) - rk.thin_light(degrees + 5, share)), 15)      # no step
+            self.assertAlmostEqual(sum(a * b for a, b in zip(rk.thin_brass(degrees), (0.299, 0.587, 0.114))), 1.0, delta=0.02)
+        self.assertAlmostEqual(rk.thin_light(-90, 0.95), rk.thin_light(270, 0.95))
+
 
 class TableTests(unittest.TestCase):
     def test_the_sixteen_arts_of_the_issue_once_each_by_the_owners_methods(self):
@@ -388,8 +399,13 @@ class FaceTests(unittest.TestCase):
             frames = root / "census" / "frames"
             minus, plus = rk.ring_named("char_minus"), rk.ring_named("char_htftplus")
             a, b = rk.face_of(root, frames, minus, "idle"), rk.face_of(root, frames, plus, "hover")
-            ring_a, ring_b = at(minus, a, minus.circle.cx - 0.9 * minus.circle.cut, minus.circle.cy), at(plus, b, plus.circle.cx - 0.9 * plus.circle.cut, plus.circle.cy)
-            self.assertLess(max(abs(x - y) for x, y in zip(ring_a, ring_b)), 6)       # the sheet's blue Plus ring is never used
+
+            def brass(ring, face):      # the mean of the ring, sampled evenly round it and across it
+                points = [(ring.circle.cx + share / 100 * ring.circle.cut * math.cos(math.radians(turn)), ring.circle.cy + share / 100 * ring.circle.cut * math.sin(math.radians(turn))) for turn in range(0, 360, 5) for share in range(84, 97)]
+                return [sum(at(ring, face, x, y)[i] for x, y in points) / len(points) for i in range(3)]
+
+            ring_a, ring_b = brass(minus, a), brass(plus, b)
+            self.assertLess(max(abs(x * rk.THIN_LARGE - y) for x, y in zip(ring_a, ring_b)), 6)       # the sheet's blue Plus ring is never used; the larger pair is as much darker
             self.assertGreater(ring_b[0], ring_b[2])
 
     def test_a_bar_drawn_far_beside_the_middle_still_leaves_the_plate_clean(self):
@@ -402,7 +418,7 @@ class FaceTests(unittest.TestCase):
                     if plate.data[i * 4] > 90 and plate.data[i * 4 + 1] < 40 and math.hypot((i % plate.w + 0.5) * c.width / plate.w - c.cx, (i // plate.w + 0.5) * c.height / plate.h - c.cy) < 0.7 * c.cut]
             self.assertEqual(reds, [])
 
-    def test_one_thick_stroke_for_every_plus_and_minus_and_a_pressed_halo_tight_to_it(self):
+    def test_one_thin_stroke_cut_into_the_glass_of_every_plus_and_minus_and_a_pressed_halo_tight_to_it(self):
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder)
             frames = root / "census" / "frames"
@@ -410,17 +426,29 @@ class FaceTests(unittest.TestCase):
                 ring = rk.ring_named(name)
                 c = ring.circle
                 idle, hover, pressed = (rk.face_of(root, frames, ring, s) for s in ("idle", "hover", "pressed"))
-                length, thickness = rk.sign_size(c)
-                self.assertAlmostEqual(thickness / (2 * rk.INNER["thin"] * c.cut), 0.115)
+                length, thickness = rk.SIGN_LENGTH, rk.SIGN_THICKNESS
+                self.assertEqual((length, thickness), (5.0, 1.0))                              # the original's, on both sizes (#6103)
                 self.assertAlmostEqual(at(ring, idle, c.cx, c.cy)[0], 163, delta=8)
                 self.assertGreater(at(ring, hover, c.cx, c.cy)[0], 240)
                 self.assertGreater(at(ring, pressed, c.cx, c.cy)[1], 85)                       # the pink of the pressed sign
-                inside, outside = (c.cx + 0.3 * length, c.cy + 0.25 * thickness), (c.cx + 0.3 * length, c.cy + 0.5 * thickness + 0.7)
+                inside, outside = (c.cx - 0.3 * length, c.cy + 0.1 * thickness), (c.cx - 0.3 * length, c.cy + 0.5 * thickness + 0.7)
                 self.assertGreater(at(ring, hover, *inside)[0], 240)                           # the stroke is that thick
                 self.assertEqual(at(ring, hover, *outside), at(ring, idle, *outside))          # nothing but the sign changes on hover
                 self.assertGreater(at(ring, pressed, *outside)[0], at(ring, idle, *outside)[0] + 40)   # the red halo beside a pressed sign
                 far = (c.cx + 0.45 * c.cut, c.cy + 0.45 * c.cut)
                 self.assertLessEqual(at(ring, pressed, *far)[0], at(ring, idle, *far)[0])      # the dome further out stays dark
+                bare = rk.thin_plate(root, ring)
+                slot, glass = (c.cx - 0.3 * length, c.cy - 0.5 * thickness - 0.55), ((c.cx + 1.2, c.cy + 1.1) if "plus" in name else (c.cx + 2.4, c.cy + 0.95))
+                self.assertLess(sum(at(ring, idle, *slot)[:3]), 0.3 * sum(at(ring, bare, *slot)[:3]))        # the slot's black wall above the stroke
+                self.assertGreater(at(ring, idle, *glass)[1], at(ring, bare, *glass)[1] + 15)                # the olive light at the lower right
+                self.assertGreaterEqual(at(ring, pressed, *slot)[0], at(ring, bare, *slot)[0])               # a pressed sign is lit, not shaded
+                left = (c.cx - 1.05, c.cy + 0.3 * length)
+                self.assertEqual(sum(at(ring, idle, *left)[:3]) < 0.3 * sum(at(ring, bare, *left)[:3]), "plus" in name)      # and left of the upright one
+                end, under = (c.cx - 0.5 * length - 0.5, c.cy), (c.cx - 0.5, c.cy + 0.5 * thickness + 0.5)
+                self.assertEqual(sum(at(ring, idle, *end)[:3]) < 0.3 * sum(at(ring, bare, *end)[:3]), "plus" in name)        # a wall at the left end of the plus only
+                if "minus" in name:
+                    self.assertGreater(at(ring, idle, *under)[1], at(ring, bare, *under)[1] + 4)                              # the faint light under the minus
+                self.assertEqual(at(ring, hover, c.cx - 0.3 * length, c.cy)[:3], at(ring, hover, c.cx + 0.3 * length, c.cy)[:3])      # an even red
                 upright = (c.cx, c.cy + 0.4 * length)
                 self.assertEqual(at(ring, hover, *upright)[0] > 240, "plus" in name)
 
@@ -655,9 +683,12 @@ class SheetTests(unittest.TestCase):
         for ring in rk.RINGS:
             row = table.get(ring.art)
             if row is not None:
-                self.assertRegex(row, r"^\(\d+, \d+, [0-9.]+f, [0-9.]+f, [0-9.]+f\),$", ring.name)   # the five numbers only: neither Uncut nor Shadowless
-            self.assertEqual(rk.sheet_shadow(ring) is not None, row is not None and ring.art not in domes, ring.name)
-        self.assertEqual({ring.art for ring in rk.RINGS if rk.sheet_shadow(ring) is None}, domes | {23, 24, 770, 771})
+                if ring.art in rk.SHADOWLESS:
+                    self.assertRegex(row, r"^ Part\([^()]+\) with \{ Shadowless = true \},", ring.name)
+                else:
+                    self.assertRegex(row, r"^\(\d+, \d+, [0-9.]+f, [0-9.]+f, [0-9.]+f\),$", ring.name)   # the five numbers only: neither Uncut nor Shadowless
+            self.assertEqual(rk.sheet_shadow(ring) is not None, row is not None and ring.art not in domes | rk.SHADOWLESS, ring.name)
+        self.assertEqual({ring.art for ring in rk.RINGS if rk.sheet_shadow(ring) is None}, domes | rk.SHADOWLESS | {23, 24, 770, 771})
 
 
 class ViewerTableTests(unittest.TestCase):
@@ -676,7 +707,7 @@ class ViewerTableTests(unittest.TestCase):
         self.assertEqual({art: ring.name for art, ring in rings.items()}, viewer)
         table = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")
         rows = {int(a): (int(w), int(h), float(cx), float(cy), float(r)) for a, w, h, cx, cy, r in
-                re.findall(r"\[(\d+)\] = new\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\)", table)}
+                re.findall(r"\[(\d+)\] = new(?: Part)?\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\)", table)}
         for art, ring in rings.items():
             c = ring.circle
             self.assertEqual(rows[art], (c.width, c.height, c.cx, c.cy, c.radius), ring.name)

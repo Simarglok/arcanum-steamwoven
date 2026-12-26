@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import math
+import re
 import tempfile
 import unittest
 import unittest.mock
@@ -347,7 +348,30 @@ class RingTest(unittest.TestCase):
             self.assertEqual(result, row.result, (window, art))
             self.assertEqual(result == "named", row.passed)
             if result == "named":
-                self.assertIn("art 765", row.note)
+                self.assertIn("hardware.bar_ring", row.note)
+
+    def test_the_new_character_arrows_are_measured_against_the_middles_of_their_rings(self):
+        # ARC-UI-5888: the three arrows of a side stand each in its own ring, whose middle the original's dome misses; an incomplete column has no socket.
+        for art, name in ((757, "plate.mpcycleleftbutton"), (758, "plate.mpcyclerightbutton")):
+            part = centring_check.measured_parts()[name]
+            sockets = centring_check.RING_SOCKETS["new-character", art]
+            arts = [{"label": f"art {art}" + (f" #{n}" if n else ""), "x": 100.0, "y": 50.0 + 100 * n, "w": 46.0, "h": 46.0} for n in range(3)]
+            ex, ey = centring_check._expected(part.circle, (100, 100))
+            for n, (x, y) in enumerate(sockets):
+                original = centring_check._rect(arts[n])
+                dx, dy = centring_check.ring_socket_shift("new-character", part, original, arts)
+                self.assertAlmostEqual(x, ex * part.units[0] + dx, places=6)
+                self.assertAlmostEqual(y, ey * part.units[1] + dy, places=6)
+                self.assertIsNone(centring_check.ring_socket_shift("new-character", part, original, arts[:n] + arts[n + 1:]))
+                self.assertIsNone(centring_check.ring_socket_shift("barter-follower", part, original, arts))
+
+    def test_the_ring_sockets_are_the_viewers(self):
+        text = (Path(__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenMenuParts.cs").read_text(encoding="utf-8")
+        for (_, art), sockets in centring_check.RING_SOCKETS.items():
+            side = "Left" if art == 757 else "Right"
+            rows = re.findall(rf"Cycle{side}Art, (\d+), (\d+)\)\] = new\(BarRing, \d+, ([\d.]+), BodyTop \+ ([\d.]+)\)", text)
+            found = sorted((int(y), round(float(cx) - int(x), 2), round(41 + float(cy) - int(y), 2)) for x, y, cx, cy in rows)
+            self.assertEqual(list(sockets), [(x, y) for _, x, y in found])
 
     def test_a_second_button_of_the_same_art_with_no_ring_is_not_hidden_by_the_first(self):
         self.capture(1.0)
@@ -519,6 +543,27 @@ class MenuRingTest(unittest.TestCase):
         self.assertEqual("grid", row.result)
         (row,) = self.capture(321, dx_px=1.0)
         self.assertEqual("FAIL", row.result)
+
+    def test_the_drawn_dome_is_judged_as_laid_without_the_grid_exception(self):
+        """ARC-UI-5966: with the kit's face in the capture the ring is measured against that face, and half a pixel between them is a failure."""
+        side, middle = 122, (28.5 * 2, 28.05 * 2)
+        face = pngio.Image(side, side, bytearray(side * side * 4))
+        for y in range(side):
+            for x in range(side):
+                if math.hypot(x + 0.5 - middle[0], y + 0.5 - middle[1]) < 55.5:
+                    face.data[(y * side + x) * 4:(y * side + x) * 4 + 4] = bytes((60, 60, 30, 255))
+        for name in ("", "_hover", "_pressed"):
+            pngio.write(self.root / "baked" / "x1" / f"plate.nextbut{name}.png", face)
+        self.capture(321, dx_px=0.4)
+        path = self.root / "captures" / "new-character.json"
+        capture = json.loads(path.read_text())
+        for moved, wanted in ((0.4, "pass"), (0.0, "FAIL")):      # the ring is rounded by 0.4 px: the face goes with it, or stays behind
+            capture["kit"] = [capture["kit"][0], {"label": "plate.nextbut", "x": 100.0 + moved, "y": 50.0, "w": self.SIDE, "h": self.SIDE, "shift": [moved / 2.4, 0]}]
+            path.write_text(json.dumps(capture))
+            row = next(r for r in centring_check.check_rings(self.root / "captures", self.root / "baked")[0] if r.art == 321)
+            self.assertIsNotNone(row.laid, row)
+            self.assertEqual(wanted, row.result, row)
+            self.assertAlmostEqual((0.4 - moved) / 2.4, row.laid[0], delta=0.02)
 
     def test_the_menu_ring_has_no_fallback_to_the_pocket(self):
         pngio.write(self.root / "baked" / "x1" / "hardware.menu_ring.png", pngio.Image(8, 8, bytearray(8 * 8 * 4)))

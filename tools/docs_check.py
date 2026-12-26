@@ -33,6 +33,7 @@ Findings (each is an error, the exit code is 1 when there is one):
               it needs Python 3.10+).
 * ``instructions``, ``where`` a path or command that the instructions of the agents name, or a file that the page "where is what" names, and
               nobody has (``tools/local_dev/docs_instructions.py``, ARC-DEV-5911).
+* ``one-file`` AGENTS.md above its size limit, or a CLAUDE.md or CLAUDE.local.md that would hide it (the same module, ARC-DEV-6171).
 
 Links inside fenced code blocks and inline code are examples, not links.
 """

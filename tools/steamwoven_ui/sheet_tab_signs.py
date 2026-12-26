@@ -181,7 +181,7 @@ def measure(local_root: Path, folder: Path, masters: Path) -> list[tuple[str, fl
             under = ndi.shift(read(f"glyph.{name}", True), (GLYPH_SHIFT[1] * S, GLYPH_SHIFT[0] * S, 0), order=1)   # as the game lays it
             rows.append((f"plate.{name}{end}", contrast(on_cells((read(f"plate.{name}"), under, read(f"plate.{name}{end}", True)), GLYPH_SHIFT), own) / goal))
             if twin := TWINS.get(name):
-                place = (19.5 - sd.DOME[0] + sd.SIGN_SHIFT.get(twin, 0.0), 19.5 - sd.DOME[1])
+                place = tuple(ring - dome + shift for ring, dome, shift in zip(sd.RING, sd.DOME, sd.SIGN_SHIFT.get(twin, (0.0, 0.0))))
                 rows.append((f"plate.{twin}{end}", contrast(on_cells([read(f"{part}.{twin}{tail}") for part, tail in (("plate", ""), ("glyph", ""), ("plate", end))], place), own) / goal))
     return rows
 

@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
             if (app._floaters is { } layer && layer.Bubbles.Remove(AreaConversationState.EntityId(speaker.Row))) layer.Redraw();
         }
 
-        public void ReleaseVoice() => app._dialogVoice.Release();
+        public void ReleaseVoice() => app.ReleaseDialogVoice();
 
         public void CompanionsChanged()
         {

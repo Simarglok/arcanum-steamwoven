@@ -83,7 +83,7 @@ public partial class AreaFloaterLayer : CanvasLayer
     public override void _ExitTree() => AreaGameBarPanel.TopScreenChanged -= Redraw;
 
     // ARC-UI-2510: a whole scale keeps the Legacy glyphs' whole pixels (Nearest); the strips' fractional scale samples Linear, as the strips do.
-    private static void FilterFor(Control surface, float scale)
+    internal static void FilterFor(Control surface, float scale)
     {
         var filter = MathF.Abs(scale - MathF.Round(scale)) < 0.001f ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear;
         if (surface.TextureFilter != filter) surface.TextureFilter = filter;

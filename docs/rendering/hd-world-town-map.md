@@ -357,7 +357,7 @@ super-resolution tool installed), x2 or x3 variants, test-time augmentation, a c
 2. **World map: Blend A (the edge-masked blend above), the tile split and the derived `Map_Zoomed`**, picked by the owner on the crops (2026-11-21); plain Lanczos is the
    fallback, the original pixels stay the stopgap of #2993. Do not use the `x4plus` models. A re-detail pass stays an option only if
    the outline check still passes. The pack loader for the kinds `worldmap` and `map-zoomed` and the draw of `Map_Zoomed` into its rectangle: [#3079](https://github.com/Simarglok/arcanum-steamwoven/issues/3079) (done, ARC-RENDER-3079).
-3. **Both** are local derived bitmaps of the player's own installation: never in git or distributed ([hard rules](../../CLAUDE.md)); the pack holds
+3. **Both** are local derived bitmaps of the player's own installation: never in git or distributed ([content rules](../../AGENTS.md#implementation-and-evidence)); the pack holds
    them.
 
 ## Questions handed to #2952 (the entry kind for bitmaps; approved)

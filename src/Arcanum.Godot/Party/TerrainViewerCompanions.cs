@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 // block each other where they stand; a companion's T0 record no longer blocks its serialized cell. The group is
 // rebuilt from the session whenever the PC's session is (spawn, reset, reload, transfer, quick load); a companion's
 // cell is written to the session when the PC leaves the map and on F7, like the PC's. The body is the NPC's T0 frame
-// moved with the actor, drawn with its walk or run cycle and facing since ARC-WORLD-111 (TerrainViewerBodyMoves.cs).
+// moved with the actor, drawn with its walk or run cycle and facing since ARC-WORLD-111 (ViewerBodies.cs).
 // ARC-WORLD-017: a following companion goes with the PC through the cave entrance and exit and is drawn, lit, picked and
 // talked to where it stands there; on the exterior its T0 body is not in the world while it is away.
 public partial class TerrainViewerApp
@@ -132,6 +132,8 @@ public partial class TerrainViewerApp
         if (_areaCompanions is not { } group || _areaSession is not { } session) return;
         foreach (var companion in group.Companions) if (!CompanionFallen(session, companion)) _livingBeforeRebind.Add(companion.Entity);
     }
+    /// <summary>A map and session are first shown: only the companions alive now count as seen alive.</summary>
+    private void NoteLivingCompanionsAfresh() { _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
 
     private void UnbindAreaCompanions()
     {
@@ -213,7 +215,7 @@ public partial class TerrainViewerApp
         bodies.AddRange(led);
         IReadOnlyList<AreaCompanionTemplate> next = [.. _ownCompanionTemplates, .. bodies];
         if (next.SequenceEqual(_companionTemplates, ReferenceEqualityComparer.Instance)) return;
-        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null; _fallenStamp = null;
+        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null; NoteVisitorsChanged();
     }
 
     /// <summary>Adds the frames of the visiting companions' bodies (read from their home maps) to the shown map's frame repository.</summary>

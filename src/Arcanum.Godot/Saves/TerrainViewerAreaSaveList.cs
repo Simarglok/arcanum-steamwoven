@@ -7,16 +7,10 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-010: the save and load windows of the save list in crash-site-area (exterior, cave and map mode, each mode with its own
-// folder as the quick save). The palette opens them, and the in-play menu's Save Game and Load Game (ARC-UI-012), as the original's; the
-// window is modal like the logbook (gate closed, clock paused, a walk stopped) and owns the keys: Up/Down select, Return saves or
-// loads, Delete or Backspace asks to delete, Escape answers no or closes, as the original's save window keys (U3). A save writes the
-// game as it was when the window opened (the actor does not move while it is open) with the preview taken just before the window
-// was drawn; a new save takes the next number, saving onto a listed save asks first and keeps its description, the auto-save
-// cannot be deleted, a delete clears the selection (ledger SL3–SL6). A save or load that succeeds closes the window, as the
-// original; a failed one keeps it open with the reason. The description is typed on the new-save row only. ARC-UI-062: with a game
-// folder the window shows the original's look (AreaSaveListArtView; ledger MW11–MW15), the art read once a module; without one (the
-// synthetic self-tests) it keeps the diagnostic window.
+// The save and load windows in play, in the main menu and before the first scene (ledger SL3–SL6, MW11–MW15, MW33). The palette and the menus open them; the window is
+// modal (gate closed, clock paused, a walk stopped) and owns the keys: Up/Down select, Return saves or loads, Delete or Backspace asks to delete, Escape answers no or
+// closes. A save writes the game as it was when the window opened, with the preview taken just before it was drawn. A save or load that succeeds closes the window; a failed
+// one keeps it open with the original's message. The original's look is read once a module; without a game folder (the synthetic self-tests) the window is the diagnostic one. (ARC-UI-010, ARC-UI-6149)
 public partial class TerrainViewerApp
 {
     private protected AreaSaveListPanel? _saveListPanel;
@@ -90,7 +84,7 @@ public partial class TerrainViewerApp
                 if (_saveListPanel.ArtMode) _saveListPanel.Render(_saveList, SelectedPreview());
             };
             _saveListPanel.SoundRequested += id => PlayBarSound(id, "save window button");
-            _saveListPanel.HintRequested += ShowSaveListHint;
+            _saveListPanel.HintRequested += hint => _saveListPanel.PointAt(SaveMessageTexts(), hint, MessageLogNow);
         }
         AttachSaveListArt(_saveListPanel);
         // ARC-UI-2968: the overwrite and delete questions are the original's dialog box.
@@ -155,51 +149,57 @@ public partial class TerrainViewerApp
     {
         if (!SaveListOpen || _saveList is null || SaveListInputBlocked) return;
         var command = step();
+        var posts = _messageLog.Posts;
         switch (command.Kind)
         {
             case AreaSaveCommandKind.SaveNew:
             case AreaSaveCommandKind.Overwrite:
                 var name = command.Kind == AreaSaveCommandKind.SaveNew ? null : command.Name;
                 RefreshSaveListThumbnail();
-                // As the original, a save that succeeded closes the window (SL5); a failure keeps it with the reason.
+                // As the original, a save that succeeded closes the window (SL5); a failure keeps it and says so.
                 if (SaveGame(name, command.Description, _saveListThumbnail?.Png, "Save ", AreaSaveMessageRoute.Window) is not null) EndSaveList(finished: true);
-                else RefreshSaveList(command.Name, _quickSaveStatus);
+                else SaveListFailed(AreaSaveMessages.SaveWindowResult(SaveMessageTexts(), false), _quickSaveStatus, posts);
                 return;
             case AreaSaveCommandKind.Load:
-                // A load replaces the session (or starts its map's load); the window then closes, a failed load keeps it.
                 var slot = SaveLibrary.Slot(command.Name!);
                 // From the main menu the placeholder has no hero tables; from play (ARC-UI-012) the running session's are kept, as F8's.
-                // ARC-DEV-387: no scene yet (the start map is not loaded): the save's own map loads and the save loads into it; the menu comes back
-                // under the window, saying so.
+                // ARC-DEV-387: no scene yet (the start map is not loaded): the save's own map loads and the save loads into it; the menu comes back under the window, saying so.
                 if (_menuAwaitsScene && _mainMenu is { Root: AreaMenuWindow.Main })
                 {
-                    if (BeginSaveSceneFlow(command.Name!, "Load ", AreaLoadPicture.FrozenWindow) is { } sceneRefused) { RefreshSaveList(command.Name, sceneRefused); return; }
+                    if (BeginSaveSceneFlow(command.Name!, "Load ", AreaLoadPicture.FrozenWindow) is { } sceneRefused) { SaveListFailed(AreaSaveMessages.LoadResult(SaveMessageTexts(), false), sceneRefused, posts); return; }
                     EndSaveList(finished: false);
                     ShowSaveLoadingMenu();
                     return;
                 }
-                // ARC-UI-1504: the load shows the load screen first; the window closes with a load that began and stays, with the reason, when it was refused.
-                var loadName = command.Name;
-                // ARC-UI-3503 (LS6): the original's load window stands on screen while its save loads, from the main menu and from play alike.
+                // ARC-UI-1504: the load shows the load screen first; the window closes with a load that began and stays, with the original's message, when it failed. ARC-UI-3503 (LS6): the original's load window stands on screen while its save loads, from the main menu and from play alike.
                 LoadGameShown(slot, "Load ", _mainMenu is { Root: AreaMenuWindow.Main } ? MainMenuTables() : null, AreaLoadMessageRoute.Result,
-                    ok => { if (ok) EndSaveList(finished: true); else RefreshSaveList(loadName, _quickSaveStatus); }, AreaLoadPicture.FrozenWindow);
+                    ok => { if (ok) EndSaveList(finished: true); else SaveListFailed(AreaSaveMessages.LoadResult(SaveMessageTexts(), false), _quickSaveStatus, posts); }, AreaLoadPicture.FrozenWindow);
                 return;
             case AreaSaveCommandKind.Delete:
                 var deleted = SaveLibrary.Delete(command.Name!);
                 GD.Print($"ARC-UI-010 save delete name={command.Name} failure={deleted.Failure} warning={deleted.Warning ?? "none"} detail={deleted.Detail ?? "none"}");
-                RefreshSaveList(null, deleted.Deleted ? "deleted" + (deleted.Warning is null ? "" : $" (warning: {deleted.Warning})")
-                    : $"delete FAILED ({deleted.Failure} {deleted.Detail})", clearSelection: deleted.Deleted);
+                // Silent whatever happened, as the original (0x543160, 0x544320): the list is read again and nothing is selected.
+                RefreshSaveList();
                 return;
         }
         _saveListPanel!.Render(_saveList, SelectedPreview());
     }
 
-    private void RefreshSaveList(string? select, string? notice, bool clearSelection = false)
+    private void RefreshSaveList()
     {
-        if (!SaveListOpen || _saveList is null) return;
         var list = SaveLibrary.List();
-        _saveList.Refresh(list.Entries, select, list.Failure == GameSaveFailure.None ? notice : $"the save folder could not be listed ({list.Failure})", clearSelection);
+        if (list.Failure != GameSaveFailure.None) GD.Print($"ARC-UI-010 save list not read={list.Failure} detail={list.Detail}");
+        _saveList!.Refresh(list.Entries, null, clearSelection: true);
         _saveListPanel!.Render(_saveList, SelectedPreview());
+        RefreshAreaStatus();
+    }
+
+    /// <summary>The window says the failure as the original and the log says why; <paramref name="posts"/> is the game log's count before the attempt.</summary>
+    private void SaveListFailed(AreaMessageEntry told, string? reason, int posts)
+    {
+        GD.Print($"ARC-UI-010 save list failed: {reason}");
+        if (!SaveListOpen || _saveList is null) return;
+        if (_saveListPanel!.ShowFailure(_saveList, SelectedPreview(), told, _messageLog.Posts != posts, MessageLogNow) is { } sound) PlayInterfaceSound(sound, "save list failure");
         RefreshAreaStatus();
     }
 
@@ -270,17 +270,6 @@ public partial class TerrainViewerApp
 
     private protected AreaSaveListArtContent? _saveListArtContent;
     private string? _saveListArtModule;
-
-    /// <summary>ARC-UI-3503 (MW33): a button's hint in the window's message window: <c>MainMenu.mes</c> 6999 as the title and the hint under it; leaving
-    /// the button blanks the window. With no game text nothing is posted.</summary>
-    private void ShowSaveListHint(int? message)
-    {
-        if (_saveListPanel is null) return;
-        var texts = SaveMessageTexts();
-        var entry = message is { } number && texts.Original(AreaMainMenuTexts.ButtonHintTitle) is { } title && texts.Original(number) is { } hint
-            ? AreaMessageEntry.Text(AreaMessageKind.Hover, title + "\n" + hint) : null;
-        _saveListPanel.ShowHint(entry, MessageLogNow);
-    }
 
     /// <summary>ARC-UI-062: gives the window the current module's art, read on first use; nothing when it did not read.</summary>
     private void AttachSaveListArt(AreaSaveListPanel panel)

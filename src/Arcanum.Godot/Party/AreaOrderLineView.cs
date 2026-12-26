@@ -18,6 +18,9 @@ public partial class AreaOrderLineView : Control
     internal TextureRect _background = null!;
     internal TextLayer _text = null!;
     private AreaOrderLineLook? _look;
+    internal readonly AreaKitPane _kit;
+
+    public AreaOrderLineView() => _kit = new(Render);
 
     public override void _Ready()
     {
@@ -27,6 +30,7 @@ public partial class AreaOrderLineView : Control
         // The background takes the clicks over the line, so the message window under it does not scroll its entries.
         _background = new TextureRect { Name = "Background", Position = Local(OrderLine.BackgroundX, OrderLine.BackgroundY), MouseFilter = MouseFilterEnum.Stop };
         AddChild(_background);
+        AddChild(_kit);
         _text = new TextLayer { Name = "Text", MouseFilter = MouseFilterEnum.Ignore, Position = Local(OrderLine.TextX, OrderLine.TextY), ClipContents = true,
             Size = new Vector2(OrderLine.TextWidth, OrderLine.TextHeight) };
         AreaArtTextDraw.Prepare(_text);
@@ -56,6 +60,7 @@ public partial class AreaOrderLineView : Control
         _background.Texture = _look?.Background;
         _background.Visible = _look?.Background is not null;
         if (_look?.Background is { } background) _background.Size = background.GetSize();
+        _kit.Show(OrderLine.BackgroundArt, _background);
         _text.Set(_look?.Font, _text.Shown);
     }
 

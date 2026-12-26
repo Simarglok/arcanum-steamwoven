@@ -7,8 +7,12 @@ using Arcanum.World;
 namespace Arcanum.Presentation;
 
 /// <summary>One kit part to draw: the part, the device rectangle it fills, the part of that rectangle that lies inside the window (a part beyond the edge is clipped), and whether the draw is exact (the baked pixels
-/// are the device pixels: sampled nearest, SWI-LAY-5) or scaled (sampled linear).</summary>
-public readonly record struct SteamwovenKitDraw(string PartId, PixelRect Rect, PixelRect Clip, bool Exact);
+/// are the device pixels: sampled nearest, SWI-LAY-5) or scaled (sampled linear). <paramref name="Place"/> is set for a part that stands between device pixels (the rings of the bottom strip and its lamp's housing: a whole pixel would put them up to
+/// 0.4 of an original unit off the original's place): where it is drawn, with <paramref name="Rect"/> as its whole-pixel bounds. (ARC-UI-5939)</summary>
+public readonly record struct SteamwovenKitDraw(string PartId, PixelRect Rect, PixelRect Clip, bool Exact, SteamwovenKitPlace? Place = null);
+
+/// <summary>A rectangle in device pixels with its fractions.</summary>
+public readonly record struct SteamwovenKitPlace(double X, double Y, double Width, double Height);
 
 /// <summary>What a composer returns: the plan, or null with the ids of the parts that were missing or the wrong size, so the caller falls back to the HD pack's frame (the Legacy art where the pack lacks it, SWI-RUN-3).</summary>
 public sealed record SteamwovenKitResult<T>(T? Value, IReadOnlyList<string> Missing) where T : class
@@ -116,7 +120,7 @@ public static class SteamwovenKitTable
 
     /// <summary>The strip art and the hardware layers over it (kit.json: <c>board.inttop</c> art 185, <c>board.intbotom</c> art 184; ARC-UI-2481: the layers are the <c>hardware.hud_*</c> parts at the master positions of
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.
-    /// ARC-UI-5407: the ten <c>hardware.hud_slot</c> frames are anchored to their hotkey slots the same way.</summary>
+    /// ARC-UI-5407: the ten <c>hardware.hud_slot</c> frames are anchored to their hotkey slots the same way. The bottom strip's rings and its lamp's housing are drawn between device pixels, at <see cref="SteamwovenKitDraw.Place"/>, by the layer of the round buttons.</summary>
     public static IReadOnlyDictionary<AreaBarStrip, SteamwovenKitStripSpec> Strips { get; } = new Dictionary<AreaBarStrip, SteamwovenKitStripSpec>
     {
         [AreaBarStrip.Top] = new("board.inttop", "cap.top_strip_left", "cap.top_strip_right",
@@ -132,14 +136,12 @@ public static class SteamwovenKitTable
             new("hardware.hud_ring", 282, 30, (86.0, 16.0)), new("hardware.hud_ring", 2466, 30, (693.0, 15.0)), new("hardware.hud_ring", 2310, 168, (649.0, 53.0)), new("hardware.hud_ring", 2466, 324, (693.0, 98.0)), new("hardware.hud_dial", 576, 0),
             new("hardware.hud_gem", 2184, 6), new("hardware.hud_slot", 702, 0, HotkeySlot(0)), new("hardware.hud_slot", 840, 0, HotkeySlot(1)), new("hardware.hud_slot", 984, 0, HotkeySlot(2)), new("hardware.hud_slot", 1128, 0, HotkeySlot(3)),
             new("hardware.hud_slot", 1266, 0, HotkeySlot(4)), new("hardware.hud_slot", 1500, 0, HotkeySlot(5)), new("hardware.hud_slot", 1638, 0, HotkeySlot(6)), new("hardware.hud_slot", 1776, 0, HotkeySlot(7)), new("hardware.hud_slot", 1914, 0, HotkeySlot(8)),
-            new("hardware.hud_slot", 2052, 0, HotkeySlot(9)), new("hardware.hud_rail", 780, 132), new("hardware.hud_rail", 918, 132), new("hardware.hud_rail", 1056, 132), new("hardware.hud_rail", 1200, 132),
-            new("hardware.hud_rail", 1338, 132), new("hardware.hud_rail", 1464, 132), new("hardware.hud_rail", 1602, 132), new("hardware.hud_rail", 1740, 132), new("hardware.hud_rail", 1884, 132),
-            new("hardware.hud_rail", 2022, 132)
+            new("hardware.hud_slot", 2052, 0, HotkeySlot(9))
         ]),
     };
 
     /// <summary>ARC-UI-5805: the lit sections of the experience strip (arts 773 to 782, in the order of <see cref="AreaExperienceStripLayout.Rows"/>): the part, where its top left lies in the bottom strip and its size, master pixels. A part is a clear
-    /// layer over the strip's own unlit unit (<c>hardware.hud_rail</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
+    /// layer over the strip's own unlit unit (in <c>hardware.hud_dial</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
     public static IReadOnlyDictionary<int, (string Part, int MasterX, int MasterY, int MasterWidth, int MasterHeight)> ExperienceSections { get; } = new Dictionary<int, (string, int, int, int, int)>
     {
         [773] = ("gauge.xp_pip1", 762, 132, 138, 36), [774] = ("gauge.xp_pip2", 894, 132, 138, 36), [775] = ("gauge.xp_pip3", 1032, 132, 144, 36), [776] = ("gauge.xp_pip4", 1176, 132, 138, 36), [777] = ("gauge.xp_pip5", 1314, 132, 138, 36),
@@ -518,7 +520,7 @@ public static class SteamwovenKitTable
     }
 
     /// <summary>Whether the part is one of the hardware pieces a single window lays over its background at a place of their own (<see cref="MapCover"/>, <see cref="ComponentOverlays"/>); it stays loaded only with that window, while the strips' hardware stays.</summary>
-    public static bool IsWindowHardware(string id) => PlacedPartUnits.ContainsKey(id);
+    public static bool IsWindowHardware(string id) => PlacedPartUnits.ContainsKey(id) || id == SteamwovenMenuParts.PreviewCover;
 
     // Parts whose nominal art size gives the master's size, but which are drawn at a place of their own.
     private static readonly Dictionary<string, (int Width, int Height)> PlacedPartUnits = new()
@@ -820,6 +822,12 @@ public static class SteamwovenKitTable
         // ARC-UI-5671 (#3279, popup_kit.py): the plates of the options controls, 213 x 56 units, a list's and a slider's, one look each; only together with the kit's arrows (SteamwovenKitComposer.OptionControls).
         [AreaMenuArtLayout.ListArt] = new("hardware.optionmultichoice", 768, 204),
         [AreaMenuArtLayout.SliderArt] = new("hardware.optionslider", 768, 204),
+        // The pictures of the bottom strip's counter, 37 x 24 units on black (bar_icons.py, ARC-UI-5928). The mana store (469) keeps its art's frame.
+        [Hud.BarCounterRules.GoldIcon] = new("picture.ammo_icon_gold", 132, 84),
+        [250] = new("picture.ammo_icon_arrows", 132, 84),
+        [251] = new("picture.ammo_icon_bullets", 132, 84),
+        [252] = new("picture.ammo_icon_charges", 132, 84),
+        [253] = new("picture.ammo_icon_fuel", 132, 84),
         // ARC-UI-3352 (#3269, ring_button_kit.py): the wells of the schematic window's assemble button, 117 x 22 units, one look each; only together with its dome and the list tabs (SteamwovenKitComposer.SchematicControls).
         [358] = new("picture.combineindicator1", 420, 78),
         [359] = new("picture.combineindicator2", 420, 78),
@@ -847,10 +855,10 @@ public static class SteamwovenKitTable
         [183] = new("plate.hktshon", 48, 48),
     };
 
-    /// <summary>ARC-UI-5240: the lamp's housing, a layer of the bottom strip, its master size and the centre of its socket in master px (the circle of the metal's inner edge, <c>tools/steamwoven_ui/lamp_socket.py measure</c>):
-    /// 1.51 units right of and 0.83 below the centre of the original's lamp.</summary>
+    /// <summary>The lamp's housing, a layer of the bottom strip, its master size and the place of the lens in it in master px: the centre of the original's lamp, (623, 21) units of the strip (ARC-UI-5941; <c>LAMP_SOCKET</c> of
+    /// <c>tools/steamwoven_ui/strip_details.py</c>).</summary>
     public const string LampHousing = "hardware.hud_gem";
-    public const double LampHousingWidth = 138, LampHousingHeight = 144, LampSocketX = 64.23, LampSocketY = 72.58;
+    public const double LampHousingWidth = 138, LampHousingHeight = 144, LampSocketX = 58.80, LampSocketY = 69.60;
 
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>
     public static string? GlyphOf(AreaBarButton? button, int art) =>
@@ -870,6 +878,10 @@ public static class SteamwovenKitComposer
     /// <summary>ARC-UI-4226: the centre of the opening of <c>hardware.hud_ring</c> in the part's master pixels (measured on the master: the enclosed transparent pocket), and the side of the round buttons' art in original units.</summary>
     public const double RingOpeningX = 98.708, RingOpeningY = 95.936, RingButtonUnits = 39, RingMasterWidth = 198, RingMasterHeight = 192;
 
+    /// <summary>How far (original units) the middle of the original's ring stands from the middle of the 39-unit art, right and down (circles fitted to the inner and outer edge of its brass: 20.18, 19.79 from the art's corner,
+    /// <c>tools/steamwoven_ui/hud_ring_build.py</c>); the kit's dome goes with the ring. (ARC-UI-5939)</summary>
+    public const double RingDiscShiftX = 0.68, RingDiscShiftY = 0.29;
+
     /// <summary>ARC-UI-5869: the same for <c>hardware.hud_top_ring</c> (108 x 108 master px, <c>tools/steamwoven_ui/top_round_build.py</c>: the ring is round about the middle of its canvas) over the 23-unit art 137 of the top strip's Fate Points and Sleep buttons.</summary>
     public const double TopRingOpeningX = 54, TopRingOpeningY = 54, TopRingButtonUnits = 23, TopRingMaster = 108, TopRoundMaster = 84;
 
@@ -880,15 +892,15 @@ public static class SteamwovenKitComposer
     /// thick at the bottom) over the 61-unit arts 321 and 323 of the bottom strip of the two-strip screens.</summary>
     public const double MenuRingOpeningX = 127.91, MenuRingOpeningY = 126.09, MenuRingButtonUnits = 61, MenuRingMaster = 258;
 
-    /// <summary>ARC-UI-5407: the same for <c>hardware.hud_slot</c> (138 x 144 master px; the transparent opening is 110 x 114 px from 14, 16) over the 32-unit hotkey slot. The opening is smaller than the slot (115.2 px), so when it
+    /// <summary>ARC-UI-5407: the same for <c>hardware.hud_slot</c> (138 x 144 master px; the transparent opening is 111.6 x 110.6 px from 11.4, 15.2 since ARC-UI-5836; the centre below is the one that puts the frame on the original's place) over the 32-unit hotkey slot. The opening is smaller than the slot (115.2 px), so when it
     /// stands on the slot's centre the icon covers its edge and no dark strip of the well shows beside the icon.</summary>
-    public const double SlotOpeningX = 69, SlotOpeningY = 73, SlotOpeningWidth = 110, SlotOpeningHeight = 114;
+    public const double SlotOpeningX = 69, SlotOpeningY = 73, SlotOpeningWidth = 111.6, SlotOpeningHeight = 110.6;
 
     /// <summary>The opening centre in master px and the button's side in units of an anchored ring part.</summary>
     private static (double X, double Y, double Units, double ShiftX, double ShiftY) RingOf(string part) =>
         part == "hardware.hud_top_ring" ? (TopRingOpeningX, TopRingOpeningY, TopRingButtonUnits, TopRingDiscShiftX, TopRingDiscShiftY)
         : part == "hardware.menu_ring" ? (MenuRingOpeningX, MenuRingOpeningY, MenuRingButtonUnits, 0, 0)
-        : part == "hardware.hud_slot" ? (SlotOpeningX, SlotOpeningY, HotkeyBarRules.IconSize, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, 0, 0);
+        : part == "hardware.hud_slot" ? (SlotOpeningX, SlotOpeningY, HotkeyBarRules.IconSize, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, RingDiscShiftX, RingDiscShiftY);
 
     /// <summary>The top left of an anchored ring: the centre of its opening (<paramref name="ring"/>'s master px, scaled by the drawn size over the master size) on the centre of the button (its top left snapped to whole pixels,
     /// <paramref name="unit"/> device px a unit) plus the shift of the dome (the layer's <paramref name="disc"/>, else the ring's own), rounded to whole device pixels (halves up).</summary>
@@ -904,7 +916,7 @@ public static class SteamwovenKitComposer
 
     /// <summary>
     /// ARC-UI-5869: where the face of the round bar button <paramref name="button"/> is drawn, in device pixels: its middle on the opening of its ring as <paramref name="strip"/> (the button's strip as the kit draws it) has it, at the ring's own scale.
-    /// The ring is whole pixels; the face takes the fraction, so the two are concentric at every window size (rounded each by itself they stood up to half a pixel apart: 0.2 unit at 2560 x 1440, 0.4 at 1024 x 768). Null when the
+    /// The top strip's ring is whole pixels (the bottom strip's stands between them, <see cref="SteamwovenKitDraw.Place"/>); the face takes the fraction, so the two are concentric at every window size (rounded each by itself they stood up to half a pixel apart: 0.2 unit at 2560 x 1440, 0.4 at 1024 x 768). Null when the
     /// strip is not the kit's or the button has no ring: the face then stands on the button's rectangle.
     /// </summary>
     public static (double X, double Y, double Side)? RingedFace(SteamwovenKitStripPlan? strip, AreaBarButton button)
@@ -916,7 +928,8 @@ public static class SteamwovenKitComposer
         for (var i = 0; i < layers.Count; i++)
         {
             if (layers[i].Part is not ("hardware.hud_top_ring" or "hardware.hud_ring") || layers[i].Button != (place.X - left, place.Y - top)) continue;
-            var (ring, (openX, openY, _, _, _)) = (strip.Layers[i].Rect, RingOf(layers[i].Part));
+            var (drawn, (openX, openY, _, _, _)) = (strip.Layers[i], RingOf(layers[i].Part));
+            var ring = drawn.Place ?? new(drawn.Rect.X, drawn.Rect.Y, drawn.Rect.Width, drawn.Rect.Height);
             var (masterW, masterH) = layers[i].Part == "hardware.hud_top_ring" ? (TopRingMaster, TopRingMaster) : (RingMasterWidth, RingMasterHeight);
             var side = FaceMaster(layers[i].Part) * ring.Width / masterW;
             return (ring.X + openX / masterW * ring.Width - side / 2, ring.Y + openY / masterH * ring.Height - side / 2, side);
@@ -972,11 +985,22 @@ public static class SteamwovenKitComposer
                 (laidLeft, laidTop) = AnchoredAt(buttonX, buttonY, unit, ring, layer.Disc, masterW, masterH, width, height);
             }
             var edges = PixelRect.FromEdges(laidLeft, laidTop, laidLeft + width, laidTop + height);
-            placed.Add(Draw(p, edges, rect));
+            placed.Add(Draw(p, edges, rect) with { Place = PlaceOf(plan, rect, layer, masterW, masterH) });
         }
         var frame = new PixelRect(0, 0, plan.Layout.WindowWidth, plan.Layout.WindowHeight);
         SteamwovenKitDraw?[] shadows = [EndShadow(set, spec.ShadowLeft, rect, frame, true), EndShadow(set, spec.ShadowRight, rect, frame, false)];
         return new(new SteamwovenKitStripPlan(Draw(boardPart, rect, rect), placed, [.. shadows.OfType<SteamwovenKitDraw>()]), []);
+    }
+
+    /// <summary>The place of a part of the bottom strip that is not rounded to whole pixels: a big ring with its opening on the original's ring, the lamp's housing at its table place. Null for every other layer.</summary>
+    private static SteamwovenKitPlace? PlaceOf(SteamwovenHudPlan plan, PixelRect strip, SteamwovenKitLayer layer, int masterW, int masterH)
+    {
+        var scale = (double)plan.Layout.Scale.Numerator / plan.Layout.Scale.Denominator;
+        var (width, height) = (masterW * scale, masterH * scale);
+        if (layer.Part == SteamwovenKitTable.LampHousing) return new(strip.X + layer.MasterX * scale, strip.Y + layer.MasterY * scale, width, height);
+        if (layer.Part != "hardware.hud_ring" || layer.Button is not { } button) return null;
+        var unit = (double)strip.Width / AreaGameBarLayout.ScreenWidth;
+        return new(strip.X + (button.X + RingButtonUnits / 2 + RingDiscShiftX) * unit - RingOpeningX * scale, strip.Y + (button.Y + RingButtonUnits / 2 + RingDiscShiftY) * unit - RingOpeningY * scale, width, height);
     }
 
     /// <summary>
@@ -1286,13 +1310,12 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitPart? Panel(SteamwovenKitSet set, int art) =>
         AreaKitPanels.Table.TryGetValue(art, out var spec) ? Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) : null;
 
-    /// <summary>ARC-UI-5240: the centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (its rectangle is rounded to whole pixels, so the units alone would miss it by up to half a pixel), or null without
-    /// a housing in <paramref name="strip"/>.</summary>
+    /// <summary>The centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (<see cref="SteamwovenKitDraw.Place"/>), or null without a housing in <paramref name="strip"/>. (ARC-UI-5240, ARC-UI-5941)</summary>
     public static (double X, double Y)? LampSocketCentre(SteamwovenKitStripPlan? strip)
     {
         foreach (var layer in strip?.Layers ?? [])
-            if (layer.PartId == SteamwovenKitTable.LampHousing)
-                return (layer.Rect.X + SteamwovenKitTable.LampSocketX / SteamwovenKitTable.LampHousingWidth * layer.Rect.Width, layer.Rect.Y + SteamwovenKitTable.LampSocketY / SteamwovenKitTable.LampHousingHeight * layer.Rect.Height);
+            if (layer.PartId == SteamwovenKitTable.LampHousing && layer.Place is { } at)
+                return (at.X + SteamwovenKitTable.LampSocketX / SteamwovenKitTable.LampHousingWidth * at.Width, at.Y + SteamwovenKitTable.LampSocketY / SteamwovenKitTable.LampHousingHeight * at.Height);
         return null;
     }
 
