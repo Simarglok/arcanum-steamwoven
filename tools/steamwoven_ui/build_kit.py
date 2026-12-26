@@ -545,7 +545,8 @@ def ring_idle_note(ring: ring_kit.Ring) -> str:
     if ring.socket_dome:
         return (f"art {ring.art}, idle face: {face}: no ring of its own, the ring is the socket's; cut to the socket's inner circle by an analytic round alpha, no shadow "
                 "(ring_kit.py, ARC-UI-3270, ARC-UI-3347)")
-    return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in the accepted brass, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
+    brass = "its light (5975)" if ring.method == "codex" else "the accepted brass"
+    return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in {brass}, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
 
 
 OLIVE_NOTE = ("a plain raised plate by rule, no pins: the original's lit left and top line and dark right and bottom line (pressed: its shadow bands), the grain of #3323's sheet, the sign at the original's place; "
