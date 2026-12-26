@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	41687
+lines	GameSessionOwner	41571
 lines	TerrainViewerApp	34918
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
@@ -279,14 +279,6 @@ field-written-elsewhere	TerrainViewerApp._worldMenuAnalogDirection	1
 field-written-elsewhere	TerrainViewerApp._worldPointer	1
 field-written-elsewhere	TerrainViewerApp._worldRoute	1
 field-written-elsewhere	TerrainViewerApp._worldRouteSession	1
-state-write	CombatDomain from Arcanum.Session/GameSessionAi.cs	4
-state-write	CombatDomain from Arcanum.Session/GameSessionChangeOfPlaceMovers.cs	1
-state-write	CombatDomain from Arcanum.Session/GameSessionCombat.cs	12
-state-write	CombatDomain from Arcanum.Session/GameSessionCombatMode.cs	10
-state-write	CombatDomain from Arcanum.Session/GameSessionDanger.cs	1
-state-write	CombatDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	1
-state-write	CombatDomain from Arcanum.Session/GameSessionRoundCallback.cs	1
-state-write	CombatDomain from Arcanum.Session/GameSessionStealth.cs	12
 state-write	DurabilityDomain from Arcanum.Session/GameSessionDurability.cs	7
 state-write	DurabilityDomain from Arcanum.Session/GameSessionGeneratorItems.cs	4
 state-write	DurabilityDomain from Arcanum.Session/GameSessionHeal.cs	1
@@ -350,8 +342,6 @@ state-write	Story from Arcanum.Session/GameSessionMapNotes.cs	2
 state-write	Story from Arcanum.Session/GameSessionOwner.cs	27
 state-write	Story from Arcanum.Session/GameSessionReputation.cs	2
 state-write	Story from Arcanum.Session/GameSessionTownMaps.cs	4
-open-collection	CombatDomain.Concealed	1
-open-collection	CombatDomain.Critters	1
 open-collection	DurabilityDomain.Charges	1
 open-collection	DurabilityDomain.Destroyed	1
 open-collection	DurabilityDomain.ManaStores	1

@@ -249,6 +249,7 @@ public partial class ViewerToolsApp
             }
             // ARC-MAGIC-5467: a maintained spell's looping eye candy on the hero, watched over every window move.
             var lasting = await BeginLastingEyeCandyAsync("stream", npc: false);
+            var retired = SceneBefore("window-move"); // the leak guard checks below that the viewer lets go of it
             _mapStreamLog.Clear();
             var swapsAtStart = _streamSwaps.Count;
             var releasesAtStart = _cursorReleases; var reappliesAtStart = CursorReappliesForSelfTest;
@@ -330,6 +331,7 @@ public partial class ViewerToolsApp
             }
             // The moves' centres, the actor inside each new core and the carried session are the headless walk's (ARC-DEV-4445); here: the window moved, mid-walk, and was drawn.
             Require(_mapStreamLog.Count >= StreamSmokeMoves, "MOVES");
+            await RequireRetiredAsync(retired);
             // The viewer's own publication carries the session (the kit's move cannot observe that).
             Require(carried is null || ReferenceEquals(_areaSession, carried), "SESSION_NOT_CARRIED");
             if (observeAi)
@@ -381,10 +383,13 @@ public partial class ViewerToolsApp
             // ARC-MAGIC-5467: the hero takes its maintained spell's eye candy along, an NPC's ends with the map left.
             var lasting = await BeginLastingEyeCandyAsync("roundtrip", npc: true);
             // ARC-RENDER-036: a window without a usable exit to another map (the generated wilderness) has no round trip.
+            var retired = SceneBefore("map-change"); // the leak guard checks below that the viewer lets go of it
             if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
             { SkipLastingRoundTrip(lasting); GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE map={home} objects={_mapTransfers?.Triggers.Count ?? -1} (no usable exit to another map in the window)"); return; }
             Require(_mapWindowCentre is null && SameMapName(_readyMapName, there.To), $"NOT_ARRIVED {_readyMapName}");
             await ArrivedLastingEyeCandyAsync(lasting, "out");
+            await RequireRetiredAsync(retired);
+            retired = SceneBefore("map-change-back");
             var back = await UseMapExitAsync(site => site.DestinationRuntime == homeRuntime) ?? throw new InvalidOperationException("AREA_ROUND_TRIP_NO_EXIT_BACK");
             // ARC-DEV-4446: the window centred on the arrival is the headless test's (QuestScenarioMapChangeRealDataTests); here the drive is back on the window, drawn, with the viewer's session.
             Require(SameMapName(_readyMapName, home) && _mapWindowCentre is not null, $"NOT_BACK {_readyMapName}");
@@ -393,6 +398,7 @@ public partial class ViewerToolsApp
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Require(_canvas!.AreaVisibleCount > 0, $"NOTHING_DRAWN view={_camera!.KeepView(WorldAnchor)} state={_camera.State} anchor={WorldAnchor} swaps={string.Join(';', _streamSwaps.Select(w => $"{w.SwapMs}/{w.SoundKept}/{w.ViewKept}"))}");
             await ArrivedLastingEyeCandyAsync(lasting, "back");
+            await RequireRetiredAsync(retired);
             EndLastingRoundTrip(lasting);
             GD.Print("ARC-RENDER-024 native-smoke round-trip PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Home = home, Out = there, Back = back, Window = new { _mapWindowCentre!.Value.X, _mapWindowCentre.Value.Y }, Session = _areaSession?.Version.Revision }));

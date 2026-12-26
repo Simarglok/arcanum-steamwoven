@@ -656,7 +656,7 @@ public sealed partial class GameSessionOwner
             if (owner._revision == long.MaxValue) return reject(GameSessionFailure.RevisionExhausted);
             if (!apply) return with(result, GameSessionDisposition.Changed, owner.Version);
             foreach (var record in changed) danger.Put(record);
-            foreach (var entity in leaving) owner._combat.Critters.Remove(entity);
+            foreach (var entity in leaving) owner._combat.LeaveCombatMode(entity);
             foreach (var write in writes) owner._reactions.Remember(write);
             // ARC-WORLD-045 (OL17): a reaction drop of a follower arms its leader check in the same revision.
             foreach (var arm in armed) owner._party.Put(arm, false);
