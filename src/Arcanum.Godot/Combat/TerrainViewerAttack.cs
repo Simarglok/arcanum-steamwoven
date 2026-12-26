@@ -662,7 +662,7 @@ public partial class TerrainViewerApp
     private Arcanum.Simulation.Ai.AiAttackSwing? BeginAttackAnimation(AttackGoal goal, SessionHeroAttack hero, bool replay = false)
     {
         // ARC-RENDER-039: the attack, low attack or throw (WA4); a body without that ART does not attack (the original's goal fails, WA5).
-        var animation = HeroAttackArt.Animation(hero.Skill, goal.Row, LyingAnimation(goal));
+        var animation = HeroAttackArt.Animation(_areaSession, hero.Skill, goal.Row, goal.Entity, LyingAnimation(goal));
         if (HeroAttackArt.Clip(_worldActor.Profile, animation) is not var (action, art, rateTable))
         { _attackBeginNotice = $"the hero's body has no ART for attack animation {animation}"; return null; }
         // ARC-COMBAT-020: in a turn-based round the attack's start charges its action points (ledger CT2); refused, there is no attack.

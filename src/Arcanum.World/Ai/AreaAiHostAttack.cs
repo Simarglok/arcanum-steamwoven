@@ -107,7 +107,7 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-RENDER-038: the attack ART an NPC's attack on <paramref name="target"/> wants (WA1, WA4): the weapon part and shield bit its
-    /// art shows with the wielded weapon and shield, that weapon's flags, and the target's stored object flags (the shrunk flag), its art (its height; the hero's is a critter's) and its current
+    /// art shows with the wielded weapon and shield, that weapon's flags, and the target's object flags as they are now (<see cref="AreaObjectFlags"/>: the shrunk flag, its data's or the Shrink spell's), its art (its height; the hero's is a critter's) and its current
     /// animation, read as lying (7) while it is unconscious or dead, else its stored art's (<see cref="WeaponArtRules.AnimationOf"/>; a
     /// target mid-fall, getting up or knocked down is NOT READY).
     /// </summary>
@@ -118,10 +118,10 @@ public sealed partial class AreaAiHost
         // ARC-AI-1756 (0x42B9C0 node 5): the node reads the target's art (field 1) and object flags (field 0x13) whatever the target is. An object that is no critter (a bed, a trap's shooter, a door) has its own: the
         // flag 0x80 can pick the low attack, its art type is no body so its animation reads 0 and its height 1 (0x503E20, 0x503F60), and it is never lying (the status tests are a critter's).
         if (target != Pc && targetFields is null && _scene.ObjectFacts(target) is { } facts)
-            return AreaAiAttackArtRules.Request(BodyArt(id), use, flags, shield, facts.Flags, WeaponArtRules.AnimationOf(facts.Art), facts.Art);
+            return AreaAiAttackArtRules.Request(BodyArt(id), use, flags, shield, ObjectFlagsOf(target, facts.Flags), WeaponArtRules.AnimationOf(facts.Art), facts.Art);
         var lying = Status(target) is { IsUnconscious: true } or { IsDead: true };
         var targetArt = targetFields?.Object.CurrentArt ?? BodyArmorArtRules.CritterArt << 28;
-        return AreaAiAttackArtRules.Request(BodyArt(id), use, flags, shield, targetFields?.Object.Flags ?? 0,
+        return AreaAiAttackArtRules.Request(BodyArt(id), use, flags, shield, ObjectFlagsOf(target, targetFields?.Object.Flags ?? 0),
             lying ? AreaAiAttackArtRules.LyingAnimation : WeaponArtRules.AnimationOf(targetArt), targetArt);
     }
 

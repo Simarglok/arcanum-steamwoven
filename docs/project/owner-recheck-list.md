@@ -923,7 +923,7 @@ The rules and what is built are in [the cast host](../world/spell-cast-host.md#h
 
 Known differences (documented, not bugs):
 
-- The hero's own shrink is not drawn (the hero's draw has no hotspot to scale about); a shrunk hero is drawn full size.
+- The hero's own shrink is drawn since ARC-RENDER-5832, with the eye candy of every shrunk body.
 - One prototype's hit plays a fixed extra eye candy in the original (HE3); ours does not.
 - Magnetic inversion plays the fixed entry 0x449 when no run provides the flag; which installed record sets the flag by a non-spell path is not read, so step 1's variant for it is not listed.
 
