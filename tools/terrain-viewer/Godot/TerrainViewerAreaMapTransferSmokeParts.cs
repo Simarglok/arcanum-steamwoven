@@ -105,6 +105,7 @@ public partial class ViewerToolsApp
                 if (_transitionLoads != quickLoadScreens + 1 || !_transitionScreen.Loading || _transitionScreen.Alpha < 1)
                     throw new InvalidOperationException($"AREA_MAP_QUICK_LOAD_SCREEN_NOT_SHOWN loads={_transitionLoads - quickLoadScreens} loading={_transitionScreen.Loading} alpha={_transitionScreen.Alpha}");
                 await (_lastLoad ?? Task.CompletedTask);
+                RequireShownCastRows("quick-load-other-map");
                 if (_transitionScreen.Covering || _transitionScreen.Loading)
                     throw new InvalidOperationException($"AREA_MAP_QUICK_LOAD_SCREEN_STAYED shade={_transitionScreen.Shade} loading={_transitionScreen.Loading}");
                 // The saved cell in world cells: a window map (ARC-RENDER-024) loads again around the saved cell, on its own chart.

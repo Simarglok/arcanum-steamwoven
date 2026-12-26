@@ -123,7 +123,7 @@ bound, pause, frozen, ping order, jump), `FrameClockStateTests` (the frame handl
 
 ## The viewer's world time (ARC-DEV-125, MIG12 S6)
 
-The viewer registers one participant on each ambient driver's frame step, `FrameClockTap` (`src/Arcanum.World/FrameWorldClock.cs`):
+The viewer registers one participant on each ambient driver's frame step, `FrameClockTap` (`src/Arcanum.World/Clock/FrameWorldClock.cs`):
 after the passes of every frame it keeps the frame's `FrameClocks` and `FrameFlags` and moves no clock. `WorldTimeline` turns the tap's world
 milliseconds (admitted animation time ÷ 8: it equals host time while the game runs, stops with the pause, is cut at 250 ms a frame, and is
 not moved by a jump) into the viewer's one world time in microseconds, monotone: every change of source (a new tap after a quick load or a

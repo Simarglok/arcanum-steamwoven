@@ -9,9 +9,8 @@ part of a split file (`AreaAiHost*.cs`) needs no row. A new file no pattern cove
 needs one: `tools/local_dev/test_move_sources.py` names it. Folders change no
 namespace.
 
-The session and the client are moved. Until `Arcanum.World` (#5908) is, its
-files still lie in the project's root. The move is one command,
-`python3 -B tools/local_dev/move_sources.py World`;
+All three projects are moved. The move is one command,
+`python3 -B tools/local_dev/move_sources.py World` (or `Session`, `Godot`);
 it also rewrites the cited paths, and it is run again
 after a merge conflict, once the conflicting files are resolved and added.
 
