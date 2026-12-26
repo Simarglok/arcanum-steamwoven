@@ -60,7 +60,7 @@ public partial class TerrainViewerApp
 
     private void BindAreaCombat(AreaInventoryHost host)
     {
-        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = WorldAssembly.Combat(host, () => _areaSession, CombatPrototype); _attackNotice = null; _spellCasterStamp = null;
+        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = WorldAssembly.Combat(host, () => _areaSession, CombatPrototype); _attackNotice = null;
     }
 
     // ARC-WORLD-106: a made item's prototype fields for the NPC combat host, from the barter data (null while it loads).
@@ -77,7 +77,7 @@ public partial class TerrainViewerApp
         // The publish unbinds twice, the second time after the scene's teardown cleared _areaSession; a session that is not the host's shows in the stamp (AreaAiHostNow builds again).
         if (_aiSlot.SurvivesUnbind(_aiKeepAcrossWindowMove, _areaSession)) _aiHost!.ReleaseCasts();
         else { RetireAiHost(); _aiHostStamp = null; }
-        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = null; _attackNotice = null; _spellCasterStamp = null;
+        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = null; _attackNotice = null;
     }
 
     private static long Milliseconds(SimulationTime time) => (long)(time.Value.Numerator * 1000 / time.Value.Denominator);

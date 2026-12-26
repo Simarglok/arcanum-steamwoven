@@ -84,6 +84,7 @@ public partial class ViewerToolsApp
             var retired = SceneBefore("quick-load", map: false, session: true); // for the leak guard below; the cave and its exterior are one loaded map, which stays
             DeferredQuickLoadForSelfTest(Require, "F8 from the cave");
             Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
+            RequireShownCastRows("quick-load");
             Require(!ReferenceEquals(caveSession, _areaSession) && _areaTransitions.CurrentMap == 1 && !InCave && ReferenceEquals(_readyArea, _exteriorArea),
                 "F8 restored the exterior under a new session");
             // ARC-DEV-168 (B35): the load's result is the window's one stored entry (the replaced session's went with it); the completion note

@@ -35,9 +35,10 @@ public partial class TerrainViewerApp
     private protected SessionSpellRecord[]? _spellRecords;
     private readonly KeptWith<GameSessionOwner, SessionSpellCaster> _spellCasters = new();
     private protected SessionSpellCaster? _spellCaster => _spellCasters.Of(_areaSession);
-    // Kept until the next cast host is built, also when its session is replaced: until then (the first world frame after a load) the AI, the scripts and the eye candy look up the map's rows in it.
-    private protected AreaSpellCastMap? _spellCastMap;
-    private protected object? _spellCasterStamp;
+    private protected readonly ShownCastMap _castMaps = new();
+    // The ids and rows of the map shown now, for every reader, from the first lookup after a load or a map change on; while a cast host's log is posted, that host's own.
+    private protected AreaSpellCastMap? _spellCastMap => _castMaps.Posting(_areaSession) ?? ShownCastMapNow();
+    private AreaSpellCastMap? _castHostMap => _castMaps.OfHost(_areaSession);
     private protected AreaSpellPane? _spellPane;
     private protected SpellTargeting? _spellTargeting;
     // ARC-UI-016: the item whose spell pane is open (bar mode 8), or null for the spell list.
@@ -49,16 +50,6 @@ public partial class TerrainViewerApp
     private bool _spellAltLeft, _spellAltRight;
     private protected int _spellLogSeen;
     private protected int _spellCasts;
-
-    /// <summary>The open targeting cursor: the spell, its record and the cursor's mask (the Alt keys change it); ARC-UI-016: the item
-    /// that is the cast's source (null for the hero's own spell).</summary>
-    private protected sealed class SpellTargeting(int spell, SessionSpellRecord record, ulong mask, string? item = null)
-    {
-        public int Spell { get; } = spell;
-        public SessionSpellRecord Record { get; } = record;
-        public ulong Mask { get; set; } = mask;
-        public string? Item { get; } = item;
-    }
 
     // ARC-DEV-4421: the casting goal and its queue are the shared AreaHeroCastGoals (Arcanum.World), the headless quest kit's too; the viewer's side is ViewerHeroCastLive (TerrainViewerSpellCastGoal.cs).
     private AreaHeroCastGoals? _heroCast;
@@ -79,31 +70,15 @@ public partial class TerrainViewerApp
     /// <summary>The cast host over the shown map, rebuilt when the session, the map or its actor change.</summary>
     private protected SessionSpellCaster? SpellCasterNow()
     {
-        if (!SpellMapActive || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _readyArea is not { } area
-            || SpellRecordsNow() is not { } records) return null;
-        var stamp = SpellCasterStamp(owner, area, grid);
-        if (Equals(stamp, _spellCasterStamp) && _spellCaster is not null) return _spellCaster;
-        CancelSpellCast("the map changed");
-        // ARC-MAGIC-5467: the overlay runs are the session's and go on under the new host (a window move, a door change, a load's restored runs, ARC-MAGIC-1280, the travellers' at a map change).
-        TakeUnpostedEyeCandy();
-        ClearEyeCandy("the map changed");
-        var map = new AreaSpellCastMap(owner, area.Snapshot.RuntimeMap, grid.Snapshot, area.Snapshot.Objects, _combatHost!, HeroWorldCell, AreaLineOfFireNow,
-            AreaIsRemoved, SpellPlacedCompanions, HeroHolds, SpellVisitingCompanions,
-            // ARC-DEV-255: damage to a door, window, container, scenery or trap goes through the object-attack host's baselines.
-            row => ObjectTargets()?.Target(owner, row.Key, AreaTrapped),
-            // ARC-COMBAT-025: the hero's starting kit, so the items it wears take an acid's damage.
-            () => _areaKitDurability,
-            // ARC-MAGIC-1232 (DW2): a spell's weapon drop (Disarm) places the item as a critical drop does.
-            AreaDropMapNow);
-        // ARC-AI-2124 (GW9): a spell's damage on an object runs its hit steps (damage line, break, guard witnesses) inside that damage step, as the original's damage end does, not when the cast log is flushed.
-        map.ObjectHitMade = LogObjectHits;
-        // ARC-TECHNOLOGY-5471 (ledger LT6): a trap marker the hero laid takes damage and is picked as the map's own trap objects are.
-        // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
-        var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
-        map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
-        map.LaidTrapOfKey = key => _groundOnly.TryGetValue(key, out var laid) && laid.Row.Type == CreatedObjectRows.TrapType ? laid.Entity : null;
-        // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
-        map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
+        if (SpellRecordsNow() is not { } records || ShownCastMapNow() is not { } map || _areaSession is not { } owner || _readyArea is not { } area) return null;
+        if (ReferenceEquals(map, _castHostMap)) return _spellCaster;
+        using (_castMaps.PostHostLog())
+        {
+            CancelSpellCast("the map changed");
+            // ARC-MAGIC-5467: the overlay runs are the session's and go on under the new host (a window move, a door change, a load's restored runs, ARC-MAGIC-1280, the travellers' at a map change).
+            TakeUnpostedEyeCandy();
+            ClearEyeCandy("the map changed");
+        }
         var runtimeMap = area.Snapshot.RuntimeMap;
         var made = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, AreaEvents,
             id => HeroItemSpells(id, true) ?? _combatHost!.NpcItemSpells(owner, id) ?? _combatHost.ContainerItemSpells(owner, id));
@@ -124,12 +99,35 @@ public partial class TerrainViewerApp
             ItemScripts = () => _inventoryHost?.ItemScripts(owner),
             Summon = WireSummon,
         });
-        _spellCasters.Set(owner, made); _spellCastMap = map; _spellCasterStamp = stamp; _spellLogSeen = 0;
+        _spellCasters.Set(owner, made); _castMaps.SetHost(owner, map); _spellLogSeen = 0;
         GD.Print($"ARC-MAGIC-015 cast-host map={runtimeMap} records={records.Length} item-triggers=on");
         return made;
     }
 
-    private object SpellCasterStamp(GameSessionOwner owner, AreaLoadResult area, AreaGridSession grid) => (ObjectMark.Of(owner), ObjectMark.Of(area), ObjectMark.Of(grid), ObjectMark.Of(_areaPortals));
+    // The shown map's cast map, made when the session, the map, its walker, its doors or its combat host are not the ones the last was made for. It needs no spell data, and the cast host built later in the frame takes the same one.
+    private AreaSpellCastMap? ShownCastMapNow()
+    {
+        if (!SpellMapActive || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _readyArea is not { } area) return null;
+        if (_castMaps.Of(owner, area, grid, _areaPortals, _combatHost!) is { } known) return known;
+        var map = new AreaSpellCastMap(owner, area.Snapshot.RuntimeMap, grid.Snapshot, area.Snapshot.Objects, _combatHost!, HeroWorldCell, AreaLineOfFireNow,
+            AreaIsRemoved, SpellPlacedCompanions, HeroHolds, SpellVisitingCompanions,
+            // ARC-DEV-255: damage to a door, window, container, scenery or trap goes through the object-attack host's baselines.
+            row => ObjectTargets()?.Target(owner, row.Key, AreaTrapped),
+            // ARC-COMBAT-025: the hero's starting kit, so the items it wears take an acid's damage.
+            () => _areaKitDurability,
+            // ARC-MAGIC-1232 (DW2): a spell's weapon drop (Disarm) places the item as a critical drop does.
+            AreaDropMapNow);
+        // ARC-AI-2124 (GW9): a spell's damage on an object runs its hit steps (damage line, break, guard witnesses) inside that damage step, as the original's damage end does, not when the cast log is flushed.
+        map.ObjectHitMade = LogObjectHits;
+        // ARC-TECHNOLOGY-5471 (ledger LT6): a trap marker the hero laid takes damage and is picked as the map's own trap objects are.
+        // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
+        var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
+        map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
+        map.LaidTrapOfKey = key => _groundOnly.TryGetValue(key, out var laid) && laid.Row.Type == CreatedObjectRows.TrapType ? laid.Entity : null;
+        // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
+        map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
+        return _castMaps.Set(owner, area, grid, _areaPortals, _combatHost!, map);
+    }
 
     // ARC-UI-016: the entities the hero holds now (listed or worn), once per session revision: a taken row is no map object then.
     private (ObjectMark Owner, long Revision, HashSet<string> Held)? _heroHeld;
@@ -188,8 +186,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } owner) return null;
         if (owner.QuerySpellRuns().Count > 0) return SpellCasterNow();
-        return _spellCaster is not null && _readyArea is { } area && _worldActor.Session is AreaGridSession grid
-            && Equals(SpellCasterStamp(owner, area, grid), _spellCasterStamp) ? _spellCaster : null;
+        return ReferenceEquals(ShownCastMapNow(), _castHostMap) ? _spellCaster : null;
     }
 
     private protected CellCoord? HeroWorldCell()
@@ -586,7 +583,7 @@ public partial class TerrainViewerApp
         if (_spellCaster is not { } caster) return;
         var from = _spellLogSeen;
         _spellLogSeen = caster.Log.Count;
-        PostSpellLog(lead, caster.Log.Skip(from));
+        using (_castMaps.PostHostLog()) PostSpellLog(lead, caster.Log.Skip(from));
         LogObjectHits();
         LogItemHits();
     }
@@ -600,7 +597,7 @@ public partial class TerrainViewerApp
         // A trap or script of a break is running: the hits its damage queues wait for the loop that runs it (RunObjectBreakSteps).
         if (_objectBreakRunning) return;
         var any = false;
-        for (var round = 0; round < MaxObjectBreakRounds && _spellCastMap?.TakeObjectHits() is { Count: > 0 } hits; round++)
+        for (var round = 0; round < MaxObjectBreakRounds && _castHostMap?.TakeObjectHits() is { Count: > 0 } hits; round++)
         {
             any = true;
             foreach (var hit in hits)
@@ -610,14 +607,14 @@ public partial class TerrainViewerApp
                 // ARC-AI-2123: a zero hit on a whole object has nothing to log, float or break; the guards still see it.
                 if (hit.WitnessOnly)
                 {
-                    if (hit.Actor is { } witnessed && _spellCastMap?.Row(hit.Id) is { } wholeRow)
+                    if (hit.Actor is { } witnessed && _castHostMap?.Row(hit.Id) is { } wholeRow)
                         WitnessesOfObjectHit(hit.Id, wholeRow, hit.Host, witnessed == SessionSpellCaster.Hero ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : witnessed);
                     continue;
                 }
                 GD.Print($"ARC-DEV-255 object-damage target={hit.Id} damage={hit.Hit.Damage - hit.Hit.DamageBefore} total={hit.Hit.Damage} broken={hit.Hit.Broken} break={hit.Hit.Break} host={hit.Host}");
                 // ARC-COMBAT-1138: the damage function floats the object's damage line whoever dealt it (CH12, CH13).
-                FloatObjectDamage(hit.Id, _spellCastMap?.Row(hit.Id), AreaCombatFloaters.Of(hit));
-                if (_spellCastMap?.Row(hit.Id) is { } row)
+                FloatObjectDamage(hit.Id, _castHostMap?.Row(hit.Id), AreaCombatFloaters.Of(hit));
+                if (_castHostMap?.Row(hit.Id) is { } row)
                 {
                     // ARC-SCRIPT-4265 (OD15): the hit's attacker (a spell run's parent, a trap shot's shooter) is the BUST breaker.
                     RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);
@@ -643,14 +640,14 @@ public partial class TerrainViewerApp
         // A trap or script of a break is running: the hits its damage queues wait for the loop that runs it.
         if (_objectBreakRunning) return;
         var any = false;
-        for (var round = 0; round < MaxObjectBreakRounds && _spellCastMap?.TakeItemHits() is { Count: > 0 } hits; round++)
+        for (var round = 0; round < MaxObjectBreakRounds && _castHostMap?.TakeItemHits() is { Count: > 0 } hits; round++)
         {
             any = true;
             foreach (var hit in hits)
             {
                 GD.Print($"ARC-COMBAT-025 item-damage target={hit.Id} condition={hit.Item.Condition} break={hit.Item.Break} host={hit.Host}");
                 // ARC-COMBAT-1138: an item lying on the map floats its damage line over its cell; a worn item has no row and no cell to float over.
-                if (_spellCastMap?.Row(hit.Id) is { } row)
+                if (_castHostMap?.Row(hit.Id) is { } row)
                 {
                     FloatObjectDamage(hit.Id, row, AreaCombatFloaters.Of(hit));
                     RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);
