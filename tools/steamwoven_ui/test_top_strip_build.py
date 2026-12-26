@@ -143,6 +143,64 @@ class GrainTests(unittest.TestCase):
         self.assertAlmostEqual(grain.std() / tiles.std(), 1, delta=0.05)
 
 
+class RustTests(unittest.TestCase):
+    """The rust at the right end (ARC-UI-6005)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.strip = np.zeros((*ts.UNITS[::-1], 4))
+        cls.strip[..., :3], cls.strip[..., 3] = IRON, 255
+        rows = np.where(np.arange(ts.UNITS[1])[:, None] % 4 == 0, (48.0, 34.0, 20.0), (20.0, 11.0, 3.0))      # bright bars one pixel high
+        cls.strip[:, ts.RUST:, :3] = rows[:, None]
+        cls.strip[ts.FOOT:, :ts.RUST, :3] = 0
+        cls.width = ts.SIZE[0] - ts.RUST_FROM
+        iron = np.full((ts.SIZE[1], cls.width, 3), 1.0) * IRON
+        iron[round(ts.FOOT * ts.KY):] = 0
+        cls.end = ts.rusty_end(cls.strip, iron)
+        planes = synthetic()                                     # and the same rust through the whole rule, on both planes
+        for plane in planes:
+            plane[:, ts.RUST:, :3] = rows[:, None]
+        dice = np.random.default_rng(2)
+        opened, plugged, _, _ = ts.strip_plane(*planes, dice.normal(0, 4, ts.SIZE[::-1]), dice.normal(0, 4, ts.SIZE[::-1]))
+        cls.ends = {"alone": cls.end, "opened": opened[:, ts.RUST_FROM:], "plugged": plugged[:, ts.RUST_FROM:]}
+
+    def test_the_edge_is_one_straight_line(self) -> None:
+        edge = round(ts.RUST * ts.KX) - ts.RUST_FROM
+        for name, end in self.ends.items():
+            with self.subTest(name):
+                face = end[:round(ts.FOOT * ts.KY) - 2, :, 2]
+                iron, rust = face[:, :edge - 1], face[:, edge:]
+                self.assertGreater(iron.min(), 42)               # iron up to it in every row
+                self.assertLess(rust.max(), 40)                  # rust behind it in every row
+
+    def test_a_pixel_row_of_the_original_is_no_bar(self) -> None:
+        def bars(rows: np.ndarray, period: float) -> float:      # how strongly the light swings with the original's bars
+            return abs((rows - rows.mean()) @ np.exp(2j * np.pi * np.arange(len(rows)) / period)) / len(rows)
+
+        whole = 36                                               # rows of the original: nine bars
+        original = bars(self.strip[:whole, ts.RUST, :3] @ ts.LUMA, 4)
+        for name, end in self.ends.items():
+            with self.subTest(name):
+                rust = end[:round(ts.FOOT * ts.KY), -7:] @ ts.LUMA
+                self.assertLess(bars(rust.mean(1)[:round(whole * ts.KY)], 4 * ts.KY), 0.3 * original)
+                self.assertGreater(rust.std(), 5)                # and still no even fill
+
+    def test_the_slow_light_stands_at_the_originals_height(self) -> None:
+        strip = self.strip.copy()
+        strip[14:20, ts.RUST:, :3] *= 1.8                        # one pale patch
+        rust = ts.rusty_end(strip, np.full((ts.SIZE[1], self.width, 3), 1.0) * IRON)[:, -7:] @ ts.LUMA
+        inside, outside = rust[round(15 * ts.KY):round(19 * ts.KY)].mean(), rust[round(25 * ts.KY):round(35 * ts.KY)].mean()
+        self.assertGreater(inside, 1.4 * outside)
+
+    def test_the_colours_are_the_originals_at_its_size(self) -> None:
+        whole = np.zeros((ts.SIZE[1], 36, 3))
+        whole[:, -self.width:] = self.end
+        small = ts.resized(whole, (10, ts.UNITS[1]), ts.Image.BOX)
+        for part in (slice(0, ts.FOOT), slice(ts.FOOT, None)):
+            for column in ((-3, -2, -1) if part.start == 0 else (-2, -1)):
+                self.assertLess(np.abs(small[part, column].mean(0) - self.strip[part, column, :3].mean(0)).max(), 1, (part, column))
+
+
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
         self.assertEqual(13, len(build_kit.TOP_STRIP_PARTS))
