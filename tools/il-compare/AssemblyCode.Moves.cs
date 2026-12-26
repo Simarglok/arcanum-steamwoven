@@ -64,7 +64,7 @@ internal sealed partial class AssemblyCode
     private static partial Regex OwnAssembly();
 
     /// <summary>A text without the assemblies of this repository its types come from.</summary>
-    private static string Bare(string text) => text.Contains("[Arcanum.", StringComparison.Ordinal) ? OwnAssembly().Replace(text, "") : text;
+    internal static string Bare(string text) => text.Contains("[Arcanum.", StringComparison.Ordinal) ? OwnAssembly().Replace(text, "") : text;
 
     /// <summary>The access to a field that moved, said the same way whether it is direct or through a property.</summary>
     private string? FieldAccess(OpCode op, EntityHandle handle)
