@@ -5,7 +5,7 @@
     python3 -B tools/steamwoven_ui/fixtures.py build [--out DIR] [--only ID,...]
     python3 -B tools/steamwoven_ui/fixtures.py self-test
 
-Owner decision 2026-11-24 (#3098, option A): these parts are kit parts, not a layer of the window's old art. All but two (the item cell, drawn here, and the count signs, `count_icons.py`) are cut from the player's own HD pack (rule P, pack first): the character sheet's by `label_parts.py`
+Owner decision 2026-11-24 (#3098, option A): these parts are kit parts, not a layer of the window's old art. All but five (the item cell, drawn here, the count signs, `count_icons.py`, and the sheet's stat oval and two discs, made from the original's art 22 by `sheet_sockets.py`, ARC-UI-5989) are cut from the player's own HD pack (rule P, pack first): the character sheet's by `label_parts.py`
 (ARC-UI-3299) and `sheet_parts.py` (ARC-UI-3321), the inventory family's and the schematic window's by `window_parts.py` (ARC-UI-3474). One is drawn here by rule, deterministically, with no pixel of the original: the item grids'
 cell well (`grid.inventory_cells`, ARC-UI-3342). `build` writes its master PNG, RGBA, at the part's master size (the unit size x 3.6 on the 6 px grid, `kit_check.snap`), to `local/steamwoven-ui/masters/<id>.png`
 (ignored by git), ready for `bake.py`. The viewer's table of the same parts is `SteamwovenKitTable.FixtureUnits` (`src/Arcanum.Presentation/SteamwovenKitComposer.cs`); a test pins it to `FIXTURES` through `kit.json`.
@@ -51,7 +51,7 @@ class Fixture:
     height: int
     windows: tuple[str, ...]  # census windows that draw it
     note: str
-    cut: bool = False  # not drawn here: a picture cut from the player's own HD frame by `label_parts.py` (ARC-UI-3299), `sheet_parts.py` (ARC-UI-3321) `window_parts.py` (ARC-UI-3474), or made by `count_icons.py` (ARC-UI-3315)
+    cut: bool = False  # not drawn here: a picture cut from the player's own HD frame by `label_parts.py` (ARC-UI-3299), `sheet_parts.py` (ARC-UI-3321) `window_parts.py` (ARC-UI-3474), or made by `count_icons.py` (ARC-UI-3315) or `sheet_sockets.py` (ARC-UI-5989)
 
     @property
     def master(self) -> tuple[int, int]:

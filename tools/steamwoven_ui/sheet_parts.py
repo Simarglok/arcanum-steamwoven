@@ -5,6 +5,8 @@
     python3 -B tools/steamwoven_ui/sheet_parts.py build --hd-frame HD_char_maint.png [--needle-dir DIR] [--out DIR] [--only ID,...]
     python3 -B tools/steamwoven_ui/sheet_parts.py self-test
 
+Since ARC-UI-5989 `sheet_sockets.py` makes the stat oval and the two discs from the original itself (`REMADE`): here only their boxes and sockets are kept, `list` and `build` leave them out.
+
 Art 22 of the sheet bakes in the figured brass frames of the name box and the derived-stats box, the stat ovals (brass, with their two sockets), the alignment dial, the health and fatigue discs and the magic-technology ruler. The kit's surface carries none of them, and the
 rule-drawn stand-ins of ARC-UI-3098 are poor beside the earlier generative HD version that the owner likes (#3321, pack-first). So each is cut from that HD frame the way `label_parts.py` cuts the labels, but
 for a solid part that sits on the wood with a cast shadow instead of lettering that is the wood's own tone:
@@ -91,13 +93,13 @@ PARTS: tuple[SolidPart, ...] = (
     SolidPart("fixture.sheet_derived_box", 10, 270, 488, 128, (200, 330), (),
               "the derived-stats and resistance box: the figured brass frame with its curls, the black field and the divider, cut from the old HD frame (ARC-UI-3321)"),
     SolidPart("fixture.stat_oval", 167, 105, 80, 44, (207, 127), (),
-              "the brass oval round a stat number with its two sockets and the black pit, cut from the first oval (ST) of the old HD frame and drawn eight times (ARC-UI-3321)", OVAL_SOCKETS),
+              "the brass oval round a stat number with its two sockets and the black pit, drawn eight times; made by sheet_sockets.py (ARC-UI-5989)", OVAL_SOCKETS),
     SolidPart("fixture.align_dial", 3, 128, 109, 111, (56, 190), ((28, 146, 90, 170),),
               "the alignment dial: brass bezel, paper face with its ticks and the two end glyphs, the hub with its screw, the brass lower plate, the number pit; no needle, no E&G (ARC-UI-3321)"),
     SolidPart("fixture.health_disc", 405, 122, 87, 68, (448, 140), (),
-              "the health disc: brass ring with two sockets, black pit, the red heart (ARC-UI-3321)", HEALTH_SOCKETS),
+              "the health disc: brass ring with two sockets, dark green pit, the red heart; made by sheet_sockets.py (ARC-UI-5989)", HEALTH_SOCKETS),
     SolidPart("fixture.fatigue_disc", 405, 192, 87, 67, (448, 225), (),
-              "the fatigue disc: brass ring with two sockets, black pit, the blue cross (ARC-UI-3321)", FATIGUE_SOCKETS),
+              "the fatigue disc: brass ring with two sockets, dark green pit, the blue cross; made by sheet_sockets.py (ARC-UI-5989)", FATIGUE_SOCKETS),
     SolidPart("fixture.mt_ruler", 740, 60, 60, 332, (770, 223), (),
               "the magic-technology ruler: parchment strip with its ticks and the divisions 75 50 25 0 25 50 75, the magic sign, the technology gear, the two number caps (ARC-UI-3321)"),
 )
@@ -128,7 +130,7 @@ NEEDLE_SHADOW_OFFSET, NEEDLE_SHADOW_SIGMA, NEEDLE_SHADOW = 14, 4.8, 0.49  # px, 
 NEEDLE_FOOT_FADE = 8  # px: the shadow fades in over this from the needle's foot, so none of it falls past the foot onto the dial's hub
 # ARC-UI-5989: these are made from the original by `sheet_sockets.py` now; their rows above stay for the boxes and sockets, and `build` never writes them.
 REMADE = frozenset({"fixture.stat_oval", "fixture.health_disc", "fixture.fatigue_disc"})
-IDENTS = tuple(part.ident for part in PARTS) + (NEEDLE,)  # every id this tool cuts
+IDENTS = tuple(part.ident for part in PARTS if part.ident not in REMADE) + (NEEDLE,)  # every id this tool cuts
 
 
 # ---------------------------------------------------------------- small raster helpers (flat row-major lists, width w)
@@ -693,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     if args.command == "list":
-        for part in PARTS:
+        for part in (part for part in PARTS if part.ident not in REMADE):
             master = (fixtures.snap(part.width), fixtures.snap(part.height))
             print(f"{part.ident}  at {part.x}, {part.y}  {part.width} x {part.height} units  master {master[0]} x {master[1]}")
         print(f"{NEEDLE}  {NEEDLE_FRAMES} frames of art 254 in cells of {NEEDLE_CELL} units, {NEEDLE_COLUMNS} across  master {fixtures.BY_ID[NEEDLE].master[0]} x {fixtures.BY_ID[NEEDLE].master[1]}")
@@ -701,7 +703,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "self-test":
         return self_test()
     only = {item for item in args.only.split(",") if item}
-    unknown = only - set(IDENTS)
+    unknown = only - set(IDENTS) - REMADE
     if unknown:
         print("unknown part:", ", ".join(sorted(unknown)), file=sys.stderr)
         return 2

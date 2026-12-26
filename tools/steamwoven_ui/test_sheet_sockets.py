@@ -103,6 +103,10 @@ class SheetSocketsTests(unittest.TestCase):
     def test_the_old_cutter_leaves_these_parts_alone(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(sheet_parts.main(["build", "--hd-frame", "none.png", "--only", ss.OVAL]), 2)
+        with contextlib.redirect_stdout(io.StringIO()) as listed:
+            self.assertEqual(sheet_parts.main(["list"]), 0)
+        self.assertEqual({line.split()[0] for line in listed.getvalue().splitlines()}, set(sheet_parts.IDENTS))
+        self.assertFalse(sheet_parts.REMADE & set(sheet_parts.IDENTS))
 
 
 if __name__ == "__main__":
