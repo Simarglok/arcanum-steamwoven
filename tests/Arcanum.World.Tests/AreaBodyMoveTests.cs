@@ -145,6 +145,32 @@ public sealed class AreaBodyMoveTests
         });
     }
 
+    // A body on a new gait clock (its group was built again on another map or by a load) is its T0 frame only while it stands in the facing of its map data; in any other it is drawn turned (ARC-RENDER-5871).
+    [TestMethod]
+    public void AnUnmovedBodyIsItsT0FrameOnlyInItsMapFacing()
+    {
+        WithArchive([("art/critter/hmm/hmmuwxaa.art", Art(1, 10, 6, 2)), ("art/critter/hmm/hmmuwxab.art", Art(4, 10, 6, 2))], (path, identity) =>
+        {
+            var body = AreaCombatTests.Body();
+            var visual = Visual(identity(0));
+            var command = AreaScenePlan.Create([], [body], [visual]).Commands.Single();
+            var moves = AreaBodyMoveArt.Load(visual, path);
+            for (var facing = 0; facing < 8; facing++)
+            {
+                var cycle = new AreaBodyCycle();
+                var frame = cycle.Observe(ActorDiagnosticAction.Idle, 100);
+                var t0 = facing == visual.NominalFacing;
+                Assert.AreEqual(t0, AreaBodyMoveArt.StandsAtT0(visual, ActorDiagnosticAction.Idle, facing, cycle.Moved));
+                var (drawn, pose) = AreaBodyMoveArt.Animate(command, body, visual, moves, ActorDiagnosticAction.Idle, facing, frame, cycle.Moved);
+                if (t0) { Assert.AreSame(command, drawn); Assert.IsNull(pose); }
+                else Assert.AreEqual((facing is 1 or 2 or 3 ? 8 - facing : facing, 0), (drawn.Frame.Group, drawn.Frame.Frame), "facing " + facing);
+                Assert.IsFalse(AreaBodyMoveArt.StandsAtT0(visual, ActorDiagnosticAction.Walk, facing, false));
+                cycle.Turn();
+                Assert.IsFalse(AreaBodyMoveArt.StandsAtT0(visual, ActorDiagnosticAction.Idle, facing, cycle.Moved), "turned in place it stays on its stand ART");
+            }
+        });
+    }
+
     [TestMethod]
     public void TheGaitClockRunsThroughAWalkAndRestartsOnAChange()
     {

@@ -1,6 +1,6 @@
 file	member	lookup	count	verdict	reason
 src/Arcanum.Godot/Ai/TerrainViewerAi.cs	AiLedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
-src/Arcanum.Godot/Ai/TerrainViewerAi.cs	ScriptNpcFacing	scene-npc	1	open	#5886: a companion of the group has no mover and is not in the scene list, at home as well as away
+src/Arcanum.Godot/Ai/TerrainViewerAi.cs	ScriptNpcFacing	scene-npc	1	right	a companion is asked of its group first (its own facing); the scene list answers for the other NPCs
 src/Arcanum.Godot/Items/TerrainViewerAreaBarter.cs	BarterModel	row	1	never	the substitute container of a merchant, a map object
 src/Arcanum.Godot/Items/TerrainViewerAreaContainerLoot.cs	CloseContainer	row	1	never	a container of the shown map
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	an object of the map by its row, every other one by IAreaKnownObjects.Gone
@@ -18,8 +18,7 @@ src/Arcanum.Godot/Animation/ViewerBodies.cs	AnimateAiMovers	scene-npc	1	right	th
 src/Arcanum.Godot/Items/TerrainViewerGroundItems.cs	SyncAreaGroundBodies	row	2	right	falls to the inventory host, which knows the item by identity
 src/Arcanum.Godot/Ai/TerrainViewerGuardWitnesses.cs	ObjectRowByEntity	row	1	never	the guarded door, container or scenery object of the map
 src/Arcanum.Godot/Interface/TerrainViewerMovingPick.cs	PickRefusalDetail	scene-npc	1	never	a diagnostic line that names map objects; it decides nothing
-src/Arcanum.Godot/Sound/ViewerSoundWorldEvents.cs	NpcOf	scene-npc	1	open	#5886: a follower is not in the scene list, so its barks are silent at home as well as away
-src/Arcanum.Godot/Animation/ViewerBodiesTrait.cs	SyncTraitBodies	scene-npc	1	open	#5886: a follower is not in the scene list, so its polymorphed body is not drawn at home as well as away
+src/Arcanum.Godot/Animation/ViewerBodiesTrait.cs	SyncTraitBodies	scene-npc	1	right	the bodies of the shown map's NPCs; a companion's monster body is put on by RefreshWornCompanions
 src/Arcanum.Godot/Traps/TerrainViewerTraps.cs	TrapFiring	row	1	never	the shooter scenery beside a trap
 src/Arcanum.Godot/Animation/ViewerBodiesWorn.cs	SyncWornBodies	combat-by-map	1	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
 src/Arcanum.Godot/Animation/ViewerBodiesWorn.cs	SyncWornBodies	row	2	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
