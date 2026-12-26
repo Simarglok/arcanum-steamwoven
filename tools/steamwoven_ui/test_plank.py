@@ -24,6 +24,14 @@ def wood(seed: int = 1) -> np.ndarray:
     return light[..., None] * np.array([1.2, 0.95, 0.7])
 
 
+def write_mending_arts(root: Path, own: np.ndarray) -> None:
+    """The arts of `MEND`, each showing the plank `own` at its own place."""
+    for name, (x, y, _clear) in pk.MEND.items():
+        path = root / "census" / "frames" / name / "f0.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.rint(own[y:, x:]).astype(np.uint8)).save(path)
+
+
 class BareTests(unittest.TestCase):
     def test_an_art_shows_only_its_clear_rectangles(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -76,6 +84,7 @@ class BareTests(unittest.TestCase):
                 path = Path(folder) / "census" / "frames" / name / "f0.png"
                 path.parent.mkdir(parents=True)
                 Image.fromarray(np.rint(screen).astype(np.uint8)).save(path)
+            write_mending_arts(Path(folder), own)
             out = pk.bare_plank(Path(folder))
         self.assertLess(np.abs(out[:, :300] - own[:, :300]).mean(), 1.0)
         self.assertLess(np.abs(out[:, 620:] - own[:, 620:]).mean(), 1.0)
@@ -95,8 +104,28 @@ class BareTests(unittest.TestCase):
             if "Note" not in str(path) and "Tele" not in str(path) and "Vorman" not in str(path):
                 shown[:17] *= 0.62                                                  # where TOP_SHADE ends
             return shown
-        with mock.patch.object(pk, "window_art", side_effect=art):
+        with mock.patch.object(pk, "window_art", side_effect=art), mock.patch.object(pk, "mended", side_effect=lambda _root, wood: wood):
             np.testing.assert_allclose(pk.bare_plank(Path("none")), own)
+
+
+    def test_a_mended_place_comes_from_the_arts_that_show_it_and_nothing_else_changes(self):
+        own, patched = np.clip(wood(), 0, 255), np.clip(wood(), 0, 255)
+        patched[150:300, 320:352] = patched[150:300, 100:132]                      # a patch from elsewhere
+        with tempfile.TemporaryDirectory() as folder:
+            write_mending_arts(Path(folder), own)
+            out = pk.mended(Path(folder), patched)
+            with self.assertRaises(pk.PlankError):
+                pk.mended(Path(folder) / "none", patched)
+        place = np.s_[170:290, 322:350]                                            # the tone fit sees the patch too, so a small shift stays
+        self.assertLess(np.abs(out[place] - own[place]).mean(), 0.25 * np.abs(patched[place] - own[place]).mean())
+        np.testing.assert_array_equal(out[:, :314], patched[:, :314])               # what the accepted windows show
+        np.testing.assert_array_equal(out[:, 500:], patched[:, 500:])
+        np.testing.assert_array_equal(out[:21], patched[:21])
+
+    def test_the_mended_places_lie_in_their_arts_and_under_the_sheets_of_the_accepted_windows(self):
+        for name, (x, y, clear) in pk.MEND.items():
+            for x0, y0, x1, y1 in clear:
+                self.assertTrue(max(x, 314) <= x0 < x1 <= 500 and max(y, 21) <= y0 < y1 <= 396, (name, x0, y0, x1, y1))
 
 
 class PlaneTests(unittest.TestCase):
@@ -175,6 +204,45 @@ class PlaneTests(unittest.TestCase):
             Image.new("RGB", (8, 4)).save(Path(folder) / "a.png")
             with self.assertRaisesRegex(pk.PlankError, "sha256"):
                 pk.detail_picture(Path(folder), "edges-photo")
+
+
+class ToneTests(unittest.TestCase):
+    """ARC-UI-5847: the tone of another art."""
+
+    def setUp(self) -> None:
+        noise = np.random.default_rng(5).normal(0, 1, (400, 800))
+        key = ndi.gaussian_filter(noise, (2, 8))
+        key = 52 + key / key.std() * 9
+        self.bare = np.dstack([key * 1.2, key, key * 0.75])
+        self.key = ndi.gaussian_filter(self.bare @ pk.LUMA, pk.TONE_SOFT)[..., None]
+        self.tone = np.array([[8.0, 14.0, 12.0], [-0.12, -0.2, -0.1]])
+        self.art = self.bare + self.tone[0] + self.key * self.tone[1]
+
+    def test_the_tone_is_found_beside_objects_and_shadows(self) -> None:
+        art = self.art[:, 358:].copy()
+        art[100:300, 100:300] = np.random.default_rng(6).uniform(0, 255, (200, 200, 3))
+        art[320:380, 20:200] *= 0.5
+        found = pk.art_tone(art, self.bare, 358)
+        np.testing.assert_allclose(found[0] + 52 * found[1], self.tone[0] + 52 * self.tone[1], atol=0.3)
+        np.testing.assert_allclose(found[1], self.tone[1], atol=0.03)
+
+    def test_an_art_that_shows_no_plank_is_refused(self) -> None:
+        with self.assertRaises(pk.PlankError):
+            pk.art_tone(np.random.default_rng(7).uniform(0, 255, (400, 358, 3)), self.bare)
+
+    def test_the_shift_is_broad_and_the_fine_detail_keeps_its_strength(self) -> None:
+        lines = np.zeros((60, 60, 3))
+        lines[:, ::2] = 12.0
+        plane = 50.0 + lines
+        out = pk.in_tone(plane, self.tone)
+        self.assertAlmostEqual(np.ptp(out[30, 20:40, 1]), 12.0, places=1)
+        self.assertAlmostEqual(out[30, 20:40, 1].mean() - plane[30, 20:40, 1].mean(), 14.0 - 0.2 * 56, places=1)
+
+    def test_a_field_gives_each_place_its_own_tone(self) -> None:
+        field = np.zeros((40, 40, 2, 3))
+        field[:, 20:, 0] = 5.0
+        out = pk.in_tone(np.full((40, 40, 3), 50.0), field)
+        self.assertEqual((out[20, 5, 0], out[20, 35, 0]), (50.0, 55.0))
 
 
 if __name__ == "__main__":

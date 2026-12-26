@@ -37,6 +37,7 @@ MAC_ONLY = {
     "tools.local_dev.test_run_queue": "lockf and libproc; on GitHub's macOS its waits time out (5 of 6 parts, twice)",
     "tools.local_dev.test_run_log": "one test runs the export gates with the pinned Godot of /Applications",
     "tools.local_dev.test_launcher_sync": "one test reads old commits, and a checkout on GitHub has no history",
+    "tools.local_dev.test_zone_origins": "it reads the diff against origin/main, and a checkout on GitHub has no history",
     **ALSO_DAILY,
 }
 PLACES: dict[str, tuple[str, ...]] = {
@@ -56,7 +57,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     ) + _in("local_dev", """
     area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
-    il_compare launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn move_sources owner_checks perf_correlate qa render007_dev sdk smoke smoke_history
+    il_compare launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn move_sources owner_checks perf_correlate qa render007_dev sdk session_trace smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
     world_dev world_runner world_zoom_dev
     """) + _in("steamwoven_ui", """
@@ -66,7 +67,8 @@ PLACES: dict[str, tuple[str, ...]] = {
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
-    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit cutouts doll_rim family_backdrop flat_button_kit
+    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cutouts doll_rim family_backdrop
+    flat_button_kit follower_frame
     hardware_build hud_ring_build icon_rule image_archive logbook_backdrop map_backdrop map_cover menu_backdrop note_tab_kit options_backdrop pack_plan parchment_kit
     part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter ring_kit round_kit school_kit sheet_parts socket_check strip_details
     surface_compose symbol_centre tab_kit tab_render_check tone_check top_round_build top_strip_build top_strip_parts venv_guard wide_button_kit window_parts

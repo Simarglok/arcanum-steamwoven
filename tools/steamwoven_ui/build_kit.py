@@ -117,7 +117,7 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443"}  # the tools that cut a fixture, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
@@ -129,11 +129,13 @@ def fixture_tool(fixture: fixtures.Fixture) -> str:
             return module.__name__.rsplit(".", 1)[-1]
     if fixture.ident == doll_rim.SMALL_ID:
         return "doll_rim"
+    if fixture.ident == "fixture.count_icons":  # the module itself needs the private venv
+        return "count_icons"
     raise ValueError(f"fixture {fixture.ident}: marked cut, but no cutting tool makes it")
 
 
 def fixture_part(fixture: fixtures.Fixture) -> dict:
-    """ARC-UI-3098: a required detail the old window arts painted into themselves, a part of its own at the size of its place in the original (cut from the player's HD pack, one drawn by rule by `fixtures.py`)."""
+    """ARC-UI-3098: a required detail the old window arts painted into themselves, a part of its own at the size of its place in the original (cut from the player's HD pack; the item cell by rule, `fixtures.py`; the count signs from Codex sheets, `count_icons.py`)."""
     batch = FIXTURE_BATCH.get(fixture.windows[0], "BD-A")
     kind = "grid" if fixture.ident.startswith("grid.") else "fixture"
     tool = fixture_tool(fixture)
@@ -144,6 +146,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
+    if tool == "count_icons":
+        how = "two Codex sheets, place, light, hue and shadow by art 221"
     part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
                     master=True, provenance=f"rule:{tool}:{fixture.ident}")
     part["size"], part["size_basis"] = list(fixture.master), "placed"
@@ -580,6 +584,8 @@ TOP_STRIP_SMALL_NOTES = {
     "hardware.hud_top_hourglass": "the hourglass: the round glass and sand of the old HD pack's drawing (owner 2026-12-25) at the original's place and tones, brass caps by rule; top_strip_parts.py (ARC-UI-5835)",
     "hardware.hud_top_rivet": "a dome lit from the upper left, the mean of the original's four; also the menu screens' rivet; top_strip_parts.py (ARC-UI-5835)",
 }
+FOLLOWER_FRAME = fit.FOLLOWER_FRAME
+FOLLOWER_FRAME_NOTE = "the iron frame of a follower's portrait with its opening and two bar slots (health and poison share the first), from the original's own picture with the kit's iron grain (follower_frame.py, ARC-UI-5677), no Codex"
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
 FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
@@ -593,7 +599,7 @@ LOGBOOK_FRAME = "sheet.book_quests"
 # ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
 READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
-# ARC-UI-5833: the reading window, the logbook and the schematic window have one wood, the original's own plank in high resolution (plank.py)
+# ARC-UI-5833, ARC-UI-5847: the reading window, the logbook, the schematic window, the inventory family and the character sheet have one wood, the original's own plank in high resolution (plank.py)
 PLANK = "the original's own plank in high resolution (plank.py, ARC-UI-5833)"
 READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 
@@ -731,12 +737,12 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident == "backdrop.schematic_base":  # ARC-UI-2933: the bare wood of the schematic window, no part in it
             part["status"], part["provenance"] = "master", f"codex:schematic_surface:{ident}"
             part["note"] = f"{PLANK} (schematic.py plank); no part and no page in it, the lens a plain stretch of wood the viewer opens; the discipline tabs' cast shadow baked in (ARC-UI-4352)"
-        if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of one generated wood (family_backdrop.py)
+        if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of the original's plank (family_backdrop.py, ARC-UI-5847)
             part["status"], part["provenance"] = "master", f"codex:family_backdrop:{ident}"
-            part["note"] = "method A (ARC-UI-2928): the family's one generated wood, tone fitted by family_backdrop.py; no kit part in it, the lens a plain stretch of wood the viewer opens"
+            part["note"] = f"{PLANK} (family_backdrop.py); no kit part in it, the lens a plain stretch of wood the viewer opens"
         if ident == SHEET_BACKDROP:  # ARC-UI-2929 (BD-B): the character sheet's bare wood with black sockets under the parts
             part["status"], part["provenance"] = "master", f"codex:sheet_backdrop:{ident}"
-            part["note"] = "method A (ARC-UI-2929): the family's one generated wood fitted to art 22 by sheet_backdrop.py; no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
+            part["note"] = f"{PLANK} (sheet_backdrop.py); no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
         if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B): pack first, the HD pack's frame with the round buttons taken out
             part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "
@@ -812,6 +818,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in fit.TOP_STRIP_SMALL:
             part["status"], part["provenance"] = "master", f"rule:top_strip_parts:{part['id']}"
             part["note"] = TOP_STRIP_SMALL_NOTES.get(part["id"], TOP_STRIP_BUTTON_NOTE)
+        if part["id"] == FOLLOWER_FRAME:
+            part["status"], part["provenance"], part["note"] = "master", f"rule:follower_frame:{FOLLOWER_FRAME}", FOLLOWER_FRAME_NOTE
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},

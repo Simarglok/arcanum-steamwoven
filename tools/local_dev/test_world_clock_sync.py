@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import tempfile
 import unittest
+
+from tools.local_dev.source_files import source_files
 
 REPO = Path(__file__).resolve().parents[2]
 CLIENT = REPO / "src" / "Arcanum.Godot"
@@ -27,8 +30,14 @@ CODE_LINE = re.compile(r"^\s*(?!//)")
 
 def client_file(name: str) -> Path:
     """The client's file of this name, in its topic folder."""
-    [path] = [*CLIENT.glob(name), *CLIENT.glob(f"[A-Z]*/{name}")]
+    [path] = source_files(CLIENT, name)
     return path
+
+
+def microsecond_readers(*folders: Path) -> set[str]:
+    """The names of the files that read Godot's microsecond clock."""
+    return {path.name for folder in folders for path in source_files(folder)
+            if any(re.search(r"\bTime\.GetTicksUsec\b", line) for _, line in code_lines(path))}
 
 
 def code_lines(path: Path):
@@ -53,8 +62,14 @@ class WorldClockSyncTests(unittest.TestCase):
                    "TerrainViewerRelightSmoke.cs", "TerrainViewerRelightCitySmoke.cs", "TerrainViewerRelightCycleSmoke.cs", "TerrainViewerSoak.cs",
                    "TerrainViewerPerfOverlay.cs",
                    "TerrainViewerWorldSmokeParts.cs"}
-        found = {p.name for p in (*CLIENT.glob("*.cs"), *CLIENT.glob("[A-Z]*/*.cs"), *GODOT.glob("*.cs")) if any(re.search(r"\bTime\.GetTicksUsec\b", line) for _, line in code_lines(p))}
-        self.assertEqual(set(), found - allowed, "the microsecond host clock is the world clock's fallback only")
+        self.assertEqual(set(), microsecond_readers(CLIENT, GODOT) - allowed, "the microsecond host clock is the world clock's fallback only")
+
+    def test_a_reader_of_the_host_clock_is_found_in_a_subfolder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            deep = Path(folder, "Rendering", "Light")
+            deep.mkdir(parents=True)
+            (deep / "Planted.cs").write_text("var now = Time.GetTicksUsec();\n")
+            self.assertEqual({"Planted.cs"}, microsecond_readers(Path(folder)))
 
     def test_the_frame_participant_is_registered_where_a_driver_is_bound(self):
         lighting = client_file("TerrainViewerAreaLighting.cs").read_text(encoding="utf-8")
@@ -73,7 +88,7 @@ class WorldClockSyncTests(unittest.TestCase):
         self.assertNotIn("host.Pump(", text, "the frame step pumps the host (AreaAiFrameParticipant), not the viewer")
         self.assertNotIn("AiWorldMilliseconds", text)
         self.assertIn("host.NowMs", text)
-        for path in GODOT.glob("*.cs"):
+        for path in source_files(GODOT):
             self.assertNotIn("AiWorldMilliseconds", path.read_text(encoding="utf-8"), path.name)
         # What an AI notice starts in a consumer (the missile and its eye candy) runs on the world clock, never the AI host's stamp.
         self.assertIn("LaunchNpcSpellMissile(notice, WorldMilliseconds())", text)

@@ -1,0 +1,15 @@
+STEAMWOVEN INTERFACE KIT - coin stacks, a correction of one finished icon
+
+REFERENCES
+- EDIT: the image to edit: five stacks of coins on flat magenta. Keep it: every stack at the same place, with the same width, height, outline and overlap, the same viewpoint, the same 3:2 aspect and the same flat pure magenta ground (colour FF00FF).
+- STYLE: the finished set of the same icons, for the hand, the coin thickness and the coin colour.
+
+CHANGE ONLY THIS
+1. The coins are too thin: the icon is shown very small and their edges blur together. Draw each stack from FEWER, THICKER coins, with the same total height: the tall left stack 14 coins, the low front left stack 6 coins, the middle front stack 10 coins, the taller right stack 8 coins, the low front right stack 6 coins.
+2. Each coin has a clearly visible rounded edge: a light upper edge and one distinct dark line under it, as in STYLE.
+3. Light from the upper left: a bright vertical band a little left of each stack's middle, the right third of each stack clearly darker brown.
+4. The low front left stack is a little narrower: its left edge moves right by about one tenth of its width.
+
+Everything else stays. Dull pale brass-gold. No cast shadow on the magenta, no gradient, no outline, no halo, no magenta reflected on the coins, no faces, letters, numbers, loose coins or other objects. Painted, not photographic; no blur, no noise, no glow.
+
+Output: one PNG, aspect 3:2 (1536 x 1024 or as large as the tool allows at this aspect).
