@@ -2006,7 +2006,7 @@ The four round buttons at the top of the sheet's Skills page (combat, thieving, 
 
 ## ARC-UI-3338 — the world map's markers in the new look (2026-12-24)
 
-With HD on, the markers of the world map and the town map (places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's. The party's cross keeps its earlier picture until #5672.
+With HD on, the markers of the world map and the town map (places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's. The party's cross keeps its earlier picture until #5947.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
