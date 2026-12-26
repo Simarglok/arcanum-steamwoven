@@ -302,6 +302,18 @@ public sealed class MoveTests
     }
 
     [TestMethod]
+    public void A_nullable_value_that_moved_is_asked_and_emptied_in_the_pinned_order()
+    {
+        const string rest = "public void Ready() { } public void Frame() { if (_at == 1) Note(); if (_at is not null) Note(); } public void Reset() { _at = null; Note(); } private void Note() { _n++; } }";
+        const string before = "namespace Game; public class App { private int? _at; private int _n; " + rest;
+        const string after = "namespace Game; public class Core { public int? At { get; set; } } public class App { private readonly Core _core = new(); private int? _at { get => _core.At; set => _core.At = value; } private int _n; " + rest;
+        string[] map = ["member\tGame.App._at\tGame.Core.At"];
+        Assert.EndsWith("equal", Compare(before, after, map).Pins, string.Join('\n', Compare(before, after, map).Differences));
+        foreach (var (from, to) in new[] { ("_at = null;", "_at = 0;"), ("_at == 1", "_at == 2"), ("_at = null; Note();", "Note(); _at = null;") })
+            Assert.DoesNotEndWith("equal", Compare(before, With(after, from, to), map).Pins, to);
+    }
+
+    [TestMethod]
     public void A_pinned_method_that_moved_is_read_at_its_new_place()
     {
         var before = "namespace Game; public class App { private int _n; public void Ready() { } public void Frame() { } public void Reset() { _n = 0; Note(); } private void Note() { _n++; } }";
@@ -322,6 +334,24 @@ public sealed class MoveTests
         var place = $"namespace Game; public {kind} struct Place {{ public Place(int raw) {{ Raw = raw; }} public readonly int Raw; public int X() => Raw; public int Add(int n) => Raw + n; }} ";
         var before = place + $"public class App {{ private Place _at; private int _n; private int Move() {{ _at = new Place(2); return 1; }} public int Sum() {{ var sum = {use}; _n++; return sum; }} }}";
         var after = place + $"public class Core {{ public Place At {{ get; set; }} public int N {{ get; set; }} }} public class App {{ private readonly Core _core = new(); private Place _at {{ get => _core.At; set => _core.At = value; }} private int _n {{ get => _core.N; set => _core.N = value; }} private int Move() {{ _at = new Place(2); return 1; }} public int Sum() {{ var sum = {use}; _n++; return sum; }} }}";
+        foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+        {
+            var report = Fixture.Compare([new("A.cs", before)], [new("A.cs", after)], level: level, map: new MoveMap(["member\tGame.App._at\tGame.Core.At", "member\tGame.App._n\tGame.Core.N"]));
+            Assert.AreEqual(same, !report.Differences.Any(d => d.Contains("App.Sum", StringComparison.Ordinal)), $"{level}: {string.Join('\n', report.Differences)}");
+        }
+    }
+
+    /// <summary>A nullable value whose field moved: what it is asked cannot change it, and emptying it goes through a local.</summary>
+    [TestMethod]
+    [DataRow("_at.HasValue ? _at.Value : _at.GetValueOrDefault()", "", true, DisplayName = "asked")]
+    [DataRow("_n", "_at = null; _n++; _at = null;", true, DisplayName = "emptied twice")]
+    [DataRow("_n", "_at = null; _n++; _at = 0;", false, DisplayName = "emptied, then set to another value than before")]
+    [DataRow("_at.GetValueOrDefault(Move())", "", false, DisplayName = "an argument that may set the field after its address was taken")]
+    public void A_nullable_value_that_moved_is_the_same(string use, string set, bool same)
+    {
+        var body = $"private int Move() {{ _at = 2; return 1; }} public int Sum() {{ var sum = {use}; {set} _n++; return sum; }} }}";
+        var before = "namespace Game; public class App { private int? _at; private int _n; " + body.Replace("_at = 0;", "_at = null;", StringComparison.Ordinal);
+        var after = "namespace Game; public class Core { public int? At { get; set; } public int N { get; set; } } public class App { private readonly Core _core = new(); private int? _at { get => _core.At; set => _core.At = value; } private int _n { get => _core.N; set => _core.N = value; } " + body;
         foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
         {
             var report = Fixture.Compare([new("A.cs", before)], [new("A.cs", after)], level: level, map: new MoveMap(["member\tGame.App._at\tGame.Core.At", "member\tGame.App._n\tGame.Core.N"]));

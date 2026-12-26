@@ -2146,7 +2146,7 @@ puts the real masters in place of the flat colours. Under a look capture no chec
 The strips of the two-strip menu screens (`board.charcreatetopbar` art 336, `board.charcreatebottombar` art 335: the save and load windows, the pre-made browser, the new character screen, the creation editor and the opening shop) get the
 same treatment by the same tool: four new parts and one shared. Top strip: `hardware.menu_plate_left` (the iron end section, no openings; the HUD top plate's silhouette) and `hardware.menu_plate_right` (its mirror, relit to the top left,
 `mirror_of`; its place mirrors the left one's about the strip's middle, `footprint` is the original's right section that the strip art loses), and the HUD's `hardware.hud_top_rivet` laid at the same four places (`layers_of` follows the parts' `instances`, so one part
-can stand on two strips). Bottom strip: `hardware.menu_window` (the thin iron and brass frame of the message window, `keep_hole`) and `hardware.menu_ring` (the brass setting of a round button socket, one master at two places, `keep_hole`).
+can stand on two strips). Bottom strip: `hardware.menu_window` (the frame of the message window; `message_frame_build.py` makes it since ARC-UI-6003) and `hardware.menu_ring` (the brass setting of a round button socket, one master at two places, `keep_hole`).
 `brass_match` (L*, chroma, hue) brings a part's brass to the HUD strips' brass (owner check of 2026-11-25: one material; the window frame's tone fit alone had left it more golden, chroma 41 against 30 to 36, hue 82 against 76 to 78). `keep_hole` keeps a ring's or a frame's inside out of the erase (the socket and the window's dark field are the strip's own, not the original's metal) and the part's inside is transparent, so what the screen draws there (the button, the message
 box) shows through. Sheets `menu-top` and `menu-bottom` (batch `B-HARDWARE-MENU`: `prompt_library.py inbox B-HARDWARE-MENU`, `codex_batch.py run B-HARDWARE-MENU`), the other steps as above (`cut` without `--sheet`, because the rivet's new places are written by the cut of its own sheet `hud-top-parts`, and `strips` refuses a strip whose parts have no places; then `fit`, `strips`, `art`). The runtime lays them
 through `SteamwovenKitScreenSpec.TopLayers` and `BottomLayers` (`SteamwovenKitTable.MenuTopLayers`, `MenuBottomLayers`): a layer's master position and size scale by the strip's own ratio on each axis (the screen's strips are drawn stretched into their 41 and
@@ -2162,7 +2162,7 @@ The 16 pop-up panel arts of [#3278](https://github.com/Simarglok/arcanum-steamwo
 * **The list panels' rows** (ARC-UI-5806: 292, 565, ARC-UI-5802: 826 with the moves of 565; `row_ends`): the pack drew the recessed rows' left ends 1.25 (292) and 3.0 units (565) too far right, 292's right ends 0.75 too far left and four rows 0.25 to 0.5 too high. Those places are laid again from the same frame, moved by whole pixels of it, so the iron and the rims are the pack's own; the openings of 292 come from the analytic alpha and do not move.
 * **The list panels' tone** (ARC-UI-5802: 826, ARC-UI-5962: 292 and 565; `Spec.tone`, `original_tone`): `pack` keeps the pack's warm iron, `original` shifts the darker and the lighter half of the iron and of the recesses to the original's mean colours (gate: 3 levels a channel) and gives the right and bottom edge the original's hard dark band; no line, spot or grain moves. `build --tone pack|original` overrides it for the list panels; the recess gate reads the frame before the tone.
 * **What follows for both:** the pack's flat black fields take the original's tone back (the windows by the original's dark class, `fills` boxes: art 328's grey box), its black slots the original's stone (`stone_wells`: 274 and 564), and the pack's brass is lifted to the approved brass of the kit (HUD ring and clock frame #3259, menu window #3260; per channel at most 1.3, only when the mean is more than 6 % under the approved tone in luminance; the gain is in the provenance record). Art 564's baked sign in the picture field is kept (the original has it too). No shadow is baked in (it is cast where the part is laid, #3249).
-* **The option plates** (ARC-UI-3279: 671, 688, `optionminibackground`; `option_plate`): composed from the pack's frame of the plate and, where the pack painted rings under the arrows, the pack's `optionminibackground` (`Piece.disc` and `Piece.clip`, the rectangle a piece is kept in; `Piece.gain`, its brightness); `keep_tone` leaves the pack's colours as they are (no window tone, no brass lift).
+* **The option plates** (ARC-UI-3279: 671, 688, `optionminibackground`; `option_plate`): composed from the pack's frame of the plate and, where the pack painted rings under the arrows, the pack's `optionminibackground` (`Piece.disc` and `Piece.clip`, the rectangle a piece is kept in; `Piece.gain`, its brightness); `keep_tone` leaves the pack's colours as they are (no window tone, no brass lift); on 671 and 688 `label_tone` (ARC-UI-5701) then darkens the band behind the label to the original's tone.
 * **Rule build** (`render`, no part of the kit any more): every pixel of the original is classified, the iron is new, the brass is shaded by a height field; `--alt-dir DIR` writes it there for the composite's alternative column.
 
 Gates: size = the manifest's on the 6 px grid, at most 2 % of the pixels where the transparent places differ from the original's, at most 1.2 % translucent pixels, no magenta, the edge halo gate of `fit.py`; every edge of the recessed rows of 292, 565 and 826 within 0.5 unit of the original's (`recess_edges`); in the original's tone also the halves' means (3 levels), the dark edges (6 levels) and the end of the left rim, which `original_tone` lays again from above where the pack fades it out (565, 826); a rule build also has no black border pixel.
@@ -2201,7 +2201,7 @@ python3 -B tools/steamwoven_ui/wide_button_kit.py self-test
 
 ## Steamwoven large and special round buttons as kit parts, pack first (ARC-UI-3271)
 
-The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place where the button keeps a sign move (139 and 808 keep the pack's own sign, and 813 is not fitted to the circle: ARC-UI-5204). No Codex plate is used. The kit rows come from `build_kit.py`; `plate.nextbut` and `plate.backbut` are wired into the menu screens M05 to M10 (ARC-UI-5203); 813, 139, 563 and 808 are wired into the world map, the bottom strip and the loot window (ARC-UI-5204). Masters live in `local/steamwoven-ui/` and are never in git.
+The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place where the button keeps a sign move (139 and 808 keep the pack's own sign, and 813 is not fitted to the circle: ARC-UI-5204). NextBut and BackBut are not pack frames since ARC-UI-4481: `menu_dome.py` builds one dome for both from the original's frames in `local/steamwoven-ui/census/frames` (`build --only nextbut,backbut`). No Codex plate is used. The kit rows come from `build_kit.py`; `plate.nextbut` and `plate.backbut` are wired into the menu screens M05 to M10 (ARC-UI-5203); 813, 139, 563 and 808 are wired into the world map, the bottom strip and the loot window (ARC-UI-5204). Masters live in `local/steamwoven-ui/` and are never in git. Since ARC-UI-5974 their lit arrows (hover, pressed) have a stronger step between the light and dark cells (`menu_dome.CELL_STEP`), because the bake and the screen flatten the fine check; `build` also writes the lit parts' own `x1-3` pictures (`masters/steps/`), where the original's step stays.
 
 ```sh
 python3 -B tools/steamwoven_ui/big_button_kit.py build [--only ART] [--dry-run] [--out DIR]   # masters and provenance
@@ -2859,9 +2859,32 @@ python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>             
 python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
 ```
 
-Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the joins with the menu strips and the likeness to the original, and fails when a join is over 1.5.
+Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the seam ratios of the joins with the menu strips (numbers without a bound; `strip_seams.py` is the gate, TRD SWI-VER-5) and the likeness to the original. The masters the owner's look was judged on (archive `ARC-UI-5988/master/`) are the accepted ones of ARC-UI-2934 with new edge rows: made by the recipe as of commit `2fa208d40` without its lean. A build of today also differs a little inside the picture (up to 105 levels in single pixels), because ARC-UI-5847 mended the shared plank later.
 `--shown` is for captures only: its backgrounds have the socket rings, and the save window the kit's lens ring over a black lens, painted in; they are never masters.
 
+## Steamwoven menu strip plates (ARC-UI-5988)
+
+```sh
+python3 -B tools/steamwoven_ui/menu_plate_edge.py build --out <dir>     # hardware.menu_plate_left and _right with the edges of art 336
+python3 -B tools/steamwoven_ui/menu_plate_edge.py self-test
+```
+
+Run with the private venv of `schematic.py`; the folder must lie below `local/steamwoven-ui`. The input is the pair of ARC-UI-3260, pinned by hash, from the kit or from `backup-pre-ARC-UI-5988`. `hardware_build.py` still makes that pair, so run this after a new fit (and pin the new hashes).
+
+## Steamwoven menu strip wood (ARC-UI-6007)
+
+```sh
+python3 -B tools/steamwoven_ui/menu_board_clean.py build --out <dir> --plates <dir of the ARC-UI-5988 plates>     # board.charcreatetopbar
+python3 -B tools/steamwoven_ui/menu_board_clean.py self-test
+```
+
+Run with the private venv of `schematic.py`; the output must lie below `local/steamwoven-ui`. It takes the leftovers off the wood of the menu top strip (art 336): the flat bands and the doubled scratch where the old iron plates were cut out, the old right plate's dark, and the dots the compose step pasted in. The inputs are the board of ARC-UI-3260 (from the kit or from `backup-pre-ARC-UI-6007`) and the wood of batch B-BOARD, pinned by hash. It prints how many pixels changed in the zones at the plates and in dots, and how many elsewhere (0), and the worst light difference from art 336 over the 4 x 4 unit fields of wood at the right plate's tip (4.67 levels, limit 8; the grey units of the iron tip are no wood and do not count). `hardware_build.py strips` still makes the board with the leftovers, so run this after it (and pin the new hash). It belongs to the plates of `menu_plate_edge.py`: install both together.
+
+## Steamwoven info button of the save and load windows (ARC-UI-5675)
+PY -B tools/steamwoven_ui/toggle_kit.py build --out <dir>            # hardware.texttoggle and hardware.texttoggle_down, below local/steamwoven-ui
+PY -B tools/steamwoven_ui/toggle_kit.py compare --masters <dir>      # mean light by sector and radius, original -> part
+PY -B tools/steamwoven_ui/toggle_kit.py self-test
+`PY` is the private venv of `schematic.py`. It reads the two census frames of art 747 only; no Codex and no old HD pack.
 ## Steamwoven common brass (ARC-UI-2934)
 
 `tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
@@ -2874,6 +2897,25 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 ```
 
 Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. At 2560 x 1440 the sheet's corner is 320, 98 and the scale 2.4. Tests: `tools.steamwoven_ui.test_sheet_sockets`. `sheet_parts.py build` no longer writes these parts.
+
+## Steamwoven ring of the menu strip's Back and Next (ARC-UI-5992)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_ring_build.py build --out <dir>       # hardware.menu_ring from the original's art 335, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_ring_build.py compare <picture>       # mean colour of the band, whole and by quarters, against the original
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Tests: `tools.steamwoven_ui.test_menu_ring_build`.
+
+## Steamwoven wood of the menu strip (ARC-UI-5997)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py build --out <dir>   # board.charcreatebottombar, about 40 seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py compare <picture>                   # the wood's mean colour by fields and round the rings against art 335
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. It makes the whole board. Under the message window it is
+plain black (ARC-UI-6003): the frame is a layer of its own, [`hardware.menu_window`](#steamwoven-message-window-frame-arc-ui-5834). It is that board's only writer: `board_build.py` and `hardware_build.py` pass it by. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
 
 ## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
 
@@ -2938,7 +2980,7 @@ python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--originals DIR] 
 "$SCHEM_PY" -B tools/steamwoven_ui/top_strip_build.py --out DIR [--masters DIR]         # the top strip's board, iron ends, slots and plugs from the original's strip, about 6 s (SCHEM_PY: the private venv of schematic.py)
 ```
 
-Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. It needs the census frames (the original's window arts). The seam ratio is a number without a bound. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
+Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. It needs the census frames (the original's window arts). The seam ratio is a number without a bound. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. The iron's grain is drawn by `even_grain` (ARC-UI-5994): the strength of the kept grain without its mirrored tiles, which showed as rosettes; the message window's frame, the follower portrait's frame and the two iron panes use the same grain. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`. The rust at the strip's right end (the original's columns 798 and 799) is drawn by `rusty_end` (ARC-UI-6005): one straight edge and rust patches in the original's own colours, without its pixel rows; it changes only master px 2867 and up.
 
 ## Steamwoven top strip small parts (ARC-UI-5835)
 
@@ -2982,7 +3024,11 @@ opening and the two bar slots end, in units (limit 0.05). `--size 160 196` rende
 "$SCHEM_PY" -B tools/steamwoven_ui/message_frame_build.py --out DIR     # about 10 s
 ```
 
-It writes the frame of the bottom strip's message window (art 354) twice from the same rule: the kit master `hardware.dialoguewindow.png` (1476 x 384 px) and `dialoguewindow-f000.png` (1640 x 428 px), a frame of the HD pack's size. The game does not lay the kit master yet (`AreaKitPanels.Table` has no row for art 354, #5803); it draws the HD pack's frame `interface/dialogue/panels/dialoguewindow-f000.png`, and the pack's own picture there holds two frames, one inside a blurred copy of the other. Inputs, below `local/steamwoven-ui/`: the census frame of art 354 and the iron grain `archive/ARC-UI-3189/master/iron-grain-source.png`, pinned by hash. `fit.py` and `popup_kit.py` do not make this part. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_message_frame_build`.
+It writes the frame of the bottom strip's message window (art 354) twice from the same rule: the kit master `hardware.dialoguewindow.png` (1476 x 384 px) and `dialoguewindow-f000.png` (1640 x 428 px), a frame of the HD pack's size. The game does not lay the kit master yet (`AreaKitPanels.Table` has no row for art 354, #5803); it draws the HD pack's frame `interface/dialogue/panels/dialoguewindow-f000.png`, and the pack's own picture there holds two frames, one inside a blurred copy of the other. Inputs, below `local/steamwoven-ui/`: the census frame of art 354 and the iron grain `archive/ARC-UI-3189/master/iron-grain-source.png`, pinned by hash; since ARC-UI-5994 also the relief source of [`iron_panes.py`](#steamwoven-private-message-window-and-quantity-pane-arc-ui-5980), whose forged iron it takes. `fit.py` and `popup_kit.py` do not make this part. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_message_frame_build`.
+
+The third file, `hardware.menu_window.png` (1476 x 384 px, ARC-UI-6003), is the same frame for the menu screens' strip: art 335 has it painted in at (196, 51), a little different in colour. The game lays the part about one unit left of and above that place, so the frame stands
+4 px right and 3 px down inside its picture. What the player sees of it: with the kit on, whole with an empty field on New Character and Pick Character (HD off leaves the middle black, #6008); on the creation editor, the shop and the save and load screens the message view covers it with art 354 (today the HD pack's
+`dialoguewindow-f000`). One frame on all of them therefore needs both files. Its iron is still the one it was accepted with; `dialoguewindow` has the forged iron ([#6091](https://github.com/Simarglok/arcanum-steamwoven/issues/6091)).
 
 ## Steamwoven private message window and quantity pane (ARC-UI-5980)
 

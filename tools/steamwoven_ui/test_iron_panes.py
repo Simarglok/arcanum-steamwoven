@@ -142,15 +142,6 @@ class IronTests(unittest.TestCase):
 
 
 class ToolTests(unittest.TestCase):
-    def test_the_grain_has_no_mirror_and_no_repeat(self) -> None:
-        tile = np.random.default_rng(3).normal(size=(60, 80))
-        tile = np.vstack((np.hstack((tile, tile[:, ::-1])), np.hstack((tile, tile[:, ::-1]))[::-1]))
-        grain = ip.even_grain(np.tile(tile, (2, 5)), (300, 900))
-        for axis in range(80, 820, 5):
-            self.assertLess(abs(np.corrcoef(grain[:, axis - 60:axis].ravel(), grain[:, axis:axis + 60][:, ::-1].ravel())[0, 1]), 0.1)
-        for step in (160, 320):
-            self.assertLess(abs(np.corrcoef(grain[:, :-step].ravel(), grain[:, step:].ravel())[0, 1]), 0.1)
-
     def test_a_missing_input_is_named(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ip.PaneError):

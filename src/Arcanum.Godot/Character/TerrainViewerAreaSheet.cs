@@ -98,6 +98,7 @@ public partial class TerrainViewerApp
         RefreshReadyStatus();
     }
 
+    private void RetireSheet() { EndSheet(); _sheetStatus = null; }
     private protected void EndSheet()
     {
         if (_sheetPanel is null || !SheetOpen) return;

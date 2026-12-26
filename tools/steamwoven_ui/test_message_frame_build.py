@@ -38,6 +38,18 @@ class FrameTests(unittest.TestCase):
         cls.light = cls.picture[..., :3] @ mf.ts.LUMA
         cls.kx, cls.ky = SIZE[0] / mf.UNITS[0], SIZE[1] / mf.UNITS[1]
 
+    def test_the_forged_iron_changes_the_iron_alone(self) -> None:
+        forge = np.random.default_rng(2).normal(0, 0.1, (448, 1664))
+        other = mf.frame(self.art, np.random.default_rng(1).normal(0, 4, SIZE[::-1]), SIZE, forge)
+        x, y = (np.arange(SIZE[0]) + 0.5) / self.kx, ((np.arange(SIZE[1]) + 0.5) / self.ky)[:, None]
+        x0, y0, x1, y1 = mf.OUTER
+        brass = (x > x0 + 1.2) & (x < x1 - 1.2) & (y > y0 + 1.2) & (y < y1 - 1.2)
+        self.assertTrue(np.array_equal(other[brass], self.picture[brass]))
+        self.assertTrue(np.array_equal(other[..., 3], self.picture[..., 3]))
+        side = np.broadcast_to((x > x1 + 0.5) & (x < 408) & (y > 10) & (y < 95), brass.shape)
+        self.assertGreater(np.abs(other - self.picture)[side].max(), 1)
+        self.assertLess(np.abs((other - self.picture)[side][:, :3].mean(0)).max(), 1.5)
+
     def test_the_field_is_the_originals_within_a_fifth_of_a_unit(self) -> None:
         row, column = self.light[SIZE[1] // 2], self.light[:, SIZE[0] // 2]
         for line, scale, near, far in ((row, self.kx, mf.FIELD[0], mf.FIELD[2]), (column, self.ky, mf.FIELD[1], mf.FIELD[3])):
@@ -100,7 +112,32 @@ class FrameTests(unittest.TestCase):
                 mf.build(Path(folder), Path(folder) / "out")
             self.assertFalse((Path(folder) / "out").exists())
 
+    def test_the_menu_strips_part_stands_at_the_originals_place(self) -> None:
+        part, (right, down) = mf.moved(self.picture), mf.SHIFT
+        self.assertEqual(part.shape, self.picture.shape)
+        self.assertTrue(np.array_equal(part[down:, right:], self.picture[:-down, :-right]))
+        self.assertEqual(part[:down].max() + part[:, :right].max(), 0)
+        self.assertTrue((self.picture[-down:, 40:, :3].max(1) < 20).all() and (self.picture[40:, -right:, :3].max(1) < 20).all())     # only black leaves the picture
+        for at, laid, shift, scale, size in zip(mf.MENU_AT, mf.MENU_LAID, mf.SHIFT, (2880 / 800, 570 / 159), (self.kx, self.ky)):
+            for edge in (mf.FIELD[:2] + mf.FIELD[2:])[mf.MENU_AT.index(at)::2]:
+                self.assertLess(abs((laid + shift + edge * size) / scale - at - edge), 0.2)
+
+    def test_the_menu_strips_frame_is_cut_from_its_place(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with self.assertRaisesRegex(mf.FrameError, "no frame of art 335"):
+                mf.menu_original(root)
+            strip = np.zeros((*mf.MENU_UNITS[::-1], 4), np.uint8)
+            strip[..., 3] = 255
+            left, top = mf.MENU_AT
+            strip[top:top + mf.UNITS[1], left:left + mf.UNITS[0], :3] = self.art[..., :3]
+            place = root / "census" / "frames" / "335-x"
+            place.mkdir(parents=True)
+            mf.Image.fromarray(strip, "RGBA").save(place / "f0.png")
+            self.assertTrue(np.array_equal(mf.menu_original(root), self.art))
+
     def test_the_part_has_one_writer(self) -> None:
+        self.assertEqual(fit.BOTTOM_STRIP_PARTS[mf.MENU], "message_frame_build")
         self.assertEqual(fit.BOTTOM_STRIP_PARTS["hardware.dialoguewindow"], "message_frame_build")
         self.assertNotIn("hardware.dialoguewindow", popup_kit.BY_ID)
 

@@ -69,10 +69,11 @@ PLACES: dict[str, tuple[str, ...]] = {
     UI: _in("steamwoven_ui", """
     assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cutouts cycle_ring_build doll_rim family_backdrop
     flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rule image_archive iron_panes lens_ring_build light_check logbook_backdrop
-    map_backdrop map_cover menu_backdrop message_frame_build note_tab_kit olive_plate options_backdrop pack_plan pane_faces parchment_kit part_batch pit_rim popup_kit
-    pressed_centre prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw
-    school_kit scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay socket_check stone_sign strip_details surface_compose symbol_centre tab_kit
-    tab_render_check tone_check top_round_build top_strip_build top_strip_parts venv_guard wide_button_kit window_parts
+    map_backdrop map_cover menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build message_frame_build note_tab_kit olive_plate
+    options_backdrop pack_plan pane_faces parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library rag_paper reading_backdrop reading_picture red_cover
+    reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay
+    socket_check stone_sign strip_details surface_compose symbol_centre tab_kit tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts
+    venv_guard wide_button_kit window_parts
     """),
     MAC: tuple(MAC_ONLY),
 }

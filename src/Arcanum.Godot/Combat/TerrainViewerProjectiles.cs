@@ -16,8 +16,8 @@ public partial class TerrainViewerApp
     private readonly KeptWith<GameSessionOwner, AreaProjectileHost> _projectileHost = new();
     // The steps the host took when the bodies were last drawn: a frame draws again only when a tick ran.
     private int _projectileDrawnSteps;
-    private IReadOnlyList<int?>? _areaKitMissileArt;
-    private IReadOnlyList<int?>? _areaKitThrowWeight;
+    private IReadOnlyList<int?>? _areaKitMissileArt => _scene.Kit.MissileArt;
+    private IReadOnlyList<int?>? _areaKitThrowWeight => _scene.Kit.ThrowWeight;
     // ARC-DEV-4515: the projectile rules live in Arcanum.World (AreaProjectileFlights), shared with the headless tests; the viewer is their host program (ProjectileLive). What the flights did so far is the rules' own record.
     private AreaProjectileFlights? _flights;
     private protected AreaProjectileFlights Flights => _flights ??= new(HeroAttackPorts);

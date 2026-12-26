@@ -162,7 +162,8 @@ class PopupKitTests(unittest.TestCase):
             master, extra = popup_kit.pack_master(spec, frame, original, (768, 204), [200.0, 160.0, 90.0])
             self.assertEqual(bytes(frame.data), before)
             self.assertNotIn("brass_gain", extra, "the plate keeps the pack's colours")
-            self.assertEqual(master.pixel(384, 20)[:3], pack_plate[:3])
+            self.assertEqual(master.pixel(384, 130)[:3], pack_plate[:3])
+            self.assertLess(master.pixel(384, 40)[0], 70, "behind the label the plate has the original's tone (#5701)")
             self.assertEqual(popup_kit.gates(spec, master, (768, 204), original, rule_build=False), [])
 
     def test_the_rows_of_the_list_panels_stand_on_the_originals_places(self):
@@ -291,6 +292,53 @@ class PopupKitTests(unittest.TestCase):
                     inside = x < right * 4
                     image.data[(y * 1000 + x) * 4:(y * 1000 + x) * 4 + 4] = bytes((0, 0, 0, 0) if 892 <= x < 964 else (24, 24, 24, 255) if inside else (80, 76, 70, 255))
             self.assertAlmostEqual(popup_kit.recess_edges(image, (250, 50), rows)[0][2], right, delta=0.2)
+
+    def test_the_label_band_takes_the_originals_dark_and_light_and_nothing_else_moves(self):
+        def stripes(w, h, k, dark, light):
+            image = pngio.Image.blank(w, h, (*dark, 255))
+            for y in range(h):
+                for x in range(w):
+                    if (x // k // 4) % 2:
+                        image.data[(y * w + x) * 4:(y * w + x) * 4 + 3] = bytes(light)
+            return image
+        original = stripes(213, 56, 1, (4, 3, 2), (30, 24, 18))
+        plate = stripes(852, 224, 4, (24, 18, 12), (100, 80, 60))
+        before = bytes(plate.data)
+        popup_kit.label_tone(plate, original)
+        for x, want in ((392, (4, 3, 2)), (408, (30, 24, 18))):
+            for got, target in zip(plate.pixel(x, 40)[:3], want):
+                self.assertAlmostEqual(got, target, delta=4)
+                self.assertGreater(got, 0, "dark, not black")
+        for x, y in ((420, 2), (420, 110), (420, 215), (2, 40), (849, 40), (60, 150)):          # the rims, the field, what lies below it
+            i = (y * 852 + x) * 4
+            self.assertEqual(bytes(plate.data[i:i + 4]), before[i:i + 4], f"{(x, y)} stays")
+        kept = bytes(plate.data)
+        popup_kit.label_tone(plate, original)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(kept[40 * 852 * 4 + 1200:40 * 852 * 4 + 2000], plate.data[40 * 852 * 4 + 1200:40 * 852 * 4 + 2000])), 2, "a plate in the original's tone keeps it")
+        darker = stripes(852, 224, 4, (2, 2, 1), (20, 16, 12))
+        same = bytes(darker.data)
+        popup_kit.label_tone(darker, original)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(same, darker.data)), 1, "never lighter")
+
+    def test_highlights_behind_the_label_do_not_lift_its_light_over_the_originals(self):
+        def light(image, k):
+            total = [((c + 0.055) / 1.055) ** 2.4 if c > 0.04045 else c / 12.92 for y in range(5 * k, 18 * k) for x in range(60 * k, 154 * k) for c in (image.pixel(x, y)[0] / 255,)]
+            return sum(total) / len(total)
+
+        def plate(every, bright):
+            image = pngio.Image.blank(852, 224, (40, 40, 40, 255))
+            for y in range(224):
+                for x in range(0, 852, every):
+                    image.data[(y * 852 + x) * 4:(y * 852 + x) * 4 + 3] = bytes((bright,) * 3)
+            return image
+        original = pngio.Image.blank(213, 56, (12, 12, 12, 255))
+        streaked = plate(10, 70)
+        popup_kit.label_tone(streaked, original)
+        self.assertLessEqual(light(streaked, 4), light(original, 1), "the scale takes the highlights' light away")
+        self.assertGreater(streaked.pixel(120, 40)[0], streaked.pixel(400, 40)[0], "the scale stays behind the name")
+        self.assertGreater(streaked.pixel(400, 40)[0], streaked.pixel(405, 40)[0] + 5, "and the highlights stay highlights")
+        with self.assertRaises(popup_kit.KitError):
+            popup_kit.label_tone(plate(5, 255), pngio.Image.blank(213, 56, (5, 5, 5, 255)))
 
     def test_a_piece_keeps_its_clip_and_gain(self):
         with tempfile.TemporaryDirectory() as tmp:

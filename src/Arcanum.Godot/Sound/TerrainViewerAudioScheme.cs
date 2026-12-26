@@ -84,6 +84,13 @@ public partial class TerrainViewerApp
         _soundSector = CurrentSoundSector();
     }
 
+    // The map's sound ends with the map.
+    private void RetireAreaSound()
+    {
+        StopAllSounds(); _schemePlayer = null; _schemeVoices.Clear(); _combatStinger = _combatLoop = null; _soundSector = null;
+        StopPositionalSound();
+    }
+
     /// <summary>
     /// ARC-RENDER-3129: the main map's window moved under the same session. The original streams sectors in place, and nothing of that
     /// requests a scheme or stops one (exe read, audio study SN39: the scheme request has no streaming caller; only a map open, the local PC's
