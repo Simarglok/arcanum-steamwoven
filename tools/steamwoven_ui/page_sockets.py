@@ -3,8 +3,8 @@
     python3 -B tools/steamwoven_ui/page_sockets.py --masters DIR [--check]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). The three page masters (`sheet.skills_window`, `sheet.disciplines_window`, `sheet.char_spells`, 846 x 1170 px, 3.6 px a unit)
-carry a black socket where each round button of the page stands (`sheet_backdrop.py`). The socket's centre is the circle fitted to the edge of its dark disc (strongest dark-to-iron step along 90 rays); it is not the centre
-of the art's dome the part table holds (`AreaKitRoundParts`), by up to 1.2 units, so the viewer moves each kit face to its socket (`AreaKitRoundParts.PageSockets`, as the socket domes of #3347). The
+carry a black disc under each round button of the page (`page_plate.py`, always hidden by the button). Its centre is found by a least squares fit of a disc with a soft edge (`sockets`). The viewer puts each kit face there
+(`AreaKitRoundParts.PageSockets`). Against the centre of the original's dome in the part table (`AreaKitRoundParts.Parts`) it lies within 0.06 units on the skill groups and technologies (302 to 313), within 0.5 on the colleges. The
 tool prints the table in the units of the page (top left of the page = 0, 0); `--check` compares it with the table in the source (tolerance 0.02 unit) and fails when a master changed.
 No pixel of a master is in this file or in git: the numbers are.
 """
