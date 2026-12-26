@@ -4,21 +4,24 @@ Epic [#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894) cut th
 ends, and one of three is enough: a defect of a pilot that escaped every proof, a reading cost in the pilot areas that fell by less than 15 % against the state after stage 1, or a game over 2 % slower. This page holds the numbers,
 answers the rule point by point and recommends (ARC-DEV-6138).
 
-**In short.** One of the three points stops the cuts: finding code in the pilot areas did not become cheaper (-0.8 %, wanted -15 %). The game is not slower, and no defect of a pilot is known, though game work has not tested that yet.
+**In short.** Two of the three points stop the cuts: finding code in the pilot areas did not become cheaper (-0.8 %, wanted -15 %), and one defect of a pilot, the balance options, passed every proof into `main` ([#6120](https://github.com/Simarglok/arcanum-steamwoven/issues/6120), repaired
+46 minutes after the merge). The game is not slower. No defect of a class that was cut out is known, though game work has not tested that yet.
 Recommended: no more class cuts for their own sake; what was cut stays; go on with stage 3 as the epic describes it. Apart from the rule, the pauses of the garbage collector are about a third longer than before the whole work, not through the
 cuts ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)).
 
 **Decided.** The owner took the recommendation on 2026-12-27 (relayed by the coordinator), word for word: «да, принимаю, закрывай этап 2 и запускай игровые задачи и 6224» ("yes, I accept it, close stage 2 and start the game tasks and 6224"). So:
 
 - The result of the frame time block is accepted, with the longer collector pauses, which #6224 looks into now, and with the processor time of a frame, which the block leaves undecided (+2.3 % ± 1.5 against a limit of 2 %).
-- No more separate cuts of the two large classes. A part is taken out only together with game work that touches it.
+- No more separate cuts of the two large classes. A part is taken out only together with game work that touches it, and the epic's limit still holds for it.
 - Stage 2 of the epic ends with this page, and game work goes on.
+
+When the owner decided, the page still said that no defect of a pilot was known. The review found #6120 to be one; it speaks for the same decision.
 
 ## The stop rule
 
 | Point | Answer | From |
 | --- | --- | --- |
-| A pilot defect that escaped every proof | **None known; not decided yet.** The epic looks again after 7 days of game work | [Defects](#defects) |
+| A pilot defect that escaped every proof | **One: #6120**, in the balance options, repaired. None known in a class that was cut out; the epic looks again after 7 days of game work | [Defects](#defects) |
 | Reading cost in the pilot areas at least 15 % lower than after stage 1 | **Not met.** -0.8 %, 95 % range -11.2 to +11.3 | [Finding the code](#finding-the-code) |
 | The game not over 2 % slower (median frame, fps, allocation a frame) | **Met**, against `f796abcf0` and against `ed1f9f33d` | [Frame time](#frame-time) |
 
@@ -51,8 +54,8 @@ What the sides differ by is every change of `src/` merged between them, not only
 
 - **First to base**: the seven steps that closed the state classes of the session (#6015 to #6021), the ports of the AI scene that have to be made (#6032), the file and folder moves of the AI host, the session and the
   client (#5907, #5909, #5910), the seams and the trace for the tests (#5898, #5901, #5912), and three repairs: a trace of swallowed host errors (#5903), a map and a session that are over are let go (#5918, #6012).
-- **Base to new**: `SessionCore` and `ViewerScene` (#5913, #5914), the cuts, both pilots, the connections of the script world (#6033), the moves in `Arcanum.World` (#5906, #5908), and work that is no part of the split: the rows of
-  the first frame (#6027), three balance options (#6063, #6120) and the interface kit's pictures (#5888, #5920, #5969).
+- **Base to new**: `SessionCore` and `ViewerScene` (#5913, #5914), the cuts, the three pilots (the Fate window #6087, script changes #6088, the balance options #6063 with the repair #6120), the connections of the script world (#6033), the moves in `Arcanum.World` (#5906, #5908), and work that is no part of the split: the rows of
+  the first frame (#6027), the size of the message popup (#6067) and the interface kit's pictures (#5888, #5920, #5969).
 
 **The block** ran in the night to 2026-12-27 on a Mac where no other agent session worked. 23 of 24 runs were clean; base in round 5 lost the focus and was repeated clean.
 
@@ -153,7 +156,7 @@ Lines and files of the parts of each class, comments and blank lines included.
 | `c587fd0ee` | `SessionCore` and `ViewerScene` in, before the first cut (stage 2) | 40,729 lines, 188 files | 34,912 lines, 189 files |
 | `bd3912ff0` | after stage 2 | 38,926 lines, 181 files | 32,505 lines, 175 files |
 
-The stages overlap: the state classes, by the plan a part of stage 2, were closed before stage 1 ended. From before stage 1 the session lost 3,031 lines (7.2 %) and the client 2,411 (6.9 %). Of the session's, 1,224 were gone before the first
+The stages overlap: the state classes, by the plan a part of stage 2, were closed before stage 1 ended. From before stage 1 the session lost 3,031 lines (7.2 %) and the client 2,411 (6.9 %). Of the session's, 1,228 were gone before the first
 cut and 1,803 went with the cuts and the other work since. Both are still the two largest classes by far: the cuts took out what fits the limit, not the bulk.
 
 ## Ways back
@@ -175,7 +178,7 @@ Measured on `bd3912ff0`; what is passed is named [on the page of the cuts](stage
 
 - **Every class is inside its limit by what it keeps.** Four of the five session classes stand nearly alone.
 - **The spell runs are the exception.** 31 further members come in with the calls, and the host behind them holds the whole session: through them the spells still reach the rest of the game. The owner accepted that on 2026-12-26 for this class only.
-- **The client classes lean on the client much more**, 22 to 27 members each (the Fate window 12): easier to find, but not free of `TerrainViewerApp`.
+- **The client classes lean on the client much more**, 22 to 26 kept members each (the Fate window 12): easier to find, but not free of `TerrainViewerApp`.
 
 ## What the pilots showed
 
@@ -186,23 +189,25 @@ Measured on `bd3912ff0`; what is passed is named [on the page of the cuts](stage
 
 ## Defects
 
-**No defect of a pilot or a cut is known that escaped the proofs.** Looked through on 2026-12-27: the "Found (open)" parts of the pull requests of all cuts and both pilots, and the issues filed since the first of them.
+**One defect of a pilot escaped the proofs; none of a cut is known.** Looked through on 2026-12-27: the "Found (open)" parts of the pull requests of all cuts and pilots, and the issues filed since the first of them.
 
-- Three defects were found while working on the pilots, and all three were there before: [#6115](https://github.com/Simarglok/arcanum-steamwoven/issues/6115) and [#6116](https://github.com/Simarglok/arcanum-steamwoven/issues/6116) in the script engine,
+- Three defects were found while working on the window and the script pilot, and all three were there before: [#6115](https://github.com/Simarglok/arcanum-steamwoven/issues/6115) and [#6116](https://github.com/Simarglok/arcanum-steamwoven/issues/6116) in the script engine,
   [#6121](https://github.com/Simarglok/arcanum-steamwoven/issues/6121) in the Fate window. The pilots kept the behaviour, as they had to.
-- [#6120](https://github.com/Simarglok/arcanum-steamwoven/issues/6120) was new, but came with the balance options (#6063), not with a pilot. A second review found it, and it is repaired.
-- **This says little yet.** The last cut is a day old and nobody has played on it. The point is answered after 7 days of game work.
+- **[#6120](https://github.com/Simarglok/arcanum-steamwoven/issues/6120) was new and passed every proof.** The balance options ([#6063](https://github.com/Simarglok/arcanum-steamwoven/issues/6063)) are a pilot by the epic's list. Their pull request merged on 2026-12-26 with the session trace, the tests, the smoke and its review passed; a second
+  review found four minutes later that a kill experience option below 100 % loses experience on small hits. It showed only with such an option set, was not seen in a run, and was repaired 46 minutes after the merge. By the letter of the rule it
+  counts. It is no defect of a cut: no code was moved there, a new rule was added.
+- **This says little yet.** The last cut is a day old and nobody has played on it. For the cuts the point is answered after 7 days of game work.
 
 ## Recommendation
 
-The rule asks for one failed point, and reading cost is one. It was fixed before the cuts so that nobody argues with it afterwards, so the recommendation follows it:
+The rule asks for one failed point, and there are two: reading cost and #6120. It was fixed before the cuts so that nobody argues with it afterwards, so the recommendation follows it:
 
 1. **No more class cuts as tasks of their own.** They cost about two pull requests each, stage 2 took 4 % of the session and 7 % of the client, and an agent reads as much as before to find code.
 2. **What was cut stays.** It does not slow the game, every class is inside its limit, and putting it back would cost as much again. The numbers give no reason for it.
-3. **Go on with stage 3 as the epic has it**: a class is cut out only when game work goes there anyway and it fits the limit. The same for the two pilots: a window takes the common shape, and a script change takes the plan, when its code is changed
+3. **Go on with stage 3 as the epic has it**: a class is cut out only when game work goes there anyway and it fits the limit. The same for the window and the script pilot: a window takes the common shape, and a script change takes the plan, when its code is changed
    anyway.
 4. **Find the cause of the longer collector pauses first** ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)), before more state is moved in the session: they came with the work before the cuts, and stage 3 goes on with that kind of work.
-5. **Look at the defects again after 7 days of game work.** A defect of a pilot then would confirm the stop; none would not lift it.
+5. **Look at the defects again after 7 days of game work.** A defect of a cut then would confirm the stop; none would not lift it.
 
-What speaks against stopping: the questions do not measure how safe a change is, no question asks for most of what was cut, and four of the five session classes cannot reach into the rest of the session any more. Whoever weighs that higher than the reading cost
+What speaks against stopping: the questions do not measure how safe a change is, no question asks for most of what was cut, and four of the five session classes stand nearly alone (0 to 3 ways back). Whoever weighs that higher than the reading cost
 can decide otherwise; the numbers here do not show it.
