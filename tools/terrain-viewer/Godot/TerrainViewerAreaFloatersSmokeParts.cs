@@ -87,8 +87,65 @@ public partial class ViewerToolsApp
             }
             require(session.WriteObjectFlag(session.Version, entity, SessionObjectFlagField.Object, AreaUseScriptHost.OffObjectFlagBit, false, dataHas: false).Disposition == GameSessionDisposition.Changed, "the off flag cleared after the floaters");
             SyncAreaCombatBodies();
+            await FloatersOwnStepSmokeAsync(session, entity, combat, texts, require, capture);
             GD.Print($"ARC-UI-5728 native-smoke floaters end PASS npc={entity} hitLines={all.Length} kept='{kept[0].Text}'");
         }
         finally { layer.Field.Clear(); layer.Redraw(); _hud.Visible = hud; _gameSettings = _gameSettings with { Floats = level }; }
+    }
+
+    /// <summary>
+    /// ARC-UI-5915 (ledger R5915-1): a poison tick floats its number once in red over the hero, a script's kill the hit points it took in white over the NPC, and a vetoed kill nothing. Both are healed again.
+    /// </summary>
+    private async Task FloatersOwnStepSmokeAsync(GameSessionOwner session, string entity, SessionCritterCombat combat, AreaCombatTexts texts, Action<bool, string> require, Func<string, Task>? capture)
+    {
+        var layer = FloaterLayer();
+        var caster = SpellCasterNow();
+        require(caster is not null, "the cast host exists for the poison tick");
+        (string, FloaterColor)[] Shown(string owner) => [.. layer.Field.Lines(owner).Select(l => (l.Text, l.Color))];
+        string Number(int amount) => amount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + texts.Text(CombatFloaters.HitPointsLine);
+        void Raise()
+        {
+            require(session.Heal(session.Version, combat.Target, new LifeHeal { HitPoints = 1_000_000, Resurrect = true }).Disposition == GameSessionDisposition.Changed, "the NPC was raised");
+            SyncAreaCombatBodies();
+        }
+        var victim = new ScrObjectRef(CurrentAreaMap, entity);
+        var asks = session.TakingDamageScript;
+        layer.Field.Clear(); layer.Redraw();
+        caster!.TakeDamageSteps();
+        if (capture is not null) await capture("own-step-before");
+        try
+        {
+            session.TakingDamageScript = _ => false;
+            KillByScript(victim);
+            TickCasterDamage();
+            require(Shown(entity).Length == 0, "a vetoed kill floats nothing: " + string.Join("|", Shown(entity)));
+        }
+        finally { session.TakingDamageScript = asks; }
+        Raise();
+
+        require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 600).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");
+        require(session.JumpClocks(session.QueryClockSnapshot().Token, SessionEventKinds.PoisonDamageDelayMs).Disposition == Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, "the game clock moved to the tick");
+        var ticks = caster.ProcessEvents().Life.Where(f => f.Event.Kind == SessionEventKinds.HeroPoisonDamage).ToArray();
+        require(ticks.Length == 1 && ticks[0].Life.Outcome is { StepDamage: > 0 }, $"one poison tick hurt the hero ({ticks.Length})");
+        TickCasterDamage();
+        var poison = Number(ticks[0].Life.Outcome!.HitPointDamage);
+        require(Shown(HeroFloater).SequenceEqual([(poison, FloaterColor.Red)]), $"the tick's number '{poison}' once in red over the hero: " + string.Join("|", Shown(HeroFloater)));
+
+        layer.Field.Remove(entity);
+        var kill = Number(session.QueryLife(combat.Target).View!.Status.HitPoints);
+        require(KillByScript(victim), "the script killed the NPC");
+        TickCasterDamage();
+        require(Shown(entity).SequenceEqual([(kill, FloaterColor.White)]), $"the kill's number '{kill}' once in white over the NPC: " + string.Join("|", Shown(entity)));
+        if (capture is not null)
+        {
+            for (var i = 0; i < 8; i++) layer.Field.Advance(900_000 + i * FloaterRules.StepMs, FloaterRules.DefaultSpeed);
+            layer.Redraw();
+            await capture("own-step-after");
+        }
+        layer.Field.Clear(); layer.Redraw();
+        require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 0).Disposition == GameSessionDisposition.Changed, "the hero's poison is gone");
+        session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { HitPoints = 1_000_000 });
+        Raise();
+        GD.Print($"ARC-UI-5915 native-smoke floaters own steps PASS poison='{poison}' kill='{kill}'");
     }
 }

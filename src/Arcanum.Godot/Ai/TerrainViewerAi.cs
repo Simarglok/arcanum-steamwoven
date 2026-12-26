@@ -340,7 +340,7 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-4751: a script's kill, damage, heals, vitals and transform percentages are the shared AreaScriptCritterWrites (Arcanum.World); the viewer's side is TerrainViewerScriptWritesLive.cs.
     private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => ScriptWrites.CanKill(obj);
-    private bool KillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => ScriptWrites.Kill(obj);
+    private protected bool KillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => ScriptWrites.Kill(obj);
     private bool HealFatigueByScript(Arcanum.Scripting.Scr.ScrObjectRef obj, int amount) => ScriptWrites.HealFatigue(obj, amount);
     private protected string DamageByScript(string victim, int amount, int type, bool unresistable) => ScriptWrites.Damage(victim, amount, type, unresistable);
 

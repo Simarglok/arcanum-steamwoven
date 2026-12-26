@@ -101,6 +101,35 @@ public sealed class AreaScriptCritterWritesTests
         Assert.AreEqual(f.A, live.Deaths.Single().Id);
     }
 
+    // ARC-UI-5915 (0x45D900 → 0x4B4390, ledger CH12, R5915-1): the kill's step takes and prints the hit points the victim still has; a vetoed kill (pinned dead) and one of a dead NPC print nothing.
+    [TestMethod]
+    public void A_scripts_kill_queues_the_hit_points_it_took_and_a_vetoed_or_second_one_nothing()
+    {
+        var (f, live, writes) = Open();
+        using var _ = f;
+        writes.Damage(f.A, 2, Normal, unresistable: true);
+        live.Cast.TakeDamageSteps();
+        var left = writes.Vitals(f.A)!.Value.HitPoints;
+
+        Assert.IsTrue(writes.Kill(new(Map, f.A)));
+
+        var step = live.Cast.TakeDamageSteps().Single();
+        Assert.AreEqual((f.A, left, null, true), (step.Victim, step.Damage.HitPointDamage, step.Attacker, step.FromScript));
+        Assert.IsTrue(step.Life.Events.HasFlag(LifeEvents.Died));
+        writes.Kill(new(Map, f.A));
+        Assert.IsEmpty(live.Cast.TakeDamageSteps(), "dead already");
+
+        // The PC's kill is the session's; its host hands the life step over.
+        writes.HeroKilled(new(GameSessionDisposition.Changed, GameSessionFailure.None, new LifeOutcome(LifeState.Unharmed, LifeState.Unharmed, LifeEvents.Died, 9, DeathAnimation.Plain) { StepDamage = 9 }, f.Session.Version));
+        var hero = live.Cast.TakeDamageSteps().Single();
+        Assert.AreEqual((SessionSpellCaster.Hero, 9, true), (hero.Victim, hero.Damage.HitPointDamage, hero.FromScript));
+
+        f.Session.TakingDamageScript = _ => false;
+        writes.Kill(new(Map, f.B));
+        Assert.IsTrue(writes.Vitals(f.B)!.Value.HitPoints <= 0, "a vetoed kill still pins the hit points");
+        Assert.IsEmpty(live.Cast.TakeDamageSteps(), "vetoed");
+    }
+
     [TestMethod]
     public void A_scripts_damage_takes_hit_points_and_a_heal_gives_them_back()
     {

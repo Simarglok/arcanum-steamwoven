@@ -4,8 +4,8 @@ namespace Arcanum.Session;
 
 /// <summary>
 /// ARC-DEV-296 (B42): one damage step on a critter that the cast host applied through the session's life step (a spell's Damage
-/// component, a trap, a burn, a script's damage or a knockback's collision): the victim, the damage packet as the step drew it, the life step's outcome and the
-/// attacker (the run's parent; null for a burn, a script's damage or a trap nobody placed). The original's damage function (0x4B4390)
+/// component, a trap, a burn, a script's damage or kill, a poison tick or a knockback's collision): the victim, the damage packet as the step drew it, the life step's outcome and the
+/// attacker (the run's parent; null for a burn, a poison tick, a script's damage or kill, or a trap nobody placed). The original's damage function (0x4B4390)
 /// prints its floaters inside the step whoever called it (ledger CH12), so the host that draws them reads the steps from here.
 /// </summary>
 public sealed record SessionSpellDamageStep(string Victim, AttackDamage Damage, LifeOutcome Life, string? Attacker)
@@ -15,7 +15,7 @@ public sealed record SessionSpellDamageStep(string Victim, AttackDamage Damage, 
     public IReadOnlyList<SessionCriticalStep> Criticals { get; init; } = [];
 
     /// <summary>ARC-AI-1638: true for the step of a script's damage (<c>SessionSpellCaster.ScriptDamage</c>): the script answer already asks the follower's near-death line (<c>ScriptDamageAftermath</c>, ARC-DEV-245), so the host that drains
-    /// the steps must not ask it a second time. False for a spell's, a burn's and a trap's step.</summary>
+    /// the steps must not ask it a second time. True for a script's kill too, whose victim is dead and says none (0x4AEAB0). False for a spell's, a burn's, a trap's and a poison tick's step.</summary>
     public bool FromScript { get; init; }
 }
 
@@ -51,6 +51,19 @@ public sealed partial class SessionSpellCaster
         ArgumentNullException.ThrowIfNull(damage);
         ArgumentNullException.ThrowIfNull(applied);
         if (applied.Outcome is { } life) QueueDamageStep(victim, damage, life, null);
+    }
+
+    /// <summary>
+    /// ARC-UI-5915 (0x4B1170, 0x45D900 → 0x4B4390; ledger CH12, R5915-1): queues the damage step of a poison tick or of a script's kill, whose life step the session applied itself (<paramref name="applied"/>), with no attacker, so that its
+    /// number floats over <paramref name="victim"/> as any other step's. Nothing for a step that stopped before its floaters (<see cref="LifeOutcome.StepDamage"/> null: a veto, an invulnerable or a dead victim) or a refused one.
+    /// </summary>
+    public void KeepOwnStep(string victim, SessionLifeResult applied, bool fromScript)
+    {
+        ArgumentNullException.ThrowIfNull(victim);
+        ArgumentNullException.ThrowIfNull(applied);
+        if (applied.Outcome is not { StepDamage: { } amount } life) return;
+        var normal = DamageByType.Zero.With(DamageType.Normal, amount);
+        QueueDamageStep(victim, new(DamageRecipient.Target, normal, normal, amount, 0, 0, DamageMultiplier.None, false, CriticalHitEffects.None, CriticalMissEffects.None, false, DamagePrevention.None), life, null, fromScript: fromScript);
     }
 
     private void QueueDamageStep(string victim, AttackDamage damage, LifeOutcome life, string? attacker, IReadOnlyList<SessionCriticalStep>? criticals = null, bool fromScript = false)

@@ -68,6 +68,22 @@ public sealed class AreaFloaterDecisionsTests
         Assert.AreEqual((Hero, true), (hero.Struck, hero.Killed));
     }
 
+    // ARC-UI-5915 (TB34): a script's kill or a lethal poison tick over a critter whose newest line is still low: its number is made first and trimmed by its own kill; alone it stands at 4 heights and stays.
+    [TestMethod]
+    public void A_kills_own_number_stays_alone_and_goes_when_it_was_queued_below_another()
+    {
+        var step = new SessionSpellDamageStep("npc", new AttackDamage(DamageRecipient.Target, DamageByType.Zero, DamageByType.Zero, 17, 0, 0, DamageMultiplier.None, false, default, default, false, DamagePrevention.None),
+            new LifeOutcome(default, default, LifeEvents.Died, 17, DeathAnimation.Plain), null) { FromScript = true };
+        var line = AreaFloaterDecisions.CasterStep(step, _ => FloaterSide.Other);
+        var floaters = AreaFloaterDecisions.Lines(line, FloaterRules.Numbers, number => $"m{number}");
+        Assert.IsEmpty(AreaFloaterDecisions.Lines(line, FloaterRules.Messages, number => $"m{number}"), "a number only at level 2");
+        var field = new FloaterField<string>(16);
+        AreaFloaterDecisions.AddLines(field, line, floaters);
+        Assert.AreEqual(("17 m1", FloaterColor.White), (field.Lines("npc").Single().Text, field.Lines("npc").Single().Color));
+        AreaFloaterDecisions.AddLines(field, line, floaters);
+        Assert.HasCount(1, field.Lines("npc"), "a second number at 5 heights is trimmed by its kill");
+    }
+
     [TestMethod]
     public void The_steps_before_a_kill_float_without_the_awards()
     {
