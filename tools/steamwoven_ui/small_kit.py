@@ -1853,7 +1853,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         if args.out is None and ident in fit.BOTTOM_STRIP_PARTS:
             print(f"{ident}: passed by, {fit.BOTTOM_STRIP_PARTS[ident]}.py makes it (ARC-UI-5889)")
             continue
-        if args.out is None and ident in fit.SCROLL_ARROWS:
+        if ident in fit.SCROLL_ARROWS:      # wherever the output goes: `--out` may name the masters
             print(f"{ident}: passed by, {fit.SCROLL_ARROWS[ident]}.py makes it (ARC-UI-5977)")
             continue
         path = out / f"{ident}.png"
