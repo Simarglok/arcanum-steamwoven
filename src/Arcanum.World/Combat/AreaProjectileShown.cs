@@ -43,7 +43,7 @@ public sealed partial class AreaProjectileFlights
         var entity = AreaUseScriptHost.EntityId(row);
         var home = row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source ? map : row.Key.RuntimeMap;
         // A script's teleport moved it (as AreaObjectTargets.IsGone reads it); it is away whatever else holds, since the original's copy here took the other map's coordinates.
-        // ARC-COMBAT-5823: one of another map is here only while its home map says so.
+        // One of another map is here only while its home map says so (ARC-COMBAT-5823).
         if (!companion && (session.QueryMapChange(new(home), AreaCompanionPlacement.MapKey(entity)) is { } at and >= 1 ? at : home) != map) return CritterPresence.Away;
         if (AreaUseScriptHost.Destroyed(session, home, entity)) return CritterPresence.Destroyed;
         if (AreaUseScriptHost.NpcOff(session, home, entity, AreaLineOfFire.Flags(row, AreaLineOfFire.ObjectFlagsSlot))) return CritterPresence.Off;

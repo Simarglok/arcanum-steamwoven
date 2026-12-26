@@ -120,7 +120,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         return live.Combat?.Known(owner, live.Map) is { } known && known.StandsHere(entity) ? known.Critter(entity) : null;
     }
 
-    /// <summary>ARC-COMBAT-5823: where a companion the shown map does not list (carried here from another map or window) lies when the group no longer holds it (it died, so the group was built again without it): the cell
+    /// <summary>Where a companion the shown map does not list (carried here from another map or window) lies when the group no longer holds it (it died, so the group was built again without it): the cell
     /// the session recorded, since its row has its home's; null for any other row. A living one of another window is the AI host's, whose mover knows its cell.</summary>
     private static CellCoord? CarriedBodyCell(IProjectileLive live, GameSessionOwner owner, AreaObjectRecord row)
     {

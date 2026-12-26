@@ -73,7 +73,7 @@ public sealed class CreatedCritterFlight5631Tests
         public readonly AreaProjectileFlights Flights;
         public readonly FlightLive Live;
         public readonly Dictionary<string, CellCoord> Cells;
-        /// <summary>ARC-COMBAT-5823: the companions the group of the shown map holds.</summary>
+        /// <summary>The companions the group of the shown map holds.</summary>
         public HashSet<string> Party { get; init; } = [];
         public readonly AreaLineOfFire Line;
         /// <summary>The shown map's rows. The session's seed lists a created thrower with its item too; the map's data does not.</summary>

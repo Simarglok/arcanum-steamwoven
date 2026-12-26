@@ -88,7 +88,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
                 var again = there.LoadInto(there.Launch.AreaMapName!, here, there.QuickSave(reread));
                 again.BindFollowers();
                 var back = Body(again, entity);
-                // ARC-COMBAT-5823: its arrow is still in the air, and the loaded map knows whose it is.
+                // Its arrow is still in the air, and the loaded map knows whose it is.
                 var flying = again.ProjectileHostNow().Projectiles.SingleOrDefault(p => p.Shot == arrow);
                 Assert.IsNotNull(flying, "the visitor's arrow came back with the save");
                 Assert.AreEqual(back.Template.Key, flying.Shooter!.Key);
@@ -125,7 +125,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
         finally { Delete(saves); }
     }
 
-    // ARC-COMBAT-5823: the visitor shoots at the hero with a bow of invented values: the arrow leaves it, though the shown map has no row for it, and is still in the air.
+    // The visitor shoots at the hero with a bow of invented values: the arrow leaves it, though the shown map has no row for it, and is still in the air.
     private static SessionShot Shoots(QuestWorld world, string entity)
     {
         var session = world.Session;
