@@ -305,8 +305,7 @@ public sealed partial class GameSessionOwner
         var failure = LandNpcItem(request.Thrower.Entity!, request.Item, request.ThrowerCell);
         if (failure != GameSessionFailure.None) return Refused(failure);
         var range = ThrowRules.Range(thrower.Strength, training, request.Weight);
-        var shot = new SessionShot(++_nextShot);
-        _npcShots[shot] = new NpcShot(request.Thrower.Entity!, new SessionThrownShot(request.Item, range));
+        var shot = LaunchNpcThrow(request.Thrower.Entity!, new SessionThrownShot(request.Item, range));
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version) { Shots = [shot], Destination = request.Target };
     }
 
@@ -390,46 +389,12 @@ public sealed partial class GameSessionOwner
     /// </summary>
     public SessionAttackResult LandNpcShot(GameSessionVersion expected, SessionShot shot, SessionNpcAttack attack) => NpcAttack(expected, attack, null, out _, shot);
 
-    /// <summary>ARC-DEV-282: an NPC's arrow or bullet in flight: the shooter, the attack values and the check decided at the shot, whether it hit, and its target (an NPC's entity; a marker for the hero).</summary>
-    private sealed record NpcArrow(string Shooter, SessionNpcAttackValues Values, AttackResolution Check, bool Hit, string Target, string? WeaponItem = null)
-    {
-        /// <summary>ARC-COMBAT-3848: the shot of a boomerang that stays in the NPC's hand (attack flag 0x1000, 0x4B24F0).</summary>
-        public bool Boomerang { get; init; }
-        /// <summary>ARC-COMBAT-3848: the boomerang turned back (flag 0x2000) and strikes nothing more.</summary>
-        public bool Returning { get; init; }
-        /// <summary>ARC-COMBAT-1717: the thrown weapon's projectile art (not saved: the saved flight carries the art the projectile flies with).</summary>
-        public uint? ThrownArt { get; init; }
-    }
-
-    private readonly Dictionary<SessionShot, NpcArrow> _npcArrows = [];
-
     // ARC-COMBAT-3848 (0x465D80: weapon flag 0x40 makes a weapon's skill throwing): a wielded weapon of the throwing skill is a boomerang.
     private static bool IsBoomerang(SessionNpcAttackValues values) => values.Skill == CombatSkill.Throwing && values.Weapon.Kind == WeaponKind.Weapon;
 
     // ARC-COMBAT-3848 (RH4, BR7; as the hero's BoomerangHero): the check's range is the thrown range of the weapon's weight under the NPC's effective strength and throwing training.
     private static CombatWeapon ThrownBoomerang(CombatWeapon weapon, SessionNpcAttackValues values, int weight) =>
         weapon with { Range = ThrowRules.Range(values.Combatant.Strength, values.Training, Math.Clamp(weight, 0, ThrowRules.MaxWeight)) };
-
-    // A struck NPC shot ends; ARC-COMBAT-3848: a boomerang's turns back.
-    private void EndNpcStrike(SessionShot shot, NpcArrow arrow)
-    {
-        if (arrow.Boomerang) _npcArrows[shot] = arrow with { Returning = true };
-        else _npcArrows.Remove(shot);
-    }
-
-    /// <summary>ARC-COMBAT-3848: whether a boomerang of <paramref name="npc"/> is away (the NPC's field 219 bit 0x4, as <see cref="QueryBoomerangInFlight"/> for the hero): it starts no attack (ledger BR2, NB1).</summary>
-    public bool QueryNpcBoomerangInFlight(string npc)
-    {
-        ThrowIfDisposed();
-        return _npcArrows.Values.Any(arrow => arrow.Boomerang && arrow.Shooter == npc);
-    }
-
-    /// <summary>ARC-DEV-282: an NPC's shot in flight as the projectile needs it: whether the attack decided at the shot hit, and the weapon's range that ends the flight (PF9). Null for a shot not an NPC arrow's.</summary>
-    public SessionNpcShotFacts? QueryNpcShot(SessionShot shot)
-    {
-        ThrowIfDisposed();
-        return _npcArrows.TryGetValue(shot, out var arrow) ? new(arrow.Shooter, arrow.Hit, arrow.Values.Weapon.Range, arrow.Target) { ThrownArt = arrow.ThrownArt, Generic = arrow.Values.Weapon.Kind == WeaponKind.ThrownItem } : null;
-    }
 
     private const string HeroArrowTarget = SessionNpcShotFacts.HeroTarget;
 
@@ -598,14 +563,7 @@ public sealed partial class GameSessionOwner
                 ThrownArt = throwFlies ? attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt : null,
                 Boomerang = boomerang,
             };
-            var shots = new SessionShot[projectiles];
-            for (var i = 0; i < projectiles; i++)
-            {
-                shots[i] = new SessionShot(++_nextShot);
-                _npcArrows.Add(shots[i], carried);
-                if (throwFlies) _npcShots[shots[i]] = new NpcShot(attacker.Entity!, new SessionThrownShot(throwing!.Item, values.Weapon.Range));
-            }
-            flying = shots;
+            flying = LaunchNpcArrows(carried, projectiles, throwFlies ? new SessionThrownShot(throwing!.Item, values.Weapon.Range) : null);
         }
         // ARC-WORLD-113: the thrown item leaves the NPC's hand and lands at once: on the struck critter's cell for a hit, else on its
         // scattered tile; the thrower's later steps find its hand empty.

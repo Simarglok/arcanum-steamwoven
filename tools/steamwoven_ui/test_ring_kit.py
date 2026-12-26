@@ -14,6 +14,7 @@ from unittest import mock
 
 from . import bake
 from . import big_button_kit as bbk
+from . import fit
 from . import marker_kit as mk
 from . import pngio
 from . import ring_kit as rk
@@ -130,6 +131,21 @@ def at(ring: rk.Ring, image: pngio.Image, ux: float, uy: float) -> tuple[int, ..
     return pixel(image, int(ux * image.w / ring.circle.width), int(uy * image.h / ring.circle.height))
 
 
+def at_alpha(ring, image, ux, uy):
+    return image.data[(int(uy * image.h / ring.circle.height) * image.w + int(ux * image.w / ring.circle.width)) * 4 + 3]
+
+
+class ThinRingLightTests(unittest.TestCase):
+    def test_the_thin_ring_is_lit_from_the_upper_left_and_the_dome_keeps_its_shading(self):
+        ring = rk.ring_named("char_minus")
+        c, (w, h) = ring.circle, ring.master
+        flat = pngio.Image(w, h, bytearray(bytes((120, 90, 50, 255)) * (w * h)))
+        lit = rk.thin_lit(flat, ring)
+        at_ring = 0.92 * c.cut / math.sqrt(2)
+        self.assertGreater(at(ring, lit, c.cx - at_ring, c.cy - at_ring)[0], 1.6 * at(ring, lit, c.cx + at_ring, c.cy + at_ring)[0])
+        self.assertEqual(at(ring, lit, c.cx, c.cy)[:3], (120, 90, 50))
+
+
 class TableTests(unittest.TestCase):
     def test_the_sixteen_arts_of_the_issue_once_each_by_the_owners_methods(self):
         self.assertEqual(sorted(r.art for r in rk.RINGS), [23, 24, 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 770, 771, 823, 824])
@@ -138,7 +154,16 @@ class TableTests(unittest.TestCase):
 
     def test_the_plus_and_minus_stand_on_the_sheets_socket_centres(self):
         centres = {r.art: (r.circle.cx, r.circle.cy, round(2 * r.circle.cut, 3)) for r in rk.RINGS if r.method == "codex"}
-        self.assertEqual(centres, {23: (9.5, 9.5, 18.0), 24: (10.5, 9.5, 18.0), 770: (10.5, 10.0, 21.0), 771: (10.5, 10.0, 21.0)})
+        self.assertEqual(centres, {23: (9.5, 9.5, 14.2), 24: (10.5, 9.5, 14.2), 770: (10.5, 10.0, 15.4), 771: (10.5, 10.0, 15.4)})
+
+    def test_the_plus_and_minus_leave_the_brass_round_their_thin_ring_to_the_fixture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            for ring in (r for r in rk.RINGS if r.method == "codex"):
+                c, plate = ring.circle, rk.thin_plate(root, ring)
+                self.assertEqual(at_alpha(ring, plate, c.cx, c.cy - c.cut - 0.5), 0)      # nothing of the button beyond the original's thin ring
+                self.assertEqual(at_alpha(ring, plate, c.cx, c.cy - c.cut + 0.5), 255)
+                self.assertGreater(at(ring, plate, c.cx, c.cy - 0.95 * c.cut)[0], at(ring, plate, c.cx, c.cy - 0.7 * c.cut)[0] + 40)   # brass, and dome inside it
 
     def test_two_frame_arts_have_no_hover_and_the_empty_fourth_frame_has_no_part(self):
         self.assertEqual(TWO.states, ("idle", "pressed"))
@@ -149,7 +174,7 @@ class TableTests(unittest.TestCase):
         for ring in rk.RINGS:
             c = ring.circle
             self.assertGreaterEqual(min(c.cx - c.cut, c.cy - c.cut, c.width - c.cx - c.cut, c.height - c.cy - c.cut), -rk.OVERSHOOT, ring.name)
-            self.assertGreater(c.radius, 0.35 * c.width, ring.name)
+            self.assertGreater(c.radius, 0.34 * c.width, ring.name)
 
     def test_the_manifest_rows_of_the_slice(self):
         manifest = {p["id"]: p for p in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
@@ -158,7 +183,7 @@ class TableTests(unittest.TestCase):
             for ident, state in rk.idents(ring):
                 row = manifest[ident]
                 prefix = "rule" if state is None or ring.method == "pack" else "codex"
-                self.assertEqual((row["status"], row["provenance"], row["batch"]), ("master", f"{prefix}:ring_kit:{ident}", "B-BUTTONS"), ident)
+                self.assertEqual((row["status"], row["provenance"], row["batch"]), ("master", f"rule:pane_faces:{ident}" if ident in fit.BOTTOM_STRIP_PARTS else f"{prefix}:ring_kit:{ident}", "B-BUTTONS"), ident)     # ARC-UI-5993: the arrow has a writer of its own
                 total += 1
             plate = manifest[f"plate.{ring.name}"]
             self.assertEqual((tuple(plate["size"]), plate["frames"], plate["source_arts"]), (ring.master, ring.frames, [str(ring.art)]), ring.name)
@@ -167,7 +192,7 @@ class TableTests(unittest.TestCase):
 
     def test_the_shadow_grows_with_the_parts_diameter(self):
         base = sk.Shadow(13 / 3.6, 16 / 3.6, 0.7)
-        small, large = sk.shadow_of(rk.ring_named("char_minus").circle), sk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))
+        small, large = sk.shadow_of(sk.Circle(19, 19, 9.5, 9.5, 8.6, 0.4)), sk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))
         self.assertAlmostEqual(large.offset, base.offset, places=4)     # a cut diameter of 23.5 units keeps the accepted numbers
         self.assertAlmostEqual(small.offset, base.offset * 18 / 23.5, places=4)
         self.assertAlmostEqual(small.sigma, base.sigma * 18 / 23.5, places=4)
@@ -237,6 +262,47 @@ class PartTests(unittest.TestCase):
             middle = at(ring, lit, rk.GLOW_CENTRE_X, 11.5 + rk.GLOW_CENTRE_DY)
             self.assertGreater(middle[1], 110)
             self.assertEqual(at(ring, idle, rk.GLOW_CENTRE_X, 11.5 + rk.GLOW_CENTRE_DY)[:3], dark)
+
+    def test_a_cycle_arrow_lies_in_a_cut_lit_from_the_upper_left(self):
+        # ARC-UI-4290: in all three frames the walls of the cut on the light's side are black, the wall across from it is lit; the triangle itself stays solid.
+        dark = (138, 0, 0)
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            left, right = rk.ring_named("mpcycleleftbutton"), rk.ring_named("mpcyclerightbutton")
+            for ring, cells in ((left, {(23 - x - 1, y): dark for (x, y) in WEDGE_CELLS}), (right, {k: dark for k in WEDGE_CELLS})):
+                frame = original(ring, cells)
+                wedge = rk.fit_wedge(frame)
+                layer = rk.wall_layer(ring, wedge, 0.0, 0.0)
+                side = -1 if wedge.tip > wedge.base else 1                       # from the base into the triangle's outside
+                base = at(ring, layer, wedge.base + side * 0.5, wedge.axis)
+                slope = {name: at(ring, layer, (wedge.tip + wedge.base) / 2, wedge.axis + sign * (wedge.half / 2 + 0.6)) for name, sign in (("upper", -1), ("lower", 1))}
+                for name, seen in {"base": base, **slope}.items():
+                    if rk.WALLS[ring.name][name][0] < 0:
+                        self.assertEqual(seen[:3], (0, 0, 0), (ring.name, name))
+                        self.assertGreater(seen[3], 150, (ring.name, name))
+                    else:
+                        self.assertGreater(seen[0], 60, (ring.name, name))
+                        self.assertLess(seen[2], 30, (ring.name, name))
+                top, bottom = wedge.axis - wedge.half, wedge.axis + wedge.half      # the shadow does not run round the corners: it ends about a unit above and level with the lower one
+                black = [y for x in range(23) for y in (top - 1.6, bottom + 0.5) if at(ring, layer, x + 0.5, y)[3] and at(ring, layer, x + 0.5, y)[0] == 0]
+                self.assertEqual(black, [], ring.name)
+                self.assertEqual(at(ring, layer, wedge.axis, 1.0)[3], 0)         # the dome away from the cut is untouched
+                for state in ("idle", "hover", "pressed"):
+                    face = rk.wedge_face(root, ring, frame, state)
+                    dx, dy = rk.symbol_shift(ring)
+                    red = at(ring, face, (wedge.tip + 2 * wedge.base) / 3 + dx, wedge.axis + dy)
+                    self.assertEqual(red[0], 138 if state == "idle" else 255, (ring.name, state))
+        self.assertLess(rk.WALLS["mpcycleleftbutton"]["upper"][0], 0)
+        self.assertLess(rk.WALLS["mpcyclerightbutton"]["base"][0], 0)
+
+    def test_the_cuts_walls_run_into_each_other_round_a_corner(self):
+        wedge = rk.Wedge(16, 10, 11.5, 6.0, (138, 0, 0))
+        walls = rk.WALLS["mpcyclerightbutton"]
+        self.assertEqual(rk.wall_at(wedge, walls, 11, 11.5)[1], 0.0)                    # inside the triangle
+        tone, share = rk.wall_at(wedge, walls, 16.5, 11.5)                                # off the tip, between the shadow and the light
+        self.assertTrue(walls["upper"][0] < tone < walls["lower"][0])
+        self.assertGreater(share, 0)
+        self.assertEqual(rk.wall_at(wedge, walls, 9.5, 11.5)[0], -1.0)
 
     def test_the_reflection_is_scaled_in_the_upper_left_only(self):
         ring = rk.ring_named("mpcycleleftbutton")
@@ -345,11 +411,11 @@ class FaceTests(unittest.TestCase):
                 c = ring.circle
                 idle, hover, pressed = (rk.face_of(root, frames, ring, s) for s in ("idle", "hover", "pressed"))
                 length, thickness = rk.sign_size(c)
-                self.assertAlmostEqual(thickness / (2 * rk.INNER["codex"] * c.cut), 0.115)
+                self.assertAlmostEqual(thickness / (2 * rk.INNER["thin"] * c.cut), 0.115)
                 self.assertAlmostEqual(at(ring, idle, c.cx, c.cy)[0], 163, delta=8)
                 self.assertGreater(at(ring, hover, c.cx, c.cy)[0], 240)
                 self.assertGreater(at(ring, pressed, c.cx, c.cy)[1], 85)                       # the pink of the pressed sign
-                inside, outside = (c.cx + 0.3 * length, c.cy + 0.35 * thickness), (c.cx + 0.3 * length, c.cy + 0.5 * thickness + 0.7)
+                inside, outside = (c.cx + 0.3 * length, c.cy + 0.25 * thickness), (c.cx + 0.3 * length, c.cy + 0.5 * thickness + 0.7)
                 self.assertGreater(at(ring, hover, *inside)[0], 240)                           # the stroke is that thick
                 self.assertEqual(at(ring, hover, *outside), at(ring, idle, *outside))          # nothing but the sign changes on hover
                 self.assertGreater(at(ring, pressed, *outside)[0], at(ring, idle, *outside)[0] + 40)   # the red halo beside a pressed sign
@@ -388,6 +454,42 @@ class FaceTests(unittest.TestCase):
                     self.assertEqual(inside[3], 255, ring.name)
                     self.assertLess(inside[0], 60, ring.name)                          # the dome to its edge: no brass
                     self.assertEqual(at(ring, plate, c.cx + 1.03 * c.cut * dx, c.cy + 1.03 * c.cut * dy)[3], 0, ring.name)
+
+    def test_a_socket_domes_right_rim_is_lit_and_its_lower_right_rim_is_near_black(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            ring = rk.ring_named("mpcycleleftbutton")
+            c = ring.circle
+            before = rk.dome_plate(root, ring)
+            with mock.patch.object(rk, "shade_edge"):
+                plain = rk.dome_plate(root, ring)
+            spot = lambda face, r, angle: at(ring, face, c.cx + r * math.cos(math.radians(angle)), c.cy + r * math.sin(math.radians(angle)))
+            lit, was = spot(before, rk.EDGE_LIGHT_R, -5), spot(plain, rk.EDGE_LIGHT_R, -5)
+            self.assertGreater(lit[0], was[0] + 20)
+            self.assertGreater(lit[2], was[2] + 20)                                    # a grey light, not a yellow one
+            dark, was = spot(before, 10.2, 60), spot(plain, 10.2, 60)
+            self.assertLess(dark[0], 0.5 * was[0])
+            for r, angle in ((3.0, 0), (6.0, 60), (9.0, 180), (9.0, -135)):              # the middle, the left side and the pale arc's place stay
+                self.assertEqual(spot(before, r, angle), spot(plain, r, angle))
+            self.assertEqual(before.data[3::4], plain.data[3::4])
+
+    def test_a_note_buttons_pale_arc_is_scaled_by_its_state(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            ring = rk.ring_named("mmb_chest")
+            for state, gain in rk.MARKER_REFLECTION_GAIN.items():
+                with mock.patch.object(rk, "dome_plate", wraps=rk.dome_plate) as made:
+                    rk.face_of(root, root / "census" / "frames", ring, state)
+                made.assert_called_once_with(root, ring, gain)
+        self.assertLess(rk.MARKER_REFLECTION_GAIN["pressed"], 1.0)
+        self.assertGreater(rk.MARKER_REFLECTION_GAIN["idle"], 1.0)
+
+    def test_the_rims_curves_have_no_step(self):
+        for turn in (rk.EDGE_LIGHT_TURN, rk.EDGE_SHADE_TURN, rk.EDGE_SHADE):
+            low, high = turn[0][0], turn[-1][0]
+            values = [rk.along(turn, low + (high - low) * i / 2000) for i in range(2001)]
+            self.assertLess(max(abs(a - b) for a, b in zip(values, values[1:])), 0.01)
+        self.assertEqual((rk.along(rk.EDGE_LIGHT_TURN, 90), rk.along(rk.EDGE_SHADE_TURN, 180)), (0.0, 0.0))
 
     def test_a_socket_domes_symbol_keeps_its_place_on_the_originals_dome(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -431,6 +533,19 @@ class FaceTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def test_a_default_build_makes_every_part_the_manifest_gives_to_it(self):
+        rows = {p["id"]: p["provenance"] for p in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
+        ring = rk.ring_named("sm_rightarrow")
+        parts = {ident: pngio.Image(1, 1, bytearray(4)) for ident, _ in rk.idents(ring)}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(rk, "ring_parts", side_effect=lambda *_: dict(parts)), mock.patch.object(rk, "sources_of"):
+            code, text = run("build", "--local-root", folder, "--only", "sm_rightarrow", "--dry-run")
+            named = run("build", "--local-root", folder, "--only", "sm_rightarrow", "--dry-run", "--out", str(Path(folder) / "masters"))
+        self.assertEqual(code, 0, text)
+        self.assertEqual(named, (code, text))                     # the shared masters named by --out are the same folder
+        made = {ident for ident in parts if f"{ident}: passed by" not in text}
+        self.assertEqual(made, {ident for ident in parts if rows[ident].split(":")[1] == "ring_kit"})
+        self.assertEqual(made, {"glyph.sm_rightarrow"})
+
     def test_a_dry_run_writes_nothing_and_a_build_writes_parts_and_records(self):
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder)

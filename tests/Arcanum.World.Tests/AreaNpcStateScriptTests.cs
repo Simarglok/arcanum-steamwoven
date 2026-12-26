@@ -107,7 +107,7 @@ public sealed class AreaNpcStateScriptTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, AreaScriptWorld? world, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, world ?? new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        new(session, 1, shown, [], content, world ?? AreaScriptEmptyWorld.World);
 
     [TestMethod]
     public void A_disband_lets_a_follower_go_and_leaves_a_free_npc_as_it_is()
@@ -137,7 +137,7 @@ public sealed class AreaNpcStateScriptTests
             using var session = ConversationSessionFixture.Create();
             var npc = Row(1, 821);
             var asked = new List<(string Npc, int Value, bool Set)>();
-            var host = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptReaction: (who, value, set) => { asked.Add((who, value, set)); return "ok"; }), npc);
+            var host = Host(session, content, AreaScriptEmptyWorld.World with { ScriptReaction = (who, value, set) => { asked.Add((who, value, set)); return "ok"; } }, npc);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             var entity = AreaUseScriptHost.EntityId(npc);
             CollectionAssert.AreEqual(new[] { (entity, 60, true), (entity, -15, false) }, asked);
@@ -222,7 +222,7 @@ public sealed class AreaNpcStateScriptTests
             var entity = AreaUseScriptHost.EntityId(scenery);
             var map = new SessionMapId(1);
             var asked = new List<uint>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: aid => { asked.Add(aid); return true; });
+            var world = AreaScriptEmptyWorld.World with { ArtExists = aid => { asked.Add(aid); return true; } };
             Assert.IsNull(session.QueryObjectArt(map, entity));
             { var first = Host(session, content, world, scenery).Run(scenery, session.Rules.Scripts); Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, first.Outcome, first.Detail); }
             Assert.AreEqual(SceneryArt(4), session.QueryObjectArt(map, entity), "number 4, frame 0");
@@ -245,8 +245,8 @@ public sealed class AreaNpcStateScriptTests
         {
             using var session = ConversationSessionFixture.Create();
             var map = new SessionMapId(1);
-            var any = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true);
-            var none = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => false);
+            var any = AreaScriptEmptyWorld.World with { ArtExists = _ => true };
+            var none = AreaScriptEmptyWorld.World with { ArtExists = _ => false };
             // A weapon art (type 0, 20 numbers): number 4 is taken.
             var weapon = Scenery(1, 825, ItemArt(9, 0), type: 5);
             var weaponEntity = AreaUseScriptHost.EntityId(weapon);
@@ -292,8 +292,8 @@ public sealed class AreaNpcStateScriptTests
         {
             using var session = ConversationSessionFixture.Create();
             var map = new SessionMapId(1);
-            var none = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => false);
-            var any = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true);
+            var none = AreaScriptEmptyWorld.World with { ArtExists = _ => false };
+            var any = AreaScriptEmptyWorld.World with { ArtExists = _ => true };
             // 0x502220: no ART file for the new id, nothing is written (the run goes on).
             var scenery = Scenery(1, 825, SceneryArt(9));
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, Host(session, content, none, scenery).Run(scenery, session.Rules.Scripts).Outcome);
@@ -337,8 +337,8 @@ public sealed class AreaNpcStateScriptTests
         {
             using var session = ConversationSessionFixture.Create();
             var map = new SessionMapId(1);
-            var any = (SessionOpenable openable, SessionOpenableBaseline baseline) => new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true,
-                Openable: _ => new AreaScriptOpenable(openable, baseline, null, 3));
+            var any = (SessionOpenable openable, SessionOpenableBaseline baseline) => AreaScriptEmptyWorld.World with { ArtExists = _ => true,
+                Openable = _ => new AreaScriptOpenable(openable, baseline, null, 3) };
             foreach (var (type, art, kind, opened) in new[] { (1, DoorArt(9, 2), OpenableKind.Portal, 2), (2, ContainerArt(9, 1), OpenableKind.Container, 1) })
             {
                 var row = Scenery(type * 10, 825, art, type: type);
@@ -368,7 +368,7 @@ public sealed class AreaNpcStateScriptTests
             var row = Scenery(1, 825, DoorArt(4, 2), type: 1);
             var entity = AreaUseScriptHost.EntityId(row);
             var openable = new SessionOpenable(map, entity); var baseline = new SessionOpenableBaseline(OpenableKind.Portal, 0, 0, 2);
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true, Openable: _ => new AreaScriptOpenable(openable, baseline, null, 3));
+            var world = AreaScriptEmptyWorld.World with { ArtExists = _ => true, Openable = _ => new AreaScriptOpenable(openable, baseline, null, 3) };
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, Host(session, content, world, row).Run(row, session.Rules.Scripts).Outcome);
             Assert.AreEqual(0, session.QueryOpenable(openable, baseline).Frame);
             Assert.AreEqual(DoorArt(4), session.QueryObjectArt(map, entity), "the id with frame 0 differs from the data's open id, so it is recorded");
@@ -387,7 +387,7 @@ public sealed class AreaNpcStateScriptTests
             var box = Scenery(1, 825, SceneryArt(9, 1), type: 2);
             var odd = Scenery(2, 825, (8u << 28) | (9u << 19), type: 2);
             var openable = new SessionOpenable(map, AreaUseScriptHost.EntityId(box)); var baseline = new SessionOpenableBaseline(OpenableKind.Container, 0, 0, 1);
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true, Openable: _ => new AreaScriptOpenable(openable, baseline, null, 2));
+            var world = AreaScriptEmptyWorld.World with { ArtExists = _ => true, Openable = _ => new AreaScriptOpenable(openable, baseline, null, 2) };
             var host = Host(session, content, world, box, odd);
             var plan = host.PlanObjectArt(new ScrObjectRef(1, AreaUseScriptHost.EntityId(box)), 4);
             Assert.IsNotNull(plan);
@@ -407,18 +407,18 @@ public sealed class AreaNpcStateScriptTests
             var map = new SessionMapId(1);
             var door = Scenery(1, 825, DoorArt(9, 2), type: 1);
             // No openable (the object is not on the shown map's portals): the run is left unapplied before anything applies.
-            var none = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true);
+            var none = AreaScriptEmptyWorld.World with { ArtExists = _ => true };
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, Host(session, content, none, door).Run(door, session.Rules.Scripts).Outcome);
             Assert.IsNull(session.QueryObjectArt(map, AreaUseScriptHost.EntityId(door)));
             // No ART file for the new id: nothing changes, the door stays open (0x502220 before the write).
             var openable = new SessionOpenable(map, AreaUseScriptHost.EntityId(door)); var baseline = new SessionOpenableBaseline(OpenableKind.Portal, 0, 0, 2);
-            var missing = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => false, Openable: _ => new AreaScriptOpenable(openable, baseline, null, 3));
+            var missing = AreaScriptEmptyWorld.World with { ArtExists = _ => false, Openable = _ => new AreaScriptOpenable(openable, baseline, null, 3) };
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, Host(session, content, missing, door).Run(door, session.Rules.Scripts).Outcome);
             Assert.AreEqual(2, session.QueryOpenable(openable, baseline).Frame);
             Assert.IsNull(session.QueryObjectArt(map, AreaUseScriptHost.EntityId(door)));
             // A door whose art id is not a door's class is refused.
             var odd = Scenery(2, 825, ContainerArt(9), type: 1);
-            var any = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true, Openable: _ => new AreaScriptOpenable(openable, baseline, null, 3));
+            var any = AreaScriptEmptyWorld.World with { ArtExists = _ => true, Openable = _ => new AreaScriptOpenable(openable, baseline, null, 3) };
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, Host(session, content, any, odd).Run(odd, session.Rules.Scripts).Outcome);
         });
     }
@@ -449,7 +449,7 @@ public sealed class AreaNpcStateScriptTests
         {
             using var session = ConversationSessionFixture.Create();
             var prototype = new AreaPrototypeItem(GenericKind, ItemArt(9, 4, subtype: 3), new(1));
-            var world = new AreaScriptWorld(() => null, _ => false, number => number == GenericKind.Prototype - AreaPrototypeItems.PrototypeOffset ? prototype : null, () => null, ArtExists: _ => true);
+            var world = AreaScriptEmptyWorld.World with { Item = number => number == GenericKind.Prototype - AreaPrototypeItems.PrototypeOffset ? prototype : null, ArtExists = _ => true };
             var created = session.CreateGroundItem(session.Version, GenericKind, new SessionMapId(2), new(10, 10), new OpenMap());
             Assert.AreEqual(GameSessionDisposition.Changed, created.Disposition, created.Failure.ToString());
             var made = created.Item!;
@@ -497,7 +497,7 @@ public sealed class AreaNpcStateScriptTests
             string Lying(int x) { var made = session.CreateGroundItem(session.Version, GenericKind, map, new(x, 10), new OpenMap()); Assert.AreEqual(GameSessionDisposition.Changed, made.Disposition, made.Failure.ToString()); return made.Item!; }
             var first = Lying(10);
             var second = Lying(11);
-            AreaUseScriptHost Host() => new(session, 2, [user], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true));
+            AreaUseScriptHost Host() => new(session, 2, [user], [], content, AreaScriptEmptyWorld.World with { ArtExists = _ => true });
             // The one durability record the budget holds is taken by another destroyed item.
             Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyLyingItem(session.Version, first).Disposition);
             Assert.AreEqual(GameSessionFailure.BudgetExceeded, session.LyingItemDestructionRefusal(second));
@@ -519,7 +519,7 @@ public sealed class AreaNpcStateScriptTests
             var user = Scenery(1, 831, SceneryArt(9));
             var made = session.CreateGroundItem(session.Version, GenericKind, new SessionMapId(2), new(10, 10), new OpenMap()).Item!;
             Assert.IsNull(session.LyingItemDestructionRefusal(made));
-            var host = new AreaUseScriptHost(session, 2, [user], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true));
+            var host = new AreaUseScriptHost(session, 2, [user], [], content, AreaScriptEmptyWorld.World with { ArtExists = _ => true });
             var ran = RunOnExtra(host, session, user, made);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(session.IsItemDestroyed(made));
@@ -533,7 +533,7 @@ public sealed class AreaNpcStateScriptTests
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
-            var any = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true);
+            var any = AreaScriptEmptyWorld.World with { ArtExists = _ => true };
             // The item stands on map 1's data (type 14, a generic item); the hero took it there; the shown map is 2, which holds no row of it.
             var itemRow = Scenery(5, 0, ItemArt(9, 4, subtype: 3), type: 14);
             var entity = AreaUseScriptHost.EntityId(itemRow);

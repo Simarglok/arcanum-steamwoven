@@ -87,9 +87,9 @@ public sealed partial class AreaUseScriptHost
         if (IsPc(obj)) return _world?.PcCell() ?? _session.QueryActor().Cell;
         if (_thrown is { } thrown && thrown.Item == obj) return thrown.Tile;
         // ARC-SCRIPT-3530: a companion stands where the party holds it; the record's cell is its home map's, so it answers only on that map's number.
-        if (Companion(obj) is { } carried && _world?.CritterCell?.Invoke(new(carried.HomeMap, obj.Code)) is { } held) return held;
-        if (CarriedFromAway(obj)) return _world?.CritterCell?.Invoke(obj) ?? Known?.Invoke()?.Place(obj.Code)?.Cell;
-        if (_world?.CritterCell?.Invoke(obj) is { } live) return live;
+        if (Companion(obj) is { } carried && _world?.CritterCell(new(carried.HomeMap, obj.Code)) is { } held) return held;
+        if (CarriedFromAway(obj)) return _world?.CritterCell(obj) ?? Known?.Invoke()?.Place(obj.Code)?.Cell;
+        if (_world?.CritterCell(obj) is { } live) return live;
         if (CarriedBody(obj) is not null) return Known!.Invoke()!.Place(obj.Code)?.Cell;
         return Row(obj) is { WorldX: { } x, WorldY: { } y } && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue
             ? new CellCoord((int)x, (int)y) : null;
@@ -108,7 +108,7 @@ public sealed partial class AreaUseScriptHost
     /// <summary>ARC-SCRIPT-3530: the companion the object names while the party holds it on the shown map, under the shown map's number (as the talk host and this host's follower
     /// and vicinity lists name it) or its home map's (as a deferred call's role and a tile script's triggerer do); else null.</summary>
     private AreaScriptCompanion? Companion(ScrObjectRef obj) => IsPc(obj) ? null
-        : _world?.Companions?.Invoke().FirstOrDefault(c => c.Entity == obj.Code && (obj.Map == _shownMap || obj.Map == c.HomeMap)) ?? CarriedBody(obj);
+        : _world?.Companions().FirstOrDefault(c => c.Entity == obj.Code && (obj.Map == _shownMap || obj.Map == c.HomeMap)) ?? CarriedBody(obj);
 
     /// <summary>ARC-WORLD-5877: the lookup by identity for the shown map, asked for an NPC neither the maps' rows nor the party hold; null: none is asked.</summary>
     public Func<IAreaKnownObjects?>? Known { get; set; }
@@ -140,7 +140,7 @@ public sealed partial class AreaUseScriptHost
         if (obj.Map == _shownMap && _shown.TryGetValue(obj.Code, out var shown)) return shown;
         if (_maps.FirstOrDefault(map => map.RuntimeMap == obj.Map) is { } map && map.TryGetRow(obj.Code, out var row)) return row;
         // ARC-DEV-371: a critter created at run time is in none of the maps' rows.
-        if (obj.Map == _shownMap && _world?.CreatedRow?.Invoke(obj.Code) is { } created) return created;
+        if (obj.Map == _shownMap && _world?.CreatedRow(obj.Code) is { } created) return created;
         // ARC-SCRIPT-3530: a companion the party holds here is no row of the shown map; its home map's record answers.
         if (Companion(obj) is { } carried) return carried.Row;
         return _itemUse is { } item && item.Equals(obj) ? OtherMapRow?.Invoke(obj) : null;
@@ -156,7 +156,7 @@ public sealed partial class AreaUseScriptHost
     public bool IsPc(ScrObjectRef critter) => critter.Code == AreaScriptHost.PcCode;
 
     // ARC-SCRIPT-1164 (WO4, WO5, WO9): the world-object questions. A portal's or container's open state is the session's ART frame (0x4F08C0, 0x502B50: not 0 is open); any other object is not open; an object the host has no row of is unknown.
-    private AreaScriptOpenable? OpenableOf(ScrObjectRef obj) => _world?.Openable?.Invoke(obj);
+    private AreaScriptOpenable? OpenableOf(ScrObjectRef obj) => _world?.Openable(obj);
 
     bool? IScrWorldObjectQueries.IsOpen(ScrObjectRef obj)
     {

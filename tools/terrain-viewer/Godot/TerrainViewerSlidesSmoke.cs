@@ -206,7 +206,7 @@ public partial class ViewerToolsApp
             _moviesForSelfTest = true;
             var expected = Expect(game1, "Kerghan's dying script");
             var row = ScriptedRow(CurrentAreaMap, ScrPoint.Dying, 2863);
-            var host = new AreaUseScriptHost(game1, CurrentAreaMap, [row], [], content!, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(game1, CurrentAreaMap, [row], [], content!);
             var ran = host.RunDying(AreaUseScriptHost.EntityId(row), host.Pc, game1.Rules.Scripts);
             Require(ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is { LineFailures.Count: 0 }, $"the dying script 2863 ran: {ran.Outcome} {ran.Detail}");
             var (playedBefore, failedBefore) = (_scriptFadesPlayed, _moviesFailed);
@@ -227,7 +227,7 @@ public partial class ViewerToolsApp
             _moviesForSelfTest = true;
             var useRow = ScriptedRow(CurrentAreaMap, ScrPoint.Use, 2862);
             var itemRow = NamedRow(CurrentAreaMap, 6711);
-            var useHost = new AreaUseScriptHost(game2, CurrentAreaMap, [useRow, itemRow], [], content!, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var useHost = new AreaUseScriptHost(game2, CurrentAreaMap, [useRow, itemRow], [], content!);
             var used = useHost.RunUseScript(AreaUseScriptHost.EntityId(useRow), useHost.Pc, new ScrObjectRef(CurrentAreaMap, AreaUseScriptHost.EntityId(itemRow)), game2.Rules.Scripts);
             Require(used.Outcome == AreaScriptedUseOutcome.NoTeleport && used.Run is { LineFailures.Count: 0 }, $"the use script 2862 ran: {used.Outcome} {used.Detail}");
             (playedBefore, failedBefore) = (_scriptFadesPlayed, _moviesFailed);
@@ -261,7 +261,7 @@ public partial class ViewerToolsApp
             Require(expected4.Slides.SequenceEqual([6, 10, 20, 33, 39, 44]), $"quest 1058 completed and flag 1016 queue the chain 6,10,20,33,39,44 ({string.Join(",", expected4.Slides)})");
             _moviesForSelfTest = true;
             var row4 = ScriptedRow(CurrentAreaMap, ScrPoint.Dying, 3061);
-            var host4 = new AreaUseScriptHost(game4, CurrentAreaMap, [row4], [], content!, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var host4 = new AreaUseScriptHost(game4, CurrentAreaMap, [row4], [], content!);
             var ran4 = host4.RunDying(AreaUseScriptHost.EntityId(row4), host4.Pc, game4.Rules.Scripts);
             Require(ran4.Outcome == AreaScriptedUseOutcome.NoTeleport && ran4.Run is { LineFailures.Count: 0 }, $"the dying script 3061 ran: {ran4.Outcome} {ran4.Detail}");
             (playedBefore, failedBefore) = (_scriptFadesPlayed, _moviesFailed);

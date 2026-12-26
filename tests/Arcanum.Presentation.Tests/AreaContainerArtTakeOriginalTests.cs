@@ -35,8 +35,8 @@ public sealed class AreaContainerArtTakeOriginalTests
         using var art = new AreaExtraArt(stack);
         int Frames(AreaObjectRecord row) => snapshot.Visuals.FirstOrDefault(v => v.Key.Layer == AreaLayerKind.Body && v.Key.Object == row.Key)?.FrameCount ?? 0;
         var shown = new AreaUseScriptHost(session, map.RuntimeMap, snapshot.Objects, [map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), _ => false, _ => null, () => null, ArtExists: art.Exists,
-                Openable: obj => AreaObjectTargets.ContainerScriptOpenable(obj.Map, snapshot.Objects, obj.Code, Frames)));
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), ArtExists = art.Exists,
+                Openable = obj => AreaObjectTargets.ContainerScriptOpenable(obj.Map, snapshot.Objects, obj.Code, Frames) });
         inventory.ShownScripts = () => shown;
 
         var item = map.Seed.Items.Single(candidate => candidate.Facts.Kind.Prototype == prototype

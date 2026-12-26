@@ -8,7 +8,7 @@ Exit 0 = pass, 1 = a ring is off centre or unreadable, 2 = nothing to look at.
 
 `socket_check.py` reads the ring's alpha, which a brass circle painted off the middle inside a symmetric alpha does not move. This reads what the eye sees: along each of 360 rays
 from the picture's middle the alpha-weighted luma is cut at half of its peak (the band's outer and inner edge, a shadow under the brass or a dark fill inside it is too dark to count),
-the midpoint of the two cuts is a point of the painted circle, and the circle through the 360 points (least squares) is the one compared with the picture's middle. The distance, in
+the midpoint of the two cuts is a point of the painted circle (moved by the light of the bevel, `LIGHT`), and the circle through the 360 points (least squares) is the one compared with the picture's middle. The distance, in
 original units (the ring master draws at `AreaKitLens.RingSide`, 3.6 px a unit, whatever the size of the step picture), is at most `CENTRE_LIMIT` = 0.05, the bound of SWI-VER-8.
 A folder that holds only one of the two rings fails. Baked steps are looked for only as `baked/` beside the masters folder. A ray whose band does not show (peak below `MIN_PEAK` luma) or touches the end of the search window is an input finding: a ring that is missing or off by a band's width is not "centred".
 """
@@ -28,6 +28,9 @@ from tools.steamwoven_ui import hardware_kit, pngio  # noqa: E402
 
 RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
 CENTRE_LIMIT = 0.05      # original units, as SWI-VER-8 (the 126 px step resolves about 0.03 units, measured 2026-12-18: a smaller error is not seen there, a new resampler may need a look)
+# ARC-UI-5838: the ring has the original's light, whose bright band lies on the outer edge at the upper left and on the inner one at the lower right (a bevel lit from the upper left). So the bright band's circle stands off the
+# metal's middle, by this much at each width of the picture (units; the smaller, the softer): what is judged is the distance from it.
+LIGHT = {378: (0.154, -1.081), 252: (0.138, -1.066), 189: (0.129, -1.060), 126: (0.092, -1.026)}
 RAYS = 360
 WINDOW = (0.34, 0.50)    # the search along a ray, in shares of the picture's width (the band lies at 0.42 to 0.46)
 STEP = 1 / 756           # share of the width between two samples (half a pixel of the 378 px master)
@@ -131,7 +134,8 @@ def offset_units(image: pngio.Image) -> tuple[tuple[float, float] | None, str | 
         return None, why
     x, y = fit_centre(points)
     scale = ring_units() / image.w
-    return ((x - image.w / 2.0) * scale, (y - image.h / 2.0) * scale), None
+    light = LIGHT.get(image.w, (0.0, 0.0))
+    return ((x - image.w / 2.0) * scale - light[0], (y - image.h / 2.0) * scale - light[1]), None
 
 
 def check_image(image: pngio.Image, part: str, where: str) -> list[Finding]:

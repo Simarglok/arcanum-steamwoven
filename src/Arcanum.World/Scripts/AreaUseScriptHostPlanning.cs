@@ -24,7 +24,7 @@ public sealed partial class AreaUseScriptHost
 
     private SessionEffectDefinition? EffectDefinition(int number) => ItemScripts?.EffectDefinition(number);
 
-    private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => StandsHere(obj) ? _world?.NpcEffectTarget?.Invoke(obj.Code) : null;
+    private SessionLifeTarget? NpcEffectTarget(ScrObjectRef obj) => StandsHere(obj) ? _world?.NpcEffectTarget(obj.Code) : null;
 
     // ARC-SCRIPT-3717 (ledger TZ24, WE1): why this host cannot apply a run's add effect and remove effect requests, or null: each names the PC or an NPC of the shown map whose life the host reaches, with an effect whose rule the tables hold and a cause the
     // session takes. An effect that changes the magick/tech aptitude (stats 16, 22, 23) is not applied: a power ratio the same run read after it would have to see it (the installed 220..225 change strength, dexterity and constitution).
@@ -96,7 +96,7 @@ public sealed partial class AreaUseScriptHost
 
     // ARC-SCRIPT-1679, ARC-SCRIPT-4250 (FM1): the one resolver of a script's NPC: an NPC standing on the shown map, told by identity: a row of the shown map, or the row of a companion body carried here and named by its home map, whose live cell the world
     // gives here (the tile script's test of the same). Every action and query of an NPC asks it; the PC and any other object are not its.
-    private bool StandsHere(ScrObjectRef obj) => !IsPc(obj) && Row(obj) is { Type: NpcType } && (obj.Map == _shownMap || _world?.CritterCell?.Invoke(obj) is not null);
+    private bool StandsHere(ScrObjectRef obj) => !IsPc(obj) && Row(obj) is { Type: NpcType } && (obj.Map == _shownMap || _world?.CritterCell(obj) is not null);
 
     // ARC-SCRIPT-4250: an object the shown map holds: one it names, or a carried companion body under its home map's number.
     private bool OnShownMap(ScrObjectRef obj) => obj.Map == _shownMap || StandsHere(obj);
@@ -221,7 +221,7 @@ public sealed partial class AreaUseScriptHost
     private Dictionary<string, SessionPeaceFacts> StopFacts(ScrObjectRef obj)
     {
         var npcs = IsPc(obj) ? _session.QueryFollowerTree(AreaScriptHost.PcCode).ToArray() : [obj.Code];
-        return npcs.ToDictionary(npc => npc, npc => _world?.PeaceFacts?.Invoke(npc) ?? new SessionPeaceFacts(), StringComparer.Ordinal);
+        return npcs.ToDictionary(npc => npc, npc => _world?.PeaceFacts(npc) ?? new SessionPeaceFacts(), StringComparer.Ordinal);
     }
 
     // The session refuses a stop (InvalidDangerFacts) for an NPC with a focus on the hero's side and no reaction facts, or with a focus while in
@@ -258,7 +258,7 @@ public sealed partial class AreaUseScriptHost
             if (IsPc(use.Source)) return "use item with skill by the hero is not modelled (the hero's goal 40 is the hero host's)";
             if (!StandsHere(use.Source)) return $"use item with skill by {use.Source.Code}, which is no NPC of the shown map, is not modelled";
             if (use.Skill != Arcanum.Simulation.Ai.AiExecutorRules.PickLocksSkill) return $"use item with skill {use.Skill} is not modelled (only pick locks takes the modifier)";
-            if (use.Target.Map != _shownMap || _world.Openable?.Invoke(use.Target) is not { Art: not null }) return $"use item with skill on {use.Target.Code}, which is no portal of the shown map, is not modelled";
+            if (use.Target.Map != _shownMap || _world.Openable(use.Target) is not { Art: not null }) return $"use item with skill on {use.Target.Code}, which is no portal of the shown map, is not modelled";
         }
         RefusedRequest = null;
         return null;
@@ -535,7 +535,7 @@ public sealed partial class AreaUseScriptHost
             if (request.Change == ScrObjectStateChange.ToggleOff && ShownScenery(request.Object)) continue;
             if (!StandsHere(request.Object))
                 return $"{name} of {request.Object.Code} is not modelled (only an NPC of the shown map)";
-            if (request.Change == ScrObjectStateChange.Kill && (_world?.Kill is null || _world.CanKill?.Invoke(Here(request.Object)) == false))
+            if (request.Change == ScrObjectStateChange.Kill && (_world?.Kill is null || !_world.CanKill(Here(request.Object))))
                 return $"kill of {request.Object.Code} needs its combat values";
         }
         RefusedRequest = null;
@@ -550,13 +550,13 @@ public sealed partial class AreaUseScriptHost
     {
         if (creations.Count == 0) return null;
         if (_world is null || _world.DropMap() is null) return "needs the shown map";
-        var critters = creations.Count(request => _world.Item(request.Prototype) is null && _world.Critter?.Invoke(request.Prototype) == true);
+        var critters = creations.Count(request => _world.Item(request.Prototype) is null && _world.Critter(request.Prototype));
         foreach (var request in creations)
         {
             RefusedRequest = request;
             var item = _world.Item(request.Prototype);
             // ARC-DEV-371: a critter prototype (a file that reads as an NPC's) is created as a critter; any other type stays refused.
-            if (item is null && _world.Critter?.Invoke(request.Prototype) != true) return $"{request.Prototype}: no item prototype and no critter prototype";
+            if (item is null && !_world.Critter(request.Prototype)) return $"{request.Prototype}: no item prototype and no critter prototype";
             if (!OnShownMap(request.Near) || Place(request.Near) is not { } near) return $"{request.Prototype}: {request.Near.Code} has no place on the shown map";
             var refusal = item is null
                 ? _session.QueryCreateCritterRefusal(request.Prototype + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), near, critters)

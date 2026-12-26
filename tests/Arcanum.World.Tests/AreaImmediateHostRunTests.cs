@@ -15,7 +15,7 @@ public sealed class AreaImmediateHostRunTests
     private const int FadeSeconds = 2000, FadeThenCall = 920, CallThenFade = 921, FollowThenLoop = 922, ChosenFlag = 2350, KillThenFlag = 923, FlagThenKill = 924, ToggleThenRead = 925, DestroyThenFlag = 926, UnreadableCall = 927, BadFlag = 928;
 
     private static AreaUseScriptHost Host(GameSessionOwner session, Arcanum.Data.Scripts.ScriptContent content, params Arcanum.Data.Area.AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 20) });
 
     private static long Time(GameSessionOwner session) => session.QueryClockSnapshot().GameTimestampMs;
     private static long Deadline(GameSessionOwner session) => session.QueryEvents().Single(e => e.Kind == SessionEventKinds.ScriptCall).DeadlineMs;
@@ -78,7 +78,7 @@ public sealed class AreaImmediateHostRunTests
             var row = AreaHeartbeatScriptTests.Row(1, 16, script, point: kind == Kind.NewSector ? ScrPoint.NewSector : ScrPoint.Heartbeat);
             AreaUseScriptHost? host = null;
             var seen = new List<bool>();
-            host = new(session, 1, [row], [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null, obj => { seen.Add(host!.GlobalFlag(ChosenFlag)); return true; }));
+            host = new(session, 1, [row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 20), Kill = obj => { seen.Add(host!.GlobalFlag(ChosenFlag)); return true; } });
             var ran = kind == Kind.NewSector ? host.RunNewSector(new(1, AreaHeartbeatScriptTests.Entity(1)), session.Rules.Scripts) : host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             CollectionAssert.AreEqual(new[] { flagAtKill }, seen, script == KillThenFlag ? "the kill is applied at its line, before the later flag write" : "the earlier flag write applied at its line (ARC-SCRIPT-4359), so the kill sees it");
@@ -121,7 +121,7 @@ public sealed class AreaImmediateHostRunTests
         using var session = ConversationSessionFixture.Create();
         var row = AreaHeartbeatScriptTests.Row(1, 16, KillThenFlag, point: kind == Kind.NewSector ? ScrPoint.NewSector : ScrPoint.Heartbeat);
         var refuse = true;
-        var host = new AreaUseScriptHost(session, 1, [row], [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null, _ => !refuse));
+        var host = new AreaUseScriptHost(session, 1, [row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 20), Kill = _ => !refuse });
         AreaScriptedUse Go() => kind == Kind.NewSector ? host.RunNewSector(new(1, AreaHeartbeatScriptTests.Entity(1)), session.Rules.Scripts) : host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
         var failed = Go();
         Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, failed.Outcome, failed.Detail);

@@ -49,7 +49,7 @@ public sealed class AreaCombatReadingScriptTests
     }
 
     private static AreaScriptWorld World(Func<int, AreaPrototypeItem?>? item = null, Func<uint?>? heroWeapon = null, Func<string, AreaScriptWielded?>? npcWeapon = null) =>
-        new(() => null, _ => false, item ?? (_ => null), () => null, HeroWeaponUseArt: heroWeapon, NpcWeapon: npcWeapon);
+        AreaScriptEmptyWorld.World with { Item = item ?? AreaScriptEmptyWorld.World.Item, HeroWeaponUseArt = heroWeapon ?? AreaScriptEmptyWorld.World.HeroWeaponUseArt, NpcWeapon = npcWeapon ?? AreaScriptEmptyWorld.World.NpcWeapon };
 
     [TestMethod]
     public void Get_weapon_type_of_the_hero_is_1_without_a_weapon_and_the_type_of_the_worn_use_art_with_one()

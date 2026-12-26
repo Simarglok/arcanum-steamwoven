@@ -114,7 +114,7 @@ public sealed class AreaVitalScriptTests
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, AreaScriptWorld world, params AreaObjectRecord[] shown) => new(session, 1, shown, [], content, world);
 
     private static AreaScriptWorld World(Func<string, AreaScriptVitals?>? vitals, Func<string, int, int, string>? heal, Func<Arcanum.Scripting.Scr.ScrObjectRef, int, bool>? healFatigue = null) =>
-        new(() => null, _ => false, _ => null, () => null, HealFatigue: healFatigue, Vitals: vitals, ScriptHealLife: heal);
+        AreaScriptEmptyWorld.World with { HealFatigue = healFatigue, Vitals = vitals ?? AreaScriptEmptyWorld.World.Vitals, ScriptHealLife = heal };
 
     [TestMethod]
     public void An_npcs_vitals_and_poison_level_feed_the_script_and_its_heal_poison_goes_to_the_life_step()
@@ -203,8 +203,8 @@ public sealed class AreaVitalScriptTests
             Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
             var healed = new List<(string Victim, int Fatigue, int Poison)>();
             var hp = new List<(string Victim, int Amount)>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptHeal: (victim, amount) => { hp.Add((victim, amount)); return "healed"; },
-                ScriptHealLife: (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; });
+            var world = AreaScriptEmptyWorld.World with { ScriptHeal = (victim, amount) => { hp.Add((victim, amount)); return "healed"; },
+                ScriptHealLife = (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; } };
             var host = new AreaUseScriptHost(session, 2, [], [items], content, world);
             var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, target: AreaScriptHost.PcCode);
             Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
@@ -227,7 +227,7 @@ public sealed class AreaVitalScriptTests
         Assert.AreEqual(GameSessionDisposition.Changed, made.Disposition, made.Failure.ToString());
         var entity = session.QueryMadeItems().Single().Entity;
         var hp = new List<(string Victim, int Amount)>();
-        var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptHeal: (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife: (_, _, _) => "healed");
+        var world = AreaScriptEmptyWorld.World with { ScriptHeal = (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife = (_, _, _) => "healed" };
         return (new AreaUseScriptHost(session, 2, [], [items], content, world) { PrototypeComplexity = prototype => prototype == 4060 ? 30 : null }, entity, session, hp);
     }
 
@@ -314,7 +314,7 @@ public sealed class AreaVitalScriptTests
             var inventory = new AreaInventoryHost([items]);
             Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
             Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptHeal: (_, _) => "healed", ScriptHealLife: (_, _, _) => "healed");
+            var world = AreaScriptEmptyWorld.World with { ScriptHeal = (_, _) => "healed", ScriptHealLife = (_, _, _) => "healed" };
             var host = new AreaUseScriptHost(session, 2, [], [items], content, world);
             // No target: the extra object is none, the read of its hit points stops the run (the original reads a null handle's fields); nothing is destroyed.
             var none = host.RunItemUse(1, Entity(6), session.Rules.Scripts);
@@ -352,8 +352,8 @@ public sealed class AreaVitalScriptTests
             Assert.AreEqual(GameSessionFailure.None, new AreaInventoryHost([map]).Attach(session));
             var hp = new List<(string Victim, int Amount)>();
             var healed = new List<(string Victim, int Fatigue, int Poison)>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Vitals: code => code == Entity(1) ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
-                ScriptHeal: (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife: (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; });
+            var world = AreaScriptEmptyWorld.World with { Vitals = code => code == Entity(1) ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
+                ScriptHeal = (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife = (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; } };
             var host = new AreaUseScriptHost(session, 1, [npc], [map], content, world);
             var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, Entity(1), new(1, Entity(1)));
             Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
@@ -379,8 +379,8 @@ public sealed class AreaVitalScriptTests
             var inventory = new AreaInventoryHost([map]);
             Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
             Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(7)).Disposition);
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Vitals: code => code == Entity(1) ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
-                ScriptHeal: (_, _) => "healed", ScriptHealLife: (_, _, _) => "healed");
+            var world = AreaScriptEmptyWorld.World with { Vitals = code => code == Entity(1) ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
+                ScriptHeal = (_, _) => "healed", ScriptHealLife = (_, _, _) => "healed" };
             var host = new AreaUseScriptHost(session, 1, [npc], [map], content, world);
             Assert.AreEqual(ScrOutcome.SkipDefault, host.RunItemUse(1, Entity(6), session.Rules.Scripts, Entity(1), new(1, Entity(1))).Run!.Outcome);
             Assert.IsFalse(session.QueryHolderItems(Entity(1))!.Any(item => item.Entity == Entity(6)), "the NPC's food left its own list");
@@ -400,8 +400,8 @@ public sealed class AreaVitalScriptTests
             var (map, npc) = NpcFood(EatScript, holds: false);
             Assert.AreEqual(GameSessionFailure.None, new AreaInventoryHost([map]).Attach(session));
             var hp = new List<(string, int)>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Vitals: code => code == Entity(1) ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
-                ScriptHeal: (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife: (_, _, _) => "healed");
+            var world = AreaScriptEmptyWorld.World with { Vitals = code => code == Entity(1) ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
+                ScriptHeal = (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife = (_, _, _) => "healed" };
             var host = new AreaUseScriptHost(session, 1, [npc], [map], content, world);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, host.RunItemUse(1, Entity(6), session.Rules.Scripts, Entity(1), new(1, Entity(1))).Outcome, "the NPC does not hold the food");
             Assert.AreEqual(GameSessionFailure.ItemNotAvailable, session.NpcItemRemovalRefusal(Entity(1), Entity(6)));
@@ -425,8 +425,8 @@ public sealed class AreaVitalScriptTests
             Assert.AreEqual(GameSessionFailure.InventoryMismatch, session.UsedItemDestructionRefusal(Entity(6)));
             var healed = new List<(string, int, int)>();
             var hp = new List<(string, int)>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptHeal: (victim, amount) => { hp.Add((victim, amount)); return "healed"; },
-                ScriptHealLife: (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; });
+            var world = AreaScriptEmptyWorld.World with { ScriptHeal = (victim, amount) => { hp.Add((victim, amount)); return "healed"; },
+                ScriptHealLife = (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; } };
             var host = new AreaUseScriptHost(session, 2, [], [items], content, world);
             var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, target: AreaScriptHost.PcCode);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
@@ -445,7 +445,7 @@ public sealed class AreaVitalScriptTests
             var inventory = new AreaInventoryHost([items]);
             Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
             Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(6)).Disposition);
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null);
+            var world = AreaScriptEmptyWorld.World;
             var host = new AreaUseScriptHost(session, 2, [], [items], content, world);
             var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts);
             Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
@@ -468,8 +468,8 @@ public sealed class AreaVitalScriptTests
             var npcCode = AreaUseScriptHost.EntityId(npc);
             var healed = new List<(string Victim, int Fatigue, int Poison)>();
             var hp = new List<(string Victim, int Amount)>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Vitals: code => code == npcCode ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
-                ScriptHeal: (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife: (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; });
+            var world = AreaScriptEmptyWorld.World with { Vitals = code => code == npcCode ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
+                ScriptHeal = (victim, amount) => { hp.Add((victim, amount)); return "healed"; }, ScriptHealLife = (victim, fatigue, poison) => { healed.Add((victim, fatigue, poison)); return "healed"; } };
             var host = new AreaUseScriptHost(session, 1, [npc], [items], content, world);
             var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, target: npcCode);
             Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);

@@ -9,7 +9,7 @@ read is a failure of `python3 -B tools/docs_check.py`, so a malformed row never 
 
 ## Where a new check goes
 
-Into a new file `docs/project/owner-rechecks/<code>.md`, `<code>` being the task code, that starts with the task's section. No index names it: a second
+Into a new file `<code>.md` in [docs/project/owner-rechecks](../project/owner-rechecks/), `<code>` being the task code, that starts with the task's section. No index names it: a second
 file that every task edits would conflict as the one list did. The old list takes no new section (`docs_check.py` refuses
 one whose heading is dated after 2026-12-27); its sections stay where they are, so links to them hold, and their statuses
 and further steps are written there.

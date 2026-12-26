@@ -15,10 +15,10 @@ public sealed partial class AreaUseScriptHost
     /// Null (the line fails) when the world gives no map-list row (outside map mode), and on the start map when the object has
     /// no place here or the world cannot answer for its sector.
     /// </summary>
-    public int? AreaOf(ScrObjectRef obj) => _world?.MapArea?.Invoke() is not { } map ? null
+    public int? AreaOf(ScrObjectRef obj) => _world?.MapArea() is not { } map ? null
         : map.Area != 0 ? map.Area
         : !map.StartMap ? 0
-        : Place(obj) is { } cell ? _world.StartMapAreaAt?.Invoke(cell) : null;
+        : Place(obj) is { } cell ? _world.StartMapAreaAt(cell) : null;
 
     /// <summary>ARC-DEV-157 (GS1, GS3): the PC's stat by the original's number from the session hero (<see cref="GameSessionOwner.QueryHeroScriptStat"/>), an NPC's of the shown map as <see cref="NpcStat"/>;
     /// null (the line fails) for any other object and for a stat that is not held.</summary>
@@ -30,19 +30,19 @@ public sealed partial class AreaUseScriptHost
     // (GameSessionOwner.QueryNpcScriptStat). The aptitude adds the adjustment of the sector the NPC stands in, so an NPC without a place has none.
     private int? NpcStat(ScrObjectRef obj, int stat)
     {
-        if (!OnShownMap(obj) || _world?.NpcStats?.Invoke(obj.Code) is not { } npc) return null;
+        if (!OnShownMap(obj) || _world?.NpcStats(obj.Code) is not { } npc) return null;
         var sector = 0;
         if (stat == Arcanum.Session.GameSessionOwner.ScriptStatAptitude)
         {
-            if (Place(obj) is not { } cell || _world.SectorAptitude is not { } adjustment) return null;
-            sector = adjustment(cell);
+            if (Place(obj) is not { } cell) return null;
+            sector = _world.SectorAptitude(cell);
         }
         return _session.QueryNpcScriptStat(obj.Code, npc.Target, npc.Stats, stat, sector);
     }
 
     /// <summary>ARC-SCRIPT-4009: what an item event's run needs of an NPC of the shown map (<see cref="SessionItemCritter"/>); null for another map or without combat values.</summary>
     public SessionItemCritter? ScriptCritter(ScrObjectRef npc) =>
-        OnShownMap(npc) && _world?.NpcStats?.Invoke(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
+        OnShownMap(npc) && _world?.NpcStats(npc.Code) is { } known ? new(known.Target, known.Stats) : null;
 
     /// <summary>ARC-SCRIPT-1481 (VT5): the stat number of the poison level (24). The getter (0x4B0490) adds the object's effects to the base level and clamps to 0..1000 (the range tables 0x5B5194 and 0x5B5204); no installed effect changes it (ledger PZ6).</summary>
     public const int PoisonStat = 24;
@@ -51,7 +51,7 @@ public sealed partial class AreaUseScriptHost
     private AreaScriptVitals? Vitals(ScrObjectRef obj)
     {
         if (IsPc(obj)) return _session.QueryHeroLife() is { } life ? new(life.Status.HitPoints, life.Status.MaxHitPoints, life.Status.Fatigue, life.Status.MaxFatigue, life.Record.State.PoisonLevel) : null;
-        return StandsHere(obj) ? _world?.Vitals?.Invoke(obj.Code) : null;
+        return StandsHere(obj) ? _world?.Vitals(obj.Code) : null;
     }
 
     /// <summary>ARC-SCRIPT-1481 (VT1): get hit points, the current and the maximum of the PC or of an NPC of the shown map; null for another object (not modelled).</summary>
@@ -146,7 +146,7 @@ public sealed partial class AreaUseScriptHost
         if (_world?.ScriptReaction is not { } react || !StandsHere(giver)) return true;
         if (now == SessionQuestState.Accepted)
         {
-            if (_world.StandardReaction?.Invoke(giver.Code) is not { } current || current >= Arcanum.Simulation.Reaction.ReactionRules.AcceptedQuestReaction) return true;
+            if (_world.StandardReaction(giver.Code) is not { } current || current >= Arcanum.Simulation.Reaction.ReactionRules.AcceptedQuestReaction) return true;
             LastReaction = react(giver.Code, Arcanum.Simulation.Reaction.ReactionRules.AcceptedQuestReaction, true);
         }
         else LastReaction = react(giver.Code, Arcanum.Simulation.Reaction.ReactionRules.CompletedQuestBonus, false);
@@ -188,7 +188,7 @@ public sealed partial class AreaUseScriptHost
         if (IsPc(npc)) return NonNpcReaction;
         if (Row(npc) is not { } row) return null;
         if (row.Type != NpcType) return NonNpcReaction;
-        return IsPc(pc) && _world?.StandardReaction is { } ask ? ask(npc.Code) : null;
+        return IsPc(pc) ? _world?.StandardReaction(npc.Code) : null;
     }
 
     private const int NonNpcReaction = 50;
@@ -277,7 +277,7 @@ public sealed partial class AreaUseScriptHost
             var part = 0;
             if (_session.QueryEquipment().Worn.Any(item => item.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Armor))
             {
-                if (_world?.BodyArmorUseArt?.Invoke() is not { } use) return null;
+                if (_world?.BodyArmorUseArt() is not { } use) return null;
                 part = Arcanum.Simulation.Equipment.BodyArmorArtRules.ItemArmor(use);
             }
             return Arcanum.Simulation.Sound.SoundCueRules.CritterArtArmor(Arcanum.Simulation.Equipment.BodyArmorArtRules.WithArmor(Arcanum.Simulation.Equipment.BodyArmorArtRules.CritterArt << 28, part));
@@ -294,7 +294,7 @@ public sealed partial class AreaUseScriptHost
                 var wearsArmor = dressed.Worn.Any(item => item.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Armor);
                 if (!wearsArmor) return Arcanum.Simulation.Sound.SoundCueRules.CritterArtArmor(Arcanum.Simulation.Equipment.BodyArmorArtRules.WornArt(stored, stored, null)!.Value);
                 // The record says armour is worn: a world that finds none (an item whose fields are not read yet, a broken one) is not modelled rather than bare.
-                if (_world?.NpcBodyArmor?.Invoke(obj.Code) is not { UseArt: { } } worn) return null;
+                if (_world?.NpcBodyArmor(obj.Code) is not { UseArt: { } } worn) return null;
                 var wornArt = Arcanum.Simulation.Equipment.BodyArmorArtRules.WornArt(stored, stored, worn.UseArt);
                 // A refused wield (an art type that cannot hold the part) leaves the part the clear before it wrote: 0.
                 return Arcanum.Simulation.Sound.SoundCueRules.CritterArtArmor(wornArt ?? Arcanum.Simulation.Equipment.BodyArmorArtRules.WithArmor(stored, 0));
@@ -317,11 +317,11 @@ public sealed partial class AreaUseScriptHost
         {
             if (_session.QueryHero() is null) return null;
             if (!_session.QueryEquipment().Worn.Any(item => item.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)) return NoItemWeaponType;
-            use = _world?.HeroWeaponUseArt?.Invoke();
+            use = _world?.HeroWeaponUseArt();
         }
         else
         {
-            if (Row(obj) is not { } row || row.Type != NpcType || _world?.NpcWeapon?.Invoke(obj.Code) is not { } held) return null;
+            if (Row(obj) is not { } row || row.Type != NpcType || _world?.NpcWeapon(obj.Code) is not { } held) return null;
             if (!held.Wields) return NoItemWeaponType;
             use = held.UseArt;
         }
@@ -443,7 +443,7 @@ public sealed partial class AreaUseScriptHost
         if (IsPc(obj)) return (true, _session.QueryHeroScriptStat(Arcanum.Session.GameSessionOwner.ScriptStatAptitude));
         if (Row(obj) is not { } row) return null;
         if (row.Type != NpcType) return (false, null);
-        return (true, OnShownMap(obj) ? _world?.Aptitude?.Invoke(obj.Code) : null);
+        return (true, OnShownMap(obj) ? _world?.Aptitude(obj.Code) : null);
     }
 
     /// <summary>ARC-DEV-157 (GS2): the PC's dumb background (55, 74, 75); false for any other object.</summary>

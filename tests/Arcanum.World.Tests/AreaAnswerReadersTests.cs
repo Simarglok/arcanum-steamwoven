@@ -70,7 +70,7 @@ public sealed class AreaAnswerReadersTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World);
 
     // Runs a point with the refused-after-a-line script pair and the refused-first script: the answer of the pair stands at the reader, the refused-first run has none.
     // answer: the reader's answer for a run (true: it stops / refuses / skips); noAnswer: what it gives for a run that applied nothing before its refusal.

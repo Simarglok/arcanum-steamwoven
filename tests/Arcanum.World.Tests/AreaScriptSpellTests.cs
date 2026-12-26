@@ -121,7 +121,7 @@ public sealed class AreaScriptSpellTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, params AreaObjectRecord[] shown) =>
-        new(session, Map, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        new(session, Map, shown, [], content, AreaScriptEmptyWorld.World);
 
     private static bool Flag(GameSessionOwner session, int flag) =>
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;

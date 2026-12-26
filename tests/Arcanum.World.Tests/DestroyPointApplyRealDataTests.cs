@@ -65,9 +65,9 @@ public sealed class DestroyPointApplyRealDataTests
                     if (flag)
                         Assert.AreEqual(GlobalFlagWriteDisposition.Applied, session.Flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), session.Flags.Version, new FlagId(Flag2095), true)).Disposition);
                     Assert.AreEqual(GameSessionFailure.None, new AreaInventoryHost([build.Map!], scripts: content).Attach(session));
-                    var uses = new AreaUseScriptHost(session, runtime, snapshot.Objects, [build.Map!], content, new AreaScriptWorld(() => at, _ => false, _ => null, () => null, ArtExists: _ => true,
+                    var uses = new AreaUseScriptHost(session, runtime, snapshot.Objects, [build.Map!], content, AreaScriptEmptyWorld.World with { PcCell = () => at, ArtExists = _ => true,
                         // Every portal and container of the map has its lock identity, as the viewer offers it to the open toggle.
-                        Openable: obj => new AreaScriptOpenable(new(new(runtime), obj.Code), new SessionOpenableBaseline(OpenableKind.Portal, 0, 0, 0), null, 2)));
+                        Openable = obj => new AreaScriptOpenable(new(new(runtime), obj.Code), new SessionOpenableBaseline(OpenableKind.Portal, 0, 0, 0), null, 2) });
                     var run = uses.RunDestroyPoint(AreaUseScriptHost.EntityId(row), session.Rules.Scripts);
                     ran.Add((run.Run?.Script ?? 0, row.Type, run.Outcome, run.Detail));
                 }

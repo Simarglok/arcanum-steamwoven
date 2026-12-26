@@ -74,9 +74,9 @@ public sealed class AreaSlideScriptsTests
 
     private static AreaUseScriptHost UseHost(GameSessionOwner session, ScriptContent content, List<ScrTeleport> teleported)
     {
-        var world = new AreaScriptWorld(() => new CellCoord(300, 400), _ => false,
-            prototype => prototype == Gadget - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(new(SessionItemType.Generic, Gadget, 7001, Gadget), 0x1234, new(1)) : null,
-            () => new OpenMap(), HeroTeleportRefusal: _ => null, RequestHeroTeleport: teleported.Add);
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(300, 400),
+            Item = prototype => prototype == Gadget - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(new(SessionItemType.Generic, Gadget, 7001, Gadget), 0x1234, new(1)) : null,
+            DropMap = () => new OpenMap(), HeroTeleportRefusal = _ => null, RequestHeroTeleport = teleported.Add };
         return new AreaUseScriptHost(session, Map, [], [], content, world);
     }
 
