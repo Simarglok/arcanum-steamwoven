@@ -322,7 +322,7 @@ public partial class TerrainViewerApp
     // ARC-RENDER-5795: Lies: the body of a companion that died away from its home map, which neither the scene nor the group lists: the light stands where the body lies, no pose moves it.
     private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY, bool Lies = false);
 
-    private (GameSessionOwner? Session, AreaAiHost? Host, AreaAiScene Scene, IReadOnlyList<AreaAiNpc> Npcs, GameSessionVersion Version, AreaCompanionGroup? Group, long Seeds)? _npcLightRead;
+    private (GameSessionOwner? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, AreaCompanionGroup? Group, long Seeds)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
     // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead.
@@ -331,8 +331,8 @@ public partial class TerrainViewerApp
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
     {
         if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
-        var read = (session, ai, ai.Scene, ai.Scene.Npcs, session.Version, _areaCompanions, session.QueryInventorySeedGeneration());
-        if (_npcLightRead is { } known && ReferenceEquals(known.Session, session) && ReferenceEquals(known.Host, ai) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
+        var read = (session, ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, _areaCompanions, session.QueryInventorySeedGeneration());
+        if (_npcLightRead is { } known && ReferenceEquals(known.Session, session) && ReferenceEquals(known.Host, read.Item2) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
             && ReferenceEquals(known.Group, read._areaCompanions) && known.Seeds == read.Item7) return (_npcLights, _npcLightsKey);
         var npcs = AreaCompanionGroup.WithCarried(ai.Scene.Npcs, _areaCompanions);
         // The restock host still loading: nothing is known, nothing is kept (the saved lights stand) and the next frame asks again.
@@ -507,7 +507,7 @@ public partial class TerrainViewerApp
     private Dictionary<AreaObjectKey, AreaCritterPose> CritterPoses(Dictionary<AreaObjectKey, AreaCritterPose> poses)
     {
         poses.Clear();
-        if (_aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) && _areaOverlay is { } overlay && ReferenceEquals(overlay.Area, _readyArea))
+        if (_aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) && _areaOverlay is not null)
         {
             var walked = ai.Movers.Poses(ai.NowMs);
             for (var i = 0; i < walked.Count; i++) poses[walked[i].Key] = walked[i];

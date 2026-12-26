@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
@@ -28,7 +29,7 @@ public partial class TerrainViewerApp
             if (_bodyStyleCount > 0 || _bodyStyleStamp is not null) { _canvas.SetAreaBodyStyles(null, null); _bodyStyleCount = 0; _bodyStyleStamp = null; }
             return;
         }
-        var stamp = (area, session, session.Version.Revision);
+        var stamp = (ObjectMark.Of(area), session, session.Version.Revision);
         if (Equals(stamp, _bodyStyleStamp)) return;
         _bodyStyleStamp = stamp;
         var hero = session.QueryObjectFlags(SessionSpellCaster.Hero);

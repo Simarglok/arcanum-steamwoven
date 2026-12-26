@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
     {
         var records = _areaSession?.QueryAllTraitArt() ?? [];
         var host = _aiHost;
-        var ready = _readyArea is { } area && _areaOverlay is { } overlay && ReferenceEquals(overlay.Area, area) && host is not null && ExtraArt() is not null;
+        var ready = _areaOverlay is not null && host is not null && ExtraArt() is not null;
         if (!ready || records.Count == 0)
         {
             if (_traitBodies.Count == 0) { _traitBodiesFrom = []; return false; }
