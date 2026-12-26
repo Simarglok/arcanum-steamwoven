@@ -57,7 +57,6 @@ src/Arcanum.Session/Items/GameSessionNpcTransfer.cs	HostAnswersHolderScript	acto
 src/Arcanum.Session/GameSessionOwner.cs	AttachWindowHolder	actor-seed	1	right	adds the holder to the seed of its own map
 src/Arcanum.Session/GameSessionOwner.cs	Loot	actor-seed	1	right	the container of the map; a body is found by NpcHolderSeed
 src/Arcanum.Session/GameSessionOwner.cs	Loot	record-of-map	1	right	asked under the home map NpcHolderSeed found
-src/Arcanum.Session/GameSessionOwner.cs	NpcHolderSeed	actor-seed	1	right	the identity query of the session itself
 src/Arcanum.Session/GameSessionOwner.cs	PickUp	actor-seed	1	never	an item on the ground of the map
 src/Arcanum.Session/GameSessionOwner.cs	QueryItemLooseCell	actor-seed	1	never	an item on the ground of the map
 src/Arcanum.Session/GameSessionOwner.cs	QueryMapHolder	actor-seed	1	right	the query of one map; its callers are in this census or pass the home map
@@ -65,8 +64,7 @@ src/Arcanum.Session/GameSessionOwner.cs	QueryMapInventory	actor-seed	1	right	the
 src/Arcanum.Session/Items/GameSessionPassRemoveScript.cs	PassItemPoints	actor-seed	1	right	an item of another map gives its points by its row (AttachedItemRow)
 src/Arcanum.Session/Skills/GameSessionPickPocket.cs	PickPocket	record-of-map	1	right	asked under the home map NpcHolderSeed found
 src/Arcanum.Session/Items/GameSessionPileInsertScript.cs	RunPileInserts	actor-seed	1	never	a scripted stack on the ground of the map
-src/Arcanum.Session/Items/GameSessionRestock.cs	FireRestock	actor-seed	1	open	#5892: one the hero leads never restocks (0x463C60), one dismissed away from home does
-src/Arcanum.Session/Items/GameSessionRestock.cs	RegenerateInventory	actor-seed	1	open	#5892: one the hero leads never restocks (0x463C60), one dismissed away from home does
+src/Arcanum.Session/Items/GameSessionRestock.cs	RestockListing	record-of-map	1	right	the away record is asked of the home map NpcHolderSeed names
 src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	AttachedItemRow	actor-seed	1	right	the shown map first, then every attached seed
 src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	RowUnread	actor-seed	1	right	only tells whether the listing is still to be read; the item is found by AttachedItemRow
 src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	WithMoveScripts	actor-seed	1	right	the seed of the holder, found by identity before
@@ -113,7 +111,7 @@ src/Arcanum.World/Items/AreaRestock.cs	Cell	row	1	never	the container a merchant
 src/Arcanum.World/Items/AreaRestock.cs	Holder	seed-holder	3	right	the map, the created critters, else the record found by identity; callers pass the home map
 src/Arcanum.World/Items/AreaRestock.cs	Merchant	seed-holder	1	never	a merchant with a container has no leader
 src/Arcanum.World/Items/AreaRestock.cs	OnScreen	row	1	never	the container on the screen
-src/Arcanum.World/Items/AreaRestock.cs	Schedule	seed-holder	1	open	#5892: one the hero leads never restocks (0x463C60), one dismissed away from home does
+src/Arcanum.World/Items/AreaRestock.cs	Schedule	seed-holder	1	right	the shown map, else the record found by identity of one that stands here (HolderOn)
 src/Arcanum.World/Items/AreaRestock.cs	Wielder	row	2	right	the home map row of the NPC; an item of another map by KnownRow
 src/Arcanum.World/Items/AreaRestock.cs	WornUseArt	seed-holder	1	right	the callers pass the home map of the NPC, found by identity
 src/Arcanum.World/Combat/AreaRoundScan.cs	Critters	row	1	right	the walk over the map rows; the group and the created critters are added beside it

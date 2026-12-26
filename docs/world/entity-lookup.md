@@ -47,18 +47,19 @@ another method under a new name, or a list walked by hand, is not found.
 | `AreaConversationHost.ListenerFacts` | a line said to a companion used the hero's gender and race |
 | `AreaItemScriptHost.IsIdentified`, `AttacheeName` | a script that asks whether an item is identified stopped as "not ready" for a companion's item; the item was named by its type |
 | `AreaInventoryHost.Weight` | an item taken from a companion had no weight in the list |
-| a refused hand-over in a dialog | the item of a companion had no cell to lie on |
+| a refused hand-over in a dialog | the item of a companion had no cell to lie on; at home it lay on the cell of the map's data, not where the companion stood (ARC-WORLD-5887) |
 | `AreaRestockHost.Wielder` | an item the companion picked up on another map was judged by its type, not by its own state |
+| `AreaRestockHost.Schedule`, `Persistent`, `GameSessionOwner.FireRestock`, `RegenerateInventory` (ARC-WORLD-5892) | the goods of a companion dismissed on another map were never restocked there |
 | `GameSessionOwner.PlacedDestroyed` | the goals of a destroyed companion ran on |
 | `AreaUseScriptHost.Companion`, `WorldAssembly.ScriptNpcBuild`, `ScriptNpcWorn` | a script that named the body of a dead companion found no record, no list and no combat values |
 | `AreaCreatedCritters.SummonOf` | a creature a companion summoned took the companion's stored faction, not the one a script had set |
 | `AreaPickPocket.Pressed`, `RowOf` | right for companions (ARC-WORLD-5730), but a created critter could not be robbed; both are replaced by the query |
 
 Not repaired here: the flights of arrows and throws ([#5823](https://github.com/Simarglok/arcanum-steamwoven/issues/5823)), and three readers that miss a follower at home as well
-([#5886](https://github.com/Simarglok/arcanum-steamwoven/issues/5886): barks, polymorphed body, script facing). A companion dismissed on another map is never restocked there ([#5892](https://github.com/Simarglok/arcanum-steamwoven/issues/5892)). The laid item of a refused hand-over at home is [#5887](https://github.com/Simarglok/arcanum-steamwoven/issues/5887).
+([#5886](https://github.com/Simarglok/arcanum-steamwoven/issues/5886): barks, polymorphed body, script facing).
 
 ## Tests
 
 `AreaCarriedCompanionEverywhereTests` takes one companion through joining, an order, a changed look, a hit, its death, the map entered again, a load, a loot and its decay, once at home and once on another map, and compares every answer.
-`AreaFollowerLineVoiceTests` says a line to a carried companion, `CreatedCritterRound5586Tests` asks for a created critter, `AreaCarriedCompanionPickPocketTests` for the press of the pick pocket. Opt-in: `QuestScenarioFallenCompanionRealDataTests`, `QuestScenarioCompanionCarryRealDataTests`.
+`AreaCarriedCompanionRestockTests` dismisses it at home and away and restocks it. `AreaFollowerLineVoiceTests` says a line to a carried companion, `CreatedCritterRound5586Tests` asks for a created critter, `AreaCarriedCompanionPickPocketTests` for the press of the pick pocket. Opt-in: `QuestScenarioFallenCompanionRealDataTests`, `QuestScenarioCompanionCarryRealDataTests`.
 Smoke stage `follower-home`: `ARC-WORLD-5877 native-smoke visitor-known PASS`, `ARC-RENDER-5824 native-smoke visitor-pool PASS`.
