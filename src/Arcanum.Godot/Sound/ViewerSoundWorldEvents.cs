@@ -184,7 +184,7 @@ internal sealed partial class ViewerSound
         if (bark) PlayNpcAttackBark(entity);
     }
 
-    // ARC-RENDER-5886: the critter is asked for by identity: the AI scene's list leaves out every follower of the hero, whose barks sound like any NPC's.
+    // The critter is asked for by identity: the AI scene's list leaves out every follower of the hero, whose barks sound like any NPC's (ARC-RENDER-5886).
     private void PlayNpcBark(string entity, CritterSoundAction action, string kind)
     {
         if (_audio is null || _client.CritterRow(entity) is not { WorldX: not null } row || ObjectSoundReader.Read(row).Fields is not { } fields) return;

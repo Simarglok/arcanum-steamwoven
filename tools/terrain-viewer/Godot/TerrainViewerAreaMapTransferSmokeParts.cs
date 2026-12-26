@@ -127,7 +127,7 @@ public partial class ViewerToolsApp
                 GD.Print("ARC-WORLD-038 native-smoke quickload PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                     OtherMap = new { From = pending.To.Name, To = from, Cell = map.Chart.ToWorld(near) }, Session = _areaSession.Version.Revision,
                     Companions = _areaCompanions?.Companions.Count ?? 0 }));
-                // ARC-RENDER-5886: the companion is back on its home map; last, so the AI's rolls and clocks of the checks above stay as they were.
+                // The companion is back on its home map; last, so the AI's rolls and clocks of the checks above stay as they were (ARC-RENDER-5886).
                 if (MapSmokeStages()?.Contains("follower-home") == true && _smokeCompanion is { } home)
                 {
                     // The loaded world's clock is this stage's, in whole seconds; the check steps twentieths.

@@ -622,7 +622,7 @@ public sealed class AreaTalkStateTests
         });
     }
 
-    // ARC-RENDER-5886 (0x447E89): the rotation goes over whoever the old NPC is, a follower of the hero too.
+    // The rotation goes over whoever the old NPC is, a follower of the hero too (0x447E89, ARC-RENDER-5886).
     [TestMethod]
     public void A_transform_of_a_follower_of_the_hero_gives_the_made_critter_its_facing()
     {
