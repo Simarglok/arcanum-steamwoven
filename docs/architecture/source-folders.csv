@@ -17,7 +17,7 @@ World,AreaBodyStand.cs,Animation
 World,AreaBodyStyleChanges.cs,Animation
 World,AreaBodyStyleRules.cs,Animation
 World,AreaBroadcastKeywords.cs,Party
-World,AreaCanSpeak.cs,Ai
+World,AreaCanSpeak.cs,Dialog
 World,AreaCastEyeCandy.cs,Animation
 World,AreaCellPicking.cs,Interface
 World,AreaChangeOfPlace.cs,ChangeOfPlace
@@ -32,7 +32,7 @@ World,AreaConversation.cs,Dialog
 World,AreaCreated*.cs,Objects
 World,AreaCreationEditor.cs,Character
 World,AreaCritterArtFiles.cs,Animation
-World,AreaCritterFlags.cs,Ai
+World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
@@ -83,8 +83,8 @@ World,AreaItem*.cs,Items
 World,AreaKnockback*.cs,Combat
 World,AreaKnownObjects.cs,Objects
 World,AreaKnownTraps.cs,Navigation
-World,AreaLedMapNpcBodies.cs,Ai
-World,AreaLedMapNpcs.cs,Ai
+World,AreaLedMapNpcBodies.cs,Party
+World,AreaLedMapNpcs.cs,Party
 World,AreaLensPlace.cs,Interface
 World,AreaLevelMessages.cs,Character
 World,AreaLifeBars.cs,Hud
@@ -109,14 +109,14 @@ World,AreaMissileHost.cs,Magic
 World,AreaMobileCells.cs,Maps
 World,AreaMovie*.cs,Movies
 World,AreaNewCharacter.cs,Character
-World,AreaNewGameStart.cs,Menus
+World,AreaNewGameStart.cs,ChangeOfPlace
 World,AreaNpcSheet.cs,Character
 World,AreaNpcWornArt.cs,Equipment
 World,AreaObjectBreakHost.cs,Objects
 World,AreaObjectRunEnds.cs,Goals
 World,AreaObjectTargets.cs,Objects
 World,AreaOccupancy.cs,Movement
-World,AreaOpeningShop.cs,Items
+World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaPickPocket.cs,Skills
@@ -613,7 +613,7 @@ Godot,TerrainViewerInterfaceSounds.cs,Sound
 Godot,TerrainViewerItemAiming.cs,Items
 Godot,TerrainViewerKnockback.cs,Combat
 Godot,TerrainViewerLauncherHd.cs,Launcher
-Godot,TerrainViewerLedMapNpcs.cs,Ai
+Godot,TerrainViewerLedMapNpcs.cs,Party
 Godot,TerrainViewerLevelMessages.cs,Character
 Godot,TerrainViewerMaintainBar.cs,Magic
 Godot,TerrainViewerMapNoteEntry.cs,Travel
