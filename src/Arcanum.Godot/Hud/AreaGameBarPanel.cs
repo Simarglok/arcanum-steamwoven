@@ -162,16 +162,20 @@ public partial class AreaGameBarPanel : CanvasLayer
     }
 
     /// <summary>
-    /// ARC-UI-2510: where a window of the original's screen that keeps its own whole scale (the sleep and fate views) lies: its top left at (<paramref name="screenX"/>, <paramref name="screenY"/>)
-    /// of the screen where the strips put it, and the whole factor as its scale (the strips' fractional scale is theirs: the window's textures are painted at the window's own).
-    /// Without the Steamwoven layout: the whole-factor screen centred at the window's top.
+    /// Where a window that hangs from the top strip (the sleep and fate views) lies: its top left at (<paramref name="screenX"/>, <paramref name="screenY"/>) of the original's 800 × 600 screen, and its scale.
+    /// In the Steamwoven layout that is the strips' screen at the strips' scale, also while the bars are hidden (the fate window stays open under the Esc menu). With the HD option off it is the whole-factor
+    /// screen centred at the window's top. ARC-UI-6067.
     /// </summary>
-    public static (Vector2 Position, float Scale) OwnScaleWindow(Vector2 size, int screenX, int screenY)
+    public static (Vector2 Position, float Scale) StripsWindow(Vector2 size, int screenX, int screenY)
     {
+        if (TopScreen is { } screen) return (screen.Origin + new Vector2(screenX, screenY) * screen.Scale, screen.Scale);
+        if (SteamwovenOn && SteamwovenHud.Plan((int)size.X, (int)size.Y) is { } plan)
+        {
+            var place = plan.ScreenPlace(screenX, screenY);
+            return (new Vector2((float)place.X, (float)place.Y), (float)place.Scale);
+        }
         var factor = ScreenFactor(size);
-        return TopScreen is { } screen
-            ? (screen.Origin + new Vector2(screenX, screenY) * screen.Scale, factor)
-            : (new Vector2(ScreenLeft(size, factor) + screenX * factor, screenY * factor), factor);
+        return (new Vector2(ScreenLeft(size, factor) + screenX * factor, screenY * factor), factor);
     }
 
     /// <summary>ARC-UI-2510: the scale the original's screen pixels (floating lines, text bubbles, the follower portraits) are drawn at: the strips' scale in the Steamwoven layout, else the whole factor.</summary>

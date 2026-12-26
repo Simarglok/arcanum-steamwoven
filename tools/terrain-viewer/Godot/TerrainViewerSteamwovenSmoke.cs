@@ -322,6 +322,7 @@ public partial class ViewerToolsApp
                 // AC2: at a whole scale the picture is exactly the nearest-pixel one (every whole x whole block of the virtual screen's strips is uniform apart from the art's smooth parts).
                 if (Math.Abs(OriginalComposition.Scale(size.X, size.Y) - whole) < 1e-9) await CheckNearestBlocksAsync(tag, whole, frames, require);
                 await CaptureHudAsync("steamwoven-" + tag, frames);
+                await CheckPopupScaleAsync(tag, null, frames, require);
                 await CaptureBottomButtonStatesAsync(tag, panel, frames, require);
                 OpenInventory(); await frames(3); await WaitSettledAsync();
                 await CaptureHudAsync("steamwoven-" + tag + "-menu", frames);
@@ -541,12 +542,11 @@ public partial class ViewerToolsApp
             await CaptureHudAsync("steamwoven-" + tag + "-followers", frames);
             require(Math.Abs(portraits.OriginForSelfTest().X - column.Column.X) <= 1e-3f, $"[{tag}] the follower group's left edge is the column's at {column.Column.X} (got {portraits.OriginForSelfTest().X})");
             sleep.Place(); fate.Place();
-            // The sleep and fate views are screens of the original: they stay on the strips' screen, centred in the column.
-            var whole = AreaGameBarPanel.ScreenFactor(winSize);
+            // The sleep and fate views hang from the strips' screen at the strips' scale (ARC-UI-6067).
             foreach (var (name, view, x, y) in new[] { ("sleep", (Control)sleep, AreaSleepLayout.ScreenX, AreaSleepLayout.ScreenY), ("fate", fate, AreaFateLayout.ScreenX, AreaFateLayout.ScreenY) })
             {
                 var expected = new Vector2(plan.StripLeft, plan.TopStripY) + new Vector2(x, y) * scale;
-                require(view.Scale.X == whole && (view.Position - expected).Length() <= 1e-2f, $"[{tag}] the {name} view keeps its own whole scale {whole} on the column's screen at {expected} (got {view.Scale.X} at {view.Position})");
+                require(Math.Abs(view.Scale.X - scale) < 1e-4f && (view.Position - expected).Length() <= 1e-2f, $"[{tag}] the {name} view stands at the strips' scale {scale} on the column's screen at {expected} (got {view.Scale.X} at {view.Position})");
             }
             // ARC-UI-3060: with the bar arts bound (synthetic 34 x 3 frames, no game art; last, so nothing above reads the replaced binding) the two bars of a follower frame are fills by value
             // under the HD option with a pack (three rows or two, whole device pixels at the strips' scale), and the art's pixels otherwise.
