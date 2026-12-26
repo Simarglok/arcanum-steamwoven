@@ -344,12 +344,12 @@ public partial class ViewerToolsApp
             // The character draw fills its fields black itself, so nothing of the kit's body shows in the story's field.
             var story = AtUnit(AreaPremadeBrowserArtLayout.Description.X + AreaPremadeBrowserArtLayout.Description.Width - 6, AreaPremadeBrowserArtLayout.Description.Y + AreaPremadeBrowserArtLayout.Description.Height - 6);
             require(story.R8 + story.G8 + story.B8 < 12, $"[{tag}] the story's field is black (got {story})");
-            // The middle of the bottom strip is black as in the original: no line of the message window's frame at its edges.
+            // The middle of the bottom strip shows the kit's message window frame whole: nothing is filled over it (#6008).
             var box = AreaSaveListArtLayout.MessageBox;
             foreach (var (bx, by) in new[] { (box.X + 1.5, box.Y + 50.0), (box.X + box.Width - 1.5, box.Y + 50.0), (400.0, box.Y + 5.0), (300.0, box.Y + box.Height - 5.0) })
             {
-                var black = AtUnit(bx, by);
-                require(black.R8 + black.G8 + black.B8 < 12, $"[{tag}] the middle of the bottom strip is black at {bx}, {by} (got {black})");
+                var frame = AtUnit(bx, by);
+                require(KitLookCapture || Near(frame, KitHardware), $"[{tag}] the message window's frame shows in the bottom strip at {bx}, {by} (got {frame})");
             }
         }
         if (!firstSize) return;

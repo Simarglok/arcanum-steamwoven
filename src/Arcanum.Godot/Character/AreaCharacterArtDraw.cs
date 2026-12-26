@@ -58,8 +58,7 @@ internal static class AreaCharacterArtDraw
         if (kit is { Layer.Active: true } layer)
         {
             layer.Layer.Draw(canvas, layer.Position, layer.Scale);
-            // As in the original these two screens have no message window: the middle of the strip is black and only the two ends of its iron show.
-            Fill(canvas, AreaSaveListArtLayout.MessageBox);
+            // The strip's middle keeps the whole frame of the message window, as the original shows it on these two screens (#6008, read in #6132); nothing is filled over it.
             return drawn;
         }
         if (Art(art, AreaPremadeBrowserArtLayout.TopStripArt) is { } top) { canvas.DrawTextureRect(top, new Rect2(0, 0, top.GetWidth(), top.GetHeight()), false); drawn.Add(AreaPremadeBrowserArtLayout.TopStripArt); }
