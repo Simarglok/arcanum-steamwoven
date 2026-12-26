@@ -28,7 +28,7 @@ def low(sel,s):
 inside=ndi.binary_erosion(mask,iterations=1);plain=inside&~outl&~border&~grid&~inl;T1=low(plain,3.);T2=low(inl&~letter&(ob<.02),3.);T3=low(ob>.97,2.2)
 U=lambda t:np.dstack([up(t[...,c]) for c in range(3)]);T=np.where(INL[...,None],U(T2),U(T1));TO=U(T3)
 # creases: light and shade of the paper, its finest ripple left behind, without the grid and the drawing
-drawn=(ndi.distance_transform_cdt(~PASS,'chessboard')<13)|ndi.binary_dilation(olive>.1,iterations=5)|(INL&(up(letter.astype(float))>.1))|(near(uu,np.array([85,582.5]))<1.5)|(near(vv,np.array([34.5,366.5]))<1.5)|(ndi.distance_transform_edt(np.pad(cover>.5,1))[1:-1,1:-1]<12)
+drawn=(ndi.distance_transform_cdt(~PASS,'chessboard')<13)|ndi.binary_dilation(olive>.1,iterations=5)|(INL&(up(letter.astype(float))>.1))|(near(uu,np.array([85,582.5]))<3.2)|(near(vv,np.array([34.5,366.5]))<3.2)|(ndi.distance_transform_edt(np.pad(cover>.5,1))[1:-1,1:-1]<12)
 w=(~drawn).astype(float);h=g(hdl,1.1)
 def rat(a,s):q=g(a*w,s)/(g(w,s)+1e-3);return np.where(drawn,0,a/np.maximum(q,8)-1)
 c=rat(h,11.)
@@ -57,7 +57,7 @@ pas=TO*(1+1.05*rel[...,None])
 new=paper*(1-olive[...,None])+pas*olive[...,None]
 # pen: the dark edges of the passages and the thin frame, as they were
 oe=(olive>.5); fr=(uu>x0-4)&(uu<x1+4)&(vv>y0-4)&(vv<y1+4); d=ndi.distance_transform_cdt(~PASS,'chessboard').astype(float); pen=np.where(d>0,clip((3.6-d)+.5),0)+.22*np.where(d>0,clip((7.-d)/3.5),0); pen=g(pen.clip(0,1),.6)*(1+.05*wb(3)); pen=pen.clip(0,1)*(d<9)
-new_=new; lx=85.5-np.clip((vv-200)/60,0,1); bar=lambda d_:clip((.56-np.abs(d_))*S+.5)
+new_=new; lx=85.5-np.clip((vv-200)/60,0,1); bar=lambda d_:clip((.46-np.abs(d_))*S+.5)
 frame=np.maximum(np.maximum(bar(uu-lx)*((vv>33.2)&(vv<367)),bar(uu-582.5)*((vv>34)&(vv<367.6))),np.maximum(bar(vv-34.5)*((uu>85)&(uu<583)),bar(vv-366.5)*((uu>84)&(uu<583))))*(.86+.06*wb(5)).clip(.6,1)
 new=new*(1-.92*pen[...,None])+np.array((26,24,16))*.92*pen[...,None]
 new=new*(1-frame[...,None])+np.array((60,53,32))*frame[...,None]
@@ -69,7 +69,7 @@ new=new*(1-lt[...,None])+(lcol*(1+.8*rel[...,None]))*lt[...,None]
 new=new.clip(0,255);
 np.savez(W+f'/tmp/{OUT}.npz',new=new.astype('f4'),olive=olive.astype('f4'),pen=pen.astype('f4'),lt=lt.astype('f4'))
 sh=np.asarray(Image.open(W+'/tmp/n566.png').convert('RGBA'),float);A=sh[...,3:]/255
-ins=ndi.binary_fill_holes((A[...,0]>.995)&((sh[...,:3]@L)>45)); ins=ndi.binary_closing(np.pad(ins,15),np.ones((13,13)))[15:-15,15:-15]&(A[...,0]>.995)|((yy>=102)&(yy<140)&(xx>=284)&(xx<2122)); ins=ndi.binary_opening(ins,np.hypot(*np.mgrid[-4:5,-4:5])<4.3); lb,_=ndi.label(ins); ins=lb==np.bincount(lb.ravel())[1:].argmax()+1
-TOP=101.6+.8*(lambda q_:q_/q_.std())(ndi.gaussian_filter1d(np.random.default_rng(12).normal(size=2406),5))[None]; ins=np.where((xx>=286)&(xx<2120)&(yy<130),yy>=TOP,ins&(yy>=101)); cv=g(ins.astype(float),.7)[...,None]; shade=np.where(yy[...,None]<104,0,A); up_A=np.maximum(cv,np.where((sh[...,:3]@L)[...,None]<45,shade,0)); q=np.where(up_A>0,new*cv/np.maximum(up_A,1e-3),0); sh[...,3]=up_A[...,0]*255
+ins=ndi.binary_fill_holes((A[...,0]>.995)&((sh[...,:3]@L)>45)); ins=ndi.binary_closing(np.pad(ins,9),np.ones((7,7)))[9:-9,9:-9]&(A[...,0]>.995); lb,_=ndi.label(ins); ins=lb==np.bincount(lb.ravel())[1:].argmax()+1; w_=clip((ndi.distance_transform_edt(ins)-1.5)/2)[...,None]      # the outline and the shadow are the sheet's before
+TB=(((yy>=101)&(yy<112)&(xx>=286)&(xx<2119))|((yy>1300)&(yy<1336)&(xx>300)&(xx<345)&ndi.binary_dilation(ins,iterations=3)))&(A[...,0]>.995); w_=np.maximum(w_,g(TB.astype(float),.5)[...,None]*(A>.995)); sh[...,3]=np.where((yy<101)&(xx>286)&(xx<2118),0,sh[...,3]); q=new*w_+sh[...,:3]*(1-w_)
 sheet=np.dstack([q.clip(0,255),sh[...,3]]).round().astype('uint8');Image.fromarray(sheet,'RGBA').save(W+f'/tmp/{OUT}.png')
 Image.alpha_composite(Image.open(W+'/../../masters/backdrop.readingdesk.png').convert('RGBA'),Image.fromarray(sheet,'RGBA')).convert('RGB').save(W+f'/tmp/{OUT}_desk.png')

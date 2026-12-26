@@ -3,7 +3,7 @@ import numpy as np
 from scipy import ndimage as ndi
 S=2406/668; g=ndi.gaussian_filter
 def draw(want,uu,vv,seed=763,step=1.62):
-    rng=np.random.default_rng(seed); W_=want.shape[1]; rows=int(400/step)+2; low=np.random.default_rng(seed+2).uniform(-7,5,rows); want=want*np.where((uu<140)&(vv<277),np.clip((270+low[np.minimum((vv/step).astype(int),rows-1)]-vv)/14,0,1),1); r=np.floor(vv/step).astype(int); ix=np.broadcast_to(np.arange(W_)[None],want.shape)
+    rng=np.random.default_rng(seed); W_=want.shape[1]; rows=int(400/step)+2; low=np.random.default_rng(seed+2).uniform(-7,5,rows); want=want*np.where((uu<172)&(vv<294),np.clip((276+.30*(uu-100)+1.6*low[np.minimum((vv/step).astype(int),rows-1)]-vv)/16,0,1),1); r=np.floor(vv/step).astype(int); ix=np.broadcast_to(np.arange(W_)[None],want.shape)
     ink=np.zeros((rows,W_)); wide=np.zeros((rows,W_)); lift=np.zeros((rows,W_))
     for k in range(rows):
         x=rng.uniform(-20,0)

@@ -2,7 +2,7 @@
 import numpy as np
 from scipy import ndimage as ndi
 def plan(o):
-    sat=o[...,0]-o[...,2]; l=o@np.array([.299,.587,.114]); s=ndi.uniform_filter(sat,3); k=(sat>30)&(l<128)&(l>48); k[300:,434:]=False; k[:,:82]=False; k[:,586:]=False
+    sat=o[...,0]-o[...,2]; l=o@np.array([.299,.587,.114]); s=ndi.uniform_filter(sat,3); k=(sat>30)&(l<128)&(l>48); k[300:,434:]=False; k[:,:82]=False; k[:,582:]=False; k[:36]=False; k[365:]=False
     k=ndi.binary_closing(np.pad(k,4),np.ones((3,3)))[4:-4,4:-4]; k=ndi.binary_opening(k,np.ones((3,3)))
     lab,_=ndi.label(k); n=np.bincount(lab.ravel()); keep=n>40; keep[0]=False; return corners(tidy(keep[lab]))
 def tidy(k,run=8):
