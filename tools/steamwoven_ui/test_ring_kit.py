@@ -655,9 +655,12 @@ class SheetTests(unittest.TestCase):
         for ring in rk.RINGS:
             row = table.get(ring.art)
             if row is not None:
-                self.assertRegex(row, r"^\(\d+, \d+, [0-9.]+f, [0-9.]+f, [0-9.]+f\),$", ring.name)   # the five numbers only: neither Uncut nor Shadowless
-            self.assertEqual(rk.sheet_shadow(ring) is not None, row is not None and ring.art not in domes, ring.name)
-        self.assertEqual({ring.art for ring in rk.RINGS if rk.sheet_shadow(ring) is None}, domes | {23, 24, 770, 771})
+                if ring.art in rk.SHADOWLESS:
+                    self.assertRegex(row, r"^ Part\([^()]+\) with \{ Shadowless = true \},", ring.name)
+                else:
+                    self.assertRegex(row, r"^\(\d+, \d+, [0-9.]+f, [0-9.]+f, [0-9.]+f\),$", ring.name)   # the five numbers only: neither Uncut nor Shadowless
+            self.assertEqual(rk.sheet_shadow(ring) is not None, row is not None and ring.art not in domes | rk.SHADOWLESS, ring.name)
+        self.assertEqual({ring.art for ring in rk.RINGS if rk.sheet_shadow(ring) is None}, domes | rk.SHADOWLESS | {23, 24, 770, 771})
 
 
 class ViewerTableTests(unittest.TestCase):
@@ -676,7 +679,7 @@ class ViewerTableTests(unittest.TestCase):
         self.assertEqual({art: ring.name for art, ring in rings.items()}, viewer)
         table = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")
         rows = {int(a): (int(w), int(h), float(cx), float(cy), float(r)) for a, w, h, cx, cy, r in
-                re.findall(r"\[(\d+)\] = new\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\)", table)}
+                re.findall(r"\[(\d+)\] = new(?: Part)?\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\)", table)}
         for art, ring in rings.items():
             c = ring.circle
             self.assertEqual(rows[art], (c.width, c.height, c.cx, c.cy, c.radius), ring.name)
