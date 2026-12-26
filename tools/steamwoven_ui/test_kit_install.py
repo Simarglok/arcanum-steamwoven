@@ -16,7 +16,6 @@ import time
 import unittest
 from unittest import mock
 
-from tools.local_dev import package
 from tools.steamwoven_ui import bake, fixtures, kit_install, pngio
 
 
@@ -138,64 +137,6 @@ class KitInstallTests(unittest.TestCase):
         accepted = set(kit_install.accepted_parts(parts, {}))
         self.assertIn("board.inttop", accepted)
         self.assertNotIn("picture.scroll_0", accepted)
-
-
-class ExportedCopyTests(unittest.TestCase):
-    """ARC-DEV-6220: the real tool, started as the package starts it, from a copy of the tracked files that has no repository."""
-
-    def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.base = Path(temporary.name).resolve()
-        self.copy, self.main, self.logs = self.base / "source", self.base / "main", self.base / "logs"
-        tracked = subprocess.run(["git", "ls-files", "-z", "--", "tools/steamwoven_ui"], cwd=kit_install.ROOT, capture_output=True, text=True, check=True).stdout
-        for name in filter(None, tracked.split("\0")):  # the files as they are now, where `git archive` would give the last commit's
-            if (kit_install.ROOT / name).is_file():
-                (self.copy / name).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(kit_install.ROOT / name, self.copy / name)
-        kit = self.copy / bake.KIT.relative_to(kit_install.ROOT)
-        kit.write_text(json.dumps({"parts": [{"id": "plate.a", "size": [36, 24], "size_basis": "units", "status": "master"}]}))
-        self.logs.mkdir()
-        self.local = self.main / "local" / "steamwoven-ui"
-        (self.local / "masters").mkdir(parents=True)
-        (self.local / "masters" / "plate.a.png").write_bytes(pngio.encode(bake._synthetic_master(36, 24)))
-        subprocess.run(["git", "init", "-q", str(self.main)], check=True)
-        self.lock = self.local / kit_install.LOCK
-
-    def kit_step(self) -> None:
-        with contextlib.redirect_stdout(io.StringIO()):
-            package.kit_step(self.main, self.copy, dict(os.environ), self.logs, package.run_logged)
-
-    def run_tool(self, *arguments: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([sys.executable, "-B", str(self.copy / package.KIT_TOOL), *arguments], cwd=self.copy, capture_output=True, text=True)
-
-    def test_the_packages_step_bakes_into_the_shared_kit_under_its_lock(self) -> None:
-        self.kit_step()
-        self.assertIn("KIT install PASS: 1 accepted parts", (self.logs / "kit.log").read_text())
-        self.assertTrue((self.local / "baked" / "x1" / "plate.a.png").is_file())
-        self.assertTrue(self.lock.is_file())
-
-    def test_the_packages_step_writes_nothing_while_the_lock_is_held(self) -> None:
-        with kit_install.kit_lock(self.local), self.assertRaises(package.PackageError):  # held by the caller, so the tool stops at once
-            self.kit_step()
-        self.assertIn("its own caller holds", (self.logs / "kit.log").read_text())
-        self.assertFalse((self.local / "baked").exists())
-
-    def test_a_dry_run_and_another_folder_take_no_lock(self) -> None:
-        masters = ["--masters", str(self.local / "masters")]
-        done = self.run_tool(*masters, "--out", str(self.base / "elsewhere"))
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        done = self.run_tool(*masters, "--out", str(self.local / "baked"), "--dry-run")
-        self.assertIn("KIT install FAIL: 1 of 1 accepted parts are missing", done.stdout)
-        self.assertFalse(self.lock.exists())
-
-    def test_without_the_folders_it_says_in_one_line_what_it_needs(self) -> None:
-        for arguments in ([], ["--masters", str(self.local / "masters")], ["--out", str(self.local / "baked")]):
-            done = self.run_tool(*arguments)
-            self.assertEqual((done.returncode, done.stderr, len(done.stdout.splitlines())), (1, "", 1), done.stdout + done.stderr)
-            self.assertIn("run it in a checkout or give both --masters and --out", done.stdout)
-        done = self.run_tool("hashes", "--parts", "plate.a")
-        self.assertEqual((done.returncode, done.stdout, len(done.stderr.splitlines())), (1, "", 1), done.stdout + done.stderr)
 
 
 class InstallPartsTests(unittest.TestCase):

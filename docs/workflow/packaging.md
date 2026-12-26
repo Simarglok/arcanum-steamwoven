@@ -38,8 +38,9 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
 2. `git archive` of that commit into a fresh temporary folder: only the commit's tracked files, never the working
    tree, so uncommitted or untracked files cannot enter a package and the checkout is not touched. The commit's
    [app icon](../../assets/app-icon/README.md) is then copied into the extracted game project (the
-   [icon](#what-makes-the-package-different-from-a-developer-build) below). Then the
-   [Steamwoven kit step](#steamwoven-kit-step-arc-dev-3475) (its log `kit.log`).
+   [icon](#what-makes-the-package-different-from-a-developer-build) below).
+   The local HD pack and Steamwoven kit are no part of a package and are neither read nor written
+   ([kit install](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca), ARC-DEV-6220).
 3. `restore` (the viewer solution, `--locked-mode`), `build`, `import` (Godot `--headless --import`), `export`
    (`--export-release "macOS package"` or `"Windows package"`), with the canonical toolchain of [toolchain.md](toolchain.md) (the pinned SDK first
    on `PATH`, the Godot shell sentinel). The export log must show the pinned SDK, as for the export endpoints.
@@ -86,7 +87,7 @@ The same steps, but nothing is written into the player's places, so a task may r
 - the app's user folder is `Arcanum Steamwoven Candidate`, also when it is started by hand, and its map cache is there too: the build writes
   the setting `arcanum/candidate` into the extracted `project.godot`, and a commit whose client does not read it is refused;
 - `--ref` is read in the worktree the command runs from, so `HEAD` is the task's own commit (committed files only);
-- the kit step does not run, the run waits its turn in the queue, and it holds while the owner plays (exit 119).
+- the run waits its turn in the queue, and it holds while the owner plays (exit 119).
 
 Remove FOLDER and `~/Library/Application Support/Arcanum Steamwoven Candidate` when the check is done.
 
@@ -96,30 +97,6 @@ Revert what the [switch](toolchain.md#the-sdk-folder-of-a-checkout-arc-dev-3775)
 files) on `main`; the packager and `./arcanum daily` then take the .NET 8 SDK from `~/.local/share/dotnet`, which stays installed, and
 `BUILD.txt` names runtime 8. Nothing in `tools/local_dev` is changed for it. For one build, `--ref` of a commit from before the switch does
 the same.
-
-### Steamwoven kit step (ARC-DEV-3475)
-
-The kit is never packaged ([SWI-PRV-2](../ui/steamwoven-interface-trd.md#provenance-and-storage)); the game on this Mac reads
-the baked sets of the main checkout, so every package run installs new masters there before it builds.
-[`kit_install.py`](../../tools/steamwoven_ui/kit_install.py) (tests `test_kit_install.py`), run from the commit being
-packaged with its own `kit.json`, reads `local/steamwoven-ui/masters` and writes `local/steamwoven-ui/baked` of the main
-checkout (through `bake.py`, under its lock and the kit's install lock `work/kit-install.lock`, for which it waits up to 15 minutes;
-a task installs single parts with `kit_install.py parts`, [playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)):
-
-- **Accepted parts:** the `kit.json` parts that have a master file, and those with status `master` or `baked` but for the
-  arts `icon_rule.py` makes for the HD pack (provenance `rule:icon_rule:...`).
-- It bakes what is missing, changed or older than its master, then compares all four step sets with that list. A part
-  still missing or stale **fails the package** (nothing is built or installed); the last line of the failure names every
-  such part. A master file that went after its bake only warns while every set holds the part.
-- A PNG in the masters folder that is not a `kit.json` part is never baked and never fails the run: a `WARN` line names
-  the file. A rejected master belongs in `local/steamwoven-ui/masters-rejected/` (moved, never deleted).
-- A machine with neither folder has no kit: `KIT install SKIP`. A commit from before this step leaves the sets alone.
-- `--ref` of an older commit or a branch writes the main checkout's sets with that commit's bake and `kit.json`; the next
-  run of `origin/main` brings them back.
-
-The `WARN` and `KIT` lines are also in the run's output. By hand: `python3 -B tools/steamwoven_ui/kit_install.py
---dry-run` compares only. The exported copy has no repository: there the tool needs both `--masters` and `--out`, and it asks git
-at the `--out` folder whether that is the shared kit, whose lock it then takes (ARC-DEV-6220).
 
 ### FFmpeg in the packages (ARC-DEV-5788)
 
@@ -260,11 +237,6 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    its root checks, smoke or export gates (its report's `failed commit` line): a failing `main` is not run again every day; the fix's
    commit runs, or `--force`. A stopped run, a cut-off smoke chain, a failed package, an export that failed while the
    owner played (step 5) or a red run that overlapped sleep (below) is not the commit's failure and is tried again.
-   A day that builds nothing (both packages hold the commit, or the commit already failed) still runs the
-   [kit step](#steamwoven-kit-step-arc-dev-3475) (masters are local files that no commit brings), from an extract of the
-   commit with its log in `artifacts/packages/logs/kit/`; not with `--dry-run` or while the owner plays. If it fails the
-   day exits 1 and the commit is not recorded as failed, so the next day tries again. On a day that builds, the two
-   package steps run it. Every day it runs, the report holds its result (below).
 2. A fresh detached `git worktree` of that commit in an `arcanum-daily-*` folder of the system temporary folder: the
    steps run the commit's own commands there, never the owner's checkout or working tree. The worktree is removed at
    the end, also when the run is stopped; one kept by `--keep-work` or left by a killed run is removed by the next
@@ -362,16 +334,6 @@ report, one line per step, for each failed step (and each failed smoke) its run 
 of context and last error, and a `RESULT` line, to
 `artifacts/packages/logs/daily/report.txt` (the next run that builds replaces the folder); stdout shows the same
 `DAILY` lines.
-
-**Kit line** (ARC-DEV-4102). The report states the [kit step](#steamwoven-kit-step-arc-dev-3475)'s verdict, as
-`kit_install.py` printed it in the step's raw `kit.log`: `kit PASS: N accepted parts ...`, `kit SKIP: no kit on this
-machine ...`, or `kit FAIL: ... (log PATH)`, which names the missing parts (or the bake's first error, or that no
-verdict came) and the step's `kit.log`. A day that builds has one line per package step, ending `[package-mac]` or
-`[package-win]`, with the log in `artifacts/packages/logs/<platform folder>/`. A day without a build adds its line to
-the last report (one is made if there is none), ending `[day without a package build TIME, commit C]`; it replaces the
-line an earlier such day added and leaves every other line, so a `failed commit` line still holds. A day on which the
-kit step did not run (the owner playing, a commit from before the step, a package step that ended before it,
-`--dry-run`) adds none, and an earlier line keeps its date.
 
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
 (`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a

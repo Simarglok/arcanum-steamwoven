@@ -35,7 +35,7 @@ Animation art (stealth walk, armed walk) and script sounds are not HD work: they
   of a window without its background stay invisible in the game (#3341, #3358): plan by window, not by
   batch of parts.
 - An accepted master reaches the game only when it is installed into the baked set (`kit_install.py parts`,
-  [Accepted results](#running-an-hd-task-in-orca); `./arcanum package` bakes what is still stale; the viewer's start-up `kit:` line and its per-part skip lines,
+  [Accepted results](#running-an-hd-task-in-orca); the task runs the whole-kit check after its merge; the viewer's start-up `kit:` line and its per-part skip lines,
   ARC-DEV-3475).
 
 ## Where a part comes from
@@ -296,6 +296,19 @@ steps, minus the card) that runs `steamwoven-hd`
     only these parts and compares the whole kit: a changed file that is not of the list fails the run and is named.
     `--dry-run` checks and writes nothing; `--root COPY` rehearses on a copy of the kit. The command takes the
     lock itself: started inside a `lockf` on the same file it stops at once and says so.
+  - *The whole kit after the merge* (ARC-DEV-6220): no package or daily build touches the kit, so the HD task that installed
+    accepted masters (of a group, the joining worker) runs this once after its merge, from a checkout of the merged
+    `origin/main`, never from its branch (an older `kit.json` names the wrong parts as missing):
+
+    ```sh
+    git fetch origin main && git switch --detach origin/main
+    python3 -B tools/steamwoven_ui/kit_install.py
+    ```
+
+    It takes the same lock, bakes what is missing or older than its master and compares every step set with `kit.json`. Its
+    last line, `KIT install PASS` or `KIT install FAIL` with every missing part named (exit 1), goes into `worker_done`. A
+    missing part of the task's own group is repaired by that worker; a part of another group is only reported to the
+    coordinator. `--dry-run` only compares. A PNG in `masters/` that is not a `kit.json` part gives a `WARN` line and is not baked.
   - *The candidate set after the merge* (`work/<TASK>/masters*` and `baked*`, ARC-DEV-5388): leave it where it is and
     delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
     picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without
