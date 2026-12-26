@@ -67,7 +67,7 @@ public sealed class AreaAiHostRebindTests
         public required AreaCombatHost Combat { get; init; }
         public required AreaObjectRecord RowA { get; init; }
         public required AreaObjectRecord RowB { get; init; }
-        /// <summary>ARC-COMBAT-5823: the inventory host a load makes over the restored session, attached; null: one over <see cref="Contents"/> alone.</summary>
+        /// <summary>The inventory host a load makes over the restored session, attached; null: one over <see cref="Contents"/> alone.</summary>
         public Func<GameSessionOwner, AreaInventoryHost>? Hosts { get; init; }
         public AreaStepSnapshot? Loaded { get; set; }
         public int Touched { get; set; }

@@ -15,8 +15,8 @@ using FlightWorld = Arcanum.World.Tests.CreatedCritterFlight5631Tests.World;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-COMBAT-5823 (ledger PF1, PF2; 0x4B39B0, 0x4B24F0): the shot and the throw of a companion the hero carried from another map, and those at it, fly as they do on its home map, and the flight goes on after a load. Every case
-/// runs at home and away. Synthetic rows on invented cells.
+/// The shot and the throw of a companion the hero carried from another map, and those at it, fly as they do on its home map, and the flight goes on after a load. Every case
+/// runs at home and away. Synthetic rows on invented cells (ledger PF1, PF2; 0x4B39B0, 0x4B24F0; ARC-COMBAT-5823).
 /// </summary>
 [TestClass]
 public sealed class CarriedCompanionFlight5823Tests
