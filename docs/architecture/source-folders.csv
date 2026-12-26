@@ -263,9 +263,9 @@ Session,GameSessionCreatedItems.cs,Items
 Session,GameSessionCreatedObjects.cs,Objects
 Session,GameSessionCritical.cs,Combat
 Session,GameSessionCritterIndexedWrites.cs,Character
-Session,GameSessionCritterStates.cs,Ai
+Session,GameSessionCritterStates.cs,Combat
 Session,GameSessionDanger.cs,Ai
-Session,GameSessionDecay.cs,Objects
+Session,GameSessionDecay.cs,Items
 Session,GameSessionDestroy*.cs,Items
 Session,GameSessionDestroyAtLine.cs,Items
 Session,GameSessionDestroyWornAtLine.cs,Equipment
@@ -318,7 +318,7 @@ Session,GameSessionItem*.cs,Items
 Session,GameSessionJunkPile*.cs,Items
 Session,GameSessionKeys.cs,Locks
 Session,GameSessionKillLog.cs,Story
-Session,GameSessionLeaders.cs,Ai
+Session,GameSessionLeaders.cs,Party
 Session,GameSessionLife.cs,Combat
 Session,GameSessionLocks.cs,Locks
 Session,GameSessionLoyalty.cs,Party

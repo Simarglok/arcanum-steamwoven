@@ -78,7 +78,7 @@ part that the area path and every non-player request need.
 
 ## 3. What the session does (S2)
 
-`GameSessionOwner` (`src/Arcanum.Session/GameSessionChangeOfPlace.cs`) holds the slot (not saved: no schema change) and runs the plan:
+`GameSessionOwner` (`src/Arcanum.Session/ChangeOfPlace/GameSessionChangeOfPlace.cs`) holds the slot (not saved: no schema change) and runs the plan:
 
 - `RequestHeroChangeOfPlace(caller, map, cell, flags, seconds, listed)`: the hero's request (the local player character), through
   `Submit`; it writes the slot only, no revision. `QueryChangeOfPlace` and `ChangeOfPlaceInProgress` read the slot.

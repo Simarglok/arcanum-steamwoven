@@ -16,7 +16,7 @@ registry rows ([functions](../verification/functions.csv)) are at F2.
 
 Code: [`ItemDurabilityRules`](../../src/Arcanum.Simulation/Items/ItemDurabilityRules.cs),
 [`ItemRuleProfile`](../../src/Arcanum.Simulation/Items/ItemRuleProfile.cs),
-[`GameSessionDurability`](../../src/Arcanum.Session/GameSessionDurability.cs); tests
+[`GameSessionDurability`](../../src/Arcanum.Session/Items/GameSessionDurability.cs); tests
 [`ItemDurabilityRulesTests`](../../tests/Arcanum.Simulation.Tests/Items/ItemDurabilityRulesTests.cs),
 [`ItemDurabilityStateTests`](../../tests/Arcanum.Session.Tests/ItemDurabilityStateTests.cs),
 [`ItemDurabilityRealDataTests`](../../tests/Arcanum.Session.Tests/ItemDurabilityRealDataTests.cs).

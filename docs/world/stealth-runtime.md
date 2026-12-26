@@ -4,7 +4,7 @@ Status: **Implemented bounded component**, ARC-SKILLS-008 (2026-10-21), task S12
 the concealment toggle of the hero and its followers (saved), the prowling margin an observer's sight or hearing check uses, and
 the stealth gait. The awareness functions take the margin as an input ([AI awareness](ai-awareness.md), ARC-WORLD-078, slice I2); their callers come with slice I4 and later. Rules: `StealthRules` in
 [`Arcanum.Simulation.Skills`](../../src/Arcanum.Simulation/Skills/StealthRules.cs); session:
-[`GameSessionStealth.cs`](../../src/Arcanum.Session/GameSessionStealth.cs); viewer: the palette's **Prowl (stealth) on/off**.
+[`GameSessionStealth.cs`](../../src/Arcanum.Session/Skills/GameSessionStealth.cs); viewer: the palette's **Prowl (stealth) on/off**.
 Snapshot schema 35. Requirements: [FR-AI-002](../requirements/story-social-ai.md#fr-ai-002) (perception and stealth),
 [FR-CHAR-019](../requirements/characters-skills.md#fr-char-019) (a skill used).
 

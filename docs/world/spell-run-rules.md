@@ -89,7 +89,7 @@ the function oracle on 10,000 seeded inputs each (F3, receipts [`453FA0.json`](.
 [`457110.json`](../verification/receipts/457110.json)). Code: [`SpellRunSystem`](../../src/Arcanum.Simulation/Magic/SpellRunSystem.cs)
 (one per host call: the table, the re-entrancy and callback guards, the events to queue, the ticks to remove and the host notes),
 `SpellRunScheduler.Decide` (the scheduler as a pure decision) and the session's
-[`GameSessionSpellRuns`](../../src/Arcanum.Session/GameSessionSpellRuns.cs); tests
+[`GameSessionSpellRuns`](../../src/Arcanum.Session/Magic/GameSessionSpellRuns.cs); tests
 [`SpellRunSystemTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellRunSystemTests.cs),
 [`SessionSpellRunTests`](../../tests/Arcanum.Session.Tests/SessionSpellRunTests.cs) and the two oracle tests in
 `SpellRunOriginalExeTests`.
