@@ -43,9 +43,15 @@ class LoadScenarioTests(unittest.TestCase):
     def test_a_run_held_at_the_rate_of_the_display_is_refused(self):
         capped = LOG.replace("fps=571 ", "fps=180 ")
         self.assertIn("travel was held at the display's 180", scenario.refusal(capped))
-        self.assertIn("travel was held at the display's 180", scenario.refusal("PERF stand t=1 fps=335 pacing=60/60\n" + capped))
-        self.assertIn("stand was held", scenario.refusal("PERF stand t=1 fps=180 pacing=60/60\n" + LOG), "the hero stands: the game itself aims lower")
-        self.assertIn("no frame rate", scenario.refusal("\n".join(line for line in LOG.splitlines() if " t=" not in line)))
+        stand = "PERF phase stand begin hero=1\nPERF stand t=1 fps={} pacing=60/60\n"
+        self.assertIn("travel was held at the display's 180", scenario.held(stand.format(335) + capped))
+        self.assertIn("stand was held", scenario.held(stand.format(180) + LOG), "the hero stands: the game itself aims lower")
+        self.assertIsNone(scenario.held(stand.format(335) + LOG))
+
+    def test_a_run_that_cannot_show_a_ceiling_is_refused(self):
+        self.assertIn("rate is not known", scenario.held("PERF phase stand begin hero=1\nPERF stand t=1 fps=180 pacing=60/60\n"))
+        self.assertIn("no frame rate by the second in travel", scenario.refusal("\n".join(line for line in LOG.splitlines() if " t=" not in line)))
+        self.assertIn("no frame rate by the second in stand", scenario.held("PERF phase stand begin hero=1\n" + LOG))
 
     def test_a_block_whose_warm_up_was_held_stops_at_once(self):
         def play(work, side, name, *_):

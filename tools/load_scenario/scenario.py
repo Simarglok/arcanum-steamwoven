@@ -27,6 +27,7 @@ PLAYER, OWN = "Arcanum Steamwoven Game", "Arcanum Steamwoven Perf5905"
 APP, PROJECT = "TerrainViewerApp.cs", "src/Arcanum.Godot/project.godot"
 SCAFFOLD = PROJECT.replace("project.godot", "TerrainViewerPerfRun.cs")  # exists only in the local commit
 PHASES = "travel:60"
+IDLE_AIM = 60  # frames a second the game aims at when nothing moves (FramePacingPolicy); it aims at the display's rate otherwise
 SMALLER_IS_BETTER = ("median ms", "p95 ms", "cpu ms", "KiB/frame")
 MEASURES = ("fps", *SMALLER_IS_BETTER)
 
@@ -153,11 +154,13 @@ def held(text):
     """Why the display and not the game set the pace of a phase, or None. The game aims at the display's rate while the hero walks and prints that aim with the
     frames of every second; without a limit it runs well past it, and no two seconds are alike. Half of a phase's seconds at that rate are a ceiling."""
     seconds = re.findall(r"PERF (\S+) t=\d+ fps=(\d+) pacing=(\d+)/", text)
-    if not seconds:
-        return "no frame rate by the second"
-    rate = max(int(aim) for _, _, aim in seconds)
-    for phase in dict.fromkeys(name for name, _, _ in seconds):
+    rate = max((int(aim) for _, _, aim in seconds), default=0)
+    for phase in dict.fromkeys(re.findall(r"PERF phase (\S+) begin", text)):
         paces = [int(fps) for name, fps, _ in seconds if name == phase]
+        if not paces:
+            return f"no frame rate by the second in {phase}"
+        if rate <= IDLE_AIM:
+            return f"the display's rate is not known: the game never aimed above {IDLE_AIM}, as it does when the hero walks with the window in focus"
         if 2 * sum(abs(fps - rate) <= 0.01 * rate for fps in paces) >= len(paces):
             return f"{phase} was held at the display's {rate} frames a second: look for a system dialog or another window over the game"
     return None
