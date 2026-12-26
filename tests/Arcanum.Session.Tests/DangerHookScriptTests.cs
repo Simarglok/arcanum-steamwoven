@@ -115,10 +115,12 @@ public sealed class DangerHookScriptTests
     public void AHostThatThrowsIsIgnoredAndTheRulesStillRun()
     {
         using var owner = Owner();
+        using var watch = new HostErrorWatch();
         owner.DangerHookScript = _ => throw new InvalidOperationException("no script");
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SetDangerState(owner.Version, Fight(Wolf, Hero)).Disposition);
         Assert.AreEqual(Hero, owner.QueryDanger(Wolf).Focus);
         Assert.IsNotNull(owner.QueryReactionRecord(Wolf));
+        CollectionAssert.AreEqual(new[] { "DangerHookScript in RunHooks" }, watch.Places);
     }
 
     [TestMethod]

@@ -21,7 +21,7 @@ public sealed partial class GameSessionOwner
         if (!worn) return (true, GameSessionFailure.None);
         if (!WornRecordFits(holder!)) return (true, GameSessionFailure.BudgetExceeded);
         try { return (true, NpcWearerScripts?.Invoke(holder!) is null ? GameSessionFailure.ItemScriptUnsupported : GameSessionFailure.None); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return (true, GameSessionFailure.ItemScriptUnsupported); }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(NpcWearerScripts))) { return (true, GameSessionFailure.ItemScriptUnsupported); }
     }
 
     // The refusal of a removal that has scripts to run and cannot (None: nothing to run, no host to ask, or it runs at its lines).
@@ -33,11 +33,11 @@ public sealed partial class GameSessionOwner
         holder is not null && points.Contains(SessionScriptPoint.WieldOff) && KnownNpc(holder) && NpcItemWorn(holder, entity);
 
     // The NPC a worn item's removal takes it off (ItemScriptRuns.RemovedFrom); null without a context.
-    private NpcWearer? RemovalWearer(string npc, Func<string, SessionNpcWieldScripts?>? contexts)
+    private NpcWearer? RemovalWearer(string npc, Func<string, SessionNpcWieldScripts?>? contexts, string hook)
     {
         SessionNpcWieldScripts? context;
         try { context = contexts?.Invoke(npc); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { context = null; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, hook)) { context = null; }
         return context is null ? null : new NpcWearer(npc, context.Target, NpcStatsOverSheet(npc, context.Stored));
     }
 
@@ -68,7 +68,7 @@ public sealed partial class GameSessionOwner
         var carried = WithCarriedRemovalPoints(entity, points, scripts);
         var wornOff = WornRemoval(entity, holder, carried);
         var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity })
-        { RemovedFrom = wornOff ? RemovalWearer(holder!, NpcWearerScripts) : null, NpcTriggerer = holder is not null && KnownNpc(holder), ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
+        { RemovedFrom = wornOff ? RemovalWearer(holder!, NpcWearerScripts, nameof(NpcWearerScripts)) : null, NpcTriggerer = holder is not null && KnownNpc(holder), ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
         var triggerer = holder ?? SessionEventKinds.PlayerEntity;
         // ARC-SCRIPT-4501 (IAT41; 0x467860 → 0x467CB0): the unlink first (an NPC's worn item leaves its place), then wield-off 25 and remove-item 28 at their lines.
         if (wornOff) { UnwearNpcItem(holder!, entity); MarkCheckWield(holder); }

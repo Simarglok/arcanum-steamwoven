@@ -14,7 +14,7 @@ public sealed partial class GameSessionOwner
         standing = false;
         if (given is not null) return given;
         try { var host = StandingItemScripts?.Invoke(); standing = host is not null; return host; }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { standing = false; return null; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(StandingItemScripts))) { standing = false; return null; }
     }
 
     // The lines and eye candy of the runs a standing host made go to the host once the change is applied; a sink that throws leaves the change whole.
@@ -22,7 +22,7 @@ public sealed partial class GameSessionOwner
     {
         if (runs is null || ItemRunOutput is not { } sink || runs.Messages.Count == 0 && runs.EyeCandies.Count == 0) return;
         try { sink(runs.Messages, runs.EyeCandies); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ItemRunOutput))) { }
     }
 
     // The script points the session knows of an item a holder keeps (an ammunition stack, an assembly's component): its seed row's in any attached map, and the slots kept or inherited.

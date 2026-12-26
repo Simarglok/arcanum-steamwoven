@@ -37,7 +37,7 @@ public sealed partial class GameSessionOwner
             {
                 SessionNpcWieldScripts? context;
                 try { context = NpcWearerScripts?.Invoke(holder); }
-                catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { context = null; }
+                catch (Exception error) when (SessionHostErrors.Caught(error, nameof(NpcWearerScripts))) { context = null; }
                 if (context is null) return (null, GameSessionFailure.ItemScriptUnsupported);
                 host = context.Host;
                 wearer = new NpcWearer(holder, context.Target, NpcStatsOverSheet(holder, context.Stored));
