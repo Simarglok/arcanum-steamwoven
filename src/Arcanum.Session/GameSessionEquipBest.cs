@@ -121,7 +121,7 @@ public sealed partial class GameSessionOwner
         if (scripts is not null)
             return BestAtLine(items, artCheck, insertCheck, slots, emptyOnly, target, scripts);
         BestPlan plan = null!;
-        plan = new BestPlan(this, new(_equipment.Worn), HeroWearer(), HeroChooser(), (slot, item) => artCheck(slot, item, plan.WornFacts()),
+        plan = new BestPlan(this, _equipment.CopyToPlan(), HeroWearer(), HeroChooser(), (slot, item) => artCheck(slot, item, plan.WornFacts()),
             worn => HeroInsertVerdict(insertCheck(new SessionInventoryItem(worn.Entity, CarriedFacts(worn.Entity, worn.Item.MagickTechComplexity))),
                 worn.Item.MagickTechComplexity));
         try
@@ -133,8 +133,7 @@ public sealed partial class GameSessionOwner
         var changed = plan.Worn.Count != _equipment.Worn.Count || plan.Worn.Any(pair => !_equipment.Worn.TryGetValue(pair.Key, out var worn) || worn != pair.Value);
         if (!changed) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), Version);
         if (_revision == long.MaxValue) return RejectBest(GameSessionFailure.RevisionExhausted);
-        _equipment.Worn.Clear();
-        foreach (var (slot, worn) in plan.Worn) _equipment.Worn[slot] = worn;
+        _equipment.WearChosen(plan.Worn);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), Version);
     }

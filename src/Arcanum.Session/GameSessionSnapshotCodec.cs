@@ -2623,7 +2623,7 @@ public static partial class GameSessionSnapshotCodec
             var entity = Entity(f["entity"], path + ".entity");
             if (!entities.Add(entity)) throw new DecodeException(SnapshotDecodeFailure.NotCanonical, path + ".entity");
             // ARC-SCRIPT-042: the item event points (21, 24, 25, 28) strictly ascending.
-            var points = Array(f["scripts"], path + ".scripts", EquipmentDomain.MoveScripts.Length);
+            var points = Array(f["scripts"], path + ".scripts", EquipmentDomain.MoveScripts.Count);
             var scripts = new int[points.Length];
             for (var j = 0; j < points.Length; j++)
             {

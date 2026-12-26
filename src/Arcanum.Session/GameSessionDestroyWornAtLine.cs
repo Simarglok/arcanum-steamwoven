@@ -40,7 +40,7 @@ public sealed partial class GameSessionOwner
             UnwearNpcItem(npc, entity);
             MarkCheckWield(npc);
         }
-        else if (_equipment.SlotOf(entity) is { } held) _equipment.Worn.Remove(held);
+        else _equipment.TakeOff(entity);
         Revise();
         var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { RemovedFrom = wearer, NpcTriggerer = npcTriggerer };
         RunDropRemovalAtLine(runs, entity, triggerer, wieldOff, removeOwn);

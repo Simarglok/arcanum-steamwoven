@@ -126,192 +126,6 @@ public readonly record struct SessionBlessing(int Number, int Effect, long TimeM
 public sealed record SessionEffectResult(GameSessionDisposition Disposition, GameSessionFailure Failure, int Entries,
     SessionLifeRecord? Life, GameSessionVersion Version);
 
-// The special changes the session models (indices of the effect rules' special collection).
-internal enum EffectSpecial { MaxHitPoints = 0, MaxFatigue = 1, Reaction = 2, BadReaction = 7, GoodReaction = 8, XpGain = 9 }
-
-/// <summary>The durable effects of one owner: the hero's entries after its innate ones, the character owner's id of each
-/// entry with modelled stat changes, and the rule of each number in use.</summary>
-internal sealed class EffectDomain
-{
-    internal List<SessionEffect> Entries { get; } = [];
-    internal List<AppliedEffectId?> Applied { get; } = [];
-    internal Dictionary<int, SessionEffectDefinition> Definitions { get; } = [];
-
-    internal List<SessionBlessing> Blessings { get; } = [];
-    internal List<SessionBlessing> Curses { get; } = [];
-
-    /// <summary>ARC-DEV-348: the effect list of each NPC the session changed (the whole list, the loaded entries included), by entity.</summary>
-    internal SortedDictionary<string, CritterEffectList> Critters { get; } = new(StringComparer.Ordinal);
-
-    internal List<SessionBlessing> List(SessionBlessingKind kind) => kind == SessionBlessingKind.Blessing ? Blessings : Curses;
-
-    internal SessionEffectState Capture() =>
-        new([.. Entries], [.. Definitions.OrderBy(pair => pair.Key).Select(pair => pair.Value)], [.. Blessings], [.. Curses],
-            [.. Critters.Select(pair => new SessionCritterEffectRecord(pair.Key, [.. pair.Value.Entries], [.. pair.Value.Definitions.OrderBy(d => d.Key).Select(d => d.Value)]))]);
-
-    internal ImmutableArray<EffectModifier> Maximum(EffectSpecial special, IEnumerable<SessionEffectDefinition>? innate = null) => Modifiers(Entries, Definitions, special, innate);
-
-    internal IReadOnlyList<ReactionModifier> Special(EffectSpecial special, IEnumerable<SessionEffectDefinition>? innate = null) =>
-        Array.AsReadOnly(Modifiers(Entries, Definitions, special, innate).Select(m => new ReactionModifier(m.Operator, m.Value)).ToArray());
-
-    /// <summary>The changes of one special value over the entries in list order; for the hero <paramref name="innate"/> are the rules of its innate entries, which stand first in its list.</summary>
-    /// <remarks>ARC-MAGIC-1723: the original's special getters (0x4EAA20, 0x4EAA50, 0x4EAA80, 0x4EAAB0, 0x4EABC0) read the whole list: only the stat getter has an "ignore innate" form.</remarks>
-    internal static ImmutableArray<EffectModifier> Modifiers(IEnumerable<SessionEffect> entries,
-        IReadOnlyDictionary<int, SessionEffectDefinition> definitions, EffectSpecial special, IEnumerable<SessionEffectDefinition>? innate = null) =>
-        [.. (innate ?? []).SelectMany(rule => rule.Changes).Concat(entries.SelectMany(entry => definitions[entry.Number].Changes))
-            .Where(c => c.Kind == EffectAttributeKind.Special && c.Attribute == (int)special)
-            .Select(c => new EffectModifier(Operator(c.Operator), c.Value))];
-
-    /// <summary>ARC-AI-2750: the changes of the stat with the source's index <paramref name="stat"/> (the stats the character owner does not model, the level and the alignment) over the entries in list order, the hero's innate rules first.</summary>
-    internal static ImmutableArray<EffectModifier> StatChanges(IEnumerable<SessionEffect> entries,
-        IReadOnlyDictionary<int, SessionEffectDefinition> definitions, int stat, IEnumerable<SessionEffectDefinition>? innate = null) =>
-        [.. (innate ?? []).SelectMany(rule => rule.Changes).Concat(entries.SelectMany(entry => definitions.TryGetValue(entry.Number, out var rule) ? rule.Changes : []))
-            .Where(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == stat)
-            .Select(c => new EffectModifier(Operator(c.Operator), c.Value))];
-
-    /// <summary>
-    /// ARC-MAGIC-027 (MA-2): the resistance changes of the entries (the five resistances in the source's order, list order within each), for the effective resistance function
-    /// (<see cref="CombatantRules.Resistances(DamageResistances, Arcanum.Simulation.Equipment.EquipmentResistances, int, bool, EffectResistances)"/>). A number without a rule has no changes.
-    /// </summary>
-    internal static EffectResistances Resistances(IEnumerable<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions,
-        IEnumerable<SessionEffectDefinition>? innate = null)
-    {
-        // ARC-MAGIC-1700: the hero's innate entries stand first in its list, so their changes come first within each resistance (the rules are the host's, <see cref="GameSessionOwner.AttachInnateEffects"/>).
-        var changes = (innate ?? []).SelectMany(rule => rule.Changes).Concat(entries.SelectMany(entry => definitions.TryGetValue(entry.Number, out var rule) ? rule.Changes : []))
-            .Where(c => c.Kind == EffectAttributeKind.Resistance).ToArray();
-        if (changes.Length == 0) return EffectResistances.None;
-        IReadOnlyList<EffectModifier> Of(int attribute) =>
-            Array.AsReadOnly(changes.Where(c => c.Attribute == attribute).Select(c => new EffectModifier(Operator(c.Operator), c.Value)).ToArray());
-        return new(Of(0), Of(1), Of(2), Of(3), Of(4));
-    }
-
-    /// <summary>
-    /// Whether the entries keep the hero within the bounds of its consumers whatever subset of them stays, so no later removal
-    /// can be refused: at most <see cref="ReactionLimits.MaxModifiers"/> changes of each reaction value, and maxima below the
-    /// pinned death damage in either direction even when the bounds that hold them and the changes that pull the other way
-    /// are removed (a hero's maximum before effects is between 0 and <see cref="HeroMaximumCeiling"/>).
-    /// </summary>
-    internal static bool Bounded(IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions, long ceiling = HeroMaximumCeiling,
-        IEnumerable<SessionEffectDefinition>? innate = null)
-    {
-        foreach (var special in new[] { EffectSpecial.Reaction, EffectSpecial.GoodReaction, EffectSpecial.BadReaction })
-            if (Modifiers(entries, definitions, special, innate).Length > ReactionLimits.MaxModifiers) return false;
-        foreach (var special in new[] { EffectSpecial.MaxHitPoints, EffectSpecial.MaxFatigue })
-        {
-            var modifiers = Modifiers(entries, definitions, special, innate);
-            long Sum(StatModifierOperator op, bool positive) =>
-                modifiers.Where(m => m.Operator == op && m.Value > 0 == positive).Sum(m => (long)m.Value);
-            var highest = ceiling * (100 + Sum(StatModifierOperator.Percent, true)) / 100 + Sum(StatModifierOperator.Add, true);
-            var fall = 100 + Sum(StatModifierOperator.Percent, false);
-            var lowest = (fall < 0 ? ceiling * fall / 100 : 0) + Sum(StatModifierOperator.Add, false);
-            foreach (var m in modifiers)
-            {
-                if (m.Operator == StatModifierOperator.Minimum) highest = Math.Max(highest, m.Value);
-                if (m.Operator == StatModifierOperator.Maximum) lowest = Math.Min(lowest, m.Value);
-            }
-            if (highest >= LifeLimits.DeathHitPointDamage || lowest <= -LifeLimits.DeathHitPointDamage) return false;
-        }
-        return true;
-    }
-
-    /// <summary>The largest maximum hit points or fatigue a hero has before effects: every stat, the level and the bought points
-    /// (ARC-WORLD-036) at their limits (<c>4 × points + WP + 2 × (ST + level) + 4</c>, <c>4 × points + 2 × (level + CN) + WP + 4</c>).</summary>
-    internal const long HeroMaximumCeiling = 3 * LifeLimits.MaxStat + 2 * LifeLimits.MaxLevel + 4 + 4L * SessionAdvancementLimits.MaxHeroPoolPoints;
-
-    /// <summary>The stat changes of a rule the character owner models, or null when it has none.</summary>
-    internal static StatEffectDefinition? Stats(SessionEffectDefinition definition)
-    {
-        var modifiers = definition.Changes.Where(c => c.Kind == EffectAttributeKind.Stat && Stat(c.Attribute) is not null)
-            .Select(c => new StatModifier(Stat(c.Attribute)!.Value, Operator(c.Operator), c.Value)).ToImmutableArray();
-        return modifiers.IsEmpty ? null : new(definition.Number, modifiers);
-    }
-
-    /// <summary>
-    /// A rule the session admits: a number in the tables' range, at most seven changes per collection, each naming an
-    /// attribute of its collection with an admitted operator and at most nine digits, and every change the session models
-    /// (the stats, the two maxima and the three reaction values) at most <see cref="SessionEffectLimits.MaxModelledMagnitude"/>;
-    /// no divisor of 0 and no multiply or divide change on a maximum (ARC-WORLD-035).
-    /// </summary>
-    internal static bool IsValid(SessionEffectDefinition? definition)
-    {
-        if (definition is null || definition.Changes.IsDefault ||
-            definition.Number is < SessionEffectLimits.FirstNumber or > SessionEffectLimits.LastNumber) return false;
-        var counts = new int[Sizes.Length];
-        foreach (var change in definition.Changes)
-        {
-            if ((uint)change.Kind >= (uint)Sizes.Length || change.Attribute < 0 || change.Attribute >= Sizes[(int)change.Kind] ||
-                !Enum.IsDefined(change.Operator) || Math.Abs((long)change.Value) > SessionEffectLimits.MaxMagnitude ||
-                ++counts[(int)change.Kind] > EffectRules.MaxChangesPerCollection) return false;
-            if (Modelled(change) && Math.Abs((long)change.Value) > SessionEffectLimits.MaxModelledMagnitude) return false;
-            // A divisor of 0 would fault the original; a factor on a maximum is refused, so the bounds of Bounded hold (no
-            // installed rule has one).
-            if (change.Operator == EffectChangeOperator.Divide && change.Value == 0) return false;
-            if (change.Kind == EffectAttributeKind.Special && change.Attribute is (int)EffectSpecial.MaxHitPoints or (int)EffectSpecial.MaxFatigue &&
-                change.Operator is EffectChangeOperator.Multiply or EffectChangeOperator.Divide) return false;
-        }
-        return true;
-    }
-
-    // The attribute counts of the six collections (stats, basic skills, tech skills, resistances, tech disciplines, special).
-    private static readonly int[] Sizes = [28, 12, 4, 5, 8, 10];
-
-    private static bool Modelled(EffectChange change) =>
-        change.Kind == EffectAttributeKind.Stat ? Stat(change.Attribute) is not null
-        : change.Kind == EffectAttributeKind.Resistance ? change.Attribute is >= 0 and <= 4
-        : change.Kind == EffectAttributeKind.Special && Enum.IsDefined((EffectSpecial)change.Attribute);
-
-    // The source's stat index of the stats the character owner models: 0..7 primary, 8..16 derived, 22 and 23 the points.
-    private static CharacterStat? Stat(int attribute) => attribute switch
-    {
-        >= 0 and <= 7 => (CharacterStat)attribute,
-        8 => CharacterStat.CarryWeight, 9 => CharacterStat.DamageBonus, 10 => CharacterStat.AcAdjustment, 11 => CharacterStat.Speed,
-        12 => CharacterStat.HealRate, 13 => CharacterStat.PoisonRecovery, 14 => CharacterStat.ReactionModifier,
-        15 => CharacterStat.MaxFollowers, 16 => CharacterStat.MagickTechAptitude,
-        22 => CharacterStat.MagickPoints, 23 => CharacterStat.TechPoints,
-        _ => null,
-    };
-
-    /// <summary>The skill changes of one collection (<see cref="EffectAttributeKind.BasicSkill"/> or <see cref="EffectAttributeKind.TechSkill"/>), in the entries' order.</summary>
-    internal static IEnumerable<SkillModifier> Skills(IEnumerable<EffectChange> changes, EffectAttributeKind kind) =>
-        changes.Where(c => c.Kind == kind).Select(c => new SkillModifier(c.Attribute, Operator(c.Operator), c.Value));
-
-    internal static StatModifierOperator Operator(EffectChangeOperator op) => op switch
-    {
-        EffectChangeOperator.Add => StatModifierOperator.Add,
-        EffectChangeOperator.Percent => StatModifierOperator.Percent,
-        EffectChangeOperator.Minimum => StatModifierOperator.Minimum,
-        EffectChangeOperator.Maximum => StatModifierOperator.Maximum,
-        EffectChangeOperator.Multiply => StatModifierOperator.Multiply,
-        EffectChangeOperator.Divide => StatModifierOperator.Divide,
-        _ => throw new ArgumentOutOfRangeException(nameof(op)),
-    };
-
-    /// <summary>The innate entries the hero's list starts with: the race effect <c>64 + race</c>, then the female effect 330.</summary>
-    internal static SessionEffect[] Innate(SessionHeroState hero) => hero.Gender == CharacterGender.Female
-        ? [new(EffectRules.RaceEffectBase + HeroDomain.SourceRace(hero.Race), EffectCause.Race), new(EffectRules.FemaleEffect, EffectCause.Gender)]
-        : [new(EffectRules.RaceEffectBase + HeroDomain.SourceRace(hero.Race), EffectCause.Race)];
-
-    internal static bool IsInnate(SessionHeroState hero, int number) => Innate(hero).Any(e => e.Number == number);
-
-    /// <summary>Causes the effect domain owns: not the race and gender setters' (innate), not the life domain's scars (injury).</summary>
-    internal static bool OwnCause(EffectCause cause) =>
-        Enum.IsDefined(cause) && cause is not (EffectCause.Race or EffectCause.Gender or EffectCause.Injury);
-
-    /// <summary>
-    /// ARC-SCRIPT-3760 (ledger TZ31, TZ32): the causes a durable entry of an item script's add effect, and of a saved list, may hold: the
-    /// domain's own, and the race cause for a rule without stat changes (installed script 30155; the character owner admits no stat effect
-    /// of an innate cause, and no installed script adds one). The innate race entry stays the setter's own, ahead of the durable list.
-    /// </summary>
-    internal static bool DurableCause(EffectCause cause, SessionEffectDefinition definition) =>
-        OwnCause(cause) || cause == EffectCause.Race && Stats(definition) is null;
-}
-
-/// <summary>ARC-MAGIC-1658, ARC-MAGIC-1723: a hero state a trial passes through before its steps and the rules of the innate entries the hero holds at that state (the removal stage lacks the removed cause's).</summary>
-internal readonly record struct HeroStage(SessionHeroState State, ImmutableArray<SessionEffectDefinition> Innate);
-
-/// <summary>One step of an effect change: append an entry, or remove the entry at an index of the durable list.</summary>
-internal readonly record struct EffectStep(SessionEffect? Add, int RemoveAt);
-
 public sealed partial class GameSessionOwner
 {
     /// <summary>The hero's effect list (ARC-WORLD-029), or null for a session without a hero.</summary>
@@ -403,7 +217,7 @@ public sealed partial class GameSessionOwner
         if (list.Any(b => b.Number == number)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
         if (list.Count >= SessionEffectLimits.MaxBlessings) return RejectEffect(GameSessionFailure.EffectCapacityExceeded);
         var cause = kind == SessionBlessingKind.Blessing ? EffectCause.Bless : EffectCause.Curse;
-        var added = AddEffects(expected, effect, cause, 1, now => list.Add(new(number, effect.Number, now)));
+        var added = AddEffects(expected, effect, cause, 1, now => _effects.ReceiveBlessing(kind, new(number, effect.Number, now)));
         if (added.Disposition == GameSessionDisposition.Changed) NoteBlessingReceived(kind, number);
         return added;
     }
@@ -443,9 +257,10 @@ public sealed partial class GameSessionOwner
         if (_hero is null) return RejectEffect(GameSessionFailure.EffectsUnavailable);
         if (!IsCurrent(expected)) return RejectEffect(GameSessionFailure.StaleVersion);
         var list = _effects.List(kind);
-        var index = list.FindIndex(b => b.Number == number);
-        if (index < 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
-        return RemoveEffects(expected, list[index].Effect, 1, null, apply: _ => list.RemoveAt(index));
+        var index = 0;
+        while (index < list.Count && list[index].Number != number) index++;
+        if (index == list.Count) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
+        return RemoveEffects(expected, list[index].Effect, 1, null, apply: _ => _effects.LoseBlessing(kind, number));
     }
 
     private SessionEffectResult AddEffects(GameSessionVersion expected, SessionEffectDefinition definition, EffectCause cause, int count,
@@ -531,7 +346,7 @@ public sealed partial class GameSessionOwner
         var trial = TrialHero();
         var entries = new List<SessionEffect>(_effects.Entries);
         var ids = new List<AppliedEffectId?>();
-        foreach (var entry in entries) ids.Add(ApplyStats(trial.Stats, entry, definitions));
+        foreach (var entry in entries) ids.Add(EffectDomain.ApplyStats(trial.Stats, entry, definitions));
         var before = _life.Hero!.Value;
         var state = before.State;
         var innate = HeroInnateRules();
@@ -543,7 +358,7 @@ public sealed partial class GameSessionOwner
             innate = stage.Innate;
             trial = staged;
             ids = [];
-            try { foreach (var entry in entries) ids.Add(ApplyStats(trial.Stats, entry, definitions)); }
+            try { foreach (var entry in entries) ids.Add(EffectDomain.ApplyStats(trial.Stats, entry, definitions)); }
             catch (InvalidOperationException) { return GameSessionFailure.InvalidEffect; }
             var after = TrialFacts(trial, entries, definitions, state, innate);
             if (after is null) return GameSessionFailure.InvalidEffect;
@@ -559,7 +374,7 @@ public sealed partial class GameSessionOwner
             if (step.Add is { } entry)
             {
                 entries.Add(entry);
-                ids.Add(ApplyStats(trial.Stats, entry, definitions));
+                ids.Add(EffectDomain.ApplyStats(trial.Stats, entry, definitions));
             }
             else
             {
@@ -595,32 +410,14 @@ public sealed partial class GameSessionOwner
     private void ApplyEffects(PreparedEffects prepared)
     {
         var hero = _hero!;
-        var before = _life.Hero!.Value;
         // ARC-MAGIC-1658: the character owner the trial ended with (the new race and gender with the durable entries applied) replaces the live one; the entries' ids are its own.
         if (prepared.Staged is { } staged)
         {
             hero.Replace(staged);
-            _effects.Applied.Clear();
-            _effects.Applied.AddRange(prepared.StagedIds!);
+            _effects.HeroRemade(prepared.StagedIds!);
         }
-        foreach (var step in prepared.Steps)
-        {
-            if (step.Add is { } entry)
-            {
-                _effects.Entries.Add(entry);
-                _effects.Applied.Add(ApplyStats(hero.Stats, entry, prepared.Definitions));
-            }
-            else
-            {
-                if (_effects.Applied[step.RemoveAt] is { } id && hero.Stats.RemoveEffect(id).Disposition == CharacterStatsDisposition.Rejected)
-                    throw new InvalidOperationException("Effect removal failed after admission.");
-                _effects.Entries.RemoveAt(step.RemoveAt);
-                _effects.Applied.RemoveAt(step.RemoveAt);
-            }
-        }
-        _effects.Definitions.Clear();
-        foreach (var number in _effects.Entries.Select(e => e.Number).Distinct()) _effects.Definitions[number] = prepared.Definitions[number];
-        if (prepared.LifeChanged) _life.Hero = before with { State = prepared.State };
+        _effects.ChangeHeroEffects(hero.Stats, prepared.Steps, prepared.Definitions);
+        if (prepared.LifeChanged) _life.ChangeHeroHealth(prepared.State);
         foreach (var (kind, payload) in prepared.Timers)
             if (_events.ScheduleAfter(kind, payload, SessionEventKinds.Delay(TimerOf(kind)), EventClocks(prepared.Now)).Disposition != GameEventScheduleDisposition.Added)
                 throw new InvalidOperationException("Timer scheduling failed after admission.");
@@ -644,64 +441,10 @@ public sealed partial class GameSessionOwner
         return LifeRules.IsValid(facts) ? facts : null;
     }
 
-    // The entry's modelled stat changes into a character owner; its id, or null for a rule without any.
-    private static AppliedEffectId? ApplyStats(CharacterStatsOwner stats, SessionEffect entry, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
-    {
-        if (EffectDomain.Stats(definitions[entry.Number]) is not { } modifiers) return null;
-        var result = stats.AddEffect(modifiers, entry.Cause);
-        return result.AddedEffect ?? throw new InvalidOperationException("Effect refused by the character owner after admission.");
-    }
-
     /// <summary>The hero's life facts at a state, with its worn armour and durable effects.</summary>
     private LifeFacts HeroLifeFacts(LifeState state) => WithWrittenHolds(SessionEventKinds.PlayerEntity, LifeDomain.HeroFacts(_hero!.Stats, _hero.State, state, HeroNormalResistance(),
         _effects.Maximum(EffectSpecial.MaxHitPoints, HeroInnateRules()), _effects.Maximum(EffectSpecial.MaxFatigue, HeroInnateRules())), []);
 
     private SessionEffectResult RejectEffect(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, 0, null, new(_identity, _revision));
-
-    // Saved effects: only with a hero; every entry of a durable cause (DurableCause) with a rule of its number, every rule admitted and in use,
-    // by ascending number; the entries applied in order to the restored hero, whose life facts must stay valid.
-    private static GameSessionFailure ImportEffects(SessionEffectState saved, HeroDomain? hero, LifeDomain life, long clockMs, out EffectDomain effects)
-    {
-        effects = new();
-        if (hero is null)
-            return saved.Hero.Count == 0 && saved.Definitions.Count == 0 && saved.Blessings.Count == 0 && saved.Curses.Count == 0
-                ? GameSessionFailure.None : GameSessionFailure.InvalidSnapshot;
-        // ARC-WORLD-035: each list holds a number once, received no later than the saved clock, with an effect number of the
-        // tables that no innate entry has (its add would have been refused).
-        foreach (var (list, into) in new[] { (saved.Blessings, effects.Blessings), (saved.Curses, effects.Curses) })
-        {
-            if (list.Count > SessionEffectLimits.MaxBlessings) return GameSessionFailure.EffectCapacityExceeded;
-            foreach (var entry in list)
-            {
-                if (entry.TimeMs < 0 || entry.TimeMs > clockMs || into.Any(b => b.Number == entry.Number) ||
-                    entry.Effect is < SessionEffectLimits.FirstNumber or > SessionEffectLimits.LastNumber ||
-                    EffectDomain.IsInnate(hero.State, entry.Effect)) return GameSessionFailure.InvalidEffect;
-                into.Add(entry);
-            }
-        }
-        if (saved.Hero.Count > SessionEffectLimits.MaxHeroEffects) return GameSessionFailure.EffectCapacityExceeded;
-        var previous = int.MinValue;
-        foreach (var definition in saved.Definitions)
-        {
-            if (!EffectDomain.IsValid(definition) || definition.Number <= previous) return GameSessionFailure.InvalidEffect;
-            previous = definition.Number;
-            effects.Definitions.Add(definition.Number, definition);
-        }
-        foreach (var entry in saved.Hero)
-        {
-            if (!effects.Definitions.TryGetValue(entry.Number, out var rule) || !EffectDomain.DurableCause(entry.Cause, rule) ||
-                EffectDomain.IsInnate(hero.State, entry.Number)) return GameSessionFailure.InvalidEffect;
-            effects.Entries.Add(entry);
-            try { effects.Applied.Add(ApplyStats(hero.Stats, entry, effects.Definitions)); }
-            catch (InvalidOperationException) { return GameSessionFailure.InvalidEffect; }
-        }
-        if (!EffectDomain.Bounded(effects.Entries, effects.Definitions)) return GameSessionFailure.InvalidEffect;
-        var used = effects.Entries.Select(e => e.Number).ToHashSet();
-        if (effects.Definitions.Keys.Any(number => !used.Contains(number))) return GameSessionFailure.InvalidEffect;
-        // The stats and maxima under every saved entry: the life rules must admit the hero's facts at its saved state.
-        var facts = LifeDomain.HeroFacts(hero.Stats, hero.State, life.Hero!.Value.State, 0,
-            effects.Maximum(EffectSpecial.MaxHitPoints), effects.Maximum(EffectSpecial.MaxFatigue));
-        return LifeRules.IsValid(facts) ? GameSessionFailure.None : GameSessionFailure.InvalidEffect;
-    }
 }

@@ -127,17 +127,39 @@ public sealed record SessionExperienceResult(GameSessionDisposition Disposition,
 /// award, each null when it gave the hero nothing) and its failure, <see cref="GameSessionFailure.None"/> unless a step was refused.</summary>
 public sealed record SessionDamageExperience(SessionExperienceAward? Hit, SessionExperienceAward? Kill, GameSessionFailure Failure);
 
-/// <summary>The experience domain of one owner: its data and the NPC records it changed.</summary>
+/// <summary>The experience domain of one owner: its data and the NPC records it changed. Everybody reads them, only the methods here change them.</summary>
 internal sealed class ExperienceDomain(SessionExperienceRules? rules)
 {
     internal SessionExperienceRules? Rules { get; } = rules;
-    internal Dictionary<string, SessionNpcExperience> Npcs { get; } = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionNpcExperience> _npcs = new(StringComparer.Ordinal);
+
+    internal IReadOnlyDictionary<string, SessionNpcExperience> Npcs => _npcs;
+
+    /// <summary>What an NPC is still worth to those who fight it changes: a hit drew from its pool, or its death paid out.</summary>
+    internal void ChangeWorth(SessionNpcExperience npc) => _npcs[npc.Entity] = npc;
 
     internal SessionExperienceState Capture() =>
-        new(Npcs.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).ToArray());
+        new(_npcs.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).ToArray());
 
     internal static bool Valid(SessionNpcExperience npc) => SessionValidation.Entity(npc.Entity) &&
         npc.Worth is >= 0 and <= SessionExperienceLimits.MaxWorth && npc.Pool is >= 0 and <= SessionExperienceLimits.MaxWorth;
+
+    // NPC records are valid, unique, in ordinal order and within the caller's budget. The hero's experience is the hero's import.
+    internal static GameSessionFailure Restore(SessionExperienceState saved, SessionExperienceRules? rules, GameSessionLimits limits,
+        out ExperienceDomain experience)
+    {
+        experience = new(rules);
+        if (saved.Npcs.Count > limits.MaxExperienceRecords) return GameSessionFailure.BudgetExceeded;
+        string? previous = null;
+        foreach (var npc in saved.Npcs)
+        {
+            if (!Valid(npc)) return GameSessionFailure.InvalidExperienceTarget;
+            if (previous is not null && string.CompareOrdinal(previous, npc.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
+            previous = npc.Entity;
+            experience._npcs.Add(npc.Entity, npc);
+        }
+        return GameSessionFailure.None;
+    }
 }
 
 /// <summary>A computed award: the hero after it and what it gave.</summary>
@@ -438,7 +460,7 @@ public sealed partial class GameSessionOwner
             return RejectExperience(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectExperience(GameSessionFailure.RevisionExhausted);
         if (heroChanged) _hero!.Apply(award!.Hero);
-        if (npcChanged) _experience.Npcs[after!.Value.Entity] = after.Value;
+        if (npcChanged) _experience.ChangeWorth(after!.Value);
         if (heroChanged) RewieldHeroPointWrites(award!.PointWrites);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, award?.Award, after, Version);
@@ -446,21 +468,4 @@ public sealed partial class GameSessionOwner
 
     private SessionExperienceResult RejectExperience(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, null, null, new(_identity, _revision));
-
-    // NPC records are valid, unique, in ordinal order and within the caller's budget. The hero's experience is the hero's import.
-    private static GameSessionFailure ImportExperience(SessionExperienceState saved, SessionExperienceRules? rules, GameSessionLimits limits,
-        out ExperienceDomain experience)
-    {
-        experience = new(rules);
-        if (saved.Npcs.Count > limits.MaxExperienceRecords) return GameSessionFailure.BudgetExceeded;
-        string? previous = null;
-        foreach (var npc in saved.Npcs)
-        {
-            if (!ExperienceDomain.Valid(npc)) return GameSessionFailure.InvalidExperienceTarget;
-            if (previous is not null && string.CompareOrdinal(previous, npc.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
-            previous = npc.Entity;
-            experience.Npcs.Add(npc.Entity, npc);
-        }
-        return GameSessionFailure.None;
-    }
 }

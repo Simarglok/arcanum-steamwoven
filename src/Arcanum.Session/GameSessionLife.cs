@@ -124,14 +124,42 @@ public enum SessionDropScriptAnswer { RunDefault, SkipDefault, NotModelled }
 /// <summary>ARC-AI-1134 (ledger DY3, DY7): what the session tells the host after an NPC's death was processed (<see cref="GameSessionOwner.KillNotice"/>): the NPC that died, the map its life step ran on and the killer, an entity id (<see cref="SessionSpellCaster.Hero"/> for the hero) or none.</summary>
 public sealed record SessionKillNoticeRequest(string Victim, int Map, string? Killer);
 
-/// <summary>The life domain of one owner.</summary>
+/// <summary>The life domain of one owner: the hero's record and those of the critters the session changed. Everybody reads them, only the methods here change them.</summary>
 internal sealed class LifeDomain
 {
-    internal SessionLifeRecord? Hero { get; set; }
-    internal Dictionary<string, SessionLifeRecord> Critters { get; } = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionLifeRecord> _critters = new(StringComparer.Ordinal);
+
+    internal SessionLifeRecord? Hero { get; private set; }
+    internal IReadOnlyDictionary<string, SessionLifeRecord> Critters => _critters;
+
+    /// <summary>The life of a new game: its hero, when it has one, is unharmed.</summary>
+    internal static LifeDomain OfNewGame(bool hero) => new() { Hero = hero ? new SessionLifeRecord(LifeState.Unharmed, null) : null };
+
+    /// <summary>The hero is hurt, healed, poisoned, blinded and so on: its damage and conditions from now on. A death gives its time; without one the recorded time stays.</summary>
+    internal void ChangeHeroHealth(LifeState now, long? diedAtMs = null) => Hero = new(now, diedAtMs ?? Hero?.DeathTimeMs);
+
+    /// <summary>The same for a critter; its first change makes its record. The caller has checked the records' budget.</summary>
+    internal void ChangeCritterHealth(string critter, LifeState now, long? diedAtMs = null) =>
+        _critters[critter] = new(now, diedAtMs ?? (_critters.TryGetValue(critter, out var known) ? known.DeathTimeMs : null));
+
+    /// <summary>The same for the hero or a critter, whichever the target is.</summary>
+    internal void ChangeHealth(SessionLifeTarget target, LifeState now, long? diedAtMs = null)
+    {
+        if (target.IsHero) ChangeHeroHealth(now, diedAtMs);
+        else ChangeCritterHealth(target.Entity!, now, diedAtMs);
+    }
+
+    /// <summary>A critter without a record keeps the state it was loaded with from now on.</summary>
+    internal void KeepLoadedHealth(string critter, LifeState loaded) => _critters[critter] = new(loaded, null);
+
+    /// <summary>The death of a critter is final (its dying script let it die): the time is written. Nothing without a record.</summary>
+    internal void CritterDied(string critter, long atMs)
+    {
+        if (_critters.TryGetValue(critter, out var record)) _critters[critter] = record with { DeathTimeMs = atMs };
+    }
 
     internal SessionLifeState Capture() => new(Hero,
-        Critters.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new SessionCritterLife(pair.Key, pair.Value)).ToArray());
+        _critters.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new SessionCritterLife(pair.Key, pair.Value)).ToArray());
 
     /// <summary>
     /// The hero's life facts at a state: level and effective stats from the character owner, strength without and under
@@ -168,6 +196,34 @@ internal sealed class LifeDomain
 
     internal static bool ValidRecord(SessionLifeRecord record, long clockMs) =>
         LifeRules.IsValid(record.State) && (record.DeathTimeMs is not { } time || time >= 0 && time <= clockMs);
+
+    // The hero's record exists exactly when the hero does; NPC records are valid states with a death time no later than the
+    // saved clock, unique, in ordinal order and within the caller's budget.
+    internal static GameSessionFailure Restore(SessionLifeState saved, bool hero, long clockMs, GameSessionLimits limits, out LifeDomain life, bool heroStunRun = false)
+    {
+        life = new();
+        if (saved.Hero.HasValue != hero) return GameSessionFailure.InvalidSnapshot;
+        if (saved.Hero is { } heroRecord)
+        {
+            if (!ValidRecord(heroRecord, clockMs)) return GameSessionFailure.InvalidLifeState;
+            // ARC-DEV-187: a stunned bit saved between the hit and the stun goal's first step clears only at that goal's end. ARC-DEV-290: the hero's stun run is saved, so the bit stays with it; a save
+            // without the run (an older one, or a run the save could not keep) would keep the bit for ever: the load drops it.
+            if (!heroStunRun && heroRecord.State.Conditions.HasFlag(LifeConditions.Stunned))
+                heroRecord = heroRecord with { State = heroRecord.State with { Conditions = heroRecord.State.Conditions & ~LifeConditions.Stunned } };
+            life.Hero = heroRecord;
+        }
+        if (saved.Critters.Count > limits.MaxLifeRecords) return GameSessionFailure.BudgetExceeded;
+        string? previous = null;
+        foreach (var critter in saved.Critters)
+        {
+            if (!SessionValidation.Entity(critter.Entity)) return GameSessionFailure.InvalidLifeTarget;
+            if (!ValidRecord(critter.Record, clockMs)) return GameSessionFailure.InvalidLifeState;
+            if (previous is not null && string.CompareOrdinal(previous, critter.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
+            previous = critter.Entity;
+            life._critters.Add(critter.Entity, critter.Record);
+        }
+        return GameSessionFailure.None;
+    }
 }
 
 /// <summary>

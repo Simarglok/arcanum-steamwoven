@@ -89,38 +89,6 @@ public readonly record struct EquipmentMutationResult(GameSessionDisposition Dis
     public bool RolledBack { get; init; }
 }
 
-/// <summary>The equipment domain of one owner: slot to worn item.</summary>
-internal sealed class EquipmentDomain
-{
-    internal SortedDictionary<EquipmentSlot, SessionWornItem> Worn { get; } = [];
-
-    internal SessionEquipmentState Capture() => new([.. Worn.Values]);
-
-    internal IReadOnlyDictionary<EquipmentSlot, EquipmentItem> Items() => Worn.ToDictionary(pair => pair.Key, pair => pair.Value.Item);
-
-    internal EquipmentSlot? SlotOf(string entity) => Worn.Values.FirstOrDefault(worn => worn.Entity == entity)?.Slot;
-
-    /// <summary>The PC item types a wear slot can hold.</summary>
-    internal static bool Matches(SessionItemType type, EquipmentItemKind kind) => (type, kind) switch
-    {
-        (SessionItemType.Weapon, EquipmentItemKind.Weapon) or (SessionItemType.Armor, EquipmentItemKind.Armor)
-            or (SessionItemType.Generic, EquipmentItemKind.Generic) => true,
-        _ => false,
-    };
-
-    /// <summary>A worn item runs no script and no item spell when it moves: the source would run <c>SAP_INSERT_ITEM</c>,
-    /// <c>SAP_REMOVE_ITEM</c>, <c>SAP_WIELD_ON</c> and <c>SAP_WIELD_OFF</c> and the item's wear, unwear, pickup and drop spells.</summary>
-    internal static readonly int[] MoveScripts =
-        [SessionScriptPoint.InsertItem, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem];
-
-    /// <summary>ARC-SCRIPT-042: the item event points among <paramref name="points"/>, ascending (<see cref="SessionWornItem.ScriptPoints"/>).</summary>
-    internal static IReadOnlyList<int> MovePoints(IReadOnlyList<int> points)
-    {
-        var moves = MoveScripts.Where(points.Contains).Order().ToArray();
-        return moves.Length == 0 ? SessionWornItem.NoScripts : Array.AsReadOnly(moves);
-    }
-}
-
 /// <summary>
 /// The bridge from stored combat fields (ARC-DATA-021) to the wear rules' item values: the item flags (no drop 0x20, uber
 /// 0x40000, light sizes 0x200..0x1000), the condition (hit points plus adjustment, less damage), the "destroyed" bit of the
@@ -428,8 +396,7 @@ public sealed partial class GameSessionOwner
             if (_revision != revision) return RejectWear(GameSessionFailure.StaleVersion, verdict: verdict);
             if (verdict != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: verdict);
         }
-        if (_equipment.SlotOf(entity) is { } previous) _equipment.Worn.Remove(previous);
-        _equipment.Worn[slot] = new(slot, entity, item.Item) { ItemSpells = item.HasItemSpells && triggers is not null };
+        _equipment.MoveOn(new(slot, entity, item.Item) { ItemSpells = item.HasItemSpells && triggers is not null });
         if (current is not null) PlaceInGrid(current.Entity, entity);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current?.Entity, verdict, Version);
@@ -463,7 +430,7 @@ public sealed partial class GameSessionOwner
         }
 
         // The item out of the slot it was worn in (a ring leaves with the points it was worn with), then the occupant out of the target slot.
-        if (previous is { } leaving) { _equipment.Worn.Remove(leaving); Revise(); }
+        if (previous is { } leaving) { _equipment.TakeOff(leaving); Revise(); }
         // ARC-SCRIPT-4286 (ledger BTO4, PI2): the unwear executor of a worn item comes before its wield-off point 25.
         if (triggers is not null && previousRecord is not null) { unwears.Add((entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity))); ThrowIfDisposed(); }
         RemovalRuns(runs, entity, previousRecord?.ScriptPoints ?? points, previousRecord is not null);
@@ -474,7 +441,7 @@ public sealed partial class GameSessionOwner
         }
         if (current is not null)
         {
-            _equipment.Worn.Remove(slot);
+            _equipment.TakeOff(slot);
             Revise();
             if (triggers is not null && Held(current.Entity)) { unwears.Add((current.Entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity))); ThrowIfDisposed(); }
             RemovalRuns(runs, current.Entity, current.ScriptPoints, worn: true);
@@ -483,14 +450,14 @@ public sealed partial class GameSessionOwner
             {
                 // The occupant's script took the item: the occupant goes back into its slot.
                 lost = GameSessionFailure.ItemNotAvailable;
-                if (Held(current.Entity)) { _equipment.Worn[slot] = current; Revise(); }
+                if (Held(current.Entity)) { _equipment.PutOn(current); Revise(); }
                 return Ended(null);
             }
             if (!Held(current.Entity)) current = null;
         }
         if (current is null)
         {
-            _equipment.Worn[slot] = record;
+            _equipment.PutOn(record);
             Revise();
             InsertionRuns(runs, entity, points, wield: true);
             return Ended(null);
@@ -513,19 +480,19 @@ public sealed partial class GameSessionOwner
                 lost = GameSessionFailure.ItemNotAvailable;
                 return Ended(current.Entity);
             }
-            _equipment.Worn[slot] = record;
+            _equipment.PutOn(record);
             Revise();
             InsertionRuns(runs, entity, points, wield: true);
             return Ended(Held(current.Entity) ? current.Entity : null);
         }
         // The item goes back first, worn again when it was worn, then the occupant into the slot (0x464BC4).
         rolledBack = true;
-        if (previousRecord is not null) { _equipment.Worn[previous!.Value] = previousRecord; Revise(); }
+        if (previousRecord is not null) { _equipment.PutOn(previousRecord); Revise(); }
         InsertionRuns(runs, entity, points, wield: previousRecord is not null);
         ThrowIfDisposed();
         if (Held(current.Entity))
         {
-            _equipment.Worn[slot] = current;
+            _equipment.PutOn(current);
             Revise();
             InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: true);
         }
@@ -628,7 +595,7 @@ public sealed partial class GameSessionOwner
             if (_revision >= long.MaxValue - EquipmentMoveRevisions) return Done(RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict));
             var atLine = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap,
                 new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity });
-            _equipment.Worn.Remove(slot);
+            _equipment.TakeOff(slot);
             Revise();
             RemovalRuns(atLine, current.Entity, current.ScriptPoints, worn: true);
             ThrowIfDisposed();
@@ -647,7 +614,7 @@ public sealed partial class GameSessionOwner
             if (_revision != long.MaxValue) Revise();
             return Done(new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, gone ? null : current.Entity, verdict, Version) { Scripts = atLine.Runs, Messages = atLine.Messages });
         }
-        _equipment.Worn.Remove(slot);
+        _equipment.TakeOff(slot);
         if (gridSlot is { } target) _inventory.Grid[current.Entity] = new(current.Entity, target, width, height);
         else PlaceInGrid(current.Entity, null);
         Revise();
@@ -702,28 +669,4 @@ public sealed partial class GameSessionOwner
     private int HeroNormalResistance(IEnumerable<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions, IEnumerable<SessionEffectDefinition>? innate = null) =>
         _hero is null ? 0 : Math.Clamp(EffectModifiers.Apply(HeroStoredResistances().Damage.Normal + (_equipment.Worn.Count == 0 ? 0L
             : EquipmentRules.ResistanceAdjustments(_equipment.Items().Values, HeroAptitude()).Normal), HeroEffectResistances(entries, definitions, innate).Normal), 0, 95);
-
-    // Each worn item must be one the hero holds, of a matching type, in one slot, the slot its values belong in, and valid.
-    private static GameSessionFailure ImportEquipment(SessionEquipmentState saved, InventoryDomain inventory, bool hero, out EquipmentDomain equipment)
-    {
-        equipment = new();
-        if (saved.Worn.Count > 0 && !hero) return GameSessionFailure.InvalidEquipment;
-        var kinds = inventory.Hero.PackKinds.ToDictionary(pair => pair.Entity, pair => pair.Kind, StringComparer.Ordinal);
-        foreach (var worn in saved.Worn)
-        {
-            if (worn is null || !Enum.IsDefined(worn.Slot) || !EquipmentRules.IsValid(worn.Item)) return GameSessionFailure.InvalidEquipment;
-            // ARC-SCRIPT-042: item event points only, strictly ascending.
-            if (worn.ScriptPoints is null || !worn.ScriptPoints.SequenceEqual(EquipmentDomain.MovePoints(worn.ScriptPoints)) ||
-                worn.ScriptPoints.Distinct().Count() != worn.ScriptPoints.Count) return GameSessionFailure.InvalidEquipment;
-            if (!kinds.TryGetValue(worn.Entity, out var kind) || !EquipmentDomain.Matches(kind.Type, worn.Item.Kind)) return GameSessionFailure.InvalidEquipment;
-            var location = worn.Slot == EquipmentSlot.Ring2 ? EquipmentSlot.Ring1 : worn.Slot;
-            if (EquipmentRules.WearSlot(worn.Item) != location || equipment.SlotOf(worn.Entity) is not null ||
-                !equipment.Worn.TryAdd(worn.Slot, worn)) return GameSessionFailure.InvalidEquipment;
-        }
-        // A fixed two-handed weapon never shares the hands with a shield.
-        var items = equipment.Items();
-        if (items.TryGetValue(EquipmentSlot.Weapon, out var weapon) && weapon.Weapon is { TwoHanded: true, HandCountFixed: true } &&
-            items.ContainsKey(EquipmentSlot.Shield)) return GameSessionFailure.InvalidEquipment;
-        return GameSessionFailure.None;
-    }
 }

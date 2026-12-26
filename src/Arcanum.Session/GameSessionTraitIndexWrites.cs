@@ -165,9 +165,9 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The record is set first so the one revision of the indexed write (or of the step below, when only the record changes) covers both; a refusal puts it back.
-        if (held != value) _advancement.Npcs[entity] = record with { Sheet = sheet };
+        if (held != value) _advancement.WriteSheet(record, sheet);
         var written = WriteCritterStat(expected, map, entity, index, value);
-        if (written.Disposition == GameSessionDisposition.Rejected) _advancement.Npcs[entity] = record;
+        if (written.Disposition == GameSessionDisposition.Rejected) _advancement.WriteSheet(record, record.Sheet);
         return written.Disposition == GameSessionDisposition.NoChange && held != value ? Changed() : written;
     }
 }

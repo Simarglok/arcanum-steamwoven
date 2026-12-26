@@ -198,7 +198,7 @@ class; the restore of each class moves into it in the same step.
 | 1 | Close combat and its round (done, #6015: `CombatDomain.cs`) | 57 | 27, 8 | 1 | AI and danger (3), object lifecycle (4) | All session cuts, by decision 4 |
 | 2 | Close story, the hero's script values | 65 | 25, 9 | 1 | Owner (3, 4), item scripts (6) | All session cuts, by decision 4 |
 | 3 | Close life, effects, advancement, experience, reaction; danger and party in name | 63 | 32, 15 | 1 | AI and danger (1), owner (2, 4), healing (4) | All session cuts, by decision 4 |
-| 4 | Close equipment and durability | 52 | 24, 18 | 1 | Object lifecycle (1), healing (3), owner (2, 3) | Steps 5 to 7 without conflicts; all session cuts, by decision 4 |
+| 4 | Close equipment and durability (done, #6018: `EquipmentDomain.cs`, `DurabilityDomain.cs`) | 52 | 24, 18 | 1 | Object lifecycle (1), healing (3), owner (2, 3) | Steps 5 to 7 without conflicts; all session cuts, by decision 4 |
 | 5 | Inventory: gold, stacks of gold, the hero's grid, weights | 49 | 30, 13 | 1 | Seven with step 4 | Step 6 |
 | 6 | Inventory: worn by NPCs, slots, identified, item fields, item scripts, generated once | 49 | 24, 16 | 1 | Six with step 5 | Step 7 |
 | 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
@@ -208,6 +208,8 @@ class; the restore of each class moves into it in the same step.
 | 11 | `session-item-weight` | 1 | 1, 1 | 2 | - | - |
 | 12 | `client-eye-candy`, `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
+- **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
+  hero's map when it is made. `EffectDomain` has a file of its own.
 - All session cuts wait for `SessionCore` (#5913), all client cuts for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.

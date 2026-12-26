@@ -263,7 +263,7 @@ public sealed partial class GameSessionOwner
     {
         // ARC-COMBAT-5707: the NPC that holds it is marked while the item still has its units and weight.
         MarkNpcHolderOf(entity);
-        if (_equipment.SlotOf(entity) is { } slot) _equipment.Worn.Remove(slot);
+        _equipment.TakeOff(entity);
         _inventory.Hero.Remove(entity);
         _inventory.Hero.ForgetLastDrop(entity);
         _inventory.RemoveFromNpc(entity);
@@ -285,12 +285,8 @@ public sealed partial class GameSessionOwner
         _inventory.Objects.LeaveItem(entity);
         // Taken hides an item from every seed view and from pickup and loot.
         _inventory.Taken.Add(entity);
-        _durability.Records.Remove(entity);
-        _durability.Uses.Remove(entity);
-        _durability.Charges.Remove(entity);
-        _durability.ManaStores.Remove(entity);
+        _durability.Destroy(entity);
         _events.RemoveAll(SessionEventKinds.ItemRecharge, e => e.Payload.Entities[0].Code == entity);
-        _durability.Destroyed.Add(entity);
         // ARC-SCRIPT-1826: the art id a script wrote on it goes too (a made item's record would otherwise stay in the save, counted against the budget).
         if (QueryObjectRecordMap(SessionObjectArt.Key(entity)) is { } artMap) _maps.Remove(artMap, SessionObjectArt.Key(entity));
         // ARC-SCRIPT-2346: and the off flag a script toggled on it.

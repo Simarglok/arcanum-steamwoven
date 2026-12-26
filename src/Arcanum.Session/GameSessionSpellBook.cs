@@ -71,7 +71,7 @@ public sealed partial class GameSessionOwner
         if (!_advancement.Npcs.ContainsKey(record.Entity) && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords)
             return RejectBook(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectBook(GameSessionFailure.RevisionExhausted);
-        _advancement.Npcs[record.Entity] = record with { Sheet = record.Sheet with { MasteredCollege = college } };
+        _advancement.MasterCollege(record, college);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, change.Status, change.Book, Version);
     }

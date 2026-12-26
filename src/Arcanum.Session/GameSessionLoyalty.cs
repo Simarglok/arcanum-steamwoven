@@ -257,11 +257,7 @@ public sealed partial class GameSessionOwner
         }
         var loyalty = failure == GameSessionFailure.None && adjustment is { LeaderCheck: true }
             ? CompanionLoyaltyRules.ArmReaction(current.Loyalty) : current.Loyalty;
-        if (reaction is { } write)
-        {
-            if (write.IsBaseline) _reactions.Records.Remove(write.Entity);
-            else _reactions.Records[write.Entity] = write;
-        }
+        if (reaction is { } write) _reactions.Remember(write);
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = true, Loyalty = loyalty }, false);
         // ARC-COMBAT-4118 (ledger ATB38): no leave, so the waiter's runs go on.
         NoteLeaderCleared(current.Entity);
