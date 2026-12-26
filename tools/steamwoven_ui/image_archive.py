@@ -1179,7 +1179,7 @@ def cmd_verify(args) -> int:
                 continue
             print(f"CHANGED {row['task']}/{row['file']}")
             bad += 1
-    print(f"verify {'FAIL' if bad else 'PASS'}: {len(reg.rows)} rows, {bad} problems, {moved} quarantined, {closed} closed")
+    print(f"verify {'FAIL' if bad else 'PASS'}: {len(reg.rows)} rows, {bad} problems, {moved} quarantined" + (f", {closed} closed" if closed else ""))
     return 1 if bad else 0
 
 
