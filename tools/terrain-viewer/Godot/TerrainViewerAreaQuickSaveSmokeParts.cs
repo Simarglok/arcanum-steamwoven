@@ -81,7 +81,7 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 3; i++) AreaSmokeFrame();
             Require(_spellCollege == otherCollege, "a map change keeps the chosen college: " + _spellCollege);
             // ARC-UI-1504: the load of the shown map (a cave to its exterior is one map's load) shows the screen first and runs on a later frame.
-            var retired = SceneBefore("quick-load", map: false, session: true); // ARC-DEV-5897: the cave and its exterior are one loaded map, which stays
+            var retired = SceneBefore("quick-load", map: false, session: true); // for the leak guard below; the cave and its exterior are one loaded map, which stays
             DeferredQuickLoadForSelfTest(Require, "F8 from the cave");
             Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
             Require(!ReferenceEquals(caveSession, _areaSession) && _areaTransitions.CurrentMap == 1 && !InCave && ReferenceEquals(_readyArea, _exteriorArea),

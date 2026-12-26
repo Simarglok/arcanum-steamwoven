@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-DEV-5897: the walk behind the leak guards finds a held map through every kind of owner a field can move into.</summary>
+/// <summary>The walk behind the leak guards finds a held map through every kind of owner a field can move into.</summary>
 [TestClass]
 public sealed class OwnedObjectWalkTests
 {

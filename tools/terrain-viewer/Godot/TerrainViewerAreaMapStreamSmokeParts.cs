@@ -249,7 +249,7 @@ public partial class ViewerToolsApp
             }
             // ARC-MAGIC-5467: a maintained spell's looping eye candy on the hero, watched over every window move.
             var lasting = await BeginLastingEyeCandyAsync("stream", npc: false);
-            var retired = SceneBefore("window-move"); // ARC-DEV-5897
+            var retired = SceneBefore("window-move"); // the leak guard checks below that the viewer lets go of it
             _mapStreamLog.Clear();
             var swapsAtStart = _streamSwaps.Count;
             var releasesAtStart = _cursorReleases; var reappliesAtStart = CursorReappliesForSelfTest;
@@ -383,7 +383,7 @@ public partial class ViewerToolsApp
             // ARC-MAGIC-5467: the hero takes its maintained spell's eye candy along, an NPC's ends with the map left.
             var lasting = await BeginLastingEyeCandyAsync("roundtrip", npc: true);
             // ARC-RENDER-036: a window without a usable exit to another map (the generated wilderness) has no round trip.
-            var retired = SceneBefore("map-change"); // ARC-DEV-5897
+            var retired = SceneBefore("map-change"); // the leak guard checks below that the viewer lets go of it
             if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
             { SkipLastingRoundTrip(lasting); GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE map={home} objects={_mapTransfers?.Triggers.Count ?? -1} (no usable exit to another map in the window)"); return; }
             Require(_mapWindowCentre is null && SameMapName(_readyMapName, there.To), $"NOT_ARRIVED {_readyMapName}");

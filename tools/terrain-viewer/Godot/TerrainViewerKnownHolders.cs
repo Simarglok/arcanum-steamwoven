@@ -1,6 +1,6 @@
 namespace Arcanum.TerrainViewer;
 
-// ARC-DEV-5897: the fields of the viewer known to keep a retired map or a replaced session until their next use, each list with the issue
+// The fields of the viewer known to keep a retired map or a replaced session until their next use, each list with the issue
 // that empties it. The leak guards do not read them for their verdict and fail for every other way to such an object. A name leaves its list with the repair of the field;
 // a new field does not belong here: it lets go in ClearPublishedScene or ReplaceAreaSession.
 public partial class ViewerToolsApp

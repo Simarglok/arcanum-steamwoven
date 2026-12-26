@@ -866,7 +866,7 @@ public static partial class TerrainViewerSelfTest
         if (retainsDecodedData) throw new InvalidOperationException("Ready app state retains decoded terrain textures instead of HUD metrics.");
     }
 
-    // ARC-DEV-5897: the same rule on a published app, through every object it owns: neither the load's result, nor a decoded texture of it, nor a texture's
+    // The same rule on a published app, through every object it owns: neither the load's result, nor a decoded texture of it, nor a texture's
     // pixels outside the HD switch's two tables (s_allowed of the guard).
     private static void AssertReadyAppOwnsNoDecodedData(ViewerToolsApp app, TerrainLoadResult result)
     {

@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-DEV-5897: the leak guards of the smoke stages and the self-test. They look through every object the viewer owns (OwnedObjectWalk, which lists
+// The leak guards of the smoke stages and the self-test. They look through every object the viewer owns (OwnedObjectWalk, which lists
 // what it does not look into), so a map, AI scene or session held by a class the viewer's state has moved to is seen as well as one in a field of the viewer.
 public partial class ViewerToolsApp
 {
