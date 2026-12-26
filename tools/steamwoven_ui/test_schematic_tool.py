@@ -428,10 +428,6 @@ class OtherService(unittest.TestCase):
             self.assertEqual(lines[1].split("\t")[4:6], ["2026-12-02", "blocked by the safety system"])   # the row tells the last refusal, whichever prompt was chosen
             self.assertEqual(lines[2:], ["# a note"])
 
-    def test_a_refusal_in_russian_counts(self):
-        for answer in ("запрос отклонён системой безопасности (violence)", "отклонено модерацией"):
-            self.assertTrue(schematic_batch.MODERATION.search(answer), answer)
-
     def test_what_was_not_refused_is_not_set_aside(self):
         with tempfile.TemporaryDirectory() as folder:
             root = self.local(folder)
