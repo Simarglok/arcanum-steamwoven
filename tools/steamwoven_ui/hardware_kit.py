@@ -79,8 +79,8 @@ LENS_PAD = 18                 # master px added on every side of a lens art's sq
 BRASS_ROWS = 18               # rows of the brass texture a band is made of (the kit's HUD and socket rings are 18 master px wide); a narrower band compresses them, light and grain with it
 # the approved brass of the kit the ring's grain is taken from: the menu socket ring (#3260) and the HUD socket ring (#3259), each a circle of brass; (file under the kit's local root, first row of a band of BRASS_ROWS rows,
 # counted from the centre, the file's sha256). ARC-UI-4400: the accepted lens ring was drawn from the HUD ring as it was BEFORE ARC-UI-4226 recentred and retoned it (the new master no longer has brass at these rows),
-# so the HUD ring is read from the image archive's accepted copy, never from `masters/`; both files are pinned, so a changed source is refused and can never change the ring silently.
-BRASS_SOURCES = (("masters/hardware.menu_ring.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
+# so the HUD ring is read from the image archive's accepted copy, never from `masters/`, and since ARC-UI-5992 the menu ring as well; both files are pinned, so a changed source is refused and can never change the ring silently.
+BRASS_SOURCES = (("archive/ARC-UI-5992/master/hardware.menu_ring-before.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
                  ("archive/ARC-UI-3165/final/hardware.hud_ring.png", 73, "9a20939f3ca51667ca1d2dbecdb18a35d16a32e3df9fa729fcbb3512128b7092"))
 # ARC-UI-4408: the grain is fitted so that each quarter of the ring at each baked step reads as noisy as the ring before (RMS of brightness against the along-ring median) with no texel more than 30 off it. Fitted to RING_WIDTH: at the bottom right of step x1-3 it stays at 1.16 of that ring, as the owner accepted it; another `--ring-width` takes the same values unfitted.
 GRAIN_QUADRANTS = (1.6191, 5.0, 3.5363, 4.3657)  # how strongly the grain (the brass's detail without its slow light) is added, per luminance step of the strip, at the middle of the quarters bottom right, bottom left, top left, top right (45, 135, 225, 315 degrees); smooth between
@@ -135,7 +135,8 @@ PARTS: tuple[Part, ...] = (
 )
 BY_ID = {p.ident: p for p in PARTS}
 # ARC-UI-3189: the slots' wood and the plugs are cuts of the strip's own plane now (top_strip_build.py); `rule` never writes them again.
-ELSEWHERE = frozenset(p.ident for p in PARTS if p.family in ("wood", "plug"))
+# ARC-UI-5838: the whole lens rings are made from the original's own light (lens_ring_build.py).
+ELSEWHERE = {p.ident: "top_strip_build" for p in PARTS if p.family in ("wood", "plug")} | {p.ident: "lens_ring_build" for p in PARTS if p.family == "lens_whole"}
 LENS_ARTS = tuple(p for p in PARTS if p.family == "lens")
 LENS_BASE = 318                # a lens art's master square (89 units); the whole ring is LENS_BASE + 2 * LENS_PAD
 LENS_WHOLE = (LENS_BASE + 2 * LENS_PAD, LENS_BASE + 2 * LENS_PAD)
@@ -785,7 +786,7 @@ def cmd_rule(args: argparse.Namespace) -> int:
         if only and part.ident not in only:
             continue
         if part.ident in ELSEWHERE:
-            print(f"{part.ident}: made by top_strip_build.py, not here")
+            print(f"{part.ident}: made by {ELSEWHERE[part.ident]}.py, not here")
             continue
         size = RING_WHOLE if part.family == "lens_whole" else master_of(part.ident, manifest)
         image, extra = build_part(part, frames, masters, size, cache)

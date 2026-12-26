@@ -117,6 +117,7 @@ public partial class TerrainViewerApp
     // The player closed it (L, Escape, Cancel, the button): the book's close sound plays; a teardown closes it silently.
     private protected void CloseLogbookByPlayer() => EndLogbook(byPlayer: true);
 
+    private void RetireLogbook() { EndLogbook(); _logbookStatus = null; }
     private protected void EndLogbook() => EndLogbook(byPlayer: false);
 
     private void EndLogbook(bool byPlayer)

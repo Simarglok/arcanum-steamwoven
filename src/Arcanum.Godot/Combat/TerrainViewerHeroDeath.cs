@@ -378,7 +378,7 @@ public partial class TerrainViewerApp
             app.DeathPanel().ShowPicture(null);
         }
 
-        public LifecycleRuleProfile Rules => (app._areaSession?.Rules ?? GameRules.For(app._ruleMode)).Lifecycle;
+        public LifecycleRuleProfile Rules => app._scene.ActiveRules.Lifecycle;
         public string? HeroSave => app.DeadHeroSave();
         public bool LoadSettled => app._mapHandoff is null;
 

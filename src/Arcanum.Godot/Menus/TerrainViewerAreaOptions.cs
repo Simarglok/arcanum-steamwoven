@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     private protected AreaGameSettings _gameSettings = AreaGameSettings.Defaults;
     private string _gameSettingsOrigin = "default";
     private AreaOptionsTexts? _optionsTexts;
-    private protected RuleMode _ruleMode = RuleMode.Steamwoven;
+    private protected RuleMode _ruleMode { get => _scene.RuleMode; set => _scene.RuleMode = value; }
 
     private protected void ConfigureGameSettings()
     {

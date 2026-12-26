@@ -27,19 +27,14 @@ public partial class TerrainViewerApp
     private protected AreaInventoryHost? _inventoryHost;
     private protected string _inventoryStatus = "inventory: not loaded";
     private protected AreaInventoryPanel? _inventoryPanel;
-    // ARC-SKILLS-005: the hero's kit healing items from its load (null without --hero).
-    private protected IReadOnlyList<SessionHealingItem?>? _areaKitHealing;
-    private protected IReadOnlyList<SessionLockpick?>? _areaKitLockpicks;
-    // ARC-COMBAT-008: the kit's durability values for the attack's wear.
-    private protected IReadOnlyList<SessionWearItem?>? _areaKitDurability;
-    // ARC-UI-016: the kit's item spell facts (the cast host's item lookup).
-    private IReadOnlyList<SessionItemSpells?>? _areaKitItemSpells;
-    // ARC-UI-015: the kit's wear facts (the best-items start's), for wearing a kit item from the window.
-    private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear;
-    // ARC-UI-019: the kit's facts for a move in the hero's grid.
-    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove;
-    // ARC-UI-025: the kit's use facts (the window's use paths).
-    private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse;
+    // The lists of the hero's kit, each described in HeroKitTables.
+    private protected IReadOnlyList<SessionHealingItem?>? _areaKitHealing => _scene.Kit.Healing;
+    private protected IReadOnlyList<SessionLockpick?>? _areaKitLockpicks => _scene.Kit.Lockpicks;
+    private protected IReadOnlyList<SessionWearItem?>? _areaKitDurability => _scene.Kit.Durability;
+    private IReadOnlyList<SessionItemSpells?>? _areaKitItemSpells => _scene.Kit.ItemSpells;
+    private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear { get => _scene.Kit.Wear; set => _scene.Kit.Wear = value; }
+    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove => _scene.Kit.GridMove;
+    private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse => _scene.Kit.Use;
     private protected (ObjectMark Session, long Revision, int Map)? _inventoryHiddenStamp;
     private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;
     // ARC-DEV-109: the one inventory panel is three modes of the stack, as the original's inventory opener has them: the hero's own list

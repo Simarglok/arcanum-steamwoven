@@ -646,6 +646,7 @@ public partial class TerrainViewerApp
         EndWorldMap();
     }
 
+    private void RetireWorldMap() { EndWorldMap(); _worldMapStatus = null; }
     private protected void EndWorldMap()
     {
         if (_worldMapPanel is null || !WorldMapOpen) { _worldMap = null; return; }

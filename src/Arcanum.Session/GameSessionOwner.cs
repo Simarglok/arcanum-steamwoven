@@ -27,7 +27,7 @@ namespace Arcanum.Session;
 /// Caller-serialized like its components; no locks, events, files or Godot. Every call after
 /// <see cref="Dispose"/> throws <see cref="ObjectDisposedException"/>.
 /// </summary>
-public sealed partial class GameSessionOwner : IDisposable
+public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
 {
     private readonly GameClockOwner _clock;
     private readonly GlobalFlagOwner _flags;
@@ -62,28 +62,30 @@ public sealed partial class GameSessionOwner : IDisposable
     private List<SessionAiTickFiring>? _passAiTicks;
     private List<SessionRestockFiring>? _passRestocks;
     private List<SessionTrapDeviceFiring>? _passTrapDevices;
-    // Replaced, not mutated, when a life step that drew on a trial copy commits.
-    private SeededRandom _random;
     private readonly SessionCombatRolls _combatRolls;
-    private readonly GameSessionOwnerIdentity _identity = new();
-    private ActorPlacement _actor;
     private SessionLightingState? _lighting;
-    private GameRules _rules = GameRules.Steamwoven;
-    private GameDifficulty _difficulty = GameDifficulty.Normal;
-    private long _revision;
-    private bool _disposed;
+    // What every part of the session shares; the names below, which all files of this class use, read and set it.
+    private readonly SessionCore _core;
+    private GameSessionOwnerIdentity _identity => _core.Identity;
+    private long _revision => _core.Revision;
+    private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
+    private ActorPlacement _actor { get => _core.Actor; set => _core.Actor = value; }
+    private GameRules _rules { get => _core.Rules; set => _core.Rules = value; }
+    private GameDifficulty _difficulty { get => _core.Difficulty; set => _core.Difficulty = value; }
+    private bool _disposed { get => _core.Disposed; set => _core.Disposed = value; }
 
     private GameSessionOwner(GameClockOwner clock, GlobalFlagOwner flags, GameSessionLimits limits,
         ActorPlacement actor, long revision, SessionMapChanges maps, Story story,
         PartyDomain party, HeroDomain? hero, InventoryDomain inventory, EquipmentDomain equipment, EffectDomain effects,
         ExperienceDomain experience, AdvancementDomain advancement, SeededRandom random, LifeDomain life,
         ReactionDomain reactions, CombatDomain combat, SessionLightingState? lighting, SessionEventSink sink, GameEventQueue events,
-        FrameClockKeeper frame)
+        FrameClockKeeper frame, GameRules rules, GameDifficulty difficulty)
     {
+        _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _frame = frame;
-        _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _actor = actor; _revision = revision; _maps = maps;
+        _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
-        _experience = experience; _advancement = advancement; _random = random; _life = life; _reactions = reactions;
+        _experience = experience; _advancement = advancement; _life = life; _reactions = reactions;
         _combat = combat;
         _lighting = lighting;
         _events = events;
@@ -142,8 +144,8 @@ public sealed partial class GameSessionOwner : IDisposable
         var sink = new SessionEventSink();
         var owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, descriptor.Actor, 0, new(), new(), new(), hero, inventory,
             new(), new(), new(descriptor.Experience), new(descriptor.AutoLevel), new(descriptor.RandomSeed), life, new(), new(), null, sink,
-            new GameEventQueue(SessionEventKinds.Build(sink), SessionEventKinds.Limits), frame)
-        { _rules = GameRules.For(descriptor.Rules), _difficulty = descriptor.Difficulty, _reputationCatalog = descriptor.Reputations ?? ReputationCatalog.Empty };
+            new GameEventQueue(SessionEventKinds.Build(sink), SessionEventKinds.Limits), frame, GameRules.For(descriptor.Rules), descriptor.Difficulty)
+        { _reputationCatalog = descriptor.Reputations ?? ReputationCatalog.Empty };
         // ARC-UI-019: the kit takes its grid slots in kit order.
         owner.SettleHeroGrid();
         owner.MarkEncumbranceOfNewHero();
@@ -290,8 +292,8 @@ public sealed partial class GameSessionOwner : IDisposable
         var random = GameRules.For(options.Rules).Lifecycle.LoadKeepsRunningRandom ? options.LoadRandom ?? new(0, 0) : snapshot.Random;
         owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, snapshot.Actor, snapshot.Revision, maps, story, party,
             hero, inventory, equipment, effects, experience, advancement, new(random.Seed, random.Draws), life, reactions, combat,
-            snapshot.Lighting, sink, events!, frame)
-        { _rules = GameRules.For(options.Rules), _difficulty = options.Difficulty, _sound = sound, _danger = danger, _durability = durability, _foundSchematics = found,
+            snapshot.Lighting, sink, events!, frame, GameRules.For(options.Rules), options.Difficulty)
+        { _sound = sound, _danger = danger, _durability = durability, _foundSchematics = found,
           _reputationCatalog = options.Reputations ?? ReputationCatalog.Empty, _hotkeys = hotkeys, _recentActions = recentActions, _scripts = scripts, _pendingHistory = pendingHistory,
           _spellRuns = spellTable, _maintainBar = maintainBar, _spellLastCost = snapshot.Spells.LastCost, _objectFlags = objectFlags, _traitArt = traitArt, _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
         foreach (var use in encounterUses) owner._encounterUses[use.Key] = use.Value;
@@ -2959,22 +2961,15 @@ public sealed partial class GameSessionOwner : IDisposable
         return GameSessionFailure.None;
     }
 
-    private bool IsCurrent(GameSessionVersion expected) =>
-        ReferenceEquals(expected.Owner, _identity) && expected.Revision == _revision;
+    private bool IsCurrent(GameSessionVersion expected) => _core.IsCurrent(expected);
 
-    private GameSessionMutationResult Changed()
-    {
-        Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, new(_identity, _revision));
-    }
+    private GameSessionMutationResult Changed() => _core.Changed();
 
-    private GameSessionMutationResult NoChange() =>
-        new(GameSessionDisposition.NoChange, GameSessionFailure.None, new(_identity, _revision));
+    private GameSessionMutationResult NoChange() => _core.NoChange();
 
-    private GameSessionMutationResult Reject(GameSessionFailure failure) =>
-        new(GameSessionDisposition.Rejected, failure, new(_identity, _revision));
+    private GameSessionMutationResult Reject(GameSessionFailure failure) => _core.Reject(failure);
 
-    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+    private void ThrowIfDisposed() => _core.ThrowIfDisposed();
 
     private static GameSessionCreationResult Rejected(GameSessionFailure failure,
         ClockFailure clockFailure = ClockFailure.None, GlobalFlagReason flagReason = GlobalFlagReason.None) =>
