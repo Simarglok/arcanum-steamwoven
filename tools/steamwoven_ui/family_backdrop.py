@@ -67,22 +67,10 @@ MEETS = {
     "backdrop.pd_cover4inven": (("left", "backdrop.inventor"), ("right", "backdrop.inventor")),
 }
 LEAD = 144                          # px (40 units) over which it does
-# the share of the neighbouring strip's row in the zone's outermost 8 px (2.2 units), from the join inward. Only the menu screens' backgrounds (`menu_backdrop.py`) still take it: the original's wood
-# keeps its light to the last row, so the lean shows as a glow over the strip (ARC-UI-5925)
-EDGE_RAMP = (0.9, 0.75, 0.6, 0.45, 0.3, 0.2, 0.1, 0.05)
 
 
 class FamilyError(Exception):
     """An input that cannot be used."""
-
-
-def ramp_edges(surface: np.ndarray, strips: np.ndarray) -> np.ndarray:
-    """The outermost rows of the zone lean to the strip row beyond the join (EDGE_RAMP)."""
-    out = surface.copy()
-    for i, share in enumerate(EDGE_RAMP):
-        out[i] = surface[i] * (1 - share) + strips[ss.SCREEN_ZONE[0] - 1] * share
-        out[-1 - i] = surface[-1 - i] * (1 - share) + strips[ss.SCREEN_ZONE[1]] * share
-    return out
 
 
 def plank_plane(plank: np.ndarray, strips: np.ndarray, shade=None) -> tuple[np.ndarray, dict]:

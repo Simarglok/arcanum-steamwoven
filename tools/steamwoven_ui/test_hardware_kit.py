@@ -54,8 +54,8 @@ class PlanTests(unittest.TestCase):
         rows = {r["id"]: r for r in hk.load_manifest()["parts"]}
         for part in hk.PARTS:
             self.assertEqual(rows[part.ident]["status"], "master")
-            self.assertEqual(rows[part.ident]["provenance"], f"rule:top_strip_build:{part.ident}" if part.ident in hk.ELSEWHERE else hk.provenance_of(part.ident))
-        self.assertEqual({*hk.ELSEWHERE, "board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right"}, set(build_kit.TOP_STRIP_PARTS))
+            self.assertEqual(rows[part.ident]["provenance"], f"rule:{hk.ELSEWHERE[part.ident]}:{part.ident}" if part.ident in hk.ELSEWHERE else hk.provenance_of(part.ident))
+        self.assertEqual({*(ident for ident, tool in hk.ELSEWHERE.items() if tool == "top_strip_build"), "board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right"}, set(build_kit.TOP_STRIP_PARTS))
 
     def test_build_kit_covers_exactly_these_parts(self) -> None:
         self.assertEqual(build_kit.HARDWARE_RULE_PARTS, frozenset(p.ident for p in hk.PARTS if p.art))
@@ -176,6 +176,10 @@ class RingTests(unittest.TestCase):
     def test_the_hud_brass_is_never_read_from_the_masters(self) -> None:
         hud = [name for name, _, _ in hk.BRASS_SOURCES if "hud_ring" in name]
         self.assertEqual(hud, ["archive/ARC-UI-3165/final/hardware.hud_ring.png"])   # ARC-UI-4400: `masters/` holds the recentred ring of ARC-UI-4226, which the accepted lens ring was not drawn from
+
+    def test_the_menu_brass_is_the_archived_ring(self) -> None:
+        menu = [name for name, _, _ in hk.BRASS_SOURCES if "menu_ring" in name]
+        self.assertEqual(menu, ["archive/ARC-UI-5992/master/hardware.menu_ring-before.png"])   # ARC-UI-5992: `masters/` holds the ring made from the original's light
 
     def test_the_edges_have_subpixel_coverage(self) -> None:
         ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
