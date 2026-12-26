@@ -163,16 +163,16 @@ public partial class AreaGameBarPanel : CanvasLayer
 
     /// <summary>
     /// Where a window that hangs from the top strip (the sleep and fate views) lies: its top left at (<paramref name="screenX"/>, <paramref name="screenY"/>) of the original's 800 × 600 screen, and its scale.
-    /// In the Steamwoven layout that is the strips' screen at the strips' scale, also while the bars are hidden (the fate window stays open under the Esc menu). With the HD option off it is the whole-factor
+    /// In the Steamwoven layout that is the strips' screen at the strips' scale, the top left on a whole pixel (between two pixels the text's strokes blur), also while the bars are hidden (the fate window stays open under the Esc menu). With the HD option off it is the whole-factor
     /// screen centred at the window's top. ARC-UI-6067.
     /// </summary>
     public static (Vector2 Position, float Scale) StripsWindow(Vector2 size, int screenX, int screenY)
     {
-        if (TopScreen is { } screen) return (screen.Origin + new Vector2(screenX, screenY) * screen.Scale, screen.Scale);
+        if (TopScreen is { } screen) return ((screen.Origin + new Vector2(screenX, screenY) * screen.Scale).Round(), screen.Scale);
         if (SteamwovenOn && SteamwovenHud.Plan((int)size.X, (int)size.Y) is { } plan)
         {
             var place = plan.ScreenPlace(screenX, screenY);
-            return (new Vector2((float)place.X, (float)place.Y), (float)place.Scale);
+            return (new Vector2((float)place.X, (float)place.Y).Round(), (float)place.Scale);
         }
         var factor = ScreenFactor(size);
         return (new Vector2(ScreenLeft(size, factor) + screenX * factor, screenY * factor), factor);

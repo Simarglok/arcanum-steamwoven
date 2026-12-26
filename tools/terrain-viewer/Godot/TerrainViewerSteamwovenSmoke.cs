@@ -545,7 +545,7 @@ public partial class ViewerToolsApp
             // The sleep and fate views hang from the strips' screen at the strips' scale (ARC-UI-6067).
             foreach (var (name, view, x, y) in new[] { ("sleep", (Control)sleep, AreaSleepLayout.ScreenX, AreaSleepLayout.ScreenY), ("fate", fate, AreaFateLayout.ScreenX, AreaFateLayout.ScreenY) })
             {
-                var expected = new Vector2(plan.StripLeft, plan.TopStripY) + new Vector2(x, y) * scale;
+                var expected = (new Vector2(plan.StripLeft, plan.TopStripY) + new Vector2(x, y) * scale).Round();
                 require(Math.Abs(view.Scale.X - scale) < 1e-4f && (view.Position - expected).Length() <= 1e-2f, $"[{tag}] the {name} view stands at the strips' scale {scale} on the column's screen at {expected} (got {view.Scale.X} at {view.Position})");
             }
             // ARC-UI-3060: with the bar arts bound (synthetic 34 x 3 frames, no game art; last, so nothing above reads the replaced binding) the two bars of a follower frame are fills by value

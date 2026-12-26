@@ -49,7 +49,7 @@ public static partial class TerrainViewerSelfTest
                 {
                     var at = $"the {name} window at {size}, HD {(hd ? "on" : "off")}";
                     Require(Math.Abs(view.Scale.X - scale) < 1e-4f && view.Scale.X == view.Scale.Y, $"{at} has the scale {scale}, got {view.Scale}");
-                    Require((view.Position - (origin + new Vector2(x, y) * scale)).Length() < .01f, $"{at} hangs at ({x}, {y}) of the strips' screen, got {view.Position}");
+                    Require(view.Position == (origin + new Vector2(x, y) * scale).Round(), $"{at} hangs at ({x}, {y}) of the strips' screen on a whole pixel, got {view.Position}");
                     var end = view.Position + view.Size * view.Scale;
                     Require(view.Position.X >= 0 && view.Position.Y >= 0 && end.X <= size.X + .01f && end.Y <= size.Y + .01f, $"{at} lies on the screen, got {view.Position} to {end}");
                     Require(view.TextureFilter == (scale == MathF.Round(scale) ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear), $"{at} is sampled as its scale asks, got {view.TextureFilter}");
