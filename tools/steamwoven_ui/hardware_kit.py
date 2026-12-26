@@ -135,7 +135,8 @@ PARTS: tuple[Part, ...] = (
 )
 BY_ID = {p.ident: p for p in PARTS}
 # ARC-UI-3189: the slots' wood and the plugs are cuts of the strip's own plane now (top_strip_build.py); `rule` never writes them again.
-ELSEWHERE = frozenset(p.ident for p in PARTS if p.family in ("wood", "plug"))
+# ARC-UI-5838: the whole lens rings are made from the original's own light (lens_ring_build.py).
+ELSEWHERE = {p.ident: "top_strip_build" for p in PARTS if p.family in ("wood", "plug")} | {p.ident: "lens_ring_build" for p in PARTS if p.family == "lens_whole"}
 LENS_ARTS = tuple(p for p in PARTS if p.family == "lens")
 LENS_BASE = 318                # a lens art's master square (89 units); the whole ring is LENS_BASE + 2 * LENS_PAD
 LENS_WHOLE = (LENS_BASE + 2 * LENS_PAD, LENS_BASE + 2 * LENS_PAD)
@@ -785,7 +786,7 @@ def cmd_rule(args: argparse.Namespace) -> int:
         if only and part.ident not in only:
             continue
         if part.ident in ELSEWHERE:
-            print(f"{part.ident}: made by top_strip_build.py, not here")
+            print(f"{part.ident}: made by {ELSEWHERE[part.ident]}.py, not here")
             continue
         size = RING_WHOLE if part.family == "lens_whole" else master_of(part.ident, manifest)
         image, extra = build_part(part, frames, masters, size, cache)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARC-UI-3278 (batch B-HARDWARE, slice 4): the pop-up panel bases and their frames as kit parts, PACK-FIRST (owner rule 2026-11-25, no Codex): the 410 x 107 "Rot" family
-(arts 7 200 274 288 290 291 354 564 642 842) and the framed panels (822 DialogueBox, 298 MultiMove_Base, 826 FollwerComandMenu, 292 Fate_Base, 565 Sleep_Base, 328 MenuPlaque): 16 arts, one master each (the art's whole
-rectangle at the kit's 3.6 scale; art 128 is unused and no part, #3307). An art with a frame of its own in the old HD pack is that frame resampled plus an analytic alpha (`pack_master`, 12 arts); an art whose frame the pack
-does not hold in a fitting form is COMPOSED from other pack frames (`compose_frame`, 4 arts: 291, 354, 642, 826). ARC-UI-3279 adds the option control's plates (671, 688, `optionminibackground`). The rule build (`render`) is no kit part any more, it only makes the composite's alternative.
+(arts 7 200 274 288 290 291 564 842) and the framed panels (822 DialogueBox, 826 FollwerComandMenu, 292 Fate_Base, 565 Sleep_Base, 328 MenuPlaque): 13 arts (298 and 642 come from iron_panes.py, ARC-UI-5980; 354 from message_frame_build.py, ARC-UI-5834), one master each (the art's whole
+rectangle at the kit's 3.6 scale; art 128 is unused and no part, #3307). An art with a frame of its own in the old HD pack is that frame resampled plus an analytic alpha (`pack_master`, 11 arts); an art whose frame the pack
+does not hold in a fitting form is COMPOSED from other pack frames (`compose_frame`, 2 arts: 291, 826). ARC-UI-3279 adds the option control's plates (671, 688, `optionminibackground`). The rule build (`render`) is no kit part any more, it only makes the composite's alternative.
 
     python3 -B tools/steamwoven_ui/popup_kit.py plan
     python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--frames DIR] [--local-root DIR]   (the masters, their records; --alt-dir: the rule build of the arts, for the composite)
@@ -166,23 +166,9 @@ SPECS: tuple[Spec, ...] = (
          Piece(M7, (0, 0, 60, 107), (0, 0, 60, 107)), Piece(M7, (60, 0, 335, 107), (60, 0, 350, 107)),      # the left tab and corner, then the bars stretched to the wider window
          Piece(M7, (0, 0, 64, 107), (344, 0, 408, 107), flip_x=True, fade=(8.0, 0.0, 0.0, 0.0)), Piece(M7, (0, 0, 1, 107), (408, 0, 410, 107), flip_x=True)),   # the right tab: the left one mirrored
          note="the big window with the riveted side tabs; pack mess_rot, the left tab mirrored to the right"),
-    Spec("hardware.dialoguewindow", "354", "DialogueWindow", "rot", compose=(
-         iron(0, 0, 410, 10), iron(0, 97, 410, 107), iron(0, 10, 15, 97), iron(393, 10, 410, 97),                                                             # the iron of the margins: the menu plaque's stone
-         Piece(M7, (100, 1, 200, 16), (0, 3, 15, 103), transpose=True), Piece(M7, (100, 88, 200, 105), (393, 3, 410, 103), transpose=True),                        # the side bars: the top and bottom bars turned
-         Piece(M7, (30, 3, 340, 12.5), (5, 0, 403, 9.5)), Piece(M7, (30, 93, 340, 102), (5, 98, 403, 107))),                                                      # the top and bottom bars: square corners
-         note="the big window in a brass frame: pack mess_rot bars (the sides turned bars) over the plaque's stone"),
     Spec("hardware.magickweapon_rot", "564", "MagickWeapon_Rot", "rot", pack="logbook/buttons/magickweapon_rot", force_w=((32, 58, 128, 95),), wells=((155, 48, 191, 84), (204, 48, 240, 84), (253, 48, 289, 84), (303, 48, 339, 84), (352, 48, 388, 84)), stone_wells=True, note="a window, a picture field, a text window and five recessed slots"),
-    Spec("hardware.privmes_window", "642", "PrivMes_Window", "rot", force_w=((90, 68, 366, 94),), rings=((391.5, 28.4, 11.9),), copies=(face(391.5, 28.4, 11.9),), fills=((95, 74, 363, 93, (2, 0, 116)),), compose=(
-         iron(0, 0, 410, 10), iron(0, 97, 410, 107), iron(0, 10, 15, 97), iron(362, 10, 410, 97),                                                             # the iron: the menu plaque's stone
-         Piece(M7, (100, 1, 200, 16), (0, 3, 15, 103), transpose=True), Piece(M7, (100, 88, 200, 105), (362, 3, 379, 103), transpose=True),
-         Piece(M7, (30, 3, 340, 12.5), (5, 0, 372, 9.5)), Piece(M7, (30, 93, 340, 102), (5, 98, 372, 107)),
-         Piece(M7, (358.5, 7.8, 407.5, 56.8), (374.5, 11.4, 408.5, 45.4), disc=14.9)), pack_copies=(face(391.5, 28.4, 11.9),),                                # the small round socket: a ring of the pack (mess_rot's), the original's face in it
-         note="the private message window: pack mess_rot bars, plaque stone, a socket ring; the baked blue field kept"),
     Spec("hardware.mp_kickbanrotwindow", "842", "MP_KickBanRotWindow", "rot", pack="multiplayer/panels/mp_kickbanrotwindow", rings=((119.0, 63.0, 32.4), (288.0, 63.0, 32.4)), copies=(face(119.0, 63.0, 32.4), face(288.0, 63.0, 32.4)), note="two big round buttons on the plain plate"),
     Spec("hardware.dialoguebox", "822", "DialogueBox", "frame", pack="dialogue/panels/dialoguebox", note="the thin brass window frame with the original's curled corners over an iron plate"),
-    Spec("hardware.multimove_base", "298", "MultiMove_Base", "frame", pack="hud-bar/panels/multimove_base", rings=((179.2, 67.4, 12.0), (365.7, 31.3, 19.3), (365.7, 82.2, 19.3)),
-         copies=(face(179.2, 67.4, 12.0), face(365.7, 31.3, 19.3), face(365.7, 82.2, 19.3), ("rect", 207, 56, 283, 75), ("rect", 283, 55, 295, 76)),
-         force_i=((70, 42, 155, 90),), wells=((71, 43, 154, 89),), fills=((72, 44, 153, 88, (3, 3, 10)),), note="the dark window, the counter and two round sockets"),
     Spec("hardware.follwercomandmenu", "826", "FollwerComandMenu", "list", rows=((6, 125, 20, 36, 4, 16),), compose=(
          Piece(SB, (0, 0, 122, 152), (0, 0, 122, 148)), Piece(SB, (205, 0, 227, 152), (114, 0, 136, 148), fade=(8.0, 0.0, 0.0, 0.0))),                            # the rows' start, then their right end
          note="the follower command menu: recessed list rows; the pack's sleep_base frame spliced narrower"),

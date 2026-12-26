@@ -100,17 +100,18 @@ def enlarge(bare: np.ndarray, known: np.ndarray, fine: np.ndarray, figure_soft, 
     return base * (1 + fine / np.maximum(base @ LUMA, 6))[..., None] + own * resized(grain)
 
 
-def sharp_iron(bare: np.ndarray, known: np.ndarray, fine: np.ndarray) -> np.ndarray:
+def sharp_iron(bare: np.ndarray, known: np.ndarray, fine: np.ndarray, size: tuple[int, int] = SIZE) -> np.ndarray:
     """The original's iron at the master's size: each speck with a clear edge and a grain finer than the original's pixel. Brought down to the original's size it is close to the original again (about half a level apart)."""
+    units = (bare.shape[1], bare.shape[0])
     whole = np.where(known[..., None], bare, spread(bare, known, 0.3))
-    grain = fine - resized(resized(fine, UNITS, Image.BOX))        # nothing of it is left at the original's size
+    grain = fine - resized(resized(fine, units, Image.BOX), size)        # nothing of it is left at the original's size
     grain = np.clip(grain / max(float(grain.std()), 1e-6), -2.5, 2.5)
-    size = (round(IRON_REACH * KY) | 1, round(IRON_REACH * KX) | 1)
+    reach = (round(IRON_REACH * size[1] / units[1]) | 1, round(IRON_REACH * size[0] / units[0]) | 1)
     aim = whole
     for _ in range(IRON_ROUNDS):
-        smooth = resized(aim)
+        smooth = resized(aim, size)
         light = smooth @ LUMA
-        low, high = ndi.minimum_filter(light, size), ndi.maximum_filter(light, size)
+        low, high = ndi.minimum_filter(light, reach), ndi.maximum_filter(light, reach)
         low, high = ndi.gaussian_filter(low, 2), ndi.gaussian_filter(high, 2)
         span = np.maximum(high - low, 1e-6)
         at = (light - low) / span
@@ -118,7 +119,7 @@ def sharp_iron(bare: np.ndarray, known: np.ndarray, fine: np.ndarray) -> np.ndar
         share = np.clip((span - 4) / 8, 0, 1)                      # only a speck has an edge; the even iron keeps its slow tone
         new = light + (low + steep * span - light) * share
         out = smooth * (np.maximum(new, 0) / np.maximum(light, 2))[..., None]
-        aim = aim + 0.7 * (whole - resized(out, UNITS, Image.BOX))  # what the edges took from the original's pixels goes back in before the edges are drawn
+        aim = aim + 0.7 * (whole - resized(out, units, Image.BOX))  # what the edges took from the original's pixels goes back in before the edges are drawn
     base = np.maximum(ndi.gaussian_filter(out @ LUMA, 3), 6)
     return np.maximum(out * (1 + grain * IRON_GRAIN * np.sqrt(base / 45) / base)[..., None], 0)
 
@@ -270,7 +271,7 @@ def fine_wood(path: Path) -> np.ndarray:
 
 
 def fine_iron(plate: np.ndarray) -> np.ndarray:
-    """The grain of the iron there is, from a piece of it without a part or an opening, laid over the strip in mirrored tiles."""
+    """The grain of the iron there is, from a piece of it without a part or an opening, laid over the strip in mirrored tiles; what a part lies under is `even_grain` of it."""
     light = plate[..., :3] @ LUMA
     solid = ndi.minimum_filter((plate[..., 3] > 250).astype(int), 5) > 0
     grain = np.where(solid, light - ndi.gaussian_filter(light, 2.2), 0)
@@ -284,6 +285,14 @@ def fine_iron(plate: np.ndarray) -> np.ndarray:
     tile = np.hstack((tile, tile[:, ::-1]))
     tile = np.vstack((tile, tile[::-1]))
     return np.tile(tile, (SIZE[1] // tile.shape[0] + 1, SIZE[0] // tile.shape[1] + 1))[:SIZE[1], :SIZE[0]]
+
+
+def even_grain(fine: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """A grain with the look of `fine` and no repeat: `fine` is laid in mirrored tiles, which show as rosettes on a calm plate, so only the strength of its waves is kept and their places are drawn anew (always the same)."""
+    whole = np.tile(fine, (-(-shape[0] // fine.shape[0]), -(-shape[1] // fine.shape[1])))[:shape[0], :shape[1]]
+    strength = ndi.gaussian_filter(np.abs(np.fft.fft2(whole)) ** 2, 6, mode="wrap") ** 0.5      # without the peaks of the tiles' period
+    grain = np.fft.ifft2(np.fft.fft2(np.random.default_rng(5980).normal(size=shape)) * strength).real
+    return grain / grain.std() * whole.std()
 
 
 def under_parts(image: np.ndarray, known: np.ndarray, wanted: np.ndarray, reach: int = 3) -> np.ndarray:
@@ -429,7 +438,7 @@ def build(local_root: Path, masters: Path, out: Path) -> dict:
     strip, opened, plugged = original_strip(local_root / "census" / "frames")
     board = rgba(masters / "board.inttop.png", SIZE)
     plates = {side: rgba(masters / f"hardware.hud_plate_{side}.png", (PLATE_W, SIZE[1])) for side in ("left", "right")}
-    open_, shut, cover, fits = strip_plane(strip, opened, plugged, fine_wood(drawn), fine_iron(rgba(iron, (PLATE_W, SIZE[1]))))
+    open_, shut, cover, fits = strip_plane(strip, opened, plugged, fine_wood(drawn), even_grain(fine_iron(rgba(iron, (PLATE_W, SIZE[1]))), SIZE[::-1]))
     out.mkdir(parents=True, exist_ok=True)
     files = {}
 
