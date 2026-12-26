@@ -143,7 +143,7 @@ public partial class ViewerToolsApp
                             await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel._newCharacterArt.QueueRedraw, Restore, frames, require);
                             if (CentringFolder is not null) await DumpPressedMenuCentringAsync(size, layout, panel._newCharacterArt, Restore, frames, require);
                         }
-                        if (BigButtonsOn && screen.Name == "newcharacter") await CaptureMenuRoundShadowAsync(size, panel._newCharacterArt, frames, require);
+                        if (BigButtonsOn && screen.Name == "newcharacter") { await CaptureMenuRoundShadowAsync(size, panel._newCharacterArt, frames, require); await CaptureMenuStripPlacesAsync(size, panel._newCharacterArt, frames, require); }
                         await SaveAsync($"column-{tag}");
                         if (capture is not null && screen.Name == "premade") await CaptureMenuPartStatesAsync<AreaPremadeBrowserButton>($"{capture}-column-{tag}", panel._premadeArt, AreaPremadeBrowserArtLayout.Button, frames, require);
                         if (capture is not null && screen.Name == "newcharacter") await CaptureMenuPartStatesAsync<AreaNewCharacterArtButton>($"{capture}-column-{tag}", panel._newCharacterArt, AreaNewCharacterArtLayout.Button, frames, require);
