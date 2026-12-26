@@ -19,7 +19,7 @@ public partial class ViewerToolsApp
         for (long until = 0; (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive || AreaEvents.NpcLights([]) is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || _canvas is not { } canvas || _readyArea is not { } area || _createdPrototypeRead is not { } read || _worldActor.Session is not AreaGridSession grid
             || CreatedObjectRows.Critter(read, LitPrototype, "oid:critter:1", CurrentAreaMap, 1, 1).Row is not { } row || ObjectLightReader.CritterPrimary(row) is not { } own)
-        { GD.Print("ARC-RENDER-5857 native-smoke created-critter-light NONE (needs the inventory, a hero and a critter prototype with a light)"); return; }
+        { require(false, "the inventory, a hero and a critter prototype with a light are there for the created critter"); return; }
         var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
         var hero = grid.State.CommittedCell;
         var cell = grid.Chart.ToWorld(AreaSmokeStandable(map, new(hero.X + 4, hero.Y), 3));
