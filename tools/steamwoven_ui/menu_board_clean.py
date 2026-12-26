@@ -164,7 +164,8 @@ def cleaned(board: np.ndarray, wood: np.ndarray, cut: np.ndarray, art: np.ndarra
     zone = fresh | (ndi.distance_transform_edt(cover < 0.6) / K < BAND) & (np.arange(WIDTH) > MIDDLE[1]) & seen & over
     zone[PLACE] = True
     least = np.where(np.arange(HEIGHT)[:, None] < FOOT - 3, DOT, FOOT_DOT)
-    dots = ndi.binary_dilation((off > least) & ~cut & over) & ~cut & (cover < 0.5) & over
+    lighter = ((drawn - board) @ LUMA > 0) | (np.arange(HEIGHT)[:, None] < FOOT - 3)      # at the foot a dot is dark; the drawn wood's own dark there stays out
+    dots = ndi.binary_dilation((off > least) & lighter & ~cut & over) & ~cut & (cover < 0.5) & over
     iron = np.where(right, ndi.binary_dilation(iron, iterations=SPOILT), iron)
     source = regrown(toned(board, wood, ~cut & (off < 3)), iron, right)
     out = np.where(dots[..., None], drawn, board)
