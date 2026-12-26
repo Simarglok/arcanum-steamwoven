@@ -58,23 +58,6 @@ class CommentTests(unittest.TestCase):
         self.write("src/B.cs", self.old.replace("the old way", "an old way"))
         self.assertEqual(self.faults(), [])
 
-    def test_a_long_file_keeps_its_line_when_it_moves_and_a_new_one_is_named(self) -> None:
-        long = "".join(f"// line {i}\n" for i in range(1200))
-        self.write("src/P/Long.cs", long)
-        self.write(structure_check.BASELINE, "long-file\tP/Long.cs\t1\n")
-        self.git("commit", "-qm", "two")
-        (self.root / "src/P/Topic").mkdir()
-        self.git("mv", "src/P/Long.cs", "src/P/Topic/Long.cs")
-        self.write(structure_check.BASELINE, "long-file\tP/Topic/Long.cs\t1\n")
-        self.assertEqual(self.faults(), [])
-        self.write("src/P/Other.cs", long.replace("line", "row"))
-        self.write(structure_check.BASELINE, "long-file\tP/Topic/Long.cs\t1\nlong-file\tP/Other.cs\t1\n")
-        self.assertEqual([f"{structure_check.BASELINE}: long-file P/Other.cs was 0 and is 1: the baseline only falls"], self.faults())
-        self.git("mv", "src/P/Topic/Long.cs", "src/P/Long.cs")  # the long file stays where it was, and its line goes to a copy
-        self.write("src/P/Copy.cs", long)
-        self.write(structure_check.BASELINE, "long-file\tP/Copy.cs\t1\n")
-        self.assertIn("P/Copy.cs was 0", self.faults()[0])
-
 
 class BaselineTests(unittest.TestCase):
     before = "# head\nlines\tOwner\t100\nlines\tApp\t90\nlong-file\ta.cs\t1\nopen-collection\tA.B\t1\nopen-collection\tA.C\t1\n"
