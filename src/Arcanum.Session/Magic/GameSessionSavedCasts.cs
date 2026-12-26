@@ -47,7 +47,7 @@ public sealed partial class GameSessionOwner
     /// dropped missile releases nothing). The save and a cast host built later (its release and missile marks) both ask it.
     /// </summary>
     internal bool MissileHoldsRun(SessionMissileFlight flight) =>
-        _spellRuns[flight.Run] is { } run && SpellRunAwaitsBegin(run) && run.Spell == flight.Spell && string.Equals(run.Parent?.Id, flight.Caster, StringComparison.Ordinal)
+        _spells.Table[flight.Run] is { } run && SpellRunDomain.SpellRunAwaitsBegin(run) && run.Spell == flight.Spell && string.Equals(run.Parent?.Id, flight.Caster, StringComparison.Ordinal)
         && !_goals.Runs.Any(r => !r.Done && r.Frames.Any(f => f.SpellRun == flight.Run && UnreleasedCast(f)));
 
     // A casting goal that has not reached its release frame: the start goals 26 and 82, or the attempt goals 27 and 83 before their action frame (node 3 follows it).
@@ -76,11 +76,11 @@ public sealed partial class GameSessionOwner
         while (true)
         {
             var named = candidates.SelectMany(run => run.Frames).Where(f => f.SpellRun is not null).Select(f => f.SpellRun!.Value).ToHashSet();
-            var spells = _spellRuns.Runs.Where(r => SpellRunIsSaved(r) || SpellRunAwaitsBegin(r) && (named.Contains(r.Id) || begun.Contains(r.Id))).Select(r => r.Id).ToHashSet();
+            var spells = _spells.Table.Runs.Where(r => SpellRunDomain.SpellRunIsSaved(r) || SpellRunDomain.SpellRunAwaitsBegin(r) && (named.Contains(r.Id) || begun.Contains(r.Id))).Select(r => r.Id).ToHashSet();
             // ARC-MAGIC-5821 (DZ6): an eye candy that destroys its object at its end is kept without its tag: the destroy is the run's own, only the callback of the cut spell run is lost.
             // ARC-MAGIC-1280: an overlay run whose eye candy is tied to a spell run that is cut (a run waiting for a host callback, one that waits for a BEGIN nothing names) is cut with it; a tag of a freed run is written as none.
-            var kept = candidates.Where(run => run.Frames.All(f => (f.SpellRun is not { } slot || _spellRuns[slot] is null || spells.Contains(slot))
-                && (f.EyeCandy is not { Tag: >= 0 } eye || _spellRuns[eye.Tag] is null || spells.Contains(eye.Tag) || DestroysOwner(run)))).ToList();
+            var kept = candidates.Where(run => run.Frames.All(f => (f.SpellRun is not { } slot || _spells.Table[slot] is null || spells.Contains(slot))
+                && (f.EyeCandy is not { Tag: >= 0 } eye || _spells.Table[eye.Tag] is null || spells.Contains(eye.Tag) || DestroysOwner(run)))).ToList();
             if (kept.Count == candidates.Count) return (spells, kept.Select(run => run.Handle.Slot).ToHashSet());
             candidates = kept;
         }
@@ -92,13 +92,13 @@ public sealed partial class GameSessionOwner
     private SessionSpellState CaptureSpells()
     {
         var saved = SavedSpellRunSlots();
-        var bar = _maintainBar.Slots.Select(slot => slot.State != MaintainSlotState.Empty && saved.Contains(slot.Run) ? slot : MaintainSlot.Empty).ToArray();
-        return new([.. _spellRuns.Runs.Where(run => saved.Contains(run.Id))], bar, _spellLastCost) { ObjectFlags = CaptureObjectFlags(), TraitArt = CaptureTraitArt() };
+        var bar = _spells.Bar.Slots.Select(slot => slot.State != MaintainSlotState.Empty && saved.Contains(slot.Run) ? slot : MaintainSlot.Empty).ToArray();
+        return new([.. _spells.Table.Runs.Where(run => saved.Contains(run.Id))], bar, _spells.LastCost) { ObjectFlags = CaptureObjectFlags(), TraitArt = CaptureTraitArt() };
     }
 
     // ARC-DEV-289: the shapes of the saved missiles the codec cannot know: on the saved map, numbered at most the counter, each with a flight that can resume, a caster that is a
     // session entity (the hero's only with a hero), a spell run slot of the table, its own run (no two missiles release one run) and bounded counts.
-    private static GameSessionFailure ImportMissiles(SessionFlightState saved, SessionMapId map, bool hero)
+    internal static GameSessionFailure ImportMissiles(SessionFlightState saved, SessionMapId map, bool hero)
     {
         // The counter stays where CreateMissile's own increments can go on.
         if (saved.LastMissile is < 0 or > int.MaxValue - 1) return GameSessionFailure.InvalidSnapshot;
@@ -117,7 +117,7 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-DEV-289: every saved missile has exactly one run of the goals section, its flight (goal 28 for the flight's spell run and target); every missile run names a saved missile.
-    private static GameSessionFailure CheckMissileRuns(SessionFlightState saved, GoalRunTable table)
+    internal static GameSessionFailure CheckMissileRuns(SessionFlightState saved, GoalRunTable table)
     {
         var entities = saved.Missiles.Select(m => m.Entity).ToHashSet(StringComparer.Ordinal);
         foreach (var run in table.Runs)
@@ -133,7 +133,7 @@ public sealed partial class GameSessionOwner
 
     // ARC-DEV-289: the spell runs that wait for their BEGIN against what waits for them: each is named by a restored goal frame, released by a saved missile or begun by a saved
     // magic.run BEGIN event (the capture writes no other); a goal frame names a slot of the table; a missile's run waits for its BEGIN.
-    private static GameSessionFailure CheckCastRuns(SpellRunTable spells, GoalRunTable goals, SessionFlightState flights, SessionEventState events)
+    internal static GameSessionFailure CheckCastRuns(SpellRunTable spells, GoalRunTable goals, SessionFlightState flights, SessionEventState events)
     {
         var named = new HashSet<int>();
         foreach (var frame in goals.Runs.SelectMany(run => run.Frames))
@@ -149,13 +149,13 @@ public sealed partial class GameSessionOwner
         foreach (var missile in flights.Missiles)
         {
             var f = missile.Flight!;
-            if (spells[f.Run] is not { } run || !SpellRunAwaitsBegin(run) || run.Spell != f.Spell || !string.Equals(run.Parent?.Id, f.Caster, StringComparison.Ordinal)
+            if (spells[f.Run] is not { } run || !SpellRunDomain.SpellRunAwaitsBegin(run) || run.Spell != f.Spell || !string.Equals(run.Parent?.Id, f.Caster, StringComparison.Ordinal)
                 || goals.Runs.Any(r => r.Frames.Any(frame => frame.SpellRun == f.Run && UnreleasedCast(frame)))) return GameSessionFailure.InvalidSnapshot;
         }
         var begun = events.Pending.Where(e => e.Kind == SessionEventKinds.SpellRun && e.Values.Length > 2 && e.Values[2] == (long)SpellRunEventCode.Process)
             .Select(e => e.Values[1]).ToHashSet();
         foreach (var run in spells.Runs)
-            if (SpellRunAwaitsBegin(run) && !named.Contains(run.Id) && !begun.Contains(run.Id)) return GameSessionFailure.InvalidSnapshot;
+            if (SpellRunDomain.SpellRunAwaitsBegin(run) && !named.Contains(run.Id) && !begun.Contains(run.Id)) return GameSessionFailure.InvalidSnapshot;
         return GameSessionFailure.None;
     }
 }

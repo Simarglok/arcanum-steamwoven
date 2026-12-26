@@ -68,7 +68,7 @@ internal interface IEyeCandyPort
 // the release plays the secondary cast entry (6·spell + 4) on the hero and the EyeCandy components of the run play or remove their entries on their targets, each as an overlay goal run of its own (goals 45-48, 58, 59,
 // 75, 76, AreaEyeCandyHost). Each part (foreground, background, underlay) is drawn as an extra-art body at its object's tile: the background and the underlay right before the object, the foreground right after it (the
 // object's own draw order), additive when translucent, at the art id's scale. A play needs a free slot of each list it places in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate)
-// also keeps a live light on its object while its run is shown. The sounds are in TerrainViewerEyeCandySounds.cs. Not ready: tinting, turning a multi-rotation eye candy to its object's facing, the object's scale, the
+// also keeps a live light on its object while its run is shown. The sounds are in ViewerSoundEyeCandy.cs. Not ready: tinting, turning a multi-rotation eye candy to its object's facing, the object's scale, the
 // AGoal hover's raised body (the host keeps its offset).
 internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort client)
 {

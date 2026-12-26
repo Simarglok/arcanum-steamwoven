@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
@@ -8,7 +7,6 @@ using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Events;
 using Arcanum.Simulation.Items;
-using Arcanum.Simulation.Travel;
 using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Randomness;
 using Arcanum.Simulation.Reputation;
@@ -68,6 +66,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly SessionCore _core;
     private readonly FlightDomain _flights;
     private readonly CarryDomain _carry;
+    private readonly ObjectFlagDomain _writtenFlags;
+    private readonly SpellRunDomain _spells;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -86,6 +86,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _flights = new(_core, this);
         _carry = new(_core, hero, inventory, life, this);
+        _writtenFlags = new(_core, maps);
+        _spells = new(_core, clock, events, inventory, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
@@ -164,152 +166,25 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// </summary>
     public static GameSessionCreationResult Restore(GameSessionSnapshot? snapshot, GameSessionRestoreOptions? options)
     {
-        if (options is null || !Enum.IsDefined(options.Rules) || !Enum.IsDefined(options.Difficulty) || options.LoadRandom is { Draws: < 0 })
-            return Rejected(GameSessionFailure.InvalidDescriptor);
-        if (snapshot is null) return Rejected(GameSessionFailure.InvalidSnapshot);
-        if (snapshot.SchemaVersion != GameSessionSnapshot.CurrentSchemaVersion) return Rejected(GameSessionFailure.UnsupportedSchema);
-        if (snapshot.Identity.World != options.ExpectedIdentity.World) return Rejected(GameSessionFailure.WrongWorld);
-        if (snapshot.Identity.Module != options.ExpectedIdentity.Module) return Rejected(GameSessionFailure.WrongModule);
-        if (snapshot.Clock.Profile != options.ExpectedClockProfile) return Rejected(GameSessionFailure.IncompatibleClockProfile);
-        if (snapshot.Revision < 0 || snapshot.Random.Draws < 0) return Rejected(GameSessionFailure.InvalidSnapshot);
-        if (!SessionValidation.Actor(snapshot.Actor)) return Rejected(GameSessionFailure.InvalidActor);
-        if (snapshot.Lighting is { } lighting && !SessionValidation.Lighting(lighting)) return Rejected(GameSessionFailure.InvalidLighting);
-        if (snapshot.BarLights is { } barLights && !SessionValidation.BarLights(barLights)) return Rejected(GameSessionFailure.InvalidBarLights);
-        if (snapshot.GamblingRoll is { } gamblingRoll && !SessionValidation.GamblingRoll(gamblingRoll)) return Rejected(GameSessionFailure.InvalidGamblingRoll);
-        if (snapshot.SpellCollege is { } spellCollege && !SessionValidation.SpellCollege(spellCollege)) return Rejected(GameSessionFailure.InvalidSpellCollege);
-        if (snapshot.HeroOffset is { } heroOffset && !SessionHeroOffset.Valid(heroOffset)) return Rejected(GameSessionFailure.InvalidHeroOffset);
-        var limits = options.Limits ?? new GameSessionLimits();
-        var failure = ImportMaps(snapshot.Maps, snapshot.Objects.State, limits, out var maps);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = Story.Restore(snapshot.Story, snapshot.Clock.GameTimestampMs, out var story);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportParty(snapshot.Party, limits, out var party);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportHero(snapshot.Hero, out var hero);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        // ARC-UI-081: the PC's key numbers need a PC (a session without a hero has no key ring).
-        if (hero is null && snapshot.Story.HeroKeys.Count > 0) return Rejected(GameSessionFailure.InvalidSnapshot);
-        // ARC-UI-082: the PC's kill log needs a PC too.
-        if (hero is null && !snapshot.Story.KillLog.IsEmpty) return Rejected(GameSessionFailure.InvalidSnapshot);
-        failure = ImportScripts(snapshot.Scripts, hero, out var scripts);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportGoals(snapshot.Goals, snapshot.Clock.AnimationMs, hero is not null, out var goalTable);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        // ARC-DEV-288: the projectiles in flight and their shots, each projectile with its one flight run.
-        failure = FlightDomain.ImportFlights(snapshot.Flights, snapshot.Actor.Map, hero is not null);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = FlightDomain.CheckFlightRuns(snapshot.Flights, goalTable);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        // ARC-DEV-289: the spell missiles in flight, each with its one flight run.
-        failure = ImportMissiles(snapshot.Flights, snapshot.Actor.Map, hero is not null);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = CheckMissileRuns(snapshot.Flights, goalTable);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportSpells(snapshot.Spells, out var spellTable, out var maintainBar);
-        var objectFlags = ImmutableSortedDictionary.Create<string, SessionObjectFlags>(StringComparer.Ordinal);
-        if (failure == GameSessionFailure.None) failure = ImportObjectFlags(snapshot.Spells.ObjectFlags, out objectFlags);
-        var traitArt = ImmutableSortedDictionary.Create<string, SessionTraitArt>(StringComparer.Ordinal);
-        if (failure == GameSessionFailure.None) failure = ImportTraitArt(snapshot.Spells.TraitArt, out traitArt);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportNewspaper(snapshot.Newspaper);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportGenerators(snapshot.Generators, snapshot.Objects, out var generators);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportEncounters(snapshot.Encounters, out var encounterUses);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportResidency(snapshot.Residency, snapshot.Actor.Map, snapshot.Clock.GameTimestampMs, out var pendingHistory);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = DurabilityDomain.Restore(snapshot.Durability, limits, out var durability);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = InventoryDomain.Restore(snapshot.Inventory, hero is not null, limits, durability.Destroyed, out var inventory);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = inventory.RestoreJunkPiles(snapshot.Objects.JunkPiles, durability.Destroyed);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = EquipmentDomain.Restore(snapshot.Equipment, inventory, hero is not null, out var equipment);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = equipment.CheckConditions(durability);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportHotkeys(snapshot.Hotkeys, hero is not null, inventory, equipment, out var hotkeys, out var recentActions);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = inventory.RestoreGrid(snapshot.Inventory.Grid, equipment, hotkeys);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportSchematics(snapshot.Schematics, hero is not null, limits, out var found);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = LifeDomain.Restore(snapshot.Life, hero is not null, snapshot.Clock.GameTimestampMs, limits, out var life,
-            HoldsHeroStun(goalTable));
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = inventory.RestoreBloodPools(snapshot.Objects.BloodPools, hero is not null, snapshot.Clock.GameTimestampMs);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = inventory.RestoreObjectMarks(snapshot.Objects);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = inventory.RestoreCreatedObjects(snapshot.Objects, snapshot.Clock.GameTimestampMs);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        inventory.LetGoOfLostRuns(run => spellTable[run] is not null);
-        failure = EffectDomain.Restore(snapshot.Effects, hero, life, snapshot.Clock.GameTimestampMs, out var effects);
-        if (failure == GameSessionFailure.None) failure = effects.RestoreCritters(snapshot.Effects.Critters);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ExperienceDomain.Restore(snapshot.Experience, options.Experience, limits, out var experience);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = AdvancementDomain.Restore(snapshot.Advancement, options.AutoLevel, limits, out var advancement);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ReactionDomain.Restore(snapshot.Reactions, limits, out var reactions);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = CombatDomain.Restore(snapshot.Combat, snapshot.CombatMode, snapshot.Concealment, hero is not null, out var combat);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        // The danger records ask for the hero's map when a link is written: only the finished session does that, and by then it is there.
         GameSessionOwner? owner = null;
-        failure = ImportDanger(snapshot.Danger, snapshot.Objects.Links, limits, () => owner!._actor.Map, out var danger);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportSound(snapshot.Sound, GameRules.For(options.Rules).Sound, options.SoundMapDefault, out var sound);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        // MIG12 S3 (schema 70): the saved real and animation stamps; the world milliseconds and the admission reference start fresh.
-        if (FrameClockKeeper.Restore(snapshot.Clock.RealMs, snapshot.Clock.AnimationMs).Keeper is not { } frame)
-            return Rejected(GameSessionFailure.ClockRejected, ClockFailure.InvalidState);
-        var sink = new SessionEventSink();
-        failure = ImportEvents(snapshot.Events, hero?.State, life, party, maps, snapshot.Clock, snapshot.Actor.Map.RuntimeMap, sink,
-            GameRules.For(options.Rules).Events, spellTable.Runs.Select(run => run.Id).ToHashSet(), out var events);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        // ARC-DEV-289: a spell run before its BEGIN comes with what waits to begin it (a casting goal, a missile, its BEGIN event).
-        failure = CheckCastRuns(spellTable, goalTable, snapshot.Flights, snapshot.Events);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-
-        var savedClock = snapshot.Clock;
-        var clock = GameClockOwner.FromDescriptor(new(savedClock.Profile, savedClock.GameTimestampMs,
-            savedClock.Pause, 1, savedClock.Revision));
-        if (clock.Owner is null) return Rejected(GameSessionFailure.ClockRejected, clock.Failure);
-        // Applied lighting belongs to the saved hour; a mismatch would first show a stale scheme (FR-LIGHT-012).
-        if (snapshot.Lighting is { } applied && applied.Hour != clock.Snapshot!.Value.Hour)
-        {
-            clock.Owner.Dispose();
-            return Rejected(GameSessionFailure.InvalidLighting);
-        }
-        var entries = snapshot.Flags.Entries;
-        var flags = GlobalFlagOwner.Create(new(snapshot.Identity, options.FlagEpoch, snapshot.Flags.Revision,
-            entries.Select(entry => entry.Flag).ToArray(),
-            entries.Where(entry => entry.Value.HasValue).Select(entry => new GlobalFlagBootstrapValue(entry.Flag, entry.Value!.Value)).ToArray()));
-        if (flags.Owner is null)
-        {
-            clock.Owner.Dispose();
-            return Rejected(GameSessionFailure.FlagsRejected, flagReason: flags.Reason);
-        }
-        // GI6 (ARC-DEV-077): the Original setting goes on with the host's running generator, Steamwoven with the saved one.
-        var random = GameRules.For(options.Rules).Lifecycle.LoadKeepsRunningRandom ? options.LoadRandom ?? new(0, 0) : snapshot.Random;
-        owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, snapshot.Actor, snapshot.Revision, maps, story, party,
-            hero, inventory, equipment, effects, experience, advancement, new(random.Seed, random.Draws), life, reactions, combat,
-            snapshot.Lighting, sink, events!, frame, GameRules.For(options.Rules), options.Difficulty)
-        { _sound = sound, _danger = danger, _durability = durability, _foundSchematics = found,
-          _reputationCatalog = options.Reputations ?? ReputationCatalog.Empty, _hotkeys = hotkeys, _recentActions = recentActions, _scripts = scripts, _pendingHistory = pendingHistory,
-          _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
-        owner.RestoreSpellRuns(spellTable, maintainBar, snapshot.Spells.LastCost);
-        owner.RestoreObjectFlags(objectFlags);
-        owner.RestoreTraitArt(traitArt);
-        foreach (var use in encounterUses) owner._encounterUses[use.Key] = use.Value;
+        if (SessionRestore.Read(snapshot, options, () => owner!._actor.Map, out var read) is { } refused) return refused;
+        var saved = read!.Saved;
+        owner = new GameSessionOwner(read.Clock, read.Flags, read.Limits, saved.Actor, saved.Revision, read.Maps, read.Story, read.Party,
+            read.Hero, read.Inventory, read.Equipment, read.Effects, read.Experience, read.Advancement, new(read.Random.Seed, read.Random.Draws), read.Life, read.Reactions, read.Combat,
+            saved.Lighting, read.EventSink, read.Events, read.Frame, GameRules.For(read.Options.Rules), read.Options.Difficulty)
+        { _sound = read.Sound, _danger = read.Danger, _durability = read.Durability, _foundSchematics = read.FoundSchematics,
+          _reputationCatalog = read.Options.Reputations ?? ReputationCatalog.Empty, _hotkeys = read.Hotkeys, _recentActions = read.RecentActions, _scripts = read.Scripts, _pendingHistory = read.PendingHistory,
+          _newspaper = saved.Newspaper, _generators = read.Generators, _barLights = saved.BarLights, _gamblingRoll = saved.GamblingRoll, _spellCollege = saved.SpellCollege, _heroOffset = saved.HeroOffset };
+        owner.RestoreSpellRuns(read.Spells, read.MaintainBar, saved.Spells.LastCost);
+        owner.RestoreObjectFlags(read.ObjectFlags);
+        owner.RestoreTraitArt(read.TraitArt);
+        foreach (var use in read.EncounterUses) owner._encounterUses[use.Key] = use.Value;
         // ARC-DEV-208 (MIG14 S2): the saved runs and their steps (a run's step is re-created at its due time).
-        owner.RestoreFlights(snapshot.Flights);
-        owner.RestoreGoalSteps(goalTable);
+        owner.RestoreFlights(saved.Flights);
+        owner.RestoreGoalSteps(read.Goals);
         owner.MarkEncumbranceOfRestore();
         // GQ7 B (GR36): the saved map opens; the Original setting forgets the links to objects that are not there (ARC-DEV-095).
-        owner.ApplyOpenMapLinkRule(snapshot.Actor.Map, owner._party.Order);
+        owner.ApplyOpenMapLinkRule(saved.Actor.Map, owner._party.Order);
         owner.MarkHotkeyPlaces();
         GameSessionTrace.Recorder?.Opened(owner, restored: true);
         return new(owner, GameSessionFailure.None, ClockFailure.None, GlobalFlagReason.None);
@@ -1666,7 +1541,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(world);
         // A pass inside the spell-run rules (a host port) is refused: it would consume their events without running them.
-        if (_passWorld is not null || _spellRunsBusy || budget < 1 || budget > _events.Limits.MaxPerPass)
+        if (_passWorld is not null || _spells.Busy || budget < 1 || budget > _events.Limits.MaxPerPass)
             return new(GameSessionFailure.InvalidEventPass, null, Array.Empty<SessionLifeFiring>(), new(_identity, _revision));
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         ReturnWaitingTimers(now);
@@ -1999,42 +1874,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _flags.Dispose();
     }
 
-    // ARC-DEV-092 (MIG7a, schema 62), ARC-DEV-093 (MIG7b, schema 63): the maps section holds the per-map changes only; the fields of mobile and
-    // static map-data objects are the objects section's (an older save's step moved them), so an object field in the maps section is a damaged
-    // save. Both count against one budget.
-    private static GameSessionFailure ImportMaps(IReadOnlyList<SessionMapState> saved, IReadOnlyList<SessionObjectField> fields,
-        GameSessionLimits limits, out SessionMapChanges maps)
-    {
-        maps = new();
-        if (saved.Count > limits.MaxMaps) return GameSessionFailure.BudgetExceeded;
-        var total = 0;
-        foreach (var map in saved)
-        {
-            if (!SessionValidation.Map(map.Map) || map.Changes.Count == 0) return GameSessionFailure.InvalidMap;
-            if (map.Changes.Count > limits.MaxChangesPerMap) return GameSessionFailure.BudgetExceeded;
-            total += map.Changes.Count;
-            if (total > limits.MaxTotalChanges) return GameSessionFailure.BudgetExceeded;
-            foreach (var change in map.Changes)
-            {
-                if (!SessionValidation.Key(change.Key)) return GameSessionFailure.InvalidChangeKey;
-                if (ObjectStateVocabulary.Routed(change.Key) || maps.Get(map.Map, change.Key) is not null) return GameSessionFailure.InvalidSnapshot;
-                maps.Set(map.Map, change.Key, change.Value);
-            }
-        }
-        foreach (var field in fields)
-        {
-            if (!SessionValidation.Map(field.Map)) return GameSessionFailure.InvalidMap;
-            if (!SessionValidation.Entity(field.Entity) || !ObjectStateVocabulary.Routed(field.Entity, field.Property)) return GameSessionFailure.InvalidChangeKey;
-            var key = MapChangeKey.ForEntity(field.Entity, field.Property);
-            // A mobile object has one record whatever map it names; a static object's record is one per map.
-            if (ObjectStateVocabulary.Static(key) ? maps.Get(field.Map, key) is not null : maps.RecordMap(key) is not null) return GameSessionFailure.InvalidSnapshot;
-            if (maps.CountOf(field.Map) >= limits.MaxChangesPerMap || maps.Total >= limits.MaxTotalChanges ||
-                (maps.CountOf(field.Map) == 0 && maps.MapCount >= limits.MaxMaps)) return GameSessionFailure.BudgetExceeded;
-            maps.Set(field.Map, key, field.Value);
-        }
-        return GameSessionFailure.None;
-    }
-
     // With a hero the session owns the PC's side of the check (ARC-SKILLS-002, ARC-WORLD-067, HeroPartySide): its persuasion training,
     // effective charisma, level and alignment (dialog alignment changes write it, ChangeHeroAlignment), and the max followers they
     // give; the caller's values stand in only without a hero.
@@ -2065,7 +1904,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // ARC-MAGIC-1190 (XR7, TF3): the join (0x45DE90) first leaves an existing leader (0x45DFC0: the flag is cleared) and then copies the leader's Tempus Fugit flag; the copy needs room in the
         // written-flags bound, so a full bound refuses before anything changes (a clear only edits an entry that exists).
         var copyTempus = JoinCopiesTempusFugit(current.Entity);
-        if (copyTempus && !_objectFlags.ContainsKey(current.Entity) && _objectFlags.Count >= MaxObjectFlagCritters)
+        if (copyTempus && !_writtenFlags.Flags.ContainsKey(current.Entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters)
             return RejectParty(GameSessionFailure.BudgetExceeded, consent);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted, consent);
         // ARC-WORLD-1840: a follower of an NPC leaves that leader first (0x45DFC0 inside the join; its Tempus Fugit flag is cleared, then the hero's copied below).
@@ -2097,62 +1936,12 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _party.Put(current with { Standing = CompanionStanding.Following, Forced = true, Jilted = false, WaitFlag = false }, true);
         // A waiting NPC lost the flag at the wait (0x4AA7A0), so the leave half of the join has nothing to clear; the clear keeps the join's order all the same.
         ClearTempusFugitOnLeave(entity);
-        if (JoinCopiesTempusFugit(entity) && (_objectFlags.ContainsKey(entity) || _objectFlags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
+        if (JoinCopiesTempusFugit(entity) && (_writtenFlags.Flags.ContainsKey(entity) || _writtenFlags.Flags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
         TakeLeaderConcealment(entity, SessionEventKinds.PlayerEntity);
     }
 
     private PartyMutationResult RejectParty(GameSessionFailure failure, FollowConsent? consent = null) =>
         new(GameSessionDisposition.Rejected, failure, consent, new(_identity, _revision));
-
-    // Followers keep their saved array order; the others are waiting NPCs or free NPCs with a flag, in ordinal order.
-    // Every record must be one the transitions can produce, and the total stays within the caller's limit.
-    private static GameSessionFailure ImportParty(SessionPartyState saved, GameSessionLimits limits, out PartyDomain party)
-    {
-        party = new();
-        if (saved.Followers.Count + saved.Others.Count > limits.MaxCompanions) return GameSessionFailure.BudgetExceeded;
-        foreach (var record in saved.Followers)
-        {
-            if (!SessionValidation.Entity(record.Entity) || record.Standing != CompanionStanding.Following || record.Jilted ||
-                !CompanionLoyaltyRules.IsValid(record.Loyalty)) return GameSessionFailure.InvalidCompanion;
-            if (party.Records.ContainsKey(record.Entity)) return GameSessionFailure.InvalidSnapshot;
-            party.Put(record, true);
-        }
-        string? previous = null;
-        foreach (var record in saved.Others)
-        {
-            if (!SessionValidation.Entity(record.Entity) || record.Forced || record.IsBaseline || !CompanionLoyaltyRules.IsValid(record.Loyalty) ||
-                record.Standing is not (CompanionStanding.Waiting or CompanionStanding.Free) ||
-                // A waiting standing is the bit itself (the flag is never set with it).
-                (record.Standing == CompanionStanding.Waiting && (record.Jilted || record.WaitFlag))) return GameSessionFailure.InvalidCompanion;
-            if (party.Records.ContainsKey(record.Entity) ||
-                (previous is not null && string.CompareOrdinal(previous, record.Entity) >= 0)) return GameSessionFailure.InvalidSnapshot;
-            previous = record.Entity;
-            party.Put(record, false);
-        }
-        // ARC-WORLD-1840: the followers of NPC leaders, grouped by leader in ordinal order, each once, none the hero's follower or waiting NPC, none the hero, none its own leader, and no cycle of leaders.
-        if (saved.NpcLed.Count > MaxNpcFollowers) return GameSessionFailure.BudgetExceeded;
-        string? leaderBefore = null;
-        foreach (var record in saved.NpcLed)
-        {
-            if (!SessionValidation.Entity(record.Entity) || !SessionValidation.Entity(record.Leader) || record.Entity == SessionEventKinds.PlayerEntity ||
-                record.Leader == SessionEventKinds.PlayerEntity || record.Entity == record.Leader || !record.Forced) return GameSessionFailure.InvalidCompanion;
-            if (party.NpcLed.ContainsKey(record.Entity) || party.Get(record.Entity).Standing != CompanionStanding.Free ||
-                (leaderBefore is not null && string.CompareOrdinal(leaderBefore, record.Leader) > 0)) return GameSessionFailure.InvalidSnapshot;
-            leaderBefore = record.Leader;
-            party.PutNpcLed(record);
-        }
-        foreach (var record in saved.NpcLed)
-        {
-            // Climbing from each follower must leave the NPC-led set within its size, else the leaders close a cycle.
-            var at = record.Leader;
-            for (var step = 0; party.NpcLed.TryGetValue(at, out var up); step++)
-            {
-                if (step > party.NpcLed.Count) return GameSessionFailure.InvalidSnapshot;
-                at = up.Leader;
-            }
-        }
-        return GameSessionFailure.None;
-    }
 
     // Pickup, loot and IN share the item rules and the commit: every refusal precedes the insert check, which runs after
     // the other checks, and the item's insert-item script, which runs last. Both are host callbacks, so a call back into the
@@ -2531,17 +2320,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private InventoryMutationResult RejectItem(GameSessionFailure failure, SessionInsertVerdict? verdict = null) =>
         new(GameSessionDisposition.Rejected, failure, null, verdict, new(_identity, _revision));
 
-    // The hero is rebuilt from its saved fields under the same checks as a new one.
-    private static GameSessionFailure ImportHero(SessionHeroState? saved, out HeroDomain? hero)
-    {
-        hero = null;
-        if (saved is null) return GameSessionFailure.None;
-        hero = HeroDomain.Build(saved.Prototype, saved.Race, saved.Gender, saved.Stats, saved.Level, saved.UnspentPoints, saved.Alignment,
-            saved.RaceEffect, saved.GenderEffect, saved.Experience, saved.Advancement, saved.InnateSkills, saved.Fate, saved.Background,
-            saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age, saved.ItemStolen);
-        return hero is null ? GameSessionFailure.InvalidHero : GameSessionFailure.None;
-    }
-
     // Every life call: target, input and version checks, then the step on a trial copy of the generator, then NoChange (the
     // trial's draws are adopted, as the source spends them), then the record budget and revision capacity. A refusal never
     // adopts the trial copy, so it draws nothing.
@@ -2680,7 +2458,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         SessionEventKinds.NpcPoisonRecovery, SessionEventKinds.NpcResting, SessionEventKinds.NpcEncumbrance];
 
     // The kinds the one-map rule holds together: an NPC's timers of these lie on one map (a save that splits them is refused).
-    private static readonly string[] OneMapKinds = [.. NpcKinds, SessionEventKinds.PartyWait, SessionEventKinds.BodyDecay, SessionEventKinds.FocusWipe];
+    internal static readonly string[] OneMapKinds = [.. NpcKinds, SessionEventKinds.PartyWait, SessionEventKinds.BodyDecay, SessionEventKinds.FocusWipe];
 
     // The maps other than this one where the NPC has pending timers (none while the one-map rule holds); its wait timer
     // (ARC-WORLD-045) counts too.
@@ -2701,10 +2479,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private bool IsPending(string kind, string? entity) =>
         _events.Any(kind, e => entity is null || e.Payload.Entities[0].Code == entity);
 
-    private static bool RechargePayload(System.Collections.Immutable.ImmutableArray<GameEventEntity> entities, System.Collections.Immutable.ImmutableArray<long> values) =>
-        values.Length == 2 && values[0] >= 0 && values[1] is >= int.MinValue and <= int.MaxValue && SessionValidation.Entity(entities[0].Code) && entities[0].Code != SessionEventKinds.AbsentRole;
-
-    private static LifeTimer TimerOf(string kind) => kind switch
+    internal static LifeTimer TimerOf(string kind) => kind switch
     {
         SessionEventKinds.HeroFatigue or SessionEventKinds.NpcFatigue => LifeTimer.Fatigue,
         SessionEventKinds.HeroPoisonDamage or SessionEventKinds.NpcPoisonDamage => LifeTimer.PoisonDamage,
@@ -2743,238 +2518,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     {
         var saved = _events.CaptureSnapshot();
         var runs = SavedSpellRunSlots();
-        return new(saved.RegistryVersion, saved.NextSequence, saved.Events.Where(e => KeepEvent(e, runs))
+        return new(saved.RegistryVersion, saved.NextSequence, saved.Events.Where(e => SpellRunDomain.KeepEvent(e, runs))
             .Select(e => new SessionPendingEvent(e.Sequence, e.Kind, e.DeadlineMs, e.Payload.Entities, e.Payload.Values)).ToArray());
-    }
-
-    // Saved timers: the queue's strict restore (registry version, kinds, sequences, order, payloads, keys), plus what only
-    // the session knows: a hero timer needs the hero, an NPC timer a life record of its NPC, and every timer was set at a
-    // game time no later than the saved clock, exactly its kind's delay before its deadline.
-    private static GameSessionFailure ImportEvents(SessionEventState saved, SessionHeroState? heroState, LifeDomain life, PartyDomain party,
-        SessionMapChanges mapChanges, SessionClockState clock, int actorMap,
-        SessionEventSink sink, GameEventQueueProfile profile, IReadOnlySet<int> spellRuns, out GameEventQueue? events)
-    {
-        var clockMs = clock.GameTimestampMs;
-        events = null;
-        var hero = heroState is not null;
-        var registry = SessionEventKinds.Build(sink);
-        var converted = ImmutableArray.CreateBuilder<GameEvent>(saved.Pending.Count);
-        var maps = new Dictionary<string, int>(StringComparer.Ordinal);
-        var decaying = new HashSet<string>(StringComparer.Ordinal);
-        var restocking = new HashSet<GameEventEntity>();
-        foreach (var read in saved.Pending)
-        {
-            var pending = read is null ? null : OnFollowersMap(read, party, mapChanges, actorMap);
-            if (pending is null || !registry.TryGet(pending.Kind, out var kind) || pending.Entities.IsDefault || pending.Values.IsDefault ||
-                pending.Values.Length != kind.ValueCount) return GameSessionFailure.InvalidEvents;
-            if (pending.Kind == SessionEventKinds.ScriptCall)
-            {
-                // A deferred call: set at a game time no later than the saved clock, exactly its delay before its
-                // deadline, two roles (each a valid entity or the absent marker). Its objects are checked when it fires.
-                if (pending.Entities.Length != 2 || pending.Values[0] < 0 || pending.Values[0] > clockMs ||
-                    pending.Values[1] is < 1 or > SessionEventKinds.MaxScriptCallDelayMs || pending.DeadlineMs != pending.Values[0] + pending.Values[1] ||
-                    !pending.Entities.All(e => e.Map >= 1 && SessionValidation.Entity(e.Code))) return GameSessionFailure.InvalidEvents;
-                var park = SessionEventKinds.ScriptCallMap(pending.Entities, actorMap);
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, park,
-                    new(pending.Entities.Select(e => e with { Map = park }).ToImmutableArray(), pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.HeroEncumbrance)
-            {
-                // The hero's encumbrance timer (ARC-WORLD-087): set no later than the saved clock, one of the drain intervals before its
-                // deadline (the registry keeps one). The level it found is read when it fires.
-                if (heroState is null || !pending.Entities.IsEmpty || pending.Values[0] < 0 || pending.Values[0] > clockMs ||
-                    !Enumerable.Range(0, CarryRules.Levels).Any(level => CarryRules.DrainIntervalMs(level) == pending.DeadlineMs - pending.Values[0]))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, 0, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.NpcEncumbrance)
-            {
-                // An NPC's encumbrance timer (ARC-MAGIC-1568): one NPC with a life record, set no later than the saved clock, one of the drain intervals before its deadline, one per NPC
-                // (the queue's key check), on the one map of the NPC's timers. The level it finds is read when it fires.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 || !life.Critters.ContainsKey(pending.Entities[0].Code) || pending.Values[0] < 0 || pending.Values[0] > clockMs ||
-                    !Enumerable.Range(0, CarryRules.Levels).Any(level => CarryRules.DrainIntervalMs(level) == pending.DeadlineMs - pending.Values[0]) ||
-                    (!maps.TryAdd(pending.Entities[0].Code, pending.Entities[0].Map) && maps[pending.Entities[0].Code] != pending.Entities[0].Map))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.LockReset)
-            {
-                // A Lock event (ARC-WORLD-050): one object whose lock state the saved map changes record, set no later than
-                // the saved clock, an hour (unlock) or a day (jam) before its deadline.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Code == SessionEventKinds.AbsentRole ||
-                    RecordedIn(mapChanges, new(new(pending.Entities[0].Map), pending.Entities[0].Code)) is null ||
-                    pending.Values[0] < 0 || pending.Values[0] > clockMs ||
-                    (pending.DeadlineMs - pending.Values[0]) is not (Arcanum.Simulation.Locks.LockRules.UnlockResetDelayMs or Arcanum.Simulation.Locks.LockRules.JamResetDelayMs))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.AiTick)
-            {
-                // An AI tick (ARC-WORLD-084): one NPC of the actor's map, set no later than the saved clock, its delay before its
-                // deadline, one per NPC (the queue's key check). Whether the NPC is still there is asked when it fires.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map != actorMap || !SessionValidation.Entity(pending.Entities[0].Code) ||
-                    !SessionEventKinds.AiTickPayload(new(pending.Entities, pending.Values)) || pending.Values[0] > clockMs ||
-                    pending.DeadlineMs != pending.Values[0] + pending.Values[1])
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.ItemDecay)
-            {
-                // An Item Decay event (ARC-WORLD-062): one item on a map, set no later than the saved clock, the decay delay or the
-                // retry's before its deadline, one per item. Whether the item still lies there is asked when it fires (seeds are host
-                // data the restore does not have).
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 || !SessionValidation.Entity(pending.Entities[0].Code) ||
-                    !SessionEventKinds.DecayPayload(new(pending.Entities, pending.Values)) || pending.Values[0] > clockMs ||
-                    pending.DeadlineMs != pending.Values[0] + pending.Values[1] || !decaying.Add(pending.Entities[0].Code))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.ItemRecharge)
-            {
-                // A recharge event of a worn mana store (ARC-MAGIC-2371): one item, set no later than the saved clock, the fixed delay before its deadline (a merge keeps the first stamp and deadline). Whether the item
-                // still has a store copy is asked when it fires. Scoped to the map it was scheduled on or parked on (ARC-MAGIC-2400).
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 ||
-                    !RechargePayload(pending.Entities, pending.Values) || pending.Values[0] > clockMs || pending.DeadlineMs != pending.Values[0] + SessionEventKinds.ItemRechargeDelayMs)
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.Restock)
-            {
-                // A restock event (ARC-WORLD-094): one NPC or container on a map, set no later than the saved clock, a restock delay or
-                // the retry's before its deadline, one per object. Whether the object is still there is asked when it fires.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 || !SessionEventKinds.RestockPayload(new(pending.Entities, pending.Values)) ||
-                    pending.Values[0] > clockMs || pending.DeadlineMs != pending.Values[0] + pending.Values[1] || !restocking.Add(pending.Entities[0]))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.ObjectRespawn)
-            {
-                // A respawn event (ARC-COMBAT-008): one scenery the saved map changes record switched off, set no later than the
-                // saved clock, its delay before its deadline.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Code == SessionEventKinds.AbsentRole ||
-                    RecordedObject(mapChanges, new(pending.Entities[0].Map), pending.Entities[0].Code) is not { Condition: SessionObjectCondition.Off } ||
-                    pending.Values[0] < 0 || pending.Values[0] > clockMs || pending.Values[1] is < 1 or > SessionEventKinds.MaxRespawnDelayMs ||
-                    pending.DeadlineMs != pending.Values[0] + pending.Values[1])
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.BodyDecay)
-            {
-                // A Decay Dead Bodies event (ARC-WORLD-1158): one NPC with a life record, set no later than the saved clock, the decay delay or the retry's before its deadline, one per NPC
-                // (the queue's key check), on the one map of the NPC's timers.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 || !SessionEventKinds.BodyDecayPayload(new(pending.Entities, pending.Values)) ||
-                    !life.Critters.ContainsKey(pending.Entities[0].Code) || pending.Values[0] > clockMs || pending.DeadlineMs != pending.Values[0] + pending.Values[1] ||
-                    converted.Any(e => e.Kind == SessionEventKinds.BodyDecay && SessionEventKinds.NamesNpc(e, pending.Entities[0].Code)) ||
-                    (!maps.TryAdd(pending.Entities[0].Code, pending.Entities[0].Map) && maps[pending.Entities[0].Code] != pending.Entities[0].Map))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.FocusWipe)
-            {
-                // A Combat-Focus Wipe event (ARC-MAGIC-1146): one NPC with a life record, set no later than the saved clock, the fixed delay before its deadline, on the one map of the NPC's timers (several per NPC are allowed).
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 || !SessionEventKinds.FocusWipePayload(new(pending.Entities, pending.Values)) ||
-                    !life.Critters.ContainsKey(pending.Entities[0].Code) || pending.Values[0] > clockMs || pending.DeadlineMs != pending.Values[0] + pending.Values[1] ||
-                    (!maps.TryAdd(pending.Entities[0].Code, pending.Entities[0].Map) && maps[pending.Entities[0].Code] != pending.Entities[0].Map))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.TrapDevice)
-            {
-                // A trap fuse (ARC-WORLD-124): one entity on a valid map, set no later than the saved clock, the fuse or the retry before its deadline, a spell record, a cell.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 || !SessionValidation.Entity(pending.Entities[0].Code) ||
-                    !SessionEventKinds.TrapDevicePayload(new(pending.Entities, pending.Values)) || pending.Values[0] > clockMs ||
-                    pending.DeadlineMs != pending.Values[0] + pending.Values[1])
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.PartyWait)
-            {
-                // A wait timer (ARC-WORLD-045): one NPC the saved party records waiting (or free with the wait flag, ARC-SCRIPT-1136), set no later than the saved clock, its
-                // duration of the wait table (0 stored as 1 ms) before its deadline, any charisma; one per NPC.
-                if (pending.Entities.Length != 1 || pending.Entities[0].Map < 1 || !party.Get(pending.Entities[0].Code).HoldsWaitTimer ||
-                    pending.Values[0] < 0 || pending.Values[0] > clockMs || !CompanionLoyaltyRules.WaitDurationsMs.Contains(pending.Values[1]) ||
-                    pending.DeadlineMs != pending.Values[0] + Math.Max(pending.Values[1], 1) || pending.Values[2] is < int.MinValue or > int.MaxValue ||
-                    converted.Any(e => e.Kind == SessionEventKinds.PartyWait && SessionEventKinds.NamesNpc(e, pending.Entities[0].Code)) ||
-                    // One map per NPC's timers, as for the life timers.
-                    (!maps.TryAdd(pending.Entities[0].Code, pending.Entities[0].Map) && maps[pending.Entities[0].Code] != pending.Entities[0].Map))
-                    return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, pending.Entities[0].Map, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.RandomEncounter)
-            {
-                // A Random Encounters event (ARC-WORLD-1159): global, set no later than the saved clock, whole game minutes before its deadline, 300 to 700 of them (0x559640).
-                var delay = pending.DeadlineMs - pending.Values[0];
-                if (!pending.Entities.IsEmpty || pending.Values[0] < 0 || pending.Values[0] > clockMs || delay % EncounterRules.MinuteMs != 0 ||
-                    delay / EncounterRules.MinuteMs is < EncounterRules.MinDelayMinutes or > EncounterRules.MaxDelayMinutes) return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, 0, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.Newspaper)
-            {
-                // A Newspapers event (ARC-UI-1739): global, set no later than the saved clock, at most a day before its deadline (the first one is the time left to midnight, the chain's others a whole day).
-                var delay = pending.DeadlineMs - pending.Values[0];
-                if (!pending.Entities.IsEmpty || pending.Values[0] < 0 || pending.Values[0] > clockMs || delay is < 1 or > SessionEventKinds.NewspaperDayMs) return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, 0, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            if (pending.Kind == SessionEventKinds.SpellRun)
-            {
-                // ARC-DEV-210: [game ms it was set at, run slot, code]; global, so no entity; the run is in the saved table and the deadline is not before its setting.
-                if (!pending.Entities.IsEmpty || pending.Values[0] < 0 || pending.Values[0] > clockMs || pending.Values[1] is < 0 or >= Arcanum.Simulation.Magic.SpellRunTable.Slots ||
-                    !spellRuns.Contains((int)pending.Values[1]) || pending.DeadlineMs < pending.Values[0]) return GameSessionFailure.InvalidEvents;
-                converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, 0, new(pending.Entities, pending.Values)));
-                continue;
-            }
-            var scheduledAt = pending.Values[0];
-            if (scheduledAt < 0 || scheduledAt > clockMs || scheduledAt > long.MaxValue - SessionEventKinds.Delay(TimerOf(kind.Name)) ||
-                pending.DeadlineMs != scheduledAt + SessionEventKinds.Delay(TimerOf(kind.Name))) return GameSessionFailure.InvalidEvents;
-            if (pending.Entities.IsEmpty ? !hero : !pending.Entities.All(entity => entity.Code is not null && life.Critters.ContainsKey(entity.Code)))
-                return GameSessionFailure.InvalidEvents;
-            // One map per NPC's timers.
-            foreach (var entity in pending.Entities)
-                if (!maps.TryAdd(entity.Code, entity.Map) && maps[entity.Code] != entity.Map) return GameSessionFailure.InvalidEvents;
-            var scope = kind.Scope == GameEventScopeRule.Global || pending.Entities.IsEmpty ? 0 : pending.Entities[0].Map;
-            converted.Add(new(pending.Sequence, pending.Kind, kind.Domain, pending.DeadlineMs, scope, new(pending.Entities, pending.Values)));
-        }
-        if (converted.Count(e => e.Kind == SessionEventKinds.ScriptCall) > SessionEventKinds.MaxScriptCalls ||
-            converted.Count(e => e.Kind == SessionEventKinds.AiTick) > SessionEventKinds.MaxAiTicks ||
-            converted.Count(e => e.Kind == SessionEventKinds.LockReset) > SessionEventKinds.MaxLockResets ||
-            converted.Count(e => e.Kind == SessionEventKinds.ObjectRespawn) > SessionEventKinds.MaxObjectRespawns ||
-            converted.Count(e => e.Kind == SessionEventKinds.ItemDecay) > SessionEventKinds.MaxItemDecays ||
-            converted.Count(e => e.Kind == SessionEventKinds.ItemRecharge) > SessionEventKinds.MaxItemRecharges ||
-            converted.Count(e => e.Kind == SessionEventKinds.BodyDecay) > SessionEventKinds.MaxBodyDecays ||
-            converted.Count(e => e.Kind == SessionEventKinds.RandomEncounter) > SessionEventKinds.MaxRandomEncounters ||
-            converted.Count(e => e.Kind == SessionEventKinds.Newspaper) > SessionEventKinds.MaxNewspapers ||
-            converted.Count(e => e.Kind == SessionEventKinds.FocusWipe) > SessionEventKinds.MaxFocusWipes ||
-            converted.Count(e => e.Kind == SessionEventKinds.Restock) > SessionEventKinds.MaxRestocks ||
-            converted.Count(e => e.Kind == SessionEventKinds.TrapDevice) > SessionEventKinds.MaxTrapDevices ||
-            converted.Count(e => e.Kind == SessionEventKinds.SpellRun) > SessionEventKinds.MaxSpellRunEvents) return GameSessionFailure.EventBudgetExceeded;
-        var result = GameEventQueue.Restore(registry, new(saved.Registry, saved.NextSequence, converted.ToImmutable()), profile,
-            SessionEventKinds.Limits);
-        if (result.Queue is null)
-            return result.Failure == GameEventFailure.QueueFull ? GameSessionFailure.EventBudgetExceeded : GameSessionFailure.InvalidEvents;
-        // OQ2's Original setting rebuilds the AI ticks as the original's load does when it folds the sectors in: each NPC's tick
-        // becomes a wake-up tick 1 ms after the restored clock (ARC-WORLD-084), in snapshot order. They only replace what was
-        // dropped, so they fit.
-        foreach (var dropped in result.Rebuild)
-            if (result.Queue.ScheduleAfter(SessionEventKinds.AiTick, GameEventPayload.Of(dropped.Payload.Entities, clockMs, 1, 1), 1,
-                    new(clock.RealMs, clockMs, clock.AnimationMs)).Disposition != GameEventScheduleDisposition.Added)
-                return GameSessionFailure.InvalidEvents;
-        events = result.Queue;
-        return GameSessionFailure.None;
     }
 
     private bool IsCurrent(GameSessionVersion expected) => _core.IsCurrent(expected);
@@ -2987,7 +2532,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
 
     private void ThrowIfDisposed() => _core.ThrowIfDisposed();
 
-    private static GameSessionCreationResult Rejected(GameSessionFailure failure,
+    internal static GameSessionCreationResult Rejected(GameSessionFailure failure,
         ClockFailure clockFailure = ClockFailure.None, GlobalFlagReason flagReason = GlobalFlagReason.None) =>
         new(null, failure, clockFailure, flagReason);
 }

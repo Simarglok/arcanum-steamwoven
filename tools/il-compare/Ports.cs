@@ -69,12 +69,17 @@ internal sealed partial class Ports
         string[] Port(IEnumerable<string> of) => [.. of.Except(shared)];
         var (reads, changes) = (Port(read), Port(change));
         var outside = uses.Where(u => !Inside(u.FromFile, u.FromLine) && !u.Building && Mine(u)).Select(u => u.Member).Distinct().Order(StringComparer.Ordinal).ToArray();
-        var sum = reads.Length + changes.Length;
+        // What it is given itself, counted as for a class: hooks that others set and parameters it keeps are ways back too, the other parameters are passed.
+        var usedOutside = uses.Where(u => !Inside(u.FromFile, u.FromLine) && !u.Building && Mine(u)).ToArray();
+        var open = code.Open(slice.Owner, given: true, (usedOutside.Where(u => !u.Method.IsNil).Select(u => u.Method).ToHashSet(), usedOutside.Where(u => u.Method.IsNil && u.Write).Select(u => u.Member).ToHashSet()))
+            .Where(m => m.Name != "constructor" && (m.At is { } at ? handles.Contains(at.Handle) : state.Contains(m.Name) || held.Any(h => h.Name == m.Name)));
+        var (kept, passed) = Given(open, flow, new HashSet<string> { slice.Owner.Replace('+', '/') }, new SortedSet<string>(StringComparer.Ordinal));
+        var sum = reads.Length + changes.Length + kept.Sum(g => g.Names.Count);
         var views = reads.Where(m => slice.Views.Contains(m.Split('.', '(')[0])).ToArray();
         return
         [
-            $"slice {slice.Name}: {sum} members outside itself, {reads.Length} read and {changes.Length} that change state (limit {slice.Limit}{(sum > slice.Limit ? $", {sum - slice.Limit} over" : "")}); {held.Select(m => m.Name).Distinct().Count()} members and {state.Count} fields of its own, {outside.Length} of them used by the rest of the class",
-            $"  change: {string.Join(", ", changes)}", $"  read: {string.Join(", ", reads)}", $"  from what all share, not counted: {string.Join(", ", shared)}", $"  static methods, not counted: {string.Join(", ", helpers)}", $"  its own that the rest uses: {string.Join(", ", outside)}",
+            $"slice {slice.Name}: {Numbers(sum, slice.Limit, passed)}; outside itself {reads.Length} read and {changes.Length} that change state; {held.Select(m => m.Name).Distinct().Count()} members and {state.Count} fields of its own, {outside.Length} of them used by the rest of the class",
+            $"  change: {string.Join(", ", changes)}", $"  read: {string.Join(", ", reads)}", .. Lines(kept, passed), $"  from what all share, not counted: {string.Join(", ", shared)}", $"  static methods, not counted: {string.Join(", ", helpers)}", $"  its own that the rest uses: {string.Join(", ", outside)}",
             .. slice.Views.Count == 0 ? Array.Empty<string>() : [$"  once the classes of the view row are there: {sum - views.Length} (limit {slice.Limit}{(sum - views.Length > slice.Limit ? $", {sum - views.Length - slice.Limit} over" : "")}); read as a view then: {string.Join(", ", views)}"],
         ];
     }
@@ -121,27 +126,12 @@ internal sealed partial class Ports
     public IReadOnlyList<string> Report(string type, int limit)
     {
         if (!_all.Any(c => c.ShapeOf(type) is not null)) throw new InvalidDataException($"there is no class {type}");
-        var (lines, peers, seen, sum) = (new List<string>(), new SortedSet<string>(StringComparer.Ordinal), new HashSet<string>(), 0);
-        var open = Open(type, given: true);
-        // How it is made: by its constructors, or by its own methods that make one, whichever is given more.
-        var made = new[] { open.Where(m => m.Name == "constructor"), open.Where(m => m.Name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)) }.Select(members => Count(members, [])).MaxBy(m => m.Sum);
-        var rest = Count(open.Where(m => m.Name != "constructor" && !m.Name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)), made.Seen);
-        (sum, lines) = (made.Sum + rest.Sum, [.. made.Lines, .. rest.Lines]);
+        if (!_flows.TryGetValue(type, out var flow)) _flows[type] = flow = new(_all, type.Replace('+', '/'));
+        var peers = new SortedSet<string>(StringComparer.Ordinal);
+        var (kept, passed) = Given(Open(type, given: true), flow, Owners.Where(o => o != type).Select(o => o.Replace('+', '/')).ToHashSet(), peers);
+        var sum = kept.Sum(g => g.Names.Count);
         string Named(string what, bool own) => string.Join(", ", peers.Where(p => (p[0] != '[' && !p.EndsWith(']')) == own).Select(AssemblyCode.Readable)) is { Length: > 0 } names ? $"  also given, {what}: {names}" : "";
-        return [$"class {type}: {sum} ways back (limit {limit}{(sum > limit ? $", {sum - limit} over" : "")})", .. lines, .. new[] { Named("whole classes", true), Named("state of other libraries", false) }.Where(l => l.Length > 0)];
-
-        (int Sum, List<string> Lines, HashSet<string> Seen) Count(IEnumerable<AssemblyCode.OpenMember> members, HashSet<string> seen)
-        {
-            var (sum, lines) = (0, new List<string>());
-            foreach (var (name, settable, method, types, _, _) in members)
-                foreach (var (parameter, given) in types.Where(t => method || settable || Fillable(t.Type, [])))
-                {
-                    if (Weigh(given, seen, peers, whole: name == "constructor" || name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)) is not (> 0 and var weight)) continue;
-                    sum += weight;
-                    lines.Add($"  {weight} by {(method ? $"{name}({parameter})" : name)}: {AssemblyCode.Readable(given)}");
-                }
-            return (sum, lines, seen);
-        }
+        return [$"class {type}: {Numbers(sum, limit, passed)}", .. Lines(kept, passed), .. new[] { Named("whole classes", true), Named("state of other libraries", false) }.Where(l => l.Length > 0)];
     }
 
     /// <summary>The open side of a class that all share: members, and those that can be set once more.</summary>
@@ -161,30 +151,33 @@ internal sealed partial class Ports
     /// Any other class is named, as a whole. Tuples, lists and other generic types have those of their parts. The same type given twice counts once.
     /// </summary>
     /// <param name="whole">Whether plain data counts too: a record given to a constructor has all its members counted.</param>
-    private int Weigh(string type, HashSet<string> seen, SortedSet<string> peers, bool whole)
+    /// <param name="label">What a delegate, which has no members, goes by: the parameter or the member that gives it.</param>
+    /// <returns>The ways back by their names.</returns>
+    private List<string> Weigh(string label, string type, HashSet<string> seen, SortedSet<string> peers, bool whole)
     {
         var (name, parts) = Parts(AssemblyOf().Replace(type, m => m.Value.StartsWith("[Arcanum.", StringComparison.Ordinal) ? "" : m.Value));
-        if (Delegate().IsMatch(name)) return 1 + parts.Sum(p => Weigh(p, seen, peers, whole: false));
+        if (Delegate().IsMatch(name)) return [label, .. parts.SelectMany(p => Weigh(label, p, seen, peers, whole: false))];
         // Plain data in a tuple counts as in a record.
-        var inner = parts.Sum(p => Math.Max(whole && name.Contains("]System.ValueTuple", StringComparison.Ordinal) ? 1 : 0, Weigh(p, seen, peers, whole)));
+        var inner = parts.SelectMany(p => OrItself(whole && name.Contains("]System.ValueTuple", StringComparison.Ordinal), label, Weigh(label, p, seen, peers, whole))).ToList();
         if (_all.Select(c => c.ShapeOf(name)).FirstOrDefault(s => s is not null) is not { } shape)
         {
-            if (inner == 0 && (name[0] == '[' || type.EndsWith(']')) && !AssemblyCode.Flow.IsPlain(type)) peers.Add(type.EndsWith(']') ? type : name);
+            if (inner.Count == 0 && (name[0] == '[' || type.EndsWith(']')) && !AssemblyCode.Flow.IsPlain(type)) peers.Add(type.EndsWith(']') ? type : name);
             return inner;
         }
         if (shape == AssemblyCode.Shape.Data) return inner;
         var open = Open(name, given: false);
-        int Behind(AssemblyCode.OpenMember m) => (m.Method ? [] : m.Types.Select(t => t.Type)).Concat(m.Back).Sum(t => Weigh(t, seen, peers, whole && !m.Method && shape is AssemblyCode.Shape.Record or AssemblyCode.Shape.Class));
-        if (shape == AssemblyCode.Shape.Delegate) return 1 + inner + open.Where(m => m.Name == "Invoke").Sum(Behind);
+        static List<string> OrItself(bool counts, string own, List<string> behind) => counts && behind.Count == 0 ? [own] : behind;
+        List<string> Behind(AssemblyCode.OpenMember m) => [.. (m.Method ? [] : m.Types.Select(t => t.Type)).Concat(m.Back).SelectMany(t => Weigh(m.Name.Length > 0 ? m.Name : label, t, seen, peers, whole && !m.Method && shape is AssemblyCode.Shape.Record or AssemblyCode.Shape.Class))];
+        if (shape == AssemblyCode.Shape.Delegate) return [label, .. inner, .. open.Where(m => m.Name == "Invoke").SelectMany(Behind)];
         if (shape == AssemblyCode.Shape.Class && !_all.SelectMany(c => c.FieldTypes(name)).DefaultIfEmpty("").All(IsWayBack)) { peers.Add(name); return inner; }
         // Given to the constructor a record counts with its data, elsewhere without.
         if (seen.Contains($"{name} whole") || !seen.Add(whole && shape == AssemblyCode.Shape.Record ? $"{name} whole" : name)) return inner;
-        return inner + shape switch
+        return [.. inner, .. shape switch
         {
-            AssemblyCode.Shape.Port => open.Where(m => !m.Hidden).Sum(m => Math.Max(m.Name.Length > 0 ? 1 : 0, Behind(m))),
-            AssemblyCode.Shape.Record => open.Sum(m => Math.Max(whole && !m.Method && !m.Hidden ? 1 : 0, Behind(m))),
-            _ => open.Where(m => !m.Method).Sum(Behind),
-        };
+            AssemblyCode.Shape.Port => open.Where(m => !m.Hidden).SelectMany(m => OrItself(m.Name.Length > 0, m.Name, Behind(m))),
+            AssemblyCode.Shape.Record => open.SelectMany(m => OrItself(whole && !m.Method && !m.Hidden, m.Name, Behind(m))),
+            _ => open.Where(m => !m.Method).SelectMany(Behind),
+        }];
     }
 
     /// <summary>An object that is only handed out, but that others can put ways back into: a list of them, or an object with a member of that kind that can be set.</summary>

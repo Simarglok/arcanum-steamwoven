@@ -333,8 +333,7 @@ public partial class TerrainViewerApp
         if (bubble && conversation.NpcLine is not null) FaceHeroFromSpeaker();
         if (conversation.NpcLine is not { Text.Length: > 0 } line) return;
         if (bubble) ShowDialogLineBubble(line.Text, persistent: false);
-        if (_audio is not null && _voiceStart is { } start && ReferenceEquals(start.Conversation, conversation))
-            foreach (var command in _dialogVoice.Update(conversation, conversation.Turn, start.VoiceIdentity(conversation.NpcLine))) ExecuteVoice(command);
+        VoiceFinalLine(conversation);
     }
 
     /// <summary>The window of a conversation that starts (the flow has set its state): the hero turns to the speaker, the panel opens, the speaker is described.</summary>

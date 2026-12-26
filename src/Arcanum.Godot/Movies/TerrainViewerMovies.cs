@@ -167,16 +167,6 @@ public partial class TerrainViewerApp
         }
     }
 
-    /// <summary>ARC-UI-3604: every sound stops but combat music (SN10); the scheme player forgets its slots, so the pair the unlock
-    /// requests starts its songs again although the slots hold the same schemes as before the movie.</summary>
-    private void SilenceForMovie()
-    {
-        StopMenuMusic();
-        _audio?.StopAllExcept(new[] { _combatStinger, _combatLoop }.OfType<ViewerAudioHandle>());
-        _schemeVoices.Clear(); _schemePlayer?.ForgetSchemes();
-        StopPositionalSound();
-    }
-
     /// <summary>Locks the shown session's sound for the movies, once (0x41C610): scheme requests are dropped until the unlock.</summary>
     private void LockMovieSound()
     {

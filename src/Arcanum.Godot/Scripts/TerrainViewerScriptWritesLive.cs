@@ -31,7 +31,7 @@ public partial class TerrainViewerApp
         }
 
         public AreaAiHost? Ai => app._aiHost;
-        public void Died(string id, DeathAnimation death) => app._deathAnimations[(app.CurrentAreaMap, id)] = app.DeathAnimationOf(death);
+        public void Died(string id, DeathAnimation death) => app.NoteDeath(id, death);
 
         public void DamageLogged()
         {

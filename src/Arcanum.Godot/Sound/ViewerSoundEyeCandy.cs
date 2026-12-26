@@ -13,34 +13,34 @@ namespace Arcanum.TerrainViewer;
 // ARC-MAGIC-5457 (ledger ES rows): the sounds of the eye candies (every list: a spell's, a script's, a weapon's, a trap's, the blood) and of the spells' missiles. The overlay host decides them: a cast's sound at its play's start and a run's at its
 // begin play once at the owner's cell and are never cut by the run's end; an anim_forever run's sound loops while the run is shown, moves to its owner at each cycle and stops with the run. The voices belong to the scene (a map change and a load stop them, StopPositionalSound);
 // a looping run shown afterwards (a restored one, a traveller's on the new map) starts its sound again, and a window move keeps the held ones (ARC-MAGIC-5467, KeepAreaSoundAcrossWindowMove). A missile's sound plays once where it leaves. Volume, pan and size (large) are the positional cues'.
-public partial class TerrainViewerApp
+internal sealed partial class ViewerSound
 {
     // The looping voices by run and entry; a null voice is a sound that could not play (an id without a file: not asked again while the run lasts).
-    private protected readonly Dictionary<(GoalHandle Run, int Entry), ViewerAudioHandle?> _eyeCandyVoices = [];
+    internal readonly Dictionary<(GoalHandle Run, int Entry), ViewerAudioHandle?> _eyeCandyVoices = [];
     // Smoke seams: the sounds asked for (missiles: entry -1), newest last.
-    private protected readonly List<(string Owner, int Entry, int Sound, bool Loop)> _eyeCandySoundsForSelfTest = [];
+    internal readonly List<(string Owner, int Entry, int Sound, bool Loop)> _eyeCandySoundsForSelfTest = [];
 
-    private bool EyeCandySoundKnown(int id) => AreaSoundCatalog() is { } catalog && catalog.ResolveSfx(id).Status != SfxStatus.UnknownId;
+    internal bool EyeCandySoundKnown(int id) => AreaSoundCatalog() is { } catalog && catalog.ResolveSfx(id).Status != SfxStatus.UnknownId;
 
     /// <summary>Per frame, after the goal steps and the scripts' plays: the one-shots asked for, the ended loops' stop, the new loops' start and the cycling loops' move.</summary>
-    private void ProcessEyeCandySounds()
+    internal void ProcessEyeCandySounds()
     {
-        var host = ShownEyeCandyHost;
-        if (host is null || _areaSession is not { } session || _readyMode != TerrainViewerMode.Area) { StopEyeCandyVoices(_ => true); return; }
+        var host = _eyeCandy.ShownEyeCandyHost;
+        if (host is null || _scene.Session is not { } session || _scene.Mode != TerrainViewerMode.Area) { StopEyeCandyVoices(_ => true); return; }
         foreach (var sound in host.TakeSounds())
-            if (EyeCandyCell(session, sound.Owner) is { } cell) AskEyeCandySound(sound.Owner, sound.Entry, sound.Sound, cell, loop: false);
+            if (_eyeCandy.EyeCandyCell(session, sound.Owner) is { } cell) AskEyeCandySound(sound.Owner, sound.Entry, sound.Sound, cell, loop: false);
         var cycles = host.TakeSoundCycles();
         var loops = host.LoopSounds().ToArray();
         if (_eyeCandyVoices.Count > 0) StopEyeCandyVoices(key => !loops.Any(l => l.Run == key.Run && l.Entry == key.Entry));
         // A cover (the hero's death, a movie) has the scene's sound locked: the loops start again after it.
-        if (loops.Length == 0 || _audio is null || AreaSoundCatalog() is not { } catalog || HeroDeathCovering || MovieCovering) return;
+        if (loops.Length == 0 || _audio is null || AreaSoundCatalog() is not { } catalog || _client.HeroDeathCovering || _client.MovieCovering) return;
         foreach (var loop in loops)
         {
             if (!_eyeCandyVoices.TryGetValue((loop.Run, loop.Entry), out var voice))
             {
-                if (EyeCandyCell(session, loop.Owner) is { } cell) _eyeCandyVoices[(loop.Run, loop.Entry)] = AskEyeCandySound(loop.Owner, loop.Entry, loop.Sound, cell, loop: true);
+                if (_eyeCandy.EyeCandyCell(session, loop.Owner) is { } cell) _eyeCandyVoices[(loop.Run, loop.Entry)] = AskEyeCandySound(loop.Owner, loop.Entry, loop.Sound, cell, loop: true);
             }
-            else if (voice is { } held && cycles.Contains(loop.Run) && EyeCandyCell(session, loop.Owner) is { } now) MoveEyeCandyVoice(held, now, catalog);
+            else if (voice is { } held && cycles.Contains(loop.Run) && _eyeCandy.EyeCandyCell(session, loop.Owner) is { } now) MoveEyeCandyVoice(held, now, catalog);
         }
     }
 
@@ -84,7 +84,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-MAGIC-5457 (0x458C00): a missile's sound, once, on the tile it leaves.</summary>
-    private void PlaySpellMissileSound(int sound, CellCoord at)
+    internal void PlaySpellMissileSound(int sound, CellCoord at)
     {
         var played = PlayCueAt(new SoundCue(sound), at.X, at.Y, PositionalSize.Large, "spell missile");
         RecordEyeCandySound("missile", -1, sound, false);

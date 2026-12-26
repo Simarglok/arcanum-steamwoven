@@ -75,7 +75,7 @@ public sealed partial class GameSessionOwner
     private SessionEncounterState CaptureEncounters() => new(_encounterUses.Select(pair => new SessionEncounterUse(pair.Key, pair.Value)).ToArray());
 
     // Shapes: the lines ascending once, the counts within the bound; the rows themselves are the host's tables (a row that no longer exists is dropped silently when the tables change).
-    private static GameSessionFailure ImportEncounters(SessionEncounterState saved, out SortedDictionary<int, int> uses)
+    internal static GameSessionFailure ImportEncounters(SessionEncounterState saved, out SortedDictionary<int, int> uses)
     {
         uses = [];
         if (saved is null || saved.Uses is null || saved.Uses.Count > SessionEncounterState.MaxUses) return GameSessionFailure.InvalidSnapshot;

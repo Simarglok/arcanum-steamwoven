@@ -256,6 +256,7 @@ public partial class ViewerToolsApp
                 && _editorPanel!.SkillMessageForSelfTest() == "refused: nothing bought since the sheet opened to refund",
                 $"the editor's presses: {editorPresses} learned='{learned}' last='{_editorPanel!.SkillMessageForSelfTest()}'");
             HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
+            Require(_mainMenuPanel!.MessageLog.Shown is null, "the shop opens without a text of the editor in the message window: " + _mainMenuPanel.MessageLog.Shown?.Title);
             var shopKit = _mainMenu!.Creation!.Kit ?? throw new InvalidOperationException("ARC-UI-036 opening shop smoke: no kit (" + _mainMenu.Notice + ")");
             Require(MainMenuOpen && _mainMenu.Window == AreaMenuWindow.Shop && !CharacterEditorShown && shopKit is { Background: var kitBackground, Clothes: not null }
                 && kitBackground == chosen.Background && shopKit.Gold == creation.Generic.Backgrounds!.Block(chosen.Background).Block!.Money

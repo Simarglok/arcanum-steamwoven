@@ -796,7 +796,7 @@ public sealed partial class GameSessionOwner
     // The answer is kept for the dictionary it was worked out from (the dictionary is immutable and replaced by every write), so a scene of many NPC builds scans it once per change.
     private bool AnyHoldsTempusFugit()
     {
-        var flagsNow = _objectFlags;
+        var flagsNow = _writtenFlags.Flags;
         if (ReferenceEquals(flagsNow, _tempusFlagsScanned)) return _tempusAnyHolds;
         var any = false;
         foreach (var flags in flagsNow.Values)
@@ -811,18 +811,18 @@ public sealed partial class GameSessionOwner
     // ARC-MAGIC-1190 (XR7, TF3): the join tail of 0x45DE90 copies the leader's Tempus Fugit flag by a plain write (no run, no count): a critter that joins a leader holding it holds it from then on.
     // ARC-WORLD-1840: the leader is any critter, the hero by default; an NPC leader's flag is read from the session's written flags (a bit only its map data stores is not seen, TF3).
     // An entity the written flags do not cover (not a mobile object) needs no write.
-    private bool JoinCopiesTempusFugit(string follower, string leader = SessionSpellCaster.Hero) => ObjectFlagEntity(follower)
-        && (_objectFlags.GetValueOrDefault(leader).Spell(0) & TempusFugitSpell) != 0;
+    private bool JoinCopiesTempusFugit(string follower, string leader = SessionSpellCaster.Hero) => ObjectFlagDomain.ObjectFlagEntity(follower)
+        && (_writtenFlags.Flags.GetValueOrDefault(leader).Spell(0) & TempusFugitSpell) != 0;
 
     private void WriteTempusFugitOnJoin(string follower) =>
-        PutObjectFlags(follower, _objectFlags.GetValueOrDefault(follower).With(SessionObjectFlagField.Spell, TempusFugitSpell, true));
+        PutObjectFlags(follower, _writtenFlags.Flags.GetValueOrDefault(follower).With(SessionObjectFlagField.Spell, TempusFugitSpell, true));
 
     // ARC-MAGIC-1190 (XR7, TF3): every leave (0x45E040 through 0x459EA0, before the entry leaves the follower array) clears the leaver's Tempus Fugit flag, whatever the leader holds. A wait is a leave too
     // (0x4AA7A0 calls 0x45DFC0 and restores the leader after), and so is the first half of every join of a critter that has a leader. Only a flag the session wrote is cleared: a bit that only the NPC's map data stores is not seen here (TF3).
     // The clear is a write over the data, so it leaves a cleared bit behind. The caller's revision covers it.
     private void ClearTempusFugitOnLeave(string follower)
     {
-        if (!_objectFlags.TryGetValue(follower, out var old) || (old.Spell(0) & TempusFugitSpell) == 0) return;
+        if (!_writtenFlags.Flags.TryGetValue(follower, out var old) || (old.Spell(0) & TempusFugitSpell) == 0) return;
         PutObjectFlags(follower, old.With(SessionObjectFlagField.Spell, TempusFugitSpell, false));
     }
 

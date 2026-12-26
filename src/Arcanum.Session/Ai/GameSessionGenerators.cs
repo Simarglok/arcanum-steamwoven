@@ -236,7 +236,7 @@ public sealed partial class GameSessionOwner
     private SessionGeneratorState CaptureGenerators() => _generators.Capture();
 
     // The saved generator state within the bounds: slots 0..255 once each with a live count 0..31, a made count 0..127 per generator entity once, each copy a created critter the objects section holds, once, with a slot 0..255.
-    private static GameSessionFailure ImportGenerators(SessionGeneratorState saved, SessionObjectRecords objects, out GeneratorBook book)
+    internal static GameSessionFailure ImportGenerators(SessionGeneratorState saved, SessionObjectRecords objects, out GeneratorBook book)
     {
         book = new GeneratorBook();
         if (saved is null || saved.Slots is null || saved.Made is null || saved.Copies is null || saved.Made.Count > SessionGeneratorState.MaxMade || saved.Copies.Count > SessionCreatedObject.MaxObjects)

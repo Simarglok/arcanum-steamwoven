@@ -156,6 +156,46 @@ def _viewer_source() -> str:
         raise SchoolError(f"the viewer's round-part table cannot be read: {error}") from error
 
 
+# Where the arts that the table names by a constant have their numbers.
+_ART_NAMES = {"AreaMenuArtLayout": "src/Arcanum.Presentation/AreaMenuArt.cs", "AreaSchematicWindowLayout": "src/Arcanum.World/Technology/AreaSchematicWindowLayout.cs"}
+_ROW = re.compile(r"\[([\w.]+)\] = new(?: Part)?\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f(?:, (?:true|false)){0,2}\)(?: with \{ Shadowless = true \})?,\s*(?://.*)?")
+
+
+def _art_number(name: str) -> int:
+    if name.isdigit():
+        return int(name)
+    owner, _, constant = name.partition(".")
+    if owner not in _ART_NAMES:
+        raise SchoolError(f"AreaKitRoundParts: the art {name} is named by a class school_kit does not know")
+    try:
+        found = re.search(rf"\bconst int (?:[^;]*, )?{re.escape(constant)} = (\d+)[,;]", (HERE.parents[1] / _ART_NAMES[owner]).read_text(encoding="utf-8"))
+    except OSError as error:
+        raise SchoolError(f"AreaKitRoundParts: the number of {name} cannot be read: {error}") from error
+    if found is None:
+        raise SchoolError(f"AreaKitRoundParts: no number for the art {name} in {_ART_NAMES[owner]}")
+    return int(found.group(1))
+
+
+def table_rows(text: str, trim: float) -> dict[int, Circle]:
+    """The rows of the viewer's `Parts` table, `Uncut` and `Shadowless` ones too (ARC-DEV-5668). A row that cannot be read, or an art named twice, is an error: a part left out here is a part no check measures."""
+    start = text.find("Dictionary<int, Part> Parts = new()")
+    end = text.find("\n    };", start)
+    if start < 0 or end < 0:
+        raise SchoolError("AreaKitRoundParts: no table of parts found")
+    found: dict[int, Circle] = {}
+    for line in (line.strip() for line in text[start:end].splitlines()[1:]):
+        if line in ("", "{") or line.startswith("//"):
+            continue
+        row = _ROW.fullmatch(line)
+        if row is None:
+            raise SchoolError(f"AreaKitRoundParts: a row that cannot be read: {line[:120]}")
+        art = _art_number(row[1])
+        if art in found:
+            raise SchoolError(f"AreaKitRoundParts: art {art} has two rows")
+        found[art] = Circle(int(row[2]), int(row[3]), float(row[4]), float(row[5]), float(row[6]), trim)
+    return found
+
+
 def circles() -> dict[int, Circle]:
     """The circle of every art in `AreaKitRoundParts` (one source for the cut and the run-time shadow)."""
     global _CIRCLES
@@ -164,8 +204,7 @@ def circles() -> dict[int, Circle]:
         trim = re.search(r"const float Trim = ([0-9.]+)f", text)
         if trim is None:
             raise SchoolError("AreaKitRoundParts: no Trim constant found")
-        rows = re.findall(r"\[(\d+)\] = new(?: Part)?\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\)", text)
-        found = {int(a): Circle(int(w), int(h), float(cx), float(cy), float(r), float(trim.group(1))) for a, w, h, cx, cy, r in rows}
+        found = table_rows(text, float(trim.group(1)))
         missing = [t.name for t in TABS if t.art not in found]
         if missing:
             raise SchoolError(f"AreaKitRoundParts: no circle for {missing} (the table's format changed?)")

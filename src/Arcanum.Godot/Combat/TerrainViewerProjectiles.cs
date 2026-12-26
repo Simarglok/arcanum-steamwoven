@@ -105,7 +105,7 @@ public partial class TerrainViewerApp
         if (result.Life is { } self)
         {
             _attackNotice = $"{AiName(shooter)}'s shot misfired: it takes {self.HitPointDamage} damage";
-            if (self.Events.HasFlag(LifeEvents.Died)) _deathAnimations[(CurrentAreaMap, shooter)] = DeathAnimationOf(self.Death);
+            if (self.Events.HasFlag(LifeEvents.Died)) NoteDeath(shooter, self.Death);
             SyncAreaCombatBodies();
             SyncAreaInventory();
         }

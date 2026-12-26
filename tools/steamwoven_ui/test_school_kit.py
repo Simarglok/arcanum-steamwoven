@@ -51,11 +51,26 @@ class CircleTests(unittest.TestCase):
             self.assertGreater(circle.radius, 10.0, tab.name)
             self.assertAlmostEqual(circle.trim, 0.4)
             self.assertAlmostEqual(circle.cx, circle.width / 2, delta=2.0, msg=tab.name)
-        # The school tabs, (ARC-UI-3347) the ringed buttons of ring_kit and (ARC-UI-5204, ARC-UI-5203) the big round buttons of big_button_kit that have a circle (808's ragged alpha is no circle row).
+        # The school tabs, (ARC-UI-3347) the ringed buttons of ring_kit, (ARC-UI-5204, ARC-UI-5203) the big round buttons of big_button_kit and (ARC-DEV-5668) the uncut layered buttons and the schematic window's.
         extra = set(sk.circles()) - {t.art for t in sk.TABS} - {r.art for r in rk.RINGS}
-        self.assertEqual(extra, {b.art for b in bbk.BUTTONS if b.circle is not None} & set(sk.circles()))
-        self.assertTrue({813, 139, 563} <= extra)
+        self.assertEqual(extra, {b.art for b in bbk.BUTTONS} | {624, 625, 667, 668} | {6, 357})
         self.assertEqual(len(sk.circles()), 28 + 12 + len(extra))
+
+    def test_the_reader_takes_every_kind_of_row_and_refuses_one_it_cannot_read(self):
+        """ARC-DEV-5668: `Uncut` and `Shadowless` rows and arts named by a constant were passed by without a word."""
+        def table(*rows: str) -> str:
+            return "x\n    private static readonly Dictionary<int, Part> Parts = new()\n    {\n        // a remark\n" + "".join(f"        {row}\n" for row in rows) + "    };\n    [1] = nonsense,\n"
+        read = sk.table_rows(table("[7] = new(24, 25, 12.1f, 11f, 10.5f),   // why", "[8] = new(24, 25, 12.1f, 11f, 10.5f, true, true),", "[9] = new Part(24, 25, 12.1f, 11f, 10.5f) with { Shadowless = true },",
+                                   "[AreaMenuArtLayout.MoreArt] = new(24, 25, 12.1f, 11f, 10.5f, true),", "[AreaSchematicWindowLayout.AssembleArt] = new(24, 25, 12.1f, 11f, 10.5f),"), 0.4)
+        self.assertEqual(set(read), {7, 8, 9, 668, 357})
+        self.assertEqual(set(read.values()), {sk.Circle(24, 25, 12.1, 11.0, 10.5, 0.4)})
+        for bad in ("[7] = new(24, 25, 12.1f, 11f),", "[7] = Tab(24),", "[Other.Art] = new(24, 25, 12.1f, 11f, 10.5f),", "[AreaMenuArtLayout.NoSuchArt] = new(24, 25, 12.1f, 11f, 10.5f),", "[7] = new(24, 25, 12.1f, 11f, 10.5f, Uncut: true),"):
+            with self.assertRaises(sk.SchoolError, msg=bad):
+                sk.table_rows(table("[5] = new(24, 25, 12.1f, 11f, 10.5f),", bad), 0.4)
+        with self.assertRaises(sk.SchoolError):
+            sk.table_rows(table("[5] = new(24, 25, 12.1f, 11f, 10.5f),", "[5] = new(24, 25, 12.1f, 11f, 10.5f),"), 0.4)
+        with self.assertRaises(sk.SchoolError):
+            sk.table_rows("no table", 0.4)
 
     def test_the_shadow_numbers_are_the_viewers(self):
         s = sk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))      # 23.5 units across: the accepted numbers

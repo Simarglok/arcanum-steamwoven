@@ -622,7 +622,7 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-MAGIC-020: whether a spell run has the item as its source (its wear spell runs, or ran and is still in the table).
-    private bool HasItemRuns(string entity) => _spellRuns.Runs.Any(run => run.Source?.Id == entity);
+    private bool HasItemRuns(string entity) => _spells.Table.Runs.Any(run => run.Source?.Id == entity);
 
     private EquipmentMutationResult RejectWear(GameSessionFailure failure, EquipmentRefusal refusal = EquipmentRefusal.None,
         SessionInsertVerdict? verdict = null) => new(GameSessionDisposition.Rejected, failure, refusal, null, verdict, Version);

@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import math
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -99,6 +100,20 @@ class CheckTests(unittest.TestCase):
         self.assertIn("== bottom strip", text)
         self.assertRegex(text, r"light edge turned by 1[78]\d degrees")
 
+    def test_a_part_painted_into_a_strip_is_compared_at_its_place(self) -> None:
+        """ARC-DEV-5985: at a wrong place the measured band lies on the light plate beside the ring, and a rightly lit part fails."""
+        art = np.full((60, 90, 4), 255, np.uint8)
+        art[..., :3] = 60
+        art[:, :22, :3] = 250                               # the plate's light edge
+        ring = button(30, 225, glint=40)
+        art[10:40, 25:55][ring[..., 3] > 0] = ring[ring[..., 3] > 0]
+        def code(place: tuple[str, float, float], light: float) -> int:
+            with mock.patch.dict(lc.PLACES, {"plate.a": place}):
+                return self.run_on({"plate.a": button(30, light, 3.6, glint=40)}, {"1": art})[0]
+        self.assertEqual(code(("1", 25, 10), 225), 0)
+        self.assertEqual(code(("1", 25, 10), 45), 1)
+        self.assertEqual(code(("1", 13, 10), 225), 1)
+
     def test_an_evenly_lit_part_is_flat(self) -> None:
         self.assertIn("flat: no light edge", self.run_on({"plate.a": button(30, None, 3.6)}, {"1": button(30, 225)})[1])
 
@@ -153,12 +168,28 @@ class TableTests(unittest.TestCase):
     def test_the_round_parts_stand_on_the_middle_of_the_originals_circle(self) -> None:
         middles = {"hardware.cycle_ring": ((15.0, 15.0), follower_plate.SOCKETS[0]), "hardware.delete_ring": ((26.67, 26.67), (131.61, 372.10)),
                    "hardware.hud_ring": ((27.42, 26.65), (86 + hud_ring_build.CENTRE[0], 16 + hud_ring_build.CENTRE[1])), "hardware.hud_top_ring": ((15.0, 15.0), (605 + 10.55, 9 + 10.37)),
-                   "hardware.lens_ring": ((52.5, 52.5), (56.5, 54.5)), "hardware.menu_ring": ((35.53, 35.03), (703.5, 83.05)), "hardware.sheet_tab_ring": ((27.39, 26.78), (615.0, 30.5))}
+                   "hardware.lens_ring": ((52.5, 52.5), (56.5, 53.5)), "hardware.lens_ring_filled": ((52.5, 52.5), (56.5, 53.5)), "hardware.menu_ring": ((35.53, 35.03), (703.5, 83.05)), "hardware.sheet_tab_ring": ((27.39, 26.78), (615.0, 30.5))}
         for ident, (own, circle) in middles.items():       # the opening's middle in the part, the circle fitted to the original's ring (units)
             corner = lc.PLACES[ident][1:]
             self.assertLessEqual(math.dist((corner[0] + own[0], corner[1] + own[1]), circle), 0.5, ident)
+        self.assertEqual({ident for ident in lc.PLACES if ident.endswith("_ring") or "lens_ring" in ident}, set(middles))     # a new ring row is compared too
         self.assertEqual(lc.PLACES["hardware.cycle_ring"], ("825", 151.42, 51.17))
         self.assertEqual(lc.PLACES["hardware.hud_top_ring"], ("185", 600.55, 4.37))
+
+    def test_the_middles_of_the_circles_are_the_ones_the_viewer_uses(self) -> None:
+        """ARC-DEV-5985: the lens rows stood 1 unit under the ring of art 22; the numbers come from the viewer's own tables."""
+        def source(name: str) -> str:
+            return (lc.ROOT / "src/Arcanum.Presentation" / name).read_text(encoding="utf-8")
+        half = 89 / 2                                       # `AreaLensPlace.Side`
+        corner = re.search(r"\[SteamwovenKitWindow\.Character\] = \((\d+), (\d+)\)", source("AreaKitLens.cs"))
+        lens = lc.PLACES["hardware.lens_ring"][1:]
+        self.assertEqual((lens[0] + 52.5, lens[1] + 52.5), (int(corner[1]) + half, int(corner[2]) + half))
+        cycle = re.search(r"\[\(155, 55\)\] = \(([\d.]+)f, ([\d.]+)f\)", source("AreaKitRoundParts.cs"))
+        self.assertLess(math.dist((155 + float(cycle[1]), 55 + float(cycle[2])), [v + 15 for v in lc.PLACES["hardware.cycle_ring"][1:]]), 0.05)
+        delete = re.search(r"DeleteRing, \d+, ([\d.]+), (?:BodyTop \+ )?([\d.]+)", source("SteamwovenMenuParts.cs"))
+        self.assertLess(math.dist((float(delete[1]), float(delete[2])), [v + 26.67 for v in lc.PLACES["hardware.delete_ring"][1:]]), 0.05)
+        tab = re.search(r"SheetTabRing, 0, 0, .*?, \(([\d.]+), ([\d.]+)\)\);", source("SteamwovenKitComposer.cs"))
+        self.assertLess(math.dist((595 + 19.5 + float(tab[1]), 11 + 19.5 + float(tab[2])), [a + b for a, b in zip(lc.PLACES["hardware.sheet_tab_ring"][1:], (27.39, 26.78))]), 0.05)
 
     def test_every_name_in_the_tables_is_a_part_of_the_kit(self) -> None:
         parts = {part["id"] for part in json.loads(lc.MANIFEST.read_text())["parts"]}

@@ -44,6 +44,8 @@ public partial class AreaNewCharacterArtView : Control
     public event Action? PressedElsewhere;
     /// <summary>An interface sound (3000/3001 an art button's press and release, 3026/3027 the name field's).</summary>
     public event Action<int>? SoundRequested;
+    /// <summary>The hint number of the button under the pointer or null, told at every move and press.</summary>
+    public event Action<int?>? HintChanged;
 
     public bool ArtSet => _fonts is not null;
 
@@ -55,12 +57,16 @@ public partial class AreaNewCharacterArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_faces);
         AddChild(_rings);
     }
 
     public override void _EnterTree() => InterfaceHd.Changed += QueueRedraw;
 
     public override void _ExitTree() => InterfaceHd.Changed -= QueueRedraw;
+
+    // The rings and the clean domes of the eight arrows, over the kit's background.
+    internal readonly AreaKitFaceLayer _faces = new();
 
     // ARC-UI-3347: the ringed buttons (the cycle arrows) of the kit, through the round-part layer.
     internal readonly AreaKitRoundPartsLayer _rings = new();
@@ -94,6 +100,7 @@ public partial class AreaNewCharacterArtView : Control
         (_hovered, _pressed, _overName, _pressedName, _hover, _view, _portrait) = (null, null, false, false, AreaNewCharacterHover.None, null, null);
         // ARC-UI-3040 (SWI-RUN-5): the body part goes with the screen.
         _kit.Release();
+        _faces.Show([]);
         _ownBackdropDrawn = [];
     }
 
@@ -127,25 +134,28 @@ public partial class AreaNewCharacterArtView : Control
     {
         // ARC-UI-2575: the art is shared among the screens of the pre-made family, so the view on screen claims its frames at every draw (only while the Steamwoven layout places it).
         if (_zoned) Claim.Claim(_art.Values.SelectMany(frames => frames));
-        if (_fonts is not { } fonts || _view is not { } view) { _rings.Clear(); return; }
+        if (_fonts is not { } fonts || _view is not { } view) { _faces.Show([]); _rings.Clear(); return; }
         // ARC-UI-3040: over a complete kit the strips and the body are the kit's and the original's arts 336, 335 and 765 are not drawn.
         _kit.Compose(_zoned, GetViewportRect().Size);
         _ownBackdropDrawn = AreaCharacterArtDraw.Window(this, _art, AreaNewCharacterArtLayout.BackgroundArt, (_kit, Position, Scale));
         AreaCharacterArtDraw.Character(this, fonts, view.Character, _portrait, AreaNewCharacterArtLayout.Description(view, _hover));
         // The redraw 0x5447B0: the name field over the character draw.
         var field = AreaPremadeBrowserArtLayout.Name;
-        AreaCharacterArtDraw.Fill(this, field);
+        if (!_kit.Active) AreaCharacterArtDraw.Fill(this, field);   // the kit's bar is black itself and its ends are round
         var (x, text) = AreaNewCharacterArtLayout.NameLine(fonts.Name.Font, view.Character.Name, view.Typing);
         AreaArtTextDraw.Text(this, fonts.Name, text, x, field.Y, AreaPremadeBrowserArtLayout.Red);
+        var faces = new List<AreaKitFaceLayer.Item>();
         var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var button in AllButtons)
         {
             var (art, bx, by) = AreaNewCharacterArtLayout.Button(button);
             var frame = Frame(button);
             if (AreaCharacterArtDraw.Art(_art, art, frame) is not { } texture) continue;
+            if (_kit.OnBody(art, SteamwovenMenuParts.Button(art, bx, by, frame), Position, Scale) is { Count: > 0 } socketed) { faces.AddRange(socketed); continue; }
             if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (bx, by)) is { } ring) rings.Add(_kit.Seat(ring, Position, Scale));
             else DrawTextureRect(texture, new Rect2(bx, by, texture.GetWidth(), texture.GetHeight()), false);
         }
+        _faces.Show(faces);
         _rings.Show(rings);
     }
 
@@ -176,6 +186,7 @@ public partial class AreaNewCharacterArtView : Control
         }
         if (what != NotificationMouseExit || (_hovered is null && !_overName && _hover == AreaNewCharacterHover.None)) return;
         (_hovered, _overName, _hover) = (null, false, AreaNewCharacterHover.None);
+        HintChanged?.Invoke(null);
         QueueRedraw();
     }
 
@@ -188,6 +199,7 @@ public partial class AreaNewCharacterArtView : Control
                 var name = NameAt(motion.Position);
                 var hover = AreaNewCharacterArtLayout.Hover(motion.Position.X, motion.Position.Y);
                 if (_focusLit) { _focusLit = false; QueueRedraw(); }
+                HintChanged?.Invoke(over is { } hinted ? AreaNewCharacterArtLayout.Hint(hinted) : null);
                 if (name && !_overName) SoundRequested?.Invoke(AreaGameBarLayout.MenuHoverSound);
                 if (over == _hovered && name == _overName && hover == _hover) break;
                 (_hovered, _overName, _hover) = (over, name, hover);
@@ -198,6 +210,7 @@ public partial class AreaNewCharacterArtView : Control
                 var onName = NameAt(button.Position);
                 // The press lights what is under it even when the pointer did not move since the opening (GB3: down over it).
                 (_hovered, _overName) = (at, onName);
+                HintChanged?.Invoke(at is { } pointed ? AreaNewCharacterArtLayout.Hint(pointed) : null);
                 if (button.Pressed)
                 {
                     if (!onName) PressedElsewhere?.Invoke();

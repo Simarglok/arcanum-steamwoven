@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>
 /// ARC-UI-1363: the sleep and wait window in the original's look (<see cref="AreaSleepLayout"/>, ledger SZ13, SWB6, SWB7): the window art 565 with, for each
 /// length, a push button of art 293 (idle, down, lit) and its line of <c>sleepUI.mes</c> in the white font art 229. A control of the window art's size placed at
-/// (573, 42) of the original's screen (the bars' whole factor); the pointer over it never reaches the world. A left press goes down (sound 3000) and the
+/// (573, 42) of the original's screen (the strips' scale in the Steamwoven layout, else the bars' whole factor); the pointer over it never reaches the world. A left press goes down (sound 3000) and the
 /// release over the same button presses it (sound 3001, <see cref="RowPressed"/>). PROJECT: a button takes the pointer on its art's rectangle, not its opaque
 /// pixels; the controller's focus row is drawn lit; a line is drawn from its rectangle's top left, wrapped at its width. A press hides nothing (0x57B710): the buttons stay
 /// and a second press restarts the rest.
@@ -52,9 +52,9 @@ public partial class AreaSleepView : Control
     internal readonly AreaKitFaceLayer _kitFaces = new();
     // ARC-UI-3335: the window's panel of the kit and its soft shadow, behind the lines and the toggles.
     internal readonly AreaKitPanelLayer _kitPanel = new();
-    private Vector2 _placedIn;
+    private (Vector2 Size, float Scale) _placedIn;
 
-    // ARC-UI-2510: the window keeps its own whole scale; where the strips put the screen is what moves it. Subscribed on entering the tree, as _ExitTree lets go.
+    // The window hangs from the top strip at the strips' scale, so a new place or scale of the strips places it again. Subscribed on entering the tree, as _ExitTree lets go.
     public override void _EnterTree()
     {
         AreaGameBarPanel.TopScreenChanged += Place;
@@ -67,7 +67,7 @@ public partial class AreaSleepView : Control
         _art = art ?? throw new ArgumentNullException(nameof(art));
         _font = font ?? throw new ArgumentNullException(nameof(font));
         if (_art.TryGetValue(AreaSleepLayout.BackgroundArt, out var window) && window.Length > 0) Size = new Vector2(window[0].GetWidth(), window[0].GetHeight());
-        // ARC-UI-2510: the textures are the window's own from the moment they are handed over, so none of them ever paints at the strips' fractional scale (the draw claims them again).
+        // ARC-UI-2510: the textures are the window's own from the moment they are handed over, so none of them ever paints at another view's scale (the draw claims them again).
         Claim.Claim(_art, AreaSleepLayout.BackgroundArt, AreaSleepLayout.ButtonArt);
         QueueRedraw();
     }
@@ -96,15 +96,16 @@ public partial class AreaSleepView : Control
         Visible = false;
     }
 
-    /// <summary>The window at (573, 42) of the original's screen at the whole factor (ARC-UI-2510: the screen is where the strips put it in the Steamwoven layout; the scale stays the window's own).</summary>
+    /// <summary>The window at (573, 42) of the original's screen at the strips' scale while the Steamwoven layout is on, else at the whole factor (ARC-UI-6067).</summary>
     public void Place()
     {
-        var (position, scale) = AreaGameBarPanel.OwnScaleWindow(GetViewportRect().Size, AreaSleepLayout.ScreenX, AreaSleepLayout.ScreenY);
+        var (position, scale) = AreaGameBarPanel.StripsWindow(GetViewportRect().Size, AreaSleepLayout.ScreenX, AreaSleepLayout.ScreenY);
         Scale = new Vector2(scale, scale);
         Position = position;
-        // ARC-UI-3335: another window size can be another step of the kit. The host places the window every frame, so only a change redraws it.
-        if (_placedIn == GetViewportRect().Size) return;
-        _placedIn = GetViewportRect().Size;
+        AreaFloaterLayer.FilterFor(this, scale);
+        // Another window size can be another step of the kit, and another scale paints the text and the frames anew. The host places the window every frame, so only a change redraws it.
+        if (_placedIn == (GetViewportRect().Size, scale)) return;
+        _placedIn = (GetViewportRect().Size, scale);
         QueueRedraw();
     }
 

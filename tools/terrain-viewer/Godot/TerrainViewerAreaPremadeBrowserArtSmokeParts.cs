@@ -86,6 +86,7 @@ public partial class ViewerToolsApp
         var away = art.ScreenPointForSelfTest(400, 20);
         GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
         await Frames(1);
+        await MenuMessagesForSmoke(require);
         GD.Print("ARC-UI-066 native-smoke browser art PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             _premadeArtContent!.Detail, first.Name, first.Gender, first.Race, first.BackgroundName, Stats = first.Stats, first.Portrait, Second = second!.Name,
             StoryLines = counts, ShownLines = AreaPremadeBrowserArtLayout.Description.Height / height }));
@@ -198,6 +199,7 @@ public partial class ViewerToolsApp
         require(!creation.TypingName && creation.NameText() == defaultName && art.ViewForSelfTest() is { Typing: false } after && after.Character.Name == defaultName,
             "a press beside the field ended the typing with its old text: " + creation.NameText());
         Move(400, 20);
+        await MenuMessagesForSmoke(require);
         GD.Print("ARC-UI-068 native-smoke new character art PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             _premadeArtContent!.Detail, character.Name, character.Gender, character.Race, character.BackgroundName, character.DescriptionTitle,
             Stats = character.Stats, character.Portrait, first.GenderText, GenericDescription = creation.Generic.Definition?.BackgroundDescription }));

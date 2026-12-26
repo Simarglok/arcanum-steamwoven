@@ -144,12 +144,16 @@ public partial class ViewerToolsApp
             Require(_saveListPanel.ArtMode && _saveListPanel._noticeArt.Text.Length == 0 && _saveListPanel.HintForSelfTest().Length == 0
                 && !_saveListPanel._dialog.Visible, "the box is blank with the art: " + _saveListPanel.ArtNoticeForSelfTest());
             // ARC-UI-3503 (MW33): a hint takes the box and gives it back.
-            _saveListPanel.ShowHint(AreaMessageEntry.Text(AreaMessageKind.Hover, "Action:\nLoad Game"), MessageLogNow);
+            var hintTexts = AreaMainMenuTexts.From(number => number switch
+            {
+                AreaMainMenuTexts.ButtonHintTitle => "Action:", AreaSaveListArtLayout.LoadHint => "Load Game", AreaSaveListArtLayout.DeleteHint => "Delete Save Game", _ => null,
+            }, "self-test");
+            _saveListPanel.PointAt(hintTexts, AreaSaveListArtLayout.LoadHint, MessageLogNow);
             Require(_saveListPanel.HintForSelfTest() == "Action:\nLoad Game" && !_saveListPanel._noticeArt.Visible, "the hint shows: " + _saveListPanel.HintForSelfTest());
-            _saveListPanel.ShowHint(null, MessageLogNow);
+            _saveListPanel.PointAt(hintTexts, null, MessageLogNow);
             Require(_saveListPanel.HintForSelfTest().Length == 0 && _saveListPanel._noticeArt.Visible, "leaving blanks the box: " + _saveListPanel.HintForSelfTest());
             // A notice that comes while a hint shows takes the box, so a refusal under the pointer is seen.
-            _saveListPanel.ShowHint(AreaMessageEntry.Text(AreaMessageKind.Hover, "Action:\nDelete Save Game"), MessageLogNow);
+            _saveListPanel.PointAt(hintTexts, AreaSaveListArtLayout.DeleteHint, MessageLogNow);
             _saveList.Refresh(_saveList.Entries, _saveList.SelectedEntry!.Name, "synthetic refusal");
             _saveListPanel.Render(_saveList, SelectedPreview());
             Require(_saveListPanel._noticeArt.Visible && _saveListPanel._noticeArt.Text == "synthetic refusal" && _saveListPanel.HintForSelfTest().Length == 0,

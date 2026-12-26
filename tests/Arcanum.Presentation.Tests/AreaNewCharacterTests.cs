@@ -310,7 +310,9 @@ public sealed class AreaNewCharacterTests
         Assert.AreEqual(CharacterRace.Dwarf, menu.Creation!.Race);
         Assert.AreEqual(AreaMenuCommand.Nothing, menu.Accept(), "ARC-UI-033: the default name is refused");
         Assert.AreEqual("Your character needs a name.", menu.Notice, "message 506 (the project's text here)");
+        Assert.AreEqual((true, menu.Notice, null), (menu.NameRefused, menu.TakeNameRefusal(), menu.TakeNameRefusal()), "written into the message window once a press");
         menu.BeginName();
+        Assert.IsFalse(menu.NameRefused);
         Assert.AreEqual(AreaMenuCommand.Nothing, menu.Type('n'), "a typed letter goes into the name field, not to a button");
         Assert.IsTrue(menu.NameKey(backspace: false), "Enter ends the typing");
         Assert.IsFalse(menu.NameKey(backspace: true), "no longer typing: the key is the window's");
