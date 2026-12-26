@@ -87,6 +87,19 @@ public sealed class SchematicRecordInkTests
     }
 
     [TestMethod]
+    public void The_paper_between_a_redrawn_bow_and_its_string_is_no_ink()
+    {
+        // The original leaves the frame open on the right, the redraw closes it; the stain inside is the old paper's.
+        const int scale = 3;
+        var record = Sheet(1, 0.9f, (x, y) => x is >= 90 and < 170 && y is >= 72 and < 108 && (x < 98 || y < 78 || y >= 102) ? 0.5f : 1f);
+        var redraw = Sheet(scale, 0.8f, (x, y) => x is < 90 or >= 170 || y is < 72 or >= 108 ? 1f : x < 98 || x >= 162 || y < 78 || y >= 102 ? 0.45f : x is >= 125 and < 135 && y is >= 88 and < 90 ? 0.8f : 1f);
+        var ink = SchematicRecordInk.Of(redraw, Width * scale, Height * scale, record, Bare);
+        Assert.IsNotNull(ink);
+        Assert.IsLessThan(150, (int)ink[((90 * scale + 1) * Width * scale + 166 * scale + 1) * 4]);
+        Assert.AreEqual(255, ink[((88 * scale + 1) * Width * scale + 130 * scale + 1) * 4]);
+    }
+
+    [TestMethod]
     public void A_picture_that_is_no_whole_record_gives_none()
     {
         Assert.IsNull(SchematicRecordInk.Of(new byte[64 * 64 * 4], 64, 64, Bare, Bare));
