@@ -579,7 +579,7 @@ public sealed class HeroBodyArtTests
         {
             var (pinned, read) = (human.Resource(action), woman.Profile.Resource(action));
             Assert.AreEqual((pinned.Ordinal, pinned.Selector, pinned.FramesPerGroup, pinned.RawFramesPerSecond, pinned.ActionFrame, pinned.Stride),
-                (read.Ordinal, read.Selector, read.FramesPerGroup, read.RawFramesPerSecond, read.ActionFrame, read.Stride), action.ToString());
+                (read.Ordinal, read.Selector, read.FramesPerGroup, read.RawFramesPerSecond, read.ActionFrame, read.Stride is { } stride ? stride with { Frames = null } : null), action.ToString());
         }
         // ARC-COMBAT-021: the five pinned actions' frames are the fixed human's; the fall-down and get-up frames come on top.
         var fiveSelectors = human.Actions.Select(action => human.Resource(action).Selector).ToHashSet();

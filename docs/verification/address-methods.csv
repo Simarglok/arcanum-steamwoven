@@ -1067,6 +1067,7 @@ Arcanum.World,MoveToLeader,,pending,
 Arcanum.World,MoverDead,,exempt,host
 Arcanum.World,Name,,pending,
 Arcanum.World,NeedsAmmunition,,exempt,host
+Arcanum.World,Next,HeroStride,exempt,host
 Arcanum.World,NoticeKill,,exempt,host
 Arcanum.World,Npc,,exempt,host
 Arcanum.World,NpcArt,,exempt,host
@@ -1083,6 +1084,7 @@ Arcanum.World,ObserveLeaves,,pending,
 Arcanum.World,ObserveRound,,pending,
 Arcanum.World,OccupantInPlaceOf,,exempt,reference
 Arcanum.World,OccupiedFrame,,exempt,host
+Arcanum.World,Of,StrideFrames,exempt,host
 Arcanum.World,Open,AreaBarter,pending,
 Arcanum.World,Open,AreaDoorHost,pending,
 Arcanum.World,Open,AreaItemAimHost,exempt,host
