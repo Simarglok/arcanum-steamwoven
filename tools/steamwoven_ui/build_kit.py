@@ -193,6 +193,14 @@ def menu_ring_parts() -> list[dict]:
     return parts
 
 
+def toggle_part() -> dict:
+    """ARC-UI-5675: frame 1 of art 747, the info button with the info hidden."""
+    ident = f"{TOGGLE}_down"
+    part = new_part(ident, "hardware", "zone", ["M05", "M06"], None, "B-HARDWARE", f"art 747's frame 1, the save's info hidden: {TOGGLE_NOTE}", master=True, provenance=f"rule:toggle_kit:{ident}")
+    part["size"], part["size_basis"] = [120, 120], "rule"
+    return part
+
+
 def new_parts() -> list[dict]:
     parts = [
         new_part(f"cap.{strip}_strip_{side}", "cap", f"{strip}-strip-{side}-end", [window], "BOARD", "B-BOARD",
@@ -621,6 +629,9 @@ READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 MENU_PIECES = frozenset({"backdrop.saveloadbackground", "backdrop.pregencharacterbase", "backdrop.createcharacterbase", "backdrop.charrace_base", "backdrop.portname_base"})
 MENU_COVER = "hardware.saveshotcover"
 MENU_WAITS = "menu_backdrop.py, ARC-UI-2934; not installed before #5888"
+# ARC-UI-5675: the info button of the save and load windows; toggle_kit.py makes it (a test pins the ids)
+TOGGLE = "hardware.texttoggle"
+TOGGLE_NOTE = "the whole button, art 747's own ring, groove and dome made round, the sign drawn at its cells (toggle_kit.py, ARC-UI-5675); no Codex, the old HD pack's frame is jagged"
 # ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
 MAP_FRAME = "backdrop.mapmain"
 SLOT_OVERLAYS = {"hardware.schem_no_item": "red", "hardware.schem_have_item": "green"}   # ARC-UI-5676: the schematic window's component overlays (slot_overlay.py)
@@ -781,6 +792,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             what = ("the preview's frame, a cut of the same picture as backdrop.saveloadbackground, the oval open" if ident == MENU_COVER else
                     f"{PLANK} in the art's shadows, the original's brass and black fields; no ring, dome or lens")
             part["note"] = f"{what}; {MENU_WAITS}"
+        if ident == TOGGLE:  # ARC-UI-5675
+            part["status"], part["provenance"] = "master", f"rule:toggle_kit:{ident}"
+            part["note"] = f"frame 0, the save's info on show: {TOGGLE_NOTE}"
         if ident == MAP_FRAME:  # ARC-UI-2932 (BD-E): the wood, the wells and gilt lines by rule, art 138's rose and ring enlarged, the letters and the legend by rule, only the bracket from the pack
             part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "
@@ -808,6 +822,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     parts.extend(new_parts())
     parts.append(reading_desk_part())
     parts.extend(menu_ring_parts())
+    parts.append(toggle_part())
     parts.extend(dome_hud_parts({p["id"]: p for p in parts if p["id"] in SKILL_PLATES or p["id"] in DISC_PLATES or p["id"] in SCHOOL_PLATES}))
     parts.extend(page_button_parts({p["id"]: p for p in parts if p["id"] in PAGE_PLATES}))
     parts.extend(small_parts({p["id"]: p for p in parts if p["id"] in SMALL_PLATES}))

@@ -2847,6 +2847,11 @@ python3 -B tools/steamwoven_ui/menu_board_clean.py self-test
 
 Run with the private venv of `schematic.py`; the output must lie below `local/steamwoven-ui`. It takes the leftovers off the wood of the menu top strip (art 336): the flat bands and the doubled scratch where the old iron plates were cut out, the old right plate's dark, and the dots the compose step pasted in. The inputs are the board of ARC-UI-3260 (from the kit or from `backup-pre-ARC-UI-6007`) and the wood of batch B-BOARD, pinned by hash. It prints how many pixels changed in the zones at the plates and in dots, and how many elsewhere (0), and the worst light difference from art 336 over the 4 x 4 unit fields of wood at the right plate's tip (4.67 levels, limit 8; the grey units of the iron tip are no wood and do not count). `hardware_build.py strips` still makes the board with the leftovers, so run this after it (and pin the new hash). It belongs to the plates of `menu_plate_edge.py`: install both together.
 
+## Steamwoven info button of the save and load windows (ARC-UI-5675)
+PY -B tools/steamwoven_ui/toggle_kit.py build --out <dir>            # hardware.texttoggle and hardware.texttoggle_down, below local/steamwoven-ui
+PY -B tools/steamwoven_ui/toggle_kit.py compare --masters <dir>      # mean light by sector and radius, original -> part
+PY -B tools/steamwoven_ui/toggle_kit.py self-test
+`PY` is the private venv of `schematic.py`. It reads the two census frames of art 747 only; no Codex and no old HD pack.
 ## Steamwoven common brass (ARC-UI-2934)
 
 `tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
