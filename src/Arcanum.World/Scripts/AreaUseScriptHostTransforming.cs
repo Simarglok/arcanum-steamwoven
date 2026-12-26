@@ -67,7 +67,7 @@ public sealed partial class AreaUseScriptHost
         : ScrEffectApplier.ApplyTransformingStates(effects.ObjectStates, ApplyObjectState,
             request =>
             {
-                if ((transforming.Made = ApplyTransform(request, keepRemovalLines: true)) is { } made && !TransformsItemInUse(request.Object)) _world!.TransformMade?.Invoke(made.Code);
+                if ((transforming.Made = ApplyTransform(request, keepRemovalLines: true)) is { } made && !TransformsItemInUse(request.Object)) _world!.TransformMade(made.Code);
                 return transforming.Made;
             },
             request =>
@@ -121,9 +121,9 @@ public sealed partial class AreaUseScriptHost
         if (IsPc(obj) || obj.Map != _shownMap || CarriedFromAway(obj) || Row(obj) is not { Type: NpcType }) return Not("only an NPC of the shown map");
         if (AlreadyDestroyed(obj)) return Not("the NPC is destroyed already");
         if (DestroyPointRefusal(obj) is { } scriptWhy) return Not(scriptWhy);
-        if (_world?.Critter is not { } critter || !critter(request.Value)) return Not("no critter prototype the session can create");
+        if (_world?.Critter(request.Value) != true) return Not("no critter prototype the session can create");
         if (Place(obj) is not { } cell) return Not("it has no tile");
-        if (_world.Vitals?.Invoke(obj.Code) is not { } vitals) return Not("its hit points and fatigue are unknown: the shares cannot be carried");
+        if (_world.Vitals(obj.Code) is not { } vitals) return Not("its hit points and fatigue are unknown: the shares cannot be carried");
         if (vitals.MaxHitPoints <= 0 || vitals.MaxFatigue <= 0) return Not("a maximum of 0: the original divides by it without a guard (0x4AB400)");
         if (TransformPercents(vitals) is not (100, 100) && _world.CarryVitals is null) return Not("its hit points or fatigue are below full and the viewer's life cannot carry the shares");
         if (TransformDestroyRefusal(obj, cell) is { } dropWhy) return Not($"the session would refuse the destroy's drops ({dropWhy})");
@@ -171,7 +171,7 @@ public sealed partial class AreaUseScriptHost
         var removed = _session.DestroyCreatedObject(_session.Version, critter.Code, cell, ItemScripts);
         if (removed.Disposition == GameSessionDisposition.Rejected) return false;
         _removalMessages.AddRange(removed.Messages);
-        _world?.ObjectDestroyed?.Invoke(critter);
+        _world?.ObjectDestroyed(critter);
         return true;
     }
 
@@ -207,15 +207,15 @@ public sealed partial class AreaUseScriptHost
         if (TransformsItemInUse(old)) return ApplyItemTransform(request);
         var cell = Place(old)!.Value;
         // The plan's vitals may have moved since (an earlier request of the run): read again, refuse on any that cannot carry.
-        if (_world?.Vitals?.Invoke(old.Code) is not { MaxHitPoints: > 0, MaxFatigue: > 0 } oldVitals) return null;
+        if (_world?.Vitals(old.Code) is not { MaxHitPoints: > 0, MaxFatigue: > 0 } oldVitals) return null;
         var percents = TransformPercents(oldVitals);
         var made = _session.CreateObject(_session.Version, SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell);
         if (made.Object is not { } critter) return null;
         LastTransformed = critter;
-        _world.CritterMade?.Invoke(critter.Entity);
+        _world.CritterMade(critter.Entity);
         // ARC-SCRIPT-2519 (TI5c, F2, 0x502880 and 0x502930): the made critter takes the old object's art rotation, read now while the old NPC stands. Steamwoven keeps a critter's facing as its recorded place (npc.pos: the AI host
         // stands a created critter there when it hosts it and a save keeps it), written once nothing can take the critter away again. A follower of the PC has no mover facing of its own in the AI host (its body is the companion's): not carried.
-        var facing = FollowsPc(old) ? null : _world.NpcFacing?.Invoke(old.Code);
+        var facing = FollowsPc(old) ? null : _world.NpcFacing(old.Code);
         void CarryFacing() { if (facing is { } turned) _session.RecordNpcPlace(_session.Version, new SessionMapId(_shownMap), critter.Entity, cell, turned); }
         // The old NPC stays on any refusal below: the made critter goes again (the host's sync of it is the viewer's own, as for any created critter that is destroyed).
         ScrObjectRef? Undo()

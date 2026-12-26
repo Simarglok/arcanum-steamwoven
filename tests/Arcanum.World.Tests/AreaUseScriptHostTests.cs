@@ -228,7 +228,7 @@ public sealed class AreaUseScriptHostTests
         WithContent(content =>
         {
             using var session = AreaCombatReadingScriptTests.HeroWithKit();
-            var host = new AreaUseScriptHost(session, 1, [], [Inventory()], content, new AreaScriptWorld(() => new CellCoord(12, 22), _ => false, _ => null, () => new OpenMap()));
+            var host = new AreaUseScriptHost(session, 1, [], [Inventory()], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 22), DropMap = () => new OpenMap() });
             var sector = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry, new(0, 0), -1, new(0, 0), 0, 0, 733);
             Assert.AreEqual(385, session.QueryGold());
             var run = host.RunPlaced(sector, session.Rules.Scripts);
@@ -603,7 +603,7 @@ public sealed class AreaUseScriptHostTests
             var far = Row(Key(13), 3, 0, 1673) with { WorldX = 23 };
             var busted = Row(3, 3, 0, 1673);
             var herb = new AreaPrototypeItem(new(SessionItemType.Food, 10061, 7001, 10061), 0x1234, new(1));
-            var world = new AreaScriptWorld(() => new CellCoord(12, 22), row => row.Key == busted.Key, number => number == 10041 ? herb : null, () => new OpenMap());
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 22), Gone = row => row.Key == busted.Key, Item = number => number == 10041 ? herb : null, DropMap = () => new OpenMap() };
             var host = new AreaUseScriptHost(session, 1, [Gate(0), marker, far, busted], [Inventory()], content, world);
             Assert.AreEqual(2, host.SceneryInVicinity(host.Pc).Count, "the gate and the marker; not the far or the busted one");
             var sector = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.SectorEntry, new(0, 0), -1, new(0, 0), 0, 0, 730);
@@ -623,7 +623,7 @@ public sealed class AreaUseScriptHostTests
             Assert.AreEqual(Arcanum.Simulation.Items.CreatedItemRules.Limit + 1, session.QueryPlacedItems().Count);
             // A prototype that is no item leaves the whole run unapplied.
             var noWorld = new AreaUseScriptHost(session, 1, [marker], [Inventory()], content,
-                new AreaScriptWorld(() => new CellCoord(12, 22), _ => false, _ => null, () => new OpenMap()));
+                AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 22), DropMap = () => new OpenMap() });
             var refused = noWorld.RunPlaced(sector, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome, refused.Detail);
             StringAssert.Contains(refused.Detail, "no item prototype");
@@ -643,7 +643,7 @@ public sealed class AreaUseScriptHostTests
             var marker = Row(2, 3, 0, 1673);
             var second = Row(3, 3, 0, 1673);
             var herb = new AreaPrototypeItem(new(SessionItemType.Food, 10061, 7001, 10061), 0x1234, new(1));
-            var world = new AreaScriptWorld(() => new CellCoord(12, 22), _ => false, number => number == 10041 ? herb : null, () => new OpenMap());
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 22), Item = number => number == 10041 ? herb : null, DropMap = () => new OpenMap() };
             var host = new AreaUseScriptHost(session, 1, [Gate(0), marker, second], [Inventory()], content, world);
             var list = host.SceneryInVicinity(host.Pc);
             Assert.AreEqual(3, list.Count);
@@ -667,7 +667,7 @@ public sealed class AreaUseScriptHostTests
         {
             using var session = ConversationSessionFixture.Create();
             var herb = new AreaPrototypeItem(new(SessionItemType.Food, 10061, 7001, 10061), 0x1234, new(1));
-            var world = new AreaScriptWorld(() => new CellCoord(12, 22), _ => false, number => number == 10041 ? herb : null, () => new OpenMap(), Critter: number => number == 20);
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 22), Item = number => number == 10041 ? herb : null, DropMap = () => new OpenMap(), Critter = number => number == 20 };
             var gate = Gate(731);
             var host = new AreaUseScriptHost(session, 1, [gate], [Inventory()], content, world);
             var ran = host.Run(gate, session.Rules.Scripts);
@@ -687,7 +687,7 @@ public sealed class AreaUseScriptHostTests
             // A prototype the world calls no critter and no item leaves the run unapplied, with nothing made.
             var before = session.Version;
             var noCritters = new AreaUseScriptHost(session, 1, [gate], [Inventory()], content,
-                new AreaScriptWorld(() => new CellCoord(12, 22), _ => false, number => number == 10041 ? herb : null, () => new OpenMap(), Critter: _ => false));
+                AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 22), Item = number => number == 10041 ? herb : null, DropMap = () => new OpenMap(), Critter = _ => false });
             var refused = noCritters.Run(gate, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome, refused.Detail);
             StringAssert.Contains(refused.Detail, "no item prototype and no critter prototype");
@@ -891,7 +891,7 @@ public sealed class AreaUseScriptHostTests
             var away = new AreaInventoryMap(2, new([new(AreaUseScriptHost.EntityId(guestRow), SessionHolderKind.Npc, false, false, [], [])], []),
                 new Dictionary<string, AreaObjectRecord> { [AreaUseScriptHost.EntityId(guestRow)] = guestRow });
             AreaUseScriptHost With(bool standsHere) => new(session, 1, [Gate(0)], [Inventory(), away], content,
-                new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, CritterCell: obj => standsHere && obj == guest ? new CellCoord(13, 20) : null));
+                AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), CritterCell = obj => standsHere && obj == guest ? new CellCoord(13, 20) : null });
 
             var ran = With(true).RunPlaced(tile, session.Rules.Scripts, null, guest);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
@@ -914,7 +914,7 @@ public sealed class AreaUseScriptHostTests
             var followerRow = Row(20, 16, 0, 9000);
             var follower = new ScrObjectRef(1, AreaUseScriptHost.EntityId(followerRow));
             AreaUseScriptHost With(bool carried) => new(session, 1, [Gate(0)], [Inventory()], content,
-                new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Companions: () => carried ? [new(follower.Code, followerRow, 1)] : []));
+                AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Companions = () => carried ? [new(follower.Code, followerRow, 1)] : [] });
 
             var ran = With(true).RunPlaced(tile, session.Rules.Scripts, null, follower);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
@@ -934,12 +934,12 @@ public sealed class AreaUseScriptHostTests
             var thing = Row(21, 3, 0, 9000);
             var thingRef = new ScrObjectRef(1, AreaUseScriptHost.EntityId(thing));
             var typed = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content,
-                new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Companions: () => [new(thingRef.Code, thing, 1)])).RunPlaced(tile, session.Rules.Scripts, null, thingRef);
+                AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Companions = () => [new(thingRef.Code, thing, 1)] }).RunPlaced(tile, session.Rules.Scripts, null, thingRef);
             StringAssert.Contains(typed.Detail, "not an NPC");
             var farRow = Row(22, 16, 0, 9000, map: 2);
             var far = new ScrObjectRef(2, AreaUseScriptHost.EntityId(farRow));
             var farRun = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content,
-                new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Companions: () => [new(far.Code, farRow, 2)])).RunPlaced(tile, session.Rules.Scripts, null, far);
+                AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Companions = () => [new(far.Code, farRow, 2)] }).RunPlaced(tile, session.Rules.Scripts, null, far);
             StringAssert.Contains(farRun.Detail, "does not stand on the shown map");
 
             // A row the shown window holds wins over the companion record.
@@ -947,7 +947,7 @@ public sealed class AreaUseScriptHostTests
             var shownRef = new ScrObjectRef(1, AreaUseScriptHost.EntityId(shownRow));
             var other = Row(23, 3, 0, 9000);
             var both = new AreaUseScriptHost(session, 1, [Gate(0), shownRow], [Inventory()], content,
-                new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Companions: () => [new(shownRef.Code, other, 1)])).RunPlaced(tile, session.Rules.Scripts, null, shownRef);
+                AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Companions = () => [new(shownRef.Code, other, 1)] }).RunPlaced(tile, session.Rules.Scripts, null, shownRef);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, both.Outcome, both.Detail);
         });
     }
@@ -962,7 +962,7 @@ public sealed class AreaUseScriptHostTests
             var tile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 750);
             var npcRow = Row(9, 16, 0, 9000);
             var stops = new List<SessionPeaceStep>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Stopped: stops.Add);
+            var world = AreaScriptEmptyWorld.World with { Stopped = stops.Add };
             var host = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, world);
             var npc = new ScrObjectRef(1, Entity(9));
             var targets = new AreaObjectTargets(1, [npcRow], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
@@ -1035,8 +1035,8 @@ public sealed class AreaUseScriptHostTests
             (stats[0], stats[17], stats[22], stats[26], stats[27]) = (14, 7, 4, 1, 2);
             var target = SessionLifeTarget.Critter(npc.Code, new Arcanum.Simulation.Combat.LifeFacts(), default);
             var asked = new List<CellCoord>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                NpcStats: entity => entity == npc.Code ? new(target, stats) : null, SectorAptitude: cell => { asked.Add(cell); return 3; });
+            var world = AreaScriptEmptyWorld.World with {
+                NpcStats = entity => entity == npc.Code ? new(target, stats) : null, SectorAptitude = cell => { asked.Add(cell); return 3; } };
             var host = new AreaUseScriptHost(session, 1, [Gate(0), npcRow], [Inventory()], content, world);
             Assert.AreEqual(7, host.EffectiveStat(npc, 17));
             Assert.AreEqual(4, host.EffectiveStat(npc, 9), "strength 14 - 10");
@@ -1079,7 +1079,7 @@ public sealed class AreaUseScriptHostTests
             var tile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 775);
             Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.FloatLine));
             Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.FloatLine), "a use click's set holds float line too (ARC-RENDER-2197)");
-            var host = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) });
             var ran = host.RunPlaced(tile, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(48), "the lines after the float ran");
@@ -1103,7 +1103,7 @@ public sealed class AreaUseScriptHostTests
                 Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
             }
             Assert.AreEqual(SessionNewspaperState.NewGame, session.QueryNewspaper());
-            var host = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) });
             var ran = host.RunPlaced(tile, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.GlobalFlag(70), "the lines after the newspaper actions ran");
@@ -1125,7 +1125,7 @@ public sealed class AreaUseScriptHostTests
             var stopTile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 752);
             var npc = new ScrObjectRef(1, Entity(9));
             var stops = new List<SessionPeaceStep>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Stopped: stops.Add);
+            var world = AreaScriptEmptyWorld.World with { Stopped = stops.Add };
             using (var session = ConversationSessionFixture.Create())
             {
                 Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, Entity(9)).Disposition);
@@ -1334,8 +1334,8 @@ public sealed class AreaUseScriptHostTests
             var asked = new List<(string Npc, string? Item, string Target, int Skill, int Modifier)>();
             var portal = true;
             var openable = new AreaScriptOpenable(new SessionOpenable(new SessionMapId(1), "oid:door"), new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Portal, 0, 0, 0), new Arcanum.Simulation.Locks.PortalArt(true, 3, 7), 3);
-            AreaUseScriptHost Open(bool ai) => new(session, 1, [npc], [items], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                Openable: _ => portal ? openable : null, ScriptUseItemWithSkill: ai ? (who, item, target, skill, modifier) => { asked.Add((who, item, target, skill, modifier)); return "started"; } : null));
+            AreaUseScriptHost Open(bool ai) => new(session, 1, [npc], [items], content, AreaScriptEmptyWorld.World with {
+                Openable = _ => portal ? openable : null, ScriptUseItemWithSkill = ai ? (who, item, target, skill, modifier) => { asked.Add((who, item, target, skill, modifier)); return "started"; } : null });
             var user = new ScrObjectRef(1, AreaUseScriptHost.EntityId(npc));
             var host = Open(true);
             var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, "oid:door", user);

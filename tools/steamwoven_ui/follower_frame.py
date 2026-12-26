@@ -188,8 +188,8 @@ def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE, mar
 
 
 def grain_plane(plate: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-    whole = strip.fine_iron(plate)
-    return np.vstack((whole, whole[::-1]))[:size[1], 300:300 + size[0]]
+    whole = strip.even_grain(strip.fine_iron(plate), (max(size[1], strip.SIZE[1]), strip.SIZE[0]))
+    return whole[:size[1], 300:300 + size[0]]
 
 
 def build(local_root: Path, out: Path, size: tuple[int, int] = SIZE) -> dict:

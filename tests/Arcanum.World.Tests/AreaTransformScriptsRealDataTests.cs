@@ -40,10 +40,10 @@ public sealed class AreaTransformScriptsRealDataTests
         var critter = session.CreateObject(session.Version, SessionCreatedKind.Critter, 27408, new(1), new(14, 20)).Object!;
         var row = Npc(1, point, script) with { Key = new("created", 1, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(critter.Entity), 0) };
         var asked = new List<string>();
-        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Critter: _ => true, CreatedRow: entity => entity == critter.Entity ? row : Npc(2, point, 0),
-            Vitals: _ => new AreaScriptVitals(hitPoints, maxHitPoints, 20, 20, 0), CarryVitals: (_, _, _) => true, CanKill: _ => true, Kill: _ => { asked.Add("kill"); return true; },
-            HealFatigue: (_, _) => { asked.Add("heal fatigue"); return true; }, ScriptHeal: (_, amount) => { asked.Add("heal " + amount); return "healed"; }, ScriptProne: _ => { asked.Add("prone"); return "lying"; },
-            ScriptAttack: (_, _) => { asked.Add("attack"); return "attacked"; }, ScriptCast: (caster, _, spell, _, _) => { asked.Add("cast " + spell + " by " + caster); return "cast"; });
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Critter = _ => true, CreatedRow = entity => entity == critter.Entity ? row : Npc(2, point, 0),
+            Vitals = _ => new AreaScriptVitals(hitPoints, maxHitPoints, 20, 20, 0), CarryVitals = (_, _, _) => true, CanKill = _ => true, Kill = _ => { asked.Add("kill"); return true; },
+            HealFatigue = (_, _) => { asked.Add("heal fatigue"); return true; }, ScriptHeal = (_, amount) => { asked.Add("heal " + amount); return "healed"; }, ScriptProne = _ => { asked.Add("prone"); return "lying"; },
+            ScriptAttack = (_, _) => { asked.Add("attack"); return "attacked"; }, ScriptCast = (caster, _, spell, _, _) => { asked.Add("cast " + spell + " by " + caster); return "cast"; } };
         var host = new AreaUseScriptHost(session, 1, [], [], content, world);
         var rules = session.Rules.Scripts;
         var ran = point switch
@@ -71,7 +71,7 @@ public sealed class AreaTransformScriptsRealDataTests
         using var session = ConversationSessionFixture.CreateWithHero();
         var critter = session.CreateObject(session.Version, SessionCreatedKind.Critter, 27408, new(1), new(14, 20)).Object!;
         var row = Npc(1, ScrPoint.FirstHeartbeat, 1525) with { Key = new("created", 1, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(critter.Entity), 0) };
-        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, CreatedRow: entity => entity == critter.Entity ? row : null);
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), CreatedRow = entity => entity == critter.Entity ? row : null };
         var host = new AreaUseScriptHost(session, 1, [], [], content, world);
         var ran = host.RunHeartbeat(row, ScrPoint.FirstHeartbeat, session.Rules.Scripts);
         Console.WriteLine($"script 1525: outcome {ran.Outcome}, run {ran.Run?.Outcome}/{ran.Run?.Stop}, detail {ran.Detail}");
@@ -93,9 +93,9 @@ public sealed class AreaTransformScriptsRealDataTests
         var npc = Npc(1, point, script);
         var asked = new List<string>();
         var gone = new List<string>();
-        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, ObjectDestroyed: obj => gone.Add(obj.Code), Critter: _ => true, CreatedRow: _ => Npc(2, point, 0),
-            Vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), CanKill: _ => true, Kill: _ => { asked.Add("kill"); return true; },
-            HealFatigue: (_, _) => { asked.Add("heal fatigue"); return true; }, ScriptHeal: (_, amount) => { asked.Add("heal " + amount); return "healed"; }, ScriptProne: _ => { asked.Add("prone"); return "lying"; });
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), ObjectDestroyed = obj => gone.Add(obj.Code), Critter = _ => true, CreatedRow = _ => Npc(2, point, 0),
+            Vitals = _ => new AreaScriptVitals(40, 40, 20, 20, 0), CanKill = _ => true, Kill = _ => { asked.Add("kill"); return true; },
+            HealFatigue = (_, _) => { asked.Add("heal fatigue"); return true; }, ScriptHeal = (_, amount) => { asked.Add("heal " + amount); return "healed"; }, ScriptProne = _ => { asked.Add("prone"); return "lying"; } };
         var host = new AreaUseScriptHost(session, 1, [npc], [], content, world);
         var entity = AreaUseScriptHost.EntityId(npc);
         // ARC-SCRIPT-3959: a run the old NPC held before the transform.

@@ -66,9 +66,9 @@ public sealed class AreaBustTeleportOriginalTests
         using var items = new AreaPrototypeItems(ContentStack.Open(AreaContentRoot.Discover(arguments.ModulePath).Plan!).Stack!);
         var drop = new AreaDropMap(steps, snapshot.Objects, new HashSet<AreaObjectKey>(), new HashSet<CellCoord>(), _ => false, _ => false);
         var requested = new List<ScrTeleport>();
-        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, new AreaScriptWorld(() => start, _ => false, items.ScriptItem, () => drop,
-            Critter: _ => true, NpcTeleportRefusal: t => ai.ScriptTeleportRefusal(t.Object.Code, t.RuntimeMap, new(t.X, t.Y)),
-            RequestNpcTeleport: t => { requested.Add(t); ai.RequestScriptTeleport(t.Object.Code, t.RuntimeMap, new(t.X, t.Y), ChangeOfPlaceFlags.None, 0); }));
+        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, AreaScriptEmptyWorld.World with { PcCell = () => start, Item = items.ScriptItem, DropMap = () => drop,
+            Critter = _ => true, NpcTeleportRefusal = t => ai.ScriptTeleportRefusal(t.Object.Code, t.RuntimeMap, new(t.X, t.Y)),
+            RequestNpcTeleport = t => { requested.Add(t); ai.RequestScriptTeleport(t.Object.Code, t.RuntimeMap, new(t.X, t.Y), ChangeOfPlaceFlags.None, 0); } });
         var outcomes = new SortedDictionary<int, string>();
         foreach (var broken in snapshot.Objects.Where(o => o.Type == 3))
         {
@@ -124,8 +124,8 @@ public sealed class AreaBustTeleportOriginalTests
         using var items = new AreaPrototypeItems(ContentStack.Open(AreaContentRoot.Discover(arguments.ModulePath).Plan!).Stack!);
         var hero = new CellCoord(0, 0);
         var drop = new AreaDropMap(result.AreaStepSnapshot!, snapshot.Objects, new HashSet<AreaObjectKey>(), new HashSet<CellCoord>(), _ => false, _ => false);
-        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, new AreaScriptWorld(() => hero, _ => false, items.ScriptItem, () => drop,
-            Critter: _ => true, HeroTeleportRefusal: transfers.ScriptTeleportRefusal, RequestHeroTeleport: t => queued.Add(transfers.QueueScriptTeleport(t))));
+        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, AreaScriptEmptyWorld.World with { PcCell = () => hero, Item = items.ScriptItem, DropMap = () => drop,
+            Critter = _ => true, HeroTeleportRefusal = transfers.ScriptTeleportRefusal, RequestHeroTeleport = t => queued.Add(transfers.QueueScriptTeleport(t)) });
         foreach (var row in snapshot.Objects.Where(o => o.Type == 3))
         {
             var script = row.EffectiveFields.FirstOrDefault(f => f.Slot == 31)?.Elements.FirstOrDefault(e => e.Key == (int)ScrPoint.Bust) is { Words.Count: 3 } slot ? (int)slot.Words[2] : 0;

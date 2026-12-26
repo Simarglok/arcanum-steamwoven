@@ -423,6 +423,7 @@ Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
+Session,SessionItemWeight.cs,Items
 Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
@@ -496,6 +497,7 @@ Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
+Godot,HeroKitTables.cs,Items
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd
@@ -677,6 +679,7 @@ Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerEngineTeardown.cs,Launcher
+Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
 Godot,ViewerWindowMode.cs,Launcher

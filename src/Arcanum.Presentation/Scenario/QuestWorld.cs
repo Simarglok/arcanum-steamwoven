@@ -204,49 +204,49 @@ public sealed partial class QuestWorld : IDisposable
         var session = Session; var map = Area.Snapshot.RuntimeMap;
         if (_effects is { } rules) AreaSpellCasterHost.AttachNpcEffectRules(session, rules); // a loaded session; the first one gets them when the tables are read
         var aiHooks = WorldAssembly.ScriptAi(() => _ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
-        var world = new AreaScriptWorld(() => HeroCell, _ => false, _ => null, () => null,
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => HeroCell,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.
-            Kill: obj => ScriptWrites.Kill(obj),
-            CanKill: obj => ScriptWrites.CanKill(obj),
+            Kill = obj => ScriptWrites.Kill(obj),
+            CanKill = obj => ScriptWrites.CanKill(obj),
             // ARC-DEV-4751: a script's damage, heals, vitals and transform percentages are the shared AreaScriptCritterWrites, as the viewer's.
-            ScriptDamage: (victim, amount, type, unresistable) => ScriptWrites.Damage(victim, amount, type, unresistable),
-            ScriptHeal: (victim, amount) => ScriptWrites.HealHitPoints(victim, amount),
-            ScriptDamageAsk: code => ScriptHooks.TakingDamageGoesOn(code, null),
-            HealFatigue: (obj, amount) => ScriptWrites.HealFatigue(obj, amount),
-            ScriptHealLife: (victim, fatigue, poison) => ScriptWrites.HealLife(victim, fatigue, poison),
-            Vitals: npc => ScriptWrites.Vitals(npc),
-            CarryVitals: (entity, hitPointPercent, fatiguePercent) => ScriptWrites.CarryTransformVitals(Session, entity, hitPointPercent, fatiguePercent),
-            MapArea: () => _mapArea, StartMapAreaAt: cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
-            Companions: () => _bodies?.ScriptRows() ?? [],
-            CreatedRow: entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
+            ScriptDamage = (victim, amount, type, unresistable) => ScriptWrites.Damage(victim, amount, type, unresistable),
+            ScriptHeal = (victim, amount) => ScriptWrites.HealHitPoints(victim, amount),
+            ScriptDamageAsk = code => ScriptHooks.TakingDamageGoesOn(code, null),
+            HealFatigue = (obj, amount) => ScriptWrites.HealFatigue(obj, amount),
+            ScriptHealLife = (victim, fatigue, poison) => ScriptWrites.HealLife(victim, fatigue, poison),
+            Vitals = npc => ScriptWrites.Vitals(npc),
+            CarryVitals = (entity, hitPointPercent, fatiguePercent) => ScriptWrites.CarryTransformVitals(Session, entity, hitPointPercent, fatiguePercent),
+            MapArea = () => _mapArea, StartMapAreaAt = cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
+            Companions = () => _bodies?.ScriptRows() ?? [],
+            CreatedRow = entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
             // ARC-DEV-4758: a script's create and transform of a critter, as the viewer's: the prototype's row, the new critter's queued inventory and the transformed one handed to the AI host.
-            Critter: number => ScriptCritterRow(number) is not null,
-            CritterMade: entity => QueuedInventories.Add(entity),
-            TransformMade: _ => SyncCreatedCritters(),
-            CritterCell: critter => CellOf(critter.Code), SectorEntries: SectorEntriesNow,
-            ScriptWalk: (npc, cell, run) =>
+            Critter = number => ScriptCritterRow(number) is not null,
+            CritterMade = entity => QueuedInventories.Add(entity),
+            TransformMade = _ => SyncCreatedCritters(),
+            CritterCell = critter => CellOf(critter.Code), SectorEntries = SectorEntriesNow,
+            ScriptWalk = (npc, cell, run) =>
             {
                 var result = aiHooks.Walk(npc, cell, run);
                 Note(new("script-walk", ScriptOf(npc), $"{cell.X},{cell.Y} {result}"));
                 return result;
             },
             // The script actions that start a goal in the AI host, as the viewer wires them (UseScriptHost, TerrainViewerAreaMapTransfer.cs).
-            ScriptAnimate: aiHooks.Animate,
+            ScriptAnimate = aiHooks.Animate,
             // ARC-DEV-4734: a script's cast, the PC's through the kit's hero cast (the viewer's plays the casting goal), else the AI host's.
-            ScriptCast: WorldAssembly.ScriptCast(() => _ai, (target, spell, free, unresistable) =>
+            ScriptCast = WorldAssembly.ScriptCast(() => _ai, (target, spell, free, unresistable) =>
             {
                 if (!_spellsAsked) return "no cast host";
                 var cast = HeroCast(spell, target, SpellLocation.None, byScript: true, free: free, unresistable: unresistable);
                 return cast.Started ? "cast" : $"not cast: {cast.Why}";
             }),
-            ScriptAttack: (attacker, victim) =>
+            ScriptAttack = (attacker, victim) =>
             {
                 if (_ai is not { } ai) return "no AI host";
                 SyncCreatedCritters(); // the viewer's: a critter this run created is synced first (the host holds the attacker only then)
                 return $"{ai.ScriptAttack(attacker, victim)}";
             },
-            ScriptReaction: aiHooks.Reaction,
-            CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
+            ScriptReaction = aiHooks.Reaction,
+            CanSee = aiHooks.CanSee, CanHear = aiHooks.CanHear, StandardReaction = aiHooks.StandardReaction };
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
             Known = () => Known,

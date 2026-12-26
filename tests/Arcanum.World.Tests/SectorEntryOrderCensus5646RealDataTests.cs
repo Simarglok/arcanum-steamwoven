@@ -90,8 +90,8 @@ public sealed class SectorEntryOrderCensus5646RealDataTests
         // The hero crosses into the sector, then the follower behind it.
         entries.Observe(null, hero);
         foreach (var (entity, cell) in party) entries.Observe(entity, cell);
-        var host = new AreaUseScriptHost(session, map, [walker], [], content, new AreaScriptWorld(() => hero, _ => false, _ => null, () => null, CritterCell: critter => critter.Code == AreaUseScriptHost.EntityId(companion) ? behind : null,
-            Companions: () => follower ? [new(AreaUseScriptHost.EntityId(companion), companion, map)] : [], SectorEntries: () => entries));
+        var host = new AreaUseScriptHost(session, map, [walker], [], content, AreaScriptEmptyWorld.World with { PcCell = () => hero, CritterCell = critter => critter.Code == AreaUseScriptHost.EntityId(companion) ? behind : null,
+            Companions = () => follower ? [new(AreaUseScriptHost.EntityId(companion), companion, map)] : [], SectorEntries = () => entries });
         var placed = new MapPlacedScript(MapTransitionTrigger.TileEntry, new(1179, 313), (tile.Y & 63) * 64 + (tile.X & 63), new(tile.X, tile.Y), 0, 0, 1387);
         var ran = host.RunPlaced(placed, steamwoven ? ScrRuleProfile.Steamwoven : ScrRuleProfile.Original, triggerer: new(map, AreaUseScriptHost.EntityId(walker)));
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);

@@ -25,8 +25,8 @@ public sealed class SectorEntryOrder5646Tests
         AreaHeartbeatScriptTests.WithContent(content =>
         {
             var row = world.MapRow;
-            var host = new AreaUseScriptHost(world.Session, row.Key.RuntimeMap, [row], [], content, new AreaScriptWorld(() => world.Hero, _ => false, _ => null, () => null, CreatedRow: world.Row,
-                CritterCell: critter => world.Host.Movers.Of(critter.Code)?.Cell, SectorEntries: () => world.Observe()));
+            var host = new AreaUseScriptHost(world.Session, row.Key.RuntimeMap, [row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => world.Hero, CreatedRow = world.Row,
+                CritterCell = critter => world.Host.Movers.Of(critter.Code)?.Cell, SectorEntries = () => world.Observe() });
             vicinity = [.. host.CrittersInVicinity(new(row.Key.RuntimeMap, world.MapNpc)).Where(o => host.CellOf(o) is { X: < 64 }).Select(o => o == host.Pc ? Hero : o.Code)];
         });
         string[] scanned = [.. world.Scan().Where(c => c.World.X < 64).Select(c => c.Combatant.Entity ?? Hero)];

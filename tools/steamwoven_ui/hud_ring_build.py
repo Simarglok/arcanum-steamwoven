@@ -58,16 +58,16 @@ def original(frames: Path) -> np.ndarray:
     return np.median(pieces, axis=0)
 
 
-def unrolled(picture: np.ndarray, middle: tuple[float, float]) -> np.ndarray:
-    """RGB by radius (`SEEN`, `STEP`) and angle (`TURNS`): the light of a round ring whose means over the picture's pixels are the picture."""
-    rows, columns = int(round((SEEN[1] - SEEN[0]) / STEP)) + 1, TURNS
+def unrolled(picture: np.ndarray, middle: tuple[float, float], seen: tuple[float, float] = SEEN, turns: int = TURNS, step: float = STEP) -> np.ndarray:
+    """RGB by radius (`seen`, `step`) and angle (`turns`): the light of a round ring whose means over the picture's pixels are the picture."""
+    rows, columns = int(round((seen[1] - seen[0]) / step)) + 1, turns
     yy, xx = np.mgrid[:picture.shape[0], :picture.shape[1]]
     far = np.hypot(xx + 0.5 - middle[0], yy + 0.5 - middle[1])
-    ys, xs = np.nonzero((far > SEEN[0] + 0.7) & (far < SEEN[1] - 0.7))
+    ys, xs = np.nonzero((far > seen[0] + 0.7) & (far < seen[1] - 0.7))
     part = (np.arange(6) + 0.5) / 6
     sy, sx = (grid.ravel() for grid in np.meshgrid(part, part, indexing="ij"))
     dx, dy = xs[:, None] + sx - middle[0], ys[:, None] + sy - middle[1]
-    r, t = (np.hypot(dx, dy) - SEEN[0]) / STEP, np.arctan2(dy, dx) % (2 * np.pi) / (2 * np.pi) * columns
+    r, t = (np.hypot(dx, dy) - seen[0]) / step, np.arctan2(dy, dx) % (2 * np.pi) / (2 * np.pi) * columns
     r0, t0 = np.clip(np.floor(r).astype(int), 0, rows - 2), np.floor(t).astype(int)
     fr, ft = r - r0, t - t0
     lay = np.zeros((len(ys), rows * columns))

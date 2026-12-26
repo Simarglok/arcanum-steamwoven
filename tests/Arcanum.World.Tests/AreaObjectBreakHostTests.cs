@@ -145,9 +145,9 @@ public sealed class AreaObjectBreakHostTests
 
     private static (AreaUseScriptHost Host, AreaTraps Traps) Hosts(GameSessionOwner session, ScriptContent content, Probe probe, bool castHost, params AreaObjectRecord[] shown)
     {
-        var host = new AreaUseScriptHost(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-            ScriptDamage: (victim, amount, type, unresistable) => { probe.Damaged.Add($"{victim}:{amount}"); return "damaged"; },
-            ObjectDestroyed: obj => probe.Gone.Add($"{obj.Map}:{obj.Code}:{session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery)}")));
+        var host = new AreaUseScriptHost(session, 1, shown, [], content, AreaScriptEmptyWorld.World with {
+            ScriptDamage = (victim, amount, type, unresistable) => { probe.Damaged.Add($"{victim}:{amount}"); return "damaged"; },
+            ObjectDestroyed = obj => probe.Gone.Add($"{obj.Map}:{obj.Code}:{session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery)}") });
         probe.Host = host;
         var traps = new AreaTraps(session, host, shown, _ => false, () => castHost ? probe.Effects : null);
         host.Traps = traps.Use;
@@ -187,9 +187,9 @@ public sealed class AreaObjectBreakHostTests
                 var statue = Row(1, Scenery, 0, script);
                 var log = new List<string>();
                 AreaUseScriptHost? host = null;
-                host = new AreaUseScriptHost(session, 1, [statue], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                    HeroTeleportRefusal: t => { log.Add($"check {t.Object.Code} flag={host!.GlobalFlag(2309)}"); return null; },
-                    RequestHeroTeleport: t => log.Add($"request {t.CatalogueMap} {t.X},{t.Y} flag={host!.GlobalFlag(2309)}")));
+                host = new AreaUseScriptHost(session, 1, [statue], [], content, AreaScriptEmptyWorld.World with {
+                    HeroTeleportRefusal = t => { log.Add($"check {t.Object.Code} flag={host!.GlobalFlag(2309)}"); return null; },
+                    RequestHeroTeleport = t => log.Add($"request {t.CatalogueMap} {t.X},{t.Y} flag={host!.GlobalFlag(2309)}") });
                 var broke = AreaObjectBreakHost.Run(host, null, statue, SessionObjectHostSteps.BustScript, byHero, false, session.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.Teleport, broke.Bust!.Outcome, broke.Bust.Detail);
                 CollectionAssert.AreEqual(new[] { $"check {host.Pc.Code} flag=True", "request 5001 30,40 flag=True" }, log, $"{script} by hero {byHero}");
@@ -207,8 +207,8 @@ public sealed class AreaObjectBreakHostTests
             var statue = Row(1, Scenery, 0, 848);
             var entity = AreaUseScriptHost.EntityId(statue);
             var requests = 0;
-            var host = new AreaUseScriptHost(session, 1, [statue], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                HeroTeleportRefusal: _ => "ARRIVAL_NOT_ADMITTED", RequestHeroTeleport: _ => requests++));
+            var host = new AreaUseScriptHost(session, 1, [statue], [], content, AreaScriptEmptyWorld.World with {
+                HeroTeleportRefusal = _ => "ARRIVAL_NOT_ADMITTED", RequestHeroTeleport = _ => requests++ });
             var refused = host.RunBust(entity, host.Pc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, refused.Outcome, refused.Detail);
             Assert.IsTrue(host.GlobalFlag(2309), "the flag line before the teleport applied at its line (IAD4); only the request is refused");
@@ -235,8 +235,8 @@ public sealed class AreaObjectBreakHostTests
                 var caster = Row(2, Npc, 0, 0);
                 var requested = new List<string>();
                 var heroAsked = 0;
-                var host = new AreaUseScriptHost(session, 1, [statue, caster], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                    NpcTeleportRefusal: _ => refusal, RequestNpcTeleport: t => requested.Add(t.Object.Code), HeroTeleportRefusal: _ => null, RequestHeroTeleport: _ => heroAsked++));
+                var host = new AreaUseScriptHost(session, 1, [statue, caster], [], content, AreaScriptEmptyWorld.World with {
+                    NpcTeleportRefusal = _ => refusal, RequestNpcTeleport = t => requested.Add(t.Object.Code), HeroTeleportRefusal = _ => null, RequestHeroTeleport = _ => heroAsked++ });
                 var ran = host.RunBust(AreaUseScriptHost.EntityId(statue), host.BreakerRef(AreaUseScriptHost.EntityId(caster)), session.Rules.Scripts);
                 Assert.AreEqual(refusal is null ? AreaScriptedUseOutcome.NoTeleport : AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
                 CollectionAssert.AreEqual(refusal is null ? new[] { AreaUseScriptHost.EntityId(caster) } : [], requested);

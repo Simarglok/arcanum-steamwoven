@@ -205,7 +205,7 @@ class; the restore of each class moves into it in the same step.
 | 8 | `session-flights` (step A done, #6070: the cut is five whole files) | 18 | 7, 6 | 2 | NPC attack | - |
 | 9 | `session-object-flags` | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` | 4 | 2, 2 | 2 | - | - |
-| 11 | `session-item-weight` | 1 | 1, 1 | 2 | - | - |
+| 11 | `session-item-weight` (step A done, #6077: the cut is one whole file) | 1 | 1, 1 | 2 | - | - |
 | 12 | `client-eye-candy`, `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
 - **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
@@ -217,7 +217,8 @@ class; the restore of each class moves into it in the same step.
   answers `Changed`, `NoChange` and `Reject`. Of what the cuts call core (above), `_limits` is not in it: they are fixed values, none of the four recommended cuts reads them, and a part
   that does is given them by itself. Answers of another type (`RejectItem`, `RejectEffect`) go with their topic.
   With the three answers in the core `session-object-flags` has 1 way back, none later (4 and 3 in the table above); the other three cuts stay as they were.
-- All client cuts wait for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
+- The client cuts have what they waited for: `ViewerScene` (#5914) gives a part the game, map, mode, walker, kit lists and rules.
+  Of what the cuts call core (above), the canvas and the lists of a frame's bodies are not in it: they are drawing, not the running scene. The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.
 - The seven closing steps replace 354 writes. They are more work than the four session cuts, and they are what keeps rules from being changed past their owner.

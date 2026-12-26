@@ -92,7 +92,7 @@ public sealed class AreaNewSectorScriptTests
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, Func<IReadOnlyList<AreaScriptCompanion>>? carried, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Companions: carried));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World with { Companions = carried ?? AreaScriptEmptyWorld.World.Companions });
 
     [TestMethod]
     public void A_follower_of_the_shown_map_runs_its_new_sector_script_with_the_hero_as_the_triggerer()
@@ -171,7 +171,7 @@ public sealed class AreaNewSectorScriptTests
         {
             using var session = ConversationSessionFixture.Create();
             var follower = Row(6, 913);
-            AreaUseScriptHost With(int area) => new(session, 1, [follower], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, MapArea: () => (area, false)));
+            AreaUseScriptHost With(int area) => new(session, 1, [follower], [], content, AreaScriptEmptyWorld.World with { MapArea = () => (area, false) });
             var attachee = new ScrObjectRef(1, AreaUseScriptHost.EntityId(follower));
             var elsewhere = With(3).RunNewSector(attachee, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, elsewhere.Outcome, elsewhere.Detail);
@@ -222,7 +222,7 @@ public sealed class AreaNewSectorScriptTests
 
         using var session = ConversationSessionFixture.CreateWithHero();
         var follower = Row(1, 1568);
-        var host = new AreaUseScriptHost(session, 1, [follower], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, MapArea: () => (0, false)));
+        var host = new AreaUseScriptHost(session, 1, [follower], [], content, AreaScriptEmptyWorld.World with { MapArea = () => (0, false) });
         var ran = host.RunNewSector(new ScrObjectRef(1, AreaUseScriptHost.EntityId(follower)), session.Rules.Scripts);
         Console.WriteLine($"script 1568: outcome {ran.Outcome}, run {ran.Run?.Outcome}/{ran.Run?.Stop}, lines {ran.Run?.Trace.Count}, detail {ran.Detail}");
         Assert.IsNotNull(ran.Run, ran.Detail);

@@ -113,8 +113,8 @@ public sealed partial class AreaWorldObjectScriptTests
             var npc = Row(2, NpcType, ScrPoint.Heartbeat, 905);
             AreaUseScriptHost? host = null;
             var madeAtKill = new List<int>();
-            var world = new AreaScriptWorld(() => new CellCoord(12, 22), _ => false, number => number == 10041 ? new AreaPrototypeItem(Herb, 0x1234, new(1)) : null, () => new AreaUseScriptHostTests.OpenMap(),
-                Kill: _ => { madeAtKill.Add(session.QueryPlacedItems().Count); return true; });
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 22), Item = number => number == 10041 ? new AreaPrototypeItem(Herb, 0x1234, new(1)) : null, DropMap = () => new AreaUseScriptHostTests.OpenMap(),
+                Kill = _ => { madeAtKill.Add(session.QueryPlacedItems().Count); return true; } };
             host = new(session, 1, [npc], [], content, world);
             var run = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);

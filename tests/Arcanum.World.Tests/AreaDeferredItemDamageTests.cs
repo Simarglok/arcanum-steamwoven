@@ -85,9 +85,9 @@ public sealed class AreaDeferredItemDamageTests
             {
                 var gives = use == UseHost.WithDamage;
                 var useHost = new AreaUseScriptHost(session, snapshot.RuntimeMap, [], [], content,
-                    new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null,
-                        ScriptDamage: gives ? (victim, amount, type, unresistable) => { hits.Damage.Add((victim, amount, type, unresistable)); return "damaged"; } : null,
-                        ScriptHeal: gives ? (victim, amount) => { hits.Heal.Add((victim, amount)); return "healed"; } : null));
+                    AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20),
+                        ScriptDamage = gives ? (victim, amount, type, unresistable) => { hits.Damage.Add((victim, amount, type, unresistable)); return "damaged"; } : null,
+                        ScriptHeal = gives ? (victim, amount) => { hits.Heal.Add((victim, amount)); return "healed"; } : null });
                 host.Scripts.QueryHost = () => useHost;
             }
             test(host, session, new(new(snapshot.RuntimeMap), SessionEventKinds.PlayerEntity), new(new(snapshot.RuntimeMap), "ring"), hits);
@@ -165,7 +165,7 @@ public sealed class AreaDeferredItemDamageTests
         {
             var owner = new Arcanum.Scripting.Scr.ScrObjectRef(pc.Map.RuntimeMap, entity);
             Assert.IsNull(host.Scripts.PowerRatio(new(ring.Map.RuntimeMap, "ring"), owner), "the shown map's use host holds no row of this container");
-            var useHost = new AreaUseScriptHost(session, pc.Map.RuntimeMap, [container], [], null, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null));
+            var useHost = new AreaUseScriptHost(session, pc.Map.RuntimeMap, [container], [], null, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) });
             host.Scripts.QueryHost = () => useHost;
             Assert.AreEqual(100, host.Scripts.PowerRatio(new(ring.Map.RuntimeMap, "ring"), owner));
             Assert.AreNotEqual(100, host.Scripts.PowerRatio(new(ring.Map.RuntimeMap, "ring"), new(pc.Map.RuntimeMap, pc.Entity)), "the hero's own ratio of the complexity 60 is no neutral one");

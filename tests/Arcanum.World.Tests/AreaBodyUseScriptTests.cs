@@ -101,7 +101,7 @@ public sealed class AreaBodyUseScriptTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content) =>
-        new(session, 1, Rows, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        new(session, 1, Rows, [], content, AreaScriptEmptyWorld.World);
 
     private static bool Flag(GameSessionOwner session, int flag) =>
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
@@ -195,8 +195,8 @@ public sealed class AreaBodyUseScriptTests
         Assert.AreEqual(AreaInventoryTargetKind.DeadNpc, inventory.Target(session, 1, row.Key)?.Kind);
         using var content = ScriptContent.Over(stack);
         using var items = new AreaPrototypeItems(ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!);
-        var host = new AreaUseScriptHost(session, 1, [row], [], content, new AreaScriptWorld(() => at, _ => false, items.ScriptItem, () => new OpenDropMap(),
-            Critter: number => Arcanum.Data.Combat.CombatFieldReader.ReadPrototype(prototypes.Read, number + AreaPrototypeItems.PrototypeOffset).Fields is { Object.Type: NpcType }));
+        var host = new AreaUseScriptHost(session, 1, [row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => at, Item = items.ScriptItem, DropMap = () => new OpenDropMap(),
+            Critter = number => Arcanum.Data.Combat.CombatFieldReader.ReadPrototype(prototypes.Read, number + AreaPrototypeItems.PrototypeOffset).Fields is { Object.Type: NpcType } });
         // The pick-pocket cursor's run first (0x57A558), then the loot window's (0x5724E5): the script's own global flag keeps its effects to one.
         var cursor = host.RunPickPocketCursorUse(row, session.Rules.Scripts);
         var after = session.QueryCreatedObjects(new(1)).Count;
