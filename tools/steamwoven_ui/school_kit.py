@@ -2,11 +2,14 @@
 """ARC-UI-3204 (batch B-BUTTONS, slice 4): the college tabs of the spell window (16 arts, 24 x 24 units) and the skill-school buttons (12 arts, 31 to 34 x 31 to 32 units), round buttons with a coloured dome in a thin brass ring, three
 frames each (idle 0, pressed 1, hover 2).
 
+SUPERSEDED for the plates by `school_draw.py` (ARC-UI-4224, owner decision 2026-12-26): the kit's 84 `plate.*` masters are drawn from the original. This tool still holds the buttons' table, circles, cut and shadow, which `school_draw`,
+`socket_check` and others use, the empty glyph layers, and the old frames for comparison (`build --out DIR`; it refuses the kit's own folder).
+
 Owner decision 2026-11-25: the kit parts are the player's own HD-pack frames of these buttons AS THEY ARE (symbol, dome and ring; the old generated pack icons read better than any rebuilt dome or symbol and agree with each other), one frame
 per state, cut to the circle of the ring by an ANALYTIC round alpha (an even smoothed edge: no corners of the old background, no staircase). The soft shadow under round parts is the run-time layer's (`AreaKitRoundParts`, #3249 and #3288: the
 disc moved 13 px down and right, sigma 16 px, strength 0.7 of a 3.6 px unit), cast from the very same circle, so it fits the part. Nothing of the symbol, the dome or the ring is recalculated; no Codex item is used.
 
-    python3 -B tools/steamwoven_ui/school_kit.py build [--only NAME,...] [--out DIR] [--dry-run]               (the parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/school_kit.py build --out DIR [--only NAME,...] [--dry-run]                 (the pack's frames as parts, for comparison)
     python3 -B tools/steamwoven_ui/school_kit.py check [--only NAME,...]                                       (every button has its three pack frames; the circles lie inside the frames)
     python3 -B tools/steamwoven_ui/school_kit.py codex-inbox --stage idle|states [--only NAME,...]            (the Codex batch B-BUTTONS-FIX for the three symbols the pack reads wrongly: the inbox, prompts and references)
     python3 -B tools/steamwoven_ui/school_kit.py codex-place [--only NAME,...]                               (the generated frames registered onto the pack frames' geometry -> work/B-BUTTONS-FIX/placed)
@@ -785,8 +788,10 @@ def cmd_check(args: argparse.Namespace) -> int:
 def cmd_build(args: argparse.Namespace) -> int:
     local_root = args.local_root
     local = pack_local(local_root)
+    if not args.dry_run and (args.out is None or args.out.resolve() == (local_root / "masters").resolve()):
+        raise SchoolError("the kit's 84 plates are school_draw.py's since ARC-UI-4224; build the pack's frames into another folder with --out")
     out = args.out or local_root / "masters"
-    records = local_root / "provenance" / "rule" if args.out is None else out / "records"
+    records = out / "records"
     tabs = selected(args)
     parts = build_parts(local, tabs, local_root)
     for ident, image in parts.items():

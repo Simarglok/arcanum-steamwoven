@@ -2420,12 +2420,22 @@ ARC-UI-5216 wires the page arrows of #3310: the logbook's 272 and 273 are `Steam
 
 ## Steamwoven college tabs and skill-school buttons, batch B-BUTTONS slice 4 (ARC-UI-3204)
 
-The kit parts of the 16 college tabs of the spell window (arts 11, 38 to 122 step 6, 24 x 24 units) and the 12 skill-school buttons of the character sheet (arts 302 to 313): the player's own HD-pack frames as they are, cut to the ring's circle by an analytic round alpha (owner decision 2026-11-25; [TRD](../ui/steamwoven-interface-trd.md), the 3204 paragraph).
+The kit parts of the 16 college tabs of the spell window (arts 11, 38 to 122 step 6, 24 x 24 units) and the 12 skill-school buttons of the character sheet (arts 302 to 313). Since ARC-UI-4224 (owner decision 2026-12-26, [#4224](https://github.com/Simarglok/arcanum-steamwoven/issues/4224)) the 84 plates are drawn from the original's own frames ([TRD](../ui/steamwoven-interface-trd.md), the 4224 paragraph); private venv of `schematic.py` (numpy, scipy, Pillow), about 20 seconds, four processes:
+
+```sh
+python -B tools/steamwoven_ui/school_draw.py build --out DIR [--only NAME,...]                         # plate.<name>, _hover, _pressed; refuses the shared kit's folder
+python -B tools/steamwoven_ui/school_draw.py check [--masters DIR] [--only NAME,...]                   # the masters (default: the kit's) are what the tool draws
+python3 -B tools/steamwoven_ui/school_align.py measure --masters DIR --limit 0.05                      # centre, radius and roundness of each ring (per state) and dome in original units; a ring above the limit fails. Without --masters: the old pack's frames
+```
+
+The symbols are shapes in original units in `school_symbols.py` (one unit is one pixel of the original). The dome's edge is drawn on the ring's own circle; where the glass is black there or a symbol comes near (Conveyance, Therapeutics, White Necromancy) `measure` reads it up to 0.11 units off, so the limit judges the rings alone. `build` also writes `records/plate.<name>.json` (rule, version, hash of the original's frame and of the master); an installation copies them to `provenance/rule/`.
+
+The older tool, `school_kit.py`, holds the buttons' table, circles, cut and shadow, makes the empty glyph layers, and still cuts the old HD pack's frames for comparison (the kit's plates from 2026-11-25 to 2026-12-26):
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for `sheet`, no Godot and no `dotnet`, so no launch queue. The pack is `local/hd-packs/interface-redraw-4x` (read only, found through its `index.tsv`).
 
 ```sh
 python3 -B tools/steamwoven_ui/school_kit.py check [--only NAME,...]                                   # every button has its three pack frames; the circles lie inside the arts
-python3 -B tools/steamwoven_ui/school_kit.py build [--only NAME,...] [--out DIR] [--dry-run]           # the 112 parts -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/school_kit.py build --out DIR [--only NAME,...] [--dry-run]             # the pack's 112 parts, for comparison; refuses the shared kit's folder
 python3 -B tools/steamwoven_ui/school_kit.py codex-inbox --stage idle|states [--only NAME,...]        # Codex batch B-BUTTONS-FIX (Nature, Water, Forc): prompts, refs (pack frame, original x32, idle sample) -> inbox/
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-FIX                                        # idle first; then `codex-inbox --stage states` and run again (hover, pressed)
 python3 -B tools/steamwoven_ui/school_kit.py codex-place [--only NAME,...]                             # the generated images registered onto the pack frames' geometry -> work/B-BUTTONS-FIX/placed (`build` uses them)
@@ -2433,7 +2443,7 @@ python3 -B tools/steamwoven_ui/school_kit.py sheet --out FILE [--only NAME,...] 
 ```
 
 `plate.<name>` is the pack's idle frame, `plate.<name>_hover` and `_pressed` the hover and pressed frames in full, `glyph.<name>` an empty layer (for the three Codex-redrawn buttons the frames are the generated images registered onto the pack frames' geometry, all three states or none). The circle of every art (the ring's gold circle and the cut's half unit) and the shadow's numbers are read from the viewer's `src/Arcanum.Presentation/AreaKitRoundParts.cs`, one source for the part's edge and the run-time shadow; the alpha is analytic (one pixel wide), the colour outside the circle is carried inward before the stretch to the master's size, so no old background reaches the edge. Each part's provenance record (`provenance/rule/<id>.json`) names the pack frame's sha256 and the index's sha12; the three symbols the pack reads wrongly (art 74, 86, 56: `CODEX_SYMBOLS`) are redrawn by Codex on the pack frame (source `codex` in the record, with the generation record and the placed frame's hash).
-Tests: `python3 -B -m unittest tools.steamwoven_ui.test_school_kit` (in the batched `tools/local_dev/run_tests.py`).
+Tests: `python3 -B -m unittest tools.steamwoven_ui.test_school_kit tools.steamwoven_ui.test_school_align` and, with the venv's Python, `tools.steamwoven_ui.test_school_draw` (all in the batched `tools/local_dev/run_tests.py`).
 
 Viewer (ARC-UI-3320): the kit smoke (`./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440`) writes the 28 plates, their two overlays and the empty glyphs flat into its synthetic kit, reads back the idle and pressed face on the three pages' round buttons and the circle cut, and repeats the pages with a set that has no round plate (the art's own frames through the layer). A look capture adds `--env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_KIT_LOOK=<folder with plate.<name>[_hover|_pressed].png masters>` (the colour reads are skipped); the pages' captures are `<prefix>-hud-steamwoven-kit-2560x1440-sheet-<page>.png` (kit parts), `...-roundless.png` (kit sheet, the art's own buttons) and `...-own.png` (no kit sheet). ARC-UI-3368: the same smoke hovers and presses a + and a − sheet button and reads back that its hover or pressed overlay is laid over its face and the other overlay is not; the root test pins all 16 layers of the four sheet buttons in `kit.json`.
 
