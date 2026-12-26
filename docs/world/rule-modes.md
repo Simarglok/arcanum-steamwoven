@@ -20,6 +20,7 @@ and the [verification ledger](../research/original-verification-ledger.md) recor
 | Technical bug of the original game (owner rule 2026-10-28, below) | the fix | the fix (no switch) |
 | Bug of the original game, no fix recorded | the original's bug | the original's bug |
 | Behaviour of the original | the original | the original |
+| Doubtful behaviour of the original (owner rule 2026-12-27, [below](#doubtful-behaviour)) | what we hold to be more logical | the original's behaviour (a switch) |
 | Project improvement recorded by the owner (for example persisted AI ticks, OQ2) | the improvement | the original's behaviour (a switch) |
 
 So a switch exists only where Steamwoven deliberately differs from the retail game. A row that only corrects an earlier reading of a function states the original's behaviour and never becomes a switch.
@@ -32,6 +33,19 @@ a hang and the like, which a player cannot read as a rule of the game — **is f
 gameplay bug** — behaviour that raises logical questions or assumptions for a player — keeps the original behaviour behind an
 Original switch and is fixed in Steamwoven. A task that finds a new anomaly proposes its class with the fix; the first case was
 MG43 (ARC-MAGIC-019). Switches recorded before the rule keep their owner decisions until the owner reclassifies them.
+
+### Doubtful behaviour
+
+Owner rule (2026-12-27, [#6227](https://github.com/Simarglok/arcanum-steamwoven/issues/6227)): where it is doubtful whether
+the original's behaviour is right, nobody is asked. **Original keeps what the original does; Steamwoven gets what we hold to be
+more logical**, behind a switch of its own name. A clear technical bug is still fixed in both modes without a switch.
+How it is applied:
+
+- One doubt, one switch, never joined to another: so it is found and turned back easily. Its registry row says "doubtful
+  behaviour" and gives the reason for the Steamwoven side.
+- What the original does is read in the executable first: a doubt about the reading is not a doubt about the behaviour.
+- The worker names each such case in its report (switch, both behaviours, reason) and the coordinator tells the owner, who may
+  turn it back.
 
 ## Mechanism
 
@@ -222,6 +236,7 @@ Implemented switches (the Original value is `true`; Steamwoven `false`):
 | AI walk | `NavigationRuleProfile` | `NpcPlanPassesCritters` | LR14 | an NPC that is not itself in combat mode plans its walks past living PCs and NPCs (the path request's flag 0x10), the attack's approach and the back-off excepted, and its step's terrain test passes them too; Steamwoven plans an NPC's walk around them (ARC-AI-3997); only when that leaves no way does the walk of an NPC that is no follower plan and step past them, its path's last step excepted (ARC-SCRIPT-4144). A walk a script commands (walk to 69, run to 74) is no mode difference: it plans and steps as the original in both modes, here and under `MiddleStepPassesCritters` ([SW1](../research/ledger/scripts.md#script-walks-plan-as-the-original-arc-script-4159), ARC-SCRIPT-4159) |
 | AI walk | `NavigationRuleProfile` | `OffCentreFlightStepsBack` | WO11 | a critter that starts to flee while its body is off its tile's centre (a push cut half way, a map offset) first steps the way opposite to its facing, untested by the plan: aside, back toward the attacker, or into a wall, which ends that start of the flight. Steamwoven flees along the plain path (ARC-RENDER-5552; the coordinator's decision under the owner's rule of 2026-10-28). Read when the move away is planned |
 | Click route | `NavigationRuleProfile` | `OffCentreWalkLosesClick` | WO6 | a hero whose body is off its tile's centre (a push cut half way) begins its next walk with the tile it faces; when a wall, a blocking object, the map's edge or the clicked tile itself is there, the hero takes no step, waits a second and loses other walk clicks in it; with a living critter there the walk ends at once. The next click plans plainly. Steamwoven plans the ordinary route when the forced step is refused; a free tile ahead is stepped on in both modes (ARC-WORLD-5698; the coordinator's decision under the owner's rule of 2026-10-28). Read when the walk is planned |
+| Click route | `NavigationRuleProfile` | `RetargetWalksOneMoreTile` | [R5747-1](../research/ledger/ARC-WORLD-5747.md) | the walk moves by its ART's frames and seldom ends a step exactly on the centre, so a walk sent elsewhere (a second click, the held button) goes one more tile straight on before it turns, or not, by the frame it is on; when that tile refuses the step the click is lost (`OffCentreWalkLosesClick`). Steamwoven turns at the tile's centre at once (ARC-WORLD-5747; the owner's rule for doubtful behaviour of 2026-12-27). Read when a retargeted walk is planned |
 | AI walk | `NavigationRuleProfile` | `FarNpcWalkDoesNotStart` | DOC4 | an NPC's walk to a tile whose straight line is blocked plans nothing when an axis offset is 32 or more, so an NPC a script sends home from there stays until its sector is loaded again; Steamwoven walks a script's walk (69, 74) and a walk to the NPC's own standpoint along the long-route corridor of the PC's far click, wanders and waypoint walks excepted (ARC-SCRIPT-4165, owner decision 2026-12-08) |
 | Navigation | `NavigationRuleProfile` | `PolymorphedPcMeetsPortalsAsWalls` | UL3 | the step flag builder treats a walker with the polymorph spell flag (0x20000) as one that cannot handle portals, with no type check, so a polymorphed PC meets closed portals as walls and runs no unlock script (ARC-SCRIPT-5190) |
 | Click route | `NavigationRuleProfile` | `EntangledPcKeepsMoving` | GT153, D8 | the original's step start tests no entangled flag (GT148), so an entangled PC already running runs on to the end of its planned path and only a new order fails at the plan (GT149). Original keeps it; Steamwoven holds an entangled PC's steps as a paralysed one's (owner decision of 2026-11-07, "what is the point of entangling otherwise"). Read at each step start of the hero's walk (ARC-DEV-302, [hold flags](spell-cast-host.md#hold-flags-arc-dev-302)) |

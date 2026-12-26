@@ -139,7 +139,7 @@ class Rows(unittest.TestCase):
     RED, BLUE = {1: (200, 40, 40), 2: (90, 10, 10)}, {1: (40, 40, 255), 2: (10, 10, 120)}
     COAT = bytes([0, 1, 1, 0, 1, 1, 2, 2, 1, 2, 2, 1, 0, 1, 2, 0])
 
-    def rows(self):
+    def rows(self, sizes=(("i_red_m.art", "i_red_s.art"),), drawn=()):
         big = bytes(self.COAT[y // 2 * 4 + x // 2] for y in range(8) for x in range(8))
         make = lambda *a, **k: census.Picture(art(*a, **k), None)
         pictures = {"i_red_m.art": make(8, 8, big, self.RED, palettes=2), "i_red_s.art": make(4, 4, self.COAT, self.RED), "i_blue_m.art": make(8, 8, big, self.BLUE),
@@ -156,7 +156,7 @@ class Rows(unittest.TestCase):
         found = sources.Sources(prototypes)
         for number in ids:
             found.place("town", sources.read_record(record(7, 0, number, {})))
-        rows = census.build_rows(tables, found, {n - 20: f"Item {n}" for n in ids}, pictures, {"gone.art": "the file is missing"})
+        rows = census.build_rows(tables, found, {n - 20: f"Item {n}" for n in ids}, pictures, {"gone.art": "the file is missing"}, (set(sizes), set(drawn)))
         census.assign_groups(rows)
         return rows
 
@@ -171,6 +171,31 @@ class Rows(unittest.TestCase):
                          ([0, 1], [0, 1], ["101 Item 101", "102 Item 102"], ["ground:G.ART"], "M", "male"))
         self.assertIn("the file is missing", rows["inventory:2302"]["reason"])
         self.assertEqual((rows["inventory:2302"]["reach"], rows["inventory:2303"]["reach"]), ("yes", "no-user"))
+
+    def test_only_listed_rules_make_a_size_and_a_listed_file_is_drawn(self):
+        rows = {census.name_of(r): r["make"] for r in self.rows(sizes=(), drawn=("i_blue_m.art",))}
+        self.assertEqual((rows["inventory:2021"], rows["inventory:2023"]), ("draw", "draw"))
+
+    def test_the_tracked_rules(self):
+        sizes, drawn = census.read_rules(census.RULES.read_text(encoding="utf-8"))
+        self.assertTrue(all(census.family(a) == census.family(b) and a != b for a, b in sizes))
+        table = census.read_table(census.TABLE.read_text(encoding="utf-8"))
+        made = {(r["set"], r["number"]): r for r in table}
+        for row in table:
+            if row["make"] == "size":
+                place, number = row["master"].split(":")
+                self.assertIn((made[place, number if isinstance(row["number"], str) else int(number)]["file"].lower(), row["file"].lower()), sizes)
+            if row["file"].lower() in drawn:
+                self.assertIn(row["make"], ("draw", "same", "none"), row["file"])
+        census.check_rules((sizes, drawn), {row["file"].lower() for row in table})
+        with self.assertRaisesRegex(census.items.ItemError, "misspelt.art"):
+            census.check_rules(({("a_l.art", "misspelt.art")}, set()), {"a_l.art"})
+
+    def test_a_wrong_line_of_the_rules_is_refused(self):
+        size, draw = "size\ta_s.art\ta_l.art\tno\t1\t\n", "draw\ta_s.art\t-\t-\t-\t\n"
+        for lines in ("shrink\ta\tb\tno\t1\t", size + draw, draw + size, size + size, draw + draw):
+            with self.assertRaises(census.items.ItemError, msg=lines):
+                census.read_rules("head\n" + lines)
 
     def test_groups_and_table(self):
         rows = self.rows()

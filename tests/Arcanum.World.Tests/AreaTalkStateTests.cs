@@ -622,6 +622,22 @@ public sealed class AreaTalkStateTests
         });
     }
 
+    // The rotation goes over whoever the old NPC is, a follower of the hero too (0x447E89, ARC-RENDER-5886).
+    [TestMethod]
+    public void A_transform_of_a_follower_of_the_hero_gives_the_made_critter_its_facing()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 801, critter: prototype => prototype == 27368, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), hero: true, facing: _ => NeighborDirection.XPlusYMinus);
+            var old = AreaConversationState.EntityId(talk.Speaker.Row);
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, talk.Session.ForceJoinParty(talk.Session.Version, old).Disposition);
+            Assert.IsTrue(talk.Session.QueryCompanion(old).LedByPc);
+            Assert.IsTrue(talk.Host.Apply(talk.Run().Effects));
+            Assert.IsFalse(talk.Session.QueryCompanion(old).LedByPc, "the old NPC left the party");
+            Assert.AreEqual(NeighborDirection.XPlusYMinus, talk.Session.QueryNpcPlace(talk.Use.LastTransformed!.Entity)?.Facing);
+        });
+    }
+
     [TestMethod]
     public void A_refused_transform_leaves_no_recorded_place_of_the_critter_it_took_away()
     {

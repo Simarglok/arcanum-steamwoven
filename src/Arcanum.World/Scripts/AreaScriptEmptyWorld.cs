@@ -20,7 +20,7 @@ internal static class AreaScriptEmptyWorld
         Vitals = _ => null, NpcStats = _ => null, Aptitude = _ => null, NpcEffectTarget = _ => null, StandardReaction = _ => null, CanSee = (_, _) => null, CanHear = (_, _) => null,
         BodyArmorUseArt = () => null, NpcBodyArmor = _ => null, HeroWeaponUseArt = () => null, NpcWeapon = _ => null, PeaceFacts = _ => new(),
         // Nobody listens to what a run did.
-        Stopped = _ => { }, CritterMade = _ => { }, TransformMade = _ => { }, ObjectDestroyed = _ => { },
+        Stopped = _ => { }, CritterMade = _ => { }, TransformMade = _ => { }, ObjectDestroyed = _ => { }, HeroKilled = _ => { },
         // No life step; a kill a test gives may take every NPC.
         Kill = null, CanKill = _ => true, ScriptDamage = null, ScriptDamageAsk = _ => true, ScriptHeal = null, HealFatigue = null, ScriptHealLife = null, CarryVitals = null,
         // No AI host and no cast host.

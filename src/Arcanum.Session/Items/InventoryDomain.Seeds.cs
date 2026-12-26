@@ -82,6 +82,33 @@ internal sealed partial class InventoryDomain
     /// <summary>The attached seeds by map.</summary>
     internal SeedsByMap Seeds { get; }
 
+    /// <summary>The attached seed that lists <paramref name="npc"/> as an NPC holder: that of <paramref name="first"/>, else the other attached ones in runtime-map order.</summary>
+    internal bool NpcSeed(SessionMapId first, string npc, out SessionMapId map, out Seed seed, out SessionSeedHolder row)
+    {
+        map = first;
+        if (Seeds.TryGetValue(first, out seed!) && seed.Holders.TryGetValue(npc, out row!) && row.Kind == SessionHolderKind.Npc) return true;
+        foreach (var (other, attached) in Seeds.OrderBy(pair => pair.Key.RuntimeMap))
+        {
+            if (other == first || !attached.Holders.TryGetValue(npc, out row!) || row.Kind != SessionHolderKind.Npc) continue;
+            (map, seed) = (other, attached);
+            return true;
+        }
+        (seed, row) = (null!, null!);
+        return false;
+    }
+
+    /// <summary>
+    /// The attached seed that lists a holder standing on <paramref name="at"/>: that map's own, else the home map's of an NPC <paramref name="standsHere"/> says yes for (its home map given), as a companion dismissed there. The seed of
+    /// <paramref name="at"/> again for an object neither lists, which the caller then finds in no list; null without any seed to ask.
+    /// </summary>
+    internal (SessionMapId Map, Seed Seed)? StandingHolderSeed(SessionMapId at, string holder, Func<SessionMapId, bool> standsHere)
+    {
+        var attached = Seeds.TryGetValue(at, out var own);
+        if (attached && own!.Holders.ContainsKey(holder)) return (at, own);
+        if (NpcSeed(at, holder, out var home, out var seed, out _) && standsHere(home)) return (home, seed);
+        return attached ? (at, own!) : null;
+    }
+
     /// <summary>Moves on every seed attach; a seed is not state, so it moves no revision, but a transfer that called the host must
     /// see that the seeds it read are still the same.</summary>
     internal long SeedGeneration { get; private set; }

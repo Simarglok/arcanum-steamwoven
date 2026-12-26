@@ -731,7 +731,7 @@ ARC-WORLD-5698 (2026-12-25, one reader, F1, nothing run) read WO6 for the player
 - **First try** (0x426560 through 0x41F570 and 0x43FE00): the tile ahead refuses for terrain, a wall, a blocking object, a door the hero cannot open, the map's edge, the walk's own goal, or any living PC or NPC on it or beside a diagonal step, in combat and out of it: the
   bit that ignores critters (0x10 by 0x425BF0) is added after this test and holds only for the route beyond the tile. 0x4257E0 is not on the planner's path: it serves the step tests 0x425760 and 0x425840 and sets no bit for critters.
 - **Second try** (0x426040, run flag 0x400, path flags 0x78): the forced step stays, only critters are forgiven on its tile, and the route from there is the untested straight line. A living critter there therefore passes the plan, and the step
-  start 0x42E9B0 (0x425760) refuses: the run ends at once with 0, 0 and no wait. The step start asks 0x4B7790 for 2 action points before that test in a round (0x4B7790 not opened).
+  start 0x42E9B0 (0x425760) refuses: the run ends at once with 0, 0 and no wait. The step start asks 0x4B7790 for 2 action points before that test in a round; it takes none ([read by ARC-WORLD-5747](ARC-WORLD-5747.md)).
 - **Both refused**: goal 6 waits 1000 ms and the run ends; its end node writes 0, 0. A walk click in that second only retargets the run (0x433640, 0x44E830) and is lost with it; an attack click or a right release ends it at once (0x44E2C0).
   In a round the run ends at once. The next click plans plainly.
 - **Length**: a route of N tiles from the tile ahead is stored as N and walks the forced step and N - 1 of them.
@@ -740,8 +740,10 @@ ARC-WORLD-5698 (2026-12-25, one reader, F1, nothing run) read WO6 for the player
 - **Reached**: Unseen Force or a grenade pushes the hero and a click cuts the slide (a quarter of a second), or a round's start cuts it and a click follows. A fidget, a get-up, a stun's end or an unconceal in between writes 0, 0 first.
 
 Built: `HeroAdapter.PlanOwnWalk` over `FacingFirstRoute`, which the NPCs' `AreaAiHost.PlanFacingFirst` uses too, and the 0, 0 at a path's end and at a retarget on a turn (`IAiHeroWalkWorld.CentreOnTile`, `CentreAtTurn`). Original loses the
-click when the forced step is refused (`OffCentreWalkLosesClick`); Steamwoven plans the ordinary route then. Known differences: a refused walk spends no action points in a round, a critter on the tile ahead included (coordinator decision
-2026-12-25); an ordinary retargeted walk has no offset in ours, while the original's may keep a rest of its frame deltas at the centre and take one tile more (not measured, [#5747](https://github.com/Simarglok/arcanum-steamwoven/issues/5747)).
+click when the forced step is refused (`OffCentreWalkLosesClick`); Steamwoven plans the ordinary route then. A refused walk
+spends no action points in a round, a critter on the tile ahead included, as in the original ([R5747-1](ARC-WORLD-5747.md)).
+
+What an ordinary walk leaves at a tile's centre, and what a refused step costs (R5747-1): [ARC-WORLD-5747](ARC-WORLD-5747.md).
 
 ARC-WORLD-5697 (2026-12-25, one reader, F1, nothing run) read WO10 for the player character and built the hero's saved offset:
 
@@ -775,8 +777,15 @@ no rotation (a dialog's own turn, TB26, belongs to its first line). The change o
 whole object to its map (0x4D39A0), and the open of the map turns nobody. One exception: the interrupt before the move (0x424070) ends a turn in place (goal 53) at its target (0x42C650), so a follower caught in a turn arrives turned. Action 120
 (0x44C7A0) reads the rotation of its object's current art as it runs, a follower's like any other's. Steamwoven answered x plus for an NPC that joined without having moved and for a follower with no body in the group, and the map data's
 rotation for a companion's eye candy. `AreaCompanionTemplate.MapFacing` is now what a companion without a recorded placement faces (a placement on the stored cell is cleared only in that facing), `AreaBodylessFollower.Facing` is the
-placement recorded for it here, else `AreaAiHost.FacingOf` as the hero leaves, and the eye candy asks `FacingOf`. Not covered: an NPC with a dialog that walked or was turned (its
-greeting turns it) before it joined still starts from its map data, cell and facing (#5873). Both rule modes, no switch, no save step: an older save's missing placement now reads as the map data's facing.
+placement recorded for it here, else `AreaAiHost.FacingOf` as the hero leaves, and the eye candy asks `FacingOf`. An NPC with a dialog that walked or was turned (its
+greeting turns it) before it joined: ARC-WORLD-5873 below. Both rule modes, no switch, no save step: an older save's missing placement now reads as the map data's facing.
+
+ARC-RENDER-5871 (2026-12-27, the same readings, nothing read anew): the picture follows it. A companion was drawn in its map data's facing until its first step after its group was built again (another map, a window move, a load);
+it is now always drawn in its own (`AreaCompanion.Facing`), and a turn in place is drawn at once. Both rule modes, no switch, nothing new saved.
+
+ARC-WORLD-5873 (2026-12-27, the same reading of the join 0x45DE90, nothing read anew): it writes no location either, so an NPC with a dialog joins where it stands. Steamwoven stood it on its map data's cell in its map data's
+facing. The companion group now starts a joiner without a companion record on the place the AI host left it (`npc.pos`), records that as the companion's own (`npc.cell`), and every companion record clears `npc.pos`, so an older
+place is never taken by a later join, nor by the AI host when the NPC is its own again. Both rule modes, no switch, no save step: in an older save a companion on its home map that stands exactly as its map data has it (no `npc.cell`) takes its old `npc.pos` once, at the load. Not covered: a critter the session created (#6229).
 
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC

@@ -132,11 +132,12 @@ python3 -B tools/load_scenario/scenario.py settings --delete
   jump of it beyond the spread of the control copy is looked into before the checkpoint is closed.
 - **Judging:** the table gives the mean difference inside the rounds with twice its standard error. "Over the limit" and "within the limit" are said only when the error allows it; otherwise more rounds are
   needed. The control must come out near zero and within its error. If it does not, the day's noise is larger than thought and the table decides nothing.
-- **Refused runs:** the table judges nothing when a run did not reach its end, lost the focus or lacks a value. The script reads the game's own log; in the captured output of one run here
+- **Disturbed runs:** a run that did not reach its end, lost the focus, was held at the display's rate or had a busy process beside it is marked before its numbers are shown and repeated once at the end. It stays in the table, the repeat is
+  judged, and a round without a clean run of both sides is left out ([the rule](../architecture/stage-2-checkpoint.md#frame-time)). Only a bad run without a mark stops the table. The script reads the game's own log; in the captured output of one run here
   another line had cut a line of numbers.
 - **A slow run** is not taken out by hand after its numbers are seen. Run the whole block again when the printed processes show a cause.
 - **The base can always be built again.** The measuring code is in the repository ([`measuring-code.txt`](../../tools/load_scenario/measuring-code.txt)); on `f796abcf0` the script
-  makes exactly the source tree measured here (compared by its git tree). `settings` clones the player's own folder, so the save `slot0014` must still be the same file (SHA-256 begins `563e188916ae`).
+  makes the source measured here (compared by its git tree; since ARC-DEV-6138 without the kit install tool, so that packing an old commit does not write into the shared kit). `settings` clones the player's own folder, so the save `slot0014` must still be the same file (SHA-256 begins `563e188916ae`).
 - **After the split** the measuring code may need new names: it reads private fields of the client. Such an edit must leave what it measures alone.
 
 ## Complete smoke and data-checks

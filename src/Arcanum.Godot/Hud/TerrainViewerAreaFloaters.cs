@@ -353,7 +353,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-5699 (ledger TB12, CH11): where an owner's body is drawn now, its cell and the pixel offset there, which its bubble and its floaters share: the hero's drawn placement, a companion or a critter the AI moved
-    /// (<see cref="AreaBodyStand"/>, the eye candy's too), else a map row's cell and offsets or a created object's; else the place it had when its line was made. Asked every frame a text shows, so nothing is allocated.
+    /// (<see cref="AreaBodyStand"/>, the eye candy's too), else a map row's cell and offsets, a created object's or a carried companion's body's; else the place it had when its line was made. Asked every frame a text shows, so nothing is allocated for a standing body.
     /// </summary>
     private protected (long X, long Y, int OffsetX, int OffsetY)? FloaterPlace(string owner)
     {
@@ -371,6 +371,8 @@ public partial class TerrainViewerApp
         if (_inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && row.WorldX is not null && row.WorldY is not null) return MapPlace(row);
         if (_areaSession?.QueryCreatedObject(owner) is { } made && made.Map.RuntimeMap == CurrentAreaMap)
             return (made.Cell.X, made.Cell.Y, made.OffsetX, made.OffsetY);
+        // A companion carried here that died is in no group and on no row of this map; it lies where the session recorded it, so the number that killed it has a place. (ARC-UI-5915.)
+        if (KnownObjects()?.Place(owner) is { } lies) return (lies.Cell.X, lies.Cell.Y, lies.OffsetX, lies.OffsetY);
         return _floaterCells.TryGetValue(owner, out var kept) ? kept : null;
     }
 

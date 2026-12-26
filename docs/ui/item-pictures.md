@@ -45,19 +45,20 @@ python3 -B tools/steamwoven_ui/item_census.py sheets --game "$GAME" --out DIR  #
 | --- | ---: | ---: | ---: |
 | Numbers in the table | 712 | 415 | 1,127 |
 | Different file names | 652 | 369 | |
-| **To draw** (`draw`) | 536 | 189 | **725** |
-| Made by a rule from another picture: `recolour` | 18 | 15 | 33 |
-| Made by a rule from another picture: `size` | 16 | 4 | 20 |
+| **To draw** (`draw`) | 526 | 175 | **701** |
+| Made by a rule from another picture: `recolour` | 13 | 7 | 20 |
+| Made by a rule from another picture: `size` | 31 | 26 | 57 |
 | Further colours by palette, made by a rule | 43 | 31 | 74 |
 | The same picture as another number (`same`) | 17 | 122 | 139 |
 | Not needed (`none`) | 125 | 85 | 210 |
 
-Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 725 drawings 116
-have a long side of at most 32 px, 215 of 33 to 64, 304 of 65 to 128 and 90 more (the largest 234).
+Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 701 drawings 117
+have a long side of at most 32 px, 214 of 33 to 64, 280 of 65 to 128 and 90 more (the largest 234).
 
 **Images.** Measured on the schematic drawings #4240 (2026-12-26, provenance records of its 44 batches): 77 images for 23 pictures, 3.3 a picture,
-and 5 refusals among 82 requests; this includes the search for the style. The same rate gives about 2,400 images for 725 drawings; at 2 a picture,
-if the pilot settles the style first, about 1,450. Several small items in one image (#6177) make it less. The share of the weekly limit was not
+and 5 refusals among 82 requests; this includes the search for the style. The same rate gives about 2,300 images for 701 drawings; at 2 a picture,
+if the pilot settles the style first, about 1,400. Several small items in one image
+([#6177](item-picture-recipe.md#several-items-in-one-picture)) make it less: 589 images for one round. The share of the weekly limit was not
 measured there; the pilot has to.
 
 ## Can the player meet it
@@ -98,8 +99,8 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
   cells come from the size of its original inventory picture ((pixels - 1) / 32 + 1 a side), so an HD picture must not be measured for them.
 - **Scale.** The windows are drawn at `min(W / 800, H / 600)`: 1.28 at 1024 x 768, 1.8 at 1920 x 1080, 2.4 at 2560 x 1440, 3.6 at 3840 x 2160.
   The filter is nearest.
-- **Master.** The kit's masters are 3.6 px per original pixel, so a master is `width x 3.6` by `height x 3.6`, rounded up: an item of 32 x 32 is
-  116 x 116, the largest (232 x 234) 836 x 843. At 2560 x 1440 it is drawn at two thirds, at 1920 x 1080 at half.
+- **Master.** The item tool ([recipe](item-picture-recipe.md)) makes 4 px per original pixel, a whole number so that the frame stays exact (the kit has 3.6):
+  an item of 32 x 32 is 128 x 128, the largest (232 x 234) 928 x 936. At 2560 x 1440 it is drawn at 0.6 of that, at 1920 x 1080 at 0.45.
 - **Marks.** Nothing is drawn over the picture: no mark for broken, hexed, magickal or unidentified items (the item window colours the name), no
   count. Under it lie the dark red fill of a weapon too heavy for the hero and the fill of the item chosen for a service. The schematic window
   shades an ingredient when the skill is too low. The colour variant is the palette in the item's art id, bits 4 and 5.
@@ -108,12 +109,15 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 
 ## Rules of the table
 
-- `same`: every pixel equal in the first palette. `recolour`: one size, outlines equal to 99.5 %, light and shade correlated by 0.80 or more. `size`:
-  two sizes of one name (`_S`, `_M`, `_L`), proportions within 8 %, outlines equal to 95 % when stretched. The larger picture is the master; a master may itself be made
-  from another, so follow `master` to a `draw`.
-- The sizes of most armour are **not** one drawing: the small robe has a hood, the small plate another cut. Those rows are `draw` in the same group.
-  The white suit and the dresses have their relatives' outline but other light, and the college amulets one rim with 16 signs: also `draw`, with the
-  relative as the reference.
+- `same`: every pixel equal in the first palette.
+- `recolour`: measured (one size, outlines equal to 99.5 %, light and shade correlated by 0.80 or more), then looked at. Ten of the measured rows have
+  a sign, an emblem, an ornament or another weave of their own and are `draw`.
+- `size`: only the pairs of the tracked list [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv). Many garments are one rendering, mirrored,
+  scaled and cut off. `item_batch.py sizes` makes one size from the other by rule and measures the result; 96 of 121 pairs from a larger to a smaller
+  size passed, and 92 of them were confirmed side by side. The other four show another sign, stars or another cut. The largest size is the master.
+- A master may itself be made from another, so follow `master` to a `draw`. The `draw` lines of `item_rules.tsv` are the exceptions seen by eye.
+- What no rule makes is `draw` in the same group: the small robe has a hood, the white suit and the dresses have their relatives' outline but other light,
+  the college amulets one rim with 16 signs. The relative is the reference.
 - The same file under another number, or in the worn set, is drawn once; its colours are collected at the master.
 
 ## Groups in the order of work
@@ -134,31 +138,31 @@ contact sheets are in the image archive of ARC-RES-6176 as `ARC-RES-6176-<group>
 | 5 | `machine-parts` | #6209 | 28 | 28 | 0 | 0 | the gun parts (chassis, chambers) |
 | 6 | `daggers-1` | #6185 | 22 | 22 | 0 | 0 | blades: seldom, when named as an item on a table |
 | 7 | `daggers-2` | #6186 | 22 | 22 | 0 | 0 | blades: seldom, when named as an item on a table |
-| 8 | `jackets` | #6193 | 23 | 12 | 11 | 0 | - |
+| 8 | `jackets` | #6193 | 23 | 10 | 13 | 0 | - |
 | 9 | `gems` | #6212 | 19 | 19 | 0 | 0 | - |
 | 10 | `chemicals` | #6211 | 22 | 22 | 0 | 0 | black powder, nitroglycerin, saltpeter, fertilizer and acids by name: describe the vessel only |
-| 11 | `rings-amulets-1` | #6199 | 20 | 19 | 1 | 6 | the necromantic signs with a skull |
+| 11 | `rings-amulets-1` | #6199 | 20 | 20 | 0 | 6 | the necromantic signs with a skull |
 | 12 | `rings-amulets-2` | #6200 | 20 | 20 | 0 | 2 | the necromantic signs with a skull |
 | 13 | `materials-traps` | #6210 | 19 | 19 | 0 | 0 | the traps |
-| 14 | `leather-1` | #6189 | 16 | 15 | 1 | 0 | - |
-| 15 | `leather-2` | #6190 | 16 | 15 | 1 | 12 | - |
-| 16 | `robes-dresses` | #6194 | 24 | 18 | 6 | 26 | the barbarian clothes and dresses, if a body is drawn: the garment lies empty |
+| 14 | `leather-1` | #6189 | 16 | 9 | 7 | 0 | - |
+| 15 | `leather-2` | #6190 | 16 | 10 | 6 | 12 | - |
+| 16 | `robes-dresses` | #6194 | 24 | 21 | 3 | 26 | the barbarian clothes and dresses, if a body is drawn: the garment lies empty |
 | 17 | `swords-1` | #6187 | 16 | 15 | 1 | 4 | blades: seldom |
 | 18 | `swords-2` | #6188 | 16 | 16 | 0 | 5 | blades: seldom |
 | 19 | `bows` | #6204 | 24 | 24 | 0 | 0 | seldom |
-| 20 | `chain-1` | #6191 | 18 | 12 | 6 | 16 | - |
-| 21 | `chain-2` | #6192 | 18 | 18 | 0 | 0 | - |
+| 20 | `chain-1` | #6191 | 20 | 14 | 6 | 16 | - |
+| 21 | `chain-2` | #6192 | 16 | 13 | 3 | 0 | - |
 | 22 | `maces-1` | #6202 | 16 | 16 | 0 | 0 | - |
 | 23 | `maces-2` | #6203 | 15 | 15 | 0 | 0 | - |
 | 24 | `axes-1` | #6205 | 15 | 15 | 0 | 0 | blades: seldom |
 | 25 | `axes-2` | #6206 | 16 | 16 | 0 | 0 | blades: seldom |
 | 26 | `helmets-boots` | #6196 | 28 | 27 | 1 | 0 | - |
-| 27 | `shields-gloves` | #6197 | 25 | 23 | 2 | 3 | - |
-| 28 | `plate` | #6198 | 23 | 22 | 1 | 0 | - |
+| 27 | `shields-gloves` | #6197 | 25 | 24 | 1 | 3 | - |
+| 28 | `plate` | #6198 | 23 | 11 | 12 | 0 | - |
 | 29 | `devices` | #6213 | 17 | 17 | 0 | 0 | the lockpicks by name |
 | 30 | `swords-2h` | #6207 | 26 | 26 | 0 | 0 | blades: seldom |
 | 31 | `staffs` | #6208 | 16 | 16 | 0 | 0 | - |
-| 32 | `suits` | #6195 | 24 | 7 | 17 | 0 | - |
+| 32 | `suits` | #6195 | 24 | 5 | 19 | 0 | - |
 | 33 | `pistols` | #6201 | 26 | 25 | 1 | 0 | firearms: likely; set aside at once for another service |
 | 34 | `rifles-1` | #6214 | 20 | 18 | 2 | 0 | firearms: likely; set aside at once for another service |
 | 35 | `rifles-2` | #6215 | 20 | 20 | 0 | 0 | firearms: likely; set aside at once for another service |

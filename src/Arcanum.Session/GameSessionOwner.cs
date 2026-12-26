@@ -1273,19 +1273,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// attached maps in runtime-map order (the home map of a companion carried here, whose seed the host attached). An object lies on one
     /// map, so at most one other seed lists it. The item's origin on a move to the hero is this map, not the actor's.
     /// </summary>
-    private bool NpcHolderSeed(string npc, out SessionMapId map, out InventoryDomain.Seed seed, out SessionSeedHolder row)
-    {
-        map = _actor.Map;
-        if (_inventory.Seeds.TryGetValue(map, out seed!) && seed.Holders.TryGetValue(npc, out row!) && row.Kind == SessionHolderKind.Npc) return true;
-        foreach (var (other, attached) in _inventory.Seeds.OrderBy(pair => pair.Key.RuntimeMap))
-        {
-            if (other == _actor.Map || !attached.Holders.TryGetValue(npc, out row!) || row.Kind != SessionHolderKind.Npc) continue;
-            (map, seed) = (other, attached);
-            return true;
-        }
-        (seed, row) = (null!, null!);
-        return false;
-    }
+    private bool NpcHolderSeed(string npc, out SessionMapId map, out InventoryDomain.Seed seed, out SessionSeedHolder row) => _inventory.NpcSeed(_actor.Map, npc, out map, out seed, out row);
 
     /// <summary>ARC-WORLD-3118: the NPC holder as the session's lists show it now (<see cref="SessionHolderInventory"/>, as <see cref="QueryMapInventory"/> lists it) and the attached map whose
     /// seed lists it: the actor's map first, else another attached one (a companion carried here lists on its home map). Null when no attached seed lists it as an NPC. Throws for an invalid entity id.</summary>

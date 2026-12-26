@@ -32,6 +32,8 @@ condition `pa n` (the hero has a direct companion without mind control with the 
 
 conditions `ru` and `rq` (the hero knows the rumor; the rumor is refuted; a negative number is the opposite; ARC-DEV-171, checked against the exe RU1–RU2; the installed DLGs have 223 such fields in 21 files; 20 stop on `ru`/`rq` itself (rumor 4180 and a corrupt operand), the others are parsed or stop on another code; closes B17: the lines of DLG 1696 after the first line were hidden by an unresolved `ru`, not by the intelligence gate, IQ1).
 
+an item a companion refuses in a hand-over lies where the companion stands now, at home and away (ARC-WORLD-5887).
+
 Every condition and action code of the executable's tables is parsed, and the `ii` and `ri` windows are built (ARC-UI-1731, -1765).
 
 Evidence: the opt-in dialog census, `DialogRumorConditionTests`, `DialogPartyTests`, smoke stage `door-talk`.

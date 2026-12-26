@@ -264,7 +264,7 @@ public partial class TerrainViewerApp
             Gone = row => _areaSession is { } now && ObjectTargets()?.Gone(now).Contains(row.Key) == true,
             Item = number => PrototypeItems()?.ScriptItem(number), DropMap = AreaDropMapNow,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything.
-            Kill = KillByScript, CanKill = CanKillByScript,
+            Kill = KillByScript, CanKill = CanKillByScript, HeroKilled = ScriptWrites.HeroKilled,
             // ARC-SCRIPT-047: the critters in a run's vicinity stand where the AI or the party walked them.
             CritterCell = ScriptCritterCell,
             // ARC-SCRIPT-050: get area reads the shown map's map-list row.
