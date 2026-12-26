@@ -78,7 +78,8 @@ OWNER_LIST = "docs/project/owner-recheck-list.md"
 OWNER_FOLDER = "docs/project/owner-rechecks"
 COVERAGE_FOLDER = "docs/requirements/coverage"
 LEDGER_FOLDER = "docs/research/ledger"
-TASK_FILE_FOLDERS = (OWNER_FOLDER, COVERAGE_FOLDER, LEDGER_FOLDER)
+CAUSES_FOLDER = "docs/workflow/completability-causes"
+TASK_FILE_FOLDERS = (OWNER_FOLDER, COVERAGE_FOLDER, LEDGER_FOLDER, CAUSES_FOLDER)
 COVERAGE_STATUSES = ("Implemented", "Partial — in the viewer", "Partial — no host", "Researched", "Not started")
 COVERAGE_HEADINGS = ("## Implemented", "## Left", "## Documents")
 # headings and table lines in the area files of the ledger; a task's rows go into its own file. The number is exact: a change that
