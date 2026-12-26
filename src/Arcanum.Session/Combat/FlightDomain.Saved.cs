@@ -139,7 +139,7 @@ internal sealed partial class FlightDomain
 
     // Shapes the codec cannot know: the projectiles are on the saved map, numbered at most the counter, each with a flight that can resume and a shot of its own; every shot is carried by
     // exactly one projectile, numbered at most the shot counter; a hero's shot needs a hero; the entities are session entities. The runs are checked against the projectiles after the goals
-    // import (CheckFlightRuns).
+    // import (CheckFlightRuns). The saved missiles are checked beside the spell runs they begin (ImportMissiles in GameSessionSavedCasts.cs).
     internal static GameSessionFailure ImportFlights(SessionFlightState saved, SessionMapId map, bool hero)
     {
         // The counters stay where the session's own increments can go on (CreateProjectile stops at int.MaxValue - 1; a shot id needs room for a full budget).
