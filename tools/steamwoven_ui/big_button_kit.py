@@ -39,10 +39,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import button_kit, menu_dome, pngio, prompt_library, school_kit
+    from . import bake, button_kit, menu_dome, pngio, prompt_library, school_kit
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import button_kit  # type: ignore
+    import bake  # type: ignore
     import menu_dome  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
@@ -83,6 +84,7 @@ class Button:
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
 OLIVE_FACE = menu_dome.FACE
+SMALL_STEP = "x1-3"             # the bake's step of a 1024 x 768 window
 
 
 def _excess(index: int):
@@ -500,14 +502,22 @@ def place_glyphs(local_root: Path, frames: Path, b: Button, parts: dict[str, Ima
         parts[ident] = moved
 
 
-def built_parts(local_root: Path, b: Button, frames: Path | None, master: tuple[int, int]) -> dict[str, Image]:
-    """The parts of NextBut or BackBut: one dome from the original's frames of both (`menu_dome.py`), this tool's cut."""
+def built_parts(local_root: Path, b: Button, frames: Path | None, master: tuple[int, int], steps: dict[str, float] | None = None) -> dict[str, Image]:
+    """The parts of NextBut or BackBut: one dome from the original's frames of both (`menu_dome.py`), this tool's cut; `steps`: see `menu_dome.parts`."""
     frames = frames or local_root / "census" / "frames"
     pair = {other.name: {state: original_frame(frames, other, number) for state, number in other.frames.items()} for other in BUTTONS if other.built}
     circle = b.circle
     assert circle is not None
-    made = menu_dome.parts(b.name, pair, master, lambda i, j: school_kit.coverage(circle, master, i + 0.5, j + 0.5))
+    made = menu_dome.parts(b.name, pair, master, lambda i, j: school_kit.coverage(circle, master, i + 0.5, j + 0.5), steps)
     return {ident_of(b, state): image for state, image in made.items()}
+
+
+def step_pictures(local_root: Path, b: Button, frames: Path | None = None) -> dict[str, Image]:
+    """The lit parts' own pictures of the bake's step SMALL_STEP: the check with the original's step, not CELL_STEP's, which shows as patches there (ARC-UI-5974)."""
+    if not b.built:
+        return {}
+    plain = built_parts(local_root, b, frames, master_of(b), {})
+    return {ident: bake.resample(plain[ident], SMALL_STEP) for ident in (ident_of(b, state) for state in b.frames if state in menu_dome.CELL_STEP)}
 
 
 def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dict[str, Image]:
@@ -613,9 +623,12 @@ def cmd_build(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     records.mkdir(parents=True, exist_ok=True)
     for b, parts in built:
+        small = step_pictures(local_root, b, frames_of(args))
         for ident, image in parts.items():
             path = out / f"{ident}.png"
             pngio.write(path, image)
+            if ident in small:
+                bake.write_step_picture(out, SMALL_STEP, ident, small[ident], bake.sha256(path.read_bytes()))
             (records / f"{ident}.json").write_text(json.dumps(record_of(local_root, frames_of(args), b, ident, path, image), indent=2) + "\n", encoding="utf-8")
     print(f"BIG BUTTON KIT build PASS ({count} parts written to {out})")
     return 0

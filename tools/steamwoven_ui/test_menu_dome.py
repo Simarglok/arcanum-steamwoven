@@ -36,6 +36,7 @@ class MenuDomeTests(unittest.TestCase):
     def setUpClass(cls):
         frames = {name: {state: frame(name, state) for state in ("idle", "pressed", "hover")} for name in md.ARROWS}
         cls.parts = {name: md.parts(name, frames, MASTER, lambda i, j: 1.0) for name in md.ARROWS}
+        cls.plain = {name: md.parts(name, frames, MASTER, lambda i, j: 1.0, {}) for name in md.ARROWS}
 
     def at(self, name: str, state: str, u: float, v: float) -> tuple[int, ...]:
         image = self.parts[name][state]
@@ -63,14 +64,37 @@ class MenuDomeTests(unittest.TestCase):
 
     def test_the_cells_are_one_unit_and_keep_their_two_colours(self):
         for name, (light, dark) in CELLS.items():
+            stepped = md.deepened(light, dark, md.CELL_STEP["pressed"])
             for x, y in ((24, 27), (25, 27), (25, 28), (34, 30)):
                 self.close(self.at(name, "idle", x + 0.5, y + 0.5), light if (x + y) % 2 else dark)
-                self.close(self.at(name, "pressed", x + 0.5, y + 1.5), light if (x + y) % 2 else dark)
+                self.close(self.at(name, "pressed", x + 0.5, y + 1.5), stepped[0] if (x + y) % 2 else stepped[1])
 
     def test_the_hover_picture_is_made_from_the_hover_frame(self):
-        for name, (light, dark) in LIT.items():
+        for name, colours in LIT.items():
+            light, dark = md.deepened(*colours, md.CELL_STEP["hover"])
             for x, y in ((24, 27), (25, 27)):
                 self.close(self.at(name, "hover", x + 0.5, y + 0.5), light if (x + y) % 2 else dark)
+
+    def test_the_stronger_step_changes_only_the_lit_arrows_inside(self):
+        for name in md.ARROWS:
+            self.assertEqual(self.parts[name]["idle"].data, self.plain[name]["idle"].data)
+            for state in md.CELL_STEP:
+                a, b, points = self.parts[name][state], self.plain[name][state], md.arrow(name, state)[0]
+                changed = [k for k in range(0, len(a.data), 4) if a.data[k:k + 4] != b.data[k:k + 4]]
+                self.assertTrue(changed)
+                unit = md.SIZE / a.w
+                self.assertTrue(all(md.distance((k // 4 % a.w + 0.5) * unit, (k // 4 // a.w + 0.5) * unit, points) <= unit / 2 for k in changed))
+                self.assertTrue(all(a.data[k + 3] == b.data[k + 3] for k in changed))
+
+    def test_a_stronger_step_keeps_the_hues(self):
+        light, dark = md.deepened((120, 30, 20), (80, 20, 10), 1.5)
+        self.assertAlmostEqual(light[0] / light[1], 4)
+        self.assertAlmostEqual(dark[0] / dark[2], 8)
+        self.assertGreater(light[0], 120)
+        full, rest = md.deepened((255, 96, 96), (80, 11, 25), 1.5)      # at full brightness the light cell stays as it is and the dark one gives the step
+        self.assertEqual(full, (255, 96, 96))
+        self.assertAlmostEqual(rest[0], 80 * md.DARK_FLOOR)
+        self.assertEqual(md.deepened((10, 10, 10), (20, 20, 20), 1.5), ((10, 10, 10), (20, 20, 20)))
 
     def test_a_narrow_highlight_keeps_its_strength(self):
         # a light band one unit wide on the rim, read back as pixels of one unit: the kernel alone smears it, the corrections bring it back

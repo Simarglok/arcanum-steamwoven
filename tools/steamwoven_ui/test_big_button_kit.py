@@ -173,6 +173,12 @@ class PartTests(unittest.TestCase):
             self.assertEqual((at(idle, 0, 0)[3], at(idle, idle.w - 1, idle.h - 1)[3]), (0, 0))
             edge = [at(idle, int((b.circle.cx + b.circle.cut) / unit) + k, int(b.circle.cy / unit))[3] for k in range(-2, 3)]
             self.assertEqual(edge, sorted(edge, reverse=True))
+            with contextlib.redirect_stdout(io.StringIO()):       # ARC-UI-5974: the lit parts' own pictures of the smallest step come with the masters they belong to
+                self.assertEqual(bk.main(["build", "--local-root", str(root), "--only", b.name, "--out", str(root / "out")]), 0)
+            for ident in ("plate.nextbut_hover", "plate.nextbut_pressed"):
+                size = bk.bake.baked_size(idle.w, idle.h, bk.SMALL_STEP)
+                bk.bake.read_step_picture(root / "out", bk.SMALL_STEP, ident, bk.bake.sha256((root / "out" / f"{ident}.png").read_bytes()), size)
+            self.assertIsNone(bk.bake.step_picture_hash(root / "out", bk.SMALL_STEP, "plate.nextbut"))
             (root / "census" / "frames" / pair[1].folder / "f0.png").unlink()
             with self.assertRaises(bk.BigButtonError):
                 bk.button_parts(root, b)

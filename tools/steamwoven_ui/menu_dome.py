@@ -8,6 +8,8 @@ How a part is made (`parts`, all numbers in original units of the 61 x 61 art, l
 * the rim: the original's pixels of the dome read as a polar map (radius, angle) with a kernel that is narrow across the rim and long along it, so the steps of the original's pixels leave an even circle; the face inside it: a smooth
   field of the same pixels, the sign left out; both arts' frames feed one map. The face ends on the circle FACE by an analytic edge, then black to the cut;
 * the pressed state: the original lays the ring's shadow over the upper left of the dome, up to the circle SHADE; the dome there is the pressed frames' own field on each side of that circle, and the circle's edge is analytic;
+* the lit sign (hover, pressed): the step between light and dark cells is CELL_STEP times the original's (ARC-UI-5974), because the fine check loses that much on the way to the screen; a light cell keeps its hue and stops at full brightness. The bake's third (x1-3, a 1024 x 768 window) has 1.2 px for a cell, where a stronger step only shows as patches,
+  so `big_button_kit.py` writes that step's own picture with the original's step;
 * the sign: a straight-edged arrow (ARROWS) with the original's cells of one unit; the light and the dark cells are two separate smooth fields of the original's own light and dark cells; a dark line at the edges turned to the light and a
   light line at the ones turned away from it, where the original has them; pressed, the sign stands one unit lower.
 
@@ -37,6 +39,9 @@ RIM_PASSES = 5                  # corrections of the map by what its own pixels 
 FIELD_SIGMA = 1.4               # units: the face's smooth field
 CELL_SIGMA = 0.75               # units: the sign's fields; narrow, so the shadow under the arrow's upper edges stays in the first rows of cells
 FIELD_TO = 21.0                 # units: pixels further out belong to the rim and do not feed the face's field
+CELL_STEP = {"hover": 1.5, "pressed": 1.5}       # the lit states' step between the light and the dark cells, over the original's
+DARK_FLOOR = 0.4                # the least share of its brightness a dark cell keeps: a lit sign has no black cells in the original
+LIGHT_SHARE = 0.35              # the light cells' share of the added step: the bake and the screen mix the cells in linear light, which lifts the mean of a stronger check; with this share the lit sign's mean colour on the screen is the original's
 SIGN_MARGIN = 2.0               # units round the sign that do not feed the dome's field
 
 # The arrows, idle: the outline (clockwise on the screen), and per edge (from vertex i to i + 1) the line outside it: "dark" (turned to the light), "light" (turned away), and on the two edges along the light's own direction a faint "glint" or "shade" (dashes of single pixels in the original, here an even line of their mean).
@@ -222,7 +227,20 @@ class Dome:
         return tuple(a[k] * (1 - t) + b[k] * t for k in range(3))  # type: ignore[return-value]
 
 
-def _cells(frame: Image, name: str, state: str) -> tuple[list[list[Colour]], list[list[Colour]]]:
+def deepened(light: Colour, dark: Colour, gain: float) -> tuple[Colour, Colour]:
+    """The two colours with the step between them up to `gain` times as large. Each is only scaled, all channels by one factor, so its hue stays: the light one takes LIGHT_SHARE of the added step, up to full brightness, the dark one the rest, down to DARK_FLOOR of itself."""
+    lead = light.index(max(light))       # the sign's own channel: the step is measured there
+    high, low = light[lead], dark[lead]
+    more = (gain - 1.0) * (high - low)
+    if more <= 0 or low <= 0:
+        return light, dark
+    lift = min(LIGHT_SHARE * more, 255.0 - high)
+    up = 1.0 + lift / high
+    down = max(DARK_FLOOR, 1.0 - (more - lift) / low)
+    return tuple(c * up for c in light), tuple(c * down for c in dark)  # type: ignore[return-value]
+
+
+def _cells(frame: Image, name: str, state: str, gain: float = 1.0) -> tuple[list[list[Colour]], list[list[Colour]]]:
     """The smooth fields of the sign's light and dark cells (light: x + y odd in the idle frames; the cells move with the pressed sign)."""
     points, _ = arrow(name, state)
     px = _pixels(frame)
@@ -232,7 +250,11 @@ def _cells(frame: Image, name: str, state: str) -> tuple[list[list[Colour]], lis
         for x in range(SIZE):
             if distance(x + 0.5, y + 0.5, points) < -0.4:
                 (light if (x + y - down) % 2 else dark).append((x + 0.5, y + 0.5, px[y][x]))
-    return _field(light, CELL_SIGMA), _field(dark, CELL_SIGMA)
+    fields = _field(light, CELL_SIGMA), _field(dark, CELL_SIGMA)
+    if gain == 1.0:
+        return fields
+    pairs = [[deepened(a, b, gain) for a, b in zip(*rows)] for rows in zip(*fields)]
+    return [[p[0] for p in row] for row in pairs], [[p[1] for p in row] for row in pairs]
 
 
 def _wave(position: float, width: float) -> float:
@@ -252,10 +274,10 @@ def _outer(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float
     return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0
 
 
-def render(dome: Dome, frame: Image, name: str, state: str, master: tuple[int, int], alpha) -> Image:
+def render(dome: Dome, frame: Image, name: str, state: str, master: tuple[int, int], alpha, gain: float = 1.0) -> Image:
     """One part: `alpha(i, j)` gives the round cut's coverage of a master pixel."""
     points, lines = arrow(name, state)
-    light, dark = _cells(frame, name, state)
+    light, dark = _cells(frame, name, state, gain)
     unit = SIZE / master[0]
     down = PRESS if state == "pressed" else 0.0
     edges = [(points[i], points[(i + 1) % len(points)], kind) for i, kind in enumerate(lines)]
@@ -302,12 +324,13 @@ def render(dome: Dome, frame: Image, name: str, state: str, master: tuple[int, i
     return out
 
 
-def parts(name: str, frames: dict[str, dict[str, Image]], master: tuple[int, int], alpha) -> dict[str, Image]:
-    """{state: the part} of `name`; `frames`: {art name: {state: the original's frame}} of BOTH arts."""
+def parts(name: str, frames: dict[str, dict[str, Image]], master: tuple[int, int], alpha, steps: dict[str, float] | None = None) -> dict[str, Image]:
+    """{state: the part} of `name`; `frames`: {art name: {state: the original's frame}} of BOTH arts; `steps`: the lit states' cell step (None: CELL_STEP)."""
     if set(frames) != set(ARROWS) or any(frame.w != SIZE or frame.h != SIZE for states in frames.values() for frame in states.values()):
         raise ValueError(f"the dome needs the {SIZE} x {SIZE} frames of {sorted(ARROWS)}")
+    steps = CELL_STEP if steps is None else steps
     out = {}
     for state in frames[name]:
         dome = Dome({art: states[state] for art, states in frames.items()}, state)
-        out[state] = render(dome, frames[name][state], name, state, master, alpha)
+        out[state] = render(dome, frames[name][state], name, state, master, alpha, steps.get(state, 1.0))
     return out
