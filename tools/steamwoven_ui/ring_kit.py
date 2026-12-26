@@ -697,13 +697,13 @@ def arrow_face(local_root: Path, ring: Ring, frame: Image, idle: Image, glow: bo
 
 SIGN = {"idle": (169, 0, 0), "hover": (255, 0, 0), "pressed": (255, 94, 94)}   # the original's own colours of the plus and minus sign in the three states
 DOME_PRESSED, DOME_PRESSED_LIGHT = 0.55, 18.0   # a pressed dome keeps this share of its colour and no pixel lighter than this (the original's highlight arc goes out)
-HALO_PEAK, HALO_SPREAD = 165.0, 1.7       # the narrow red halo of a pressed sign: peak x exp(-((units from the sign's edge + 0.5) / spread)^2), fitted to the original's pressed cells (mean about 96 in the cells next to the sign, 42 one further, 10 to 20, the dome's own, beyond)
+HALO_PEAK, HALO_SPREAD = 126.0, 2.25      # the narrow red halo of a pressed sign: peak x exp(-((units from the sign's edge + 0.5) / spread)^2), fitted to the original's pressed cells (art 23: mean 108 in the cells above and below the stroke, 60 one further, 16 beyond)
 HALO_GREEN, HALO_BLUE = 0.17, 0.012       # the halo's green and blue as shares of its red
 SIGN_LENGTH, SIGN_THICKNESS = 5.0, 1.0    # units: the stroke on arts 23, 24, 770 and 771 in every frame, the same on both sizes (#6103; before, 1.5 times as thick to make up for the weight of its hard cells, owner 2026-11-26)
 SIGN_ROUND = 0.12                         # the radius of the stroke's corners, as a share of its thickness
 # The sign is cut into the glass (#6103), measured as frame 0 less frame 3 (the empty dome) of the same arts: the slot's wall above the stroke, and left of it on the plus, is black for one unit (`SLOT`: how far the shaded wall reaches from the
 # lying and the upright stroke; `SLOT_DARK` of the dome is taken, its outer edge fades over `SLOT_FADE` units); the glass at the lower right gets an olive light (`GLINT`, levels added) for `GLINT_REACH` units from the stroke, rising
-# along u by `GLINT_ALONG` to its end on the minus, which has a faint light (`GLINT_FAINT` of it) under the whole stroke, and in the lower right corner on the plus. A pressed sign has neither: it is lit itself.
+# along u by `GLINT_ALONG` to its end on the minus, which has a faint light (`GLINT_FAINT` of it) under the stroke but for its first unit, and in the lower right corner on the plus. A pressed sign has neither: it is lit itself.
 SLOT = {"minus": ((0.0, -1.0, False),), "plus": ((-1.0, -1.0, False), (-1.0, 0.0, False), (0.0, -1.0, False), (-1.0, 0.0, True))}      # (right, down, of the upright stroke)
 SLOT_DARK, SLOT_FADE = 0.97, 0.25
 GLINT, GLINT_REACH, GLINT_FAINT = (44.0, 41.0, 2.5), 1.25, 0.22

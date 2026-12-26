@@ -402,6 +402,11 @@ class FaceTests(unittest.TestCase):
                 self.assertGreaterEqual(at(ring, pressed, *slot)[0], at(ring, bare, *slot)[0])               # a pressed sign is lit, not shaded
                 left = (c.cx - 1.05, c.cy + 0.3 * length)
                 self.assertEqual(sum(at(ring, idle, *left)[:3]) < 0.3 * sum(at(ring, bare, *left)[:3]), "plus" in name)      # and left of the upright one
+                end, under = (c.cx - 0.5 * length - 0.5, c.cy), (c.cx - 0.5, c.cy + 0.5 * thickness + 0.5)
+                self.assertEqual(sum(at(ring, idle, *end)[:3]) < 0.3 * sum(at(ring, bare, *end)[:3]), "plus" in name)        # a wall at the left end of the plus only
+                if "minus" in name:
+                    self.assertGreater(at(ring, idle, *under)[1], at(ring, bare, *under)[1] + 4)                              # the faint light under the minus
+                self.assertEqual(at(ring, hover, c.cx - 0.3 * length, c.cy)[:3], at(ring, hover, c.cx + 0.3 * length, c.cy)[:3])      # an even red
                 upright = (c.cx, c.cy + 0.4 * length)
                 self.assertEqual(at(ring, hover, *upright)[0] > 240, "plus" in name)
 
