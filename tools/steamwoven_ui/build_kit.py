@@ -117,7 +117,7 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-5995", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
@@ -148,6 +148,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
         how = "made from the original with three round holes by schem_rounds.py (ARC-UI-5742), once cut from the HD frame by window_parts.py"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
+    if tool == "follower_plate":  # the module of its places; the drawing needs the private venv
+        how = "by follower_plate_build.py (ARC-UI-5995; places: follower_plate.py)"
     if tool == "count_icons":
         how = "two Codex sheets, place, light, hue and shadow by art 221"
     part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
