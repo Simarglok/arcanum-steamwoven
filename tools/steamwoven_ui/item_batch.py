@@ -52,6 +52,27 @@ def item_words(data: dict, row) -> dict:
     return data["items"].get(f"{row.set}:{row.file}".lower(), {})
 
 
+def ring_sample(side: int = 768) -> "Image.Image":
+    """A piece of mail drawn by rule, whole round rings that pass through their neighbours: words alone gave the painter's knitted loops (#6219)."""
+    import numpy as np
+    from PIL import Image
+    radius, wire, across, down = 28.0, 6.0, 63, 31.5
+    yy, xx = np.mgrid[0:side, 0:side].astype(float)
+    rng = np.random.default_rng(3)
+    out, top = np.full((side, side, 3), 14.0), np.full((side, side), -np.inf)
+    for row in range(-2, int(side / down) + 3):
+        for column in range(-2, side // across + 3):
+            x, y = xx - column * across - row % 2 * across / 2 - rng.normal(0, 1), yy - row * down - rng.normal(0, 1)
+            away = np.hypot(x, y)
+            u = (away - radius) / wire
+            thick = np.sqrt(np.clip(1 - u * u, 0, 1))
+            height = thick * wire + (0.42 if row % 2 else -0.42) * x                         # neighbouring rows lean to opposite sides
+            light = np.clip(-(0.55 * x + 0.65 * y) * u / np.maximum(away, 1) + 0.55 * thick, 0, 1)
+            seen = (np.abs(u) < 1) & (height > top)
+            out[seen], top[seen] = (30 + 150 * light + 75 * light ** 8)[seen][:, None], height[seen]
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
 def subject(data: dict, row) -> str:
     own = item_words(data, row).get("subject")
     if own:
@@ -137,6 +158,10 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
                     file = f"cell{n}-{role}.png" if len(members) > 1 else f"{role}.png"
                     references.append((f"{role.upper()} {n}" if len(members) > 1 else role.upper(), file, schematic_batch.fitted(picture)))
                     roles.append((n, role, file))
+                if kind_words(data, row.kind)["surface"] == "mail":
+                    file = f"cell{n}-rings.png" if len(members) > 1 else "rings.png"
+                    references.append((f"RINGS {n}" if len(members) > 1 else "RINGS", file, ring_sample()))
+                    roles.append((n, "rings", file))
             title = "; ".join(f"{r.ident} {r.name or r.file}" for r in members)
             items.append(batch_folder.write_item(root, batch, name, title, compose(data, members, sheet["key"], sheet["canvas"], sheet["grid"], roles, folder), references, sheet["canvas"]))
             for entry, at in zip(entries, sheet["places"]):

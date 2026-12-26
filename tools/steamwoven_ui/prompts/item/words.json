@@ -8,6 +8,7 @@
   "schematic-item": "PARTS = the same item in the game's workshop window: take only the make and the detail of its parts, never its position, size, angle or outline.",
   "drawing": "DRAWING = an accepted large drawing of the same item in brown ink: the best source for the construction and the detail of its parts. Take no colour, no pen strokes, no hatching, no position, size, angle or outline from it.",
   "record": "DRAWING = the game's own workshop drawing of the same item: take only the construction of its parts, no colour, paper, grid lines, position or size.",
+  "rings": "RINGS = an enlarged sample of the only right way to paint the mail: whole round rings of wire, each closed ring visible as a circle with a dark hole, in level rows. Paint all the mail so, with rings of the size of the glints in the ORIGINAL, much smaller than in this sample. Take nothing else from it.",
   "accepted": "ACCEPTED = the accepted new painting of the same item in its other view: the same item, the same materials, colours, wear and hand of the painter. Never its position, size, angle or outline."
  },
  "surfaces": {

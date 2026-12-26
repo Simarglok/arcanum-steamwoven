@@ -130,6 +130,45 @@ class Master(unittest.TestCase):
         self.assertGreater(out[40, 40, 0], drawing[40, 40, 0] + 30)
         self.assertAlmostEqual(out[12, 12, 0], drawing[12, 12, 0], delta=0.5)
 
+    def test_mail_keeps_its_black_holes_and_takes_the_light(self):
+        original = np.zeros((40, 40, 4))
+        original[..., :] = (90, 90, 90, 255)
+        original[:, 20:, :3] = 30
+        rings = np.zeros((160, 160, 4))
+        rings[..., 3] = 255
+        rings[::4, :, :3] = rings[1::4, :, :3] = (100, 100, 130)
+        out, _ = core.match_mail(rings, original)
+        self.assertLess(out[82, 40, :3].max(), 5)
+        self.assertGreater(out[80, 40, 0], 2 * out[80, 140, 0])
+        self.assertLess(abs(out[80, 40, 0] - out[80, 40, 2]), 2)
+
+    def test_specks_in_mail_close_and_an_opening_stays(self):
+        a = np.full((60, 60, 4), 255.0)
+        a[10:14, 10:14] = a[30:45, 30:45] = a[0:3, 20:23] = 0
+        out = core.without_holes(a)
+        self.assertEqual((out[12, 12, 3], out[37, 37, 3], out[1, 21, 3]), (255, 0, 0))
+        self.assertLess(out[12, 12, 0], 20)
+
+    def test_no_tint_the_original_does_not_show(self):
+        original = np.zeros((20, 20, 4))
+        original[..., :] = (200, 190, 170, 255)
+        original[:, 14:, :3] = (60, 160, 60)
+        master = core.enlarged(original, core.K)
+        master[40, 20, :3] = (170, 200, 180)
+        out = core.without_new_tints(master, original)
+        self.assertLessEqual(core.lean(out[40, 20, :3], core.KEYS["green"]), core.TINT_FREE)
+        self.assertEqual(out[40, 70, :3].tolist(), master[40, 70, :3].tolist())
+
+    def test_silver_has_no_trace_of_gold(self):
+        gold = np.zeros((20, 20, 4))
+        gold[2:18, 2:18] = (180, 140, 60, 255)
+        silver = gold.copy()
+        silver[2:18, 2:18, :3] = 150
+        master = core.enlarged(gold, core.K)
+        master[30:40, 30:40, :3] += (20, 0, -20)
+        made = core.recolour(master, gold, silver)[20:60, 20:60, :3]
+        self.assertLess((made.max(-1) - made.min(-1)).max(), 0.01)
+
     def test_signs_of_one_palette_stay_strokes(self):
         base = np.zeros((20, 12, 4))
         base[1:19, 1:11] = (80, 80, 85, 255)

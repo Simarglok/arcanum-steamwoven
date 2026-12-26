@@ -26,6 +26,11 @@ GRID_MAX_SIDE, GRID_MIN_SCALE = 56, 6   # the largest side in units, and the lea
 GRID_CANVAS = (1448, 1086)
 KEYS = {"green": (0, 255, 0), "magenta": (255, 0, 255)}
 KEY_CLASH = 0.015                       # share of an item's pixels that may lean towards its ground: the cut refuses more than 2 % as spill of the ground (`fit.SPILL_INTERIOR_MAX_SHARE`)
+MAIL = ("armour-chain",)                 # kinds of the census: `match_mail`
+MAIL_SIGMA, MAIL_GREY, MAIL_FACTOR, MAIL_CONTRAST = 2.2, 26, 2.5, 1.6
+MAIL_HOLE = 100                         # master px: `without_holes`
+TINT_FREE = 4.0                         # levels: `without_new_tints`
+NEUTRAL = 6                             # levels: an original palette without colour stays without
 LIGHT_FROM, LIGHT_CAP = 150, 70         # levels of light: `lift_lights`
 CAST_GROUND, CAST_EDGE = 90, 4          # levels from the ground's colour that are surely the item; source px of its edge that `without_cast` leaves alone
 FRINGE = 3                              # master px of the edge that may carry a fringe
@@ -374,6 +379,60 @@ def match_colour(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, 
     return out, {"shift_mean": [round(float(v), 1) for v in shift[solid].mean(0)] if solid.any() else [0, 0, 0], "capped_share": round(float((np.abs(shift) > COLOUR_CAP).any(-1).mean()), 3)}
 
 
+def match_mail(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, dict]:
+    """The colour of mail, whose original is pixel noise: its single glints say nothing about a place, so light is taken over `MAIL_SIGMA` units, and by a factor, which leaves the
+    holes of the rings black (a sum lays a pale haze over them). Cloth and straps, where the original has colour, go by `match_colour`."""
+    plain, report = match_colour(master, original)
+    small = boxed(master, K)
+    weight = material(original) * (small[..., 3] / 255)
+    chroma = original[..., :3].max(-1) - original[..., :3].min(-1)
+    grey = ((chroma < MAIL_GREY) & (weight > 0)).astype(float)
+    grey = np.where(ndi.uniform_filter(grey, 3) > 0.6, 1.0, 0.0)
+    if (weight * grey).sum() < 1:
+        return plain, report
+    want, have = (_spread(p[..., :3], weight * grey, MAIL_SIGMA) for p in (original, small))
+    light = np.maximum(want @ LUM, 1)[..., None]                               # the original's tint, without the drawing's own: iron has no blue next to a blue cloth
+    factor = np.clip(light / np.maximum(have @ LUM, 1)[..., None], 1 / MAIL_FACTOR, MAIL_FACTOR) * want / light
+    part = ndi.zoom(ndi.gaussian_filter(grey, 0.5), K, order=1, grid_mode=True, mode="nearest")[..., None]
+    big = np.stack([ndi.zoom(factor[..., c], K, order=1, grid_mode=True, mode="nearest") for c in range(3)], -1)
+    rings = (master[..., :3] @ LUM)[..., None] * big
+    mean = _spread(rings, master[..., 3] / 255, MAIL_SIGMA * K)
+    rings = np.clip(mean + (rings - mean) * MAIL_CONTRAST, 0, 255)          # small rings are greyer than the original's large glints
+    out = plain.copy()
+    out[..., :3] = np.where(master[..., 3:] > 0, np.clip(plain[..., :3] * (1 - part) + rings * part, 0, 255), 0)
+    return out, report
+
+
+def without_holes(master: np.ndarray) -> np.ndarray:
+    """Mail without see-through specks between its rings: enclosed holes smaller than `MAIL_HOLE` px become the dark behind them."""
+    solid = master[..., 3] > 127
+    parts, number = ndi.label(~solid)
+    if not number:
+        return master
+    sizes = ndi.sum(~solid, parts, range(number + 1))
+    rim = set(np.unique(np.concatenate([parts[0], parts[-1], parts[:, 0], parts[:, -1]])).tolist())
+    small = np.array([0 < n and sizes[n] < MAIL_HOLE and n not in rim for n in range(number + 1)])[parts]
+    near = ndi.binary_dilation(small, iterations=2) & ~ndi.binary_dilation(~solid & ~small, iterations=2)
+    back = master.copy()
+    alpha = master[..., 3:] / 255
+    back[..., :3] = master[..., :3] * alpha + np.array([10, 10, 10]) * (1 - alpha)
+    back[..., 3] = 255
+    return np.where(near[..., None], back, master)
+
+
+def without_new_tints(master: np.ndarray, original: np.ndarray) -> np.ndarray:
+    """No green, cyan or violet that the original does not show within two units of the place: the shift of `match_colour` carries a neighbour's colour over a border."""
+    out = master.copy()
+    solid = original[..., 3] > 127
+    for key in (*KEYS.values(), (0, 255, 255)):
+        most = ndi.maximum_filter(np.where(solid, lean(original[..., :3], key), -255), 5)
+        limit = ndi.zoom(np.maximum(most, 0) + TINT_FREE, K, order=1, grid_mode=True, mode="nearest")
+        over = np.where(master[..., 3] > 0, np.maximum(lean(out[..., :3], key) - limit, 0), 0)
+        for channel in (c for c in range(3) if key[c]):
+            out[..., channel] -= over
+    return out
+
+
 def lift_lights(master: np.ndarray, original: np.ndarray) -> np.ndarray:
     """The brightest places of the original as bright in the drawing: only lighter, only there, softly over about one unit."""
     weight = material(original) * (boxed(master, K)[..., 3] / 255)
@@ -493,8 +552,13 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
         report["gates"] = [f for f in report["gates"] if " behind the edge are key-coloured" not in f]
     params, placed = register(cut, work, margin, original)
     master, clipped = warp(cut, work, params, size)
-    master, colour = match_colour(master, original)
-    master = lift_lights(without_fringe(master), original)
+    if at.get("kind") in MAIL:
+        master, colour = match_mail(master, original)
+        master = without_holes(without_fringe(master))
+    else:
+        master, colour = match_colour(master, original)
+        master = lift_lights(without_fringe(master), original)
+    master = without_new_tints(master, original)
     result = check(master, original, clipped)
     return master, {**result["numbers"], "fit": {k: v for k, v in placed.items() if k != "gates"}, "colour_shift": colour, "source_scale": report["source_scale"], "cast": report.get("cast", 0.0),
                     "failures": report["gates"] + placed["gates"] + result["gates"]}
@@ -568,6 +632,9 @@ def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray, others: 
         tone = np.stack([ndi.zoom(tone[..., c], K, order=1, grid_mode=True, mode="nearest") for c in range(3)], -1)
         shift = shift * (1 - shape) + tone * shape
     out[..., :3] = np.where((master[..., 3:] > 0) & (weights > 0)[..., None], np.clip(master[..., :3] + shift, 0, 255), master[..., :3])
+    colour = variant[other][:, :3]
+    if (colour.max(-1) - colour.min(-1) <= NEUTRAL).mean() > 0.99:
+        out[..., :3] = (out[..., :3] @ LUM)[..., None]            # silver: no trace of the gold it was drawn in
     return out
 
 
