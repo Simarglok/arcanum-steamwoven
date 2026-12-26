@@ -791,10 +791,13 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident == SHEET_BACKDROP:  # ARC-UI-2929 (BD-B): the character sheet's bare wood with black sockets under the parts
             part["status"], part["provenance"] = "master", f"codex:sheet_backdrop:{ident}"
             part["note"] = f"{PLANK} (sheet_backdrop.py); no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
-        if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B): pack first, the HD pack's frame with the round buttons taken out
+        if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B), ARC-UI-6102
             part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
-            part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "
-                            "at the original's centres where the page has any (sheet_backdrop.py, ARC-UI-2929)")
+            if ident == "sheet.scheme_rot":
+                part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master (sheet_backdrop.py, ARC-UI-2929)"
+            else:  # ARC-UI-6102
+                part["note"] = ("the iron plate drawn after the original's art, a hidden black pit under each round button (page_plate.py, ARC-UI-6102); the skills page's machinery panels and the "
+                                "technology page's blue strip are the old HD pack's (sheet_backdrop.py)")
         if ident in LOGBOOK_PIECES:  # ARC-UI-2930 (BD-C): the logbook's wood with the book on it
             part["status"], part["provenance"] = "master", f"codex:logbook_backdrop:{ident}"
             part["note"] = f"{PLANK}, and the HD pack's book with the original's cast shadow on it (logbook_backdrop.py); no lens ring shadow in it"
