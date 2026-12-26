@@ -984,6 +984,8 @@ How a slice starts a record in `prompts/schematic/records.json`:
 - In `details` name the strokes of each surface (scratches along a blade, curved hatching on a ball), the pale parts too; name what the original leaves broken or faded.
 - Judge it by the shape gate, by eye beside the original, and by the fine detail inside the object (deviation from a local mean, at master size and at 2560x1440), which must not lie below the accepted art 537.
 - A record the picture service refuses is set aside at once: no second attempt and no other wording (owner decision 2026-12-26).
+- **Title pages lie on their own paper** (arts 657 to 664, `OWN_PAPER` in `schematic_core.py`, ARC-UI-4241). Their paper differs from the common template, so its spots counted as object and the shape gate failed on a right drawing. For them the original's silhouette is its ink alone: what is darker than the paper by `OWN_PAPER_INK`. No bound of the gate is changed.
+- Plain metal of the original stays plain: no chips, no wood-like grain; springs get even turns with a visible return wire (review of slice #4241). Even slanted hatching over a flat silhouette reads as fur; ask for strokes in several directions.
 
 #### Schematic window layers as built (ARC-UI-2933)
 
