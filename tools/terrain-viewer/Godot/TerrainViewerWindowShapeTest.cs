@@ -69,6 +69,7 @@ public partial class ViewerToolsApp
             told.Clear();
         }
 
+        _saveLibraryForSelfTest = new(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "window-shape-" + Guid.NewGuid().ToString("N"))); // read only, never made
         // The synthetic run reads no art, so the window's view is put in as an opening would leave it.
         var view = new AreaFateView();
         AddChild(view);
@@ -76,7 +77,7 @@ public partial class ViewerToolsApp
         void Open()
         {
             view.Visible = true; _fate.OnTop = true;
-            typeof(FateWindow).GetField("_session", Hidden)!.SetValue(_fate, Arcanum.Session.ObjectMark.Of(_areaSession));
+            typeof(FateWindow).GetField("_session", Hidden)!.SetValue(_fate, ObjectMark.Of(_areaSession));
         }
         try
         {
@@ -121,6 +122,6 @@ public partial class ViewerToolsApp
             _fate.Sync();
             Require(!FateOpen, "without a game the next frame closes it");
         }
-        finally { written.SetValue(list, real); }
+        finally { written.SetValue(list, real); _saveLibraryForSelfTest = null; }
     }
 }
