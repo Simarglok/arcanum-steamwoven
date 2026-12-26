@@ -187,10 +187,13 @@ def _restore(root: Path, backup: Path, before: dict[str, str], names: list[str],
         except OSError as error:
             failed.append(f"{name} ({error})")
     for step in bake.STEPS:
+        name = f"baked/{step}/manifest.json"
         try:
+            if _hash(root / name) == before.get(name):
+                continue
             _restore_rows(root, step, ids, rows)
         except (OSError, RuntimeError) as error:
-            failed.append(f"baked/{step}/manifest.json ({error})")
+            failed.append(f"{name} ({error})")
     return failed
 
 
