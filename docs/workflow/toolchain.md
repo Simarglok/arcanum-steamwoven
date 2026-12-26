@@ -2620,6 +2620,7 @@ win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodet
 
 `./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
 code, also into another class (`--move-map`); it pins the client's order of calls, its resets and its event subscriptions: [what it tolerates and cannot see](il-compare.md).
+`./arcanum port-report` counts how much a planned cut of a large class, or a class cut out of one, reaches back: [the count and today's numbers](port-report.md).
 
 ## Sessions of the tests of two commits (ARC-DEV-5901)
 

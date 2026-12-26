@@ -41,7 +41,7 @@ Sixteen questions of the form "where is this behaviour decided?", four for each 
 | AI | 40 of 40 | 13,449 | 84,584 | 4.8 | 5.2 % |
 | **All** | 160 of 160 | 13,670 | 87,572 | 4.4 | 2.2 % |
 
-**Weak questions**, found by the review after the answers and left as they were. A1: `Occupancy` in `AreaAiHost.cs` is as right as the fixed answers. S2: `PlayCheckRefusal` decides a part. Both
+**Weak questions**, found by the review after the answers and left as they were. A1: `Occupancy` in `AreaAiHostOccupancy.cs` is as right as the fixed answers. S2: `PlayCheckRefusal` decides a part. Both
 now count as right (`found_right_later`). P1 and P2: their files hold several methods with the right name, and the grading by file and name cannot tell them apart. No answer given
 so far is touched: all ten agents named the same method for every question.
 

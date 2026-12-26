@@ -203,7 +203,9 @@ World,HdPresentation.cs,Hd
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
 World,HeroRequests.cs,Goals
+World,IAreaAiFollowers.cs,Ai
 World,IAreaEventObjects.cs,Events
+World,IAreaHeroPush.cs,Combat
 World,InterfaceBarVisibility.cs,Hud
 World,InterfaceMode*.cs,Interface
 World,LightAnimationProbe.cs,Diagnostics
