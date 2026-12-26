@@ -19,8 +19,15 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected readonly AreaInterfaceWindows _interfaceWindows;
+    /// <summary>The eye candy; its old names are in TerrainViewerEyeCandyPort.cs.</summary>
+    private protected readonly ViewerEyeCandy _eyeCandy;
 
-    public TerrainViewerApp() => _interfaceWindows = new() { PutHeldItemBack = () => PutBackGameCursorItem("the interface mode changed") };
+    public TerrainViewerApp()
+    {
+        _interfaceWindows = new() { PutHeldItemBack = () => PutBackGameCursorItem("the interface mode changed") };
+        // The classes cut out of the client, in their order (docs/architecture/code-structure.md): each is given only the scene, its port and classes that stand above it.
+        _eyeCandy = new(_scene, this);
+    }
 
     /// <summary>True when the window mode is on the stack.</summary>
     private protected bool WindowOpen(InterfaceMode mode) => _interfaceWindows.IsOpen(mode);

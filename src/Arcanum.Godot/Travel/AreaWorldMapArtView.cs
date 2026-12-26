@@ -933,7 +933,10 @@ public partial class AreaWorldMapArtView : Control
         if (_kind == AreaWorldMapKind.Map) { FitPicture(); DrawMapView(canvas); }
         else if (_kind == AreaWorldMapKind.Town) DrawTownView(canvas);
         else DrawContinentView(canvas);
-        // WM42: the cover over the view's bottom edge, drawn last in both views.
+        // WM42: the cover over the view's bottom edge, drawn last in every view; over the kit's frame its upper half is the kit's part.
+        var place = SteamwovenKitTable.MapCoverPlace;
+        _coverFromKit = KitBackgroundShown && AreaKitFixtures.Draw(canvas, 1f, SteamwovenKitTable.MapCover, place.X - view.X, place.Y - view.Y, (place.Width, place.Height));
+        if (_coverFromKit) return;
         if (_look.Art.TryGetValue(AreaWorldMapArtLayout.CoverArt, out var cover) && cover.Length > 0)
             canvas.DrawTexture(cover[0], new Vector2(AreaWorldMapArtLayout.CoverAt.X - view.X, AreaWorldMapArtLayout.CoverAt.Y - view.Y));
     }
@@ -1133,6 +1136,9 @@ public partial class AreaWorldMapArtView : Control
 
     /// <summary>ARC-UI-3338: the markers of the view's last draw: the art, whether the kit's part was drawn for it, and the art's box in the view's units (the smoke reads it).</summary>
     internal readonly List<(int Art, bool Kit, Rect2 Box)> _markersDrawn = [];
+
+    /// <summary>Whether the view's last draw laid the kit's brass cover in place of the art's (the smoke reads it).</summary>
+    internal bool _coverFromKit;
 
     // A marker art centred on a point of the view.
     private void MarkerAt(CanvasItem canvas, int art, Vector2 point)

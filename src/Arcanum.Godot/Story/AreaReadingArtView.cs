@@ -68,8 +68,8 @@ public partial class AreaReadingArtView : Control
         AreaKitSheets.Changed -= QueueRedraw;
     }
 
-    /// <summary>ARC-UI-3034: the background art of the document on show, or null for a picture (its art is the written item's own and has no kit sheet, #5793) or no document.</summary>
-    internal int? PaperArt => _view?.Art is { } document && document.Subtype != WrittenSubtype.Picture ? document.BackgroundArt : null;
+    /// <summary>ARC-UI-3034: the background art of the document on show (a picture's is the picture itself), or null for no document.</summary>
+    internal int? PaperArt => _view?.Art?.BackgroundArt;
 
     /// <summary>ARC-UI-3034: the frame art and the paper art the last draw drew itself (none over the kit's background), for the self-test.</summary>
     internal readonly List<int> _ownArts = [];

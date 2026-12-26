@@ -589,8 +589,7 @@ Godot,TerrainViewerDirectFrameWarm.cs,Hd
 Godot,TerrainViewerDyingAnimation.cs,Animation
 Godot,TerrainViewerEdgeScroll.cs,Input
 Godot,TerrainViewerEvidence.cs,Diagnostics
-Godot,TerrainViewerEyeCandy.cs,Animation
-Godot,TerrainViewerEyeCandyLight.cs,Lighting
+Godot,TerrainViewerEyeCandyPort.cs,Animation
 Godot,TerrainViewerEyeCandySounds.cs,Sound
 Godot,TerrainViewerFateCounter.cs,Hud
 Godot,TerrainViewerFire.cs,Combat
@@ -680,6 +679,8 @@ Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerEngineTeardown.cs,Launcher
+Godot,ViewerEyeCandy.cs,Animation
+Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
