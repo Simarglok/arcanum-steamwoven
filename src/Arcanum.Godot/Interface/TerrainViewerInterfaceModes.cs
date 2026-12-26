@@ -20,6 +20,8 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp : IFateWindowPort
 {
     private protected readonly AreaInterfaceWindows _interfaceWindows;
+    /// <summary>The eye candy; its old names are in TerrainViewerEyeCandyPort.cs.</summary>
+    private protected readonly ViewerEyeCandy _eyeCandy;
 
     /// <summary>The windows in the common shape (<see cref="IViewerWindow"/>), in their written order. The others are still closed by name.</summary>
     private readonly ViewerWindows _windows;
@@ -28,6 +30,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     public TerrainViewerApp()
     {
         _interfaceWindows = new() { PutHeldItemBack = () => PutBackGameCursorItem("the interface mode changed") };
+        // The classes cut out of the client, in their order (docs/architecture/code-structure.md): each is given only the scene, its port and classes that stand above it.
+        _eyeCandy = new(_scene, this);
         _fate = new(_scene, this);
         _windows = new(_fate);
     }

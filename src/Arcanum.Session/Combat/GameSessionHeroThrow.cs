@@ -447,7 +447,7 @@ public sealed partial class GameSessionOwner
     {
         var kind = request.Facts.Kind;
         var carry = HeroCarryFacts();
-        var weight = carry is { } held ? Math.Clamp(HeroItemWeight(held, ammoSplit ? CarriedUnits(_liftedThrow?.Entity ?? request.Item, request.Count!.Value) : Carried(request.Item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
+        var weight = carry is { } held ? Math.Clamp(CarryDomain.HeroItemWeight(held, ammoSplit ? CarriedUnits(_liftedThrow?.Entity ?? request.Item, request.Count!.Value) : Carried(request.Item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
         var hero = QueryHeroAttack()!;
         var throwing = HeroSkills()[Arcanum.Simulation.Skills.Skill.Throwing];
         range = ThrowRules.Range(hero.Combatant.Strength, throwing.Training, weight);
@@ -492,7 +492,7 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(item)) throw new ArgumentException("Invalid entity id.", nameof(item));
         if (_hero is null || (item == SessionHeroGrid.GoldEntity ? _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : (SessionItemKind?)null : HeldKind(item)) is not { } kind) return null;
         // ARC-UI-086: of an ammunition stack only the units the throw would split off count.
-        var weight = HeroCarryFacts() is { } held ? Math.Clamp(HeroItemWeight(held, units is { } n && kind.Type == SessionItemType.Ammo ? CarriedUnits(item, Math.Max(0, n)) : Carried(item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
+        var weight = HeroCarryFacts() is { } held ? Math.Clamp(CarryDomain.HeroItemWeight(held, units is { } n && kind.Type == SessionItemType.Ammo ? CarriedUnits(item, Math.Max(0, n)) : Carried(item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
         return ThrowRules.Range(QueryHeroAttack()!.Combatant.Strength, HeroSkills()[Arcanum.Simulation.Skills.Skill.Throwing].Training, weight);
     }
 
@@ -601,7 +601,7 @@ public sealed partial class GameSessionOwner
     {
         if (hero.Skill != CombatSkill.Throwing || hero.Weapon.Kind != WeaponKind.Weapon || HeroCarryFacts() is not { } facts
             || !_equipment.Worn.TryGetValue(EquipmentSlot.Weapon, out var wielded)) return;
-        var weight = Math.Clamp(HeroItemWeight(facts, Carried(wielded.Entity, SessionItemType.Weapon)), 0, ThrowRules.MaxWeight);
+        var weight = Math.Clamp(CarryDomain.HeroItemWeight(facts, Carried(wielded.Entity, SessionItemType.Weapon)), 0, ThrowRules.MaxWeight);
         hero = hero with { Weapon = hero.Weapon with { Range = ThrowRules.Range(hero.Combatant.Strength, hero.Training, weight) } };
     }
 

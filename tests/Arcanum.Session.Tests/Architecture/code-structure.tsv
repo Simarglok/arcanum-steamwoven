@@ -1,8 +1,8 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	40071
-lines	TerrainViewerApp	34757
+lines	GameSessionOwner	39958
+lines	TerrainViewerApp	34335
 files	GameSessionOwner	184
-files	TerrainViewerApp	188
+files	TerrainViewerApp	187
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
@@ -415,4 +415,5 @@ holds-large-class	TerrainViewerApp.ViewerScriptWritesLive holds TerrainViewerApp
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds GameSessionOwner	1
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.ViewerTileScriptLive holds TerrainViewerApp	1
+holds-large-class	ViewerEyeCandy holds GameSessionOwner	1	2026-12-26: weak table _eyeCandyHosts, moved as it is; owner, 2026-12-26
 holds-large-class	ViewerScene holds GameSessionOwner	1	2026-12-26: the client parts to come read the running game from this one object instead of holding the app (#5914); owner, 2026-12-26
