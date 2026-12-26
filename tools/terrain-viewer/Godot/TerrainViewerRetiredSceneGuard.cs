@@ -75,15 +75,17 @@ public partial class ViewerToolsApp
         RequireRetired(before);
     }
 
-    /// <summary>Fails unless the ids of objects name the shown map's rows right after a load, before the first world frame has built the session's cast host.</summary>
+    /// <summary>Fails unless the lookup by object id answers right after a load, before the first world frame has built the session's cast host, from the very map that host is then built with.</summary>
     private void RequireShownCastRows(string load)
     {
         if (_spellCaster is not null) throw new InvalidOperationException("SHOWN_CAST_ROWS_ASKED_TOO_LATE_AFTER_" + load);
+        var first = _spellCastMap;
         var rows = _readyArea!.Snapshot.Objects.Where(row => row.WorldX is not null && row.WorldY is not null).ToArray();
-        var wrong = rows.Count(row => _spellCastMap?.IdOf(row.Key) is { } id && !ReferenceEquals(_spellCastMap.Row(id), row));
-        var named = rows.Count(row => _spellCastMap?.IdOf(row.Key) is not null);
-        GD.Print($"ARC-DEV-6027 first-frame-rows load={load} rows={rows.Length} named={named} wrong={wrong}");
-        if (named == 0 || wrong != 0) throw new InvalidOperationException($"SHOWN_CAST_ROWS_WRONG_AFTER_{load} named={named} wrong={wrong}");
+        var ids = rows.Select(row => first?.IdOf(row.Key)).ToArray();
+        var (named, wrong) = (ids.Count(id => id is not null), rows.Where((row, i) => ids[i] is { } id && !ReferenceEquals(first!.Row(id), row)).Count());
+        var same = SpellCasterNow() is not null && ReferenceEquals(first, _spellCastMap);
+        GD.Print($"ARC-DEV-6027 first-frame-rows load={load} rows={rows.Length} named={named} wrong={wrong} same-map-as-the-cast-host={same}");
+        if (named == 0 || wrong != 0 || !same) throw new InvalidOperationException($"SHOWN_CAST_ROWS_WRONG_AFTER_{load} named={named} wrong={wrong} same={same}");
     }
 
     private void RequireRetired(SceneToRetire before)
