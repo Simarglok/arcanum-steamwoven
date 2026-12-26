@@ -1067,6 +1067,7 @@ Arcanum.World,MoveToLeader,,pending,
 Arcanum.World,MoverDead,,exempt,host
 Arcanum.World,Name,,pending,
 Arcanum.World,NeedsAmmunition,,exempt,host
+Arcanum.World,Next,HeroStride,exempt,host
 Arcanum.World,NoticeKill,,exempt,host
 Arcanum.World,Npc,,exempt,host
 Arcanum.World,NpcArt,,exempt,host
