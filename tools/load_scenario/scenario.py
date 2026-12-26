@@ -106,7 +106,7 @@ def locked():
 
 def processes():
     """{pid: (seconds of processor time so far, name)} of every process now."""
-    rows = subprocess.run(["ps", "-Ax", "-o", "pid=", "-o", "time=", "-o", "comm="], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout.splitlines()
+    rows = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "time=", "-o", "comm="], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout.splitlines()
     return {int(row[0]): (seconds(row[1]), Path(row[2]).name) for line in rows if len(row := line.split(None, 2)) == 3}
 
 
