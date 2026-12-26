@@ -52,12 +52,12 @@ yet. Current state: the component catalogue
   behaviour; before any search in `src/` look there for one plain word (door, script).
   `src/` holds `Arcanum.Data` (readers), `Arcanum.Simulation` (rules without state),
   `Arcanum.Scripting`, `Arcanum.Session` (the game's state), `Arcanum.World` (hosts),
-  `Arcanum.Presentation` (window models without Godot, the headless quest kit),
+  `Arcanum.Presentation` (window models, headless quest kit),
   `Arcanum.Input`, `Arcanum.Executable` (x86 interpreter of `Arcanum.exe`) and, with
-  Godot, `Arcanum.Godot` (the client, assembly `Arcanum.TerrainViewer`) and
+  Godot, `Arcanum.Godot` (client, assembly `Arcanum.TerrainViewer`) and
   `Arcanum.Input.Godot` (compiled into it). `tools/` holds the
-  terrain viewer's tool project (smoke, probes, self-test, HD review) and tool code, `terrain-inspect`,
-  `il-compare`, research probes, HD and interface art tools and
+  viewer's tool project (smoke, probes, self-test, HD review) and tool code,
+  `terrain-inspect`, `il-compare`, research probes, HD and interface art tools and
   the local export/lease/retention authority (`arcanum-local`, `local_dev`);
   labs live in `experiments/`.
 - Launcher: `./arcanum` wraps `tools/arcanum-local`; `./arcanum package mac|win` builds the player's
