@@ -98,13 +98,10 @@ src/Arcanum.World/Objects/AreaObjectTargets.cs	Target	entity-of-key	1	never	door
 src/Arcanum.World/Objects/AreaObjectTargets.cs	Target	row	1	never	doors, containers, scenery and items of the map
 src/Arcanum.World/Movement/AreaPcOverlay.cs	CritterDead	combat-by-map	1	right	asked for bodies of the map snapshot; a carried or created one is told by its own state beside it
 src/Arcanum.World/Movement/AreaPcOverlay.cs	WithSwitchedOn	scene-npc	1	never	NPCs the map data stores off and the session switched on
-src/Arcanum.World/Combat/AreaProjectileFlights.cs	AiFlyShot	combat-by-map	1	open	#5823: the missile art of a carried shooter
-src/Arcanum.World/Combat/AreaProjectileFlights.cs	CritterRow	combat-by-map	1	open	#5823: no flight of, or at, a carried companion
-src/Arcanum.World/Combat/AreaProjectileFlights.cs	CritterRow	row	1	open	#5823: no flight of, or at, a carried companion
-src/Arcanum.World/Combat/AreaProjectileFlights.cs	NpcWieldedWeaponPrototype	combat-by-map	1	open	#5823: the weapon of a carried shooter
+src/Arcanum.World/Combat/AreaProjectileFlights.cs	CritterRow	row	1	right	the shown map's row first, then one that stands here by IAreaKnownObjects (a carried companion, a created critter)
 src/Arcanum.World/Combat/AreaProjectileHero.cs	Landed	combat-by-map	1	right	a companion is asked through the group first (ARC-COMBAT-2568)
 src/Arcanum.World/Combat/AreaProjectileHero.cs	PressedRow	combat-by-map	1	right	the drawn rows with the carried companions first, then a created critter by its key
-src/Arcanum.World/Combat/AreaProjectileHero.cs	RowEntity	entity-of-key	1	open	#5823: the entity a save keeps for a flight at a carried companion
+src/Arcanum.World/Combat/AreaProjectileHero.cs	RowEntity	entity-of-key	1	right	the shown map's object first, then a carried companion or created critter by IAreaKnownObjects.CritterOf
 src/Arcanum.World/Combat/AreaProjectileShown.cs	PresenceOf	record-of-map	1	right	only for an NPC of the shown map; a companion is told by its home map
 src/Arcanum.World/Items/AreaRestock.cs	Cell	row	1	never	the container a merchant is searched around
 src/Arcanum.World/Items/AreaRestock.cs	Holder	seed-holder	3	right	the map, the created critters, else the record found by identity; callers pass the home map

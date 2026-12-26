@@ -1,3 +1,5 @@
+using Arcanum.Simulation.Movement;
+using Arcanum.Presentation.Hud;
 using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
 using Arcanum.Data.Traversal;
@@ -116,6 +118,7 @@ public partial class ViewerToolsApp
                 await Settle();
                 await Shot(asNew ? "held" : "dead");
                 require(_areaCompanions?.Companions.Any(c => c.Entity == entity) != true, "the group bound again does not hold the dead visitor");
+                CheckVisitorKillNumberSmoke(entity, killed, died, require);
                 require(_fallenBodies.TryGetValue(key, out var lying) && died is { } at && (lying.MapX, lying.MapY) == (at.X, at.Y) && _canvas!.AreaVisibleCommands.Any(c => c.Identity == key),
                     $"the dead visitor's body is drawn on the cell it died on (shown as new: {asNew})");
                 require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.DeadNpc } target && target.Entity == entity, "a press on the body targets its list");
@@ -166,6 +169,28 @@ public partial class ViewerToolsApp
         require(layer.LayOutBubbles().Any(b => b.Owner == entity), "the bubble is laid out, so it is drawn over the carried companion");
         layer.Bubbles.Clear(); _floaterCells.Remove(entity);
         GD.Print($"ARC-UI-2241 native-smoke visitor-bubble PASS visitor={entity} map={CurrentAreaMap} cell={cell!.Value.X},{cell.Value.Y}");
+    }
+
+    // The number of the step that killed the visitor is floated after the group was built again without it (the frame's order): it stands over the body, in a follower's yellow. (ARC-UI-5915.)
+    private void CheckVisitorKillNumberSmoke(string entity, SessionLifeResult killed, CellCoord? died, Action<bool, string> require)
+    {
+        var layer = FloaterLayer();
+        var caster = SpellCasterNow();
+        require(caster is not null, "the cast host exists for the visitor's number");
+        var level = _gameSettings.Floats;
+        try
+        {
+            _gameSettings = _gameSettings with { Floats = FloaterRules.Numbers };
+            layer.Field.Clear(); _floaterCells.Remove(entity);
+            caster!.TakeDamageSteps();
+            caster.KeepOwnStep(entity, killed with { Outcome = killed.Outcome! with { StepDamage = 3 } }, fromScript: false);
+            TickCasterDamage();
+            var lines = layer.Field.Lines(entity);
+            require(lines.Count == 1 && lines[0].Color == FloaterColor.Yellow, "the number that killed the visitor in yellow: " + string.Join("|", lines.Select(l => $"{l.Color}:{l.Text}")));
+            require(died is { } at && FloaterCell(entity) == (at.X, at.Y) && FloaterAnchor(entity) is not null && !FloaterOwnerGone(entity), $"the number stands over the body: {FloaterCell(entity)} died={died}");
+            GD.Print($"ARC-UI-5915 native-smoke visitor-kill-number PASS visitor={entity} cell={died} line={lines[0].Text}");
+        }
+        finally { _gameSettings = _gameSettings with { Floats = level }; layer.Field.Clear(); _floaterCells.Remove(entity); }
     }
 
     // ARC-WORLD-3118 native observation (inside the follower-home stage, while the companion the carry brought is still the hero's follower): the visitor's

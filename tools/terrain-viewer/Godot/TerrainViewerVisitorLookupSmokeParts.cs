@@ -35,6 +35,7 @@ public partial class ViewerToolsApp
         var name = HoverIndex()?.Name(key);
         require(name is { Length: > 0 } && ParticipantName(SessionCombatant.Critter(entity)) == name, "the round's list names the visitor as the hover does");
         require(OrderTarget(key) == SessionCombatant.Critter(entity), "an attack order takes the visitor under the pointer");
+        require(Flights.CritterRow(session, entity)?.Key == key && Flights.RowEntity(companion.Speaker.Row) == entity, "a flight of or at the visitor finds its row, and a save its entity (ARC-COMBAT-5823)");
         await VisitorLookupShotAsync(key, "plain", require);
         void Translucent(bool on) => require(session.WriteObjectFlag(session.Version, entity, SessionObjectFlagField.Object, AreaBodyStyleRules.Translucent, on, false).Disposition == GameSessionDisposition.Changed, "the flag was written");
         Translucent(true);

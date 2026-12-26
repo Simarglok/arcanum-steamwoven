@@ -27,10 +27,10 @@ public sealed class AreaAiHostRebindTests
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), Map, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
     private static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
-    private static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
-    private static AreaFieldValue Array(int slot, params long[] values) =>
+    internal static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
+    internal static AreaFieldValue Array(int slot, params long[] values) =>
         new(slot, AreaPresence.Array, AreaValueOrigin.Instance, null, [.. values.Select((value, key) => new AreaSparseElement(key, [value]))], null);
-    private static AreaFieldValue Empty(int slot) => new(slot, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null);
+    internal static AreaFieldValue Empty(int slot) => new(slot, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null);
     private static long At(int x, int y) => ((long)y << 32) | (uint)x;
 
     // The human NPC of the route tests' fixture (no waypoints) standing on a cell, with a standpoint; the row's key is Key(keyIndex).
@@ -67,6 +67,8 @@ public sealed class AreaAiHostRebindTests
         public required AreaCombatHost Combat { get; init; }
         public required AreaObjectRecord RowA { get; init; }
         public required AreaObjectRecord RowB { get; init; }
+        /// <summary>The inventory host a load makes over the restored session, attached; null: one over <see cref="Contents"/> alone.</summary>
+        public Func<GameSessionOwner, AreaInventoryHost>? Hosts { get; init; }
         public AreaStepSnapshot? Loaded { get; set; }
         public int Touched { get; set; }
         public AreaAiHost? Host { get; set; }
@@ -93,9 +95,15 @@ public sealed class AreaAiHostRebindTests
             var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, Session.QueryClockSnapshot().ProfileBinding, new(Guid.NewGuid()),
                 Session.Limits, Session.Rules.Mode, Session.Experience, Session.Difficulty, Session.AutoLevel, null, Session.Reputations));
             var session = restored.Owner ?? throw new AssertFailedException($"restore {restored.Failure}");
-            var inventory = new AreaInventoryHost([Contents]);
-            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
-            return new() { Session = session, Contents = Contents, Inventory = inventory, Combat = new AreaCombatHost(inventory, session: () => session), RowA = RowA, RowB = RowB };
+            return Over(session, Contents, RowA, RowB, Hosts);
+        }
+
+        /// <summary>The hosts over <paramref name="session"/>.</summary>
+        internal static Fixture Over(GameSessionOwner session, AreaInventoryMap contents, AreaObjectRecord rowA, AreaObjectRecord rowB, Func<GameSessionOwner, AreaInventoryHost>? hosts = null)
+        {
+            var inventory = hosts?.Invoke(session) ?? new AreaInventoryHost([contents]);
+            if (hosts is null) Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            return new() { Session = session, Contents = contents, Inventory = inventory, Combat = new AreaCombatHost(inventory, session: () => session), RowA = rowA, RowB = rowB, Hosts = hosts };
         }
 
         public AreaAiHost Build(AreaAiScene scene)

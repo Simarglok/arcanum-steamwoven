@@ -53,6 +53,8 @@ another method under a new name, or a list walked by hand, is not found.
 | `GameSessionOwner.PlacedDestroyed` | the goals of a destroyed companion ran on |
 | `AreaUseScriptHost.Companion`, `WorldAssembly.ScriptNpcBuild`, `ScriptNpcWorn` | a script that named the body of a dead companion found no record, no list and no combat values |
 | `AreaCreatedCritters.SummonOf` | a creature a companion summoned took the companion's stored faction, not the one a script had set |
+| `AreaProjectileFlights.CritterRow`, `RowEntity`, `AiFlyShot` (#5823) | an arrow or a throw of a companion, or at it, did not fly but struck at once; the hero's arrow at it was lost at a load |
+| `AreaProjectileFlights.PresenceOf` and the target's cell of a flight (#5823) | an arrow at a companion that died while it flew missed the body; one that had left for a third map still counted as there |
 | `AreaPickPocket.Pressed`, `RowOf` | right for companions (ARC-WORLD-5730), but a created critter could not be robbed; both are replaced by the query |
 
 Three readers asked the AI scene's own list, which holds no follower of the hero, so they missed a companion at home as well (ARC-RENDER-5886):
@@ -63,10 +65,11 @@ Three readers asked the AI scene's own list, which holds no follower of the hero
 | `ViewerBodies.SyncTraitBodies` | under Polymorph it kept its own look; now `RefreshWornCompanions` gives its body the monster's art, alive or dead (0x452B00 tests only for a critter) |
 | `ScriptNpcFacing`, `AreaUseScriptHost.ApplyTransform` | a transform gave the new critter its prototype's facing; the group's own facing goes over now (0x447E89 reads the rotation of the art shown, whoever the NPC is) |
 
-Not repaired here: the flights of arrows and throws ([#5823](https://github.com/Simarglok/arcanum-steamwoven/issues/5823)).
+Not repaired here: the body of a companion that died on its home map, which the AI host stands on its stored cell ([#6228](https://github.com/Simarglok/arcanum-steamwoven/issues/6228)).
 
 ## Tests
 
 `AreaCarriedCompanionEverywhereTests` takes one companion through joining, an order, a changed look, a hit, its death, the map entered again, a load, a loot and its decay, once at home and once on another map, and compares every answer.
+`CarriedCompanionFlight5823Tests` flies an arrow and a throw of a companion, and those at it, at home and away, in play and after a load.
 `AreaCarriedCompanionRestockTests` dismisses it at home and away and restocks it. `AreaFollowerLineVoiceTests` says a line to a carried companion, `CreatedCritterRound5586Tests` asks for a created critter, `AreaCarriedCompanionPickPocketTests` for the press of the pick pocket. Opt-in: `QuestScenarioFallenCompanionRealDataTests`, `QuestScenarioCompanionCarryRealDataTests`.
 Smoke stage `follower-home`: `ARC-WORLD-5877 native-smoke visitor-known PASS`, `ARC-RENDER-5824 native-smoke visitor-pool PASS`, `ARC-RENDER-5886 native-smoke companion-readers-home PASS` and `companion-readers-away PASS`.
