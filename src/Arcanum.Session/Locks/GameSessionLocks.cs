@@ -98,7 +98,7 @@ public sealed partial class GameSessionOwner
     /// <paramref name="scriptRefused"/> is the host's result of the object's unlock script (SAP 3); <paramref name="leaving"/>
     /// whether a portal step leaves a building as both of the original's attempts see it (ledger LV5). The party's keys are the hero's
     /// key list (<see cref="QueryHeroKeys"/>, ARC-WORLD-123) and the key items in the lists of the hero's whole follower tree (ARC-WORLD-5755, ledger LK9, R5755-1),
-    /// for the hero and every critter whose leader chain ends at it; a follower that waits is outside the tree. Key ring items are not modelled (R5755-2). ARC-AI-4171 (ledger LK9, KY5): a free NPC's keys are the key items in the lists of its holder (its NPC
+    /// for the hero and every critter whose leader chain ends at it; a follower that waits or is dead is outside the tree. Key ring items are not modelled (R5755-2). ARC-AI-4171 (ledger LK9, KY5): a free NPC's keys are the key items in the lists of its holder (its NPC
     /// leader, else itself) and that holder's follower tree; <paramref name="walkerEntity"/> names the walker for it (null reads none).
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x463370, Arcanum.Simulation.OriginalFunctionScope.Partial)]
@@ -112,9 +112,9 @@ public sealed partial class GameSessionOwner
         // The original reads the keys only of a lock it met; a lock key of 0 fits none.
         var keys = baseline.LockKey == 0 || !LockRules.IsLocked(flags, hour) ? Array.Empty<int>() : walker switch
         {
-            OpenAttemptWalker.Player or OpenAttemptWalker.LedNpc => LockKeySearch.Find(baseline.LockKey, _story.HeroKeys, FollowerTreeOf(SessionEventKinds.PlayerEntity), QueryHolderItems),
+            OpenAttemptWalker.Player or OpenAttemptWalker.LedNpc => LockKeySearch.Find(baseline.LockKey, _story.HeroKeys, LockKeySearch.LivingTree(SessionEventKinds.PlayerEntity, FollowersOf, KilledNpc), QueryHolderItems),
             OpenAttemptWalker.FreeNpc when (flags & LockRules.AlwaysLockedBit) != 0 && walkerEntity is not null && SessionValidation.Entity(walkerEntity) && (LeaderOf(walkerEntity) ?? walkerEntity) is var holder =>
-                LockKeySearch.Find(baseline.LockKey, [], FollowerTreeOf(holder).Prepend(holder), QueryHolderItems),
+                LockKeySearch.Find(baseline.LockKey, [], LockKeySearch.LivingTree(holder, FollowersOf, KilledNpc).Prepend(holder), QueryHolderItems),
             _ => Array.Empty<int>(),
         };
         return LockRules.Attempt(new(baseline.Kind, flags, hour, walker, scriptRefused,

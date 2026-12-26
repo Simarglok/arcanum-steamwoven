@@ -59,6 +59,39 @@ public sealed class FollowerKeysTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_dead_followers_key_and_those_of_its_own_followers_open_nothing(bool waited)
+    {
+        // The kill takes the follower out of the leader's array (0x45DA20, 0x45DFC0, ledger CW12); the session keeps it in the party order.
+        using var owner = Party(RuleMode.Original, (Follower, 12), (Summon, 5));
+        Assert.AreEqual(Opens, Asked(owner));
+        if (waited) Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Follower).Disposition);
+        Kill(owner, Follower);
+        Assert.AreEqual(Locked, Asked(owner));
+
+        using var led = Party(RuleMode.Original, (Follower, 5), (Summon, 12));
+        Assert.AreEqual(GameSessionDisposition.Changed, led.ForceJoinLeader(led.Version, Summon, Follower).Disposition);
+        Assert.AreEqual(Opens, Asked(led));
+        Kill(led, Follower);
+        Assert.AreEqual(Locked, Asked(led), "the dead one leads no one of the party");
+    }
+
+    [TestMethod]
+    public void A_free_NPC_does_not_use_the_key_of_a_dead_fellow()
+    {
+        using var owner = Party(RuleMode.Original, (Summon, 12), (Stranger, 5));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Stranger).Disposition);
+        OpenAttempt Attempt() => owner.AttemptOpen(Door, LockedDoor with { Flags = LockRules.LockedBit | LockRules.AlwaysLockedBit }, false, walker: OpenAttemptWalker.FreeNpc, walkerEntity: Stranger);
+        Assert.AreEqual(OpenAttempt.Opens, Attempt());
+        Kill(owner, Summon);
+        Assert.AreEqual(OpenAttempt.Locked, Attempt());
+    }
+
+    private static void Kill(GameSessionOwner owner, string npc) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(npc, new Arcanum.Simulation.Combat.LifeFacts(), default)).Disposition);
+
+    [TestMethod]
     public void The_whole_follower_tree_is_searched_and_no_one_outside_it()
     {
         using var owner = Party(RuleMode.Original, (Summon, 12), (Follower, 5));
