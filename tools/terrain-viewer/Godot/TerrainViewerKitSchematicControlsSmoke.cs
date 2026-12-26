@@ -256,7 +256,7 @@ public partial class ViewerToolsApp
                             await frames(3);
                             require(view._overlaysDrawn.Count == 2 && view._overlaysDrawn.All(sheet => sheet.Kit == (look == "after")), $"the component boxes of the look {look} are the {(look == "after" ? "kit's" : "arts' own")} sheets (got {string.Join(", ", view._overlaysDrawn)})");
                             if (found || look == "original") return;
-                            // The set without the two sheets shows the whole line round each box; the sheet may not cover it.
+                            // Without the two sheets the arts lie there, which reach at most a fifth of a unit into the line; the sheet may not cover more of it.
                             var seen = ComponentBoxLines(view);
                             if (look == "after") { lines = seen; return; }
                             GD.Print($"{size} component box lines, blue of 255 (left, right, top, bottom of box 1, then box 2): under the sheets {string.Join(" ", lines!.Select(line => line.ToString("F0")))}, without them {string.Join(" ", seen.Select(line => line.ToString("F0")))}");
