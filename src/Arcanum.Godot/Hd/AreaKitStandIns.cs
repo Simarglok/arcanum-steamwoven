@@ -406,7 +406,7 @@ internal static class AreaKitStandIns
     {
         DrawnScreens.Add(SteamwovenKitScreen.SaveLoad);
         var (x, y, width, height) = AreaSaveListArtLayout.Preview;
-        Field(canvas, 1, x, y, width, height);
+        Field(canvas, 1, x, y, width, height, edge: false);
         if (AreaSourceProbe.On)
         {
             AreaSourceProbe.StandIn(canvas, new Rect2(x, y, width, height), "save preview field");

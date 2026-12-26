@@ -101,8 +101,10 @@ public partial class ViewerToolsApp
             var (width, height) = (6 * (int)Math.Round(part.Width * 3.5 / 6), 6 * (int)Math.Round(part.Height * 3.5 / 6));
             return new (string Id, int Width, int Height, Color Colour)[] { (pair.Value, width, height, KitRound), (pair.Value + "_pressed", width, height, KitRoundPressed), (pair.Value + "_hover", width, height, KitRoundHover), ("glyph." + pair.Value["plate.".Length..], width, height, KitGlyph) };
         }),
+        // What stands on the bodies of the save, pre-made and new character screens.
+        .. SyntheticMenuParts(),
         // ARC-UI-3347: the twelve ringed buttons outside the character sheet (#3270), the three states (a two-frame art's hover plate is never asked for), as the round buttons.
-        .. SteamwovenKitTable.RingFaces.SelectMany(pair =>
+        .. SteamwovenKitTable.RingFaces.Where(pair => pair.Key is not (AreaNewCharacterArtLayout.CycleLeftArt or AreaNewCharacterArtLayout.CycleRightArt)).SelectMany(pair =>
         {
             var part = AreaKitRoundParts.Of(pair.Key)!.Value;
             var (width, height) = (6 * (int)Math.Round(part.Width * 3.5 / 6), 6 * (int)Math.Round(part.Height * 3.5 / 6));
@@ -154,7 +156,8 @@ public partial class ViewerToolsApp
             else
             {
                 using var image = Image.CreateEmpty(baked, bakedHeight, false, Image.Format.Rgba8);
-                if (id.StartsWith("glyph.", StringComparison.Ordinal) || id.StartsWith("fixture.sheet_stat_names_", StringComparison.Ordinal) || id == "fixture.sheet_dial_letters")  // ARC-UI-3299: a label part is lettering on nothing: transparent round a small mark
+                if (FillMenuPart(image, id, colour)) { }
+                else if (id.StartsWith("glyph.", StringComparison.Ordinal) || id.StartsWith("fixture.sheet_stat_names_", StringComparison.Ordinal) || id == "fixture.sheet_dial_letters")  // ARC-UI-3299: a label part is lettering on nothing: transparent round a small mark
                 {
                     image.Fill(new Color(0, 0, 0, 0));
                     image.FillRect(new Rect2I(baked / 4, bakedHeight / 4, baked / 2, bakedHeight / 2), colour);
@@ -246,6 +249,7 @@ public partial class ViewerToolsApp
             var message = AtUnit(AreaKitStandIns.MessageField.X + AreaKitStandIns.MessageField.Width - 10, AreaKitStandIns.MessageField.Y + AreaKitStandIns.MessageField.Height - 10);
             require(message.R8 + message.G8 + message.B8 < 24, $"[{tag}] the bottom strip's message box is a black field (got {message})");
         }
+        await CheckKitSavePartsAsync(tag, plan, art, firstSize, kitRoot, frames, require);
         if (!firstSize) return;
         // Fallback: a set whose bottom strip file is another size than its manifest says (the body loads first, then the strip does not) gives the screen's own arts whole, and the body stays resident with no owner (SWI-RUN-5);
         // the same set whole is the kit again.
@@ -289,11 +293,11 @@ public partial class ViewerToolsApp
 
     private static KitCharacterView KitPremadeView(AreaPremadeBrowserArtView art) => new("premade", SteamwovenKitScreen.PremadeBrowser, "backdrop.pregencharacterbase", KitPremadeBody,
         [AreaPremadeBrowserArtLayout.TopStripArt, AreaPremadeBrowserArtLayout.BottomStripArt, AreaPremadeBrowserArtLayout.BackgroundArt], art.Place, art.QueueRedraw, () => art.KitScreenForSelfTest(),
-        () => art._ownBackdropDrawn, art.KitSampledNearestForSelfTest, () => art._art, [], () => []);
+        () => art._ownBackdropDrawn, art.KitSampledNearestForSelfTest, () => art._art, [AreaPremadeBrowserArtLayout.PreviousArt, AreaPremadeBrowserArtLayout.NextArt], () => art.RingsShownForSelfTest());
 
     private static KitCharacterView KitNewCharacterView(AreaNewCharacterArtView art) => new("newcharacter", SteamwovenKitScreen.NewCharacter, "backdrop.createcharacterbase", KitNewCharBody,
         [AreaPremadeBrowserArtLayout.TopStripArt, AreaPremadeBrowserArtLayout.BottomStripArt, AreaNewCharacterArtLayout.BackgroundArt], art.Place, art.QueueRedraw, () => art.KitScreenForSelfTest(),
-        () => art._ownBackdropDrawn, art.KitSampledNearestForSelfTest, () => art._art, [AreaBarterArtLayout.CycleLeftArt, AreaBarterArtLayout.CycleRightArt], () => art.RingsShownForSelfTest());
+        () => art._ownBackdropDrawn, art.KitSampledNearestForSelfTest, () => art._art, [AreaBarterArtLayout.CycleLeftArt, AreaBarterArtLayout.CycleRightArt, AreaPremadeBrowserArtLayout.PreviousArt, AreaPremadeBrowserArtLayout.NextArt], () => art.RingsShownForSelfTest());
 
     /// <summary>
     /// ARC-UI-3039, ARC-UI-3040 (census M07 and M08; ARC_STEAMWOVEN_KIT_SYNTHETIC=1 on the menu column pass, the "premade" and "newcharacter" screens): the real screen over the synthetic kit's three parts. At each size the view draws the composer's plan (the strips and the
@@ -340,6 +344,13 @@ public partial class ViewerToolsApp
             // The character draw fills its fields black itself, so nothing of the kit's body shows in the story's field.
             var story = AtUnit(AreaPremadeBrowserArtLayout.Description.X + AreaPremadeBrowserArtLayout.Description.Width - 6, AreaPremadeBrowserArtLayout.Description.Y + AreaPremadeBrowserArtLayout.Description.Height - 6);
             require(story.R8 + story.G8 + story.B8 < 12, $"[{tag}] the story's field is black (got {story})");
+            // The middle of the bottom strip is black as in the original: no line of the message window's frame at its edges.
+            var box = AreaSaveListArtLayout.MessageBox;
+            foreach (var (bx, by) in new[] { (box.X + 1.5, box.Y + 50.0), (box.X + box.Width - 1.5, box.Y + 50.0), (400.0, box.Y + 5.0), (300.0, box.Y + box.Height - 5.0) })
+            {
+                var black = AtUnit(bx, by);
+                require(black.R8 + black.G8 + black.B8 < 12, $"[{tag}] the middle of the bottom strip is black at {bx}, {by} (got {black})");
+            }
         }
         if (!firstSize) return;
         // Fallback: a set whose bottom strip file is another size than its manifest says (the body loads first, then the strip does not) gives the screen's own arts whole and no resident body (SWI-RUN-5); the same set whole is the kit again.
@@ -1300,7 +1311,7 @@ public partial class ViewerToolsApp
             require(note.RingsShownForSelfTest().SequenceEqual(markers), $"[{tag}] the note entry's markers are the kit's (from the kit {string.Join(",", note.RingsShownForSelfTest())})");
             require(dialog is null || dialog.RingsShownForSelfTest().Order().SequenceEqual([AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt]),
                 $"[{tag}] the dialog box's accept and cancel buttons are the kit's (from the kit {string.Join(",", dialog?.RingsShownForSelfTest() ?? [])})");
-            RequireRoundPartShadows(tag, "quantity pane, note entry and dialog box", layer, require, [299, .. dialog is null ? Array.Empty<int>() : [AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt]]);
+            RequireRoundPartShadows(tag, "quantity pane, note entry and dialog box", layer, require, [.. dialog is null ? Array.Empty<int>() : [AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt]]);
             await AllMiddleIs(KitRing, "idle");
             // AC1: every state. The pointer over the button, then held down on it, then gone.
             var allRect = pane.GetNode<TextureRect>("QuantityAll");

@@ -26,11 +26,11 @@ internal static class AreaCharacterArtDraw
     public static void Fill(CanvasItem canvas, (int X, int Y, int Width, int Height) field) =>
         canvas.DrawRect(new Rect2(field.X, field.Y, field.Width, field.Height), Colors.Black);
 
-    /// <summary>A one-line text centred in its field (0x542DF0), the field filled black first.</summary>
+    /// <summary>A one-line text centred in its field (0x542DF0), the field filled black first (not with <paramref name="fill"/> false: the kit's bar is black itself and its ends are round).</summary>
     public static void Centred(CanvasItem canvas, (int X, int Y, int Width, int Height) field, string text, AreaArtFontFace font,
-        (byte R, byte G, byte B) colour)
+        (byte R, byte G, byte B) colour, bool fill = true)
     {
-        Fill(canvas, field);
+        if (fill) Fill(canvas, field);
         AreaArtTextDraw.Text(canvas, font, text, AreaPremadeBrowserArtLayout.Centred(field, font.Font.Measure(text).Width), field.Y, colour);
     }
 
@@ -58,6 +58,8 @@ internal static class AreaCharacterArtDraw
         if (kit is { Layer.Active: true } layer)
         {
             layer.Layer.Draw(canvas, layer.Position, layer.Scale);
+            // As in the original these two screens have no message window: the middle of the strip is black and only the two ends of its iron show.
+            Fill(canvas, AreaSaveListArtLayout.MessageBox);
             return drawn;
         }
         if (Art(art, AreaPremadeBrowserArtLayout.TopStripArt) is { } top) { canvas.DrawTextureRect(top, new Rect2(0, 0, top.GetWidth(), top.GetHeight()), false); drawn.Add(AreaPremadeBrowserArtLayout.TopStripArt); }

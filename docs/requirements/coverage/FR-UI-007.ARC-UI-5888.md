@@ -1,0 +1,3 @@
+# [FR-UI-007](FR-UI-007.md), ARC-UI-5888
+
+With HD on the save, load, pre-made character and new character screens stand on the kit's backgrounds, and what stands on them comes from the kit too: the socket rings with clean domes for Delete, the portrait arrows and the six arrows on the bars (#5888, #6002), the frame over the save's picture (#3169, #5675), the lens ring and the info button in both states (#5955). A set without one of these parts leaves the whole screen its own arts; unit tests and the kit smoke hold both ways. The arrow of the quantity pane casts no shadow of its own. The status does not change.
