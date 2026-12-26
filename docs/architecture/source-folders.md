@@ -32,7 +32,7 @@ after a merge conflict, once the conflicting files are resolved and added.
 
 | Folder | What is in it |
 | --- | --- |
-| `.` | The entry points: the session's owner, the world's assembly, the client's app and its frame |
+| `.` | The entry points: the session's owner and the core its parts share, the world's assembly, the client's app and its frame |
 | `Ai` | What NPCs decide and do by themselves: heartbeat, danger, hostility, morale, beds, guards, generators |
 | `Animation` | How bodies, scenery and eye candy move and which art they show |
 | `ChangeOfPlace` | Going from one map or place to another: transitions, transfers, teleports of the hero and NPCs |
