@@ -67,6 +67,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     // What every part of the session shares; the names below, which all files of this class use, read and set it.
     private readonly SessionCore _core;
     private readonly FlightDomain _flights;
+    private readonly CarryDomain _carry;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -84,6 +85,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     {
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _flights = new(_core, this);
+        _carry = new(_core, hero, inventory, life, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
