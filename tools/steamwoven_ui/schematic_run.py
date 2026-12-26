@@ -17,6 +17,7 @@ from schematic_core import InputError
 
 DEFAULT_PACK = Path.home() / "Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x"
 WINDOW_ART = 365
+RECORDS = Path(__file__).resolve().parent / "prompts" / "schematic" / "records.json"
 MIN_RECORDS = 20                         # fewer records cannot show what is common to them
 
 
@@ -51,43 +52,64 @@ def common_page(local_root: Path, arts: dict[int, str]) -> tuple[np.ndarray, np.
     return core.template_of(np.stack(pictures)), load_rgb(frame_path(local_root, WINDOW_ART)), len(pictures)
 
 
+def load_regions(path: Path = RECORDS) -> dict[int, list[dict]]:
+    """Art number -> region boxes: of the prompt library's records.json, or of a file {"ART": [{"name", "box"}]}."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        rows = {art: r.get("regions", []) for art, r in data["records"].items()} if "records" in data else data
+        for boxes in rows.values():
+            for region in boxes:
+                if not str(region["name"]).strip() or len([int(v) for v in region["box"]]) != 4:
+                    raise ValueError("a region is a name and a box of four numbers")
+        return {int(art): boxes for art, boxes in rows.items() if boxes}
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise InputError(f"{path}: not a region list ({error})") from error
+
+
 def pack_frame(pack: Path, name: str) -> Image.Image | None:
-    found = sorted(pack.glob(f"interface/schematics/*/{name.lower()}-f000.png"))
+    found = sorted(pack.glob(f"interface/schematics/*/{name.lower().replace('.', '_')}-f000.png"))
     return Image.open(found[0]).convert("RGBA") if found else None
 
 
-def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndarray, page: core.Page, key: str) -> dict:
+def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndarray, page: core.Page, key: str, ground: str = "key", regions: list[dict] | None = None) -> dict:
     """The whole constructor on one record; returns the arrays and the numbers."""
     try:
         source = pngio.read(drawing)
     except pngio.PngError as error:
         raise InputError(f"{drawing}: {error}") from error
-    mask = core.silhouette(picture, template)
+    parchment = None
+    if ground == "parchment":
+        source, parchment = core.key_parchment(source)
+        key = "#{:02X}{:02X}{:02X}".format(*core.PARCHMENT_KEY)
+    mask, opened = core.read_shape(picture, template)
     cutout, report = core.cut(source, key)
     plain, _ = core.cut(source, key, despill=False)     # only for the 4x edge sheet: what the despill changed
-    fitted = core.register(cutout, core.original_ink(picture, template), mask)
+    fitted = core.register(cutout, core.original_ink(picture, template), mask, opened)
     params = (fitted["sx"], fitted["sy"], fitted["tx"], fitted["ty"])
     cutout, plain = core.warp(cutout, params), core.warp(plain, params)
     ring = core.MIRRORED_RINGS.get(art)
     if ring:                                            # after the fit: the region is in units of the picture
         cutout, plain = core.mirror_rows(cutout, ring), core.mirror_rows(plain, ring)
-    ink, colour = core.recolour(cutout, picture, template, mask, art in core.FLAT_EMBLEMS, core.GAIN_BOUNDS.get(art, core.BROAD_GAIN), core.TAIL_FLOOR.get(art, 0.0))
+    toned = mask | (opened & (core.box(cutout[..., 3], core.UW, core.UH) > 127))      # open paper the drawing paints is a pale part of its tone; a real opening is not
+    ink, colour = core.recolour(cutout, picture, template, toned, art in core.FLAT_EMBLEMS, core.GAIN_BOUNDS.get(art, core.BROAD_GAIN), core.TAIL_FLOOR.get(art, 0.0))
     layer = core.multiply_layer(ink, cutout)
     canvas = page.compose(layer)
-    shape = core.measure(cutout, picture, template, mask, page.record(canvas))
+    shape = core.measure(cutout, picture, template, mask, page.record(canvas), opened)
     failures = [f"cut: {g}" for g in report["gates"]]
     if not fitted["within_bounds"]:
         failures.append(f"fit: needs scale {fitted['sx']}, {fitted['sy']} and shift {fitted['tx']}, {fitted['ty']}, outside "
                         f"{core.MAX_SCALE:.0%} / {core.MAX_SHIFT:g} units: generate again")
     failures += [f"shape: {f}" for f in shape.pop("failures")]
     numbers = {"fit": fitted, "shape": shape, "recolour": colour, "mirrored_ring": ring,
-               "cut": {k: report[k] for k in ("key", "despill", "spill", "halo_final", "specks_removed_px") if k in report},
+               "cut": {k: report[k] for k in ("key", "despill", "spill", "halo_final", "specks_removed_px", "pockets") if k in report},
+               "parchment": parchment, "regions": core.region_table(mask, opened, core.box(cutout[..., 3], core.UW, core.UH) > 127, regions or []),
                "failures": failures}
     return {"cutout": np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "plain": np.clip(np.rint(plain), 0, 255).astype(np.uint8),
             "ink": layer, "rect": np.rint(page.rectangle(canvas)).astype(np.uint8), "preview": np.rint(page.record(canvas)).astype(np.uint8), "numbers": numbers}
 
 
-def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Path, key: str, notes: dict[int, str] | None = None, context: dict[int, dict] | None = None, decide: dict[int, str] | None = None, changed: frozenset = frozenset()) -> int:
+def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Path, key: str, notes: dict[int, str] | None = None, context: dict[int, dict] | None = None, decide: dict[int, str] | None = None, changed: frozenset = frozenset(),
+          ground: str = "key", regions: dict[int, list[dict]] | None = None) -> int:
     arts = schematic_arts()
     for art, drawing in records:
         if art not in arts:
@@ -104,7 +126,7 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Pa
         folder = out / str(art)
         try:
             picture = load_rgb(frame_path(local_root, art, arts[art]))
-            made = build_record(art, drawing, picture, template, page, key)
+            made = build_record(art, drawing, picture, template, page, key, ground, (regions or {}).get(art))
         except (InputError, OSError) as error:        # one bad input does not stop the others
             refused[str(art)] = {"name": arts[art], "drawing": drawing.name, "failures": [f"not built: {error}"]}
             failed += 1

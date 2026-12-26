@@ -1,10 +1,11 @@
 """ARC-UI-4229: the schematic record constructor (TRD "Schematic record constructor (ARC-UI-3152)").
 
-    python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--note ART=TEXT ...]
+    python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--ground key|parchment] [--regions FILE] [--note ART=TEXT ...]
     python3 -B tools/steamwoven_ui/schematic.py plank --out DIR [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py page-tail --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematic.py inbox --batch NAME --arts ART,ART [--local-root DIR] [--pack DIR]
     python3 -B tools/steamwoven_ui/schematic.py self-test
 
 `build` takes the generated drawing of each record (a painted object on a flat key ground, magenta or green, 4:3 over the picture plus 2.5 units on each side) and writes,
@@ -92,7 +93,7 @@ def parse_arts(text: str) -> set[int]:
     for part in text.split(","):
         if part.strip():
             if not part.strip().isdigit():
-                raise ValueError(f"--changed {text!r}: give ART,ART")
+                raise ValueError(f"{text!r}: give ART,ART")
             out.add(int(part))
     return out
 
@@ -156,6 +157,19 @@ def page_tail_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def inbox_command(args: argparse.Namespace) -> int:
+    import schematic_batch
+    import schematic_run
+    try:
+        local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
+        root = schematic_batch.build_inbox(args.batch, sorted(parse_arts(args.arts)), checked_out_dir(local_root), Path(args.pack).expanduser() if args.pack else schematic_run.DEFAULT_PACK)
+    except (ValueError, OSError, schematic_run.InputError) as error:
+        print(f"schematic: {error}", file=sys.stderr)
+        return 2
+    print(f"schematic inbox: wrote {root}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -166,6 +180,8 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui (census frames)")
     build.add_argument("--pack", help="an installed HD pack folder, only for the review sheets (default: the player's installed one, if present)")
     build.add_argument("--key", default="border", help="the drawing's ground: border (default) or #RRGGBB")
+    build.add_argument("--ground", choices=("key", "parchment"), default="key", help="what the object is drawn on: the flat key colour (default) or parchment, whose silhouette is taken from the paper's colour")
+    build.add_argument("--regions", help="a JSON file {\"ART\": [{\"name\", \"box\": [x0, y0, x1, y1]}]} for the region tables (default: the records' own in prompts/schematic/records.json)")
     build.add_argument("--note", action="append", default=[], help="ART=TEXT: a known deviation of a record, written on its sheets and the overview")
     build.add_argument("--decide", action="append", default=[], help="ART=TEXT: the FIRST LINE of that record's sheets, what the owner must decide (default: reference only, nothing to decide); the list pages always say reference")
     build.add_argument("--changed", default="", help="ART,ART: the records the list pages label CHANGED THIS ROUND (no other row label)")
@@ -185,6 +201,11 @@ def main(argv: list[str] | None = None) -> int:
     tail = sub.add_parser("page-tail", help="the page's own shadow below the rail's lower end out of an already shaded page master (ARC-UI-4807)")
     tail.add_argument("--masters", required=True, help="the folder with the fixture.schem_paper.png that tab-shadow shaded")
     tail.add_argument("--out", required=True, help="an ignored local folder")
+    inbox = sub.add_parser("inbox", help="the Codex batch of records: prompts with their reference roles, for codex_batch.py run (schematic_batch.py)")
+    inbox.add_argument("--batch", required=True, help="the new batch's name, with the task number")
+    inbox.add_argument("--arts", required=True, help="ART,ART")
+    inbox.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
+    inbox.add_argument("--pack", help="an installed HD pack folder (default: the player's installed one)")
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     ensure_venv(argv)
@@ -200,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
         return tab_shadow_command(args)
     if args.command == "page-tail":
         return page_tail_command(args)
+    if args.command == "inbox":
+        return inbox_command(args)
     import schematic_run
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
@@ -218,7 +241,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("--changed names an art no --record builds")
         pack = Path(args.pack).expanduser() if args.pack else schematic_run.DEFAULT_PACK
         game = Path(args.game_root).expanduser() if args.game_root else Path("/Applications/Arcanum")
-        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), decide, frozenset(changed))
+        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), decide, frozenset(changed),
+                                   args.ground, schematic_run.load_regions(Path(args.regions).expanduser() if args.regions else schematic_run.RECORDS))
     except (ValueError, OSError, schematic_run.InputError) as error:
         print(f"schematic: {error}", file=sys.stderr)
         return 2
