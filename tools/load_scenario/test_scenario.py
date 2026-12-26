@@ -57,7 +57,7 @@ class LoadScenarioTests(unittest.TestCase):
     def test_a_block_whose_warm_up_was_held_stops_at_once(self):
         def play(work, side, name, *_):
             (work / f"{side}-{name}.log").write_text(LOG.replace("fps=571 ", "fps=180 "))
-            return False
+            return "held"
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(scenario, "play", play), self.assertRaisesRegex(SystemExit, "after its warm-up"):
             scenario.run(Path(folder), ["base", "new"], 1, "travel:1", "slot0014")
 
@@ -91,9 +91,57 @@ class LoadScenarioTests(unittest.TestCase):
         self.assertEqual("over the limit", scenario.verdict("fps", -3.5, 1))
         self.assertEqual("within the limit", scenario.verdict("fps", 3.5, 1))
 
-    def test_the_load_beside_a_run_counts_every_other_process(self):
-        listing = "  7  90.0 /a/game\n  8  12.5 /b/some tool\n  9   5.0 /c/x\n 10   0.5 /c/y\n"
-        self.assertEqual("18 % in all, 1 over 5 %: 12.5 some tool, 5.0 x, 0.5 y", scenario.others(7, listing))
+    def test_the_load_beside_a_run_leaves_the_game_out(self):
+        self.assertEqual([184.5, 4.5, 93784.5], [scenario.seconds(t) for t in ("3:04.50", "0:04.50", "1-02:03:04.50")])
+        before, now = {7: (10, "game"), 8: (1, "x")}, {7: (14, "game"), 8: (2, "x"), 9: (3, "new")}
+        self.assertEqual([(150, 9, "new"), (50, 8, "x")], scenario.loads(before, now, 2, {7}))
+        self.assertIn(scenario.os.getpid(), scenario.processes())
+
+    def test_a_process_busy_for_more_than_five_seconds_disturbs_a_run(self):
+        def looks(*cpus, name="x"):
+            return [(2.6 * at, 2.6, [(cpu, 8, name)]) for at, cpu in enumerate(cpus, 1)]
+        self.assertEqual((70, "x"), scenario.disturber(looks(0, 60, 70, 0, 0), 60))
+        self.assertIsNone(scenario.disturber(looks(60, 0, 60, 0, 60), 60), "never two looks on end")
+        self.assertIsNone(scenario.disturber(looks(90, 90, 90, 0, 0, 0, 0), 9), "before the measured phase")
+        self.assertIsNone(scenario.disturber(looks(90, 90, 90, name="WindowServer"), 60), "it shows the game's own frames")
+        self.assertEqual(80, scenario.measured("walk:20,travel:60"))
+
+    def test_a_marked_run_is_repeated_once_after_the_last_round(self):
+        calls = []
+
+        def play(work, side, name, *_):
+            calls.append(f"{side}-{name}")
+            return "disturbed" if (side, name) in (("new", "1"), ("base", "2"), ("base", "2r")) else None
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(scenario, play=play, locked=lambda: False), mock.patch.object(scenario.time, "sleep"), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(1, scenario.run(Path(folder), ["base", "new"], 2, "travel:1", "slot0014"))
+            self.assertEqual(["base-warm", "base-1", "new-1", "new-2", "base-2", "new-1r", "base-2r"], calls)
+            self.assertIn("without a clean run: base-2\n", out.getvalue())
+            calls.clear()
+            scenario.run(Path(folder), ["base", "new"], 2, "travel:1", "slot0014", minutes=-1)
+            self.assertNotIn("new-1r", calls)
+
+    def test_the_table_shows_every_run_and_judges_the_repeat(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            slow = LOG.replace("fps=564,8", "fps=300,0")
+            for name, text in {"base-1": LOG, "base-2": LOG, "base-3": LOG, "new-1": LOG, "new-2": slow, "new-2r": LOG, "new-3": slow, "new-3r": slow}.items():
+                (work / f"{name}.log").write_text(text)
+            for name in ("new-2", "new-3", "new-3r"):
+                (work / f"{name}.mark").write_text("another process")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                scenario.table(work, ["base", "new"])
+        shown, judged, as_run = out.getvalue().split("Difference from base")
+        self.assertEqual(3, shown.count("another process"))
+        self.assertIn("| travel | 2r | new | 564.8 |", shown)
+        self.assertIn("| travel | fps | new | 2 | +0.0 % +- 0.0 | within the limit |", judged)
+        self.assertIn("| travel | fps | new | 3 | -31.3 %", as_run)
+
+    def test_six_rounds_of_four_sides_are_even(self):
+        turns = scenario.turns(["first", "base", "control", "new"], 6)
+        self.assertEqual({9}, {sum(turn.index(side) for turn in turns) for side in turns[0]}, "the same mean place")
+        followers = [(turn[at], turn[at + 1]) for turn in turns for at in range(3)]
+        self.assertEqual({1, 2}, {followers.count((a, b)) for a in turns[0] for b in turns[0] if a != b})
 
     def test_the_measured_commit_cannot_write_into_the_shared_kit(self):
         from tools.local_dev import package
