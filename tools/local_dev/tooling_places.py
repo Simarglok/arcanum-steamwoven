@@ -63,7 +63,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui", """
     bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check
     kit_install label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
-    round_centres schematic schematic_surface sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
+    round_centres schematic schematic_surface schematic_tool sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
