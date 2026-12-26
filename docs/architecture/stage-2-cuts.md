@@ -234,8 +234,8 @@ class; the restore of each class moves into it in the same step.
 - `client-sound` is done (#6085, #6086): the class `ViewerSound`, nine whole files, the sounds of the eye candy among them. It had 38 ways back on `main` of 2026-12-26 before the cut (without the sounds of the eye candy 39 before step A, with them 41). As a class it has 27: 25 in the port and two small ones given in calls.
   Three came off because the palette's view of the sound (`BindAudioPalette`) and the map row of an entity (`EntityRow`) are no sound and went to the panel and to the inventory. The movies, the slides of a death, the end of
   a dialog and the change of place call methods of the sound (`SilenceForMovie`, `PlaySlideSound`, `StopDeathSound`, `VoiceFinalLine`, `ReleaseDialogVoice`, `ForgetSceneTiles`, `ForgetDyingBarks`) instead of changing its state.
-- Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 1
-  (companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses.
+- Step A of `client-fallen` is done (#6083): the cut is one whole file, `TerrainViewerDyingAnimation.cs`. Strikes, the AI, projectiles and script writes call `NoteDeath` for the dying animation of a kill, the companions call
+  `NoteVisitorsChanged`, and `AreaFrames` and `NpcAnimationClip`, which stay in the client, call `RetireFallenBodies` and `FallenPoseOf`. The companions seen alive are counted anew by their own `NoteLivingCompanionsAfresh`. It has 30 ways back on `main` of 2026-12-26, 31 before the step.
 
 ### The classes after the cut
 
