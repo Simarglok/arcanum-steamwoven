@@ -9,6 +9,10 @@ The socketed parts and their centres come from the tools and the viewer that pla
 
 * the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
   face centred on its circle is centred in its socket); a face `big_button_kit` cuts smaller than that circle (813, ARC-UI-5863) is judged at its own size;
+* the plus and minus of the skills page and the arrows of the options (624, 625, 667, 668, `small_kit`'s `dome` family): the viewer's circle; their states are layers over the plate;
+* the schematic window's list tabs and the dome of its assemble button (6, 357, `ring_button_kit`): the viewer's circle (`schem_rounds.py` made the tab's ring whole inside its art's frame);
+* the loot window's take-all button (808, `BODIES`): its alpha holds a baked shadow, which pulls the alpha centre 1.4 units off the ring, so the face judged is the opaque ring and disc, against the original's ring
+  (`big_button_kit.TAKE_ALL`; the viewer's circle is the centre of the original's ragged alpha and only a reference). Its edge lies on its own shadow and is not judged;
 * the arrow of the quantity pane (art 299, ARC-UI-5993): the middle of the ring the pane's picture has there (`PAINTED_SOCKETS`);
 * the menu strips' NextBut and BackBut of `big_button_kit` (arts 321 and 323, ARC-UI-5203): the art's circle, as the rings;
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
@@ -41,11 +45,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import big_button_kit, hardware_kit, pngio, ring_kit, round_kit, school_kit  # noqa: E402
+from tools.steamwoven_ui import big_button_kit, hardware_kit, pngio, ring_button_kit, ring_kit, round_kit, school_kit, small_kit  # noqa: E402
 
 CENTRE_LIMIT = 0.05      # original units (the owner's accepted bound, HD playbook "How a look is approved")
 EDGE_LOW = 16            # below this alpha nobody sees the pixel
 SOLID = 224              # from this alpha a pixel is the part's interior (the rings' own dark outline is cut at 232 to 236)
+OPAQUE = 250             # from this alpha a pixel is a body's own, not its edge over a baked shadow
 REACH = 3                # px: how far the interior reference of an edge pixel is looked for
 WINDOW = 3               # px: half the side of the neighbourhood an excess is averaged over (one odd pixel is no fringe)
 LIGHT_LIMIT = 20.0       # luma: accepted parts reach 6.2 (2026-12-08, 555 masters)
@@ -67,6 +72,15 @@ def ring_face(image: pngio.Image) -> pngio.Image:
             i = (y * image.w + x) * 4
             if math.hypot(x + 0.5 - image.w / 2.0, y + 0.5 - image.h / 2.0) > middle:
                 out.data[i:i + 4] = b"\x00\x00\x00\x00"
+    return out
+
+
+def body_face(image: pngio.Image) -> pngio.Image:
+    """The opaque part of a face, without the shadow that is baked in beside it (`BODIES`). The bound is `OPAQUE`, not `SOLID`: an edge pixel over the shadow holds more alpha than one over nothing, which would pull the middle down and right."""
+    out = pngio.Image(image.w, image.h, bytearray(image.data))
+    for i in range(0, len(out.data), 4):
+        if out.data[i + 3] < OPAQUE:
+            out.data[i:i + 4] = b"\x00\x00\x00\x00"
     return out
 
 
@@ -106,6 +120,7 @@ BALL_SOCKET = (-0.95, -1.13)
 # ARC-UI-5993: the quantity pane's arrow is drawn at the art's own place, and the ring painted there has its middle at 11.55, 11.40 units of the 23 unit art, not at the art's middle: {art: the dome's circle}
 # (`iron_panes.ROUNDS` less the button's place 168, 56; `pane_faces.SMALL_AT`, `SMALL_RADIUS`; a test holds them equal).
 PAINTED_SOCKETS = {299: school_kit.Circle(23, 23, 11.55, 11.40, 10.9, 0.0)}
+BODIES = {808: big_button_kit.TAKE_ALL}  # ARC-DEV-5668: the arts whose master holds a shadow of its own: {art: the circle of the body}
 BALL_RING = "hardware.hud_top_ring"      # the ring the ball lies on, middle on middle (`SteamwovenKitComposer.RingedFace`)
 
 
@@ -121,10 +136,19 @@ def socketed() -> list[Socketed]:
     # ARC-UI-5203: the menu strips' NextBut 321 and BackBut 323 are round parts of the viewer's table, cut on the original's face circle (big_button_kit); their states are whole faces.
     for button in big_button_kit.BUTTONS:
         if button.art in viewer and button.art not in named and button.circle is not None:
-            circle = viewer[button.art]      # the socket's centre is the viewer's; ARC-UI-5863: a face the tool cuts smaller (813) is judged at its own size, which the art's frame may no longer clip
+            circle = BODIES.get(button.art) or viewer[button.art]      # the socket's centre is the viewer's; ARC-UI-5863: a face the tool cuts smaller (813) is judged at its own size, which the art's frame may no longer clip
             if button.circle.radius < circle.radius - 0.01:
                 circle = replace(circle, radius=button.circle.radius)
             out[button.name] = Socketed(f"plate.{button.name}", (button.circle.width, button.circle.height), circle, False, button.art)
+            named.add(button.art)
+    for small in small_kit.SMALL:
+        if small.art in viewer and small.family == "dome":
+            out[small.name] = Socketed(f"plate.{small.name}", tuple(map(float, small.units)), viewer[small.art], True, small.art)
+            named.add(small.art)
+    for button in ring_button_kit.BUTTONS:
+        if button.art in viewer:
+            circle = viewer[button.art]
+            out[button.name] = Socketed(f"plate.{button.name}", (circle.width, circle.height), circle, False, button.art)
             named.add(button.art)
     unnamed = sorted(set(viewer) - named)
     if unnamed:
@@ -275,6 +299,8 @@ def faces(part: Socketed, folder: Path) -> list[tuple[str, pngio.Image | str]]:
             continue
         if part.name in RINGS:
             image = ring_face(image)
+        if part.art in BODIES:
+            image = body_face(image)
         if state == "idle":
             plate = image
         elif part.overlay:
