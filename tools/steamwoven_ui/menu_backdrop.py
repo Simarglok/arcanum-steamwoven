@@ -109,7 +109,8 @@ def arc(x: float, y: float, radius: float, start: float, end: float) -> tuple:
 
 
 BUTTON = arc(16.5, 17.5, 6.7, 0, 355)                                       # Done: a round lamp; lit it is half a unit wider
-BENT = ((8.0, 13.0), (11.4, 16.1), *arc(18.6, 18.1, 7.3, 197, 370), (24.6, 22.8), (22.0, 27.0), (19.0, 23.4), (20.8, 21.3), *arc(18.7, 18.1, 3.2, 368, 218), (13.9, 18.5), (17.3, 22.0), (8.0, 22.0))     # Clear: the arrow turned back
+# Clear: the arrow turned back, traced along the outline of the sign of art 201 (its outer curve, its inner curve, the head) and laid on that sign's middle (ARC-UI-6169)
+BENT = ((11.25, 16.17), (12.48, 14.79), (13.88, 13.56), (15.43, 12.54), (17.09, 11.72), (18.83, 11.08), (20.68, 10.85), (22.48, 11.3), (24.05, 12.29), (25.3, 13.67), (26.0, 15.38), (26.11, 17.23), (25.85, 19.07), (25.24, 20.82), (24.33, 22.44), (23.36, 24.02), (22.37, 25.59), (21.32, 27.12), (18.57, 24.02), (19.43, 22.88), (20.26, 21.72), (20.98, 20.49), (21.52, 19.16), (21.81, 17.78), (21.84, 16.32), (21.17, 15.12), (19.76, 14.85), (18.37, 15.2), (17.07, 15.77), (15.87, 16.54), (14.76, 17.45), (13.72, 18.42), (17.27, 21.94), (7.8, 21.94), (7.8, 12.59))
 SIGNS = {"big_grn_l": ((ARROW, (15.5, 15.5, 4.6), (255, 0, 0)), 0.0), "big_grn_r": ((tuple((31.0 - x, y) for x, y in ARROW), (15.5, 15.5, 4.6), (255, 59, 59)), 0.0), "cncl_big": ((CROSS, (17.5, 17.5, 5.2), (255, 0, 0)), 1.0),
          "done_big": ((BUTTON, (16.5, 17.5, 7.2), (46, 112, 15), GREEN, 0.5), 1.0), "cler_big": ((BENT, (17.0, 17.5, 9.0), (130, 125, 0), YELLOW), 1.0)}
 FACE_LIGHT, FACE_SOFT, FACE_WELL = 4.0, 0.12, 0.6   # degrees round the dome; units along the radius; units: the black rim of the face
