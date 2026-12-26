@@ -75,30 +75,53 @@ class MeasureTests(unittest.TestCase):
     def put(self, part: str, image: pngio.Image) -> None:
         pngio.write(self.folder / f"{part}.png", image)
 
-    def measure(self, zone: int) -> dict:
-        self.put("top", rows(ss.WIDTH, ss.TOP_H, 40))
-        self.put("bottom", rows(ss.WIDTH, 30, 40))
-        self.put("zone", rows(ss.WIDTH, ss.WINDOW_H, zone))
-        return ss.measure(ss.Screen("w", (("top", 0, 0),), (("zone", 0, 0),), (("bottom", 0, 0),)), ss.Masters(self.folder))
+    def originals(self, light: int = 40) -> ss.Originals:
+        folder = self.folder / "frames" / "9-Zone"
+        folder.mkdir(parents=True, exist_ok=True)
+        pngio.write(folder / "f0.png", rows(800, 400, light, 0))
+        found = ss.Originals(self.folder / "frames")
+        found.arts = {"zone": "9"}
+        return found
 
-    def test_a_smooth_join_passes_and_a_step_fails(self) -> None:
-        smooth = self.measure(40)
-        self.assertEqual(1.0, smooth["top"]["ratio"])
-        self.assertTrue(smooth["bottom"]["passed"])
-        step = self.measure(60)
-        self.assertGreater(step["top"]["ratio"], ss.TARGET)
-        self.assertFalse(step["top"]["passed"])
-        self.assertFalse(step["bottom"]["within_target"])
+    def measure(self, zone: pngio.Image, name: str = "w") -> dict:
+        self.put("top", rows(ss.WIDTH, ss.TOP_H, 10))
+        self.put("bottom", rows(ss.WIDTH, 30, 90))
+        self.put("zone", zone)
+        return ss.measure(ss.Screen(name, (("top", 0, 0),), (("zone", 0, 0),), (("bottom", 0, 0),)), ss.Masters(self.folder), self.originals())
 
-    def test_the_target_does_not_pass_the_gate(self) -> None:
-        between = ss.lines([{"window": "w", "top": self.measure(40)["top"], "bottom": {"ratio": 1.7, "passed": False, "within_target": True, "edge_luma": 1.0, "edge_over_ground": 0.0}}])
-        self.assertIn("FAIL (within 1.8)", between[-1])
+    def test_wood_that_keeps_its_light_passes_beside_a_crisp_strip_line(self) -> None:
+        got = self.measure(rows(ss.WIDTH, ss.WINDOW_H, 40, 0))
+        self.assertEqual([(1.0, True)] * 2, [(got[j]["wood"], got[j]["passed"]) for j in ("top", "bottom")])
+        self.assertGreater(got["bottom"]["ratio"], 1.5)
+
+    def test_a_glow_over_the_strip_fails(self) -> None:
+        zone = rows(ss.WIDTH, ss.WINDOW_H, 40, 0)
+        for y in range(ss.WINDOW_H - 7, ss.WINDOW_H):
+            zone.data[y * ss.WIDTH * 4:(y + 1) * ss.WIDTH * 4] = bytes((60, 60, 60, 255)) * ss.WIDTH
+        got = self.measure(zone)
+        self.assertTrue(got["top"]["passed"])
+        self.assertEqual((1.5, False), (got["bottom"]["wood"], got["bottom"]["passed"]))
+        self.assertIn("| FAIL |", ss.lines([got])[-1])
+
+    def test_columns_under_a_kit_part_are_left_out(self) -> None:
+        self.assertEqual(800 - 120, len(ss.clear_columns("Inventory", "bottom", 800)))
+        self.assertEqual(800, len(ss.clear_columns("Inventory", "top", 800)))
+        self.assertLessEqual(set(ss.COVERED), {s.name for s in ss.screens(SOURCE)})
+
+    def test_a_window_without_its_original_is_an_error(self) -> None:
+        empty = ss.Originals(self.folder / "none")
+        with self.assertRaises(ss.SeamError):
+            empty.light((("backdrop.pdoll", 0, 0),), 0, 2, [0])
+
+    def test_every_background_of_the_viewer_has_its_original_art(self) -> None:
+        arts = ss.Originals(self.folder).arts
+        self.assertEqual([], [part for s in ss.screens(SOURCE) for part, _, _ in s.window if part not in arts])
 
     def test_a_missing_master_is_named(self) -> None:
-        result = ss.measure(ss.Screen("w", (("top", 0, 0),), (("zone", 0, 0),), (("bottom", 0, 0),)), ss.Masters(self.folder))
+        result = ss.measure(ss.Screen("w", (("top", 0, 0),), (("zone", 0, 0),), (("bottom", 0, 0),)), ss.Masters(self.folder), ss.Originals(self.folder))
         self.assertEqual(["bottom", "top", "zone"], result["missing"])
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(2, ss.main(["--masters", str(self.folder)]))
+            self.assertEqual(2, ss.main(["--masters", str(self.folder), "--originals", str(self.folder)]))
         self.assertIn("SEAMS NONE", out.getvalue())
 
     def test_a_layer_covers_what_lies_below_it(self) -> None:
