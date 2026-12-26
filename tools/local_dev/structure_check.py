@@ -4,6 +4,7 @@ begins with a task code, and a raised line of the baseline `code-structure.tsv`.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from pathlib import Path
 import re
 
@@ -63,9 +64,12 @@ def read(text: str) -> dict[tuple[str, str], tuple[int, str]]:
     return rows
 
 
-def raised(before: str, now: str) -> list[str]:
-    """What the baseline lets stand beyond the one before. A new name is a rename while the rule's sum does not grow; a line with a new reason is allowed."""
-    old, new = read(before), read(now)
+def raised(before: str, now: str, moved: Mapping[str, str] | None = None) -> list[str]:
+    """What the baseline lets stand beyond the one before. A new name is a rename while the rule's sum does not grow; a line with a new reason is allowed.
+    A `long-file` line follows its file when `moved` (old path -> new path, both from `src/`) says that git sees a rename."""
+    names = {old.removeprefix("src/"): new.removeprefix("src/") for old, new in (moved or {}).items()}
+    old = {(rule, names.get(name, name) if rule == "long-file" else name): row for (rule, name), row in read(before).items()}
+    new = read(now)
     if not old:
         return []
     allowed = {key for key, (_, reason) in new.items() if reason and old.get(key, (0, ""))[1] != reason}
@@ -85,6 +89,12 @@ def raised(before: str, now: str) -> list[str]:
     return out
 
 
+def renames(mark: str, root: Path) -> dict[str, str]:
+    """Old path -> new path of every C# file that git sees as renamed between the commit `mark` and the working files."""
+    fields = smoke_history.git_text("diff", "--name-status", "-z", "-M", "--diff-filter=R", mark, "--", "*.cs", root=root).split("\0")
+    return dict(zip(fields[1::3], fields[2::3]))
+
+
 def faults(mark: str, root: Path | None = None) -> list[str]:
     """Both checks for the working files against the commit `mark`, the merge base."""
     root = root or smoke_history.ROOT
@@ -93,5 +103,5 @@ def faults(mark: str, root: Path | None = None) -> list[str]:
     now = root / BASELINE
     if smoke_history.git_text("ls-tree", "--name-only", mark, "--", BASELINE, root=root).strip():
         before = smoke_history.git_text("show", f"{mark}:{BASELINE}", root=root)
-        out += raised(before, now.read_text(encoding="utf-8")) if now.is_file() else [f"{BASELINE} is gone"]
+        out += raised(before, now.read_text(encoding="utf-8"), renames(mark, root)) if now.is_file() else [f"{BASELINE} is gone"]
     return out

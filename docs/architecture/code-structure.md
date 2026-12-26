@@ -42,7 +42,7 @@ through one, and they do not read `tools/terrain-viewer`, whose app derives from
   ```
 
 - **A rename or a move** shows as MORE and LESS. The same command takes the new name as long as the rule's sum does not grow (never a new
-  long file). Look at the lines it added: one repaired and one new fault look the same.
+  long file; the line of a long file that git sees as renamed goes with it). Look at the lines it added: one repaired and one new fault look the same.
 - **A merge conflict in the list** (two tasks lowered neighbouring lines): keep both sides, delete the markers, run the command. It
   measures the merged source and takes the lower of two lines, so nobody works a number out by hand.
 - **A number that has to rise** needs the owner's word. Change the line by hand and add a fourth column with the date and the reason;
