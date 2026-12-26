@@ -26,8 +26,8 @@ internal interface IBodiesPort
 
     /// <summary>What the map is drawn on.</summary>
     TerrainCanvas? Canvas { get; }
-    /// <summary>The bodies the shown map was loaded with; null while no frames of a map are built.</summary>
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand>? MapBodies { get; }
+    /// <summary>The frames of the shown map and the bodies and visuals it was loaded with; null until they are built.</summary>
+    TerrainViewerApp.AreaDrawnBodies? AreaOverlay { get; }
     /// <summary>The decoded frames of the shown map; the frames read later are added to them.</summary>
     IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames();
     /// <summary>The art that is read after the map.</summary>
@@ -35,7 +35,7 @@ internal interface IBodiesPort
     /// <summary>The visuals of that art, shared by all who draw it; the changed looks add their own.</summary>
     Dictionary<AreaVisualKey, AreaVisualRecord> ExtraVisuals { get; }
     /// <summary>The bodies of dropped items and created critters.</summary>
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand> GroundBodies { get; }
+    Dictionary<AreaObjectKey, AreaDrawCommand> GroundBodies { get; }
     /// <summary>The body an NPC stands with at its first cell, its changed look included.</summary>
     AreaDrawCommand? NpcT0Body(AreaObjectKey key);
     /// <summary>The visual of a body, the map's own or one read later.</summary>
@@ -57,7 +57,7 @@ internal interface IBodiesPort
     CellCoord WorldCellCoord(AreaGridSession grid);
 
     /// <summary>The bodies that lie on the shown map.</summary>
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand> FallenBodies { get; }
+    Dictionary<AreaObjectKey, AreaDrawCommand> FallenBodies { get; }
     /// <summary>The companions of another map that lie on this one, each with its cell.</summary>
     IEnumerable<(AreaCompanionTemplate Template, CellCoord World)> FallenVisitorsHere(GameSessionOwner session, AreaInventoryMap shown);
     /// <summary>A body's look changed: if it lies, it is drawn with the new art.</summary>
@@ -195,7 +195,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
     /// <summary>The AI's moved NPCs' bodies (not the fallen ones) with the frame of their step and facing.</summary>
     internal IReadOnlyList<AreaDrawCommand> AnimateAiMovers(AreaAiHost host, IReadOnlyList<AreaDrawCommand> commands, long now)
     {
-        if (_client.MapBodies is null) return commands;
+        if (_client.AreaOverlay is null) return commands;
         var drawn = new List<AreaDrawCommand>(commands.Count);
         foreach (var command in commands)
         {

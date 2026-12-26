@@ -23,7 +23,7 @@ internal sealed partial class ViewerBodies
 
     /// <summary>The plan's body of an NPC of the shown map (a created critter's: its ground body), before any other layer.</summary>
     internal AreaDrawCommand? PlanBody(AreaObjectKey key) =>
-        _client.MapBodies is { } bodies && bodies.TryGetValue(key, out var own) ? own : _client.GroundBodies.GetValueOrDefault(key);
+        _client.AreaOverlay is { } overlay && overlay.Bodies.TryGetValue(key, out var own) ? own : _client.GroundBodies.GetValueOrDefault(key);
 
     /// <summary>Brings the redressed bodies of the shown map up to date with what its NPCs wear. Cheap while nothing changed: one session query per NPC.</summary>
     internal void SyncWornBodies(AreaLoadResult area, GameSessionOwner session, IEnumerable<(AreaInventoryMap Map, SessionSeedHolder Holder)> holders)

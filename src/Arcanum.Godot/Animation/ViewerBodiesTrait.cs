@@ -43,7 +43,7 @@ internal sealed partial class ViewerBodies
     {
         var records = _scene.Session?.QueryAllTraitArt() ?? [];
         var host = _client.AiHost;
-        var ready = _client.MapBodies is not null && host is not null && _client.ExtraArt() is not null;
+        var ready = _client.AreaOverlay is not null && host is not null && _client.ExtraArt() is not null;
         if (!ready || records.Count == 0)
         {
             if (_traitBodies.Count == 0) { _traitBodiesFrom = []; return false; }

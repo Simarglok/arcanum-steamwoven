@@ -973,7 +973,7 @@ public partial class TerrainViewerApp
     private ObjectMark? _fallenPosesOf;
     private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
     // What the shown map draws with: its frames with the ones added to them, its bodies and their visuals. It goes with the map; none until the first AreaFrames of a map.
-    private protected sealed record AreaDrawnBodies(AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals);
+    internal sealed record AreaDrawnBodies(AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals);
     private readonly KeptWith<AreaLoadResult, AreaDrawnBodies> _areaOverlays = new();
     private protected AreaDrawnBodies? _areaOverlay => _areaOverlays.Of(_readyArea);
     private protected object? _fallenStamp;

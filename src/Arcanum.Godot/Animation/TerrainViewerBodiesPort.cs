@@ -17,11 +17,11 @@ public partial class TerrainViewerApp : IBodiesPort
     AreaInventoryHost? IBodiesPort.InventoryHost => _inventoryHost;
     long IBodiesPort.WorldMilliseconds() => WorldMilliseconds();
     TerrainCanvas? IBodiesPort.Canvas => _canvas;
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand>? IBodiesPort.MapBodies => _areaOverlay?.Bodies;
+    AreaDrawnBodies? IBodiesPort.AreaOverlay => _areaOverlay;
     IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> IBodiesPort.AreaFrames() => AreaFrames();
     AreaExtraArt? IBodiesPort.ExtraArt() => ExtraArt();
     Dictionary<AreaVisualKey, AreaVisualRecord> IBodiesPort.ExtraVisuals => _extraVisuals;
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand> IBodiesPort.GroundBodies => _groundBodies;
+    Dictionary<AreaObjectKey, AreaDrawCommand> IBodiesPort.GroundBodies => _groundBodies;
     AreaDrawCommand? IBodiesPort.NpcT0Body(AreaObjectKey key) => NpcT0Body(key);
     bool IBodiesPort.TryBodyVisual(AreaVisualKey key, out AreaVisualRecord visual) => TryBodyVisual(key, out visual);
     (AreaInventoryMap Map, AreaObjectRecord Row)? IBodiesPort.NpcRowOf(AreaLoadResult area, string entity) => NpcRowOf(area, entity);
@@ -31,7 +31,7 @@ public partial class TerrainViewerApp : IBodiesPort
     AreaDrawCommand? IBodiesPort.FidgetBody(AreaAiHost host, string entity, AreaObjectRecord row, AreaDrawCommand command, AreaVisualRecord visual, int octant) => FidgetBody(host, entity, row, command, visual, octant);
     void IBodiesPort.NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell) => NoteGaitFrame(key, row, action, frame, cell);
     CellCoord IBodiesPort.WorldCellCoord(AreaGridSession grid) => WorldCellCoord(grid);
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand> IBodiesPort.FallenBodies => _fallenBodies;
+    Dictionary<AreaObjectKey, AreaDrawCommand> IBodiesPort.FallenBodies => _fallenBodies;
     IEnumerable<(AreaCompanionTemplate Template, CellCoord World)> IBodiesPort.FallenVisitorsHere(GameSessionOwner session, AreaInventoryMap shown) => FallenVisitorsHere(session, shown);
     void IBodiesPort.RedrawFallen(AreaLoadResult area, int runtimeMap, string entity) => RedrawFallen(area, runtimeMap, entity);
     void IBodiesPort.RecheckFallenBodies() => RecheckFallenBodies();
