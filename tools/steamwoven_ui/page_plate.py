@@ -41,7 +41,7 @@ CORNER = 3.0
 # `AreaKitRoundParts.Parts`); the colleges stay where the viewer's `PageSockets` has them (the tool's fit, so a pit may lie up to 0.03 off the number), within 0.5 units of theirs.
 SKILL_PITS = ((37.05, 33.15), (91.45, 33.0), (146.8, 33.1), (200.65, 33.2))
 TECH_PITS = ((23.8, 22.05), (49.4, 43.95), (77.6, 22.1), (103.8, 42.95), (131.6, 22.0), (158.05, 43.9), (186.9, 22.0), (213.55, 43.9))
-PIT = 12.5                                       # hidden also where the viewer's PageSockets still put these buttons, up to 1.7 units off (their drawn radius is 14.9 to 15.3)
+PIT = 12.5                                       # the buttons' drawn radius is 14.9 to 15.3
 SPELL_PITS = ((25.01, 26.84), (49.97, 26.83), (74.95, 26.85), (99.96, 26.82), (124.95, 26.84), (149.98, 26.85), (173.94, 26.85), (198.99, 26.85),
               (37.03, 51.83), (62.02, 51.83), (86.98, 51.83), (111.98, 51.83), (135.94, 51.81), (160.94, 51.79), (185.94, 51.83), (210.97, 51.82))
 SPELL_PIT = 10.5                                 # the college buttons' drawn radius is 11.7 and more

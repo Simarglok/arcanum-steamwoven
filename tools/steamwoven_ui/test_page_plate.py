@@ -10,6 +10,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import iron_fill  # noqa: E402
 import page_plate as p  # noqa: E402
+import page_sockets  # noqa: E402
 
 
 def plate(height=80, width=90, seed=1) -> np.ndarray:
@@ -58,11 +59,12 @@ class PagePlateTests(unittest.TestCase):
         self.assertAlmostEqual(full[middle, middle], 30, delta=0.1)
         self.assertEqual(full[10, 10], 40)
 
-    def test_pits_stay_under_the_buttons_at_both_places(self):
-        """The buttons (drawn radius 14.9 at least) stand at the viewer's PageSockets until #6095 and #6096 give them the original's places."""
-        now = {(38.12, 34.45), (92.04, 34.35), (146.29, 34.27), (200.38, 34.35), (23.64, 22.48), (50.20, 45.15), (78.45, 23.30), (104.18, 44.12), (131.92, 22.36), (157.90, 44.53), (186.74, 22.21), (214.05, 44.55)}
-        for x, y in p.SKILL_PITS + p.TECH_PITS:
-            self.assertLess(min(np.hypot(x - a, y - b) for a, b in now) + p.PIT, 14.9 - 0.5)
+    def test_pits_lie_where_the_viewer_puts_the_buttons(self):
+        """`PageSockets` holds the tool's fit to the pits, so a number may lie up to 0.05 units off its pit; the pit stays under the button (drawn radius 14.9 at least)."""
+        table = page_sockets.source_table()
+        for art, (x, y) in enumerate(p.SKILL_PITS + p.TECH_PITS, 302):
+            self.assertLess(np.hypot(x - table[art][0], y - table[art][1]), 0.06, art)
+        self.assertLess(p.PIT, 14.9 - 0.5)
 
     def test_panels_and_strip_keep_every_accepted_pixel_and_end_at_the_brass(self):
         """A synthetic page: grey iron, four brass frames with a dark inside and their feet; the alpha is whole over all of them and nothing beyond one pixel round them."""
