@@ -35,7 +35,9 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
    for docs-only, "docs-only, no checks run except docs_check". A slice of a
    [stack](../../../docs/workflow/tasks.md#stacked-prs) opens against the lower
-   branch (`gh pr create --base <lower-branch>`) and says `Stacked on #P`.
+   branch (`gh pr create --base <lower-branch>`) and says `Stacked on #P`. A task of a
+   [group or joined stack](../../../docs/workflow/tasks.md#groups-and-stacks-of-game-tasks)
+   opens no PR: after step 4 push, tidy and report; the joining worker does steps 4 to 8 for all.
 6. **Update**: for code first take the
    [merge turn](../../../docs/workflow/tasks.md#merge-turn): `./arcanum merge-turn
    take` blocks until it is this checkout's (run it in the background; start no full

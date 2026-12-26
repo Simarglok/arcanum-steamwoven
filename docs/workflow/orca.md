@@ -98,7 +98,7 @@ took the request. This is the standing request for Orca workers that the
 | Session | Where | Does |
 | --- | --- | --- |
 | Coordinator: the session the owner started | its workspace | Takes requests, creates issues, starts workers, answers or forwards their questions, reports results. It changes no code itself |
-| Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge |
+| Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge ([groups and joined stacks](#groups-and-joined-stacks): one worker does these for all) |
 | Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it, on [Codex or Claude](#review-worker); changes nothing |
 
 - Which session this is: a prompt with Task and Dispatch IDs makes a worker,
@@ -280,6 +280,25 @@ orca orchestration worker-start --environment local --spec-file FILE \
   spec gives `origin/arc-type-m-slug` as the base of the diff.
 - After a fix in a lower slice the coordinator tells the upper worker with
   `orca orchestration send`, and that worker merges the lower branch.
+
+#### Groups and joined stacks
+
+How the coordinator runs a [group or a stack that merges as one](tasks.md#groups-and-stacks-of-game-tasks):
+
+- **Group tasks** start side by side like any task worker, from `origin/main`. **Stack slices** start from the
+  slice below ([stacked workers](#stacked-workers)), once its branch is pushed and reviewed, without a PR.
+- The spec of each names the group or stack and says: only the build and your own tests; no PR and no merge turn;
+  after the review push the branch, run `./arcanum tidy --apply --strict` and send `worker_done` with the branch, the head and
+  "waits for the joined PR".
+- The coordinator does not release these workers before the joined PR has merged.
+- **Joining worker**: when all branches are ready, the coordinator starts one more task worker from `origin/main` (a
+  stack: from the top branch). For a pair or a stack it may instead send the joining to the worker of the last task. The spec
+  lists each issue, branch, reviewed head and its tests. This worker starts the review of the joined diff, makes the PR, merges
+  and does the checks after the merge.
+- **A failed task** goes back to its author: the joining worker reports the failure to the coordinator, which
+  sends it to the task's own worker with `orca orchestration send --to dispatch:ID`. The joining worker does not repair it. The
+  coordinator decides when the repair is not quick and the task leaves the group.
+- After the merge the coordinator sets the cards of all the tasks to `completed`.
 
 ### Messages and decisions
 
