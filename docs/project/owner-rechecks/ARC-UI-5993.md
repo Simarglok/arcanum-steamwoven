@@ -7,4 +7,3 @@ With HD on, OK, Cancel and the arrow of the quantity pane are clean domes made f
 | 1 | Drop or sell a part of a stack, so that the quantity pane opens. | Each round button sits in one whole ring; no step or second ring shows at the right or below. | open |
 | 2 | Move the pointer over OK, Cancel and the arrow, then hold each down. | The sign lights up; held down, the highlight goes out and the sign of OK and Cancel sinks a little. | open |
 | 3 | Write a note on the map and look at Done and Cancel. | The same clean domes in whole rings. | open |
-| 4 | Open the save window and look at Delete. | A clean dome in one whole ring, without a gap. | open |

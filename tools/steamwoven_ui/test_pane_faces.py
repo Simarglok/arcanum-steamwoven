@@ -116,6 +116,24 @@ class LocalArts(unittest.TestCase):
                 face = np.asarray(Image.open(Path(self.folder.name) / f"{name}-f{state:03d}.png").resize(units, Image.BOX)).astype(float)
                 self.assertLess(np.abs(art[disc][:, :3].mean(0) - face[disc][:, :3].mean(0)).max(), 6)
 
+    def test_the_sign_and_the_highlight_stand_at_the_originals_places(self):
+        for name, folder, units, at, reach in (("done_big", "33-done_big", (38, 37), (17.4, 17.7), 15.5), ("cncl_big", "32-cncl_big", (38, 37), (17.4, 17.7), 15.5), ("sm_rightarrow", "299-Sm_RightArrow", (23, 23), pf.SMALL_AT, 9.6)):
+            rows, columns = np.mgrid[:units[1], :units[0]] + 0.5
+            far = np.hypot(columns - at[0], rows - at[1])
+
+            def places(picture, state):
+                sign = np.abs(picture[..., 0] - picture[..., 1])
+                weights = [sign * (sign > 30) * (far < 9)]
+                if state != 1:                       # pressed, the highlight is out
+                    shine = picture[..., :3] @ np.array([0.299, 0.587, 0.114])
+                    weights.append(np.clip(shine - 45, 0, None) * (far < reach) * (far > reach * 0.62) * (columns + rows < sum(at)))
+                return [((w * columns).sum() / w.sum(), (w * rows).sum() / w.sum()) for w in weights]
+
+            for state in range(3):
+                art = np.asarray(Image.open(ROOT / "census" / "frames" / folder / f"f{state}.png").convert("RGBA")).astype(float)
+                face = np.asarray(Image.open(Path(self.folder.name) / f"{name}-f{state:03d}.png").resize(units, Image.BOX)).astype(float)
+                np.testing.assert_allclose(places(face, state), places(art, state), atol=0.5, err_msg=f"{name} {state}")
+
     def test_the_same_inputs_give_the_same_bytes(self):
         with tempfile.TemporaryDirectory() as again:
             self.assertEqual(pf.build(ROOT, Path(again)), self.record)

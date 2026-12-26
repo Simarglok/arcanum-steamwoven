@@ -933,11 +933,11 @@ def cmd_build(args: argparse.Namespace) -> int:
     frames = args.frames or local_root / "census" / "frames"
     out = args.out or local_root / "masters"
     records = local_root / "provenance" / "rule" if args.out is None else out / "records"
-    chosen = selected(args)
-    for ring in chosen if args.out is None else ():
-        if f"plate.{ring.name}" in fit.BOTTOM_STRIP_PARTS:
-            print(f"plate.{ring.name}: passed by, {fit.BOTTOM_STRIP_PARTS[f'plate.{ring.name}']}.py makes it (ARC-UI-5993)")
-    built = [(ring, ring_parts(local_root, frames, ring)) for ring in chosen if args.out is not None or f"plate.{ring.name}" not in fit.BOTTOM_STRIP_PARTS]
+    built = [(ring, ring_parts(local_root, frames, ring)) for ring in selected(args)]
+    for _, parts in built if args.out is None else ():
+        for ident in [i for i in parts if i in fit.BOTTOM_STRIP_PARTS]:
+            print(f"{ident}: passed by, {fit.BOTTOM_STRIP_PARTS[ident]}.py makes it (ARC-UI-5993)")
+            del parts[ident]
     for ring, _ in built:
         for state in ring.states:
             sources_of(local_root, frames, ring, state)   # every input is there before anything is written

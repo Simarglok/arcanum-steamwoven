@@ -2422,7 +2422,7 @@ Local (`local/steamwoven-ui/`, never in git), standard-library Python plus Image
 python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       # the inbox of batch B-BUTTONS-RING (one sheet: prompt, original and pack references)
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
 python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
-python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # the 57 parts -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 54 parts (the three arrow faces come from pane_faces.py) -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a part in a socket (the domes, the sheet's plus and minus); --real: every button at its size on a 2560 x 1440 screen (English labels)
 ```
 

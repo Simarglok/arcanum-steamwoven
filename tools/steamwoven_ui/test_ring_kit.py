@@ -432,6 +432,17 @@ class FaceTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def test_a_default_build_makes_every_part_the_manifest_gives_to_it(self):
+        rows = {p["id"]: p["provenance"] for p in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
+        ring = rk.ring_named("sm_rightarrow")
+        parts = {ident: pngio.Image(1, 1, bytearray(4)) for ident, _ in rk.idents(ring)}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(rk, "ring_parts", return_value=dict(parts)), mock.patch.object(rk, "sources_of"):
+            code, text = run("build", "--local-root", folder, "--only", "sm_rightarrow", "--dry-run")
+        self.assertEqual(code, 0, text)
+        made = {ident for ident in parts if f"{ident}: passed by" not in text}
+        self.assertEqual(made, {ident for ident in parts if rows[ident].split(":")[1] == "ring_kit"})
+        self.assertEqual(made, {"glyph.sm_rightarrow"})
+
     def test_a_dry_run_writes_nothing_and_a_build_writes_parts_and_records(self):
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder)
