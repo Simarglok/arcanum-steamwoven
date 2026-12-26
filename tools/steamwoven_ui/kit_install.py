@@ -96,7 +96,8 @@ def kit_lock(root: Path, timeout: float = LOCK_WAIT_S):
                                            "nothing written. Run it without the lockf: it takes the lock itself") from None
                     asked = True
                     if time.monotonic() >= limit:
-                        raise InstallError(f"another install holds {path} for {timeout:.0f} s; nothing written, run the command again") from None
+                        raise InstallError(f"another install holds {path} for {timeout:.0f} s; nothing written, run the command again "
+                                           "(and never inside a lock on that file)") from None
                     time.sleep(0.2)
             try:
                 current = os.path.samestat(os.fstat(handle.fileno()), os.stat(path))
