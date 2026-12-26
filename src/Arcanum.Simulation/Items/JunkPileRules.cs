@@ -128,16 +128,16 @@ public enum JunkPilePlacementKind
     Loose,
 }
 
-/// <summary>One loose item on the drop's tile: its size and whether the move into a new pile may take it (the pickup 0x4617F0, whose
-/// get script can refuse it).</summary>
-public readonly record struct JunkPileLooseItem(int Width, int Height, bool Movable);
+/// <summary>One loose item on the drop's tile: its size, whether the move into a new pile may take it (the pickup 0x4617F0, whose
+/// get script can refuse it) and its stack when it is gold or ammunition.</summary>
+public readonly record struct JunkPileLooseItem(int Width, int Height, bool Movable, ItemStack? Stack = null);
 
 /// <summary>
 /// A drop's placement: the kind; for <see cref="JunkPilePlacementKind.JoinPile"/> the pile's index among the tile's piles; for
-/// <see cref="JunkPilePlacementKind.NewPile"/> each loose item's slot in the new pile (−1 for one left on the ground) in tile order;
-/// and the dropped item's slot (−1: it lies loose, beside a new pile when one was made).
+/// <see cref="JunkPilePlacementKind.NewPile"/> each loose item's slot in the new pile (−1 for one left on the ground or merged) and the loose item whose
+/// stack it merges into (−1: none), both in tile order; and the dropped item's slot (−1: it lies loose, beside a new pile when one was made).
 /// </summary>
-public sealed record JunkPilePlacement(JunkPilePlacementKind Kind, int Pile, IReadOnlyList<int> Swept, int Slot);
+public sealed record JunkPilePlacement(JunkPilePlacementKind Kind, int Pile, IReadOnlyList<int> Swept, IReadOnlyList<int> Joins, int Slot);
 
 /// <summary>What happens to a junk pile after an item left it (0x463540).</summary>
 public enum JunkPileDissolve
@@ -166,8 +166,10 @@ public static class JunkPileRules
     /// The placement of a dropped item of <paramref name="width"/> × <paramref name="height"/> cells (0x466EF0): the tile's junk
     /// piles, in tile order (each the grid of its items, <see cref="InventoryGridRules.Occupied"/> with container rows), are tried
     /// first and the first with a free slot takes it. Else, when loose items lie on the tile, a new pile is made: each movable item
-    /// enters it at its first free slot in tile order (one that does not fit or may not move stays on the ground), then the dropped
-    /// item when it fits; a dropped item that does not fit lies loose beside it. Else the item lies loose.
+    /// enters it at its first free slot in tile order (one that does not fit or may not move stays on the ground; gold or ammunition whose
+    /// prototype the pile already holds joins that stack and needs no slot, 0x466510), then the dropped item when it fits; a dropped item that
+    /// does not fit lies loose beside it. Else the item lies loose. The dropped item needs its free slot (0x4664C0) even where it will merge
+    /// (R5774-1), so a full pile never takes it; the merge itself is the insertion's (<see cref="StackMergeRules"/>).
     /// </summary>
     [OriginalFunction(0x466EF0, OriginalFunctionScope.Full)]
     public static JunkPilePlacement Place(IReadOnlyList<IReadOnlyList<bool>> piles, IReadOnlyList<JunkPileLooseItem> loose, int width, int height)
@@ -175,16 +177,25 @@ public static class JunkPileRules
         ArgumentNullException.ThrowIfNull(piles);
         ArgumentNullException.ThrowIfNull(loose);
         for (var pile = 0; pile < piles.Count; pile++)
-            if (InventoryGridRules.FindSlot(piles[pile], width, height) is var slot and >= 0) return new(JunkPilePlacementKind.JoinPile, pile, [], slot);
-        if (loose.Count == 0) return new(JunkPilePlacementKind.Loose, -1, [], -1);
+            if (InventoryGridRules.FindSlot(piles[pile], width, height) is var slot and >= 0) return new(JunkPilePlacementKind.JoinPile, pile, [], [], slot);
+        if (loose.Count == 0) return new(JunkPilePlacementKind.Loose, -1, [], [], -1);
         var grid = new bool[InventoryGridRules.ContainerRows * InventoryGridRules.Columns];
-        var swept = new int[loose.Count];
+        var (swept, joins) = (new int[loose.Count], new int[loose.Count]);
+        var held = new ItemStack?[loose.Count];
         for (var i = 0; i < loose.Count; i++)
         {
+            (swept[i], joins[i]) = (-1, loose[i] is { Movable: true, Stack: { } incoming } ? StackMergeRules.Target(held, incoming) : -1);
+            if (joins[i] is >= 0 and var into)
+            {
+                held[into] = held[into]!.Value with { Units = held[into]!.Value.Units + loose[i].Stack!.Value.Units };
+                continue;
+            }
             swept[i] = loose[i].Movable ? InventoryGridRules.FindSlot(grid, loose[i].Width, loose[i].Height) : -1;
-            if (swept[i] >= 0) Mark(grid, swept[i], loose[i].Width, loose[i].Height);
+            if (swept[i] < 0) continue;
+            Mark(grid, swept[i], loose[i].Width, loose[i].Height);
+            held[i] = loose[i].Stack;
         }
-        return new(JunkPilePlacementKind.NewPile, -1, Array.AsReadOnly(swept), InventoryGridRules.FindSlot(grid, width, height));
+        return new(JunkPilePlacementKind.NewPile, -1, Array.AsReadOnly(swept), Array.AsReadOnly(joins), InventoryGridRules.FindSlot(grid, width, height));
     }
 
     /// <summary>The check after an item left a junk pile (0x463540), by the items it still holds.</summary>

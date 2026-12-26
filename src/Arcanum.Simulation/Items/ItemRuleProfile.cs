@@ -70,12 +70,19 @@ public sealed record ItemRuleProfile
     /// </summary>
     public bool ServiceKeepsStalePrice { get; init; }
 
+    /// <summary>
+    /// Ledger R5774-2: gold or ammunition that falls on a stack of its kind in a junk pile is added to it, and the stack keeps its own decay event (0x466640 touches none), so
+    /// coins dropped now vanish with the old stack, perhaps in a minute, as the retail executable does. Steamwoven gives the grown stack the later of the two times (doubtful
+    /// behaviour, owner rule 2026-12-27: a drop lies two days, whatever it falls on); a stack that does not decay stays so.
+    /// </summary>
+    public bool MergedStackKeepsOldDecay { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly ItemRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, MergedStackKeepsOldDecay = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };
