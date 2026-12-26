@@ -187,8 +187,15 @@ class Rows(unittest.TestCase):
                 self.assertIn((made[place, number if isinstance(row["number"], str) else int(number)]["file"].lower(), row["file"].lower()), sizes)
             if row["file"].lower() in drawn:
                 self.assertIn(row["make"], ("draw", "same", "none"), row["file"])
-        with self.assertRaises(census.items.ItemError):
-            census.read_rules("head\nshrink\ta\tb\tno\t1\t")
+        census.check_rules((sizes, drawn), {row["file"].lower() for row in table})
+        with self.assertRaisesRegex(census.items.ItemError, "misspelt.art"):
+            census.check_rules(({("a_l.art", "misspelt.art")}, set()), {"a_l.art"})
+
+    def test_a_wrong_line_of_the_rules_is_refused(self):
+        size, draw = "size\ta_s.art\ta_l.art\tno\t1\t\n", "draw\ta_s.art\t-\t-\t-\t\n"
+        for lines in ("shrink\ta\tb\tno\t1\t", size + draw, draw + size, size + size, draw + draw):
+            with self.assertRaises(census.items.ItemError, msg=lines):
+                census.read_rules("head\n" + lines)
 
     def test_groups_and_table(self):
         rows = self.rows()

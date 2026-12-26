@@ -76,7 +76,7 @@ The limits come from synthetic items; a smooth drawing of them has a `detail_rat
 ## One drawing, several pictures
 
 - **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5.
-- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 20 stay, ten with a sign, an emblem or another weave are drawn.
+- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 20 stay, ten with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
 - **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 96 of 121 pairs from a larger to a smaller size pass. A sign or an ornament can be wrong and still pass, so each pair was looked at; 92 are confirmed in [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv), which the census reads. The largest size is the master: made smaller, it keeps all its detail.
 
 ## Files

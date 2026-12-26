@@ -219,9 +219,9 @@
    "subject": "a mail shirt with long sleeves as worn, turned a little to the right, with a blue cloth panel on the chest",
    "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles, the strap over the shoulder, the sleeve at the left in front of the body, the ragged lower edge."
   },
-  "inventory:standardplate_m.art": {
-   "subject": "the upper part of a suit of blackened plate armour, turned a little to the right",
-   "details": "the high collar with a row of round holes, the breastplate with its riveted border, the big ribbed shoulder piece at the left with a bright band, the round elbow plate with a spike, three buckled straps at the waist, the studded belt, the skirt of plates."
+  "inventory:standardplate_l.art": {
+   "subject": "the upper part of a suit of blackened plate armour, turned a little to the left",
+   "details": "the high collar with a row of round holes, the breastplate with its riveted border, the big ribbed shoulder piece at the right with a bright band, the round elbow plate with a spike, three buckled straps at the waist, the studded belt, the skirt of plates."
   },
   "inventory:i_magenta_dress.art": {
    "subject": "a folded Victorian lady's dress with puffed sleeves",

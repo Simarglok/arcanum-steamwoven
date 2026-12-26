@@ -122,11 +122,19 @@ def read_rules(text: str) -> tuple[set[tuple[str, str]], set[str]]:
         cells = line.lower().split("\t")
         if len(cells) != 6 or cells[0] not in ("size", "draw"):
             raise items.ItemError(f"{RULES.name}:{number}: not a rule")
+        if cells[1] in drawn or cells[0] == "draw" and any(cells[1] == file for _, file in sizes) or (cells[2], cells[1]) in sizes:
+            raise items.ItemError(f"{RULES.name}:{number}: {cells[1]} has a rule already")
         if cells[0] == "size":
             sizes.add((cells[2], cells[1]))
         else:
             drawn.add(cells[1])
     return sizes, drawn
+
+
+def check_rules(rules: tuple[set[tuple[str, str]], set[str]], files: set[str]) -> None:
+    """A rule for a file no table names would do nothing and say nothing: refused."""
+    if unknown := sorted(({file for pair in rules[0] for file in pair} | rules[1]) - files):
+        raise items.ItemError(f"{RULES.name}: no table names {', '.join(unknown)}")
 
 
 def relate(rows: list[dict], pictures: dict[str, Picture], rules: tuple[set[tuple[str, str]], set[str]]) -> None:
@@ -217,7 +225,10 @@ def build_rows(tables: dict[str, dict[int, str]], found: "sources.Sources", name
                 "size": "".join(letter for bit, letter in ((1, "S"), (2, "M"), (4, "L")) if any(f & bit for f in flags)) or (family(file) and file[-5].upper()) if wear else "-",
                 "wearer": ("female" if all(f & 16 for f in flags) else "male" if all(f & 8 for f in flags) else "any") if flags else "-",
                 "partners": partners, "items": labels[:MOST_ITEMS] + ([f"+{len(labels) - MOST_ITEMS}"] if len(labels) > MOST_ITEMS else []), "reach": reach, "reason": reason})
-    relate(rows, pictures, read_rules(RULES.read_text(encoding="utf-8")) if rules is None else rules)
+    if rules is None:
+        rules = read_rules(RULES.read_text(encoding="utf-8"))
+        check_rules(rules, {row["file"].lower() for row in rows})
+    relate(rows, pictures, rules)
     by_name = {name_of(r): r for r in rows}
     for row in rows:                                                 # a colour only a twin's items use still has to be made: once, at the master
         if row["make"] == "same":
