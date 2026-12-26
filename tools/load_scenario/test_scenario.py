@@ -9,7 +9,7 @@ from unittest import mock
 from tools.load_scenario import scenario
 
 LOG = """PERF phase travel begin hero=1
-PERF SUMMARY travel s=60,0 frames=33892 fps=564,8 frame[avg=1,77 p50=1,71 p95=2,20 p99=3,30 max=108,5] n>8.3=1 unfocused=0 walks=1/0
+PERF SUMMARY travel s=60,0 frames=33892 fps=564,8 frame[avg=1,77 p50=1,71 p95=2,20 p99=3,30 max=108,5] n>8.3=1 n>16.7=1 n>40=1 n>100=0 unfocused=0 walks=1/0
 PERF SUMMARY travel cpu[avg=0,62 p50=0,38 p95=1,73 p99=2,87 max=108,4] over5.5=0,1%
 PERF SUMMARY travel gc/s=0,5/0,2/0,07 gcPauseMs/s=6,9 allocMiB/s=152 allocKiB/frame=276,18 video=1MiB
 PERF travel t=1 fps=98 pacing=180/180
@@ -22,7 +22,7 @@ PERF done
 
 class LoadScenarioTests(unittest.TestCase):
     def test_a_log_with_decimal_commas_gives_the_measures_of_each_phase(self):
-        self.assertEqual({"travel": {"fps": 564.8, "median ms": 1.71, "p95 ms": 2.2, "cpu ms": 0.62, "KiB/frame": 276.18}}, scenario.measures(LOG))
+        self.assertEqual({"travel": {"fps": 564.8, "median ms": 1.71, "p95 ms": 2.2, "p99 ms": 3.3, "over 40 ms": 1, "over 100 ms": 0, "cpu ms": 0.62, "KiB/frame": 276.18}}, scenario.measures(LOG))
 
     def test_every_side_runs_once_a_round_and_each_starts_equally_often(self):
         turns = scenario.turns(["base", "control", "new"], 6)
@@ -57,7 +57,7 @@ class LoadScenarioTests(unittest.TestCase):
     def test_a_block_whose_warm_up_was_held_stops_at_once(self):
         def play(work, side, name, *_):
             (work / f"{side}-{name}.log").write_text(LOG.replace("fps=571 ", "fps=180 "))
-            return False
+            return "held"
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(scenario, "play", play), self.assertRaisesRegex(SystemExit, "after its warm-up"):
             scenario.run(Path(folder), ["base", "new"], 1, "travel:1", "slot0014")
 
@@ -75,6 +75,7 @@ class LoadScenarioTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 scenario.table(work, ["base", "new"])
             self.assertEqual(5, out.getvalue().count("within the limit"))
+            self.assertIn("| travel | 2 | new | 564.8 | 1.71 | 2.2 | 3.3 | 1 | 0 | 276.18 |", out.getvalue(), "every run stands there by itself")
             with self.assertRaisesRegex(SystemExit, "earlier block"):
                 scenario.run(work, ["base", "new"], 1, "travel:1", "slot0014")
 
@@ -89,6 +90,70 @@ class LoadScenarioTests(unittest.TestCase):
         self.assertEqual("not decided: more rounds", scenario.verdict("median ms", 2.5, 1))
         self.assertEqual("over the limit", scenario.verdict("fps", -3.5, 1))
         self.assertEqual("within the limit", scenario.verdict("fps", 3.5, 1))
+
+    def test_the_load_beside_a_run_leaves_the_game_out(self):
+        self.assertEqual([184.5, 4.5, 93784.5], [scenario.seconds(t) for t in ("3:04.50", "0:04.50", "1-02:03:04.50")])
+        before, now = {7: (10, "game"), 8: (1, "x")}, {7: (14, "game"), 8: (2, "x"), 9: (3, "new")}
+        self.assertEqual([(150, 9, "new"), (50, 8, "x")], scenario.loads(before, now, 2, {7}))
+        self.assertIn(scenario.os.getpid(), scenario.processes())
+
+    def test_a_process_busy_for_more_than_five_seconds_disturbs_a_run(self):
+        def looks(*cpus, name="x"):
+            return [(2.6 * at, 2.6, [(cpu, 8, name)]) for at, cpu in enumerate(cpus, 1)]
+        self.assertEqual((70, "x"), scenario.disturber(looks(0, 60, 70, 0, 0), 60))
+        self.assertIsNone(scenario.disturber(looks(60, 0, 60, 0, 60), 60), "never two looks on end")
+        self.assertIsNone(scenario.disturber(looks(90, 90, 90, 0, 0, 0, 0), 9), "before the measured phase")
+        self.assertIsNone(scenario.disturber(looks(90, 90, 90, name="WindowServer"), 60), "it shows the game's own frames")
+        self.assertEqual(25, scenario.disturber(looks(0, 22, 25, 0, name="mds_stores"), 60)[0], "a job of the system has the lower limit")
+        self.assertIsNone(scenario.disturber(looks(18, 19, 19, name="backupd"), 60))
+        self.assertIsNone(scenario.disturber(looks(30, 30, 30), 60), "another process under 50 %")
+        self.assertEqual(24, scenario.jobs([(12, 1, "mdworker_shared"), (12, 2, "XProtectBridgeService"), (40, 3, "x")]))
+        self.assertEqual(80, scenario.measured("walk:20,travel:60"))
+
+    def test_a_marked_run_is_repeated_once_after_the_last_round(self):
+        calls = []
+
+        def play(work, side, name, *_):
+            calls.append(f"{side}-{name}")
+            return "disturbed" if (side, name) in (("new", "1"), ("base", "2"), ("base", "2r")) else None
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(scenario, play=play, locked=lambda: False), mock.patch.object(scenario.time, "sleep"), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(1, scenario.run(Path(folder), ["base", "new"], 2, "travel:1", "slot0014"))
+            self.assertEqual(["base-warm", "base-1", "new-1", "new-2", "base-2", "new-1r", "base-2r"], calls)
+            self.assertIn("without a clean run: base-2\n", out.getvalue())
+            calls.clear()
+            scenario.run(Path(folder), ["base", "new"], 2, "travel:1", "slot0014", minutes=-1)
+            self.assertNotIn("new-1r", calls)
+
+    def test_the_table_shows_every_run_and_judges_the_repeat(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            slow = LOG.replace("fps=564,8", "fps=300,0")
+            for name, text in {"base-1": LOG, "base-2": LOG, "base-3": LOG, "new-1": LOG, "new-2": slow, "new-2r": LOG, "new-3": slow, "new-3r": slow}.items():
+                (work / f"{name}.log").write_text(text)
+            for name in ("new-2", "new-3", "new-3r"):
+                (work / f"{name}.mark").write_text("another process")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                scenario.table(work, ["base", "new"])
+        shown, judged, as_run = out.getvalue().split("Difference from base")
+        self.assertEqual(3, shown.count("another process"))
+        self.assertIn("| travel | 2r | new | 564.8 |", shown)
+        self.assertIn("| travel | fps | new | 2 | +0.0 % +- 0.0 | within the limit |", judged)
+        self.assertIn("| travel | fps | new | 3 | -31.3 %", as_run)
+
+    def test_six_rounds_of_four_sides_are_even(self):
+        turns = scenario.turns(["first", "base", "control", "new"], 6)
+        self.assertEqual({9}, {sum(turn.index(side) for turn in turns) for side in turns[0]}, "the same mean place")
+        followers = [(turn[at], turn[at + 1]) for turn in turns for at in range(3)]
+        self.assertEqual({1, 2}, {followers.count((a, b)) for a in turns[0] for b in turns[0] if a != b})
+
+    def test_the_measured_commit_cannot_write_into_the_shared_kit(self):
+        who = {f"GIT_{role}_{what}": "test" for role in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}  # a machine of GitHub has no identity
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", who):
+            made = scenario.scaffolded("HEAD", Path(folder) / "index")
+        changed = scenario.git("diff", "--name-status", "--no-renames", "HEAD", made).splitlines()
+        self.assertIn(f"D\t{scenario.KIT_TOOL}", changed)
+        self.assertEqual(4, len(changed), changed)
 
     def test_the_measuring_code_needs_exactly_one_place(self):
         self.assertEqual("a X c", scenario.replaced("a b c", "b", "X"))
