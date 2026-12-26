@@ -731,7 +731,7 @@ ARC-WORLD-5698 (2026-12-25, one reader, F1, nothing run) read WO6 for the player
 - **First try** (0x426560 through 0x41F570 and 0x43FE00): the tile ahead refuses for terrain, a wall, a blocking object, a door the hero cannot open, the map's edge, the walk's own goal, or any living PC or NPC on it or beside a diagonal step, in combat and out of it: the
   bit that ignores critters (0x10 by 0x425BF0) is added after this test and holds only for the route beyond the tile. 0x4257E0 is not on the planner's path: it serves the step tests 0x425760 and 0x425840 and sets no bit for critters.
 - **Second try** (0x426040, run flag 0x400, path flags 0x78): the forced step stays, only critters are forgiven on its tile, and the route from there is the untested straight line. A living critter there therefore passes the plan, and the step
-  start 0x42E9B0 (0x425760) refuses: the run ends at once with 0, 0 and no wait. The step start asks 0x4B7790 for 2 action points before that test in a round (0x4B7790 not opened).
+  start 0x42E9B0 (0x425760) refuses: the run ends at once with 0, 0 and no wait. The step start asks 0x4B7790 for 2 action points before that test in a round; it takes none ([read by ARC-WORLD-5747](ARC-WORLD-5747.md)).
 - **Both refused**: goal 6 waits 1000 ms and the run ends; its end node writes 0, 0. A walk click in that second only retargets the run (0x433640, 0x44E830) and is lost with it; an attack click or a right release ends it at once (0x44E2C0).
   In a round the run ends at once. The next click plans plainly.
 - **Length**: a route of N tiles from the tile ahead is stored as N and walks the forced step and N - 1 of them.
@@ -740,8 +740,10 @@ ARC-WORLD-5698 (2026-12-25, one reader, F1, nothing run) read WO6 for the player
 - **Reached**: Unseen Force or a grenade pushes the hero and a click cuts the slide (a quarter of a second), or a round's start cuts it and a click follows. A fidget, a get-up, a stun's end or an unconceal in between writes 0, 0 first.
 
 Built: `HeroAdapter.PlanOwnWalk` over `FacingFirstRoute`, which the NPCs' `AreaAiHost.PlanFacingFirst` uses too, and the 0, 0 at a path's end and at a retarget on a turn (`IAiHeroWalkWorld.CentreOnTile`, `CentreAtTurn`). Original loses the
-click when the forced step is refused (`OffCentreWalkLosesClick`); Steamwoven plans the ordinary route then. Known differences: a refused walk spends no action points in a round, a critter on the tile ahead included (coordinator decision
-2026-12-25); an ordinary retargeted walk has no offset in ours, while the original's may keep a rest of its frame deltas at the centre and take one tile more (not measured, [#5747](https://github.com/Simarglok/arcanum-steamwoven/issues/5747)).
+click when the forced step is refused (`OffCentreWalkLosesClick`); Steamwoven plans the ordinary route then. A refused walk
+spends no action points in a round, a critter on the tile ahead included, as in the original ([R5747-1](ARC-WORLD-5747.md)).
+
+What an ordinary walk leaves at a tile's centre, and what a refused step costs (R5747-1): [ARC-WORLD-5747](ARC-WORLD-5747.md).
 
 ARC-WORLD-5697 (2026-12-25, one reader, F1, nothing run) read WO10 for the player character and built the hero's saved offset:
 
