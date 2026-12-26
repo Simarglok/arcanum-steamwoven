@@ -22,7 +22,7 @@ Four sides ran in turning order in one block:
 
 - **First** `f796abcf0`, the main before the whole work, the base of the checkpoint by the baselines. Against it the stop rule is answered.
 - **Base** `ed1f9f33d`, the main before `SessionCore`, `ViewerScene` and the cuts. Against it stands what the cuts cost alone. **Control**: a copy of the same package, the noise of the block.
-- **New** PENDING, the main with all cuts.
+- **New** `bd3912ff0`, the main with all cuts.
 
 One warm-up of the first side, then six rounds. Every side has the same mean place, and in the first four rounds each stands once right after each other one:
 
@@ -52,7 +52,7 @@ PENDING
 
 The sixteen questions of [the baselines](../verification/split-baselines.md#finding-the-code), ten new agents each, all answers in [`tools/code_questions/`](../../tools/code_questions/).
 
-| Tokens read for one answer | Before stage 1 `f796abcf0` | After the folders `03b8169c0` | After stage 1 `2ee1b74b7` | After stage 2 PENDING |
+| Tokens read for one answer | Before stage 1 `f796abcf0` | After the folders `03b8169c0` | After stage 1 `2ee1b74b7` | After stage 2 `bd3912ff0` |
 | --- | --- | --- | --- | --- |
 | All sixteen | 13,670 | 14,199 | 13,413 | |
 | Session | 14,041 | 15,403 | 14,563 | |
@@ -75,13 +75,31 @@ Lines and files of the parts of each class, comments and blank lines included.
 | `f796abcf0` | before stage 1 | 41,957 lines, 187 files | 34,916 lines, 189 files |
 | `ed1f9f33d` | session state closed, the base of the frame time | 40,733 lines, 188 files | 34,918 lines, 189 files |
 | `c587fd0ee` | `SessionCore` and `ViewerScene` in, before the first cut (stage 2) | 40,729 lines, 188 files | 34,912 lines, 189 files |
-| PENDING | now | | |
+| `bd3912ff0` | after stage 2 | 38,926 lines, 181 files | 32,505 lines, 175 files |
 
-The stages overlap: the state classes, by the plan a part of stage 2, were closed before stage 1 ended. They took more lines from the session than PENDING.
+The stages overlap: the state classes, by the plan a part of stage 2, were closed before stage 1 ended. From before stage 1 the session lost 3,031 lines (7.2 %) and the client 2,411 (6.9 %). Of the session's, 1,224 were gone before the first
+cut and 1,803 went with the cuts and the other work since. Both are still the two largest classes by far: the cuts took out what fits the limit, not the bulk.
 
 ## Ways back
 
-PENDING
+Measured on `bd3912ff0`; what is passed is named [on the page of the cuts](stage-2-cuts.md#the-classes-after-the-cut).
+
+| Class | Limit, for what is kept | Kept | Passed with calls |
+| --- | --- | --- | --- |
+| `FlightDomain` | 10 | 2 | 0 |
+| `CarryDomain` | 10 | 3 | 0 |
+| `ObjectFlagDomain` | 10 | 0 | 0 |
+| `SpellRunDomain` | 10 | 3 | **31** |
+| `SessionRestore` | 10 | 0 | 1 |
+| `ViewerSound` | 40 | 26 | 1 |
+| `ViewerEyeCandy` | 40 | 22 | 1 |
+| `ViewerBodies` | 40 | 25 | 0 |
+| `ViewerFallenBodies` | 40 | 25 | 0 |
+| `FateWindow` | 40 | 12 | 0 |
+
+- **Every class is inside its limit by what it keeps.** Four of the five session classes stand nearly alone.
+- **The spell runs are the exception.** 31 further members come in with the calls, and the host behind them holds the whole session: through them the spells still reach the rest of the game. The owner accepted that on 2026-12-26 for this class only.
+- **The client classes lean on the client much more**, 22 to 27 members each: easier to find, but not free of `TerrainViewerApp`.
 
 ## What the pilots showed
 
