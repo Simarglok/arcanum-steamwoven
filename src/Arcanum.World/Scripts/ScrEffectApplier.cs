@@ -267,7 +267,7 @@ internal static class ScrEffectApplier
                     world.DropMap()!, host.OwnerOf(request.Near));
                 host.Made(new(request.Prototype, request.Near, new(made.Disposition, made.Failure, made.Object?.Entity, null, made.Version)) { Critter = made.Object?.Entity, Cell = made.Object?.Cell });
                 if (made.Disposition == GameSessionDisposition.Rejected) return false;
-                if (made.Object is { } critter) world.CritterMade?.Invoke(critter.Entity);
+                if (made.Object is { } critter) world.CritterMade(critter.Entity);
                 continue;
             }
             var item = world.Item(request.Prototype)!;

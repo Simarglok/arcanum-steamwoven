@@ -73,9 +73,9 @@ public sealed class AreaVirgilTownEntryLineRealDataTests
         Assert.IsNotNull(worldMap.Data, worldMap.Detail);
         var entry = MapList.Read(stack).ByRuntime(1)!;
         var area = (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
-        var uses = new AreaUseScriptHost(session, 1, town.Objects, [], content, new AreaScriptWorld(() => arrival, _ => false, _ => null, () => null,
-            CritterCell: _ => arrival, MapArea: () => area, StartMapAreaAt: cell => AreaStartMapAreas.AreaAt(worldMap.Data, town.Sectors, cell),
-            Companions: () => [new(virgil, record, 1)]));
+        var uses = new AreaUseScriptHost(session, 1, town.Objects, [], content, AreaScriptEmptyWorld.World with { PcCell = () => arrival,
+            CritterCell = _ => arrival, MapArea = () => area, StartMapAreaAt = cell => AreaStartMapAreas.AreaAt(worldMap.Data, town.Sectors, cell),
+            Companions = () => [new(virgil, record, 1)] });
         var entered = uses.RunNewSector(new ScrObjectRef(1, virgil), session.Rules.Scripts);
         Console.WriteLine($"ARC-SCRIPT-4142 new-sector script={entered.Run?.Script} outcome={entered.Outcome} list-area={entry.Area} start-map-area={AreaStartMapAreas.AreaAt(worldMap.Data, town.Sectors, arrival)} detail={entered.Detail}");
         Assert.AreEqual(SectorScript, entered.Run!.Script);

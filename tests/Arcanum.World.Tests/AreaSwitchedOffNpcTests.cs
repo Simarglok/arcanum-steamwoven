@@ -154,7 +154,7 @@ public sealed class AreaSwitchedOffNpcTests
             var row = AreaHeartbeatScriptTests.Row(1, 16, 806, OffBit);
             var entity = AreaHeartbeatScriptTests.Ref(1).Code;
             var other = new AreaInventoryMap(2, new([new(entity, SessionHolderKind.Npc, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [entity] = row });
-            var host = new AreaUseScriptHost(session, 1, [], [other], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, null));
+            var host = new AreaUseScriptHost(session, 1, [], [other], content, AreaScriptEmptyWorld.World);
             var npc = new ScrObjectRef(2, entity);
             Assert.AreEqual(true, host.IsSwitchedOff(npc), "stored off");
             Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, entity, SessionObjectFlagField.Object, OffBit, false, true).Disposition);

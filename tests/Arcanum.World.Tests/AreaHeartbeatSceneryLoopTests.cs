@@ -107,7 +107,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
     private static AreaObjectRecord Portal(int index, long? worldX = null) => AreaHeartbeatScriptTests.Row(index, 1, 0) with { WorldX = worldX ?? 10 + index };
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, Func<AreaObjectRecord, bool> gone, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 21), gone, _ => null, () => null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 21), Gone = gone });
 
     [TestMethod]
     public void The_event_set_admits_the_scenery_focus_assign_object_and_float_line()
@@ -310,7 +310,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
             var loadedEast = At(AreaHeartbeatScriptTests.Row(7, 16, 0), 66, 62);
             var crossed = At(AreaHeartbeatScriptTests.Row(8, 16, 0), 62, 61);
             var loadedLater = At(AreaHeartbeatScriptTests.Row(9, 16, 0), 67, 62);
-            var world = new AreaScriptWorld(() => new CellCoord(66, 63), _ => false, _ => null, () => null, CritterCell: obj => obj.Code == AreaUseScriptHost.EntityId(crossed) ? new CellCoord(66, 61) : null);
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(66, 63), CritterCell = obj => obj.Code == AreaUseScriptHost.EntityId(crossed) ? new CellCoord(66, 61) : null };
             var host = new AreaUseScriptHost(session, 1, [centre, loadedEast, crossed, loadedLater], [], content, world);
             var around = host.CrittersInVicinity(new(1, AreaUseScriptHost.EntityId(centre)));
             CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(centre), host.Pc.Code, AreaUseScriptHost.EntityId(crossed), AreaUseScriptHost.EntityId(loadedLater), AreaUseScriptHost.EntityId(loadedEast) }, around.Select(o => o.Code).ToArray(),

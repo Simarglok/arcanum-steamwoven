@@ -88,7 +88,7 @@ public sealed class AreaScriptStoreTests
         : ConversationSessionFixture.Create();
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, AreaObjectRecord npc) =>
-        new(session, 1, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, null));
+        new(session, 1, [npc], [], content, AreaScriptEmptyWorld.World);
 
     [TestMethod]
     public void A_heartbeat_writes_the_global_variables_and_the_hero_s_variable_and_flag_into_the_session()

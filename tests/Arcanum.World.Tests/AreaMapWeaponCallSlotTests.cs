@@ -119,7 +119,7 @@ public sealed class AreaMapWeaponCallSlotTests
         items.ToDictionary(AreaUseScriptHost.EntityId));
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, Func<string, SessionLifeTarget?>? npcTarget, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Aptitude: _ => 0, NpcEffectTarget: npcTarget))
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World with { Aptitude = _ => 0, NpcEffectTarget = npcTarget ?? AreaScriptEmptyWorld.World.NpcEffectTarget })
         {
             ItemScripts = new AreaItemScriptHost(session, [Map(shown.Where(row => row.Type == ItemType).ToArray())], content, Rules),
         };
@@ -261,7 +261,7 @@ public sealed class AreaMapWeaponCallSlotTests
         var npcRef = new ScrObjectRef(snapshot.RuntimeMap, AreaUseScriptHost.EntityId(wielder));
         var target = SessionLifeTarget.Critter(npcRef.Code, new Arcanum.Simulation.Combat.LifeFacts(), default);
         AreaUseScriptHost Installed(GameSessionOwner owner) => new(owner, snapshot.RuntimeMap, snapshot.Objects, [], content,
-            new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Aptitude: _ => 0, NpcEffectTarget: entity => entity == target.Entity ? target : null))
+            AreaScriptEmptyWorld.World with { Aptitude = _ => 0, NpcEffectTarget = entity => entity == target.Entity ? target : null })
         {
             ItemScripts = new AreaItemScriptHost(owner, [], content, number => EffectRules.ReadLoaded(effects, null, number)),
         };
@@ -308,7 +308,7 @@ public sealed class AreaMapWeaponCallSlotTests
         using var session = ConversationSessionFixture.CreateWithHero(1);
         var wyvern = new AreaObjectRecord(Key(1), 0, NpcType, 0, "p", "p", "r", "s", AreaScope.Core, null, 11, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally,
             [], [new(18, AreaPresence.Value, AreaValueOrigin.Instance, 0u, [], null), new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.CritterHits, [0, 0, 30255])], null)], true, true, true);
-        var host = new AreaUseScriptHost(session, 1, [wyvern], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null))
+        var host = new AreaUseScriptHost(session, 1, [wyvern], [], content, AreaScriptEmptyWorld.World)
         {
             ItemScripts = new AreaItemScriptHost(session, [], content, number => EffectRules.ReadLoaded(effects, null, number)),
         };

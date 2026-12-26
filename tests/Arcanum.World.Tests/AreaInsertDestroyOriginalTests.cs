@@ -38,7 +38,7 @@ public sealed class AreaInsertDestroyOriginalTests
     {
         var inventory = new AreaInventoryHost([map], scripts: content) { EffectRules = InstalledEffects(root) };
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
-        var shown = new AreaUseScriptHost(session, map.RuntimeMap, snapshot.Objects, [map], content, new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null));
+        var shown = new AreaUseScriptHost(session, map.RuntimeMap, snapshot.Objects, [map], content, AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord(10, 20) });
         inventory.ShownScripts = () => shown;
         return (inventory, shown);
     }
