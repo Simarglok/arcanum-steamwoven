@@ -29,6 +29,8 @@ APP, PROJECT = "TerrainViewerApp.cs", "src/Arcanum.Godot/project.godot"
 SCAFFOLD = PROJECT.replace("project.godot", "TerrainViewerPerfRun.cs")  # exists only in the local commit
 SAMPLE, BUSY, BUSY_FOR = 2.6, 50, 5  # a look at the other processes every 2.6 s; over 50 % of a core for more than 5 s disturbs a run
 DRAWING = ("WindowServer", "kernel_task")  # they work for the game's own frames: in the load, but no disturbance
+JOBS = ("backupd", "xprotect", "mds", "mdworker", "mdbulkimport", "mdwrite", "corespotlight", "managedcorespotlight", "spotlight")  # Time Machine, XProtect, Spotlight
+JOBS_BUSY = 20  # percent of a core for all JOBS together: they also load the disk, and Spotlight spreads its work over short processes
 KIT_TOOL = "tools/steamwoven_ui/kit_install.py"  # left out of the local commit: the package step of an old commit would bake ITS kit list into the shared kit
 PHASES = "travel:60"
 IDLE_AIM = 60  # frames a second the game aims at when nothing moves (FramePacingPolicy); it aims at the display's rate otherwise
@@ -122,14 +124,22 @@ def loads(before, now, span, own):
     return sorted(((100 * (used - before.get(pid, (0, ""))[0]) / span, pid, name) for pid, (used, name) in now.items() if pid not in own), reverse=True)
 
 
+def jobs(rows):
+    """The percent of a core that the system's own background jobs (JOBS) take together."""
+    return sum(cpu for cpu, _, name in rows if name.lower().startswith(JOBS))
+
+
 def disturber(samples, last):
     """(percent, name) of a process that took over BUSY % of a core for more than BUSY_FOR seconds on end within the last `last` seconds, or None.
+    The JOBS count together as one process, with JOBS_BUSY as their limit.
     A sample is (time, seconds since the one before it, loads)."""
     since = {}
     for at, span, rows in samples:
         if at - span < samples[-1][0] - last:
             continue
         busy = {pid: (cpu, name) for cpu, pid, name in rows if cpu > BUSY and name not in DRAWING}
+        if (together := jobs(rows)) > JOBS_BUSY:
+            busy["jobs"] = (together, "backup, XProtect and Spotlight together")
         since = {pid: since.get(pid, 0) + span for pid in busy}
         if long := [busy[pid] for pid, length in since.items() if length > BUSY_FOR]:
             return max(long)
@@ -145,7 +155,7 @@ def play(work, side, name, phases, slot):
     environment = {**os.environ, "ARC_PERF_AUTOLOAD": slot, "ARC_PERF_SCRIPT": phases, "ARC_PERF_PROBE": "1", "ARC_PERF_UNCAPPED": "1"}
     log, begun, samples = work / f"{side}-{name}.log", time.monotonic(), []
     with log.with_suffix(".out").open("w") as out, log.with_suffix(".load").open("w") as load:
-        load.write("second  all others %  over 5 %  busiest %  drawing %\n")
+        load.write("second  all others %  over 5 %  busiest %  drawing %  backup, XProtect, Spotlight %\n")
         game = subprocess.Popen([str(app), "--render-thread", "separate", "--audio-driver", "Dummy", "--", "--skip-startup-movies", "--render-thread-restart"],
                                 env=environment, stdout=out, stderr=subprocess.STDOUT)
         before, then = processes(), time.monotonic()
@@ -159,7 +169,7 @@ def play(work, side, name, phases, slot):
                 samples.append((at, at - then, rows))
                 before, then = now, at
                 rest = [row for row in rows if row[2] not in DRAWING]
-                load.write(f"{at - begun:6.0f} {sum(row[0] for row in rest):13.0f} {sum(row[0] > 5 for row in rest):9} {rest[0][0]:10.0f} {sum(row[0] for row in rows if row[2] in DRAWING):10.0f}\n")
+                load.write(f"{at - begun:6.0f} {sum(row[0] for row in rest):13.0f} {sum(row[0] > 5 for row in rest):9} {rest[0][0]:10.0f} {sum(row[0] for row in rows if row[2] in DRAWING):10.0f} {jobs(rows):29.0f}\n")
                 if len(samples) % 8 == 0:
                     print(f"  {side}-{name} beside it: " + ", ".join(f"{cpu:.0f} {name_}" for cpu, _, name_ in rows[:4]), flush=True)
                 if at - begun > 600:
@@ -169,7 +179,7 @@ def play(work, side, name, phases, slot):
         shutil.copy(written, log)
     why = marked(game.returncode, log.read_text(errors="replace") if log.exists() else "")
     if why is None and samples and (busy := disturber(samples, measured(phases) + 10)):
-        why = f"another process took {busy[0]:.0f} % of a core for more than {BUSY_FOR} s"
+        why = f"{'the background jobs of the system' if busy[1].startswith('backup,') else 'another process'} took {busy[0]:.0f} % of a core for more than {BUSY_FOR} s"
         print(f"  {side}-{name}: it was {busy[1]}", flush=True)
     if why:
         log.with_suffix(".mark").write_text(why)

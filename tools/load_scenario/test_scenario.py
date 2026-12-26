@@ -104,6 +104,10 @@ class LoadScenarioTests(unittest.TestCase):
         self.assertIsNone(scenario.disturber(looks(60, 0, 60, 0, 60), 60), "never two looks on end")
         self.assertIsNone(scenario.disturber(looks(90, 90, 90, 0, 0, 0, 0), 9), "before the measured phase")
         self.assertIsNone(scenario.disturber(looks(90, 90, 90, name="WindowServer"), 60), "it shows the game's own frames")
+        self.assertEqual(25, scenario.disturber(looks(0, 22, 25, 0, name="mds_stores"), 60)[0], "a job of the system has the lower limit")
+        self.assertIsNone(scenario.disturber(looks(18, 19, 19, name="backupd"), 60))
+        self.assertIsNone(scenario.disturber(looks(30, 30, 30), 60), "another process under 50 %")
+        self.assertEqual(24, scenario.jobs([(12, 1, "mdworker_shared"), (12, 2, "XProtectBridgeService"), (40, 3, "x")]))
         self.assertEqual(80, scenario.measured("walk:20,travel:60"))
 
     def test_a_marked_run_is_repeated_once_after_the_last_round(self):

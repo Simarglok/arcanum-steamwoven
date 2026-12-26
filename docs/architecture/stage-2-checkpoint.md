@@ -36,7 +36,7 @@ One warm-up of the first side, then six rounds. Every side has the same mean pla
 | 6 | control | new | base | first |
 
 **Disturbed runs, fixed before the block.** The script marks a run as soon as it ends, before its numbers are shown: focus lost, held at the display's rate, no whole run, or another process over 50 % of a core for more than
-5 s on end in the measured part. Such a run is repeated once after the last round, when the block is not over 60 minutes yet. Every run stays in the table; the repeat is what is judged, and a round without a clean run of both sides is
+5 s on end in the measured part. Time Machine, XProtect and Spotlight count together as one process with the lower limit of 20 %, because they also load the disk. Such a run is repeated once after the last round, when the block is not over 60 minutes yet. Every run stays in the table; the repeat is what is judged, and a round without a clean run of both sides is
 left out. The window server and the kernel do not count as another process, because they work for the game's own frames; their load is logged by itself.
 
 What the sides differ by is every change of `src/` merged between them, not only the work it is meant to show:
