@@ -18,7 +18,6 @@ long-file	Arcanum.Session/GameSessionNpcTransfer.cs	1
 long-file	Arcanum.Session/GameSessionOwner.cs	1
 long-file	Arcanum.Session/GameSessionSnapshotCodec.cs	1
 long-file	Arcanum.Session/SessionSpellCaster.cs	1
-long-file	Arcanum.World/AreaAiHost.cs	1
 long-file	Arcanum.World/AreaCompanions.cs	1
 long-file	Arcanum.World/AreaConversation.cs	1
 long-file	Arcanum.World/AreaHeroRunsHost.cs	1
