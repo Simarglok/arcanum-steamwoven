@@ -8,7 +8,7 @@ Nothing mounts a pack ([#6044](https://github.com/Simarglok/arcanum-steamwoven/i
 
 A creature drawn from a loose picture file has no walk or fall ([#6048](https://github.com/Simarglok/arcanum-steamwoven/issues/6048)).
 
-What a save remembers of packs waits for the owner's choice (no issue).
+A save remembers no packs; the owner chose on 2026-12-26 what a load does with a changed set, and [#6053](https://github.com/Simarglok/arcanum-steamwoven/issues/6053) builds it.
 
 ## Documents
 
