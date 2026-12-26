@@ -507,6 +507,7 @@ Godot,HiddenWindowDrawKeeper.cs,Diagnostics
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd
 Godot,Launcher*.cs,Launcher
+Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd

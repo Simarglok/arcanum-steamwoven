@@ -90,7 +90,7 @@ public partial class TerrainViewerApp
                 if (_saveListPanel.ArtMode) _saveListPanel.Render(_saveList, SelectedPreview());
             };
             _saveListPanel.SoundRequested += id => PlayBarSound(id, "save window button");
-            _saveListPanel.HintRequested += ShowSaveListHint;
+            _saveListPanel.HintRequested += hint => _saveListPanel.PointAt(SaveMessageTexts(), hint, MessageLogNow);
         }
         AttachSaveListArt(_saveListPanel);
         // ARC-UI-2968: the overwrite and delete questions are the original's dialog box.
@@ -270,17 +270,6 @@ public partial class TerrainViewerApp
 
     private protected AreaSaveListArtContent? _saveListArtContent;
     private string? _saveListArtModule;
-
-    /// <summary>ARC-UI-3503 (MW33): a button's hint in the window's message window: <c>MainMenu.mes</c> 6999 as the title and the hint under it; leaving
-    /// the button blanks the window. With no game text nothing is posted.</summary>
-    private void ShowSaveListHint(int? message)
-    {
-        if (_saveListPanel is null) return;
-        var texts = SaveMessageTexts();
-        var entry = message is { } number && texts.Original(AreaMainMenuTexts.ButtonHintTitle) is { } title && texts.Original(number) is { } hint
-            ? AreaMessageEntry.Text(AreaMessageKind.Hover, title + "\n" + hint) : null;
-        _saveListPanel.ShowHint(entry, MessageLogNow);
-    }
 
     /// <summary>ARC-UI-062: gives the window the current module's art, read on first use; nothing when it did not read.</summary>
     private void AttachSaveListArt(AreaSaveListPanel panel)
