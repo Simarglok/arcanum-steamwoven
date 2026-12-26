@@ -134,7 +134,7 @@ public sealed partial class GameSessionOwner
             if (worn is not null && !_equipment.Worn.ContainsKey(worn.Slot))
             {
                 _inventory.Return(placed);
-                _equipment.Worn[worn.Slot] = worn;
+                _equipment.PutOn(worn);
                 Revise();
                 InsertionRuns(back, thrown, worn.ScriptPoints, wield: true);
             }

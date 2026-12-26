@@ -40,7 +40,7 @@ public sealed partial class GameSessionOwner
         // installed wearable is (BTO1).
         if (_equipment.Worn.TryGetValue(slot, out var left) && left.Entity == entity)
         {
-            _equipment.Worn.Remove(slot);
+            _equipment.TakeOff(slot);
             if (_revision != long.MaxValue) Revise();
         }
     }

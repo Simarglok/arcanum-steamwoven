@@ -39,7 +39,7 @@ public sealed partial class GameSessionOwner
         if ((recorded ? current : baseline) == store) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         if (!recorded && _durability.ManaStores.Count >= _limits.MaxManaStores) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
         if (_revision == long.MaxValue) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
-        _durability.ManaStores[entity] = store;
+        _durability.DrainOrRestoreMana(entity, store);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }

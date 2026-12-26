@@ -53,7 +53,7 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            if (_equipment.SlotOf(item) is { } slot) _equipment.Worn.Remove(slot);
+            _equipment.TakeOff(item);
             _inventory.Hero.Remove(item);
             if (kind == SessionHolderKind.Container)
             {

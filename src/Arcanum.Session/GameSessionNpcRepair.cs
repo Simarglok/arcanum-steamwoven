@@ -51,12 +51,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectNpcRepair(GameSessionFailure.RevisionExhausted);
 
         _random = rolls.Trial;
-        if (changed)
-        {
-            _durability.Records[entity] = outcome.Condition;
-            if (_equipment.SlotOf(entity) is { } slot)
-                _equipment.Worn[slot] = _equipment.Worn[slot] with { Item = Conditioned(_equipment.Worn[slot].Item, outcome.Condition) };
-        }
+        if (changed) ChangeCondition(entity, outcome.Condition);
         Revise();
         // The case's success: forced to 1 at its entry, cleared only when a damaged item gets nothing (amount 0), except a master's broken-art clear, which forces it back to 1.
         var repaired = outcome.Status == ItemRepairStatus.Repaired;
