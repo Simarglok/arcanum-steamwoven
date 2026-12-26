@@ -22,7 +22,7 @@ public sealed class ItemSpellCensusRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in item spell census; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var records = spells.Data!.Records;
         var prototypes = ContentPrototypes.Open(stack);
@@ -81,7 +81,7 @@ public sealed class ItemSpellCensusRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in item use census; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var records = spells.Data!.Records;
         var prototypes = ContentPrototypes.Open(stack);
@@ -124,7 +124,7 @@ public sealed class ItemSpellCensusRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in weapon spell pane census; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var records = spells.Data!.Records;
         var prototypes = ContentPrototypes.Open(stack);

@@ -102,7 +102,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
-| Casting a spell: cost, target, missile | `SpellCostRules`, `SpellTargetRules`, `SpellMissileRules` | `SessionSpellCaster`, `GameSessionMagic`, `FlightDomain` | `AreaHeroCastGoals`, `AreaSpellCasting`, `AreaMissileHost` | `TerrainViewerSpellCast`, `TerrainViewerSpellMissiles` | [spell-cast-host](../world/spell-cast-host.md) |
+| Casting a spell: cost, target, missile | `SpellCostRules`, `SpellTargetRules`, `SpellMissileRules` | `SessionSpellCaster`, `GameSessionMagic`, `FlightDomain` | `AreaHeroCastGoals`, `AreaSpellCasting`, `AreaSpellDataReader`, `AreaMissileHost` | `TerrainViewerSpellCast`, `TerrainViewerSpellMissiles` | [spell-cast-host](../world/spell-cast-host.md) |
 | A spell keeps running, ends or is dispelled; maintain bar | `SpellRunRules`, `SpellRunSystem`, `MaintainBarRules` | `SpellRunDomain`, `SessionSpellCasterDispel` | `AreaSpellHolds` | `TerrainViewerMaintainBar` | [spell-run-rules](../world/spell-run-rules.md) |
 | What a spell does to its target; resistance | `SpellResistanceRules`, `SpellDamageRules`, `SpellTargetStage` | `SessionSpellCaster`, `SessionSpellCasterComponents`, `SessionSpellCasterDamageSteps`, `SessionSpellCasterEffects` | `AreaSpellSocial`, `AreaTraitEquipment` | `TerrainViewerSummon`, `TerrainViewerTrait` | [spell-cast-host](../world/spell-cast-host.md) |
 | Visual effects (eye candy) | `SpellEyeCandyRules`, `HitGoreRules` | `SessionSpellCaster` | `AreaEyeCandyHost`, `AreaCastEyeCandy`, `AreaBodyStand` | `ViewerEyeCandy`, `ViewerEyeCandyLight` (its light) | [goal-table](goal-table.md) |
