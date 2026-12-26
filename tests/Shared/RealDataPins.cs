@@ -25,7 +25,10 @@ internal static class RealDataPins
             Assert.Inconclusive($"{path} rewritten from this installation ({measured.Count} lines): review the diff, then run again without {WriteVariable}.");
         }
         Assert.IsTrue(File.Exists(file), $"{path} is missing; write it with {WriteVariable}=1.");
-        var differences = Differences(File.ReadAllLines(file), measured);
+        var pinned = File.ReadAllLines(file);
+        if (HoldsConflict(pinned))
+            Assert.Fail($"{path} holds the markers of a merge conflict; write it from the merged code with {WriteVariable}=1.");
+        var differences = Differences(pinned, measured);
         if (differences.Count > 0)
             Assert.Fail($"{differences.Count} pin(s) differ from {path}; find the cause before rewriting with {WriteVariable}=1:\n{string.Join("\n", differences.Take(40))}");
     }
@@ -43,6 +46,8 @@ internal static class RealDataPins
         differences.AddRange(expected.Values.Select(l => $"not measured: {l}"));
         return differences;
     }
+
+    internal static bool HoldsConflict(IEnumerable<string> pinned) => pinned.Any(l => l.StartsWith("<<<<<<< ", StringComparison.Ordinal));
 
     private static string Key(string line) => line.Split('|', 2)[0];
 
