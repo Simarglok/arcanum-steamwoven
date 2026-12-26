@@ -238,6 +238,47 @@ class PartTests(unittest.TestCase):
             self.assertGreater(middle[1], 110)
             self.assertEqual(at(ring, idle, rk.GLOW_CENTRE_X, 11.5 + rk.GLOW_CENTRE_DY)[:3], dark)
 
+    def test_a_cycle_arrow_lies_in_a_cut_lit_from_the_upper_left(self):
+        # ARC-UI-4290: in all three frames the walls of the cut on the light's side are black, the wall across from it is lit; the triangle itself stays solid.
+        dark = (138, 0, 0)
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            left, right = rk.ring_named("mpcycleleftbutton"), rk.ring_named("mpcyclerightbutton")
+            for ring, cells in ((left, {(23 - x - 1, y): dark for (x, y) in WEDGE_CELLS}), (right, {k: dark for k in WEDGE_CELLS})):
+                frame = original(ring, cells)
+                wedge = rk.fit_wedge(frame)
+                layer = rk.wall_layer(ring, wedge, 0.0, 0.0)
+                side = -1 if wedge.tip > wedge.base else 1                       # from the base into the triangle's outside
+                base = at(ring, layer, wedge.base + side * 0.5, wedge.axis)
+                slope = {name: at(ring, layer, (wedge.tip + wedge.base) / 2, wedge.axis + sign * (wedge.half / 2 + 0.6)) for name, sign in (("upper", -1), ("lower", 1))}
+                for name, seen in {"base": base, **slope}.items():
+                    if rk.WALLS[ring.name][name][0] < 0:
+                        self.assertEqual(seen[:3], (0, 0, 0), (ring.name, name))
+                        self.assertGreater(seen[3], 150, (ring.name, name))
+                    else:
+                        self.assertGreater(seen[0], 60, (ring.name, name))
+                        self.assertLess(seen[2], 30, (ring.name, name))
+                top, bottom = wedge.axis - wedge.half, wedge.axis + wedge.half      # the shadow does not run round the corners: it ends about a unit above and level with the lower one
+                black = [y for x in range(23) for y in (top - 1.6, bottom + 0.5) if at(ring, layer, x + 0.5, y)[3] and at(ring, layer, x + 0.5, y)[0] == 0]
+                self.assertEqual(black, [], ring.name)
+                self.assertEqual(at(ring, layer, wedge.axis, 1.0)[3], 0)         # the dome away from the cut is untouched
+                for state in ("idle", "hover", "pressed"):
+                    face = rk.wedge_face(root, ring, frame, state)
+                    dx, dy = rk.symbol_shift(ring)
+                    red = at(ring, face, (wedge.tip + 2 * wedge.base) / 3 + dx, wedge.axis + dy)
+                    self.assertEqual(red[0], 138 if state == "idle" else 255, (ring.name, state))
+        self.assertLess(rk.WALLS["mpcycleleftbutton"]["upper"][0], 0)
+        self.assertLess(rk.WALLS["mpcyclerightbutton"]["base"][0], 0)
+
+    def test_the_cuts_walls_run_into_each_other_round_a_corner(self):
+        wedge = rk.Wedge(16, 10, 11.5, 6.0, (138, 0, 0))
+        walls = rk.WALLS["mpcyclerightbutton"]
+        self.assertEqual(rk.wall_at(wedge, walls, 11, 11.5)[1], 0.0)                    # inside the triangle
+        tone, share = rk.wall_at(wedge, walls, 16.5, 11.5)                                # off the tip, between the shadow and the light
+        self.assertTrue(walls["upper"][0] < tone < walls["lower"][0])
+        self.assertGreater(share, 0)
+        self.assertEqual(rk.wall_at(wedge, walls, 9.5, 11.5)[0], -1.0)
+
     def test_the_reflection_is_scaled_in_the_upper_left_only(self):
         ring = rk.ring_named("mpcycleleftbutton")
         c = ring.circle
