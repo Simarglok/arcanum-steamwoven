@@ -113,7 +113,7 @@ task goes through the launch queue (`./arcanum run`, above).
 - [Documentation index](docs/README.md), [component catalogue](docs/project/status.md) and [vision](docs/project/vision.md)
 - [Toolchain and checks](docs/workflow/toolchain.md), [task workflow](docs/workflow/tasks.md) and [task naming](docs/workflow/task-naming.md)
 - [Architecture decisions](docs/architecture/decisions.md) and [research method](docs/research/method.md)
-- [Agent rules](AGENTS.md), [the Claude session guide](CLAUDE.md) and [contributor guidance](CONTRIBUTING.md)
+- [Agent rules](AGENTS.md) and [contributor guidance](CONTRIBUTING.md)
 
 Tasks and acceptance contracts come from the owner's explicit requests ([task workflow](docs/workflow/tasks.md)): a direct
 instruction, a Claude project thread or a named work item. The backlog lives in

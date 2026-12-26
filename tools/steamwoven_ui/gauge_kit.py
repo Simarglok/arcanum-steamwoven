@@ -158,12 +158,10 @@ RULE_PARTS = {
     # ARC-UI-5805: a lit section of the experience strip is a clear layer over the strip's own unlit unit: the burning tube and its red light, no ground, brass or steel of its own (`lit_section`)
     **{f"gauge.xp_pip{_n}": (FOLDER[f"xp_pip{_n}"], 0, "lit") for _n in range(1, 11)},
 }
-# ARC-UI-5805: where the ten sections and the ten units of the rail under them (`hardware.hud_rail`) start, master px of the bottom strip; the viewer lays both at these places (SteamwovenKitTable.ExperienceSections and Strips)
+# ARC-UI-5805: where the ten sections start, master px of the bottom strip (SteamwovenKitTable.ExperienceSections)
 SECTION_LEFT = (762, 894, 1032, 1176, 1314, 1452, 1578, 1722, 1860, 1998)
 SECTION_TOP = 132
-RAIL_LEFT = (780, 918, 1056, 1200, 1338, 1464, 1602, 1740, 1884, 2022)
-RAIL_TOP = 132
-# ARC-UI-5889: the unlit tubes stand at the original's own places in `hardware.hud_dial` (strip_details.py), not at the rail units' 6 px grid: left and right end of each, and the middle of their height, master px of the strip
+# ARC-UI-5889: the unlit tubes stand at the original's own places in `hardware.hud_dial` (strip_details.py): left and right end of each, and the middle of their height, master px of the strip
 RAIL_TUBES = ((802, 852), (942, 991), (1081, 1134), (1224, 1274), (1364, 1415), (1484, 1541), (1624, 1678), (1765, 1818), (1905, 1958), (2046, 2099))
 RAIL_MIDDLE = 155
 UNIT = 3.6                    # master px of an original unit

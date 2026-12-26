@@ -37,6 +37,17 @@ public static class AreaArtTextRules
     public static bool NeedsAreaCopy(float deviceScale, int packScale) =>
         deviceScale > 0f && packScale >= 2 && deviceScale / packScale < AreaCopyBelow - 0.001f;
 
+    /// <summary>The cover of a glyph layer times <paramref name="strength"/>, at most full: a thin stroke that the averaging made pale is drawn in its full colour again and its soft edge gets narrower;
+    /// what is empty stays empty, so no glyph grows. The array itself is changed and returned (ARC-UI-5970).</summary>
+    public static byte[] Strengthen(byte[] layer, float strength)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        if (!float.IsFinite(strength) || strength < 1f) throw new ArgumentOutOfRangeException(nameof(strength));
+        if (strength > 1f)
+            for (var i = 0; i < layer.Length; i++) layer[i] = (byte)Math.Min(255f, MathF.Round(layer[i] * strength));
+        return layer;
+    }
+
     /// <summary>ARC-RENDER-2939: the pixels of a glyph layer (<see cref="LayerPixels"/>, premultiplied, so every channel averages linearly) of <paramref name="width"/> × <paramref name="height"/> averaged over the area each
     /// pixel of a <paramref name="targetWidth"/> × <paramref name="targetHeight"/> picture covers: the exact box filter for a whole ratio and the area-weighted one otherwise; each channel rounded to the nearest.</summary>
     public static byte[] AreaAverage(ReadOnlySpan<byte> layer, int width, int height, int targetWidth, int targetHeight)

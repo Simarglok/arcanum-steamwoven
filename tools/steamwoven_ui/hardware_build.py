@@ -79,11 +79,6 @@ PARTS: dict[str, dict] = {
         "shapes": [("rect", 704, 4, 838, 140), ("-rect", 716, 16, 826, 128)],
         "instances": [('board.intbotom', 771, 72, False), ('board.intbotom', 912, 72, False), ('board.intbotom', 1053, 72, False), ('board.intbotom', 1194, 72, False), ('board.intbotom', 1335, 72, False), ('board.intbotom', 1567, 72, False), ('board.intbotom', 1706, 72, False), ('board.intbotom', 1845, 72, False), ('board.intbotom', 1985, 72, False), ('board.intbotom', 2124, 72, False)],
     },
-    "hardware.hud_rail": {
-        "sheet": "hud-bottom", "strip": "board.intbotom", "note": "one unit of the rail with indicator dashes under the slots (ten of them)",
-        "shapes": [("rect", 780, 138, 920, 180)],
-        "instances": [('board.intbotom', 850, 159, False), ('board.intbotom', 990, 159, False), ('board.intbotom', 1130, 159, False), ('board.intbotom', 1270, 159, False), ('board.intbotom', 1410, 159, False), ('board.intbotom', 1535, 159, False), ('board.intbotom', 1675, 159, False), ('board.intbotom', 1815, 159, False), ('board.intbotom', 1955, 159, False), ('board.intbotom', 2095, 159, False)],
-    },
     "hardware.hud_cylinder": {
         "sheet": "hud-bottom", "strip": "board.intbotom", "note": "the glass cylinder housing with clamps beside the message window (left)",
         "shapes": [("rect", 608, 204, 632, 280), ("rect", 630, 204, 692, 272), ("rect", 592, 284, 668, 450), ("rect", 660, 270, 692, 522), ("rect", 630, 470, 692, 522), ("rect", 604, 450, 636, 522)],
@@ -185,7 +180,7 @@ SHEETS = {
     "hud-top-parts": {"prompt": "hardware-hud-top-parts", "context_crop": "1448x74+0+0", "width": 1000, "scale": 1.6,
                       "order": ["hardware.hud_top_clock", "hardware.hud_top_slot", "hardware.hud_top_ring", "hardware.hud_top_infinity", "hardware.hud_top_hourglass", "hardware.hud_top_rivet"]},
     "hud-bottom": {"prompt": "hardware-hud-bottom", "context_crop": "1448x290+0+796", "order": ["hardware.hud_vial", "hardware.hud_cylinder", "hardware.hud_wires", "hardware.hud_ring", "hardware.hud_dial", "hardware.hud_slot",
-                                                                "hardware.hud_gem", "hardware.hud_rail"]},
+                                                                "hardware.hud_gem"]},
     "menu-top": {"prompt": "hardware-menu-top-plates", "batch": "B-HARDWARE-MENU", "context_crop": "1448x74+0+0", "width": 1110, "min_height": 640, "scale": 1.5, "order": ["hardware.menu_plate_left"]},
     "menu-bottom": {"prompt": "hardware-menu-bottom", "batch": "B-HARDWARE-MENU", "context_crop": "1448x290+0+796", "width": 1600, "scale": 1.1, "order": ["hardware.menu_window", "hardware.menu_ring"]},
 }
@@ -198,7 +193,7 @@ def layers_of(strip: str) -> list[str]:
 
 HARDWARE_ORDER = ["hardware.menu_plate_left", "hardware.menu_plate_right", "hardware.menu_window", "hardware.menu_ring", "hardware.hud_plate_left", "hardware.hud_plate_right", "hardware.hud_top_slot", "hardware.hud_top_ring", "hardware.hud_top_clock", "hardware.hud_top_infinity",
                   "hardware.hud_top_hourglass", "hardware.hud_top_rivet", "hardware.hud_vial", "hardware.hud_vial_r", "hardware.hud_cylinder", "hardware.hud_cylinder_r", "hardware.hud_wires",
-                  "hardware.hud_ring", "hardware.hud_dial", "hardware.hud_gem", "hardware.hud_slot", "hardware.hud_rail"]
+                  "hardware.hud_ring", "hardware.hud_dial", "hardware.hud_gem", "hardware.hud_slot"]
 
 
 class HardwareError(Exception):

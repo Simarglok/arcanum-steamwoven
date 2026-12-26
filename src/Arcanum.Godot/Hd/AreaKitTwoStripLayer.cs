@@ -16,7 +16,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     private SteamwovenKitSet? _held;
     private AreaKitBackdrop? _backdrop;
     private string? _missing; // ARC-UI-4215: why the last composition gave no kit screen
-    internal readonly Dictionary<(Texture2D Texture, bool Exact), CanvasTexture> _sampled = [];
+    internal readonly Dictionary<(Texture2D Texture, bool Exact, bool Premultiplied), CanvasTexture> _sampled = [];
 
     /// <summary>True while the kit's parts are the screen's backdrop.</summary>
     internal bool Active => _parts is not null;
@@ -138,13 +138,16 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     {
         if (AreaSourceProbe.On) AreaSourceProbe.Screen(canvas, $"{screen} screen", Active, _missing);
         if (_parts is not { } parts) return;
+        var premultiplied = AreaKitFixtures.BlendsPremultiplied(canvas);
         foreach (var (texture, draw) in parts)
         {
+            // The hardware has soft edges in straight alpha; on a canvas that blends premultiplied they would add up to a bright broken line. The boards and the bodies are opaque and stay as they are (ARC-UI-5998).
+            var soft = premultiplied && draw.PartId.StartsWith("hardware.", StringComparison.Ordinal);
             // One sampled copy per texture and filter: a part laid several times (the rivet, the ring) may be exact at one place and scaled at another.
-            if (!_sampled.TryGetValue((texture, draw.Exact), out var sampled))
+            if (!_sampled.TryGetValue((texture, draw.Exact, soft), out var sampled))
             {
-                sampled = new CanvasTexture { DiffuseTexture = texture, TextureFilter = draw.Exact ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear };
-                _sampled[(texture, draw.Exact)] = sampled;
+                sampled = new CanvasTexture { DiffuseTexture = soft ? AreaKitFixtures.PremultipliedCopy(texture) ?? texture : texture, TextureFilter = draw.Exact ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear };
+                _sampled[(texture, draw.Exact, soft)] = sampled;
             }
             var rect = draw.Rect;
             canvas.DrawTextureRect(sampled, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), false);

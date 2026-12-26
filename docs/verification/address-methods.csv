@@ -144,6 +144,7 @@ Arcanum.Presentation,Weapon,,exempt,reference
 Arcanum.Presentation,WeaponSpeed,,pending,
 Arcanum.Presentation,Wrap,,pending,
 Arcanum.Presentation,Wrapped,,pending,
+Arcanum.Presentation,Write,,exempt,host
 Arcanum.Scripting,Comment,,exempt,host
 Arcanum.Scripting,FinishJoinWithoutNode,,exempt,reference
 Arcanum.Scripting,FormatName,,exempt,reference

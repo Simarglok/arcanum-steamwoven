@@ -37,6 +37,8 @@ public partial class AreaHotkeyBarView : Control
     internal int _lampArt = HotkeyBarRules.LightArt;
     private Texture2D? _lampShown;
     private Vector2 _lampCentre;
+    // The kit draws the strip under the view (its lamp's housing is there): an empty slot shows the strip's own deep well. (ARC-UI-5890)
+    internal bool _kitStrip;
     internal TextureRect _ghost = null!;
     internal Vector2 _ghostHot;
     /// <summary>A drag's picture is drawn now.</summary>
@@ -46,7 +48,7 @@ public partial class AreaHotkeyBarView : Control
     internal CanvasLayer _ghostLayer = null!;
     /// <summary>A smoke's pointer in window pixels (a pushed motion does not move the system's); null: the real one.</summary>
     internal Vector2? _pointerForSelfTest;
-    private AreaHotkeyBarLook? _look;
+    internal AreaHotkeyBarLook? _look;
     // ARC-UI-5253: the kit's pictures of the slots' type icons, over the icons and under the names and counts.
     internal readonly AreaKitFaceLayer _kitFaces = new();
     private int? _leftOnSlot;
@@ -213,6 +215,7 @@ public partial class AreaHotkeyBarView : Control
     public void ShowLamp(int art, Vector2? socket)
     {
         if (_light is null || _lampFace is null || !IsNodeReady()) return;
+        if (_kitStrip != socket is not null) { _kitStrip = socket is not null; Render(); }
         var face = socket is null ? null : AreaKitFlatFaces.Lamp(art, GetViewportRect().Size);
         var centre = face is null ? Vector2.Zero : GetGlobalTransformWithCanvas().AffineInverse() * socket!.Value;
         if (art == _lampArt && face == _lampShown && centre == _lampCentre) return;
@@ -363,7 +366,7 @@ public partial class AreaHotkeyBarView : Control
         for (var i = 0; i < HotkeyBarRules.Entries; i++)
         {
             var slot = look?.Slots.ElementAtOrDefault(i);
-            _slots[i].Texture = look?.Slot;
+            _slots[i].Texture = _kitStrip && slot is null or { Hidden: false, Icon: null, StandIn: null, Count: null } ? null : look?.Slot;
             var icon = slot is { Hidden: false } ? slot.Icon : null;
             _icons[i].Visible = icon is not null;
             _icons[i].SelfModulate = Colors.White;

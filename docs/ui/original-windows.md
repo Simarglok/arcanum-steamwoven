@@ -337,7 +337,7 @@ are F0 and are read by the slice.
    background description field 0x102) in the field (350, 196, 395 × 212); "Initial Stats" and fifteen stats "ST: 8" (`stat.mes`
    500 + stat, the start's effective values) in four columns from (346, 87); each field filled black first. The story's lines are
    the original's (MW26): the body font is art 229 `Flare12Font`, "Initial Stats" and the race title are in art 27 (ARC-UI-2267; the
-   earlier 11-line cut of every story came from drawing the body in the 19-row art 27 and is withdrawn). PROJECT: the hints are not shown. A hero that does not
+   earlier 11-line cut of every story came from drawing the body in the 19-row art 27 and is withdrawn). The bottom message window shows the hints of Start and Back (ARC-UI-6132, MW32). A hero that does not
    read keeps the diagnostic window, and a portrait that does not read leaves its field black. The window is done but for these
    points.
 4. **New character** (window 12): background 765 `CreateCharacterBase` (800 × 400) at (0, 41) with the strips; buttons 321 / 323 as in
@@ -348,7 +348,7 @@ are F0 and are read by the slice.
    the background's at (42, 381) / (255, 382) and the gender's at (42, 281) / (255, 282)), the character draw shared with the browser
    (its stats under the chosen background's effect too), the pointer's gender and race bands choosing the description field's text
    (hover flag 0x64C458), and the name field: an art-less button at (45, 224, 230 × 20) and the typed name with a closing "|"
-   (0x544100). PROJECT: the hints are not shown; the controller's focus row lights its buttons until the pointer moves. The window is done but for these
+   (0x544100). The bottom message window shows the hints of Accept and Back and the refusal of a missing name (ARC-UI-6132, MW27). PROJECT: the controller's focus row lights its buttons until the pointer moves. The window is done but for these
    points.
 5. **Character editor and opening shop** (windows 14 and 15): no background of their own (-1, MW1: the strips only); buttons 321 at
    (675, 55) and 323 at (69, 55) (back, target -2). The editor is the creation-mode character sheet over 22 `char_maint`: done with

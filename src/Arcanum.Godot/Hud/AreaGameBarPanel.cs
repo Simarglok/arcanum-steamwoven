@@ -281,7 +281,9 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void ApplyKitButtons()
     {
         var set = _plan is { } plan && Visible ? SteamwovenKitStore.SetFor(plan.Layout.Step) : null;
-        var rounds = new List<AreaKitFaceLayer.Item>();
+        // The rings and the lamp's housing of the bottom strip stand between device pixels, so this layer draws them and the boards do not (ARC-UI-5939).
+        var rounds = set is null ? [] : (_kitStrips[AreaBarStrip.Bottom]?.Layers ?? []).Where(layer => layer.Place is not null && SteamwovenKitStore.Texture(set, layer.PartId) is not null)
+            .Select(layer => new AreaKitFaceLayer.Item(AreaGameBarLayout.BottomArt, SteamwovenKitStore.Texture(set, layer.PartId)!, new Rect2((float)layer.Place!.Value.X, (float)layer.Place.Value.Y, (float)layer.Place.Value.Width, (float)layer.Place.Value.Height))).ToList();
         foreach (var (button, rect) in _buttons)
         {
             rect.SelfModulate = Colors.White;
@@ -744,7 +746,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             if (set is not null && SteamwovenKitComposer.Strip(plan, set, strip).Value is { } composed
                 && LoadKit(set, [composed.Board, .. composed.Layers]) is { } boardTextures)
             {
-                kit = composed; boards.AddRange(boardTextures);
+                kit = composed; boards.AddRange(boardTextures.Where(pair => pair.Draw.Place is null));
                 // A shadow that does not load is left out; the strip stands without it.
                 foreach (var shadow in composed.Shadows) if (LoadKit(set, [shadow]) is { } texture) shadows.AddRange(texture);
             }

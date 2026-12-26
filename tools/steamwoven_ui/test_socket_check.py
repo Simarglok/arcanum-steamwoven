@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import kit_check, kit_install, pngio, school_kit, socket_check
+from tools.steamwoven_ui import big_button_kit, kit_check, kit_install, pngio, ring_kit, school_kit, socket_check
 
 BODY = (120, 120, 120)
 CIRCLE = school_kit.Circle(24, 24, 12.0, 12.0, 10.0, 0.4)
@@ -74,7 +74,7 @@ class SourceTests(unittest.TestCase):
         parts = {p.name: p for p in socket_check.socketed()}
         circles = school_kit.circles()
         own = socket_check.PAINTED_SOCKETS                # ARC-UI-5993: judged by the ring the window's picture has there, not by the viewer's circle
-        self.assertEqual({p.circle for p in parts.values() if p.circle in circles.values()}, {circle for art, circle in circles.items() if art not in own and art != 813})      # ARC-UI-5863: the Travel face is cut smaller
+        self.assertEqual({p.circle for p in parts.values() if p.circle in circles.values()}, {circle for art, circle in circles.items() if art not in own and art not in (813, 808)})      # ARC-UI-5863: the Travel face is cut smaller; 808 has its own rule
         self.assertEqual({p.art: p.circle for p in parts.values() if p.art in own}, own)
         self.assertEqual([p.name for p in parts.values() if p.art == 813], ["plate.maptravelbut"])
         self.assertEqual(parts["plate.s_air"].circle, circles[38])
@@ -85,7 +85,7 @@ class SourceTests(unittest.TestCase):
         self.assertAlmostEqual(parts["hardware.lens_ring_filled"].units[0], 378 / 3.6)
 
     def test_the_map_and_strip_buttons_are_socketed_on_their_circles(self) -> None:
-        # ARC-UI-5204: arts 813, 139 and 563 are in the viewer's round-part table; big_button_kit names them, cut on the circles it measured (808 has no circle: its alpha is the art's own).
+        # ARC-UI-5204: arts 813, 139 and 563 are in the viewer's round-part table; big_button_kit names them, cut on the circles it measured.
         parts = {p.name: p for p in socket_check.socketed()}
         circles = school_kit.circles()
         for name, art, units in (("plate.maptravelbut", 813, (57, 57)), ("plate.navbutton", 139, (45, 45)), ("plate.magickweapon_butt", 563, (35, 36))):
@@ -93,8 +93,16 @@ class SourceTests(unittest.TestCase):
             self.assertEqual((circle.cx, circle.cy), (table.cx, table.cy))
             self.assertAlmostEqual(circle.cut, 27.2 if art == 813 else table.cut)      # ARC-UI-5863: the Travel face is cut inside the viewer's circle
             self.assertEqual((parts[name].art, parts[name].units, parts[name].overlay), (art, units, False))
-        self.assertNotIn(808, circles)
-        self.assertNotIn("plate.takeallbutt", parts)
+
+    def test_the_uncut_parts_are_socketed(self) -> None:
+        """ARC-DEV-5668: the rows with flags and those whose art is a constant were left out without an error."""
+        parts, circles = {p.name: p for p in socket_check.socketed()}, school_kit.circles()
+        for name, art in (("plate.skiladdbut", 624), ("plate.skilminusbut", 625), ("plate.sldrbutt_l_arrow", 667), ("plate.sldrbutt_r_arrow", 668)):
+            self.assertEqual((parts[name].art, parts[name].units, parts[name].circle, parts[name].overlay), (art, (29, 30), circles[art], True))
+        for name, art in (("plate.bgrn_but", 6), ("plate.combinebutt", 357)):
+            self.assertEqual((parts[name].art, parts[name].circle, parts[name].overlay), (art, circles[art], False))
+        self.assertEqual((parts["plate.takeallbutt"].art, parts["plate.takeallbutt"].circle), (808, big_button_kit.TAKE_ALL))
+        self.assertEqual({p.art for p in parts.values()} & set(circles), set(circles))
 
     def test_the_menu_strip_buttons_are_socketed_on_the_originals_face_circle(self) -> None:
         # ARC-UI-5203: arts 321 and 323 are in the viewer's round-part table; big_button_kit names them, cut on the original's face circle (28.50, 28.05 of 61 units).
@@ -140,6 +148,29 @@ class FolderTests(unittest.TestCase):
         self.assertEqual((report.parts, report.faces, report.findings), (1, 1, []))
         face = socket_check.ring_face(shadowed)
         self.assertLess(math.hypot(*socket_check.centre_offset(part, face)), 0.02)
+
+    def test_a_layered_button_is_judged_by_its_plate(self) -> None:
+        """ARC-DEV-5668: the plate of the skills page's plus, whose hover and pressed parts are layers, on its circle and off it."""
+        circle = next(p for p in socket_check.socketed() if p.name == "plate.skiladdbut").circle
+        glow = school_kit.Circle(29, 30, 18.0, 14.5, 4.0, 0.0)
+        for shift, wrong in ((0.0, []), (0.2, ["idle", "hover"])):
+            pngio.write(self.folder / "plate.skiladdbut.png", disc(shift, circle=circle, size=96))
+            pngio.write(self.folder / "plate.skiladdbut_hover.png", disc(circle=glow, size=96))
+            self.assertEqual([f.state for f in socket_check.check_folder(self.folder).findings if f.check == "centre"], wrong)
+
+    def test_the_take_all_button_is_judged_without_its_baked_shadow(self) -> None:
+        """ARC-DEV-5668: art 808 by its opaque body, on the circle of the original's ring; the shadow alone would pull the middle off by more than a unit."""
+        def button(shift: float) -> pngio.Image:
+            body, dark = disc(shift, circle=big_button_kit.TAKE_ALL, size=150), disc(shift + 3.0, circle=big_button_kit.TAKE_ALL, size=150)
+            for i in range(0, len(dark.data), 4):
+                dark.data[i:i + 4] = bytes((0, 0, 0, round(dark.data[i + 3] * 0.8)))
+            ring_kit.over(dark, body)
+            return dark
+        part = next(p for p in socket_check.socketed() if p.name == "plate.takeallbutt")
+        self.assertGreater(math.hypot(*socket_check.centre_offset(part, button(0.0))), 0.2)
+        for shift, wrong in ((0.0, []), (0.1, [("idle", "centre")])):
+            pngio.write(self.folder / "plate.takeallbutt.png", button(shift))
+            self.assertEqual([(f.state, f.check) for f in socket_check.check_folder(self.folder).findings], wrong)
 
     def test_a_state_shifted_alone_fails_by_its_name(self) -> None:
         self.write("plate.mmb_note")

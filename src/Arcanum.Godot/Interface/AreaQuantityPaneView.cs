@@ -29,25 +29,12 @@ public partial class AreaQuantityPaneView : Control
     public event Action<QuantityPaneAction>? ButtonPressed;
     public event Action<QuantityPaneAction, bool>? ButtonReleased;
 
-    // ARC-UI-3347: the All button of the kit, through the round-part layer (its rect stays for the pointer).
+    // ARC-UI-3347: the All button of the kit over the pane's own art, through the round-part layer (its rect stays for the pointer); over the kit's panel it is one of the pane's faces.
     internal readonly AreaKitRoundPartsLayer _rings = new();
 
-    public override void _EnterTree()
-    {
-        InterfaceHd.Changed += KitChanged;
-        GetViewport().SizeChanged += KitChanged;
-    }
+    internal readonly AreaKitPane _kit;
 
-    public override void _ExitTree()
-    {
-        InterfaceHd.Changed -= KitChanged;
-        GetViewport().SizeChanged -= KitChanged;
-    }
-
-    private void KitChanged()
-    {
-        if (IsNodeReady()) Render();
-    }
+    public AreaQuantityPaneView() => _kit = new(Render);
 
     public override void _Ready()
     {
@@ -59,6 +46,7 @@ public partial class AreaQuantityPaneView : Control
         _background = new TextureRect { Name = "Background", Position = Local(QuantityPaneRules.BackgroundX, QuantityPaneRules.BackgroundY), MouseFilter = MouseFilterEnum.Stop };
         _background.GuiInput += input => PaneInput(_background, input);
         AddChild(_background);
+        AddChild(_kit);
         _icon = new TextureRect { Name = "Icon", Position = Local(QuantityPaneRules.IconX, QuantityPaneRules.IconY), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_icon);
         _count = new CountLayer { Name = "Count", MouseFilter = MouseFilterEnum.Ignore, Size = Size };
@@ -76,6 +64,7 @@ public partial class AreaQuantityPaneView : Control
             _buttons[b] = rect;
         }
         AddChild(_rings);
+        AddChild(_kit.Faces);
         // Hidden mid-press (the bars went away): no release reaches the view, so the press and the hover are forgotten.
         VisibilityChanged += () => { if (!Visible) { _press.Drop(); _hovered = null; Render(); } };
         Render();
@@ -166,14 +155,16 @@ public partial class AreaQuantityPaneView : Control
         _background.Texture = look?.Background;
         _background.Visible = look?.Background is not null;
         if (look?.Background is { } background) _background.Size = background.GetSize();
+        _kit.Show(QuantityPaneRules.BackgroundArt, _background);
         _count.Set(look?.CountFont, _value);
         var rings = new List<AreaKitRoundPartsLayer.Item>();
         for (var b = 0; b < _buttons.Length; b++)
         {
             var frame = DrawButton(_buttons[b], look?.Buttons.ElementAtOrDefault(b), b);
-            AreaKitRingButtonRect.Apply(_buttons[b], QuantityPaneRules.Buttons[b].Art, frame, rings);
+            if (!_kit.Lay(_buttons[b], QuantityPaneRules.Buttons[b].Art, frame)) AreaKitRingButtonRect.Apply(_buttons[b], QuantityPaneRules.Buttons[b].Art, frame, rings);
         }
         _rings.Show(rings);
+        _kit.ShowFaces();
     }
 
     // A button's frame (GB4): down while held with the pointer over it; lit (two steps) under the pointer; else idle. A button whose art did not read is

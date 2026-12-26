@@ -75,20 +75,23 @@ public static class SteamwovenMenuParts
         if (!Sockets.TryGetValue((art, x, y), out var socket)) return [];
         var side = socket.RingMaster / SteamwovenKitTable.MasterPerUnit;
         var ring = new SteamwovenMenuPart(socket.Ring, socket.X - side / 2, socket.Y - side / 2, side, side);
-        if (Domes.TryGetValue(art, out var dome))
-        {
-            SteamwovenMenuPart Laid(string id) => new(id, socket.X - dome.Cx, socket.Y - dome.Cy, dome.Width, dome.Height);
-            var names = SteamwovenKitTable.SheetButtonLayers(dome.Name);
-            return frame switch
-            {
-                1 => [ring, Laid(names.Plate), Laid(names.Glyph), Laid(names.Pressed)],
-                2 => [ring, Laid(names.Plate), Laid(names.Glyph), Laid(names.Hover)],
-                _ => [ring, Laid(names.Plate), Laid(names.Glyph)],
-            };
-        }
+        if (Domes.TryGetValue(art, out var dome)) return [ring, .. Dome(dome, socket.X, socket.Y, frame)];
         var part = AreaKitRoundParts.Of(art)!.Value;
         var suffix = frame switch { 1 => "_pressed", 2 => "_hover", _ => "" };
         return [ring, new(SteamwovenKitTable.RingFaces[art] + suffix, socket.X - part.Cx, socket.Y - part.Cy, part.Width, part.Height)];
+    }
+
+    /// <summary>The layers of a dome (plate, sign, the look of the original's frame <paramref name="frame"/>), bottom first, with the dome's middle at (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    internal static IReadOnlyList<SteamwovenMenuPart> Dome((string Name, int Width, int Height, int MasterWidth, int MasterHeight, double Cx, double Cy) dome, double x, double y, int frame)
+    {
+        SteamwovenMenuPart Laid(string id) => new(id, x - dome.Cx, y - dome.Cy, dome.Width, dome.Height);
+        var names = SteamwovenKitTable.SheetButtonLayers(dome.Name);
+        return frame switch
+        {
+            1 => [Laid(names.Plate), Laid(names.Glyph), Laid(names.Pressed)],
+            2 => [Laid(names.Plate), Laid(names.Glyph), Laid(names.Hover)],
+            _ => [Laid(names.Plate), Laid(names.Glyph)],
+        };
     }
 
     /// <summary>The ring of the save window's lens.</summary>
