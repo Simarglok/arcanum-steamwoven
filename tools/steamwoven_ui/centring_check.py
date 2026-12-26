@@ -88,6 +88,9 @@ BAND_MIN_PEAK = 40.0     # luma: a ray whose brightest sample is darker has no b
 POCKET_RINGS = frozenset({"hardware.hud_top_ring", "hardware.hud_ring", "hardware.menu_ring"})
 # ARC-UI-5869: the round bar buttons' faces are laid on their rings by a layer of the panel's own, between pixels: their corner is not snapped (`SteamwovenKitComposer.RingedFace`).
 SEATED_PLATES = frozenset({"plate.lilgrnbut", "plate.skills_button", "plate.spells_button", "plate.combat_button", "plate.schematics_button"})
+# The menu strips' Back and Next (whole faces) are laid with the middle of their cut on their ring's opening (`SteamwovenKitSeat`), and the capture's rectangle holds that move: ring and dome are one point at every size, so their rows have no pixel-grid
+# exception (ARC-UI-5966).
+RINGED_PLATES = {323: "plate.backbut", 321: "plate.nextbut"}
 # ARC-UI-5018, ARC-UI-5888: screens named as not drawing a ring of `RINGS` over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in `hardware.bar_ring`, not in the bars' `hardware.cycle_ring`.
 _NEWCHAR_NO_RING = "the screen's six arrows stand in hardware.bar_ring (SteamwovenMenuParts.Sockets; TerrainViewerKitMenuPartsSmoke checks where it is drawn), so hardware.cycle_ring is not drawn"
 NO_RING_SCREENS = {("new-character", 757): _NEWCHAR_NO_RING, ("new-character", 758): _NEWCHAR_NO_RING}
@@ -173,6 +176,7 @@ class RingRow:
     count: int = 1
     state: str = ""                           # the plate state whose dome the offset is measured to ("" : the button's rectangle, no plate to measure)
     named: bool = False                       # the screen is named as not drawing this ring (`NO_RING_SCREENS`); `note` holds the reason
+    laid: tuple[float, float] | None = None   # a button of `RINGED_PLATES`: opening centre - the middle of the face's cut as laid, original units; within `LIMIT`, without the grid exception
     constant: bool = False                    # the same offset in units at every size (`mark_constant`): not the pixel grid's
 
     @property
@@ -186,7 +190,7 @@ class RingRow:
 
     @property
     def passed(self) -> bool:
-        return self.named or (self.offset is not None and (self.distance <= LIMIT or self.grid))
+        return self.named or (self.offset is not None and (self.distance <= LIMIT or self.grid) and (self.laid is None or math.hypot(*self.laid) <= LIMIT))
 
     @property
     def result(self) -> str:
@@ -493,6 +497,20 @@ def _face_fit(step: str, name: str, state: str, image: pngio.Image) -> tuple[flo
     return _face_fit_cached((step, name, state), image.w, image.h, bytes(image.data))
 
 
+def ringed_faces(capture: dict, kit_root: Path, plate: socket_check.Socketed, button: Rect) -> list[tuple[str, tuple[float, float]]]:
+    """The middle of the cut of a `RINGED_PLATES` face as laid over `button`, in device px, for every state; empty when the plate is not drawn there or a face cannot be read."""
+    element = next((e for e in capture["kit"] if e["label"].removesuffix("_pressed").removesuffix("_hover") == plate.name and reference(plate.art, _rect(e), capture["art"]) == button), None)
+    if element is None:
+        return []
+    rect, out = _rect(element), []
+    for state, image in socket_check.faces(plate, kit_root / capture["step"]):
+        cut = None if isinstance(image, str) else _face_fit(capture["step"], plate.name, state, image)
+        if cut is None:
+            return []
+        out.append((state, (rect.x + cut[0] / image.w * rect.w, rect.y + cut[1] / image.h * rect.h)))
+    return out
+
+
 def severity(row: RingRow) -> tuple[int, float]:
     """The row to keep as the worst: a failed one over any that passed, then the larger device-pixel offset (the exception is judged in px)."""
     return (0 if row.passed else 1, math.inf if row.pixels is None else max(abs(row.pixels[0]), abs(row.pixels[1])))
@@ -549,6 +567,19 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
                     if drawn:
                         # What the player sees (#4390): the ring's opening against the centre of the dome as drawn, in every state the plate has; the worst state is the row.
                         state, px = max(((name, (centre[0] - at[0], centre[1] - at[1])) for name, at in drawn), key=lambda item: max(abs(item[1][0]), abs(item[1][1])))
+                laid = None
+                ringed = next((p for p in parts.values() if p.name == RINGED_PLATES.get(art_of)), None)
+                if ringed is not None and any(e["label"].startswith(ringed.name) for e in capture["kit"]):
+                    drawn = ringed_faces(capture, kit_root, ringed, button)
+                    if not drawn:
+                        row = RingRow(window, name, art_of, size, None, None, None, f"dome unreadable: {ringed.name} is not drawn over this button in the capture or a face of it cannot be read")
+                        key = name, row.art
+                        count[key] = count.get(key, 0) + 1
+                        if key not in worst or severity(row) > severity(worst[key]):
+                            worst[key] = row
+                        continue
+                    state, px = max(((of, (centre[0] - at[0], centre[1] - at[1])) for of, at in drawn), key=lambda item: math.hypot(*item[1]))
+                    laid = px[0] / ppu[0], px[1] / ppu[1]
                 if not state and plate is None and art_of in BUTTON_DOMES:
                     # What the player sees (#4391): the dome of the pack's frame of this button, at the art's own (unsnapped) rectangle.
                     dome = button.middle[0] + BUTTON_DOMES[art_of][0] * ppu[0], button.middle[1] + BUTTON_DOMES[art_of][1] * ppu[1]
@@ -559,7 +590,7 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
                     shift = socket_shift(plate, next((tuple(e.get("shift", (0, 0))) for e in capture["kit"] if e["label"] == plate.name and reference(art_of, _rect(e), capture["art"]) == button), (0.0, 0.0)))
                     target = button.x + (ex * plate.units[0] + shift[0]) * ppu[0], button.y + (ey * plate.units[1] + shift[1]) * ppu[1]
                     socket = (centre[0] - target[0]) / ppu[0], (centre[1] - target[1]) / ppu[1]
-                row = RingRow(window, name, art_of, size, (px[0] / ppu[0], px[1] / ppu[1]), px, socket, state=state)
+                row = RingRow(window, name, art_of, size, (px[0] / ppu[0], px[1] / ppu[1]), px, socket, state=state, laid=laid)
         key = name, row.art
         count[key] = count.get(key, 0) + 1
         if key not in worst or severity(row) > severity(worst[key]):
@@ -580,7 +611,7 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
             continue
         worst[key] = (RingRow(window, name, int(label[1]), size, None, None, None, f"missing: art {label[1]} is drawn with no kit but no {name} stands over it" + ("" if name in kit_labels else f" ({name} is not drawn at all)")))
         count[key] = count.get(key, 0) + 1
-    return [RingRow(r.window, r.part, r.art, r.size, r.offset, r.pixels, r.socket, r.note, count[key], r.state, r.named) for key, r in worst.items()]
+    return [replace(r, count=count[key]) for key, r in worst.items()]
 
 
 def lens_rings(capture: dict) -> int:
