@@ -46,8 +46,8 @@ public partial class ViewerToolsApp
         ("hardware.hud_plate_left", 948, 150, KitHardware), ("hardware.hud_plate_right", 948, 150, KitHardware), ("hardware.hud_top_slot", 150, 144, KitHardware),
         ("hardware.hud_top_ring", 108, 108, KitHardware), ("hardware.hud_top_clock", 486, 132, KitHardware), ("hardware.hud_top_infinity", 108, 108, KitHardware),
         ("hardware.hud_top_hourglass", 78, 132, KitHardware), ("hardware.hud_top_rivet", 30, 30, KitHardware), ("hardware.hud_vial", 204, 558, KitHardware),
-        ("hardware.hud_vial_r", 204, 558, KitHardware), ("hardware.hud_cylinder", 108, 324, KitHardware), ("hardware.hud_cylinder_r", 108, 324, KitHardware),
-        ("hardware.hud_wires", 114, 144, KitHardware), ("hardware.hud_ring", 198, 192, KitHardware), ("hardware.hud_dial", 144, 144, KitHardware), ("hardware.hud_gem", 138, 144, KitHardware),
+        ("hardware.hud_vial_r", 204, 558, KitHardware), ("hardware.hud_cylinder", 108, 330, KitHardware), ("hardware.hud_cylinder_r", 108, 330, KitHardware),
+        ("hardware.hud_wires", 114, 144, KitHardware), ("hardware.hud_ring", 198, 192, KitHardware), ("hardware.hud_dial", 1566, 180, KitHardware), ("hardware.hud_gem", 138, 144, KitHardware),
         ("hardware.hud_slot", 138, 144, KitHardware), ("hardware.hud_rail", 144, 48, KitHardware),
         // ARC-UI-3335: the pop-up panels over the world.
         ("hardware.fate_base", 900, 852, KitHardware), ("hardware.sleep_base", 816, 546, KitHardware), ("hardware.dialoguebox", 1170, 492, KitHardware),
@@ -94,11 +94,11 @@ public partial class ViewerToolsApp
         // ARC-UI-3321: the layers of the sheet's + and − buttons, flat in their own colour, so a probe on a button tells it from the fixture under it. ARC-UI-4560: the parts of the three sheet tabs, a colour for each kind of layer.
         .. SteamwovenKitTable.PartsOf(SteamwovenKitWindow.Character).Except(SteamwovenKitTable.FixtureUnits.Keys)
             .Select(id => (id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Height), SheetTabPartColour(id) ?? KitSheetButton)),
-        // ARC-UI-3320: the 28 round buttons of the sheet's pages (#3204): idle, pressed and hover face, flat (the layer cuts them to the ring's circle), at about 3.5 master px to the unit on the 6 px grid, and the empty glyph.
+        // ARC-UI-3320: the 28 round buttons of the sheet's pages (#3204): idle, pressed and hover face, flat (the layer cuts them to the ring's circle) at their master size (ARC-DEV-6111: the kit's own rule, 3.6 px to the unit on the 6 px grid), and the empty glyph.
         .. SteamwovenKitTable.RoundFaces.SelectMany(pair =>
         {
             var part = AreaKitRoundParts.Of(pair.Key)!.Value;
-            var (width, height) = (6 * (int)Math.Round(part.Width * 3.5 / 6), 6 * (int)Math.Round(part.Height * 3.5 / 6));
+            var (width, height) = (SteamwovenKitTable.MasterOf(part.Width), SteamwovenKitTable.MasterOf(part.Height));
             return new (string Id, int Width, int Height, Color Colour)[] { (pair.Value, width, height, KitRound), (pair.Value + "_pressed", width, height, KitRoundPressed), (pair.Value + "_hover", width, height, KitRoundHover), ("glyph." + pair.Value["plate.".Length..], width, height, KitGlyph) };
         }),
         // What stands on the bodies of the save, pre-made and new character screens.
@@ -107,7 +107,7 @@ public partial class ViewerToolsApp
         .. SteamwovenKitTable.RingFaces.Where(pair => pair.Key is not (AreaNewCharacterArtLayout.CycleLeftArt or AreaNewCharacterArtLayout.CycleRightArt)).SelectMany(pair =>
         {
             var part = AreaKitRoundParts.Of(pair.Key)!.Value;
-            var (width, height) = (6 * (int)Math.Round(part.Width * 3.5 / 6), 6 * (int)Math.Round(part.Height * 3.5 / 6));
+            var (width, height) = (SteamwovenKitTable.MasterOf(part.Width), SteamwovenKitTable.MasterOf(part.Height));
             return new (string Id, int Width, int Height, Color Colour)[] { (pair.Value, width, height, KitRing), (pair.Value + "_pressed", width, height, KitRingPressed), (pair.Value + "_hover", width, height, KitRingHover) };
         }),
         // ARC-UI-5666: the round buttons whose face is layers (#3323): the plate, the symbol and the two overlays, flat and whole, so the top layer's colour tells the look, at their master size.
@@ -136,6 +136,7 @@ public partial class ViewerToolsApp
         System.IO.Directory.CreateDirectory(directory);
         var scale = SteamwovenGrid.StepScale(step);
         var records = new List<object>();
+        var wrongSizes = new List<string>();
         foreach (var (id, width, height, colour) in SyntheticKitParts)
         {
             if (without.Contains(id)) continue;
@@ -150,6 +151,13 @@ public partial class ViewerToolsApp
             {
                 using var surface = Image.LoadFromFile(look);
                 surface.Convert(Image.Format.Rgba8);
+                // The folder holds masters or this step's baked parts; a picture of any other size means the part changed and its row above did not, and is never squeezed into the old size (ARC-DEV-6111).
+                var (lookWidth, lookHeight) = (surface.GetWidth(), surface.GetHeight());
+                if ((lookWidth, lookHeight) != (width, height) && (lookWidth, lookHeight) != (baked, bakedHeight))
+                {
+                    wrongSizes.Add($"{id} is {lookWidth} x {lookHeight}, its row {width} x {height} ({baked} x {bakedHeight} at {SteamwovenKitSet.FolderName(step)})");
+                    continue;
+                }
                 surface.Resize(baked, bakedHeight, Image.Interpolation.Lanczos);
                 if (surface.SavePng(System.IO.Path.Combine(directory, id + ".png")) != Error.Ok) throw new InvalidOperationException("ARC-UI-3165 look surface not saved: " + id);
             }
@@ -201,6 +209,12 @@ public partial class ViewerToolsApp
             }
             records.Add(new Dictionary<string, object> { ["id"] = id, ["bake_version"] = 1, ["master"] = new Dictionary<string, object> { ["size"] = new[] { width, height }, ["sha256"] = "synthetic" },
                 ["size"] = new[] { baked, bakedHeight }, ["bytes"] = 0, ["sha256"] = "synthetic", ["pixels_sha256"] = "synthetic" });
+        }
+        if (wrongSizes.Count > 0)
+        {
+            var why = "ARC-DEV-6111 look pictures of another size than their rows in SyntheticKitParts: " + string.Join("; ", wrongSizes);
+            GD.Print("ARC-DEV-6111 look capture FAIL " + why);
+            throw new InvalidOperationException(why);
         }
         System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "manifest.json"), JsonSerializer.Serialize(new Dictionary<string, object>
         { ["schema"] = 1, ["bake_version"] = 1, ["step"] = SteamwovenKitSet.FolderName(step), ["ratio"] = new[] { scale.Numerator, scale.Denominator }, ["parts"] = records }));
