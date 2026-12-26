@@ -189,7 +189,7 @@ public sealed partial class AreaAiHost
     /// container lowers it by one (0x5727B0 → 0x468190; a window on a critter's body or on the hero's own list does not: the open tests the shown object's type 2) and its close raises it again (0x573440 → 0x468180).
     /// The scene's <see cref="AreaAiScene.LootWindowOpen"/> says whether such a window is open: then no NPC starts a pickup (<see cref="AiStartRefusal.PickupsOff"/>) and the goal's end of one already under way fails
     /// (0x42AA70 returns 0 when the switch reads 0, before the action point is charged: <see cref="PickUp"/>).</summary>
-    public bool NpcPickupsOn => _scene.LootWindowOpen?.Invoke() != true;
+    public bool NpcPickupsOn => !_scene.LootWindowOpen();
 
     private CellCoord? PickupCell(string id) => _pickupItems.TryGetValue(id, out var cell) ? cell : null;
 
@@ -230,7 +230,7 @@ public sealed partial class AreaAiHost
         var view = GroundView();
         // ARC-AI-1486: an item of a junk pile of the map's data leaves its container (the pile is named by its target).
         // ARC-AI-1655: the item's get and insert-item scripts run through the shown map's item script host, with the NPC as the triggerer.
-        var result = _session.PickUpItemByNpc(_session.Version, id, item, moving => NpcInsertVerdict(id, view, moving), MapPileOf(item)?.Target, _scene.ItemScripts?.Invoke());
+        var result = _session.PickUpItemByNpc(_session.Version, id, item, moving => NpcInsertVerdict(id, view, moving), MapPileOf(item)?.Target, _scene.ItemScripts());
         Trace(id).Item = $"pickup {item} {result.Disposition} {result.Failure}" + (result.DeclinedBy is { } point ? $" declined by point {point}" : "");
         // A get script that answered skip default leaves the item where it lies (its flag writes and lines still happen, so the disposition can be Changed).
         var picked = result.Disposition == GameSessionDisposition.Changed && result.DeclinedBy is null;

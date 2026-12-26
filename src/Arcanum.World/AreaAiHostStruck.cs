@@ -81,7 +81,7 @@ public sealed partial class AreaAiHost
     public void HitEffect(string victim, SessionAttackResult? result, int? weapon = null)
     {
         // The cast host is asked only for a hit that reached the victim: its factory rebuilds a stale host (and clears the eye candy), which a miss must not do.
-        if (AttackEndOf(result) is not null) AttackEnd(_scene.Spells?.Invoke(), victim == Pc ? SessionSpellCaster.Hero : victim, result, weapon);
+        if (AttackEndOf(result) is not null) AttackEnd(_scene.Spells(), victim == Pc ? SessionSpellCaster.Hero : victim, result, weapon);
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     private void WeaponAttackEffect(string id, int kind, int? weapon, CellCoord? toward)
     {
-        if (weapon is not { } prototype || _scene.Spells?.Invoke() is not { } caster) return;
+        if (weapon is not { } prototype || _scene.Spells() is not { } caster) return;
         var facing = Tile(id) is { } here && toward is { } there && AreaCombatHost.Facing(here, there) is { } turned ? turned : FacingOf(id) ?? NeighborDirection.XPlus;
         caster.WeaponAttackEffect(id, kind, prototype, GridActorMath.Octant(facing));
     }
@@ -147,7 +147,7 @@ public sealed partial class AreaAiHost
     /// are not told, a PC victim does not respond and no noise is raised) and loudness 1. The victim's own reaction follows as for any attack event: an NPC victim turns, records who hit it and reacts, a PC victim only loses its concealment. A side
     /// this host does not hold ends at the event's own early exits (<see cref="AttackEventStop.Missing"/>), and an attack on itself at <see cref="AttackEventStop.Self"/>. The attacker is the host's NPC (a created critter must be synced
     /// first, <see cref="SyncCreated"/>) or companion, or (ARC-SCRIPT-1679, 0x447D2F gives the event no type test) an object the scene describes (<see cref="AreaAiScene.ObjectFacts"/>: a trap, scenery, portal or container, which makes an NPC victim fight it,
-    /// <see cref="AttackEventStop.ObjectAttacker"/>; a scene without the <c>ObjectFacts</c> hook, or an id it does not describe, such as an item, ends at <see cref="AttackEventStop.Missing"/>); returns the stop of the event's plan.
+    /// <see cref="AttackEventStop.ObjectAttacker"/>; an id it does not describe, such as an item, ends at <see cref="AttackEventStop.Missing"/>); returns the stop of the event's plan.
     /// </summary>
     public AttackEventStop ScriptAttack(string attacker, string victim)
     {
@@ -213,7 +213,7 @@ public sealed partial class AreaAiHost
             var hit = _session.ReactToPcHit(_session.Version, victim, facts.Npc, facts.Pc, new(row.FollowerHitReaction, row.HostileReaction), deliberate: true);
             changed = hit.Adjustment is { Delta: not 0 };
         }
-        if (_scene.FollowFacts?.Invoke(victim) is not { } consent)
+        if (_scene.Shared.FollowFacts(victim) is not { } consent)
         {
             Trace(victim).FollowerHit = $"{(deliberate ? "deliberate" : "accidental")} reaction-changed={changed} follow check: no facts";
             return;

@@ -219,7 +219,7 @@ public sealed partial class AreaAiHost
     {
         var users = new List<SessionNpcSkillUser>();
         foreach (var id in FollowerSkillRules.AllFollowers(Pc, leader => leader == Pc ? Followers(Pc) : _session.QueryFollowers(leader)))
-            if (RunsFollower(id) && Build(id) is { } follower && _scene.NpcSheet?.Invoke(id) is { } sheet)
+            if (RunsFollower(id) && Build(id) is { } follower && _scene.Shared.NpcSheet(id) is { } sheet)
                 users.Add(new SessionNpcSkillUser(follower.Target, sheet.Loaded, sheet.Modifiers, _session.QueryCompanion(id).LedByPc));
         return users;
     }

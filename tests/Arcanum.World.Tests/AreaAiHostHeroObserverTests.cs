@@ -34,7 +34,7 @@ public sealed class AreaAiHostHeroObserverTests
     {
         var f = AreaAiHostRebindTests.Open(perceptionA: 8);
         var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)])
-            with { HeroCell = () => new CellCoord(62 - 2, 10), LineOfFire = lineOfFire ? () => new OpenMap() : null, HeroRotation = heroRotation };
+            with { HeroCell = () => new CellCoord(62 - 2, 10), LineOfFire = lineOfFire ? () => new OpenMap() : () => null, HeroRotation = heroRotation ?? (() => null) };
         return (f, f.Build(scene));
     }
 

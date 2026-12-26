@@ -47,7 +47,7 @@ public sealed partial class AreaAiHost
         ? new(row.DefensiveSpellRoll, row.CombatHealChance, row.CombatDistance) : default;
 
     public bool NpcFighting => true;
-    public AiGlobalLists GlobalLists => _scene.Spells?.Invoke()?.AiLists ?? NoLists;
+    public AiGlobalLists GlobalLists => _scene.Spells()?.AiLists ?? NoLists;
 
     /// <summary>The list request (0x4CCA90) through the host's cache (<see cref="AiListCache.Request"/>: the Original setting's frozen
     /// first list, SP11; built fresh in Steamwoven). The cache is not saved: a load or a map change builds the host again.</summary>
@@ -91,11 +91,11 @@ public sealed partial class AreaAiHost
     // The fields of an item an NPC (of the shown map, or a companion carried here) holds now, or null.
     private CombatFields? ItemFields(string item) => _scene.Combat.NpcItemFields(_session, item);
 
-    public bool Knows(string critter, int spell) => _scene.Spells?.Invoke()?.AiKnows(critter, spell) ?? false;
-    public AiSpellFacts Spell(int spell) => _scene.Spells?.Invoke()?.AiSpell(spell) ?? default;
-    public int CollegeLevel(string critter, int college) => _scene.Spells?.Invoke()?.AiCollegeLevel(critter, college) ?? 0;
-    public int CastCost(string critter, int spell) => _scene.Spells?.Invoke()?.AiCastCost(critter, spell) ?? 0;
-    public int FreeMaintainSlots(string critter) => _scene.Spells?.Invoke()?.AiFreeMaintainSlots(critter) ?? 0;
-    public bool UnderInfluence(string target, int spell) => _scene.Spells?.Invoke()?.AiUnderInfluence(target, spell) ?? false;
-    public int FailChance(string critter, string target, int spell) => _scene.Spells?.Invoke()?.AiFailChance(critter, target, spell) ?? 0;
+    public bool Knows(string critter, int spell) => _scene.Spells()?.AiKnows(critter, spell) ?? false;
+    public AiSpellFacts Spell(int spell) => _scene.Spells()?.AiSpell(spell) ?? default;
+    public int CollegeLevel(string critter, int college) => _scene.Spells()?.AiCollegeLevel(critter, college) ?? 0;
+    public int CastCost(string critter, int spell) => _scene.Spells()?.AiCastCost(critter, spell) ?? 0;
+    public int FreeMaintainSlots(string critter) => _scene.Spells()?.AiFreeMaintainSlots(critter) ?? 0;
+    public bool UnderInfluence(string target, int spell) => _scene.Spells()?.AiUnderInfluence(target, spell) ?? false;
+    public int FailChance(string critter, string target, int spell) => _scene.Spells()?.AiFailChance(critter, target, spell) ?? 0;
 }

@@ -56,10 +56,10 @@ public sealed class AreaBustTeleportOriginalTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, companion).Disposition);
         var walks = new AreaAiRouteTests.Walks(new(companion, row, start));
         var combat = new AreaCombatHost(inventory, session: () => session);
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(snapshot.RuntimeMap, chart, steps, [], combat, () => start);
+        var scene = empty with
         {
-            RuntimeMap = snapshot.RuntimeMap, Chart = chart, Steps = steps, Npcs = [], Combat = combat, HeroCell = () => start, Homecomings = [], ScriptTeleports = [],
-            Companions = () => [(companion, row.Key, walks.Cells[companion])], Followers = walks,
+            Shared = empty.Shared with { Companions = () => [(companion, row.Key, walks.Cells[companion])], Followers = walks },
         };
         AreaAiHost? ai = null;
         ai = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null, ai: () => ai), new AreaCombatWorld(snapshot.RuntimeMap, () => [], _ => null));

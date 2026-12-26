@@ -53,7 +53,7 @@ public sealed class AreaAiHostFollowerSneakTests
         {
             HeroCell = () => new CellCoord(62, 40),
             LineOfFire = () => new OpenMap(),
-            NpcSheet = entity => f.Combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
+            Shared = AreaAiEmptyScene.Shared with { NpcSheet = entity => f.Combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null },
         };
         return (f, f.Build(scene));
     }

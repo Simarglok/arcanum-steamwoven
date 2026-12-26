@@ -101,7 +101,7 @@ public sealed partial class AreaAiHost
             if (witness == Pc || !TryNpc(witness, out var npc) || Find(witness) is not { } facts
                 || !GuardWitnessRules.Qualifies(key, AreaUseScriptHost.NameOf(_session, npc.Row), facts.Guard, facts.Dead, facts.MindControlled)) continue;
             if (!(See(witness, actor).Perceived || Hear(witness, actor, loudness).Perceived)) continue;
-            if (!(_scene.GuardCatchingThief?.Invoke(witness, actor, guarded) ?? true)) continue;
+            if (!_scene.GuardCatchingThief(witness, actor, guarded)) continue;
             var plan = GuardWitnessRules.Plan(mode, facts.Asleep);
             var lowered = plan.ReactionDelta != 0 && SpellReaction(witness, plan.ReactionDelta);
             var attacks = plan.AttackEvent
@@ -240,7 +240,7 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>ARC-AI-2821 (0x4AE120, ledger TQ14): the will-KOS script (point 22) of the NPC with the candidate as the triggerer; its "skip default" vetoes the kill-on-sight (<see cref="AreaAiScene.WillKos"/>). Every kill-on-sight evaluation asks it: target finding, the dialog start and the dialog reply step.</summary>
-    public bool AllowsKillOnSight(string npc, string candidate) => _scene.WillKos?.Invoke(npc, candidate) != false;
+    public bool AllowsKillOnSight(string npc, string candidate) => _scene.WillKos(npc, candidate);
 
     private (ReactionNpcFacts Npc, ReactionPcFacts Pc)? ReactionFacts(string npc)
     {

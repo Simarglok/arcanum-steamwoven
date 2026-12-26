@@ -20,7 +20,7 @@ public sealed partial class AreaAiHost
     }
 
     // ARC-DEV-301: the gate's demaintain (0x4A8570 step 15 → 0x457450) ends the NPC's maintained spell runs through the cast host.
-    public void EndMaintainedSpells(string npc) => _scene.Spells?.Invoke()?.EndMaintainedSpells(npc);
+    public void EndMaintainedSpells(string npc) => _scene.Spells()?.EndMaintainedSpells(npc);
 
     // ARC-WORLD-104: a run that ended through the end step leaves the casts queued beneath its goals unplayed: their goals' end node,
     // the animation reset (0x42B090), frees nothing, so in the original the runs keep their slots (MG43, fixed in both modes: the
@@ -30,7 +30,7 @@ public sealed partial class AreaAiHost
 
     private void FreeUnbegunCasts(GoalRun run, bool queuedOnly)
     {
-        var caster = _scene.Spells?.Invoke();
+        var caster = _scene.Spells();
         foreach (var frame in run.Frames)
         {
             if (frame is not { Goal: GoalType.CastSpell or GoalType.CastSpellWithAnimation, SpellRun: { } id }) continue;
@@ -52,7 +52,7 @@ public sealed partial class AreaAiHost
         _launched.Remove(run);
         _playedCasts.Remove(run);
         // A queued goal whose run was cancelled before it (QC6) starts without one and ends (QC4).
-        if (_scene.Spells?.Invoke() is not { } caster || !OwnRun(id, run)) return AiCastGoalStart.Refused;
+        if (_scene.Spells() is not { } caster || !OwnRun(id, run)) return AiCastGoalStart.Refused;
         var start = caster.StartGoal(run, _round);
         if (start.ActionPoints is { } points) RoundCall(points);
         Trace(id).Cast = $"start run={run} {start.Outcome}";
@@ -85,15 +85,15 @@ public sealed partial class AreaAiHost
     [OriginalFunction(0x429F00, OriginalFunctionScope.Partial)]
     public AiCastSwing BeginCast(string id, int run, bool castAnimation)
     {
-        if (_scene.Spells?.Invoke() is not { } caster || _session.QuerySpellRuns()[run] is not { } r) return new(false);
+        if (_scene.Spells() is not { } caster || _session.QuerySpellRuns()[run] is not { } r) return new(false);
         var valid = caster.TargetStillValid(r);
-        if (!valid || castAnimation || _scene.CastEyeCandy?.Invoke(id, r.Spell) is not { Immediate: false } play)
+        if (!valid || castAnimation || _scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play)
         {
             _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false), CastSounds = valid });
             return new(false);
         }
         // ARC-WORLD-105: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1), as the hero's does.
-        play.PaceAfterRelease = _scene.MissileArt?.Invoke(r.Spell) == true;
+        play.PaceAfterRelease = _scene.MissileArt(r.Spell);
         long? release = null;
         var end = play.StartMs;
         foreach (var step in play.Advance(long.MaxValue, () => true))
@@ -117,14 +117,14 @@ public sealed partial class AreaAiHost
         if (_noRelease.Remove(run)) return false;
         // ARC-DEV-289: a goal a load restored between its play's start and its action frame: the play is asked again.
         if (!_playedCasts.Remove(run) && !CastPlayReleases(id, run)) return false;
-        return _session.QuerySpellRuns()[run] is { } r && _scene.MissileArt?.Invoke(r.Spell) == true ? LaunchCast(id, run, r) : ReleaseCast(id, run);
+        return _session.QuerySpellRuns()[run] is { } r && _scene.MissileArt(r.Spell) ? LaunchCast(id, run, r) : ReleaseCast(id, run);
     }
 
     // ARC-DEV-289: whether the play BeginCast would start for the run reaches its release frame (EC7): a play that does not start releases at once, as BeginCast's.
     private bool CastPlayReleases(string id, int run)
     {
-        if (_session.QuerySpellRuns()[run] is not { } r || _scene.CastEyeCandy?.Invoke(id, r.Spell) is not { Immediate: false } play) return true;
-        play.PaceAfterRelease = _scene.MissileArt?.Invoke(r.Spell) == true;
+        if (_session.QuerySpellRuns()[run] is not { } r || _scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play) return true;
+        play.PaceAfterRelease = _scene.MissileArt(r.Spell);
         return play.Advance(long.MaxValue, () => true).Any(step => step.Kind == EyeCandyStepKind.Release);
     }
 
@@ -134,7 +134,7 @@ public sealed partial class AreaAiHost
     /// was released or begun before: the goal then ends.</summary>
     private bool LaunchCast(string id, int run, SpellRun r)
     {
-        if (_scene.Spells?.Invoke() is not { } caster) return false;
+        if (_scene.Spells() is not { } caster) return false;
         var launched = caster.LaunchMissile(run);
         Trace(id).Cast = $"missile run={run} {(launched ? "launched" : "not launched")}";
         if (!launched) return false;
@@ -148,7 +148,7 @@ public sealed partial class AreaAiHost
     public bool ReleaseCast(string id, int run)
     {
         _noRelease.Remove(run);
-        if (_scene.Spells?.Invoke() is not { } caster) return false;
+        if (_scene.Spells() is not { } caster) return false;
         var spell = _session.QuerySpellRuns()[run]?.Spell ?? -1;
         var begun = caster.Release(run);
         var released = begun is not null && begun.Disposition != GameSessionDisposition.Rejected;
@@ -166,7 +166,7 @@ public sealed partial class AreaAiHost
         _playedCasts.Remove(run);
         _castFacing.Remove(run);
         var launcher = _launched.Remove(run, out var launching) ? launching : null;
-        if ((launcher ?? _scene.Spells?.Invoke()) is not { } caster) return;
+        if ((launcher ?? _scene.Spells()) is not { } caster) return;
         var freed = OwnRun(id, run) ? caster.EndGoal(run, refused) : null;
         _notices.Add(new(AreaAiNoticeKind.CastEnd, id, null) { Run = run, SpellRun = freed });
     }
@@ -176,7 +176,7 @@ public sealed partial class AreaAiHost
     /// a food or scroll is spent. Without the map's cast host or its item executor nothing happens (the trace says so).</summary>
     public void UseItemMagic(string user, string item, string? target)
     {
-        if (_scene.Spells?.Invoke()?.ItemTriggers is not SessionItemTriggers triggers) { Trace(user).Item += $" magic {item} needs the cast host"; return; }
+        if (_scene.Spells()?.ItemTriggers is not SessionItemTriggers triggers) { Trace(user).Item += $" magic {item} needs the cast host"; return; }
         var used = triggers.UseItem(item, target);
         NoteUsedItem(user, item);
         Trace(user).Item += $" magic {item} {used.Outcome} {used.Cast} fired={used.ItemUsed?.Spells.Count ?? 0} spent={used.Spent}";
@@ -200,7 +200,7 @@ public sealed partial class AreaAiHost
     public AiCastStart Cast(string npc, AiPassChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        if (_scene.Spells?.Invoke() is not { } caster) return new(null);
+        if (_scene.Spells() is not { } caster) return new(null);
         if (RunOf(npc)?.Bottom.Goal is GoalType.CastSpellWithAnimation or GoalType.AttemptSpellWithAnimation)
         {
             Trace(npc).Cast = $"cast {choice.Spell} not started (goal 82 or 83 plays: a second run)";

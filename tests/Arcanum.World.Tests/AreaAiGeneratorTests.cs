@@ -80,11 +80,10 @@ public sealed class AreaAiGeneratorTests
         var inventory = new AreaInventoryHost([map]);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(Map, new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Sector(art ?? ((_, _) => 0)), [new AreaAiNpc(Entity(0), row, GeneratorCell)], combat, () => HeroCell);
+        var scene = empty with
         {
-            RuntimeMap = Map, Chart = new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = Sector(art ?? ((_, _) => 0)),
-            Npcs = [new AreaAiNpc(Entity(0), row, GeneratorCell)], Combat = combat, HeroCell = () => HeroCell,
-            DropMap = () => new OpenMap(), Screen = screen is null ? null : () => screen,
+            DropMap = () => new OpenMap(), Screen = screen is null ? empty.Screen : () => screen,
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(Map, () => [], _ => null));
         return (session, host);

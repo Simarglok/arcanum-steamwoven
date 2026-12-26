@@ -54,7 +54,7 @@ public sealed partial class AreaAiHost
         // ARC-RENDER-038: the attack ART of the animation and the weapon the attacker's body shows (WA1, WA4), its frames, action frame
         // and the rate of its weapon slot; an ART the viewer cannot read plays with the fixed human attack ART's timing.
         var wanted = AttackRequest(id, target);
-        var answer = _scene.AttackArt?.Invoke(npc, wanted);
+        var answer = _scene.AttackArt(npc, wanted);
         // ARC-COMBAT-1932 (VC38, 0x42B9C0): an ART that exists in no file after the missing-art repair fails the node, which has only entered
         // combat mode so far (it does not turn the attacker): the goal ends with no swing, no bark, no begin effect and no hit.
         if (answer is { Missing: true }) return AiAttackSwing.NoArt;
@@ -117,7 +117,7 @@ public sealed partial class AreaAiHost
         var targetFields = Fields(target);
         // ARC-AI-1756 (0x42B9C0 node 5): the node reads the target's art (field 1) and object flags (field 0x13) whatever the target is. An object that is no critter (a bed, a trap's shooter, a door) has its own: the
         // flag 0x80 can pick the low attack, its art type is no body so its animation reads 0 and its height 1 (0x503E20, 0x503F60), and it is never lying (the status tests are a critter's).
-        if (target != Pc && targetFields is null && _scene.ObjectFacts?.Invoke(target) is { } facts)
+        if (target != Pc && targetFields is null && _scene.ObjectFacts(target) is { } facts)
             return AreaAiAttackArtRules.Request(BodyArt(id), use, flags, shield, facts.Flags, WeaponArtRules.AnimationOf(facts.Art), facts.Art);
         var lying = Status(target) is { IsUnconscious: true } or { IsDead: true };
         var targetArt = targetFields?.Object.CurrentArt ?? BodyArmorArtRules.CritterArt << 28;
@@ -137,16 +137,25 @@ public sealed partial class AreaAiHost
     }
 
     // ARC-DEV-261 (GT198): the taking-damage script of whoever the NPC's attack damages: the target (not the hero, who has no script data here), or the NPC itself on a critical self-hit, with the attacker as the damage's attacker.
-    private Func<DamageRecipient, bool>? TakingDamageOf(string attacker, string? target) =>
-        _scene.TakingDamage is not { } asks ? null : recipient => recipient == DamageRecipient.Target ? target is null || target == Pc || asks(target, attacker) : asks(attacker, attacker);
+    private Func<DamageRecipient, bool> TakingDamageOf(string attacker, string? target)
+    {
+        var asks = _scene.TakingDamage;
+        return recipient => recipient == DamageRecipient.Target ? target is null || target == Pc || asks(target, attacker) : asks(attacker, attacker);
+    }
 
     // ARC-SCRIPT-1483: the combat-point scripts of an NPC's hit on <paramref name="victim"/> (null: no victim named, none run, but for a critical miss's self-hit, ARC-SCRIPT-2841: the attacker is its own victim).
-    private Action<SessionHitScriptEvent>? HitScriptsOf(string attacker, string? victim) =>
-        _scene.HitScripts is not { } run ? null : hit => { if (hit.SelfHit) run(attacker, attacker, hit); else if (victim is not null) run(attacker, victim, hit); };
+    private Action<SessionHitScriptEvent> HitScriptsOf(string attacker, string? victim)
+    {
+        var run = _scene.HitScripts;
+        return hit => { if (hit.SelfHit) run(attacker, attacker, hit); else if (victim is not null) run(attacker, victim, hit); };
+    }
 
     // ARC-SCRIPT-2828: the armour scripts of a critical damage step of an NPC's attack on <paramref name="victim"/> (null: a throw at a location or a strike on an object; only the attacker's own critical self-hit can reach the scripts then, so the attacker stands for it).
-    private Action<SessionArmourCriticalEvent>? ArmourScriptsOf(string attacker, string? victim) =>
-        _scene.ArmourScripts is not { } run ? null : armour => run(attacker, victim ?? attacker, armour);
+    private Action<SessionArmourCriticalEvent> ArmourScriptsOf(string attacker, string? victim)
+    {
+        var run = _scene.ArmourScripts;
+        return armour => run(attacker, victim ?? attacker, armour);
+    }
 
     /// <summary>The hit step: the session's NPC attack (<see cref="GameSessionOwner.AttackByNpc"/>), then the attack event. ARC-DEV-282: a bow or firearms attack whose weapon has a projectile
     /// art is decided here and its arrow flies (<see cref="AreaAiScene.LaunchShot"/>); its damage is <see cref="LandShot"/>'s, at the strike.</summary>
@@ -160,7 +169,7 @@ public sealed partial class AreaAiHost
         if (HitBlockingObject(id, target)) return;
         target = LineOfFireStruck(id, target);
         // ARC-AI-1636: the focus is an object that is no critter (a door, container, scenery or trap) and nothing stops the line to it: the attack is the session's object attack.
-        if (target == aimed && target != Pc && _scene.ObjectFacts?.Invoke(target) is not null) { HitObjectFocus(id, target); return; }
+        if (target == aimed && target != Pc && _scene.ObjectFacts(target) is not null) { HitObjectFocus(id, target); return; }
         if (NpcAttackOf(id, target, flight: _scene.LaunchShot is not null, inBed) is not { } attack) return;
         // ARC-COMBAT-1930 (0x4B2810): the loudness is the context weapon's, read before the roll (a critical may drop or break the weapon).
         var noise = AwarenessRules.WeaponLoudness(Wielded(id).Flags);
@@ -176,7 +185,7 @@ public sealed partial class AreaAiHost
             // (its arrival's time is the accepted deviation A), a shot decided a miss raises none (PF5, PF6: it never strikes its aimed target; a stray it meets is alerted by LandShot). An attack that does not fly raises it,
             // hit or miss, with the weapon's loudness (0x4B2810).
             // ARC-COMBAT-2164 (EX15, 0x4B3170): an attack that does not fly and met a line-of-fire blocker notifies the aimed target in the Original setting and the blocker (accidental) in Steamwoven (HostilityRules.RangedBlockerNotice); an aimed object that is no critter has no event to take.
-            if (result.Shots.Count == 0 && target != aimed) BlockerAttackEvent(id, aimed != Pc && _scene.ObjectFacts?.Invoke(aimed) is not null ? null : aimed, target, noise);
+            if (result.Shots.Count == 0 && target != aimed) BlockerAttackEvent(id, aimed != Pc && _scene.ObjectFacts(aimed) is not null ? null : aimed, target, noise);
             else if (result.Shots.Count == 0 || result.Resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit) AttackEvent(id, target, loudness: noise);
             // ARC-RENDER-2011 (0x4B3170): the weapon's swing effect (kind 1) on the attacker for every attack that was not refused, hit or miss, after the roll and the strike and before the hit effect.
             WeaponAttackEffect(id, WeaponHitEffectRules.Swing, weapon, Tile(target));
@@ -240,8 +249,8 @@ public sealed partial class AreaAiHost
     /// shown, so a Wine drinker whose timed random fidget plays the stunned animation is refused in the Original setting only (ATB24). The fidgets of the combat-mode entry and of the done runs (TH9)
     /// keep the art's animation 0 and so never refuse (ARC-COMBAT-3667, ATB10).</summary>
     public bool HeroMayAttackBack() =>
-        HeroAttackBackRules.AttacksBack(_session.QueryGoals(), (_scene.HeroIdle?.Invoke() ?? true) && HeroAttackBackRules.ArtCountsAsIdle(_session.Rules.Combat, _session.QueryGoals(), Pc, ShownAnimation(Pc)),
-            _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null);
+        HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle() && HeroAttackBackRules.ArtCountsAsIdle(_session.Rules.Combat, _session.QueryGoals(), Pc, ShownAnimation(Pc)),
+            _scene.HeroAutoAttack(), _session.QueryCombatRound() is not null);
 
     /// <summary>ARC-COMBAT-3667: the attack starter for the hero's response (<see cref="HeroAttackBackRules.Start"/> over this host's tiles and please-move runs).</summary>
     public HeroAttackStart HeroStartsAttack(bool gate, bool bodyOfAir, bool equalQueued, Func<bool> startRun) => HeroAttackBackRules.Start(this, gate, bodyOfAir, equalQueued, startRun);
@@ -265,17 +274,17 @@ public sealed partial class AreaAiHost
     {
         ArgumentNullException.ThrowIfNull(thrower);
         if (thrower == Pc || thrower == target || !Walks(thrower)) return false;
-        if (_session.Rules.Combat.NpcBoomerangEndsDialog && _scene.ConversationPartner?.Invoke() is { } partner) EndConversation(partner);
+        if (_session.Rules.Combat.NpcBoomerangEndsDialog && _scene.ConversationPartner() is { } partner) EndConversation(partner);
         if (!_session.QueryCombatMode(SessionCombatant.Critter(thrower)))
         {
             EnterCombatMode(thrower);
             // The hero is a critter too (Life names none for it).
             if (target is not null && (target == Pc ? Status(Pc) is { IsDead: false } : Life(target) is not null) && Combatant(target) is { } other && _session.QueryCombatRound() is not null
-                && _scene.HeroCombatMode?.Invoke().World is { } world)
+                && _scene.HeroCombatMode().World is { } world)
                 _session.SetCombatTurn(_session.Version, other, world);
         }
         if (target is null || Status(target) is { IsDead: true }
-            || !HeroAttackBackRules.CritterAttacksBack(_session.QueryGoals(), thrower, AttackPose(thrower, _nowMs) is null, _scene.HeroAutoAttack?.Invoke() ?? false, _session.QueryCombatRound() is not null)) return false;
+            || !HeroAttackBackRules.CritterAttacksBack(_session.QueryGoals(), thrower, AttackPose(thrower, _nowMs) is null, _scene.HeroAutoAttack(), _session.QueryCombatRound() is not null)) return false;
         var current = RunOf(thrower);
         var started = Started(thrower, current, AiExecutorRules.StartAttack(this, thrower, target, null, current));
         Trace(thrower).Reaction += started ? $" boomerang back: attacks {target}" : " boomerang back: no attack";
@@ -287,7 +296,7 @@ public sealed partial class AreaAiHost
     // other. ARC-COMBAT-3609 (ATB3–ATB6): whether the hero then attacks it: outside a round with auto attack on and a hero whose goals allow it, never an own follower in Steamwoven.
     private bool PcResponds(string? other, bool mayTakeTurn)
     {
-        if (_scene.ConversationPartner?.Invoke() is { } partner) EndConversation(partner);
+        if (_scene.ConversationPartner() is { } partner) EndConversation(partner);
         var entry = HeroIntoCombatMode();
         if (other is null) return false;
         if (mayTakeTurn && entry is not null) PassTurnToAttacker(other, entry);
@@ -299,7 +308,7 @@ public sealed partial class AreaAiHost
     private SessionCombatModeContext? HeroIntoCombatMode()
     {
         if (_session.QueryHero() is null || _session.QueryCombatMode(SessionCombatant.Hero)) return null;
-        var context = (_scene.HeroCombatMode?.Invoke() ?? SessionCombatModeContext.RealTime) with { Entry = this };
+        var context = _scene.HeroCombatMode() with { Entry = this };
         WriteCombatMode(Pc, true, context);
         return context;
     }
