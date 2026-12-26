@@ -234,8 +234,8 @@ public sealed class AreaHeartbeatScriptTests
 
     private static AreaUseScriptHost HostAt(GameSessionOwner session, ScriptContent content, List<ScrObjectRef>? kills, Arcanum.Simulation.Movement.CellCoord? pc,
         params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => pc, _ => false, _ => null, () => null,
-            kills is null ? null : obj => { kills.Add(obj); return true; }));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World with { PcCell = () => pc,
+            Kill = kills is null ? null : obj => { kills.Add(obj); return true; } });
 
     private static void SetFlag(GameSessionOwner session, int flag)
     {
@@ -266,7 +266,7 @@ public sealed class AreaHeartbeatScriptTests
                         if (point != Arcanum.Simulation.Ai.AiScriptPoint.Heartbeat) return true;
                         runs++;
                         var ran = new AreaUseScriptHost(g.Session, 1, [row], [], content,
-                            new AreaScriptWorld(() => null, _ => false, _ => null, () => null, _ => false, _ => false)).RunHeartbeat(row, ScrPoint.Heartbeat, g.Session.Rules.Scripts);
+                            AreaScriptEmptyWorld.World with { Kill = _ => false, CanKill = _ => false }).RunHeartbeat(row, ScrPoint.Heartbeat, g.Session.Rules.Scripts);
                         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
                         return ran.Run!.Outcome == ScrOutcome.RunDefault;
                     },
@@ -310,9 +310,9 @@ public sealed class AreaHeartbeatScriptTests
             var npc = Row(1, 16, 910);
             var log = new List<string>();
             string? refusal = null;
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                NpcTeleportRefusal: t => { log.Add($"check {t.Object.Code}"); return refusal; },
-                RequestNpcTeleport: t => log.Add($"request {t.Object.Code} {t.X},{t.Y}"));
+            var world = AreaScriptEmptyWorld.World with {
+                NpcTeleportRefusal = t => { log.Add($"check {t.Object.Code}"); return refusal; },
+                RequestNpcTeleport = t => log.Add($"request {t.Object.Code} {t.X},{t.Y}") };
             var host = new AreaUseScriptHost(session, 1, [npc], [], content, world);
             var ran = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
@@ -415,8 +415,8 @@ public sealed class AreaHeartbeatScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, noKill.Outcome, noKill.Detail);
             // A kill the world says it cannot apply (no combat values) is refused before anything applies.
             var kills = new List<ScrObjectRef>();
-            var cannot = new AreaUseScriptHost(session, 1, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                obj => { kills.Add(obj); return true; }, _ => false)).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            var cannot = new AreaUseScriptHost(session, 1, [npc], [], content, AreaScriptEmptyWorld.World with {
+                Kill = obj => { kills.Add(obj); return true; }, CanKill = _ => false }).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, cannot.Outcome, cannot.Detail);
             Assert.AreEqual(0, kills.Count);
             // ARC-SCRIPT-1360: switching on an NPC its map data has off is applied (the flag flips over the data's, the toggle key is not used).
@@ -534,8 +534,8 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             var walkers = new List<(string Npc, Arcanum.Simulation.Movement.CellCoord Cell, bool Run)>();
             var agent = Row(1, 16, 805); // stands at (11, 20)
-            var host = new AreaUseScriptHost(session, 1, [agent], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptWalk: (npc, cell, running) => { walkers.Add((npc, cell, running)); return "started"; }));
+            var host = new AreaUseScriptHost(session, 1, [agent], [], content, AreaScriptEmptyWorld.World with {
+                ScriptWalk = (npc, cell, running) => { walkers.Add((npc, cell, running)); return "started"; } });
             var entity = AreaUseScriptHost.EntityId(agent);
 
             var before = host.RunHeartbeat(agent, ScrPoint.Heartbeat, session.Rules.Scripts);
@@ -562,8 +562,8 @@ public sealed class AreaHeartbeatScriptTests
             var walkers = new List<(string Npc, Arcanum.Simulation.Movement.CellCoord Cell, bool Run)>();
             var walk = Row(1, 16, 789);
             var run = Row(2, 16, 790);
-            var host = new AreaUseScriptHost(session, 1, [walk, run], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptWalk: (npc, cell, running) => { walkers.Add((npc, cell, running)); return "started"; }));
+            var host = new AreaUseScriptHost(session, 1, [walk, run], [], content, AreaScriptEmptyWorld.World with {
+                ScriptWalk = (npc, cell, running) => { walkers.Add((npc, cell, running)); return "started"; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(walk, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(run, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { (AreaUseScriptHost.EntityId(walk), new Arcanum.Simulation.Movement.CellCoord(40, 50), false),
@@ -580,8 +580,8 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             var healed = new List<(string Npc, int Amount)>();
             var npc = Row(1, 16, 792);
-            var host = new AreaUseScriptHost(session, 1, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                HealFatigue: (obj, amount) => { healed.Add((obj.Code, amount)); return true; }));
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, AreaScriptEmptyWorld.World with {
+                HealFatigue = (obj, amount) => { healed.Add((obj.Code, amount)); return true; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { (AreaUseScriptHost.EntityId(npc), 8) }, healed, "GT162: a negative amount (it raises the damage in the original) is not modelled");
             var without = Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
@@ -597,8 +597,8 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             var asked = new List<(string Npc, int Animation)>();
             var npc = Row(1, 16, 793);
-            var host = new AreaUseScriptHost(session, 1, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptAnimate: (who, animation) => { asked.Add((who, animation)); return "started"; }));
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, AreaScriptEmptyWorld.World with {
+                ScriptAnimate = (who, animation) => { asked.Add((who, animation)); return "started"; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { (AreaUseScriptHost.EntityId(npc), 13) }, asked);
             Assert.AreEqual("started", host.LastAnimation);
@@ -614,8 +614,8 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             var asked = new List<(string Thief, string Victim)>();
             var npc = Row(1, 16, 794);
-            var host = new AreaUseScriptHost(session, 1, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptSteal: (thief, victim) => { asked.Add((thief, victim)); return "started"; }));
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, AreaScriptEmptyWorld.World with {
+                ScriptSteal = (thief, victim) => { asked.Add((thief, victim)); return "started"; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { (AreaUseScriptHost.EntityId(npc), AreaUseScriptHost.EntityId(npc)) }, asked);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, Host(session, content, null, npc).RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome, "no AI host: left unapplied");
@@ -631,8 +631,8 @@ public sealed class AreaHeartbeatScriptTests
             var asked = new List<(string? Caster, string Target, int Spell, bool Free, bool Unresistable)>();
             var by = Row(1, 16, 796);
             var none = Row(2, 16, 797);
-            var host = new AreaUseScriptHost(session, 1, [by, none], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptCast: (caster, target, spell, free, unresistable) => { asked.Add((caster, target, spell, free, unresistable)); return "cast"; }));
+            var host = new AreaUseScriptHost(session, 1, [by, none], [], content, AreaScriptEmptyWorld.World with {
+                ScriptCast = (caster, target, spell, free, unresistable) => { asked.Add((caster, target, spell, free, unresistable)); return "cast"; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(by, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(none, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[]
@@ -643,8 +643,8 @@ public sealed class AreaHeartbeatScriptTests
             Assert.AreEqual("cast", host.LastCast);
             // ARC-DEV-244: the PC as caster goes to the viewer with the scheduler id of the PC.
             var byPc = Row(3, 16, 800);
-            var pcHost = new AreaUseScriptHost(session, 1, [byPc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptCast: (caster, target, spell, free, unresistable) => { asked.Add((caster, target, spell, free, unresistable)); return "cast"; }));
+            var pcHost = new AreaUseScriptHost(session, 1, [byPc], [], content, AreaScriptEmptyWorld.World with {
+                ScriptCast = (caster, target, spell, free, unresistable) => { asked.Add((caster, target, spell, free, unresistable)); return "cast"; } });
             asked.Clear();
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, pcHost.RunHeartbeat(byPc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { ((string?)Arcanum.Simulation.Ai.AiSchedulerRules.Pc, AreaUseScriptHost.EntityId(byPc), 9, false, false) }, asked);
@@ -659,7 +659,7 @@ public sealed class AreaHeartbeatScriptTests
         {
             using var session = ConversationSessionFixture.Create();
             var asked = new List<(string Attacker, string Victim)>();
-            AreaScriptWorld World() => new(() => null, _ => false, _ => null, () => null, ScriptAttack: (attacker, victim) => { asked.Add((attacker, victim)); return "None"; });
+            AreaScriptWorld World() => AreaScriptEmptyWorld.World with { ScriptAttack = (attacker, victim) => { asked.Add((attacker, victim)); return "None"; } };
             foreach (var set in new[] { AreaUseScriptHost.Admission })
                 Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.Attack), set.Id);
             // The NPC attacks the PC (the PC is a victim by its scheduler id), and the PC attacks the NPC.
@@ -685,7 +685,7 @@ public sealed class AreaHeartbeatScriptTests
         {
             using var session = ConversationSessionFixture.Create();
             var asked = new List<(string Attacker, string Victim)>();
-            AreaScriptWorld World() => new(() => null, _ => false, _ => null, () => null, ScriptAttack: (attacker, victim) => { asked.Add((attacker, victim)); return "ObjectAttacker"; });
+            AreaScriptWorld World() => AreaScriptEmptyWorld.World with { ScriptAttack = (attacker, victim) => { asked.Add((attacker, victim)); return "ObjectAttacker"; } };
             // ARC-SCRIPT-1679: the scenery's script (type 3, 811) sets a global flag and then has the attachee attack the player (a taking-damage run, which any object type has): 0x447D2F gives the event no type test of the attacker,
             // so the object goes to the AI host (its object facts, #1619) and the run is applied whole, the flag included.
             var scenery = Row(1, 3, 811, point: ScrPoint.TakingDamage);
@@ -726,8 +726,8 @@ public sealed class AreaHeartbeatScriptTests
             var follower = Row(3, 16, 809);
             var standing = new HashSet<string>();
             var maps = new[] { new AreaInventoryMap(2, new([new(AreaUseScriptHost.EntityId(follower), SessionHolderKind.Npc, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [AreaUseScriptHost.EntityId(follower)] = follower }) };
-            var host = new AreaUseScriptHost(session, 1, [Row(1, 16, 810)], maps, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                CritterCell: obj => standing.Contains(obj.Code) ? new CellCoord(10, 10) : null, ScriptAttack: (attacker, victim) => { asked.Add((attacker, victim)); return "None"; }));
+            var host = new AreaUseScriptHost(session, 1, [Row(1, 16, 810)], maps, content, AreaScriptEmptyWorld.World with {
+                CritterCell = obj => standing.Contains(obj.Code) ? new CellCoord(10, 10) : null, ScriptAttack = (attacker, victim) => { asked.Add((attacker, victim)); return "None"; } });
             var home = new ScrObjectRef(2, AreaUseScriptHost.EntityId(follower));
             var request = new ScrObjectStateRequest(ScrObjectStateChange.Attack, Ref(1), Other: home);
             // Away (another map's critter that stands nowhere here): refused as before, and skipped as a victim.
@@ -815,8 +815,8 @@ public sealed class AreaHeartbeatScriptTests
             var dying = Row(1, 16, 814, point: ScrPoint.Dying);
             Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Entity(1), Entity(2)).Disposition);
             var asked = new List<(string? Caster, string Target, int Spell, bool Free, bool Unresistable)>();
-            var host = new AreaUseScriptHost(session, 1, [dying, Row(2, 16, 0), Row(3, 16, 0)], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptCast: (caster, target, spell, free, unresistable) => { asked.Add((caster, target, spell, free, unresistable)); return "cast"; }));
+            var host = new AreaUseScriptHost(session, 1, [dying, Row(2, 16, 0), Row(3, 16, 0)], [], content, AreaScriptEmptyWorld.World with {
+                ScriptCast = (caster, target, spell, free, unresistable) => { asked.Add((caster, target, spell, free, unresistable)); return "cast"; } });
             var run = host.RunDying(Entity(1), null, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
             CollectionAssert.AreEqual(new[] { ((string?)Entity(2), Entity(1), 58, true, false) }, asked);
@@ -837,7 +837,7 @@ public sealed class AreaHeartbeatScriptTests
             var homeRows = new[] { Row(1, 16, 0), Row(2, 16, 0), Row(3, 16, 0) }.ToDictionary(AreaUseScriptHost.EntityId);
             var maps = carried ? [new AreaInventoryMap(7, new([.. homeRows.Keys.Select(id => new SessionSeedHolder(id, SessionHolderKind.Npc, false, false, [], []))], []), homeRows)] : Array.Empty<AreaInventoryMap>();
             var host = new AreaUseScriptHost(session, 1, [Row(1, 16, script, point: ScrPoint.Dying), Row(2, 16, 0), Row(3, 16, 0)], maps, content,
-                new AreaScriptWorld(() => null, _ => false, _ => null, () => null, CritterCell: carried ? _ => new CellCoord(5, 5) : null));
+                AreaScriptEmptyWorld.World with { CritterCell = _ => carried ? new CellCoord(5, 5) : null });
             var run = host.RunDying(Entity(1), killer, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Outcome + ": " + run.Detail);
             flag = host.GlobalFlag(ChosenFlag); text = run.Detail ?? "";
@@ -872,7 +872,7 @@ public sealed class AreaHeartbeatScriptTests
             // ARC-SCRIPT-1842: the destroy writes a map change only and never reaches the session's unlink (0x45E180), so a linked NPC is left as it is.
             Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Entity(2), Entity(1)).Disposition);
             var host = new AreaUseScriptHost(session, 1, [Row(1, 16, 815, point: ScrPoint.Dying), Row(2, 16, 815, point: ScrPoint.Dying), Row(3, 16, 815, point: ScrPoint.Dying)], [], content,
-                new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+                AreaScriptEmptyWorld.World);
             foreach (var linked in new[] { 1, 2 })
             {
                 var run = host.RunDying(Entity(linked), null, session.Rules.Scripts);
@@ -918,7 +918,7 @@ public sealed class AreaHeartbeatScriptTests
             var asked = new List<(string Object, int Spell)>();
             var npc = Row(1, 16, 807);
             var byPc = Row(2, 16, 808);
-            AreaScriptWorld World() => new(() => null, _ => false, _ => null, () => null, ScriptStopSpell: (obj, spell) => { asked.Add((obj, spell)); return "stopped"; });
+            AreaScriptWorld World() => AreaScriptEmptyWorld.World with { ScriptStopSpell = (obj, spell) => { asked.Add((obj, spell)); return "stopped"; } };
             Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject));
             Assert.IsTrue(AreaUseScriptHost.Admission.Actions.Contains(ScrCatalogue.Action.StopSpellOnObject));
             var host = new AreaUseScriptHost(session, 1, [npc, byPc], [], content, World());
@@ -943,9 +943,9 @@ public sealed class AreaHeartbeatScriptTests
             var healed = new List<(string Victim, int Amount)>();
             var hurt = Row(1, 16, 798);
             var heals = Row(2, 16, 799);
-            var host = new AreaUseScriptHost(session, 1, [hurt, heals], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptDamage: (victim, amount, type, unresistable) => { damaged.Add((victim, amount, type, unresistable)); return "damaged"; },
-                ScriptHeal: (victim, amount) => { healed.Add((victim, amount)); return "healed"; }));
+            var host = new AreaUseScriptHost(session, 1, [hurt, heals], [], content, AreaScriptEmptyWorld.World with {
+                ScriptDamage = (victim, amount, type, unresistable) => { damaged.Add((victim, amount, type, unresistable)); return "damaged"; },
+                ScriptHeal = (victim, amount) => { healed.Add((victim, amount)); return "healed"; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(hurt, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(heals, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { (AreaUseScriptHost.EntityId(hurt), 9, 3, true), (Arcanum.Simulation.Ai.AiSchedulerRules.Pc, 4, 0, false) }, damaged);
@@ -966,8 +966,8 @@ public sealed class AreaHeartbeatScriptTests
             var asked = new List<string>();
             var gone = Row(1, 16, 798, objectFlags: 0x1);
             var live = Row(2, 16, 798);
-            var host = new AreaUseScriptHost(session, 1, [gone, live], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptDamage: (victim, amount, type, unresistable) => { damaged.Add(victim); return "damaged"; }, ScriptDamageAsk: code => { asked.Add(code); return true; }));
+            var host = new AreaUseScriptHost(session, 1, [gone, live], [], content, AreaScriptEmptyWorld.World with {
+                ScriptDamage = (victim, amount, type, unresistable) => { damaged.Add(victim); return "damaged"; }, ScriptDamageAsk = code => { asked.Add(code); return true; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(gone, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(gone) }, asked, "the destroyed NPC's script is asked");
             CollectionAssert.AreEqual(new[] { Arcanum.Simulation.Ai.AiSchedulerRules.Pc }, damaged, "only the PC's damage of the script is applied");
@@ -1160,13 +1160,13 @@ public sealed class AreaHeartbeatScriptTests
             var asked = new List<(string Victim, int Amount)>();
             var nested = new List<string>();
             AreaUseScriptHost? host = null;
-            host = new AreaUseScriptHost(session, 1, [row], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptDamage: (victim, amount, type, unresistable) =>
+            host = new AreaUseScriptHost(session, 1, [row], [], content, AreaScriptEmptyWorld.World with {
+                ScriptDamage = (victim, amount, type, unresistable) =>
                 {
                     asked.Add((victim, amount));
                     nested.Add(host!.RunTakingDamage(victim, null, session.Rules.Scripts).Detail);
                     return "damaged";
-                }));
+                } });
             var rules = session.Rules.Scripts;
             var ran = host.RunTakingDamage(AreaUseScriptHost.EntityId(row), null, rules);
             Assert.IsFalse(AreaUseScriptHost.TakingDamageVetoes(ran), "run default");
@@ -1187,8 +1187,8 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             var asked = new List<string>();
             var npc = Row(1, 16, 795);
-            var host = new AreaUseScriptHost(session, 1, [npc], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptProne: who => { asked.Add(who); return "lying"; }));
+            var host = new AreaUseScriptHost(session, 1, [npc], [], content, AreaScriptEmptyWorld.World with {
+                ScriptProne = who => { asked.Add(who); return "lying"; } });
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(npc) }, asked);
             Assert.AreEqual("lying", host.LastProne);
@@ -1204,8 +1204,8 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             var walkers = new List<string>();
             var offMap = Row(1, 16, 791);
-            var host = new AreaUseScriptHost(session, 1, [offMap], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptWalk: (npc, _, _) => { walkers.Add(npc); return "started"; }));
+            var host = new AreaUseScriptHost(session, 1, [offMap], [], content, AreaScriptEmptyWorld.World with {
+                ScriptWalk = (npc, _, _) => { walkers.Add(npc); return "started"; } });
             // GT158: a negative X is an off-map tile in the original (its Y reads -1); the project starts no walk to it.
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(offMap, ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
             Assert.AreEqual(0, walkers.Count);
@@ -1326,7 +1326,7 @@ public sealed class AreaHeartbeatScriptTests
         SetFlag(session, 2355);
         var kills = new List<ScrObjectRef>();
         var host = new AreaUseScriptHost(session, result.Area.Snapshot.RuntimeMap, rows, [], content,
-            new AreaScriptWorld(() => null, _ => false, _ => null, () => null, obj => { kills.Add(obj); return true; }));
+            AreaScriptEmptyWorld.World with { Kill = obj => { kills.Add(obj); return true; } });
         foreach (var hero in heroes)
         {
             var ran = host.RunHeartbeat(hero, ScrPoint.Heartbeat, session.Rules.Scripts);
@@ -1354,7 +1354,7 @@ public sealed class AreaHeartbeatScriptTests
         var at = new Arcanum.Simulation.Movement.CellCoord(checked((int)virgil.WorldX!.Value), checked((int)virgil.WorldY!.Value));
         using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
         AreaUseScriptHost HostWithPc(Arcanum.Simulation.Movement.CellCoord pc) => new(session, snapshot.RuntimeMap, snapshot.Objects, [], content,
-            new AreaScriptWorld(() => pc, _ => false, _ => null, () => null));
+            AreaScriptEmptyWorld.World with { PcCell = () => pc });
         var entity = new ScrObjectRef(snapshot.RuntimeMap, AreaUseScriptHost.EntityId(virgil));
 
         var far = HostWithPc(new(at.X + 11, at.Y)).RunHeartbeat(virgil, ScrPoint.Heartbeat, session.Rules.Scripts);
@@ -1397,7 +1397,7 @@ public sealed class AreaHeartbeatScriptTests
         Assert.IsTrue(ScrAdmission.Admit(program, AreaUseScriptHost.Admission).IsAdmitted, "2787 is admitted: " + ScrAdmission.Admit(program, AreaUseScriptHost.Admission).Refusal);
 
         using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
-        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, AreaScriptEmptyWorld.World);
         var targets = new AreaObjectTargets(snapshot.RuntimeMap, snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
         var entity = AreaUseScriptHost.EntityId(npc);
         Assert.IsTrue(targets.Gone(session).Contains(npc.Key), "hidden while the quest is unknown");
@@ -1425,8 +1425,8 @@ public sealed class AreaHeartbeatScriptTests
         var agent = snapshot.Objects.Single(r => r.Type == 16 && AreaUseScriptHost.LoadedSlot(r, ScrPoint.Heartbeat) is { Script: 1717 });
         using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
         var walkers = new List<(string Npc, Arcanum.Simulation.Movement.CellCoord Cell, bool Run)>();
-        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-            ScriptWalk: (npc, cell, running) => { walkers.Add((npc, cell, running)); return "started"; }));
+        var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, AreaScriptEmptyWorld.World with {
+            ScriptWalk = (npc, cell, running) => { walkers.Add((npc, cell, running)); return "started"; } });
         var entity = AreaUseScriptHost.EntityId(agent);
 
         Assert.AreEqual(ScrOutcome.RunDefault, host.RunHeartbeat(agent, ScrPoint.Heartbeat, session.Rules.Scripts).Run!.Outcome, "no flag");

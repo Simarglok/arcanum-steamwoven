@@ -307,9 +307,9 @@ public sealed partial class AreaTrapsTests
             var npc = new ScrObjectRef(1, AreaUseScriptHost.EntityId(npcRow));
             var log = new List<string>();
             string? refusal = null;
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                NpcTeleportRefusal: t => { log.Add($"check {t.Object.Code}"); return refusal; },
-                RequestNpcTeleport: t => log.Add($"request {t.Object.Code} {t.X},{t.Y}"));
+            var world = AreaScriptEmptyWorld.World with {
+                NpcTeleportRefusal = t => { log.Add($"check {t.Object.Code}"); return refusal; },
+                RequestNpcTeleport = t => log.Add($"request {t.Object.Code} {t.X},{t.Y}") };
             var host = new AreaUseScriptHost(session, 1, [runDefault, skipping, elsewhere, npcRow], [], content, world);
 
             var opens = host.RunUseScript(AreaUseScriptHost.EntityId(runDefault), npc, npc, session.Rules.Scripts);

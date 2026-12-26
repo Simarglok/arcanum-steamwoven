@@ -212,7 +212,7 @@ public sealed class AreaItemScriptBlessingTests
         {
             var (session, inventory) = Start(content, rules: true);
             using var _ = session;
-            var shown = new AreaUseScriptHost(session, 1, [Row()], [Map()], content, new AreaScriptWorld(() => new CellCoord(10, 20), _ => false, _ => null, () => null));
+            var shown = new AreaUseScriptHost(session, 1, [Row()], [Map()], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(10, 20) });
             var used = 0;
             inventory.ShownScripts = () => { used++; return shown; };
             Assert.AreEqual(GameSessionDisposition.Changed, session.AddHeroBlessing(session.Version, kind, number, Definition(kind, number)).Disposition);
@@ -394,7 +394,7 @@ public sealed class AreaItemScriptBlessingTests
                 using var session = ConversationSessionFixture.CreateWithHero(snapshot.RuntimeMap);
                 var inventory = new AreaInventoryHost([map], scripts: content) { EffectRules = effects, BlessingEffects = blessings };
                 Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
-                var shown = new AreaUseScriptHost(session, map.RuntimeMap, [row, offered], [map], content, new AreaScriptWorld(() => new CellCoord((int)altar.X, (int)altar.Y), _ => false, _ => null, () => null));
+                var shown = new AreaUseScriptHost(session, map.RuntimeMap, [row, offered], [map], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord((int)altar.X, (int)altar.Y) });
                 inventory.ShownScripts = () => shown;
                 Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, entity).Disposition);
                 var given = session.GiveItemToContainer(session.Version, holder.Entity, entity, inventory.InsertCheck, scripts: inventory.ItemScripts(session));

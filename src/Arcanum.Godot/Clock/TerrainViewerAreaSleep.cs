@@ -196,6 +196,7 @@ public partial class TerrainViewerApp
     /// <summary>Per frame on the host clock (<see cref="TickAreaClock(long)"/>): <see cref="AreaRestFlow.Tick"/>.</summary>
     private protected void TickSleep(long hostMs) { _clockHostMs = hostMs; RestFlow.Tick(); }
 
+    private void RetireRest() { _restFlow?.ResetCover(); EndSleep(); _sleepStatus = null; _sleepPanel?.SetFade(0); SyncRestCover(); }
     private protected void EndSleep() => RestFlow.End();
 
     /// <summary>Issue #1548 (SWB11, SWB12): the leave step of the sleep mode on the interface stack. Whoever leaves the mode hides the window and stops the rest.</summary>

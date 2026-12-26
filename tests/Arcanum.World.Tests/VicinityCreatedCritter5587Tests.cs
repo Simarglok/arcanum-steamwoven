@@ -30,8 +30,8 @@ public sealed class VicinityCreatedCritter5587Tests
     private static string Make(GameSessionOwner session, int x, int y, int map = Map) =>
         session.CreateObject(session.Version, SessionCreatedKind.Critter, Prototype, new(map), new(x, y)).Object?.Entity ?? throw new AssertFailedException("not made");
 
-    private static AreaScriptWorld World(GameSessionOwner session, Func<string, AreaObjectRecord?>? row = null) => new(() => new CellCoord(66, 63), _ => false, _ => null, () => new AreaUseScriptHostTests.OpenMap(), Critter: _ => true,
-        CreatedRow: row ?? (entity => session.QueryCreatedObject(entity) is { } made ? RowOf(made) : null));
+    private static AreaScriptWorld World(GameSessionOwner session, Func<string, AreaObjectRecord?>? row = null) => AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(66, 63), DropMap = () => new AreaUseScriptHostTests.OpenMap(), Critter = _ => true,
+        CreatedRow = row ?? (entity => session.QueryCreatedObject(entity) is { } made ? RowOf(made) : null) };
 
     private static string[] Around(AreaUseScriptHost host, AreaObjectRecord centre) => [.. host.CrittersInVicinity(new(Map, AreaUseScriptHost.EntityId(centre))).Select(o => o.Code)];
 

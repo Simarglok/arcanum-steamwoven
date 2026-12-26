@@ -173,7 +173,7 @@ public sealed partial class AreaUseScriptHost
     {
         static bool Near(CellCoord cell, CellCoord at) => Math.Abs((long)cell.X - at.X) <= ScrWorld.VicinityReach && Math.Abs((long)cell.Y - at.Y) <= ScrWorld.VicinityReach;
         // ARC-MAGIC-5646 (VL3, VL10): inside a sector the latest entry comes first. The record numbers the creations and the crossings of everyone in one sequence; a map NPC it has no number for came with the map.
-        var entries = _world?.SectorEntries?.Invoke() ?? new AreaSectorEntries();
+        var entries = _world?.SectorEntries() ?? new AreaSectorEntries();
         var found = new List<(ScrObjectRef Ref, CellCoord Cell, long Entered, int Index)>();
         // Off in the play mask (0x5E2F88 = 3): destroyed or switched off in the map data (object flags 0x1, 0x2) or gone in the session.
         for (var index = 0; index < _npcs.Count; index++)
@@ -185,13 +185,13 @@ public sealed partial class AreaUseScriptHost
             var home = n.Row is { WorldX: { } hx, WorldY: { } hy } && hx is >= int.MinValue and <= int.MaxValue && hy is >= int.MinValue and <= int.MaxValue ? new CellCoord((int)hx, (int)hy) : cell;
             found.Add((obj, cell, entries.OfLoaded(n.Entity, cell, home), index));
         }
-        var party = _world?.Companions?.Invoke() ?? [];
+        var party = _world?.Companions() ?? [];
         // ARC-MAGIC-5587 (VL9): the critters the session created on the shown map (a summon, an encounter creature, a generator's copy, a script's), dead or alive, less the switched off (a destroyed one the session no longer
         // holds) and those of the party, listed below. The walk of 0x440B40 knows no difference. One the record has not seen (this run made it) is the newest, the last made first.
         foreach (var made in _session.QueryCreatedObjects(new SessionMapId(_shownMap)))
         {
             var obj = new ScrObjectRef(_shownMap, made.Entity);
-            if (made.Kind != SessionCreatedKind.Critter || party.Any(c => c.Entity == made.Entity) || _world?.CreatedRow?.Invoke(made.Entity) is not { } row || Place(obj) is not { } cell) continue;
+            if (made.Kind != SessionCreatedKind.Critter || party.Any(c => c.Entity == made.Entity) || _world?.CreatedRow(made.Entity) is not { } row || Place(obj) is not { } cell) continue;
             entries.Admit(made.Entity, cell);
             var flags = Number(row, ObjectFlagsSlot) ?? 0;
             if ((flags & DestroyedObjectFlag) == 0 && !Destroyed(_session, _shownMap, made.Entity) && !NpcOff(_session, _shownMap, made.Entity, flags) && !_world.Gone(row) && Near(cell, at))

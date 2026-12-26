@@ -52,7 +52,7 @@ public sealed class AreaScriptAttackAiHostTests
                 },
             };
             ai = f.Build(scene);
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptAttack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}");
+            var world = AreaScriptEmptyWorld.World with { ScriptAttack = (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}" };
             use = new AreaUseScriptHost(f.Session, 1, rows, [], content, world);
             using var setup = new Setup(f, ai, use, outcomes);
             test(setup);

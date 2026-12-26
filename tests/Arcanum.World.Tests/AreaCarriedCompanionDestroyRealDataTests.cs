@@ -45,8 +45,8 @@ public sealed class AreaCarriedCompanionDestroyRealDataTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
         session.Flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), session.Flags.Version, new FlagId(GoneFlag), true));
         var stands = new CellCoord(at.X, at.Y);
-        var uses = new AreaUseScriptHost(session, visited, [], [], content, new AreaScriptWorld(() => stands, _ => false, _ => null, () => null,
-            CritterCell: _ => stands, Companions: () => [new(entity, record, 1)]));
+        var uses = new AreaUseScriptHost(session, visited, [], [], content, AreaScriptEmptyWorld.World with { PcCell = () => stands,
+            CritterCell = _ => stands, Companions = () => [new(entity, record, 1)] });
         var ran = uses.RunHeartbeat(record, ScrPoint.Heartbeat, session.Rules.Scripts);
         Console.WriteLine($"ARC-SCRIPT-4119 dialog={DialogNumber} script={ran.Run?.Script} outcome={ran.Outcome} held={held.Items.Count} invulnerable={invulnerable} detail={ran.Detail}");
         Assert.AreEqual(Heartbeat, ran.Run!.Script);

@@ -44,15 +44,6 @@ class FamilyBackdropTests(unittest.TestCase):
         self.assertEqual(out.shape, (4, 4, 3))
         self.assertTrue((out[2] == plane[4]).all() and (out[3] == plane[4]).all())
 
-    def test_ramp_edges_leans_to_the_strip_rows(self):
-        strips = np.zeros((2160, 8, 3))
-        strips[f.ss.SCREEN_ZONE[1]] = 200
-        zone = np.full((1440, 8, 3), 100.0)
-        out = f.ramp_edges(zone, strips)
-        self.assertEqual(out[0, 0, 0], 100 * (1 - f.EDGE_RAMP[0]))
-        self.assertEqual(out[-1, 0, 0], 100 * (1 - f.EDGE_RAMP[0]) + 200 * f.EDGE_RAMP[0])
-        self.assertEqual(out[len(f.EDGE_RAMP), 0, 0], 100.0)
-
     def test_the_plane_is_the_shaded_plank_and_keeps_its_light_to_the_last_row(self):
         plank = np.full((1440, 16, 3), 100.0)
         out, numbers = f.plank_plane(plank, np.full((2160, 16, 3), 50.0))

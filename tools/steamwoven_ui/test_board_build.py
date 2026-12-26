@@ -5,7 +5,7 @@ import json
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import board_build, build_kit, pngio
+from tools.steamwoven_ui import board_build, build_kit, fit, pngio
 
 
 def bar(height: int) -> pngio.Image:
@@ -48,7 +48,7 @@ class BoardBuildTests(unittest.TestCase):
         for part in list(board_build.STRIPS) + list(board_build.CAPS):
             self.assertEqual(parts[part]["batch"], "B-BOARD", part)
             self.assertEqual(parts[part]["status"], "master", part)
-            self.assertEqual(parts[part]["provenance"], f"rule:top_strip_build:{part}" if part in build_kit.TOP_STRIP_PARTS else f"rule:bottom_strip_build:{part}" if part in build_kit.BOTTOM_STRIP_NOTES else f"fit:{part}", part)
+            self.assertEqual(parts[part]["provenance"], f"rule:top_strip_build:{part}" if part in build_kit.TOP_STRIP_PARTS else f"rule:{fit.BOTTOM_STRIP_PARTS[part]}:{part}" if part in build_kit.BOTTOM_STRIP_NOTES else f"fit:{part}", part)
         for part, (height, _) in board_build.CAPS.items():
             self.assertIn(f"size {board_build.CAP_W} x {height}", parts[part]["note"])
 

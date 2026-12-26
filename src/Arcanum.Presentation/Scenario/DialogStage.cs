@@ -93,12 +93,12 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
         var aiHooks = WorldAssembly.ScriptAi(() => _ai);
         SessionCritterCombat? NpcCombat(string id) => combat.Build(Session, id).Combat;
         bool Kill(string npc) => WorldAssembly.KillByScript(Session, RuntimeMap, new ScrObjectRef(RuntimeMap, npc), NpcCombat) is { } killed && WorldAssembly.Killed(killed);
-        _use = new AreaUseScriptHost(Session, RuntimeMap, [row], [map], data.Content, new AreaScriptWorld(() => HeroCell, _ => false, data.ScriptItem, () => null, MapArea: () => (0, false),
-            Kill: obj => Kill(obj.Code), CanKill: obj => WorldAssembly.CanKillByScript(RuntimeMap, obj, NpcCombat), CritterCell: _ => NpcCell, ScriptWalk: aiHooks.Walk, ScriptAnimate: aiHooks.Animate,
-            ScriptAttack: (attacker, victim) => $"{_ai.ScriptAttack(attacker, victim)}", ScriptReaction: aiHooks.Reaction, ScriptCast: WorldAssembly.ScriptCast(() => _ai, (_, _, _, _) => "cast"),
-            CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction,
+        _use = new AreaUseScriptHost(Session, RuntimeMap, [row], [map], data.Content, AreaScriptEmptyWorld.World with { PcCell = () => HeroCell, Item = data.ScriptItem, MapArea = () => (0, false),
+            Kill = obj => Kill(obj.Code), CanKill = obj => WorldAssembly.CanKillByScript(RuntimeMap, obj, NpcCombat), CritterCell = _ => NpcCell, ScriptWalk = aiHooks.Walk, ScriptAnimate = aiHooks.Animate,
+            ScriptAttack = (attacker, victim) => $"{_ai.ScriptAttack(attacker, victim)}", ScriptReaction = aiHooks.Reaction, ScriptCast = WorldAssembly.ScriptCast(() => _ai, (_, _, _, _) => "cast"),
+            CanSee = aiHooks.CanSee, CanHear = aiHooks.CanHear, StandardReaction = aiHooks.StandardReaction,
             // A teleport leaves the stage: it is taken, and nothing arrives.
-            NpcTeleportRefusal: _ => null, RequestNpcTeleport: _ => { })) { BlessingEffects = Blessing, ItemScripts = inventory.ItemScripts(Session) };
+            NpcTeleportRefusal = _ => null, RequestNpcTeleport = _ => { } }) { BlessingEffects = Blessing, ItemScripts = inventory.ItemScripts(Session) };
         CanSpeak = new(() => Session, () => combat, () => _ai, _ => false);
         // The follow facts let the holder join: whether an installed NPC would follow this hero is the party rules' question, not the dialog file's.
         var facts = new AreaCompanionFacts(NpcPrototype, script, new FollowThresholds(0, 2000, 2000, 100), 1, 0, 0);

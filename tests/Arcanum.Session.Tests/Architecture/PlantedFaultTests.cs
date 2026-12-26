@@ -49,7 +49,16 @@ public sealed class PlantedFaultTests
             """,
         ["Arcanum.Godot/App.cs"] = """
             namespace Arcanum.TerrainViewer;
-            public partial class TerrainViewerApp : Godot.Node3D { private int _frame; public override void _Process(double delta) => _frame++; }
+            public partial class TerrainViewerApp : Godot.Node3D
+            {
+                private int _frame;
+                private readonly ViewerScene _scene = new();
+                private string? _mapName { get => _scene.MapName; set => _scene.MapName = value; }
+                public override void _Process(double delta) => _frame++;
+                private void Leave() { _mapName = null; _scene.MapName = null; _scene.Kit.Take(null); }
+            }
+            internal sealed class ViewerScene { public string? MapName { get; internal set; } public HeroKitTables Kit { get; } = new(); }
+            internal sealed class HeroKitTables { public string? Wear { get; internal set; } internal void Take(string? wear) => Wear = wear; internal string? Worn() => Wear; }
             """,
     };
 
@@ -66,6 +75,12 @@ public sealed class PlantedFaultTests
     [DataRow("field-written-elsewhere GameSessionOwner._gold", "Arcanum.Session/Party.cs", "public sealed partial class GameSessionOwner { public void Read(string text) => int.TryParse(text, out _gold); }")]
     [DataRow("field-written-elsewhere GameSessionOwner.Step", "Arcanum.Session/Party.cs", "public sealed partial class GameSessionOwner { public void Next() => Step++; }")]
     [DataRow("field-written-elsewhere TerrainViewerApp._frame", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; public partial class TerrainViewerApp { public void Reset() => (_frame, _) = (0, 1); }")]
+    [DataRow("field-written-elsewhere TerrainViewerApp._mapName", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; public partial class TerrainViewerApp { public void Reset() => _mapName = null; }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Sound(ViewerScene scene) { public void Stop() => scene.MapName = null; }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Wear = null; }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() => scene.Kit.Take(null); }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public void Strip() { var clear = scene.Kit.Take; clear(null); } }")]
+    [DataRow("scene-write Arcanum.Godot/More.cs", "Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene? scene) { public void Strip() => scene?.Kit.Take(null); }")]
     [DataRow("state-write PartyDomain from Arcanum.Session/Owner.cs", "Arcanum.Session/Owner.cs", "public sealed class Thief { internal void Take(PartyDomain party) => party.Size = 0; }")]
     [DataRow("open-collection PartyDomain.Led", "Arcanum.Session/Party.cs", "", "internal IReadOnlyList<string> Order", "internal Dictionary<string, int> Led { get; } = []; internal IReadOnlyList<string> Order")]
     [DataRow("open-collection WeatherDomain.Winds", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { internal readonly int[] Winds = []; }")]
@@ -96,6 +111,10 @@ public sealed class PlantedFaultTests
     [TestMethod]
     public void AListMadeForTheCallerIsNoOpenCollection() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Session/Sky.cs"] =
         "namespace Arcanum.Session; internal sealed class WeatherDomain { private readonly List<string> _winds = []; internal string[] Capture() => _winds.ToArray(); internal List<string> Copy() { return new(_winds); } }" })).All().Any(one => one.Rule == "open-collection"));
+
+    [TestMethod]
+    public void ReadingTheSceneIsNoWrite() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Godot/More.cs"] =
+        "namespace Arcanum.TerrainViewer; internal sealed class Doll(ViewerScene scene) { public string? Worn() => scene.Kit.Worn() ?? scene.MapName; }" })).All().Any(one => one.Rule == "scene-write"));
 
     [TestMethod]
     [DataRow("field-written-elsewhere GameSessionOwner._luck", "Arcanum.Session/Party.cs", "public sealed partial class GameSessionOwner { public void Roll() => _luck = 6; }")]

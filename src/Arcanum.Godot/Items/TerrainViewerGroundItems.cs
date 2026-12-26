@@ -18,7 +18,7 @@ public partial class TerrainViewerApp
     // they are drawn and picked under.
     private AreaExtraArt? _extraArt;
     private protected string? _extraArtModule, _extraArtFailure;
-    private protected IReadOnlyList<uint?>? _areaKitArt;
+    private protected IReadOnlyList<uint?>? _areaKitArt => _scene.Kit.Art;
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _groundBodies = [];
     private Dictionary<AreaVisualKey, AreaVisualRecord> _extraVisuals = [];
     private protected Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];

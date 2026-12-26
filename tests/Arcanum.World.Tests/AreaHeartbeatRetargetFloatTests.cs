@@ -68,7 +68,7 @@ public sealed class AreaHeartbeatRetargetFloatTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 21), _ => false, _ => null, () => null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 21) });
 
     [TestMethod]
     public void A_heartbeat_that_assigns_its_triggerer_runs_whole()

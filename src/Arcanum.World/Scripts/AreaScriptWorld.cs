@@ -8,72 +8,138 @@ using Arcanum.Simulation.Movement;
 namespace Arcanum.World;
 
 /// <summary>
-/// ARC-WORLD-081: what the world actions of a use, tile or sector script read from the viewer (set S15): the PC's live cell (the session's
-/// actor placement follows the walking actor only at a save or a map change), whether a shown row is destroyed or switched off in the session
-/// (the original's object lists skip it), the item a script's prototype number names (<see cref="AreaPrototypeItems.ScriptItem"/>), and the
-/// shown map as the create action's placement reads it (null when there is none). ARC-WORLD-114: <see cref="Kill"/> applies a script's
-/// kill (58) to an NPC of the shown map, a death with no killer, and answers whether the session took it; <see cref="CanKill"/> says
-/// beforehand whether it can (the NPC's combat values read; null: always). Without <see cref="Kill"/>, or for an NPC it cannot kill, a
-/// kill leaves the run unapplied. ARC-SCRIPT-047: <see cref="CritterCell"/> is an NPC's live cell when it is not where its map data puts
-/// it (an NPC the AI moved, a companion; null: its row's cell), for the critters in a run's vicinity. ARC-SCRIPT-050: <see cref="MapArea"/> is
-/// the shown map's map-list area and whether it is the start map, for get area (84); null when the viewer has no map-list row for it (outside
-/// map mode), and then get area is not answered. ARC-SCRIPT-052: <see cref="PeaceFacts"/> are an NPC's facts for a script's stop attacking
-/// (109; null: the session's defaults) and <see cref="Stopped"/> is the host's part of each NPC's stop (its animation interrupt), run after
-/// the session took it. ARC-DEV-178 (B19): <see cref="StartMapAreaAt"/> is the area at a tile of the start map (<see cref="AreaStartMapAreas"/>) for get
-/// area when the shown map is the start map with map-list area 0; null (or an answer of null): not answered. ARC-DEV-231 (MIG13 S14a, GT158–GT161):
-/// <see cref="ScriptWalk"/> starts a script's walk to (69) or run to (74) of an NPC of the shown map to a cell (the AI host's goal 7 / 55 starter) and answers what happened;
-/// without it a run with a walk or run action is left unapplied. ARC-DEV-233 (S14b, GT162): <see cref="HealFatigue"/> takes an amount of fatigue damage off an NPC of the shown map through the session's life
-/// step (whose get-up starts for a critter that comes round) and answers whether the session took it; without it a run with a heal fatigue is left unapplied. <see cref="ScriptAnimate"/> starts a script's perform animation (62, goal 0 or 60) of an NPC of the shown map in the AI host and
-/// answers what happened; without it a run with a perform animation is left unapplied. ARC-DEV-234 (S14c, GT164): <see cref="ScriptSteal"/> starts a script's try to steal 100 coins (115) of an NPC of the shown map
-/// from another NPC or the PC (<see cref="AreaScriptWorld"/> passes the victim as the PC's scheduler id) and answers what happened; without it a run with a steal is left unapplied. ARC-DEV-236 (S14e, GT187): <see cref="ScriptProne"/> makes an NPC of the shown map lie down (a level-4 interrupt of its runs, then the fall art) and answers what happened; without it a run with a become prone is left unapplied. ARC-DEV-241 (S14f, GT183/GT184): <see cref="ScriptCast"/> (caster, target, spell, free, unresistable) casts a script's spell at an NPC of the shown map or the PC by an NPC of the shown map or by none, and answers what happened; without it a run with a cast is left unapplied. ARC-DEV-243 (S14g, GT194–GT197): <see cref="ScriptDamage"/> (victim, amount, damage type, unresistable) deals a script's damage to an NPC of the shown map or the PC and <see cref="ScriptHeal"/> (victim, amount) heals its hit points; each answers what happened, and without it a run with the action is left unapplied.
-/// ARC-DEV-371 (E1-c3): <see cref="Critter"/> says whether a script's prototype number (the basic number, <see cref="AreaPrototypeItems.PrototypeOffset"/> added for the file) names a critter prototype the
-/// session can create (a prototype file that reads as an NPC's), so a create object of it makes a critter (<see cref="GameSessionOwner.CreateCritterNear"/>) and not a ground item; without it a critter prototype is
-/// refused as before. <see cref="CreatedRow"/> answers a created critter's base record by its entity (the run's NPC rows are the shown map's and the loaded maps'; a critter created at run time has none of them).
-/// ARC-DEV-386 (E1-c4): <see cref="CritterMade"/> is told the entity of each critter the run created, right after it exists, so the host generates its inventory (the original's create finish runs the restock body 0x463C60, OM16, RK14);
-/// ARC-SCRIPT-3915: <see cref="TransformMade"/> is told the critter a use run's transform made, before the run's later actions on it, so the host runs it (the AI host and its combat values) by then.
-/// without it a created critter's list stays empty. ARC-SCRIPT-1163 (E5-a, NS2): <see cref="ScriptReaction"/> changes an NPC of the shown map's reaction toward the PC (set reaction 30 when its flag is true, adjust reaction 31) in the AI host and answers what happened;
-/// ARC-SCRIPT-1481 (VT1–VT3): <see cref="Vitals"/> answers an NPC's vitals (the hero's are the session's) for get hit points, get fatigue points and get stat 24, and <see cref="ScriptHealLife"/> (victim, fatigue amount, poison amount) takes fatigue damage and poison level off the hero or an NPC of the shown map through the session's life step; without it a run with a hero's heal fatigue or a heal poison is left unapplied.
-/// without it a run with a reaction action is left unapplied. ARC-SCRIPT-1164 (E5-b, WO3, WO4): <see cref="Openable"/> answers a portal's or container's lock identity, T0 baseline and ART facts on the shown map
-/// (<see cref="AreaScriptOpenable"/>; null for an object that is neither or not shown), for set lock state (53), toggle open or closed (88) and obj is open (36); without it those runs are left unapplied and the condition stops the run.
-/// ARC-SCRIPT-1294 (RM6): <see cref="ScriptStopSpell"/> (object entity, spell) interrupts the first active run of the spell that holds the object (the cast host's <see cref="Arcanum.Session.SessionSpellCaster.StopSpellOnObject"/>) and answers what happened;
-/// without it a run with a stop spell is left unapplied. ARC-SCRIPT-1620 (TI6): <see cref="ScriptAttack"/> (attacker entity, victim entity) raises the attack event of a script's attack (36, 0x447D2F) in the AI host (flags 2, loudness 1) and answers the stop of its plan;
-/// without it a run with an attack is left unapplied.
-/// ARC-SCRIPT-1735 (E5-a tail, ledger NS5, NS9): <see cref="ArtExists"/> says whether an art id names an ART file of the module's content (the original's test 0x502220 before a change art number, action 59, writes the new art id); without it a run with a change art number is left unapplied.
-/// ARC-SCRIPT-1562 (WE2, CP7, CP8): <see cref="Aptitude"/> answers an NPC of the shown map's effective magick-tech aptitude (the hero's is the session's) for the magick-tech adjustments (91, 80) of a combat-point script; without it those runs stop at an NPC.
-/// ARC-SCRIPT-1733 (CS5, CS6): <see cref="CanSee"/> and <see cref="CanHear"/> (observer, target; the PC as the scheduler's id) answer the sight (0x4AF260) and hearing (0x4AF470, normal loudness) checks of an NPC through the AI host, null for an observer or target it
-/// holds no facts of (the PC included since ARC-SCRIPT-1773); without them obj can see obj and obj can hear obj stop the run.
-/// ARC-WORLD-1837 (ledger TT20): <see cref="NpcTeleportRefusal"/> names why a script's teleport (44, 102) of an NPC of the shown map to a cell of the shown map cannot be requested (the AI host does not hold it, it is a follower, the cell is not held), or null,
-/// and <see cref="RequestNpcTeleport"/> records the request in the session's one slot (the original's 0x4D3380; the object moves at the next ping), called only after the run applied; without them a run that teleports an object other than the hero is left unapplied.
-/// ARC-SCRIPT-2326 (AR2): <see cref="BodyArmorUseArt"/> answers the use art of the body armour the hero wears (item field 0x5F, the one the hero's drawn body takes its armour part from), null when it is not read; without it get armor of the hero stops the run while armour is worn.
-/// ARC-SCRIPT-2505 (GR1): <see cref="StandardReaction"/> answers the standard effective reaction (0x4C0CC0) of an NPC of the shown map toward the hero (null: not known; without it get reaction of an NPC that is no dialog speaker is not modelled).
-/// ARC-SCRIPT-2342 (AR2, AR7): <see cref="NpcBodyArmor"/> answers what an NPC the session dressed wears on its body-armour slot now (null: not read; without it get armor of such an NPC is not modelled).
-/// ARC-SCRIPT-2506 (TI5): <see cref="CarryVitals"/> (created critter entity, hit-point percentage, fatigue percentage) sets the new critter of a script's transform (40) to the old one's percentages through the session's life
-/// (<see cref="AreaUseScriptHost.TransformDamage"/> makes the damage from the new critter's own maxima) and answers whether it did; without it a transform of an NPC below full hit points or fatigue is refused whole.
-/// ARC-SCRIPT-2514 (BS3c, 0x43CCA0 → 0x423FF0, 0x459740): <see cref="ObjectDestroyed"/> is told each shown-map scenery or container, and (ARC-SCRIPT-3959) placed NPC, a script's destroy applied, right after the session recorded it, so the viewer ends the object's goal runs (its loop, eye-candy overlays and hover) and the spell runs aimed at or cast from it; without it the runs stay as before.
-/// ARC-SCRIPT-3530 (ARC-SCRIPT-2788 before it): <see cref="Companions"/> answers the companions the party holds on the shown map (<see cref="AreaScriptCompanion"/>), each with the record of its home map as the record resolver reads it; the host reads such an object like one of the shown map's.
-/// ARC-SCRIPT-2519 (TI5c, F2, 0x502880, 0x502930): <see cref="NpcFacing"/> answers the facing an NPC of the shown map stands in now (its mover's, else its map art's rotation) so the made critter of a transform takes it; without it (or for an NPC it does not know) the made critter keeps its prototype's art facing.
-/// ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): <see cref="HeroTeleportRefusal"/> and <see cref="RequestHeroTeleport"/> take the hero's teleport of a handed-up item run and of the host's own item use (<see cref="AreaUseScriptHost.RunItemUse"/>) as the map transfer (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>,
-/// <see cref="AreaMapTransfers.QueueScriptTeleport"/>); without them an item move or item use whose script teleports the hero is refused.
-/// ARC-SCRIPT-3528 (MSC3): <see cref="HeroWeaponUseArt"/> answers the use art of the weapon the hero wears and <see cref="NpcWeapon"/> what an NPC of the shown map holds on the weapon location; without them get weapon type of an armed hero, or of any NPC, stops the run.
-/// ARC-SCRIPT-3717 (WE1): <see cref="NpcEffectTarget"/> answers the life target of an NPC of the shown map, whose effect list a script's add effect and remove effect change; without it (or its answer) such a run on an NPC is refused.
-/// ARC-MAGIC-5646 (ledger VL10): <see cref="SectorEntries"/> answers the shown map's record of sector entries, brought up to now, which orders the critters in vicinity inside a sector; without it they are listed as on arrival.
+/// The shown map as the script host (<see cref="AreaUseScriptHost"/>) sees it: what the conditions and actions of a script read from the live map, and what they make it do. Every member is read at each question, so the host follows the live state.
+/// Every member is required, so a connection the game forgets does not compile. The game supplies all of them. A question the map has no answer to is answered null (or by an empty list); a member that is itself null says "this host cannot do it at
+/// all": only a map without the game around it (<see cref="AreaScriptEmptyWorld"/>: the tests, the dialog stage, the quest kit) has such, and a run holding that action is left unapplied whole. (ARC-WORLD-081, set S15; ARC-DEV-6033.)
 /// </summary>
-public sealed record AreaScriptWorld(Func<CellCoord?> PcCell, Func<AreaObjectRecord, bool> Gone, Func<int, AreaPrototypeItem?> Item, Func<IDropMap?> DropMap,
-    Func<ScrObjectRef, bool>? Kill = null, Func<ScrObjectRef, bool>? CanKill = null, Func<ScrObjectRef, CellCoord?>? CritterCell = null,
-    Func<(int Area, bool StartMap)?>? MapArea = null, Func<string, SessionPeaceFacts>? PeaceFacts = null, Action<SessionPeaceStep>? Stopped = null,
-    Func<CellCoord, int?>? StartMapAreaAt = null, Func<string, CellCoord, bool, string>? ScriptWalk = null,
-    Func<ScrObjectRef, int, bool>? HealFatigue = null, Func<string, int, string>? ScriptAnimate = null, Func<string, string, string>? ScriptSteal = null, Func<string, string>? ScriptProne = null,
-    Func<string?, string, int, bool, bool, string>? ScriptCast = null, Func<string, int, int, bool, string>? ScriptDamage = null, Func<string, int, string>? ScriptHeal = null,
-    Func<string, bool>? ScriptDamageAsk = null, Func<int, bool>? Critter = null, Func<string, AreaObjectRecord?>? CreatedRow = null,
-    Action<string>? CritterMade = null, Func<string, int, bool, string>? ScriptReaction = null, Func<ScrObjectRef, AreaScriptOpenable?>? Openable = null,
-    Func<string, int, string>? ScriptStopSpell = null, Func<string, AreaScriptVitals?>? Vitals = null, Func<string, int, int, string>? ScriptHealLife = null,
-    Func<string, string, string>? ScriptAttack = null, Func<string, int?>? Aptitude = null, Func<string, string, bool?>? CanSee = null, Func<string, string, bool?>? CanHear = null,
-    Func<uint, bool>? ArtExists = null, Func<ScrTeleport, string?>? NpcTeleportRefusal = null, Action<ScrTeleport>? RequestNpcTeleport = null,
-    Func<uint?>? BodyArmorUseArt = null, Func<string, AreaScriptWornArmor?>? NpcBodyArmor = null, Func<string, int?>? StandardReaction = null, Func<string, int, int, bool>? CarryVitals = null,
-    Func<string, NeighborDirection?>? NpcFacing = null, Action<ScrObjectRef>? ObjectDestroyed = null,
-    Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill = null, Func<IReadOnlyList<AreaScriptCompanion>>? Companions = null,
-    Func<ScrTeleport, string?>? HeroTeleportRefusal = null, Action<ScrTeleport>? RequestHeroTeleport = null,
-    Func<string, SessionLifeTarget?>? NpcEffectTarget = null, Action<string>? TransformMade = null,
-    Func<string, AreaScriptNpcStats?>? NpcStats = null, Func<CellCoord, int>? SectorAptitude = null,
-    Func<uint?>? HeroWeaponUseArt = null, Func<string, AreaScriptWielded?>? NpcWeapon = null,
-    Func<AreaSectorEntries?>? SectorEntries = null);
+public sealed record AreaScriptWorld
+{
+    // The map and its objects.
+
+    /// <summary>The PC's live cell (the session's actor placement follows the walking actor only at a save or a map change); null: the session's placement counts.</summary>
+    public required Func<CellCoord?> PcCell { get; init; }
+    /// <summary>Whether a shown row is destroyed or switched off in the session (the original's object lists skip it).</summary>
+    public required Func<AreaObjectRecord, bool> Gone { get; init; }
+    /// <summary>The item a script's prototype number names (<see cref="AreaPrototypeItems.ScriptItem"/>); null when it names none.</summary>
+    public required Func<int, AreaPrototypeItem?> Item { get; init; }
+    /// <summary>The shown map as the placement of a create object reads it; null when no map is shown: nothing can be created.</summary>
+    public required Func<IDropMap?> DropMap { get; init; }
+    /// <summary>The shown map's map-list area and whether it is the start map, for get area (84); null when the map has no map-list row (outside map mode): get area is not answered. (ARC-SCRIPT-050.)</summary>
+    public required Func<(int Area, bool StartMap)?> MapArea { get; init; }
+    /// <summary>The area at a tile of the start map (<see cref="AreaStartMapAreas"/>), asked when the shown map is the start map with map-list area 0; null when the tile has none or the world-map data is not read yet: get area is not answered. (ARC-DEV-178, B19.)</summary>
+    public required Func<CellCoord, int?> StartMapAreaAt { get; init; }
+    /// <summary>The adjustment the sector at a cell makes to the magick-tech aptitude of an NPC standing in it, for get stat; 0 where it makes none. (ARC-SCRIPT-3894.)</summary>
+    public required Func<CellCoord, int> SectorAptitude { get; init; }
+    /// <summary>The shown map's record of sector entries, brought up to now, which orders the critters in vicinity inside a sector; null when none is kept: they are listed as on arrival. (ARC-MAGIC-5646, ledger VL10.)</summary>
+    public required Func<AreaSectorEntries?> SectorEntries { get; init; }
+    /// <summary>A portal's or container's lock identity, T0 baseline and ART facts on the shown map, for set lock state (53), toggle open or closed (88) and obj is open (36); null for an object that is neither or not shown: such a run is left unapplied and the
+    /// condition stops the run. (ARC-SCRIPT-1164, E5-b, WO3, WO4.)</summary>
+    public required Func<ScrObjectRef, AreaScriptOpenable?> Openable { get; init; }
+    /// <summary>Whether an art id names an ART file of the module's content (the original's test 0x502220 before a change art number, 59, writes the new id). Null: no content is read, and a run with a change art number is left unapplied. (ARC-SCRIPT-1735, NS5, NS9.)</summary>
+    public required Func<uint, bool>? ArtExists { get; init; }
+
+    // Who stands on the map.
+
+    /// <summary>An NPC's live cell when it is not where its map data puts it (an NPC the AI moved, a companion), for the critters in a run's vicinity; null: its row's cell. (ARC-SCRIPT-047.)</summary>
+    public required Func<ScrObjectRef, CellCoord?> CritterCell { get; init; }
+    /// <summary>The facing an NPC of the shown map stands in now (its mover's, else its map art's rotation), which the critter a transform makes takes; null for an NPC it does not know: the made critter keeps its prototype's facing. (ARC-SCRIPT-2519, TI5c, F2, 0x502880, 0x502930.)</summary>
+    public required Func<string, NeighborDirection?> NpcFacing { get; init; }
+    /// <summary>The companions the party holds on the shown map, each with the record of its home map as the record resolver reads it; the host reads such an object like one of the shown map's. Empty without companions. (ARC-SCRIPT-3530.)</summary>
+    public required Func<IReadOnlyList<AreaScriptCompanion>> Companions { get; init; }
+    /// <summary>The base record of a critter created at run time, by its entity (no map's rows hold it); null for any other entity. (ARC-DEV-371, E1-c3.)</summary>
+    public required Func<string, AreaObjectRecord?> CreatedRow { get; init; }
+    /// <summary>Whether a script's prototype number (the basic number, <see cref="AreaPrototypeItems.PrototypeOffset"/> added for the file) names a critter prototype the session can create, so a create object of it makes a critter
+    /// (<see cref="GameSessionOwner.CreateCritterNear"/>) and not a ground item. (ARC-DEV-371, E1-c3.)</summary>
+    public required Func<int, bool> Critter { get; init; }
+
+    // What a critter is like.
+
+    /// <summary>An NPC's vitals (the hero's are the session's) for get hit points, get fatigue points and get stat 24; null when not known. (ARC-SCRIPT-1481, VT1–VT3.)</summary>
+    public required Func<string, AreaScriptVitals?> Vitals { get; init; }
+    /// <summary>An NPC's stored stats for get stat; null when not known: the stat is not answered. (ARC-SCRIPT-3894, GS5, GS6.)</summary>
+    public required Func<string, AreaScriptNpcStats?> NpcStats { get; init; }
+    /// <summary>An NPC's effective magick-tech aptitude (the hero's is the session's) for the adjustments (91, 80) of a combat-point script; null when not known: the run stops. (ARC-SCRIPT-1562, WE2, CP7, CP8.)</summary>
+    public required Func<string, int?> Aptitude { get; init; }
+    /// <summary>The life target of an NPC, whose effect list a script's add effect and remove effect change; null when not known: such a run on the NPC is refused. (ARC-SCRIPT-3717, WE1.)</summary>
+    public required Func<string, SessionLifeTarget?> NpcEffectTarget { get; init; }
+    /// <summary>The standard effective reaction (0x4C0CC0) of an NPC toward the hero; null when not known: get reaction of an NPC that is no dialog speaker is not modelled. (ARC-SCRIPT-2505, GR1.)</summary>
+    public required Func<string, int?> StandardReaction { get; init; }
+    /// <summary>The sight check (0x4AF260) of an observer toward a target (the PC as the scheduler's id) in the AI host; null when it holds no facts of one of them: obj can see obj stops the run. (ARC-SCRIPT-1733, CS5.)</summary>
+    public required Func<string, string, bool?> CanSee { get; init; }
+    /// <summary>The hearing check (0x4AF470, normal loudness) of a listener toward a source, answered as <see cref="CanSee"/> is. (ARC-SCRIPT-1733, CS6.)</summary>
+    public required Func<string, string, bool?> CanHear { get; init; }
+    /// <summary>The use art of the body armour the hero wears (item field 0x5F, the one the hero's drawn body takes its armour part from); null when it is not read: get armor of the hero stops the run while armour is worn. (ARC-SCRIPT-2326, AR2.)</summary>
+    public required Func<uint?> BodyArmorUseArt { get; init; }
+    /// <summary>What an NPC the session dressed wears on its body-armour slot now; null when not read: get armor of it is not modelled. (ARC-SCRIPT-2342, AR2, AR7.)</summary>
+    public required Func<string, AreaScriptWornArmor?> NpcBodyArmor { get; init; }
+    /// <summary>The use art of the weapon the hero wears; null when not read: get weapon type of an armed hero stops the run. (ARC-SCRIPT-3528, MSC3.)</summary>
+    public required Func<uint?> HeroWeaponUseArt { get; init; }
+    /// <summary>What an NPC holds on the weapon location; null when not read: get weapon type of it stops the run. (ARC-SCRIPT-3528, MSC3.)</summary>
+    public required Func<string, AreaScriptWielded?> NpcWeapon { get; init; }
+    /// <summary>An NPC's facts for a script's stop attacking (109); the session's defaults for one the AI host does not hold. (ARC-SCRIPT-052.)</summary>
+    public required Func<string, SessionPeaceFacts> PeaceFacts { get; init; }
+
+    // What a run tells the map it did.
+
+    /// <summary>The host's part of each NPC's stop attacking (its animation interrupt), told after the session took it. (ARC-SCRIPT-052.)</summary>
+    public required Action<SessionPeaceStep> Stopped { get; init; }
+    /// <summary>Told the entity of each critter the run created, right after it exists, so its inventory is generated (the original's create finish runs the restock body 0x463C60, OM16, RK14). (ARC-DEV-386, E1-c4.)</summary>
+    public required Action<string> CritterMade { get; init; }
+    /// <summary>Told the critter a use run's transform made, before the run's later actions on it, so the AI host runs it by then. (ARC-SCRIPT-3915.)</summary>
+    public required Action<string> TransformMade { get; init; }
+    /// <summary>Told each scenery, container, placed NPC or item a script's destroy applied, right after the session recorded it, so the object's goal runs (its loop, eye-candy overlays and hover) and the spell runs aimed at or cast from it end.
+    /// (ARC-SCRIPT-2514, BS3c, 0x43CCA0 → 0x423FF0, 0x459740; ARC-SCRIPT-3959.)</summary>
+    public required Action<ScrObjectRef> ObjectDestroyed { get; init; }
+
+    // What an action does to a critter's life. Null: the host has no life step for it.
+
+    /// <summary>Applies a script's kill (58) to an NPC, a death with no killer, and answers whether the session took it. (ARC-WORLD-114.)</summary>
+    public required Func<ScrObjectRef, bool>? Kill { get; init; }
+    /// <summary>Whether <see cref="Kill"/> can kill the NPC (its combat values read), asked before the run applies anything: a kill of one it cannot kill leaves the run unapplied. (ARC-WORLD-114.)</summary>
+    public required Func<ScrObjectRef, bool> CanKill { get; init; }
+    /// <summary>A script's damage (60) or unresistable damage (138): victim, amount, damage type, unresistable; answers what happened. (ARC-DEV-243, S14g, GT194.)</summary>
+    public required Func<string, int, int, bool, string>? ScriptDamage { get; init; }
+    /// <summary>Asks the taking-damage script of an object that is destroyed already and takes no damage; its answer changes nothing. (ARC-DEV-261, GT198.)</summary>
+    public required Func<string, bool> ScriptDamageAsk { get; init; }
+    /// <summary>A script's heal hit points (75): victim, amount; answers what happened. (ARC-DEV-243, S14g, GT196.)</summary>
+    public required Func<string, int, string>? ScriptHeal { get; init; }
+    /// <summary>Takes an amount of fatigue damage off an NPC through the session's life step (whose get-up starts for a critter that comes round) and answers whether the session took it. (ARC-DEV-233, S14b, GT162.)</summary>
+    public required Func<ScrObjectRef, int, bool>? HealFatigue { get; init; }
+    /// <summary>Takes fatigue damage and poison level off the hero or an NPC (victim, fatigue amount, poison amount) through the session's life step, for the hero's heal fatigue and any heal poison. (ARC-SCRIPT-1481.)</summary>
+    public required Func<string, int, int, string>? ScriptHealLife { get; init; }
+    /// <summary>Sets the new critter of a script's transform (40) to the old one's hit-point and fatigue percentages through the session's life (<see cref="AreaUseScriptHost.TransformDamage"/> makes the damage from the new critter's own maxima) and answers whether it
+    /// did. Null: a transform of an NPC below full hit points or fatigue is refused whole. (ARC-SCRIPT-2506, TI5.)</summary>
+    public required Func<string, int, int, bool>? CarryVitals { get; init; }
+
+    // What an action starts in the AI host or the cast host; each answers what happened. Null: there is no such host.
+
+    /// <summary>A script's walk to (69) or run to (74, the flag) of an NPC to a cell: the AI host's goal 7 / 55. (ARC-DEV-231, MIG13 S14a, GT158–GT161.)</summary>
+    public required Func<string, CellCoord, bool, string>? ScriptWalk { get; init; }
+    /// <summary>A script's perform animation (62) of an NPC: goal 0 or 60. (ARC-DEV-233, S14b.)</summary>
+    public required Func<string, int, string>? ScriptAnimate { get; init; }
+    /// <summary>A script's try to steal 100 coins (115) of an NPC from another NPC or the PC (the scheduler's id). (ARC-DEV-234, S14c, GT164.)</summary>
+    public required Func<string, string, string>? ScriptSteal { get; init; }
+    /// <summary>A script's become prone: a level-4 interrupt of the NPC's runs, then the fall art. (ARC-DEV-236, S14e, GT187.)</summary>
+    public required Func<string, string>? ScriptProne { get; init; }
+    /// <summary>A script's cast: caster (null: none), target, spell, free, unresistable. (ARC-DEV-241, S14f.)</summary>
+    public required Func<string?, string, int, bool, bool, string>? ScriptCast { get; init; }
+    /// <summary>A script's stop spell: interrupts the first active run of the spell that holds the object (object entity, spell; <see cref="Arcanum.Session.SessionSpellCaster.StopSpellOnObject"/>). (ARC-SCRIPT-1294, RM6.)</summary>
+    public required Func<string, int, string>? ScriptStopSpell { get; init; }
+    /// <summary>A script's attack (36, 0x447D2F): raises the attack event of the attacker on the victim (flags 2, loudness 1) and answers the stop of its plan. (ARC-SCRIPT-1620, TI6.)</summary>
+    public required Func<string, string, string>? ScriptAttack { get; init; }
+    /// <summary>A script's change of an NPC's reaction toward the PC: set reaction (30) when the flag is true, else adjust reaction (31). Without it a quest giver's own reaction change is skipped and that run still applies. (ARC-SCRIPT-1163, E5-a, NS2.)</summary>
+    public required Func<string, int, bool, string>? ScriptReaction { get; init; }
+    /// <summary>A script's use item with skill (79): NPC, item (null: none), target, skill, modifier; the NPC's goal 40. (ARC-SCRIPT-2752, SX3.)</summary>
+    public required Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill { get; init; }
+
+    // Teleports. A request is made only after its refusal answered null and the run applied. Null: the host has no change of place, and a run that teleports is left unapplied.
+
+    /// <summary>Why a script's teleport (44, 102) of an NPC cannot be requested (the AI host does not hold it, it is a follower, the cell is not held), or an answer of null. (ARC-WORLD-1837, ledger TT20.)</summary>
+    public required Func<ScrTeleport, string?>? NpcTeleportRefusal { get; init; }
+    /// <summary>Records the NPC's teleport in the session's one slot (the original's 0x4D3380; the object moves at the next ping). (ARC-WORLD-1837, ledger TT20.)</summary>
+    public required Action<ScrTeleport>? RequestNpcTeleport { get; init; }
+    /// <summary>Why the hero's teleport of a handed-up item run or of the host's own item use (<see cref="AreaUseScriptHost.RunItemUse"/>) cannot be queued (<see cref="AreaMapTransfers.ScriptTeleportRefusal"/>), or an answer of null. (ARC-SCRIPT-3598, ARC-SCRIPT-3602, TT20.)</summary>
+    public required Func<ScrTeleport, string?>? HeroTeleportRefusal { get; init; }
+    /// <summary>Queues the hero's teleport as the map transfer (<see cref="AreaMapTransfers.QueueScriptTeleport"/>). (ARC-SCRIPT-3598, ARC-SCRIPT-3602.)</summary>
+    public required Action<ScrTeleport>? RequestHeroTeleport { get; init; }
+}
