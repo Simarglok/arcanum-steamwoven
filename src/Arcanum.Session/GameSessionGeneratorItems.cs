@@ -42,7 +42,7 @@ public sealed partial class GameSessionOwner
         }
         // ARC-RENDER-4176: the copy carries the generator's object whole, its body art too: a marked generator's copy is marked (and holds a worn record, possibly empty, as a marked NPC does).
         var marked = _inventory.NpcBodyArt.Contains(generator);
-        if ((worn.Count > 0 || marked) && (_inventory.NpcWorn.Count < SessionInventoryState.MaxNpcWorn)) { _inventory.NpcWorn[copy] = worn; if (marked) _inventory.NpcBodyArt.Add(copy); }
+        if ((worn.Count > 0 || marked) && _inventory.DressedNpcs < SessionInventoryState.MaxNpcWorn) _inventory.Dress(copy, worn, newBodyArt: marked);
         return copied;
     }
 
@@ -54,10 +54,7 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private void CopyItemRecords(string from, string to)
     {
-        if (_inventory.Identified.Contains(from) && _inventory.Identified.Count < SessionInventoryState.MaxIdentified) _inventory.Identified.Add(to);
-        if (_inventory.ItemFields.TryGetValue(from, out var written) && _inventory.ItemFields.Count < ItemFieldRowLimit) _inventory.ItemFields[to] = written;
-        foreach (var (key, slot) in _inventory.ScriptSlots.Where(pair => pair.Key.Entity == from).OrderBy(pair => pair.Key.Point).ToArray())
-            if (_inventory.ScriptSlots.Count < SessionItemScripts.MaxStoredSlots) _inventory.ScriptSlots[(to, key.Point)] = slot;
+        _inventory.CopyMarks(from, to);
         _durability.CopyWear(from, to, _limits);
     }
 }

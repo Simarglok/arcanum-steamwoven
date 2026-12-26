@@ -514,7 +514,7 @@ public sealed partial class GameSessionOwner
                 MarkCheckWield(npc);
             }
             if (held.Source != SessionPlacedSource.Made) _inventory.Hero.SetGiven(new(item, held.Origin));
-            if (identify) _inventory.Identified.Add(item);
+            if (identify) _inventory.Identify(item);
         }
         if (into is not null) DestroyObject(item);
         Revise();

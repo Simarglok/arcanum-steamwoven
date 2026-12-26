@@ -308,7 +308,7 @@ public sealed class SessionInventoryState
     public IReadOnlyList<string> NpcBodyArt { get; init; } = [];
 
     /// <summary>ARC-RES-1441 (schema 95): the slots the arrangement at the open of a loot, steal or See Contents window gave the items of seed holders, by holder entity in ordinal order
-    /// (<c>InventoryDomain.HolderSlots</c>); no row is empty.</summary>
+    /// (<c>InventoryDomain.SlotsOf</c>); no row is empty.</summary>
     public IReadOnlyList<SessionHolderSlots> HolderSlots { get; init; } = [];
 
     /// <summary>ARC-RES-1441: how many holders keep arranged slots at once (as many as the dressed NPCs may, many times over).</summary>

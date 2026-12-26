@@ -114,5 +114,140 @@ public sealed class InventoryRecordsStateTests
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
     }
 
+    [TestMethod]
+    public void A_refused_state_names_its_first_faulty_part()
+    {
+        using var owner = Handled();
+        var sound = owner.Capture().Inventory;
+        SessionInventoryState With(string[]? identified = null, SessionItemFieldRecord[]? fields = null, SessionHolderSlots[]? slots = null, SessionGeneratedContainer[]? filled = null, SessionNpcWear[]? worn = null,
+            string[]? bodyArt = null, SessionItemScriptSlot[]? scripts = null, SessionAmmoRecord[]? ammo = null) => new(sound.Gold, [.. sound.Kit], [.. sound.Pc], [.. sound.Made], [.. sound.Npcs], [.. sound.Placed],
+                ammo ?? [.. sound.Ammo], [.. sound.Given], [.. sound.Piles], scripts ?? [.. sound.ScriptSlots], [.. sound.Weights], identified ?? [.. sound.Identified], sound.LastDiscardedMade, null, filled ?? [.. sound.Generated],
+                worn ?? [.. sound.NpcWorn])
+            { ItemFields = fields ?? sound.ItemFields, HolderSlots = slots ?? sound.HolderSlots, NpcBodyArt = bodyArt ?? sound.NpcBodyArt };
+        void Is(GameSessionFailure failure, SessionInventoryState saved, string? destroyed = null) =>
+            Assert.AreEqual(failure, InventoryDomain.Restore(saved, true, new(), destroyed is null ? new HashSet<string>() : new HashSet<string> { destroyed }, out _));
+        const GameSessionFailure None = GameSessionFailure.None, Invalid = GameSessionFailure.InvalidSnapshot, TooMany = GameSessionFailure.BudgetExceeded;
+        Is(None, With());
+
+        string[] badMarks = [.. sound.Identified.Reverse()], badBodyArt = [Chest];
+        SessionItemFieldRecord[] badFields = [new("ledger", default)];
+        SessionHolderSlots[] badSlots = [new(Chest, [])];
+        SessionGeneratedContainer[] badFilled = [new(Exterior, Crate), new(Exterior, Crate)];
+        SessionNpcWear[] badWorn = [new(Guard, [new(EquipmentSlot.Armor, "coat"), new(EquipmentSlot.Weapon, "club")])];
+        SessionItemScriptSlot[] badScripts = [new("kit:1", ScrPoint.DialogOverride, 1, 0, 0)];
+        Is(Invalid, With(identified: badMarks));
+        Is(Invalid, With(fields: badFields));
+        Is(Invalid, With(slots: badSlots));
+        Is(Invalid, With(filled: badFilled));
+        Is(Invalid, With(worn: badWorn));
+        Is(Invalid, With(worn: [new(Guard, [new(EquipmentSlot.Armor, "coat")]), new(Merchant, [new(EquipmentSlot.Armor, "coat")])], bodyArt: []));
+        Is(Invalid, With(bodyArt: badBodyArt));
+        Is(Invalid, With(scripts: badScripts));
+        foreach (var gone in new[] { "ledger", "plank", "coat" }) Is(Invalid, With(), destroyed: gone);
+
+        // Each part is looked at before the next: a fault in it is named, not that the next one is too long.
+        var fields = new SessionItemFieldRecord[SessionInventoryState.MaxItemFields + 1];
+        var slots = new SessionHolderSlots[SessionInventoryState.MaxHolderSlots + 1];
+        var filled = new SessionGeneratedContainer[SessionInventoryState.MaxGenerated + 1];
+        var worn = new SessionNpcWear[SessionInventoryState.MaxNpcWorn + 1];
+        var bodyArt = new string[SessionInventoryState.MaxNpcWorn + 1];
+        var scripts = new SessionItemScriptSlot[SessionItemScripts.MaxStoredSlots + 1];
+        var ammo = new SessionAmmoRecord[new GameSessionLimits().MaxAmmoRecords + 1];
+        Is(TooMany, With(identified: new string[SessionInventoryState.MaxIdentified + 1], fields: badFields));
+        Is(Invalid, With(identified: badMarks, fields: fields));
+        Is(TooMany, With(fields: fields, slots: badSlots));
+        Is(Invalid, With(fields: badFields, slots: slots));
+        Is(TooMany, With(slots: slots, filled: badFilled));
+        Is(Invalid, With(slots: badSlots, filled: filled));
+        Is(TooMany, With(filled: filled, worn: badWorn));
+        Is(Invalid, With(filled: badFilled, worn: worn));
+        Is(TooMany, With(worn: worn, bodyArt: badBodyArt));
+        Is(Invalid, With(worn: badWorn, bodyArt: bodyArt));
+        Is(TooMany, With(bodyArt: bodyArt, scripts: badScripts));
+        Is(Invalid, With(bodyArt: badBodyArt, scripts: scripts));
+        Is(TooMany, With(scripts: scripts));
+        Is(Invalid, With(scripts: badScripts, ammo: ammo));
+    }
+
+    [TestMethod]
+    public void A_change_of_what_is_worn_laid_marked_or_scripted_is_one_act()
+    {
+        var inventory = new InventoryDomain();
+        var given = new Dictionary<EquipmentSlot, string> { [EquipmentSlot.Armor] = "coat", [EquipmentSlot.Weapon] = "club" };
+        inventory.Dress(Guard, given);
+        given.Clear();
+        CollectionAssert.AreEqual(new[] { "club", "coat" }, inventory.WornBy(Guard)!.Values.ToArray(), "a record of its own, by slot");
+        Assert.AreEqual((1, 0), (inventory.DressedNpcs, inventory.NpcBodyArt.Count));
+        var before = inventory.WornBy(Guard);
+        inventory.Dress(Guard, new Dictionary<EquipmentSlot, string> { [EquipmentSlot.Armor] = "mail" }, newBodyArt: true);
+        Assert.AreEqual(("mail", true), (inventory.WornBy(Guard)!.Values.Single(), inventory.NpcBodyArt.Contains(Guard)));
+        inventory.UndoDress(Guard, before, hadBodyArt: false);
+        Assert.AreEqual((2, 0), (inventory.WornBy(Guard)!.Count, inventory.NpcBodyArt.Count));
+        inventory.Dress(Merchant, new Dictionary<EquipmentSlot, string>(), newBodyArt: true);
+        inventory.UndoDress(Merchant, null, hadBodyArt: true);
+        Assert.IsTrue(inventory.WornBy(Merchant) is null && inventory.NpcBodyArt.Contains(Merchant), "body art it had before stays");
+        inventory.Unwear("coat");
+        inventory.TakeOff(Guard, EquipmentSlot.Weapon);
+        Assert.AreEqual(0, inventory.WornBy(Guard)!.Count, "it wears nothing, which is not the same as no record");
+
+        inventory.ArrangeHolder(Chest, [new("box", 0), new("apple", 2)]);
+        inventory.LayInHolder(Chest, "plank", 30);
+        inventory.LayInHolder(Guard, "coat", 5);
+        inventory.ForgetSlot("coat");
+        Assert.AreEqual((3, null), (inventory.SlotsOf(Chest)!.Count, inventory.SlotsOf(Guard)));
+        inventory.ArrangeHolder(Chest, [new("box", 4)]);
+        Assert.AreEqual(new KeyValuePair<string, int>("box", 4), inventory.SlotsOf(Chest)!.Single(), "the new layout is the whole one");
+
+        inventory.Identify("box");
+        inventory.Identify(["box", "note"]);
+        inventory.WriteStart("box", 7);
+        inventory.FlipDisplay("box");
+        inventory.FlipDisplay("note");
+        inventory.FlipDisplay("note");
+        inventory.KeepScriptSlots(new Dictionary<(string, int), ScrSlot> { [("box", 4)] = new(12, 0, 0), [("box", 1)] = new(11, 0, 0) });
+        inventory.CopyMarks("box", "copy");
+        Assert.AreEqual((3, 2, 4), (inventory.Identified.Count, inventory.ItemFields.Count, inventory.ScriptSlots.Count), "two turns of the note leave nothing");
+        Assert.AreEqual((new SessionItemFieldWrites(7, true), 12), (inventory.ItemFields["copy"], inventory.ScriptSlots[("copy", 4)].Script));
+        inventory.ForgetMarks("box");
+        Assert.IsFalse(inventory.Identified.Contains("box") || inventory.ItemFields.ContainsKey("box") || inventory.SlotsOf(Chest) is not null);
+        Assert.AreEqual(4, inventory.ScriptSlots.Count, "the last script of a deleted item still reads its slots");
+        inventory.ForgetScriptSlots("box");
+        Assert.IsTrue(inventory.ScriptSlots.Keys.All(key => key.Entity == "copy"));
+
+        inventory.FillOnce(Exterior, Crate);
+        inventory.FillOnce(Exterior, Crate);
+        Assert.AreEqual(new SessionGeneratedContainer(Exterior, Crate), inventory.Generated.Single());
+        inventory.LayInHolder(Merchant, "note", 1);
+        inventory.ForgetHolder(Merchant);
+        Assert.IsTrue(inventory.SlotsOf(Merchant) is null && !inventory.NpcBodyArt.Contains(Merchant));
+    }
+
+    [TestMethod]
+    public void Reading_the_state_allocates_nothing()
+    {
+        using var owner = Handled();
+        Assert.AreEqual(GameSessionFailure.None, InventoryDomain.Restore(owner.Capture().Inventory, true, new(), new HashSet<string>(), out var inventory));
+        Free("worn", () => inventory.WornBy(Merchant) is { } worn && worn.TryGetValue(EquipmentSlot.Armor, out var armor) && armor == "kit:3" && inventory.WornBy(Chest) is null && inventory.CanDress(Chest));
+        Free("body art", () => inventory.NpcBodyArt.Contains(Merchant) && inventory.DressedNpcs == 3);
+        Free("slots", () => inventory.SlotsOf(Chest) is { } slots && slots.TryGetValue("plank", out var slot) && slot == 30 && inventory.CanLayIn(Guard));
+        Free("filled once", () => inventory.Generated.Contains(new(Exterior, Crate)));
+        Free("identified", () => inventory.Identified.Contains("ledger"));
+        Free("fields", () => inventory.ItemFields.TryGetValue("ledger", out var fields) && fields.WrittenStart == 2140);
+        Free("scripts", () => inventory.ScriptSlots.TryGetValue(("kit:1", SessionScriptPoint.WieldOn), out var script) && script.Script == 1202);
+        // What is asked every frame of an NPC that is shown.
+        Free("wear stamp", () => owner.QueryNpcWearStamp(Merchant) is not null);
+        Free("item questions", () => owner.QueryItemIdentified("ledger") && owner.QueryItemFieldWrites("ledger").DisplayFlipped && owner.QueryContainerGenerated(Exterior, Crate));
+    }
+
+    private static void Free(string what, Func<bool> read)
+    {
+        for (var i = 0; i < 100; i++) Assert.IsTrue(read(), what);
+        GC.Collect(); // as in AllocationProbe of the World tests: waits out a background collection that would falsify the reading
+        var seen = 0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) if (read()) seen++;
+        Assert.AreEqual((0L, 100), (GC.GetAllocatedBytesForCurrentThread() - before, seen), what);
+    }
+
     private static string Saved([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "Fixtures", SavedText);
 }

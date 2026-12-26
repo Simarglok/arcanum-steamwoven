@@ -351,8 +351,8 @@ public sealed partial class GameSessionOwner
         return _inventory.NpcHeld - freed + lines <= _limits.MaxNpcItems && GoldRecordCount + plans.Count <= _limits.MaxGoldRecords &&
             AmmoRecordCount + lines <= _limits.MaxAmmoRecords && _inventory.Generated.Count + plans.Count(plan => plan.Generates) <= SessionInventoryState.MaxGenerated &&
             // ARC-WORLD-103: and the record of every NPC its wield dresses.
-            _inventory.NpcWorn.Count + plans.Count(plan => plan.Kind == SessionHolderKind.Npc && plan.Outcome != SessionRestockOutcome.Unsupported &&
-                !_inventory.NpcWorn.ContainsKey(plan.Holder)) <= SessionInventoryState.MaxNpcWorn;
+            _inventory.DressedNpcs + plans.Count(plan => plan.Kind == SessionHolderKind.Npc && plan.Outcome != SessionRestockOutcome.Unsupported &&
+                _inventory.WornBy(plan.Holder) is null) <= SessionInventoryState.MaxNpcWorn;
     }
 
     // ARC-WORLD-100: the host's facts of a container the session generated once have no source and no flag 0x200 any more (RK10).
@@ -383,7 +383,7 @@ public sealed partial class GameSessionOwner
         }
         if (plan.Set is null)
         {
-            if (plan.Generates) _inventory.Generated.Add(new(map, plan.Holder));
+            if (plan.Generates) _inventory.FillOnce(map, plan.Holder);
             return new(plan.Holder, plan.Outcome, plan.Deleted.Count, 0, null, [], 0, 0) { Removals = removals.Result };
         }
         var loot = plan.Seed is { } draws ? RestockRules.GenerateOnce(plan.Set, draws) : RestockRules.Generate(plan.Set, new SessionRestockRolls(this));
@@ -407,7 +407,7 @@ public sealed partial class GameSessionOwner
             else if (outcome == RestockCreation.Refused) refused++;
             else skipped++;
         }
-        if (plan.Generates) _inventory.Generated.Add(new(map, plan.Holder));
+        if (plan.Generates) _inventory.FillOnce(map, plan.Holder);
         return new(plan.Holder, plan.Outcome, plan.Deleted.Count, coins, pile, created.AsReadOnly(), refused, skipped) { Removals = removals.Result, Messages = report.Messages.AsReadOnly(), ScriptFailure = report.Failure };
     }
 

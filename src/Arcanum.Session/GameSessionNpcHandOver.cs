@@ -117,7 +117,7 @@ public sealed partial class GameSessionOwner
         if (held.Facts.Worn) facts = WithWieldScripts(item, facts, scripts);
         if (facts.HasScript(SessionScriptPoint.RemoveItem) || held.Facts.Worn && facts.HasScript(SessionScriptPoint.WieldOff)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
-        if (held.Facts.Worn && !_inventory.NpcWorn.ContainsKey(from) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (held.Facts.Worn && !_inventory.CanDress(from)) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         if (placeAt is not { } cell)
         {
@@ -179,7 +179,7 @@ public sealed partial class GameSessionOwner
     private GameSessionFailure? HolderMoveBudget(string from, string to, SessionHolderKind kind, string item, bool worn) =>
         _inventory.AddedTo(to).Count + SeedItemCount(to, kind) >= SessionMapInventorySeed.MaxListLength
         || _inventory.NpcOf(item) is null && _inventory.NpcHeld >= _limits.MaxNpcItems
-        || worn && !_inventory.NpcWorn.ContainsKey(from) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn
+        || worn && !_inventory.CanDress(from)
             ? GameSessionFailure.BudgetExceeded : null;
 
     // The removal from an NPC's list (0x467860) and the insertion at the end of another holder's (0x466640), without a revision: the caller checked everything. facts are the item's as the giver's list shows them.

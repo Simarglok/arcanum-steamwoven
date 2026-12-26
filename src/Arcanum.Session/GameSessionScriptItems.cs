@@ -385,7 +385,7 @@ public sealed partial class GameSessionOwner
         if (held && old.WrittenStart == start) return NoChange();
         if (!held && _inventory.ItemFields.Count >= ItemFieldRowLimit) return Reject(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _inventory.ItemFields[entity] = old with { WrittenStart = start };
+        _inventory.WriteStart(entity, start);
         return Changed();
     }
 
@@ -400,11 +400,9 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(entity);
         if (!SessionValidation.Entity(entity) || _durability.Destroyed.Contains(entity)) return Reject(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var held = _inventory.ItemFields.TryGetValue(entity, out var old);
-        if (!held && _inventory.ItemFields.Count >= ItemFieldRowLimit) return Reject(GameSessionFailure.BudgetExceeded);
+        if (!_inventory.ItemFields.ContainsKey(entity) && _inventory.ItemFields.Count >= ItemFieldRowLimit) return Reject(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        var now = old with { DisplayFlipped = !old.DisplayFlipped };
-        if (now.IsEmpty) _inventory.ItemFields.Remove(entity); else _inventory.ItemFields[entity] = now;
+        _inventory.FlipDisplay(entity);
         return Changed();
     }
 }

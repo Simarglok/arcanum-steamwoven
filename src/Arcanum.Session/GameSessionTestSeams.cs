@@ -30,7 +30,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>The session's record of what the NPC wears is exactly this (nothing given: it wears nothing), whatever its map data says.</summary>
     internal void SetNpcWornForTests(string npc, params (EquipmentSlot Slot, string Item)[] worn) =>
-        _inventory.NpcWorn[npc] = new(worn.ToDictionary(w => w.Slot, w => w.Item));
+        _inventory.Dress(npc, worn.ToDictionary(w => w.Slot, w => w.Item));
 
     private sealed class TestState(Action leave) : IDisposable
     {

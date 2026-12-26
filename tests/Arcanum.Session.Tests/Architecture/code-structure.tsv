@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	40923
+lines	GameSessionOwner	40899
 lines	TerrainViewerApp	34918
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
@@ -278,34 +278,16 @@ field-written-elsewhere	TerrainViewerApp._worldMenuAnalogDirection	1
 field-written-elsewhere	TerrainViewerApp._worldPointer	1
 field-written-elsewhere	TerrainViewerApp._worldRoute	1
 field-written-elsewhere	TerrainViewerApp._worldRouteSession	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionBarter.cs	10
 state-write	InventoryDomain from Arcanum.Session/GameSessionCreatedObjects.cs	4
-state-write	InventoryDomain from Arcanum.Session/GameSessionGeneratorItems.cs	5
-state-write	InventoryDomain from Arcanum.Session/GameSessionHeroThrowScripts.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionHolderGrid.cs	2
-state-write	InventoryDomain from Arcanum.Session/GameSessionIdentify.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionItemScripts.cs	3
 state-write	InventoryDomain from Arcanum.Session/GameSessionNpcLoad.cs	3
 state-write	InventoryDomain from Arcanum.Session/GameSessionNpcPickup.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcThrowScripts.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcTransfer.cs	2
-state-write	InventoryDomain from Arcanum.Session/GameSessionNpcWear.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcTransfer.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionObjectDirectory.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	11
+state-write	InventoryDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	6
 state-write	InventoryDomain from Arcanum.Session/GameSessionOwner.cs	7
-state-write	InventoryDomain from Arcanum.Session/GameSessionRestock.cs	4
-state-write	InventoryDomain from Arcanum.Session/GameSessionScriptItems.cs	3
-state-write	InventoryDomain from Arcanum.Session/GameSessionStandingScripts.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionTestSeams.cs	1
-state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionRestock.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	1
 state-write	SessionMapChanges from Arcanum.Session/GameSessionNpcLoad.cs	1
-open-collection	InventoryDomain.Generated	1
-open-collection	InventoryDomain.HolderSlots	1
-open-collection	InventoryDomain.Identified	1
-open-collection	InventoryDomain.ItemFields	1
-open-collection	InventoryDomain.NpcBodyArt	1
-open-collection	InventoryDomain.NpcWorn	1
-open-collection	InventoryDomain.ScriptSlots	1
 open-collection	InventoryDomain.Seeds	1
 optional-port	AreaAiScene.AlertedSound	1
 optional-port	AreaAiScene.AnimationClip	1
