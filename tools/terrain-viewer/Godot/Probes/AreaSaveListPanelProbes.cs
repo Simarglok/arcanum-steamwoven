@@ -10,6 +10,9 @@ internal static class AreaSaveListPanelProbes
     /// <summary>ARC-UI-3503: the button's hint the message window shows now ("" none).</summary>
     internal static string HintForSelfTest(this AreaSaveListPanel self) => self._art.Visible ? self._messageView.HoverTextForSelfTest() : "";
 
+    /// <summary>The stored message (a failed load or save) the message window shows now, or null.</summary>
+    internal static string? FailureForSelfTest(this AreaSaveListPanel self) => self._message.Log.Shown is { Stored: true } told ? told.Title : null;
+
     /// <summary>ARC-UI-2968: the notice as the original's look shows it (the dialog box's text while a question is open).</summary>
     internal static string ArtNoticeForSelfTest(this AreaSaveListPanel self) => !self._art.Visible ? "" : self._dialog.Visible ? self._dialog.TextForSelfTest() : self._noticeArt.Text;
 

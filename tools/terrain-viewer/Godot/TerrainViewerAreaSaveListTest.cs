@@ -152,14 +152,14 @@ public partial class ViewerToolsApp
             Require(_saveListPanel.HintForSelfTest() == "Action:\nLoad Game" && !_saveListPanel._noticeArt.Visible, "the hint shows: " + _saveListPanel.HintForSelfTest());
             _saveListPanel.PointAt(hintTexts, null, MessageLogNow);
             Require(_saveListPanel.HintForSelfTest().Length == 0 && _saveListPanel._noticeArt.Visible, "leaving blanks the box: " + _saveListPanel.HintForSelfTest());
-            // A notice that comes while a hint shows takes the box, so a refusal under the pointer is seen.
+            // A failed save under the pointer takes the box from the hint with the original's message, stored; its sound is played unless the game's own log played it.
             _saveListPanel.PointAt(hintTexts, AreaSaveListArtLayout.DeleteHint, MessageLogNow);
-            _saveList.Refresh(_saveList.Entries, _saveList.SelectedEntry!.Name, "synthetic refusal");
-            _saveListPanel.Render(_saveList, SelectedPreview());
-            Require(_saveListPanel._noticeArt.Visible && _saveListPanel._noticeArt.Text == "synthetic refusal" && _saveListPanel.HintForSelfTest().Length == 0,
-                "a refusal shows over the hint: " + _saveListPanel.ArtNoticeForSelfTest() + " | " + _saveListPanel.HintForSelfTest());
-            _saveList.Refresh(_saveList.Entries, _saveList.SelectedEntry!.Name, null);
-            _saveListPanel.Render(_saveList, SelectedPreview());
+            var failed = AreaSaveMessages.SaveWindowResult(SaveMessageTexts(), false);
+            Require(_saveListPanel.ShowFailure(_saveList, SelectedPreview(), failed, false, MessageLogNow) == 3004 && _saveListPanel.FailureForSelfTest() == failed.Title
+                && _saveListPanel.ShowFailure(_saveList, SelectedPreview(), failed, true, MessageLogNow) is null && SaveListOpen && _saveList.Selected == 1,
+                "a failed save shows its message over the hint: " + _saveListPanel.FailureForSelfTest());
+            _saveListPanel.PointAt(hintTexts, null, MessageLogNow);
+            Require(_saveListPanel.FailureForSelfTest() is null, "leaving the button blanks it: " + _saveListPanel.FailureForSelfTest());
             InventoryKey(Key.Enter);
             Require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && _saveListPanel._dialog.Visible && _saveListPanel._dialog.TextForSelfTest().StartsWith("Overwrite", StringComparison.Ordinal)
                 && _saveListPanel.ArtNoticeForSelfTest() == _saveListPanel._dialog.TextForSelfTest()
@@ -183,13 +183,15 @@ public partial class ViewerToolsApp
             Require(auto is { Name: "quicksave", IsAuto: true, Details: GameSaveDetails.Present } && auto.DisplayDescription == "Auto-Save"
                 && auto.Summary!.Location == "Crash Site" && auto.Summary.HeroName == "diagnostic PC" && auto.HasThumbnail == framed, "F7 wrote the auto-save: " + _quickSaveStatus);
 
-            // The load window: the auto-save first; it cannot be deleted; Down and Return load slot0000 under a new session.
+            // The load window: the auto-save first; a delete asks for it and then keeps it without a word; Down and Return load slot0000 under a new session.
             Age("slot0000", 30); Age("quicksave", 10);
             OpenSaveList(AreaSaveListMode.Load);
             Require(_saveListPanel.RowsForSelfTest().SequenceEqual(["[auto] Auto-Save", "Synthetic start"]) && _saveList!.Selected == 0, "load rows, auto first");
             InventoryKey(Key.Delete);
-            Require(_saveList.Prompt == AreaSavePrompt.None && _saveListPanel.NoticeForSelfTest() == "the auto-save cannot be deleted" && library.AutoSlot.Exists,
-                "the auto-save is not deleted");
+            Require(_saveList.Prompt == AreaSavePrompt.ConfirmDelete, "a delete of the auto-save asks first");
+            InventoryKey(Key.Enter);
+            Require(_saveList.Prompt == AreaSavePrompt.None && _saveListPanel.NoticeForSelfTest() == "" && _saveList.Selected == 0 && library.AutoSlot.Exists,
+                "the auto-save is not deleted and nothing is said");
             var running = _areaSession;
             // ARC-INPUT-2648: Down moves on the release; the press and its echo do not (no repeat), a lone release does not.
             InputWorld(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = false });
@@ -251,6 +253,10 @@ public partial class ViewerToolsApp
                     Require(_saveList!.Prompt == AreaSavePrompt.None, "a key released under a pending load is disarmed (ARC-UI-3512)");
                     Require(SaveListOpen && _pendingLoad is null && !_transitionScreen.Covering && ReferenceEquals(kept, _areaSession) && _quickSaveStatus?.Contains("FAILED", StringComparison.Ordinal) == true,
                         "a refused load cleared the screen, kept the window and the game: " + _quickSaveStatus);
+                    var corrupt = AreaSaveMessages.LoadResult(SaveMessageTexts(), false).Title;
+                    // The window's own message line belongs to the original's look, so the native smoke checks it (SaveListFailedLoad); here the diagnostic window stays silent.
+                    Require(_saveListPanel.NoticeForSelfTest() == "" && _saveList.Selected == 1 && _messageLog.Shown?.Title == corrupt,
+                        $"a failed load is told as the original and keeps the row: row {_saveList.Selected}, notice '{_saveListPanel.NoticeForSelfTest()}', told '{_messageLog.Shown?.Title}'");
                     InventoryKey(Key.Escape);
                     Require(!SaveListOpen, "Escape closed the load window");
                 }
@@ -313,7 +319,9 @@ public partial class ViewerToolsApp
             Require(_saveList!.Prompt == AreaSavePrompt.ConfirmDelete && library.Slot("slot0000").Exists, "Backspace asked before deleting");
             InventoryKey(Key.Enter);
             Require(!library.Slot("slot0000").Exists && _saveListPanel.RowsForSelfTest().SequenceEqual(["[auto] Auto-Save"])
-                && _saveListPanel.NoticeForSelfTest() == "deleted" && _saveList.Selected == -1, "Return deleted slot0000 and cleared the selection");
+                && _saveListPanel.NoticeForSelfTest() == "" && _saveList.Selected == -1, "Return deleted slot0000, cleared the selection and said nothing");
+            InventoryKey(Key.Enter); InventoryKey(Key.Delete);
+            Require(SaveListOpen && _pendingLoad is null && _saveList.Prompt == AreaSavePrompt.None && _saveListPanel.NoticeForSelfTest() == "", "Return and Delete with nothing selected do nothing and say nothing");
             InventoryKey(Key.Escape);
             Require(!SaveListOpen, "Escape closed the load window");
             return $"new save closes, overwrite asked (row activation ignored, no then yes) keeping the description, keys owned, F7 auto-save details, " +
