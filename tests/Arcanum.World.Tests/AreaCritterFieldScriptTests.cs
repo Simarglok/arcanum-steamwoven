@@ -99,7 +99,7 @@ public sealed class AreaCritterFieldScriptTests
 
     private static AreaScriptedUse RunHit(GameSessionOwner session, ScriptContent content, AreaObjectRecord weapon, AreaObjectRecord attacker, AreaObjectRecord victim, out AreaUseScriptHost host)
     {
-        host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, new(() => null, _ => false, _ => null, () => null));
+        host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, AreaScriptEmptyWorld.World);
         return host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), Ref(attacker), Ref(victim), session.Rules.Scripts);
     }
 
@@ -177,7 +177,7 @@ public sealed class AreaCritterFieldScriptTests
             var weapon = Plain(1, 5, script: 942);
             var attacker = Npc(2);
             var victim = Npc(3);
-            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, new(() => null, _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, AreaScriptEmptyWorld.World);
             Assert.AreEqual(StoredName, host.NameOf(Ref(victim)));
             var ran = RunHit(session, content, weapon, attacker, victim, out host);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
@@ -223,7 +223,7 @@ public sealed class AreaCritterFieldScriptTests
             using var session = ConversationSessionFixture.CreateWithHero(1);
             var weapon = Plain(1, 5, script: 941);
             var attacker = Npc(2);
-            var host = new AreaUseScriptHost(session, 1, [weapon, attacker], [], content, new(() => null, _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(session, 1, [weapon, attacker], [], content, AreaScriptEmptyWorld.World);
             var ran = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), Ref(attacker), host.Pc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
             Assert.IsTrue(host.IsInvulnerable(host.Pc));
@@ -234,7 +234,7 @@ public sealed class AreaCritterFieldScriptTests
             Assert.IsTrue(session.QueryObjectFlags(AreaScriptHost.PcCode).IsEmpty);
             // The hero's name number is not kept: a rename of the hero refuses the run, nothing applies.
             var rename = Plain(3, 5, script: 942);
-            var hosted = new AreaUseScriptHost(session, 1, [rename, attacker], [], content, new(() => null, _ => false, _ => null, () => null));
+            var hosted = new AreaUseScriptHost(session, 1, [rename, attacker], [], content, AreaScriptEmptyWorld.World);
             var before = session.Version;
             var refused = hosted.RunCombatPoint(ScrPoint.Hit, Ref(rename), Ref(attacker), hosted.Pc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome, refused.Detail);
@@ -303,7 +303,7 @@ public sealed class AreaCritterFieldScriptTests
         };
         Assert.AreEqual(GameSessionFailure.None, session.Equip(session.Version, "kit:2", Arcanum.Simulation.Equipment.EquipmentSlot.Armor,
             new(session.QueryHeroKit()[1].Kind, [], false, mail), (_, _) => true, _ => SessionInsertVerdict.Accepted).Failure);
-        var host = new AreaUseScriptHost(session, 1, [], [], null, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, BodyArmorUseArt: () => use));
+        var host = new AreaUseScriptHost(session, 1, [], [], null, AreaScriptEmptyWorld.World with { BodyArmorUseArt = () => use });
         Assert.IsNull(host.ArmorOf(host.Pc), "worn armour whose use art is not read is not modelled");
         Assert.IsNull(new AreaUseScriptHost(session, 1, [], [], null, null).ArmorOf(host.Pc), "no world reads it either");
 

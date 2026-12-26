@@ -52,7 +52,7 @@ public sealed class AreaTrapPrototypeFilesRealDataTests
         if (Open() is not { } stack) return;
         using var items = new AreaPrototypeItems(stack);
         // The world's item lookup as the client wires it (TerrainViewerAreaMapTransfer).
-        var world = new AreaScriptWorld(() => null, _ => false, items.ScriptItem, () => null);
+        var world = AreaScriptEmptyWorld.World with { Item = items.ScriptItem };
         var devices = Enumerable.Range(TrapRules.FirstNativeScript, 8).Select(script => (Trap: script.ToString(), Basic: TrapRules.DevicePrototype(script, 0, 0)))
             .Append((Trap: "placed", Basic: TrapRules.DevicePrototype(NativeTrap, PlacedByPc, 0))).Append((Trap: "placed, top byte", Basic: TrapRules.DevicePrototype(NativeTrap, PlacedByPc, TopByte)))
             .Where(device => device.Basic != 0).ToArray();

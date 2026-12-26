@@ -198,10 +198,10 @@ public sealed class AreaThrownItemScriptsTests
             }
             var world = new AreaThrownItemWorld(_ => CritterPrototypes, (_, _) => Near, () => PcCell, entity => Made.Add(entity), (attacker, victim) => { Attacks.Add((attacker, victim)); return "None"; },
                 CritterScript is null ? null : _ => Critter("oid:critter:1", cell), Tile);
-            var items = new AreaScriptWorld(() => PcCell ?? new(cell.X + 1, cell.Y), _ => false,
-                prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, () => new OpenMap(),
-                HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add, Kill: obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
-                CreatedRow: entity => session.QueryCreatedObject(entity) is { } made ? Critter(entity, made.Cell) : null);
+            var items = AreaScriptEmptyWorld.World with { PcCell = () => PcCell ?? new(cell.X + 1, cell.Y),
+                Item = prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, DropMap = () => new OpenMap(),
+                HeroTeleportRefusal = _ => null, RequestHeroTeleport = Teleported.Add, Kill = obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
+                CreatedRow = entity => session.QueryCreatedObject(entity) is { } made ? Critter(entity, made.Cell) : null };
             Use ??= new AreaUseScriptHost(session, Map, Npcs, [], content, items) { PrototypeComplexity = _ => 0 };
             return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Use).Run(point, item, cell, target);
         }

@@ -60,7 +60,7 @@ public sealed class AreaEventAdmissionTests
     }
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, AreaObjectRecord npc) =>
-        new(session, 1, [npc], [], content, new AreaScriptWorld(() => new CellCoord(12, 21), _ => false, _ => null, () => null));
+        new(session, 1, [npc], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new CellCoord(12, 21) });
 
     [TestMethod]
     public void The_use_hosts_set_is_the_interpreters_whole_set()

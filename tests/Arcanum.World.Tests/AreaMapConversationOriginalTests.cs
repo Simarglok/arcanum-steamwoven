@@ -117,7 +117,7 @@ public sealed class AreaMapConversationOriginalTests
             var area = (entry.Area, list.OfType(MapListType.Start)?.Runtime == entry.Runtime);
             Arcanum.Simulation.Movement.CellCoord? pc = null;
             var use = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], scripts,
-                new AreaScriptWorld(() => pc, _ => false, _ => null, () => null, MapArea: () => area));
+                AreaScriptEmptyWorld.World with { PcCell = () => pc, MapArea = () => area });
             host.Scripts.QueryHost = () => use;
             foreach (var speaker in host.Speakers)
             {
