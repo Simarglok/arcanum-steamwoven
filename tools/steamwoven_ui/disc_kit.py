@@ -17,7 +17,7 @@ The parts of a button (TRD SWI-KIT-5; the runtime's convention `SteamwovenKitCom
 
 * `plate.<name>` the empty plate: ONE Codex item per family (`plate-dome-hud`, `plate-dome-small-hud`: the dark dome only), placed on the master's canvas where the original's disc stands (`place`) and fitted by `fit.py` to the face of every button
   of the family. `gloss` then lays over the fitted dome the original's gloss arc (shape and brightness) and the BRASS CRESCENT at the lower right, made by rule: its outline is read from the original (per angle the inner and outer radius of its cells, smooth, tapering to
-  points), its surface is the strip's own brass ring (`masters/hardware.hud_ring.png`, #2481: the ring's texture and warm tone and its light, mapped along the same angle), and a dark gap of one cell lies between the dome and the crescent. The crescent is part of
+  points), its surface is the strip's own brass ring (the ring of #2481, pinned in `pinned_source.py`: the ring's texture and warm tone and its light, mapped along the same angle), and a dark gap of one cell lies between the dome and the crescent. The crescent is part of
   the original's frame and of its hit shape.
 * `glyph.<name>` the symbol as the idle frame shows it over the plate, a layer on the whole frame: the cells that differ from the plate template by `SOLID_DE`, in the original's own flat cell colours, with a smooth sharp outline.
   The plate template of a family is voted per cell from the idle and hover frames of ALL its buttons (a symbol covers a cell in one button, the plate shows in the others; a cell fewer than two buttons show plain is filled from its neighbours; the colour test and the speck clean act on the middle of the dome, `SPECK_SHARE` of the radius, where every symbol of these families lies).
@@ -44,10 +44,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import button_kit, pngio, prompt_library, round_kit
+    from . import button_kit, pinned_source, pngio, prompt_library, round_kit
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import button_kit  # type: ignore
+    import pinned_source  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
     import round_kit  # type: ignore
@@ -66,7 +67,7 @@ GAP_CELLS = 1.0          # cells: the dark gap between the dome and the crescent
 GAP_COLOUR = (8, 6, 3)
 GAP_ALPHA = 0.9
 RING_TURN = 180.0        # degrees: the crescent takes the ring's LIT side (the upper left), the side that shows the brass; at its own angle it would be the ring's shaded lower right, dark and thin to the eye
-RING_MASTER = "hardware.hud_ring"  # the strip's brass ring (kit hardware, #2481): the crescent is cut from the same brass
+RING_MASTER = "hud_ring_2481"  # `pinned_source` (ARC-UI-5881 made the master anew): the strip's brass ring (kit hardware, #2481): the crescent is cut from the same brass
 LABEL_FONT = button_kit.LABEL_FONT
 Image = pngio.Image
 
@@ -543,9 +544,9 @@ def cmd_gloss(args: argparse.Namespace) -> int:
     frames = args.frames or local / "census" / "frames"
     fitted = args.fitted_dir or local / "work" / "B-BUTTONS" / "fitted"
     out = args.out or local / "masters"
-    ring_path = args.ring or local / "masters" / f"{RING_MASTER}.png"
+    ring_path = args.ring or pinned_source.path(local, RING_MASTER, DiscError)
     if not ring_path.is_file():
-        raise DiscError(f"no ring master {ring_path} (the strip's brass ring, kit hardware #2481)")
+        raise DiscError(f"no ring picture {ring_path}")
     ring = pngio.read(ring_path)
     plan = []
     for fam in families_of(args.family):  # every source is checked before anything is written

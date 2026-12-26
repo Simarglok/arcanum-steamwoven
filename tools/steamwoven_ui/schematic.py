@@ -1,10 +1,14 @@
 """ARC-UI-4229: the schematic record constructor (TRD "Schematic record constructor (ARC-UI-3152)").
 
-    python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--note ART=TEXT ...]
+    python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--ground key|parchment] [--regions FILE] [--note ART=TEXT ...]
     python3 -B tools/steamwoven_ui/schematic.py plank --out DIR [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py page-tail --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematic.py inbox --batch NAME (--arts ART,ART | --edit-base ART=BASE.png --edit EDIT.json) [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/schematic.py edit-check --base BASE.png --result RESULT.png --edit EDIT.json
+    python3 -B tools/steamwoven_ui/schematic.py refused --arts ART,ART [--batch NAME]
+    python3 -B tools/steamwoven_ui/schematic.py items --arts ART,ART [--out DIR]
     python3 -B tools/steamwoven_ui/schematic.py self-test
 
 `build` takes the generated drawing of each record (a painted object on a flat key ground, magenta or green, 4:3 over the picture plus 2.5 units on each side) and writes,
@@ -92,7 +96,7 @@ def parse_arts(text: str) -> set[int]:
     for part in text.split(","):
         if part.strip():
             if not part.strip().isdigit():
-                raise ValueError(f"--changed {text!r}: give ART,ART")
+                raise ValueError(f"{text!r}: give ART,ART")
             out.add(int(part))
     return out
 
@@ -102,6 +106,13 @@ def parse_note(text: str) -> tuple[int, str]:
     if not sep or not art.isdigit() or not note.strip():
         raise ValueError(f"--note {text!r}: give ART=TEXT")
     return int(art), note.strip()
+
+
+def parse_item(text: str) -> tuple[int, tuple[int, ...]]:
+    art, _, bases = text.partition("=")
+    if not art.isdigit() or not bases or not all(b.strip().isdigit() for b in bases.split(",")):
+        raise ValueError(f"--item {text!r}: give ART=BASE[,BASE]")
+    return int(art), tuple(int(b) for b in bases.split(","))
 
 
 def surface_command(args: argparse.Namespace) -> int:
@@ -156,6 +167,64 @@ def page_tail_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def batch_command(args: argparse.Namespace) -> int:
+    """`inbox`, `refused`, `edit-check` and `items`."""
+    import schematic_batch
+    import schematic_items
+    import schematic_run
+    try:
+        local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
+        game_root = Path(args.game_root).expanduser() if getattr(args, "game_root", None) else Path("/Applications/Arcanum")
+        pack = Path(args.pack).expanduser() if getattr(args, "pack", None) else schematic_run.DEFAULT_PACK
+        named = dict(parse_item(text) for text in getattr(args, "item", []))
+        if args.command == "inbox":
+            root = checked_out_dir(local_root)
+            if bool(args.edit_base) != bool(args.edit):
+                raise ValueError("--edit-base and --edit go together")
+            if args.edit_base:
+                art, base = parse_record(args.edit_base)
+                made = schematic_batch.build_edit_inbox(args.batch, art, base, schematic_batch.load_edit(Path(args.edit).expanduser()), root)
+            else:
+                made = schematic_batch.build_inbox(args.batch, sorted(parse_arts(args.arts or "")), root, pack)
+            print(f"schematic inbox: wrote {made}")
+        elif args.command == "edit-check":
+            report = schematic_batch.check_edit(Path(args.base).expanduser(), Path(args.result).expanduser(), schematic_batch.load_edit(Path(args.edit).expanduser()), args.key)
+            print(json.dumps(report, indent=1))
+            return 1 if report["failures"] else 0
+        elif args.command == "refused":
+            root = checked_out_dir(local_root)
+            try:
+                game = schematic_items.Game(game_root)
+            except (schematic_items.ItemError, ValueError, OSError) as error:
+                game = None
+                print(f"schematic refused: no item pictures: {error}", file=sys.stderr)
+            for art in sorted(parse_arts(args.arts)):
+                print(f"schematic refused: wrote {schematic_batch.set_aside(art, root, pack, game, args.batch, named.get(art, ()))}")
+        else:
+            from PIL import Image
+            out = checked_out_dir(Path(args.out) if args.out else local_root / "work" / "schematic-items")
+            game = schematic_items.Game(game_root)
+            missing = 0
+            for art in sorted(parse_arts(args.arts)):
+                try:
+                    rows = game.listing(art, named.get(art, ()))
+                except schematic_items.ItemError as error:          # the other arts are still listed
+                    print(error)
+                    missing += 1
+                    continue
+                print("\n".join([f"art {art}", *(f"  {line}" for line in schematic_items.describe(rows))]))
+                (out / str(art)).mkdir(parents=True, exist_ok=True)
+                schematic_items.save_pictures(game, rows, out / str(art))
+                with Image.open(schematic_run.frame_path(local_root, art)) as original:
+                    schematic_items.sheet(game, art, original, rows).save(out / f"{art}-items-x4.png")
+            print(f"schematic items: wrote {out}")
+            return 1 if missing else 0
+    except (ValueError, OSError, KeyError, schematic_items.ItemError, schematic_run.InputError) as error:
+        print(f"schematic: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -166,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui (census frames)")
     build.add_argument("--pack", help="an installed HD pack folder, only for the review sheets (default: the player's installed one, if present)")
     build.add_argument("--key", default="border", help="the drawing's ground: border (default) or #RRGGBB")
+    build.add_argument("--ground", choices=("key", "parchment"), default="key", help="what the object is drawn on: the flat key colour (default) or parchment, whose silhouette is taken from the paper's colour")
+    build.add_argument("--regions", help="a JSON file {\"ART\": [{\"name\", \"box\": [x0, y0, x1, y1]}]} for the region tables (default: the records' own in prompts/schematic/records.json)")
     build.add_argument("--note", action="append", default=[], help="ART=TEXT: a known deviation of a record, written on its sheets and the overview")
     build.add_argument("--decide", action="append", default=[], help="ART=TEXT: the FIRST LINE of that record's sheets, what the owner must decide (default: reference only, nothing to decide); the list pages always say reference")
     build.add_argument("--changed", default="", help="ART,ART: the records the list pages label CHANGED THIS ROUND (no other row label)")
@@ -185,6 +256,30 @@ def main(argv: list[str] | None = None) -> int:
     tail = sub.add_parser("page-tail", help="the page's own shadow below the rail's lower end out of an already shaded page master (ARC-UI-4807)")
     tail.add_argument("--masters", required=True, help="the folder with the fixture.schem_paper.png that tab-shadow shaded")
     tail.add_argument("--out", required=True, help="an ignored local folder")
+    inbox = sub.add_parser("inbox", help="the Codex batch of records: prompts with their reference roles, for codex_batch.py run (schematic_batch.py)")
+    inbox.add_argument("--batch", required=True, help="the new batch's name, with the task number")
+    inbox.add_argument("--arts", help="ART,ART")
+    inbox.add_argument("--edit-base", help="ART=BASE.png: a local edit of this accepted drawing instead of new drawings; with --edit")
+    inbox.add_argument("--edit", help="the edit description (JSON: change, allowed parts with boxes, claims; schematic_batch.load_edit)")
+    inbox.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
+    inbox.add_argument("--pack", help="an installed HD pack folder (default: the player's installed one)")
+    check = sub.add_parser("edit-check", help="what a local edit changed: outside the allowed parts, inside them, and each claimed size")
+    check.add_argument("--base", required=True)
+    check.add_argument("--result", required=True)
+    check.add_argument("--edit", required=True)
+    check.add_argument("--key", default="border", help="the ground of both drawings: border (default) or #RRGGBB")
+    check.add_argument("--local-root", help=argparse.SUPPRESS)
+    refused = sub.add_parser("refused", help="set records that Codex moderation refused aside for another service: folder and common list (owner decision 2026-12-26)")
+    refused.add_argument("--arts", required=True, help="ART,ART")
+    refused.add_argument("--batch", help="take the prompt of this batch's refusal (default: the last one)")
+    items = sub.add_parser("items", help="the game's own pictures of what a schematic makes and of its ingredients, 4x beside the original (schematic_items.py)")
+    items.add_argument("--arts", required=True, help="ART,ART")
+    items.add_argument("--out", help="default: <local root>/work/schematic-items")
+    for command in (refused, items):
+        command.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
+        command.add_argument("--game-root", help="the player's installed game (default: /Applications/Arcanum)")
+        command.add_argument("--item", action="append", default=[], help="ART=BASE[,BASE]: the items of a picture the installed game has no schematic for")
+    refused.add_argument("--pack", help="an installed HD pack folder (default: the player's installed one)")
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     ensure_venv(argv)
@@ -200,6 +295,8 @@ def main(argv: list[str] | None = None) -> int:
         return tab_shadow_command(args)
     if args.command == "page-tail":
         return page_tail_command(args)
+    if args.command in ("inbox", "refused", "edit-check", "items"):
+        return batch_command(args)
     import schematic_run
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
@@ -218,7 +315,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("--changed names an art no --record builds")
         pack = Path(args.pack).expanduser() if args.pack else schematic_run.DEFAULT_PACK
         game = Path(args.game_root).expanduser() if args.game_root else Path("/Applications/Arcanum")
-        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), decide, frozenset(changed))
+        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), decide, frozenset(changed),
+                                   args.ground, schematic_run.load_regions(Path(args.regions).expanduser() if args.regions else schematic_run.RECORDS))
     except (ValueError, OSError, schematic_run.InputError) as error:
         print(f"schematic: {error}", file=sys.stderr)
         return 2

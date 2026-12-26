@@ -239,6 +239,7 @@ World,WorldAssembly.cs,.
 World,WorldMapPress.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
+Session,CarryDomain.cs,Items
 Session,CombatDomain.cs,Combat
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
@@ -424,9 +425,11 @@ Session,SessionExperienceRules.cs,Character
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
+Session,SessionObject*.cs,Objects
 Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
+Session,SessionTraitArt.cs,Magic
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
@@ -495,6 +498,7 @@ Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
+Godot,FateWindow.cs,Character
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
@@ -523,7 +527,6 @@ Godot,TerrainViewerAreaCreationEditor.cs,Character
 Godot,TerrainViewerAreaDisarm.cs,Traps
 Godot,TerrainViewerAreaEarlyMenu.cs,Menus
 Godot,TerrainViewerAreaEncounters.cs,Travel
-Godot,TerrainViewerAreaFate.cs,Character
 Godot,TerrainViewerAreaFloaters.cs,Hud
 Godot,TerrainViewerAreaGameBar.cs,Hud
 Godot,TerrainViewerAreaHero.cs,Character
@@ -588,8 +591,7 @@ Godot,TerrainViewerDirectFrameWarm.cs,Hd
 Godot,TerrainViewerDyingAnimation.cs,Animation
 Godot,TerrainViewerEdgeScroll.cs,Input
 Godot,TerrainViewerEvidence.cs,Diagnostics
-Godot,TerrainViewerEyeCandy.cs,Animation
-Godot,TerrainViewerEyeCandyLight.cs,Lighting
+Godot,TerrainViewerEyeCandyPort.cs,Animation
 Godot,TerrainViewerEyeCandySounds.cs,Sound
 Godot,TerrainViewerFateCounter.cs,Hud
 Godot,TerrainViewerFire.cs,Combat
@@ -679,8 +681,11 @@ Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerEngineTeardown.cs,Launcher
+Godot,ViewerEyeCandy.cs,Animation
+Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
 Godot,WorldMapHd.cs,Hd

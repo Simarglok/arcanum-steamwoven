@@ -193,7 +193,7 @@ class DailyTests(unittest.TestCase):  # ARC-DEV-5856
         hub = Hub()
         hub.runs = [hub.a_run(7, path=github_tests.DAILY)]
         self.assertRegex(self.line(hub), r"^windows-tests PASS commit aaaaaaaaaa 2026-12-25T12:00:07Z: GitHub run 7, job dotnet: ")
-        self.assertRegex(self.line(hub), r"\nmacos-tooling-tests PASS commit aaaaaaaaaa .* job tooling-macos: 9 results$")
+        self.assertRegex(self.line(hub), r"\nmacos-tooling-tests PASS commit aaaaaaaaaa .* job tooling-macos: 10 results$")
         self.assertEqual(self.line(hub, 48).count("LATE"), 2)
         with mock.patch.object(self, "without", (next(iter(tooling_places.ALSO_DAILY)),)):
             self.assertRegex(self.line(hub), r"windows-tests PASS(.|\n)*macos-tooling-tests FAIL")

@@ -67,6 +67,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     // What every part of the session shares; the names below, which all files of this class use, read and set it.
     private readonly SessionCore _core;
     private readonly FlightDomain _flights;
+    private readonly CarryDomain _carry;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -84,6 +85,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     {
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _flights = new(_core, this);
+        _carry = new(_core, hero, inventory, life, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
@@ -297,7 +299,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             snapshot.Lighting, sink, events!, frame, GameRules.For(options.Rules), options.Difficulty)
         { _sound = sound, _danger = danger, _durability = durability, _foundSchematics = found,
           _reputationCatalog = options.Reputations ?? ReputationCatalog.Empty, _hotkeys = hotkeys, _recentActions = recentActions, _scripts = scripts, _pendingHistory = pendingHistory,
-          _spellRuns = spellTable, _maintainBar = maintainBar, _spellLastCost = snapshot.Spells.LastCost, _objectFlags = objectFlags, _traitArt = traitArt, _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
+          _spellRuns = spellTable, _maintainBar = maintainBar, _spellLastCost = snapshot.Spells.LastCost, _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
+        owner.RestoreObjectFlags(objectFlags);
+        owner.RestoreTraitArt(traitArt);
         foreach (var use in encounterUses) owner._encounterUses[use.Key] = use.Value;
         // ARC-DEV-208 (MIG14 S2): the saved runs and their steps (a run's step is re-created at its due time).
         owner.RestoreFlights(snapshot.Flights);

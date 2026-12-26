@@ -89,7 +89,7 @@ public partial class TerrainViewerApp
     private WorldMapPress? _worldMapPress;
 
     private WorldMapPress? WorldMapPressNow() => WorldMapActive && _readyArea is not null
-        ? new(_areaSession!, CurrentAreaMap, HeroInCombatMode, FateOpen, _interfaceWindows.Stack.Current) : null;
+        ? new(_areaSession!, CurrentAreaMap, HeroInCombatMode, _fate.IsOpen, _interfaceWindows.Stack.Current) : null;
 
     /// <summary>ARC-UI-5405: opens the map for the kept press once the files are read, or forgets the press (<see cref="WorldMapPress.Next"/>). It waits for the
     /// art too, so the window opens in its final look and a hero in a town gets the town map.</summary>

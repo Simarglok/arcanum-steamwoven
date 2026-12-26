@@ -146,11 +146,11 @@ public sealed partial class GameSessionOwner
         {
             var unitFacts = new SessionItemFacts(kind, weight.Weight, complexity, -1, ammo?.Units, []) { AmmoType = ammo?.AmmoType, MagicWeight = weight.MagicWeight };
             var unit = new Arcanum.Simulation.Items.CarriedItem((int)kind.Type, weight.Weight, weight.MagicWeight, complexity, ammo?.Units ?? 0);
-            var heavy = carry is { } c && !HeroFits(c, unit, pending);
+            var heavy = carry is { } c && !CarryDomain.HeroFits(c, unit, pending);
             var merges = unitEntity == into?.Entity || unitCells.ContainsKey(unitEntity);
             var place = merges ? null : NewItemPlace(unitEntity, kind, freedCells, [.. waitingCells, .. unitCells.Values]);
             var verdict = HeroInsertVerdict(heavy ? SessionInsertVerdict.TooHeavy : insertCheck(new SessionInventoryItem(unitEntity, unitFacts)), complexity, room: merges || place is not null);
-            if (verdict == SessionInsertVerdict.Accepted && carry is { } accepted) pending = unchecked(pending + HeroItemWeight(accepted, unit));
+            if (verdict == SessionInsertVerdict.Accepted && carry is { } accepted) pending = unchecked(pending + CarryDomain.HeroItemWeight(accepted, unit));
             if (verdict == SessionInsertVerdict.Accepted && place is { } taken) unitCells[unitEntity] = taken;
             return verdict;
         }, () => _revision != revision, out var firstRefusal, out var unitFailure);
