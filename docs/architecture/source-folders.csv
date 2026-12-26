@@ -419,6 +419,7 @@ Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,Prototype*.cs,Launcher
+Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items

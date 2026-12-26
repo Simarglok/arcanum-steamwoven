@@ -77,7 +77,7 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-085: the new object has its prototype's weight; ARC-WORLD-083: and its complexity (field 0x60, MC1).
         var weight = CreatedWeight(kind.Prototype);
         CreateMadeItem(new(entity, kind, SessionCreatePlace.Ground, weight, weight.Complexity, Map: map, Cell: cell, Source: SessionPlacedSource.Created));
-        _revision++;
+        _core.ReviseWithoutSettling();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version);
     }
 }
