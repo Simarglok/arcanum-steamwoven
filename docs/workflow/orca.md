@@ -84,7 +84,7 @@ orca search --query "0x4B7150" --since "$(date -u -v-30d +%Y-%m-%dT%H:%M:%SZ)"
 The window is the last 30 days (`--since` takes a timestamp, not `30d`). Search a
 distinctive identifier or phrase (an address, a function or file name). A hit is
 what an old session said, not a fact: check it against the code and the other
-sources of the [truth hierarchy](../../CLAUDE.md#3-truth-hierarchy) before
+sources of the [truth hierarchy](../../AGENTS.md#truth-hierarchy) before
 relying on it. `orca search --index-status` tells whether search is on; a search
 that cannot run does not stop the reading.
 
@@ -134,7 +134,7 @@ git fetch origin main && git switch --detach origin/main
   for it and its result does not depend on it. A workspace that is not marked is
   never moved, and the main checkout cannot be marked.
 - The list shows how many merges each workspace is behind, its last move, and
-  whether `AGENTS.md`, `CLAUDE.md`, `docs/workflow/` or `.claude/` changed since
+  whether `AGENTS.md`, `docs/workflow/` or `.claude/` changed since
   its session last asked, with the `git diff` to read. A session keeps the rules it
   loaded at its start: ask after a worker reports a merge and before a new task is
   handed out, and read that diff. Asking marks it as seen, for the workspace that

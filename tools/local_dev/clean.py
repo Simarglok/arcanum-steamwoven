@@ -467,7 +467,7 @@ def worktrees(checkout: Path) -> list[dict[str, Any]]:
         path = Path(fields.get("worktree", ""))
         if path.parent == main / ".worktrees":
             results.append({"path": str(path), "bytes": None, "class": "keep",
-                            "reason": "retired task-board worktree, kept as evidence (CLAUDE.md); only on the owner's word"})
+                            "reason": "retired task-board worktree, kept as evidence (AGENTS.md); only on the owner's word"})
             continue
         branch = fields.get("branch", "").removeprefix("refs/heads/") or "detached"
         merged = _git("-C", str(path), "merge-base", "--is-ancestor", "HEAD", "origin/main") is not None
