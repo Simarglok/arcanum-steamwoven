@@ -20,8 +20,8 @@ namespace Arcanum.World.Tests;
 public sealed class CreatedCritterFlight5631Tests
 {
     private const int Map = 1;
-    private const uint Art = 0x10000;
-    private static readonly CellCoord From = new(10, 20), To = new(10, 26);
+    internal const uint Art = 0x10000;
+    internal static readonly CellCoord From = new(10, 20), To = new(10, 26);
 
     // The host program as far as a flight asks it; every other ask answers the default (no AI host: a strike is recorded and hurts nobody).
     public class FlightLive : DispatchProxy
@@ -43,6 +43,7 @@ public sealed class CreatedCritterFlight5631Tests
             "LiveCell" => World.CellOf((AreaObjectRecord)args![1]!),
             "NpcCell" => World.CellOf((AreaObjectRecord)args![0]!) ?? new CellCoord((int)((AreaObjectRecord)args[0]!).WorldX!.Value, (int)((AreaObjectRecord)args[0]!).WorldY!.Value),
             "CompanionsAt" => Array.Empty<AreaObjectRecord>(),
+            "IsCompanion" => World.Party.Contains("oid:" + ((AreaObjectKey)args![0]!).ObjectIdSha256),
             "get_UseScripts" => UseScripts,
             "TakingDamageGoesOn" => Note($"damage {args![0]} {args[1]}", true),
             "DestroyedHit" => Note($"sound {args![2]}", null),
@@ -72,6 +73,8 @@ public sealed class CreatedCritterFlight5631Tests
         public readonly AreaProjectileFlights Flights;
         public readonly FlightLive Live;
         public readonly Dictionary<string, CellCoord> Cells;
+        /// <summary>ARC-COMBAT-5823: the companions the group of the shown map holds.</summary>
+        public HashSet<string> Party { get; init; } = [];
         public readonly AreaLineOfFire Line;
         /// <summary>The shown map's rows. The session's seed lists a created thrower with its item too; the map's data does not.</summary>
         public readonly AreaInventoryMap MapRows;
@@ -113,14 +116,14 @@ public sealed class CreatedCritterFlight5631Tests
         }
         public void Sync() => Fixture.Inventory.Resolver.SetCreated(_created.Maps(new(Map)));
         public CellCoord? CellOf(AreaObjectRecord row) => row.Key == AreaProjectileFlights.HeroRow.Key ? To : Cells.TryGetValue(AreaUseScriptHost.EntityId(row), out var cell) ? cell : null;
-        public World Reload() => new(Fixture.Reload(), Cells);
+        public World Reload() => new(Fixture.Reload(), Cells) { Party = Party };
         public void Fly() { for (var i = 0; i < 400 && Host.Count > 0; i++) _step.AdvanceHost(20); }
         public void Dispose() => Session.Dispose();
     }
 
     private const string Made = SessionCreatedObject.CritterPrefix + "1";
-    private static readonly SessionItemKind Dagger = new(SessionItemType.Weapon, 1000, 2, 30002);
-    private static readonly AreaObjectRecord MapThrower = AreaAiHostRebindTests.NpcWith(new(new('c', 64), Map, AreaSourceKind.Mobile, 1, 5, 500, new('c', 64), 100), From, (1, 1));
+    internal static readonly SessionItemKind Dagger = new(SessionItemType.Weapon, 1000, 2, 30002);
+    internal static readonly AreaObjectRecord MapThrower = AreaAiHostRebindTests.NpcWith(new(new('c', 64), Map, AreaSourceKind.Mobile, 1, 5, 500, new('c', 64), 100), From, (1, 1));
     private static readonly AreaObjectRecord DaggerRow = MapThrower with { Key = new(new('d', 64), Map, AreaSourceKind.Mobile, 1, 6, 600, new('d', 64), 100), Type = 5, PrototypeNumber = 1000 };
 
     // The map with a thrower that holds a dagger: an NPC of the map, or the first critter the session will create.
@@ -139,14 +142,14 @@ public sealed class CreatedCritterFlight5631Tests
                 [new(2, 6), new(0, 0), new(0, 0), new(0, 0), new(0, 0)], [0, 0, 0, 0, 0], 10, 0, thrown ? 1 : 12, 0, 0, 0, 10000, 0, 0, 0, 0, 0, 0, 0) { MissileArt = unchecked((int)Art) },
             null, null, null, null, null);
 
-    private static SessionCritterCombat Armed(AreaObjectRecord row, string entity, bool thrown) =>
+    internal static SessionCritterCombat Armed(AreaObjectRecord row, string entity, bool thrown) =>
         SessionCritterCombat.From(entity, CombatFieldReader.Read(row).Fields!, [Weapon(thrown)]).Combat!;
 
-    private static AreaObjectRecord RowOf(World world, string entity) =>
+    internal static AreaObjectRecord RowOf(World world, string entity) =>
         entity == AiSchedulerRules.Pc ? AreaProjectileFlights.HeroRow : world.Flights.CritterRow(world.Session, entity) ?? throw new AssertFailedException($"{entity} has a row");
 
     // One arrow of the attacker at the target, decided and not launched yet.
-    private static SessionShot Shoot(World world, string attacker, string bow, string target)
+    internal static SessionShot Shoot(World world, string attacker, string bow, string target)
     {
         var result = world.Session.AttackByNpc(world.Session.Version, new SessionNpcAttack(Armed(RowOf(world, attacker), attacker, false))
         {
@@ -248,39 +251,46 @@ public sealed class CreatedCritterFlight5631Tests
         Assert.AreEqual(DaggerRow.PrototypeNumber, world.Live.Paces.Single(), "the pace of its own prototype");
     }
 
-    // The hero's own arrow (0x4B39B0 is the hero's path too): the row of a created critter it was shot at is kept by the save.
-    [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void The_heros_arrow_at_it_flies_on_after_a_load(bool made)
+    internal static readonly SessionItemKind HeroBow = new(SessionItemType.Weapon, 10073, 7013, 10073);
+
+    // The hero wields the bow of its kit (HeroBow, "kit:1") and shoots at the critter until an arrow is decided a hit; it is not launched yet.
+    internal static (AreaCombatTarget Aimed, SessionShot Shot) HeroShot(World world, string target)
     {
-        var bow = new SessionItemKind(SessionItemType.Weapon, 10073, 7013, 10073);
-        using var world = new World(AreaAiHostRebindTests.Open(heroEdit: hero => hero with { Kit = [new SessionHeroKitItem(bow)] }));
         var session = world.Session;
         var weapon = new EquipmentItem
         {
             Kind = EquipmentItemKind.Weapon, HitPoints = 1000, MaxHitPoints = 1000,
             Weapon = new EquipmentWeapon { Skill = CombatSkill.Bow, Range = 10, Damage = DamageRanges.None with { Normal = new(1, 2) }, SpeedFactor = 15 },
         };
-        Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, "kit:1", EquipmentSlot.Weapon, new SessionWearableItem(bow, [], false, weapon), (_, _) => true, AreaInventoryHost.DiagnosticInsertCheck).Disposition);
-        var target = made ? world.Make(From) : world.Fixture.A;
-        world.Cells[target] = From;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, "kit:1", EquipmentSlot.Weapon, new SessionWearableItem(HeroBow, [], false, weapon), (_, _) => true, AreaInventoryHost.DiagnosticInsertCheck).Disposition);
         var aimed = world.Fixture.Combat.Target(session, target)!;
-        SessionShot? shot = null;
-        for (var tries = 0; tries < 300 && shot is null; tries++)
+        for (var tries = 0; tries < 300; tries++)
         {
             var result = session.AttackCritter(session.Version, new(aimed.Build.Combat!) { Distance = 6, Flight = true, LineOfFire = new(0, false) });
             Assert.AreEqual(GameSessionFailure.None, result.Failure);
-            if (result.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit) shot = result.Shot;
-            else foreach (var missed in result.Shots) session.EndShot(missed);
+            if (result.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit) return (aimed, result.Shot!.Value);
+            foreach (var missed in result.Shots) session.EndShot(missed);
         }
-        world.Flights.FlyHeroShot(shot!.Value, From, Art, false, 10, true, aimed.Row, new HeroShotCritter(aimed, null), null, false);
+        throw new AssertFailedException("no hit within the bounded run");
+    }
+
+    // The hero's own arrow (0x4B39B0 is the hero's path too): the row of a created critter it was shot at is kept by the save.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_heros_arrow_at_it_flies_on_after_a_load(bool made)
+    {
+        using var world = new World(AreaAiHostRebindTests.Open(heroEdit: hero => hero with { Kit = [new SessionHeroKitItem(HeroBow)] }));
+        var target = made ? world.Make(From) : world.Fixture.A;
+        world.Cells[target] = From;
+        var (aimed, shot) = HeroShot(world, target);
+        world.Flights.FlyHeroShot(shot, From, Art, false, 10, true, aimed.Row, new HeroShotCritter(aimed, null), null, false);
         Assert.AreEqual(aimed.Row.Key, world.Host.Projectiles.Single().Target.Key);
 
         using var loaded = world.Reload();
         var restored = loaded.Host.Projectiles.SingleOrDefault();
         Assert.IsNotNull(restored, "adopted after the load");
-        Assert.AreEqual((shot.Value, aimed.Row.Key, target), (restored.Shot, restored.Target.Key, ((HeroShotCritter)restored.Critter!).Target.Entity));
+        Assert.AreEqual((shot, aimed.Row.Key, target), (restored.Shot, restored.Target.Key, ((HeroShotCritter)restored.Critter!).Target.Entity));
         loaded.Fly();
         Assert.AreEqual(ProjectileStrikeKind.Target, loaded.Flights.Ends.Single().Strike);
     }
