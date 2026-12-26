@@ -38,8 +38,8 @@ Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
    `.claude/settings.json` gets a copy of the main checkout's.
 5. **Status**: set the label `status:in-progress`; in Orca also the
    [workspace card](../../../docs/workflow/orca.md#the-workspace-card).
-6. **Orient narrowly**: entry files from the issue; a wider search goes to one
-   Explore subagent on Sonnet, called with `model: sonnet` (at most 40 lines back);
-   mechanics go to `arc-exe-reader`, called with `effort: medium`.
+6. **Orient narrowly**: [where is what](../../../docs/architecture/where-is-what.md),
+   then the issue's entry files; a wider search: one Explore subagent called with
+   `model: sonnet` (at most 40 lines back); mechanics: `arc-exe-reader`, `effort: medium`.
 
 Finish with `/arc-finish`.
