@@ -213,7 +213,10 @@ public partial class ViewerToolsApp
                         SyncAreaCombatBodies();
                         Require(session.QueryLife(prey.Target.Build.Combat!.Target).View!.Status.IsDead, "the target died before the arrow arrived");
                         Require(!Blood(), "no blood shows before the arrow arrives");
+                        // The launch left its own result here; only the arrow's strike may fill it again.
+                        _lastCritterAttackForSelfTest = null;
                         for (var frames = 0; frames < 400 && _projectiles.Count > 0; frames++) Frame();
+                        Require(_projectiles.Count == 0, $"{mode}: the arrow arrived");
                         FlushSpellLog(null);
                         var strike = _lastCritterAttackForSelfTest;
                         var original = mode == RuleMode.Original;
