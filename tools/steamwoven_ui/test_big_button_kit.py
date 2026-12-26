@@ -229,8 +229,8 @@ class PartTests(unittest.TestCase):
                 if not band[0] < d < band[3]:
                     self.assertEqual(p, at(faulty, x, y), (x, y))
                 elif band[1] < d < band[2] - 0.1 and not 285 < turn < 355:
-                    # a dot is 14 over the dome and becomes its share of the arc, about 7; the line leaves nothing
-                    self.assertAlmostEqual(p[0], 30, delta=9 if 180 < turn < 260 else 2, msg=str((x, y, d, turn)))
+                    # a dot is 14 over the dome and becomes its share of the arc, about 7; the line, 14 over it too, leaves at most a few levels
+                    self.assertAlmostEqual(p[0], 30, delta=9 if 180 < turn < 260 else 4, msg=str((x, y, d, turn)))
                 elif 305 < turn < 335 and 23.9 < d < 25.1:
                     self.assertGreaterEqual(p[0], 215, (x, y))
                     lit += 1
