@@ -38,7 +38,7 @@ public sealed partial class GameSessionOwner
         && AiExecutorRules.IsMissileRunGoal(run.Bottom.Goal) && run.Bottom.SpellRun == flight.Run && _goals.SteppingSlot != run.Handle.Slot && GoalRunIsSavedKind(run)
         && MissileHoldsRun(flight)
         // A dropped missile and the new cast's missile in the reused slot can both fly for one tick: the newer one is the run's.
-        && !_missileObjects.Values.Any(other => other.Flight?.Run == flight.Run && SessionMissile.Number(other.Entity) > SessionMissile.Number(missile.Entity));
+        && !_flights.Missiles.Values.Any(other => other.Flight?.Run == flight.Run && SessionMissile.Number(other.Entity) > SessionMissile.Number(missile.Entity));
 
     /// <summary>
     /// ARC-DEV-289: whether a missile's flight still holds the spell run it names: the run waits for its BEGIN, it is the flight's cast (the same spell, and its parent is the flight's
@@ -60,7 +60,7 @@ public sealed partial class GameSessionOwner
 
     // A missile's run is saved with its missile only (the goals capture asks this for an owner of the missile origin).
     private bool MissileRunIsSaved(GoalRun run) =>
-        _missileObjects.TryGetValue(run.Owner, out var missile) && MissileIsSaved(missile);
+        _flights.Missiles.TryGetValue(run.Owner, out var missile) && MissileIsSaved(missile);
 
     // ARC-DEV-289: the goal runs and the spell runs a save writes, decided together. A spell run is saved when it is settled (S4), or when it waits for its BEGIN and a saved goal
     // run names it (an NPC's casting goal 26, 82, 27 or 83 before or after its release frame, a missile's goal 28) or its BEGIN event is pending (a run cast with no parent, whose

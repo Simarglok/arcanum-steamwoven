@@ -41,7 +41,7 @@ public sealed partial class GameSessionOwner
     // projectile host rebuilds it from the saved projectile; a goal 36 run of another owner, or another goal on a projectile, is not. ARC-DEV-289: a missile's flight (goal 28 on its own missile) the same way, and a frame may
     // name a spell run (the casting goals 26, 82, 27, 83 and the missile's 28); an eye candy tied to a spell run is an overlay (below), not part of a casting goal's stack.
     // ARC-MAGIC-1280: the overlay runs (eye candy 45–48, 58, 59, 75, 76 and the hover 44) are saved (OverlayRunIsSavedKind): the overlay host is built again by the first step of a restored run.
-    private static bool GoalRunIsSavedKind(GoalRun run) =>
+    internal static bool GoalRunIsSavedKind(GoalRun run) =>
         AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) ? OverlayRunIsSavedKind(run)
         : !AiExecutorRules.IsKnockbackRunGoal(run.Bottom.Goal) && (run.Bottom.Goal != GoalType.Fidget || FidgetRunIsSavedKind(run))
         && AiExecutorRules.IsProjectileRunGoal(run.Bottom.Goal) == run.Owner.StartsWith(SessionProjectile.EntityPrefix, StringComparison.Ordinal)

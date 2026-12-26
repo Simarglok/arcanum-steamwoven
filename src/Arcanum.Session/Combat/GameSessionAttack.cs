@@ -1048,7 +1048,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The resolver's request of an attack on a critter (shared with the hero throw's preflight, ARC-COMBAT-2176).
-    private AttackRequest StrikeRequest(SessionAttack attack, SessionHeroAttack hero, Combatant defender, PendingShot? pending, PackThrow? pack, string? thrown) => new()
+    private AttackRequest StrikeRequest(SessionAttack attack, SessionHeroAttack hero, Combatant defender, FlightDomain.PendingShot? pending, PackThrow? pack, string? thrown) => new()
     {
         Attacker = hero.Combatant,
         Target = defender,
@@ -1064,7 +1064,7 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-023: a thrown pack item takes no ammunition of the wielded weapon.
         AmmunitionShort = pending is null && pack is null && ShotAmmunition() is { Short: true },
         DeferHit = pending is null && attack.Flight,
-        Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Skill, hero.Range)),
+        Projectile = pending is null && (attack.Flight || thrown is not null || FlightDomain.HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Skill, hero.Range)),
         // ARC-COMBAT-1929: a melee strike (not a shot's landing or a throw) may be a backstab.
         Backstab = pending is null && thrown is null ? BackstabOf(hero.Combatant, hero.Skill, hero.Weapon, attack.Backstab) : BackstabKind.None,
         TargetWasInBed = attack.TargetWasInBed,
@@ -1078,8 +1078,8 @@ public sealed partial class GameSessionOwner
         var target = attack.Target;
         var resolved = Resolve(target.Target, out var record, out var facts, out _);
         if (resolved != GameSessionFailure.None) return RejectAttack(resolved);
-        PendingShot? pending = null;
-        if (landing is { } id && (!_shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || TurnedBack(pending.Check) || !pending.Hit && pending.Entity == target.Entity))
+        FlightDomain.PendingShot? pending = null;
+        if (landing is { } id && (!_flights.Shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || FlightDomain.TurnedBack(pending.Check) || !pending.Hit && pending.Entity == target.Entity))
             return RejectAttack(GameSessionFailure.InvalidAttack);
         // ARC-COMBAT-023: a pack item's throw strikes with the item at its thrown range (ThrowHeroItem).
         var hero = pack?.Hero ?? QueryHeroAttack()!;
@@ -1162,7 +1162,7 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-018: as two projectiles for a bow at expert, and a missed throw without its target, toward its scattered tile.
         var scatter = scatterRotation is { } rotation ? ScatterThrow(scatterFrom!.Value, hero.SkillLevel, rotation, attack.DropMap) : (Arcanum.Simulation.Movement.CellCoord?)null;
         var flying = pending is null && attack.Flight && resolution.Refusal == AttackRefusal.None
-            ? Launch(new PendingShot(ShotFacts.Of(hero), resolution, resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, scatter is null ? target.Entity : null, null)
+            ? Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), resolution, resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, scatter is null ? target.Entity : null, null)
                 { Thrown = throwing ? new SessionThrownShot(thrown!, hero.Weapon.Range) : null, Boomerang = Boomerang(hero, thrown), WeaponItem = throwing ? thrown : WieldedEntity() },
                 ShotProjectiles(hero)) : [];
         // ARC-SCRIPT-1483 (CP1–CP3): the hit's combat-point scripts run before the damage step (0x4B3770), at the landing for a shot that flew.
