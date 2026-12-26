@@ -132,6 +132,8 @@ public partial class TerrainViewerApp
         if (_areaCompanions is not { } group || _areaSession is not { } session) return;
         foreach (var companion in group.Companions) if (!CompanionFallen(session, companion)) _livingBeforeRebind.Add(companion.Entity);
     }
+    /// <summary>A map and session are first shown: only the companions alive now count as seen alive.</summary>
+    private void NoteLivingCompanionsAfresh() { _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
 
     private void UnbindAreaCompanions()
     {
@@ -213,7 +215,7 @@ public partial class TerrainViewerApp
         bodies.AddRange(led);
         IReadOnlyList<AreaCompanionTemplate> next = [.. _ownCompanionTemplates, .. bodies];
         if (next.SequenceEqual(_companionTemplates, ReferenceEqualityComparer.Instance)) return;
-        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null; _fallenStamp = null;
+        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null; NoteVisitorsChanged();
     }
 
     /// <summary>Adds the frames of the visiting companions' bodies (read from their home maps) to the shown map's frame repository.</summary>

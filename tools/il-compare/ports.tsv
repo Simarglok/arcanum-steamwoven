@@ -15,7 +15,7 @@ core	Arcanum.TerrainViewer.TerrainViewerApp	_scene _areaSession _readyArea _read
 class	Arcanum.TerrainViewer.ViewerSound	40
 class	Arcanum.TerrainViewer.ViewerEyeCandy	40
 class	Arcanum.TerrainViewer.ViewerBodies	40
-slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs
+class	Arcanum.TerrainViewer.ViewerFallenBodies	40
 class	Arcanum.TerrainViewer.FateWindow	40
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene

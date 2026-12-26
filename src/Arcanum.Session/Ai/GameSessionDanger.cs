@@ -304,7 +304,7 @@ public sealed partial class GameSessionOwner
     // Records are unique, in ordinal order, carry danger bits and nothing else (schema 65 saves the links apart), with defined bits and within the
     // caller's budgets; the link rows are by holder then field (ordinal), name a vocabulary field, a valid map and valid handles, one map per holder, one
     // target for a single-valued field and unique entries for the enemy list.
-    private static GameSessionFailure ImportDanger(SessionDangerState? saved, IReadOnlyList<SessionObjectLink>? links, GameSessionLimits limits, Func<SessionMapId> here, out DangerDomain danger)
+    internal static GameSessionFailure ImportDanger(SessionDangerState? saved, IReadOnlyList<SessionObjectLink>? links, GameSessionLimits limits, Func<SessionMapId> here, out DangerDomain danger)
     {
         danger = new(here);
         if (saved?.Records is not { } records || links is null) return GameSessionFailure.InvalidSnapshot;

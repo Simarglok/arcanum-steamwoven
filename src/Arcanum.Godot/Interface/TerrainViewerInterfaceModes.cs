@@ -26,6 +26,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     private protected readonly ViewerBodies _bodies;
     /// <summary>The sound; its old names are in TerrainViewerSoundPort.cs.</summary>
     private protected readonly ViewerSound _sound;
+    /// <summary>The fall and the lying body; their old names are in TerrainViewerFallenBodiesPort.cs.</summary>
+    private protected readonly ViewerFallenBodies _fallen;
 
     /// <summary>The windows in the common shape (<see cref="IViewerWindow"/>), in their written order. The others are still closed by name.</summary>
     private readonly ViewerWindows _windows;
@@ -38,6 +40,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         _eyeCandy = new(_scene, this);
         _bodies = new(_scene, this);
         _sound = new(_scene, this, _eyeCandy);
+        _fallen = new(_scene, this);
         _fate = new(_scene, this);
         _windows = new(_fate);
     }
