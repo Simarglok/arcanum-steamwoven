@@ -168,6 +168,17 @@ def button_named(name: str) -> Small:
     raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)]}")
 
 
+# ARC-UI-5981: `olive_plate.py` makes the kit's plates of these; here only their empty glyph layers are the kit's, the plates are the older look, written only with --out
+OLIVE = ("oldchar_minus", "oldchar_plus", "followercycleleft", "followercycleright")
+
+
+def made_elsewhere(ident: str) -> str | None:
+    """The tool that alone writes this part into the shared masters/, when it is not this one."""
+    if ident.startswith("plate.") and ident.removeprefix("plate.").removesuffix("_hover").removesuffix("_pressed") in OLIVE:
+        return "olive_plate"
+    return fit.BOTTOM_STRIP_PARTS.get(ident)
+
+
 def selected(only: str | None) -> list[Small]:
     return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS]
 
@@ -1850,8 +1861,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     records.mkdir(parents=True, exist_ok=True)
     written = 0
     for ident, image in parts.items():
-        if args.out is None and ident in fit.BOTTOM_STRIP_PARTS:
-            print(f"{ident}: passed by, {fit.BOTTOM_STRIP_PARTS[ident]}.py makes it (ARC-UI-5889)")
+        if out.resolve() == (local / "masters").resolve() and (tool := made_elsewhere(ident)):
+            print(f"{ident}: passed by, {tool}.py makes it (ARC-UI-5889, ARC-UI-5981)")
             continue
         if ident in fit.SCROLL_ARROWS:      # wherever the output goes: `--out` may name the masters
             print(f"{ident}: passed by, {fit.SCROLL_ARROWS[ident]}.py makes it (ARC-UI-5977)")

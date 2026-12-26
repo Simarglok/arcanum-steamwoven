@@ -56,8 +56,8 @@ MANUAL_TESTS: dict[str, str] = {
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
     "bottom_strip_build", "brass", "clock_fresco", "column_kit", "count_icons", "cycle_ring_build", "family_backdrop", "follower_frame", "follower_plate_build",
     "hud_ring_build", "iron_panes", "lens_ring_build", "light_check", "logbook_backdrop", "map_backdrop", "map_cover", "menu_backdrop", "message_frame_build",
-    "options_backdrop", "painted_controls", "plank", "pressed_centre", "rag_paper", "reading_backdrop", "reading_picture", "red_cover", "schem_rounds", "schematic",
-    "schematic_surface", "scroll_arrow_build", "sheet_backdrop", "sheet_sockets", "slot_overlay",
+    "olive_plate", "options_backdrop", "painted_controls", "plank", "pressed_centre", "rag_paper", "reading_backdrop", "reading_picture", "red_cover", "schem_rounds",
+    "schematic", "schematic_surface", "scroll_arrow_build", "sheet_backdrop", "sheet_sockets", "slot_overlay",
     "strip_details", "symbol_centre", "tab_fit", "tab_render_check", "top_round_build", "top_strip_build", "top_strip_parts")) | frozenset((
     "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
