@@ -85,4 +85,4 @@ The list now holds the cuts that fit; why these, what else was measured, and the
 [stage 2: the cuts inside the limits](../architecture/stage-2-cuts.md).
 
 For comparison, two classes that were cut out before this rule: `AreaProjectileFlights` has 66 ways back, `SessionSpellCaster` 95.
-`SessionCore` and `ViewerScene` do not exist yet; their rows report the size once they do.
+`SessionCore` does not exist yet; its row reports the size once it does. `ViewerScene` has 17 open members, 7 of them settable, all set by the client's app only.

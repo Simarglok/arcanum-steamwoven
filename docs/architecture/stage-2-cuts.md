@@ -212,7 +212,8 @@ class; the restore of each class moves into it in the same step.
   hero's map when it is made. `EffectDomain` has a file of its own.
 - **Steps 5 to 7 share one class in parts by topic**, `InventoryDomain*.cs`: a step takes its lists out of `InventoryDomain.cs` into a part with the methods that change them, and
   their piece of the restore out of `InventoryDomain.Restore.cs`, whose order of checks stays. After step 6 the open rest is, for step 7: the seeds, the number marks and the three callbacks of the load (`NpcListChanging`, `StackChanging`, `Taken.Changing`).
-- All session cuts wait for `SessionCore` (#5913), all client cuts for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
+- All session cuts wait for `SessionCore` (#5913). The client cuts have what they waited for: `ViewerScene` (#5914) gives a part the game, map, mode, walker, kit lists and rules.
+  Of what the cuts call core (above), the canvas and the lists of a frame's bodies are not in it: they are drawing, not the running scene. The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.
 - The seven closing steps replace 354 writes. They are more work than the four session cuts, and they are what keeps rules from being changed past their owner.

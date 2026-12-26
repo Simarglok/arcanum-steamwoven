@@ -84,14 +84,15 @@ internal sealed partial class AssemblyCode
     /// (get, ldfld), or a method without arguments of a readonly struct or of a nullable value (get, stloc, ldloca, call), which cannot tell the copy from the field.
     /// So is the empty struct that is set (ldloca, initobj, ldloc, set).
     /// </summary>
-    private void WithoutCopies(Code code)
+    /// <param name="empties">Whether to shorten the setting of an empty struct too; the steps read it as it stands.</param>
+    private void WithoutCopies(Code code, bool empties = true)
     {
         if (_map.Fields.Count == 0) return;
         var il = code.Il;
         for (var i = il.Count - 2; i >= 0; i--)
         {
-            if (il[i] is not { Op.OperandType: OperandType.InlineMethod, Operand: EntityHandle get }) continue;
-            if (FieldAccess(il[i].Op, get) is ['w', 'r', 'i', 't', 'e', ' ', ..] && i > 2 && il[i - 2].Op == OpCodes.Initobj && Reading.Slot(il[i - 1], "ldloc") is >= 0 and var empty && Reading.Slot(il[i - 3], "ldloca") == empty && OnlyEmpty(empty))
+            if (il[i] is not { Op.OperandType: OperandType.InlineMethod or OperandType.InlineField, Operand: EntityHandle get }) continue;
+            if (empties && FieldAccess(il[i].Op, get) is ['w', 'r', 'i', 't', 'e', ' ', ..] && i > 2 && il[i - 2].Op == OpCodes.Initobj && Reading.Slot(il[i - 1], "ldloc") is >= 0 and var empty && Reading.Slot(il[i - 3], "ldloca") == empty && OnlyEmpty(empty))
             {
                 il[i - 3] = il[i - 3] with { Op = OpCodes.Ldflda, Operand = get };
                 Remove(i - 1, 2);
@@ -102,6 +103,8 @@ internal sealed partial class AssemblyCode
             var isReadonly = false;
             var isStruct = _map.Fields.TryGetValue(place.Replace("::", ".", StringComparison.Ordinal), out var type)
                 && (_map.Structs.TryGetValue(type, out isReadonly) || (isReadonly = type[(type.IndexOf(']') + 1)..].StartsWith("System.Nullable`1<", StringComparison.Ordinal)));
+            // Of a field itself only the copy that the compiler makes of a nullable value (`_mode == Mode.Area`) is written shorter.
+            if (il[i].Op.OperandType == OperandType.InlineField && !(isStruct && isReadonly)) continue;
             if (isStruct && il[i + 1].Op == OpCodes.Ldfld) { il[i] = il[i] with { Op = OpCodes.Ldflda }; continue; }
             if (i + 3 >= il.Count || Reading.Slot(il[i + 1], "stloc") is not (>= 0 and var copy) || !OnlyCopies(copy)) continue;
             if (isReadonly && Reading.Slot(il[i + 2], "ldloca") == copy && il[i + 3] is { Op.OperandType: OperandType.InlineMethod, Operand: EntityHandle used } && _names.Shape(used).Arguments == 0)

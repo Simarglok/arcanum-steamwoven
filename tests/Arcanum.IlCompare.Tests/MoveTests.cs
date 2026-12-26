@@ -302,6 +302,18 @@ public sealed class MoveTests
     }
 
     [TestMethod]
+    public void A_nullable_value_that_moved_is_asked_and_emptied_in_the_pinned_order()
+    {
+        const string rest = "public void Ready() { } public void Frame() { if (_at == 1) Note(); if (_at is not null) Note(); } public void Reset() { _at = null; Note(); } private void Note() { _n++; } }";
+        const string before = "namespace Game; public class App { private int? _at; private int _n; " + rest;
+        const string after = "namespace Game; public class Core { public int? At { get; set; } } public class App { private readonly Core _core = new(); private int? _at { get => _core.At; set => _core.At = value; } private int _n; " + rest;
+        string[] map = ["member\tGame.App._at\tGame.Core.At"];
+        Assert.EndsWith("equal", Compare(before, after, map).Pins, string.Join('\n', Compare(before, after, map).Differences));
+        foreach (var (from, to) in new[] { ("_at = null;", "_at = 0;"), ("_at == 1", "_at == 2"), ("_at = null; Note();", "Note(); _at = null;") })
+            Assert.DoesNotEndWith("equal", Compare(before, With(after, from, to), map).Pins, to);
+    }
+
+    [TestMethod]
     public void A_pinned_method_that_moved_is_read_at_its_new_place()
     {
         var before = "namespace Game; public class App { private int _n; public void Ready() { } public void Frame() { } public void Reset() { _n = 0; Note(); } private void Note() { _n++; } }";
