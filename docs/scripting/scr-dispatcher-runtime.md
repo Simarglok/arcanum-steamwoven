@@ -285,7 +285,7 @@ conversation is not run).
 - **The AREA viewer** admits the three in its dialog set (`AreaScriptHost.Admission`, "S3-area-sound-calls", since ARC-SCRIPT-016 "S3-area-sound-calls-scheme"): `Apply` hands a
   scheme pair to the session (one the session drops, while sound is locked, or refuses, a negative id, changes nothing and
   stops nothing) and keeps the effect sounds for the viewer, which plays them on the next frame
-  (`TerrainViewerScriptSounds`: play sound through the effects channel at the plain volume, play sound on through the
+  (`ViewerSoundScripts`: play sound through the effects channel at the plain volume, play sound on through the
   positional rules on the PC's tile or where the speaker stands now, a companion's live cell,
   [positional sound](../audio/positional-sound.md)). Like the flags, the scheme request and the queued sounds stay
   applied when a later step of `Apply` is refused (the original applies as it goes).

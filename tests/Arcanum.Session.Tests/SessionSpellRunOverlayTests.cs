@@ -79,7 +79,7 @@ public sealed partial class SessionSpellRunTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ActOnSpellRun(owner.Version, world, new(SessionSpellRunActionKind.Begin, kept)).Disposition);
         // A run that has not begun and that nothing names is cut from the save, so the eye candy tied to it is cut too.
         var cut = Start(owner, new(33, Hero, Hero, Orc, SpellLocation.None), Timed).Creation!.Run!.Id;
-        Assert.IsFalse(GameSessionOwner.SpellRunIsSaved(owner.QuerySpellRuns()[cut]!));
+        Assert.IsFalse(SpellRunDomain.SpellRunIsSaved(owner.QuerySpellRuns()[cut]!));
         var freed = (kept + cut + 7) % SpellRunTable.Slots;
         Assert.IsNull(owner.QuerySpellRuns()[freed], "an empty slot");
         var withKept = Glow(owner, "npc:a", kept); var withCut = Glow(owner, "npc:b", cut); var withFreed = Glow(owner, "npc:c", freed);

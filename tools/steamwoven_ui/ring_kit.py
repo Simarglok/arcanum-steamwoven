@@ -928,9 +928,12 @@ def ring_parts(local_root: Path, frames: Path, ring: Ring) -> dict[str, Image]:
 
 # --- the shadow the run-time layer casts (for the sheets) -------------------------------------------------------------------------
 
+SHADOWLESS = frozenset({299})   # bare domes in a ring that belongs to the picture below (`Shadowless` in the viewer's table; the quantity pane's arrow, ARC-UI-5993, #6002)
+
+
 def sheet_shadow(ring: Ring) -> school_kit.Shadow | None:
-    """The shadow a sheet draws under a new face: none for a part in a socket, as in the game: a socket dome (`AreaKitRoundParts.IsSocketDome`, #3347) or the character sheet's plus and minus (not in that table, #3321)."""
-    return None if ring.in_socket else school_kit.shadow_of(ring.circle)
+    """The shadow a sheet draws under a new face: none for a part in a socket, as in the game: a socket dome (`AreaKitRoundParts.IsSocketDome`, #3347) or the character sheet's plus and minus (not in that table, #3321), nor for an art of `SHADOWLESS`."""
+    return None if ring.in_socket or ring.art in SHADOWLESS else school_kit.shadow_of(ring.circle)
 
 
 def idents(ring: Ring) -> list[tuple[str, str | None]]:

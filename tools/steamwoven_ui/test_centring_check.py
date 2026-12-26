@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import math
+import re
 import tempfile
 import unittest
 import unittest.mock
@@ -347,7 +348,30 @@ class RingTest(unittest.TestCase):
             self.assertEqual(result, row.result, (window, art))
             self.assertEqual(result == "named", row.passed)
             if result == "named":
-                self.assertIn("art 765", row.note)
+                self.assertIn("hardware.bar_ring", row.note)
+
+    def test_the_new_character_arrows_are_measured_against_the_middles_of_their_rings(self):
+        # ARC-UI-5888: the three arrows of a side stand each in its own ring, whose middle the original's dome misses; an incomplete column has no socket.
+        for art, name in ((757, "plate.mpcycleleftbutton"), (758, "plate.mpcyclerightbutton")):
+            part = centring_check.measured_parts()[name]
+            sockets = centring_check.RING_SOCKETS["new-character", art]
+            arts = [{"label": f"art {art}" + (f" #{n}" if n else ""), "x": 100.0, "y": 50.0 + 100 * n, "w": 46.0, "h": 46.0} for n in range(3)]
+            ex, ey = centring_check._expected(part.circle, (100, 100))
+            for n, (x, y) in enumerate(sockets):
+                original = centring_check._rect(arts[n])
+                dx, dy = centring_check.ring_socket_shift("new-character", part, original, arts)
+                self.assertAlmostEqual(x, ex * part.units[0] + dx, places=6)
+                self.assertAlmostEqual(y, ey * part.units[1] + dy, places=6)
+                self.assertIsNone(centring_check.ring_socket_shift("new-character", part, original, arts[:n] + arts[n + 1:]))
+                self.assertIsNone(centring_check.ring_socket_shift("barter-follower", part, original, arts))
+
+    def test_the_ring_sockets_are_the_viewers(self):
+        text = (Path(__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenMenuParts.cs").read_text(encoding="utf-8")
+        for (_, art), sockets in centring_check.RING_SOCKETS.items():
+            side = "Left" if art == 757 else "Right"
+            rows = re.findall(rf"Cycle{side}Art, (\d+), (\d+)\)\] = new\(BarRing, \d+, ([\d.]+), BodyTop \+ ([\d.]+)\)", text)
+            found = sorted((int(y), round(float(cx) - int(x), 2), round(41 + float(cy) - int(y), 2)) for x, y, cx, cy in rows)
+            self.assertEqual(list(sockets), [(x, y) for _, x, y in found])
 
     def test_a_second_button_of_the_same_art_with_no_ring_is_not_hidden_by_the_first(self):
         self.capture(1.0)

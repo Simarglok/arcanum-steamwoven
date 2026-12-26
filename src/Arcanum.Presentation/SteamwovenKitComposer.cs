@@ -518,7 +518,7 @@ public static class SteamwovenKitTable
     }
 
     /// <summary>Whether the part is one of the hardware pieces a single window lays over its background at a place of their own (<see cref="MapCover"/>, <see cref="ComponentOverlays"/>); it stays loaded only with that window, while the strips' hardware stays.</summary>
-    public static bool IsWindowHardware(string id) => PlacedPartUnits.ContainsKey(id);
+    public static bool IsWindowHardware(string id) => PlacedPartUnits.ContainsKey(id) || id == SteamwovenMenuParts.PreviewCover;
 
     // Parts whose nominal art size gives the master's size, but which are drawn at a place of their own.
     private static readonly Dictionary<string, (int Width, int Height)> PlacedPartUnits = new()

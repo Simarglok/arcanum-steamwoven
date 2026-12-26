@@ -49,8 +49,12 @@ public partial class AreaPremadeBrowserArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_faces);
         AddChild(_rings);
     }
+
+    // The rings and the clean domes of the portrait's two arrows, over the kit's background.
+    internal readonly AreaKitFaceLayer _faces = new();
 
     // ARC-UI-5203: the strip's two round buttons (Start 321, Back 323) of the kit, through the round-part layer.
     internal readonly AreaKitRoundPartsLayer _rings = new();
@@ -81,6 +85,7 @@ public partial class AreaPremadeBrowserArtView : Control
         (_hovered, _pressed, _view, _portrait) = (null, null, null, null);
         // ARC-UI-3039 (SWI-RUN-5): the body part goes with the screen.
         _kit.Release();
+        _faces.Show([]);
         _ownBackdropDrawn = [];
     }
 
@@ -115,22 +120,25 @@ public partial class AreaPremadeBrowserArtView : Control
     {
         // ARC-UI-2575: the art is shared among the screens of the pre-made family, so the view on screen claims its frames at every draw (only while the Steamwoven layout places it).
         if (_zoned) Claim.Claim(_art.Values.SelectMany(frames => frames));
-        if (_fonts is not { } fonts || _view is not { } view) { _rings.Clear(); return; }
+        if (_fonts is not { } fonts || _view is not { } view) { _faces.Show([]); _rings.Clear(); return; }
         // ARC-UI-3039: over a complete kit the strips and the body are the kit's and the original's arts 336, 335 and 766 are not drawn.
         _kit.Compose(_zoned, GetViewportRect().Size);
         _ownBackdropDrawn = AreaCharacterArtDraw.Window(this, _art, AreaPremadeBrowserArtLayout.BackgroundArt, (_kit, Position, Scale));
         AreaCharacterArtDraw.Character(this, fonts, view, _portrait, AreaCharacterDescription.Of(view));
         // The redraw 0x5458D0: the player name over the character draw.
-        AreaCharacterArtDraw.Centred(this, AreaPremadeBrowserArtLayout.Name, view.Name, fonts.Name, AreaPremadeBrowserArtLayout.Red);
+        AreaCharacterArtDraw.Centred(this, AreaPremadeBrowserArtLayout.Name, view.Name, fonts.Name, AreaPremadeBrowserArtLayout.Red, fill: !_kit.Active);
+        var faces = new List<AreaKitFaceLayer.Item>();
         var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var button in AllButtons)
         {
             var (art, x, y) = AreaPremadeBrowserArtLayout.Button(button);
             var frame = Frame(button);
             if (Art(art, frame) is not { } texture) continue;
+            if (_kit.OnBody(art, SteamwovenMenuParts.Button(art, x, y, frame), Position, Scale) is { Count: > 0 } socketed) { faces.AddRange(socketed); continue; }
             if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y)) is { } ring) rings.Add(_kit.Seat(ring, Position, Scale));
             else DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
         }
+        _faces.Show(faces);
         _rings.Show(rings);
     }
 

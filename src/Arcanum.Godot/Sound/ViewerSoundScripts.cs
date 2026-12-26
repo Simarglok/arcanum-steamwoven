@@ -8,25 +8,25 @@ namespace Arcanum.TerrainViewer;
 
 // The effect sounds of the scripts the client runs (docs/scripting/scr-dispatcher-runtime.md, sound actions): "play sound" plays its effect once without a position (volume 127, centre), "play sound on" plays it once on the object's tile
 // (the hero or a dialog NPC). Scheme requests went to the session when the run's effects were applied (ARC-SCRIPT-040).
-public partial class TerrainViewerApp
+internal sealed partial class ViewerSound
 {
-    private protected int _scriptSoundsPlayed;
+    internal int _scriptSoundsPlayed;
 
-    private void TickScriptSounds()
+    internal void TickScriptSounds()
     {
         // ARC-SCRIPT-3561: the use host's runs (use, placed, dying, combat) leave their effect sounds as the dialog host's do; the original gates no sound by point.
-        if (_useScriptHost is { } use)
-            foreach (var sound in use.Host.TakeSounds()) PlayScriptSound(sound, target => target == use.Host.Pc ? ActorCell() : use.Host.CellOf(target) is { } cell ? (cell.X, cell.Y) : null);
-        if (_conversationHost?.Scripts is not { } scripts) return;
+        if (_client.UseScriptHost is { } use)
+            foreach (var sound in use.TakeSounds()) PlayScriptSound(sound, target => target == use.Pc ? _client.ActorCell() : use.CellOf(target) is { } cell ? (cell.X, cell.Y) : null);
+        if (_client.ConversationHost?.Scripts is not { } scripts) return;
         foreach (var sound in scripts.TakeSounds()) PlayScriptSound(sound, target => PositionInDialog(scripts, target));
     }
 
     // A speaker stands where it is now (a companion's live cell), else at its loaded cell.
-    private protected (long X, long Y)? PositionInDialog(Arcanum.World.AreaScriptHost scripts, ScrObjectRef target) =>
-        target == scripts.Pc ? ActorCell()
-        : scripts.SpeakerOf(target) is { } speaker ? SpeakerCell?.Invoke(speaker) ?? (speaker.WorldX, speaker.WorldY) : ((long X, long Y)?)null;
+    internal (long X, long Y)? PositionInDialog(Arcanum.World.AreaScriptHost scripts, ScrObjectRef target) =>
+        target == scripts.Pc ? _client.ActorCell()
+        : scripts.SpeakerOf(target) is { } speaker ? _client.SpeakerCell?.Invoke(speaker) ?? (speaker.WorldX, speaker.WorldY) : ((long X, long Y)?)null;
 
-    private protected void PlayScriptSound(ScrSound sound, Func<ScrObjectRef, (long X, long Y)?> where)
+    internal void PlayScriptSound(ScrSound sound, Func<ScrObjectRef, (long X, long Y)?> where)
     {
         if (_audio is null) return;
         if (sound.Kind == ScrSoundKind.Effect)
