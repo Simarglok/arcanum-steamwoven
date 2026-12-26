@@ -253,10 +253,10 @@ class TaskAndScratchTests(unittest.TestCase):
             put(self.work / "T1" / baked / "x1-2/manifest.json", json.dumps({"schema": 1, "parts": parts}))
         put(self.archive / "T1/composite/look.png", "look")
 
-    def row(self, text, status, file, task="T1", location="archive"):
+    def row(self, text, status, file, task="T1", location="archive", **fields):
         put(self.archive / task / file, text)
         with (self.archive / "registry.jsonl").open("a") as out:
-            out.write(json.dumps({"task": task, "file": file, "location": location, "status": status, "sha256": sha(text)}) + "\n")
+            out.write(json.dumps({"task": task, "file": file, "location": location, "status": status, "sha256": sha(text), **fields}) + "\n")
 
     def refused(self, *texts):
         code, lines = self.task(apply=True, strict=True)
@@ -324,7 +324,54 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("masters/plate.b.png goes: the task's archive holds it as rejected", lines)
         self.row("B", "final", "final/plate.b.png")  # accepted after all
+        self.refused("masters/plate.b.png is accepted (final) in the task's archive and not in the shared")
+
+    def test_accepted_picture_a_later_task_replaced_goes(self):  # ARC-UI-6090
+        by = {"task": "T2", "part": "plate.a"}
+        registry = self.archive / "registry.jsonl"
+        self.candidate({"plate.a.png": "A"})
+        put(self.shared / "plate.a.png", "A2")
+        self.row("A", "final", "master/plate.a.png", replaced_by=by)
+        self.refused("noted as replaced by T2, whose archive holds no accepted picture of plate.a")  # an unknown task
+        for text, status, file in (("A2", "rejected", "master/plate.a.png"), ("A2", "final", "master/plate.ab.png"), ("A", "final", "final/plate.a.png")):
+            before = registry.read_text()
+            self.row(text, status, file, task="T2")  # not accepted, another part, the same picture
+            self.refused("whose archive holds no accepted picture of plate.a")
+            registry.write_text(before)
+        self.row("A2", "final", "final/plate.a-B.png", task="T2")
+        put(self.archive / "T2/final/plate.a-B.png", "other")  # another hash
+        self.refused("whose archive holds no accepted picture of plate.a")
+        put(self.archive / "T2/final/plate.a-B.png", "A2")
+        self.assertIn("masters/plate.a.png goes: the task's archive holds it as accepted, and T2 replaced it", self.task(strict=True)[1])
+        (self.archive / "T1/master/plate.a.png").unlink()
+        self.refused("whose file is missing or changed")
+        put(self.archive / "T1/master/plate.a.png", "A")
+        self.assertEqual(self.task(apply=True, strict=True)[0], 0)
+        self.assertTrue((self.archive / "T1/master/plate.a.png").exists())
+
+    def test_a_task_does_not_replace_its_own_accepted_picture(self):
+        self.candidate({"plate.a.png": "A"})
+        self.row("A", "final", "master/plate.a.png", replaced_by={"task": "T1", "part": "plate.a"})
+        self.row("A2", "final", "master/plate.a-2.png")
+        self.refused("noted as replaced by T1")
+
+    def test_copy_of_another_tasks_picture_goes(self):  # ARC-UI-6090: an old copy of a shared master in the task's sets
+        self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
+        self.row("A", "final", "final/plate.a.png", task="T3")
+        self.row("B", "intermediate", "master/plate.b.png", task="T3")
+        lines = self.refused("masters/plate.b.png is not in")
+        self.assertNotIn("plate.a.png", "\n".join(lines))
+        self.row("B", "rejected", "master/old-plate.b.png", task="T4")
+        put(self.archive / "T4/master/old-plate.b.png", "changed")
         self.refused("masters/plate.b.png is not in")
+        put(self.archive / "T4/master/old-plate.b.png", "B")
+        lines = self.task(strict=True)[1]
+        self.assertIn("masters/plate.a.png goes: a copy of a picture of T3, whose archive holds it as final", lines)
+        self.assertIn("masters/plate.b.png goes: a copy of a picture of T4, whose archive holds it as rejected", lines)
+        self.row("B", "intermediate", "master/plate.b.png")  # archived by this task itself: it may be a forgotten result
+        self.refused("masters/plate.b.png is not in")
+        self.row("A", "final", "master/plate.a.png")  # the task's own accepted picture is never a mere copy
+        self.refused("masters/plate.a.png is accepted (final) in the task's archive")
 
     def test_playbook_step_with_the_archive_tool(self):
         """The rows image_archive.py really writes: the accepted master placed and registered, the rejected one archived."""

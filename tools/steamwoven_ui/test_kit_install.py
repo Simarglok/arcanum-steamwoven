@@ -3,8 +3,17 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import contextlib
+import fcntl
+import io
+import os
+import shutil
+import subprocess
 import tempfile
+import threading
+import time
 import unittest
+from unittest import mock
 
 from tools.steamwoven_ui import bake, fixtures, kit_install, pngio
 
@@ -127,3 +136,187 @@ class KitInstallTests(unittest.TestCase):
         accepted = set(kit_install.accepted_parts(parts, {}))
         self.assertIn("board.inttop", accepted)
         self.assertNotIn("picture.scroll_0", accepted)
+
+
+class InstallPartsTests(unittest.TestCase):
+    """ARC-UI-6065: named parts of a task into a synthetic kit, under the lock."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        base = Path(temporary.name)
+        self.root, self.kit = base / "kit", base / "kit.json"
+        self.ids = ["plate.a", "plate.b", "plate.c"]
+        self.kit.write_text(json.dumps({"parts": [{"id": i, "size": [36, 24], "size_basis": "units", "status": "master"} for i in self.ids]}))
+        for part_id in self.ids:
+            self.picture(self.root / "masters", part_id, 0)
+        self.assertEqual(bake.bake(self.root / "masters", self.root / "baked", list(bake.STEPS), kit=self.kit).errors, [])
+        self.source = base / "task"
+
+    @staticmethod
+    def picture(folder: Path, part_id: str, shade: int, width: int = 36) -> None:
+        image = bake._synthetic_master(width, 24)
+        image.data[0::4] = bytes([shade]) * (len(image.data) // 4)
+        (folder / part_id).parent.mkdir(parents=True, exist_ok=True)
+        (folder / f"{part_id}.png").write_bytes(pngio.encode(image))
+
+    def run_parts(self, ids: list[str], task: str = "ARC-UI-1", expected: dict | None = None, source: Path | None = None, **options) -> list[str]:
+        expected = kit_install.part_hashes(self.root, ids) if expected is None else expected
+        return kit_install.install_parts(self.root, task, source or self.source, ids, expected, kit=self.kit, **options)
+
+    def master(self, part_id: str) -> bytes:
+        return (self.root / f"masters/{part_id}.png").read_bytes()
+
+    def test_installs_the_part_with_a_backup_and_leaves_the_rest(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        (self.source / "provenance/rule").mkdir(parents=True)
+        (self.source / "provenance/rule/plate.a.json").write_text("{}")
+        before, old = kit_install.tree(self.root), self.master("plate.a")
+        lines = self.run_parts(["plate.a"])
+        self.assertIn("KIT parts PASS: 1 parts installed", lines[-1])
+        after = kit_install.tree(self.root)
+        changed = {name for name in after if after[name] != before.get(name)}
+        self.assertEqual(changed, {"masters/plate.a.png", "provenance/rule/plate.a.json", *(f"baked/{s}/{n}" for s in bake.STEPS for n in ("plate.a.png", "manifest.json"))})
+        self.assertEqual((self.root / "backup-pre-ARC-UI-1/masters/plate.a.png").read_bytes(), old)
+        self.assertEqual(bake.verify(self.root / "masters", self.root / "baked", list(bake.STEPS)).errors, [])
+        self.picture(self.source, "plate.a", 10)  # a second round keeps the first backup
+        self.run_parts(["plate.a"])
+        self.assertEqual((self.root / "backup-pre-ARC-UI-1/masters/plate.a.png").read_bytes(), old)
+        self.assertTrue((self.root / "backup-pre-ARC-UI-1-2/masters/plate.a.png").is_file())
+
+    def refused(self, text: str, ids: list[str], **options) -> None:
+        before = kit_install.tree(self.root)
+        with self.assertRaisesRegex(kit_install.InstallError, text):
+            self.run_parts(ids, **options)
+        self.assertEqual(kit_install.tree(self.root), before)
+        self.assertEqual(list(self.root.glob("backup-pre-*")), [])
+
+    def test_a_part_that_changed_since_its_hash_stops_before_writing(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        self.picture(self.source, "plate.b", 9)
+        expected = kit_install.part_hashes(self.root, ["plate.a", "plate.b"])
+        self.picture(self.root / "masters", "plate.b", 5)
+        self.refused("since the expected hashes were taken, nothing written: plate.b$", ["plate.a", "plate.b"], expected=expected)
+        self.refused("no expected hashes of plate.b", ["plate.b"], expected={})
+
+    def test_a_bad_candidate_stops_before_writing(self) -> None:
+        self.refused("no .*plate.a.png", ["plate.a"])
+        self.picture(self.source, "plate.a", 9, width=42)
+        self.refused("do not bake.*42 x 24", ["plate.a"])
+        self.picture(self.source, "plate.zz", 9)
+        self.refused("do not bake.*not a part of the kit", ["plate.zz"])
+
+    def test_old_step_pictures_are_not_dropped_silently(self) -> None:
+        size = bake.baked_size(36, 24, "x1-3")
+        master = bake.sha256(self.master("plate.a"))
+        bake.write_step_picture(self.root / "masters", "x1-3", "plate.a", bake._synthetic_master(*size), master)
+        self.assertEqual(bake.bake(self.root / "masters", self.root / "baked", list(bake.STEPS), kit=self.kit).errors, [])
+        self.picture(self.source, "plate.a", 9)
+        self.refused("step pictures of the old master", ["plate.a"])
+        self.run_parts(["plate.a"], drop_step_pictures=True)
+        self.assertFalse((self.root / "masters/steps/x1-3/plate.a.png").exists())
+        self.assertTrue((self.root / "backup-pre-ARC-UI-1/masters/steps/x1-3/plate.a.png").is_file())
+
+    def test_a_failed_bake_puts_the_tasks_files_back(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        before, real = kit_install.tree(self.root), bake.bake
+
+        def failing(masters, out, *args, **options):
+            report = real(masters, out, *args, **options)
+            if out == self.root / "baked":
+                report.errors.append("disk full")
+            return report
+        with mock.patch.object(bake, "bake", failing), self.assertRaisesRegex(kit_install.InstallError, "disk full.*back as they were"):
+            self.run_parts(["plate.a"])
+        self.assertEqual(kit_install.tree(self.root), before)
+
+    def test_a_changed_file_that_is_not_on_the_list_is_named(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        real = bake.bake
+
+        def meddling(masters, out, *args, **options):
+            if out == self.root / "baked":
+                self.picture(self.root / "masters", "plate.c", 77)
+            return real(masters, out, *args, **options)
+        with mock.patch.object(bake, "bake", meddling), self.assertRaisesRegex(kit_install.InstallError, "not on the list: masters/plate.c.png"):
+            self.run_parts(["plate.a"])
+
+    def test_two_installs_at_once_both_end_with_their_parts(self) -> None:
+        results: dict[str, list[str]] = {}
+        sources = {}
+        for number, part_id in enumerate(("plate.a", "plate.b"), 1):
+            sources[part_id] = self.root.parent / f"task{number}"
+            self.picture(sources[part_id], part_id, 40 + number)
+        expected = kit_install.part_hashes(self.root, ["plate.a", "plate.b"])
+        inside, most = [], []
+        real = kit_install.tree
+
+        def slow(root):
+            inside.append(1)
+            most.append(len(inside))
+            time.sleep(0.1)
+            try:
+                return real(root)
+            finally:
+                inside.pop()
+
+        def work(number: int, part_id: str) -> None:
+            results[part_id] = self.run_parts([part_id], f"ARC-UI-{number}", expected, sources[part_id], timeout=30)
+        with mock.patch.object(kit_install, "tree", slow):
+            threads = [threading.Thread(target=work, args=item) for item in enumerate(sources, 1)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(max(most), 1, "one run waited while the other wrote")
+        for part_id, source in sources.items():
+            self.assertIn("PASS", results[part_id][-1])
+            self.assertEqual(self.master(part_id), (source / f"{part_id}.png").read_bytes())
+        self.assertEqual(kit_install.compare(self.ids, bake.find_masters(self.root / "masters"), self.root / "baked", self.root / "masters"), ({}, []))
+
+    def test_the_wait_has_a_limit(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        lock = self.root / kit_install.LOCK
+        lock.parent.mkdir()
+        with open(lock, "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.refused("another install holds", ["plate.a"], timeout=0.3)
+        self.run_parts(["plate.a"], timeout=0.3)
+
+    def test_a_lock_file_removed_by_its_holder_is_taken_anew(self) -> None:  # lockf without -k removes the file when it ends
+        lock = self.root / kit_install.LOCK
+        lock.parent.mkdir()
+        held = open(lock, "a")
+        fcntl.flock(held, fcntl.LOCK_EX)
+
+        def end() -> None:
+            os.unlink(lock)
+            held.close()
+        timer = threading.Timer(0.3, end)
+        timer.start()
+        with kit_install.kit_lock(self.root, 10):
+            with open(lock) as other, self.assertRaises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        timer.join()
+
+    @unittest.skipUnless(shutil.which("lockf"), "no lockf on this machine")
+    def test_it_is_the_lock_lockf_takes(self) -> None:
+        with kit_install.kit_lock(self.root, 1):
+            done = subprocess.run(["lockf", "-k", "-s", "-t", "0", str(self.root / kit_install.LOCK), "true"])
+        self.assertEqual(done.returncode, 75)
+        self.assertEqual(subprocess.run(["lockf", "-k", "-s", "-t", "0", str(self.root / kit_install.LOCK), "true"]).returncode, 0)
+
+    def test_the_command_line(self) -> None:
+        self.picture(self.source, "plate.a", 9)
+        out = io.StringIO()
+        common = ["--root", str(self.root), "--kit", str(self.kit), "--parts", "plate.a"]
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(kit_install.main(["hashes", *common]), 0)
+        expect = self.root.parent / "expect.json"
+        expect.write_text(out.getvalue())
+        command = ["parts", "ARC-UI-1", "--from", str(self.source), "--expect", str(expect), *common]
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(kit_install.main([*command, "--dry-run"]), 0)
+            self.assertEqual(kit_install.main(command), 0)
+            self.assertEqual(kit_install.main(command), 1)  # the kit is no longer what the file says
+        self.assertIn("KIT parts FAIL: changed in the kit", out.getvalue())

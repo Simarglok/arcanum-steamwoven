@@ -12,7 +12,9 @@ A pipeline file that stays where the batch pipeline wrote it (outbox, codex-work
 `final/` copy of its content (`superseded/` files are history and stay), and check every named file before they change the first one.
 `remove` deletes only what another task holds in an archive file of its own (a pipeline row or a file reached through a link does not count), a `final` row only if held as `final`.
 A `retask` that was stopped or failed part way is completed by running the same command again (ARC-DEV-3653).
-Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `pipeline`, `remove`, `retask`, `forget`, `quarantine`) take turns
+`replaced` notes on an accepted (`final`) picture that a later task's accepted picture took its place in the shared kit; the row stays
+`final` (ARC-UI-6090). `close` closes a row whose registered bytes are gone for good, with the reason (ARC-UI-5952).
+Parallel sessions share the registry: its writers (`add`, `mark`, `replaced`, `scan`, `pipeline`, `remove`, `retask`, `forget`, `close`, `quarantine`) take turns
 (`registry.lock`), and a write applies only what its session added, changed or removed to the rows on disk, where
 another session's newer status stays (ARC-DEV-3439).
 
@@ -26,6 +28,8 @@ another session's newer status stays (ARC-DEV-3439).
     image_archive.py remove ARC-UI-3040 composite/A.png ... [--dry-run]    # delete rows and files another task also holds
     image_archive.py retask ARC-UI-3040 composite/A.png ... --to ARC-UI-3041 [--dry-run]    # move rows and files to a task
     image_archive.py forget ARC-UI-3040 composite/A.png ... [--pipeline] [--dry-run]    # drop a stale row (file moved or rewritten by hand); no file is touched
+    image_archive.py replaced ARC-UI-3040 master/plate.a.png ... --by ARC-UI-3041 [--part plate.a] [--dry-run]    # an accepted master a later task replaced
+    image_archive.py close ARC-UI-3040 composite/A.png --reason TEXT [--dry-run]    # a row whose bytes no file holds any more; no file is touched
     image_archive.py show ARC-UI-3040 composite/A.png    # open a saved image as an Orca tab of the main checkout's workspace
     image_archive.py index [TASK]                    # counts per task, kind and status
     image_archive.py quarantine                      # note the rows whose files `./arcanum local-sweep` moved to local/trash/, clear those that are back
@@ -67,6 +71,8 @@ SCAN_NOTE = "found in the folder by scan"
 MOVING = "retask_moving"  # basis key of a row whose move started: the task and path `retask` is taking its file to
 PIPELINE_FOLDERS = ("masters", "outbox", "codex-work")  # under local/steamwoven-ui: images registered where they are
 QUARANTINED = "quarantined"  # row key: where and when local-sweep moved the file, and the content it stood for; None: the file is back
+REPLACED = "replaced_by"  # row key of an accepted picture: the later task and the part whose accepted picture took its place; None: not any more
+CLOSED = "closed"  # row key of a row whose registered bytes are gone: date, reason and the content its file has now (None: no file); None: open again
 TRASH_MANIFEST = "trash/MANIFEST.tsv"  # under local/: one row per move, written by tools/local_dev/local_sweep.py
 TRASH_HEADER = "from\tto\tsize_bytes\trule\tevidence\tdate\n"  # its first line, the sweep's HEADER
 ORCA_TIMEOUT_S = 30
@@ -269,6 +275,8 @@ def add_file(registry: Registry, task: str, src: Path, *, kind: str, status: str
         stored = registry.root / task / existing["file"]
         if not stored.is_file():
             clone_copy(src, stored)
+        if existing.get(CLOSED):  # its bytes are back
+            existing[CLOSED] = None
         if kind != "unknown" and existing["kind"] == "unknown":
             existing["kind"] = kind
         if status != "unknown":
@@ -363,6 +371,8 @@ def mark(registry: Registry, task: str, rel: str, status: str, note: str | None 
     row["status"] = status
     if note is not None:
         row["note"] = note
+    if status != "final" and row.get(REPLACED):  # no longer accepted: nothing of it was replaced
+        row[REPLACED] = None
     if final_rel is not None:
         src = registry.root / task / rel
         registry.put(dict(row, file=final_rel, sources=[str(src)], registered=date.today().isoformat()))
@@ -537,6 +547,84 @@ def forget(registry: Registry, task: str, rels: list[str], *, pipeline: bool = F
         registry.drop(row)
     registry._write()
     return plan
+
+
+def names_part(rel: str, part: str) -> bool:
+    """The archive file `rel` is a picture of the kit part: named after it, with or without a suffix `-...` (`plate.a-B.png`)."""
+    stem = Path(rel).stem
+    return Path(rel).suffix == ".png" and (stem == part or stem.startswith(part + "-"))
+
+
+def accepted_picture(registry: Registry, task: str, part: str, but: str) -> dict | None:
+    """The `final` archive row of `task` for the kit part whose own file still has its bytes, other than the content `but`."""
+    for (location, t, rel), row in sorted(registry.rows.items()):
+        if (location == "archive" and t == task and row["status"] == "final" and row["sha256"] != but and names_part(rel, part)
+                and _holds(registry, row) and not _through_link(registry, row)):
+            return row
+    return None
+
+
+def replaced(registry: Registry, task: str, rels: list[str], by: str, part: str | None = None) -> list[tuple[dict, dict]]:
+    """ARC-UI-6090: note on accepted rows of `task` that the later task `by` replaced the part, whose accepted picture its archive holds.
+    The rows stay `final` and no file is touched. All are checked first; returns each row with the picture that replaced it.
+    `part` is the kit part's id when the file is not named after it."""
+    check_task(by)
+    if by == task:
+        raise ValueError(f"{by} is the same task; name the later one")
+    if part is not None and len(set(rels)) != 1:
+        raise ValueError("--part names the part of one file; run the command once per file")
+    plan = []
+    for rel in dict.fromkeys(rels):
+        row = _named_row(registry, task, rel)
+        ident = part or Path(rel).stem
+        if row["status"] != "final":
+            raise ValueError(f"{task}/{rel} is `{row['status']}`, not `final`; only an accepted picture is noted as replaced")
+        if not _holds(registry, row):
+            raise ValueError(f"{task}/{rel} is missing or changed since it was registered; nothing is noted")
+        new = accepted_picture(registry, by, ident, row["sha256"])
+        if new is None:
+            raise ValueError(f"the archive of {by} holds no other `final` picture of {ident} (--part gives another part id); nothing is noted")
+        plan.append((row, new, ident))
+    for row, _, ident in plan:
+        row[REPLACED] = {"task": by, "part": ident}
+    return [(row, new) for row, new, _ in plan]
+
+
+def _bytes_somewhere(registry: Registry, row: dict) -> str | None:
+    """A file below the archive root, registered or not, that has the row's registered bytes (compared by size first)."""
+    for base, _, names in os.walk(registry.root):
+        for name in names:
+            path = Path(base, name)
+            if not path.is_symlink() and path.stat().st_size == row["bytes"] and sha256_file(path) == row["sha256"]:
+                return path.relative_to(registry.root).as_posix()
+    return None
+
+
+def close(registry: Registry, task: str, rel: str, reason: str, *, dry_run: bool = False) -> dict:
+    """ARC-UI-5952: close the archive row whose registered bytes no file holds any more. The row stays, with the reason and the content
+    its file has now, so `verify` passes it and still names a later change. No file is touched. Refuses a `final` row, a row whose bytes
+    still exist (`forget` or `scan` is the repair then) and a file whose present content no other row records."""
+    if not reason.strip():
+        raise ValueError("a row is closed with a reason")
+    row = registry.rows.get(("archive", task, rel))
+    if row is None:
+        raise KeyError(f"{task}/{rel} is not in the registry as an archive row")
+    if row.get("kind") == "directory" or is_quarantined(row):
+        raise ValueError(f"{task}/{rel} is a folder row or was moved by the local sweep; nothing is closed")
+    if row["status"] == "final":
+        raise ValueError(f"{task}/{rel} is `final`; an accepted picture is not written off, nothing is closed")
+    held = _bytes_somewhere(registry, row)
+    if held is not None:
+        raise ValueError(f"{task}/{rel}: its registered bytes still exist in {held} (`forget` drops a row another row holds, `scan` registers a file); nothing is closed")
+    path, now = _row_path(registry, row), None
+    if path.is_file():
+        now = sha256_file(path)
+        others = [r for key, r in registry.rows.items() if key[0] == "archive" and r is not row and r["sha256"] == now]
+        if not any(_holds(registry, r) and not _through_link(registry, r) for r in others):
+            raise ValueError(f"{task}/{rel}: no other row records what the file holds now, and closing would leave it unnamed (`add` it first); nothing is closed")
+    if not dry_run:
+        row[CLOSED] = {"date": date.today().isoformat(), "reason": reason.strip(), "sha256": now}
+    return row
 
 
 def _free_rel(registry: Registry, task: str, rel: str, digest: str) -> str:
@@ -985,6 +1073,22 @@ def cmd_forget(args) -> int:
     return 0
 
 
+def cmd_replaced(args) -> int:
+    with (contextlib.nullcontext(Registry()) if args.dry_run else writing()) as reg:
+        if args.dry_run:
+            reg.rows = copy.deepcopy(reg.rows)
+        for row, new in replaced(reg, args.task, args.files, args.by, args.part):
+            print(f"{'would note' if args.dry_run else 'noted'} {row['task']}/{row['file']}: accepted, replaced by {new['task']}/{new['file']}")
+    return 0
+
+
+def cmd_close(args) -> int:
+    with (contextlib.nullcontext(Registry()) if args.dry_run else writing()) as reg:
+        row = close(reg, args.task, args.file, args.reason, dry_run=args.dry_run)
+        print(f"{'would close' if args.dry_run else 'closed'} {row['task']}/{row['file']}: {args.reason}")
+    return 0
+
+
 def cmd_retask(args) -> int:
     if args.dry_run:
         done = plan_retask(Registry(), args.task, args.files, args.to)
@@ -1051,11 +1155,14 @@ def cmd_quarantine(args) -> int:
 
 def cmd_verify(args) -> int:
     reg = Registry()
-    bad = moved = 0
+    bad = moved = closed = 0
     for row in reg.rows.values():
         base = reg.root.parent if row.get("location") == "pipeline" else reg.root / row["task"]
         path = base / row["file"]
         if row.get("kind") == "directory":
+            continue
+        if row.get(CLOSED) and (sha256_file(path) if path.is_file() else None) in (row[CLOSED]["sha256"], row["sha256"]):
+            closed += 1
             continue
         if not path.is_file():
             if is_quarantined(row):
@@ -1072,7 +1179,7 @@ def cmd_verify(args) -> int:
                 continue
             print(f"CHANGED {row['task']}/{row['file']}")
             bad += 1
-    print(f"verify {'FAIL' if bad else 'PASS'}: {len(reg.rows)} rows, {bad} problems, {moved} quarantined")
+    print(f"verify {'FAIL' if bad else 'PASS'}: {len(reg.rows)} rows, {bad} problems, {moved} quarantined, {closed} closed")
     return 1 if bad else 0
 
 
@@ -1114,6 +1221,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--pipeline", action="store_true", help="the task's `location: pipeline` rows")
     s.add_argument("--dry-run", action="store_true", help="check and list, change nothing")
     s.set_defaults(func=cmd_forget)
+    s = sub.add_parser("replaced", help="note on accepted rows that a later task's accepted picture replaced the part in the shared kit; the rows stay final")
+    s.add_argument("task")
+    s.add_argument("files", nargs="+", help="paths inside the task folder, e.g. master/plate.a.png")
+    s.add_argument("--by", required=True, metavar="TASK", help="the later task; its archive holds a final picture of the part")
+    s.add_argument("--part", help="the kit part's id when the file is not named after it (one file)")
+    s.add_argument("--dry-run", action="store_true", help="check and list, change nothing")
+    s.set_defaults(func=cmd_replaced)
+    s = sub.add_parser("close", help="close a row whose registered bytes no file holds any more (overwritten in place); no file is touched")
+    s.add_argument("task")
+    s.add_argument("file", help="path inside the task folder")
+    s.add_argument("--reason", required=True, help="stays in the registry")
+    s.add_argument("--dry-run", action="store_true", help="check, change nothing")
+    s.set_defaults(func=cmd_close)
     s = sub.add_parser("quarantine", help="note the rows whose files `./arcanum local-sweep` moved to local/trash/ and clear the note of files "
                                           "that are back; the sweep runs it itself, run it after a restore; no file is touched")
     s.set_defaults(func=cmd_quarantine)

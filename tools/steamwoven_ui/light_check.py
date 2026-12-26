@@ -66,7 +66,7 @@ PLACES: dict[str, tuple[str, float, float]] = {
     "hardware.hud_ring": ("184", 79, 9), "hardware.hud_slot": ("184", 273, 0), "hardware.hud_top_clock": ("185", 645, 1), "hardware.hud_top_hourglass": ("185", 577, 0),
     "hardware.hud_top_infinity": ("185", 187, 3), "hardware.hud_top_ring": ("185", 601, 4), "hardware.hud_vial": ("184", 0, 2), "hardware.hud_vial_r": ("184", 740, 2),
     "hardware.hud_wires": ("184", 386, 0), "hardware.lens_ring": ("22", 4, 1.5), "hardware.lens_ring_filled": ("22", 4, 1.5), "hardware.menu_plate_left": ("336", 0, 0), "hardware.menu_plate_right": ("336", 532, 0),
-    "hardware.menu_ring": ("335", 668, 49), "hardware.menu_window": ("335", 196, 51), "hardware.sheet_tab_ring": ("22", 587, 4), "plate.round_button": ("472", 0.5, 0.5),
+    "hardware.menu_ring": ("335", 668, 49), "hardware.menu_window": ("335", 196, 51), "hardware.sheet_tab_ring": ("22", 587, 4),
     "plate.schematic_wide_button": ("365", 18, 301),
 }
 # Parts no window of the game draws any more: the lens arts' own squares hold the ring of `hardware.lens_ring`, cut by the square.

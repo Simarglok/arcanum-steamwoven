@@ -670,6 +670,76 @@ class RepairTests(unittest.TestCase):
         self.assertNotIn("ARC-UI-2/composite/a.png", self.keys())
         self.assertTrue((self.root / "ARC-UI-2" / "composite" / "a.png").is_file())
 
+    def test_replaced_notes_an_accepted_picture_and_keeps_it_final(self) -> None:  # ARC-UI-6090
+        old = self.add("ARC-UI-1", status="final")
+        with self.assertRaisesRegex(ValueError, "holds no other `final` picture of a"):
+            ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.add("ARC-UI-2", "a.png", 5)
+        with self.assertRaisesRegex(ValueError, "holds no other `final` picture of a"):  # there, but not accepted
+            ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        ia.mark(self.reg, "ARC-UI-2", "composite/a.png", "final")
+        with self.assertRaisesRegex(ValueError, "same task"):
+            ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-1")
+        with self.assertRaisesRegex(ValueError, "picture of other"):
+            ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2", "other")
+        before = self.files()
+        ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.reg._write()
+        kept = ia.Registry(self.root).rows[("archive", "ARC-UI-1", "composite/a.png")]
+        self.assertEqual(("final", {"task": "ARC-UI-2", "part": "a"}, old["sha256"]), (kept["status"], kept["replaced_by"], kept["sha256"]))
+        self.assertEqual(before, self.files())
+        ia.mark(self.reg, "ARC-UI-1", "composite/a.png", "rejected")
+        with self.assertRaisesRegex(ValueError, "only an accepted picture"):
+            ia.replaced(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
+        self.assertIsNone(self.reg.rows[("archive", "ARC-UI-1", "composite/a.png")]["replaced_by"])
+
+    def test_names_part(self) -> None:
+        self.assertTrue(ia.names_part("final/plate.a.png", "plate.a"))
+        self.assertTrue(ia.names_part("master/plate.a-installed.png", "plate.a"))
+        self.assertFalse(ia.names_part("master/plate.a_hover.png", "plate.a"))
+        self.assertFalse(ia.names_part("master/old-plate.a.png", "plate.a"))
+
+    def verify(self) -> tuple[int, str]:
+        out = io.StringIO()
+        with mock.patch.object(ia, "archive_root", lambda *a: self.root), redirect_stdout(out):
+            code = ia.main(["verify"])
+        return code, out.getvalue()
+
+    def test_close_explains_a_row_whose_bytes_are_gone(self) -> None:  # ARC-UI-5952
+        self.add("ARC-UI-1")
+        path = self.root / "ARC-UI-1" / "composite" / "a.png"
+        old = path.read_bytes()
+        path.write_bytes(fake_png(40, 30, 9))
+        self.reg._write()
+        self.assertEqual(1, self.verify()[0])
+        with self.assertRaisesRegex(ValueError, "no other row records"):
+            ia.close(self.reg, "ARC-UI-1", "composite/a.png", "cut-off copy")
+        ia.add_file(self.reg, "ARC-UI-1", path, kind="composite", status="rejected")  # the present content under a name of its own
+        stray = self.root / "ARC-UI-3" / "stray.png"  # an unregistered file still has the registered bytes
+        stray.parent.mkdir()
+        stray.write_bytes(old)
+        with self.assertRaisesRegex(ValueError, "still exist in ARC-UI-3/stray.png"):
+            ia.close(self.reg, "ARC-UI-1", "composite/a.png", "cut-off copy")
+        stray.unlink()
+        with self.assertRaisesRegex(ValueError, "with a reason"):
+            ia.close(self.reg, "ARC-UI-1", "composite/a.png", " ")
+        ia.close(self.reg, "ARC-UI-1", "composite/a.png", "cut-off copy")
+        self.reg._write()
+        code, text = self.verify()
+        self.assertEqual(0, code, text)
+        self.assertIn("1 closed", text)
+        self.assertEqual("cut-off copy", ia.Registry(self.root).rows[("archive", "ARC-UI-1", "composite/a.png")]["closed"]["reason"])
+        path.write_bytes(fake_png(40, 30, 11))  # a new change is not explained by the old reason
+        self.assertEqual(1, self.verify()[0])
+
+    def test_close_refuses_an_accepted_and_a_live_row(self) -> None:
+        self.add("ARC-UI-1", status="final")
+        self.add("ARC-UI-2", "b.png", 3)
+        with self.assertRaisesRegex(ValueError, "final"):
+            ia.close(self.reg, "ARC-UI-1", "composite/a.png", "why")
+        with self.assertRaisesRegex(ValueError, "still exist"):
+            ia.close(self.reg, "ARC-UI-2", "composite/b.png", "why")
+
     def test_remove_refuses_a_rewritten_file_and_a_copy_with_an_original(self) -> None:
         self.add("ARC-UI-1", status="final")
         self.add("ARC-UI-2", status="final")

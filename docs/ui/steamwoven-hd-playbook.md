@@ -34,8 +34,8 @@ Animation art (stealth walk, armed walk) and script sounds are not HD work: they
   window's fixtures, fields and many of its parts are drawn only over the kit background. So accepted parts
   of a window without its background stay invisible in the game (#3341, #3358): plan by window, not by
   batch of parts.
-- An accepted master reaches the game only when it is installed into the baked set (`kit_install.py`,
-  run by `./arcanum package`; the viewer's start-up `kit:` line and its per-part skip lines,
+- An accepted master reaches the game only when it is installed into the baked set (`kit_install.py parts`,
+  [Accepted results](#running-an-hd-task-in-orca); `./arcanum package` bakes what is still stale; the viewer's start-up `kit:` line and its per-part skip lines,
   ARC-DEV-3475).
 
 ## Where a part comes from
@@ -271,7 +271,7 @@ steps, minus the card) that runs `steamwoven-hd`
     never the workspace, `/tmp`, `composites/` or another task's folder. The ones worth keeping go into the
     archive with `image_archive.py add`.
   - *Accepted results* are placed after the owner's OK on the look and before the PR is opened: the accepted
-    masters are copied to the shared `masters/` (the replaced ones first to `backup-pre-<TASK>/`) and registered with
+    masters are installed into the shared kit with `kit_install.py parts` (below) and registered with
     `image_archive.py pipeline <TASK> MAIN/local/steamwoven-ui/masters/NAME.png --status final` (`MAIN` is the
     absolute path of the main checkout). `pipeline` leaves a path that already has a row unchanged, `--status`
     included: when it counts the file as left alone, set that row with
@@ -279,14 +279,33 @@ steps, minus the card) that runs `steamwoven-hd`
     The accepted image is marked with `image_archive.py mark <TASK> composite/NAME.png final`, which puts it into
     `archive/<TASK>/final/`. Nothing goes there before the OK; if a PR is already open and waits for the OK, do
     this right after the OK and before the merge.
+  - *Install into the shared kit* (ARC-UI-6065) only with this command, never with a script of the task or a copy by hand:
+
+    ```sh
+    python3 -B tools/steamwoven_ui/kit_install.py hashes --parts ID,ID > WORK/expect.json   # when you take the kit's masters as the base
+    python3 -B tools/steamwoven_ui/kit_install.py parts <TASK> --from WORK/accepted --parts ID,ID --expect WORK/expect.json
+    ```
+
+    `WORK/accepted` is laid out like the kit's `masters/` (`ID.png`, a part's own `steps/STEP/ID.png` with its `.json`), with
+    provenance records under `provenance/<kind>/`. The run waits up to 15 minutes (`--timeout`) for the lock
+    `work/kit-install.lock`, so sessions start it at once and do not wait for each other. Under the lock it stops before
+    writing when a part changed since `expect.json` was taken (another task installed it: rebuild on the new master, take
+    the hashes again), copies what it replaces to `backup-pre-<TASK>/` (`-2`, `-3` for a later round), writes, bakes
+    only these parts and compares the whole kit: a changed file that is not of the list fails the run and is named.
+    `--dry-run` checks and writes nothing; `--root COPY` rehearses on a copy of the kit. A task that runs its own command on
+    the kit takes the same lock (`/usr/bin/lockf -k`).
   - *The candidate set after the merge* (`work/<TASK>/masters*` and `baked*`, ARC-DEV-5388): leave it where it is and
     delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
     picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without
     `--apply`: it names each picture that is not there. For each named picture: the owner accepted it, then place it as
-    under *Accepted results* (that step was missed); the owner did not accept it, then keep it in the archive with
+    under *Accepted results* (that step was missed); it was accepted and installed and a later task has replaced it since,
+    then it stays `final` and the replacement is noted with
+    `image_archive.py replaced <TASK> master/ID.png --by <LATER TASK>` (`--part ID` when the file has another name; the later
+    task's archive must hold its own `final` picture of the part); the owner did not accept it, then keep it in the archive with
     `image_archive.py add <TASK> FILE --kind master --status rejected` (`intermediate` does not pass); it is an old copy
-    of a shared master another task has replaced since, then leave the shared one alone and add the
-    old copy as `rejected` too, with `--note "replaced by <THAT TASK>"`.
+    of a shared master of another task, then it passes by itself while that task's archive holds it as `final` or `rejected`
+    and this task never archived it; when no archive does, leave the shared one alone and add the old copy as `rejected`, with
+    `--note "replaced by <THAT TASK>"`.
     When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
     picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
     where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to
