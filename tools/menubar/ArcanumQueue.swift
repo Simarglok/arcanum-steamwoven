@@ -20,7 +20,7 @@ struct Job {
     let enqueuedAt: Double
     let startedAt: Double?
     let childPid: Int32?
-    let priority: Int
+    let priority: Double  // a half step for a run of the merge turn's holder (run_queue.turn_priority)
     let estimate: Double?
 }
 
@@ -75,7 +75,7 @@ struct QueueFolder {
                              enqueuedAt: (json["enqueuedAt"] as? NSNumber)?.doubleValue ?? 0,
                              startedAt: (json["startedAt"] as? NSNumber)?.doubleValue,
                              childPid: (json["childPid"] as? NSNumber)?.int32Value,
-                             priority: json["priority"] as? Int ?? 1,
+                             priority: (json["priority"] as? NSNumber)?.doubleValue ?? 1,
                              estimate: (json["estimateSeconds"] as? NSNumber)?.doubleValue))
         }
         let byNumber = found.contains { $0.startedAt == nil && $0.estimate == nil }
@@ -84,7 +84,7 @@ struct QueueFolder {
             if let value = job.estimate, value >= 0 { return min(value, 86400) }
             return defaults[job.kind] ?? 60
         }
-        func key(_ job: Job) -> (Int, Double, Int) {
+        func key(_ job: Job) -> (Double, Double, Int) {
             (job.priority, byNumber ? 0 : job.enqueuedAt + 3 * estimate(job), job.seq)
         }
         return found.sorted { key($0) < key($1) }
