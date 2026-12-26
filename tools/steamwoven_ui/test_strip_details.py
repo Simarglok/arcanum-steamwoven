@@ -66,7 +66,8 @@ class ButtonTests(unittest.TestCase):
 
     def test_a_sunk_sign_is_dark_up_left_and_light_down_right_of_its_colour(self) -> None:
         sign = self.parts["glyph.combat_button"]
-        at = lambda x, y: sign[round((y - sd.DOME[1] + 19.5) * sd.S), round((x - sd.DOME[0] + 19.5) * sd.S)]
+        right, down = sd.SIGN_SHIFT["combat_button"]
+        at = lambda x, y: sign[round((y + down - sd.DOME[1] + 19.5) * sd.S), round((x + right - sd.DOME[0] + 19.5) * sd.S)]
         self.assertLess(at(10.5, 15)[:3].max(), 40)
         self.assertGreater(at(21.3, 17.3)[:3].min(), 50)
         self.assertGreater(at(16, 13)[0] - at(16, 13)[1], 40)

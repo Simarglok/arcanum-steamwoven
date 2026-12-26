@@ -7,8 +7,12 @@ using Arcanum.World;
 namespace Arcanum.Presentation;
 
 /// <summary>One kit part to draw: the part, the device rectangle it fills, the part of that rectangle that lies inside the window (a part beyond the edge is clipped), and whether the draw is exact (the baked pixels
-/// are the device pixels: sampled nearest, SWI-LAY-5) or scaled (sampled linear).</summary>
-public readonly record struct SteamwovenKitDraw(string PartId, PixelRect Rect, PixelRect Clip, bool Exact);
+/// are the device pixels: sampled nearest, SWI-LAY-5) or scaled (sampled linear). <paramref name="Place"/> is set for a part that stands between device pixels (the rings of the bottom strip and its lamp's housing: a whole pixel would put them up to
+/// 0.4 of an original unit off the original's place): where it is drawn, with <paramref name="Rect"/> as its whole-pixel bounds. (ARC-UI-5939)</summary>
+public readonly record struct SteamwovenKitDraw(string PartId, PixelRect Rect, PixelRect Clip, bool Exact, SteamwovenKitPlace? Place = null);
+
+/// <summary>A rectangle in device pixels with its fractions.</summary>
+public readonly record struct SteamwovenKitPlace(double X, double Y, double Width, double Height);
 
 /// <summary>What a composer returns: the plan, or null with the ids of the parts that were missing or the wrong size, so the caller falls back to the HD pack's frame (the Legacy art where the pack lacks it, SWI-RUN-3).</summary>
 public sealed record SteamwovenKitResult<T>(T? Value, IReadOnlyList<string> Missing) where T : class
@@ -868,6 +872,10 @@ public static class SteamwovenKitComposer
     /// <summary>ARC-UI-4226: the centre of the opening of <c>hardware.hud_ring</c> in the part's master pixels (measured on the master: the enclosed transparent pocket), and the side of the round buttons' art in original units.</summary>
     public const double RingOpeningX = 98.708, RingOpeningY = 95.936, RingButtonUnits = 39, RingMasterWidth = 198, RingMasterHeight = 192;
 
+    /// <summary>How far (original units) the middle of the original's ring stands from the middle of the 39-unit art, right and down (circles fitted to the inner and outer edge of its brass: 20.18, 19.79 from the art's corner,
+    /// <c>tools/steamwoven_ui/hud_ring_build.py</c>); the kit's dome goes with the ring. (ARC-UI-5939)</summary>
+    public const double RingDiscShiftX = 0.68, RingDiscShiftY = 0.29;
+
     /// <summary>ARC-UI-5869: the same for <c>hardware.hud_top_ring</c> (108 x 108 master px, <c>tools/steamwoven_ui/top_round_build.py</c>: the ring is round about the middle of its canvas) over the 23-unit art 137 of the top strip's Fate Points and Sleep buttons.</summary>
     public const double TopRingOpeningX = 54, TopRingOpeningY = 54, TopRingButtonUnits = 23, TopRingMaster = 108, TopRoundMaster = 84;
 
@@ -902,7 +910,7 @@ public static class SteamwovenKitComposer
 
     /// <summary>
     /// ARC-UI-5869: where the face of the round bar button <paramref name="button"/> is drawn, in device pixels: its middle on the opening of its ring as <paramref name="strip"/> (the button's strip as the kit draws it) has it, at the ring's own scale.
-    /// The ring is whole pixels; the face takes the fraction, so the two are concentric at every window size (rounded each by itself they stood up to half a pixel apart: 0.2 unit at 2560 x 1440, 0.4 at 1024 x 768). Null when the
+    /// The top strip's ring is whole pixels (the bottom strip's stands between them, <see cref="SteamwovenKitDraw.Place"/>); the face takes the fraction, so the two are concentric at every window size (rounded each by itself they stood up to half a pixel apart: 0.2 unit at 2560 x 1440, 0.4 at 1024 x 768). Null when the
     /// strip is not the kit's or the button has no ring: the face then stands on the button's rectangle.
     /// </summary>
     public static (double X, double Y, double Side)? RingedFace(SteamwovenKitStripPlan? strip, AreaBarButton button)
@@ -914,7 +922,8 @@ public static class SteamwovenKitComposer
         for (var i = 0; i < layers.Count; i++)
         {
             if (layers[i].Part is not ("hardware.hud_top_ring" or "hardware.hud_ring") || layers[i].Button != (place.X - left, place.Y - top)) continue;
-            var (ring, (openX, openY, _, _, _)) = (strip.Layers[i].Rect, RingOf(layers[i].Part));
+            var (drawn, (openX, openY, _, _, _)) = (strip.Layers[i], RingOf(layers[i].Part));
+            var ring = drawn.Place ?? new(drawn.Rect.X, drawn.Rect.Y, drawn.Rect.Width, drawn.Rect.Height);
             var (masterW, masterH) = layers[i].Part == "hardware.hud_top_ring" ? (TopRingMaster, TopRingMaster) : (RingMasterWidth, RingMasterHeight);
             var side = FaceMaster(layers[i].Part) * ring.Width / masterW;
             return (ring.X + openX / masterW * ring.Width - side / 2, ring.Y + openY / masterH * ring.Height - side / 2, side);
@@ -970,7 +979,7 @@ public static class SteamwovenKitComposer
                 (laidLeft, laidTop) = AnchoredAt(buttonX, buttonY, unit, ring, layer.Disc, masterW, masterH, width, height);
             }
             var edges = PixelRect.FromEdges(laidLeft, laidTop, laidLeft + width, laidTop + height);
-            placed.Add(Draw(p, edges, rect));
+            placed.Add(Draw(p, edges, rect) with { Place = PlaceOf(plan, rect, layer, masterW, masterH) });
         }
         var frame = new PixelRect(0, 0, plan.Layout.WindowWidth, plan.Layout.WindowHeight);
         SteamwovenKitDraw?[] shadows = [EndShadow(set, spec.ShadowLeft, rect, frame, true), EndShadow(set, spec.ShadowRight, rect, frame, false)];
@@ -1295,8 +1304,7 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitPart? Panel(SteamwovenKitSet set, int art) =>
         AreaKitPanels.Table.TryGetValue(art, out var spec) ? Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) : null;
 
-    /// <summary>ARC-UI-5240: the centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (its rectangle is rounded to whole pixels, so the units alone would miss it by up to half a pixel), or null without
-    /// a housing in <paramref name="strip"/>.</summary>
+    /// <summary>The centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (<see cref="SteamwovenKitDraw.Place"/>), or null without a housing in <paramref name="strip"/>. (ARC-UI-5240, ARC-UI-5941)</summary>
     public static (double X, double Y)? LampSocketCentre(SteamwovenKitStripPlan? strip)
     {
         foreach (var layer in strip?.Layers ?? [])

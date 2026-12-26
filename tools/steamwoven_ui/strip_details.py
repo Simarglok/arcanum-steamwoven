@@ -191,7 +191,10 @@ SIGNS = {
     "spells_button": (473, [sigil()], []),
 }
 
-SIGN_SHIFT = {"combat_button": 0.25, "schematics_button": 0.35}      # units to the right: the game lays the middle of the art, not of the dome, on the ring; these two signs stood 0.4 and 0.5 left of the original's
+# The game lays the middle of the canvas, the dome's, on the middle of the original's ring, 20.18, 19.79 of the frame. Units right and down that bring each sign back to the original's place: the way from there to the frame's own dome and what the
+# drawn outline was measured off its frame (ARC-UI-5939).
+RING = (20.18, 19.79)
+SIGN_SHIFT = {"combat_button": (-0.45, 0.19), "schematics_button": (-0.38, -0.22), "skills_button": (-0.57, -0.04), "spells_button": (-0.60, 0.05)}
 
 
 def button_frame(local_root: Path, number: int, state: int) -> np.ndarray:
@@ -260,8 +263,8 @@ def sign_layer(local_root: Path, name: str, state: int) -> np.ndarray:
     """A sign sunk into the dome: clean outline, the original's two colours in its own cells, a dark edge toward the light and a light one away from it (RGBA, alpha 0..1)."""
     number, outlines, holes = SIGNS[name]
     frame = button_frame(local_root, number, state)
-    move = SIGN_SHIFT.get(name, 0.0)
-    face, whole = cover(outlines, holes, shift=(move, 0)), cover(outlines, holes, 39, 1.0, corner=(0, 0))
+    right, down = SIGN_SHIFT.get(name, (0.0, 0.0))
+    face, whole = cover(outlines, holes, shift=(right, down)), cover(outlines, holes, 39, 1.0, corner=(0, 0))
     ys, xs = np.mgrid[:39, :39]
     inside = (whole > 0.6) & (np.ptp(frame[..., :3], axis=2) > (34 if name == "skills_button" else 40))        # the sign's own pixels, none of its grey edge
     ux, uy = units_of_face()
@@ -270,12 +273,12 @@ def sign_layer(local_root: Path, name: str, state: int) -> np.ndarray:
         known = inside & ((xs + ys) % 2 == odd)
         weight = ndi.gaussian_filter(known.astype(float), 0.8) + 1e-3 * ndi.gaussian_filter(known.astype(float), 3) + 1e-9
         plane = [(ndi.gaussian_filter(frame[..., c] * known, 0.8) + 1e-3 * ndi.gaussian_filter(frame[..., c] * known, 3)) / weight for c in range(3)]
-        planes.append(np.dstack([ndi.map_coordinates(p, (uy - 0.5, ux - 0.5 - move), order=1, mode="nearest") for p in plane]))
-    mesh = np.clip(0.5 + MESH * 0.5 * np.cos(np.pi * (ux - 0.5 - move)) * np.cos(np.pi * (uy - 0.5)), 0, 1)[..., None]
+        planes.append(np.dstack([ndi.map_coordinates(p, (uy - 0.5 - down, ux - 0.5 - right), order=1, mode="nearest") for p in plane]))
+    mesh = np.clip(0.5 + MESH * 0.5 * np.cos(np.pi * (ux - 0.5 - right)) * np.cos(np.pi * (uy - 0.5 - down)), 0, 1)[..., None]
     colour = planes[0] * mesh + planes[1] * (1 - mesh)
-    light, dark = cover(outlines, holes, shift=(EDGE + move, EDGE)), cover(outlines, holes, shift=(move - EDGE, -EDGE))
+    light, dark = cover(outlines, holes, shift=(right + EDGE, down + EDGE)), cover(outlines, holes, shift=(right - EDGE, down - EDGE))
     if name == "combat_button":
-        light = light * (ux < 30.1 + move)                   # the shield's straight right side has no light edge
+        light = light * (ux < 30.1 + right)                   # the shield's straight right side has no light edge
     out = flat(EDGE_DARK[:3], ndi.gaussian_filter(dark, 0.9) * EDGE_DARK[3])
     out = over(out, flat(EDGE_LIGHT[:3], ndi.gaussian_filter(light, 0.6) * EDGE_LIGHT[3]))
     return over(out, np.dstack([colour, face]))

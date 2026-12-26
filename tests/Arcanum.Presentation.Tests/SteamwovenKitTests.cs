@@ -190,30 +190,34 @@ public sealed class SteamwovenKitTests
         Assert.IsTrue(layer.Exact);
     }
 
-    /// <summary>ARC-UI-4226: the four rings of the bottom strip are anchored to their buttons: at each size the centre of a ring's opening is on the centre of its button (the button's top left snapped to whole pixels as the engine does)
-    /// to half a device pixel on each axis, the opening's own fraction of a pixel and nothing else.</summary>
+    /// <summary>The four rings of the bottom strip stand where the original paints them, 0.68 right of and 0.29 below the middle of their button's 39-unit art, at every window size: they are not rounded to whole pixels. The dome goes with the
+    /// ring; its signs are drawn at the original's places in the parts (SIGN_SHIFT of tools/steamwoven_ui/strip_details.py). (ARC-UI-4226, ARC-UI-5939)</summary>
     [TestMethod]
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
     [DataRow(1366, 768, SteamwovenStep.Half)]
     public void BottomStripRingsStandOnTheirButtons(int width, int height, SteamwovenStep step)
     {
-        (double X, double Y)[] buttons = [(86.0, 16.0), (693.0, 15.0), (649.0, 53.0), (693.0, 98.0)];   // combat, skills, spells, schematics: art 470, 472, 473, 471
+        (AreaBarButton Button, double X, double Y)[] buttons = [(AreaBarButton.Combat, 86, 16), (AreaBarButton.Skills, 693, 15), (AreaBarButton.Spells, 649, 53), (AreaBarButton.Schematics, 693, 98)];
         var plan = Plan(width, height);
         var composed = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Bottom).Value!;
         var spec = SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers;
         var rect = plan.Column.BottomStrip;
         var unit = (double)rect.Width / 800;
-        var rings = Enumerable.Range(0, spec.Count).Where(i => spec[i].Part == "hardware.hud_ring").ToList();
+        var rings = composed.Layers.Where(layer => layer.PartId == "hardware.hud_ring").ToList();
         Assert.AreEqual(buttons.Length, rings.Count);
-        for (var k = 0; k < rings.Count; k++)
+        foreach (var ((button, x, y), ring) in buttons.Zip(rings))
         {
-            Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
-            var draw = composed.Layers[rings[k]].Rect;
-            var (openX, openY) = (draw.X + SteamwovenKitComposer.RingOpeningX / 198 * draw.Width, draw.Y + SteamwovenKitComposer.RingOpeningY / 192 * draw.Height);
-            var (centreX, centreY) = (rect.X + buttons[k].X * unit + 39 * unit / 2, rect.Y + buttons[k].Y * unit + 39 * unit / 2);
-            Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
+            var place = ring.Place!.Value;
+            var (ringX, ringY) = ((place.X + SteamwovenKitComposer.RingOpeningX / 198 * place.Width - rect.X) / unit, (place.Y + SteamwovenKitComposer.RingOpeningY / 192 * place.Height - rect.Y) / unit);
+            Assert.AreEqual(x + 20.18, ringX, 0.05, $"{button} at {width}x{height}");
+            Assert.AreEqual(y + 19.79, ringY, 0.05, $"{button} at {width}x{height}");
+            Assert.IsTrue(Math.Abs(ring.Rect.X - place.X) <= 1 && Math.Abs(ring.Rect.Y - place.Y) <= 1, "the whole-pixel bounds are the same place");
+            var face = SteamwovenKitComposer.RingedFace(composed, button)!.Value;
+            Assert.AreEqual(ringX, (face.X + face.Side / 2 - rect.X) / unit, 0.001, "the dome is concentric with the ring");
+            Assert.AreEqual(ringY, (face.Y + face.Side / 2 - rect.Y) / unit, 0.001, "the dome is concentric with the ring");
         }
+        Assert.IsTrue(composed.Layers.All(layer => layer.Place is null == layer.PartId is not ("hardware.hud_ring" or SteamwovenKitTable.LampHousing)), "every other part stands on whole pixels");
     }
 
     /// <summary>ARC-UI-5407: the ten hotkey slot frames stand on their slots to half a device pixel, and a slot's icon (32 units from the slot's whole-pixel corner) covers the frame's opening from side to side: no strip of the well shows beside it.</summary>
