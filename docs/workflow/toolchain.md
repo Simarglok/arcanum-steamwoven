@@ -2842,6 +2842,16 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 
 Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Tests: `tools.steamwoven_ui.test_menu_ring_build`.
 
+## Steamwoven wood of the menu strip (ARC-UI-5997)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py build --out <dir> [--board <png>]   # board.charcreatebottombar, about 40 seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py compare <picture>                   # the wood's mean colour by fields and round the rings against art 335
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. It makes all of the board but the message window, which it takes from the board that is there (`--board`, else the installed
+master), so after `board_build.py strips` has made that board anew, run it again. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
+
 ## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
 
 ```sh
