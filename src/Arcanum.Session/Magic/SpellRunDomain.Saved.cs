@@ -28,7 +28,7 @@ public sealed record SessionSpellState(IReadOnlyList<SpellRun> Runs, IReadOnlyLi
     public IReadOnlyList<SessionTraitArtRecord> TraitArt { get; init; } = [];
 }
 
-public sealed partial class GameSessionOwner
+internal sealed partial class SpellRunDomain
 {
     // The settled runs (saved-spells above): the runs whose BEGIN has run and whose effect needs no host state: in the Maintain or End action, or still in Begin
     // with the Processed flag (a timed run with a trigger count stays there until its first tick turns it to Maintain). Callback and EndCallback wait for the host.
@@ -41,7 +41,7 @@ public sealed partial class GameSessionOwner
     // Shapes the codec cannot know: the run table's slots, the entity strings of the objects a run names, the actions the build saves, and a bar that shows only runs that exist.
     // ARC-DEV-289: a run before its BEGIN is checked against what waits to begin it once the goals, flights and events are in (CheckCastRuns).
     [OriginalFunction(0x57BBB0, OriginalFunctionScope.Partial)]
-    private static GameSessionFailure ImportSpells(SessionSpellState saved, out SpellRunTable table, out MaintainBar bar)
+    internal static GameSessionFailure ImportSpells(SessionSpellState saved, out SpellRunTable table, out MaintainBar bar)
     {
         table = SpellRunTable.Empty;
         bar = MaintainBar.Empty;
@@ -64,6 +64,6 @@ public sealed partial class GameSessionOwner
     }
 
     // The saved events of the runs a save keeps: a magic.run event of a run that is cut is left out (its run is gone, so the event would end nothing).
-    private static bool KeepEvent(GameEvent e, HashSet<int> saved) =>
+    internal static bool KeepEvent(GameEvent e, HashSet<int> saved) =>
         e.Kind != SessionEventKinds.SpellRun || e.Payload.Values.Length > 1 && saved.Contains((int)e.Payload.Values[1]);
 }

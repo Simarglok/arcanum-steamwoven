@@ -27,6 +27,10 @@ the session's state classes are closed (row `view` of the list: reading such a c
 
 - **The spell runs fit** (9 since #6075, without any view: a spell event is given the spells' host and no longer asks for the event pass). Before it they fitted once two of the classes they read were handed to them: 11, 9 without the reads of `_clock` and `_events` (measured with a `view` row of only
   these two). Both are closed classes already, so no earlier step is needed. With the inventory closed too it is 8; it is used for one thing, `ReleaseRun`.
+- **As a class the spell runs have 34** (`SpellRunDomain`, #6076; accepted by the owner on 2026-12-26 for this class only). Its own port has 3 members: `HeroEffectiveStat`, `EventClocks`, `DrainCritterStarts`.
+  The other 31 are the host's interfaces that come with each call, as they did before the cut: `ISpellRunHost` (27) and `ISpellInvocationWorld` (4). The 9 above was measured without them: a planned cut
+  does not count an interface that is passed, an existing class does (#6136 will show the two apart). They are real ways: the host that passes itself, `SessionSpellCaster`, holds the session, so through them
+  the spells reach the rest of the game.
 - **Landing a thrown item stays in the session.** `LandThrownItem` puts an item on the ground, which is a rule of the inventory. With it the flights would have 7 and know the inventory.
   It also takes the shot out of the flights' lists, three writes that step A turns into one method of the flights.
 - **Object flags are a cut of their own**, not part of the spell runs: together they have 16 (12 later). They changed with the attack files at least as often as with the spell files.
@@ -204,7 +208,7 @@ class; the restore of each class moves into it in the same step.
 | 7 | Inventory: seeds, number marks, the callbacks of the load; map changes in name (done, #6021: `InventoryDomain.Seeds.cs`, `.Moves.cs`, `.Objects.cs`) | 19 | 10, 6 | 1 | Object lifecycle, owner, restock | All session cuts, by decision 4 |
 | 8 | `session-flights` (done, #6070 and #6071: `FlightDomain.cs`) | 18 | 7, 6 | 2 | NPC attack | - |
 | 9 | `session-object-flags` (done, #6073 and #6074: `ObjectFlagDomain.cs`) | 1 | 1, 1 | 2 | - | - |
-| 10 | `session-spell-runs` (step A done, #6075: the cut is two whole files) | 4 | 2, 2 | 2 | - | - |
+| 10 | `session-spell-runs` (done, #6075 and #6076: `SpellRunDomain.cs`) | 4 | 2, 2 | 2 | - | - |
 | 11 | `session-item-weight` (done, #6077 and #6078: `CarryDomain.cs`) | 1 | 1, 1 | 2 | - | - |
 | 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies` (done, #6081 and #6082: `ViewerBodies.cs`), `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 

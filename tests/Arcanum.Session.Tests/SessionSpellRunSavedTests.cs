@@ -24,7 +24,7 @@ public sealed partial class SessionSpellRunTests
         using var owner = Create();
         var world = new Spells(counted);
         var run = Start(owner, new(33, Hero, Hero, Orc, SpellLocation.None), counted).Creation!.Run!.Id;
-        Assert.IsTrue(GameSessionOwner.SpellRunIsSaved(owner.QuerySpellRuns()[run]!) == false, "before its BEGIN the run is cut");
+        Assert.IsTrue(SpellRunDomain.SpellRunIsSaved(owner.QuerySpellRuns()[run]!) == false, "before its BEGIN the run is cut");
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ActOnSpellRun(owner.Version, world, new(SessionSpellRunActionKind.Begin, run)).Disposition);
         var begun = owner.QuerySpellRuns()[run]!;
         Assert.AreEqual(SpellRunAction.Begin, begun.Action, "the first tick has not fired yet");
