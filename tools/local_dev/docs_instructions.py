@@ -4,7 +4,8 @@
                  docs/workflow/ or docs/architecture/where-is-what.md. A ``*`` or ``<placeholder>`` has to fit at least one file or folder;
                  a command is read in code only, up to ``--``. LOCAL_PATHS lists what is ignored by git and may be named.
 ``one-file``     AGENTS.md with more than AGENTS_BYTES bytes, or a CLAUDE.md or CLAUDE.local.md in any folder: Codex cuts project instructions at
-                 32 KiB, and Claude Code does not read AGENTS.md by itself when one of the other two lies beside or above it (ARC-DEV-6171).
+                 32 KiB, and Claude Code does not read AGENTS.md by itself when one of the other two lies in the
+                 session's folder or above it. Neither name is in .gitignore, so that an untracked one is found too (ARC-DEV-6171).
 ``where``        a name in the page that is not the name of exactly one file in src/, or more than WHERE_ROWS rows.
 """
 from __future__ import annotations
@@ -109,7 +110,7 @@ def where_problems(text: str, present: set[str]) -> list[str]:
 
 
 def one_file_problems(present: set[str], agents: str) -> list[str]:
-    problems = [f"{path}: one-file: AGENTS.md is the one file of agent instructions, and Claude Code stops reading it when this file exists; move the text there"
+    problems = [f"{path}: one-file: AGENTS.md is the one file of agent instructions, and a Claude Code session in or below the folder of this file does not read it; move the text there"
                 for path in sorted(present) if Path(path).name in HIDES_AGENTS]
     if (size := len(agents.encode())) > AGENTS_BYTES:
         problems.append(f"AGENTS.md: one-file: {size} bytes, at most {AGENTS_BYTES}: Codex cuts project instructions at 32768 bytes "
