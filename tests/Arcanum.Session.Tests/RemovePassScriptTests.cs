@@ -25,6 +25,8 @@ public sealed class RemovePassScriptTests
     private sealed class World(RemoveItemScriptTests.Host? host) : ISessionRestockWorld, ISessionBodyWorld
     {
         public ISessionItemScriptHost? ItemScriptHost => host;
+        public List<SessionMapId> ScriptMaps { get; } = [];
+        public ISessionItemScriptHost? ItemScripts(SessionMapId map) { ScriptMaps.Add(map); return host; }
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => new() { HitPointPoints = 10, FatiguePoints = 10 };
         public CellCoord? BodyCell(SessionMapId map, string entity) => new CellCoord(101, 202);
         public RestockHolder? RestockFacts(SessionMapId map, string entity) => entity switch
@@ -97,6 +99,24 @@ public sealed class RemovePassScriptTests
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(RemoveScript, 2, 0, $"npc line 2 of {RemoveScript}") }, done.Removals.Messages.ToArray(), "an NPC triggerer reads its own line variant");
         Assert.AreEqual(0, done.Removals.Skipped);
         Assert.AreEqual((true, true, false), (ReadFlag(owner, 3), owner.IsItemDestroyed("hammer"), owner.IsItemDestroyed("ring")));
+    }
+
+    // The smith's list lies on the seed of the cave, it stands on the shown map: the scripts of its goods run there as at home (ARC-WORLD-5892).
+    [TestMethod]
+    public void The_restock_clear_of_an_npc_dismissed_away_from_home_runs_the_scripts_on_the_shown_map()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([], [])).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, Seed()).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Cave, MapChangeKey.ForEntity("smith", "npc.map"), Exterior.RuntimeMap).Disposition);
+        var host = Hosted(owner, "hammer");
+        host.Carried["hammer"] = [SessionScriptPoint.RemoveItem];
+        var world = new World(host);
+        var done = Restock(owner, "smith", world);
+        Assert.AreEqual((SessionRestockOutcome.Regenerated, 2, 0), (done.Outcome, done.Removed, done.Removals.Skipped));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.RemoveItem, "hammer") }, done.Removals.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+        CollectionAssert.AreEqual(new[] { Exterior }, world.ScriptMaps.ToArray(), "the goods' scripts are asked of the shown map");
+        Assert.AreEqual(true, ReadFlag(owner, 3));
     }
 
     [TestMethod]
