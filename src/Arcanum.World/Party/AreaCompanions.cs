@@ -243,7 +243,7 @@ public sealed class AreaCompanion
     /// request's flag 0x10 (the approach walks' path step asks the flag builder with its second argument set, as the PC's walk does,
     /// ledger LR2 and LR10) and its steps are admitted like the PC's since ARC-WORLD-074; false keeps the ordinary overlay.</summary>
     public bool PassesCritters { get; internal set; }
-    /// <summary>ARC-RENDER-5871: the way it faces now, the one answer of the group for the drawing, the rules and the travel (the original's art rotation, which travels with the object, 0x4D39A0).</summary>
+    /// <summary>The way it faces now, the one answer of the group for the drawing, the rules and the travel (the original's art rotation, which travels with the object, 0x4D39A0; ARC-RENDER-5871).</summary>
     public NeighborDirection Facing => Grid.State.Facing;
     /// <summary>ARC-WORLD-111: the gait clock of its drawn walk cycle; a rebuilt group starts a fresh one (until it moves or turns, its body is the T0 frame when it faces as its map data).</summary>
     public AreaBodyCycle Cycle { get; } = new();

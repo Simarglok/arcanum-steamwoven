@@ -119,7 +119,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
             var (command, visual) = DressedCompanion(companion.Entity, companion.Speaker.Row, listed, templated) ?? (listed, templated);
             var state = DiagnosticGridActor.RenderState(companion.Grid.State);
             var companionGrid = companion.Grid;
-            // ARC-RENDER-5871: a companion is drawn in its own facing whether or not it has moved since the group was built (its art's rotation travels with it, 0x4D39A0); facing as its map data and unmoved it keeps its T0 frame.
+            // A companion is drawn in its own facing whether or not it has moved since the group was built (its art's rotation travels with it, 0x4D39A0); facing as its map data and unmoved it keeps its T0 frame (ARC-RENDER-5871).
             // ARC-COMBAT-2769: a companion's attack animation plays like an NPC's (the AI host's play for the entity), not only its armed stand.
             // The host's attack plays run on its own clock (the frame step's world milliseconds), as the movers' do (AiMoverCommands).
             if (host is not null && state.Action == ActorDiagnosticAction.Idle
