@@ -103,6 +103,19 @@ class MeasureTests(unittest.TestCase):
         self.assertEqual((1.5, False), (got["bottom"]["wood"], got["bottom"]["passed"]))
         self.assertIn("| FAIL |", ss.lines([got])[-1])
 
+    def test_the_bound_itself_passes_and_one_level_more_does_not(self) -> None:
+        for light, passed in ((36, True), (44, True), (35, False), (45, False)):
+            self.assertEqual(passed, self.measure(rows(ss.WIDTH, ss.WINDOW_H, light, 0))["top"]["passed"], light)
+
+    def test_a_clear_part_of_a_covers_art_shows_the_art_under_it(self) -> None:
+        originals = self.originals()
+        cover = rows(800, 400, 80, 0)
+        cover.data[3::4] = bytes((0, 255)) * (len(cover.data) // 8)
+        (self.folder / "frames" / "8-Cover").mkdir()
+        pngio.write(self.folder / "frames" / "8-Cover" / "f0.png", cover)
+        originals.arts["cover"] = "8"
+        self.assertAlmostEqual(60, originals.light((("zone", 0, 0), ("cover", 0, 0)), 0, 2, [0, 1]))
+
     def test_columns_under_a_kit_part_are_left_out(self) -> None:
         self.assertEqual(800 - 120, len(ss.clear_columns("Inventory", "bottom", 800)))
         self.assertEqual(800, len(ss.clear_columns("Inventory", "top", 800)))

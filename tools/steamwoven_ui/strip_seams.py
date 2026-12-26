@@ -204,7 +204,8 @@ class Originals:
                 for x in columns:
                     if 0 <= x - x0 < image.w:
                         at = ((y - top) * image.w + x - x0) * 4
-                        seen[x, y] = luma(image.data[at:at + 3])
+                        share = image.data[at + 3] / 255                    # a cover's art is clear outside its shape: what lies under it shows
+                        seen[x, y] = luma(image.data[at:at + 3]) * share + seen.get((x, y), 0.0) * (1 - share)
         return sum(seen.values()) / len(seen)
 
 
@@ -230,7 +231,7 @@ def measure_join(above: bytearray, below: bytearray, ground_below: bool, origina
     ground = row[rows + EDGE_ROWS:] if ground_below else row[:rows - EDGE_ROWS]
     peak = max(row[rows - EDGE_ROWS:rows + EDGE_ROWS])
     wood = wood_light(below if ground_below else above, not ground_below, columns, width) / original
-    return {"wood": round(wood, 2), "passed": abs(wood - 1) <= WOOD_BOUND, "ratio": round(ratio, 2),
+    return {"wood": round(wood, 2), "passed": abs(wood - 1) <= WOOD_BOUND + 1e-9, "ratio": round(ratio, 2),
             "edge_luma": round(peak, 1), "edge_over_ground": round(peak - sum(ground) / len(ground), 1)}
 
 
