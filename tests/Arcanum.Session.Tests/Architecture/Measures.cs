@@ -166,10 +166,14 @@ internal sealed class Measures(SourceModel model)
 
     // The collection a call such as Add or Remove changes.
     private static IEnumerable<ExpressionSyntax> Changed(SourceFile file) => file.Nodes<InvocationExpressionSyntax>()
-        .Where(call => Changes.Contains(NameOf(call.Expression))).Select(call => Before(call.Expression)).OfType<ExpressionSyntax>();
+        .Where(call => NameOf(call.Expression) is var name && (Changes.Contains(name) || PartChanges.Contains(name))).Select(call => Before(call.Expression)).OfType<ExpressionSyntax>();
 
     private static readonly HashSet<string> Changes = ["Add", "AddRange", "AddFirst", "AddLast", "TryAdd", "Insert", "InsertRange", "Remove", "RemoveAll", "RemoveAt", "RemoveRange", "RemoveWhere", "RemoveFirst",
         "RemoveLast", "Clear", "Enqueue", "Dequeue", "TryDequeue", "Push", "Pop", "TryPop", "UnionWith", "ExceptWith", "IntersectWith", "SymmetricExceptWith", "Sort", "Reverse", "SetValue", "EnsureCapacity"];
+
+    // The methods that change a part a state class holds (HeroLists, HolderLists, TakenItems, ObjectRecords and Seed of the inventory): only that class calls them. A new one gets its name here.
+    private static readonly HashSet<string> PartChanges = ["AddKit", "InsertKit", "AddPc", "AddMade", "AddPlaced", "ReplacePlaced", "ReplaceMade", "SetGiven", "TakeGiven", "NoteLastDrop", "ForgetLastDrop", "RestoreLastDrop",
+        "Replace", "AddPile", "ReplacePile", "RemovePile", "LeaveItem", "AddPool", "RemovePool", "AddCreated", "MoveCreated", "RemoveCreated", "ReleaseRun", "NumberGiven", "AddCreatedHolder", "RemoveCreatedHolder", "KeepRows"];
 
     // The expression and everything it was reached through: _party.Records[x] gives itself, _party.Records and _party.
     private static IEnumerable<ExpressionSyntax> Chain(ExpressionSyntax node)

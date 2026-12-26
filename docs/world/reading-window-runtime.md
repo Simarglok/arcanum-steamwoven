@@ -13,8 +13,8 @@ Requirements: [FR-ITEM-010](../requirements/items-economy.md#fr-item-010) (writt
 Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger "Reading window"](../research/ledger/ui-audio.md#reading-window-arc-ui-049),
 WR1–WR16, anomalies WRA1–WRA4 and data oddities WRD1–WRD3). Code:
 [`WrittenTexts`](../../src/Arcanum.Data/Written/WrittenTexts.cs) (the texts and the document of each kind),
-[`GameSessionReading`](../../src/Arcanum.Session/GameSessionReading.cs) (the use entry and the document query),
-[`SessionWrittenFacts`](../../src/Arcanum.Session/GameSessionSchematics.cs) (the item's written fields, prototype, use script and
+[`GameSessionReading`](../../src/Arcanum.Session/Story/GameSessionReading.cs) (the use entry and the document query),
+[`SessionWrittenFacts`](../../src/Arcanum.Session/Technology/GameSessionSchematics.cs) (the item's written fields, prototype, use script and
 item-spell path), the SCR dispatcher's [`ScrReadingRequest`](../../src/Arcanum.Scripting/Scr/ScrDispatchTypes.cs) (admission set
 S10), [`AreaReading`](../../src/Arcanum.World/AreaReading.cs) (the Godot-free view and paging),
 [`AreaInventoryHost.WrittenFacts`](../../src/Arcanum.World/AreaInventoryHost.cs),

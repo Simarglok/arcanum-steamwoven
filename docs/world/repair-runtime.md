@@ -6,7 +6,7 @@ and the [fate points](fate-points-runtime.md). The hero repairs one of its items
 changes nothing), the amount, the loss of hp_adj, a master's mending of a broken item and the fate full repair. Rules:
 `ItemDurabilityRules.SkillRepairAmount`, `SkillRepairAdjustmentPercent`, `RepairAdjustmentPercent` and `Repair` in
 [`Arcanum.Simulation.Items`](../../src/Arcanum.Simulation/Items/ItemDurabilityRules.cs); session: `RepairWithSkill` in
-[`GameSessionRepair.cs`](../../src/Arcanum.Session/GameSessionRepair.cs); viewer: **Repair** in the AREA inventory window. No
+[`GameSessionRepair.cs`](../../src/Arcanum.Session/Skills/GameSessionRepair.cs); viewer: **Repair** in the AREA inventory window. No
 snapshot schema change (the condition is the durability section's record).
 Requirements: [FR-ITEM-011](../requirements/items-economy.md#fr-item-011) (durability and repair),
 [FR-CHAR-019](../requirements/characters-skills.md#fr-char-019) (a skill used), [FR-CHAR-017](../requirements/characters-skills.md#fr-char-017)

@@ -80,7 +80,7 @@ Before 2026-10-20 the matrix rated each dimension in a separate column: `No`, `P
 
 The state of knowledge about behavior is kept separately: **source-confirmed** (reading the original's functions at the cited addresses, level F0 if there is no row in the verification ledger), **project policy**, **inference**, **unknown**. Even a call verified in the exe does not mean **original-runtime-verified** (level F4) without observing the running game. An empty or unfinished function in the source that was read is a limit of the reading, not grounds to exclude a function of the original game.
 
-When coverage changes, state the new merge commit/PR, the exactly covered sub-cases, the implementation path and checks, and the remaining limits. For data, state the area/versions/object types; for rules, the context and unsupported branches. The source of truth for coverage is the corresponding row and the detailed requirement in the domain document. Do not count an overall readiness percentage by the number of rows: a roof, a transition and reading a field have incomparable effort.
+When coverage changes, state the new merge commit/PR, the exactly covered sub-cases, the implementation path and checks, and the remaining limits. For data, state the area/versions/object types; for rules, the context and unsupported branches. The source of truth for coverage is the requirement's page in [`coverage/`](coverage.md#sections) and the detailed requirement in the domain document. Do not count an overall readiness percentage by the number of rows: a roof, a transition and reading a field have incomparable effort.
 
 ## Relation to the first playable slice
 

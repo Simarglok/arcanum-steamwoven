@@ -29,6 +29,8 @@ broke a rule on 2026-12-26 is listed in [`code-structure.tsv`](../../tests/Arcan
 The comment rule needs the diff, so `./arcanum smoke verify-pr` checks it
 ([`structure_check.py`](../../tools/local_dev/structure_check.py)), and there a raised number fails too.
 
+A part that a state class holds (`HeroLists`, `ObjectRecords` ...) counts as the class itself: the names of its changing methods stand in `PartChanges` of `Measures.cs`, and a new one is added there.
+
 The tests cannot see a change through a local name (`var order = _party.Order; order.Add(x)`), nor a collection that a method hands out
 through one, and they do not read `tools/terrain-viewer`, whose app derives from the client's.
 

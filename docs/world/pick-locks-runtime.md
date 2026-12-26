@@ -5,7 +5,7 @@ on the session's [lock state](lock-state-runtime.md) (ARC-WORLD-050) and the [sh
 picks the lock of a portal or a container: the check, unlocking, locking and jamming with their Lock events, the lockpicks'
 bonus, the fate, and the 4 action points of the inventory use in a turn-based round. Pure rules:
 `PickLockRules` in [`Arcanum.Simulation.Skills`](../../src/Arcanum.Simulation/Skills/PickLockRules.cs); session: `PickLock` in
-[`GameSessionPickLock.cs`](../../src/Arcanum.Session/GameSessionPickLock.cs); viewer: **Pick a lock** in the AREA inventory window,
+[`GameSessionPickLock.cs`](../../src/Arcanum.Session/Skills/GameSessionPickLock.cs); viewer: **Pick a lock** in the AREA inventory window,
 then a press on a door or window in map mode ([doors and windows](../rendering/area-map-mode.md#doors-and-windows-arc-world-051)).
 No snapshot schema change: the lock state is map changes, the Lock event is the existing kind.
 Requirements: [FR-NAV-007](../requirements/world-travel-runtime.md#fr-nav-007) (lock picking and the access state), [FR-ITEM-004](../requirements/items-economy.md#fr-item-004) (locks), [FR-CHAR-019](../requirements/characters-skills.md#fr-char-019)
@@ -53,7 +53,7 @@ in a turn-based round (ARC-COMBAT-020) it passes the round's world, so the pick 
 ## An NPC as the user (ARC-COMBAT-1776)
 
 Follower Skills slice 1 (the chooser and the options row are slice 2, ARC-COMBAT-1777, below): `PickLockByNpc(version, user, target, lockpick?)` in
-[`GameSessionFollowerSkills.cs`](../../src/Arcanum.Session/GameSessionFollowerSkills.cs) is the same check, outcome, lock write, Lock event and
+[`GameSessionFollowerSkills.cs`](../../src/Arcanum.Session/Skills/GameSessionFollowerSkills.cs) is the same check, outcome, lock write, Lock event and
 generator draws as `PickLock` (they share `PickLockStep`), for an NPC that is the user (`SessionNpcSkillUser`: its life target, its map data's
 advancement sheet and its effects' modifiers, as the NPC heal's and pick pocket's). It differs as the original does (SC12, SC14, PL4, PL5):
 

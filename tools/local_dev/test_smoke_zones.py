@@ -43,9 +43,9 @@ class PrFloorSelectionTests(unittest.TestCase):
 
     def test_click_and_walk_files_are_named_in_the_selection(self) -> None:
         selection = smoke_zones.select_zones(["src/Arcanum.World/AreaCellPicking.cs", "src/Arcanum.Simulation/Navigation/X.cs",
-                                              "src/Arcanum.Session/GameSessionHeal.cs"])
+                                              "src/Arcanum.Session/Skills/GameSessionHeal.cs"])
         self.assertEqual(selection.click_walk, ("src/Arcanum.Simulation/Navigation/X.cs", "src/Arcanum.World/AreaCellPicking.cs"))
-        self.assertEqual(smoke_zones.select_zones(["src/Arcanum.Session/GameSessionHeal.cs"]).click_walk, ())
+        self.assertEqual(smoke_zones.select_zones(["src/Arcanum.Session/Skills/GameSessionHeal.cs"]).click_walk, ())
 
 
 class ZoneTableTests(unittest.TestCase):
@@ -120,7 +120,7 @@ class SelectionTests(unittest.TestCase):
         self.assertIn("nothing to run", smoke_zones.describe(selection, "abc", "origin/main")[1])
 
     def test_ordinary_game_code_selects_the_core(self) -> None:
-        selection = self.select("src/Arcanum.Session/GameSessionHeal.cs", "src/Arcanum.Godot/Items/AreaInventoryPanel.cs",
+        selection = self.select("src/Arcanum.Session/Skills/GameSessionHeal.cs", "src/Arcanum.Godot/Items/AreaInventoryPanel.cs",
                                 "src/Arcanum.Presentation/AreaMainMenu.cs", "docs/x.md")
         self.assertEqual(selection.zones, (CORE,))
         self.assertEqual(selection.because[CORE][0], "src/Arcanum.Godot/Items/AreaInventoryPanel.cs")
@@ -137,8 +137,8 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.select("tools/terrain-viewer/Godot/TerrainViewerAreaMapWalkSmoke.cs").zones, (CORE, WALK))
 
     def test_shared_data_save_schema_render_and_project_files_select_the_complete_run(self) -> None:
-        for path in ("src/Arcanum.Data/Area/AreaBuilder.cs", "src/Arcanum.Session/GameSessionSnapshotCodec.cs",
-                     "src/Arcanum.Session/GameSaveLibrary.cs", "src/Arcanum.Godot/Rendering/TerrainCanvas.cs",
+        for path in ("src/Arcanum.Data/Area/AreaBuilder.cs", "src/Arcanum.Session/Saves/GameSessionSnapshotCodec.cs",
+                     "src/Arcanum.Session/Saves/GameSaveLibrary.cs", "src/Arcanum.Godot/Rendering/TerrainCanvas.cs",
                      "src/Arcanum.World/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
                      "src/Arcanum.Godot/Arcanum.TerrainViewer.csproj", "src/Arcanum.Data/packages.lock.json",
                      "tools/terrain-viewer/Godot/Main.tscn"):
@@ -156,11 +156,11 @@ class SelectionTests(unittest.TestCase):
 
     def test_neighbouring_walk_and_click_files_add_their_zones(self) -> None:
         for path in ("src/Arcanum.World/AreaRealSteps.cs", "src/Arcanum.Simulation/Travel/WorldRoute.cs",
-                     "src/Arcanum.Godot/ChangeOfPlace/TerrainViewerAreaMapTransfer.cs", "src/Arcanum.Session/GameSessionTransfer.cs"):
+                     "src/Arcanum.Godot/ChangeOfPlace/TerrainViewerAreaMapTransfer.cs", "src/Arcanum.Session/ChangeOfPlace/GameSessionTransfer.cs"):
             self.assertIn(WALK, self.select(path).zones, path)
 
     def test_a_file_no_row_names_selects_the_complete_run(self) -> None:
-        selection = self.select("some/new/place/file.txt", "src/Arcanum.Session/GameSessionHeal.cs")
+        selection = self.select("some/new/place/file.txt", "src/Arcanum.Session/Skills/GameSessionHeal.cs")
         self.assertEqual(selection.zones, (COMPLETE,))
         self.assertEqual(selection.because[COMPLETE], ("some/new/place/file.txt",))
 
@@ -372,7 +372,7 @@ class ZonePlanTests(unittest.TestCase):
         self.assertEqual(sorted(self.stages(steps[1:])), sorted(smoke_zones.zone_stages(CORE, smoke.map_stages())))
         self.assertTrue(any("a PR runs core + crash-site for `complete`" in line for line in self.said))
         self.assertEqual(len(run(("src/Arcanum.Data/X.cs",), "--zones", "complete")), len(self.plan("complete", "--no-build")))
-        steps = run(("src/Arcanum.Session/GameSessionHeal.cs",), "--stages", "walk")
+        steps = run(("src/Arcanum.Session/Skills/GameSessionHeal.cs",), "--stages", "walk")
         self.assertEqual(sorted(self.stages(steps)), sorted([*smoke_zones.zone_stages(CORE, smoke.map_stages()), "walk"]))
 
     def test_click_or_walk_handling_adds_the_map_stage_to_an_auto_run(self) -> None:

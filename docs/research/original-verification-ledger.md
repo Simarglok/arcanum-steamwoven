@@ -44,7 +44,21 @@ Owner decisions that rest on a contradicted fact are listed under
 
 ## Areas
 
-Each section of the ledger lives in the file of its area; this index keeps one line per section with its rows. Search a row by its ID in the area files, for example `grep -n "^| WT3 " docs/research/ledger/*.md | cut -c1-300`.
+The sections up to ARC-DEV-6036 live in the file of their area; this index keeps one line for each with its rows. Search a row by its ID in the folder, for example `grep -n "^| WT3 " docs/research/ledger/*.md | cut -c1-300`.
+
+A later task writes its rows into a file of its own in [`ledger/`](ledger/), `ARC-SCRIPT-6100.md`, also when they continue a section of an area file (it links the section). It needs no line here. A row ID is a letter and the task's number, so two tasks never take the same one:
+
+```markdown
+# What was read, in a few words (ARC-SCRIPT-6100)
+
+Source: the issue and the section this continues.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R6100-1 | what does it (0x401000) | What the original does. | Original |
+```
+
+A row that turns out wrong or is built later is corrected where it stands. `tools/docs_check.py` checks the file names and the row IDs, and that the area files get no new row.
 
 | Section | Area | Rows |
 | --- | --- | --- |

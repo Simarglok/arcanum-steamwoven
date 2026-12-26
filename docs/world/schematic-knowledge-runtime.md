@@ -17,7 +17,7 @@ SK1–SK4 and TC12). Code: [`CombatFieldReader`](../../src/Arcanum.Data/Combat/C
 [`SchematicCatalog.Tabs`](../../src/Arcanum.Data/Technology/SchematicCatalog.cs),
 [`SchematicKnowledgeRules`](../../src/Arcanum.Simulation/Technology/SchematicKnowledgeRules.cs),
 [`TechnologyRuleProfile`](../../src/Arcanum.Simulation/Technology/TechnologyRuleProfile.cs),
-[`GameSessionSchematics`](../../src/Arcanum.Session/GameSessionSchematics.cs); tests
+[`GameSessionSchematics`](../../src/Arcanum.Session/Technology/GameSessionSchematics.cs); tests
 [`SchematicKnowledgeRulesTests`](../../tests/Arcanum.Simulation.Tests/Technology/SchematicKnowledgeRulesTests.cs),
 [`SchematicKnowledgeStateTests`](../../tests/Arcanum.Session.Tests/SchematicKnowledgeStateTests.cs),
 [`WrittenSchematicRealDataTests`](../../tests/Arcanum.Data.Tests/Technology/WrittenSchematicRealDataTests.cs).
