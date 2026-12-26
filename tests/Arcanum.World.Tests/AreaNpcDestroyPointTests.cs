@@ -71,7 +71,7 @@ public sealed class AreaNpcDestroyPointTests
         return bytes;
     }
 
-    private static AreaScriptWorld World() => new(() => new(12, 20), _ => false, _ => null, () => null);
+    private static AreaScriptWorld World() => AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) };
 
     [TestMethod]
     public void A_script_destroy_of_a_placed_npc_runs_its_destroy_point_and_goes_on_when_it_answers_run_default()

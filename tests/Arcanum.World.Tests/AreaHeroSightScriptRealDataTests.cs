@@ -61,7 +61,7 @@ public sealed class AreaHeroSightScriptRealDataTests
             using var session = ConversationSessionFixture.CreateWithHero(1);
             var row = Npc(1, 2602);
             var asked = new List<(string Observer, string Target)>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, CanSee: (observer, target) => { asked.Add((observer, target)); return sees; });
+            var world = AreaScriptEmptyWorld.World with { CanSee = (observer, target) => { asked.Add((observer, target)); return sees; } };
             var host = new AreaUseScriptHost(session, 1, [row], [], content, world);
             var ran = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
             Console.WriteLine($"HERO-SIGHT-RUN|2602|sees {sees}|{ran.Outcome}|{TraceOf(ran.Run!.Trace)}");
@@ -83,7 +83,7 @@ public sealed class AreaHeroSightScriptRealDataTests
             var row = Npc(1, 1130);
             var other = Npc(2, 0);
             if (open) session.BeginReactionConversation(session.Version, AreaUseScriptHost.EntityId(other), new ReactionNpcFacts(50, CharacterRace.Human, false, false));
-            var host = new AreaUseScriptHost(session, 1, [row, other], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(session, 1, [row, other], [], content, AreaScriptEmptyWorld.World);
             // The heartbeat itself ends at line 0 (return run default) whatever the dialog state.
             var beat = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, beat.Outcome, beat.Detail);

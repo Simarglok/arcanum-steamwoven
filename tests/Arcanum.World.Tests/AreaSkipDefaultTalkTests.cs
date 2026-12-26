@@ -72,7 +72,7 @@ public sealed class AreaSkipDefaultTalkTests
             var row = Npc(snapshot.RuntimeMap, dialog);
             var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
             var host = new AreaConversationHost(snapshot, [speaker], content, session);
-            var use = new AreaUseScriptHost(session, snapshot.RuntimeMap, [row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null));
+            var use = new AreaUseScriptHost(session, snapshot.RuntimeMap, [row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) });
             host.Scripts.QueryHost = () => use;
             test(host, speaker);
         }

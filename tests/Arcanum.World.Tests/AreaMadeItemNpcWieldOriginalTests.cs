@@ -69,8 +69,8 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
         var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null,
-                NpcStats: npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null));
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord(10, 20),
+                NpcStats = npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null });
         inventory.ShownScripts = () => shown;
         var data = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
         var restock = new AreaRestockHost(session, inventory, data, new Screen());
@@ -150,8 +150,8 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
         var shown = new AreaUseScriptHost(session, build.Map!.RuntimeMap, snapshot.Objects, [build.Map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord(10, 20), _ => false, _ => null, () => null,
-                NpcStats: other => combat.Critter(other)?.Target is { } target && combat.StoredStats(other) is { } stats ? new(target, stats) : null));
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord(10, 20),
+                NpcStats = other => combat.Critter(other)?.Target is { } target && combat.StoredStats(other) is { } stats ? new(target, stats) : null });
         inventory.ShownScripts = () => shown;
         var data = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
         var restock = new AreaRestockHost(session, inventory, data, new Screen());

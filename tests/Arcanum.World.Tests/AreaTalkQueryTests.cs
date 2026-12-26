@@ -162,8 +162,8 @@ public sealed class AreaTalkQueryTests
         var map = new SessionMapId(Map);
         var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], reaction);
         var use = new AreaUseScriptHost(session, useMap, neighbour is null ? [row] : [row, neighbour], [], content,
-            new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, MapArea: () => mapArea,
-                StartMapAreaAt: startMapAreaAt, ScriptDamage: damage, ScriptHeal: heal, ScriptAttack: attack, ScriptCast: cast, StandardReaction: standardReaction));
+            AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), MapArea = () => mapArea,
+                StartMapAreaAt = startMapAreaAt ?? AreaScriptEmptyWorld.World.StartMapAreaAt, ScriptDamage = damage, ScriptHeal = heal, ScriptAttack = attack, ScriptCast = cast, StandardReaction = standardReaction ?? AreaScriptEmptyWorld.World.StandardReaction });
         var host = new AreaScriptHost(session, map, [speaker], state, content) { QueryHost = () => use, NpcName = npcName };
         return new(session, speaker, host);
     }

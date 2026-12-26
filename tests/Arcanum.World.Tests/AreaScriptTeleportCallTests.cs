@@ -143,7 +143,7 @@ public sealed class AreaScriptTeleportCallTests
             StringAssert.Contains(detail, "use-slot");
             Assert.IsNull(host.LastCallDialog);
             // A use host whose row of the speaker holds no use slot cannot place the write either.
-            var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null);
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) };
             var bare = new AreaUseScriptHost(session, snapshot.RuntimeMap, [row], [], content, world);
             host.Scripts.QueryHost = () => bare;
             Assert.IsFalse(host.RunCall(new(FlagThenDialog, 0, pc, talker), out detail));
@@ -197,9 +197,9 @@ public sealed class AreaScriptTeleportCallTests
             var key = new AreaObjectKey(new string('a', 64), snapshot.RuntimeMap, AreaSourceKind.Mobile, 1, 1, 100L, new string('b', 64), 100);
             var npc = new AreaObjectRecord(key, 0, 16, 0, "p", "p", "r", "s", AreaScope.Core, null, 11, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
             var log = new List<string>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                NpcTeleportRefusal: t => { log.Add($"check {t.Object.Code}"); return null; },
-                RequestNpcTeleport: t => log.Add($"request {t.Object.Code} {t.X},{t.Y}"));
+            var world = AreaScriptEmptyWorld.World with {
+                NpcTeleportRefusal = t => { log.Add($"check {t.Object.Code}"); return null; },
+                RequestNpcTeleport = t => log.Add($"request {t.Object.Code} {t.X},{t.Y}") };
             var use = new AreaUseScriptHost(session, snapshot.RuntimeMap, [npc], [], content, world);
             host.Scripts.QueryHost = () => use;
             var entity = AreaUseScriptHost.EntityId(npc);
@@ -224,9 +224,9 @@ public sealed class AreaScriptTeleportCallTests
             var npc = new AreaObjectRecord(key, 0, 16, 0, "p", "p", "r", "s", AreaScope.Core, null, 11, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
             var log = new List<string>();
             var refused = false;
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                NpcTeleportRefusal: t => { log.Add($"check {t.Object.Code} map={t.RuntimeMap}"); return refused ? "map not listed" : null; },
-                RequestNpcTeleport: t => log.Add($"request {t.Object.Code} map={t.RuntimeMap} {t.X},{t.Y}"));
+            var world = AreaScriptEmptyWorld.World with {
+                NpcTeleportRefusal = t => { log.Add($"check {t.Object.Code} map={t.RuntimeMap}"); return refused ? "map not listed" : null; },
+                RequestNpcTeleport = t => log.Add($"request {t.Object.Code} map={t.RuntimeMap} {t.X},{t.Y}") };
             var use = new AreaUseScriptHost(session, snapshot.RuntimeMap, [npc], [], content, world);
             host.Scripts.QueryHost = () => use;
             var entity = AreaUseScriptHost.EntityId(npc);

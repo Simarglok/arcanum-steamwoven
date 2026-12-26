@@ -29,8 +29,8 @@ public sealed class AreaMapItemWayBackOriginalTests
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
         var shown = new AreaUseScriptHost(session, map.RuntimeMap, snapshot.Objects, [map], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), _ => false, _ => null, () => null, ArtExists: _ => true,
-                NpcStats: npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null));
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), ArtExists = _ => true,
+                NpcStats = npc => combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(target, stats) : null });
         inventory.ShownScripts = () => shown;
         SessionInsertCheck accept = _ => SessionInsertVerdict.Accepted;
         var item = map.Seed.Items.First(candidate => candidate.Facts.Kind.Prototype == number && candidate.Facts.HasScript(SessionScriptPoint.InsertItem));
@@ -69,7 +69,7 @@ public sealed class AreaMapItemWayBackOriginalTests
         Assert.AreEqual(GameSessionFailure.None, carried.Attach(session));
         Assert.AreEqual(GameSessionDisposition.Changed, session.PlaceActor(session.Version, session.QueryActor() with { Map = elsewhere }).Disposition);
         var there = new AreaUseScriptHost(session, elsewhere.RuntimeMap, [], [other], content,
-            new AreaScriptWorld(() => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), _ => false, _ => null, () => null, ArtExists: _ => true));
+            AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord((int)x, (int)y + 1), ArtExists = _ => true });
         carried.ShownScripts = () => there;
         inventory = carried;
         shown = there;

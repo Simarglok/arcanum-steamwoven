@@ -256,7 +256,7 @@ public sealed class AreaTalkStateTests
         var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
         var map = new SessionMapId(Map);
         var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], 50);
-        var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => drops ? new TalkOpenMap() : null, Critter: critter, CritterMade: made, Vitals: vitals, ScriptAttack: attack, CarryVitals: carry, NpcFacing: facing);
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), DropMap = () => drops ? new TalkOpenMap() : null, Critter = critter ?? AreaScriptEmptyWorld.World.Critter, CritterMade = made ?? AreaScriptEmptyWorld.World.CritterMade, Vitals = vitals ?? AreaScriptEmptyWorld.World.Vitals, ScriptAttack = attack, CarryVitals = carry, NpcFacing = facing ?? AreaScriptEmptyWorld.World.NpcFacing };
         var use = new AreaUseScriptHost(session, Map, [row], [], content, tune?.Invoke(world) ?? world)
         {
             ItemScripts = effects is null ? null : new AreaItemScriptHost(session, [], content, effects),
@@ -484,8 +484,8 @@ public sealed class AreaTalkStateTests
                 using var talk = Create(content, 816);
                 var asked = new List<(string Target, int Skill, int Modifier)>();
                 var door = new AreaScriptOpenable(new SessionOpenable(new SessionMapId(Map), "oid:door"), new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Portal, 0, 0, 0), new Arcanum.Simulation.Locks.PortalArt(true, 3, 7), 3);
-                var use = new AreaUseScriptHost(talk.Session, Map, [talk.Speaker.Row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null, Openable: _ => door,
-                    ScriptUseItemWithSkill: ai ? (_, _, target, skill, modifier) => { asked.Add((target, skill, modifier)); return "started"; } : null));
+                var use = new AreaUseScriptHost(talk.Session, Map, [talk.Speaker.Row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Openable = _ => door,
+                    ScriptUseItemWithSkill = ai ? (_, _, target, skill, modifier) => { asked.Add((target, skill, modifier)); return "started"; } : null });
                 talk.Host.QueryHost = () => use;
                 var run = talk.Run();
                 Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());

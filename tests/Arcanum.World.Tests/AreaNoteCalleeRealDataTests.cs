@@ -57,7 +57,7 @@ public sealed class AreaNoteCalleeRealDataTests
             var noteEntity = "oid:" + note.Key.ObjectIdSha256;
             var items = new AreaInventoryMap(1, new([], [new(noteEntity, new(new(SessionItemType.Written, 14086, 0, 0), 1, 0, 0, null, [1]), new CellCoord(11, 20))]),
                 new Dictionary<string, AreaObjectRecord> { [noteEntity] = note });
-            var world = new AreaScriptWorld(() => new(11, 21), _ => false, _ => null, () => null);
+            var world = AreaScriptEmptyWorld.World with { PcCell = () => new(11, 21) };
             var uses = new AreaUseScriptHost(session, 1, [virgil], [items], content, world);
             var read = uses.RunItemUse(1, noteEntity, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, read.Outcome, $"{use}: {read.Detail}");
@@ -99,7 +99,7 @@ public sealed class AreaNoteCalleeRealDataTests
             }
             var pc = new SessionScriptRole(new SessionMapId(map), SessionEventKinds.PlayerEntity);
             var talker = new SessionScriptRole(new SessionMapId(map), AreaConversationState.EntityId(speaker.Row));
-            var uses = new AreaUseScriptHost(session, map, [speaker.Row], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null));
+            var uses = new AreaUseScriptHost(session, map, [speaker.Row], [], content, AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20) });
             host.Scripts.QueryHost = () => uses;
             foreach (var script in new[] { 1687, 1697, 1699 })
             {
