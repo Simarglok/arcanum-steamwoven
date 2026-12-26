@@ -31,6 +31,10 @@ public static class AreaMenuArtLayout
     public static IReadOnlyList<(int Dx, int Dy, (byte R, byte G, byte B) Colour, AreaArtTextBlend Blend)> Passes { get; } =
         [(-1, -1, (0, 0, 0), AreaArtTextBlend.Coverage), (1, 1, (97, 61, 42), AreaArtTextBlend.Additive), (0, 0, (100, 0, 0), AreaArtTextBlend.Coverage)];
 
+    /// <summary>How much stronger the menu's HD letters are drawn (<see cref="AreaArtTextRules.Strengthen"/>): the pack's strokes are thinner than the original's and got pale at the window's size.
+    /// With 1.5 the names of the options have the original's stroke width and at least its contrast at every window size, and so have the menu's own lines in a small window (ARC-UI-5970).</summary>
+    public const float LetterStrength = 1.5f;
+
     /// <summary>The face colour of a hovered button (the second font set, 0x64C234, third entry).</summary>
     public static (byte R, byte G, byte B) HoverFace { get; } = (240, 15, 15);
 

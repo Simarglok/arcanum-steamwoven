@@ -130,4 +130,15 @@ public sealed class AreaArtTextTests
         CollectionAssert.AreEqual(layer, AreaArtTextRules.AreaAverage(layer, 4, 4, 4, 4), "the same size is the layer itself");
         Assert.Throws<ArgumentException>(() => AreaArtTextRules.AreaAverage(new byte[3], 1, 1, 1, 1));
     }
+
+    [TestMethod]
+    public void StrengthenMakesPaleStrokesFullAndLeavesEmptyPixelsEmpty()
+    {
+        CollectionAssert.AreEqual(new byte[] { 0, 0, 0, 0, 150, 150, 150, 150, 255, 255, 255, 255 },
+            AreaArtTextRules.Strengthen([0, 0, 0, 0, 100, 100, 100, 100, 200, 200, 200, 200], 1.5f), "empty stays empty, a pale edge gets stronger, a stroke is full");
+        CollectionAssert.AreEqual(new byte[] { 7, 7, 7, 7 }, AreaArtTextRules.Strengthen([7, 7, 7, 7], 1f), "1 changes nothing");
+        Assert.Throws<ArgumentOutOfRangeException>(() => AreaArtTextRules.Strengthen([1, 1, 1, 1], 0.9f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AreaArtTextRules.Strengthen([1, 1, 1, 1], float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AreaArtTextRules.Strengthen([1, 1, 1, 1], float.PositiveInfinity));
+    }
 }
