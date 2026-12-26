@@ -67,7 +67,6 @@ public sealed class PlantedFaultTests
     [DataRow("open-collection WeatherDomain.Winds", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { internal readonly int[] Winds = []; }")]
     [DataRow("state-write WeatherDomain from Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { internal List<string> Winds { get; } = []; } internal static class Storm { internal static void Blow(WeatherDomain sky) => sky.Winds.Add(\"n\"); }")]
     [DataRow("state-write WeatherDomain from Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { internal List<string>? Winds { get; } } internal static class Storm { internal static void Blow(WeatherDomain? sky) => sky?.Winds?.Add(\"n\"); }")]
-    [DataRow("state-write WeatherDomain from Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs", "internal sealed class Drops { private int _fell; internal void AddPool(int size) => _fell += size; } internal sealed class WeatherDomain { internal Drops Rain { get; } = new(); } internal static class Storm { internal static void Burst(WeatherDomain sky) => sky.Rain.AddPool(1); }")]
     [DataRow("open-collection WeatherDomain.Winds", "Arcanum.Session/Party.cs", "internal sealed class Gusts : SortedDictionary<int, int> { } internal sealed class WeatherDomain { internal Gusts Winds { get; } = []; }")]
     [DataRow("open-collection WeatherDomain.Of", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { private readonly List<string> _winds = [], _rains = []; internal List<string> Of(int kind) => kind switch { 0 => _winds, _ => _rains }; }")]
     [DataRow("optional-port AreaScriptWorld.Kill", "Arcanum.World/Ports.cs", "", "Func<int> Cell", "Func<int> Cell, Func<bool>? Kill = null")]
@@ -84,6 +83,11 @@ public sealed class PlantedFaultTests
         var said = Baseline.Differences(new Measures(Program(new() { [file] = (from.Length == 0 ? Clean.GetValueOrDefault(file, "") : Clean[file].Replace(from, to)) + added })).All(), Fits);
         Assert.IsTrue(said.Any(line => line.StartsWith($"MORE {fault}:", StringComparison.Ordinal)), string.Join('\n', said));
     }
+
+    [TestMethod]
+    public void AChangeOfAPartThatAStateClassHoldsIsAWrite() => APlantedFaultIsNamed("state-write WeatherDomain from Arcanum.Session/Party.cs", "Arcanum.Session/Party.cs",
+        "internal sealed class Drops { private int _fell; internal void AddPool(int size) => _fell += size; } internal sealed class WeatherDomain { internal Drops Rain { get; } = new(); } " +
+        "internal static class Storm { internal static void Burst(WeatherDomain sky) => sky.Rain.AddPool(1); }");
 
     [TestMethod]
     public void AListMadeForTheCallerIsNoOpenCollection() => Assert.IsFalse(new Measures(Program(new() { ["Arcanum.Session/Sky.cs"] =
