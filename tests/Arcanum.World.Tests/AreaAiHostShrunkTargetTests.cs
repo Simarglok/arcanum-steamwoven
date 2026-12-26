@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-COMBAT-5831 (0x42B9C0, ledger WA4, SHP4): an NPC's attack reads the target's object flags as they are now, so a target the Shrink spell shrank takes the low attack until the spell ends.
+/// An NPC's attack (0x42B9C0, ledger WA4, SHP4) reads the target's object flags as they are now, so a target the Shrink spell shrank takes the low attack until the spell ends.
 /// Invented sectors and NPCs, no original data.
 /// </summary>
 [TestClass]

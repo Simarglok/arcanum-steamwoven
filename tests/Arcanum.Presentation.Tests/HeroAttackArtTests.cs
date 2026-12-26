@@ -63,7 +63,7 @@ public sealed class HeroAttackArtTests
     [TestMethod]
     public void TheHerosAttackOnATargetTheShrinkSpellHoldsIsTheLowAttackUntilItEnds()
     {
-        // ARC-COMBAT-5831 (0x42B9C0 reads the object's own flags): the placed row does not change, the session's written flag does.
+        // The attack node (0x42B9C0) reads the flags of the object itself: the placed row does not change, the session's written flag does.
         using var f = AreaAiHostRebindTests.Open();
         int Attack() => HeroAttackArt.Animation(f.Session, CombatSkill.Melee, Target(Standing), f.B, null);
         void Shrink(bool on) => Assert.AreEqual(GameSessionFailure.None,
