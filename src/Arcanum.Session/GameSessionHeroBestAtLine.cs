@@ -66,7 +66,7 @@ public sealed partial class GameSessionOwner
         BestPlan Read()
         {
             BestPlan plan = null!;
-            plan = new BestPlan(this, new(_equipment.Worn), HeroWearer(), HeroChooser(), (slot, item) => artCheck(slot, item, plan.WornFacts()),
+            plan = new BestPlan(this, _equipment.CopyToPlan(), HeroWearer(), HeroChooser(), (slot, item) => artCheck(slot, item, plan.WornFacts()),
                 worn => HeroInsertVerdict(insertCheck(new SessionInventoryItem(worn.Entity, CarriedFacts(worn.Entity, worn.Item.MagickTechComplexity))), worn.Item.MagickTechComplexity));
             plan.Collect(items);
             return plan;

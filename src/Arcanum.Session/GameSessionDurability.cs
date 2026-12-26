@@ -88,25 +88,6 @@ public static class SessionItemConditions
     }
 }
 
-/// <summary>The durability domain of one owner: changed conditions and deleted items, by entity (together at most
-/// <see cref="GameSessionLimits.MaxDurabilityRecords"/>; the charges and the mana stores have budgets of their own).</summary>
-internal sealed class DurabilityDomain
-{
-    internal SortedDictionary<string, ItemCondition> Records { get; } = new(StringComparer.Ordinal);
-    internal SortedSet<string> Destroyed { get; } = new(StringComparer.Ordinal);
-    internal SortedDictionary<string, int> Uses { get; } = new(StringComparer.Ordinal);
-    internal SortedDictionary<string, int> Charges { get; } = new(StringComparer.Ordinal);
-    internal SortedDictionary<string, int> ManaStores { get; } = new(StringComparer.Ordinal);
-
-    // The mana stores (ARC-MAGIC-2403) and the spent charges (ARC-MAGIC-2434) have budgets of their own (GameSessionLimits.MaxManaStores, MaxItemCharges), so a full durability budget never loses a payment's write.
-    internal int Count => Records.Count + Destroyed.Count + Uses.Count;
-
-    internal SessionDurabilityState Capture() =>
-        new([.. Records.Select(pair => new SessionItemDurability(pair.Key, pair.Value))], [.. Destroyed],
-            [.. Uses.Select(pair => new SessionItemUses(pair.Key, pair.Value))], [.. Charges.Select(pair => new SessionItemCharges(pair.Key, pair.Value))],
-            [.. ManaStores.Select(pair => new SessionItemManaStore(pair.Key, pair.Value))]);
-}
-
 /// <summary>
 /// ARC-WORLD-053: the item durability owner of every item the session tracks: the hero's starting kit, the items the PC took,
 /// and the items of every attached map seed (any map, any holder or the ground). An item's condition is its host's baseline
@@ -197,12 +178,13 @@ public sealed partial class GameSessionOwner
     /// <summary>The wear values of an item with the session's record of its condition: the broken bit and the hit points the wear
     /// check and the best-item choice read (a deleted item is not held, so it never reaches here).</summary>
     internal SessionWearableItem Conditioned(string entity, SessionWearableItem item) =>
-        _durability.Records.TryGetValue(entity, out var condition) ? item with { Item = Conditioned(item.Item, condition) } : item;
+        _durability.Records.TryGetValue(entity, out var condition) ? item with { Item = EquipmentDomain.Conditioned(item.Item, condition) } : item;
 
-    private static EquipmentItem Conditioned(EquipmentItem item, ItemCondition condition)
+    /// <summary>The item is in this condition from now on, and so is what the hero wears of it. The caller has checked the budget and takes the revision.</summary>
+    private void ChangeCondition(string entity, ItemCondition now)
     {
-        var maximum = Math.Clamp(condition.MaximumHitPoints, 0, EquipmentLimits.MaxHitPoints);
-        return item with { Broken = condition.Broken, MaxHitPoints = maximum, HitPoints = Math.Clamp(condition.HitPoints, 0, maximum) };
+        _durability.ChangeCondition(entity, now);
+        _equipment.FollowCondition(entity, now);
     }
 
     private ItemDurabilityResult DurabilityWrite(GameSessionVersion expected, string entity, ItemCondition baseline,
@@ -232,9 +214,7 @@ public sealed partial class GameSessionOwner
                 if (!allowed)
                 {
                     // The caller wrote the hit's damage before the break (0x4B4390 → 0x43D530), so the kept item stands at 0 hit points with the destroyed bit and the next hit breaks it again.
-                    _durability.Records[entity] = outcome.Condition;
-                    // The point's script may have moved the item: its slot is read again.
-                    if (_equipment.SlotOf(entity) is { } held) _equipment.Worn[held] = _equipment.Worn[held] with { Item = Conditioned(_equipment.Worn[held].Item, outcome.Condition) };
+                    ChangeCondition(entity, outcome.Condition);
                     Revise();
                     return new(GameSessionDisposition.Changed, GameSessionFailure.None, outcome.Condition, ItemBreakStep.Deleted, null, Version) { DestroyKept = true };
                 }
@@ -245,19 +225,14 @@ public sealed partial class GameSessionOwner
             Revise();
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, ItemBreakStep.Deleted, slot, Version);
         }
-        _durability.Records[entity] = outcome.Condition;
+        ChangeCondition(entity, outcome.Condition);
         EquipmentSlot? unworn = null;
-        if (slot is { } worn)
+        if (slot is { } worn && outcome.Break == ItemBreakStep.Broken)
         {
-            // A first break takes the item off (into the hero's inventory, where it already counts); otherwise the worn record
-            // follows the condition. ARC-SCRIPT-4264: a break of a held item takes it off after the revision, as the original's unwield does.
+            // A first break takes the item off (into the hero's inventory, where it already counts). ARC-SCRIPT-4264: a break of a held item takes it off after the revision, as the original's unwield does.
             // The take-off's scripts see the item broken (BTO4); the broken record leaves the slot inside this call.
-            _equipment.Worn[worn] = _equipment.Worn[worn] with { Item = Conditioned(_equipment.Worn[worn].Item, outcome.Condition) };
-            if (outcome.Break == ItemBreakStep.Broken)
-            {
-                unworn = worn;
-                if (heldBy is null) _equipment.Worn.Remove(worn);
-            }
+            unworn = worn;
+            if (heldBy is null) _equipment.TakeOff(worn);
         }
         Revise();
         // ARC-SCRIPT-4206, 4264 (ledger DU4, OD15, IBS3, IBS5): a first break of an item a critter holds takes it off, then runs its BUST point. Both may change the session, so the version is read after them.
@@ -290,38 +265,4 @@ public sealed partial class GameSessionOwner
 
     private ItemDurabilityResult RejectDurability(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, null, ItemBreakStep.None, null, Version);
-
-    // Records by entity, deleted items apart; ranges are the rules' bounds. The kit and the PC's lists are checked against the
-    // deleted items by ImportInventory, worn items against the records by ImportWornConditions.
-    private static GameSessionFailure ImportDurability(SessionDurabilityState saved, GameSessionLimits limits, out DurabilityDomain durability)
-    {
-        durability = new();
-        if (saved.Items.Count + saved.Destroyed.Count + saved.Uses.Count > limits.MaxDurabilityRecords || saved.Charges.Count > limits.MaxItemCharges || saved.ManaStores.Count > limits.MaxManaStores) return GameSessionFailure.BudgetExceeded;
-        foreach (var entity in saved.Destroyed)
-            if (!SessionValidation.Entity(entity) || !durability.Destroyed.Add(entity)) return GameSessionFailure.InvalidDurability;
-        foreach (var item in saved.Items)
-        {
-            if (!SessionValidation.Entity(item.Entity) || !ItemDurabilityRules.IsValid(item.Condition) || durability.Destroyed.Contains(item.Entity) ||
-                !durability.Records.TryAdd(item.Entity, item.Condition)) return GameSessionFailure.InvalidDurability;
-        }
-        foreach (var item in saved.Uses)
-            if (!SessionValidation.Entity(item.Entity) || item.Uses is < 1 or > SessionItemUseLimits.MaxUses || durability.Destroyed.Contains(item.Entity) ||
-                !durability.Uses.TryAdd(item.Entity, item.Uses)) return GameSessionFailure.InvalidDurability;
-        foreach (var item in saved.Charges)
-            if (!SessionValidation.Entity(item.Entity) || item.Charges is < 0 or > SessionItemUseLimits.MaxUses || durability.Destroyed.Contains(item.Entity) ||
-                !durability.Charges.TryAdd(item.Entity, item.Charges)) return GameSessionFailure.InvalidDurability;
-        foreach (var item in saved.ManaStores)
-            if (!SessionValidation.Entity(item.Entity) || durability.Destroyed.Contains(item.Entity) ||
-                !durability.ManaStores.TryAdd(item.Entity, item.Store)) return GameSessionFailure.InvalidDurability;
-        return GameSessionFailure.None;
-    }
-
-    // A worn item with a record is not broken (a break takes it off) and carries the record's hit points.
-    private static GameSessionFailure ImportWornConditions(EquipmentDomain equipment, DurabilityDomain durability)
-    {
-        foreach (var worn in equipment.Worn.Values)
-            if (durability.Records.TryGetValue(worn.Entity, out var condition) && (condition.Broken || worn.Item != Conditioned(worn.Item, condition)))
-                return GameSessionFailure.InvalidDurability;
-        return GameSessionFailure.None;
-    }
 }

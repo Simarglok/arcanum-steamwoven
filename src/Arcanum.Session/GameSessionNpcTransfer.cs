@@ -497,7 +497,7 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            if (_equipment.SlotOf(item) is { } slot) _equipment.Worn.Remove(slot);
+            _equipment.TakeOff(item);
             _inventory.Hero.Remove(item);
             // The item stays taken (no seed shows it); a kit or taken item remembers where it came from.
             if (kind == SessionHolderKind.Container)
