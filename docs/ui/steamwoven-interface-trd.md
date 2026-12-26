@@ -569,7 +569,7 @@ Another window takes it with `plank.load(local_root)`, then `plank.shaded` (the 
 
 **Round brass of the schematic window as built (ARC-UI-5743, ARC-UI-5742).** `tools/steamwoven_ui/schem_rounds.py` ([commands](../workflow/toolchain.md#steamwoven-round-brass-of-the-schematic-window-arc-ui-5743-arc-ui-5742)) makes these parts from the original:
 
-- The list tab (art 6): the ring is one whole circle of 17.9 units, all that the viewer's cut lets through; the original's is 18.4. Pressed, the ring's shadow covers the upper left of the dome up to a round edge.
+- The list tab (art 6): the ring is one whole circle of 18.4 units, the original's. It runs over the edge of the 37 x 36 art, so the kit's face and the viewer's item are a unit larger on every side (39 x 38, ARC-UI-5956); the click area is the art's. Pressed, the ring's shadow covers the upper left of the dome up to a round edge.
 - The bar of the assemble button: round holes of 25.0 and 10.6 units on the middles of the dome and the wells, each smaller than its part, and one soft short shadow to the lower right.
 - The assemble dome (art 357) keeps its face; its rim is turned from the original, because the pack's was jagged.
 

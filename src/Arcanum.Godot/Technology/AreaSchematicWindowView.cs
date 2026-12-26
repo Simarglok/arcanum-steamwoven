@@ -275,11 +275,8 @@ public partial class AreaSchematicWindowView : Control
         }
     }
 
-    /// <summary>
-    /// ARC-UI-3352: the kit's dome is drawn this many units larger than the art on every side (2 %, about its own centre): the hole of `fixture.schem_channel` has the stepped outline of the original art and reaches past the dome's circle (up to
-    /// 25.9 units against 25.36), so without it black dashes show round the dome.
-    /// </summary>
-    internal const float DomeOverlap = 0.6f;
+    /// <summary>How far the kit's face of a list tab reaches beyond the art's rectangle on every side, units: the original's ring runs over the edge of its art (<see cref="AreaKitRoundParts"/>, <c>TAB</c> of <c>schem_rounds.py</c>). (ARC-UI-5956)</summary>
+    internal const float TabReach = 1f;
 
     /// <summary>ARC-UI-3352: a list tab or the assemble dome: the kit's face of its state through the round-part layer (the arts have no hover frame), else the art's own frame.</summary>
     private void DrawRound(Hit hit, AreaKitSchematicFaces? controls, List<AreaKitRoundPartsLayer.Item> rings)
@@ -288,7 +285,7 @@ public partial class AreaSchematicWindowView : Control
         var frame = Frame(art, hit);
         if (controls is not null && AreaKitRoundPartsLayer.KitItem(art, controls.Buttons[(art, frame == 1 ? 1 : 0)], place) is { } ring)
         {
-            rings.Add(hit.Kind == Kind.Assemble ? ring with { Rect = ring.Rect.Grow(DomeOverlap) } : ring);
+            rings.Add(hit.Kind == Kind.ListTab ? ring with { Rect = ring.Rect with { Position = ring.Rect.Position - new Vector2(TabReach, TabReach) } } : ring);
             return;
         }
         DrawArt(art, place, frame);
@@ -375,6 +372,9 @@ public partial class AreaSchematicWindowView : Control
             {
                 var (recordX, recordY) = AreaSchematicWindowLayout.RecordArtAt;
                 ink.Add(new(record.Part, record.Texture, new Rect2(recordX, recordY, SteamwovenKitTable.SchematicRecordUnits.Width, SteamwovenKitTable.SchematicRecordUnits.Height)));
+                AreaKitFixtures.MarkDrawn(record.Part);
+                layered = true;
+            }
             else if (view.RecordArt > 0 && Art(view.RecordArt) is HdInterfaceTexture picture && (picture.GetWidth(), picture.GetHeight()) == SteamwovenKitTable.SchematicRecordUnits)
             {
                 var place = new Rect2(AreaSchematicWindowLayout.RecordArtAt.X, AreaSchematicWindowLayout.RecordArtAt.Y, picture.GetWidth(), picture.GetHeight());
@@ -382,12 +382,12 @@ public partial class AreaSchematicWindowView : Control
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, place, picture);
                 layered = true;
             }
-                AreaKitFixtures.MarkDrawn(record.Part);
-                layered = true;
-            }
         }
         _paper.Show(paper); _recordInk.Show(ink); _ownInk.Show(own); _ruling.Show(ruling);
         if (own.Count == 0) _ownInkMade = null;
+        return layered;
+    }
+
     /// <summary>The ink of a record's own picture (<see cref="SchematicRecordInk"/>), made once for the pixels it shows; null while a worker still makes them for this scale (the window then draws again). (ARC-UI-5953)</summary>
     private ImageTexture? OwnInk(HdInterfaceTexture picture)
     {
@@ -398,9 +398,6 @@ public partial class AreaSchematicWindowView : Control
         var texture = ImageTexture.CreateFromImage(image);
         _ownInkMade = (rgba, texture);
         return texture;
-    }
-
-        return layered;
     }
 
     // The window art; with the round view under it the lens's square is left out.

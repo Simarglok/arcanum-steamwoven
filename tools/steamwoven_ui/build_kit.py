@@ -692,7 +692,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             ident += f"-{slug(group[0].ident.removeprefix('file:'))}"
         taken.add(ident)
         batch = lead.batch
-        part = {"id": ident, "kind": lead.kind, "size": list(size), "size_basis": "units",
+        reach = 2 * kit_check.REACH_UNITS.get(ident, 0)
+        part = {"id": ident, "kind": lead.kind, "size": [snap(side + reach) for side in lead.size], "size_basis": "units",
                 "anchor": part_anchor(lead.kind, size, tuple(used_by), classes), "layers": [],
                 "states": list(PLATE_STATES) if lead.kind == "plate" else [], "used_by": used_by,
                 "source_arts": [a.ident for a in group], "family": FAMILY_OF_BATCH.get(batch), "batch": batch, "provenance": None,
