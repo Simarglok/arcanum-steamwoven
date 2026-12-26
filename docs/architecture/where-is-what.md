@@ -5,7 +5,7 @@ The first file of a cell is the entry. A large class is split into files with th
 `src/**/AreaAiHost*.cs` and take the topic. The columns, and where most of their files lie:
 
 - **Formula**: numbers and conditions without any state (`Arcanum.Simulation`, for scripts and talk `Arcanum.Scripting`).
-- **State**: what the game remembers and the one place that changes it (`Arcanum.Session`; most `GameSession*` files are parts of the class `GameSessionOwner`; the save format is a class of its own).
+- **State**: what the game remembers and the one place that changes it (`Arcanum.Session`; most `GameSession*` files are parts of the class `GameSessionOwner`; the save format and reading a save back are classes of their own).
 - **Host**: reads the map, asks the formula and the state, and carries out the answer in the running world (`Arcanum.World`).
 - **Window**: drawing, sound and input (`Arcanum.Godot`; its models without Godot are in `Arcanum.Presentation`).
 - **Contract**: the page that says how it has to behave.
@@ -40,7 +40,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Original or Steamwoven rules, balance options, difficulty (rule modes) | `RuleOptions`, `ItemRuleProfile`, `CombatAnomalyProfile`, `MagicAnomalyProfile` | `GameRules`, `InterfaceRuleProfile` | `AreaOptionsPage` | `TerrainViewerAreaOptions` | [rule-modes](../world/rule-modes.md) |
 | Game time, sleeping and waiting | `ClockCalendar`, `GameTimeFlow` | `GameSessionFrameClocks` | `AreaRest`, `AreaRestFlow` | `TerrainViewerAreaSleep`, `AreaSleepView` | [sleep-window-runtime](../world/sleep-window-runtime.md) |
 | Something happens after a time (event queue) | `GameEventQueue`, `GameEventRegistry` | `GameSessionEvents` | `AreaEvents` | - | [game-event-queue-runtime](../world/game-event-queue-runtime.md) |
-| Saving and loading a game; reading old saves | - | `GameSessionSnapshotCodec`, `GameSessionSnapshotUpgrade`, `GameSaveLibrary` | `AreaQuickSave`, `AreaSaveLaunch` | `TerrainViewerAreaQuickSave` | [game-session-runtime](../world/game-session-runtime.md) |
+| Saving and loading a game; reading old saves | - | `SessionRestore`, `GameSessionSnapshotCodec`, `GameSessionSnapshotUpgrade`, `GameSaveLibrary` | `AreaQuickSave`, `AreaSaveLaunch` | `TerrainViewerAreaQuickSave` | [game-session-runtime](../world/game-session-runtime.md) |
 | The save and load window | - | `GameSaveLibrary` | - | `TerrainViewerAreaSaveList`, `AreaSaveListPanel`, `AreaSaveListArtView`, `AreaSaveList` | [original-windows](../ui/original-windows.md) |
 
 ### Maps, places and light
@@ -82,7 +82,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | The hero attacks; line of fire | `RealTimeCombatRules`, `LineOfFireRules` | `GameSessionAttack`, `GameSessionAmmo` | `AreaHeroAttacks`, `AreaHeroBlows`, `AreaLineOfFire` | `TerrainViewerAttack` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
 | Turn-based rounds, action points | `TurnBasedRules` | `GameSessionCombat`, `GameSessionRoundCallback`, `CombatDomain` | `AreaCombatRound`, `AreaHeroCombatHost`, `AreaRoundScan` | `TerrainViewerTurnBased`, `AreaCombatHud` | [turn-based-round-runtime](../world/turn-based-round-runtime.md) |
 | Shots and throws; the script of a thrown item | `ThrowRules`, `ProjectileRules` | `FlightDomain` (what is in the air), `GameSessionHeroThrow` | `AreaProjectileHost`, `AreaHeldThrow`, `AreaThrownItemScripts`, `AreaUseScriptHostItemRuns` | `TerrainViewerProjectiles`, `TerrainViewerThrownItems` | [goal-table](goal-table.md) |
-| Wounds, falling down, dying | `LifeRules`, `DyingAnimationRules`, `KnockbackRules` | `GameSessionLife`, `GameSessionCritterStates` | `AreaHeroDeath`, `AreaHeroKnockdown`, `AreaKnockbackHost` | `TerrainViewerDyingAnimation`, `TerrainViewerHeroDeath` | [life-state-runtime](../world/life-state-runtime.md) |
+| Wounds, falling down, dying | `LifeRules`, `DyingAnimationRules`, `KnockbackRules` | `GameSessionLife`, `GameSessionCritterStates` | `AreaHeroDeath`, `AreaHeroKnockdown`, `AreaKnockbackHost` | `ViewerFallenBodies`, `TerrainViewerHeroDeath` | [life-state-runtime](../world/life-state-runtime.md) |
 | What is left of the dead: blood, bodies | `BloodPoolRules`, `BodyDecayRules` | `GameSessionBloodPools`, `GameSessionBodyDecay` | `AreaFallenPoses` | `TerrainViewerBloodPools` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
 
 ### Items

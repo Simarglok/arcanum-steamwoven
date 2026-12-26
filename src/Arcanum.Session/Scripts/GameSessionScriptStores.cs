@@ -179,7 +179,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>The saved script stores as the session holds them: the global variables in the stores, the PC's arrays on the hero, which must be
     /// there to own them (ARC-DEV-266; the codec reads them from the hero's section, so a decoded snapshot without a hero has none).</summary>
-    private static GameSessionFailure ImportScripts(SessionScriptState saved, HeroDomain? hero, out ScriptStores stores)
+    internal static GameSessionFailure ImportScripts(SessionScriptState saved, HeroDomain? hero, out ScriptStores stores)
     {
         stores = new();
         if (hero is null) return saved.PcFlags.Count > 0 || saved.PcVariables.Count > 0 ? GameSessionFailure.InvalidSnapshot

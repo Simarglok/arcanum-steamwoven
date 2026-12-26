@@ -76,7 +76,7 @@ public sealed partial class GameSessionOwner
         history.IsEmpty ? SessionResidencyState.Empty : new(map, [.. history.Select(r => new SessionSectorEviction(r.Sector, r.EvictedAtMs))]);
 
     // A restore's history: empty, or the hero's map's and a history the cache rules take (CX10's load, 0x4D12B0, with the typed file's checks).
-    private static GameSessionFailure ImportResidency(SessionResidencyState saved, SessionMapId heroMap, long clockMs,
+    internal static GameSessionFailure ImportResidency(SessionResidencyState saved, SessionMapId heroMap, long clockMs,
         out (SessionMapId Map, ImmutableArray<SectorEvictionRecord> History)? pending)
     {
         pending = null;

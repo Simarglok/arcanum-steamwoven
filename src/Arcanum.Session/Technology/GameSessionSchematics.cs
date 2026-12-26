@@ -97,7 +97,7 @@ public sealed partial class GameSessionOwner
     private SessionReadingResult RejectReading(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, null, false, Version);
 
     // Only a hero has found schematics; a number appears once; the list fits the limit.
-    private static GameSessionFailure ImportSchematics(SessionSchematicState saved, bool hero, GameSessionLimits limits, out ImmutableArray<int> found)
+    internal static GameSessionFailure ImportSchematics(SessionSchematicState saved, bool hero, GameSessionLimits limits, out ImmutableArray<int> found)
     {
         found = [];
         if (saved.Found.IsDefault) return GameSessionFailure.InvalidSchematics;

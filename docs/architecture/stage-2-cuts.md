@@ -210,7 +210,7 @@ class; the restore of each class moves into it in the same step.
 | 9 | `session-object-flags` (done, #6073 and #6074: `ObjectFlagDomain.cs`) | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` (done, #6075 and #6076: `SpellRunDomain.cs`) | 4 | 2, 2 | 2 | - | - |
 | 11 | `session-item-weight` (done, #6077 and #6078: `CarryDomain.cs`) | 1 | 1, 1 | 2 | - | - |
-| 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies` (done, #6081 and #6082: `ViewerBodies.cs`), `client-fallen`, `client-sound` (done, #6085 and #6086: `ViewerSound.cs`) | - | - | 8 | `TerrainViewerAttack.cs` | - |
+| 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies` (done, #6081 and #6082: `ViewerBodies.cs`), `client-fallen` (done, #6083 and #6084: `ViewerFallenBodies.cs`), `client-sound` (done, #6085 and #6086: `ViewerSound.cs`) | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
 - **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
   hero's map when it is made. `EffectDomain` has a file of its own.
@@ -234,8 +234,9 @@ class; the restore of each class moves into it in the same step.
 - `client-sound` is done (#6085, #6086): the class `ViewerSound`, nine whole files, the sounds of the eye candy among them. It had 38 ways back on `main` of 2026-12-26 before the cut (without the sounds of the eye candy 39 before step A, with them 41). As a class it has 27: 25 in the port and two small ones given in calls.
   Three came off because the palette's view of the sound (`BindAudioPalette`) and the map row of an entity (`EntityRow`) are no sound and went to the panel and to the inventory. The movies, the slides of a death, the end of
   a dialog and the change of place call methods of the sound (`SilenceForMovie`, `PlaySlideSound`, `StopDeathSound`, `VoiceFinalLine`, `ReleaseDialogVoice`, `ForgetSceneTiles`, `ForgetDyingBarks`) instead of changing its state.
-- Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 1
-  (companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses.
+- Step A of `client-fallen` is done (#6083): the cut is one whole file, `TerrainViewerDyingAnimation.cs`. Strikes, the AI, projectiles and script writes call `NoteDeath` for the dying animation of a kill, the companions call
+  `NoteVisitorsChanged`, and `AreaFrames` and `NpcAnimationClip`, which stay in the client, call `RetireFallenBodies` and `FallenPoseOf`. The companions seen alive are counted anew by their own `NoteLivingCompanionsAfresh`. It had 30 ways back on `main` of 2026-12-26, 31 before the step.
+- `client-fallen` is done (#6084): the class `ViewerFallenBodies`. As a class it has 25 ways back: a field of the client that is read and changed through counts once in the port.
 
 ### The classes after the cut
 
