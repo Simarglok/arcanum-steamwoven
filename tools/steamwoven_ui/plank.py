@@ -11,7 +11,8 @@ The original paints one and the same plank (800 x 400 units) into the arts of it
 - `CLEAR` names, per art, the rectangles where its wood is bare. The arts of the reading window are the measure of the tone; the others are brought to it (one gain and offset a channel, least
   noise first), then each place is the mean of the arts that agree on it. Every art has another palette, so the mean has the plank's own grain and no dither.
 - A place that no art shows is taken from the plank's own repeat (`REPEATS`: 189 units down, and 404 units across for x 40 to 240 only: the plank is not a pure tile), the last ones from the
-  wood beside them (the grain is level). These are the wood round the round view, and else what lies under the sheet, the book, the page or the map.
+  wood beside them (the grain is level). These are the wood round the round view, and else what lies under the sheet, the book, the page or the map. Where the inventory family and the
+  character sheet show such a place, it comes from their arts (`MEND`, ARC-UI-5847).
 - The plank is without the shade that the upper strip casts on it in most arts (`TOP_SHADE`); a window that has it asks for it with `shaded`.
 
 `build` makes the plane of 2880 x 1440 px (3.6 px a unit). Its fine detail comes from four pinned pictures made FROM `bare` (`DETAIL`): two runs of Real-ESRGAN (sharp edges of the figure) and two
@@ -19,7 +20,7 @@ Codex pictures (batches ARC-UI-5833-wood and -wood2: the splinters and pores fin
 size, it is the original again (`fitted`): figure, both colours and the strength of the grain come from the original, only what is finer than its pixel is new. The correction is smoothed along the
 grain, so no pixel step comes back.
 
-Another window takes the plank with `load(local_root)`, `shaded` and the window's own shadows. No original or derived pixel is in git. Same inputs give the same bytes.
+Another window takes the plank with `load(local_root)`, `shaded` and the window's own shadows; where its art paints the plank in a paler palette, `art_tone` measures that and `in_tone` gives it. No original or derived pixel is in git. Same inputs give the same bytes.
 """
 from __future__ import annotations
 
@@ -68,6 +69,18 @@ CLEAR = {
     "333-PortName_Base": (0, 0, ((0, 0, 34, 400), (120, 0, 130, 400), (135, 10, 486, 28), (140, 376, 486, 400), (512, 10, 565, 200))),
 }
 REPEATS = ((0, 404, 40, 240), (0, -404, 444, 644), (189, 0, 0, 800), (-189, 0, 0, 800))   # rows down, columns right to the same wood, and the columns where that holds
+# ARC-UI-5847: the wood of x 314 to 500 lies under the sheets of the reading window, the logbook and the schematics, and the repeats left patch edges there. The inventory family and the
+# character sheet show it, so it is taken from their arts: art folder -> (window x of its left edge, window y of its top edge, rectangles of bare wood in window units)
+MEND = {
+    "234-Loot": (0, 0, ((314, 21, 356, 132),)),
+    "235-Barter": (0, 0, ((314, 21, 356, 122),)),
+    "825-Barter_Follower": (0, 0, ((314, 21, 356, 122),)),
+    "337-Barter_PD": (0, 157, ((314, 166, 356, 396),)),
+    "349-Loot_PD": (0, 134, ((314, 134, 356, 396),)),
+    "22-char_maint": (0, 0, ((391, 110, 398, 256), (402, 110, 408, 256), (402, 110, 500, 124), (402, 184, 500, 194), (391, 258, 500, 268), (491, 110, 500, 268), (356, 143, 391, 147),
+                             (356, 184, 391, 187), (356, 223, 391, 228))),
+}
+MEND_SOFT = 3                                    # units inside a mended place over which it leads over to the wood beside it
 BESIDE = (24, -24, 48, -48)                      # units along the grain
 TOP_SHADE = ((0, 0.62), (13, 0.62), (14, 0.73), (15, 0.87), (16, 0.98), (17, 1.0))   # light left by row, units, under the upper strip (arts 260, 264, 477, 494, 817 over the plank)
 # the four pictures made from the bare plank, below the local folder: name -> (file, sha256)
@@ -84,8 +97,14 @@ FIBRE_SHARE = 0.5
 ROUNDS = 4                                       # corrections toward the original
 SMOOTH = (1.25, 2.5)                             # px down and along the grain: the correction's softness
 
+# the tone of another art (`art_tone`)
+TONE_MATCH = 0.8                                 # correlation of the art with the plank over 9 units, from which its wood is bare there
+TONE_EVEN = 0.12                                 # and its light lies this near the art's usual one, else a shadow is on it
+TONE_PLACES = 2000                               # units
+TONE_SOFT = 1.5                                  # units
+TONE_RANGE = (30.0, 74.0)                        # the soft light the arts show; beyond it the shift stays level
 
-class PlankError(Exception):
+class PlankError(fb.FamilyError):
     """An input that cannot be used."""
 
 
@@ -148,6 +167,24 @@ def filled(wood: np.ndarray) -> np.ndarray:
     return out
 
 
+def mended(local_root: Path, wood: np.ndarray) -> np.ndarray:
+    """The plank with the places of `MEND` from the arts that show them, each brought to the plank's tone, leading over to the wood beside them."""
+    arts = []
+    for name, (x, y, clear) in MEND.items():
+        path = local_root / "census" / "frames" / name / "f0.png"
+        if not path.is_file():
+            raise PlankError(f"{path} not found")
+        art = np.asarray(Image.open(path).convert("RGB"), float)
+        out = np.full_like(wood, np.nan)
+        for x0, y0, x1, y1 in clear:
+            out[y0:y1, x0:x1] = art[y0 - y:y1 - y, x0 - x:x1 - x]
+        arts.append(to_tone(out, wood))
+    shown = agreed(np.stack(arts))
+    seen = ~np.isnan(shown[..., 0])
+    share = np.clip(ndi.distance_transform_edt(seen) / (MEND_SOFT + 1), 0, 1)[..., None]
+    return wood * (1 - share) + np.where(seen[..., None], shown, 0) * share
+
+
 def bare_plank(local_root: Path) -> np.ndarray:
     """The original's plank, 400 x 800 units, without objects, dither or the strip's shade."""
     arts = [window_art(local_root / "census" / "frames" / name / "f0.png", x, cut, clear) for name, (x, cut, clear) in CLEAR.items()]
@@ -157,7 +194,7 @@ def bare_plank(local_root: Path) -> np.ndarray:
     for _ in range(3):                           # an art that shares no place with the measure is reached through the others
         arts[MEASURE:] = [to_tone(art, reference) for art in arts[MEASURE:]]
         reference = quiet(np.nanmedian, np.stack(arts), axis=0)
-    return np.clip(filled(agreed(np.stack(arts))), 0, 255)
+    return np.clip(mended(local_root, filled(agreed(np.stack(arts)))), 0, 255)
 
 
 def detail_picture(local_root: Path, name: str) -> Image.Image:
@@ -213,10 +250,36 @@ def load(local_root: Path, bare: np.ndarray | None = None) -> np.ndarray:
     return fitted(sum(edges) / 2 * (1 - FIBRE_SHARE) + fibre(*fibres) * FIBRE_SHARE, bare)
 
 
-def shaded(plane: np.ndarray) -> np.ndarray:
-    """The plank under the upper strip's shade."""
+def art_tone(art: np.ndarray, bare: np.ndarray, x: int = 0, y: int = 0) -> np.ndarray:
+    """What an art's palette adds to the plank, as (a, b) a channel: a + b * the plank's soft light. Measured where the art, its corner at unit x, y of the window, shows the plank bare: there its
+    figure follows the plank's own (correlation over 9 units) and no shadow lies on it. So the dark figure and the light ground each get their own shift (ARC-UI-5847)."""
+    seen = np.zeros(bare.shape[:2], bool)
+    laid = np.zeros_like(bare)
+    height, width = min(art.shape[0], UNITS[1] - y), min(art.shape[1], UNITS[0] - x)
+    laid[y:y + height, x:x + width] = art[:height, :width]
+    seen[max(y + 5, SHADED_ROWS + 1):min(y + height, UNITS[1] - 5), x:x + width] = True
+    own, light = bare @ LUMA, laid @ LUMA
+    mean, own_mean = ndi.uniform_filter(light, 9), ndi.uniform_filter(own, 9)
+    spread = (ndi.uniform_filter(light * light, 9) - mean ** 2) * (ndi.uniform_filter(own * own, 9) - own_mean ** 2)
+    seen &= (ndi.uniform_filter(light * own, 9) - mean * own_mean) / np.sqrt(np.maximum(spread, 1e-3)) > TONE_MATCH
+    if seen.sum() < TONE_PLACES:
+        raise PlankError(f"the art shows the plank bare at {int(seen.sum())} units, too few for its tone")
+    level = ndi.gaussian_filter(light * seen, 4) / np.maximum(ndi.gaussian_filter(own * seen, 4), 1e-3)
+    seen &= np.abs(level / np.median(level[seen]) - 1) < TONE_EVEN
+    key = ndi.gaussian_filter(own, TONE_SOFT)[seen]
+    return np.linalg.lstsq(np.stack([np.ones_like(key), key], 1), (laid - bare)[seen], rcond=None)[0]
+
+
+def in_tone(plane: np.ndarray, tone: np.ndarray) -> np.ndarray:
+    """The plane with a tone of `art_tone` (2 x 3, or a field of them, rows x columns x 2 x 3). The shift follows the soft light alone, so every fine detail keeps its full strength."""
+    key = np.clip(ndi.gaussian_filter(plane @ LUMA, TONE_SOFT * K), *TONE_RANGE)[..., None]
+    return np.clip(plane + tone[..., 0, :] + key * tone[..., 1, :], 0, 255)
+
+
+def shaded(plane: np.ndarray, shade=TOP_SHADE) -> np.ndarray:
+    """The plank under the upper strip's shade (light left by row, units)."""
     rows = (np.arange(plane.shape[0]) + 0.5) * UNITS[1] / plane.shape[0] - 0.5
-    return plane * np.interp(rows, *zip(*TOP_SHADE))[:, None, None]
+    return plane * np.interp(rows, *zip(*shade))[:, None, None]
 
 
 def likeness(image: np.ndarray, bare: np.ndarray, where: np.ndarray | None = None) -> dict:

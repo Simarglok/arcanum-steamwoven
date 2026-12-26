@@ -1,0 +1,50 @@
+{
+  "rule": "tools/code_questions/draw.py --commit f796abcf067a1d3cb2047e77300d6f06f8352817 --since 2026-11-25T00:00:00+04:00 --until 2026-12-25T23:59:59+04:00 --seed ARC-DEV-5905",
+  "taken": "the first four merges of each area in the drawn order that are not passed over",
+  "skip_reasons": {
+    "elsewhere": "the decision the task changed is made in a file outside the area's files (mostly a rule of Arcanum.Simulation or Arcanum.Scripting)",
+    "no-behaviour": "the task changed no behaviour"
+  },
+  "skipped": [
+    {"area": "session", "pr": 3213, "reason": "elsewhere", "where": "TransferMoveListRules.Build"},
+    {"area": "client", "pr": 5543, "reason": "elsewhere", "where": "DialogConversation.Start"},
+    {"area": "client", "pr": 5868, "reason": "elsewhere", "where": "SessionSoundCues.Result"},
+    {"area": "client", "pr": 5310, "reason": "no-behaviour", "where": "when the canvas rebuilds its view"},
+    {"area": "ai", "pr": 5719, "reason": "elsewhere", "where": "ExecutorFastWalk.cs in Arcanum.Simulation (debatable: AreaAiHostFastWalk.cs decides a part)"},
+    {"area": "ai", "pr": 5563, "reason": "elsewhere", "where": "AreaConversationHost.OriginNow"}
+  ],
+  "questions": [
+    {"id": "S1", "area": "session", "pr": 4130, "answers": ["GameSessionDestroyDrop.cs:PlanHolderDestroyDrop"],
+     "question": "A script destroys an NPC that holds items. Where is it decided which of the held items fall to the ground and which are lost with the NPC?"},
+    {"id": "S2", "area": "session", "pr": 5575, "answers": ["SessionSpellCaster.cs:PlayResisted"], "found_right_later": ["SessionSpellCaster.cs:PlayCheckRefusal"],
+     "question": "A target resists a spell. Where is it decided which visual effect then plays on the target, and that an empty tile gets none?"},
+    {"id": "S3", "area": "session", "pr": 4057, "answers": ["GameSessionNpcWieldScripts.cs:Apply", "GameSessionNpcWieldScripts.cs:Level"],
+     "question": "An NPC chooses its best weapon while scripts of items it puts on or takes off change its stats. Where is it decided what weapon skill levels the choice uses after such a change of dexterity or perception?"},
+    {"id": "S4", "area": "session", "pr": 4256, "answers": ["GameSessionBodyDecay.cs:FireBodyDecay"],
+     "question": "The time comes for a dead NPC's body to vanish. Where is it decided that the body stays after all because its destroy script refused, although its items already lie on the ground?"},
+    {"id": "C1", "area": "client", "pr": 5424, "answers": ["TerrainViewerEyeCandy.cs:EyeCandyStand"],
+     "question": "A spell effect or blood is shown on a walking NPC. Where is it decided at which cell and pixel offset the effect is drawn, so that it slides with the body?"},
+    {"id": "C2", "area": "client", "pr": 5291, "answers": ["AreaSaveListArtView.cs:Render"],
+     "question": "In the save and load window the player drags the thumb of the scroll bar. Where is it decided that the list does not jump back to the selected row meanwhile?"},
+    {"id": "C3", "area": "client", "pr": 5245, "answers": ["TerrainViewerSoundCallers.cs:PlayNpcAttackStartSounds"],
+     "question": "An NPC begins to swing its weapon. Where is it decided that the sound of its wielded weapon plays at the NPC, followed by its battle cry when it has one?"},
+    {"id": "C4", "area": "client", "pr": 5657, "answers": ["AreaCharacterSheetSchemesView.cs:PollHeld"],
+     "question": "In the character sheet's list of schemes for automatic level-ups the mouse button is held on a scheme row. Where is it decided whether the row is chosen again and again while held, or only once?"},
+    {"id": "A1", "area": "ai", "pr": 5660, "answers": ["AreaAiHost.cs:CreatedStanding", "AreaAiHost.cs:HoldsNoCell"], "found_right_later": ["AreaAiHost.cs:Occupancy"],
+     "question": "A summoned creature has not moved since it appeared. Where is it decided that it blocks its cell for the steps and routes of others?"},
+    {"id": "A2", "area": "ai", "pr": 4872, "answers": ["AreaAiHostRoster.cs:Regroup"],
+     "question": "An NPC joins or leaves the hero's group while the map is shown. Where is it decided which NPCs the map's AI drives from then on, without ending what the others are doing?"},
+    {"id": "A3", "area": "ai", "pr": 5194, "answers": ["AreaAiHost.cs:MayHandlePortals", "AreaAiHost.cs:Polymorphed"],
+     "question": "An NPC turned into another creature by a spell walks up to a closed door. Where is it decided that it cannot open the door?"},
+    {"id": "A4", "area": "ai", "pr": 5261, "answers": ["AreaAiHost.cs:Perform"],
+     "question": "An NPC outside combat now and then picks up any loose item near it. Where is it decided after which of its actions it gets the chance to try?"},
+    {"id": "P1", "area": "scripts", "pr": 3686, "answers": ["AreaThrownItemScripts.cs:Apply"],
+     "question": "The script of a thrown item turns the item into a creature. Where is it decided that this is refused when the item has a destroy script, even one the same run has just written on it?"},
+    {"id": "P2", "area": "scripts", "pr": 3217, "answers": ["AreaScriptFloatActions.cs:Execute"],
+     "question": "A script floats a line over an NPC and the line's dialog record sets a local flag of the NPC. Where is it decided that nothing is written when the NPC has no dialog script?"},
+    {"id": "P3", "area": "scripts", "pr": 3662, "answers": ["AreaUseScripts.cs:WriteThrownSlot"],
+     "question": "A thrown item's script changed its own local flags and counters. Where is it decided how they are kept afterwards, and that a destroyed item keeps none?"},
+    {"id": "P4", "area": "scripts", "pr": 5305, "answers": ["AreaUseScripts.cs:TileListAround"],
+     "question": "A script loops over all scenery near an object. Where is it decided in which order the loop visits the pieces of scenery?"}
+  ]
+}

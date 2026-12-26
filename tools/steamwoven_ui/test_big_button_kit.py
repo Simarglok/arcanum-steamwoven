@@ -177,16 +177,26 @@ class PartTests(unittest.TestCase):
             self.assertFalse(any(parts["glyph.nextbut"].data[3::4]))
             self.assertEqual({(p.w, p.h) for p in parts.values()}, {(222, 222)})
 
-    def test_the_wooden_ring_keeps_the_packs_alpha(self):
+    def test_the_take_all_button_ends_at_its_ring_and_casts_a_soft_shadow_to_the_lower_right(self):
         by = {b.name: b for b in bk.BUTTONS}
         b = by["takeallbutt"]
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder, [b], {b.name: ((25.5, 25), 25.0)})
-            idle = self.build(root, b)["plate.takeallbutt"]
-            self.assertEqual((idle.w, idle.h), (186, 180))
-            self.assertEqual(at(idle, 1, 90)[3], 0)                       # the transparent left quarter of the frame
-            self.assertEqual(at(idle, 150, 90)[3], 255)
-            self.assertEqual(at(idle, 150, 90)[:3], (120, 90, 40))        # no colour of the transparent side mixed in
+            parts = self.build(root, b)
+        idle, c = parts["plate.takeallbutt"], b.circle
+        self.assertEqual((idle.w, idle.h), (186, 180))
+
+        def beside(degrees, past):
+            t = math.radians(degrees)
+            return at(idle, int((c.cx + math.cos(t) * (c.cut + past)) * 186 / 51), int((c.cy + math.sin(t) * (c.cut + past)) * 3.6))
+        self.assertEqual(beside(45, -1.5)[3], 255)
+        near, far = beside(45, 1.0), beside(45, 5.0)
+        self.assertEqual(near[:3], (0, 0, 0), "no wood of the art beside the ring")
+        self.assertGreater(near[3], 130)
+        self.assertLess(far[3], 60)
+        self.assertLess(beside(225, 1.5)[3], 12, "no shadow toward the light")
+        self.assertLess(max(idle.data[(y * 186 + 185) * 4 + 3] for y in range(180)), 5, "the shadow ends inside the picture")
+        self.assertEqual({bytes(p.data[3::4]) for n, p in parts.items() if n.startswith("plate.")}, {bytes(idle.data[3::4])})
 
     @staticmethod
     def build(root: Path, b: bk.Button) -> dict[str, pngio.Image]:
