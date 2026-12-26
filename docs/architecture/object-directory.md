@@ -127,7 +127,7 @@ call sites). They are now one `HeroLists` (`GameSessionHeroLists.cs`), the only 
   durability, repair, healing, lock-pick, wear and equipment files call `InPack` instead of three scans.
 - **Given records.** `SetGiven`, `GivenOf`, `IsGiven`, `TakeGiven` and `GivenAll` (entity order) replace the dictionary `Given`: the record keeps what the NPC's list entry does not know, the origin of a given taken item (a given kit item has
   none), and is found by the entity as before.
-- **Snapshot.** Unchanged: `Capture` writes the same sections in the same order (kit, taken, made, placed, given), so schema 60 stays and an old save loads as before; `ImportInventory` validates as before and fills the lists through the
+- **Snapshot.** Unchanged: `Capture` writes the same sections in the same order (kit, taken, made, placed, given), so schema 60 stays and an old save loads as before; `InventoryDomain.Restore` validates as before and fills the lists through the
   same entry points. The one section of entries and its schema step belong to MIG6d-3.
 - **Query.** `QueryObject` answers the hero's pack and placed items by the index (`InPack`, `PlacedItem`); no public method changed, and `QueryObjects` reads the given records through `GivenAll`.
 - **Not done here.** The junk piles, the pools of blood, the ammunition units, the weight facts and the taken mark are still their own stores (MIG6d-3 and later), and the created items of an NPC list and the placed items still differ from map items
@@ -142,8 +142,8 @@ beside them. Changes go through `AddPile`, `ReplacePile`, `RemovePile`, `LeaveIt
 
 - **Snapshot, schema 61.** One new root section `objects` (`SessionObjectRecords`, `GameSessionSnapshot.Objects`) holds `junkPiles`, `bloodPools`, `lastJunkNumber` and `lastPoolNumber`, written from `ObjectRecords.Capture()`;
   the four fields leave the `inventory` section. The upgrade step `[60]` (`GameSessionSnapshotUpgrade.cs`) moves them as saved, in order, so every schema 56 to 60 save still loads (a save missing one of the four is
-  `MissingField $.inventory.<name>`, a schema 60 text that already has `objects` is `UnknownField $.objects`). The restore checks are unchanged: `RestoreJunkPiles` runs right after the inventory, `ImportBloodPools` and
-  `ImportObjectMarks` as before, from the new section.
+  `MissingField $.inventory.<name>`, a schema 60 text that already has `objects` is `UnknownField $.objects`). The restore checks are unchanged: `RestoreJunkPiles` runs right after the inventory, `RestoreBloodPools` and
+  `RestoreObjectMarks` as before, from the new section.
 - **Tests.** `ObjectRecordsTests` (index, order, invariants), `SnapshotUpgradeTests.A_schema_60_save_decodes_as_the_current_schema` (a schema 60 text written by hand with a pile, a pool and marks above the held
   numbers, and each damaged variant), the older schemas upgrade through 60, and the whole session suite runs on schema 61 fixtures.
 - **GR4, GR17.** GR4 is closed for the kinds the session has: items, junk piles and pools of blood have one create path, one destroy path and records found by entity. GR17 is closed for the piles and pools only, saved as one

@@ -1,0 +1,212 @@
+using Arcanum.Presentation;
+using System.Runtime.InteropServices;
+using Arcanum.Simulation.Movement;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// Temporary measurement scaffold for #3380 (load scenario): autoload a save, walk, scroll, open a window, report per phase. Never merged.
+public partial class TerrainViewerApp
+{
+    private readonly string? _perfAutoload = System.Environment.GetEnvironmentVariable("ARC_PERF_AUTOLOAD");
+    private readonly bool _perfUncapped = System.Environment.GetEnvironmentVariable("ARC_PERF_UNCAPPED") == "1";
+    private readonly bool _perfToggleLook = System.Environment.GetEnvironmentVariable("ARC_PERF_TOGGLE_LOOK") == "1";
+    private readonly (string Name, double Seconds)[] _perfScript =
+        (System.Environment.GetEnvironmentVariable("ARC_PERF_SCRIPT") ?? "stand:20,walk:40,scroll:30,walkscroll:30,window:12")
+        .Split(',').Select(p => p.Split(':')).Select(p => (p[0], double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture))).ToArray();
+    private const double PerfSettle = 25;
+    private long _perfStart, _perfLoadedAt, _perfLine, _perfAlloc, _perfLast, _perfPhaseAt;
+    private bool _perfAsked, _perfToggled, _perfHooked;
+    private int _perfPhase = -1;
+    private int _perfG0, _perfG1, _perfG2;
+    private double _perfPause;
+    private ulong _perfCpuStart, _perfCpuPre, _perfCpuPost;
+    private int _perfFg0, _perfFg1, _perfFg2;
+    private long _perfFalloc;
+    private double _perfFpause, _pPauseMax, _pBeatHeal, _pBeatProvoke; private int _pFoes;
+    private readonly List<double> _pf = new(32768), _pcpu = new(32768), _pgame = new(32768), _pdraw = new(32768), _psecond = new(512), _pscpu = new(512);
+    private readonly List<double> _pgpu = new(256), _prcpu = new(256);
+    private long _pAllocStart; private int _pG0, _pG1, _pG2, _pUnfocused; private double _pPauseStart;
+    private CellCoord _perfHome; private int _perfTarget, _perfTravelDir; private readonly HashSet<int> _perfShots = new(); private long _perfAskedWalk; private int _perfWalksOk, _perfWalksRefused;
+    private Key _perfHeld = Key.None; private int _perfWindowStep;
+
+    [DllImport("libSystem.dylib", EntryPoint = "clock_gettime_nsec_np")]
+    private static extern ulong PerfClockNs(int clockId);
+    private static ulong PerfThreadCpu() => PerfClockNs(16); // CLOCK_THREAD_CPUTIME_ID
+
+    private static string PerfSpread(List<double> ms)
+    {
+        if (ms.Count == 0) return "n=0";
+        var sorted = ms.ToArray(); Array.Sort(sorted);
+        double At(double q) => sorted[(int)Math.Min(sorted.Length - 1, q * sorted.Length)];
+        return $"avg={ms.Average():0.00} p50={At(0.50):0.00} p95={At(0.95):0.00} p99={At(0.99):0.00} max={sorted[^1]:0.0}";
+    }
+
+    private static void PerfViewports(Node node, List<Viewport> into)
+    {
+        if (node is Viewport viewport) into.Add(viewport);
+        foreach (var child in node.GetChildren(true)) PerfViewports(child, into);
+    }
+
+    private static void PerfKey(Key key, bool pressed)
+        => Godot.Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed });
+
+    private void PerfHold(Key key)
+    {
+        if (_perfHeld == key) return;
+        if (_perfHeld != Key.None) PerfKey(_perfHeld, false);
+        _perfHeld = key;
+        if (key != Key.None) PerfKey(key, true);
+    }
+
+    private void PerfAfterPace()
+    {
+        if (_perfAutoload is null || !_perfUncapped) return;
+        if (Engine.MaxFps != 0) Engine.MaxFps = 0;
+        if (DisplayServer.WindowGetVsyncMode() != DisplayServer.VSyncMode.Disabled) DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+    }
+
+    private void PerfRunTick()
+    {
+        if (_perfAutoload is not { Length: > 0 } slot) return;
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var cpu = PerfThreadCpu();
+        if (_perfStart == 0) { _perfStart = _perfLine = now; DisplayServer.WindowMoveToForeground(); }
+        double Since(long t) => System.Diagnostics.Stopwatch.GetElapsedTime(t, now).TotalSeconds;
+
+        var g0 = GC.CollectionCount(0); var g1 = GC.CollectionCount(1); var g2 = GC.CollectionCount(2);
+        var allocNow = GC.GetTotalAllocatedBytes(); var pauseNow = GC.GetTotalPauseDuration().TotalMilliseconds;
+        if (_perfPhase >= 0 && _perfPhase < _perfScript.Length && _perfLast != 0)
+        {
+            var frame = System.Diagnostics.Stopwatch.GetElapsedTime(_perfLast, now).TotalMilliseconds;
+            var main = (cpu - _perfCpuStart) / 1e6;
+            var game = _perfCpuPre > _perfCpuStart ? (_perfCpuPre - _perfCpuStart) / 1e6 : 0;
+            var draw = _perfCpuPost > _perfCpuPre && _perfCpuPre > _perfCpuStart ? (_perfCpuPost - _perfCpuPre) / 1e6 : 0;
+            _pPauseMax = Math.Max(_pPauseMax, pauseNow - _perfFpause);
+            _pf.Add(frame); _pcpu.Add(main); _pgame.Add(game); _pdraw.Add(draw); _psecond.Add(frame); _pscpu.Add(main);
+            if (!DisplayServer.WindowIsFocused()) _pUnfocused++;
+            if (frame > 25)
+                GD.Print($"PERF hitch phase={_perfScript[_perfPhase].Name} t={Since(_perfPhaseAt):0.00} frame={frame:0.0} cpu={main:0.0} game={game:0.0} draw={draw:0.0} gc={g0 - _perfFg0}/{g1 - _perfFg1}/{g2 - _perfFg2} gcPause={pauseNow - _perfFpause:0.0} allocMiB={(allocNow - _perfFalloc) / 1048576.0:0.0}");
+        }
+        _perfLast = now; _perfCpuStart = cpu; (_perfFg0, _perfFg1, _perfFg2) = (g0, g1, g2); _perfFalloc = allocNow; _perfFpause = pauseNow;
+
+        if (slot == "menu" && _perfLoadedAt == 0 && MainMenuOpen && Since(_perfStart) > 15) { _perfAsked = true; _perfLoadedAt = now; GD.Print("PERF in play"); }
+        if (!_perfAsked && MainMenuOpen && Since(_perfStart) > 15)
+        {
+            _perfAsked = true;
+            if (_menuAwaitsScene) { var refused = BeginSaveSceneFlow(slot, "perf ", AreaLoadPicture.SavedGameText); GD.Print($"PERF load flow refused={refused ?? "no"}"); if (refused is null) ShowSaveLoadingMenu(); }
+            else LoadGameShown(SaveLibrary.Slot(slot), "perf ", MainMenuTables(), AreaLoadMessageRoute.Result, ok => { GD.Print($"PERF load ok={ok} {_quickSaveStatus}"); if (ok) EndMainMenu("perf"); });
+        }
+        if (_perfAsked && _perfLoadedAt == 0 && slot != "menu" && !MainMenuOpen && _areaSession is not null) { _perfLoadedAt = now; GD.Print("PERF in play"); GD.Print($"PERF RUNTIME {RuntimeInformation.FrameworkDescription} server={System.Runtime.GCSettings.IsServerGC} latency={System.Runtime.GCSettings.LatencyMode} config=" + string.Join(";", GC.GetConfigurationVariables().Select(v => $"{v.Key}={v.Value}"))); }
+        if (_perfStart != 0 && _perfLoadedAt == 0 && Since(_perfStart) > 90) { GD.Print("PERF failed: not in play after 90 s"); GetTree().Quit(1); return; }
+        if (_perfLoadedAt == 0) return;
+        if (_perfToggleLook && !_perfToggled && Since(_perfLoadedAt) > 8) { _perfToggled = true; GD.Print("PERF toggle look"); PerfKey(Key.H, true); PerfKey(Key.H, false); }
+
+        // Phase switching.
+        if (_perfPhase < 0 ? Since(_perfLoadedAt) > PerfSettle : _perfPhase < _perfScript.Length && Since(_perfPhaseAt) > _perfScript[_perfPhase].Seconds)
+        {
+            if (_perfPhase >= 0) PerfReport(Since(_perfPhaseAt));
+            PerfHold(Key.None);
+            _perfPhase++;
+            if (_perfPhase >= _perfScript.Length) { GD.Print("PERF done"); GetTree().Quit(); return; }
+            _perfPhaseAt = now; _perfLine = now; _perfWindowStep = 0;
+            _pf.Clear(); _pcpu.Clear(); _pgame.Clear(); _pdraw.Clear(); _psecond.Clear(); _pscpu.Clear(); _pgpu.Clear(); _prcpu.Clear(); _pUnfocused = 0; _pPauseMax = 0; _pBeatHeal = _pBeatProvoke = -99; _pFoes = 0;
+            _pAllocStart = allocNow; (_pG0, _pG1, _pG2) = (g0, g1, g2); _pPauseStart = pauseNow;
+            (_perfAlloc, _perfG0, _perfG1, _perfG2, _perfPause) = (allocNow, g0, g1, g2, pauseNow);
+            _perfWalksOk = _perfWalksRefused = 0; _perfAskedWalk = 0;
+            if (_worldActor.Session is AreaGridSession start && _perfHome == default) _perfHome = start.State.CommittedCell;
+            GD.Print($"PERF phase {_perfScript[_perfPhase].Name} begin hero={(_worldActor.Session as AreaGridSession)?.State.CommittedCell}");
+        }
+        if (_perfPhase < 0) return;
+        var name = _perfScript[_perfPhase].Name; var at = Since(_perfPhaseAt);
+
+        if ((name.StartsWith("walk", StringComparison.Ordinal) || name == "travel") && _worldActor.Session is AreaGridSession grid)
+        {
+            var since = _perfAskedWalk == 0 ? double.MaxValue : Since(_perfAskedWalk);
+            var idle = !HeroWalking && grid.State.Phase == MovementPhase.Settled;
+            if ((idle && since > 0.3) || since > 6)
+            {
+                (int X, int Y)[] square = [(9, 0), (9, 9), (0, 9), (0, 0), (-9, 0), (0, -9), (0, 0)];
+                var o = square[_perfTarget++ % square.Length];
+                var goal = new CellCoord(_perfHome.X + o.X, _perfHome.Y + o.Y);
+                if (name == "travel")
+                {
+                    (int X, int Y)[] dirs = [(40, 0), (0, 40), (-40, 0), (0, -40), (30, 30), (-30, -30), (30, -30), (-30, 30)];
+                    var d = dirs[_perfTravelDir % dirs.Length];
+                    var cur = grid.State.CommittedCell;
+                    goal = new CellCoord(cur.X + d.X, cur.Y + d.Y);
+                }
+                var answer = HeroRequests.Apply(new WalkRequest(goal, Ctrl: false));
+                if (answer.Outcome == HeroRequestOutcome.Done) _perfWalksOk++; else { _perfWalksRefused++; _perfTravelDir++; }
+                _perfAskedWalk = now;
+            }
+        }
+        if (name == "travel")
+        {
+            // Keep the view on the hero (#3455): a walk by request leaves the camera behind after a window move.
+            _camera?.UpdateWorld(WorldAnchor, default, true, false, WorldViewport);
+            foreach (var shot in new[] { 15, 40, 90 })
+                if (at > shot && _perfShots.Add(shot))
+                {
+                    var path = System.Environment.GetEnvironmentVariable("ARC_PERF_SHOTS");
+                    if (path is not null) GetViewport().GetTexture().GetImage().SavePng($"{path}-{shot}.png");
+                }
+        }
+        if (name.EndsWith("scroll", StringComparison.Ordinal))
+        {
+            Key[] ring = [Key.Right, Key.Down, Key.Left, Key.Up];
+            PerfHold(ring[(int)(at / 1.5) % ring.Length]);
+        }
+        if (name == "fight" && _aiHost is { } ai && _areaSession is { } own && HeroWorldCell() is { } here)
+        {
+            if (at - _pBeatHeal > 1) { _pBeatHeal = at; own.Heal(own.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }); }
+            if (at - _pBeatProvoke > 4)
+            {
+                _pBeatProvoke = at; var hero = Arcanum.Simulation.Ai.AiSchedulerRules.Pc; var told = 0; var stops = new Dictionary<string, int>();
+                foreach (var id in ai.SquareAt(here, 60).Where(i => i != hero && !ai.RunCompanions.Contains(i)).Take(40).ToArray())
+                { var stop = ai.ScriptAttack(hero, id); told++; stops[stop.ToString()] = stops.GetValueOrDefault(stop.ToString()) + 1; }
+                _pFoes = Math.Max(_pFoes, told);
+                GD.Print($"PERF fight provoked={told} around={ai.SquareAt(here, 7).Count}/{ai.SquareAt(here, 14).Count}/{ai.SquareAt(here, 30).Count}/{ai.SquareAt(here, 60).Count} fighting={ai.SquareAt(here, 30).Count(i => i != hero && own.QueryDanger(i).State.ToString() != "None")} stops={string.Join(",", stops)}");
+            }
+        }
+        if (name == "window")
+        {
+            if (_perfWindowStep == 0 && at > 1) { _perfWindowStep = 1; PerfKey(Key.I, true); PerfKey(Key.I, false); GD.Print("PERF inventory key (open)"); }
+            if (_perfWindowStep == 1 && at > 7) { _perfWindowStep = 2; PerfKey(Key.I, true); PerfKey(Key.I, false); GD.Print("PERF inventory key (close)"); }
+        }
+
+        var elapsed = Since(_perfLine);
+        if (elapsed < 1) return;
+        if (!DisplayServer.WindowIsFocused()) DisplayServer.WindowMoveToForeground();
+        double rcpu = 0, gpu = 0;
+        GD.Print($"PERF {name} t={at:0} fps={_psecond.Count / elapsed:0} pacing={_pacingTarget}/{_pacingCap} win={DisplayServer.WindowGetSize()} focus={DisplayServer.WindowIsFocused()} vsync={DisplayServer.WindowGetVsyncMode()} frame[{PerfSpread(_psecond)}] cpu[{PerfSpread(_pscpu)}] render-cpu={rcpu:0.00} gpu={gpu:0.00} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} " +
+            $"gc={g0 - _perfG0}/{g1 - _perfG1}/{g2 - _perfG2} gcPauseMs={pauseNow - _perfPause:0.0} allocMiB={(allocNow - _perfAlloc) / 1048576.0 / elapsed:0}");
+        (_perfAlloc, _perfG0, _perfG1, _perfG2, _perfPause) = (allocNow, g0, g1, g2, pauseNow);
+        _perfLine = now; _psecond.Clear(); _pscpu.Clear();
+        
+    }
+
+    private void PerfReport(double seconds)
+    {
+        using (var self = System.Diagnostics.Process.GetCurrentProcess())
+        {
+            var info = GC.GetGCMemoryInfo();
+            GD.Print($"PERF MEMORY {_perfScript[_perfPhase].Name} gen={GC.CollectionCount(0) - _pG0}/{GC.CollectionCount(1) - _pG1}/{GC.CollectionCount(2) - _pG2} pauseSum={GC.GetTotalPauseDuration().TotalMilliseconds - _pPauseStart:0.0} pauseMaxFrame={_pPauseMax:0.0} managedMiB={GC.GetTotalMemory(false) / 1048576.0:0} heapMiB={info.HeapSizeBytes / 1048576.0:0} committedMiB={info.TotalCommittedBytes / 1048576.0:0} rssMiB={self.WorkingSet64 / 1048576.0:0} loadPct={100.0 * info.MemoryLoadBytes / Math.Max(1, info.TotalAvailableMemoryBytes):0} highPct={100.0 * info.HighMemoryLoadThresholdBytes / Math.Max(1, info.TotalAvailableMemoryBytes):0} foes={_pFoes}");
+        }
+        var name = _perfScript[_perfPhase].Name;
+        double Over(List<double> v, double limit) => v.Count == 0 ? 0 : 100.0 * v.Count(x => x > limit) / v.Count;
+        var focus = DisplayServer.WindowIsFocused();
+        GD.Print($"PERF SUMMARY {name} s={seconds:0.0} frames={_pf.Count} fps={_pf.Count / seconds:0.0} frame[{PerfSpread(_pf)}] n>8.3={_pf.Count(x => x > 8.3)} n>16.7={_pf.Count(x => x > 16.7)} n>40={_pf.Count(x => x > 40)} n>100={_pf.Count(x => x > 100)} unfocused={_pUnfocused} walks={_perfWalksOk}/{_perfWalksRefused}");
+        GD.Print($"PERF SUMMARY {name} cpu[{PerfSpread(_pcpu)}] over5.5={Over(_pcpu, 5.5):0.0}% game[{PerfSpread(_pgame)}] draw[{PerfSpread(_pdraw)}] render-cpu-med={PerfMedian(_prcpu):0.00} gpu-med={PerfMedian(_pgpu):0.00}");
+        GD.Print($"PERF SUMMARY {name} gc/s={(GC.CollectionCount(0) - _pG0) / seconds:0.0}/{(GC.CollectionCount(1) - _pG1) / seconds:0.0}/{(GC.CollectionCount(2) - _pG2) / seconds:0.00} gcPauseMs/s={(GC.GetTotalPauseDuration().TotalMilliseconds - _pPauseStart) / seconds:0.0} allocMiB/s={(GC.GetTotalAllocatedBytes() - _pAllocStart) / 1048576.0 / seconds:0} allocKiB/frame={(GC.GetTotalAllocatedBytes() - _pAllocStart) / 1024.0 / Math.Max(1, _pf.Count):0.00} video={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0}MiB hero={(_worldActor.Session as AreaGridSession)?.State.CommittedCell}");
+    }
+
+    private static double PerfMedian(List<double> v)
+    {
+        if (v.Count == 0) return 0;
+        var s = v.ToArray(); Array.Sort(s); return s[s.Length / 2];
+    }
+}

@@ -182,13 +182,13 @@ public sealed class AreaAiHostTests
         var attackArts = new List<(string Npc, AreaAiAttackArtRequest Wanted)>();
         var npcs = snapshot.Objects.Where(o => o.Type == 16 && o.WorldX is not null && combat.Entity(map, o.Key) is not null)
             .Select(o => new AreaAiNpc(combat.Entity(map, o.Key)!, o, new(checked((int)o.WorldX!.Value), checked((int)o.WorldY!.Value)))).ToArray();
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(map, AreaChart.For(snapshot), steps, npcs, combat, () => hero);
+        var scene = empty with
         {
-            RuntimeMap = map, Chart = AreaChart.For(snapshot), Steps = steps, Npcs = npcs, Combat = combat,
-            HeroCell = () => hero, Parameters = table,
             AttackArt = (npc, wanted) => { attackArts.Add((npc.Entity, wanted)); return null; },
             LineOfFire = () => new AreaLineOfFire(steps, snapshot.Objects, host!.Movers.Moved.ToHashSet(), new Dictionary<CellCoord, AreaObjectRecord>(),
                 _ => false, row => combat.Entity(map, row.Key) is { } e && session.QueryNpcKilled(e), _ => null),
+            Shared = empty.Shared with { Parameters = table },
         };
         // The round's scan: the hero and every NPC of the cave where it stands now, with its stored facts in its session life state.
         var round = new AreaCombatWorld(map,

@@ -15,7 +15,7 @@ public sealed class AreaAiCombatScriptTests
         var f = AreaAiHostRebindTests.Open();
         var calls = new List<(AiScriptPoint, string, string?)>();
         var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]);
-        if (withScript) scene = scene with { CombatScript = (point, npc, triggerer) => calls.Add((point, npc, triggerer)) };
+        if (withScript) scene = scene with { Shared = scene.Shared with { CombatScript = (point, npc, triggerer) => calls.Add((point, npc, triggerer)) } };
         return (f, f.Build(scene), calls);
     }
 

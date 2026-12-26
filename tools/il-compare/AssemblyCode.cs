@@ -17,13 +17,13 @@ internal sealed record Touched(HashSet<FieldDefinitionHandle> Reads, HashSet<Fie
 internal sealed record Statement(string Text, string? File, TypeDefinitionHandle Type, Touched Touched);
 
 /// <summary>A type, field, property or method as text. Two members with equal text are the same code.</summary>
-internal sealed record Member(string Key, string Text, MethodDefinitionHandle Method = default);
+internal sealed record Member(string Key, string Text, MethodDefinitionHandle Method = default, string Type = "", string Name = "", Action<StringBuilder>? Write = null);
 
 /// <summary>
 /// The code of one assembly as text per member, with every token replaced by what it refers to. What the compiler numbers
 /// (<see cref="GeneratedNames"/>) is written out behind the member that uses it, as #0, #1 ... in the order of use.
 /// </summary>
-internal sealed class AssemblyCode : IDisposable
+internal sealed partial class AssemblyCode : IDisposable
 {
     private static readonly Dictionary<ushort, OpCode> OpCodesByValue = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(o => unchecked((ushort)o.Value));
@@ -38,6 +38,8 @@ internal sealed class AssemblyCode : IDisposable
     private readonly HashSet<EntityHandle> _written = [];
     private readonly HashSet<TypeDefinitionHandle> _ambiguous;
     private readonly Dictionary<MethodDefinitionHandle, Touched> _touched = [];
+    private readonly MoveMap _map;
+    private readonly bool _isBase;
     private Walk _walk = new();
 
     /// <summary>The generated types, methods and fields one text refers to, in the order of use.</summary>
@@ -53,8 +55,10 @@ internal sealed class AssemblyCode : IDisposable
     }
 
     /// <param name="scripts">Godot script paths that moved: the path in this assembly and the path to read it as.</param>
-    public AssemblyCode(Stream assembly, Stream pdb, IReadOnlyDictionary<string, string>? scripts = null)
+    /// <param name="map">What the change moved; `isBase` says on which side of it this build stands.</param>
+    public AssemblyCode(Stream assembly, Stream pdb, IReadOnlyDictionary<string, string>? scripts = null, MoveMap? map = null, bool isBase = false)
     {
+        (_map, _isBase) = (map ?? new MoveMap([]), isBase);
         _pe = new PEReader(assembly);
         _md = _pe.GetMetadataReader();
         _pdbProvider = MetadataReaderProvider.FromPortablePdbStream(pdb);
@@ -83,7 +87,8 @@ internal sealed class AssemblyCode : IDisposable
     private List<Member> Read()
     {
         var members = new List<Member>();
-        void Add(string key, Action<StringBuilder> write, MethodDefinitionHandle method = default) => members.Add(new(GeneratedNames.WithoutPlaces(key), Text(write), method));
+        void Add(string key, Action<StringBuilder> write, MethodDefinitionHandle method = default, string type = "", string member = "") =>
+            members.Add(new(GeneratedNames.WithoutPlaces(key), Text(write), method, type, member, write));
         Add("assembly", text =>
         {
             text.AppendJoin('\n', _md.AssemblyReferences.Select(_md.GetAssemblyReference).Select(r => $"reference {S(r.Name)} {r.Version}").Order(StringComparer.Ordinal));
@@ -100,13 +105,13 @@ internal sealed class AssemblyCode : IDisposable
             if (!shared)
             {
                 Add($"{name} (type)", text => TypeHeader(handle, text));
-                foreach (var field in type.GetFields()) Add($"{name}.{S(_md.GetFieldDefinition(field).Name)}", text => Field(field, text));
-                foreach (var property in type.GetProperties()) Add($"{name}.{S(_md.GetPropertyDefinition(property).Name)} (property)", text => Property(property, text));
-                foreach (var @event in type.GetEvents()) Add($"{name}.{S(_md.GetEventDefinition(@event).Name)} (event)", text => Event(@event, text));
+                foreach (var field in type.GetFields()) Add($"{name}.{S(_md.GetFieldDefinition(field).Name)}", text => Field(field, text), default, name, S(_md.GetFieldDefinition(field).Name));
+                foreach (var property in type.GetProperties()) Add($"{name}.{S(_md.GetPropertyDefinition(property).Name)} (property)", text => Property(property, text), default, name, S(_md.GetPropertyDefinition(property).Name));
+                foreach (var @event in type.GetEvents()) Add($"{name}.{S(_md.GetEventDefinition(@event).Name)} (event)", text => Event(@event, text), default, name, S(_md.GetEventDefinition(@event).Name));
             }
             foreach (var method in type.GetMethods())
                 if (shared || GeneratedNames.IsNumberedMethod(S(_md.GetMethodDefinition(method).Name))) numbered.Add(method);
-                else Add(_names.MethodName(method), text => Method(method, text), method);
+                else Add(_names.MethodName(method), text => Method(method, text), method, name, S(_md.GetMethodDefinition(method).Name));
         }
         // Every method is in a text: what no member uses (the constructor of <>c, code after a throw) is a member of its own.
         foreach (var method in numbered.Where(m => !_written.Contains(m)).ToArray())
@@ -164,7 +169,7 @@ internal sealed class AssemblyCode : IDisposable
     {
         var type = _md.GetTypeDefinition(handle);
         var layout = type.GetLayout();
-        text.Append(GeneratedNames.WithoutNumbers(S(type.Name))).Append(' ').Append(type.Attributes).Append(" : ").Append(type.BaseType.IsNil ? "" : _names.Type(type.BaseType))
+        text.Append(GeneratedNames.WithoutNumbers(MovedName(handle))).Append(' ').Append(type.Attributes).Append(" : ").Append(type.BaseType.IsNil ? "" : _names.Type(type.BaseType))
             .Append(layout.IsDefault ? "" : $" pack {layout.PackingSize} size {layout.Size}");
         Generics(type.GetGenericParameters(), text);
         foreach (var line in type.GetInterfaceImplementations().Select(i => _names.Type(_md.GetInterfaceImplementation(i).Interface) + Attributes(i)).Order(StringComparer.Ordinal))
@@ -197,7 +202,7 @@ internal sealed class AssemblyCode : IDisposable
     private void Field(FieldDefinitionHandle handle, StringBuilder text)
     {
         var field = _md.GetFieldDefinition(handle);
-        text.Append(field.Attributes).Append(' ').Append(field.DecodeSignature(_names, null)).Append(Constant(field.GetDefaultValue())).Append(Blob(" marshal ", field.GetMarshallingDescriptor()));
+        text.Append(field.Attributes).Append(' ').Append(FieldType(handle)).Append(Constant(field.GetDefaultValue())).Append(Blob(" marshal ", field.GetMarshallingDescriptor()));
         if (field.GetOffset() >= 0) text.Append(" offset ").Append(field.GetOffset());
         if (field.GetRelativeVirtualAddress() is var rva and > 0)
             text.Append(" data ").Append(Convert.ToHexString(SHA256.HashData(_pe.GetSectionData(rva).GetContent(0, field.DecodeSignature(new DataSize(_md), null)).AsSpan())));
@@ -237,7 +242,8 @@ internal sealed class AssemblyCode : IDisposable
     private void Attributes(EntityHandle parent, StringBuilder text)
     {
         foreach (var line in _attributes[parent].Select(_md.GetCustomAttribute).Select(a => $"{_names.Member(a.Constructor)} {AttributeValue(a)}").Order(StringComparer.Ordinal))
-            text.Append("\nattribute ").Append(line);
+            // How a compiler shortens the notes on null depends on the class around the member; nothing runs by them.
+            if (_home is null || !line.Contains("System.Runtime.CompilerServices.Nullable", StringComparison.Ordinal)) text.Append("\nattribute ").Append(line);
     }
 
     private string AttributeValue(CustomAttribute attribute)
@@ -269,7 +275,7 @@ internal sealed class AssemblyCode : IDisposable
     {
         _written.Add(handle);
         var method = _md.GetMethodDefinition(handle);
-        text.Append(GeneratedNames.WithoutNumbers(S(method.Name))).Append(' ').Append(method.Attributes).Append(' ').Append(method.ImplAttributes).Append(' ').Append(_names.Signature(method.DecodeSignature(_names, null)));
+        text.Append(GeneratedNames.WithoutNumbers(MovedName(handle))).Append(' ').Append(method.Attributes).Append(' ').Append(method.ImplAttributes).Append(' ').Append(_names.Signature(method.DecodeSignature(_names, null)));
         if (method.GetImport() is { Module.IsNil: false } import) text.Append(" import ").Append(S(_md.GetModuleReference(import.Module).Name)).Append(' ').Append(S(import.Name)).Append(' ').Append(import.Attributes);
         Generics(method.GetGenericParameters(), text);
         Attributes(handle, text);
@@ -281,8 +287,13 @@ internal sealed class AssemblyCode : IDisposable
         }
         if (method.RelativeVirtualAddress == 0) return;
         var code = Decode(handle);
-        text.Append("\nlocals ").Append(code.Body.LocalVariablesInitialized ? "init " : "").AppendJoin(", ", code.Locals);
-        Instructions(code, 0, code.Il.Count, text, null);
+        if (_moved)
+        {
+            WithoutCopies(code);
+            text.Append("\nlocals ").Append(code.Body.LocalVariablesInitialized || code.Locals.Length == 0 ? "" : "not set to zero ");
+        }
+        else text.Append("\nlocals ").Append(code.Body.LocalVariablesInitialized ? "init " : "").AppendJoin(", ", code.Locals);
+        Instructions(code, 0, code.Il.Count, text, _moved ? [] : null);
     }
 
     private sealed record Instruction(int Offset, OpCode Op, object? Operand);
@@ -321,6 +332,7 @@ internal sealed class AssemblyCode : IDisposable
                 _ => throw new InvalidDataException($"unhandled operand type {op.OperandType}"),
             };
             index[offset] = il.Count;
+            if (_moved && op == OpCodes.Nop) continue;
             il.Add(new(offset, op, operand));
             // Roslyn writes the number of a local above 255 with four bytes, not two: the rest reads as two nops that say only how high it is.
             if ((op == OpCodes.Ldloc || op == OpCodes.Stloc || op == OpCodes.Ldloca) && reader.RemainingBytes >= 2 && reader.ReadUInt16() is var rest && rest != 0) reader.Offset -= 2;
@@ -362,6 +374,7 @@ internal sealed class AssemblyCode : IDisposable
                 text.Append('\n').Append(name, 0, 5).Append(name.Contains("loca", StringComparison.Ordinal) ? "a " : " ").Append(Local(slot));
                 continue;
             }
+            if (_moved && operand is EntityHandle member && FieldAccess(op, member) is { } access) { text.Append('\n').Append(access); continue; }
             // The short form of a jump is only its distance.
             text.Append('\n').Append(op.OperandType == OperandType.ShortInlineBrTarget ? name[..^".s".Length] : name);
             switch (operand)
@@ -524,8 +537,8 @@ internal sealed class AssemblyCode : IDisposable
         {
             var type = Md.GetTypeDefinition(handle);
             var name = GeneratedNames.IsSharedContainer(Md.GetString(type.Name)) ? GeneratedNames.WithoutNumbers(Md.GetString(type.Name)) : GeneratedNames.FileScoped(Md.GetString(type.Name));
-            if (type.GetDeclaringType() is { IsNil: false } outer) return $"{Definition(outer)}/{name}";
-            return type.Namespace.IsNil ? name : $"{Md.GetString(type.Namespace)}.{name}";
+            if (type.GetDeclaringType() is { IsNil: false } outer) return owner.Renamed($"{(owner.Shared(handle) ? owner.Home(outer) : Definition(outer))}/{name}");
+            return owner.Renamed(type.Namespace.IsNil ? name : $"{Md.GetString(type.Namespace)}.{name}");
         }
 
         public string Outer(MethodDefinitionHandle handle)
@@ -563,16 +576,17 @@ internal sealed class AssemblyCode : IDisposable
                     return $"{Member(spec.Method)} with <{string.Join(", ", spec.DecodeSignature(this, null))}>";
                 case HandleKind.MethodDefinition:
                     var method = Md.GetMethodDefinition((MethodDefinitionHandle)handle);
-                    return $"{Type(method.GetDeclaringType())}::{Own(handle, method.Name, method.GetDeclaringType())}{Signature(method.DecodeSignature(this, null))}";
+                    var home = GeneratedNames.IsNumberedMethod(Md.GetString(method.Name)) && !owner.Numbered(method.GetDeclaringType()) && !owner.Shared(method.GetDeclaringType());
+                    return owner.Placed(home ? owner.Home(method.GetDeclaringType()) : Type(method.GetDeclaringType()), Own(handle, method.Name, method.GetDeclaringType()), Signature(method.DecodeSignature(this, null)));
                 case HandleKind.FieldDefinition:
                     var field = Md.GetFieldDefinition((FieldDefinitionHandle)handle);
-                    return $"{Type(field.GetDeclaringType())}::{Own(handle, field.Name, field.GetDeclaringType())} : {field.DecodeSignature(this, null)}";
+                    return owner.Placed(Type(field.GetDeclaringType()), Own(handle, field.Name, field.GetDeclaringType()), $" : {owner.FieldType((FieldDefinitionHandle)handle)}");
                 case HandleKind.MemberReference:
                     var reference = Md.GetMemberReference((MemberReferenceHandle)handle);
                     var (own, type) = Resolve(reference);
                     var name = own.IsNil ? Md.GetString(reference.Name) : Own(own, reference.Name, type);
                     var parent = reference.Parent.Kind == HandleKind.MethodDefinition ? Member(reference.Parent) : Type(reference.Parent);
-                    return reference.GetKind() == MemberReferenceKind.Method ? $"{parent}::{name}{Signature(reference.DecodeMethodSignature(this, null))}" : $"{parent}::{name} : {reference.DecodeFieldSignature(this, null)}";
+                    return reference.GetKind() == MemberReferenceKind.Method ? owner.Placed(parent, name, Signature(reference.DecodeMethodSignature(this, null))) : owner.Placed(parent, name, $" : {reference.DecodeFieldSignature(this, null)}");
                 default:
                     throw new InvalidDataException($"unexpected token kind {handle.Kind}");
             }
@@ -604,18 +618,26 @@ internal sealed class AssemblyCode : IDisposable
             throw new InvalidDataException($"no member {name} in {Definition(handle)}");
         }
 
+        /// <summary>How many arguments a method takes, whether it needs an instance, and whether it returns nothing.</summary>
+        public (int Arguments, bool Instance, bool Void) Shape(EntityHandle handle)
+        {
+            if (handle.Kind == HandleKind.MethodSpecification) return Shape(Md.GetMethodSpecification((MethodSpecificationHandle)handle).Method);
+            var signature = handle.Kind == HandleKind.MethodDefinition ? Md.GetMethodDefinition((MethodDefinitionHandle)handle).DecodeSignature(this, null) : Md.GetMemberReference((MemberReferenceHandle)handle).DecodeMethodSignature(this, null);
+            return (signature.ParameterTypes.Length, signature.Header.IsInstance, signature.ReturnType == "Void" || signature.ReturnType.StartsWith("Void modreq", StringComparison.Ordinal)); // an init accessor
+        }
+
         public MethodDefinitionHandle? OwnMethod(EntityHandle handle) => handle.Kind switch
         {
             HandleKind.MethodDefinition => (MethodDefinitionHandle)handle,
             HandleKind.MethodSpecification => OwnMethod(Md.GetMethodSpecification((MethodSpecificationHandle)handle).Method),
-            HandleKind.MemberReference when Resolve(Md.GetMemberReference((MemberReferenceHandle)handle)).Member is { IsNil: false } own => (MethodDefinitionHandle)own,
+            HandleKind.MemberReference when Resolve(Md.GetMemberReference((MemberReferenceHandle)handle)).Member is { Kind: HandleKind.MethodDefinition, IsNil: false } own => (MethodDefinitionHandle)own,
             _ => null,
         };
 
         public FieldDefinitionHandle? OwnField(EntityHandle handle) => handle.Kind switch
         {
             HandleKind.FieldDefinition => (FieldDefinitionHandle)handle,
-            HandleKind.MemberReference when Resolve(Md.GetMemberReference((MemberReferenceHandle)handle)).Member is { IsNil: false } own => (FieldDefinitionHandle)own,
+            HandleKind.MemberReference when Resolve(Md.GetMemberReference((MemberReferenceHandle)handle)).Member is { Kind: HandleKind.FieldDefinition, IsNil: false } own => (FieldDefinitionHandle)own,
             _ => null,
         };
 
@@ -632,8 +654,8 @@ internal sealed class AssemblyCode : IDisposable
             var name = GeneratedNames.FileScoped(reader.GetString(type.Name));
             return type.ResolutionScope.Kind switch
             {
-                HandleKind.TypeReference => $"{Type(type.ResolutionScope)}/{name}",
-                HandleKind.AssemblyReference => $"[{reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope).Name)}]{reader.GetString(type.Namespace)}.{name}",
+                HandleKind.TypeReference => Type(type.ResolutionScope) is var outer && outer.IndexOf(']') is var at ? $"{outer[..(at + 1)]}{owner.Renamed($"{outer[(at + 1)..]}/{name}")}" : "",
+                HandleKind.AssemblyReference => $"[{reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope).Name)}]{owner.Renamed($"{reader.GetString(type.Namespace)}.{name}")}",
                 _ => $"{reader.GetString(type.Namespace)}.{name}",
             };
         }

@@ -208,7 +208,7 @@ public partial class ViewerToolsApp
             SelectSchematicDiscipline(2);
             CloseSchematicsByPlayer();
             Require(!SchematicsOpen && _schematicTab == AreaSchematicTab.Found && SchematicPosition.Discipline == 2, "the hero's window closed on the found tab");
-            _schematicScriptOpen = (owner, smith);
+            _schematicScriptOpen = (ObjectMark.Of(owner), smith);
             TakeScriptSchematics();
             Require(SchematicsOpen && _schematicsPanel._view is { Crafter: "smith", Tab: AreaSchematicTab.Learned, Pages: 1, Record: 2000, Button: AssemblyButton.CanAssemble },
                 "the NPC crafter's window opened, reset to the learned tab: " + _schematicsPanel._view);
@@ -223,7 +223,7 @@ public partial class ViewerToolsApp
                 "the NPC assembled from its own list into its own list (text 2, 3018)");
             CloseSchematicsByPlayer();
             Require(!SchematicsOpen, "the player's close closed the NPC crafter's window");
-            _schematicScriptOpen = (owner, smith);
+            _schematicScriptOpen = (ObjectMark.Of(owner), smith);
             TakeScriptSchematics();
             Require(SchematicsOpen, "the NPC crafter's window is open again");
 

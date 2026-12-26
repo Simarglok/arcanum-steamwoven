@@ -96,7 +96,7 @@ public sealed class AreaBodyStrideTests
             var asked = new List<string>();
             var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new(40, 10))]) with
             {
-                Timing = Human, BodyTiming = id => { asked.Add(id); return id == f.A ? own : null; },
+                Shared = AreaAiEmptyScene.Shared with { Timing = Human, BodyTiming = id => { asked.Add(id); return id == f.A ? own : null; } },
             });
             foreach (var (id, timing) in new[] { (f.A, own), (f.B, Human) })
             {
@@ -151,9 +151,9 @@ public sealed class AreaBodyStrideTests
             Assert.AreSame(Human, Step(plain.Grid), "no body to read");
 
             live.Timing = own;
-            var scene = AreaAiAssembly.Scene(live, session, 1, AreaChart.Exterior, steps, [], [], new AreaCombatHost(new AreaInventoryHost([])));
-            Assert.AreSame(own, scene.BodyTiming!("npc"));
-            Assert.AreSame(Human, scene.Timing);
+            var shared = AreaAiAssembly.Shared(live, session, AreaChart.Exterior);
+            Assert.AreSame(own, shared.BodyTiming("npc"));
+            Assert.AreSame(Human, shared.Timing);
         });
 
         static GaitTiming? Step(AreaGridSession grid)
@@ -242,10 +242,9 @@ public sealed class AreaBodyStrideTests
         public AreaPortals? Portals => null;
         public AreaCompanionGroup? Group => null;
         public AreaConversationState? TalkState => null;
-        public CellCoord? HeroCell() => null;
         public AreaPcOverlay Overlay => throw new InvalidOperationException("not asked");
         public Arcanum.Data.Characters.AiParameterTable? Parameters => null;
-        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => null;
+        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet => _ => null;
         public AreaScriptHooks Hooks { get; } = new(null!);
     }
 }

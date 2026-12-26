@@ -10,9 +10,9 @@ namespace Arcanum.World;
 
 /// <summary>
 /// ARC-SCRIPT-4323 (slice 4, epic #4147): what the AI host's scene needs from the side that shows the world, kept to the providers the viewer and the headless quest kit read the same way: the shown map's doors and
-/// portals, the hero's cell, the companion group, the conversation state, the hero's occupancy overlay (the objects removed or switched on), the AI parameter table and the NPC sheet. Each is read at each question, so
-/// the host follows the live state. The rest of the viewer's scene (about forty providers of the viewer's own windows, casting, projectiles, light, beds) the viewer adds to the shared core
-/// (<see cref="AreaAiAssembly.Scene"/>) itself.
+/// portals, the companion group, the conversation state, the hero's occupancy overlay (the objects removed or switched on), the AI parameter table and the NPC sheet. Each is read at each question, so
+/// the host follows the live state. The game client supplies the rest of the scene (its own windows, casting, projectiles, light, beds) itself
+/// (<see cref="AreaAiAssembly.Shared"/> gives the shared part).
 /// </summary>
 public interface IAiSceneLive
 {
@@ -31,9 +31,6 @@ public interface IAiSceneLive
     /// <summary>The conversation state the follow check of a hit companion reads (null while no dialog host exists).</summary>
     AreaConversationState? TalkState { get; }
 
-    /// <summary>The hero's cell in world cells, null while the hero has no grid.</summary>
-    CellCoord? HeroCell();
-
     /// <summary>The hero's occupancy overlay: the objects removed or switched on (<see cref="AreaPcOverlay"/>).</summary>
     AreaPcOverlay Overlay { get; }
 
@@ -46,26 +43,24 @@ public interface IAiSceneLive
     /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion is drawn with now (<see cref="AreaBodyMoves.Timing"/>); null when it has none to read (the human's then).</summary>
     GaitTiming? BodyTiming(string entity);
 
-    /// <summary>An NPC's skills for its skill attempts (the NPC sheet), null while none.</summary>
-    Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet { get; }
+    /// <summary>An NPC's skills for its skill attempts (the NPC sheet), null for one whose sheet cannot be read.</summary>
+    Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet { get; }
 
     /// <summary>The script hooks of the shown map's NPCs (heartbeat, combat scripts).</summary>
     AreaScriptHooks Hooks { get; }
 }
 
 /// <summary>
-/// ARC-SCRIPT-4323: the composition of the shown map's AI host that is not wiring, written once: the scene's common providers (<see cref="Scene"/>) and the host's build (<see cref="Host"/>: the host over the scene, the caller's
+/// ARC-SCRIPT-4323: the composition of the shown map's AI host that is not wiring, written once: the shared part of the scene (<see cref="Shared"/>) and the host's build (<see cref="Host"/>: the host over the scene, the caller's
 /// ends, the death notice and the first ticks). The viewer builds its scene on top of the core and the host again at its own moments (a window move, a change of companions); the headless quest kit builds it at the
 /// scenario's start and when its companions change. Nothing here decides a rule.
 /// </summary>
 public static class AreaAiAssembly
 {
-    /// <summary>The scene's common providers over <paramref name="live"/>; a caller adds its own with <c>with</c>.</summary>
+    /// <summary>What the game and the quest kit answer the same way over <paramref name="live"/>; the caller puts it into the scene it builds.</summary>
     /// <param name="session">The session the host runs over (read for the follow check).</param>
-    /// <param name="steps">The step evidence of the shown window.</param>
-    /// <param name="npcs">The NPCs the host runs (<see cref="WorldAssembly.AiRoster"/>).</param>
-    /// <param name="ledOut">The hero's followers outside the group.</param>
-    public static AreaAiScene Scene(IAiSceneLive live, GameSessionOwner session, int map, AreaChart chart, AreaStepSnapshot steps, IReadOnlyList<AreaAiNpc> npcs, IReadOnlyCollection<string> ledOut, AreaCombatHost combat)
+    /// <param name="chart">The chart of the shown window.</param>
+    public static AreaAiSharedPorts Shared(IAiSceneLive live, GameSessionOwner session, AreaChart chart)
     {
         ArgumentNullException.ThrowIfNull(live);
         ArgumentNullException.ThrowIfNull(session);
@@ -74,16 +69,13 @@ public static class AreaAiAssembly
         // twenty thousand steps; these answer from what they built the step before while it still holds (see each).
         var passages = new PassageViews();
         var companions = new CompanionCells(chart);
-        return new AreaAiScene
+        return new AreaAiSharedPorts
         {
-            RuntimeMap = map, Chart = chart, Steps = steps, Npcs = npcs, LedOut = ledOut, Combat = combat,
             // ARC-DEV-209 (MIG14 S3, GT49): the walkers' opener goals run over the shown map's door host; the closed portals a step crosses are read from its T0 assessment.
             DoorWorld = () => live.Doors,
-            Passages = () => live.Portals is { } portals && live.Session is { } shown ? portals.Passages(shown) : null,
             // ARC-SCRIPT-2860 (UL3): a walker's step test asks a portal's unlock script with that walker as the triggerer.
             PassagesOf = walker => live.Portals is { } portals && live.Session is { } shown ? passages.Of(portals, shown, walker) : null,
             ClosedPortalsOf = step => live.Portals is { } portals && live.Session is { } shown ? [.. portals.CrossedClosed(shown, step, open: true).Select(p => p.Entity)] : [],
-            HeroCell = live.HeroCell,
             Companions = () => live.Group is { } now ? companions.Of(now) : [],
             // ARC-AI-1515 (0x4A9650): the follow check of a companion the hero hit reads the conversation state's PC side, as its loyalty step does.
             FollowFacts = entity => live.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion && live.TalkState is { } state

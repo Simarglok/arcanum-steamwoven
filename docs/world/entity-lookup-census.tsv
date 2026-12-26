@@ -1,28 +1,28 @@
 file	member	lookup	count	verdict	reason
-src/Arcanum.Godot/TerrainViewerAi.cs	AiLedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
-src/Arcanum.Godot/TerrainViewerAi.cs	ScriptNpcFacing	scene-npc	1	open	#5886: a companion of the group has no mover and is not in the scene list, at home as well as away
-src/Arcanum.Godot/TerrainViewerAreaBarter.cs	BarterModel	row	1	never	the substitute container of a merchant, a map object
-src/Arcanum.Godot/TerrainViewerAreaContainerLoot.cs	CloseContainer	row	1	never	a container of the shown map
-src/Arcanum.Godot/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	an object of the map by its row, every other one by IAreaKnownObjects.Gone
-src/Arcanum.Godot/TerrainViewerAreaFloaters.cs	FloaterPlace	row	1	right	asked after the companion group and the movers; a body that left keeps the last place of its text
-src/Arcanum.Godot/TerrainViewerAreaInventoryArt.cs	InventoryItemRow	row	1	right	falls to the inventory host, which knows the item by identity
-src/Arcanum.Godot/TerrainViewerAreaShopBarter.cs	OpenShopSession	row	1	never	the container of a shop; a follower opens no shop
-src/Arcanum.Godot/TerrainViewerAttack.cs	FallenVisitorsHere	record-of-map	1	right	the cell recorded on the map the body lies on
-src/Arcanum.Godot/TerrainViewerAttack.cs	FallenVisitorsHere	row	1	right	takes the rows of the shown map out of the bodies that came from elsewhere
-src/Arcanum.Godot/TerrainViewerAttack.cs	NpcRowOf	row	2	right	null for a carried one by design: the caller BodyVisualOf asks the companion and the body that lies here next
-src/Arcanum.Godot/TerrainViewerAttack.cs	SyncAreaCombatBodies	combat-by-map	1	right	the walk over the map rows; carried companions and created critters are added beside it
-src/Arcanum.Godot/TerrainViewerAttack.cs	SyncAreaCombatBodies	record-of-map	1	right	leaves out an NPC of the map that went to another one
-src/Arcanum.Godot/TerrainViewerAttack.cs	SyncAreaCombatBodies	row	1	right	the walk over the map rows; carried companions and created critters are added beside it
-src/Arcanum.Godot/TerrainViewerAttack.cs	SyncAreaCombatBodies	seed-holder	1	right	the walk over the map rows; carried companions and created critters are added beside it
-src/Arcanum.Godot/TerrainViewerBodyMoves.cs	AnimateAiMovers	scene-npc	1	right	the bodies of NPCs the AI host holds; the companion group draws its own
-src/Arcanum.Godot/TerrainViewerGroundItems.cs	SyncAreaGroundBodies	row	2	right	falls to the inventory host, which knows the item by identity
-src/Arcanum.Godot/TerrainViewerGuardWitnesses.cs	ObjectRowByEntity	row	1	never	the guarded door, container or scenery object of the map
-src/Arcanum.Godot/TerrainViewerMovingPick.cs	PickRefusalDetail	scene-npc	1	never	a diagnostic line that names map objects; it decides nothing
-src/Arcanum.Godot/TerrainViewerSoundCallers.cs	NpcOf	scene-npc	1	open	#5886: a follower is not in the scene list, so its barks are silent at home as well as away
-src/Arcanum.Godot/TerrainViewerTraitBody.cs	SyncTraitBodies	scene-npc	1	open	#5886: a follower is not in the scene list, so its polymorphed body is not drawn at home as well as away
-src/Arcanum.Godot/TerrainViewerTraps.cs	TrapFiring	row	1	never	the shooter scenery beside a trap
-src/Arcanum.Godot/TerrainViewerWornBody.cs	SyncWornBodies	combat-by-map	1	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
-src/Arcanum.Godot/TerrainViewerWornBody.cs	SyncWornBodies	row	2	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
+src/Arcanum.Godot/Ai/TerrainViewerAi.cs	AiLedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
+src/Arcanum.Godot/Ai/TerrainViewerAi.cs	ScriptNpcFacing	scene-npc	1	open	#5886: a companion of the group has no mover and is not in the scene list, at home as well as away
+src/Arcanum.Godot/Items/TerrainViewerAreaBarter.cs	BarterModel	row	1	never	the substitute container of a merchant, a map object
+src/Arcanum.Godot/Items/TerrainViewerAreaContainerLoot.cs	CloseContainer	row	1	never	a container of the shown map
+src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	an object of the map by its row, every other one by IAreaKnownObjects.Gone
+src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	FloaterPlace	row	1	right	asked after the companion group and the movers; a body that left keeps the last place of its text
+src/Arcanum.Godot/Items/TerrainViewerAreaInventoryArt.cs	InventoryItemRow	row	1	right	falls to the inventory host, which knows the item by identity
+src/Arcanum.Godot/Items/TerrainViewerAreaShopBarter.cs	OpenShopSession	row	1	never	the container of a shop; a follower opens no shop
+src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	FallenVisitorsHere	record-of-map	1	right	the cell recorded on the map the body lies on
+src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	FallenVisitorsHere	row	1	right	takes the rows of the shown map out of the bodies that came from elsewhere
+src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	NpcRowOf	row	2	right	null for a carried one by design: the caller BodyVisualOf asks the companion and the body that lies here next
+src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	combat-by-map	1	right	the walk over the map rows; carried companions and created critters are added beside it
+src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	record-of-map	1	right	leaves out an NPC of the map that went to another one
+src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	row	1	right	the walk over the map rows; carried companions and created critters are added beside it
+src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	seed-holder	1	right	the walk over the map rows; carried companions and created critters are added beside it
+src/Arcanum.Godot/Animation/TerrainViewerBodyMoves.cs	AnimateAiMovers	scene-npc	1	right	the bodies of NPCs the AI host holds; the companion group draws its own
+src/Arcanum.Godot/Items/TerrainViewerGroundItems.cs	SyncAreaGroundBodies	row	2	right	falls to the inventory host, which knows the item by identity
+src/Arcanum.Godot/Ai/TerrainViewerGuardWitnesses.cs	ObjectRowByEntity	row	1	never	the guarded door, container or scenery object of the map
+src/Arcanum.Godot/Interface/TerrainViewerMovingPick.cs	PickRefusalDetail	scene-npc	1	never	a diagnostic line that names map objects; it decides nothing
+src/Arcanum.Godot/Sound/TerrainViewerSoundCallers.cs	NpcOf	scene-npc	1	open	#5886: a follower is not in the scene list, so its barks are silent at home as well as away
+src/Arcanum.Godot/Animation/TerrainViewerTraitBody.cs	SyncTraitBodies	scene-npc	1	open	#5886: a follower is not in the scene list, so its polymorphed body is not drawn at home as well as away
+src/Arcanum.Godot/Traps/TerrainViewerTraps.cs	TrapFiring	row	1	never	the shooter scenery beside a trap
+src/Arcanum.Godot/Animation/TerrainViewerWornBody.cs	SyncWornBodies	combat-by-map	1	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
+src/Arcanum.Godot/Animation/TerrainViewerWornBody.cs	SyncWornBodies	row	2	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
 src/Arcanum.Presentation/Scenario/QuestWorld.cs	EntityAt	row	1	never	kit helper: names an NPC by the cell its map data stores
 src/Arcanum.Presentation/Scenario/QuestWorld.cs	EntityAt	seed-holder	1	never	kit helper: names an NPC by the cell its map data stores
 src/Arcanum.Presentation/Scenario/QuestWorldBodies.cs	BodyVisualOf	row	1	right	the map row, else the companion and created bodies the kit keeps
@@ -32,31 +32,28 @@ src/Arcanum.Presentation/Scenario/QuestWorldContainers.cs	Containers	entity-of-k
 src/Arcanum.Presentation/Scenario/QuestWorldHooks.cs	ScriptCodeOfCast	row	1	never	a door, container, scenery object or trap of the cast map
 src/Arcanum.Presentation/Scenario/QuestWorldSave.cs	HeartbeatNpc	row	1	never	kit helper: names an NPC of the map with a heartbeat script
 src/Arcanum.Presentation/Scenario/QuestWorldSave.cs	HeartbeatNpc	seed-holder	1	never	kit helper: names an NPC of the map with a heartbeat script
-src/Arcanum.Session/GameSessionBarter.cs	OpenBarter	actor-seed	1	right	the merchant container of the map; a follower trades from its own list
-src/Arcanum.Session/GameSessionBarter.cs	ShownContainer	actor-seed	1	never	a container of the map
-src/Arcanum.Session/GameSessionBarter.cs	TakeFromContainer	actor-seed	1	never	a container of the map
-src/Arcanum.Session/GameSessionBodyDecay.cs	CanLayAway	actor-seed	1	right	the seed the body is laid on; the holder itself is found by NpcHolderSeed
-src/Arcanum.Session/GameSessionBodyDecay.cs	CompanionBodyCell	record-of-map	1	right	the cell recorded on the map the body lies on, found by identity before
-src/Arcanum.Session/GameSessionBodyDecay.cs	FullBodyWalk	actor-seed	1	right	the seed of the map the body belongs to, found by identity before
-src/Arcanum.Session/GameSessionCreatedObjects.cs	CreateCreatedObject	actor-seed	1	right	the seed a new critter is added to
-src/Arcanum.Session/GameSessionCreatedObjects.cs	RehomeCreatedCritters	actor-seed	1	right	moves the created critters to the seed of the map they went to
-src/Arcanum.Session/GameSessionCritical.cs	NpcItemSeed	actor-seed	1	right	an item it does not list is read by NpcThrownFacts from its own row (ARC-WORLD-5733)
-src/Arcanum.Session/GameSessionDecay.cs	LiesLoose	actor-seed	1	never	an item on the ground of the map
-src/Arcanum.Session/GameSessionDestroyDrop.cs	PlanHolderDestroyDrop	actor-seed	1	right	the seed the items fall on; the holder is found by identity
-src/Arcanum.Session/GameSessionDestroyDrop.cs	RemovalItems	actor-seed	1	right	the seed of the holder, found by identity before
-src/Arcanum.Session/GameSessionGeneratedOnce.cs	GenerateContainerOnce	actor-seed	1	never	a container of the map
-src/Arcanum.Session/GameSessionGeneratorItems.cs	CopyGeneratorItems	actor-seed	1	never	the generator list of a container
-src/Arcanum.Session/GameSessionHolderGrid.cs	ArrangeHolderGrid	seed-holder	1	right	a container of the map; an NPC goes through QueryNpcHolder
-src/Arcanum.Session/GameSessionInventory.cs	SeedComplexity	actor-seed	1	right	the walk over every attached seed
-src/Arcanum.Session/GameSessionJunkPileStacks.cs	JunkPileStack	actor-seed	1	never	a junk pile on the ground of the map
-src/Arcanum.Session/GameSessionJunkPiles.cs	LooseAt	actor-seed	1	never	the loose items of a cell of the map
-src/Arcanum.Session/GameSessionJunkPiles.cs	LootJunkPileItem	actor-seed	1	never	a junk pile on the ground of the map
-src/Arcanum.Session/GameSessionNoDrop.cs	HeroItemNoDrop	actor-seed	1	right	an item the seed does not list keeps the facts it was taken with
-src/Arcanum.Session/GameSessionNpcCarry.cs	NpcCarriedItems	actor-seed	1	right	reads the seed NpcCarryMap found by identity
-src/Arcanum.Session/GameSessionNpcCarry.cs	NpcCarryMap	actor-seed	1	right	the shown map first, then every attached seed that lists the NPC
-src/Arcanum.Session/GameSessionNpcPickup.cs	PickUpByNpcMove	actor-seed	1	never	the item on the ground of the map; the NPC itself is found by identity
-src/Arcanum.Session/GameSessionNpcTransfer.cs	HostAnswersHolderScript	actor-seed	1	right	an unlisted holder is asked of the script host by identity
-src/Arcanum.Session/GameSessionOwner.cs	AttachMapInventory	actor-seed	2	right	stores the seed of a map
+src/Arcanum.Session/Items/GameSessionBarter.cs	OpenBarter	actor-seed	1	right	the merchant container of the map; a follower trades from its own list
+src/Arcanum.Session/Items/GameSessionBarter.cs	ShownContainer	actor-seed	1	never	a container of the map
+src/Arcanum.Session/Items/GameSessionBarter.cs	TakeFromContainer	actor-seed	1	never	a container of the map
+src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CanLayAway	actor-seed	1	right	the seed the body is laid on; the holder itself is found by NpcHolderSeed
+src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CompanionBodyCell	record-of-map	1	right	the cell recorded on the map the body lies on, found by identity before
+src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	FullBodyWalk	actor-seed	1	right	the seed of the map the body belongs to, found by identity before
+src/Arcanum.Session/Combat/GameSessionCritical.cs	NpcItemSeed	actor-seed	1	right	an item it does not list is read by NpcThrownFacts from its own row (ARC-WORLD-5733)
+src/Arcanum.Session/Items/GameSessionDecay.cs	LiesLoose	actor-seed	1	never	an item on the ground of the map
+src/Arcanum.Session/Items/GameSessionDestroyDrop.cs	PlanHolderDestroyDrop	actor-seed	1	right	the seed the items fall on; the holder is found by identity
+src/Arcanum.Session/Items/GameSessionDestroyDrop.cs	RemovalItems	actor-seed	1	right	the seed of the holder, found by identity before
+src/Arcanum.Session/Items/GameSessionGeneratedOnce.cs	GenerateContainerOnce	actor-seed	1	never	a container of the map
+src/Arcanum.Session/Ai/GameSessionGeneratorItems.cs	CopyGeneratorItems	actor-seed	1	never	the generator list of a container
+src/Arcanum.Session/Items/GameSessionHolderGrid.cs	ArrangeHolderGrid	seed-holder	1	right	a container of the map; an NPC goes through QueryNpcHolder
+src/Arcanum.Session/Items/InventoryDomain.Seeds.cs	SeedComplexity	actor-seed	1	right	the walk over every attached seed
+src/Arcanum.Session/Items/GameSessionJunkPileStacks.cs	JunkPileStack	actor-seed	1	never	a junk pile on the ground of the map
+src/Arcanum.Session/Items/GameSessionJunkPiles.cs	LooseAt	actor-seed	1	never	the loose items of a cell of the map
+src/Arcanum.Session/Items/GameSessionJunkPiles.cs	LootJunkPileItem	actor-seed	1	never	a junk pile on the ground of the map
+src/Arcanum.Session/Items/GameSessionNoDrop.cs	HeroItemNoDrop	actor-seed	1	right	an item the seed does not list keeps the facts it was taken with
+src/Arcanum.Session/Items/GameSessionNpcCarry.cs	NpcCarriedItems	actor-seed	1	right	reads the seed NpcCarryMap found by identity
+src/Arcanum.Session/Items/GameSessionNpcCarry.cs	NpcCarryMap	actor-seed	1	right	the shown map first, then every attached seed that lists the NPC
+src/Arcanum.Session/Items/GameSessionNpcPickup.cs	PickUpByNpcMove	actor-seed	1	never	the item on the ground of the map; the NPC itself is found by identity
+src/Arcanum.Session/Items/GameSessionNpcTransfer.cs	HostAnswersHolderScript	actor-seed	1	right	an unlisted holder is asked of the script host by identity
 src/Arcanum.Session/GameSessionOwner.cs	AttachWindowHolder	actor-seed	1	right	adds the holder to the seed of its own map
 src/Arcanum.Session/GameSessionOwner.cs	Loot	actor-seed	1	right	the container of the map; a body is found by NpcHolderSeed
 src/Arcanum.Session/GameSessionOwner.cs	Loot	record-of-map	1	right	asked under the home map NpcHolderSeed found
@@ -65,19 +62,19 @@ src/Arcanum.Session/GameSessionOwner.cs	PickUp	actor-seed	1	never	an item on the
 src/Arcanum.Session/GameSessionOwner.cs	QueryItemLooseCell	actor-seed	1	never	an item on the ground of the map
 src/Arcanum.Session/GameSessionOwner.cs	QueryMapHolder	actor-seed	1	right	the query of one map; its callers are in this census or pass the home map
 src/Arcanum.Session/GameSessionOwner.cs	QueryMapInventory	actor-seed	1	right	the list of one map; its callers are in this census
-src/Arcanum.Session/GameSessionPassRemoveScript.cs	PassItemPoints	actor-seed	1	right	an item of another map gives its points by its row (AttachedItemRow)
-src/Arcanum.Session/GameSessionPickPocket.cs	PickPocket	record-of-map	1	right	asked under the home map NpcHolderSeed found
-src/Arcanum.Session/GameSessionPileInsertScript.cs	RunPileInserts	actor-seed	1	never	a scripted stack on the ground of the map
-src/Arcanum.Session/GameSessionRestock.cs	FireRestock	actor-seed	1	open	#5892: one the hero leads never restocks (0x463C60), one dismissed away from home does
-src/Arcanum.Session/GameSessionRestock.cs	RegenerateInventory	actor-seed	1	open	#5892: one the hero leads never restocks (0x463C60), one dismissed away from home does
-src/Arcanum.Session/GameSessionScriptItems.cs	AttachedItemRow	actor-seed	1	right	the shown map first, then every attached seed
-src/Arcanum.Session/GameSessionScriptItems.cs	RowUnread	actor-seed	1	right	only tells whether the listing is still to be read; the item is found by AttachedItemRow
-src/Arcanum.Session/GameSessionScriptItems.cs	WithMoveScripts	actor-seed	1	right	the seed of the holder, found by identity before
-src/Arcanum.Session/GameSessionSpillGenerated.cs	PlanBreakGeneration	actor-seed	1	never	the content of a broken container
+src/Arcanum.Session/Items/GameSessionPassRemoveScript.cs	PassItemPoints	actor-seed	1	right	an item of another map gives its points by its row (AttachedItemRow)
+src/Arcanum.Session/Skills/GameSessionPickPocket.cs	PickPocket	record-of-map	1	right	asked under the home map NpcHolderSeed found
+src/Arcanum.Session/Items/GameSessionPileInsertScript.cs	RunPileInserts	actor-seed	1	never	a scripted stack on the ground of the map
+src/Arcanum.Session/Items/GameSessionRestock.cs	FireRestock	actor-seed	1	open	#5892: one the hero leads never restocks (0x463C60), one dismissed away from home does
+src/Arcanum.Session/Items/GameSessionRestock.cs	RegenerateInventory	actor-seed	1	open	#5892: one the hero leads never restocks (0x463C60), one dismissed away from home does
+src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	AttachedItemRow	actor-seed	1	right	the shown map first, then every attached seed
+src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	RowUnread	actor-seed	1	right	only tells whether the listing is still to be read; the item is found by AttachedItemRow
+src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	WithMoveScripts	actor-seed	1	right	the seed of the holder, found by identity before
+src/Arcanum.Session/Items/GameSessionSpillGenerated.cs	PlanBreakGeneration	actor-seed	1	never	the content of a broken container
 src/Arcanum.World/AreaAiHost.cs	EntityOf	entity-of-key	1	right	the map key, else the key of a companion or created critter the host runs
-src/Arcanum.World/AreaAiHost.cs	Exists	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.StandsHere for a body carried here
-src/Arcanum.World/AreaAiHost.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone
 src/Arcanum.World/AreaAiHost.cs	Rebind	scene-npc	1	right	compares the scene lists of two windows; companions are handed over by the group
+src/Arcanum.World/AreaAiHostCritters.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone
+src/Arcanum.World/AreaAiHostPerception.cs	Exists	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.StandsHere for a body carried here
 src/Arcanum.World/AreaAiHostRoutes.cs	GoneForTeleport	record-of-map	1	right	whether an NPC of the map went to another one; a companion is told by its own state
 src/Arcanum.World/AreaAiHostRoutes.cs	ScriptTeleportRefusal	record-of-map	1	right	whether an NPC of the map went to another one; a follower is refused before
 src/Arcanum.World/AreaBarter.cs	View	seed-holder	1	never	the container of a shop; the merchant itself goes through QueryNpcHolder

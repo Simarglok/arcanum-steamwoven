@@ -88,10 +88,10 @@ public sealed class AreaAiItemTests
             session.ApplyDamage(session.Version, critter.Target, new LifeDamage { HitPoints = max - max * 6 / 10 }).Disposition);
         var hurt = session.QueryLife(critter.Target).View!.Status.HitPoints;
 
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(map, AreaChart.For(snapshot), steps, npcs, combat, () => heroCell);
+        var scene = empty with
         {
-            RuntimeMap = map, Chart = AreaChart.For(snapshot), Steps = steps, Npcs = npcs, Combat = combat, HeroCell = () => heroCell, Parameters = table,
-            LineOfFire = lineOfFire, Spells = () => caster,
+            LineOfFire = lineOfFire, Spells = () => caster, Shared = empty.Shared with { Parameters = table },
         };
         host = new AreaAiHost(session, scene, events, round);
         CollectionAssert.Contains(host.Inventory(npc).ToArray(), item, "the NPC's list holds the given potion");

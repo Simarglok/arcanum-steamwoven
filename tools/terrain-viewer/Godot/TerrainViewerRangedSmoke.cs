@@ -199,6 +199,11 @@ public partial class ViewerToolsApp
                     {
                         if (!session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity)) return "NONE (a critical miss took the lent weapon)";
                         Raise();
+                        // frames: the blood of an earlier hit (the drawn arrow's, when it hit this target) ends before the shot, so that blood seen later is the corpse's
+                        var cleared = 0;
+                        while (cleared < 400 && Blood()) { Frame(); cleared++; }
+                        Require(!Blood(), "the blood of an earlier hit ended");
+                        if (cleared > 0) GD.Print($"ARC-MAGIC-5736 arrow-at-corpse waited {cleared} frames for the blood of an earlier hit");
                         Require(session.QueryLife(prey.Target.Build.Combat!.Target).View!.Status.IsDead == false, "the target stands");
                         AreaSmokePlace(map, map.Chart.ToChart(new(prey.Hero.X, prey.Hero.Y)));
                         PublishWorldSelection();
@@ -206,8 +211,12 @@ public partial class ViewerToolsApp
                         if (await ShootOnce(prey.Target) is not { Resolution.Outcome: AttackOutcome.Hit, Shot: not null } || _projectiles.Count != 1) { ClearAreaProjectiles("no plain hit"); continue; }
                         session.ApplyDamage(session.Version, prey.Target.Build.Combat!.Target, new LifeDamage { HitPoints = 100_000 });
                         SyncAreaCombatBodies();
-                        Require(session.QueryLife(prey.Target.Build.Combat!.Target).View!.Status.IsDead && !Blood(), "the target died before the arrow arrived, without blood");
+                        Require(session.QueryLife(prey.Target.Build.Combat!.Target).View!.Status.IsDead, "the target died before the arrow arrived");
+                        Require(!Blood(), "no blood shows before the arrow arrives");
+                        // The launch left its own result here; only the arrow's strike may fill it again.
+                        _lastCritterAttackForSelfTest = null;
                         for (var frames = 0; frames < 400 && _projectiles.Count > 0; frames++) Frame();
+                        Require(_projectiles.Count == 0, $"{mode}: the arrow arrived");
                         FlushSpellLog(null);
                         var strike = _lastCritterAttackForSelfTest;
                         var original = mode == RuleMode.Original;

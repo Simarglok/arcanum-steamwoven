@@ -76,7 +76,7 @@ public partial class ViewerToolsApp
                 Require(_inventoryHost.Target(session, map.RuntimeMap, dead.Row.Key) is { Kind: AreaInventoryTargetKind.DeadNpc }, $"script {dead.Script}: lootable as a dead NPC");
             }
             // The map data's dead NPCs keep their T0 bodies (their stored art is already the corpse's) and are dead NPCs to loot.
-            Require(t0Dead.All(r => _areaOverlay!.Value.Bodies.ContainsKey(r.Key) && _inventoryHidden?.Contains(r.Key) != true
+            Require(t0Dead.All(r => _areaOverlay!.Bodies.ContainsKey(r.Key) && _inventoryHidden?.Contains(r.Key) != true
                 && _inventoryHost.Target(session, map.RuntimeMap, r.Key) is { Kind: AreaInventoryTargetKind.DeadNpc }), "the map data's dead NPCs stay drawn and lootable");
             // ARC-UI-4260 (BU1, 0x57CB10): the click's open on a dead NPC with no item opens no window and shows line 2000; one with items opens the window.
             var emptyShown = 0; var windows = 0;

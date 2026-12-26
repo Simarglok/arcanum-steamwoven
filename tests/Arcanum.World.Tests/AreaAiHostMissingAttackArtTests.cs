@@ -16,7 +16,7 @@ public sealed class AreaAiHostMissingAttackArtTests
     private static (AreaAiHostRebindTests.Fixture Fixture, AreaAiHost Host) Open(Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? art)
     {
         var f = AreaAiHostRebindTests.Open();
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new CellCoord(130, 10))]) with { AttackArt = art };
+        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new CellCoord(130, 10))]) with { AttackArt = art ?? ((_, _) => null) };
         return (f, f.Build(scene));
     }
 

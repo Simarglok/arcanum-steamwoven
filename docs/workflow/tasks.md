@@ -174,8 +174,8 @@ output is kept small.
 - Never read a saved large tool output whole; grep it for what you need.
 - The component catalogue, the coverage matrix and the verification ledger
   are split by area ([area files](#area-files-of-the-catalogue-matrix-and-ledger)):
-  find the row in the area folder, grep only that row and cut it
-  (`| cut -c1-300`); their rows run to thousands of characters.
+  find the row or the requirement's page in the folder, grep only what you need
+  and cut it (`| cut -c1-300`); some run to thousands of characters.
 - Subagents (executable readers, reviewers) get the diff or exact file ranges
   and a short brief (a reader gets the address and the export path, not the
   whole export); they never read a catalogue, matrix or ledger file whole.
@@ -190,23 +190,25 @@ lanes (about 75 to 150 million cache-read tokens each), and saved tool outputs o
 
 Owner decision 2026-10-27 (ARC-DEV-038, token audit item 5): the three shared
 records are split by area, so a lane reads and edits only its own area and
-lanes in different areas do not conflict.
+lanes in different areas do not conflict. Since ARC-DEV-6036 a task that adds to
+the matrix or the ledger writes a file of its own, so two lanes in one area do not
+conflict either.
 
 | Record | Index (small, shared) | Area files (full rows) |
 | --- | --- | --- |
 | [Component catalogue](../project/status.md) | audit note, one line per component (name, area, first task codes), credited verification, maintenance rule | `docs/project/status/<area>.md`: the full "Implemented components" and "Merged research" rows of the area |
-| [Coverage matrix](../requirements/coverage.md) | status scale and the summary counts by section | `docs/requirements/coverage/<domain>.md`, one per domain document of the register (`world.md`, `scene.md`, …): the requirement rows |
-| [Verification ledger](../research/original-verification-ledger.md) | inputs and method, verdicts, one line per section with its row IDs, decisions to revisit, second reading, not checked | `docs/research/ledger/<area>.md`: the sections of the area with their rows |
+| [Coverage matrix](../requirements/coverage.md) | status scale, areas and the command that counts the statuses | `docs/requirements/coverage/<FR code>.md`: one page per requirement; `<FR code>.<task code>.md`: what a later task added |
+| [Verification ledger](../research/original-verification-ledger.md) | inputs and method, verdicts, one line per section with its row IDs, decisions to revisit, second reading, not checked | `docs/research/ledger/<area>.md`: the sections up to ARC-DEV-6036; `docs/research/ledger/<task code>.md`: the rows of a later task |
 
 - Find a row by name, task code, requirement code or row ID in the area folder,
-  for example `grep -n "FR-WORLD-013" docs/requirements/coverage/*.md | cut -c1-300`,
+  for example `cut -c1-300 docs/requirements/coverage/FR-WORLD-013*.md`,
   `grep -n "^| WT3 " docs/research/ledger/*.md | cut -c1-300` or
   `grep -n "ARC-MAGIC-004" docs/project/status/*.md | cut -c1-300`.
-- Edit a row in its area file. A new component adds its full row to the area
-  file and one line to the index of the catalogue; a new ledger section goes at
-  the end of its area file and adds one line (section, area, row IDs) to the
-  ledger's area index; a coverage status change also updates the section's counts
-  in the matrix summary.
+- Correct a row, statement or status where it stands. A new component adds its
+  full row to the area file and one line to the index of the catalogue. New
+  coverage statements and new ledger rows go into the task's own file, with no
+  line in an index: [the form of a coverage file](../requirements/coverage.md#sections),
+  [of a ledger file](../research/original-verification-ledger.md#areas).
 - A new area file is made only when no area fits; it gets the same header as its
   neighbours and a link from its index.
 - Links to a row's section point at the area file
@@ -286,9 +288,13 @@ not stated elsewhere; the others are
 
 - **Model.** Claude Opus effort `low` by default (owner decision 2026-12-22,
   ARC-DEV-5348; before it Claude Sonnet). Opus effort `medium`, the model's own
-  default, only for reading the original executable, executable audits and big or
+  default, for reading the original executable, executable audits and big or
   risky reviews (thresholds, and the Codex review worker, in the
-  [review model](#review-model)). The wide-search subagent runs on Claude Sonnet:
+  [review model](#review-model)). Any other task that needs more gets `medium` or
+  `high`: the coordinator picks the level for the task when it starts the worker.
+  Owner decision 2026-12-25, word for word: "Где надо смело запускай Opus 5.6 с
+  высоким effort (точный уровень подбирай под задачу)" ("Where it is needed, feel
+  free to run Opus 5.6 with high effort; pick the exact level for the task"). The wide-search subagent runs on Claude Sonnet:
   pass `model: sonnet` in the call ([lean orientation](#lean-orientation)). Every start or call names the effort: a
   subagent whose definition has none takes its caller's.
 - **One thread, one issue.** The thread ends as
@@ -546,18 +552,19 @@ is checked when a task is created and kept current when a change lands.
   [coverage matrix](../requirements/coverage.md) and name them in the contract's
   `Requirements:` line (`none` with a reason for tooling, research method or
   workflow work that serves no requirement). Read each named requirement in its
-  domain document (behaviour, original, acceptance) and its current row: the
+  domain document (behaviour, original, acceptance) and its coverage page: the
   status, what is implemented and what is missing. A task that duplicates delivered
   work or contradicts a requirement is raised with the owner before it starts. Product
   work that no requirement covers is raised with the owner too: either it belongs under
   an existing requirement, or the register needs a new one.
-- **When the change lands**, the same PR updates the matrix row of every
-  requirement whose coverage it changes (in the section's file under
-  `docs/requirements/coverage/`, with the section's counts in the matrix summary): status, what is implemented, what is
+- **When the change lands**, the same PR updates the matrix page of every
+  requirement whose coverage it changes (its page under
+  `docs/requirements/coverage/`, additions in the
+  [task's own file](../requirements/coverage.md#sections)): status, what is implemented, what is
   missing and the documentation links, using the matrix's status scale. A new
   requirement, or a changed one, is edited in its domain document with the owner's
   agreement, and the counts
-  in the register's README and the matrix summary follow. The PR body lists the
+  in the register's README follow. The PR body lists the
   requirements it touched, or says that it touched none.
 - The matrix is the status of record. The per-requirement "Steamwoven" text in the
   domain documents is background as of its last edit; when it disagrees with the
@@ -742,6 +749,8 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    the turn; name it in the PR. Moving the task's unchanged owner check from the old
    list into [its own file](owner-checks.md#where-a-new-check-goes) counts as no change. Any other conflict needs the review. The rerun of a
    run that was cut off or of a known flake keeps the turn too.
+   `return` also moves the marked coordinator workspaces to the new `main`, in the
+   background ([a workspace that follows main](orca.md#a-workspace-that-follows-main)).
 
 **A silent holder loses it.** A holder whose checkout has no queued or running run in
 the launch queue, waits with no `smoke github-tests` (a lane that waits for GitHub keeps the turn, ARC-DEV-5855) and gives no `merge-turn take` or `verify-pr` command for **10 minutes** loses the turn

@@ -34,7 +34,7 @@ public sealed class LightingStackRealDataTests
         var outcomes = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            var plan = AreaMapPlans.Create(stack, catalog, map.Name);
+            var plan = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             Assert.AreEqual(AreaMapPlanStatus.Ready, plan.Status, map.Name);
             using var owner = plan.Plan!.Open();
             AreaSnapshot snapshot;

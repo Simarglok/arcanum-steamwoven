@@ -29,7 +29,7 @@ public sealed class SectorTerrainRealDataTests
     [TestMethod, TestCategory("RealData")]
     public void One_sector_reads_with_its_objects_and_admits_only_itself()
     {
-        using var port = ContentSectorTerrain.Open(Root(), MainMap, out var detail) ?? throw new AssertFailedException(detail);
+        using var port = ContentSectorTerrain.Open(Root(), MainMap, out var detail, data: null) ?? throw new AssertFailedException(detail);
         var clock = Stopwatch.StartNew();
         var read = port.Read(new(1452, 1291));
         var first = clock.ElapsedMilliseconds;
@@ -49,10 +49,10 @@ public sealed class SectorTerrainRealDataTests
     [TestMethod, TestCategory("RealData")]
     public void Sectors_outside_the_map_are_typed_not_thrown()
     {
-        using var port = ContentSectorTerrain.Open(Root(), MainMap, out var detail) ?? throw new AssertFailedException(detail);
+        using var port = ContentSectorTerrain.Open(Root(), MainMap, out var detail, data: null) ?? throw new AssertFailedException(detail);
         Assert.AreEqual(SectorTerrainStatus.OutsideMap, port.Read(new(-1, 5)).Status);
         Assert.AreEqual(SectorTerrainStatus.OutsideMap, port.Read(new(1_000_000, 5)).Status);
-        Assert.IsNull(ContentSectorTerrain.Open(Root(), "no such map", out var why));
+        Assert.IsNull(ContentSectorTerrain.Open(Root(), "no such map", out var why, data: null));
         StringAssert.Contains(why, "unknown map");
     }
 
@@ -63,7 +63,7 @@ public sealed class SectorTerrainRealDataTests
         var discovery = ContentMountPlan.Discover(root);
         using var stack = ContentStack.Open(discovery.Plan!).Stack!;
         var catalog = WorldCatalog.Open(stack);
-        using var port = new ContentSectorTerrain(stack, catalog, MainMap);
+        using var port = new ContentSectorTerrain(stack, catalog, MainMap, data: null);
         var parts = new List<AreaStepSnapshot>();
         var clock = Stopwatch.StartNew();
         for (var y = 1290; y <= 1292; y++)

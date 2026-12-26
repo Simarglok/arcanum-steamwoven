@@ -1,4 +1,5 @@
 using Arcanum.Data.Content;
+using Arcanum.Tests.Shared;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -14,9 +15,15 @@ public sealed class InstalledDataSharing
     [AssemblyInitialize]
     public static void Share(TestContext _)
     {
+        SessionTraceRecorder.Start();
+        HostErrorOutput.Start();
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 }) ContentStack.EnableSharing();
     }
 
     [AssemblyCleanup]
-    public static void Release() => ContentStack.EnableSharing(false);
+    public static void Release()
+    {
+        ContentStack.EnableSharing(false);
+        SessionTraceRecorder.Finish(typeof(InstalledDataSharing).Assembly.GetName().Name!);
+    }
 }

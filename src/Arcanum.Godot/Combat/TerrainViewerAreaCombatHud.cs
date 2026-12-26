@@ -1,0 +1,125 @@
+using Arcanum.Data.Area;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// ARC-UI-1114 (slice 2 of docs/research/combat-hud.md; ledger CH2-CH6, CH13): the turn-based round's action-point lamps and turn-order
+// list. The lamps show the hero's points left after the previewed action, the action's cost and the part the points do not cover; the
+// pending cost is the last action-point check's (the hover preview of 0x557370 and the hero's own charges set it; a charge does not
+// clear it, CH4). On another participant's subturn three lights run along the lamps. The list of the round's participants is a Steamwoven
+// addition, hidden in the Original rule mode. Shown only while a round runs. ARC-UI-1888: the lamp panel is the original's art (panel 294, lamps
+// 295, 296 and 315, end-turn button 297, CH1, CH2, CT5) when the bars' art read; the turn-order list stays a plain control (no original art).
+// ARC-UI-3928: while F10 has hidden the bar the compact gauge (CH3, CH5, IB12) replaces the lamp panel, over any window as the other
+// compact windows.
+public partial class TerrainViewerApp
+{
+    private protected AreaCombatHud? _combatHud;
+    // The pending cost (the last action-point check's) and the session it belongs to; a new session or the end of a round resets it.
+    private protected int ActionPointPending => HeroCombat.PendingCost;
+    private WeakReference<GameSessionOwner>? _apPendingSession;
+    // The subturns the session had started when the pending cost was last kept: a subturn start runs the check with cost 0 (CH4, 0x4B75D0).
+    private protected (ObjectMark? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, bool Compact, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
+    // The running lights' clock: it advances only while another participant acts and starts at 0 with the round (CH5).
+    private long _cueMs;
+    private ulong _cueTick;
+    // Automated runs draw the HUD only when their smoke asks (or the interface bars are drawn), as the gauges (ARC-UI-020).
+    private protected bool _combatHudForSelfTest;
+    // ARC-UI-1888: synthetic art for the smoke (an interface art number to its frames), in place of the bars' art that an automated run does not read.
+    private protected Func<int, Texture2D[]?>? _combatHudArtForSelfTest;
+    // ARC-UI-2940: the turn-order list draws only in the original's text font, which an automated run does not read: a smoke gives a synthetic one.
+    private protected AreaArtFontFace? _combatHudFontForSelfTest;
+
+    /// <summary>Per frame: the HUD while a round runs, else hidden. Cheap when nothing it reads has changed.</summary>
+    private protected void RefreshCombatHud()
+    {
+        var session = _areaSession;
+        var round = InTurnBasedRound ? session?.QueryCombatRound() : null;
+        var sameSession = session is not null && _apPendingSession is { } remembered && remembered.TryGetTarget(out var known) && ReferenceEquals(known, session);
+        var now = Time.GetTicksMsec();
+        if (round is null || !sameSession)
+        {
+            // CH4: the end of a round and a replaced session start afresh (the original's load resets the pending cost, its build the lights).
+            HeroCombat.ResetPendingCost(); _cueMs = 0; _cueTick = now;
+            _apPendingSession = session is null ? null : new(session);
+        }
+        if (round is not null) HeroCombat.NoteSubturn(round);
+        var inBars = _gameBarPanel is { Visible: true };
+        var compact = _interfaceWindows.Bar.Hidden;
+        var shown = round is not null && _readyArea is not null && session!.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
+            && (compact ? CompactWindowsShown : inBars || !WorldModal) && (!ViewerAutomatedStorage.Automated || _combatHudForSelfTest || _gameBarForSelfTest);
+        var heroTurn = round?.Actor.IsHero == true;
+        // The lights step only on another participant's subturn; a frame's step is capped so a stalled frame does not skip round the lamps.
+        if (shown && !heroTurn) _cueMs += (long)Math.Min(now - _cueTick, 250);
+        _cueTick = now;
+        var cue = !shown || heroTurn ? 0 : compact ? ActionPointGaugeRules.CueStep(_cueMs) : ActionPointRules.CueIndex(_cueMs);
+        // The list is a Steamwoven addition and sits over the world: it hides behind any window (the lamps stay with the bars).
+        var list = shown && !WorldModal && !session!.Rules.Interface.TurnOrderListHidden;
+        IReadOnlyList<(string, bool)>? rows = null; var hidden = 0;
+        if (list)
+        {
+            var window = TurnOrderRules.Window(round!.Participants.Count, round.Current);
+            rows = window.Rows.Select(r => (ParticipantName(round.Participants[r.Index]), r.Current)).ToArray();
+            hidden = window.Hidden;
+        }
+        var listKey = rows is null ? null : string.Join("\n", rows.Select(r => (r.Item2 ? ">" : " ") + r.Item1)) + "\n+" + hidden;
+        Func<int, Texture2D[]?> artOf = _combatHudArtForSelfTest ?? (number => _gameBarPanel?.ArtFrames(number));
+        var art = AreaCombatLampLayout.ArtNumbers.All(number => artOf(number) is { Length: > 0 }) ? artOf(AreaCombatLampLayout.PanelArt)![0] : null;
+        // A window over the world owns the pointer: the end-turn button (above every window's layer) takes none then (the release is refused anyway, CT5).
+        var buttonActive = !WorldModal;
+        _combatHud?.SetEndTurnActive(buttonActive);
+        var stamp = (ObjectMark.Of(session), round?.Turn ?? 0, round?.Current ?? 0, round?.ActionPoints ?? 0, round?.Participants.Count ?? 0, ActionPointPending, cue, shown, inBars, compact, listKey, art, buttonActive);
+        if (_combatHudStamp == stamp) return;
+        _combatHudStamp = stamp;
+        if (!shown) { _combatHud?.Show(null, null); return; }
+        if (_combatHud is null)
+        {
+            _combatHud = new AreaCombatHud();
+            AddChild(_combatHud);
+            _combatHud.EndTurnPressed += () => PlayBarSound(AreaGameBarLayout.PressSound, "end turn");
+            _combatHud.EndTurnReleased += over => { if (!over) return; PlayBarSound(AreaGameBarLayout.ReleaseSound, "end turn"); EndTurnFromButton(); };
+        }
+        _combatHud.SetFont(_combatHudFontForSelfTest ?? TextFonts()?.Text);
+        _combatHud.SetArt(_combatHudArtForSelfTest ?? (number => _gameBarPanel?.ArtFrames(number)));
+        // CH4: the hero's subturn shows its points (A) against the pending cost (P); another participant's shows the running lights.
+        var lamps = heroTurn ? ActionPointRules.Lamps(round!.ActionPoints, ActionPointPending) : ActionPointRules.CueLampStates(compact ? cue % ActionPointRules.LampCount : cue);
+        var gauge = !compact ? null : heroTurn ? ActionPointGaugeRules.OwnTurn(round!.ActionPoints, ActionPointPending) : ActionPointGaugeRules.OtherTurn(cue);
+        _combatHud.Show(new AreaCombatHudView(lamps, heroTurn, round!.Turn, rows, hidden, gauge), inBars ? _gameBarPanel : null);
+    }
+
+    /// <summary>The end-turn button's release (ARC-UI-1888, CT5): the same end of the hero's subturn as E, which a window over the world refuses.</summary>
+    private void EndTurnFromButton()
+    {
+        if (!CombatModeActive || WorldModal) { _turnBasedNotice = "end turn ignored: a window or dialog owns input"; RefreshAreaStatus(); return; }
+        EndHeroSubturn();
+    }
+
+    /// <summary>The round list's name of a participant: the hero, an NPC as the hover names it (its description), else its map number.</summary>
+    private protected string ParticipantName(SessionCombatant who)
+    {
+        if (who.IsHero) return "Hero";
+        var entity = who.Entity!;
+        if (KnownObjects()?.Critter(entity) is { } row
+            && _hoverIndex is { } index && index.Contains(row.Key) && index.Name(row.Key) is { Length: > 0 } name) return name;
+        return AiName(entity);
+    }
+
+    /// <summary>What the pointer is over, for the round's action-point preview (<see cref="AreaHeroCombatHost.PreviewHover"/>).</summary>
+    private void PreviewHoverCost(AreaHoverAction action, AreaObjectKey? key, Vector2? screen)
+    {
+        if (!InTurnBasedRound) return;
+        var target = key is { } hit && _hoverIndex is { } index && index.Contains(hit) ? index.Row(hit) : null;
+        CellCoord? pointed = null;
+        if (action == AreaHoverAction.Walk && screen is { } at && _canvas is not null)
+        {
+            var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * at;
+            pointed = AreaCellPicking.Pick(new(chart.X, chart.Y));
+        }
+        HeroCombat.PreviewHover(action, target, pointed, _alwaysRunOption);
+    }
+}

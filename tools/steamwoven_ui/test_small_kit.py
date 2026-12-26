@@ -1,10 +1,13 @@
 """ARC-UI-3206, ARC-UI-3323, ARC-UI-3305: tests of the small button kit tool (pack frames, the parchment, ink and wedge parts, the round dome by rule, Codex sheets, the shift lamps) on synthetic pictures (no art)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import math
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from . import build_kit, pngio
@@ -385,6 +388,15 @@ class PackFirstPlatesTest(unittest.TestCase):
         for i in range(0, len(out.data), 4):
             if 0 < out.data[i + 3] < 255:
                 self.assertGreater(out.data[i], 150, "the edge colour is the frame's, not the transparent dark")
+
+    def test_the_build_leaves_the_strips_lamp_to_its_own_tool(self):
+        parts = {"plate.hktshon": pngio.Image.blank(4, 4), "plate.blob": pngio.Image.blank(4, 4)}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sk, "build_parts", lambda *_: (parts, {})), mock.patch.object(sk, "owner_of", lambda _: None), mock.patch.object(sk, "record_of", lambda *_: {}):
+            text = io.StringIO()
+            with contextlib.redirect_stdout(text):
+                self.assertEqual(sk.main(["build", "--local-root", tmp]), 0)
+            self.assertEqual(["plate.blob.png"], [p.name for p in (Path(tmp) / "masters").iterdir()])
+            self.assertIn("(1 parts written", text.getvalue())
 
     def test_pack_family_builds_parts_and_records(self):
         with tempfile.TemporaryDirectory() as tmp:

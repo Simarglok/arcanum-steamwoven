@@ -26,6 +26,9 @@ Mac's own half, `smoke mac-tests` on these very files.
 ARC-DEV-5841: it names the holder of the merge turn (merge_turn.py) and does not pass while another checkout holds it, nor
 after this checkout lost it, until it takes it again; a docs-only diff needs no turn.
 
+It also fails on a new comment that begins with a task code and on a raised line of the code structure's baseline
+(structure_check.py, docs/architecture/code-structure.md).
+
     ./arcanum smoke verify-pr [--base REF]
 
 The rule is docs/workflow/tasks.md#smoke-scope and docs/workflow/toolchain.md#smoke-runner-arc-dev-061.
@@ -39,7 +42,7 @@ import subprocess
 import sys
 from typing import Callable, Mapping, Sequence
 
-from . import github_tests, merge_turn, root_tests, smoke_history, smoke_zones, tooling_places, viewer_tests
+from . import github_tests, merge_turn, root_tests, smoke_history, smoke_zones, structure_check, tooling_places, viewer_tests
 
 STAGE, CRASH_SITE_STEP, SELF_TEST = "stage", "crash-site", "self-test"
 VIEWER_TESTS = viewer_tests.STEP  # ARC-DEV-4303
@@ -231,7 +234,8 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
     base = getattr(args, "base", None) or "origin/main"
     try:
         mark, files = smoke_zones.changed_files(base)
-        selection = smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path))
+        selection = smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path),
+                                             lambda path: smoke_zones.source_text(path, mark))
         known = smoke.map_stages()
     except ValueError as error:
         say(f"SMOKE verify-pr: {error}")
@@ -247,6 +251,16 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
     if merge_turn.docs_only(files):
         say("SMOKE verify-pr PASS: a docs-only diff, nothing is required but docs_check.py")
         return 0
+    try:
+        faults = structure_check.faults(mark)
+    except (ValueError, OSError) as error:
+        say(f"SMOKE verify-pr: {error}")
+        return 2
+    if faults:
+        for fault in faults:
+            say(f"  STRUCTURE {fault}")
+        say(f"SMOKE verify-pr FAIL: {len(faults)} fault(s) against docs/architecture/code-structure.md in the lines this diff adds; correct them and run this check again")
+        return 1
     entries, tree = smoke_history.recent(smoke_history.FILE_KEEP), smoke_history.work_tree()
     github = github_tests.Github(tree, base).answer
     report = verify(selection, known, entries, smoke.ROOT.name, tree, tree_differences, files, github)

@@ -22,7 +22,7 @@ public sealed class AreaAiHostFollowerUnconcealTests
     }
 
     private static AreaAiHost Build(AreaAiHostRebindTests.Fixture f) =>
-        f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new(40, 10))]) with { Timing = GaitTiming.HumanFixed });
+        f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new(40, 10))]) with { Shared = AreaAiEmptyScene.Shared with { Timing = GaitTiming.HumanFixed } });
 
     [TestMethod]
     public void A_follower_of_the_sneaking_hero_shows_the_crouch_and_the_hero_never_does()

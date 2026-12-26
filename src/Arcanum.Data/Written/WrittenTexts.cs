@@ -136,7 +136,7 @@ public sealed class WrittenTexts
     /// retail game does (a tool's view), so a game session passes its own.
     /// </summary>
     [OriginalFunction(0x56BCC0, OriginalFunctionScope.Partial)]
-    public WrittenDocument Read(int subtype, int startLine, bool alternateNewspaper = false, WrittenRuleProfile? rules = null)
+    public WrittenDocument Read(int subtype, int startLine, bool alternateNewspaper, WrittenRuleProfile? rules)
     {
         if (subtype is < 0 or > (int)WrittenSubtype.Plaque) return Refused(WrittenReadStatus.SubtypeOutOfRange, null, startLine);
         var kind = (WrittenSubtype)subtype;
@@ -173,7 +173,7 @@ public sealed class WrittenTexts
     /// <see cref="Read"/>.
     /// </summary>
     [OriginalFunction(0x56C050, OriginalFunctionScope.Partial)]
-    public IReadOnlyList<WrittenMessage> NewspaperFiller(int startLine, int count, WrittenRuleProfile? rules = null)
+    public IReadOnlyList<WrittenMessage> NewspaperFiller(int startLine, int count, WrittenRuleProfile? rules)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxFillerCount);
@@ -211,7 +211,7 @@ public sealed class WrittenTexts
     /// of the written texts taken off (0x56C9F0, under <paramref name="rules"/> as in <see cref="Read"/>) and every line feed made a space. An issue with no message, or no newspaper file, gives an empty text (the hook clears its buffer first).
     /// </summary>
     [OriginalFunction(0x56CCA0, OriginalFunctionScope.Partial)]
-    public string Headline(int number, WrittenRuleProfile? rules = null)
+    public string Headline(int number, WrittenRuleProfile? rules)
     {
         if (File(WrittenSubtype.Newspaper)?.Find(number) is not { } message) return string.Empty;
         return Markup(number, Encoding.Latin1.GetString(message.Bytes.Span), rules).Text.Replace('\n', ' ');
@@ -233,7 +233,7 @@ public sealed class WrittenTexts
     /// back with text before the first that did not. The default issue is then 5000 + 10 × a number drawn from 0 to the count, so the count is the draw's upper bound.
     /// </summary>
     [OriginalFunction(0x4BF330, OriginalFunctionScope.Partial)]
-    public int DefaultIssueChoices(WrittenRuleProfile? rules = null)
+    public int DefaultIssueChoices(WrittenRuleProfile? rules)
     {
         var count = 0;
         // The numbers of a file are int; the probe stops at the first missing headline, so it never runs past the file.
@@ -251,7 +251,7 @@ public sealed class WrittenTexts
     /// ASCII digit has no markup: its whole text, font 0, not centred (WRD3); null <paramref name="rules"/> read as the original.
     /// </summary>
     [OriginalFunction(0x56C9F0, OriginalFunctionScope.Partial)]
-    public static WrittenMessage Markup(int number, string text, WrittenRuleProfile? rules = null)
+    public static WrittenMessage Markup(int number, string text, WrittenRuleProfile? rules)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (rules is { UnprefixedMessageLosesFirstCharacter: false } && (text.Length == 0 || !char.IsAsciiDigit(text[0])))

@@ -40,7 +40,7 @@ public sealed class CreatedPieces5460Tests
 
     private static AreaAiRouteTests.Scene Open(RuleMode rules, AreaCreatedPieces pieces, bool companion = false, bool corridor = false, int size = 32) =>
         AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new(30, 30), rules: rules, companion: companion, corridor: corridor, size: size,
-            adjust: (session, scene) => scene with { Pieces = () => pieces.Cells(session, AreaAiRouteTests.Map, Prototype) });
+            adjust: (session, scene) => scene with { Shared = scene.Shared with { Pieces = () => pieces.Cells(session, AreaAiRouteTests.Map, Prototype) } });
 
     private static string Put(GameSessionOwner session, int prototype, CellCoord cell)
     {

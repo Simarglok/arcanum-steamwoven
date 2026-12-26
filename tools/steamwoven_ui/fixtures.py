@@ -5,7 +5,7 @@
     python3 -B tools/steamwoven_ui/fixtures.py build [--out DIR] [--only ID,...]
     python3 -B tools/steamwoven_ui/fixtures.py self-test
 
-Owner decision 2026-11-24 (#3098, option A): these parts are kit parts, not a layer of the window's old art. All but one are cut from the player's own HD pack (rule P, pack first): the character sheet's by `label_parts.py`
+Owner decision 2026-11-24 (#3098, option A): these parts are kit parts, not a layer of the window's old art. All but two (the item cell, drawn here, and the count signs, `count_icons.py`) are cut from the player's own HD pack (rule P, pack first): the character sheet's by `label_parts.py`
 (ARC-UI-3299) and `sheet_parts.py` (ARC-UI-3321), the inventory family's and the schematic window's by `window_parts.py` (ARC-UI-3474). One is drawn here by rule, deterministically, with no pixel of the original: the item grids'
 cell well (`grid.inventory_cells`, ARC-UI-3342). `build` writes its master PNG, RGBA, at the part's master size (the unit size x 3.6 on the 6 px grid, `kit_check.snap`), to `local/steamwoven-ui/masters/<id>.png`
 (ignored by git), ready for `bake.py`. The viewer's table of the same parts is `SteamwovenKitTable.FixtureUnits` (`src/Arcanum.Presentation/SteamwovenKitComposer.cs`); a test pins it to `FIXTURES` through `kit.json`.
@@ -51,7 +51,7 @@ class Fixture:
     height: int
     windows: tuple[str, ...]  # census windows that draw it
     note: str
-    cut: bool = False  # not drawn here: a picture cut from the player's own HD frame by `label_parts.py` (ARC-UI-3299), `sheet_parts.py` (ARC-UI-3321) or `window_parts.py` (ARC-UI-3474)
+    cut: bool = False  # not drawn here: a picture cut from the player's own HD frame by `label_parts.py` (ARC-UI-3299), `sheet_parts.py` (ARC-UI-3321) `window_parts.py` (ARC-UI-3474), or made by `count_icons.py` (ARC-UI-3315)
 
     @property
     def master(self) -> tuple[int, int]:
@@ -74,7 +74,7 @@ FIXTURES: tuple[Fixture, ...] = (
     Fixture("fixture.name_pit", 245, 66, INV_FAMILY, "the figured brass plate behind the weights and speed text at 113, 21, old HD look", cut=True),
     Fixture("fixture.quote_field", 272, 43, ("G03", "M10"), "the field behind the merchant's quote line at 79, 122, old HD look", cut=True),
     Fixture("fixture.count_pit", 64, 20, INV_FAMILY, "the field behind a count (gold, four ammunition) at 725, 70 + 23 k, old HD look (the first, drawn five times)", cut=True),
-    Fixture("fixture.count_icons", 38, 118, INV_FAMILY, "the five count signs (gold, arrows, bullets, charges, fuel) at 690, 67, one every 23 units, old HD look", cut=True),
+    Fixture("fixture.count_icons", 38, 118, INV_FAMILY, "the five count signs (coins, arrows, bullets, charges, fuel) at 690, 67, one every 23 units, drawn as one set (count_icons.py, ARC-UI-3315)", cut=True),
     Fixture("fixture.weapon_frame", 101, 89, INV_FAMILY, "the rounded double-rim panel of the weapon slot at 21, 311, old HD look (ARC-UI-3366)", cut=True),
     Fixture("fixture.doll_small", 240, 205, ("G02", "G03", "G04", "M10"), "the other party's doll at 60, 176: its frame, grid and two corner frames as arts 337 and 349 have them at 0.66 (ARC-UI-5443)", cut=True),
     Fixture("fixture.shield_frame", 101, 89, INV_FAMILY, "the rounded double-rim panel of the shield slot at 246, 311, old HD look (ARC-UI-3366)", cut=True),
@@ -106,10 +106,10 @@ EDGE: Colour = (41, 49, 57)  # the original's grid line (art 234, 235, 221 and 2
 
 
 def draw(ident: str) -> pngio.Image:
-    """The master of the fixture drawn by rule. Raises KeyError for an unknown id, and for a cut one (`label_parts.py`, `sheet_parts.py` and `window_parts.py` make those from the player's HD pack)."""
+    """The master of the fixture drawn by rule. Raises KeyError for an unknown id, and for a cut one (another tool makes it, `build_kit.fixture_tool` names it)."""
     fixture = BY_ID[ident]
     if fixture.cut:
-        raise KeyError(f"{ident} is cut from the player's HD pack by label_parts.py, sheet_parts.py or window_parts.py, not drawn here")
+        raise KeyError(f"{ident} is made by another tool (build_kit.fixture_tool), not drawn here")
     width, height = fixture.master
     image = pngio.Image.blank(width, height, (*GRID_GROUND, 255))
     # the line's unit, [width - LINE_WIDTH, width) of the cell, as the share of each pixel column (and row) it covers

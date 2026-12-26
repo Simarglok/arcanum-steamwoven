@@ -92,6 +92,14 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(names([opened("Failed").replace("status=Started", "status=Failed")]), [])
         self.assertEqual(names([opened("AwaitingSelection"), opened("AtFrontier")]), [])
 
+    def test_a_swallowed_host_error_warns_once_per_place_and_fails_nothing(self):
+        def line(hook="DropScript", item=7):
+            return f"{STAMP}ARC-DEV-5903 host-error hook={hook} in=Ask error=InvalidOperationException at=Host.Drop message=no row of item {item}"
+        hits = log_watchdog.check([line(), line(item=8), line("DyingScript")], warn_only={})
+        self.assertEqual([(h.rule, h.severity, h.count) for h in hits], [("swallowed-host-error", "warn", 2), ("swallowed-host-error", "warn", 1)])
+        self.assertIn("InvalidOperationException at Host.Drop caught 2 times (hook DropScript in Ask) (log lines 1,2)", hits[0].format())
+        self.assertFalse(log_watchdog.failing(hits))
+
     def test_the_log_is_read_with_or_without_the_report_stamp(self):
         bare = [line.removeprefix(STAMP) for line in [destroyed(), heartbeat(), heartbeat()]]
         self.assertIn(("heartbeat-after-destroy", "fail"), names(bare))

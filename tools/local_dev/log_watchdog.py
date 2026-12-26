@@ -30,8 +30,8 @@ MAX_LINES_SHOWN = 3  # the first lines of a hit shown in its report line
 RULES_FILE = Path(__file__).with_name("log_watchdog_rules.json")  # ARC-DEV-4315: shared with the viewer's session counters
 _SPEC = json.loads(RULES_FILE.read_text(encoding="utf-8"))
 MAX_WIDTH = _SPEC["maxWidth"]
-DESTROYED, HEARTBEAT, REFUSED_TALK, CONVERSATION_OPENED, PROCESS_START = (
-    re.compile(_SPEC["patterns"][name]["regex"]) for name in ("destroyed", "heartbeat", "refusedTalk", "conversationOpened", "processStart"))
+DESTROYED, HEARTBEAT, REFUSED_TALK, CONVERSATION_OPENED, HOST_ERROR, PROCESS_START = (
+    re.compile(_SPEC["patterns"][name]["regex"]) for name in ("destroyed", "heartbeat", "refusedTalk", "conversationOpened", "hostError", "processStart"))
 # A new world (PROCESS_START): a process start, or a built AI host (a smoke process runs many stages, each in a fresh world where an
 # object a script killed in the stage before is alive again; an owner log builds one at each map entry).
 STATE_DESTRUCTIVE = tuple(_SPEC["destructiveChanges"])  # the changes whose repeat for one object is a defect (a toggle may repeat)
@@ -133,9 +133,22 @@ def dialog_without_node(lines: Sequence[str], threshold: int, severity: str) -> 
             for n, m in found]
 
 
+def swallowed_host_error(lines: Sequence[str], threshold: int, severity: str) -> list[Hit]:
+    """Rule `swallowed-host-error` (warn, threshold 1): the session caught an error of its host (a script, a sink, a notice) and went on
+    with its usual answer for that, so the player sees "the script did nothing" (#5903). One hit per hook, place in the session, kind of error
+    and method that threw. A warning: a host may refuse by throwing; whether it is a defect is read from the log lines (they hold the message)."""
+    found: dict[tuple[str, ...], list[int]] = {}
+    for number, line in enumerate(lines, 1):
+        if (m := HOST_ERROR.search(line)):
+            found.setdefault(m.groups(), []).append(number)
+    return [Hit("swallowed-host-error", severity, len(numbers), _short(f"{error} at {at} caught {len(numbers)} times (hook {hook} in {caller})"), tuple(numbers))
+            for (hook, caller, error, at), numbers in found.items() if len(numbers) >= threshold]
+
+
 _CHECKS: dict[str, Callable[[Sequence[str], int, str], list[Hit]]] = {
     "heartbeat-after-destroy": heartbeat_after_destroy, "repeated-destroy": repeated_destroy,
-    "repeated-refused-talk": repeated_refused_talk, "dialog-without-node": dialog_without_node}
+    "repeated-refused-talk": repeated_refused_talk, "dialog-without-node": dialog_without_node,
+    "swallowed-host-error": swallowed_host_error}
 # Severity, threshold and doc of each rule come from the shared rules file; the check of each is the function above.
 RULES: tuple[Rule, ...] = tuple(Rule(r["name"], r["severity"], r["threshold"], _CHECKS[r["name"]], r["doc"]) for r in _SPEC["rules"])
 # Rules lowered from fail to warn because a stage hits them on clean main: rule name -> issue (empty at the start).
@@ -146,10 +159,12 @@ def check(lines: Iterable[str], rules: Sequence[Rule] = RULES, warn_only: dict[s
     """The hits of every rule over the log's lines, in the rules' order."""
     warn_only = WARN_ONLY if warn_only is None else warn_only
     text = list(lines)
+    # A host error's message is free text and may quote another line: such a line counts for its own rule only.
+    others = ["" if HOST_ERROR.search(line) else line for line in text]
     hits: list[Hit] = []
     for rule in rules:
         severity = WARN if rule.name in warn_only else rule.severity
-        hits.extend(rule.check(text, rule.threshold, severity))
+        hits.extend(rule.check(text if rule.check is swallowed_host_error else others, rule.threshold, severity))
     return hits
 
 

@@ -16,14 +16,14 @@ public sealed class SpellComponentTests
 
     private static SpellRecordTable Read(MesFile list, SpellRecordMode mode)
     {
-        var read = SpellRecordTable.Read(list, Types, mode);
+        var read = SpellRecordTable.Read(list, Types, mode, fixes: null);
         Assert.AreEqual(SpellDataStatus.Read, read.Status, $"{mode}: {read.Refusal}");
         return read.Table!;
     }
 
     private static void Refused(MesFile list, SpellRecordMode mode, SpellDataStatus status, int entry, string? token = null)
     {
-        var read = SpellRecordTable.Read(list, Types, mode);
+        var read = SpellRecordTable.Read(list, Types, mode, fixes: null);
         Assert.AreEqual((status, (int?)entry), (read.Status, read.Refusal?.Entry), $"{mode}: {read.Refusal}");
         if (token is not null) Assert.AreEqual(token, read.Refusal!.Token, $"{mode}");
     }

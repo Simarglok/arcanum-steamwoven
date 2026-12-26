@@ -50,7 +50,7 @@ public sealed class AreaHealerCastTests
             placed: () => host?.Movers.All.ToDictionary(m => m.Key, m => ((long X, long Y)?)(m.Cell.X, m.Cell.Y)) ?? []);
         var events = new AreaEventWorld(() => f.Combat, () => null, ai: () => host);
         var caster = new SessionSpellCaster(f.Session, n => n == Spell ? Record() : null, spellMap, events);
-        var scene = f.Scene(0, steps, [new(f.B, f.RowB, NpcCell)]) with { Spells = () => caster, ConversationPartner = talking ? () => f.B : null };
+        var scene = f.Scene(0, steps, [new(f.B, f.RowB, NpcCell)]) with { Spells = () => caster, ConversationPartner = talking ? () => f.B : () => null };
         host = f.Build(scene);
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 20 }).Disposition, "the hero is hurt");
         if (led) Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition, "the NPC follows the hero");

@@ -103,7 +103,7 @@ public static class AreaMapPlans
 
     /// <param name="data">The data-fix rules the map opens under (ARC-DATA-037: the <c>map.patch</c> switch MP7); null reads the
     /// retail data (<see cref="Fixes.DataFixProfile.Original"/>).</param>
-    public static AreaMapPlanResult Create(ContentStack stack, WorldCatalog catalog, string mapName, Fixes.DataFixProfile? data = null)
+    public static AreaMapPlanResult Create(ContentStack stack, WorldCatalog catalog, string mapName, Fixes.DataFixProfile? data)
     {
         ArgumentNullException.ThrowIfNull(stack); ArgumentNullException.ThrowIfNull(catalog); ArgumentNullException.ThrowIfNull(mapName);
         var map = catalog.Find(mapName);
@@ -352,7 +352,7 @@ public static class AreaMapPlans
     /// ARC-DEV-118 (MIG9 S5b): the map patch as a plan binds it (ARC-DATA-028): <c>rules/map.patch</c> from the stack's winner when a map opens, parsed,
     /// with the headers of the scripts it attaches resolved through the stack; null when the stack holds none, or when it cannot be read.
     /// </summary>
-    public static MapPatchRead? ReadMapPatch(ContentStack stack, Fixes.DataFixProfile? data = null) => ReadMapPatch(stack, data, out _);
+    public static MapPatchRead? ReadMapPatch(ContentStack stack, Fixes.DataFixProfile? data) => ReadMapPatch(stack, data, out _);
 
     /// <summary><see cref="ReadMapPatch(ContentStack, Fixes.DataFixProfile?)"/> that also says why a patch the stack holds was not read: <paramref name="refusal"/> is
     /// null when there is none or it was read, else the plan's refusal (<see cref="AreaMapPlanStatus.TooLarge"/>, <see cref="AreaMapPlanStatus.Unreadable"/>), so
