@@ -396,7 +396,7 @@ class OtherService(unittest.TestCase):
             (root / "inbox" / batch / "ref.png").write_bytes(b"ref " + batch.encode())
             (root / "inbox" / batch / "batch.json").write_text(json.dumps({"items": [{"id": "art-700", "prompt_file": "p.txt", "references": [{"file": "ref.png"}]}]}))
             (root / "outbox" / batch / "art-700.provenance.json").write_text(json.dumps(
-                {"batch": batch, "run": batch, "date": "2026-12-08", "outcome": outcome, "refusal_text": answer, "codex_text": "words", "prompt_sha256": prompt_library.sha256_text(text)}))
+                {"batch": batch, "run": batch, "date": f"2026-12-0{batch[1]}", "outcome": outcome, "refusal_text": answer, "codex_text": "words", "prompt_sha256": prompt_library.sha256_text(text)}))
         return root
 
     def test_the_folder_and_the_list(self):
@@ -425,6 +425,7 @@ class OtherService(unittest.TestCase):
             self.assertIn("blocked by the safety system", (made / "codex-answer.txt").read_text())
             lines = path.read_text().splitlines()
             self.assertEqual(lines[1].split("\t")[2:4] + lines[1].split("\t")[6:], ["2", "b1,b2", "asked on Monday"])
+            self.assertEqual(lines[1].split("\t")[4:6], ["2026-12-02", "blocked by the safety system"])   # the row tells the last refusal, whichever prompt was chosen
             self.assertEqual(lines[2:], ["# a note"])
 
     def test_what_was_not_refused_is_not_set_aside(self):
@@ -482,6 +483,13 @@ class LocalEdit(unittest.TestCase):
             self.assertIn("Change ONLY", text)
             self.assertIn("arm: from 61 to 85 percent of the picture width", text)
             self.assertNotIn("{", text)
+            for name, colour, word in (("green", (17, 240, 20), "pure green"), ("magenta", (240, 10, 235), "pure magenta")):   # the ground of the base, not of the record
+                Image.new("RGB", (400, 300), colour).save(root / "other.png")
+                made = schematic_batch.build_edit_inbox(name, 366, root / "other.png", self.EDIT, root)
+                self.assertIn(word, (made / item["prompt_file"]).read_text())
+            Image.new("RGB", (400, 300), (200, 180, 140)).save(root / "paper.png")
+            with self.assertRaises(core.InputError):
+                schematic_batch.build_edit_inbox("e3", 366, root / "paper.png", self.EDIT, root)
             with self.assertRaises(core.InputError):
                 schematic_batch.build_edit_inbox("e2", 366, root / "square.png", self.EDIT, root)
             path = root / "edit.json"

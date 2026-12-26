@@ -225,8 +225,9 @@ def set_aside(art: int, local_root: Path, pack: Path, game=None, batch: str | No
         "original-1x.png, original-4x.png: the record picture. pack.png: the frame of today's HD pack. item-*.png: the game's pictures of the item and its ingredients.",
         "prompt.txt: the refused prompt, word for word; refs/: the references it was sent with. codex-answer.txt: every refusal.",
         f"Save the result here as result.png (4:3, flat ground), then: schematic.py build --record {art}=result.png", *notes]) + "\n", encoding="utf-8")
-    answer = " ".join((last.get("refusal_text") or last.get("detail") or "").split())
-    write_list(root / LIST_FILE, (str(art), name, str(len(refused)), ",".join(dict.fromkeys(r["batch"] for r in refused)), str(last.get("date")), answer))
+    newest = refused[-1]                 # the list tells the last refusal, whichever prompt `batch` chose
+    answer = " ".join((newest.get("refusal_text") or newest.get("detail") or "").split())
+    write_list(root / LIST_FILE, (str(art), name, str(len(refused)), ",".join(dict.fromkeys(r["batch"] for r in refused)), str(newest.get("date")), answer))
     return folder
 
 
@@ -269,14 +270,24 @@ def load_edit(path: Path) -> dict:
         raise InputError(f"{path}: not an edit description ({error})") from error
 
 
-def compose_edit(data: dict, art: int, edit: dict, folder: Path = FOLDER) -> str:
-    record = data["records"].get(str(art))
-    if record is None:
+def base_ground(rgb: Image.Image) -> str:
+    """The key ground a base drawing stands on, read from its border: an accepted drawing may be older than the ground its record asks for now."""
+    pixels = np.asarray(rgb.convert("RGB"))
+    red, green, blue = np.median(np.concatenate([pixels[0], pixels[-1], pixels[:, 0], pixels[:, -1]]), axis=0)
+    if green > 180 and max(red, blue) < 100:
+        return "green"
+    if min(red, blue) > 180 and green < 100:
+        return "magenta"
+    raise InputError(f"the border of the base picture ({red:.0f}, {green:.0f}, {blue:.0f}) is neither the green nor the magenta ground")
+
+
+def compose_edit(data: dict, art: int, edit: dict, ground: str, folder: Path = FOLDER) -> str:
+    if str(art) not in data["records"]:
         raise InputError(f"art {art} has no lines in {folder / 'records.json'}")
     percent = lambda v, whole: f"{100 * v / whole:.0f}"
     parts = "\n".join(f"- {p['name']}: from {percent(p['box'][0], core.UW)} to {percent(p['box'][2], core.UW)} percent of the picture width, "
                       f"from {percent(p['box'][1], core.UH)} to {percent(p['box'][3], core.UH)} percent of its height" for p in edit["allowed"])
-    text = (folder / "edit.txt").read_text(encoding="utf-8").format(change=edit["change"].strip(), parts=parts, schematic=data["roles"]["schematic"], **data["grounds"][record["ground"]])
+    text = (folder / "edit.txt").read_text(encoding="utf-8").format(change=edit["change"].strip(), parts=parts, schematic=data["roles"]["schematic"], **data["grounds"][ground])
     if not text.isascii():
         raise InputError(f"art {art}: the edit prompt is not plain ASCII")
     return text
@@ -285,11 +296,11 @@ def compose_edit(data: dict, art: int, edit: dict, folder: Path = FOLDER) -> str
 def build_edit_inbox(batch: str, art: int, base: Path, edit: dict, local_root: Path, folder: Path = FOLDER) -> Path:
     """The batch of one local edit: the BASE drawing (4:3, on its flat ground) and the schematic."""
     data = load(folder)
-    text = compose_edit(data, art, edit, folder)
     with Image.open(base) as picture:
         rgb = picture.convert("RGB")
     if abs(rgb.width / rgb.height / (4 / 3) - 1) > core.ASPECT_TOLERANCE:
         raise InputError(f"the base picture is {rgb.width}x{rgb.height}, not 4:3")
+    text = compose_edit(data, art, edit, base_ground(rgb), folder)
     with Image.open(schematic_run.frame_path(local_root, art)) as frame:
         original = on_canvas(frame)
     return write_batch(local_root, batch, lambda root: [write_item(root, batch, f"art-{art}", f"local edit of schematic record {art}", text, [("BASE", "base.png", rgb), ("SCHEMATIC", "original.png", original)])])
