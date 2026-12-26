@@ -587,10 +587,10 @@ Godot,TerrainViewerCursor.cs,Interface
 Godot,TerrainViewerDebugMode.cs,Diagnostics
 Godot,TerrainViewerDialog*.cs,Dialog
 Godot,TerrainViewerDirectFrameWarm.cs,Hd
-Godot,TerrainViewerDyingAnimation.cs,Animation
 Godot,TerrainViewerEdgeScroll.cs,Input
 Godot,TerrainViewerEvidence.cs,Diagnostics
 Godot,TerrainViewerEyeCandyPort.cs,Animation
+Godot,TerrainViewerFallenBodiesPort.cs,Animation
 Godot,TerrainViewerFateCounter.cs,Hud
 Godot,TerrainViewerFire.cs,Combat
 Godot,TerrainViewerFollower*.cs,Party
@@ -680,6 +680,7 @@ Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
+Godot,ViewerFallenBodies.cs,Animation
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
