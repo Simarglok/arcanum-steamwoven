@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from tools.local_dev import github_tests, own_home, smoke, smoke_history, smoke_verify, smoke_zones, viewer_tests
+from tools.local_dev import github_tests, own_home, smoke, smoke_history, smoke_verify, smoke_zones, structure_check, viewer_tests
 
 own_home.use()  # ARC-DEV-5841: verify-pr reads the merge turn, never the machine's
 
@@ -127,6 +127,7 @@ class RunTests(unittest.TestCase):
                 mock.patch.object(smoke, "map_stages", return_value=KNOWN), \
                 mock.patch.object(smoke_history, "recent", return_value=[*entries, {**viewer(9), "step": "mac-tests"}]), \
                 mock.patch.object(smoke_history, "work_tree", return_value="T1"), \
+                mock.patch.object(structure_check, "faults", return_value=[]), \
                 mock.patch.object(github_tests, "Github", return_value=mock.Mock(answer=lambda check: self.github.get(check, github_tests.Answer("none", "no run")))), \
                 mock.patch.object(smoke, "ROOT", Path("/x") / CHECKOUT), redirect_stdout(out):
             code = smoke.run(argparse.Namespace(target="verify-pr", base=None))

@@ -191,7 +191,7 @@ public sealed class CombatWearRulesTests
         var door = Run(Melee() with { TargetKind = AttackTargetKind.Portal, Target = Npc() with { Material = ObjectMaterial.Wood } },
             Concat(Opening(), new[] { (Normal, 8) }));
         Assert.AreEqual(new AttackWear(DamageRecipient.Target, false, EquipmentSlot.Armor, 0, 0, false, false, AttackerWearKind.Weapon, 2, true), door.Wear);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AttackResolver.Resolve(Melee() with { Weapon = Sword() with { ArtSubtype = 16 } }, new SeededRolls(1)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AttackResolver.Resolve(Melee() with { Weapon = Sword() with { ArtSubtype = 16 } }, new SeededRolls(1), criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven));
     }
 
     private static AttackDamage Packet() => new(DamageRecipient.Target, DamageByType.Zero with { Normal = 7 }, DamageByType.Zero with { Normal = 7 },

@@ -212,7 +212,7 @@ REGISTRATIONS: dict[str, tuple[re.Pattern[str], tuple[str, ...]]] = {
     _C + "TerrainViewerApp.cs": (re.compile(r"^\s*$|^\s*//"), (COMPLETE,)),
     _V + "TerrainViewerNativeSmoke.cs": (re.compile(r"^\s*$|^\s*//|^[\s}{]*(else )?if \((\w+ is not null && )?(Stage\(|only\??\.Contains\()\"[a-z0-9-]+\"\)( == true)?\) *[{]? *await \w+\([^;]*\);"),
                                  (COMPLETE,)),
-    _V + "TerrainViewerAreaMapStreamSmokeParts.cs": (re.compile(r"^\s*$|MapSmokeStageNames\s*=\s*\["), (WALK,)),
+    _V + "TerrainViewerAreaMapStreamSmokeParts.cs": (re.compile(r"^\s*$|MapSmokeStageNames\s*=\s*\[|^\s*\"[a-z0-9-]+\",\s*$"), (WALK,)),
 }
 
 

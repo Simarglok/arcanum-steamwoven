@@ -352,7 +352,7 @@ history held about 500 runs of such copies of one template).
   was only seen to pass in one place its default is that place and another one is not refused. `junk` runs on the
   ruins (the main map has no container with two items), `critter-light` on `tulla interior - battle - conveyance` (an NPC
   there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset). A new stage needs a row
-  (the tests fail without one); the zones below are built on this table.
+  (the tests fail without one) and one line of its own in each list that names it, beside the stage it is most like and not at the end, so that two branches that each add a stage merge; the zones below are built on this table.
 - **Stage times (ARC-DEV-399, Q3 of the diagnosis).** The viewer's map smoke times each stage it runs
   (`TerrainViewerSmokeStageSet`: the chain's own question "does this stage run" is the stage's start, the next one its end) and prints
   `ARC-DEV-399 stage-time NAME ms=N` as each ends (a failing run prints the interrupted stage's too; a whole-battery run with no
@@ -516,7 +516,8 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
   holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841), and
   requires the root .NET, viewer and tooling tests, the self-tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855) and
-  `smoke mac-tests` on these files (ARC-DEV-5856). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+  `smoke mac-tests` on these files (ARC-DEV-5856). It also fails on a new comment that begins with a task code and on a raised number of the
+  [code structure's list](../architecture/code-structure.md). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
 #### Viewer tests gate (ARC-DEV-4303)
 

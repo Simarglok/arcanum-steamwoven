@@ -31,7 +31,7 @@ public sealed class AiParameterTableRealDataTests
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
             AreaSnapshot snapshot;
-            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open()) snapshot = owner.LoadStrict();
+            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open()) snapshot = owner.LoadStrict();
             foreach (var row in snapshot.Objects.Where(r => r.Type == CombatFieldReader.NpcType && r.Scope == AreaScope.Core))
             {
                 npcs++;

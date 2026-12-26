@@ -64,10 +64,10 @@ class PortReportTests(unittest.TestCase):
                 self.assertNotEqual(0, self.report(code=code, text=text))
                 self.assertIn("NOT MEASURED", self.said[-1])
 
-    def test_every_file_of_the_tracked_list_is_there_once(self) -> None:
+    def test_every_file_of_the_tracked_list_is_one_file_of_its_class(self) -> None:
         rows = [line.split("\t") for line in (port_report.ROOT / port_report.PLAN).read_text().splitlines() if line and line[0] != "#"]
         self.assertTrue(rows)
-        self.assertLessEqual({row[0] for row in rows}, {"core", "slice", "class", "shared"})
+        self.assertLessEqual({row[0] for row in rows}, {"core", "view", "slice", "class", "shared"})
         for _, name, owner, limit, files in (row for row in rows if row[0] == "slice"):
             self.assertEqual("10" if name.startswith("session-") else "40", limit, "the limits of epic #5894")
             for file in files.split(" "):

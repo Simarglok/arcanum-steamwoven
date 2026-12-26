@@ -181,7 +181,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=commented).zones, (CORE,))
         rewritten = lambda path: ["return stages.All(MapSmokeStageNames.Contains) ? stages : throw new Exception();"]
         self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStreamSmokeParts.cs", lines=rewritten).zones, (CORE, WALK))
-        stage_list = lambda path: ["    private static readonly string[] MapSmokeStageNames = [...];"]
+        stage_list = lambda path: ['        "new-stage",', '        "old-stage",']
         self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStreamSmokeParts.cs", lines=stage_list).zones, (CORE,))
         other = lambda path: ["    int streamMargin = 9;"]
         self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStreamSmokeParts.cs", lines=other).zones, (CORE, WALK))

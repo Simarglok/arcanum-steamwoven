@@ -27,7 +27,7 @@ public sealed class GeneratorItemCensusRealDataTests
         Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
         using var stack = ContentStack.Open(discovery.Plan!).Stack!;
         var catalog = WorldCatalog.Open(stack);
-        var patch = AreaMapPlans.ReadMapPatch(stack);
+        var patch = AreaMapPlans.ReadMapPatch(stack, data: null);
         var raw = new byte[24];
         int generators = 0, items = 0, unlisted = 0, persistent = 0, itemFlagsRead = 0, objectFlagsRead = 0, withScripts = 0, spellFlags = 0, itemFlagsStored = 0;
         var content = new List<string>();

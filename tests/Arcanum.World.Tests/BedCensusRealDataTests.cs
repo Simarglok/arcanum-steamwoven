@@ -42,7 +42,7 @@ public sealed class BedCensusRealDataTests
         foreach (var map in catalog.Maps)
         {
             if (map.SectorFiles.Count > AreaMapPlans.MaxSectorFiles) { skipped++; Console.WriteLine($"ARC-WORLD-1162 not read: {map.Name} ({map.SectorFiles.Count} sector files)"); continue; }
-            var created = AreaMapPlans.Create(stack, catalog, map.Name);
+            var created = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             if (created.Status != AreaMapPlanStatus.Ready) { skipped++; Console.WriteLine($"ARC-WORLD-1162 not read: {map.Name}: {created.Status}"); continue; }
             using var owner = created.Plan!.Open();
             var snapshot = owner.LoadStrict();
@@ -97,7 +97,7 @@ public sealed class BedCensusRealDataTests
         foreach (var map in catalog.Maps)
         {
             if (map.SectorFiles.Count > AreaMapPlans.MaxSectorFiles) { mains.Add(map); continue; }
-            if (AreaMapPlans.Create(stack, catalog, map.Name).Status != AreaMapPlanStatus.Ready) continue;
+            if (AreaMapPlans.Create(stack, catalog, map.Name, data: null).Status != AreaMapPlanStatus.Ready) continue;
             whole.Add(SectorBedReader.Read(catalog, map));
         }
         Console.WriteLine($"ARC-WORLD-1262 reader on the 80 maps: maps={whole.Maps} placed-beds={whole.Beds} with-use-script={whole.Scripted} npc-rows-with-route={whole.NpcRoutes} night-on-bed={whole.NightOnBed} day-on-bed={whole.DayOnBed} either={whole.EitherOnBed}");
