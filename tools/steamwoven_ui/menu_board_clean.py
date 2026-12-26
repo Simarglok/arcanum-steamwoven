@@ -41,14 +41,18 @@ BOARD_HASH = "822bd5154fd2"
 LAYERS = (("hardware.menu_plate_left", 0, 0), ("hardware.menu_plate_right", 1914, 0), ("hardware.hud_top_rivet", 846, 0), ("hardware.hud_top_rivet", 786, 108),
           ("hardware.hud_top_rivet", 1992, 0), ("hardware.hud_top_rivet", 2052, 114))
 PLACE = (slice(0, 33), slice(1868, 1916))        # rows, columns: the wood left of the right plate's tip (x 519 to 532, y 0 to 9), relit too
-BAND = 8                                         # units
+BAND = 15                                        # units
 MIDDLE = (1010, 1880)                            # columns with no iron
-DOT = 4                                          # levels a dot stands off the drawn wood, at least
+DOT, FOOT_DOT = 4, 12                            # levels a dot stands off the drawn wood, at least; in the last three rows, where the wood already fades to the foot
 QUIET = (slice(30, 80), slice(1560, 1700))       # rows, columns: quiet grain of the board
-GRAIN = 1.5                                      # its strength where it stands for wood that was never drawn
+TILE_AT = 1893                                   # column where that piece starts, so that its turn does not show at the plates
+GRAIN = 1.7                                      # its strength where it stands for wood that was never drawn
+GRAIN_RANGE = (0.82, 1.2)                        # no scratch of its own
+LEVEL = 1.8                                      # px along the grain over which that grain is drawn out, so it runs level
+SPOILT = 8                                       # px beside the right plate's iron where the drawn wood holds its glow and dark
 BROAD = (6, 14)                                  # px down and along the grain
 LIGHT, COLOUR = (1.2, 2.2), (3, 6)               # units of art 336 over which its light and its colour are compared
-LIGHT_RANGE, COLOUR_RANGE = (0.7, 1.6), (0.96, 1.04)
+LIGHT_RANGE, COLOUR_RANGE = (0.7, 1.4), (0.96, 1.04)
 ROUNDS = 5
 
 
@@ -106,9 +110,10 @@ def regrown(wood: np.ndarray, iron: np.ndarray, right: np.ndarray) -> np.ndarray
     """The drawn wood with the board's own quiet grain, at the light of the wood beside it, where the iron was."""
     quiet = wood[QUIET]
     share = quiet / np.maximum(np.dstack([ndi.gaussian_filter(quiet[..., i], BROAD, mode="reflect") for i in range(3)]), 1)
-    rows, columns = np.arange(wood.shape[0]) % (2 * quiet.shape[0]), np.arange(wood.shape[1]) % (2 * quiet.shape[1])
+    rows, columns = np.arange(wood.shape[0]) % (2 * quiet.shape[0]), (np.arange(wood.shape[1]) - TILE_AT) % (2 * quiet.shape[1])
     rows, columns = np.minimum(rows, 2 * quiet.shape[0] - 1 - rows), np.minimum(columns, 2 * quiet.shape[1] - 1 - columns)
-    fill = soft(wood, BROAD, ~iron) * (1 + (share[np.ix_(rows, columns)] - 1) * GRAIN)
+    grain = np.dstack([ndi.gaussian_filter1d(share[np.ix_(rows, columns)][..., i], LEVEL, axis=1) for i in range(3)])
+    fill = soft(wood, BROAD, ~iron) * np.clip(1 + (grain - 1) * GRAIN, *GRAIN_RANGE)
     lead = [ndi.gaussian_filter(ndi.binary_dilation(iron, iterations=wide).astype(float), over) for wide, over in ((3, 2.5), (5, 3.5))]
     mix = np.where(iron, 1, np.where(right, lead[1], lead[0]))[..., None]
     return wood * (1 - mix) + fill * mix
@@ -155,12 +160,12 @@ def cleaned(board: np.ndarray, wood: np.ndarray, cut: np.ndarray, art: np.ndarra
     seen, right, over = cover < 0.97, np.broadcast_to(np.arange(WIDTH) > WIDTH // 2, cut.shape), np.broadcast_to(np.arange(HEIGHT)[:, None] < FOOT, cut.shape)
     drawn, off = pasted(board, wood, cut)
     iron = iron_of(wood)
-    fresh = (cut & ndi.binary_dilation(seen, iterations=5) | ndi.binary_dilation(iron, iterations=16) & right & seen) & over
+    fresh = (cut & ndi.binary_dilation(seen, iterations=5) | ndi.binary_dilation(iron, iterations=SPOILT + 11) & right & seen) & over
     zone = fresh | (ndi.distance_transform_edt(cover < 0.6) / K < BAND) & (np.arange(WIDTH) > MIDDLE[1]) & seen & over
     zone[PLACE] = True
-    dots = ndi.binary_dilation((off > DOT) & ~cut) & ~cut & (cover < 0.5) & over
-    dots[FOOT - 3:] = False                       # the wood already fades to the foot there
-    iron = np.where(right, ndi.binary_dilation(iron, iterations=5), iron)
+    least = np.where(np.arange(HEIGHT)[:, None] < FOOT - 3, DOT, FOOT_DOT)
+    dots = ndi.binary_dilation((off > least) & ~cut & over) & ~cut & (cover < 0.5) & over
+    iron = np.where(right, ndi.binary_dilation(iron, iterations=SPOILT), iron)
     source = regrown(toned(board, wood, ~cut & (off < 3)), iron, right)
     out = np.where(dots[..., None], drawn, board)
     out = relit(np.where(fresh[..., None], source, out), art, parts, zone, fresh, cover)
