@@ -124,6 +124,25 @@ class IronTests(unittest.TestCase):
         self.assertLess(iron[:20, :200, 0].std(), 6)
 
 
+def mirrored(plane: np.ndarray, wide: int = 60) -> float:
+    """The strongest likeness of the plane to its own mirror about any upright or level line, 0..1."""
+    return max(abs(np.corrcoef(g[:, x - wide:x].ravel(), g[:, x:x + wide][:, ::-1].ravel())[0, 1]) for g in (plane, plane.T) for x in range(wide, g.shape[1] - wide, 2))
+
+
+class GrainTests(unittest.TestCase):
+    def test_the_even_grain_has_no_mirror_and_no_repeat_and_keeps_its_strength(self) -> None:
+        plate = np.zeros((150, 400, 4))
+        plate[..., :3], plate[..., 3] = 50 + 4 * np.random.default_rng(3).normal(size=(150, 400, 1)), 255
+        plate[:, 118:, 3] = 0                                     # one whole piece of iron, as on the real plate
+        tiles = ts.fine_iron(plate)
+        self.assertGreater(mirrored(tiles[:, :900]), 0.9)         # what this rule is for: the tiles are mirrored
+        grain = ts.even_grain(tiles, (300, 900))
+        self.assertLess(mirrored(grain), 0.1)
+        for step in (232, 464):
+            self.assertLess(abs(np.corrcoef(grain[:, :-step].ravel(), grain[:, step:].ravel())[0, 1]), 0.1)
+        self.assertAlmostEqual(grain.std() / tiles.std(), 1, delta=0.05)
+
+
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
         self.assertEqual(13, len(build_kit.TOP_STRIP_PARTS))

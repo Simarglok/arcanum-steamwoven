@@ -271,7 +271,7 @@ def fine_wood(path: Path) -> np.ndarray:
 
 
 def fine_iron(plate: np.ndarray) -> np.ndarray:
-    """The grain of the iron there is, from a piece of it without a part or an opening, laid over the strip in mirrored tiles."""
+    """The grain of the iron there is, from a piece of it without a part or an opening, laid over the strip in mirrored tiles; what a part lies under is `even_grain` of it."""
     light = plate[..., :3] @ LUMA
     solid = ndi.minimum_filter((plate[..., 3] > 250).astype(int), 5) > 0
     grain = np.where(solid, light - ndi.gaussian_filter(light, 2.2), 0)
@@ -285,6 +285,14 @@ def fine_iron(plate: np.ndarray) -> np.ndarray:
     tile = np.hstack((tile, tile[:, ::-1]))
     tile = np.vstack((tile, tile[::-1]))
     return np.tile(tile, (SIZE[1] // tile.shape[0] + 1, SIZE[0] // tile.shape[1] + 1))[:SIZE[1], :SIZE[0]]
+
+
+def even_grain(fine: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """A grain with the look of `fine` and no repeat: `fine` is laid in mirrored tiles, which show as rosettes on a calm plate, so only the strength of its waves is kept and their places are drawn anew (always the same)."""
+    whole = np.tile(fine, (-(-shape[0] // fine.shape[0]), -(-shape[1] // fine.shape[1])))[:shape[0], :shape[1]]
+    strength = ndi.gaussian_filter(np.abs(np.fft.fft2(whole)) ** 2, 6, mode="wrap") ** 0.5      # without the peaks of the tiles' period
+    grain = np.fft.ifft2(np.fft.fft2(np.random.default_rng(5980).normal(size=shape)) * strength).real
+    return grain / grain.std() * whole.std()
 
 
 def under_parts(image: np.ndarray, known: np.ndarray, wanted: np.ndarray, reach: int = 3) -> np.ndarray:
@@ -430,7 +438,7 @@ def build(local_root: Path, masters: Path, out: Path) -> dict:
     strip, opened, plugged = original_strip(local_root / "census" / "frames")
     board = rgba(masters / "board.inttop.png", SIZE)
     plates = {side: rgba(masters / f"hardware.hud_plate_{side}.png", (PLATE_W, SIZE[1])) for side in ("left", "right")}
-    open_, shut, cover, fits = strip_plane(strip, opened, plugged, fine_wood(drawn), fine_iron(rgba(iron, (PLATE_W, SIZE[1]))))
+    open_, shut, cover, fits = strip_plane(strip, opened, plugged, fine_wood(drawn), even_grain(fine_iron(rgba(iron, (PLATE_W, SIZE[1]))), SIZE[::-1]))
     out.mkdir(parents=True, exist_ok=True)
     files = {}
 

@@ -26,6 +26,26 @@ def frame_with(box, scale: int = rb.PACK_K, paper=PAPER, wood=WOOD) -> np.ndarra
     return frame
 
 
+class PagesShadeTests(unittest.TestCase):
+    def test_the_pages_shade_the_lower_and_right_flap_only_and_a_weaker_shadow_is_not_doubled(self):
+        scale, corner = 4, (40, 23)
+        book = np.zeros((400 * scale, 668 * scale, 3))
+        cover = book[23 * scale:378 * scale, 40 * scale:601 * scale]
+        cover[:] = 60
+        cover[345 * scale:] = 40                                                            # the drawing has a weak shadow of its own on the lower flap
+        light = cast_shadow.pages_shade(book, corner, scale)
+
+        def at(picture, x, y):
+            return picture[round((y + corner[1]) * scale), round((x + corner[0]) * scale)]
+
+        for x, y in ((300, 350), (557, 200), (150, 348)):
+            self.assertAlmostEqual(at(light, x, y) * at(book, x, y)[0], 0.33 * 60, delta=1.5, msg=f"{x}, {y}")
+        self.assertAlmostEqual(at(light, 557, 350) * 40, 0.33 * 60, delta=4)               # the corner, where the two flaps' light is mixed
+        for x, y in ((300, 200), (5, 200), (300, 5), (5, 350), (557, 5)):                   # the pages, the left and upper flap and the two corners the light reaches
+            self.assertGreater(at(light, x, y), 0.99, f"{x}, {y}")
+        self.assertEqual(light[10, 10], 1)
+
+
 class CoverTests(unittest.TestCase):
     def test_a_box_is_covered_at_its_place_with_one_pixel_of_edge(self):
         cover = rb.box_cover((10.5, 5, 20, 15), 0, 4, (80, 100))

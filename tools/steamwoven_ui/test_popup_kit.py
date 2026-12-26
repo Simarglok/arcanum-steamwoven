@@ -31,7 +31,7 @@ def synthetic(w: int = 40, h: int = 24) -> pngio.Image:
 class PopupKitTests(unittest.TestCase):
     def test_every_spec_has_a_manifest_row_of_a_grid_size(self):
         rows = {r["id"]: r for r in json.loads(popup_kit.MANIFEST.read_text(encoding="utf-8"))["parts"]}
-        self.assertEqual(len(popup_kit.SPECS), 18)         # 128 is unused: no part (#3307); the three option plates of #3279
+        self.assertEqual(len(popup_kit.SPECS), 16)         # 128 is unused: no part (#3307); the three option plates of #3279
         for spec in popup_kit.SPECS:
             row = rows[spec.ident]
             self.assertEqual(row["source_arts"], ["file:optionminibackground" if spec.art == "x" else spec.art])
@@ -41,7 +41,7 @@ class PopupKitTests(unittest.TestCase):
 
     def test_pack_first_where_a_frame_exists(self):
         by = popup_kit.BY_ID
-        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "642", "671", "688", "826"])
+        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "671", "688", "826"])
         self.assertTrue(all(s.compose for s in popup_kit.SPECS if not s.pack), "an art without a frame of its own is composed from pack frames")
         self.assertEqual(popup_kit.provenance_of("hardware.mess_rot"), "pack:popup_kit:hardware.mess_rot")
         self.assertEqual(popup_kit.provenance_of("hardware.broadcast_rot"), "pack:popup_kit:hardware.broadcast_rot")
@@ -249,7 +249,7 @@ class PopupKitTests(unittest.TestCase):
 
     def test_the_arts_of_the_issue_less_the_unused_128(self):
         self.assertEqual(sorted(int(s.art) for s in popup_kit.SPECS if s.art != "x"),
-                         sorted([7, 200, 274, 288, 290, 291, 564, 642, 842, 822, 298, 826, 292, 565, 328, 671, 688]))
+                         sorted([7, 200, 274, 288, 290, 291, 564, 842, 822, 826, 292, 565, 328, 671, 688]))
 
     def test_classes(self):
         c = popup_kit.classify
