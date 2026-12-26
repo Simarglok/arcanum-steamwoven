@@ -156,7 +156,66 @@ def outside_cells(mask: list[bool]) -> list[bool]:
     return outside
 
 
-SPECK_CELLS = 2  # an enclosed hole of this many cells or fewer is a speck of the checker, filled (the key's eye is larger)
+SPECK_CELLS = 2  # an enclosed hole of this many cells or fewer in the dome's own colour is a speck, filled; a hole darker than the dome is drawn (`drawn_hole`), and stays whatever its size
+CUT_CELLS = 2  # a gap between two parts of the glyph at most this wide is a cut-out (the notch between a key's teeth): drawn at its full width, never smoothed over
+SQUARE_SHARE = 0.6  # an enclosed hole that fills this share of its box is square in the original (a round one of 3 x 3 cells is a plus, 5 of 9): its whole box is the hole
+
+
+def square_holes(mask: list[bool]) -> list[bool]:
+    """The mask with every small enclosed hole that is square in the original opened to its whole box: the lit edge of a hole (the key's eye) reads as glyph and would leave a triangle."""
+    out = list(mask)
+    outside = outside_cells(mask)
+    for part in components([not m and not o for m, o in zip(mask, outside)]):
+        xs, ys = [i % GRID for i in part], [i // GRID for i in part]
+        wide, high = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        if len(part) < ROUND_HOLE_MIN_CELLS and max(wide, high) <= 3 and len(part) >= SQUARE_SHARE * wide * high:
+            for y in range(min(ys), max(ys) + 1):
+                for x in range(min(xs), max(xs) + 1):
+                    out[y * GRID + x] = False
+    return out
+
+
+def gap_cells(mask: list[bool], straight: bool = False) -> list[bool]:
+    """The cells of every gap of at most CUT_CELLS cells with glyph on both sides in a row or a column. With `straight` only a gap that lies in the same place in two or more lines side by side (a notch or a slot with
+    straight sides): the narrow end of a V, a dent one cell deep and a slanted slit are left to the smoothing."""
+    out = [False] * len(mask)
+    for down in (False, True):
+        gaps = set()  # (line, first cell, cell after the last)
+        for line in range(GRID):
+            last = None  # the place of the last glyph cell in the line
+            for k in range(GRID):
+                if mask[k * GRID + line if down else line * GRID + k]:
+                    if last is not None and 1 <= k - last - 1 <= CUT_CELLS:
+                        gaps.add((line, last + 1, k))
+                    last = k
+        for line, start, end in gaps:
+            if not straight or (line - 1, start, end) in gaps or (line + 1, start, end) in gaps:
+                for k in range(start, end):
+                    out[k * GRID + line if down else line * GRID + k] = True
+    return out
+
+
+def cut_cells(mask: list[bool]) -> list[bool]:
+    """The cells of the glyph's small cut-outs, which smoothing must keep: the enclosed holes under ROUND_HOLE_MIN_CELLS cells, and the straight notches and slots of at most CUT_CELLS cells
+    (`gap_cells`). A step of a slanted edge has glyph on one side only, so an edge stays smooth."""
+    out = gap_cells(mask, straight=True)
+    outside = outside_cells(mask)
+    for part in components([not m and not o for m, o in zip(mask, outside)]):
+        for i in part:
+            out[i] = len(part) < ROUND_HOLE_MIN_CELLS  # a larger hole is a shape of its own, its edge smooth
+    return out
+
+
+def drawn_hole(part: list[int], labs: list, reference: list) -> bool:
+    """Whether an enclosed hole is drawn: every cell darker than the dome by HOLE_DARKER, and a lone cell darker by as much than each of the eight cells round it too (else it is a dark cell of the checker, or a part of
+    a shaded area)."""
+    if any(labs[i][0] >= reference[i][0] - HOLE_DARKER for i in part):
+        return False
+    if len(part) > 1:
+        return True
+    x, y = part[0] % GRID, part[0] // GRID
+    around = [labs[yy * GRID + xx][0] for yy in range(max(0, y - 1), min(GRID, y + 2)) for xx in range(max(0, x - 1), min(GRID, x + 2)) if (xx, yy) != (x, y)]
+    return labs[part[0]][0] < min(around) - HOLE_DARKER
 
 
 def glyph_mask(labs: list[tuple[float, float, float]], radius: float = DOME_RADIUS) -> tuple[list[bool], float]:
@@ -164,7 +223,8 @@ def glyph_mask(labs: list[tuple[float, float, float]], radius: float = DOME_RADI
     First the cells of the checker: a bright cell is lighter than the mean of its four neighbours by at least the threshold (Otsu split of that difference inside the dome: a smooth dome
     varies little, a checker a lot). Then the dome's colour near each cell (the mean of the cells that are not near the checker, a 9 x 9 window) and every cell COLOUR_DISTANCE away from
     it joins (the dark cells of a checker lie above the dome; the shield's bar and a dim idle arrow do not alternate). A cell HOLE_DARKER darker than the dome is a hole of the glyph
-    (the key's eye) and is never filled. The other cells whose four neighbours (three at the edge) are glyph are filled in, the mask is closed (grown, then shrunk by one cell), and
+    (the key's eye) and is never filled, whatever its size; a small hole that is square in the original is square in the mask (`square_holes`). Two or more touching cells of the dome's own colour with glyph
+    on both sides (the notch between two teeth) are a cut-out too: the dark cells of a checker never touch. The other cells whose four neighbours (three at the edge) are glyph are filled in, the mask is closed (grown, then shrunk by one cell), and
     connected pieces under MIN_PART_CELLS are dropped."""
     n = GRID * GRID
     core = [interior(i % GRID, i // GRID) for i in range(n)]
@@ -183,6 +243,10 @@ def glyph_mask(labs: list[tuple[float, float, float]], radius: float = DOME_RADI
     if not pool:
         raise CellsError("no dome cell outside the checker")
     global_dome = tuple(sorted(v[k] for v in pool)[len(pool) // 2] for k in range(3))
+    for part in components(dome_cells):
+        if len(part) < ROUND_HOLE_MIN_CELLS and all(labs[i][0] < global_dome[0] - HOLE_DARKER for i in part):
+            for i in part:  # the inside of a small dark hole is no dome
+                dome_cells[i] = False
     reference: list = [global_dome] * n
     mask = list(bright)
     for i in range(n):
@@ -196,14 +260,20 @@ def glyph_mask(labs: list[tuple[float, float, float]], radius: float = DOME_RADI
         if not bright[i] and lab_distance(labs[i], reference[i]) >= COLOUR_DISTANCE:
             mask[i] = True
     solid = [labs[i][0] >= reference[i][0] - HOLE_DARKER for i in range(n)]
+    plain = [not mask[i] and lab_distance(labs[i], reference[i]) < QUIET for i in range(n)]
     for i in range(n):
         if inside[i] and not mask[i] and solid[i] and sum(1 for j in neighbours4(i) if mask[j]) >= 3:
             mask[i] = True
     closed = erode(dilate(mask, 1))
     mask = [(m or (c and solid[i])) and inside[i] for i, (m, c) in enumerate(zip(mask, closed))]
+    filled = [m and p for m, p in zip(mask, plain)]
+    for part in components([f and g for f, g in zip(filled, gap_cells([m and not f for m, f in zip(mask, filled)]))]):
+        if len(part) >= 2:  # a notch the fill closed is opened again
+            for i in part:
+                mask[i] = False
     out_of = outside_cells(mask)
     for part in components([not m and not o for m, o in zip(mask, out_of)]):
-        if len(part) <= SPECK_CELLS:
+        if len(part) <= SPECK_CELLS and not drawn_hole(part, labs, reference):
             for i in part:
                 mask[i] = True
     out = [False] * n
@@ -211,7 +281,7 @@ def glyph_mask(labs: list[tuple[float, float, float]], radius: float = DOME_RADI
         if len(part) >= MIN_PART_CELLS:
             for i in part:
                 out[i] = True
-    return out, threshold
+    return square_holes(out), threshold
 
 
 def enclosed_holes(mask: list[bool]) -> list[tuple[float, float, float]]:
@@ -309,7 +379,7 @@ def smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 def silhouette(mask: list[bool], scale: int, holes: "list[tuple[float, float, float]] | tuple" = ()) -> list[float]:
     """The smooth outline of the 39 x 39 mask at `scale` px per cell: alpha 0..1 per output pixel. `holes` (circles, see `enclosed_holes`) are filled in the mask and cut out again as
-    true circles, soft by one device pixel."""
+    true circles, soft by one device pixel. The small cut-outs of the mask (`cut_cells`) are cut out of the smoothed outline again at their full width, with straight sides soft by one device pixel."""
     size = GRID * scale
     filled = list(mask)
     for cx, cy, r in holes:
@@ -319,6 +389,11 @@ def silhouette(mask: list[bool], scale: int, holes: "list[tuple[float, float, fl
     plane = [1.0 if filled[(y // scale) * GRID + (x // scale)] else 0.0 for y in range(size) for x in range(size)]
     soft = blur(plane, size, size, SIGMA_CELLS * scale)
     alpha = [smoothstep(0.5 - EDGE_WIDTH, 0.5 + EDGE_WIDTH, v) for v in soft]
+    cuts = cut_cells(filled)
+    if any(cuts):
+        keep = [0.0 if cuts[(y // scale) * GRID + (x // scale)] else 1.0 for y in range(size) for x in range(size)]
+        soft_keep = blur(keep, size, size, 0.35)
+        alpha = [min(a, k) for a, k in zip(alpha, soft_keep)]
     for cx, cy, r in holes:
         px, py, pr = cx * scale, cy * scale, r * scale
         for y in range(max(0, int(py - pr - 3)), min(size, int(py + pr + 3))):

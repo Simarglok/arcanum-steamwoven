@@ -874,4 +874,8 @@ public sealed partial class GameSessionOwner
 
     private SessionObjectAttackResult RejectObject(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, null, null, null, null, null, SessionObjectHostSteps.None, GameSessionFailure.None, Version);
+
+    /// <summary>The identity of an object attack's struck object, to match a strike against the shot's own target.</summary>
+    private static string ShotObjectKey(SessionObjectAttack attack) =>
+        attack.Wall ? "wall" : attack.Target is { } target ? $"object:{target.Map.RuntimeMap}:{target.Entity}" : $"item:{attack.Item?.Entity}";
 }

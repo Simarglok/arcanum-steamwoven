@@ -425,7 +425,7 @@ class AlphaTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             src = Path(t) / "disc.png"
             pngio.write(src, fit.synthetic_disc(120, None))
-            base = dict(part="plate.anatomical_but", batch=None, prompt=None, source=str(src), provenance=None, no_provenance=True, size=None, crop=None, key="none", material=None,
+            base = dict(part="plate.char_tech_skills", batch=None, prompt=None, source=str(src), provenance=None, no_provenance=True, size=None, crop=None, key="none", material=None,
                         lock_strength=1.0, force_lock=False, min_speck=fit.MIN_SPECK, soft_shadow=False, date=None, local_root=t, masters=str(Path(t) / "m"), replace=True, dry_run=True, manifest=None)
             for bad in ("1e9,1e9", "nan,5", "0,5", "5", "21,45", "20,46"):
                 with self.assertRaises(fit.FitError, msg=bad):

@@ -464,10 +464,7 @@ public sealed partial class GameSessionOwner
     // everything left behind end. The other goals with the carry flag (GS10) still end.
     private void CloseGoalMap(IEnumerable<string> travelling)
     {
-        // ARC-DEV-139: a spell missile belongs to the map it flew on; the runs end below, and the missile objects go with the map (a save keeps those of the map it is made on, ARC-DEV-289).
-        _missileObjects.Clear();
-        // ARC-DEV-140: a projectile belongs to the map it flew on the same way.
-        _projectileObjects.Clear();
+        LeaveFlyingObjectsBehind(); // Their runs end below.
         if (_goals.InUseCount == 0) return;
         var travellers = travelling.ToHashSet(StringComparer.Ordinal);
         bool Carried(GoalRun run) => AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) && AiExecutorRules.CarriedOverlay(run) is not null

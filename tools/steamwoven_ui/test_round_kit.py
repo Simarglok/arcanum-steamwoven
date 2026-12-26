@@ -375,6 +375,19 @@ class CentreTests(unittest.TestCase):
         with self.assertRaises(rk.RoundError):
             rk.centre_plate(pngio.Image(M, M, bytearray(M * M * 4)))
 
+    def test_a_build_into_the_masters_leaves_the_sheet_tabs_signs_to_their_own_tool(self):
+        """ARC-UI-5961: `sheet_tab_signs.py` alone writes them, also when `--out` names the shared masters; another folder gets the older look."""
+        ids = ("glyph.char_common_skills", "plate.char_common_skills_hover", "plate.char_common_skills_pressed")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(rk, "build_parts", return_value={i: pngio.Image(1, 1, bytearray(4)) for i in ids}), \
+                mock.patch.object(rk, "record_of", return_value={}), redirect_stdout(io.StringIO()) as text:
+            masters, trial = Path(tmp) / "masters", Path(tmp) / "trial"
+            base = ["build", "--local-root", tmp, "--only", "char_common_skills"]
+            for extra in ([], ["--out", str(masters)], ["--out", str(trial)]):
+                self.assertEqual(rk.main(base + extra), 0)
+            self.assertEqual(list(masters.glob("*.png")), [])
+            self.assertEqual({p.stem for p in trial.glob("*.png")}, set(ids))
+        self.assertIn("sheet_tab_signs.py makes it", text.getvalue())
+
     def test_the_gloss_command_centres_the_round_plates_only_and_records_the_move(self):
         with tempfile.TemporaryDirectory() as tmp:
             local = Path(tmp)

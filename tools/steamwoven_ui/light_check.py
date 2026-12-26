@@ -61,13 +61,14 @@ PLACES: dict[str, tuple[str, float, float]] = {
     "fixture.holder_pit_loot": ("234", 2, 130), "fixture.mt_ruler": ("22", 740, 60), "fixture.name_pit": ("223", 113, 21), "fixture.pack_pit": ("221", 5, 2),
     "fixture.panel_divider": ("234", 356, 0), "fixture.quote_field": ("825", 79, 122), "fixture.schem_channel": ("365", 33, 315), "fixture.sheet_derived_box": ("22", 10, 270),
     "fixture.sheet_name_box": ("22", 106, 2), "fixture.shield_frame": ("223", 245, 312), "fixture.stat_oval": ("22", 167, 225), "fixture.weapon_frame": ("223", 21, 312),
-    "hardware.cycle_ring": ("825", 150, 47), "hardware.delete_ring": ("745", 105, 346), "hardware.hud_cylinder": ("184", 163, 57), "hardware.hud_cylinder_r": ("184", 608, 56),
+    "hardware.cycle_ring": ("825", 151.42, 51.17), "hardware.delete_ring": ("745", 104.94, 345.43), "hardware.hud_cylinder": ("184", 163, 57), "hardware.hud_cylinder_r": ("184", 608, 56),
     "hardware.hud_dial": ("184", 160, 0), "hardware.hud_gem": ("184", 605, 1), "hardware.hud_plate_left": ("185", 0, 0), "hardware.hud_plate_right": ("185", 537, 0),
-    "hardware.hud_ring": ("184", 79, 9), "hardware.hud_slot": ("184", 273, 0), "hardware.hud_top_clock": ("185", 645, 1), "hardware.hud_top_hourglass": ("185", 577, 0),
-    "hardware.hud_top_infinity": ("185", 187, 3), "hardware.hud_top_ring": ("185", 601, 4), "hardware.hud_vial": ("184", 0, 2), "hardware.hud_vial_r": ("184", 740, 2),
-    "hardware.hud_wires": ("184", 386, 0), "hardware.lens_ring": ("22", 4, 1.5), "hardware.lens_ring_filled": ("22", 4, 1.5), "hardware.menu_plate_left": ("336", 0, 0), "hardware.menu_plate_right": ("336", 532, 0),
-    "hardware.menu_ring": ("335", 668, 49), "hardware.menu_window": ("335", 196, 51), "hardware.sheet_tab_ring": ("22", 587, 4),
+    "hardware.hud_ring": ("184", 79, 9), "hardware.hud_slot": ("184", 273, 0), "hardware.hud_top_clock": ("185", 645, 1.67), "hardware.hud_top_hourglass": ("185", 577, 0),
+    "hardware.hud_top_infinity": ("185", 187, 3), "hardware.hud_top_ring": ("185", 600.55, 4.37), "hardware.hud_vial": ("184", 0, 2), "hardware.hud_vial_r": ("184", 740, 2),
+    "hardware.hud_wires": ("184", 386, 0), "hardware.lens_ring": ("22", 4, 2), "hardware.lens_ring_filled": ("22", 4, 2), "hardware.menu_plate_left": ("336", 0, 0), "hardware.menu_plate_right": ("336", 532, 0),
+    "hardware.menu_ring": ("335", 667.97, 48.03), "hardware.menu_window": ("335", 196, 51), "hardware.sheet_tab_ring": ("22", 587.61, 3.72),
     "plate.schematic_wide_button": ("365", 18, 301),
+    "plate.char_plus": ("24", 1.5, 0.5), "plate.char_htftplus": ("771", 1.25, 0),     # the original's ring stands right of its art's middle, the left is the dark of the pair's common figure
 }
 # Parts no window of the game draws any more: the lens arts' own squares hold the ring of `hardware.lens_ring`, cut by the square.
 UNDRAWN = {"hardware." + name for name in ("pcwincvr", "char_pcc", "lns_bart", "lns_loot", "lns_papr", "schm_pc_lens", "optionspclens", "saveloadpclens")}
@@ -394,8 +395,8 @@ def main(argv: list[str] | None = None) -> int:
             cells = row.cells()
             print(f"{row.verdict.upper():5}{row.part}: edge {cells[2]} -> {cells[3]}, shadow {cells[4]} -> {cells[5]}, glint {cells[6]} -> {cells[7]}, agreement {cells[8]}; {row.why}")
     count = Counter(row.verdict for row in rows)
-    missing_art = sum(row.edge[1] is None for row in rows)     # of every verdict: a known or failing part can lack its original too
-    print(f"LIGHT {'FAIL' if count['fail'] else 'PASS'}: {count['pass']} pass, {count['fail']} fail, {count['known']} known, {count['none']} not judged; {missing_art} of all without an original; left out: " + (", ".join(f"{n} {k}" for k, n in sorted(left.items())) or "none"))
+    no_edge = sum(row.edge[1] is None for row in rows)     # of every verdict: no art, no place on it, or too little of the part over it
+    print(f"LIGHT {'FAIL' if count['fail'] else 'PASS'}: {count['pass']} pass, {count['fail']} fail, {count['known']} known, {count['none']} not judged; {no_edge} of all without an original edge to compare; left out: " + (", ".join(f"{n} {k}" for k, n in sorted(left.items())) or "none"))
     return 1 if count["fail"] else 0
 
 
