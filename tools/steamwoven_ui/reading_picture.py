@@ -58,7 +58,7 @@ LOWER = ((-188, 1), ((280, 0.0), (282, 0.07), (284, 0.16), (286, 0.34), (288, 0.
 PICTURES = {
     "sheet.tarantsewer": Picture(566, "566-TarantSewer", "", lower_wood=True),
     "sheet.tarantmap": Picture(626, "626-TarantMap", "67925a0667e81b3812d9794920b17a2942b289c2f734f88a8b7a6101b807c6e7", lower_wood=True),
-    "sheet.saltysmap": Picture(763, "763-SaltysMap", ""),
+    "sheet.saltysmap": Picture(763, "763-SaltysMap", "9d9018355054e89534bcde5eee44e268d2acf72d9f143a3adcd3bcf02acf0a8a"),
     "sheet.tollosmap": Picture(764, "764-TollosMap", "", near=15.0, rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "e50196093dda6d723188add7237d93fb7d9585d71e391668cfa7dc3341ec5a42", box=(13, 0, 668, 400)),
     "sheet.mazzerinsmystery": Picture(803, "803-MazzerinsMystery", "5cc3963cc2846383f0825b997df5e324d19e0a2b5af6cac0df6f8a73c8813bfd"),
