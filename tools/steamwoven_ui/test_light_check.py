@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -129,12 +130,12 @@ class CheckTests(unittest.TestCase):
         self.assertRegex(self.run_on({"plate.a": plate(True, 3.6)}, art)[1], r"light edge turned by 1[78]\d degrees")
 
     def test_a_part_without_an_original_is_counted_apart(self) -> None:
-        self.assertIn("0 pass, 0 fail, 0 known, 1 not judged; 1 of all without an original", self.run_on({"plate.a": button(30, 225, 3.6)}, {"2": button(30, 225)})[1])
+        self.assertIn("0 pass, 0 fail, 0 known, 1 not judged; 1 of all without an original edge to compare", self.run_on({"plate.a": button(30, 225, 3.6)}, {"2": button(30, 225)})[1])
 
     def test_a_known_or_failing_part_without_an_original_is_still_counted(self) -> None:
         kit, art = {"plate.a": button(30, 225, 3.6, shadow=200)}, {"2": button(30, 225)}
-        self.assertIn("1 fail, 0 known, 0 not judged; 1 of all without an original", self.run_on(kit, art)[1])
-        self.assertIn("0 fail, 1 known, 0 not judged; 1 of all without an original", self.run_on(kit, art, known={"plate.a": (frozenset({"light", "shadow", "glint"}), "why")})[1])
+        self.assertIn("1 fail, 0 known, 0 not judged; 1 of all without an original edge to compare", self.run_on(kit, art)[1])
+        self.assertIn("0 fail, 1 known, 0 not judged; 1 of all without an original edge to compare", self.run_on(kit, art, known={"plate.a": (frozenset({"light", "shadow", "glint"}), "why")})[1])
 
     def test_only_a_state_of_another_part_is_an_overlay(self) -> None:
         good = button(30, 225, 3.6)
@@ -154,8 +155,10 @@ class TableTests(unittest.TestCase):
                    "hardware.hud_ring": ((27.42, 26.65), (86 + hud_ring_build.CENTRE[0], 16 + hud_ring_build.CENTRE[1])), "hardware.hud_top_ring": ((15.0, 15.0), (605 + 10.55, 9 + 10.37)),
                    "hardware.lens_ring": ((52.5, 52.5), (56.5, 54.5)), "hardware.menu_ring": ((35.53, 35.03), (703.5, 83.05)), "hardware.sheet_tab_ring": ((27.39, 26.78), (615.0, 30.5))}
         for ident, (own, circle) in middles.items():       # the opening's middle in the part, the circle fitted to the original's ring (units)
-            for corner, inside, middle in zip(lc.PLACES[ident][1:], own, circle, strict=True):
-                self.assertAlmostEqual(corner + inside, middle, delta=0.5, msg=ident)
+            corner = lc.PLACES[ident][1:]
+            self.assertLessEqual(math.dist((corner[0] + own[0], corner[1] + own[1]), circle), 0.5, ident)
+        self.assertEqual(lc.PLACES["hardware.cycle_ring"], ("825", 151.42, 51.17))
+        self.assertEqual(lc.PLACES["hardware.hud_top_ring"], ("185", 600.55, 4.37))
 
     def test_every_name_in_the_tables_is_a_part_of_the_kit(self) -> None:
         parts = {part["id"] for part in json.loads(lc.MANIFEST.read_text())["parts"]}
