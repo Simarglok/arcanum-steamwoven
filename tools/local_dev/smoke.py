@@ -722,7 +722,8 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
         if getattr(args, "auto", False):
             base = getattr(args, "base", None) or "origin/main"
             mark, files = smoke_zones.changed_files(base)
-            selection = smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path))
+            selection = smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path),
+                                                 lambda path: smoke_zones.source_text(path, mark))
             for line in smoke_zones.describe(selection, mark, base):
                 say(line)
             # ARC-DEV-2223: a PR takes `complete` as core + Crash Site (the floor smoke_verify checks); `--zones complete` by hand

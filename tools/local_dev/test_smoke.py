@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 from tools.local_dev import focus_guard, launch, own_home, run_log, run_queue, smoke, smoke_history, start_check
+from tools.local_dev.source_files import source_files
 
 own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
@@ -121,7 +122,7 @@ class PlanTests(unittest.TestCase):
 
     def test_the_hd_switches_and_lines_are_the_viewers(self) -> None:
         """A switch or a line the viewer renamed would leave the daily step failing; this says so before it runs."""
-        source = "".join(path.read_text(encoding="utf-8") for path in (smoke.ROOT / smoke.VIEWER).glob("TerrainViewer*.cs"))
+        source = "".join(path.read_text(encoding="utf-8") for path in source_files(smoke.ROOT / smoke.VIEWER, "TerrainViewer*.cs"))
         for name in smoke.HD_SWITCHES:
             self.assertIn(f'"{name}"', source)
         for line in smoke.HD_PROOFS:
@@ -267,7 +268,7 @@ class PlanTests(unittest.TestCase):
 
     def test_every_stage_has_its_pass_line_from_the_viewer(self) -> None:
         self.assertEqual(set(smoke.STAGE_PASS), set(smoke.map_stages()))
-        sources = "\n".join(path.read_text(encoding="utf-8") for path in (REPO / smoke.VIEWER).glob("*.cs"))
+        sources = "\n".join(path.read_text(encoding="utf-8") for path in source_files(REPO / smoke.VIEWER))
         for stage, marker in smoke.STAGE_PASS.items():
             self.assertIn('"' + marker, sources.replace('$"', '"'), stage)
         for stage, markers in smoke.STAGE_ALSO_PASS.items():  # ARC-DEV-1556

@@ -412,6 +412,11 @@ history held about 500 runs of such copies of one template).
   plan. A click or walk change still runs `--stages map` and `smoke self-test` as before (`core` holds `map`; the self-test is its
   own target). A new heavy stage or a new path gets a row in `TRIGGERS` in the same PR (the tests check that every row matches a
   tracked file and that every stage is in exactly one zone).
+  **A file split out of another one** names it in a comment line of its own, `// smoke zones: as src/Arcanum.Godot/TerrainViewerArea.cs`
+  (one line for each origin), and then selects what that file selects besides its own rows (ARC-DEV-5895). `test_zone_origins.py`, one
+  of the `mac-tests`, reads the diff against `origin/main` and fails for a new client or session file that took its lines from a
+  file with more zones than `core` and does not select them. A row that names a file holds in every subfolder of the row's folder, so moving
+  a file into a topic folder changes no zone; when an origin is gone, the file gets rows of its own.
 - **Known failures on main (ARC-DEV-391).** `tools/local_dev/smoke_known_failures.json` lists failures seen on clean
   `origin/main`: the stage (or `crash-site`), a regex for the line its log holds, the owning task (`ARC-TYPE-NNN` or
   `unassigned`) and the day. A failed step whose requested stage did not pass and whose log holds that line is reported
