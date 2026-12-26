@@ -82,7 +82,7 @@ def diff_of(path: str, plus: list[str] = [], minus: list[str] = [], new: bool = 
 
 
 BODY = [f"    private int StepNumber{n}() => {n};" for n in range(30)]
-OWNER, PART = "src/Arcanum.Godot/TerrainViewerArea.cs", "src/Arcanum.Godot/Travel/AreaStart.cs"
+OWNER, PART = "src/Arcanum.Godot/Maps/TerrainViewerArea.cs", "src/Arcanum.Godot/Travel/AreaStart.cs"
 
 
 class ZoneOriginTests(unittest.TestCase):
