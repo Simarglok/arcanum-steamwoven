@@ -110,9 +110,9 @@ public sealed partial class GameSessionOwner
         var source = _inventory.Ammo[stack];
         var entity = NextObjectEntity(SessionObjectOrigin.Made)!;
         if (source.Units == count) DestroyObject(source.Entity);
-        else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
+        else _inventory.TakeUnits(source, count);
         var item = CreateMadeItem(new(entity, kind, SessionCreatePlace.HeroList, CreatedWeight(kind.Prototype)));
-        _inventory.Ammo[item.Entity] = new(item.Entity, source.AmmoType, count);
+        _inventory.AddStack(new(item.Entity, source.AmmoType, count));
         return item.Entity;
     }
 
@@ -132,9 +132,9 @@ public sealed partial class GameSessionOwner
     {
         var entity = NextObjectEntity(SessionObjectOrigin.Made)!;
         var weight = CreatedWeight(kind.Prototype);
-        _inventory.Gold -= count;
+        _inventory.LoseGold(count);
         var item = CreateMadeItem(new(entity, kind, SessionCreatePlace.HeroList, weight));
-        _inventory.Piles[item.Entity] = count;
+        _inventory.AddPile(item.Entity, count);
         return item.Entity;
     }
 

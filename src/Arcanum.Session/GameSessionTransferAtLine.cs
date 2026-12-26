@@ -49,7 +49,7 @@ public sealed partial class GameSessionOwner
         if (into is { } target)
         {
             // The merged item is destroyed after its scripts (the original's merge deletes the incoming object last).
-            _inventory.Ammo[target.Entity] = target with { Units = target.Units + _inventory.Ammo[item].Units };
+            _inventory.JoinUnits(target, _inventory.Ammo[item].Units);
         }
         else
         {

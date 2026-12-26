@@ -81,7 +81,7 @@ public sealed partial class GameSessionOwner
         _inventory.NpcListChanging = npc => { _itemMoves++; MarkNpcList(npc, listed: true); };
         _inventory.Taken.Changing = item => { _itemMoves++; MarkSeedHolder(item); };
         _maps.DropChanging = item => { _itemMoves++; MarkSeedHolder(item); };
-        _inventory.Ammo.Writing = stack =>
+        _inventory.StackChanging = stack =>
         {
             // The hero's own shots and stacks change no NPC's load.
             if (NpcHolding(stack.Entity) is not null) _itemMoves++;

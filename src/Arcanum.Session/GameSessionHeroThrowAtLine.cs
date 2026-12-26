@@ -141,7 +141,7 @@ public sealed partial class GameSessionOwner
             else if (oldCell is not null && GridCellsFree(oldCell.Cells, thrown) || HeroGridRoom(thrown, null))
             {
                 _inventory.Return(placed);
-                if (oldCell is not null && GridCellsFree(oldCell.Cells, thrown)) _inventory.Grid[thrown] = oldCell;
+                if (oldCell is not null && GridCellsFree(oldCell.Cells, thrown)) _inventory.LayInGrid(oldCell);
                 else PlaceInGrid(thrown, null);
                 Revise();
                 InsertionRuns(back, thrown, worn?.ScriptPoints ?? points, wield: false);
@@ -197,7 +197,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!IsItemDestroyed(placed.Entity) && _inventory.Piles.TryGetValue(placed.Entity, out var left))
         {
-            _inventory.Gold += left;
+            _inventory.GainGold(left);
             DestroyObject(placed.Entity);
         }
         if (runs is null) { Revise(); return new(GameSessionDisposition.Changed, GameSessionFailure.None, placed.Entity, null, Version); }

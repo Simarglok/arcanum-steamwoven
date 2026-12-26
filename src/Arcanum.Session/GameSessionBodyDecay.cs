@@ -209,15 +209,14 @@ public sealed partial class GameSessionOwner
             var made = NextObjectEntity(SessionObjectOrigin.Made) ?? throw new InvalidOperationException("BODY_GOLD_NUMBER");
             DestroyObject(entity);
             CreateMadeItem(new(made, placed.Kind, SessionCreatePlace.Ground, weight, 0, null, placed.Map, placed.Cell, SessionPlacedSource.Made));
-            _inventory.Piles[made] = coins;
+            _inventory.AddPile(made, coins);
             return made;
         }
         var ammo = facts.Kind.Type == SessionItemType.Ammo ? AmmoOf(entity, facts) : null;
         _inventory.Unwear(entity);
         _inventory.ForgetSlot(entity);
-        _inventory.Taken.Add(entity);
-        _inventory.SetWeight(entity, facts.WeightFacts);
-        if (ammo is { } units) _inventory.Ammo[entity] = units;
+        _inventory.TakeFromMap(entity, facts.WeightFacts);
+        if (ammo is { } units) _inventory.AddStack(units);
         _inventory.Hero.AddPlaced(placed);
         return entity;
     }
