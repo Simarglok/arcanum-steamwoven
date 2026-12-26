@@ -1,6 +1,7 @@
 """The fixed questions, the grading and the cost reading of the code-finding baseline (ARC-DEV-5905)."""
 import json
 import unittest
+from unittest import mock
 
 from tools.code_questions import ask, draw
 
@@ -19,7 +20,7 @@ class CodeQuestionsTests(unittest.TestCase):
 
     def test_an_answer_is_right_only_with_its_file_and_its_method(self):
         accepted = ["AreaAiHost.cs:Perform"]
-        for answer, right in ((("AreaAiHost.cs", "Perform"), True), (("src/Arcanum.World/AreaAiHost.cs", "AreaAiHost.Perform(string npc)"), True),
+        for answer, right in ((("AreaAiHost.cs", "Perform"), True), (("src/Arcanum.World/Ai/AreaAiHost.cs", "AreaAiHost.Perform(string npc)"), True),
                               (("AreaAiHost.cs", "PerformCore"), False), (("Other.cs", "Perform"), False)):
             self.assertEqual(right, ask.correct(dict(zip(("file", "method"), answer)), accepted), answer)
         self.assertFalse(ask.correct(None, accepted))
@@ -39,9 +40,20 @@ class CodeQuestionsTests(unittest.TestCase):
         self.assertEqual("error_max_turns", ask.measure([json.dumps({"type": "result", "subtype": "error_max_turns"})])["error"])
 
     def test_a_merge_belongs_to_the_area_with_most_added_lines(self):
-        self.assertEqual("ai", draw.area_of({"src/Arcanum.World/AreaAiHost.cs": 5, "src/Arcanum.Session/A.cs": 4, "tests/A.cs": 90}))
-        self.assertEqual("scripts", draw.area_of({"src/Arcanum.World/AreaUseScriptHostSlots.cs": 1}))
+        self.assertEqual("ai", draw.area_of({"src/Arcanum.World/Ai/AreaAiHost.cs": 5, "src/Arcanum.Session/A.cs": 4, "tests/A.cs": 90}))
+        self.assertEqual("scripts", draw.area_of({"src/Arcanum.World/Scripts/AreaUseScriptHostSlots.cs": 1}))
+        for name in ("AreaAiHost", "AreaUseScriptHost", "ScrEffectApplier"):  # before the move
+            self.assertIsNotNone(draw.area_of({f"src/{'Arcanum.World'}/{name}.cs": 1}), name)
         self.assertIsNone(draw.area_of({"src/Arcanum.Simulation/A.cs": 5}))
+
+    def test_a_merge_from_before_a_move_counts_for_the_file_where_it_lies_now(self):
+        world, session = "src/" + "Arcanum.World", "src/" + "Arcanum.Session"
+        tree = f"{world}/Ai/AreaAiHost.cs\n{session}/Items/Coin.cs\n{session}/A/Coin2.cs\n{session}/B/Coin2.cs\n"
+        log = (f"@{'a' * 40}\tMerge pull request #7 from x/ARC-AI-6-y\n\n18\t0\t{world}/AreaAiHost.cs\n3\t0\t{session}/Coin.cs\n99\t0\t{session}/Gone.cs\n"
+               f"99\t0\t{session}/Coin2.cs\n99\t0\ttools/AreaAiHost.cs\n")
+        with mock.patch.object(draw, "git", side_effect=lambda command, *_: tree if command == "ls-tree" else log):
+            drawn = draw.draw("x", "s", "u", "seed")
+        self.assertEqual({"ai": [{"pr": 7, "code": "ARC-AI-6", "merge": "a" * 9, "files": [f"{world}/Ai/AreaAiHost.cs"]}]}, {area: rows for area, rows in drawn.items() if rows})
 
 
 if __name__ == "__main__":

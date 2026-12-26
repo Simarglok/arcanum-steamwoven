@@ -318,8 +318,7 @@ public partial class TerrainViewerApp
     private void FollowEyeCandyBodies()
     {
         if (_eyeCandyBodies.Count > 0 && ShownEyeCandyHost is null && _spellCaster is null) { _eyeCandies.Clear(); _eyeCandyBodies = []; return; }
-        if (_eyeCandyBodies.Count > 0 && SpellMapActive && _spellCaster is not null && _areaSession is { } owner && _readyArea is { } area && _worldActor.Session is AreaGridSession grid
-            && Equals(SpellCasterStamp(owner, area, grid), _spellCasterStamp)) SyncEyeCandyBodies(publish: false);
+        if (_eyeCandyBodies.Count > 0 && _castHostMap is { } cast && ReferenceEquals(cast, ShownCastMapNow())) SyncEyeCandyBodies(publish: false);
     }
 
     /// <summary>
