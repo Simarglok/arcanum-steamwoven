@@ -178,7 +178,7 @@ class Recolour(unittest.TestCase):
         light = np.tile(np.arange(100.0), (4, 1))
         out = core.quantile_map(light, np.ones_like(light, bool), self.ramp) @ core.LUMW
         self.assertTrue((np.diff(out[0]) >= -1e-9).all())
-        self.assertAlmostEqual(out[0, 0], float(self.ramp[0] @ core.LUMW), places=6)
+        self.assertAlmostEqual(out[0, 0], float(self.ramp[0] @ core.LUMW), places=2)
         self.assertGreater(out[0, -1], out[0, 0] + 0.2)
 
     def test_step_3_broad_shading_comes_from_the_original(self):

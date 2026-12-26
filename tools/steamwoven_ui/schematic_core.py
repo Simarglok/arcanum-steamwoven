@@ -24,12 +24,31 @@ GRID_Y = [4 + 32 * k for k in range(7)]
 RECORD_X, RECORD_Y = 240, 146           # the picture's place in the schematic window
 PAGE = (215, 22, 545, 376)              # the page crop of the window used for previews, units
 TEMPLATE_AGREE = 10                     # levels: mode colour kept where it is this close to the 80th percentile colour
-SILHOUETTE_LEVELS = 14
+SILHOUETTE_LEVELS = 14                  # levels of darkening that are ink for certain (nearer to the paper lies the soft haze round an object)
 SILHOUETTE_MIN_PART = 30
+PALE_LEVELS = 4                         # a drawn part paler than `SILHOUETTE_LEVELS` still counts from here, away from the haze of the ink (untouched paper is the template to the level)
+PALE_REACH = 4                          # units: how far the haze of the ink reaches
+PAPER_LEVELS = 1                        # up to this a pixel is the untouched paper
+OPEN_REACH = 8                          # closing steps that find paper enclosed by broken or pale outlines
+OPEN_MIN_PAPER, OPEN_MIN_SHARE = 30, 0.25   # an enclosed area is open paper with at least this much untouched paper in it (units squared, share)
+KEY_LOW, KEY_REACH = 6.0, 2             # as the fit tool keys: RGB distance that is ground, source px of the mixed edge it cleans itself
+PARCHMENT_KEY = (0, 255, 0)             # the flat ground a drawing on parchment is moved to
+PARCHMENT_BAND = 6                      # units: the border the paper's colour is fitted on
+PARCHMENT_LEVELS = 18.0                 # RGB distance from the paper that is the object
+PARCHMENT_LINE, PARCHMENT_RUN, PARCHMENT_GAP = 2.2, 24, 6    # units: a straight run thinner than the first and at least as long as the second is the grid, gaps up to the third bridged
+PARCHMENT_MIN_PART, PARCHMENT_MIN_HOLE = 12, 40    # units squared: smaller parts are stains, smaller holes are highlights of the paper's colour
+POCKET_CORE = 0.5                       # the key's share of a pixel out of the fit tool's reach that makes it ground
+POCKET_TINT = 0.2                       # the least share of a pocket paler or darker than the key, where it is at least 3 x 3 px
+POCKET_SATURATION = 0.3                 # ... and the least lean to the key against its own brightness (a shaded pocket; dull green or violet art has less)
+POCKET_PURE = 0.8                       # from this share a pixel is the ground itself, however large the pocket
+POCKET_MAX_SHARE = 0.00025              # of the picture (about 390 px of a generated one; the largest true pocket so far had 173): a larger area of impure key colour is not
+#                                         cleared but fails the gate, for it may be art of a colour near the key (violet or pink on magenta, leaves on green)
 MAX_SCALE = 0.03                        # fit bounds
 MAX_SHIFT = 5.0
 RAMP_BINS = 64
 SHADING_SIGMA = 3.0                     # units
+TONE_SLOPE = 3.0                        # step 2: the most the drawing's own tone differences are stretched (a flat tone steeper than this turns into ragged patches)
+RAMP_SMOOTH = 2.0                       # bins: the ramp's colours are smoothed along it, so neighbouring tones do not jump in hue
 DETAIL_SIGMA = 4.0                      # master px
 DETAIL_CAP = 1.5
 DETAIL_ERODE = 6
@@ -91,15 +110,46 @@ def original_ink(picture: np.ndarray, template: np.ndarray) -> np.ndarray:
     return np.where(lines_mask(), ndi.median_filter(ink, 5), ink)
 
 
+def _large(mask: np.ndarray, least: int) -> np.ndarray:
+    """The 4-connected parts of at least `least` pixels."""
+    labels, _ = ndi.label(mask)
+    sizes = np.bincount(labels.ravel())
+    sizes[0] = 0
+    return sizes[labels] >= least
+
+
+def read_shape(picture: np.ndarray, template: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(silhouette, open paper) of the original. The silhouette is every part that darkens the paper: the ink, pale parts away from the ink's haze, small gaps closed and
+    holes filled. Open paper is an area enclosed by them that the original left untouched: a real opening or a part drawn by its outline alone. The original does not say
+    which, so it is no part of the silhouette and the shape measures leave it out."""
+    square = np.ones((3, 3))
+    darker = np.where(lines_mask(), np.nan, (template - picture).mean(-1))
+    windows = np.lib.stride_tricks.sliding_window_view(np.pad(darker, 1, mode="symmetric"), (3, 3))
+    darker = np.nanmedian(windows, axis=(-1, -2))
+    ink = _large(ndi.binary_opening(darker > SILHOUETTE_LEVELS, np.ones((2, 2))), SILHOUETTE_MIN_PART)
+    drawn = ndi.binary_opening(darker > PALE_LEVELS, np.ones((2, 2)))
+    pale = _large(ndi.binary_opening(drawn & ~ndi.binary_dilation(ink, square, iterations=PALE_REACH), square), SILHOUETTE_MIN_PART)
+    mask = ink | (ndi.binary_dilation(pale, square, iterations=PALE_REACH) & drawn)
+
+    def closed(steps):
+        pad = 2 * steps + 1                             # so the border does not eat the closing
+        return ndi.binary_closing(np.pad(mask, pad), square, iterations=steps)[pad:-pad, pad:-pad] | mask
+
+    solid = closed(2)
+    paper = (np.abs(darker) < PAPER_LEVELS) & ~mask
+    opened = np.zeros_like(mask)
+    for steps in (2, OPEN_REACH):
+        labels, count = ndi.label(ndi.binary_fill_holes(closed(steps)) & ~solid)
+        size = np.bincount(labels.ravel(), minlength=count + 1)
+        blank = np.bincount(labels.ravel(), paper.ravel(), minlength=count + 1)
+        chosen = (blank >= OPEN_MIN_PAPER) & (blank >= OPEN_MIN_SHARE * size)
+        chosen[0] = False
+        opened |= chosen[labels]
+    return ndi.binary_fill_holes(solid) & ~opened, opened
+
+
 def silhouette(picture: np.ndarray, template: np.ndarray) -> np.ndarray:
-    difference = np.where(lines_mask(), np.nan, np.abs(picture - template).mean(-1))
-    windows = np.lib.stride_tricks.sliding_window_view(np.pad(difference, 1, mode="symmetric"), (3, 3))
-    mask = np.nanmedian(windows, axis=(-1, -2)) > SILHOUETTE_LEVELS
-    mask = ndi.binary_opening(mask, np.ones((2, 2)))
-    labels, count = ndi.label(mask)
-    sizes = ndi.sum(mask, labels, range(1, count + 1))
-    mask = np.isin(labels, [i + 1 for i, size in enumerate(sizes) if size >= SILHOUETTE_MIN_PART])
-    return ndi.binary_fill_holes(ndi.binary_closing(mask, np.ones((3, 3)), iterations=2) | mask)
+    return read_shape(picture, template)[0]
 
 
 # --- cut and clean ------------------------------------------------------------------------------------------------------------------------
@@ -119,14 +169,117 @@ def pad_drawing(image: pngio.Image) -> tuple[pngio.Image, tuple[int, int, int, i
     return pngio.Image(w, h, data, image.source_alpha), crop
 
 
+def clear_pockets(image: pngio.Image, key: str) -> tuple[pngio.Image, dict]:
+    """Key-coloured pockets out of the fit tool's reach (it keys what is the ground's exact colour and cleans `KEY_REACH` px round that) become plain ground: pixels more
+    than half key, and paler or shaded areas of it at least 3 x 3 px, between thin parts. An area of impure key colour larger than `POCKET_MAX_SHARE` may be art: it stays, is counted as `left`
+    and fails the gate."""
+    try:
+        colour, spread = fit.parse_key(key, image)
+        strong, weak = fit.key_channels(colour)
+    except fit.FitError as error:
+        raise InputError(str(error)) from error
+    data = np.frombuffer(bytes(image.data), np.uint8).reshape(image.h, image.w, 4).copy()
+    rgb = data[..., :3].astype(float)
+    square = np.ones((3, 3))
+    ground = ((rgb - colour) ** 2).sum(-1) <= max(KEY_LOW, spread + 2) ** 2
+    beyond = ~ndi.binary_dilation(ground, square, iterations=KEY_REACH)
+    tint = rgb[..., list(strong)].min(-1) - rgb[..., list(weak)].max(-1)
+    share = tint / (min(colour[c] for c in strong) - max(colour[c] for c in weak))
+    core = beyond & (share >= POCKET_CORE)
+    faint = ndi.binary_opening(beyond & (share >= POCKET_TINT) & (tint >= POCKET_SATURATION * rgb.max(-1)), square)
+    found = core | faint
+    labels, _ = ndi.label(ndi.binary_opening(found & (share < POCKET_PURE), square), square)
+    size = np.bincount(labels.ravel())
+    size[0] = 0
+    left = (size > POCKET_MAX_SHARE * image.w * image.h)[labels]
+    cleared = found & ~left
+    data[cleared, :3] = colour
+    return pngio.Image(image.w, image.h, bytearray(data.tobytes()), image.source_alpha), {"cleared": int(cleared.sum()), "left": int(left.sum())}
+
+
+def key_parchment(image: pngio.Image) -> tuple[pngio.Image, dict]:
+    """A drawing on parchment (with or without a ruled grid) as the same drawing on the flat ground `PARCHMENT_KEY`, 4:3. The paper is a quadratic colour field fitted to the
+    picture's border, the object what differs from it; long straight lines thinner than `PARCHMENT_LINE` units are the grid. Holes of bare paper stay open. The grid's
+    lines that cross the object stay in it. A picture of the record's own shape (295 x 225) gets the generator's side padding."""
+    width, height = image.w, image.h
+    aspect = width / height
+    if abs(aspect / (4 / 3) - 1) > ASPECT_TOLERANCE and abs(aspect / (UW / UH) - 1) > ASPECT_TOLERANCE:
+        raise InputError(f"the drawing is {width}x{height}, neither 4:3 nor {UW}:{UH}")
+    padded_already = abs(aspect / (4 / 3) - 1) < abs(aspect / (UW / UH) - 1)
+    unit = width / (UW + 2 * SIDE_PAD if padded_already else UW)
+    rgb = np.frombuffer(bytes(image.data), np.uint8).reshape(height, width, 4)[..., :3].astype(float)
+    yy, xx = np.mgrid[0:height, 0:width]
+    u, v = xx / width - 0.5, yy / height - 0.5
+    basis = np.stack([np.ones_like(u), u, v, u * u, v * v, u * v], -1)
+    band = max(round(PARCHMENT_BAND * unit), 2)
+    border = np.ones((height, width), bool)
+    border[band:-band, band:-band] = False
+    chosen = border.copy()
+    for _ in range(4):                                  # the grid, and an object that touches the border, are dropped from the fit
+        model = np.linalg.lstsq(basis[chosen], rgb[chosen], rcond=None)[0]
+        distance = np.linalg.norm(rgb - basis @ model, axis=-1)
+        spread = max(1.4826 * float(np.median(distance[chosen])), 2.0)
+        chosen = border & (distance <= 3 * spread)
+        if chosen.sum() < 0.3 * border.sum():
+            raise InputError("the border is not parchment: too little of it is one smooth paper colour")
+    raw = ndi.gaussian_filter(distance, 0.35 * unit) > max(PARCHMENT_LEVELS, 3 * spread)
+    line, reach = max(round(PARCHMENT_LINE * unit), 3), round(PARCHMENT_RUN * unit)
+    thick = ndi.binary_opening(raw, np.ones((line, line)))
+    bridge = max(round(PARCHMENT_GAP * unit), 1)            # a pale stretch of a line does not end it
+    joined = [ndi.binary_opening(ndi.binary_closing(raw, np.ones(gap)), np.ones(run)) for gap, run in (((1, bridge), (1, reach)), ((bridge, 1), (reach, 1)))]
+    ruled = raw & (joined[0] | joined[1]) & ~ndi.binary_dilation(thick, np.ones((3, 3)), iterations=max(line // 2, 1))
+    mask = raw & ~ndi.binary_dilation(ruled, np.ones((3, 3)))
+    labels, _ = ndi.label(mask, np.ones((3, 3)))
+    for index, place in enumerate(ndi.find_objects(labels), 1):     # what is left of a line on its own: a straight sliver
+        if min(part.stop - part.start for part in place) <= line:
+            mask[place] &= labels[place] != index
+    step = max(round(unit), 1)
+    pad = 2 * step + 1
+    mask = ndi.binary_closing(np.pad(mask, pad), np.ones((2 * step + 1, 2 * step + 1)))[pad:-pad, pad:-pad] | mask
+    mask = _large(mask, round(PARCHMENT_MIN_PART * unit * unit))
+    holes = ndi.binary_fill_holes(mask) & ~mask
+    mask |= holes & ~_large(holes, round(PARCHMENT_MIN_HOLE * unit * unit))
+    mask = ndi.binary_erosion(mask, border_value=1)     # the edge's own mix with the paper
+    if not mask.any():
+        raise InputError("no object found on the parchment")
+    out = np.dstack([np.where(mask[..., None], rgb, PARCHMENT_KEY), np.full((height, width), 255.0)]).astype(np.uint8)
+    if not padded_already:
+        side = round(SIDE_PAD * unit)
+        edge = np.tile(np.array([*PARCHMENT_KEY, 255], np.uint8), (height, side, 1))
+        out = np.hstack([edge, out, edge])
+    return (pngio.Image(out.shape[1], height, bytearray(out.tobytes()), False),
+            {"paper_spread": round(spread, 2), "object_share": round(float(mask.mean()), 4), "grid_pixels": int(ruled.sum())})
+
+
+def region_table(mask: np.ndarray, opened: np.ndarray, cutout: np.ndarray, regions: list[dict]) -> list[dict]:
+    """Per region (`name`, `box` = x0, y0, x1, y1 in units): the overlap of the original's silhouette and the cut-out, the share of the original's ink the drawing leaves
+    bare and the share of the drawing outside the ink, all inside the box, open paper left out. An empty share is None."""
+    rows = []
+    for region in regions:
+        x0, y0, x1, y1 = (int(v) for v in region["box"])
+        if not (0 <= x0 < x1 <= UW and 0 <= y0 < y1 <= UH):
+            raise InputError(f"region {region['name']!r}: box {region['box']} is not inside {UW} x {UH}")
+        at = np.s_[y0:y1, x0:x1]
+        ink, drawn = mask[at] & ~opened[at], cutout[at] & ~opened[at]
+        share = lambda part, whole: round(float(part.sum() / whole.sum()), 3) if whole.any() else None
+        rows.append({"name": region["name"], "box": [x0, y0, x1, y1], "iou": share(ink & drawn, ink | drawn), "missing": share(ink & ~drawn, ink), "outside": share(drawn & ~ink, drawn)})
+    return rows
+
+
 def cut(image: pngio.Image, key: str = "border", despill: bool = True) -> tuple[np.ndarray, dict]:
     """The fit tool's cut-out of the drawing at the master size, float RGBA, and its report with the gate failures under `gates`."""
     padded, crop = pad_drawing(image)
+    pockets = None
+    if not fit.has_alpha(padded):
+        padded, pockets = clear_pockets(padded, key)
     try:
         master, report = fit.fit_image(padded, (MW, MH), crop=crop, key=key, remove_spill=despill)
     except fit.FitError as error:
         raise InputError(str(error)) from error
     report["gates"] = fit.gates(report, (MW, MH))
+    report["pockets"] = pockets
+    if pockets and pockets["left"]:
+        report["gates"].append(f"{pockets['left']} source pixels of a key-coloured area are left in the object: the ground shows through it, or the object needs the other ground colour")
     return np.frombuffer(bytes(master.data), np.uint8).reshape(MH, MW, 4).astype(float), report
 
 
@@ -196,7 +349,10 @@ def _correlation(a, b):
     return float((a * b).sum() / norm) if norm > 0 else 0.0
 
 
-def iou(a: np.ndarray, b: np.ndarray) -> float:
+def iou(a: np.ndarray, b: np.ndarray, skip: np.ndarray | None = None) -> float:
+    """Overlap of two masks, `skip` (the original's open paper) left out."""
+    if skip is not None:
+        a, b = a & ~skip, b & ~skip
     return float((a & b).sum() / max((a | b).sum(), 1))
 
 
@@ -233,22 +389,23 @@ def _climb(score, start: list[float], steps) -> list[float]:
     return best
 
 
-def register(rgba: np.ndarray, ink: np.ndarray, mask: np.ndarray) -> dict:
+def register(rgba: np.ndarray, ink: np.ndarray, mask: np.ndarray, opened: np.ndarray | None = None) -> dict:
     """Scale and shift that maximise the gradient correlation with the original ink plus the silhouette overlap. The search is not held at the bounds: a drawing whose
     best fit lies outside them reports `within_bounds` False and must be generated again."""
     reference, target = _gradient(_up2(ink)), _up2(mask.astype(float)) > 0.5
+    skip = None if opened is None else _up2(opened.astype(float)) > 0.5
     alpha, drawn = _maps(rgba)
 
     def score(p):
         if not (0.85 <= p[0] <= 1.15 and 0.85 <= p[1] <= 1.15 and abs(p[2]) <= 4 * MAX_SHIFT and abs(p[3]) <= 4 * MAX_SHIFT):
             return -np.inf
-        return _correlation(reference, _gradient(_moved(drawn, p))) + iou(_moved(alpha, p) > 0.5, target)
+        return _correlation(reference, _gradient(_moved(drawn, p))) + iou(_moved(alpha, p) > 0.5, target, skip)
 
     best = _climb(score, [1.0, 1.0, 0.0, 0.0], [(s, s, t, t) for s, t in ((0.02, 2), (0.01, 1), (0.005, 0.5), (0.0025, 0.25), (0.0015, 0.125))])
     sx, sy, tx, ty = best
     within = max(abs(sx - 1), abs(sy - 1)) <= MAX_SCALE + 1e-9 and max(abs(tx), abs(ty)) <= MAX_SHIFT + 1e-9
-    return {"sx": round(sx, 4), "sy": round(sy, 4), "tx": round(tx, 3), "ty": round(ty, 3), "iou_raw": round(iou(alpha > 0.5, target), 4),
-            "iou_fitted": round(iou(_moved(alpha, best) > 0.5, target), 4), "within_bounds": bool(within)}
+    return {"sx": round(sx, 4), "sy": round(sy, 4), "tx": round(tx, 3), "ty": round(ty, 3), "iou_raw": round(iou(alpha > 0.5, target, skip), 4),
+            "iou_fitted": round(iou(_moved(alpha, best) > 0.5, target, skip), 4), "within_bounds": bool(within)}
 
 
 def remaining_shift(rgba: np.ndarray, ink: np.ndarray) -> tuple[float, float]:
@@ -267,7 +424,10 @@ def sepia_ramp(picture: np.ndarray, template: np.ndarray, mask: np.ndarray) -> n
     if chosen.sum() < RAMP_BINS:
         raise InputError(f"the original silhouette has {int(chosen.sum())} pixels off the grid, too few for a ramp")
     t = np.clip(picture[chosen] / np.maximum(template[chosen], 1), 0, 1)
-    return np.array([part.mean(0) for part in np.array_split(t[np.argsort(t @ LUMW, kind="stable")], RAMP_BINS)])
+    bins = np.array([part.mean(0) for part in np.array_split(t[np.argsort(t @ LUMW, kind="stable")], RAMP_BINS)])
+    light = np.maximum(bins @ LUMW, 1e-3)[:, None]
+    hue = ndi.gaussian_filter1d(bins / light, RAMP_SMOOTH, axis=0, mode="nearest")      # smoothed at the bin's own luminance
+    return np.clip(hue * light / np.maximum(hue @ LUMW, 1e-3)[:, None], 0, 1)
 
 
 def read_ramp(want: np.ndarray, ramp: np.ndarray) -> np.ndarray:
@@ -281,12 +441,22 @@ def read_ramp(want: np.ndarray, ramp: np.ndarray) -> np.ndarray:
     return out
 
 
-def quantile_map(light: np.ndarray, opaque: np.ndarray, ramp: np.ndarray, floor: float = 0.0) -> np.ndarray:
-    """Step 2: a pixel takes the ramp at the share of the drawing's opaque pixels that are darker than it (not below `floor`, which keeps the darkest tail of the ramp out of a record)."""
+def tone_curve(light: np.ndarray, opaque: np.ndarray, ramp: np.ndarray, floor: float = 0.0, slope: float = TONE_SLOPE) -> np.ndarray:
+    """Step 2 as a curve: the wanted luminance (0..1) for each level 0..255 of the drawing. A level takes the ramp at the share of the drawing's opaque pixels darker than
+    it (not below `floor`, which keeps the darkest tail of the ramp out of a record). Where many pixels share nearly one tone that rises steeply and tears a smooth area into
+    patches, so the curve rises at most `slope` times as fast as the drawing's own luminance; it keeps the mean over the drawing."""
+    levels = np.arange(256.0)
     values = np.sort(light[opaque])
-    share = np.maximum(np.searchsorted(values, light) / max(len(values), 1), floor)
-    centres = (np.arange(len(ramp)) + 0.5) / len(ramp)
-    return np.stack([np.interp(share, centres, ramp[:, c]) for c in range(3)], -1)
+    share = np.maximum(np.searchsorted(values, levels) / max(len(values), 1), floor)
+    free = np.interp(share, (np.arange(len(ramp)) + 0.5) / len(ramp), np.sort(ramp @ LUMW))
+    held = np.concatenate([[0], np.cumsum(np.minimum(np.diff(free), slope / 235))])
+    count = np.histogram(values, 256, (-0.5, 255.5))[0]
+    return np.clip(held + ((free - held) * count).sum() / max(count.sum(), 1), 0, 1)
+
+
+def quantile_map(light: np.ndarray, opaque: np.ndarray, ramp: np.ndarray, floor: float = 0.0, slope: float = TONE_SLOPE) -> np.ndarray:
+    """Step 2: the ramp's colours by `tone_curve`."""
+    return read_ramp(np.interp(light, np.arange(256.0), tone_curve(light, opaque, ramp, floor, slope)), ramp)
 
 
 def broad_shading(ink: np.ndarray, alpha: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: np.ndarray, ramp: np.ndarray, gain: tuple = BROAD_GAIN) -> np.ndarray:
@@ -460,15 +630,18 @@ class Page:
         return box(self.rectangle(canvas), UW, UH)
 
 
-def outline_recall(original: np.ndarray, cutout: np.ndarray, units: int = 2) -> float:
-    """The share of the original silhouette's outline within `units` of the cut-out's (the picture's own border is not outline)."""
+def outline_recall(original: np.ndarray, cutout: np.ndarray, units: int = 2, opened: np.ndarray | None = None) -> float:
+    """The share of the original silhouette's outline within `units` of the cut-out's (the picture's own border, and what borders `opened` paper, is not outline)."""
     def outline(mask):
         return mask & ~ndi.binary_erosion(mask)
 
+    square = ndi.generate_binary_structure(2, 2)
     wanted = outline(original)
+    if opened is not None and opened.any():
+        wanted &= ~ndi.binary_dilation(opened, square, iterations=units)
     wanted[[0, -1]] = False
     wanted[:, [0, -1]] = False
-    near = ndi.binary_dilation(outline(cutout), ndi.generate_binary_structure(2, 2), iterations=units)
+    near = ndi.binary_dilation(outline(cutout), square, iterations=units)
     return float((wanted & near).sum() / max(wanted.sum(), 1))
 
 
@@ -495,11 +668,14 @@ def shape_check(values: dict) -> list[str]:
     return failures
 
 
-def measure(rgba: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: np.ndarray, result: np.ndarray) -> dict:
-    """The shape measures of a fitted cut-out and its composed result at 295 x 225."""
+def measure(rgba: np.ndarray, picture: np.ndarray, template: np.ndarray, mask: np.ndarray, result: np.ndarray, opened: np.ndarray | None = None) -> dict:
+    """The shape measures of a fitted cut-out and its composed result at 295 x 225; `opened_painted` is the share of the original's open paper the drawing paints over."""
     cutout = box(rgba[..., 3], UW, UH) > 127
-    values = {"iou": round(iou(mask, cutout), 4), "outline_recall": round(outline_recall(mask, cutout), 4),
+    values = {"iou": round(iou(mask, cutout, opened), 4), "outline_recall": round(outline_recall(mask, cutout, opened=opened), 4),
               "contour_recall": round(contour_recall(picture, result), 4),
               "shift": [round(v, 3) for v in remaining_shift(rgba, original_ink(picture, template))]}
+    area = 0 if opened is None else int(opened.sum())
+    values["opened_units"] = area
+    values["opened_painted"] = round(float((opened & cutout).sum() / area), 3) if area else 0.0
     values["failures"] = shape_check(values)
     return values

@@ -1,0 +1,20 @@
+This is concept art for a fantasy video game set in an invented 19th-century world. The picture is an illustration of a fictional item in the game's in-game catalogue. It has no real-world use and shows no construction details.
+
+TASK: a LOCAL EDIT of the BASE picture. Reproduce the BASE picture exactly: the same object, the same positions, the same sizes, the same angles, the same perspective, the same colours, the same drawing style, the same ground, the same 4:3 canvas. Change ONLY what THE CHANGE names, inside the parts listed below; leave everything else untouched.
+
+References, with their roles:
+BASE = the picture to edit.
+{schematic} It is here for comparison only: do not redraw the BASE from it, and draw neither its grid nor its paper.
+
+THE CHANGE: {change}
+
+The only parts that may change:
+{parts}
+
+Do not enlarge, centre, straighten, rotate or redesign anything. Add no parts and drop none that THE CHANGE does not name.
+
+Ground: everything that is not the object, including every gap and hole between its parts, is one flat {ground}, real flat colour, no alpha, no gradient, no checkerboard. {ground_rule} The object has a clean edge with no glow and no halo.
+
+No text, letters, numbers, labels, dimension lines, arrows or watermarks.
+
+Output: one PNG, 4:3, as large as you can.

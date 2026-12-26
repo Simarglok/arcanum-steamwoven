@@ -31,6 +31,7 @@ ALSO_DAILY = {
     "tools.local_dev.test_package": "lockf",
     "tools.local_dev.test_run_tests": "lockf",
     "tools.local_dev.test_sleep_state": "macOS's clocks",
+    "tools.steamwoven_ui.test_kit_install": "lockf",
 }
 # The Mac only: module -> why not GitHub's Linux.
 MAC_ONLY = {
@@ -62,18 +63,18 @@ PLACES: dict[str, tuple[str, ...]] = {
     world_dev world_runner world_zoom_dev
     """) + _in("steamwoven_ui", """
     bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check
-    kit_install label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
-    round_centres schematic schematic_surface sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
+    label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
+    round_centres schematic schematic_surface schematic_tool sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
-    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cutouts cycle_ring_build doll_rim family_backdrop
-    flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rule image_archive iron_panes lens_ring_build light_check logbook_backdrop
-    map_backdrop map_cover menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build message_frame_build note_tab_kit olive_plate
-    options_backdrop pack_plan pane_faces parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library rag_paper reading_backdrop reading_picture red_cover
-    reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay
-    socket_check stone_sign strip_details surface_compose symbol_centre tab_kit tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts
-    venv_guard wide_button_kit window_parts
+    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cover_foot cutouts cycle_ring_build doll_rim
+    family_backdrop flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rule image_archive iron_panes lens_ring_build
+    light_check logbook_backdrop map_backdrop map_cover menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build
+    message_frame_build note_tab_kit olive_plate options_backdrop pack_plan page_plate pane_faces parchment_kit part_batch pinned_source pit_rim popup_kit pressed_centre
+    prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit
+    scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay socket_check stone_sign strip_details surface_compose symbol_centre tab_kit
+    tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts venv_guard wide_button_kit window_parts
     """),
     MAC: tuple(MAC_ONLY),
 }

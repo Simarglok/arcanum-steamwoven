@@ -177,10 +177,24 @@ public sealed class AreaKitRoundPartsTests
             if (!AreaKitRoundParts.IsSocketDome(art) && !AreaKitRoundParts.IsPageSocket(art) && art is not (AreaCharacterSheetPagesLayout.SkillPlusArt or AreaCharacterSheetPagesLayout.SkillMinusArt)) Assert.AreEqual((0f, 0f), AreaKitRoundParts.SocketShift(art, 42, 281), $"art {art}");
         }
         // ARC-UI-3182: a page's round button stands in its page master's socket (the skill group 302 at its tab (21, 17)), whatever the part table's dome centre says.
-        AssertCentre(302, 21, 17, (38.12f, 34.45f));   // ARC-UI-4574: the socket of the skills page as #3182 left it
-        AssertCentre(303, 75, 17, (92.04f, 34.35f));
-        AssertCentre(304, 129, 17, (146.29f, 34.27f));
-        AssertCentre(305, 185, 17, (200.38f, 34.35f));
+        // ARC-UI-6095, ARC-UI-6096: the skill groups and technologies stand at the original's places.
+        AssertCentre(302, 21, 17, (37.09f, 33.18f));
+        AssertCentre(303, 75, 17, (91.45f, 33.00f));
+        AssertCentre(304, 129, 17, (146.80f, 33.09f));
+        AssertCentre(305, 185, 17, (200.65f, 33.20f));
+        AssertCentre(306, 8, 7, (23.85f, 22.08f));
+        AssertCentre(307, 34, 29, (49.41f, 43.95f));
+        AssertCentre(308, 61, 7, (77.62f, 22.12f));
+        AssertCentre(309, 88, 28, (103.79f, 42.96f));
+        AssertCentre(310, 116, 7, (131.61f, 21.99f));
+        AssertCentre(311, 142, 29, (158.05f, 43.93f));
+        AssertCentre(312, 171, 7, (186.90f, 21.99f));
+        AssertCentre(313, 198, 29, (213.55f, 43.90f));
+        foreach (var (art, x, y) in new[] { (302, 21, 17), (303, 75, 17), (304, 129, 17), (305, 185, 17), (306, 8, 7), (307, 34, 29), (308, 61, 7), (309, 88, 28), (310, 116, 7), (311, 142, 29), (312, 171, 7), (313, 198, 29) })
+        {
+            var (dx, dy) = AreaKitRoundParts.SocketShift(art, x, y);
+            Assert.IsTrue(MathF.Abs(dx) < .06f && MathF.Abs(dy) < .06f, $"art {art}: the kit's face stands where the original's dome does ({dx}, {dy})");
+        }
         AssertCentre(11, 13, 15, (25.03f, 26.87f));
         Assert.AreEqual(28, AreaKitRoundParts.ArtNumbers.Count(AreaKitRoundParts.IsPageSocket), "the twelve skill and technology buttons and sixteen college rings");
 

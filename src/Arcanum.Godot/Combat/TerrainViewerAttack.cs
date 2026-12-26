@@ -978,6 +978,9 @@ public partial class TerrainViewerApp
     private protected AreaDrawnBodies? _areaOverlay => _areaOverlays.Of(_readyArea);
     private protected object? _fallenStamp;
 
+    /// <summary>The next sync draws the fallen bodies again: what one of them is drawn with changed.</summary>
+    private void RecheckFallenBodies() => _fallenStamp = null;
+
     /// <summary>The shown map's frames with the fallen poses read so far (one instance per published map).</summary>
     private protected IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames()
     {
@@ -1103,7 +1106,7 @@ public partial class TerrainViewerApp
             if (animation is not { } anim || command is null || (visual is null && !TryBodyVisual(command.Visual, out visual))) continue;
             if (!_fallenPoses.TryGetValue((runtimeMap, entity, anim), out var load))
             {
-                load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), anim, _bodyArchives);
+                load = ReadFallenPose(area, visual, anim);
                 _fallenPoses[(runtimeMap, entity, anim)] = load;
                 GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={anim} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
             }
@@ -1201,7 +1204,7 @@ public partial class TerrainViewerApp
         var key = (area.Snapshot.RuntimeMap, entity, animation);
         if (!_fallenPoses.TryGetValue(key, out var load))
         {
-            load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);
+            load = ReadFallenPose(area, visual, animation);
             _fallenPoses[key] = load;
             GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
         }
