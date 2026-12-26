@@ -819,7 +819,7 @@ public sealed partial class GameSessionOwner
 
     // The recorded damage and condition of an object (a condition value out of range counts as none); a spilled container's
     // condition word carries its cell above the condition.
-    private static (int? Damage, SessionObjectCondition? Condition, CellCoord? Spill)? RecordedObject(
+    internal static (int? Damage, SessionObjectCondition? Condition, CellCoord? Spill)? RecordedObject(
         SessionMapChanges maps, SessionMapId map, string entity)
     {
         if (!SessionValidation.Map(map) || !SessionValidation.Entity(entity)) return null;

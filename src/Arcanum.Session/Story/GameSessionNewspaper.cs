@@ -124,6 +124,6 @@ public sealed partial class GameSessionOwner
     private SessionNewspaperState CaptureNewspaper() => _newspaper;
 
     // The shape the codec cannot know beyond its own ranges: nothing (a pop leaves any words behind, ledger NP7).
-    private static GameSessionFailure ImportNewspaper(SessionNewspaperState saved) =>
+    internal static GameSessionFailure ImportNewspaper(SessionNewspaperState saved) =>
         saved.IsValid ? GameSessionFailure.None : GameSessionFailure.InvalidSnapshot;
 }

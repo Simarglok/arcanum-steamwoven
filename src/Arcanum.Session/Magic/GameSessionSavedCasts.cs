@@ -98,7 +98,7 @@ public sealed partial class GameSessionOwner
 
     // ARC-DEV-289: the shapes of the saved missiles the codec cannot know: on the saved map, numbered at most the counter, each with a flight that can resume, a caster that is a
     // session entity (the hero's only with a hero), a spell run slot of the table, its own run (no two missiles release one run) and bounded counts.
-    private static GameSessionFailure ImportMissiles(SessionFlightState saved, SessionMapId map, bool hero)
+    internal static GameSessionFailure ImportMissiles(SessionFlightState saved, SessionMapId map, bool hero)
     {
         // The counter stays where CreateMissile's own increments can go on.
         if (saved.LastMissile is < 0 or > int.MaxValue - 1) return GameSessionFailure.InvalidSnapshot;
@@ -117,7 +117,7 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-DEV-289: every saved missile has exactly one run of the goals section, its flight (goal 28 for the flight's spell run and target); every missile run names a saved missile.
-    private static GameSessionFailure CheckMissileRuns(SessionFlightState saved, GoalRunTable table)
+    internal static GameSessionFailure CheckMissileRuns(SessionFlightState saved, GoalRunTable table)
     {
         var entities = saved.Missiles.Select(m => m.Entity).ToHashSet(StringComparer.Ordinal);
         foreach (var run in table.Runs)
@@ -133,7 +133,7 @@ public sealed partial class GameSessionOwner
 
     // ARC-DEV-289: the spell runs that wait for their BEGIN against what waits for them: each is named by a restored goal frame, released by a saved missile or begun by a saved
     // magic.run BEGIN event (the capture writes no other); a goal frame names a slot of the table; a missile's run waits for its BEGIN.
-    private static GameSessionFailure CheckCastRuns(SpellRunTable spells, GoalRunTable goals, SessionFlightState flights, SessionEventState events)
+    internal static GameSessionFailure CheckCastRuns(SpellRunTable spells, GoalRunTable goals, SessionFlightState flights, SessionEventState events)
     {
         var named = new HashSet<int>();
         foreach (var frame in goals.Runs.SelectMany(run => run.Frames))
