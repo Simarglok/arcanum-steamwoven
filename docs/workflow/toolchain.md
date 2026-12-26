@@ -724,7 +724,7 @@ before it. It replaces the earlier
   Ctrl-C there, or closing the terminal, gives the place up while the viewer stays open. `--no-queue` starts at
   once, and `--dry-run` never queues.
 
-Tests: `python3 -B -m unittest tools.local_dev.test_run_queue` (arrival and length order, lanes and their accounting, quick runs, gaps, export
+Tests: `python3 -B tools/local_dev/run_tests.py test_run_queue test_merge_turn_order` (arrival and length order, lanes and their accounting, quick runs, gaps, export
 quiet, crashed and killed runs, limits, nesting, locales); they use their own `ARCANUM_LOCAL_HOME`.
 
 ### Sleep during a queued run (ARC-DEV-3777)
@@ -1071,8 +1071,23 @@ queue is the worst order for such a mix, and a project import waited for a windo
 - **Order.** The key of a waiting run is its arrival time plus 3 times its estimate (`ORDER_WEIGHT`); the lowest key goes
   first, equal keys by number, and the owner's own viewer launches stay first of all; `./arcanum main-smoke` queues its steps after every other run (`LOW`, [rolling smoke](#rolling-smoke-on-main-arc-dev-2226)). A 20 s run that arrives within
   about 30 minutes of a 10 minute run therefore starts before it, runs with equal estimates keep the arrival order, and
-  no run is passed by a run that arrives more than 3 of its estimates after it, so none starves. The key is fixed when
-  the run is queued, so every waiter computes the same order. `./arcanum queue` lists the waiters in this order.
+  no run is passed by a run that arrives more than 3 of its estimates after it, so none starves (the merge turn's holder goes
+  first, below). The key is written in the ticket, so every waiter computes the same order. `./arcanum queue` lists the waiters in this order.
+- **The merge turn first (ARC-DEV-6113).** <a id="the-merge-turn-first-arc-dev-6113"></a>While a checkout holds the
+  [merge turn](tasks.md#merge-turn), its waiting runs go before those of every other checkout, in every kind and lane; they
+  keep the order among themselves. The owner's launches and `./arcanum package` still go first, running runs are not stopped, and
+  lanes, places, the pause and the playing mode are unchanged. A [second smoke step](#two-steps-at-once-arc-dev-5512) of the holder goes
+  only before other second steps, and a `LOW` run stays behind. Runs queued before the turn move forward within a poll
+  (0.25 s), and after `return` or a lost turn they are ordinary again.
+  - **Solo and export runs.** Nothing starts beside a running one. A waiting one of another checkout is passed only by the
+    holder's Godot runs queued within 3 of its estimates after it (9 minutes for a default `solo`); a later one keeps its ordinary
+    place behind it. So no row of merges pushes it back without end.
+    A short run held back so does not take the place of a longer one of the holder queued before it. A run of the
+    single-slot rollback or of a wrapper without lanes also runs alone and counts the same.
+  - **Mechanics.** The run's own wrapper reads the holder from `merge-turn.json` and writes a priority half a step lower
+    (`TURN_STEP`) into its ticket (`run_queue.turn_priority`); all others order by the ticket. A wrapper from before this
+    change therefore sees the same order, and its own runs just do not move forward: merge `main` before queueing. `./arcanum queue`
+    marks the holder's runs `merge-turn`; `history.jsonl` (`mergeTurn`) and `--history` mark those that ended with the place.
 - **Quick runs.** The project import of a new checkout and `./arcanum smoke self-test --headless` are `quick`: Godot
   without a window that ends in seconds, on its own checkout's project folder, so it runs beside the Godot slot (up to
   two at once) instead of waiting for it; a `window` or `headless` run of another checkout does not wait for a quick one,

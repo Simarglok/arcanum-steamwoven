@@ -1,7 +1,7 @@
 """ARC-DEV-5900: `./arcanum port-report` says how much a class, or a planned cut of a large class, reaches back into the classes around it.
 
     ./arcanum port-report                       every line of tools/il-compare/ports.tsv, measured on HEAD
-    ./arcanum port-report session-flights       one of them
+    ./arcanum port-report session-item-weight   one of them
     ./arcanum port-report --plan FILE           a list of your own, to try another cut
 
 One commit is taken from git and built in the launch queue; the measuring is tools/il-compare (Ports.cs). The rules: docs/workflow/port-report.md.

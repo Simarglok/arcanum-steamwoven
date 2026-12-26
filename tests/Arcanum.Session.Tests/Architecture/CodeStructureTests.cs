@@ -54,6 +54,14 @@ public sealed class CodeStructureTests
     }
 
     [TestMethod]
+    public void AnOptionOfTheRulesIsAppliedInOnePlace()
+    {
+        var faults = RuleOptionPlaces.Faults(Game.Value).ToList();
+        Assert.AreEqual(0, faults.Count, string.Join('\n', faults));
+        Assert.IsTrue(RuleOptionPlaces.Applying(Game.Value).Count >= Arcanum.Simulation.Settings.RuleOptions.All.Count);
+    }
+
+    [TestMethod]
     public void NothingGrowsAboveTheBaseline()
     {
         var path = Path.Combine(Root, BaselineFile);

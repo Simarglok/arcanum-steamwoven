@@ -10,7 +10,8 @@ how long it expects to take, and a run counts as having arrived ORDER_WEIGHT of 
 after that delay; ARC-DEV-400: the Godot slot is three lanes (one heavy lane for a run declared longer than HEAVY_SECONDS,
 SHORT_LANES short lanes; an export runs alone, and ARCANUM_QUEUE_LANES=0 returns to one slot); and a `quick` run (a project import, a headless self-test: short Godot runs with no window) takes a
 place of its own beside the Godot slot, as a dotnet run does. ARC-DEV-3443: a `solo` run (a frame-time measurement)
-runs alone, with no Godot and no dotnet run beside it. There is no daemon. Each ticket is a file in the queue folder
+runs alone, with no Godot and no dotnet run beside it. ARC-DEV-6113: the waiting runs of the checkout that holds the merge
+turn go before those of the others (turn_priority). There is no daemon. Each ticket is a file in the queue folder
 whose flock its wrapper (and, for Godot kinds, the command it started) holds for its whole life, so the kernel frees the place of a run that crashed
 or was killed; a waiter checks the queue every POLL_SECONDS, so the next run starts within that of the last one ending.
 """
@@ -89,7 +90,9 @@ TIMEOUT_EXIT = 124
 MISSING_SDK_EXIT = 120  # ARC-DEV-3775: the pinned .NET SDK is not installed; the command did not start
 LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
 FRONT, NORMAL, LOW = 0, 1, 2  # ticket priority: FRONT for the owner's ./arcanum area|world|map launches and ./arcanum package (ARC-DEV-400); LOW for ./arcanum main-smoke (ARC-DEV-2226): every ordinary run goes first
+TURN_STEP = 0.5  # ARC-DEV-6113: a waiting run of the merge turn's holder goes this much before its own priority: after the owner's (FRONT), before every ordinary run
 LAST = 3  # ARC-DEV-5512: a waiting second step of a smoke run, behind every other run, so none (of an older wrapper either) ever waits for it
+MERGE_TURN_FILE, MERGE_TURN_SCHEMA = "merge-turn.json", "arcanum-merge-turn-v1"  # written by merge_turn.py, read here for the order
 TICKET_ENV, KIND_ENV = "ARCANUM_QUEUE_TICKET", "ARCANUM_QUEUE_KIND"
 MAX_LABEL, MAX_COMMAND = 120, 400
 
@@ -835,21 +838,22 @@ def _find_checkout(path: str) -> str:
     return path
 
 
-def _key(ticket: dict[str, Any]) -> tuple[int, float, int]:
+def _key(ticket: dict[str, Any]) -> tuple[float, float, int]:
     """The queue order (ARC-DEV-390): the owner's launches first, then by the arrival time plus ORDER_WEIGHT of the run's
-    estimates, then by number. The key never changes while the ticket waits, so every waiter computes the same order;
+    estimates, then by number. The key is read from the ticket alone, so every waiter computes the same order; it changes
+    only when the run's own wrapper rewrites its ticket (turn_priority, a second step that becomes the first);
     a run is passed only by runs whose own delayed arrival is earlier than its, so it is never passed by a run that
     arrives more than ORDER_WEIGHT x its estimate after it, and none waits for ever."""
     return (ticket.get("priority", NORMAL), ticket.get("enqueuedAt", 0.0) + ORDER_WEIGHT * estimate_of(ticket),
             ticket["seq"])
 
 
-def _arrival_key(ticket: dict[str, Any]) -> tuple[int, float, int]:
+def _arrival_key(ticket: dict[str, Any]) -> tuple[float, float, int]:
     """The order of a wrapper from before ARC-DEV-390: by number only (the middle part is constant)."""
     return ticket.get("priority", NORMAL), 0.0, ticket["seq"]
 
 
-def order_of(live: Sequence[dict[str, Any]]) -> Callable[[dict[str, Any]], tuple[int, float, int]]:
+def order_of(live: Sequence[dict[str, Any]]) -> Callable[[dict[str, Any]], tuple[float, float, int]]:
     """The key function for the waiting runs among `live`. A waiting ticket with no `estimateSeconds` comes from a wrapper
     of the old code (another checkout that has not merged ARC-DEV-390 yet), which waits for every smaller number; ordering
     by length while one is queued could make a new and an old waiter wait for each other for ever (new A passed by a
@@ -857,6 +861,52 @@ def order_of(live: Sequence[dict[str, Any]]) -> Callable[[dict[str, Any]], tuple
     if any(not ticket.get("startedAt") and "estimateSeconds" not in ticket for ticket in live):
         return _arrival_key
     return _key
+
+
+def turn_holder() -> str | None:
+    """The checkout (its real path) that holds the merge turn (merge_turn.py), or None. A file nobody can read holds no turn."""
+    try:
+        value = json.loads((folder() / MERGE_TURN_FILE).read_text())
+    except (OSError, ValueError):
+        return None
+    holder = value.get("holder") if isinstance(value, dict) and value.get("schema") == MERGE_TURN_SCHEMA else None
+    checkout = holder.get("checkout") if isinstance(holder, dict) else None
+    return checkout if isinstance(checkout, str) and checkout else None
+
+
+def of_checkout(ticket: dict[str, Any], checkout: str | None) -> bool:
+    return checkout is not None and os.path.realpath(checkout_of(ticket) or "/") == checkout
+
+
+def goes_first(ticket: dict[str, Any]) -> bool:
+    """Whether the ticket carries the place of the merge turn's holder."""
+    return ticket.get("priority") in (NORMAL - TURN_STEP, LAST - TURN_STEP)
+
+
+def turn_priority(mine: dict[str, Any], base: float, live: Sequence[dict[str, Any]], holder: str | None) -> float:
+    """ARC-DEV-6113: the priority of a waiting run whose own is `base`: TURN_STEP earlier while its checkout holds the merge turn.
+    Only the run's own wrapper decides this and writes it into its ticket, and every wrapper, an older one too, orders by the
+    tickets: were it worked out from the turn by each reader, a new and an old one could wait for each other for ever.
+    It stays at `base` behind
+    - a run of its own checkout queued before it and earlier in the order that has not moved forward (yet, or never: its wrapper
+      is older), to keep their order; one queued later never takes back a place already given;
+    - for a Godot run, an exclusive run (solo, export, one of the single-slot rollback) whose own delayed arrival (_key) came before this run was queued: each
+      such run is passed only by what is queued in that fixed time, so no row of merges pushes it back without end."""
+    if base not in (NORMAL, LAST) or not of_checkout(mine, holder):
+        return base
+    order, plain = order_of(live), {**mine, "priority": base}
+    playing = any(is_playing(item) for item in live)
+    for item in live:
+        if item["seq"] == mine["seq"] or item.get("startedAt"):
+            continue
+        if of_checkout(item, holder):
+            if (item["seq"] < mine["seq"] and item.get("priority", NORMAL) == base and (item["kind"] == "dotnet") == (mine["kind"] == "dotnet")
+                    and order(item) < order(plain)):
+                return base
+        elif (mine["kind"] in GODOT_KINDS and lane_of(item) in EXCLUSIVE_LANES and item.get("priority", NORMAL) == NORMAL
+              and not (playing and held_by_playing(item)) and _key(item)[1] < mine.get("enqueuedAt", 0.0)):
+            return base
+    return base - TURN_STEP
 
 
 _LANE_NOTE = [False]
@@ -1007,7 +1057,7 @@ def _second_blocker(mine: dict[str, Any], running: Sequence[dict[str, Any]], ahe
     waiting = [ticket for ticket in ahead if ticket["kind"] in GODOT_KINDS]
     # an export or solo run that waits holds it back when it would hold back this step queued the ordinary way (the first step passes
     # the others too, ARC-DEV-390)
-    waiting = [ticket for ticket in waiting if lane_of(ticket) not in EXCLUSIVE_LANES or _key(ticket) < _key({**mine, "priority": NORMAL})]
+    waiting = [ticket for ticket in waiting if lane_of(ticket) not in EXCLUSIVE_LANES or _key(ticket) < _key({**mine, "priority": mine["priority"] - LAST + NORMAL})]
     for ticket in [*godot, *waiting]:
         if lane_of(ticket) in EXCLUSIVE_LANES or shares_project(mine, ticket):
             return ticket
@@ -1148,7 +1198,8 @@ def kind_of(ticket: dict[str, Any]) -> str:
     return SOLO if ticket.get("solo") else ticket["kind"]
 
 
-def _describe(ticket: dict[str, Any]) -> str:
+def _describe(ticket: dict[str, Any], holder: str | None = None) -> str:
+    """One run in words; `holder`: the checkout whose runs are marked as those of the merge turn, moved forward or not."""
     if ticket.get("paused"):
         return "queue PAUSED (./arcanum queue --resume)"
     if ticket.get("playing"):
@@ -1157,7 +1208,7 @@ def _describe(ticket: dict[str, Any]) -> str:
     lane = None if ticket.get("solo") else nature_of(ticket)
     code = task_code(ticket)
     return (f"#{ticket['seq']} {kind_of(ticket)}{'/' + lane if lane else ''}{' second-step' if ticket.get('second') else ''} {Path(ticket.get('cwd', '?')).name}"
-            f"{' ' + code if code else ''} \"{ticket.get('label', '')}\"")
+            f"{' ' + code if code else ''}{' merge-turn' if goes_first(ticket) or of_checkout(ticket, holder) else ''} \"{ticket.get('label', '')}\"")
 
 
 def _write(fd: int, ticket: dict[str, Any]) -> None:
@@ -1287,25 +1338,26 @@ def _peers_now(own_seq: int) -> int | None:
 
 def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None], priority: int = NORMAL) -> None:
     last = None
-    published = (ticket["kind"], ticket.get("lane"))
+    published = (ticket["kind"], ticket.get("lane"), ticket["priority"])
     while True:
         with _QueueLock():
             live = [item for _, item in tickets()]
-            if ticket.get("solo"):
-                # ARC-DEV-3443: an older wrapper holds only window runs in the playing mode; as a waiting export a held
-                # solo run would keep its Godot and dotnet runs waiting until the owner stops playing. The short lane:
-                # a wrapper that cannot see the mode (before ARC-DEV-2291) counts one short place, not the whole slot.
-                held = any(is_playing(item) for item in live)
-                shape = ("window", SHORT) if held else (ticket["kind"], ticket["lane"])
-                if shape != published:  # the lane text changes length; _write pads, so a lock-free reader never sees a cut file
-                    _write(fd, {**ticket, "kind": shape[0], "lane": shape[1]})
-                    published = shape
             if ticket.get("second") and not _is_second(ticket, live):
                 # ARC-DEV-5512: the first step ended before this one started: this is now the checkout's one step, queued now, as
                 # it would have been without a second one
                 del ticket["second"]
                 ticket.update({"priority": priority, "enqueuedAt": time.time()})
-                _write(fd, ticket)
+                published = None
+            ticket["priority"] = turn_priority(ticket, LAST if ticket.get("second") else priority, live, turn_holder())
+            shape = (ticket["kind"], ticket.get("lane"), ticket["priority"])
+            if ticket.get("solo") and any(is_playing(item) for item in live):
+                # ARC-DEV-3443: an older wrapper holds only window runs in the playing mode; as a waiting export a held
+                # solo run would keep its Godot and dotnet runs waiting until the owner stops playing. The short lane:
+                # a wrapper that cannot see the mode (before ARC-DEV-2291) counts one short place, not the whole slot.
+                shape = ("window", SHORT, ticket["priority"])
+            if shape != published:  # the text changes length; _write pads, so a lock-free reader never sees a cut file
+                _write(fd, {**ticket, "kind": shape[0], **({"lane": shape[1]} if shape[1] is not None else {})})
+                published = shape
                 live = [ticket if item["seq"] == ticket["seq"] else item for item in live]
             waiting_for = blocker(ticket, live)
             # the guard holds the runs with a window or headless (GODOT_KINDS) behind running ones of those kinds only: a
@@ -1785,6 +1837,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                  # a refused run's command never started, nor one of a solo run stopped before it (ARC-DEV-3701)
                  "startedAt": None if kind == "solo" and child is None else ticket.get("startedAt"),
                  "endedAt": ended, "exit": exit_code}
+        if goes_first(ticket):  # ARC-DEV-6113: it went before the runs of the checkouts that were not merging
+            entry["mergeTurn"] = True
         if entry["startedAt"] and kind in HOLD_KINDS:  # ARC-DEV-400: what a red run is compared by, per lane
             if ticket.get("second"):
                 entry["second"] = True
@@ -2066,10 +2120,11 @@ def status(history: int = 0) -> list[str]:
             ran = _age(end - started) if started else "-"
             stamp = time.strftime("%m-%d %H:%M", time.localtime(enq))
             result.append(f"{stamp} #{entry.get('seq')} {entry.get('kind')} waited={waited} ran={ran} exit={entry.get('exit')} "
-                          f"{Path(entry.get('cwd', '?')).name} \"{entry.get('label', '')}\"")
+                          f"{Path(entry.get('cwd', '?')).name}{' merge-turn' if entry.get('mergeTurn') else ''} \"{entry.get('label', '')}\"")
         return result
     with _QueueLock():
         live = [item for _, item in tickets()]
+        holder = turn_holder()
     now = time.time()
     pause = next((ticket for ticket in live if ticket.get("paused")), None)
     playing = next((ticket for ticket in live if is_playing(ticket, now)), None)
@@ -2088,13 +2143,13 @@ def status(history: int = 0) -> list[str]:
         return [*result, "queue empty"]
     for ticket in live:
         if ticket.get("startedAt"):
-            result.append(f"running {_describe(ticket)} for {_age(now - ticket['startedAt'])} pid={ticket.get('childPid')}")
+            result.append(f"running {_describe(ticket, holder)} for {_age(now - ticket['startedAt'])} pid={ticket.get('childPid')}")
     for ticket in live:
         if not ticket.get("startedAt"):
             waiting_for = blocker(ticket, [*live, *([pause] if pause is not None else []), *([playing] if playing is not None else [])])
             behind = ("" if waiting_for is None else " (paused)" if waiting_for.get("paused")
                       else " (owner playing)" if waiting_for.get("playing") else f" behind #{waiting_for['seq']}")
-            result.append(f"waiting {_describe(ticket)} for {_age(now - ticket['enqueuedAt'])}" + (behind or " (starting)"))
+            result.append(f"waiting {_describe(ticket, holder)} for {_age(now - ticket['enqueuedAt'])}" + (behind or " (starting)"))
     return result
 
 

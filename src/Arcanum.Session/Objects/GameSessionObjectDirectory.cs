@@ -92,8 +92,8 @@ public sealed partial class GameSessionOwner
                 .Concat(_inventory.Placed.Select(item => item.Entity)).Concat(_durability.Destroyed),
             SessionObjectOrigin.JunkPile => _inventory.Objects.Piles.Select(pile => pile.Entity),
             SessionObjectOrigin.BloodPool => _inventory.Objects.Pools.Select(pool => pool.Entity),
-            SessionObjectOrigin.Missile => _missileObjects.Keys,
-            SessionObjectOrigin.Projectile => _projectileObjects.Keys,
+            SessionObjectOrigin.Missile => _flights.Missiles.Keys,
+            SessionObjectOrigin.Projectile => _flights.Projectiles.Keys,
             SessionObjectOrigin.Scenery or SessionObjectOrigin.EyeCandy or SessionObjectOrigin.Critter => _inventory.Objects.Created.Select(made => made.Entity),
             _ => _inventory.Pc.Select(item => item.Entity).Concat(_inventory.Taken).Concat(_durability.Destroyed)
                 .Concat(_inventory.Placed.Select(item => item.Entity)).Concat(_inventory.Hero.GivenAll.Select(given => given.Entity)),
@@ -139,8 +139,8 @@ public sealed partial class GameSessionOwner
         SessionObjectOrigin.BloodPool => (int)Math.Min(int.MaxValue, 1L + Math.Max(_inventory.Objects.LastPoolNumber,
             _inventory.Objects.Pools.Select(pool => SessionBloodPool.Number(pool.Entity) ?? 0).DefaultIfEmpty(0).Max())),
         // ARC-DEV-139: a missile's number is never given again in the session's life (the counter is not saved; nothing it named survives a restore).
-        SessionObjectOrigin.Missile => _lastMissileNumber + 1,
-        SessionObjectOrigin.Projectile => _lastProjectileNumber + 1,
+        SessionObjectOrigin.Missile => _flights.LastMissileNumber + 1,
+        SessionObjectOrigin.Projectile => _flights.LastProjectileNumber + 1,
         // ARC-DEV-347: scenery and eye-candy objects share one counter (one past the saved mark and every number held now).
         SessionObjectOrigin.Scenery or SessionObjectOrigin.EyeCandy or SessionObjectOrigin.Critter => (int)Math.Min(int.MaxValue, 1L + Math.Max(_inventory.Objects.LastCreatedNumber,
             _inventory.Objects.Created.Select(made => SessionCreatedObject.Number(made.Entity) ?? 0).DefaultIfEmpty(0).Max())),
@@ -187,9 +187,9 @@ public sealed partial class GameSessionOwner
             return _inventory.Objects.CreatedObject(entity) is { } made
                 ? new(entity, origin, SessionObjectPlace.Ground, made.Map, origin == SessionObjectOrigin.Critter && QueryNpcPlace(entity) is { } at && at.Map == made.Map ? at.World : made.Cell) : null;
         if (origin == SessionObjectOrigin.Missile)
-            return _missileObjects.TryGetValue(entity, out var missile) ? new(entity, origin, SessionObjectPlace.Ground, missile.Map, missile.Cell) : null;
+            return _flights.Missiles.TryGetValue(entity, out var missile) ? new(entity, origin, SessionObjectPlace.Ground, missile.Map, missile.Cell) : null;
         if (origin == SessionObjectOrigin.Projectile)
-            return _projectileObjects.TryGetValue(entity, out var projectile) ? new(entity, origin, SessionObjectPlace.Ground, projectile.Map, projectile.Cell) : null;
+            return _flights.Projectiles.TryGetValue(entity, out var projectile) ? new(entity, origin, SessionObjectPlace.Ground, projectile.Map, projectile.Cell) : null;
         if (origin == SessionObjectOrigin.BloodPool)
         {
             if (_inventory.Objects.Pool(entity) is not { } pool) return null;

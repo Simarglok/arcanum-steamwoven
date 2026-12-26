@@ -118,7 +118,7 @@ public sealed partial class AreaUseScriptHost
     // refuses the run as before. A transform is never applied here: the finish makes the new object (ARC-SCRIPT-3915).
     // Once a request of the run failed at its line the run is refused at its finish: nothing later is offered an apply (it is collected and left unapplied with the rest of the refused run).
     private bool ApplyAtActionOrFollow(ScrObjectStateRequest request, ImmediateScope scope) =>
-        scope.Failed is null && request.Change != ScrObjectStateChange.Transform && ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope);
+        scope.Failed is null && request.Change != ScrObjectStateChange.Transform && ObjectStateRefusal([], [request], out var plans) is null && ApplyAtLine(request, plans, scope);
 
     private static bool AppliedAtLine(bool applied, ImmediateScope scope)
     {
@@ -127,10 +127,10 @@ public sealed partial class AreaUseScriptHost
     }
 
     // A request the host planned but whose apply failed may have run its raised scripts and changed state: it is not collected again (the finish would repeat it), the run is refused at its finish.
-    private bool ApplyAtLine(ScrObjectStateRequest request, ImmediateScope scope)
+    private bool ApplyAtLine(ScrObjectStateRequest request, ObjectChangePlans? plans, ImmediateScope scope)
     {
         scope.Applied = true;
-        if (!ApplyObjectState(request)) scope.Failed ??= request;
+        if (!ApplyObjectState(request, plans)) scope.Failed ??= request;
         return true;
     }
 
@@ -171,7 +171,7 @@ public sealed partial class AreaUseScriptHost
     private bool WorldAtLine(ScrWorldRequest change, ImmediateScope scope)
     {
         if (scope.Failed is not null) return false;
-        if (ObjectStateRefusal([change], []) is not null) { RefusedRequest = null; return false; }
+        if (ObjectStateRefusal([change], [], out _) is not null) { RefusedRequest = null; return false; }
         scope.Applied = true;
         if (!ScrEffectApplier.ApplyWorldChanges(_session, [change], _shownMap)) scope.Failed = change;
         return true;

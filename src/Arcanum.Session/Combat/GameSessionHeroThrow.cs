@@ -264,7 +264,7 @@ public sealed partial class GameSessionOwner
         var triggers = request.ItemTriggers;
         if (triggers is null && (worn?.ItemSpells == true || HasItemRuns(request.Item))) return Refused(GameSessionFailure.ItemEffectUnsupported);
         // A wielded boomerang away on its own shot is not in the hand to throw (its shot still names it).
-        if (_shots.Values.Any(pending => pending.Boomerang && pending.WeaponItem == request.Item)) return Refused(GameSessionFailure.WeaponInFlight);
+        if (_flights.Shots.Values.Any(pending => pending.Boomerang && pending.WeaponItem == request.Item)) return Refused(GameSessionFailure.WeaponInFlight);
 
         if (removal || throwScript)
         {
@@ -382,7 +382,7 @@ public sealed partial class GameSessionOwner
             if (unrolledAmmo is { Disposition: GameSessionDisposition.Rejected } unrolledRefused)
                 return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
                     new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, null, null, null, unrolledRefused.Failure, Version) { Ammunition = unrolledRefused }, Version) { AtLocation = true });
-            var flying = Launch(new PendingShot(ShotFacts.Of(hero), AttackResolver.ForcedHit(false), false, null, null)
+            var flying = Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), AttackResolver.ForcedHit(false), false, null, null)
                 { Thrown = new SessionThrownShot(legacyItem, range), WeaponItem = legacyItem }, 1);
             return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
                 new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, null, null, null, GameSessionFailure.None, Version) { Shots = flying, Ammunition = unrolledAmmo }, Version) { Destination = request.Target, AtLocation = true });
@@ -405,7 +405,7 @@ public sealed partial class GameSessionOwner
                 new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, refusedSpend.Failure, Version) { Ammunition = refusedSpend }, Version) { AtLocation = true });
         var scatter = scatterRotation is { } rotation ? ScatterThrow(request.Target, hero.SkillLevel, rotation, request.DropMap) : (CellCoord?)null;
         var hit = resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-        var shots = Launch(new PendingShot(ShotFacts.Of(hero), resolution, hit, null, null)
+        var shots = Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), resolution, hit, null, null)
             { Thrown = new SessionThrownShot(thrownItem, range), WeaponItem = thrownItem }, 1);
         var destination = scatter ?? request.Target;
         // ARC-COMBAT-2979: nothing is applied at the throw: a hit waits for the strike and a critical miss hurts nobody.
@@ -647,7 +647,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         // ARC-DEV-258: an NPC's thrown item lies on the cell where the flight ends (its own item by the map change a throw writes, any other by its ground record, ARC-MAGIC-5723), in one revision.
-        if (_npcShots.TryGetValue(shot, out var npcShot))
+        if (_flights.NpcShots.TryGetValue(shot, out var npcShot))
         {
             if (!DropCellFits(cell)) return Reject(GameSessionFailure.InvalidAttack);
             if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
@@ -657,7 +657,7 @@ public sealed partial class GameSessionOwner
             var landed = LandNpcItem(npcShot.Thrower, npcShot.Thrown.Item, cell);
             return landed == GameSessionFailure.None ? new(GameSessionDisposition.Changed, GameSessionFailure.None, Version) : Reject(landed);
         }
-        if (!_shots.TryGetValue(shot, out var pending) || pending.Thrown is not { } thrown || !DropCellFits(cell))
+        if (!_flights.Shots.TryGetValue(shot, out var pending) || pending.Thrown is not { } thrown || !DropCellFits(cell))
             return Reject(GameSessionFailure.InvalidAttack);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);

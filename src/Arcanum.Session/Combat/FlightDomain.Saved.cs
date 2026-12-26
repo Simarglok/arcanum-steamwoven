@@ -99,22 +99,22 @@ public sealed record SessionFlightState(int LastProjectile, IReadOnlyList<Sessio
     public bool IsEmpty => Projectiles.Count == 0 && HeroShots.Count == 0 && NpcThrows.Count == 0 && NpcArrows.Count == 0 && Missiles.Count == 0 && TrapShots.Count == 0;
 }
 
-public sealed partial class GameSessionOwner
+internal sealed partial class FlightDomain
 {
     // ARC-DEV-288: a projectile a save keeps: the host wrote its flight, it carries a shot in flight and its one run is in the table, not done and not being stepped.
     private bool ProjectileIsSaved(SessionProjectile projectile) =>
         projectile.Flight is { } flight && ShotInFlight(flight.Shot)
-        && _goals.Runs.Count(run => string.Equals(run.Owner, projectile.Entity, StringComparison.Ordinal)) == 1
-        && _goals.Runs.Single(run => string.Equals(run.Owner, projectile.Entity, StringComparison.Ordinal)) is { Done: false } run
-        && AiExecutorRules.IsProjectileRunGoal(run.Bottom.Goal) && _goals.SteppingSlot != run.Handle.Slot && GoalRunIsSavedKind(run);
+        && _session.Goals.Runs.Count(run => string.Equals(run.Owner, projectile.Entity, StringComparison.Ordinal)) == 1
+        && _session.Goals.Runs.Single(run => string.Equals(run.Owner, projectile.Entity, StringComparison.Ordinal)) is { Done: false } run
+        && AiExecutorRules.IsProjectileRunGoal(run.Bottom.Goal) && _session.Goals.SteppingSlot != run.Handle.Slot && GameSessionOwner.GoalRunIsSavedKind(run);
 
     private bool ShotInFlight(SessionShot shot) => _shots.ContainsKey(shot) || _npcShots.ContainsKey(shot) || _npcArrows.ContainsKey(shot) || _trapShots.ContainsKey(shot);
 
     // A projectile's run is saved with its projectile only (the goals capture asks this for an owner of the projectile origin).
-    private bool ProjectileRunIsSaved(GoalRun run) =>
+    internal bool ProjectileRunIsSaved(GoalRun run) =>
         _projectileObjects.TryGetValue(run.Owner, out var projectile) && ProjectileIsSaved(projectile);
 
-    private SessionFlightState CaptureFlights()
+    internal SessionFlightState CaptureFlights()
     {
         var projectiles = _projectileObjects.Values.Where(ProjectileIsSaved).OrderBy(p => SessionProjectile.Number(p.Entity)).ToArray();
         var carried = projectiles.Select(p => p.Flight!.Shot).ToHashSet();
@@ -133,14 +133,14 @@ public sealed partial class GameSessionOwner
             .Select(pair => new SessionSavedTrapShot(pair.Key, pair.Value.Shooter, pair.Value.Victim, pair.Value.Amount)).ToArray();
         return new(_lastProjectileNumber, projectiles, _nextShot, hero, throws, arrows)
         {
-            TrapShots = trapShots, LastMissile = _lastMissileNumber, Missiles = [.. _missileObjects.Values.Where(MissileIsSaved).OrderBy(m => SessionMissile.Number(m.Entity))],
+            TrapShots = trapShots, LastMissile = _lastMissileNumber, Missiles = [.. _missileObjects.Values.Where(_session.MissileIsSaved).OrderBy(m => SessionMissile.Number(m.Entity))],
         };
     }
 
     // Shapes the codec cannot know: the projectiles are on the saved map, numbered at most the counter, each with a flight that can resume and a shot of its own; every shot is carried by
     // exactly one projectile, numbered at most the shot counter; a hero's shot needs a hero; the entities are session entities. The runs are checked against the projectiles after the goals
-    // import (CheckFlightRuns).
-    private static GameSessionFailure ImportFlights(SessionFlightState saved, SessionMapId map, bool hero)
+    // import (CheckFlightRuns). The saved missiles are checked beside the spell runs they begin (ImportMissiles in GameSessionSavedCasts.cs).
+    internal static GameSessionFailure ImportFlights(SessionFlightState saved, SessionMapId map, bool hero)
     {
         // The counters stay where the session's own increments can go on (CreateProjectile stops at int.MaxValue - 1; a shot id needs room for a full budget).
         if (saved.LastProjectile is < 0 or > int.MaxValue - 1 || saved.NextShot is < 0 or > long.MaxValue - MaxShotsInFlight) return GameSessionFailure.InvalidSnapshot;
@@ -181,7 +181,7 @@ public sealed partial class GameSessionOwner
         foreach (var projectile in saved.Projectiles)
         {
             if (SessionProjectile.Number(projectile.Entity) is not { } number || number > saved.LastProjectile || !numbers.Add(number) || projectile.Map != map) return GameSessionFailure.InvalidSnapshot;
-            if (!DropCellFits(projectile.Cell) || projectile.Flight is not { } flight || !shots.Contains(flight.Shot.Id) || !carried.Add(flight.Shot.Id)) return GameSessionFailure.InvalidSnapshot;
+            if (!GameSessionOwner.DropCellFits(projectile.Cell) || projectile.Flight is not { } flight || !shots.Contains(flight.Shot.Id) || !carried.Add(flight.Shot.Id)) return GameSessionFailure.InvalidSnapshot;
             var launch = flight.Launch;
             // The launch's kind is the shot's: a hero's shot names no shooter or thrower, an NPC's arrow its shooter, an NPC's throw its thrower.
             var arrow = saved.NpcArrows.FirstOrDefault(s => s.Shot == flight.Shot);
@@ -191,7 +191,7 @@ public sealed partial class GameSessionOwner
             if (launch.Shooter != (arrow?.Shooter ?? trap?.Shooter) || launch.Thrower != thrown?.Thrower || trap is not null && launch.Target != trap.Victim) return GameSessionFailure.InvalidSnapshot;
             if (launch.Target is { } target && !SessionValidation.Entity(target) || launch.Shooter is { } shooter && !SessionValidation.Entity(shooter)
                 || launch.Thrower is { } thrower && !SessionValidation.Entity(thrower) || launch.Critter && launch.Object) return GameSessionFailure.InvalidSnapshot;
-            if (!DropCellFits(flight.Destination) || !DropCellFits(flight.LineStart) || !DropCellFits(flight.LineEnd) || flight.State.Range < 0 || flight.Scale is < 0 or > 100
+            if (!GameSessionOwner.DropCellFits(flight.Destination) || !GameSessionOwner.DropCellFits(flight.LineStart) || !GameSessionOwner.DropCellFits(flight.LineEnd) || flight.State.Range < 0 || flight.Scale is < 0 or > 100
                 || flight.StepsPerTick is < 1 or > 1_000 || flight.Frames < 0 || flight.Ticks < 0
                 || ProjectileRules.Resume(flight.LineStart, flight.LineEnd, flight.Next, projectile.Cell, flight.X, flight.Y, flight.Steps) is null) return GameSessionFailure.InvalidSnapshot;
         }
@@ -205,7 +205,7 @@ public sealed partial class GameSessionOwner
         && (!hit || check.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit && !(check.Aimed && check.HitLocation == HitLocation.Torso));
 
     // Every saved projectile has exactly one run of the goals section, a flight run (goal 36); every projectile run names a saved projectile (the goals import lets them through only so).
-    private static GameSessionFailure CheckFlightRuns(SessionFlightState saved, GoalRunTable table)
+    internal static GameSessionFailure CheckFlightRuns(SessionFlightState saved, GoalRunTable table)
     {
         var entities = saved.Projectiles.Select(p => p.Entity).ToHashSet(StringComparer.Ordinal);
         foreach (var run in table.Runs)
@@ -219,7 +219,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The restore: the projectiles, the shots and the two counters (the owner is new: every store is empty).
-    private void RestoreFlights(SessionFlightState saved)
+    internal void RestoreFlights(SessionFlightState saved)
     {
         foreach (var projectile in saved.Projectiles) _projectileObjects.Add(projectile.Entity, projectile);
         _lastProjectileNumber = saved.LastProjectile;
