@@ -388,7 +388,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     private (Texture2D? Picture, float Scale, int Entries) _laid;
 
     /// <summary>Lays every entry over the kit's frame in whole device pixels, or as the arts lie without the part, with the HD option off or without the frame's art; does nothing while neither the part nor the screen's scale changed. (ARC-UI-5940)</summary>
-    private void LayFrames()
+    internal void LayFrames()
     {
         if (_root is null || !IsInsideTree()) return;
         var picture = _art.ContainsKey(AreaFollowerFrameLayout.FrameArt) ? AreaKitFlatFaces.Face(AreaFollowerFrameLayout.FrameArt, 0, GetViewport().GetVisibleRect().Size) : null;

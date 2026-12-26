@@ -173,6 +173,44 @@ public partial class ViewerToolsApp
         finally { portraits.QueueFree(); await frames(2); }
     }
 
+    /// <summary>The portrait's frame is the kit's while the set holds the part, and art 503 with the bars at the art's places without the part, with the HD option off, and never both; the same entries go there and back. (ARC-UI-5940)</summary>
+    private async Task CheckFollowerFrameLooksAsync(string tag, AreaFollowerPortraits portraits, Dictionary<int, Texture2D> bars, Func<int, Task> frames, Action<bool, string> require)
+    {
+        using var image = Image.CreateEmpty(AreaFollowerFrameLayout.Width, AreaFollowerFrameLayout.Height, false, Image.Format.Rgba8);
+        image.Fill(Colors.Gray);
+        portraits.Bind(new Dictionary<int, Texture2D>(bars) { [AreaFollowerFrameLayout.FrameArt] = ImageTexture.CreateFromImage(image) });
+        portraits.Show(Enumerable.Range(0, 2).Select(i => ($"smoke:{i}", $"F{i}", (AreaLife?)new AreaLife(100, 100, 50, 60, 0), (Texture2D?)null)).ToArray());
+        await frames(3);
+        void Look(string when, bool kit)
+        {
+            foreach (var (entity, entry) in portraits._entries)
+            {
+                var places = kit ? (Vector2.Zero, Vector2.Zero) : (new Vector2(AreaFollowerFrameLayout.BarX, AreaFollowerFrameLayout.HealthBarY), new Vector2(AreaFollowerFrameLayout.BarX, AreaFollowerFrameLayout.FatigueBarY));
+                require(entry.KitFrame.Shown == kit && entry.Frame.Visible != kit && entry.Health.Pixels is not null == kit && entry.Fatigue.Pixels is not null == kit && (entry.Health.Position, entry.Fatigue.Position) == places,
+                    $"[{tag}] {when}, {entity}: the portrait's frame is {(kit ? "the kit's" : "art 503")} with its bars (kit frame {entry.KitFrame.Shown}, art {entry.Frame.Visible}, bars at {entry.Health.Position}, {entry.Fatigue.Position})");
+            }
+        }
+        var held = AreaKitFlatFaces.Face(AreaFollowerFrameLayout.FrameArt, 0, GetViewport().GetVisibleRect().Size) is not null;
+        Look("as the set is", held);
+        GD.Print($"ARC-UI-5940 follower-frame-looks {tag} kit={held}");
+        if (!held) return;
+        var (pack, enabled) = (InterfaceHd.Pack, InterfaceHd.Enabled);
+        try
+        {
+            AreaKitFlatFaces.SuppressedForSelfTest.Add(AreaFollowerFrameLayout.FrameArt);
+            portraits.LayFrames(); await frames(2);
+            Look("without the part", false);
+            AreaKitFlatFaces.SuppressedForSelfTest.Remove(AreaFollowerFrameLayout.FrameArt);
+            portraits.LayFrames(); await frames(2);
+            Look("with the part again", true);
+            InterfaceHd.Configure(pack, false); await frames(2);
+            Look("with the HD option off", false);
+        }
+        finally { AreaKitFlatFaces.SuppressedForSelfTest.Remove(AreaFollowerFrameLayout.FrameArt); InterfaceHd.Configure(pack, enabled); }
+        await frames(3);
+        Look("with the HD option on again", true);
+    }
+
     // The frame's black on the rendered screen, for every portrait: the line round the picture and the black above both bars are the layout's whole pixels, with metal before them and the bar after. (ARC-UI-5940)
     private void CheckFollowerPixels(string tag, AreaFollowerPortraits portraits, Action<bool, string> require)
     {

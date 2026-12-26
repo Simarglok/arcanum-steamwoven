@@ -25,9 +25,11 @@ public partial class ViewerToolsApp
             bool Laid() => kit.Shown && kit._panel._items is [var item] && item.Rect == place && SteamwovenKitStore.PartOf(item.Texture) == AreaKitPanels.Panes[art].Part && background.SelfModulate.A == 0 && background.Visible;
             require(Laid(), $"[{tag}] the pane {name} is {AreaKitPanels.Panes[art].Part} over its art's rectangle {place} (shown {kit.Shown}, {kit._panel._items.Length} panel items, missing {MissingOf(art)})");
             require(kit.GetChildCount() == 1, $"[{tag}] the pane {name} casts no shared shadow");
-            AreaKitFlatFaces.SuppressedForSelfTest.Add(art);
+            // The quantity box's plus and minus are parts of their own, so they go with its panel here. (ARC-UI-5986)
+            int[] parts = name == "quantity" ? [art, 804, 805] : [art];
+            AreaKitFlatFaces.SuppressedForSelfTest.UnionWith(parts);
             try { redraw(); require(!kit.Shown && kit._panel._items.Length == 0 && kit._facesLayer is null or { _items.Length: 0 } && background.SelfModulate.A == 1, $"[{tag}] without the kit's part the pane {name} is its own art"); }
-            finally { AreaKitFlatFaces.SuppressedForSelfTest.Remove(art); redraw(); }
+            finally { AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(parts); redraw(); }
             require(Laid(), $"[{tag}] the pane {name} is the kit's again");
         }
         var log = panel.MessageLog;
