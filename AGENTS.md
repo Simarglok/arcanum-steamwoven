@@ -3,6 +3,32 @@
 Each rule below is stated in short; the linked section of `docs/workflow/` or
 `docs/research/` holds its detail and wins on wording.
 
+## The project
+
+Arcanum Steamwoven: independent MIT C#/Godot 4 reimplementation of *Arcanum: Of
+Steamworks and Magick Obscura* that reads the player's original data.
+Research-first, every component deliberately **bounded**; not a playable game
+yet. Current state: the component catalogue
+[`docs/project/status.md`](docs/project/status.md).
+
+- Default role: developer, who works only on the task the owner gives; in Orca the session the owner starts is the [coordinator](docs/workflow/orca.md#coordinator-and-workers) instead.
+- Language: talk to the owner in Russian; repository text (docs, code, commits, PR titles and bodies) stays in English.
+- Toolchain: .NET SDK 10.0.405 (`global.json`, no roll-forward; own folder, [which one](docs/workflow/toolchain.md#the-sdk-folder-of-a-checkout-arc-dev-3775)), net10.0, `TreatWarningsAsErrors`, central package versions + lock files, MSTest; Godot **4.7.2 .NET** through the `godot_canonical` wrapper ([toolchain](docs/workflow/toolchain.md)). Real-data tests are opt-in by env vars (`DAT_ROOT`, `ARCANUM_*`, `ARC_*`) and categories (`RealData`, `DlgRealData`, `WholeInstall`, `OriginalExe`) ([opt-in original data](docs/workflow/toolchain.md#opt-in-original-data)).
+- Code: [where is what](docs/architecture/where-is-what.md) names the files of a behaviour; before any search in `src/` look there for one plain word (door, script). `src/` holds `Arcanum.Data` (readers), `Arcanum.Simulation` (rules without state), `Arcanum.Scripting`, `Arcanum.Session` (the game's state), `Arcanum.World` (hosts), `Arcanum.Presentation` (window models, headless quest kit), `Arcanum.Input`, `Arcanum.Executable` (x86 interpreter of `Arcanum.exe`) and, with Godot, `Arcanum.Godot` (client, assembly `Arcanum.TerrainViewer`) and `Arcanum.Input.Godot` (compiled into it). `tools/` holds the viewer's tool project (smoke, probes, self-test, HD review) and tool code, `terrain-inspect`, `il-compare`, research probes, HD and interface art tools and the local export/lease/retention authority (`arcanum-local`, `local_dev`); labs live in `experiments/`.
+- Launcher: `./arcanum` wraps `tools/arcanum-local`; `./arcanum package mac|win` builds the player's alpha from a fresh `origin/main` into `artifacts/packages/macos|windows` ([packaging](docs/workflow/packaging.md)).
+- HD: a pack is local and may also be imported from another of the player's devices; its build/import tooling ARC-DEV-003 is deferred by the owner. Never run `local/res095/tools/rebuild_hd.sh`.
+- `toolkit/`, `artifacts/`, `local/` and `research-private/` are ignored by git.
+- Style: dense, defensive, immutable records; explicit limits/options objects; typed failure results instead of exceptions at runtime boundaries; docs state scope and "NOT READY" boundaries precisely.
+- Git: the remote is `https://github.com/Simarglok/arcanum-steamwoven`. The owner's local checkout may lag `origin/main`: fetch first and branch from `origin/main`, or read `git show origin/main:<path>`.
+- This file holds the instructions for every agent; Claude Code and Codex load it by themselves. A second instructions file of Claude Code, tracked or local, would hide it, so none is made (`one-file` in `tools/docs_check.py`). What only Claude Code can use is in `.claude/rules/`.
+
+### Truth hierarchy
+
+1. **Code and git history** (prefer `origin/main`).
+2. Repo docs: the component catalogue `docs/project/status.md` and the coverage matrix `docs/requirements/coverage.md` (indexes; rows in their area folders), contracts under `docs/world`, `docs/scripting`, `docs/rendering`, `docs/formats`, research under `docs/research`, owner decisions in `docs/architecture/decisions.md`.
+3. For how the **original game** behaves, the retail 1.0.7.4 `Arcanum.exe` is the only reference, read from the exports in `research-private/` first ([how](#implementation-and-evidence), [plan](docs/research/original-oracle-research.md)). What each export holds: `research-private/ghidra-export/README.txt` and [derived extras](docs/workflow/toolchain.md#exe-exports-derived-extras-arc-dev-385).
+4. Obsidian vault "Arcanum Steamwoven": Russian research/decision notes from 2026-09-19..21. **Stale**: it predates all code. Use for intent/decisions (DEC-001..020, provenance policy), never for implementation status.
+
 ## Task authority
 
 - Work starts only from an explicit owner request: a direct instruction, a Claude project thread or a named `ARC-*` work item. Obsidian notes, repository roadmaps, proposed milestones and an unlaunched backlog issue are reference material, not task authority ([task workflow](docs/workflow/tasks.md#task-authority)). Planned, unstarted work is a GitHub issue (labels `type:*`, `area:*`, `status:*`, blockers as GitHub relations); new work goes there, not into a document list ([backlog](docs/workflow/tasks.md#backlog-in-github-issues), owner decision 2026-11-12).

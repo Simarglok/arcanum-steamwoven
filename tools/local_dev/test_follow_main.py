@@ -207,7 +207,7 @@ class FollowMainTests(unittest.TestCase):
         follow_main.sync(self.main)
         new = self.merge("code.txt", "3")
         follow_main.sync(self.main)
-        span = f"rules CHANGED since its session last asked, read: git diff {self.first[:12]}..{new[:12]} -- AGENTS.md CLAUDE.md docs/workflow .claude"
+        span = f"rules CHANGED since its session last asked, read: git diff {self.first[:12]}..{new[:12]} -- AGENTS.md docs/workflow .claude"
         self.assertNotEqual(rules, new)
         self.assertIn(span, "\n".join(follow_main.status(self.two)))
         self.assertIn(span, "\n".join(follow_main.status(self.one)))  # another workspace's look marked nothing

@@ -1,8 +1,11 @@
 """What the instructions of the agents and the page "where is what" may name; `tools/docs_check.py` reports it.
 
-``instructions`` a tracked path or an ``./arcanum`` command, action or option that does not exist, named in CLAUDE.md, AGENTS.md, .claude/,
+``instructions`` a tracked path or an ``./arcanum`` command, action or option that does not exist, named in AGENTS.md, .claude/,
                  docs/workflow/ or docs/architecture/where-is-what.md. A ``*`` or ``<placeholder>`` has to fit at least one file or folder;
                  a command is read in code only, up to ``--``. LOCAL_PATHS lists what is ignored by git and may be named.
+``one-file``     AGENTS.md with more than AGENTS_BYTES bytes, or a CLAUDE.md or CLAUDE.local.md in any folder: Codex cuts project instructions at
+                 32 KiB, and Claude Code does not read AGENTS.md by itself when one of the other two lies in the
+                 session's folder or above it. Neither name is in .gitignore, so that an untracked one is found too (ARC-DEV-6171).
 ``where``        a name in the page that is not the name of exactly one file in src/, or more than WHERE_ROWS rows.
 """
 from __future__ import annotations
@@ -15,6 +18,8 @@ import re
 
 WHERE = "docs/architecture/where-is-what.md"
 WHERE_ROWS = 60
+AGENTS_BYTES = 28_000               # below the 32,768 of Codex (project_doc_max_bytes), which counts the user's own AGENTS.md too
+HIDES_AGENTS = ("CLAUDE.md", "CLAUDE.local.md")
 LOCAL_PATHS = (".claude/settings.json", ".claude/settings.local.json", ".claude/worktrees")
 CODE = re.compile(r"(?ms)^ *```.*?^ *```|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 WORD = re.compile(r"""(?:<[^>]*>|"[^"]*"|'[^']*'|\S)+""")        # a placeholder or a quoted name with spaces is one word
@@ -22,7 +27,7 @@ COMMAND = re.compile(r"\./arcanum(?=\s)((?:<[^>`\n]*>|\|(?=\S)|[^`#;&|()\n])+)")
 
 
 def is_instruction(path: str) -> bool:
-    return path in ("CLAUDE.md", "AGENTS.md", WHERE) or path.endswith(".md") and path.startswith((".claude/", "docs/workflow/"))
+    return path in ("AGENTS.md", WHERE) or path.endswith(".md") and path.startswith((".claude/", "docs/workflow/"))
 
 
 def path_problems(page: str, text: str, present: set[str]) -> list[str]:
@@ -104,6 +109,15 @@ def where_problems(text: str, present: set[str]) -> list[str]:
     return problems
 
 
+def one_file_problems(present: set[str], agents: str) -> list[str]:
+    problems = [f"{path}: one-file: AGENTS.md is the one file of agent instructions, and a Claude Code session in or below the folder of this file does not read it; move the text there"
+                for path in sorted(present) if Path(path).name in HIDES_AGENTS]
+    if (size := len(agents.encode())) > AGENTS_BYTES:
+        problems.append(f"AGENTS.md: one-file: {size} bytes, at most {AGENTS_BYTES}: Codex cuts project instructions at 32768 bytes "
+                        "(project_doc_max_bytes); move detail to a linked page")
+    return problems
+
+
 def launcher_parser(root: Path) -> argparse.ArgumentParser:
     """The parser of the project's launcher, so that the commands are not listed a second time."""
     loader = importlib.machinery.SourceFileLoader("arcanum_for_docs_check", str(root / "arcanum"))
@@ -114,6 +128,7 @@ def launcher_parser(root: Path) -> argparse.ArgumentParser:
 
 def problems_of(present: set[str], texts: dict[str, str], launcher: argparse.ArgumentParser) -> list[str]:
     problems = where_problems(texts[WHERE], present) if WHERE in texts else [f"{WHERE}: where: the page is missing"]
+    problems += one_file_problems(present, texts.get("AGENTS.md", ""))
     for page in sorted(filter(is_instruction, texts)):
         problems += path_problems(page, texts[page], present) + command_problems(page, texts[page], launcher)
     return problems
@@ -137,7 +152,7 @@ def self_test() -> list[str]:
                          "`./arcanum run --kind <a (b) word> -- gone --none`, `./arcanum turn --ref main take`, `./arcanum turn take|return on`, `./arcanum run --kind a,\n b -- gone`, `./arcanum turn ACTION`, `./arcanum smoke pr|<stage>`, `./arcanum smoke\n<stage> --any`, `./tools/x.py`, `./arcanum smoke pr --auto`, `./arcanum smoke map gone`, `./arcanum smoke map \"gone site cave\"`,\n"
                          "./arcanum prose is not read\n\n```sh\n./arcanum smoke pr \\\n  --auto   # gone\n```\n"}
     faults = [("AGENTS.md", "tools/gone.py", "AGENTS.md:1: instructions: tools/gone.py"), (".claude/a.md", "`src/Gone/`", "src/Gone does not"),
-              ("docs/workflow/a.md", "src/*/Gone*.cs", "src/*/Gone*.cs does not"), ("CLAUDE.md", "tests/<x>/a.cs tools/<x>/a.cs", "tools/<x>/a.cs does not"),
+              ("docs/workflow/a.md", "src/*/Gone*.cs", "src/*/Gone*.cs does not"), (".claude/rules/a.md", "tests/<x>/a.cs tools/<x>/a.cs", "tools/<x>/a.cs does not"),
               ("AGENTS.md", "`./arcanum gone`", "./arcanum gone does not"), ("AGENTS.md", "\n```sh\n./arcanum smoke gone\n```", ":3: instructions: ./arcanum smoke gone"),
               ("AGENTS.md", "`./arcanum turn gone`", "./arcanum turn gone does not"), ("AGENTS.md", "`./arcanum smoke pr --gone`", "./arcanum smoke pr has no option --gone"),
               ("AGENTS.md", "```sh\n./arcanum smoke pr \\\n  --gone\n```", ":2: instructions: ./arcanum smoke pr has no option --gone"),
@@ -146,6 +161,7 @@ def self_test() -> list[str]:
               ("AGENTS.md", "`./arcanum smoke pr gone`", "takes no gone"), ("AGENTS.md", "\n`./arcanum turn\n  gone`", ":2: instructions: ./arcanum turn gone does not"),
               ("AGENTS.md", "`./arcanum smoke pr|<stage> --gone`", "smoke pr has no option --gone"), ("AGENTS.md", "`./arcanum smoke pr|map NAME --auto`", "smoke map has no option --auto"),
               ("AGENTS.md", "`./tools/gone.py`", "tools/gone.py does not"),
+              ("AGENTS.md", "\u00e9" * (AGENTS_BYTES // 2) + "x", "28001 bytes, at most 28000: Codex cuts project instructions at 32768 bytes"),
               (WHERE, "| a | `Gone` |", "0 files in src/ are named Gone.cs"), (WHERE, "| a | `HostRules` |", "2 files in src/"),
               (WHERE, "`HostGone`", "0 files"), (WHERE, "`Gone...`", "begins with Gone"), (WHERE, "| a | b |\n" * (WHERE_ROWS + 1), "61 rows, at most 60")]
     wrong = [f"clean pages: {line}" for line in problems_of(present, good, launcher)]
@@ -153,6 +169,12 @@ def self_test() -> list[str]:
         found = problems_of(present, good | {page: text}, launcher)
         if len(found) != 1 or expected not in found[0]:
             wrong.append(f"'{expected}' gives {found}")
+    if found := problems_of(present, good | {"AGENTS.md": "x" * AGENTS_BYTES}, launcher):
+        wrong.append(f"AGENTS.md of the largest size gives {[line[:200] for line in found]}")
+    for path in ("CLAUDE.md", ".claude/CLAUDE.md", "src/A/CLAUDE.local.md"):
+        found = problems_of(present | {path}, good, launcher)
+        if len(found) != 1 or not found[0].startswith(f"{path}: one-file: AGENTS.md is the one file"):
+            wrong.append(f"{path} gives {found}")
     if len(problems_of(present, {"AGENTS.md": ""}, launcher)) != 1:
         wrong.append("a missing page is not reported")
     return wrong

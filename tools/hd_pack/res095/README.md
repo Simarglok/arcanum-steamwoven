@@ -3,7 +3,7 @@
 The scripts that build the owner-local HD interface redraw kit and turn the redrawn sheets into an importer plan.
 They are code only: the original frames, sheets, results, plans and packs they read and write live in the ignored
 `local/` of the **main checkout** (`hd_paths.py` finds it from any worktree; override with `ARC_MAIN_CHECKOUT`). No
-original or derived art belongs in git ([hard rules](../../../CLAUDE.md)); the workflow is
+original or derived art belongs in git ([content rules](../../../AGENTS.md#implementation-and-evidence)); the workflow is
 [`docs/workflow/hd-pack.md`](../../../docs/workflow/hd-pack.md).
 
 | Script | What it does | Reads | Writes (all under `local/res095/`) |
