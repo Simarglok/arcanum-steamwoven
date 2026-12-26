@@ -90,6 +90,21 @@ class RedCoverTests(unittest.TestCase):
         self.assertLess(abs(beads.mean() - 80), 12)
         self.assertTrue((out[:, :240 * K] == cloth[:, :240 * K]).all() and (out[:, 325 * K:] == cloth[:, 325 * K:]).all())
 
+    def test_the_foot_has_its_own_shaded_headband_and_no_rivet(self):
+        art, drawn, frame = original(), book(), self.frame()
+        art[344:347, 251:310, :3] = 16
+        art[347:, :, :3] = RED / 3
+        beads = (np.arange(SIZE[1]) // (3 * K)) % 2 * 60 + 30.0
+        drawn[round(344.2 * K):347 * K, 251 * K:310 * K] = beads[251 * K:310 * K, None]
+        cloth = np.full((*SIZE, 3), RED / 3)
+        cloth[345 * K:352 * K, 252 * K:258 * K] = 150                                 # the invented rivet
+        out = rc.compose(frame, cloth, drawn, art, K)[..., :3]
+        self.assertLess(abs(out[349 * K:352 * K, 252 * K:258 * K].mean((0, 1)) - RED / 3).max(), 2)
+        band = out[round(345.5 * K), 252 * K:300 * K]
+        self.assertGreater(np.ptp(band @ rc.LUMA), 6)
+        self.assertLess(np.ptp(band, axis=1).max(), 3)
+        self.assertLess(abs(band.mean() - 16), 4)
+
     def test_the_opening_stays_and_its_edge_is_the_books_page(self):
         frame = self.frame()
         out = rc.compose(frame, frame[..., :3], book(), original(), K)
