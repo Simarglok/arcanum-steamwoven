@@ -159,10 +159,12 @@ def check(lines: Iterable[str], rules: Sequence[Rule] = RULES, warn_only: dict[s
     """The hits of every rule over the log's lines, in the rules' order."""
     warn_only = WARN_ONLY if warn_only is None else warn_only
     text = list(lines)
+    # A host error's message is free text and may quote another line: such a line counts for its own rule only.
+    others = ["" if HOST_ERROR.search(line) else line for line in text]
     hits: list[Hit] = []
     for rule in rules:
         severity = WARN if rule.name in warn_only else rule.severity
-        hits.extend(rule.check(text, rule.threshold, severity))
+        hits.extend(rule.check(text if rule.check is swallowed_host_error else others, rule.threshold, severity))
     return hits
 
 

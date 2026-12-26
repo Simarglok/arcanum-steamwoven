@@ -125,15 +125,19 @@ public sealed class SessionWatchdog
         Match? start = null, destroyed = null, beat = null, refused = null, opened = null, hostError = null;
         try
         {
-            start = p["processStart"].Match(line);
-            if (start is null)
-            {
-                destroyed = p["destroyed"].Match(line);
-                if (destroyed is null) beat = p["heartbeat"].Match(line);
-            }
-            refused = p["refusedTalk"].Match(line);
-            opened = p["conversationOpened"].Match(line);
+            // A host error's message is free text and may quote another line: such a line counts for its own rule only.
             hostError = p["hostError"].Match(line);
+            if (hostError is null)
+            {
+                start = p["processStart"].Match(line);
+                if (start is null)
+                {
+                    destroyed = p["destroyed"].Match(line);
+                    if (destroyed is null) beat = p["heartbeat"].Match(line);
+                }
+                refused = p["refusedTalk"].Match(line);
+                opened = p["conversationOpened"].Match(line);
+            }
         }
         catch (RegexMatchTimeoutException) { lock (_gate) { _lines++; _overflow++; } return; } // a line that cannot be read is counted as not fitting
         lock (_gate)

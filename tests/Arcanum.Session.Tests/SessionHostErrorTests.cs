@@ -97,6 +97,9 @@ public sealed class SessionHostErrorTests
             "try { host(); } catch { }", "try { host(); }\n catch\n {\n answer = null;\n }", "try { host(); } catch (Exception) { }", "try { host(); } catch (System.Exception error) { return null; }",
             "try { host(); } catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }", "try { host(); } catch (Exception error) when (error is not IOException) { }",
             "try { host(); } catch (InvalidOperationException) { return; }", "try { host(); } catch (ArgumentException e) { var kept = e; }", "try { host(); } catch (OverflowException) { }", "try { host(); } catch (Exception) { /* throw; */ }",
+            "try { host(); } catch (Exception e) { if (strict) throw; return null; }", "try { host(); } catch { if (strict) throw; }", "try { host(); } catch { if (!strict) { return; } throw; }",
+            "try { host(); } catch { if (kept) Keep(); else throw; }", "try { host(); } catch (Exception error) { if (first) failed = ExceptionDispatchInfo.Capture(error); }",
+            "try { host(); } catch (Exception error) when (quiet || SessionHostErrors.Caught(error, nameof(Hook))) { }",
         })
             Assert.AreEqual(1, SilentCatches(silent).Count(), silent);
         foreach (var told in new[]
@@ -121,6 +124,11 @@ public sealed class SessionHostErrorTests
         return files;
     }
 
+    // Whether a catch always lets the error (or another) go on: its last statement throws whatever came before and nothing leaves it earlier, or it only keeps the error to throw it after a loop.
+    private static bool GoesOn(string body) =>
+        Regex.IsMatch(body, @"(^|[;}])\s*throw\b[^;]*;\s*$") && !Regex.IsMatch(body, @"\b(return|break|continue|goto)\b")
+        || Regex.IsMatch(body, @"^\s*\w+ \?\?= [\w.]*\bExceptionDispatchInfo\.Capture\(\w+\);\s*$");
+
     // What each catch takes that can take a host's plain bug (everything, or one of the three kinds and what derives from them), throws nothing on, and is not the helper's.
     private static IEnumerable<string> SilentCatches(string source)
     {
@@ -133,7 +141,7 @@ public sealed class SessionHostErrorTests
             // A filter that names the kinds it takes narrows the catch; one that only leaves some out does not.
             var narrow = Regex.IsMatch(filter, @"\bis\s+(?!not\b)");
             var wide = all && !narrow || Regex.IsMatch(type + " " + (narrow ? filter : ""), @"\b(InvalidOperation|Argument\w*|Overflow|ObjectDisposed)Exception\b");
-            if (!wide || Regex.IsMatch(filter, @"\bSessionHostErrors\.Caught(Any)?\(") || Regex.IsMatch(match.Groups["body"].Value, @"\bthrow\b|\bExceptionDispatchInfo\.Capture\(")) continue;
+            if (!wide || Regex.IsMatch(filter, @"^\(SessionHostErrors\.Caught(Any)?\(\w+, (nameof\([\w.]+\)|\w+)(, \w+)?\)\)$") || GoesOn(match.Groups["body"].Value[1..^1])) continue;
             yield return Regex.Replace(type.Length == 0 ? "everything" : type + (filter.Length > 0 ? " when " + filter[1..^1] : ""), @"\s+", " ");
         }
     }

@@ -50,11 +50,14 @@ public sealed partial class GameSessionOwner
         private static bool HasContext(Func<string, SessionNpcWieldScripts?> context, string holder)
         {
             try { return context(holder) is not null; }
-            catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ISessionRestockWorld.NpcWieldScripts))) { return false; }
+            catch (Exception error) when (SessionHostErrors.Caught(error, PassWearerHooks)) { return false; }
         }
 
         internal SessionPassRemovals Result => _scripts.Count == 0 && _messages.Count == 0 && _skipped == 0 ? SessionPassRemovals.None : new(_scripts.AsReadOnly(), _messages.AsReadOnly(), _skipped) { Failure = _failure };
     }
+
+    // The two hosts one question of a pass may ask (the pass world, then the standing one): a caught error names both, and its method says which threw.
+    private const string PassWearerHooks = nameof(ISessionRestockWorld.NpcWieldScripts) + "/" + nameof(NpcWearerScripts);
 
     // The removal's scripts of one pass item at their lines: wield off (25) of a worn place after the item left it, then remove item (28) unless a line destroyed the item. The pass revises once.
     private (ItemScriptRuns? Runs, GameSessionFailure Failure) RunPassRemovalAtLine(string item, string holder, IReadOnlyList<int> points, ISessionItemScriptHost host, Func<string, SessionNpcWieldScripts?> context)
@@ -62,7 +65,7 @@ public sealed partial class GameSessionOwner
         var worn = WornRemoval(item, holder, points);
         if (worn) { UnwearNpcItem(holder, item); MarkCheckWield(holder); }
         var complexity = _inventory.Weights.TryGetValue(item, out var weight) ? weight.Complexity : 0;
-        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { RemovedFrom = worn ? RemovalWearer(holder, context) : null, NpcTriggerer = KnownNpc(holder) };
+        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { RemovedFrom = worn ? RemovalWearer(holder, context, PassWearerHooks) : null, NpcTriggerer = KnownNpc(holder) };
         if (worn) runs.Run(SessionScriptPoint.WieldOff, item, holder, null);
         if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, holder, null);
         ThrowIfDisposed();
