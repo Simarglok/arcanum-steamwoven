@@ -580,7 +580,7 @@ BOTTOM_STRIP_NOTES = {
     "hardware.privmes_window": "the private message window (art 642): the message window's brass frame, cold iron, the round button and the blue typing line at the original's places, by rule from the original's own picture (iron_panes.py, ARC-UI-5980)",
     "hardware.multimove_base": "the quantity pane (art 298): cold iron with its worn places, the sunk window, the counter and three round buttons at the original's places, by rule from the original's own picture (iron_panes.py, ARC-UI-5980)",
     "hardware.dialoguewindow": "the message window's one frame (art 354): brass moulding and iron at the original's places, by rule from the original's own picture (message_frame_build.py, ARC-UI-5834)",
-    "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside, the play strip's forged iron (message_frame_build.py, ARC-UI-6003, ARC-UI-6091); open size",
+    "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside (message_frame_build.py, ARC-UI-6003, ARC-UI-6091); open size",
 }
 for _name, _art in (("combat_button", 470), ("schematics_button", 471), ("skills_button", 472), ("spells_button", 473)):  # ARC-UI-5889: by rule from the original's frames, no Codex
     BOTTOM_STRIP_NOTES.update({
