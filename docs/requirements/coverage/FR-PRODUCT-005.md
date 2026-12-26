@@ -1,0 +1,31 @@
+# [FR-PRODUCT-005](../content-product.md#fr-product-005) — Platforms are verified on one functional base
+
+Status: Partial — in the viewer
+
+## Implemented
+
+Build and checks on macOS.
+
+The GOG folder search knows Windows 11 (registry, default folders) and macOS (ARC-DEV-046), the installed Steam copy search the same two (ARC-DEV-3517, synthetic tests), the registry is read only on Windows.
+
+The player build on macOS: `./arcanum package mac` (ARC-DEV-047) — a universal `.app` from a fresh `origin/main`, its own user folder, an ad-hoc signature, a launcher and main menu smoke on the built app, the commit and date in the launcher and the menu; the player's instructions.
+
+The Windows 11 x64 build: `./arcanum package win` (ARC-DEV-048) — export on the Mac, a folder with `Arcanum Steamwoven.exe` (unsigned) in one zip, checks by files (PE x86-64 GUI, the product name in the resource, a `.pck` with the package flag, the .NET folder); a Windows section in the player's instructions (unpacking, SmartScreen, GOG search).
+
+Installation from the offline GOG installer without Windows (ARC-DEV-074) was checked on macOS with the 1.0.7.4 installer.
+
+The first Play on an installation without `data/proto` builds the prototype files (ARC-DEV-069) and the map aggregates (ARC-DEV-082); the code does not depend on the OS (the .NET file API); checked on macOS, not run on Windows.
+
+The Steam depot import (ARC-DEV-3515) was checked by synthetic tests on macOS only.
+
+Reading map files on Windows (ARC-DEV-049): binding a file to a path through the OS sharing mode and comparing size and write time instead of `System.Native` (it was absent on Windows, and every map load crashed); the branch was checked by tests on macOS.
+
+## Left
+
+The Windows build was never run on Windows, and Linux and handhelds are not packaged ([#1174](https://github.com/Simarglok/arcanum-steamwoven/issues/1174)); the owner's checks of the icon and of a real Steam download are [#3469](https://github.com/Simarglok/arcanum-steamwoven/issues/3469) and [#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516). macOS stability: [#3541](https://github.com/Simarglok/arcanum-steamwoven/issues/3541).
+
+The .NET 10 and Godot 4.8 moves are [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3853) and [#3864](https://github.com/Simarglok/arcanum-steamwoven/issues/3864).
+
+## Documents
+
+[Tools](../../workflow/toolchain.md), [packaging](../../workflow/packaging.md)
