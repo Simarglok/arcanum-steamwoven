@@ -2,11 +2,11 @@ import sys;W=sys.argv[1];s=open(W+'/tmp/surface.py').read()
 s=s[:s.index("if __name__")]
 i=s.index("def sheet764");h,f=s[:i],s[i:]
 f=f.replace("a=np.clip(g(ndi.binary_dilation(ink,iterations=1).astype(float),1.)*1.15,0,1)\n","""from scipy.signal import fftconvolve as FC
-    core=(g(q,.6)<.54)&ndi.binary_dilation(ink,iterations=1); best=np.zeros(q.shape); cf=core.astype(float)
+    OLD=ink.copy(); core=(g(q,.6)<.66)&ndi.binary_dilation(ink,iterations=1); best=np.zeros(q.shape); cf=core.astype(float)
     for i_ in range(24):
         an=np.pi*i_/24; y_,x_=np.mgrid[-17:18,-17:18].astype(float); u_=x_*np.cos(an)+y_*np.sin(an); v_=-x_*np.sin(an)+y_*np.cos(an); z_=np.clip(1.-np.abs(v_),0,1)*(np.abs(u_)<=16); best=np.maximum(best,FC(cf,z_/z_.sum(),'same'))
-    D3=np.hypot(*np.mgrid[-2:3,-2:3])<2.1; ink=ndi.binary_opening(core,structure=D3)|(core&(best>.86)); own_=ndi.map_coordinates(io,[vv-.5,uu-.5],order=3,mode='nearest'); lvl=g(own_,.8); own_=(g(own_,1.2)<.52)&near; ink=(ink|own_)&(lvl<.60)&~((uu>180)&(uu<200)&(vv>278)&(vv<298));  lb,_=ndi.label(ink,np.ones((3,3))); ink=(np.bincount(lb.ravel())>45)[lb]&ink; INK=np.clip((g(ink.astype(float),1.1)-.5)*2.+.44,0,1); PX,PY=uu*S,vv*S
-    for cx_,cy_,rx_,ry_ in ((1632,304,4.6,5.2),(1684,1011,4.4,4.4),(1622,838,5.5,3.2),(1400,387,3.6,3.6)): INK=INK*(1-np.clip((1-np.hypot((PX-cx_)/rx_,(PY-cy_)/ry_))*3.5+.3,0,1)); a=INK.copy()
+    D3=np.hypot(*np.mgrid[-2:3,-2:3])<2.1; lvl=g(ndi.map_coordinates(io,[vv-.5,uu-.5],order=3,mode='nearest'),.8); body_=ndi.binary_dilation(ndi.binary_opening(core,structure=D3),iterations=1); thorn=core&~body_&(best<.86)&(lvl>.60)
+    old=np.clip(g(ndi.binary_dilation(OLD,iterations=1).astype(float),1.)*1.15,0,1); free=np.clip(1-1.4*g(ndi.binary_dilation(thorn,iterations=2).astype(float)*(~ndi.binary_dilation(body_,iterations=1)),.8),0,1); own_=np.clip((.60-lvl)/.14,0,1)*near; INK=np.maximum(np.clip((.74-g(q,.45))/.34,0,1)*old*free,own_*np.clip((.95-g(q,.45))/.3,0,1)); INK=INK*(1-g(((uu>180)&(uu<200)&(vv>278)&(vv<298)).astype(float),1)); a=INK.copy()
 """)
 j=f.index("print('folds'");k=f.index("e=np.clip((cover-.9)*10,0,1); rim=")
 f=f[:j]+"""import ragpaper as RP
