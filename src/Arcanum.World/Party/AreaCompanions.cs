@@ -43,6 +43,19 @@ public static class AreaCompanionPlacement
         return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : GameSessionFailure.None;
     }
 
+    /// <summary>
+    /// ARC-WORLD-5873: the place the hero's new companion joined from: where the AI host walked or turned it on <paramref name="map"/>, while no companion cell is recorded for it. The join (0x45DE90) writes neither
+    /// the location nor the rotation. The first placement recorded (<see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/>) takes the walked place away, so only a join reads it. Null for a
+    /// free NPC and for a critter the session created, which keeps starting from its template (its walked place is the session's only record of where it stands).
+    /// </summary>
+    internal static (CellCoord World, NeighborDirection Facing)? JoinedFrom(GameSessionOwner session, AreaCompanionTemplate template, SessionMapId map) =>
+        !template.Created && map == template.Home && session.QueryCompanion(template.Entity).Standing != CompanionStanding.Free
+            && Where(session, template.Home, template.Entity) is { Error: null, Placement: null } where && where.Map == map
+            && session.QueryNpcPlace(template.Entity) is { } place && place.Map == map ? (place.World, place.Facing) : null;
+
+    // ARC-WORLD-5873: a companion's own record replaces the place the AI host left it on, so neither a later join nor the host (once the NPC is its own again) goes back to that older place.
+    private static MapChangeEdit NoNpcPlace(SessionMapId home, string entity) => new(home, SessionNpcPlacement.Key(entity), null);
+
     /// <summary>ARC-WORLD-017: on the NPC's home map, the runtime map it stands on while it is elsewhere (absent = home).</summary>
     public const string MapProperty = Arcanum.World.EntityHomes.AwayProperty;
 
@@ -118,14 +131,14 @@ public static class AreaCompanionPlacement
 
     /// <summary>The changes that record a companion standing on <paramref name="map"/> at <paramref name="world"/>: the placement
     /// (<see cref="Edit"/>) and the stored cell of its home map (<see cref="HomeProperty"/>), which is written whenever the placement is
-    /// written and cleared when it is cleared (ARC-DEV-079).</summary>
+    /// written and cleared when it is cleared (ARC-DEV-079). The place the AI host left the NPC on before it joined goes with it (ARC-WORLD-5873).</summary>
     public static IReadOnlyList<MapChangeEdit> Edits(AreaCompanionTemplate template, SessionMapId map, CellCoord world, NeighborDirection facing)
     {
         ArgumentNullException.ThrowIfNull(template);
         var edit = Edit(template, map, world, facing);
         // ARC-MAGIC-050: a created critter has no home map data to point at: the session holds it on the map it stands on.
         if (template.Created) return [edit];
-        return [edit, new(template.Home, HomeKey(template.Entity), edit.Value is null ? null : Encode(template.HomeWorld, NeighborDirection.XPlus))];
+        return [edit, new(template.Home, HomeKey(template.Entity), edit.Value is null ? null : Encode(template.HomeWorld, NeighborDirection.XPlus)), NoNpcPlace(template.Home, template.Entity)];
     }
 
     /// <summary>The change that records a companion standing on <paramref name="map"/> at <paramref name="world"/>: on its
@@ -142,7 +155,7 @@ public static class AreaCompanionPlacement
     /// The facing of its map data is not known here (ARC-RENDER-5735), so the placement is always written, on its stored cell too.</summary>
     public static IReadOnlyList<MapChangeEdit> Edits(string entity, SessionMapId home, CellCoord homeWorld, SessionMapId map, CellCoord world, NeighborDirection facing)
     {
-        return [new(map, Key(entity), Encode(world, facing)), new(home, HomeKey(entity), Encode(homeWorld, NeighborDirection.XPlus))];
+        return [new(map, Key(entity), Encode(world, facing)), new(home, HomeKey(entity), Encode(homeWorld, NeighborDirection.XPlus)), NoNpcPlace(home, entity)];
     }
 }
 
@@ -326,7 +339,7 @@ public sealed class AreaCompanionGroup
 
     /// <summary>
     /// The companions of <paramref name="templates"/> the session places on map <paramref name="map"/>, each on its
-    /// recorded placement there, or on its T0 cell on its home map when none is recorded.
+    /// recorded placement there, or on its home map where it joined from (<see cref="AreaCompanionPlacement.JoinedFrom"/>, recorded at once), else on its T0 cell.
     /// </summary>
     /// <param name="timing">ARC-WORLD-020: per-gait step durations; a companion runs while its follow decision is a run
     /// (research ARC-RES-047 L11). Null keeps the fixed step duration.</param>
@@ -360,8 +373,12 @@ public sealed class AreaCompanionGroup
                 if (map == template.Home) absent.Add(template.Key);
                 continue;
             }
-            var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record stands as its map data draws it (the place an NPC with a dialog walked or turned to before it joined is not taken over: #5873).
-            if (where.Placement is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
+            var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record stands as its map data draws it.
+            // ARC-WORLD-5873: one that joined after it walked or turned stands where it was. A place this map does not admit is not taken, as the AI host takes none (its map data's cell stands in).
+            var joined = AreaCompanionPlacement.JoinedFrom(session, template, map) is { } from && Admitted(steps, chart, Chart(chart, from.World.X, from.World.Y)) ? from : ((CellCoord World, NeighborDirection Facing)?)null;
+            // A refused write leaves only the record out: it stands there all the same, and the group's next record tries again.
+            if (joined is not null) AreaCompanionPlacement.SeedFromNpcPlace(session, template, map);
+            if ((where.Placement ?? joined) is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
             if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
             var index = list.Count;
             // Every companion and route source reads the group's live overlay at assessment time.

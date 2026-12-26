@@ -306,6 +306,84 @@ public sealed class AreaCompanionTests
         }
     }
 
+    // ARC-WORLD-5873 (0x45DE90 writes neither the location nor the rotation): an NPC with a dialog joins where the AI host walked it to, or as the greeting turned it, not as its map data stands it.
+    [TestMethod]
+    public void AnNpcThatWalkedOrTurnedBeforeItJoinsStandsWhereItWas()
+    {
+        var f = Load();
+        var template = Templates(f).Single();
+        SessionMapId home = new(1);
+        var turned = (NeighborDirection)(((int)template.MapFacing + 4) % 8);
+        foreach (var at in new[] { template.HomeWorld with { X = template.HomeWorld.X + 1 }, template.HomeWorld })
+        {
+            using var session = ConversationSessionFixture.Create();
+            AreaCompanion Built() => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, home, SimulationTime.At(0)).Companions.Single();
+            Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, home, template.Entity, at, turned).Disposition);
+            Assert.AreEqual((template.HomeWorld, template.MapFacing), Stands(Built()), "a free NPC is the AI host's: the group takes nothing over");
+            Assert.IsNotNull(session.QueryNpcPlace(template.Entity));
+
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            Assert.AreEqual((at, turned), Stands(Built()));
+            Assert.AreEqual((at, turned), AreaCompanionPlacement.Where(session, home, template.Entity).Placement, "the companion's own record from the join on");
+            Assert.IsNull(session.QueryNpcPlace(template.Entity), "the walked place is used up");
+            Assert.AreEqual((at, turned), Stands(Built()), "the group built again");
+        }
+
+        // A place the shown map does not admit is not taken: its map data's cell stands in, as for the AI host.
+        using var far = ConversationSessionFixture.Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, far.RecordNpcPlace(far.Version, home, template.Entity, new(1, 1), turned).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, far.ForceJoinParty(far.Version, template.Entity).Disposition);
+        Assert.AreEqual((template.HomeWorld, template.MapFacing), Stands(AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, far, home, SimulationTime.At(0)).Companions.Single()));
+    }
+
+    // ARC-WORLD-5873: the place is taken at the join only. A companion that joined, travelled and was dismissed elsewhere, or came to stand as its map data has it, does not go back to the place it first joined from.
+    [TestMethod]
+    public void AFormerCompanionThatJoinsAgainDoesNotGoBackToAnOlderPlace()
+    {
+        var f = Load();
+        var template = Templates(f).Single(); var entity = template.Entity;
+        SessionMapId home = new(1), away = new(2);
+        CellCoord At(int x) => template.HomeWorld with { X = template.HomeWorld.X + x };
+        var turned = (NeighborDirection)(((int)template.MapFacing + 4) % 8);
+        using var session = ConversationSessionFixture.Create();
+        AreaCompanionGroup Build(SessionMapId map) => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, map, SimulationTime.At(0));
+        void Join() => Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
+        void Dismiss() => Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, entity, new PartyLeave(Force: true)).Disposition);
+        void Travel(SessionMapId from, SessionMapId to, CellCoord cell, NeighborDirection facing) => Assert.AreEqual(GameSessionDisposition.Changed,
+            session.ApplyChanges(session.Version, null, AreaCompanionGroup.Arrive(template, from, to, cell, facing)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, home, entity, At(1), turned).Disposition);
+        Join();
+        Assert.AreEqual((At(1), turned), Stands(Build(home).Companions.Single()));
+
+        // It travels, is dismissed on the other map and joins again there.
+        Travel(home, away, At(3), NeighborDirection.YPlus);
+        Dismiss(); Join();
+        Assert.AreEqual((At(3), NeighborDirection.YPlus), Stands(Build(away).Companions.Single()));
+        Assert.AreEqual(0, Build(home).Companions.Count, "nobody stands on the place it once joined from");
+
+        // Back home it is dismissed exactly as its map data stands it, which keeps no record: neither the next join nor the AI host has an older place to go back to.
+        Travel(away, home, template.HomeWorld, template.MapFacing);
+        Assert.AreEqual(GameSessionFailure.None, Build(home).Record(session));
+        Assert.IsNull(AreaCompanionPlacement.Where(session, home, entity).Placement);
+        Dismiss();
+        Assert.AreEqual(0, session.QueryNpcPlaces(home).Count);
+        Join();
+        Assert.AreEqual((template.HomeWorld, template.MapFacing), Stands(Build(home).Companions.Single()));
+
+        // The AI host walks it while it is free: the newer place is the one the next join takes.
+        Dismiss();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, home, entity, At(2), NeighborDirection.XPlus).Disposition);
+        Join();
+        Assert.AreEqual((At(2), NeighborDirection.XPlus), Stands(Build(home).Companions.Single()));
+    }
+
+    // The world cell and the facing a companion of the group stands on.
+    private static (CellCoord, NeighborDirection) Stands(AreaCompanion companion)
+    {
+        var at = AreaChart.Exterior.ToWorld(companion.Grid.State.CommittedCell);
+        return (new(checked((int)at.X), checked((int)at.Y)), companion.Facing);
+    }
+
     // ARC-RENDER-5871: a turn in place counts for the drawing as a step does, and the group built again from the record (another map, a load) answers the same facing on a new gait clock.
     [TestMethod]
     public void ACompanionTurnedInPlaceKeepsItsFacingInTheGroupBuiltAgain()
@@ -1010,7 +1088,8 @@ public sealed class AreaCompanionTests
         Assert.IsNull(session.QueryMapChange(second, AreaCompanionPlacement.Key(entity)), "the map it left forgets it");
         Assert.AreEqual(1, AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, third, SimulationTime.At(0)).Companions.Count);
         Assert.AreEqual(0, AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, second, SimulationTime.At(0)).Companions.Count);
-        Assert.AreEqual(2, AreaCompanionGroup.Arrive(template, third, third, At(4), NeighborDirection.XPlus).Count(e => e.Key.Property != SessionNpcOffset.Property), "on the same map only the cell (and its home map's stored cell, ARC-DEV-079)");
+        Assert.AreEqual(2, AreaCompanionGroup.Arrive(template, third, third, At(4), NeighborDirection.XPlus).Count(e => e.Key.Property is not (SessionNpcOffset.Property or SessionNpcPlacement.Property)),
+            "on the same map only the cell (and its home map's stored cell, ARC-DEV-079; the place it joined from is cleared, ARC-WORLD-5873)");
         // ARC-DEV-079 (MIG4): the home map keeps the cell its stored object lies on for as long as the companion is not on it.
         Assert.AreEqual(template.HomeWorld, AreaCompanionPlacement.HomeCell(session, home, entity));
         Go(third, home, At(1));

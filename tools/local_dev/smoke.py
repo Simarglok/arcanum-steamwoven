@@ -228,6 +228,7 @@ STAGE_PASS = {
 STAGE_ALSO_PASS = {
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
+        "ARC-WORLD-5873 native-smoke joiner-place PASS",
     ),
     "follower-home": (
         "ARC-COMBAT-5673 native-smoke visitor-stun PASS",

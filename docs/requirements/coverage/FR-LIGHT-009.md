@@ -28,6 +28,8 @@ A walking body and the hero are lit once a tile, at the edge they enter by, and 
 
 A companion is drawn in its own facing after a map change and a load, before it moves (ARC-RENDER-5871, stage `follower-home`).
 
+An NPC with a dialog that walked or was turned by its greeting joins, and is drawn, where it stood in its own facing (ARC-WORLD-5873, stage `transfer`).
+
 ## Left
 
 The pinned regression profiles have no object light.

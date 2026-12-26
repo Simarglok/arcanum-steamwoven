@@ -213,7 +213,7 @@ object's entry, in the store MIG7a built.
 - **Smoke.** The headless `QuestScenarioAiFightRealDataTests` (the `ai` stage until ARC-DEV-4742) checks, after the fighter walked, that the session holds the cell and facing of its mover and that a host built again over the same session and scene stands it there. A stage that
   starts from the map data's cells (`ai`, `ai-turn-based`, `ai-follower`) forgets the places the stage before it left, since the stages of one run share a session.
 - **Not done here.** The place is written when the host moves the NPC; nothing else moves a map NPC yet (a script teleport, the waypoint re-placement of the fold, an NPC thrown or knocked back), and an NPC outside
-  the shown window is not walked (MIG9). An NPC that joins the party starts from its T0 cell, not from the place it was left on (the roster's `npc.cell` is its own record), and its `npc.pos` stays on the map as a stale record (the host ignores it while the NPC is a companion); an NPC that leaves for another map
+  the shown window is not walked (MIG9). An NPC that joins the party starts from the place it was left on (ARC-WORLD-5873; one the shown map does not admit is not taken): the companion group records it as `npc.cell` at the join, and each companion record clears `npc.pos`, so no older place is left for a later join or for the host; an NPC that leaves for another map
   keeps a place on the map it left (MIG11). The goal run, its animation and the AI tick are not saved with the place (GR18, MIG14), so after a load an NPC stands where it was and chooses its next goal afresh. The
   links as `ObjectId` fields and the GQ7 B switch are MIG7d (done, below); GR5 stays open for the script attachments (MIG8).
 

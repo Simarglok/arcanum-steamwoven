@@ -105,7 +105,7 @@ visitor model below, and the fix plan, are in [followers across maps](../researc
 
 **Where a companion is** (project policy, map-local changes, no snapshot schema change): on its home map (the map of
 its T0 record, the exterior for Virgil) unless the home map's entity change `npc.map` names another runtime map; there
-its cell is that map's `npc.cell` (absent on the home map = its T0 cell, required on any other map).
+its cell is that map's `npc.cell` (absent on the home map = its T0 cell; a joiner's walked place is recorded at the join, ARC-WORLD-5873; required on any other map).
 `AreaCompanionPlacement.Where` reads it; an unreadable value (an `npc.map` naming the home map, a missing or unpackable
 cell) is reported and the companion is skipped, never guessed: on its home map its T0 body is then absent too, so one
 identity stands on at most one map. A following companion skipped on the map the PC leaves is not carried.
