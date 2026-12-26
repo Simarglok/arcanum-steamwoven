@@ -12,8 +12,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-WORLD-5892 (0x4640C0, 0x463C60, ledger RK2, RK3, TL33): a companion of map 1 with an inventory source, dismissed on map 1 and on map 2, where its list still lies on the seed of map 1, is scheduled and restocked the same
-/// way; one the hero leads is left alone. Invented values, no original data.
+/// A companion of map 1 with an inventory source, dismissed on map 1 and on map 2, where its list still lies on the seed of map 1, is scheduled and restocked the same
+/// way; one the hero leads is left alone (0x4640C0, 0x463C60, ledger RK2, RK3, TL33; ARC-WORLD-5892). Invented values, no original data.
 /// </summary>
 [TestClass]
 public sealed class AreaCarriedCompanionRestockTests
