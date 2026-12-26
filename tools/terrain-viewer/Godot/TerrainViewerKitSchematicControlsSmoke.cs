@@ -1,3 +1,4 @@
+using Arcanum.Data.Technology;
 using Arcanum.Presentation;
 using Arcanum.Simulation.Technology;
 using Arcanum.World;
@@ -97,12 +98,30 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-3352 steamwoven {tag} schematic controls checked");
     }
 
-    /// <summary>A page whose first component is <paramref name="found"/> or not and whose second is the other, both within the crafter's expertise; a page without components gets two without a picture.</summary>
+    /// <summary>The page with its first component in the pack or not (<paramref name="first"/>) and its second (<paramref name="second"/>), both within the crafter's expertise; a page without components gets two without a picture.</summary>
     private static AreaSchematicsView WithComponents(AreaSchematicsView view, bool first, bool second) => view with
     {
         Component1 = (view.Component1 ?? new AreaSchematicSlot(0, 0, false, true, 0, 0)) with { Found = first, ExpertiseOk = true },
         Component2 = (view.Component2 ?? new AreaSchematicSlot(0, 0, false, true, 0, 0)) with { Found = second, ExpertiseOk = true },
     };
+
+    /// <summary>The page with the catalogue's first record: its picture, texts and its two components with their items, whatever the hero has learned.</summary>
+    private AreaSchematicsView RecordPage(AreaSchematicsView view)
+    {
+        if (_schematicData?.Data is not { } data || data.Catalog.Records.Count == 0) throw new InvalidOperationException("the schematic catalogue has no record to show");
+        var record = data.Catalog.Records[0];
+        AreaSchematicSlot Slot(SchematicAlternatives alternatives)
+        {
+            var prototype = alternatives.Bases[0] + SchematicAlternatives.PrototypeOffset;
+            var facts = data.Facts(prototype);
+            return new(prototype, data.Kind(prototype)?.Description ?? 0, false, true, facts?.Complexity ?? 0, facts?.Discipline ?? -1);
+        }
+        return view with
+        {
+            RecordArt = record.Art, Name = AreaSchematics.CatalogText(data, record.NameText, AreaHoverIndex.TextProfile), Description = AreaSchematics.CatalogText(data, record.DescriptionText, AreaHoverIndex.TextProfile),
+            Component1 = Slot(record.Component1), Component2 = Slot(record.Component2), Product = Slot(record.Product),
+        };
+    }
 
     /// <summary>
     /// The red and the green sheet of the two component boxes over the synthetic kit: both are the kit's parts between the lines of the drawn box; with one of the two parts missing both are the arts at the slot's corner, and a component beyond
@@ -199,8 +218,8 @@ public partial class ViewerToolsApp
                 foreach (var found in new[] { false, true })
                 {
                     var corner = AreaSchematicWindowLayout.Slot(0);
-                    view.Render(WithComponents(shown, found, found) with { Button = found ? AssemblyButton.CanAssemble : AssemblyButton.ItemMissing });
-                    await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, panel, new("schematic", found ? "found" : "missing", 0, new Rect2(corner.X, corner.Y, corner.Width, 96 + corner.Height), point => view.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, () => { view.Place(); view.QueueRedraw(); })
+                    view.Render(WithComponents(RecordPage(shown), found, found) with { Button = found ? AssemblyButton.CanAssemble : AssemblyButton.ItemMissing });
+                    await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, panel, new("schematic", found ? "boxes-found" : "boxes-missing", 0, new Rect2(corner.X, corner.Y, corner.Width, 96 + corner.Height), point => view.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, () => { view.Place(); view.QueueRedraw(); })
                     {
                         Posed = async look =>
                         {

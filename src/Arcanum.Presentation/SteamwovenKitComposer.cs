@@ -503,6 +503,9 @@ public static class SteamwovenKitTable
     /// <summary>Where a sheet of <see cref="ComponentOverlays"/> lies from its slot's corner, in units: between the lines of the kit's drawn box, which stand 0.4 unit farther out at the right and the bottom than the art's (<c>DRAWN</c> of <c>tools/steamwoven_ui/slot_overlay.py</c>).</summary>
     public static (float X, float Y, float Width, float Height) ComponentOverlayPlace { get; } = (0f, 0.11f, 99.41f, 67.29f);
 
+    /// <summary>Whether the part is one of the hardware pieces a single window lays over its background at a place of their own (<see cref="MapCover"/>, <see cref="ComponentOverlays"/>); it stays loaded only with that window, while the strips' hardware stays.</summary>
+    public static bool IsWindowHardware(string id) => PlacedPartUnits.ContainsKey(id);
+
     // Parts whose nominal art size gives the master's size, but which are drawn at a place of their own.
     private static readonly Dictionary<string, (int Width, int Height)> PlacedPartUnits = new()
     {
