@@ -2,19 +2,19 @@
 
 The status of every requirement was rechecked on **2026-12-23** against merged main [`9e70655`](https://github.com/Simarglok/arcanum-steamwoven/tree/9e7065513d9cdc139b393589db0c834c4ef9c803) (PR #5379) by ARC-RES-5366: all 191 rows against the code and tests of main, the [component catalogue](../project/status.md), the contracts in `docs/world`, `docs/rendering`, `docs/scripting`, `docs/audio`, `docs/formats`, the merged pull requests and the open issues. The recheck was a reading: it ran no builds, game runs or checks on original data; the checks named are those of the tasks that introduced them. What each recheck covered and what it did not: the [recheck log](#recheck-log); what is done, in progress and left: the [overview](#what-is-done-in-progress-and-left).
 
-This table is the **status of the requirements**. A requirement's description, the original behavior, acceptance and research stay in the domain documents; where the current status differs from the "Steamwoven" field of a domain document, this table is correct. The requirement rows live in the [section](#sections) files, one per domain document. A task that changes a requirement's coverage updates its row in the section file and the section's counts in the summary in the same PR ([rule](../workflow/tasks.md#functional-requirements)).
+These pages are the **status of the requirements**. A requirement's description, the original behavior, acceptance and research stay in the domain documents; where the current status differs from the "Steamwoven" field of a domain document, the page here is correct. Each requirement has its own page in [`coverage/`](coverage/), and a task writes what it adds into a file of its own beside it ([how to read and update](#sections), [rule](../workflow/tasks.md#functional-requirements)).
 
 ## Status scale
 
 | Status | Meaning |
 | --- | --- |
 | Implemented | The requirement's behavior works in the game path (AREA viewer, map mode) on every map the viewer opens, and is covered by the task's checks. Only reservations about parity with the original and about the main map, cases parked because no installed script reaches them, work deferred by the owner and leftovers a player does not notice are allowed; the row names them. |
-| Partial — in the viewer | Part of the behavior works and is visible in the viewer; what is missing is named in the row. |
+| Partial — in the viewer | Part of the behavior works and is visible in the viewer; what is missing is named on the page. |
 | Partial — no host | The data or rules code is merged and covered by tests, but is not yet wired into the viewer (no host, UI or caller). |
-| Researched | There is research of the original (sometimes also a data read), but no code that implements the requirement itself; related code may be named in the row. |
-| Not started | Neither code for the requirement nor targeted research; related mentions are named in the row. |
+| Researched | There is research of the original (sometimes also a data read), but no code that implements the requirement itself; related code may be named on the page. |
+| Not started | Neither code for the requirement nor targeted research; related mentions are named on the page. |
 
-How a remainder is marked in the "Left" cell of a row (since ARC-RES-5366):
+How a remainder is marked under "Left" on a page (since ARC-RES-5366):
 
 | Mark | Meaning |
 | --- | --- |
@@ -25,32 +25,38 @@ How a remainder is marked in the "Left" cell of a row (since ARC-RES-5366):
 | Reservation | Not missing behaviour: parity or a picture not compared with the running original, or a project policy. |
 | None | Nothing is left; "None that a player notices" names small leftovers after it. |
 
-A status is raised to Implemented only with evidence named in the row (a test class, a smoke stage or a document).
+A status is raised to Implemented only with evidence named on the page (a test class, a smoke stage or a document).
 
 "Viewer" is the Godot client `src/Arcanum.Godot`: the game started from the main menu, and the [map mode](../rendering/area-map-mode.md) for the interiors and the main world map in windows (`./arcanum area`, `./arcanum map NAME`). Packages for macOS and Windows are built from it ([packaging](../workflow/packaging.md)); the Windows package has not been run on Windows. Parity with the original `Arcanum.exe` is checked against the [verification ledger](../research/original-verification-ledger.md) and the [function register](../verification/README.md); the "checked against the exe" note refers to rules, not to the picture on screen.
 
 ## Summary
 
-| Area | Implemented | Partial — in the viewer | Partial — no host | Researched | Not started | Total |
-| --- | --- | --- | --- | --- | --- | --- |
-| <a id="world-and-transitions"></a>[World and transitions](coverage/world.md) | 8 | 8 | 0 | 0 | 0 | 16 |
-| <a id="objects-buildings-and-roofs"></a>[Objects, buildings and roofs](coverage/scene.md) | 8 | 8 | 0 | 0 | 0 | 16 |
-| <a id="lighting-and-time"></a>[Lighting and time](coverage/lighting-time.md) | 6 | 7 | 0 | 0 | 0 | 13 |
-| <a id="character-and-skills"></a>[Character and skills](coverage/characters-skills.md) | 17 | 9 | 0 | 0 | 0 | 26 |
-| <a id="combat-magic-and-technology"></a>[Combat, magic and technology](coverage/combat-magic-tech.md) | 12 | 13 | 0 | 0 | 0 | 25 |
-| <a id="items-and-economy"></a>[Items and economy](coverage/items-economy.md) | 8 | 11 | 0 | 0 | 0 | 19 |
-| <a id="dialogue-story-social-systems-and-ai"></a>[Dialogs, story, social systems and AI](coverage/story-social-ai.md) | 13 | 7 | 0 | 1 | 0 | 21 |
-| <a id="navigation-travel-and-runtime"></a>[Navigation, travel and runtime](coverage/world-travel-runtime.md) | 5 | 11 | 0 | 0 | 0 | 16 |
-| <a id="ui-media-and-lifecycle"></a>[UI, media and lifecycle](coverage/ui-media-lifecycle.md) | 8 | 8 | 0 | 0 | 0 | 16 |
-| <a id="data-compatibility-and-modern-goals"></a>[Data, compatibility and modern goals](coverage/content-product.md) | 4 | 11 | 0 | 0 | 0 | 15 |
-| <a id="network-play"></a>[Network play](coverage/network.md) | 0 | 0 | 0 | 8 | 0 | 8 |
-| **Total** | **89** | **93** | **0** | **9** | **0** | **191** |
+The counts are worked out from the pages, so no task edits them. All requirements, then by code group:
 
-This is the number of requirements by status, not a percentage of game completeness: the requirements differ in size.
+```sh
+grep -h "^Status:" docs/requirements/coverage/*.md | sort | uniq -c
+grep "^Status:" docs/requirements/coverage/*.md | sed -E 's/.*(FR-[A-Z]+)-[0-9]+\.md:/\1 /' | sort | uniq -c
+```
+
+| Area | Codes |
+| --- | --- |
+| <a id="world-and-transitions"></a>[World and transitions](coverage/world.md) | FR-WORLD |
+| <a id="objects-buildings-and-roofs"></a>[Objects, buildings and roofs](coverage/scene.md) | FR-SCENE |
+| <a id="lighting-and-time"></a>[Lighting and time](coverage/lighting-time.md) | FR-LIGHT |
+| <a id="character-and-skills"></a>[Character and skills](coverage/characters-skills.md) | FR-CHAR |
+| <a id="combat-magic-and-technology"></a>[Combat, magic and technology](coverage/combat-magic-tech.md) | FR-COMBAT, FR-MAGIC |
+| <a id="items-and-economy"></a>[Items and economy](coverage/items-economy.md) | FR-ITEM |
+| <a id="dialogue-story-social-systems-and-ai"></a>[Dialogs, story, social systems and AI](coverage/story-social-ai.md) | FR-DIALOG, FR-SCRIPT, FR-SOCIAL, FR-AI |
+| <a id="navigation-travel-and-runtime"></a>[Navigation, travel and runtime](coverage/world-travel-runtime.md) | FR-NAV, FR-TRAVEL, FR-RUNTIME |
+| <a id="ui-media-and-lifecycle"></a>[UI, media and lifecycle](coverage/ui-media-lifecycle.md) | FR-UI, FR-MEDIA, FR-LIFECYCLE |
+| <a id="data-compatibility-and-modern-goals"></a>[Data, compatibility and modern goals](coverage/content-product.md) | FR-CONTENT, FR-PRODUCT |
+| <a id="network-play"></a>[Network play](coverage/network.md) | FR-NET |
+
+The first command gives the number of requirements by status, not a percentage of game completeness: the requirements differ in size.
 
 ## What is done, in progress and left
 
-As of **2026-12-23**, main `9e70655`. This is an overview by line of work, not a new status: a requirement's status is kept by its row in the section file. "In progress or planned" names open issues and epics; "left without an issue" repeats what the rows mark (no issue) and a player can notice.
+As of **2026-12-23**, main `9e70655`. This is an overview by line of work, not a new status: a requirement's status is kept by its [own page](#sections). "In progress or planned" names open issues and epics; "left without an issue" repeats what the pages mark (no issue) and a player can notice.
 
 | Line | Done (merged into main) | In progress or planned (open issues) | Left without an issue |
 | --- | --- | --- | --- |
@@ -70,7 +76,24 @@ What this overview does not claim: percentages of completeness (the requirements
 
 ## Sections
 
-The requirement rows live in the file of their section, one per domain document: [World and transitions](coverage/world.md), [Objects, buildings and roofs](coverage/scene.md), [Lighting and time](coverage/lighting-time.md), [Character and skills](coverage/characters-skills.md), [Combat, magic and technology](coverage/combat-magic-tech.md), [Items and economy](coverage/items-economy.md), [Dialogs, story, social systems and AI](coverage/story-social-ai.md), [Navigation, travel and runtime](coverage/world-travel-runtime.md), [UI, media and lifecycle](coverage/ui-media-lifecycle.md), [Data, compatibility and modern goals](coverage/content-product.md), [Network play](coverage/network.md). Find a requirement's row by its code in the `coverage/` folder, for example `grep -n "FR-WORLD-013" docs/requirements/coverage/*.md | cut -c1-300`.
+One page per requirement, `docs/requirements/coverage/FR-WORLD-013.md`: its status, what is implemented, what is left and the documents, one statement per paragraph with a blank line between, so that two tasks that change different statements do not conflict. The area pages linked [above](#summary) list the requirements of an area.
+
+- **Read** a requirement with the task files beside it: `cut -c1-300 docs/requirements/coverage/FR-WORLD-013*.md` shows the status and the start of every statement (a page can hold 28,000 characters), `grep -i "sector" docs/requirements/coverage/FR-WORLD-013*.md` the whole statements about a word.
+- **Add** a statement in a file of the task, `FR-WORLD-013.ARC-WORLD-6100.md`, never at the end of the page. It holds statements only, no status; what is newly left or documented goes under the same headings as on the page:
+
+  ```markdown
+  # [FR-WORLD-013](FR-WORLD-013.md), ARC-WORLD-6100
+
+  What the game does now, in one or two sentences.
+
+  ## Left
+
+  What this task leaves open, with its issue number.
+  ```
+- **Correct** a statement that is no longer true, a remainder that is done or the status where it stands, on the page or in another task's file.
+- A recheck of a requirement moves the statements of its task files into the page and deletes the files.
+
+`tools/docs_check.py` checks the names, the headings, the one status of each page and that every requirement of the register has its page.
 
 ## Recheck log
 
