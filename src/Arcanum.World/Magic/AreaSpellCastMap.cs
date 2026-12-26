@@ -251,6 +251,17 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // The fields of an item on the ground, wherever they come from (its row here or on another map, its prototype); null when none are known.
     private CombatFields? GroundFields(string id) => Ground(id) is { } lying ? _combat.GroundItemFields(_map, lying.Item) : null;
 
+    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else a bare one that names it. Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
+    private AreaObjectRecord? LyingRow(string id)
+    {
+        if (Ground(id) is not { } lying) return null;
+        var kind = lying.Item.Facts.Kind;
+        if ((_rows.GetValueOrDefault(id) ?? _combat.Known(_session, _map).Item(id)) is not { } row)
+            return Arcanum.Data.Objects.CreatedObjectRows.GroundItem((int)kind.Type, kind.Prototype, id, _map, lying.Cell.X, lying.Cell.Y);
+        return row.WorldX == lying.Cell.X && row.WorldY == lying.Cell.Y ? row
+            : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
+    }
+
     // The flags an area test reads of an item on the ground: its data's invulnerable flag, and "off" (its data's, or a script's toggle). The facts of an item the session placed do not hold the first, its fields do.
     private int ItemFlags(string id) => Ground(id) is not { } lying ? 0
         : (lying.Item.Facts.Invulnerable || ((GroundFields(id)?.Object.Flags ?? 0) & SpellTargetObject.Invulnerable) != 0 ? SpellTargetObject.Invulnerable : 0) | (_session.QueryItemOff(new SessionMapId(_map), id, lying.Item.Facts.OffInData) ? OffFlag : 0);
@@ -529,10 +540,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         // ARC-COMBAT-025 (OD1–OD4, OD12): an item takes the same damage through its durability.
         if (ItemTarget(id) is not { } item) return false;
         var breaker = BreakerEntity(id, attacker);
-        CellCoord? lay = item.OnGround ? Ground(id)?.Cell : null;
+        var lay = item.OnGround ? LyingRow(id) : null;
         var damaged = _session.DamageItemUnattacked(_session.Version, item.Wear, item.Facts, damage.HitPointDamage, item.OnGround, breaker);
         if (damaged.Item is not { } outcome) return false;
-        _itemHits.Add(new(id, outcome, damaged.Host) { Breaker = breaker, Cell = lay, Amount = Math.Clamp(damage.HitPointDamage, 0, Arcanum.Simulation.Items.ItemDurabilityLimits.MaxDamageStep) });
+        _itemHits.Add(new(id, outcome, damaged.Host) { Breaker = breaker, Lay = lay, Amount = Math.Clamp(damage.HitPointDamage, 0, Arcanum.Simulation.Items.ItemDurabilityLimits.MaxDamageStep) });
         return damaged.Disposition == GameSessionDisposition.Changed;
     }
 
@@ -679,8 +690,8 @@ public sealed record AreaItemHit(string Id, ItemDurabilityResult Item, SessionOb
     /// <summary>ARC-SCRIPT-4265 (OD15): as <see cref="AreaObjectHit.Breaker"/>; the host runs it for a lying item (a carried item's BUST point already ran inside the damage step).</summary>
     public string? Breaker { get; init; }
 
-    /// <summary>The cell an item on the ground lay on when it was struck (it may be gone after the hit); null for a worn one.</summary>
-    public CellCoord? Cell { get; init; }
+    /// <summary>The row of an item on the ground, on the cell it lay on when it was struck (it may be gone after the hit); null for a worn one.</summary>
+    public AreaObjectRecord? Lay { get; init; }
 
     /// <summary>ARC-COMBAT-1138: the hit-point damage the item was struck with (the damage packet's, clamped as the session applies it), the number its floater shows.</summary>
     public int Amount { get; init; }

@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!ValidItemDamage(item, facts)) return RejectItemDamage(GameSessionFailure.InvalidItem);
-        if (_durability.Destroyed.Contains(item.Entity) || onGround && !OnGround(item.Entity) && !LiesPlaced(item.Entity)) return RejectItemDamage(GameSessionFailure.ObjectUnavailable);
+        if (_durability.Destroyed.Contains(item.Entity) || onGround && !OnGround(item.Entity) && (!_inventory.LiesPlaced(item.Entity) || ItemInFlight(item.Entity))) return RejectItemDamage(GameSessionFailure.ObjectUnavailable);
         var result = DamageItem(expected, item.Entity, item.Baseline, Math.Clamp(amount, 0, ItemDurabilityLimits.MaxDamageStep), destroyPoint: true,
             onGround ? null : new HeldItemBreak(attacker));
         if (result.Disposition == GameSessionDisposition.Rejected) return RejectItemDamage(result.Failure);
@@ -60,9 +60,6 @@ public sealed partial class GameSessionOwner
         };
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, result, host, Version);
     }
-
-    // An item the session placed on the ground (a kit or made item, one taken from a map and dropped): no seed lists it as lying.
-    private bool LiesPlaced(string item) => _inventory.PlacedItem(item) is not null && _inventory.Objects.PileOf(item) is null && !ItemInFlight(item);
 
     private static bool ValidItemDamage(SessionWearItem? item, SessionObjectBaseline? facts) =>
         item is not null && facts is { Kind: DamageableObjectKind.Item } && ValidFacts(facts) && SessionValidation.Entity(item.Entity) &&

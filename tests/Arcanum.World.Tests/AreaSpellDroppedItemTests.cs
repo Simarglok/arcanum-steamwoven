@@ -50,6 +50,8 @@ public sealed class AreaSpellDroppedItemTests
 
     private static string Make(GameSessionOwner session, int x, int y) => session.CreateGroundItem(session.Version, Kind, Map1, new CellCoord(x, y), new OpenGround()).Item!;
 
+    private static CellCoord? Cell(AreaItemHit hit) => hit.Lay is { WorldX: { } x, WorldY: { } y } row && AreaUseScriptHost.EntityId(row) == hit.Id ? new((int)x, (int)y) : null;
+
     private sealed class OpenGround : IDropMap
     {
         public CellCoord? Step(CellCoord from, int rotation) => from;
@@ -74,11 +76,11 @@ public sealed class AreaSpellDroppedItemTests
 
         Assert.IsTrue(caster.ApplyScriptDamage(made, Points - 1, 0, unresistable: false).Applied);
         var hit = map.TakeItemHits().Single();
-        Assert.AreEqual((made, (CellCoord?)cell, ItemBreakStep.None, Points - 1), (hit.Id, hit.Cell, hit.Item.Break, hit.Amount));
+        Assert.AreEqual((made, (CellCoord?)cell, ItemBreakStep.None, Points - 1), (hit.Id, Cell(hit), hit.Item.Break, hit.Amount));
         Assert.IsTrue(caster.ApplyScriptDamage(made, 1, 0, unresistable: false).Applied);
         Assert.AreEqual(ItemBreakStep.Broken, map.TakeItemHits().Single().Item.Break, "at no hit points it breaks");
         Assert.IsTrue(caster.ApplyScriptDamage(made, Points, 0, unresistable: false).Applied);
-        Assert.AreEqual((ItemBreakStep.Deleted, (CellCoord?)cell), (map.TakeItemHits().Single() is var last ? last.Item.Break : default, last.Cell), "a broken one is deleted");
+        Assert.AreEqual((ItemBreakStep.Deleted, (CellCoord?)cell), (map.TakeItemHits().Single() is var last ? last.Item.Break : default, Cell(last)), "a broken one is deleted");
         Assert.IsNull(map.IdOf(Key('b')));
         Assert.IsFalse(caster.ApplyScriptDamage(made, 1, 0, unresistable: false).Applied);
     }

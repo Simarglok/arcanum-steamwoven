@@ -55,6 +55,9 @@ public partial class ViewerToolsApp
             await Aim(item, lies, true);
             require(caster.ApplyScriptDamage(item, 1, 0, unresistable: false).Applied, "damage reaches the item");
             FlushSpellLog(null);
+            require(FloaterPlace(item) is { } over && over.X == lies.X && over.Y == lies.Y, $"its damage line stands over its cell: {FloaterPlace(item)}");
+            require(caster.ApplyScriptDamage(item, 30000, 0, unresistable: true).Applied, "a heavy hit breaks it");
+            FlushSpellLog(null);
 
             // Two items dropped on one tile gather in a pile (0x466EF0).
             Drop();

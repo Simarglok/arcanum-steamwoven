@@ -645,12 +645,10 @@ public partial class TerrainViewerApp
             foreach (var hit in hits)
             {
                 GD.Print($"ARC-COMBAT-025 item-damage target={hit.Id} condition={hit.Item.Condition} break={hit.Item.Break} host={hit.Host}");
-                // ARC-COMBAT-1138: an item lying on the map floats its damage line over the cell it lay on; a worn item has no cell to float over.
-                // An item of another map is read by its own row, on the cell it lay on.
-                var struck = _castHostMap?.Row(hit.Id) ?? (hit.Cell is { } lay && _inventoryHost?.KnownRow(hit.Id) is { } origin ? origin with { WorldX = lay.X, WorldY = lay.Y } : null);
-                if (struck is not null || hit.Cell is not null) FloatObjectDamage(hit.Id, struck, AreaCombatFloaters.Of(hit), hit.Cell);
-                if (struck is { } row)
+                // ARC-COMBAT-1138: an item lying on the map floats its damage line over the cell it lay on; a worn item has no row and no cell to float over.
+                if ((hit.Lay ?? _castHostMap?.Row(hit.Id)) is { } row)
                 {
+                    FloatObjectDamage(hit.Id, row, AreaCombatFloaters.Of(hit));
                     RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);
                 }
                 // ARC-SCRIPT-2722: an item with no map row has no break steps to run; show the destroy point's run its gate left (the host runs the point only for an item of the shown map's rows, so this is rare and drains a stale run).
