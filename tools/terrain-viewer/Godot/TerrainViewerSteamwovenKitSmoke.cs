@@ -125,7 +125,7 @@ public partial class ViewerToolsApp
         .. SteamwovenKitTable.LampFaces.Select(pair => (pair.Value.Part, pair.Value.MasterWidth, pair.Value.MasterHeight, pair.Key == HotkeyBarRules.LitLightArt ? KitRingPressed : KitRing)),
     ];
 
-    /// <summary>ARC-DEV-6159: the parts of a bar button's face by its art: the face, its pressed overlay, for an idle face (plate) the hover overlay, which a lit face (state) lacks in the kit, and the glyph. The Character button's lit art 561 has one frame, so no pressed overlay either. The bottom strip's arts
+    /// <summary>The parts of a bar button's face by its art: the face, its pressed overlay, for an idle face (plate) the hover overlay, which a lit face (state) lacks in the kit, and the glyph. The Character button's lit art 561 has one frame, so no pressed overlay either. The bottom strip's arts
     /// are 39 units, the light buttons' 33.</summary>
     private static IEnumerable<(string Id, int Width, int Height, Color Colour)> BarButtonParts(int art, string face)
     {
@@ -138,7 +138,7 @@ public partial class ViewerToolsApp
 
     private static bool _lookWithoutRowsNamed;
 
-    /// <summary>ARC-DEV-6159: names, once a run, the look folder's pictures called like a kit part (<c>kind.name.png</c>) that have no row in <see cref="SyntheticKitParts"/>: they are not read, and the capture shows the art or the HD pack in their place.</summary>
+    /// <summary>Names, once a run, the look folder's pictures called like a kit part (<c>kind.name.png</c>) that have no row in <see cref="SyntheticKitParts"/>: they are not read, and the capture shows the art or the HD pack in their place.</summary>
     private static void NameLookPicturesWithoutRows()
     {
         if (_lookWithoutRowsNamed || !KitLookCapture || System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is not { } folder || !System.IO.Directory.Exists(folder)) return;
@@ -1945,7 +1945,7 @@ public partial class ViewerToolsApp
                 }
                 // The bar button: the Character button is the kit's plate with its glyph over it (the buttons' look overlays need a look the smoke does not press).
                 require(panel.KitButtonForSelfTest(AreaBarButton.Character).Count >= 2, $"[{tag}] the Character button is drawn from the kit's plate and glyph");
-                // ARC-DEV-6159: so is every other button of the bars; the HD pack's own button in the kit's ring is a part without a row in the synthetic set.
+                // Every other button of the bars is drawn from the kit too; the HD pack's own button in the kit's ring is a part without a row in the synthetic set (ARC-DEV-6159).
                 foreach (var spec in AreaGameBarLayout.Buttons) require(panel.KitButtonForSelfTest(spec.Button).Count > 0, $"[{tag}] the {spec.Button} button (art {panel.ArtForSelfTest(spec.Button)}) is drawn from the kit");
                 // ARC-UI-3096 (AC2): the glyph's pixels lie over the plate in the screen (the middle of the button is the symbol's colour, a point near its corner the plate's), and a button with no glyph in the set is not the kit's.
                 await frames(2);
