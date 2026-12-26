@@ -29,6 +29,8 @@ SILHOUETTE_MIN_PART = 30
 PALE_LEVELS = 4                         # a drawn part paler than `SILHOUETTE_LEVELS` still counts from here, away from the haze of the ink (untouched paper is the template to the level)
 PALE_REACH = 4                          # units: how far the haze of the ink reaches
 PAPER_LEVELS = 1                        # up to this a pixel is the untouched paper
+OWN_PAPER = frozenset(range(657, 665))  # the discipline title pages: drawn on a paper of their own, only 70 % of it is the template to the level (the others: 99.9 %)
+OWN_PAPER_INK = 36                      # ... with a soft haze round the emblem: levels of darkening that are the emblem (the gap between haze and ink of all eight lies at 32 to 40)
 OPEN_REACH = 8                          # closing steps that find paper enclosed by broken or pale outlines
 OPEN_MIN_PAPER, OPEN_MIN_SHARE = 30, 0.25   # an enclosed area is open paper with at least this much untouched paper in it (units squared, share)
 KEY_LOW, KEY_REACH = 6.0, 2             # as the fit tool keys: RGB distance that is ground, source px of the mixed edge it cleans itself
@@ -120,14 +122,16 @@ def _large(mask: np.ndarray, least: int) -> np.ndarray:
     return sizes[labels] >= least
 
 
-def read_shape(picture: np.ndarray, template: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def read_shape(picture: np.ndarray, template: np.ndarray, own_paper: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """(silhouette, open paper) of the original. The silhouette is every part that darkens the paper: the ink, pale parts away from the ink's haze, small gaps closed and
     holes filled. Open paper is an area enclosed by them that the original left untouched: a real opening or a part drawn by its outline alone. The original does not say
-    which, so it is no part of the silhouette and the shape measures leave it out."""
+    which, so it is no part of the silhouette and the shape measures leave it out. `own_paper`: a record of `OWN_PAPER`; its silhouette is the ink alone, its holes are real."""
     square = np.ones((3, 3))
     darker = np.where(lines_mask(), np.nan, (template - picture).mean(-1))
     windows = np.lib.stride_tricks.sliding_window_view(np.pad(darker, 1, mode="symmetric"), (3, 3))
     darker = np.nanmedian(windows, axis=(-1, -2))
+    if own_paper:
+        return _large(darker > OWN_PAPER_INK, SILHOUETTE_MIN_PART), np.zeros(darker.shape, bool)
     ink = _large(ndi.binary_opening(darker > SILHOUETTE_LEVELS, np.ones((2, 2))), SILHOUETTE_MIN_PART)
     drawn = ndi.binary_opening(darker > PALE_LEVELS, np.ones((2, 2)))
     pale = _large(ndi.binary_opening(drawn & ~ndi.binary_dilation(ink, square, iterations=PALE_REACH), square), SILHOUETTE_MIN_PART)

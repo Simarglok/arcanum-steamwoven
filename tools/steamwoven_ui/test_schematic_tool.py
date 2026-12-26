@@ -74,6 +74,18 @@ class OriginalShape(unittest.TestCase):
         self.assertTrue(mask[80:120, 99].all())
         self.assertFalse(opened.any())
 
+    def test_a_title_page_on_its_own_paper_counts_its_ink_only(self):
+        """ARC-UI-4241: the spots of its paper and the haze round the emblem were taken for the emblem."""
+        bars = {(60, 120, 60, 75): 90, (60, 120, 105, 120): 90, (60, 75, 75, 105): 90, (105, 120, 75, 105): 90}      # an emblem with a hole
+        picture = darkened(bars | {(75, 105, 75, 105): 20, (60, 120, 120, 126): 25, (60, 120, 132, 160): 6})        # haze in the hole and beside it, a spot
+        mask, opened = core.read_shape(picture, template(), own_paper=True)
+        self.assertGreater(mask[62:73, 62:118].mean(), 0.97)
+        self.assertFalse(mask[78:102, 78:102].any())
+        self.assertFalse(mask[:, 122:].any())
+        self.assertFalse(opened.any())
+        self.assertTrue(core.read_shape(picture, template())[0][70:110, 140:150].any())
+        self.assertEqual(core.OWN_PAPER, frozenset(range(657, 665)))
+
 
 class KeyPockets(unittest.TestCase):
     """#4254."""
