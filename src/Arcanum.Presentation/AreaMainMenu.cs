@@ -398,7 +398,7 @@ public sealed class AreaMainMenu
         if (Window == AreaMenuWindow.Shop) { Notice = null; return new(AreaMenuCommandKind.StartNewCharacter); }
         if (Window != AreaMenuWindow.NewCharacter) return AreaMenuCommand.Nothing;
         creation.EndName(enter: false);
-        if (!creation.AcceptName().Accepted) 
+        if (!creation.AcceptName().Accepted)
         {
             Notice = Texts.Text(CharacterNameRules.RefusalMessage);
             (_nameRefusal, NameRefused) = (Notice, true);

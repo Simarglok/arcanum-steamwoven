@@ -61,7 +61,7 @@ public sealed class AreaMenuMessagesTests
         var text = draw.Texts.Single();
         Assert.AreEqual((AreaMessageLayout.Window, AreaMessageFont.Text, "Refused", true, true), (text.Rect, text.Font, text.Text, text.Centre, text.Middle));
         Assert.AreEqual(0, messages.Log.Count);
-        messages.Point(Texts, Accept, 10_001);
+        Assert.IsFalse(messages.Point(Texts, Accept, 10_001));
         Assert.AreEqual("Refused", messages.Log.Shown!.Title, "a move over the same button writes nothing");
         messages.Point(Texts, Back, 10_002);
         Assert.AreEqual("Title\nPrevious", messages.Log.Shown!.Title);

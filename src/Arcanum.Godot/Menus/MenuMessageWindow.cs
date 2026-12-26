@@ -71,7 +71,7 @@ internal sealed partial class MenuMessageWindow : Control
 
     public void Reset() { _messages.Reset(); _view.Render(); }
 
-    public void Point(AreaMainMenuTexts texts, int? hint, long now) { _messages.Point(texts, hint, now); _view.Render(); }
+    public void Point(AreaMainMenuTexts texts, int? hint, long now) { if (_messages.Point(texts, hint, now)) _view.Render(); }
 
     public void Write(string text) { _messages.Write(text); _view.Render(); }
 

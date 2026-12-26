@@ -34,15 +34,16 @@ public sealed class AreaMenuMessages
     }
 
     /// <summary>The pointer is over a button with the hint number <paramref name="hint"/> of <c>MainMenu.mes</c>, or over none with a hint
-    /// (null). Only a change does something, so a view may tell every move. A text the game lacks is not posted.</summary>
-    public void Point(AreaMainMenuTexts texts, int? hint, long nowMilliseconds)
+    /// (null). Only a change does something, so a view may tell every move: false when nothing was done. A text the game lacks is not posted.</summary>
+    public bool Point(AreaMainMenuTexts texts, int? hint, long nowMilliseconds)
     {
         ArgumentNullException.ThrowIfNull(texts);
-        if (hint == _over) return;
+        if (hint == _over) return false;
         if (_over is not null) Log.Blank();
         _over = hint;
         if (hint is { } number && texts.Original(AreaMainMenuTexts.ButtonHintTitle) is { } title && texts.Original(number) is { } body)
             Log.Post(AreaMessageEntry.Text(AreaMessageKind.Hover, title + "\n" + body), nowMilliseconds);
+        return true;
     }
 
     /// <summary>The refusal of a missing name: its text alone in the middle of the area, without icon, sound or a place in the history
