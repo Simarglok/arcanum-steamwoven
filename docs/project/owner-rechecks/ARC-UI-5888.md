@@ -1,6 +1,6 @@
 ## ARC-UI-5888 — the save, load, pre-made and new character screens drawn from the new pictures (2026-12-26)
 
-With HD on these four screens show the backgrounds, rings, clean buttons and the picture frame accepted before. Cancel of the quantity pane still has its old picture ([#6002](https://github.com/Simarglok/arcanum-steamwoven/issues/6002), step 3).
+With HD on these four screens show the backgrounds, rings, clean buttons and the picture frame accepted before. The clean Cancel of the quantity pane and of the map's note goes into the HD pack right after the merge ([#6002](https://github.com/Simarglok/arcanum-steamwoven/issues/6002), step 3; owner, 2026-12-26).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
