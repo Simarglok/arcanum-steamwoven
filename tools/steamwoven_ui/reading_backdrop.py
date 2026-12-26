@@ -8,7 +8,8 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 
 - `backdrop.writensidebar` (art 494, 474 x 1440 px) and `backdrop.readingdesk` (2406 x 1440 px): crops of ONE plane of the window zone, the original's own plank (`plank.py`, ARC-UI-5833),
   its own light kept to the last row (ARC-UI-5925). The side bar lies under the upper strip's shade; the desk does not (ARC-UI-5964): twelve of the seventeen arts that lie on it show the wood
-  without it. The five that have it (477, 487, 633, 816, 817) bring it in their own sheet (`strip_shade`). No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
+  without it. The five that have it (477, 487, 633, 816, 817) bring it in their own sheet (`strip_shade`). The desk's own pictures of the baked steps go to `steps/`
+  (`desk_pictures`). No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
 - `sheet.bookbackground` (art 477), `.newsbackground` (487), `.notebackground` (489), `.telebackground` (491), `.stone_plaque` (633) and `.vendnewsback` (817), 2406 x 1440 px each (the
   art's 668 x 400 units): the sheet of the HD pack's frame (pack first, #3206) cut from the pack's own desk, in the original's tone (its slow light and stains included, `TONE_REACH`), and under it the shadow the original has there
   (measured against the original's desk, which repeats every 189 rows) as black with alpha. Everything else is clear, so the one desk shows under each of them.
@@ -30,6 +31,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
 import family_backdrop as fb  # noqa: E402
 import logbook_backdrop as lb  # noqa: E402
 import plank as pk  # noqa: E402
@@ -40,7 +42,8 @@ PACK_K = 4                                       # the HD pack's px per unit
 UNITS = (668, 400)                               # a sheet's art
 SIDE_PX = 474                                    # the side bar's 132 units on the 6 px grid (kit.json)
 SHEET_PX = (2406, 1440)
-PIECES = {"backdrop.writensidebar": (0, 0, SIDE_PX, 1440), "backdrop.readingdesk": (SIDE_PX, 0, SHEET_PX[0], 1440)}
+DESK = "backdrop.readingdesk"
+PIECES = {"backdrop.writensidebar": (0, 0, SIDE_PX, 1440), DESK: (SIDE_PX, 0, SHEET_PX[0], 1440)}
 
 
 @dataclass(frozen=True)
@@ -192,16 +195,39 @@ def strip_shade(image: np.ndarray) -> np.ndarray:
     return np.where((dark > 0)[..., None], np.clip(np.rint(out), 0, 255), image)
 
 
+def desk_pictures(wood: np.ndarray, own_steps: bool) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """The desk (RGB) and its own pictures of the baked steps. The window lays the desk from px 474 (unit 131.67) and a sheet from unit 132, so one column of the desk stays open between the side bar and
+    a sheet; it takes the side bar's shade, else the shade of a sheet that brings it breaks there in a light line. The column is the first one of the master and of the steps x2-3 and x1-2 whatever
+    they average, so they get their own picture; at x1-3 the sheet covers it."""
+    shaded = pk.shaded(wood)
+    desk = wood.copy()
+    desk[:, 0] = shaded[:, 0]
+    if not own_steps:
+        return desk, {}
+    from tools.steamwoven_ui import bake, pngio
+
+    def baked(image: np.ndarray, step: str) -> np.ndarray:
+        rgba = np.dstack([np.clip(np.rint(image), 0, 255), np.full(image.shape[:2], 255.0)]).astype(np.uint8)
+        small = bake.resample(pngio.Image(rgba.shape[1], rgba.shape[0], bytearray(rgba.tobytes())), step)
+        return np.frombuffer(bytes(small.data), np.uint8).reshape(small.h, small.w, 4)
+
+    steps = {step: baked(wood, step).copy() for step in ("x2-3", "x1-2", "x1-3")}
+    for step in ("x2-3", "x1-2"):
+        steps[step][:, :1] = baked(shaded[:, :6], step)[:, :1]
+    return desk, steps
+
+
 def original_art(local_root: Path, folder: str) -> np.ndarray:
     return picture(local_root / "census" / "frames" / folder / "f0.png", UNITS)
 
 
-def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
+def build(local_root: Path, pack_dir: Path, out: Path, own_steps: bool = False) -> dict:
     bare = pk.bare_plank(local_root)
     wood = pk.load(local_root, bare)
     strips = ss.kit_screen(local_root)
     plane, _ = fb.plank_plane(wood, strips)
-    plane[:, SIDE_PX:] = np.clip(np.rint(wood[:, SIDE_PX:]), 0, 255)                          # the desk: without the strip's shade
+    desk, steps = desk_pictures(wood[:, SIDE_PX:], own_steps)
+    plane[:, SIDE_PX:] = np.clip(np.rint(desk), 0, 255)                                       # the desk: without the strip's shade
     numbers = {"seams": ss.seams_in(strips, plane)}
     images = {ident: np.dstack([fb.crop_piece(plane, *place), np.full((place[3], place[2]), 255.0)]) for ident, place in PIECES.items()}
     cuts = {}
@@ -214,6 +240,9 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     for ident, image in images.items():
         Image.fromarray(image.astype(np.uint8), "RGBA").save(out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
+    for step, image in steps.items():
+        from tools.steamwoven_ui import bake, pngio
+        bake.write_step_picture(out, step, DESK, pngio.Image(image.shape[1], image.shape[0], bytearray(image.tobytes())), files[DESK])
     record = {"schema": "steamwoven-reading-backdrop/1", "likeness": {"original": pk.likeness(bare, bare), "plank": pk.likeness(wood, bare)}, **numbers, "sheets": cuts, "outputs": files}
     (out / "reading.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
@@ -256,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     pack = args.pack or Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"
     try:
-        record = build(root, pack, out)
+        record = build(root, pack, out, own_steps=True)
     except (ReadingError, pk.PlankError, lb.LogbookError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"reading_backdrop: {error}", file=sys.stderr)
         return 2

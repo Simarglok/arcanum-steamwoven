@@ -142,6 +142,16 @@ class StripShadeTests(unittest.TestCase):
         np.testing.assert_array_equal(out[:, 1], sheet[:, 1])
         np.testing.assert_array_equal(out[70:], sheet[70:])
 
+    def test_the_open_column_beside_the_side_bar_has_its_shade_in_every_step(self):
+        wood = np.full((1440, 12, 3), 100.0)
+        desk, steps = rb.desk_pictures(wood, True)
+        self.assertEqual([tuple(steps[s].shape) for s in ("x2-3", "x1-2", "x1-3")], [(960, 8, 4), (720, 6, 4), (480, 4, 4)])
+        for image, open_column in ((desk, True), (steps["x2-3"], True), (steps["x1-2"], True), (steps["x1-3"], False)):
+            self.assertAlmostEqual(image[5, 0, 0], 62 if open_column else 100, delta=1)
+            self.assertAlmostEqual(image[5, 1, 0], 100, delta=1)
+            self.assertAlmostEqual(image[-1, 0, 0], 100, delta=1)
+        self.assertEqual(rb.desk_pictures(wood, False)[1], {})
+
     def test_the_arts_that_have_it(self):
         self.assertEqual({s.art for s in rb.SHEETS.values() if s.strip}, {477, 487, 633, 817})
 
@@ -170,7 +180,7 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(Image.open(out / f"{ident}.png").size, rb.PIECES[ident][2:] if ident in rb.PIECES else rb.SHEET_PX, ident)
             pieces = [np.asarray(Image.open(out / f"{ident}.png"))[..., :3] for ident in rb.PIECES]
             np.testing.assert_array_equal(np.concatenate(pieces, 1)[100:1400], wood[100:1400])
-            np.testing.assert_array_equal(pieces[1], wood[:, rb.SIDE_PX:])                     # the desk is the bare wood to its first and last row (ARC-UI-5964)
+            np.testing.assert_array_equal(pieces[1][:, 1:], wood[:, rb.SIDE_PX + 1:])                     # the desk is the bare wood to its first and last row (ARC-UI-5964)
             self.assertLess(pieces[0][:40].mean(), 0.7 * wood[:40, :rb.SIDE_PX].mean())        # the side bar lies in the upper strip's shade
             for ident, sheet in rb.SHEETS.items():
                 corner = np.asarray(Image.open(out / f"{ident}.png"))[10, 10, 3]
