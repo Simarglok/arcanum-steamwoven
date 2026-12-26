@@ -59,9 +59,8 @@ public partial class ViewerToolsApp
         ("backdrop.loot", 1290, 1440, KitLoot), ("backdrop.loot_pd", 1290, 960, KitLootDoll), ("backdrop.pd_cover4inven", 1230, 1440, KitDollCover),
         ("backdrop.mainmenuback", 2880, 2160, KitPlate), ("backdrop.optionsmenuback", 2880, 2160, KitOptionsPlate),
         ("backdrop.mapmain", 2880, 1440, KitMap),
-        ("plate.char_but", 120, 120, KitPlate), ("plate.char_but_hover", 120, 120, KitHover),
-        // ARC-UI-3096: the Character button's glyph, a symbol (the middle half of the part) on a transparent background at the plate's size.
-        ("glyph.char_but", 120, 120, KitGlyph),
+        // ARC-UI-3096, ARC-DEV-6159: the faces and glyphs of the four bottom buttons and of the light buttons, idle and lit; a glyph is a symbol (the middle half of the part) on a transparent background at the face's size.
+        .. SteamwovenKitTable.ButtonFaces.Where(pair => pair.Key != 137).SelectMany(pair => BarButtonParts(pair.Key, pair.Value)),
         // ARC-UI-5869: the ball of the Fate Points and Sleep buttons, its pressed part and its two (here not empty) glyphs. Without them a look capture (ARC_STEAMWOVEN_KIT_LOOK) laid the HD pack's button into the kit's ring and showed a defect the game does not have.
         ("plate.lilgrnbut", 84, 84, KitPlate), ("plate.lilgrnbut_pressed", 84, 84, KitRingPressed), ("glyph.fate_but", 84, 84, KitGlyph), ("glyph.sleep_but", 84, 84, KitGlyph),
         // ARC-UI-3035: the character window's backdrop and the sheets of its four pages (846 x 1170 master px each).
@@ -126,12 +125,36 @@ public partial class ViewerToolsApp
         .. SteamwovenKitTable.LampFaces.Select(pair => (pair.Value.Part, pair.Value.MasterWidth, pair.Value.MasterHeight, pair.Key == HotkeyBarRules.LitLightArt ? KitRingPressed : KitRing)),
     ];
 
+    /// <summary>The parts of a bar button's face by its art: the face, its pressed overlay, for an idle face (plate) the hover overlay, which a lit face (state) lacks in the kit, and the glyph. The Character button's lit art 561 has one frame, so no pressed overlay either. The bottom strip's arts
+    /// are 39 units, the light buttons' 33.</summary>
+    private static IEnumerable<(string Id, int Width, int Height, Color Colour)> BarButtonParts(int art, string face)
+    {
+        var side = SteamwovenKitTable.MasterOf(art is >= 470 and <= 473 ? (int)SteamwovenKitComposer.RingButtonUnits : 33);
+        yield return (face, side, side, KitPlate);
+        if (art != 561) yield return (face + "_pressed", side, side, KitRingPressed);
+        if (face.StartsWith("plate.", StringComparison.Ordinal)) yield return (face + "_hover", side, side, KitHover);
+        yield return (SteamwovenKitTable.ButtonGlyphs[art], side, side, KitGlyph);
+    }
+
+    private static bool _lookWithoutRowsNamed;
+
+    /// <summary>Names, once a run, the look folder's pictures called like a kit part (<c>kind.name.png</c>) that have no row in <see cref="SyntheticKitParts"/>: they are not read, and the capture shows the art or the HD pack in their place.</summary>
+    private static void NameLookPicturesWithoutRows()
+    {
+        if (_lookWithoutRowsNamed || !KitLookCapture || System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is not { } folder || !System.IO.Directory.Exists(folder)) return;
+        _lookWithoutRowsNamed = true;
+        var rows = SyntheticKitParts.Select(part => part.Id).ToHashSet();
+        var unread = System.IO.Directory.EnumerateFiles(folder, "*.png").Select(file => System.IO.Path.GetFileNameWithoutExtension(file)).Where(id => id.Contains('.') && !rows.Contains(id)).Order(StringComparer.Ordinal).ToArray();
+        if (unread.Length > 0) GD.Print($"ARC-DEV-6159 look capture: {unread.Length} pictures without a row in SyntheticKitParts are not read: {string.Join(", ", unread)}");
+    }
+
     // ARC-DEV-5688: only a schematic record's picture is written as ink (half colour, half white); another "picture." part, the hexed icon 440, is flat as its colour check reads it.
     private static bool SyntheticRecordInk(string id) => SteamwovenKitTable.SchematicRecords.Values.Contains(id);
 
     /// <summary>Writes the synthetic set of <paramref name="step"/> under <paramref name="root"/> (parts named in <paramref name="without"/> left out, their records too).</summary>
     private static void WriteSyntheticKitSet(string root, SteamwovenStep step, params string[] without)
     {
+        NameLookPicturesWithoutRows();
         var directory = System.IO.Path.Combine(root, SteamwovenKitSet.FolderName(step));
         System.IO.Directory.CreateDirectory(directory);
         var scale = SteamwovenGrid.StepScale(step);
@@ -1922,6 +1945,8 @@ public partial class ViewerToolsApp
                 }
                 // The bar button: the Character button is the kit's plate with its glyph over it (the buttons' look overlays need a look the smoke does not press).
                 require(panel.KitButtonForSelfTest(AreaBarButton.Character).Count >= 2, $"[{tag}] the Character button is drawn from the kit's plate and glyph");
+                // Every other button of the bars is drawn from the kit too; the HD pack's own button in the kit's ring is a part without a row in the synthetic set (ARC-DEV-6159).
+                foreach (var spec in AreaGameBarLayout.Buttons) require(panel.KitButtonForSelfTest(spec.Button).Count > 0, $"[{tag}] the {spec.Button} button (art {panel.ArtForSelfTest(spec.Button)}) is drawn from the kit");
                 // ARC-UI-3096 (AC2): the glyph's pixels lie over the plate in the screen (the middle of the button is the symbol's colour, a point near its corner the plate's), and a button with no glyph in the set is not the kit's.
                 await frames(2);
                 var (glyphProbe, plateProbe) = panel.KitButtonProbesForSelfTest(AreaBarButton.Character);
