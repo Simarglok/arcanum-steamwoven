@@ -425,9 +425,11 @@ Session,SessionExperienceRules.cs,Character
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
+Session,SessionObject*.cs,Objects
 Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
+Session,SessionTraitArt.cs,Magic
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud

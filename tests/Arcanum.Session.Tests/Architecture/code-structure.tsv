@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	39958
+lines	GameSessionOwner	39859
 lines	TerrainViewerApp	34335
 files	GameSessionOwner	184
 files	TerrainViewerApp	187
@@ -57,7 +57,6 @@ field-written-elsewhere	GameSessionOwner._liftedThrow	1
 field-written-elsewhere	GameSessionOwner._lootedPile	2
 field-written-elsewhere	GameSessionOwner._maintainBar	1
 field-written-elsewhere	GameSessionOwner._newspaper	2
-field-written-elsewhere	GameSessionOwner._objectFlags	2
 field-written-elsewhere	GameSessionOwner._passFoldTicks	1
 field-written-elsewhere	GameSessionOwner._passGoalSteps	1
 field-written-elsewhere	GameSessionOwner._passRealSteps	1
@@ -77,7 +76,6 @@ field-written-elsewhere	GameSessionOwner._spellCollege	1
 field-written-elsewhere	GameSessionOwner._spellLastCost	1
 field-written-elsewhere	GameSessionOwner._spellRuns	1
 field-written-elsewhere	GameSessionOwner._spellRunsBusy	1
-field-written-elsewhere	GameSessionOwner._traitArt	2
 field-written-elsewhere	TerrainViewerApp._aiKeepAcrossWindowMove	1
 field-written-elsewhere	TerrainViewerApp._areaEffectRules	2
 field-written-elsewhere	TerrainViewerApp._areaRoofDeparture	1
@@ -113,7 +111,7 @@ field-written-elsewhere	TerrainViewerApp._extraVisuals	1
 field-written-elsewhere	TerrainViewerApp._fadingChange	1
 field-written-elsewhere	TerrainViewerApp._fadingGrid	1
 field-written-elsewhere	TerrainViewerApp._fadingOwner	1
-field-written-elsewhere	TerrainViewerApp._fallenStamp	2
+field-written-elsewhere	TerrainViewerApp._fallenStamp	1
 field-written-elsewhere	TerrainViewerApp._frameTap	1
 field-written-elsewhere	TerrainViewerApp._gameBarNotice	3
 field-written-elsewhere	TerrainViewerApp._gameMenuEscapeArmed	1
