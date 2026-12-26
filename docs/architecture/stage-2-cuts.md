@@ -107,7 +107,7 @@ domain or host that will be a class of its own. *Core*: every part gets it. *Rea
 
 ## The other cuts that were measured
 
-Measured with `./arcanum port-report --plan` at COMMIT. The last number of a session row is the one with the state classes closed.
+Measured with `./arcanum port-report --plan` at `7aec57e70`. The last number of a session row is the one with the state classes closed.
 
 | Part | Cut | Ways back |
 | --- | --- | --- |
