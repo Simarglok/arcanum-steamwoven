@@ -39,6 +39,7 @@ MG43 (ARC-MAGIC-019). Switches recorded before the rule keep their owner decisio
 Owner rule (2026-12-27, [#6227](https://github.com/Simarglok/arcanum-steamwoven/issues/6227)): where it is doubtful whether
 the original's behaviour is right, nobody is asked. **Original keeps what the original does; Steamwoven gets what we hold to be
 more logical**, behind a switch of its own name. A clear technical bug is still fixed in both modes without a switch.
+How it is applied:
 
 - One doubt, one switch, never joined to another: so it is found and turned back easily. Its registry row says "doubtful
   behaviour" and gives the reason for the Steamwoven side.

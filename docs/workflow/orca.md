@@ -309,7 +309,7 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
 - A question for the owner that has fixed answers carries them: a worker passes
   `--options "recommended,other"` to its `orca orchestration ask`.
 - A running worker's question gets no gate: its unanswered `ask` already holds
-  it. The coordinator asks the owner with `AskUserQuestion` (the same options,
+  it. When the answer is [the owner's](#who-decides), the coordinator asks with `AskUserQuestion` (the same options,
   the recommended one first) and answers the `ask` with the owner's words:
   `orca orchestration reply --id MESSAGE_ID --body "the owner's answer"`. A
   Run without a coordinator is the exception
@@ -327,7 +327,7 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
 
 Owner decision 2026-12-27 ([#6227](https://github.com/Simarglok/arcanum-steamwoven/issues/6227),
 [quoted](../architecture/decisions.md)): the coordinator answers a worker itself
-when it is highly confident of the right answer.
+when it is highly confident of the right answer. How it is applied:
 
 | Decides | What |
 | --- | --- |

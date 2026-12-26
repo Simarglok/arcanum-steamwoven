@@ -825,10 +825,12 @@ its branch would then bring nothing back. In a stack the tasks above the failed 
 ### Save schema changes
 
 Owner decision 2026-12-27 ([decisions](../architecture/decisions.md)): until the public release the save schema changes
-whenever a good solution in the code needs it, without asking. The report names the change and what happens to older
+whenever a good solution in the code needs it, without asking.
+
+How it is applied: the report names the change and what happens to older
 saves. One task at a time changes the schema: in Orca the worker asks the coordinator for the turn before it starts on
 it. Such a task merges alone and its review runs at effort `medium` ([review model](#review-model)). Raising the oldest
-schema the game still reads stays at a point the owner names (decision of 2026-11-26).
+schema the game still reads stays at a point the owner names ([decision of 2026-11-26](../architecture/disputed-code-adr.md)).
 
 ### Stacked PRs
 
