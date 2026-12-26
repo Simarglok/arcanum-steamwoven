@@ -420,6 +420,7 @@ Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,Steam*.cs,Launcher
+Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
 Godot,AreaArt*.cs,Interface
 Godot,AreaBar*.cs,Hud

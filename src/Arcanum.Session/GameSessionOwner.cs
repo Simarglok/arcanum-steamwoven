@@ -175,7 +175,7 @@ public sealed partial class GameSessionOwner : IDisposable
         var limits = options.Limits ?? new GameSessionLimits();
         var failure = ImportMaps(snapshot.Maps, snapshot.Objects.State, limits, out var maps);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportStory(snapshot.Story, snapshot.Clock.GameTimestampMs, out var story);
+        failure = Story.Restore(snapshot.Story, snapshot.Clock.GameTimestampMs, out var story);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportParty(snapshot.Party, limits, out var party);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -690,7 +690,7 @@ public sealed partial class GameSessionOwner : IDisposable
     {
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsQuest(quest)) throw new ArgumentOutOfRangeException(nameof(quest));
-        return _story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted);
+        return _story.SharedQuestState(quest);
     }
 
     /// <summary>The game time a rumor was learned, or null while the PC does not know it.</summary>
@@ -770,7 +770,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         var current = _story.Quests.TryGetValue(quest, out var record) ? record : new SessionQuest(quest, SessionQuestState.Unknown, false, 0);
         var timestamp = _clock.QueryClockSnapshot().GameTimestampMs;
-        if (QuestStep(current, _story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted), requested, timestamp) is not { } step) return NoChange();
+        if (QuestStep(current, _story.SharedQuestState(quest), requested, timestamp) is not { } step) return NoChange();
         var (next, shared) = step;
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The source gives the experience for the request, before the shared state can turn it into OtherCompleted.
@@ -778,8 +778,7 @@ public sealed partial class GameSessionOwner : IDisposable
             ? Give(rules.QuestExperience(rules.QuestLevel(quest))) : null;
 
         // All refusals precede the commit.
-        _story.Quests[quest] = next;
-        if (shared != SessionQuestState.Accepted) _story.GlobalQuests[quest] = shared;
+        _story.MoveQuestOn(next, shared);
         if (award is not null)
         {
             _hero!.Apply(award.Hero);
@@ -824,10 +823,10 @@ public sealed partial class GameSessionOwner : IDisposable
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsQuest(quest)) return Reject(GameSessionFailure.InvalidQuest);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var current = _story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted);
+        var current = _story.SharedQuestState(quest);
         if (current is SessionQuestState.Completed or SessionQuestState.Botched || state is not (SessionQuestState.Completed or SessionQuestState.Botched)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.GlobalQuests[quest] = state;
+        _story.EndQuestForAll(quest, state);
         return Changed();
     }
 
@@ -842,14 +841,9 @@ public sealed partial class GameSessionOwner : IDisposable
         ThrowIfDisposed();
         if (!SessionStoryLimits.IsQuest(quest)) return Reject(GameSessionFailure.InvalidQuest);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (_story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted) != SessionQuestState.Botched) return NoChange();
+        if (_story.SharedQuestState(quest) != SessionQuestState.Botched) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.GlobalQuests.Remove(quest);
-        if (_story.Quests.TryGetValue(quest, out var record))
-        {
-            if (record.State == SessionQuestState.Unknown) _story.Quests.Remove(quest);
-            else _story.Quests[quest] = record with { Botched = false, TimestampMs = _clock.QueryClockSnapshot().GameTimestampMs };
-        }
+        _story.UnbotchQuest(quest, _clock.QueryClockSnapshot().GameTimestampMs);
         return Changed();
     }
 
@@ -868,7 +862,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (value <= _story.StoryState) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.StoryState = value;
+        _story.RaiseStoryState(value);
         return Changed();
     }
 
@@ -880,7 +874,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.Rumors.ContainsKey(rumor)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.Rumors.Add(rumor, _clock.QueryClockSnapshot().GameTimestampMs);
+        _story.LearnRumor(rumor, _clock.QueryClockSnapshot().GameTimestampMs);
         return Changed();
     }
 
@@ -897,7 +891,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_story.QuelledRumors.Contains(rumor)) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _story.QuelledRumors.Add(rumor);
+        _story.QuellRumor(rumor);
         return Changed();
     }
 
@@ -2035,101 +2029,6 @@ public sealed partial class GameSessionOwner : IDisposable
         return GameSessionFailure.None;
     }
 
-    // Beyond each record's own range, the records must agree with the rules: no time after the saved clock, a PC
-    // record Completed/OtherCompleted only under a shared Completed state, a botched one only under shared Botched,
-    // and an open PC record (Accepted, Unknown or one not completed) under any shared state, since a script can finish a quest game-wide
-    // before the PC record follows (ARC-SCRIPT-1165). A shared state without a PC record is kept
-    // (the source's shared state is not owned by one PC).
-    private static GameSessionFailure ImportStory(SessionStoryState saved, long clockMs, out Story story)
-    {
-        story = new();
-        foreach (var quest in saved.Quests)
-        {
-            if (!SessionStoryLimits.IsQuest(quest.Quest)) return GameSessionFailure.InvalidQuest;
-            // The stored state is never Botched itself, and an untouched quest is not listed.
-            if (quest.State is < SessionQuestState.Unknown or > SessionQuestState.OtherCompleted || quest.TimestampMs < 0 ||
-                (quest.State == SessionQuestState.Unknown && !quest.Botched)) return GameSessionFailure.InvalidQuestState;
-            if (quest.TimestampMs > clockMs) return GameSessionFailure.InvalidSnapshot;
-            if (!story.Quests.TryAdd(quest.Quest, quest)) return GameSessionFailure.InvalidSnapshot;
-        }
-        foreach (var quest in saved.GlobalQuests)
-        {
-            if (!SessionStoryLimits.IsQuest(quest.Quest)) return GameSessionFailure.InvalidQuest;
-            if (quest.State is not (SessionQuestState.Completed or SessionQuestState.Botched)) return GameSessionFailure.InvalidQuestState;
-            if (!story.GlobalQuests.TryAdd(quest.Quest, quest.State)) return GameSessionFailure.InvalidSnapshot;
-        }
-        foreach (var rumor in saved.Rumors)
-        {
-            if (!SessionStoryLimits.IsRumor(rumor.Rumor)) return GameSessionFailure.InvalidRumor;
-            if (rumor.TimestampMs < 0 || rumor.TimestampMs > clockMs) return GameSessionFailure.InvalidSnapshot;
-            if (!story.Rumors.TryAdd(rumor.Rumor, rumor.TimestampMs)) return GameSessionFailure.InvalidSnapshot;
-        }
-        foreach (var rumor in saved.QuelledRumors)
-        {
-            if (!SessionStoryLimits.IsRumor(rumor)) return GameSessionFailure.InvalidRumor;
-            if (!story.QuelledRumors.Add(rumor)) return GameSessionFailure.InvalidSnapshot;
-        }
-        // ARC-WORLD-056: known areas, and a last discovered area that the PC knows (the original sets it with the known bit).
-        foreach (var area in saved.KnownAreas)
-            if (!SessionStoryLimits.IsArea(area) || !story.KnownAreas.Add(area)) return GameSessionFailure.InvalidSnapshot;
-        if (saved.LastArea != 0 && !story.KnownAreas.Contains(saved.LastArea)) return GameSessionFailure.InvalidSnapshot;
-        story.LastArea = saved.LastArea;
-        if (saved.StoryState < 0) return GameSessionFailure.InvalidSnapshot;
-        story.StoryState = saved.StoryState;
-        // ARC-DEV-205: the town maps revealed whole, each a town-map number once.
-        foreach (var townMap in saved.RevealedTownMaps)
-            if (!SessionStoryLimits.IsTownMap(townMap) || !story.RevealedTownMaps.Add(townMap)) return GameSessionFailure.InvalidSnapshot;
-        // ARC-WORLD-122: the cells walked into, ascending town maps, each a bitmap with no trailing zero byte (the codec checks the shape).
-        foreach (var cells in saved.TownMapCells)
-        {
-            if (!SessionStoryLimits.IsTownMap(cells.TownMap) || cells.Bits.Count == 0 || cells.Bits.Count > SessionStoryLimits.LastTownMapCell / 8 + 1
-                || cells.Bits[^1] == 0 || story.TownMapCells.Count >= SessionStoryLimits.MaxTownMapsWithCells
-                || !story.TownMapCells.TryAdd(cells.TownMap, [.. cells.Bits])) return GameSessionFailure.InvalidSnapshot;
-        }
-        // ARC-UI-104: the notes of each town map, ascending town maps, each valid (the codec checks the shape too).
-        var lastNotesTown = 0;
-        foreach (var notes in saved.TownNotes)
-        {
-            if (!notes.IsValid() || notes.TownMap <= lastNotesTown || story.TownNotes.Count >= SessionStoryLimits.MaxTownMapsWithCells) return GameSessionFailure.InvalidSnapshot;
-            lastNotesTown = notes.TownMap;
-            story.TownNotes[notes.TownMap] = notes;
-        }
-        // ARC-UI-110: the notes of each world-map view, ascending views, each valid.
-        var lastNotesView = 0;
-        foreach (var notes in saved.MapNotes)
-        {
-            if (!notes.IsValid() || notes.View <= lastNotesView) return GameSessionFailure.InvalidSnapshot;
-            lastNotesView = notes.View;
-            story.MapNotes[notes.View] = notes;
-        }
-        // ARC-UI-081: the PC's key numbers, in the stored order, within the policy limit.
-        if (saved.HeroKeys.Count > SessionStoryLimits.MaxKeys || saved.HeroKeys.Any(key => !SessionStoryLimits.IsKey(key))) return GameSessionFailure.InvalidSnapshot;
-        story.HeroKeys.AddRange(saved.HeroKeys);
-        // ARC-UI-082: the PC's kill log, the numbers non-negative, the injuries within the policy limit and of a known kind.
-        var log = saved.KillLog;
-        var records = new[] { log.HighestLevel, log.LowestLevel, log.MostPositiveAlignment, log.MostNegativeAlignment, log.HighestAptitude, log.LowestAptitude };
-        if (log.Total < 0 || records.Any(record => record.NameId < 0) || log.Injuries.Count > SessionStoryLimits.MaxInjuries
-            || log.Injuries.Any(injury => injury.NameId < 1 || injury.Kind is < 0 or >= SessionStoryLimits.InjuryKinds)) return GameSessionFailure.InvalidSnapshot;
-        story.KillTotal = log.Total;
-        for (var i = 0; i < records.Length; i++) story.KillRecords[i] = records[i];
-        story.Injuries.AddRange(log.Injuries);
-        var reputations = ImportReputations(saved.Reputations, clockMs, story.Reputations);
-        if (reputations != GameSessionFailure.None) return reputations;
-        foreach (var quest in story.Quests.Values)
-        {
-            // A quest the PC completed or botched has that shared state; one the PC holds in any other state may have a final shared state too (the script action
-            // set quest global state, ARC-SCRIPT-1165, writes it without the PC's record).
-            var shared = quest.Effective switch
-            {
-                SessionQuestState.Botched => SessionQuestState.Botched,
-                SessionQuestState.Completed or SessionQuestState.OtherCompleted => SessionQuestState.Completed,
-                _ => (SessionQuestState?)null,
-            };
-            if (shared is { } required && story.GlobalQuests.GetValueOrDefault(quest.Quest, SessionQuestState.Accepted) != required) return GameSessionFailure.InvalidQuestState;
-        }
-        return GameSessionFailure.None;
-    }
-
     // With a hero the session owns the PC's side of the check (ARC-SKILLS-002, ARC-WORLD-067, HeroPartySide): its persuasion training,
     // effective charisma, level and alignment (dialog alignment changes write it, ChangeHeroAlignment), and the max followers they
     // give; the caller's values stand in only without a hero.
@@ -2327,7 +2226,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (runs is not null)
         {
             // The original's order (0x461810, 0x461CA0 from a pile): the move is made, then remove item 28 (from a pile) and insert item 21 run at their lines; a merge into a stack deletes the incoming item after them.
-            if (folds) _story.HeroKeys.Add(listed!.Facts.KeyId!.Value);
+            if (folds) _story.PutKeyOnRing(listed!.Facts.KeyId!.Value);
             else if (into is { } joined) _inventory.JoinUnits(joined, _inventory.Ammo[placed.Entity].Units);
             else _inventory.Return(placed);
             Revise();
@@ -2342,7 +2241,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (folds)
         {
             DestroyObject(placed.Entity);
-            _story.HeroKeys.Add(listed!.Facts.KeyId!.Value);
+            _story.PutKeyOnRing(listed!.Facts.KeyId!.Value);
         }
         else if (into is { } stack)
         {
@@ -2576,7 +2475,7 @@ public sealed partial class GameSessionOwner : IDisposable
             {
                 // The key number goes to the end of the ring's list and the key item is destroyed (0x466A00 → 0x466A50, ledger LB20).
                 if (destroy) DestroyObject(item.Entity);
-                _story.HeroKeys.Add(facts.KeyId!.Value);
+                _story.PutKeyOnRing(facts.KeyId!.Value);
             }
             else if (into is { } stack)
             {
@@ -3157,50 +3056,4 @@ internal sealed class SessionFlags(GlobalFlagOwner owner) : IVersionedGlobalFlag
     public GlobalFlagVersion Version => owner.Version;
     public GlobalFlagReadResult Read(GlobalFlagReadRequest request) => owner.Read(request);
     public GlobalFlagWriteReceipt Write(GlobalFlagWriteRequest request) => owner.Write(request);
-}
-
-/// <summary>Mutable story domain of one owner; bounded by the quest and rumor number ranges.</summary>
-internal sealed class Story
-{
-    internal Dictionary<int, SessionQuest> Quests { get; } = [];
-    internal Dictionary<int, SessionQuestState> GlobalQuests { get; } = [];
-    internal Dictionary<int, long> Rumors { get; } = [];
-    internal HashSet<int> QuelledRumors { get; } = [];
-    internal HashSet<int> KnownAreas { get; } = [];
-    internal int LastArea { get; set; }
-    /// <summary>ARC-WORLD-044: the PC's reputations in acquisition order.</summary>
-    internal List<SessionReputation> Reputations { get; } = [];
-    /// <summary>ARC-SCRIPT-019: the story-state number (SS1).</summary>
-    internal int StoryState { get; set; }
-    /// <summary>ARC-DEV-205: the town maps revealed whole (UF1).</summary>
-    internal HashSet<int> RevealedTownMaps { get; } = [];
-    /// <summary>ARC-WORLD-122: the cells walked into, a bitmap per town map (WM78).</summary>
-    internal Dictionary<int, byte[]> TownMapCells { get; } = [];
-    /// <summary>ARC-UI-104: the notes of each town map that has any.</summary>
-    internal Dictionary<int, SessionTownNotes> TownNotes { get; } = [];
-    /// <summary>ARC-UI-110: the notes of each world-map view that has any.</summary>
-    internal Dictionary<int, SessionMapNotes> MapNotes { get; } = [];
-    /// <summary>ARC-UI-081: the PC's key numbers in the order added.</summary>
-    internal List<int> HeroKeys { get; } = [];
-    /// <summary>ARC-UI-082: the PC's kill statistics.</summary>
-    internal int KillTotal { get; set; }
-    internal SessionKillRecord[] KillRecords { get; } = new SessionKillRecord[6];
-    internal List<SessionInjury> Injuries { get; } = [];
-
-    internal SessionStoryState Capture() => new(
-        Quests.Values.OrderBy(quest => quest.Quest).ToArray(),
-        GlobalQuests.OrderBy(pair => pair.Key).Select(pair => new SessionGlobalQuest(pair.Key, pair.Value)).ToArray(),
-        Rumors.OrderBy(pair => pair.Key).Select(pair => new SessionRumor(pair.Key, pair.Value)).ToArray(),
-        QuelledRumors.Order().ToArray(), KnownAreas.Order().ToArray(), LastArea,
-        Reputations.ToArray(), StoryState, RevealedTownMaps.Order().ToArray(),
-        TownMapCells.OrderBy(pair => pair.Key).Select(pair => new SessionTownMapCells(pair.Key, Trim(pair.Value))).ToArray(), HeroKeys.ToArray(),
-        new SessionKillLog(KillTotal, KillRecords[0], KillRecords[1], KillRecords[2], KillRecords[3], KillRecords[4], KillRecords[5], Injuries.ToArray()),
-        TownNotes.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray(), MapNotes.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray());
-
-    private static byte[] Trim(byte[] bits)
-    {
-        var length = bits.Length;
-        while (length > 0 && bits[length - 1] == 0) length--;
-        return bits[..length];
-    }
 }

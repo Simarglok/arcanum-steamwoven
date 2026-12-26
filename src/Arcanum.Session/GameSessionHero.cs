@@ -205,8 +205,31 @@ internal sealed class HeroDomain
     /// <summary>ARC-DEV-266 (MIG8 leftover, SA14): the PC's flag elements and variables, fields 272 and 273 of the PC object, kept on the hero
     /// that owns them (a session without a hero has none) and saved with it (the <c>hero</c> section's <c>scripts</c>, schema 79). Sparse: a
     /// zero element is not kept (<see cref="ScriptStores.Write"/>).</summary>
-    internal Dictionary<int, int> PcFlags { get; } = [];
-    internal Dictionary<int, int> PcVariables { get; } = [];
+    private readonly Dictionary<int, int> _pcFlags = [], _pcVariables = [];
+
+    /// <summary>The value a script left in the PC's variable, 0 until one did.</summary>
+    internal int PcVariable(int index) => ScriptStores.Read(_pcVariables, index);
+
+    /// <summary>A script stores a value in the PC's variable.</summary>
+    internal void SetPcVariable(int index, int value) => ScriptStores.Write(_pcVariables, index, value);
+
+    /// <summary>Whether a script set the PC's flag: bit flag mod 32 of element flag / 32.</summary>
+    internal bool PcFlag(int flag) => (ScriptStores.Read(_pcFlags, flag >> 5) >> (flag & 31) & 1) != 0;
+
+    /// <summary>A script sets or clears the PC's flag; the other 31 of its element stay.</summary>
+    internal void SetPcFlag(int flag, bool value)
+    {
+        var word = ScriptStores.Read(_pcFlags, flag >> 5);
+        ScriptStores.Write(_pcFlags, flag >> 5, value ? word | 1 << (flag & 31) : word & ~(1 << (flag & 31)));
+    }
+
+    /// <summary>What the scripts left in the PC's flags and variables, as a save holds it.</summary>
+    internal (SessionScriptCell[] Flags, SessionScriptCell[] Variables) CaptureScriptValues() => (ScriptStores.Cells(_pcFlags), ScriptStores.Cells(_pcVariables));
+
+    /// <summary>The PC's flags and variables of a save, the flags first; refused at the first cell no save could hold.</summary>
+    internal GameSessionFailure RestoreScriptValues(SessionScriptState saved) =>
+        ScriptStores.Fill(saved.PcFlags, SessionScriptLimits.PcFlagElements, _pcFlags) is var flags and not GameSessionFailure.None ? flags
+            : ScriptStores.Fill(saved.PcVariables, SessionScriptLimits.PcIndexes, _pcVariables);
 
     /// <summary>Takes a new state of the same hero: the character owner's stored stats follow it. The caller has built the
     /// state from admitted values, so a refused stat is a broken invariant.</summary>

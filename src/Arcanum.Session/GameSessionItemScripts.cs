@@ -840,7 +840,7 @@ public sealed partial class GameSessionOwner
                 if (!SessionStoryLimits.IsQuest(quest) || !Enum.IsDefined(requested)) return GameSessionFailure.ItemScriptUnsupported;
                 var current = _questRecords.TryGetValue(quest, out var held) ? held
                     : _owner._story.Quests.TryGetValue(quest, out var stored) ? stored : new SessionQuest(quest, SessionQuestState.Unknown, false, 0);
-                var shared = _questShared.TryGetValue(quest, out var pending) ? pending : _owner._story.GlobalQuests.GetValueOrDefault(quest, SessionQuestState.Accepted);
+                var shared = _questShared.TryGetValue(quest, out var pending) ? pending : _owner._story.SharedQuestState(quest);
                 if (GameSessionOwner.QuestStep(current, shared, requested, _owner._clock.QueryClockSnapshot().GameTimestampMs) is not { } step) return GameSessionFailure.None;
                 _questRecords[quest] = step.Next;
                 _questShared[quest] = step.Shared;
@@ -1193,14 +1193,13 @@ public sealed partial class GameSessionOwner
                     throw new InvalidOperationException("ITEM_SCRIPT_FLAG_WRITE_" + receipt.Disposition);
             }
             // ARC-SCRIPT-2375 (IV28, IV29): the story-state number and the rumors the hero learns (a known rumor keeps its first time), without a revision of their own.
-            if (_storyRaised is { } raised && raised > _owner._story.StoryState) _owner._story.StoryState = raised;
+            if (_storyRaised is { } raised) _owner._story.RaiseStoryState(raised);
             var learned = _owner._clock.QueryClockSnapshot().GameTimestampMs;
-            foreach (var rumor in _rumors) _owner._story.Rumors.TryAdd(rumor, learned);
+            foreach (var rumor in _rumors) _owner._story.LearnRumor(rumor, learned);
             _reads.CommitStores();
             foreach (var (key, slot) in _planned ?? throw new InvalidOperationException("ITEM_SCRIPT_COMMIT_UNPREPARED")) _owner._inventory.ScriptSlots[key] = slot;
             // ARC-SCRIPT-2374 (IV18–IV21): the quest records, the shared states a completion or botch moved (a state still Accepted is the default, not stored: as SetQuestState) and the award.
-            foreach (var (quest, record) in _questRecords) _owner._story.Quests[quest] = record;
-            foreach (var (quest, shared) in _questShared) if (shared != SessionQuestState.Accepted) _owner._story.GlobalQuests[quest] = shared;
+            foreach (var (quest, record) in _questRecords) _owner._story.MoveQuestOn(record, _questShared[quest]);
             foreach (var gain in _questGains)
             {
                 var questAward = _owner.GiveGain(gain);
@@ -1578,12 +1577,8 @@ public sealed partial class GameSessionOwner
             foreach (var (index, value) in PendingGlobalVariables) ScriptStores.Write(session._scripts.GlobalVariables, index, value);
             // ARC-DEV-266: the PC's arrays are the hero's own.
             if (session._hero is not { } hero) return;
-            foreach (var (index, value) in PendingPcVariables) ScriptStores.Write(hero.PcVariables, index, value);
-            foreach (var (flag, value) in PendingPcFlags)
-            {
-                var word = ScriptStores.Read(hero.PcFlags, flag >> 5);
-                ScriptStores.Write(hero.PcFlags, flag >> 5, value ? word | 1 << (flag & 31) : word & ~(1 << (flag & 31)));
-            }
+            foreach (var (index, value) in PendingPcVariables) hero.SetPcVariable(index, value);
+            foreach (var (flag, value) in PendingPcFlags) hero.SetPcFlag(flag, value);
         }
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)

@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	41113
+lines	GameSessionOwner	40923
 lines	TerrainViewerApp	34918
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
@@ -299,16 +299,6 @@ state-write	InventoryDomain from Arcanum.Session/GameSessionStandingScripts.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionTestSeams.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	2
 state-write	SessionMapChanges from Arcanum.Session/GameSessionNpcLoad.cs	1
-state-write	Story from Arcanum.Session/GameSessionAreas.cs	3
-state-write	Story from Arcanum.Session/GameSessionItemScripts.cs	4
-state-write	Story from Arcanum.Session/GameSessionKeys.cs	1
-state-write	Story from Arcanum.Session/GameSessionKillLog.cs	2
-state-write	Story from Arcanum.Session/GameSessionMapNotes.cs	2
-state-write	Story from Arcanum.Session/GameSessionOwner.cs	27
-state-write	Story from Arcanum.Session/GameSessionReputation.cs	2
-state-write	Story from Arcanum.Session/GameSessionTownMaps.cs	4
-open-collection	HeroDomain.PcFlags	1
-open-collection	HeroDomain.PcVariables	1
 open-collection	InventoryDomain.Generated	1
 open-collection	InventoryDomain.HolderSlots	1
 open-collection	InventoryDomain.Identified	1
@@ -317,19 +307,6 @@ open-collection	InventoryDomain.NpcBodyArt	1
 open-collection	InventoryDomain.NpcWorn	1
 open-collection	InventoryDomain.ScriptSlots	1
 open-collection	InventoryDomain.Seeds	1
-open-collection	Story.GlobalQuests	1
-open-collection	Story.HeroKeys	1
-open-collection	Story.Injuries	1
-open-collection	Story.KillRecords	1
-open-collection	Story.KnownAreas	1
-open-collection	Story.MapNotes	1
-open-collection	Story.QuelledRumors	1
-open-collection	Story.Quests	1
-open-collection	Story.Reputations	1
-open-collection	Story.RevealedTownMaps	1
-open-collection	Story.Rumors	1
-open-collection	Story.TownMapCells	1
-open-collection	Story.TownNotes	1
 optional-port	AreaAiScene.AlertedSound	1
 optional-port	AreaAiScene.AnimationClip	1
 optional-port	AreaAiScene.ArmourScripts	1
