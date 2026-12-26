@@ -135,8 +135,8 @@ Writers: `tools/steamwoven_ui/*` and the HD kit tasks (`steamwoven-hd` agent, [H
 
 | Folder | Size | 30 d | Last write | Writer | Readers | Class and evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| `masters` | 0.08 | 0.08 | 2026-12-10 | accepted kit masters | playbook, TRD, packaging | `keep` (owner record, the kit's source of truth) |
-| `masters-rejected` | 0 | 0 | 2026-11-25 | rejected masters | packaging | `keep` |
+| `masters` | 0.08 | 0.08 | 2026-12-10 | accepted kit masters | playbook, TRD, `kit_install.py` | `keep` (owner record, the kit's source of truth) |
+| `masters-rejected` | 0 | 0 | 2026-11-25 | rejected masters | `toolchain.md` | `keep` |
 | `baked` | 0.18 | 0.18 | 2026-12-10 | the kit bake | playbook, `steamwoven-hd` agent | `in use` |
 | `archive` | 22.30 | 21.70 | 2026-12-10 | `image_archive.py add`: every posted image, accepted ones in `final/` | playbook, AGENTS, skill | `keep` (`final/` is the owner record); the rest has no rule yet, see [R4](#retention-rules-accepted-2026-12-10) |
 | `work` | 31.25 | 31.25 | 2026-12-10 | one folder per kit task (captures, bakes, backups) | playbook, `steamwoven-kit` rule | `in use` for open tasks (#2486, #4390) and the backups; closed tasks: their `cap*` folders moved, see [moves](#what-was-moved) |
