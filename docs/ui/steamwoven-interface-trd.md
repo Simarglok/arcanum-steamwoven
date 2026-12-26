@@ -709,7 +709,7 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   | Recipe | Takes | Parts | Rebuilt on 2026-12-26 against the shared masters |
   | --- | --- | --- | --- |
   | `small_kit.py` | the olive face of #3202, the ring of ARC-UI-4226 | plus and minus (624, 625), slider arrows (667, 668): 16 parts | byte for byte |
-  | `ring_button_kit.py` | the tone of the rings of #2481 and #3260 | arts 9 and 10: 8 parts; `--dome olive`, a variant no part uses, takes the face of #3202 | byte for byte |
+  | `ring_button_kit.py` | the tone of the rings of #2481 and #3260 | arts 9 and 10: 8 parts; `--dome olive`, a variant no part uses, takes the face of #3202 | byte for byte, with the placed Codex frames put back into `work/B-BUTTONS-3269/placed/` from `archive/ARC-UI-3269/unknown/work/` |
   | `popup_kit.py` | the tone of the ring of #2481, the clock frame of #2481, the menu window of #3260 | the pop-up panels and the option plates: 16 parts | byte for byte |
   | `hardware_kit.py` | the grain and tone of the rings of #3260 and #2481 | the eight lens arts (the whole rings come from `lens_ring_build.py`) | byte for byte |
   | `disc_kit.py` | the ring of #2481 | none today: the five buttons come from `menu_backdrop.py` | nothing to compare |
@@ -718,7 +718,7 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   backgrounds of `family_backdrop.py`, `logbook_backdrop.py`, `map_backdrop.py`, `reading_backdrop.py`, `sheet_backdrop.py` and `schematic_surface.py`), `menu_backdrop.py` (the menu strips' boards; the lens ring only in its
   shown picture), `map_backdrop.py` (`plate.maptravelbut`), `slot_overlay.py` (`fixture.schem_paper`), `tab_kit.py` (`fixture.schem_page`), `top_strip_build.py` and `top_strip_parts.py` (the board and the iron plates).
   Reading a part's own plate or base is by design: `button_kit.py`, `round_kit.py` and `disc_kit.py` clip a state by the button's plate, `gauge_kit.py` lays a layer over the base its own group made, and `sheet_tab_kit.py`,
-  `doll_rim.py`, `pit_rim.py` and `schematic_surface.py tab-shadow` rework the masters of the folder given with `--masters`. `menu_board_clean.py` and `menu_plate_edge.py` read the board and plates of before from `masters/`
+  `doll_rim.py`, `pit_rim.py`, `schematic.py tab-shadow` and `schematic.py page-tail` rework the masters of the folder given with `--masters`. `menu_board_clean.py` and `menu_plate_edge.py` read the board and plates of before from `masters/`
   or a backup, pinned by hash. The other readers only check or show masters.
 
 ## Verification
