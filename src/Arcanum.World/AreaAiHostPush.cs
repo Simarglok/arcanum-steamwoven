@@ -20,7 +20,7 @@ public sealed partial class AreaAiHost
     {
         if (offset == (0, 0) || !CanBePushed(id) || Tile(id) != tile) return;
         if (id == Pc) { _scene.HeroPush?.LeaveOffCentre(offset); return; }
-        if (!_npcs.TryGetValue(id, out var npc)) { _scene.Followers?.LeaveOffCentre(id, offset); return; }
+        if (!_npcs.TryGetValue(id, out var npc)) { _scene.Shared.Followers?.LeaveOffCentre(id, offset); return; }
         Movers.LeaveOffCentre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset, offset);
         RecordPlace(id);
     }
@@ -29,7 +29,7 @@ public sealed partial class AreaAiHost
 
     /// <summary>Whether <paramref name="id"/> is a map NPC or (ARC-DEV-285, GT59: goal 43 has no test of the pushed object's kind) a companion the host runs that the knockback can push here, or (ARC-DEV-287) the
     /// hero when the scene gives its body (<see cref="AreaAiScene.HeroPush"/>). A companion's place is the followers' own, so its slide is their jump onto each tile (<see cref="IAreaAiFollowers.Jump"/>); the hero's is the viewer's relocation.</summary>
-    public bool CanBePushed(string id) => id == Pc ? _scene.HeroPush is not null : _npcs.ContainsKey(id) || _followers.ContainsKey(id) && _scene.Followers is not null;
+    public bool CanBePushed(string id) => id == Pc ? _scene.HeroPush is not null : _npcs.ContainsKey(id) || _followers.ContainsKey(id) && _scene.Shared.Followers is not null;
 
     /// <summary>The pushed object's rotation 0..7 now (ARC-RENDER-5654: the facing it is drawn in, <see cref="FacingOf(string)"/>; the hero's art rotation).</summary>
     public int PushRotation(string id) => id == Pc ? _scene.HeroPush?.Rotation ?? 0 : (int)(FacingOf(id) ?? NeighborDirection.XPlus);
@@ -60,7 +60,7 @@ public sealed partial class AreaAiHost
         {
             // ARC-DEV-298 (B25, GR12): a pushed companion is a PC-side NPC that moved onto the tile, so the tile's script runs for it as for a step (TG2, TR3); its
             // catch-up to the leader (MoveToLeader) and its route relocation (RelocateFollower) tell their own cell (ARC-DEV-328); its steps are the companion drive's.
-            if (!_followers.ContainsKey(id) || _scene.Followers?.Push(id, tile) != true) return false;
+            if (!_followers.ContainsKey(id) || _scene.Shared.Followers?.Push(id, tile) != true) return false;
             _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = tile });
             return true;
         }
@@ -90,7 +90,7 @@ public sealed partial class AreaAiHost
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
         var fatigue = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
         // ARC-DEV-261 (GT198): the pushed NPC's taking-damage script comes first in the damage apply, with no attacker; a veto cancels the bump (the amounts are drawn already).
-        if (_scene.TakingDamage is { } asks && !asks(id, null)) return;
+        if (!_scene.TakingDamage(id, null)) return;
         var step = AttackResolver.DamageStep(new DamageStepRequest
         {
             Attacker = new Combatant(), Target = build.Combatant(status, state, _session.Rules.Combat), TargetKind = AttackTargetKind.Critter, Difficulty = _session.Difficulty,
@@ -98,7 +98,7 @@ public sealed partial class AreaAiHost
         });
         if (LifeDamage.FromStep(step) is not { } damage) return;
         var applied = _session.ApplyDamage(_session.Version, build.Target, damage, new SessionDamageParties(null, credit));
-        var spells = _scene.Spells?.Invoke();
+        var spells = _scene.Spells();
         spells?.KeepDamageStep(id, step, applied);
         // The experience comes before the AI pass (0x4B5215, 0x4B52FC).
         if (credit is not null && applied.Outcome is { } outcome)
@@ -125,7 +125,7 @@ public sealed partial class AreaAiHost
         });
         if (LifeDamage.FromStep(step) is not { } damage) return;
         var applied = _session.ApplyDamage(_session.Version, SessionLifeTarget.Hero, damage, new SessionDamageParties(null, credit));
-        var spells = _scene.Spells?.Invoke();
+        var spells = _scene.Spells();
         spells?.KeepDamageStep(SessionSpellCaster.Hero, step, applied);
         spells?.FireItemEvents(applied.ItemEvents);
     }

@@ -59,7 +59,7 @@ public sealed class AreaThrownItemScripts
     {
         if (ai is null) return [];
         var near = new List<string>();
-        foreach (var entity in ai.Scene.Npcs.Select(npc => npc.Entity).Concat(ai.Scene.Followers?.Npcs.Select(npc => npc.Entity) ?? []).Distinct(StringComparer.Ordinal))
+        foreach (var entity in ai.Scene.Npcs.Select(npc => npc.Entity).Concat(ai.Scene.Shared.Followers?.Npcs.Select(npc => npc.Entity) ?? []).Distinct(StringComparer.Ordinal))
             if (ai.Tile(entity) is { } at && Math.Abs((long)at.X - tile.X) <= reach && Math.Abs((long)at.Y - tile.Y) <= reach) near.Add(entity);
         return near;
     }

@@ -259,14 +259,17 @@ public sealed class AreaHeartbeatScriptTests
             var runs = 0;
             AreaAiScene Scene(AreaAiHostRebindTests.Fixture g) => g.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(g, row)]) with
             {
-                Heartbeat = (point, _) =>
+                Shared = AreaAiEmptyScene.Shared with
                 {
-                    if (point != Arcanum.Simulation.Ai.AiScriptPoint.Heartbeat) return true;
-                    runs++;
-                    var ran = new AreaUseScriptHost(g.Session, 1, [row], [], content,
-                        new AreaScriptWorld(() => null, _ => false, _ => null, () => null, _ => false, _ => false)).RunHeartbeat(row, ScrPoint.Heartbeat, g.Session.Rules.Scripts);
-                    Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
-                    return ran.Run!.Outcome == ScrOutcome.RunDefault;
+                    Heartbeat = (point, _) =>
+                    {
+                        if (point != Arcanum.Simulation.Ai.AiScriptPoint.Heartbeat) return true;
+                        runs++;
+                        var ran = new AreaUseScriptHost(g.Session, 1, [row], [], content,
+                            new AreaScriptWorld(() => null, _ => false, _ => null, () => null, _ => false, _ => false)).RunHeartbeat(row, ScrPoint.Heartbeat, g.Session.Rules.Scripts);
+                        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+                        return ran.Run!.Outcome == ScrOutcome.RunDefault;
+                    },
                 },
             };
             void Pump(AreaAiHostRebindTests.Fixture g)

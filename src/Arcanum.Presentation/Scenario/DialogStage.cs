@@ -82,10 +82,8 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             throw new InvalidOperationException("DIALOG_STAGE_HEALING_ITEM");
         var combat = WorldAssembly.Combat(inventory, () => Session, data.PrototypeFields);
         SessionEffectDefinition? Blessing(SessionBlessingKind kind, int number) => AreaLogbook.BlessingEffect(data.Blessings, data.Hero?.Effects, kind, number);
-        _ai = new AreaAiHost(Session, new AreaAiScene
+        _ai = new AreaAiHost(Session, AreaAiEmptyScene.On(RuntimeMap, new AreaChart(0, 0, new(0, 0), "DIALOG_STAGE") { MinimumCell = -Side, MaximumCell = 2 * Side - 1 }, Field, [new(entity, row, NpcCell)], combat, () => HeroCell) with
         {
-            RuntimeMap = RuntimeMap, Chart = new AreaChart(0, 0, new(0, 0), "DIALOG_STAGE") { MinimumCell = -Side, MaximumCell = 2 * Side - 1 }, Steps = Field, Npcs = [new(entity, row, NpcCell)],
-            Combat = combat, HeroCell = () => HeroCell,
             // The holder never turns on the hero by itself (its will-KOS script would say so): the hostile check after a reply would end the talk before the reply's own transition.
             WillKos = (_, _) => false,
         }, new AreaEventWorld(() => combat, () => Host), new AreaCombatWorld(RuntimeMap, () => [], _ => null));

@@ -26,10 +26,10 @@ public sealed partial class AreaAiHost
 
     private uint CritterFlagsOf(string id, uint stored) => unchecked((uint)_session.QueryObjectFlags(id).Critter(unchecked((int)stored)));
     public bool PcHidden => false;
-    public AiConversation Conversation(string npc) => _scene.ConversationPartner?.Invoke() == npc ? AiConversation.Pc : AiConversation.None;
+    public AiConversation Conversation(string npc) => _scene.ConversationPartner() == npc ? AiConversation.Pc : AiConversation.None;
     // The dialog end callback 0x5F848C is stored once by the dialog UI's init (0x567377 → 0x4A84D0) and never cleared: it is always set (ARC-DEV-177, the S11e read GT138).
     public bool ConversationCallback => true;
-    public void EndConversation(string npc) => _scene.ConversationEnded?.Invoke(npc);
+    public void EndConversation(string npc) => _scene.ConversationEnded(npc);
 
     // IAiItemSearchWorld (ARC-AI-1139): the blinded condition (critter flag 0x80) and the interface object test (no window holds an object here); ARC-AI-1309: the ground, the pickup starter and the
     // goal's end are in AreaAiHostGround.cs.
@@ -43,16 +43,16 @@ public sealed partial class AreaAiHost
         var created = id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
         // ARC-WORLD-5877: the removed set of the map names the map's own rows only, so a companion body and a created critter are also asked of the session by identity.
         if (TryNpc(id, out var npc)) return RemovedKey(npc.Row.Key) || (created || _followers.ContainsKey(id)) && AreaCreatedCritters.Gone(_session, _scene.RuntimeMap, id, npc.Row);
-        if (!created && _scene.ObjectFacts?.Invoke(id) is { } facts) return facts.Destroyed || facts.Off;
+        if (!created && _scene.ObjectFacts(id) is { } facts) return facts.Destroyed || facts.Off;
         // ARC-AI-1369: an NPC or created critter the host does not hold (a window forgot it, or the session still holds a critter the host has not synced) is told by its row's key.
         // ARC-WORLD-5877: and the body of a companion carried here, which the session answers for by identity.
         return _scene.Combat.RowKey(_scene.RuntimeMap, id) is { } row ? RemovedKey(row) : _scene.Combat.Known(_session, _scene.RuntimeMap).Gone(id);
     }
 
-    private bool RemovedKey(AreaObjectKey key) => _scene.IsRemoved is { } one ? one(key) : _scene.Removed?.Invoke().Contains(key) == true;
+    private bool RemovedKey(AreaObjectKey key) => _scene.Shared.IsRemoved(key);
 
     /// <summary>ARC-AI-1636 (0x429450 and 0x4294F0 test the target's death only for a type 15 or 16): an object that is no critter is never dead; an id the host knows nothing of counts as dead, as before.</summary>
-    public bool DeadCritter(string id) => Status(id) is { } status ? status.IsDead : _scene.ObjectFacts?.Invoke(id) is null;
+    public bool DeadCritter(string id) => Status(id) is { } status ? status.IsDead : _scene.ObjectFacts(id) is null;
 
     /// <summary>ARC-WORLD-4594: whether the critter is dead (its cell then holds no step for any mover, as the original's tile test skips a critter
     /// its dead test calls dead, ledger LR12). The session's death marks (<see cref="GameSessionOwner.QueryNpcDead"/>) answer first.
@@ -107,7 +107,7 @@ public sealed partial class AreaAiHost
         && (id == Pc || Fields(id) is not null);
 
     /// <summary>ARC-WORLD-2144 (0x459040, mask OSF_MIND_CONTROLLED): the controller of a mind-controlled NPC, the parent of the spell run that holds it (see <see cref="SessionSpellCaster.AiMindController"/>); null when the NPC is not mind controlled or no cast host is built.</summary>
-    public string? MindController(string npc) => _scene.Spells?.Invoke() is { } spells && Fields(npc)?.Object is { } o
+    public string? MindController(string npc) => _scene.Spells() is { } spells && Fields(npc)?.Object is { } o
         ? spells.AiMindController(npc, unchecked((int)SpellFlagsOf(npc, o.SpellFlags))) : null;
 
     private CombatFields? Fields(string id) => id == Pc ? null : _scene.Combat.Fields(id);

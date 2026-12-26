@@ -69,7 +69,7 @@ advancement sheet and its effects' modifiers, as the NPC heal's and pick pocket'
 
 The AI host's pick-locks attempt (`AreaAiHost.AttemptPickLocks`, goal 67 node 2, 0x42A4E0) is this call: the lock is what the scene names
 (`AreaAiScene.PickLockTarget`, the viewer's: a door or window by its entity, a container by its "inv:" string, at the light of its cell; `AreaPortals.PickTarget`,
-`AreaContainerLoot.PickTarget`), the lockpicks are the goal's tool item when the NPC holds them. A scene without the provider, or a target it does not know,
+`AreaContainerLoot.PickTarget`), the lockpicks are the goal's tool item when the NPC holds them. A target the scene does not know
 refuses the attempt (the trace says "no lock target") and changes nothing. The answer is carried by the skill notice (`AreaAiNotice.PickLock`).
 Disarm Traps by an NPC: [trap state](trap-state-runtime.md).
 

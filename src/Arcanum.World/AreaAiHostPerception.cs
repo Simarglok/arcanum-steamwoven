@@ -75,14 +75,14 @@ public sealed partial class AreaAiHost
         if (created && made is null || Gone(id)) return false;
         if (TryNpc(id, out _) || _ledOut.Contains(id)) return true;
         if (created) return made!.Map.RuntimeMap == _scene.RuntimeMap;
-        return !id.StartsWith("oid:", StringComparison.Ordinal) || _scene.ObjectFacts?.Invoke(id) is not null || _scene.Combat.RowKey(_scene.RuntimeMap, id) is not null
+        return !id.StartsWith("oid:", StringComparison.Ordinal) || _scene.ObjectFacts(id) is not null || _scene.Combat.RowKey(_scene.RuntimeMap, id) is not null
             // ARC-WORLD-5877: the body of a companion that died here away from its home map is an object of this map.
             || _scene.Combat.Known(_session, _scene.RuntimeMap).StandsHere(id);
     }
 
     // ARC-TECHNOLOGY-1619 (0x4A9650, 0x4AB990): an object that is no critter (a wall, a door, a container, a scenery, a trap object) as the hostility rules read it: its object flags and busted state; null for an id the scene names none for.
     private HostilityCritter? ObjectFound(string id) =>
-        _scene.ObjectFacts?.Invoke(id) is { } facts
+        _scene.ObjectFacts(id) is { } facts
             ? new HostilityCritter
             {
                 Id = id, Kind = facts.Type == 0 ? HostilityKind.Wall : HostilityKind.Object, Destroyed = facts.Destroyed, Off = facts.Off, DontDraw = facts.DontDraw,
@@ -163,7 +163,7 @@ public sealed partial class AreaAiHost
     /// hero toward itself, and while the scene has no line-of-fire map.
     /// </summary>
     public bool? ScriptCanSee(string observer, string target) =>
-        ScriptAware(observer, target) && (observer != Pc || _scene.HeroRotation?.Invoke() is not null) ? See(observer, target).Excess == 0 : null;
+        ScriptAware(observer, target) && (observer != Pc || _scene.HeroRotation() is not null) ? See(observer, target).Excess == 0 : null;
 
     /// <summary>ARC-SCRIPT-1733 / ARC-SCRIPT-1773 (CS6, case 29 → 0x4AF470 with loudness 1): the hearing check of an NPC or the hero toward an NPC or the hero at the normal loudness; null as <see cref="ScriptCanSee"/> (hearing needs no facing).</summary>
     public bool? ScriptCanHear(string listener, string source) =>
@@ -171,7 +171,7 @@ public sealed partial class AreaAiHost
 
     // What both script checks need: facts of both ends, a line-of-fire map, and for the hero as the observer no prowling target (its margin is not built, ARC-SCRIPT-1773) and not itself.
     private bool ScriptAware(string from, string to) =>
-        Find(from) is not null && Find(to) is { } target && _scene.LineOfFire?.Invoke() is not null && (from != Pc || (to != Pc && !HeroSeesProwler(to, target)));
+        Find(from) is not null && Find(to) is { } target && _scene.LineOfFire() is not null && (from != Pc || (to != Pc && !HeroSeesProwler(to, target)));
 
     // The hero's own check reads the prowling margin of its target (0x4C62E0 with the target as the prowler: ledger AW4); this host builds it for a concealed hero toward an NPC, and for a concealed follower toward an NPC observer, not toward the hero:
     // a concealed target and an NPC with the prowling bit of its own flags (0xDA bit 0x1) refuse.
@@ -188,7 +188,7 @@ public sealed partial class AreaAiHost
 
     private AwarenessResult SeeFacing(string observer, string target, NeighborDirection? facing)
     {
-        if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire?.Invoke() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
+        if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
         var facts = Find(observer);
         var stunned = Stunned(observer);
         var blinded = observer == Pc ? (HeroLifeState()?.Conditions.HasFlag(LifeConditions.Blinded) ?? false) || (_session.QueryObjectFlags(Pc).Critter(0) & unchecked((int)BlindedCritter)) != 0 : Blinded(observer);
@@ -228,7 +228,7 @@ public sealed partial class AreaAiHost
         }
         else
         {
-            if (!_session.IsConcealed(SessionCombatant.Critter(target)) || Build(target) is not { } build || _scene.NpcSheet?.Invoke(target) is not { } sheet) return 0;
+            if (!_session.IsConcealed(SessionCombatant.Critter(target)) || Build(target) is not { } build || _scene.Shared.NpcSheet(target) is not { } sheet) return 0;
             prowler = new(build, sheet.Loaded, sheet.Modifiers);
         }
         var perception = Math.Clamp(facts?.Perception ?? 0, 0, AwarenessRules.MaxPerception);
@@ -258,7 +258,7 @@ public sealed partial class AreaAiHost
     private (int X, int Y) ObserverOffset(string observer)
     {
         // ARC-AI-1605: the hero and a companion have no map-data offset here (the hero has no row; a companion's template does not carry its own): their offset is the rest of the step they are walking.
-        if (!_npcs.TryGetValue(observer, out var npc)) return _scene.ObserverStep?.Invoke(observer) ?? (0, 0);
+        if (!_npcs.TryGetValue(observer, out var npc)) return _scene.ObserverStep(observer) ?? (0, 0);
         var (offsetX, offsetY) = npc.MapOffset;
         if (Movers.PoseOf(observer, _nowMs) is not { } pose) return (offsetX, offsetY);
         // ARC-RENDER-5143: the lines start at the goal machine's cell (Tile), so the offset is taken from that cell, not from the cell under the anchor the pose names.
@@ -272,7 +272,7 @@ public sealed partial class AreaAiHost
 
     public AwarenessResult Hear(string observer, string target, Loudness loudness)
     {
-        if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire?.Invoke() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
+        if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
         var facts = Find(observer);
         var stunned = Stunned(observer);
         var sleeping = observer == Pc ? (_session.QueryObjectFlags(Pc).Critter(0) & unchecked((int)SleepingFlag)) != 0 : facts?.Asleep ?? false;

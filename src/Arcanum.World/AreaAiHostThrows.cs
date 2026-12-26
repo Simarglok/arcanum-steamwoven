@@ -58,16 +58,16 @@ public sealed partial class AreaAiHost
             Struck = struck is { Who: { } who } && who != Pc ? Build(who) : null,
             StruckHero = hero,
             StruckCell = struck?.Cell,
-            LineOfFire = struck is { } s && _scene.LineOfFire?.Invoke() is { } map ? LineTo(id, from, s.Cell, s.Key, map) : LocationLine(id, from, tile),
+            LineOfFire = struck is { } s && _scene.LineOfFire() is { } map ? LineTo(id, from, s.Cell, s.Key, map) : LocationLine(id, from, tile),
             // ARC-COMBAT-2523 (TW11): a throw that names no struck critter rolls as a throw at the location: the light of the tile and the line of fire's cost are its terms.
             TargetLight = Math.Clamp(CellLight(tile), 0, AttackRules.MaxLightLevel),
             ThrowerWorn = _scene.Combat.WornItems(_session, id),
-            StruckWorn = struck is not { Who: { } target } ? null : hero ? _scene.HeroWorn?.Invoke() : _scene.Combat.WornItems(_session, target),
-            DropMap = _scene.DropMap?.Invoke(),
+            StruckWorn = struck is not { Who: { } target } ? null : hero ? _scene.HeroWorn() : _scene.Combat.WornItems(_session, target),
+            DropMap = _scene.DropMap(),
             TakingDamage = TakingDamageOf(id, struck?.Who),
             HitScripts = HitScriptsOf(id, struck?.Who),
             ArmourScripts = ArmourScriptsOf(id, struck?.Who),
-            ItemTriggers = _scene.Spells?.Invoke()?.ItemTriggers,
+            ItemTriggers = _scene.Spells()?.ItemTriggers,
             // ARC-COMBAT-1717: a thrown weapon flies when the scene can fly a thrown item (the viewer); otherwise it lands at once.
             Flight = _scene.LaunchThrown is not null,
             // ARC-COMBAT-1761 (0x466E00 → 0x467860, 0x441980): the shown map's item script host and the thrower's life target and stored stats run the item's removal and throw scripts.
@@ -129,7 +129,7 @@ public sealed partial class AreaAiHost
     /// the item then lands on the tile, striking nothing.</summary>
     private (string Who, CellCoord Cell, AreaObjectKey? Key)? StruckAt(string id, CellCoord from, CellCoord tile)
     {
-        if (_scene.LineOfFire?.Invoke() is { } map && ShooterTrace(id, from, tile, map).Blocker is { } row)
+        if (_scene.LineOfFire() is { } map && ShooterTrace(id, from, tile, map).Blocker is { } row)
             return EntityOf(row.Key) is { } blocker && blocker != id && Tile(blocker) is { } at && !DeadCritter(blocker)
                 && (Walks(blocker) || CompanionCell(blocker) is not null) ? (blocker, at, row.Key) : null;
         return null;
@@ -137,7 +137,7 @@ public sealed partial class AreaAiHost
 
     // ARC-COMBAT-2523 (TW11): the line of fire to a throw's location with no struck critter (the blocker, if any, is no living critter, or it would be the struck one): its cost, never blocked, as the hero's.
     private SessionLineOfFire LocationLine(string id, CellCoord from, CellCoord to) =>
-        new(from != to && _scene.LineOfFire?.Invoke() is { } map ? Math.Min(ShooterTrace(id, from, to, map).Cost, AttackResolver.MaxMagnitude) : 0, false);
+        new(from != to && _scene.LineOfFire() is { } map ? Math.Min(ShooterTrace(id, from, to, map).Cost, AttackResolver.MaxMagnitude) : 0, false);
 
     // The line of fire to the struck critter's cell as the check reads it (the hero's attack's SessionLineOfFire): its cost and whether
     // an object other than the struck one stops it.
@@ -179,7 +179,7 @@ public sealed partial class AreaAiHost
     public int BlastRadius(string grenade)
     {
         var slot = ItemFields(grenade)?.Item is { } item && item.Spells.Count > 0 ? item.Spells[0] : ItemSpellTriggerRules.NoSpell;
-        var caster = _scene.Spells?.Invoke();
+        var caster = _scene.Spells();
         return AiGroundRules.BlastRadius(slot, spell => caster?.SpellRecord(spell)?.Areas is { Length: > 0 } areas ? areas[0].Radius : 0);
     }
 

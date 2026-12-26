@@ -19,7 +19,7 @@ public sealed partial class AreaAiHost
         var rate = GeneratorRules.RateOf(fields.Flags);
         // The spawner answers success for every generator NPC; one whose tile is unknown (it left the host's map) makes nothing.
         if (Tile(npc) is not { } cell) return GeneratorRules.NextDelayMs(rate);
-        var screen = _scene.Screen?.Invoke();
+        var screen = _scene.Screen();
         var offScreen = (GeneratorSettings.Unpack(fields.GeneratorData).Options & GeneratorSettings.OffScreen) != 0;
         var home = AreaCellPicking.Center(cell);
         // 0x43DFD0 with mask 8 gives the object's rectangle whatever its draw flags are, but a real generator carries flags 0x400002 (off, invulnerable) and the viewer's draw plan then holds no body for it: the
@@ -31,7 +31,7 @@ public sealed partial class AreaAiHost
         var run = new SessionGeneratorRun
         {
             Entity = npc, Map = new SessionMapId(_scene.RuntimeMap), Cell = cell, Prototype = generator.Row.PrototypeNumber, Packed = fields.GeneratorData, Rate = rate,
-            DropMap = _scene.DropMap?.Invoke() ?? NoDropMap.Instance,
+            DropMap = _scene.DropMap() ?? NoDropMap.Instance,
             OffView = !offScreen || Off(own),
             // 0x4BA910: a spot counts when its tile class is the generator's tile's and, with the off-screen option, the generator's rectangle moved to it is off the view.
             SpotAccepted = spot => TileClass(steps, spot) == homeClass &&

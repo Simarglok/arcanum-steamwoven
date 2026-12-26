@@ -39,7 +39,7 @@ public sealed class AreaAiGuardWitnessTests
     private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host) Open(int witnessClass, CellCoord? witness = null, Func<string, string, string, bool>? script = null)
     {
         var f = AreaAiHostRebindTests.Open(changeB: row => WithGuardClass(row, witnessClass));
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new(f.B, f.RowB, witness ?? Near)]) with { LineOfFire = () => new OpenField(), GuardCatchingThief = script };
+        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new(f.B, f.RowB, witness ?? Near)]) with { LineOfFire = () => new OpenField(), GuardCatchingThief = script ?? ((_, _, _) => true) };
         return (f, f.Build(scene));
     }
 

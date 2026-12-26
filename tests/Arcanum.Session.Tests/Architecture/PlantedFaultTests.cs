@@ -40,6 +40,7 @@ public sealed class PlantedFaultTests
             namespace Arcanum.World;
             public sealed record AreaScriptWorld(Func<int> Cell);
             public sealed record AreaAiScene { public required int Map { get; init; } }
+            public sealed record AreaAiSharedPorts { public required int Group { get; init; } }
             public static class Fight { public static void Hit(CombatProfile rules, int times = 1) { } }
             """,
         ["Arcanum.Godot/App.cs"] = """
@@ -82,6 +83,7 @@ public sealed class PlantedFaultTests
     [DataRow("open-collection WeatherDomain.Of", "Arcanum.Session/Party.cs", "internal sealed class WeatherDomain { private readonly List<string> _winds = [], _rains = []; internal List<string> Of(int kind) => kind switch { 0 => _winds, _ => _rains }; }")]
     [DataRow("optional-port AreaScriptWorld.Kill", "Arcanum.World/Ports.cs", "", "Func<int> Cell", "Func<int> Cell, Func<bool>? Kill = null")]
     [DataRow("optional-port AreaAiScene.Doors", "Arcanum.World/Ports.cs", "", "public required int Map", "public Func<int>? Doors { get; init; } public required int Map")]
+    [DataRow("optional-port AreaAiSharedPorts.Traps", "Arcanum.World/Ports.cs", "", "public required int Group", "public Func<int>? Traps { get; init; } public required int Group")]
     [DataRow("defaulted-rules Fight.Hit(rules)", "Arcanum.World/Ports.cs", "", "CombatProfile rules,", "CombatProfile? rules = null,")]
     [DataRow("defaulted-rules Blow..ctor(Mode)", "Arcanum.World/Ports.cs", "public sealed record Blow(RuleMode Mode = RuleMode.Steamwoven);")]
     [DataRow("defaulted-rules Blow.Rules", "Arcanum.World/Ports.cs", "public sealed class Blow { public CombatProfile Rules { get; init; } = CombatProfile.Steamwoven; }")]

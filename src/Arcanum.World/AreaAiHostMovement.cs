@@ -21,7 +21,7 @@ public sealed partial class AreaAiHost
     {
         InterruptRuns(npc, FarPathLevel);
         // ARC-DEV-328 (B25, GR12): the move 0x43E770 ends in the notification 0x444270, so the leader's tile's script runs for the follower that landed on it (TG2, TG9).
-        if (_scene.Followers is { } followers && _followers.ContainsKey(npc) && Tile(Pc) is { } pc && followers.Jump(npc, pc))
+        if (_scene.Shared.Followers is { } followers && _followers.ContainsKey(npc) && Tile(Pc) is { } pc && followers.Jump(npc, pc))
             _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = pc });
         // ARC-WORLD-2116 (0x4AD4D0 → 0x43E770): an NPC of the map whose chain of leaders reaches the hero through another leader is moved onto the hero's cell as well (the move is the chain's PC, not the immediate
         // leader); it is the mover's placement, the cell's script told through Place's notice. The hero's own cell is no refusal here (PlaceHeld's is for a placement that must not land on the hero): the original stacks
@@ -85,7 +85,7 @@ public sealed partial class AreaAiHost
     {
         if (id == Pc) return _scene.HeroCell();
         // ARC-AI-1309: an item an NPC's pickup goal walks to lies on a cell of the shown map (its own, or its junk pile's). ARC-TECHNOLOGY-1619: an object that is no critter (a trap's shooter) stands on its own tile.
-        return _npcs.TryGetValue(id, out var npc) ? Movers.CellOf(id, npc.Origin) : CompanionCell(id) ?? LedOutCell(id) ?? PickupCell(id) ?? _scene.ObjectFacts?.Invoke(id)?.Cell;
+        return _npcs.TryGetValue(id, out var npc) ? Movers.CellOf(id, npc.Origin) : CompanionCell(id) ?? LedOutCell(id) ?? PickupCell(id) ?? _scene.ObjectFacts(id)?.Cell;
     }
 
     // ARC-COMBAT-4136: where a hero follower outside the companion group stands: where the host walked it, else the row it was taken out with.
@@ -129,8 +129,8 @@ public sealed partial class AreaAiHost
     /// <summary>The path of an NPC's walk. The attack's approach never asks for the request's flag 0x10, every other walk does (<see cref="PlansPastCritters"/>).</summary>
     public AiPath? PlanPath(string id, AiPathRequest request) => PlanPath(id, request, touch: true, asksPassing: request?.Kind != AiPathKind.Attack);
 
-    /// <summary>ARC-AI-1313: the light level at a world cell for the dark wander (<see cref="AreaAiScene.CellLight"/>; full light without one).</summary>
-    public int CellLight(CellCoord cell) => _scene.CellLight?.Invoke(cell) ?? AttackRules.MaxLightLevel;
+    /// <summary>ARC-AI-1313: the light level at a world cell for the dark wander (<see cref="AreaAiScene.CellLight"/>).</summary>
+    public int CellLight(CellCoord cell) => _scene.CellLight(cell);
 
     // A facts question (AttackFacts) plans without touching: a touch can load a sector and run its fold, which a question must not do.
     private AiPath? PlanPath(string id, AiPathRequest request, bool touch, bool asksPassing)
@@ -256,7 +256,7 @@ public sealed partial class AreaAiHost
     }
 
     /// <inheritdoc />
-    public IAiDoorWorld? Doors => _scene.DoorWorld?.Invoke();
+    public IAiDoorWorld? Doors => _scene.Shared.DoorWorld();
 
     /// <inheritdoc />
     public string? ClosedDoorOn(string id, CellCoord next) => ClosedDoorOn(id, next, scripted: false);
@@ -282,7 +282,7 @@ public sealed partial class AreaAiHost
 
     private string? ClosedDoorBetween(CellCoord from, CellCoord next, bool passesCritters, Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? passages = null)
     {
-        if (_scene.ClosedPortalsOf is not { } portalsOf || _scene.DoorWorld?.Invoke() is not { } doors) return null;
+        if (_scene.Shared.DoorWorld() is not { } doors) return null;
         if (AiExecutorRules.Distance(from, next) != 1) return null;
         var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
         var chart = ToChart(from);
@@ -294,7 +294,7 @@ public sealed partial class AreaAiHost
             ? AreaOccupancyRules.ApplyPassingCritters(assessment, chart, direction, MovedRecords()).Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open
             : assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open;
         if (!open) return null;
-        foreach (var door in portalsOf(assessment))
+        foreach (var door in _scene.Shared.ClosedPortalsOf(assessment))
             if (doors.DoorValid(door) && !doors.DoorOpen(door) && !doors.DoorBusy(door)) return door;
         return null;
     }
@@ -360,8 +360,8 @@ public sealed partial class AreaAiHost
     private AreaOccupancy MovedRecords(IReadOnlySet<CellCoord> pieces)
     {
         var occupancy = new AreaOccupancy(Movers.Moved.Concat(_followers.Values.Select(n => n.Row.Key))
-            .Concat((_scene.Companions?.Invoke() ?? []).Select(c => c.Key)), []).WithPieces(pieces);
-        return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
+            .Concat(_scene.Shared.Companions().Select(c => c.Key)), []).WithPieces(pieces);
+        return _scene.Shared.Removed() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }
 
     /// <summary>
@@ -447,9 +447,12 @@ public sealed partial class AreaAiHost
         return Started(npc, RunOf(npc), AiExecutorRules.StartSpreadOut(this, npc, Pc));
     }
 
-    // ARC-SCRIPT-2860 (UL3): the live passages as the walker walker asks them (its unlock-script runs name it), else the scene's shared ones.
-    private Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? PassagesFor(string walker) =>
-        _scene.PassagesOf is { } of ? () => of(walker) : _scene.Passages;
+    // ARC-SCRIPT-2860 (UL3): the live passages as the walker walker asks them (its unlock-script runs name it).
+    private Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?> PassagesFor(string walker)
+    {
+        var of = _scene.Shared.PassagesOf;
+        return () => of(walker);
+    }
 
     /// <summary>
     /// ARC-AI-1315: the blocked-step test of goal 68's tile choice (0x425760): the step from the object's tile to the neighbouring <paramref name="next"/> is clear when no living

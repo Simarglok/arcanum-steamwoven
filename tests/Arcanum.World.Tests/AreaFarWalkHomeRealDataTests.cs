@@ -94,10 +94,10 @@ public sealed class AreaFarWalkHomeRealDataTests
         // Its sector is loaded again: it stands on the tile the talk sent it to, and the hero is elsewhere.
         var walks = new AreaAiRouteTests.Walks(new(sent, row, Clinic));
         var combat = new AreaCombatHost(new AreaInventoryHost([new AreaInventoryMap(1, new([new(sent, SessionHolderKind.Npc, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [sent] = row })]), session: () => session);
-        var scene = new AreaAiScene
+        var empty = AreaAiEmptyScene.On(1, AreaChart.For(area), AreaStepInspector.InspectWholeMap(area, stack, main.AggregatePath, 1), [], combat, () => new CellCoord(Clinic.X + 30, Clinic.Y));
+        var scene = empty with
         {
-            RuntimeMap = 1, Chart = AreaChart.For(area), Steps = AreaStepInspector.InspectWholeMap(area, stack, main.AggregatePath, 1), Npcs = [], Combat = combat,
-            HeroCell = () => new CellCoord(Clinic.X + 30, Clinic.Y), Companions = () => [(sent, row.Key, walks.Cells[sent])], Followers = walks,
+            Shared = empty.Shared with { Companions = () => [(sent, row.Key, walks.Cells[sent])], Followers = walks },
         };
         AreaAiHost? host = null;
         host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null, ai: () => host), new AreaCombatWorld(1, () => [], _ => null));

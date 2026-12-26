@@ -37,9 +37,13 @@ public sealed class AreaSwitchedOffNpcTests
         var f = AreaAiHostRebindTests.Open(changeB: row => row with { WorldX = origin.X, WorldY = origin.Y });
         var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new(f.B, f.RowB, origin)]) with
         {
-            Removed = () => (f.Session.QueryObjectFlags(f.B).Object(0) & OffBit) != 0 ? new HashSet<AreaObjectKey> { f.RowB.Key } : [],
-            SwitchedOn = switchedOn is null ? null : () => switchedOn(f),
+            Shared = AreaAiEmptyScene.Shared with
+            {
+                Removed = () => IsOff() ? new HashSet<AreaObjectKey> { f.RowB.Key } : [], IsRemoved = key => key == f.RowB.Key && IsOff(),
+                SwitchedOn = switchedOn is null ? () => [] : () => switchedOn(f),
+            },
         };
+        bool IsOff() => (f.Session.QueryObjectFlags(f.B).Object(0) & OffBit) != 0;
         AreaAiHost Build() => f.Build(scene);
         Build();
         return (f, Build);
