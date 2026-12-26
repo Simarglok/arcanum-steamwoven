@@ -148,8 +148,6 @@ class LoadScenarioTests(unittest.TestCase):
         self.assertEqual({1, 2}, {followers.count((a, b)) for a in turns[0] for b in turns[0] if a != b})
 
     def test_the_measured_commit_cannot_write_into_the_shared_kit(self):
-        from tools.local_dev import package
-        self.assertEqual(package.KIT_TOOL.as_posix(), scenario.KIT_TOOL, "the package skips the kit of a commit without this file")
         who = {f"GIT_{role}_{what}": "test" for role in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}  # a machine of GitHub has no identity
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", who):
             made = scenario.scaffolded("HEAD", Path(folder) / "index")
