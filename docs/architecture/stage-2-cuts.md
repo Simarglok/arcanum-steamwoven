@@ -206,7 +206,7 @@ class; the restore of each class moves into it in the same step.
 | 9 | `session-object-flags` (done, #6073 and #6074: `ObjectFlagDomain.cs`) | 1 | 1, 1 | 2 | - | - |
 | 10 | `session-spell-runs` (step A done, #6075: the cut is two whole files) | 4 | 2, 2 | 2 | - | - |
 | 11 | `session-item-weight` (done, #6077 and #6078: `CarryDomain.cs`) | 1 | 1, 1 | 2 | - | - |
-| 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
+| 12 | `client-eye-candy` (done, #6079 and #6080: `ViewerEyeCandy.cs`), `client-bodies` (done, #6081 and #6082: `ViewerBodies.cs`), `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
 - **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
   hero's map when it is made. `EffectDomain` has a file of its own.
@@ -225,8 +225,8 @@ class; the restore of each class moves into it in the same step.
 - `session-flights` comes first among the cuts: most state, fewest ways back, and its other half (what the hero throws) is a rule that stays beside the attack.
 - `client-bodies` goes before `client-fallen`, which uses it.
 - `client-eye-candy` is done (#6079, #6080): the class `ViewerEyeCandy`, [the shape of the client cuts](code-structure.md#a-class-cut-out-of-the-client). It had 34 ways back on `main` before the cut (the 30 above are of `7aec57e70`). As a class it has 23: a field that is read and changed counts once in the port.
-- Step A of `client-bodies` is done (#6081): the cut is its five whole files. The rest of the client calls `NoteRewielded`, `WasRewielded` and `CloseBodyArchives` and reads art through `ReadFallenPose` and `ReadCritterArt`; the
-  bodies tell the fallen ones that a look changed (`RedrawFallen`, `RecheckFallenBodies`, both now with the fallen bodies). It has 34 ways back on `main` of 2026-12-26, 35 before the step; `client-fallen` has 32, 35 before.
+- `client-bodies` is done (#6081, #6082): the class `ViewerBodies`. The rest of the client calls `NoteRewielded`, `WasRewielded` and `CloseBodyArchives` and reads art through `ReadFallenPose` and `ReadCritterArt`; the
+  bodies tell the fallen ones that a look changed (`RedrawFallen`, `RecheckFallenBodies`, both with the fallen bodies). It had 34 ways back on `main` before the cut; as a class it has 25. `client-fallen` had 32 after step A, 35 before.
 - Step A of `client-sound` is done (#6085): the cut is its nine whole files, `TerrainViewerEyeCandySounds.cs` among them. It has 38 ways back on `main` of 2026-12-26; without that file it had 39 before the step, with it 41.
   Three came off because the palette's view of the sound (`BindAudioPalette`) and the map row of an entity (`EntityRow`) are no sound and went to the panel and to the inventory. The movies, the slides of a death, the end of
   a dialog and the change of place call methods of the sound (`SilenceForMovie`, `PlaySlideSound`, `StopDeathSound`, `VoiceFinalLine`, `ReleaseDialogVoice`, `ForgetSceneTiles`, `ForgetDyingBarks`) instead of changing its state.
