@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
             var lasting = new LastingEyeCandy(stage, spell, hero.Run, hero.Handle, entry, other?.Id, other?.Run, other?.Handle);
             var voices = _eyeCandyVoices.ToArray();
             // A door change: the host's stamp is another one, so it is built anew over the same map and session.
-            _spellCasterStamp = null;
+            _castMaps.Forget();
             LastingRequire(SpellCasterNow() is not null, "the cast host is built again");
             LastingFrame(lasting);
             LastingRequire(lasting.Broken is null, "after a rebuilt cast host: " + lasting.Broken);
