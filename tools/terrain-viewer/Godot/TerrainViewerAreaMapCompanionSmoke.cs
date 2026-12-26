@@ -63,6 +63,7 @@ public partial class ViewerToolsApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
+            if (!quick) await CheckJoinerPlaceSmokeAsync(map, template, Require);
             // The join lands while a conversation with the NPC is open, so closing it runs the production rebuild.
             BeginConversation(template.Speaker);
             AreaSmokeFramesUntilConversation(); Require(ConversationOpen, "a conversation with the NPC opened: " + _conversationNotice);

@@ -34,6 +34,7 @@ public partial class TerrainViewerApp : ISoundPort
     CellCoord? ISoundPort.HeroWorldCell() => HeroWorldCell();
     (long X, long Y) ISoundPort.LiveWorldCell(AreaObjectRecord row) => LiveWorldCell(row);
     AreaObjectRecord? ISoundPort.EntityRow(string entity) => EntityRow(entity);
+    AreaObjectRecord? ISoundPort.CritterRow(string entity) => KnownObjects()?.Critter(entity);
     AreaCombatHost? ISoundPort.CombatHost => _combatHost;
     AreaAiHost? ISoundPort.AiHost => _aiHost;
     bool ISoundPort.ObserveStealthDraws => _observeStealthDraws;
@@ -103,12 +104,11 @@ public partial class TerrainViewerApp : ISoundPort
     private void PlayObjectBreakSounds(AreaObjectRecord row, SessionObjectHostSteps steps) => _sound.PlayObjectBreakSounds(row, steps);
     private void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell) => _sound.NoteGaitFrame(key, row, action, frame, cell);
     private static CellCoord WorldCellCoord(AreaGridSession grid) => ViewerSound.WorldCellCoord(grid);
-    private AreaAiNpc? NpcOf(AreaAiHost host, string entity) => _sound.NpcOf(host, entity);
-    private int? AiAlertedSound(string entity) => _sound.AiAlertedSound(entity);
-    private void PlayNpcFidgetBark(AreaAiHost host, string entity) => _sound.PlayNpcFidgetBark(host, entity);
+    private protected int? AiAlertedSound(string entity) => _sound.AiAlertedSound(entity);
+    private protected void PlayNpcFidgetBark(string entity) => _sound.PlayNpcFidgetBark(entity);
     private void PlayHeroFidgetSound() => _sound.PlayHeroFidgetSound();
-    private void PlayNpcAttackStartSounds(AreaAiHost host, string entity, bool bark) => _sound.PlayNpcAttackStartSounds(host, entity, bark);
-    private void PlayNpcSoundId(AreaAiHost host, string entity, int? id, string kind) => _sound.PlayNpcSoundId(host, entity, id, kind);
+    private protected void PlayNpcAttackStartSounds(string entity, bool bark) => _sound.PlayNpcAttackStartSounds(entity, bark);
+    private protected void PlayNpcSoundId(string entity, int? id, string kind) => _sound.PlayNpcSoundId(entity, id, kind);
     private SoundItem? DropSoundFacts(string item) => _sound.DropSoundFacts(item);
     private void PlayDroppedItemSound(SoundItem? sounding) => _sound.PlayDroppedItemSound(sounding);
 

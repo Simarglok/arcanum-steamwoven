@@ -26,6 +26,10 @@ a knockback interrupted half way leaves an NPC or a companion at its last pixel 
 
 A walking body and the hero are lit once a tile, at the edge they enter by, and inside it only when a light near them or the ambient changes (ARC-RENDER-5680, stage `walked-offset`).
 
+A companion is drawn in its own facing after a map change and a load, before it moves (ARC-RENDER-5871, stage `follower-home`).
+
+An NPC with a dialog that walked or was turned by its greeting joins, and is drawn, where it stood in its own facing (ARC-WORLD-5873, stage `transfer`).
+
 ## Left
 
 The pinned regression profiles have no object light.
