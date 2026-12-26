@@ -41,7 +41,6 @@ HOST_READS = {
     "TerrainViewerAreaPremadeBrowserArt.cs": (2, "load time in the log"),
     "TerrainViewerAreaSaveList.cs": (2, "load time in the log"),
     "TerrainViewerAreaSheetArt.cs": (2, "load time in the log"),
-    "TerrainViewerAudioScheme.cs": (1, "the music's scheduler, which follows playing sound"),
     "TerrainViewerControllers.cs": (1, "controller input: holds and repeats"),
     "TerrainViewerCursor.cs": (1, "the cursor's animation"),
     "TerrainViewerEvidence.cs": (1, "stamps of the evidence log"),
@@ -49,7 +48,6 @@ HOST_READS = {
     "TerrainViewerHeldMouse.cs": (1, "how long the mouse button is held (input)"),
     "TerrainViewerHeldThrow.cs": (2, "how long a notice stays in the status line"),
     "TerrainViewerLevelMessages.cs": (1, "how long the message window shows a line"),
-    "TerrainViewerMenuMusic.cs": (1, "the menu music's scheduler"),
     "TerrainViewerOwnerQa.cs": (1, "how often the owner's check list is read again"),
     "TerrainViewerPacing.cs": (1, "frame pacing"),
     "TerrainViewerPerfOverlay.cs": (2, "the performance panel's measurement"),
@@ -58,6 +56,8 @@ HOST_READS = {
     "TerrainViewerSoak.cs": (4, "the soak run's frame times and length, a measurement"),
     "TerrainViewerWorld.cs": (1, "the world clock's fallback where no frame runs"),
     "ViewerAudioBackend.cs": (2, "how long a voice has played and faded"),
+    "ViewerSoundMenuMusic.cs": (1, "the menu music's scheduler"),
+    "ViewerSoundSchemes.cs": (1, "the music's scheduler, which follows playing sound"),
 }
 HOST_CALL = re.compile(r"\bGetTicks(?:Msec|Usec)\b")
 CODE_LINE = re.compile(r"^\s*(?!//)")

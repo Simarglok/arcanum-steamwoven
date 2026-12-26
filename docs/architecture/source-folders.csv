@@ -570,7 +570,6 @@ Godot,TerrainViewerAreaWalls.cs,Rendering
 Godot,TerrainViewerAreaWorldMap.cs,Travel
 Godot,TerrainViewerAreaZoomFloor.cs,Rendering
 Godot,TerrainViewerAttack.cs,Combat
-Godot,TerrainViewerAudio*.cs,Sound
 Godot,TerrainViewerAutoSwitch.cs,Equipment
 Godot,TerrainViewerBar*.cs,Hud
 Godot,TerrainViewerBloodPools.cs,Combat
@@ -592,7 +591,6 @@ Godot,TerrainViewerDyingAnimation.cs,Animation
 Godot,TerrainViewerEdgeScroll.cs,Input
 Godot,TerrainViewerEvidence.cs,Diagnostics
 Godot,TerrainViewerEyeCandyPort.cs,Animation
-Godot,TerrainViewerEyeCandySounds.cs,Sound
 Godot,TerrainViewerFateCounter.cs,Hud
 Godot,TerrainViewerFire.cs,Combat
 Godot,TerrainViewerFollower*.cs,Party
@@ -616,7 +614,6 @@ Godot,TerrainViewerHomeKey.cs,Input
 Godot,TerrainViewerHotkey*.cs,Hotkeys
 Godot,TerrainViewerHumanValidation.cs,Diagnostics
 Godot,TerrainViewerInterfaceModes.cs,Interface
-Godot,TerrainViewerInterfaceSounds.cs,Sound
 Godot,TerrainViewerItemAiming.cs,Items
 Godot,TerrainViewerKnockback.cs,Combat
 Godot,TerrainViewerLauncherHd.cs,Launcher
@@ -624,7 +621,6 @@ Godot,TerrainViewerLedMapNpcs.cs,Party
 Godot,TerrainViewerLevelMessages.cs,Character
 Godot,TerrainViewerMaintainBar.cs,Magic
 Godot,TerrainViewerMapNoteEntry.cs,Travel
-Godot,TerrainViewerMenuMusic.cs,Sound
 Godot,TerrainViewerMessagePopup.cs,Hud
 Godot,TerrainViewerMovement.cs,Movement
 Godot,TerrainViewerMovies.cs,Movies
@@ -643,10 +639,9 @@ Godot,TerrainViewerQuitRequest.cs,Menus
 Godot,TerrainViewerSceneryA*.cs,Animation
 Godot,TerrainViewerScript*Live.cs,Scripts
 Godot,TerrainViewerScriptEyeCandy.cs,Animation
-Godot,TerrainViewerScriptSounds.cs,Sound
 Godot,TerrainViewerSkillBar.cs,Skills
 Godot,TerrainViewerSoak.cs,Diagnostics
-Godot,TerrainViewerSoundCallers.cs,Sound
+Godot,TerrainViewerSoundPort.cs,Sound
 Godot,TerrainViewerSourceOverlay.cs,Diagnostics
 Godot,TerrainViewerSpell*.cs,Magic
 Godot,TerrainViewerStartCheck.cs,Diagnostics
@@ -686,6 +681,15 @@ Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerSound.cs,Sound
+Godot,ViewerSoundCallers.cs,Sound
+Godot,ViewerSoundCues.cs,Sound
+Godot,ViewerSoundDialogVoice.cs,Dialog
+Godot,ViewerSoundEyeCandy.cs,Sound
+Godot,ViewerSoundInterface.cs,Sound
+Godot,ViewerSoundMenuMusic.cs,Sound
+Godot,ViewerSoundSchemes.cs,Sound
+Godot,ViewerSoundScripts.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
 Godot,WorldMapHd.cs,Hd

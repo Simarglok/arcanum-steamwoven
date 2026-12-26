@@ -26,7 +26,7 @@
      "question": "A spell effect or blood is shown on a walking NPC. Where is it decided at which cell and pixel offset the effect is drawn, so that it slides with the body?"},
     {"id": "C2", "area": "client", "pr": 5291, "answers": ["AreaSaveListArtView.cs:Render"],
      "question": "In the save and load window the player drags the thumb of the scroll bar. Where is it decided that the list does not jump back to the selected row meanwhile?"},
-    {"id": "C3", "area": "client", "pr": 5245, "answers": ["TerrainViewerSoundCallers.cs:PlayNpcAttackStartSounds"],
+    {"id": "C3", "area": "client", "pr": 5245, "answers": ["ViewerSoundCallers.cs:PlayNpcAttackStartSounds"],
      "question": "An NPC begins to swing its weapon. Where is it decided that the sound of its wielded weapon plays at the NPC, followed by its battle cry when it has one?"},
     {"id": "C4", "area": "client", "pr": 5657, "answers": ["AreaCharacterSheetSchemesView.cs:PollHeld"],
      "question": "In the character sheet's list of schemes for automatic level-ups the mouse button is held on a scheme row. Where is it decided whether the row is chosen again and again while held, or only once?"},
