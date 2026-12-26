@@ -1,18 +1,20 @@
 # The checkpoint at the end of stage 2
 
 Epic [#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894) cut the first classes out of `GameSessionOwner` and `TerrainViewerApp`. Its stop rule says when that
-ends: a defect of a pilot that escaped every proof, a reading cost in the pilot areas that fell by less than 15 % against the state after stage 1, or a game over 2 % slower. This page holds the numbers,
+ends, and one of three is enough: a defect of a pilot that escaped every proof, a reading cost in the pilot areas that fell by less than 15 % against the state after stage 1, or a game over 2 % slower. This page holds the numbers,
 answers the rule point by point and recommends. The decision is the owner's (ARC-DEV-6138).
 
-**In short.** PENDING
+**In short.** One of the three points stops the cuts: finding code in the pilot areas did not become cheaper (-0.8 %, wanted -15 %). The game is not slower, and no defect of a pilot is known, though game work has not tested that yet.
+Recommended: no more class cuts for their own sake; what was cut stays; go on with stage 3 as the epic describes it. Apart from the rule, the pauses of the garbage collector are about a third longer than before the whole work, not through the
+cuts ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)).
 
 ## The stop rule
 
 | Point | Answer | From |
 | --- | --- | --- |
-| A pilot defect that escaped every proof | PENDING | [Defects](#defects) |
+| A pilot defect that escaped every proof | **None known; not decided yet.** The epic looks again after 7 days of game work | [Defects](#defects) |
 | Reading cost in the pilot areas at least 15 % lower than after stage 1 | **Not met.** -0.8 %, 95 % range -11.2 to +11.3 | [Finding the code](#finding-the-code) |
-| The game not over 2 % slower | PENDING | [Frame time](#frame-time) |
+| The game not over 2 % slower (median frame, fps, allocation a frame) | **Met**, against `f796abcf0` and against `ed1f9f33d` | [Frame time](#frame-time) |
 
 ## Frame time
 
@@ -36,8 +38,8 @@ One warm-up of the first side, then six rounds. Every side has the same mean pla
 | 6 | control | new | base | first |
 
 **Disturbed runs, fixed before the block.** The script marks a run as soon as it ends, before its numbers are shown: focus lost, held at the display's rate, no whole run, or another process over 50 % of a core for more than
-5 s on end in the measured part. Time Machine, XProtect and Spotlight count together as one process with the lower limit of 20 %, because they also load the disk. Such a run is repeated once after the last round, when the block is not over 60 minutes yet. Every run stays in the table; the repeat is what is judged, and a round without a clean run of both sides is
-left out. The window server and the kernel do not count as another process, because they work for the game's own frames; their load is logged by itself.
+5 s on end in the measured part. Time Machine, XProtect and Spotlight count together as one process with the lower limit of 20 %, because they also load the disk.
+Such a run is repeated once after the last round, when the block is not over 60 minutes yet. Every run stays in the table; the repeat is what is judged, and a round without a clean run of both sides is left out. The window server and the kernel do not count as another process, because they work for the game's own frames; their load is logged by itself.
 
 What the sides differ by is every change of `src/` merged between them, not only the work it is meant to show:
 
@@ -46,7 +48,62 @@ What the sides differ by is every change of `src/` merged between them, not only
 - **Base to new**: `SessionCore` and `ViewerScene` (#5913, #5914), the cuts, both pilots, the connections of the script world (#6033), the moves in `Arcanum.World` (#5906, #5908), and work that is no part of the split: the rows of
   the first frame (#6027), three balance options (#6063, #6120) and the interface kit's pictures (#5888, #5920, #5969).
 
-PENDING
+**The block** ran in the night to 2026-12-27 on a Mac where no other agent session worked. 23 of 24 runs were clean; base in round 5 lost the focus and was repeated clean.
+
+| Difference of the rounds, with twice its standard error | Whole work: new against first | Cuts alone: new against base | Noise: control against base |
+| --- | --- | --- | --- |
+| fps | -0.3 % ± 0.3 | -0.1 % ± 0.5 | -0.1 % ± 0.4 |
+| median | +0.1 % ± 0.3 | +0.1 % ± 0.5 | -0.2 % ± 0.6 |
+| p95 | +0.1 % ± 0.6 | +0.2 % ± 0.6 | +0.3 % ± 0.7 |
+| KiB a frame | +0.1 % ± 0.1 | +0.1 % ± 0.2 | +0.2 % ± 0.3 |
+| processor time a frame (not in the rule) | +2.3 % ± 1.5 | -0.3 % ± 1.0 | +0.0 % ± 0.9 |
+
+- **Nothing the rule names is over 2 %**, and the cuts alone cannot be told from the noise.
+- **Processor time a frame** went from 0.58 to 0.60 ms between first and base. Whether that is over 2 % the block does not decide; the frame rate does not show it.
+
+**Longer pauses of the garbage collector.** Means of six runs, the smallest and the largest in brackets:
+
+| A run of 60 s | First | Base | Control | New |
+| --- | --- | --- | --- | --- |
+| Sum of the pauses, ms | 374 (345 to 400) | 507 (473 to 541) | 537 (522 to 558) | 495 (455 to 544) |
+| Longest pause, ms | 48 (35 to 59) | 73 (57 to 92) | 87 (71 to 113) | 84 (57 to 112) |
+| Longest frame, ms | 57 (51 to 68) | 84 (60 to 102) | 97 (81 to 117) | 94 (73 to 120) |
+| Frames over 40 ms | 2.8 (1 to 5) | 5.3 (5 to 6) | 4.7 (4 to 6) | 4.5 (3 to 6) |
+| Frames over 100 ms, all six runs | 0 | 1 | 3 | 2 |
+
+From first to base the sum grew by 133 ms ± 21, while two copies of one package differ by 30 ± 27; from base to new it did not grow (-12 ± 28). So it came with the work before the cuts, by a cause not known yet. The rule does not name it, and
+the pauses were compared only after the long frames had differed. It is open as [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224).
+
+Every run, in the order it ran. The last four columns are the other processes in the measured 60 s, in percent of one core: the mean of all together, the busiest one in any look of about 2.6 s, the mean of the window server with the kernel, and the
+mean of Time Machine, XProtect and Spotlight. [Every look](../verification/stage-2-checkpoint-load.txt) is kept as numbers.
+
+| Round | Side | fps | median ms | p95 ms | p99 ms | over 40 ms | over 100 ms | KiB a frame | processor ms | collector pauses ms | others % | busiest % | drawing % | jobs % | Marked |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | first | 552.7 | 1.77 | 2.28 | 3.15 | 3 | 0 | 275.3 | 0.57 | 385 | 34 | 16 | 52 | 2 |  |
+| 1 | base | 558.4 | 1.75 | 2.26 | 3.03 | 5 | 0 | 274.1 | 0.59 | 487 | 36 | 35 | 51 | 2 |  |
+| 1 | new | 554.4 | 1.76 | 2.29 | 3.09 | 5 | 0 | 275.3 | 0.60 | 455 | 41 | 38 | 51 | 2 |  |
+| 1 | control | 556.0 | 1.75 | 2.27 | 3.11 | 4 | 1 | 275.7 | 0.59 | 522 | 37 | 37 | 51 | 2 |  |
+| 2 | base | 554.2 | 1.76 | 2.29 | 3.10 | 5 | 0 | 275.5 | 0.60 | 541 | 35 | 9 | 51 | 2 |  |
+| 2 | control | 551.1 | 1.76 | 2.33 | 3.34 | 6 | 0 | 275.9 | 0.60 | 528 | 50 | 64 | 52 | 2 |  |
+| 2 | first | 555.5 | 1.76 | 2.28 | 3.10 | 3 | 0 | 274.6 | 0.58 | 400 | 36 | 38 | 51 | 2 |  |
+| 2 | new | 552.8 | 1.77 | 2.28 | 3.09 | 6 | 0 | 275.0 | 0.59 | 544 | 32 | 15 | 51 | 2 |  |
+| 3 | control | 553.4 | 1.76 | 2.29 | 3.16 | 5 | 2 | 275.8 | 0.60 | 558 | 35 | 25 | 51 | 2 |  |
+| 3 | new | 554.2 | 1.76 | 2.29 | 3.09 | 4 | 0 | 275.6 | 0.60 | 498 | 31 | 16 | 51 | 1 |  |
+| 3 | base | 553.5 | 1.76 | 2.29 | 3.09 | 6 | 0 | 274.6 | 0.60 | 497 | 33 | 13 | 51 | 2 |  |
+| 3 | first | 557.5 | 1.76 | 2.27 | 3.08 | 2 | 0 | 275.6 | 0.58 | 345 | 33 | 16 | 51 | 2 |  |
+| 4 | new | 554.8 | 1.76 | 2.27 | 3.06 | 4 | 1 | 275.7 | 0.59 | 516 | 36 | 38 | 50 | 2 |  |
+| 4 | first | 555.9 | 1.75 | 2.30 | 3.21 | 3 | 0 | 275.8 | 0.58 | 376 | 37 | 29 | 52 | 2 |  |
+| 4 | control | 554.6 | 1.75 | 2.29 | 3.12 | 4 | 0 | 275.1 | 0.60 | 543 | 36 | 14 | 50 | 1 |  |
+| 4 | base | 550.4 | 1.78 | 2.28 | 3.07 | 5 | 0 | 276.3 | 0.60 | 472 | 33 | 16 | 51 | 2 |  |
+| 5 | first | 555.7 | 1.76 | 2.27 | 3.06 | 1 | 0 | 274.6 | 0.59 | 364 | 35 | 18 | 51 | 2 |  |
+| 5 | base | 526.4 | 1.79 | 2.44 | 3.71 | 7 | 1 | 283.4 | 0.63 | 606 | 118 | 115 | 55 | 5 | focus lost in 225 frames |
+| 5 | new | 553.8 | 1.76 | 2.28 | 3.12 | 5 | 0 | 275.7 | 0.60 | 485 | 36 | 15 | 51 | 2 |  |
+| 5 | control | 555.4 | 1.76 | 2.26 | 3.11 | 4 | 0 | 275.2 | 0.59 | 543 | 32 | 13 | 51 | 0 |  |
+| 6 | control | 553.2 | 1.76 | 2.28 | 3.08 | 5 | 0 | 275.5 | 0.60 | 525 | 33 | 16 | 51 | 0 |  |
+| 6 | new | 552.7 | 1.76 | 2.30 | 3.17 | 3 | 1 | 275.4 | 0.59 | 474 | 34 | 19 | 51 | 0 |  |
+| 6 | base | 556.1 | 1.75 | 2.28 | 3.04 | 6 | 1 | 274.9 | 0.59 | 529 | 32 | 15 | 51 | 0 |  |
+| 6 | first | 555.5 | 1.76 | 2.29 | 3.09 | 5 | 0 | 275.0 | 0.59 | 376 | 31 | 16 | 51 | 0 |  |
+| 5r | base | 553.9 | 1.76 | 2.28 | 3.08 | 5 | 0 | 275.1 | 0.60 | 516 | 30 | 16 | 51 | 0 |  |
 
 ## Finding the code
 
@@ -123,8 +180,23 @@ Measured on `bd3912ff0`; what is passed is named [on the page of the cuts](stage
 
 ## Defects
 
-PENDING
+**No defect of a pilot or a cut is known that escaped the proofs.** Looked through on 2026-12-27: the "Found (open)" parts of the pull requests of all cuts and both pilots, and the issues filed since the first of them.
+
+- Three defects were found while working on the pilots, and all three were there before: [#6115](https://github.com/Simarglok/arcanum-steamwoven/issues/6115) and [#6116](https://github.com/Simarglok/arcanum-steamwoven/issues/6116) in the script engine,
+  [#6121](https://github.com/Simarglok/arcanum-steamwoven/issues/6121) in the Fate window. The pilots kept the behaviour, as they had to.
+- [#6120](https://github.com/Simarglok/arcanum-steamwoven/issues/6120) was new, but came with the balance options (#6063), not with a pilot. A second review found it, and it is repaired.
+- **This says little yet.** The last cut is a day old and nobody has played on it. The point is answered after 7 days of game work.
 
 ## Recommendation
 
-PENDING
+The rule asks for one failed point, and reading cost is one. It was fixed before the cuts so that nobody argues with it afterwards, so the recommendation follows it:
+
+1. **No more class cuts as tasks of their own.** They cost about two pull requests each, stage 2 took 4 % of the session and 7 % of the client, and an agent reads as much as before to find code.
+2. **What was cut stays.** It does not slow the game, every class is inside its limit, and putting it back would cost as much again. The numbers give no reason for it.
+3. **Go on with stage 3 as the epic has it**: a class is cut out only when game work goes there anyway and it fits the limit. The same for the two pilots: a window takes the common shape, and a script change takes the plan, when its code is changed
+   anyway.
+4. **Find the longer collector pauses first** ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)), before more state is moved in the session: they came with the work before the cuts, and stage 3 goes on with that kind of work.
+5. **Look at the defects again after 7 days of game work.** A defect of a pilot then would confirm the stop; none would not lift it.
+
+What speaks against stopping: the questions do not measure how safe a change is, no question asks for most of what was cut, and four of the five session classes cannot reach into the rest of the session any more. Whoever weighs that higher than the reading cost
+can decide otherwise; the numbers here do not show it.
