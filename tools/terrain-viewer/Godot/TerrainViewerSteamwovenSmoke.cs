@@ -571,7 +571,6 @@ public partial class ViewerToolsApp
                 var codeRects = portraits.BarCodeRectsForSelfTest("smoke:0");
                 require(codeRects is { } rects && AreaThinBarDraw.Active == (rects.Health > 0 && rects.Fatigue > 0) && rects.Health <= AreaThinBarCode.Height && rects.Fatigue <= 2,
                     $"[{tag}] the follower bars draw by code exactly while the HD option has a pack ({AreaThinBarDraw.Active}): {codeRects}");
-                await CheckFollowerFrameLooksAsync(tag, portraits, barArt, frames, require);
             }
         }
         finally { foreach (var node in new Node[] { floaters, portraits, sleep, fate, spellPane, combatHud }) { RemoveChild(node); node.QueueFree(); } }

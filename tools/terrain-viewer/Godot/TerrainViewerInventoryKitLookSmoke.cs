@@ -174,11 +174,14 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>The portrait's frame is the kit's while the set holds the part, and art 503 with the bars at the art's places without the part, with the HD option off, and never both; the same entries go there and back. (ARC-UI-5940)</summary>
-    private async Task CheckFollowerFrameLooksAsync(string tag, AreaFollowerPortraits portraits, Dictionary<int, Texture2D> bars, Func<int, Task> frames, Action<bool, string> require)
+    private async Task CheckFollowerFrameLooksAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
     {
         using var image = Image.CreateEmpty(AreaFollowerFrameLayout.Width, AreaFollowerFrameLayout.Height, false, Image.Format.Rgba8);
         image.Fill(Colors.Gray);
-        portraits.Bind(new Dictionary<int, Texture2D>(bars) { [AreaFollowerFrameLayout.FrameArt] = ImageTexture.CreateFromImage(image) });
+        var portraits = new AreaFollowerPortraits();
+        AddChild(portraits);
+        await frames(1);
+        portraits.Bind(new Dictionary<int, Texture2D> { [AreaFollowerFrameLayout.FrameArt] = ImageTexture.CreateFromImage(image) });
         portraits.Show(Enumerable.Range(0, 2).Select(i => ($"smoke:{i}", $"F{i}", (AreaLife?)new AreaLife(100, 100, 50, 60, 0), (Texture2D?)null)).ToArray());
         await frames(3);
         void Look(string when, bool kit)
@@ -191,24 +194,25 @@ public partial class ViewerToolsApp
             }
         }
         var held = AreaKitFlatFaces.Face(AreaFollowerFrameLayout.FrameArt, 0, GetViewport().GetVisibleRect().Size) is not null;
-        Look("as the set is", held);
-        GD.Print($"ARC-UI-5940 follower-frame-looks {tag} kit={held}");
-        if (!held) return;
-        var (pack, enabled) = (InterfaceHd.Pack, InterfaceHd.Enabled);
+        var settings = _gameSettings;
         try
         {
+            require(held, $"[{tag}] the set holds the follower portrait's frame");
+            Look("with the part", true);
             AreaKitFlatFaces.SuppressedForSelfTest.Add(AreaFollowerFrameLayout.FrameArt);
             portraits.LayFrames(); await frames(2);
             Look("without the part", false);
             AreaKitFlatFaces.SuppressedForSelfTest.Remove(AreaFollowerFrameLayout.FrameArt);
             portraits.LayFrames(); await frames(2);
             Look("with the part again", true);
-            InterfaceHd.Configure(pack, false); await frames(2);
+            _gameSettings = settings with { HdInterface = false }; SyncInterfaceHd(); await frames(2);
             Look("with the HD option off", false);
+            _gameSettings = settings; SyncInterfaceHd(); await frames(3);
+            Look("with the HD option on again", true);
+            GD.Print($"ARC-UI-5940 follower-frame-looks PASS {tag}");
         }
-        finally { AreaKitFlatFaces.SuppressedForSelfTest.Remove(AreaFollowerFrameLayout.FrameArt); InterfaceHd.Configure(pack, enabled); }
-        await frames(3);
-        Look("with the HD option on again", true);
+        finally { AreaKitFlatFaces.SuppressedForSelfTest.Remove(AreaFollowerFrameLayout.FrameArt); _gameSettings = settings; SyncInterfaceHd(); portraits.QueueFree(); }
+        await frames(2);
     }
 
     // The frame's black on the rendered screen, for every portrait: the line round the picture and the black above both bars are the layout's whole pixels, with metal before them and the bar after. (ARC-UI-5940)
