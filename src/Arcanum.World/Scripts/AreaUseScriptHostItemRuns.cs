@@ -94,7 +94,7 @@ public sealed partial class AreaUseScriptHost
     /// <summary>ARC-SCRIPT-3657 (ledger TZ2): one object-state request of a thrown run on the critter its transform made, bound to it: checked now, over the state the earlier steps left, and applied through the one per-request path.
     /// <c>Why</c> names a request this host cannot apply, which is left out; <c>Ok</c> is false when the session refused the apply.</summary>
     internal (bool Ok, string? Why) ApplyMadeRequest(ScrObjectStateRequest request) =>
-        ObjectStateRefusal([], [request]) is { } why ? (true, why) : (ApplyObjectState(request), null);
+        ObjectStateRefusal([], [request], out var plans) is { } why ? (true, why) : (ApplyObjectState(request, plans), null);
 
     /// <summary>ARC-SCRIPT-3657: checks and applies the other effects of a thrown run that name the critter <paramref name="made"/> by its transform (<see cref="ScrEffects.SplitByName"/>, rebound to it), after the run's own were applied.</summary>
     internal AreaScriptedUse ApplyThrownTail(ScrRunResult tail, ScrObjectRef made) => Finish(tail, teleport => ItemTeleportRefusal([teleport]), _ => true, made);
@@ -129,7 +129,7 @@ public sealed partial class AreaUseScriptHost
         var from = _removalMessages.Count;
         var applied = ScrEffectApplier.ApplyObjectStates(states, request =>
         {
-            if (ItemObjectStateRefusal([request]) is not { } why) return ApplyObjectState(request);
+            if (ItemObjectStateRefusal([request], out var plans) is not { } why) return ApplyObjectState(request, plans);
             left ??= why;
             return true;
         });
@@ -139,11 +139,16 @@ public sealed partial class AreaUseScriptHost
     }
 
     /// <summary>ARC-SCRIPT-3597: the first object-state request of an item move's runs this host cannot apply, named; null when every one can be.</summary>
-    internal string? ItemObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) =>
+    internal string? ItemObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states) => ItemObjectStateRefusal(states, out _);
+
+    private string? ItemObjectStateRefusal(IReadOnlyList<ScrObjectStateRequest> states, out ObjectChangePlans? plans)
+    {
+        plans = null;
         // A move made while an item's use run applies must not borrow that run's destroy of the item in use: the hand-up is applied later, with no item in use.
-        _itemUse is { } used && states.Any(request => request.Change == ScrObjectStateChange.Destroy && request.Object == used)
+        return _itemUse is { } used && states.Any(request => request.Change == ScrObjectStateChange.Destroy && request.Object == used)
             ? $"destroy of {used.Code}, the item in use, is not modelled in an item move"
-            : ObjectStateRefusal([], states);
+            : ObjectStateRefusal([], states, out plans);
+    }
 
     /// <summary>ARC-SCRIPT-3598: the first use item with skill request (79) of an item move's runs this host cannot start, named; null when every one can be (<see cref="SkillUseRefusal(IReadOnlyList{ScrSkillUse})"/>, as for a use run).</summary>
     internal string? ItemSkillUseRefusal(IReadOnlyList<ScrSkillUse> uses) => SkillUseRefusal(uses);

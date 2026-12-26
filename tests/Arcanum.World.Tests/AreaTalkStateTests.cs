@@ -680,7 +680,7 @@ public sealed class AreaTalkStateTests
                 var run = talk.Run();
                 Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
                 Assert.AreEqual(0, run.LineFailures.Count);
-                Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
+                Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects, out _));
                 CollectionAssert.AreEqual(new[] { false }, destroyedAtAttack, "the attack of the old NPC lands while it still stands");
                 Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)));
             }
@@ -703,7 +703,7 @@ public sealed class AreaTalkStateTests
             using var talk = Create(content, 801, critter: prototype => prototype == 27368, vitals: _ => new AreaScriptVitals(20, 40, 10, 20, 0),
                 carry: (entity, hitPoints, fatigue) => { carried.Add((entity, hitPoints, fatigue)); return true; });
             var run = talk.Run();
-            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects, out _));
             var critter = talk.Use.LastTransformed!;
             CollectionAssert.AreEqual(new[] { (critter.Entity, 50, 50) }, carried);
             Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)));
@@ -728,7 +728,7 @@ public sealed class AreaTalkStateTests
         {
             // A maximum of 0 is refused (the original divides by it without a guard).
             using var talk = Create(content, 801, critter: prototype => true, vitals: _ => new AreaScriptVitals(0, 0, 20, 20, 0), carry: (_, _, _) => true);
-            StringAssert.Contains(talk.Use.TalkStateRefusal(talk.Run().Effects) ?? "", "maximum of 0");
+            StringAssert.Contains(talk.Use.TalkStateRefusal(talk.Run().Effects, out _) ?? "", "maximum of 0");
         });
     }
 
@@ -740,7 +740,7 @@ public sealed class AreaTalkStateTests
         {
             using var talk = Create(content, 801, critter: prototype => true, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), destroyScript: 4003);
             var run = talk.Run();
-            Assert.IsNull(talk.Use.TalkStateRefusal(run.Effects));
+            Assert.IsNull(talk.Use.TalkStateRefusal(run.Effects, out _));
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.IsTrue(talk.Host.GlobalFlag(AreaFlag + 1), "the destroy script ran");
             Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)));
@@ -783,7 +783,7 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(GameSessionDisposition.Changed, talk.Session.ForceJoinLeader(talk.Session.Version, old, leader).Disposition);
             Assert.AreEqual(GameSessionDisposition.Changed, talk.Session.ForceJoinLeader(talk.Session.Version, led, old).Disposition);
             var run = talk.Run();
-            Assert.IsNull(talk.Use.TalkStateRefusal(run.Effects), "a leader or follower is no longer a refusal");
+            Assert.IsNull(talk.Use.TalkStateRefusal(run.Effects, out _), "a leader or follower is no longer a refusal");
             Assert.IsTrue(talk.Host.Apply(run.Effects));
             Assert.IsNull(talk.Session.QueryLeader(old));
             Assert.AreEqual(0, talk.Session.QueryFollowers(leader).Count);
@@ -834,7 +834,7 @@ public sealed class AreaTalkStateTests
             using (var talk = Create(content, 801, critter: prototype => true, vitals: Full, destroyScript: 4002))
             {
                 var run = talk.Run();
-                StringAssert.Contains(talk.Use.TalkStateRefusal(run.Effects) ?? "", "destroy script 4002");
+                StringAssert.Contains(talk.Use.TalkStateRefusal(run.Effects, out _) ?? "", "destroy script 4002");
                 Assert.IsFalse(talk.Host.Apply(run.Effects));
             }
             // Without the shown map's use host the set does not hold the action at all: the run is refused before it runs.
@@ -894,7 +894,7 @@ public sealed class AreaTalkStateTests
             var run = talk.Run();
             Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.AreEqual(0, run.LineFailures.Count);
-            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects, out _));
             Assert.IsTrue(talk.Flag);
             Assert.AreEqual(1, talk.Session.QueryCreatedObjects(new SessionMapId(Map)).Count);
             Assert.AreEqual(1, made.Count);
@@ -912,7 +912,7 @@ public sealed class AreaTalkStateTests
             // A prototype that is no critter and no item is refused before anything applies.
             using var talk = Create(content, 809, drops: true, critter: _ => false);
             var run = talk.Run();
-            StringAssert.Contains(talk.Use.TalkStateRefusal(run.Effects) ?? "", "no item prototype and no critter prototype");
+            StringAssert.Contains(talk.Use.TalkStateRefusal(run.Effects, out _) ?? "", "no item prototype and no critter prototype");
             Assert.IsFalse(talk.Host.Apply(run.Effects));
             Assert.IsFalse(talk.Flag);
         });
@@ -930,7 +930,7 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(0, run.LineFailures.Count);
             Assert.AreEqual(2, run.Effects.WorldChanges.Count);
             Assert.IsFalse(talk.Session.QueryGeneratorSlot(7)?.Blocked ?? false);
-            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects));
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Use.TalkStateRefusal(run.Effects, out _));
             Assert.IsTrue(talk.Session.QueryGeneratorSlot(7)?.Blocked);
             Assert.IsTrue(talk.Session.QuerySectorBlocked(new SessionMapId(Map), 2, 3));
         });
