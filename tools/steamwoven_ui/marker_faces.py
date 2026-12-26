@@ -8,7 +8,7 @@ crescent of brass, dim at rest and lit when pressed. So a face is one circle abo
 
 - the crescent, the original's own brass between dome and ring, taken along the circle and smoothed only that way, with the common wear of `brass.py`;
 - the accepted socket dome of `ring_kit.py`, about the original dome's middle;
-- the accepted sign (the map markers' drawing, `ring_kit.marker_symbol`), at its accepted size, moved in each state until it lies on the original's sign: the place of the best agreement of light over the sign's box.
+- the accepted sign (the map markers' drawing, `ring_kit.marker_symbol`), at its accepted size, moved until its outline lies on the original's; one place for both states, as in the original.
 
 Nothing is generated. Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -42,6 +42,7 @@ PANE_AT = ((145, (17, 71)), (146, (17, 17)), (148, (17, 44)))      # the buttons
 TURNS, LIGHT = 720, 9.0                            # samples round the crescent; degrees the brass is smoothed along it
 LIP, LIP_DEEP = 0.35, 0.6                          # units, share: the dark line where the dome meets the brass
 FINE = 12                                          # the sign's drawing, pixels a master pixel, one way
+SIGN_LIGHT, SIGN_SAMPLES = 40, 16                  # what is lighter than this is the sign and not the dome (light about 21); samples a unit of the comparison
 NAMES = dict(fit.MARKER_FACES)
 STATES = {"idle": "", "pressed": "_pressed"}
 
@@ -111,41 +112,50 @@ def sign(local_root: Path, ring: ring_kit.Ring, state: str) -> np.ndarray:
     return picture
 
 
-def laid(face: np.ndarray, picture: np.ndarray, x: float, y: float) -> np.ndarray:
-    """The face with the sign's middle at (x, y), units of the art, to a twelfth of a master pixel."""
+def canvas_of(picture: np.ndarray, x: float, y: float) -> np.ndarray:
+    """The sign alone with its middle at (x, y), units of the art, at `FINE` pixels a master pixel."""
     left, top = round((x - CANVAS[0]) * K * FINE - picture.shape[1] / 2), round((y - CANVAS[1]) * K * FINE - picture.shape[0] / 2)
     canvas = np.zeros((MASTER * FINE, MASTER * FINE, 4))
     canvas[top:top + picture.shape[0], left:left + picture.shape[1]] = picture
-    small = canvas.reshape(MASTER, FINE, MASTER, FINE, 4).mean((1, 3))
+    return canvas
+
+
+def laid(face: np.ndarray, picture: np.ndarray, x: float, y: float) -> np.ndarray:
+    """The face with the sign's middle at (x, y), units of the art, to a twelfth of a master pixel."""
+    small = canvas_of(picture, x, y).reshape(MASTER, FINE, MASTER, FINE, 4).mean((1, 3))
     share = small[..., 3:] / 255
     return np.dstack([face[..., :3] * (1 - share) + small[..., :3], face[..., 3]])
 
 
-def seen(face: np.ndarray, x: float = 0.0, y: float = 0.0) -> np.ndarray:
-    """The light of a face at the art's own pixels, the face moved by (x, y) units: each pixel the mean of what lies on it."""
-    light = face[..., :3] @ mb.LUMA
-    across = (np.arange(UNITS * 8) + 0.5) / 8
-    at = np.meshgrid((across - CANVAS[1] - y) * K - 0.5, (across - CANVAS[0] - x) * K - 0.5, indexing="ij")
-    return ndi.map_coordinates(light, at, order=1, mode="nearest").reshape(UNITS, 8, UNITS, 8).mean((1, 3))
+def silhouette(light: np.ndarray) -> np.ndarray:
+    """The outline of a sign, a unit soft, from its light at `SIGN_SAMPLES` samples a unit: what is lighter than the dome, its dark inner lines filled."""
+    edge = 2 * SIGN_SAMPLES
+    body = ndi.binary_fill_holes(ndi.binary_closing(np.pad(light > SIGN_LIGHT, edge), iterations=SIGN_SAMPLES))[edge:-edge, edge:-edge]
+    return ndi.gaussian_filter(body.astype(float), SIGN_SAMPLES)
 
 
-def offset(face: np.ndarray, original: np.ndarray, box: tuple[int, int, int, int]) -> tuple[float, float]:
-    """How far the face's sign stands from the original's, units: the opposite of the shift with which their light agrees best (correlation over the sign's box and a unit round it), to about a hundredth."""
-    x0, y0, x1, y1 = box
-    view = np.s_[max(y0 - 1, 0):y1 + 1, max(x0 - 1, 0):x1 + 1]
-    want = (original @ mb.LUMA)[view]
-    def worth(x: float, y: float) -> float:
-        return float(np.corrcoef(seen(face, x, y)[view].ravel(), want.ravel())[0, 1])
-    best, step = (0.0, 0.0), 0.8
-    most = worth(*best)
-    while step >= 0.008:
-        around = {at: worth(*at) for at in ((best[0] + i * step, best[1] + j * step) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j)}
-        better = max(around, key=around.__getitem__)
-        if around[better] <= most + 1e-9:
-            step /= 2
-        else:
-            best, most = better, around[better]
-    return -best[0], -best[1]
+def offset(picture: np.ndarray, x: float, y: float, original: np.ndarray, box: tuple[int, int, int, int]) -> tuple[float, float]:
+    """How far a sign with its middle at (x, y) stands from the original's in its box, units: the opposite of the shift with which the two outlines agree best. The outline and not the light, because the accepted drawing has other lights inside."""
+    fine = SIGN_SAMPLES
+    boxed = np.zeros((UNITS, UNITS))
+    boxed[box[1]:box[3], box[0]:box[2]] = (original @ mb.LUMA)[box[1]:box[3], box[0]:box[2]]
+    want = silhouette(boxed.repeat(fine, 0).repeat(fine, 1))
+    across = (np.arange(UNITS * fine) + 0.5) / fine
+    rows, columns = (np.clip(((across - corner) * K * FINE).astype(int), 0, MASTER * FINE - 1) for corner in (CANVAS[1], CANVAS[0]))
+    have = silhouette((canvas_of(picture, x, y)[..., :3] @ mb.LUMA)[np.ix_(rows, columns)])
+    def worth(x: int, y: int) -> float:
+        return float(np.corrcoef(np.roll(have, (y, x), (0, 1)).ravel(), want.ravel())[0, 1])
+    right, down, step = 0, 0, fine
+    while step:
+        better = max(((right + i * step, down + j * step) for i in (0, -1, 1) for j in (0, -1, 1)), key=lambda at: worth(*at))
+        if better == (right, down):
+            step //= 2
+        right, down = better
+    def peak(low: float, middle: float, high: float) -> float:
+        bend = low - 2 * middle + high
+        return 0.0 if bend >= 0 else 0.5 * (low - high) / bend
+    here = worth(right, down)
+    return -(right + peak(worth(right - 1, down), here, worth(right + 1, down))) / fine, -(down + peak(worth(right, down - 1), here, worth(right, down + 1))) / fine
 
 
 def original_of(local_root: Path, ring: ring_kit.Ring, state: str) -> np.ndarray:
@@ -166,23 +176,18 @@ def ground(local_root: Path, ring: ring_kit.Ring, state: str) -> np.ndarray:
     return np.dstack([face[..., :3] * share + picture * (1 - share), 255 * cover])
 
 
-def faces(local_root: Path, ring: ring_kit.Ring) -> dict[str, np.ndarray]:
-    """Both states, each with its sign on the original's."""
+def faces(local_root: Path, ring: ring_kit.Ring) -> tuple[dict[str, np.ndarray], tuple[float, float]]:
+    """Both states, and how far their sign stands from the original's. It has one place, as in the original: found on the lit sign, whose outline is the clearest."""
     box = ring_kit.SYMBOL_BOXES[ring.name]
-    done = {}
-    for state in STATES:
-        under, picture, original = ground(local_root, ring, state), sign(local_root, ring, state), original_of(local_root, ring, state)
-        x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-        nearest = math.inf
-        for _ in range(8):
-            face = laid(under, picture, x, y)
-            off = offset(face, original, box)
-            if math.hypot(*off) < nearest:
-                nearest, done[state] = math.hypot(*off), face
-            if nearest < 0.02:
-                break
-            x, y = x - off[0] * 0.8, y - off[1] * 0.8
-    return done
+    under, signs = ({state: make(local_root, ring, state) for state in STATES} for make in (ground, sign))
+    original = original_of(local_root, ring, "pressed")
+    x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    for step in range(6):
+        off = offset(signs["pressed"], x, y, original, box)
+        if math.hypot(*off) < 0.015 or step == 5:
+            break
+        x, y = x - off[0], y - off[1]
+    return {state: laid(under[state], signs[state], x, y) for state in STATES}, off
 
 
 def build(local_root: Path, out: Path, names=tuple(NAMES.values())) -> dict:
@@ -190,10 +195,11 @@ def build(local_root: Path, out: Path, names=tuple(NAMES.values())) -> dict:
     files, off = {}, {}
     for name in names:
         ring = ring_kit.ring_named(name)
-        for state, face in faces(local_root, ring).items():
+        made, place = faces(local_root, ring)
+        off[f"plate.{name}"] = [round(v, 3) for v in place]
+        for state, face in made.items():
             ident = f"plate.{name}{STATES[state]}"
             files[ident] = mb.save(face, out / f"{ident}.png")
-            off[ident] = [round(v, 3) for v in offset(face, original_of(local_root, ring, state), ring_kit.SYMBOL_BOXES[name])]
     return {"tool": "marker_faces.py", "files": files, "sign_off_units": off}
 
 
@@ -210,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     record = build(args.local_root, args.out)
     (args.out / "marker_faces.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     for ident, (x, y) in record["sign_off_units"].items():
-        print(f"{ident}: sign {x:+.3f}, {y:+.3f} units off the original's")
+        print(f"{ident}: sign {x:+.3f}, {y:+.3f} units off the original's, in both states")
     return 0
 
 
