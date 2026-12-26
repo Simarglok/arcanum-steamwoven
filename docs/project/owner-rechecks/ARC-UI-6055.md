@@ -1,6 +1,6 @@
 ## ARC-UI-6055 — the green book cover: even cloth to every edge, with ARC-UI-6100 (2026-12-26)
 
-With HD on, the cloth of the reading window's green cover runs on evenly to its outer edge on all four sides (issues #6055, #6100).
+With HD on, the cloth of the reading window's green cover runs on evenly to its outer edge on all four sides (issues #6055, #6100); the worn corners stay as they were, a little paler.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |

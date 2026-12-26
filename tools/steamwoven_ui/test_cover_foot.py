@@ -81,6 +81,43 @@ class FootTests(unittest.TestCase):
     def test_the_cut_does_not_jump_to_a_cheap_place_out_of_reach(self):
         error = np.array([[1, 5, 5, 0], [1, 5, 5, 5], [1, 5, 5, 5.0]])      # the first row's cheapest column leads into dear cloth
         self.assertEqual(cover_foot.cut_line(error).tolist(), [0, 0, 0])
+        self.assertEqual(cover_foot.cut_line(error[::-1]).tolist(), [0, 0, 0])      # and the same from below
+
+    def lay(self, join=(0, 3, 0), used=None):
+        """A field of noise with a hole of 6 x 10 at row 0, column 40; what stood there stands again at column 80, and a poorer copy at column 100."""
+        thread = np.random.default_rng(3).uniform(0.5, 1.5, (6, 120))
+        whole = thread[:, 40:50].copy()
+        thread[:, 80:90], thread[:, 100:110] = whole, whole + 0.05
+        top, left, right = join
+        hole = np.ones((6, 10), bool)
+        hole[:top], hole[:, :left] = False, False
+        if right:
+            hole[:, -right:] = False
+        thread[:, 40:50][hole] = 9.0
+        used = [] if used is None else used
+        cover_foot.lay(thread, (0, 6, 40, 50), join, [(0, 0, 60, 110)], used, 5, np.ones((6, 120, 3)))
+        return thread[:, 40:50], whole, used
+
+    def test_the_best_fitting_piece_is_laid(self):
+        done, whole, used = self.lay()
+        self.assertEqual(used, [(0, 80)])
+        np.testing.assert_allclose(done[:, 4:], whole[:, 4:], atol=0.02)
+
+    def test_a_piece_is_not_taken_twice(self):
+        _, _, used = self.lay(used=[(0, 80)])
+        self.assertEqual(used, [(0, 80), (0, 100)])
+
+    def test_each_cut_keeps_the_cloth_it_joins(self):
+        for join, kept in (((3, 0, 0), np.s_[0, :]), ((0, 3, 0), np.s_[:, 0]), ((0, 0, 3), np.s_[:, -1])):
+            thread = np.ones((12, 120))
+            thread[:, 40:52] = 1.0
+            thread[:, 60:72] = 2.0                                      # the only source differs everywhere but on the inner line of the join
+            thread[2, 60:72] = 1.0 if join[0] else 2.0
+            thread[:, 62] = 1.0 if join[1] else thread[:, 62]
+            thread[:, 69] = 1.0 if join[2] else thread[:, 69]
+            cover_foot.lay(thread, (0, 12, 40, 52), join, [(0, 0, 60, 60)], [], 5, np.ones((12, 120, 3)))
+            np.testing.assert_allclose(thread[:, 40:52][kept], 1.0, atol=0.01, err_msg=str(join))
+            np.testing.assert_allclose(thread[6:9, 45:47], 2.0, atol=0.01, err_msg=str(join))
 
     def test_a_fade_gives_way_to_the_drawing(self):
         new = cover_foot.even_foot(self.old, replace(FOOT, fade=(50.0, 70.0)), SCALE)
