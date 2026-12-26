@@ -19,7 +19,7 @@ class CodeQuestionsTests(unittest.TestCase):
 
     def test_an_answer_is_right_only_with_its_file_and_its_method(self):
         accepted = ["AreaAiHost.cs:Perform"]
-        for answer, right in ((("AreaAiHost.cs", "Perform"), True), (("src/Arcanum.World/AreaAiHost.cs", "AreaAiHost.Perform(string npc)"), True),
+        for answer, right in ((("AreaAiHost.cs", "Perform"), True), (("src/Arcanum.World/Ai/AreaAiHost.cs", "AreaAiHost.Perform(string npc)"), True),
                               (("AreaAiHost.cs", "PerformCore"), False), (("Other.cs", "Perform"), False)):
             self.assertEqual(right, ask.correct(dict(zip(("file", "method"), answer)), accepted), answer)
         self.assertFalse(ask.correct(None, accepted))
@@ -39,8 +39,8 @@ class CodeQuestionsTests(unittest.TestCase):
         self.assertEqual("error_max_turns", ask.measure([json.dumps({"type": "result", "subtype": "error_max_turns"})])["error"])
 
     def test_a_merge_belongs_to_the_area_with_most_added_lines(self):
-        self.assertEqual("ai", draw.area_of({"src/Arcanum.World/AreaAiHost.cs": 5, "src/Arcanum.Session/A.cs": 4, "tests/A.cs": 90}))
-        self.assertEqual("scripts", draw.area_of({"src/Arcanum.World/AreaUseScriptHostSlots.cs": 1}))
+        self.assertEqual("ai", draw.area_of({"src/Arcanum.World/Ai/AreaAiHost.cs": 5, "src/Arcanum.Session/A.cs": 4, "tests/A.cs": 90}))
+        self.assertEqual("scripts", draw.area_of({"src/Arcanum.World/Scripts/AreaUseScriptHostSlots.cs": 1}))
         self.assertIsNone(draw.area_of({"src/Arcanum.Simulation/A.cs": 5}))
 
 

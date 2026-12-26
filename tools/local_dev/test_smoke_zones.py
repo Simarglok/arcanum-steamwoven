@@ -42,9 +42,9 @@ class PrFloorSelectionTests(unittest.TestCase):
         self.assertEqual(narrow.pr_zones, narrow.zones)
 
     def test_click_and_walk_files_are_named_in_the_selection(self) -> None:
-        selection = smoke_zones.select_zones(["src/Arcanum.World/AreaCellPicking.cs", "src/Arcanum.Simulation/Navigation/X.cs",
+        selection = smoke_zones.select_zones(["src/Arcanum.World/Interface/AreaCellPicking.cs", "src/Arcanum.Simulation/Navigation/X.cs",
                                               "src/Arcanum.Session/Skills/GameSessionHeal.cs"])
-        self.assertEqual(selection.click_walk, ("src/Arcanum.Simulation/Navigation/X.cs", "src/Arcanum.World/AreaCellPicking.cs"))
+        self.assertEqual(selection.click_walk, ("src/Arcanum.Simulation/Navigation/X.cs", "src/Arcanum.World/Interface/AreaCellPicking.cs"))
         self.assertEqual(smoke_zones.select_zones(["src/Arcanum.Session/Skills/GameSessionHeal.cs"]).click_walk, ())
 
 
@@ -142,15 +142,15 @@ class SelectionTests(unittest.TestCase):
             self.assertIn("sheet-tabs", smoke_zones.stages_of(self.select(path).pr_zones, smoke.map_stages()), path)
 
     def test_a_heavy_trigger_adds_its_zone_beside_the_core(self) -> None:
-        selection = self.select("src/Arcanum.Simulation/Navigation/RouteFollower.cs", "src/Arcanum.World/AreaCellPicking.cs",
-                                "src/Arcanum.World/CrashSiteProfile.cs", "tools/terrain-viewer/Godot/TerrainViewerAreaMapCensus.cs")
+        selection = self.select("src/Arcanum.Simulation/Navigation/RouteFollower.cs", "src/Arcanum.World/Interface/AreaCellPicking.cs",
+                                "src/Arcanum.World/Maps/CrashSiteProfile.cs", "tools/terrain-viewer/Godot/TerrainViewerAreaMapCensus.cs")
         self.assertEqual(selection.zones, (CORE, WALK, CONTAINER_CLICK, CRASH_SITE, CENSUS))  # in zone order
         self.assertEqual(self.select("tools/terrain-viewer/Godot/TerrainViewerAreaMapWalkSmoke.cs").zones, (CORE, WALK))
 
     def test_shared_data_save_schema_render_and_project_files_select_the_complete_run(self) -> None:
         for path in ("src/Arcanum.Data/Area/AreaBuilder.cs", "src/Arcanum.Session/Saves/GameSessionSnapshotCodec.cs",
                      "src/Arcanum.Session/Saves/GameSaveLibrary.cs", "src/Arcanum.Godot/Rendering/TerrainCanvas.cs",
-                     "src/Arcanum.World/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
+                     "src/Arcanum.World/Clock/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
                      "src/Arcanum.Godot/Arcanum.TerrainViewer.csproj", "src/Arcanum.Data/packages.lock.json",
                      "tools/terrain-viewer/Godot/Main.tscn"):
             self.assertEqual(self.select(path, "docs/a.md").zones, (COMPLETE,), path)
@@ -166,7 +166,7 @@ class SelectionTests(unittest.TestCase):
                                      "tests/Arcanum.World.Tests/GridWireFixture.cs", "arcanum").zones, (CORE,))
 
     def test_neighbouring_walk_and_click_files_add_their_zones(self) -> None:
-        for path in ("src/Arcanum.World/AreaRealSteps.cs", "src/Arcanum.Simulation/Travel/WorldRoute.cs",
+        for path in ("src/Arcanum.World/Clock/AreaRealSteps.cs", "src/Arcanum.Simulation/Travel/WorldRoute.cs",
                      "src/Arcanum.Godot/ChangeOfPlace/TerrainViewerAreaMapTransfer.cs", "src/Arcanum.Session/ChangeOfPlace/GameSessionTransfer.cs"):
             self.assertIn(WALK, self.select(path).zones, path)
 
@@ -387,7 +387,7 @@ class ZonePlanTests(unittest.TestCase):
         self.assertEqual(sorted(self.stages(steps)), sorted([*smoke_zones.zone_stages(CORE, smoke.map_stages()), "walk"]))
 
     def test_click_or_walk_handling_adds_the_map_stage_to_an_auto_run(self) -> None:
-        with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", ("src/Arcanum.World/AreaCellPicking.cs",))), \
+        with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", ("src/Arcanum.World/Interface/AreaCellPicking.cs",))), \
                 mock.patch.object(smoke_zones, "changed_lines", return_value=[]):
             steps = self.plan("pr", "--auto", "--no-build")
         self.assertIn("map", self.stages(steps))

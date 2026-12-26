@@ -143,7 +143,7 @@ a restock event of a missing holder is dropped by the queue, which is the same "
 ## Restock in the viewer (ARC-WORLD-096)
 
 The AREA viewer (exterior, cave and `--area-map`) schedules the event and answers the session's restock questions. Code:
-[`AreaRestock.cs`](../../src/Arcanum.World/AreaRestock.cs) (`AreaRestockHost`, `AreaPixelRect`, `IAreaRestockScreen`),
+[`AreaRestock.cs`](../../src/Arcanum.World/Items/AreaRestock.cs) (`AreaRestockHost`, `AreaPixelRect`, `IAreaRestockScreen`),
 `AreaEventWorld` (the `ISessionRestockWorld` port), `TerrainViewerAreaRestock.cs`; tests:
 [`AreaRestockHostTests`](../../tests/Arcanum.World.Tests/AreaRestockHostTests.cs). The executable was read again for the shown
 object and the merchant search: ledger [RK9](../research/ledger/items.md#merchant-restock-arc-world-093) (one reading, F1).
@@ -217,7 +217,7 @@ session effect changes, and its background (field 0x101); a session without a he
 
 The AREA viewer (exterior, cave and `--area-map`) opens a container's inventory in loot mode, as the original's open 0x572240 in mode 2
 does (ledger [LW1–LW4](../research/ledger/items.md#container-loot-window-arc-world-101), one reading, F1). Code:
-[`AreaContainerLoot.cs`](../../src/Arcanum.World/AreaContainerLoot.cs) (`Open`, `Close`, `Lootable`), the container target of
+[`AreaContainerLoot.cs`](../../src/Arcanum.World/Items/AreaContainerLoot.cs) (`Open`, `Close`, `Lootable`), the container target of
 `AreaInventoryHost.Target`, `AreaRestockHost.GeneratedOnceFacts`, Godot `TerrainViewerAreaContainerLoot.cs`; session `LootItem` on a
 container; data `PremadeHero.PlayerName`. Tests: [`AreaContainerLootTests`](../../tests/Arcanum.World.Tests/AreaContainerLootTests.cs),
 [`GeneratedOnceStateTests`](../../tests/Arcanum.Session.Tests/GeneratedOnceStateTests.cs) (the loot of generated goods),

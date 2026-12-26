@@ -49,7 +49,7 @@ class NeedsTests(unittest.TestCase):
                                  ("crash-site", "crash-site")})  # not walk, container-click or census: the rolling smoke's
 
     def test_click_or_walk_handling_adds_the_map_stage_and_the_self_test(self) -> None:
-        selection = smoke_zones.select_zones(["src/Arcanum.World/AreaCellPicking.cs"])  # container-click zone only
+        selection = smoke_zones.select_zones(["src/Arcanum.World/Interface/AreaCellPicking.cs"])  # container-click zone only
         found = {(need.kind, need.name) for need in smoke_verify.needs(selection, KNOWN)}
         self.assertEqual(found, {("stage", name) for name in ("map", "resources", "cast", "ai", "container-click")}
                          | {("self-test", "self-test")})  # the file is also `core` code
@@ -141,7 +141,7 @@ class VerifyTests(unittest.TestCase):
         self.assertFalse(verify(files, entries[:1]).ok)
 
     def test_a_click_or_walk_change_needs_the_self_test_and_the_map_stage_whatever_else_ran(self) -> None:
-        files = ["src/Arcanum.World/AreaCellPicking.cs"]
+        files = ["src/Arcanum.World/Interface/AreaCellPicking.cs"]
         entries = [entry(1, "container-click", "resources", "cast", "ai", step="stages-town")]
         report = verify(files, entries)
         self.assertEqual({name: status for name, status in statuses(report).items() if status != "ok"},

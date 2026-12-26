@@ -34,7 +34,7 @@ public sealed partial class ScriptCallSiteCensusTests
         "Arcanum.Session#Run>ScrDispatcher.RunObject",
         "Arcanum.Simulation#>RunUseScript",
         "Arcanum.World#EnterSector>RunPlaced",
-        "Arcanum.World/AreaThrownItemScripts#RunCore>ScrDispatcher.RunObject",
+        "Arcanum.World/Combat/AreaThrownItemScripts#RunCore>ScrDispatcher.RunObject",
         "Arcanum.World#ProbeExamine>ScrDispatcher.RunObject",
         "Arcanum.World#Run>RunUse",
     ];
