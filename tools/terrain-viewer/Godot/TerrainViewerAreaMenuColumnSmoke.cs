@@ -130,8 +130,8 @@ public partial class ViewerToolsApp
                             if (BigButtonsOn) await CaptureOptionsControlsAsync(size, art, frames, require);
                         }
                         // ARC-UI-3039, ARC-UI-3040: with the synthetic kit the pre-made browser and the new character screen draw their two strips and their bodies.
-                        if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel._premadeArt), firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
-                        if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
+                        if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel._premadeArt), firstPremade, syntheticKit, frames, require); await CheckKitCharacterPartsAsync(tag, layout, KitPremadeView(panel._premadeArt), panel._premadeArt, panel._premadeArt._faces, firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
+                        if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), firstNewCharacter, syntheticKit, frames, require); await CheckKitCharacterPartsAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), panel._newCharacterArt, panel._newCharacterArt._faces, firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
                         // ARC-DEV-4216: the new character screen's cycle buttons are socket domes of the kit.
                         // ARC-UI-5553: and the strips' Back and Next buttons are held down.
                         if (screen.Name == "premade") await MeasureRoundCentresAsync("premade", size, frames, require);
@@ -143,6 +143,8 @@ public partial class ViewerToolsApp
                         }
                         if (BigButtonsOn && screen.Name == "newcharacter") await CaptureMenuRoundShadowAsync(size, panel._newCharacterArt, frames, require);
                         await SaveAsync($"column-{tag}");
+                        if (capture is not null && screen.Name == "premade") await CaptureMenuPartStatesAsync<AreaPremadeBrowserButton>($"{capture}-column-{tag}", panel._premadeArt, AreaPremadeBrowserArtLayout.Button, frames, require);
+                        if (capture is not null && screen.Name == "newcharacter") await CaptureMenuPartStatesAsync<AreaNewCharacterArtButton>($"{capture}-column-{tag}", panel._newCharacterArt, AreaNewCharacterArtLayout.Button, frames, require);
                         checkedCases++;
                     }
                     screen.Close();
@@ -155,7 +157,7 @@ public partial class ViewerToolsApp
                 _gameSettings = _gameSettings with { HdInterface = false };
                 SyncInterfaceHd();
                 await frames(3);
-                foreach (var screen in screens.Take(2))
+                foreach (var screen in screens)
                 {
                     screen.Open();
                     await frames(3);
@@ -252,8 +254,25 @@ public partial class ViewerToolsApp
                 {
                     using var image = GetViewport().GetTexture().GetImage();
                     require(image.SavePng($"{capture}-column-{tag}.png") == Error.Ok, "the capture saved: " + tag);
+                    await CaptureMenuPartStatesAsync<AreaSaveListArtButton>($"{capture}-column-{tag}", art, AreaSaveListArtLayout.Button, frames, require);
+                    await CaptureSaveInfoHiddenAsync($"{capture}-column-{tag}", art, frames, require);
                 }
                 cases++;
+            }
+            // The Original look at each size (the HD option off), saved as PATH-legacy-saves-WxH.png; no layout checks.
+            if (capture is not null)
+            {
+                _gameSettings = _gameSettings with { HdInterface = false };
+                SyncInterfaceHd();
+                foreach (var size in ColumnMenuSizes())
+                {
+                    window.ContentScaleSize = size;
+                    for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
+                    await frames(4);
+                    require(!InterfaceHd.Enabled && panel._art._faces._items.Length == 0, $"[legacy-saves-{size.X}x{size.Y}] the HD option is off: no part of the kit is drawn");
+                    using var image = GetViewport().GetTexture().GetImage();
+                    require(image.SavePng($"{capture}-legacy-saves-{size.X}x{size.Y}.png") == Error.Ok, "the Original look saved");
+                }
             }
             GD.Print($"ARC-UI-2891 native-smoke save list column PASS cases={cases}");
             if (syntheticKit is not null) GD.Print($"ARC-UI-3038 native-smoke save screen kit PASS cases={cases}");

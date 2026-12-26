@@ -25,5 +25,5 @@ internal static class AreaNewCharacterArtViewProbes
     internal static Vector2 ScreenPointForSelfTest(this AreaNewCharacterArtView self, double x, double y) => self.GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     /// <summary>ARC-UI-3347: the buttons the last redraw drew from the kit, for the self-test.</summary>
-    internal static IReadOnlyList<int> RingsShownForSelfTest(this AreaNewCharacterArtView self) => self._rings._shown;
+    internal static IReadOnlyList<int> RingsShownForSelfTest(this AreaNewCharacterArtView self) => [.. self._rings._shown, .. self._faces._items.Select(item => item.Art).Distinct()];
 }

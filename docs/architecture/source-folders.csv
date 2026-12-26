@@ -385,7 +385,6 @@ Session,GameSessionRoundCallback.cs,Combat
 Session,GameSessionSaveSlot.cs,Saves
 Session,GameSessionSavedCasts.cs,Magic
 Session,GameSessionSavedGoals.cs,Goals
-Session,GameSessionSavedSpells.cs,Magic
 Session,GameSessionSchematics.cs,Technology
 Session,GameSessionScript*.cs,Scripts
 Session,GameSessionScriptTrapDevices.cs,Traps
@@ -430,6 +429,7 @@ Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionTraitArt.cs,Magic
+Session,SpellRunDomain*.cs,Magic
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
@@ -573,8 +573,7 @@ Godot,TerrainViewerAttack.cs,Combat
 Godot,TerrainViewerAutoSwitch.cs,Equipment
 Godot,TerrainViewerBar*.cs,Hud
 Godot,TerrainViewerBloodPools.cs,Combat
-Godot,TerrainViewerBodyMoves.cs,Animation
-Godot,TerrainViewerBodyStyles.cs,Animation
+Godot,TerrainViewerBodiesPort.cs,Animation
 Godot,TerrainViewerBugReport.cs,Diagnostics
 Godot,TerrainViewerCaptureHiding.cs,Saves
 Godot,TerrainViewerChangeOfPlace.cs,ChangeOfPlace
@@ -657,7 +656,6 @@ Godot,TerrainViewerTileScripts.cs,Scripts
 Godot,TerrainViewerTimedFidget.cs,Ai
 Godot,TerrainViewerToolSeams.cs,Diagnostics
 Godot,TerrainViewerTrait.cs,Magic
-Godot,TerrainViewerTraitBody.cs,Animation
 Godot,TerrainViewerTransitionScreen.cs,ChangeOfPlace
 Godot,TerrainViewerTrap*.cs,Traps
 Godot,TerrainViewerTurnBased.cs,Combat
@@ -668,11 +666,14 @@ Godot,TerrainViewerWorld*Validation.cs,Diagnostics
 Godot,TerrainViewerWorld.cs,.
 Godot,TerrainViewerWorldReadbackScope.cs,Diagnostics
 Godot,TerrainViewerWorldStickScript.cs,Input
-Godot,TerrainViewerWornBody.cs,Animation
-Godot,TerrainViewerWornCompanion.cs,Party
 Godot,TownMapHd.cs,Hd
 Godot,ViewerAudioBackend.cs,Sound
 Godot,ViewerAutomatedStorage.cs,Diagnostics
+Godot,ViewerBodies.cs,Animation
+Godot,ViewerBodiesStyles.cs,Animation
+Godot,ViewerBodiesTrait.cs,Animation
+Godot,ViewerBodiesWorn.cs,Animation
+Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerEngineTeardown.cs,Launcher
