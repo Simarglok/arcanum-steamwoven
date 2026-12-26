@@ -118,6 +118,7 @@ src/Arcanum.World/Items/AreaShopMerchant.cs	FirstNpc	seed-holder	1	never	a shop 
 src/Arcanum.World/Items/AreaShopMerchant.cs	MerchantRow	row	1	never	a shop merchant of the map without a leader
 src/Arcanum.World/Items/AreaShopMerchant.cs	Wearable	row	1	never	an item of a shop container
 src/Arcanum.World/Magic/AreaSpellCastMap.cs	Id	entity-of-key	1	right	the map key, else the key of a visitor or created critter the cast map holds
+src/Arcanum.World/Magic/AreaSpellCastMap.cs	IdOf	entity-of-key	1	right	an item lying on the shown map under its row's key; critters are found by their keys before it, an item of another map or window by the view's own key after it
 src/Arcanum.World/Scripts/AreaUseScriptHostObjectQueries.cs	CarriedBody	row	1	right	the map rows only say that the object needs no other lookup
 src/Arcanum.World/Scripts/AreaUseScriptHostObjectQueries.cs	Items	seed-holder	1	right	the list of the map that keeps the object, which StateMap finds for a companion, alive or dead
 src/Arcanum.World/Scripts/AreaUseScriptHostObjectQueries.cs	NameOf	record-of-map	1	right	the home map of the row

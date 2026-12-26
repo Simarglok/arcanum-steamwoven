@@ -646,7 +646,8 @@ public partial class TerrainViewerApp
             {
                 GD.Print($"ARC-COMBAT-025 item-damage target={hit.Id} condition={hit.Item.Condition} break={hit.Item.Break} host={hit.Host}");
                 // ARC-COMBAT-1138: an item lying on the map floats its damage line over the cell it lay on; a worn item has no cell to float over.
-                var struck = _castHostMap?.Row(hit.Id);
+                // An item of another map is read by its own row, on the cell it lay on.
+                var struck = _castHostMap?.Row(hit.Id) ?? (hit.Cell is { } lay && _inventoryHost?.KnownRow(hit.Id) is { } origin ? origin with { WorldX = lay.X, WorldY = lay.Y } : null);
                 if (struck is not null || hit.Cell is not null) FloatObjectDamage(hit.Id, struck, AreaCombatFloaters.Of(hit), hit.Cell);
                 if (struck is { } row)
                 {

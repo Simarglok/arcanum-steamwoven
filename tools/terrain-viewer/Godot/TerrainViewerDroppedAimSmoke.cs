@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-MAGIC-5837 native observation (a step of the stage "item-aim"): the spell's pointer finds a made item on the ground and a junk pile the session made, both drawn under keys of the view's own; Disintegrate takes the item and spares the pile.
+// A step of the native stage "item-aim" (ARC-MAGIC-5837): the spell's pointer finds a made item on the ground and a junk pile the session made, both drawn under keys of the view's own; Disintegrate takes the item and spares the pile.
 public partial class ViewerToolsApp
 {
     private async Task<string> DroppedAimStepAsync(GameSessionOwner session, SessionItemKind kind, Func<string> give, Func<CellCoord, Vector2> screenOf, Action<bool, string> require)

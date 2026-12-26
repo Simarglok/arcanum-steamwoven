@@ -248,9 +248,12 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     private SpellTargetObject? GroundItem(string id) => Ground(id) is { } lying && !_session.QueryItemInFlight(id)
         ? new(id, (int)lying.Item.Facts.Kind.Type, Location(lying.Cell), ItemFlags(id), HitPoints: 1, Weight: ItemWeight(id)) : null;
 
-    // The flags an area test reads of an item on the ground: its data's invulnerable flag, and "off" (its data's, or a script's toggle).
+    // The fields of an item on the ground, wherever they come from (its row here or on another map, its prototype); null when none are known.
+    private CombatFields? GroundFields(string id) => Ground(id) is { } lying ? _combat.GroundItemFields(_map, lying.Item) : null;
+
+    // The flags an area test reads of an item on the ground: its data's invulnerable flag, and "off" (its data's, or a script's toggle). The facts of an item the session placed do not hold the first, its fields do.
     private int ItemFlags(string id) => Ground(id) is not { } lying ? 0
-        : (lying.Item.Facts.Invulnerable ? SpellTargetObject.Invulnerable : 0) | (_session.QueryItemOff(new SessionMapId(_map), id, lying.Item.Facts.OffInData) ? OffFlag : 0);
+        : (lying.Item.Facts.Invulnerable || ((GroundFields(id)?.Object.Flags ?? 0) & SpellTargetObject.Invulnerable) != 0 ? SpellTargetObject.Invulnerable : 0) | (_session.QueryItemOff(new SessionMapId(_map), id, lying.Item.Facts.OffInData) ? OffFlag : 0);
 
     // ARC-DEV-259 (B14): an item of the hero's the session lists as placed on this map, and not in flight, is a map object on its cell: a thrown
     // grenade is its own parent (0x450A50) and source when its shot's end fires the item event (0x4CBDB0), so the cast host must find it. The
@@ -486,12 +489,13 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         ObjectTarget(id) is { } target ? _session.QueryObjectCombat(target)
         : ItemTarget(id) is { } item ? _session.QueryItemCombat(item.Wear, item.Facts) : null;
 
-    /// <summary>ARC-AI-1755 (RE2, RS5): the stored magic resistance of a row that is no critter, the resistance array's element 4 (the 32-bit word as signed); 0 for no row, a critter row or a missing element.</summary>
+    /// <summary>ARC-AI-1755 (RE2, RS5): the stored magic resistance of a row that is no critter, the resistance array's element 4 (the 32-bit word as signed), or that of an item on the ground with no row here; 0 for no object, a critter row or a missing element.</summary>
     public int ObjectMagicResistance(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
         SyncVisitors();
-        if ((_rows.GetValueOrDefault(id) ?? Laid(id)?.Row) is not { } row || row.Type is PcType or NpcType) return 0;
+        if ((_rows.GetValueOrDefault(id) ?? Laid(id)?.Row) is not { } row) return GroundFields(id)?.Object.Resistances is { Count: > MagicResistanceIndex } own ? own[MagicResistanceIndex] : 0;
+        if (row.Type is PcType or NpcType) return 0;
         var element = row.EffectiveFields.FirstOrDefault(f => f.Slot == ResistanceSlot && f.Presence == AreaPresence.Array)?.Elements.FirstOrDefault(e => e.Key == MagicResistanceIndex);
         return element is { Words: [var word] } && word is >= 0 and <= uint.MaxValue ? unchecked((int)(uint)word) : 0;
     }
@@ -586,8 +590,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         if (_objects is not null && _rows.TryGetValue(id, out var row) && row.Type is not (NpcType or PcType) &&
             _objects(row) is { Item: { } lying, ItemFacts: { } lyingFacts })
             return (lying, lyingFacts, true);
-        // An item on the ground with no row here takes damage by its own fields, wherever they come from (its row on another map, its prototype; ARC-MAGIC-5837).
-        if (_objects is not null && Ground(id) is { } loose && (ItemFlags(id) & OffFlag) == 0 && _combat.GroundItemFields(_map, loose.Item) is { } fields
+        // An item on the ground with no row here takes damage by its own fields (ARC-MAGIC-5837).
+        if (_objects is not null && (ItemFlags(id) & OffFlag) == 0 && GroundFields(id) is { } fields
             && SessionWearItem.FromCombatFields(id, fields) is { } wear && SessionObjectFacts.ItemFacts(fields) is { } facts)
             return (wear, facts, true);
         if (!_wornHolder.TryGetValue(id, out var holder)) return null;

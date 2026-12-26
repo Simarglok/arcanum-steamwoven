@@ -10,7 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-MAGIC-5837: the bodies of the ground a spell's pointer finds beside the map's own rows: a dropped item with no row here, one whose row lies in a holder, and a junk pile the session made. Invented rows and cells, no original data.</summary>
+/// <summary>What a spell's pointer finds on the ground beside the map's own rows (ARC-MAGIC-5837): a dropped item with no row here, one whose row lies in a holder, and a junk pile the session made. Invented rows and cells, no original data.</summary>
 [TestClass]
 public sealed class AreaSpellDroppedItemTests
 {
@@ -39,11 +39,11 @@ public sealed class AreaSpellDroppedItemTests
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
     }
 
-    private static (AreaSpellCastMap Map, SessionSpellCaster Caster) Cast(GameSessionOwner session, SessionMapInventorySeed seed, AreaObjectRecord[] rows, Dictionary<AreaObjectKey, string> drawn)
+    private static (AreaSpellCastMap Map, SessionSpellCaster Caster) Cast(GameSessionOwner session, SessionMapInventorySeed seed, AreaObjectRecord[] rows, Dictionary<AreaObjectKey, string> drawn, Func<int, CombatFields?>? prototypes = null)
     {
         Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(Map1, seed).Failure);
         var host = new AreaInventoryHost([new AreaInventoryMap(1, seed, rows.ToDictionary(AreaUseScriptHost.EntityId, StringComparer.Ordinal))]);
-        var map = new AreaSpellCastMap(session, 1, AreaAiHostRebindTests.Sector(0, 0), rows, new AreaCombatHost(host, Prototype), () => new CellCoord(8, 8), () => null, objects: _ => null)
+        var map = new AreaSpellCastMap(session, 1, AreaAiHostRebindTests.Sector(0, 0), rows, new AreaCombatHost(host, prototypes ?? Prototype), () => new CellCoord(8, 8), () => null, objects: _ => null)
             { DrawnEntityOfKey = drawn.GetValueOrDefault };
         return (map, new SessionSpellCaster(session, _ => new(null!, new(), default, [new SpellTargetArea(0)], []), map, new NoLife(), _ => null));
     }
@@ -103,6 +103,18 @@ public sealed class AreaSpellDroppedItemTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyLyingItem(session.Version, spilled).Disposition);
         Assert.AreEqual((warded, new SpellLocation(12, 6), SpellTargetObject.Invulnerable), (map.IdOf(rows[2].Key), map.Object(warded)!.Location, map.Object(warded)!.ObjectFlags));
         Assert.IsFalse(caster.PickTarget(SessionSpellCaster.Hero, 1, SpellUiRules.ObjectBit | SpellTargetRules.NotInvulnerable, warded, null).Test.Passes);
+    }
+
+    // An item the hero took and dropped is a placed one: its fields still say that it is invulnerable, and what magic resistance it has.
+    [TestMethod]
+    public void A_dropped_item_keeps_the_invulnerable_flag_and_the_magic_resistance_of_its_fields()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var (map, caster) = Cast(session, new([], []), [], [], number => Prototype(number) with { Object = Prototype(number).Object with { Flags = SpellTargetObject.Invulnerable, Resistances = [0, 0, 0, 0, 40] } });
+        var made = Make(session, 9, 9);
+        Assert.AreEqual((SpellTargetObject.Invulnerable, 40), (map.Object(made)!.ObjectFlags, map.ObjectMagicResistance(made)));
+        Assert.IsFalse(caster.PickTarget(SessionSpellCaster.Hero, 1, SpellUiRules.ObjectBit | SpellTargetRules.NotInvulnerable, made, null).Test.Passes);
+        Assert.IsFalse(caster.ApplyScriptDamage(made, 500, 0, unresistable: true).Applied);
     }
 
     // R5837-1: a pile is a container like the map's own ones, and like them invulnerable.
