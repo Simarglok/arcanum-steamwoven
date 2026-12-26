@@ -23,7 +23,7 @@ internal interface IViewerWindow
 
     /// <summary>
     /// The map on screen goes away, for a load, a failure or the end of the program. The game may go on, on another map. Not called when the hero walks between
-    /// the Crash Site and its cave: both stay loaded and only <see cref="ViewerScene.Area"/> changes.
+    /// the Crash Site and its cave: both stay loaded, and the scene takes the other map and a new walk session.
     /// </summary>
     void SceneClosed();
 
