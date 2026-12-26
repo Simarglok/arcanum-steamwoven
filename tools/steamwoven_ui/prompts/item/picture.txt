@@ -5,15 +5,17 @@ This is a painted item picture for the inventory screen of a fantasy video game 
 References, with their roles:
 {references}
 
-Geometry is strict: your picture has the size and the aspect of the ORIGINAL and corresponds to it exactly. Keep every item at the same position, the same size, the same angle and the same perspective: every outline of your item must lie on the outline of the item in the ORIGINAL when the two pictures are laid over each other. Do not enlarge, centre, straighten, rotate or redesign anything. Do not add parts the ORIGINAL does not show and do not drop any. The square steps of the ORIGINAL are its pixels, not a shape: draw even curves and straight edges through them. An opening through which the ground shows in the ORIGINAL stays open.{grid_rule}
+Geometry is strict: your picture has the size and the aspect of the ORIGINAL and corresponds to it exactly. Keep every item at the same position, the same size, the same angle and the same perspective: every outline of your item must lie on the outline of the item in the ORIGINAL when the two pictures are laid over each other. Do not enlarge, centre, straighten, rotate or redesign anything. Do not add parts the ORIGINAL does not show and do not drop any. The square steps of the ORIGINAL are its pixels, not a shape: draw even curves and straight edges through them; a slanting row of steps is one straight edge, never waves or notches. An opening through which the ground shows in the ORIGINAL stays open.{grid_rule}
 
 {items}
 
 Light: one light from the upper left for everything; the side to the lower right is darker. The light and the dark areas stay where the ORIGINAL has them.
 
-Look: a full-colour painted picture with the colours of the ORIGINAL, painted by hand in oil by a good 19th-century still-life painter, crisp and sharp at full size. The material of each part is seen in the brush strokes and in the surface, as named with the item. Every surface is alive with small uneven strokes, wear and changes of tone, the dark ones too. NOT allowed: smooth gradients, airbrush, a surface like plastic, porcelain or wax, a 3D render, a photograph, a pen drawing with hatching, sepia, a glow.
+Look: a full-colour painted picture with the colours of the ORIGINAL, painted by hand in oil by a good 19th-century still-life painter, crisp and sharp at full size. First the large light and dark of the ORIGINAL: the brightest places as bright, the deep shadows as deep, at the same places. The surface comes second: the material of each part is seen in fine small strokes that follow its form, as named with the item, weaker than the light and the shade. Every surface is alive with wear and small changes of tone, the dark ones too, and each material keeps its own: metal reflects, glass is clear, cloth is soft, stone and wood are matt. Not one thick layer of the same paint daubs over everything, and no blotches or stains the ORIGINAL does not show. NOT allowed: smooth gradients, airbrush, a surface like plastic, porcelain or wax, a 3D render, a photograph, a pen drawing with hatching, sepia, a glow.
 
 Edge: the item ends in its own material and colour. The dark pixels round the item in the ORIGINAL are not an outline: do not draw a black or dark line round the item or round its parts. No shadow on the ground.
+
+Neutral grey and black parts stay neutral, without a cast of the ground's colour.
 
 Ground: everything that is not an item, including every gap and hole, is one flat {ground}, real flat colour, no alpha, no gradient, no checkerboard. {ground_rule} Every item has a clean edge with no halo.
 

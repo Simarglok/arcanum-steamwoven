@@ -18,11 +18,11 @@
   "cloth": "cloth shows its weave, seams, uneven folds and worn places, silk with broken soft lights along the folds.",
   "wood": "wood shows its grain in drawn lines, knots, dents and dark worn places; horn, cord and metal fittings keep their own surface.",
   "gun": "gun metal is worn at the edges, scratched and stained, brass is dull with bright rubbed spots, the wood of the grip shows its grain.",
-  "jewel": "metal is hand-made: small dents, scratches, dark tarnish in the recesses and rubbed bright edges; a stone has clear facets with one small light.",
-  "glass": "glass is thick, uneven and hand-blown, with small bubbles, streaks and broken reflections; the liquid is darker at the edge; cork is pitted.",
+  "jewel": "metal is polished by wear and still metal: a crisp bright light, deep dark shade, a few fine scratches and small dents, tarnish in the recesses; a stone has clear facets with one small light.",
+  "glass": "glass is hand-blown and clear, a little uneven, with a few small bubbles and crisp reflections with broken edges; the liquid is one deep even colour, darker at the edge, without streaks; cork is pitted.",
   "machine": "iron and brass show casting marks, scratches, oil stains, rust in the corners and rubbed bright teeth and edges.",
-  "paper": "paper and parchment are uneven, with fibres, creases, stains and frayed edges; a ribbon or wax seal keeps its own surface.",
-  "nature": "the natural surface is irregular: veins, pores, spots, bruises and broken lights, no two parts alike.",
+  "paper": "paper and parchment are pale and matt, with fine fibres, a few creases and slightly frayed edges, without stains; a ribbon or wax seal keeps its own surface.",
+  "nature": "the natural surface is irregular: fine veins, pores, fibres and broken lights, with only the spots the ORIGINAL shows.",
   "mixed": "every material keeps its own surface: metal is scratched and stained, wood shows its grain, leather is creased, cloth shows its weave, glass has broken reflections."
  },
  "kinds": {
@@ -190,6 +190,7 @@
   533,
   553,
   619,
+  660,
   689,
   709,
   767
@@ -197,15 +198,15 @@
  "items": {
   "inventory:i_enchantedsword.art": {
    "subject": "a long straight two-edged sword of pale steel, point down",
-   "details": "the round pommel, the wrapped grip, the gilded cross guard with a round knob at each end, the row of dark engraved signs down the middle of the blade, the bright point."
+   "details": "the gilded round pommel, the thin brown wrapped grip, the gilded cross guard with a round knob at each end, the dark grey-green boss in the middle of the guard with a small gilded triangle that points down the blade, the narrow plain blade: one wide dark grey hollow down its middle between two thin pale bevels, the last part near the point bright."
   },
   "paper:p_enchantedsword.art": {
    "subject": "a long straight two-edged sword of pale steel, held at a slant with the point up to the left",
-   "details": "the wide bright blade narrowing to the point, the gilded cross guard with a round knob at each end, the round pommel."
+   "details": "the plain blade: one wide dark grey hollow down its middle between two thin pale bevels, the last quarter to the point bright, the gilded cross guard with a round knob at each end, the dark boss in the middle of the guard with a small gilded triangle that points up the blade, the short gilded brown grip and the round pommel."
   },
   "inventory:i_pistol07.art": {
    "subject": "an old revolver from the side, the barrel to the right",
-   "details": "the thick drum of dull pale metal, the long thin round barrel, the rod below it, the small round trigger guard with its opening, the hammer, the curved grip of dark red-brown wood with two pins."
+   "details": "the thick drum of dull pale metal, the long thin round barrel, the rod below it, the small round trigger guard with its opening, the small hammer at the upper left, the barrel with rust-brown tones, the deep shadow under the drum, the curved grip of dark red-brown wood with two pins."
   },
   "paper:p_pistol07.art": {
    "subject": "an old revolver held with the barrel down to the left",
@@ -221,10 +222,10 @@
   },
   "inventory:standardplate_l.art": {
    "subject": "the upper part of a suit of blackened plate armour, turned a little to the left",
-   "details": "the high collar with a row of round holes, the breastplate with its riveted border, the big ribbed shoulder piece at the right with a bright band, the round elbow plate with a spike, three buckled straps at the waist, the studded belt, the skirt of plates."
+   "details": "the high collar with three dark round holes in front, the breastplate with its riveted slanting border, the big shoulder piece at the right with a bright rim along its top, three dark slots and one broad bright band, the round elbow plate with its pointed cone, the narrow far arm at the left with small loose plates below it, three small brown buckled straps at the waist, two rows of studs, the lower edge cut off straight."
   },
   "inventory:i_magenta_dress.art": {
-   "subject": "a folded Victorian lady's dress with puffed sleeves",
+   "subject": "a short Victorian lady's dress seen from the front, empty, with puffed half sleeves",
    "details": "the red-violet patterned bodice and sleeves, the pale violet laced corset with its point at the bottom, the short bell of the dark violet pleated skirt."
   },
   "paper:p_magenta_dress.art": {
@@ -232,8 +233,8 @@
    "details": "the red-violet patterned bodice with long narrow sleeves, the pale edge of the neck, the dark violet laced corset with a thin pale border, the two narrow openings between the waist and the sleeves, the long dark violet pleated skirt down to the ground."
   },
   "inventory:helmetofvision.art": {
-   "subject": "a closed knight's helmet of dark steel with copper bands, turned to the left, the face opening empty",
-   "details": "the copper band over the crown, the raised visor with its slits, the round pivot at the right, the dark empty opening for the face, the ribbed cheek piece, the copper studded rim at the neck."
+   "subject": "an empty knight's helmet of dark steel with copper bands, turned to the left, the visor raised",
+   "details": "the copper bands over the crown and down the back, the raised visor with its three dark upright slits, the pale round pivot with a small spike at the right, the wide black opening for the face with a faint blue-grey light deep at its right, the ribbed cheek piece at the lower left, the copper studded rim at the neck."
   },
   "inventory:ring_general.art": {
    "subject": "a plain broad finger ring of old gold, seen from slightly above",
@@ -245,11 +246,11 @@
   },
   "inventory:i_explosive_grenade.art": {
    "subject": "an old fantasy fire pot: a ribbed grey metal can with a bent copper pipe on top",
-   "details": "the upright ribs, the flat rims at the top and at the bottom, the dark ring on the lid, the bent copper pipe that ends in a pale nozzle at the left."
+   "details": "the upright ribs, the dark flat rims at the top and at the bottom, the small dark foot under the can, the small dark upright eyelet with its hole on the lid just right of the pipe, the thin copper pipe that bends in an arch to the left and ends in a pale nozzle, the short grey pin that hangs under the arch."
   },
   "inventory:i_bullets.art": {
-   "subject": "five old brass cartridges with dark lead tips, three standing and two lying in front",
-   "details": "the count of five, the dark round tips, the brass cases with a flat rim, the round base of the one that lies at the right."
+   "subject": "five old brass cartridges with dark grey lead tips, three standing and two lying",
+   "details": "the count of five; the middle one stands in front of all; the two that lie are half hidden behind it, the left one with its tip to the left, the right one with its round base to the viewer at the lower right; the outer two stand behind; the brass cases with a flat pale rim."
   },
   "inventory:i_scroll02.art": {
    "subject": "a rolled parchment tied with a red ribbon, lying at a slant",
@@ -261,7 +262,7 @@
   },
   "inventory:i_key01.art": {
    "subject": "an old black iron key lying at a slant, the bow at the upper left",
-   "details": "the square bow with small dents, the thin shaft, the thick rough bit at the lower right."
+   "details": "the solid square bow with three dark round pits, the thin shaft, the thick rough bit at the lower right."
   },
   "inventory:i_mushroom.art": {
    "subject": "a brown boletus mushroom from the side",

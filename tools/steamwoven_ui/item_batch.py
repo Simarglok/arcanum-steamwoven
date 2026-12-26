@@ -285,8 +285,8 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
         numbers = {k: v for k, v in entry.items() if k not in ("failures", "file", "palette", "made")}
         say(f"{stem} {row.file} ({how}): " + ("ok" if not entry["failures"] else "FAILED: " + "; ".join(entry["failures"])) + f" {numbers}")
 
-    def by_palette(base, small, own):
-        picture = core.recolour(base, small, own)
+    def by_palette(base, small, own, others=()):
+        picture = core.recolour(base, small, own, others)
         return picture, core.check_recolour(picture, own, base, small)
 
     def by_size(base, small, own):
@@ -299,11 +299,12 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
             continue
         if row.make in ("size", "recolour"):
             make(row.stem, row, row.palettes[0], known.get(row.master), f"{row.make} of {row.master.replace(':', '-')}", by_size if row.make == "size" else by_palette)
+        others = tuple(core.rgba(pictures.picture(row.file, p)) for p in row.palettes[1:])
         for palette in row.palettes[1:]:
             if pictures.picture(row.file, palette).tobytes() == pictures.picture(row.file, row.palettes[0]).tobytes():
                 say(f"{row.stem} palette {palette}: the same picture, nothing to make")
             else:
-                make(f"{row.stem}-p{palette}", row, palette, row, f"palette of {row.stem}", by_palette)
+                make(f"{row.stem}-p{palette}", row, palette, row, f"palette of {row.stem}", lambda *a, others=others: by_palette(*a, others))
     if new:
         write_metrics(masters, new)
     same = sum(row.make == "same" for row in chosen)

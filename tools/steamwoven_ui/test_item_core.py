@@ -98,7 +98,49 @@ class Master(unittest.TestCase):
         right, report = core.match_colour(wrong, original)
         self.assertGreater(core.colour_distance(wrong, original), 2 * core.colour_distance(right, original))
         self.assertAlmostEqual(core.detail(right) / core.detail(master), 1, delta=0.1)
-        self.assertEqual(report["capped_share"], 0)
+        self.assertLess(report["capped_share"], 0.1)
+
+    def test_a_cast_of_the_ground_goes_and_the_edge_stays(self):
+        a = np.zeros((60, 60, 3), np.uint8)
+        a[...] = (0, 255, 0)
+        a[10:50, 10:50] = (40, 70, 55)
+        clean, share = core.without_cast(Image.fromarray(a), "green")
+        clean = np.asarray(clean)
+        self.assertLessEqual(core.lean(clean[30, 30].astype(float), core.KEYS["green"]), core.fit.KEY_TINT_MAX)
+        self.assertEqual(clean[10, 30].tolist(), [40, 70, 55])
+        self.assertEqual(clean[0, 0].tolist(), [0, 255, 0])
+        self.assertGreater(share, 0.9)
+
+    def test_a_fringe_of_either_ground_goes(self):
+        for edge in ((90, 130, 90), (130, 90, 130)):
+            a = np.zeros((40, 40, 4))
+            a[5:35, 5:35] = (*edge, 255)
+            a[7:33, 7:33] = (100, 100, 100, 255)
+            out = core.without_fringe(a)
+            self.assertTrue(all(core.lean(out[5, 20, :3], key) <= 0 for key in core.KEYS.values()))
+            self.assertEqual(out[20, 20].tolist(), [100, 100, 100, 255])
+
+    def test_the_brightest_places_are_lifted_and_nothing_else(self):
+        original = np.zeros((20, 20, 4))
+        original[..., :] = (90, 90, 90, 255)
+        original[8:12, 8:12, :3] = 240
+        drawing = core.enlarged(original, core.K)
+        drawing[..., :3] = np.where(drawing[..., :3] > 90, 90 + (drawing[..., :3] - 90) * 0.5, drawing[..., :3])
+        out = core.lift_lights(drawing, original)
+        self.assertGreater(out[40, 40, 0], drawing[40, 40, 0] + 30)
+        self.assertAlmostEqual(out[12, 12, 0], drawing[12, 12, 0], delta=0.5)
+
+    def test_signs_of_one_palette_stay_strokes(self):
+        base = np.zeros((20, 12, 4))
+        base[1:19, 1:11] = (80, 80, 85, 255)
+        variant = base.copy()
+        variant[5:12, 5, :3] = (90, 0, 0)
+        made = core.recolour(core.enlarged(base, core.K), base, variant)
+        self.assertLess(made[8 * core.K + 2, 5 * core.K + 2, 1], 20)
+        self.assertGreater(made[8 * core.K + 2, 8 * core.K + 2, 1], 75)
+        whole = base.copy()
+        whole[1:19, 1:11, :3] = (150, 60, 40)
+        self.assertFalse(core.hidden_signs(base, whole[..., :3] - base[..., :3], base[..., 3] > 127).any())
 
     def test_pinholes_are_no_outline(self):
         solid = np.ones((20, 20), bool)
