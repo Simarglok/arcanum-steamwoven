@@ -7,14 +7,6 @@ namespace Arcanum.World;
 // What followers and NPCs say: float lines, barks and the loyalty lines.
 public sealed partial class AreaAiHost
 {
-    // The attack event's clear of NPC flag 0x800 on the victim (0x406D40 of field 0x118): the session's NPC flag layer takes it off the data's value; a victim without the bit writes nothing.
-    private void ClearKosOverride(string victim)
-    {
-        if (Fields(victim)?.Npc is not { } fields) return;
-        var data = (fields.Flags & KosOverrideNpc) != 0;
-        _session.WriteObjectFlag(_session.Version, victim, SessionObjectFlagField.Npc, unchecked((int)KosOverrideNpc), false, data);
-    }
-
     /// <summary>
     /// ARC-AI-1527 (FR-DIALOG-003, VB4-1..VB4-5): the viewer's line speaker for a follower comment: the follower's session entity and the message range it says a random line of (the taunt, the upset line, the near-death line;
     /// 0x413F50, 0x414370, 0x414490). The viewer reads the line text from the module's generated files and floats it over the follower. Null: the comment is chosen but nobody says it (a host without line texts).

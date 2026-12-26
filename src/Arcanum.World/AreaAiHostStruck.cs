@@ -243,6 +243,14 @@ public sealed partial class AreaAiHost
         ObserveLeaves();
     }
 
+    // The attack event's clear of NPC flag 0x800 on the victim (0x406D40 of field 0x118): the session's NPC flag layer takes it off the data's value; a victim without the bit writes nothing.
+    private void ClearKosOverride(string victim)
+    {
+        if (Fields(victim)?.Npc is not { } fields) return;
+        var data = (fields.Flags & KosOverrideNpc) != 0;
+        _session.WriteObjectFlag(_session.Version, victim, SessionObjectFlagField.Npc, unchecked((int)KosOverrideNpc), false, data);
+    }
+
     /// <summary>
     /// ARC-AI-1527 (0x4B6B90 → 0x4AE9E0, the end of one attack): the combat taunt of the PC's followers. <see cref="FollowerRules.TauntKindOf"/> asks the kind of the attack's facts; then
     /// <see cref="FollowerRules.Taunt"/> draws (half the time none) one of the PC's following followers, in the party's order (a follower this host does not resolve is a null entry, FO17), which says its line

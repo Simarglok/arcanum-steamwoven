@@ -3,7 +3,6 @@ using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
-using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Traps;
 
@@ -82,18 +81,6 @@ public sealed partial class AreaAiHost
         var began = _startedStep == id;
         _startedStep = null;
         return began && TrapMetOn(id, next);
-    }
-
-    /// <summary>
-    /// ARC-COMBAT-5395 (0x430FC0), <see cref="IAiGoalWorld.CountRunStep"/>: the runner's own combat mode decides (in a round or not) and its critter flags give the period; every NPC and companion alike. The charge is the
-    /// session's plain fatigue write, whose knock-out starts the fall and ends the walk.
-    /// </summary>
-    public int CountRunStep(string id, int count, bool replan)
-    {
-        if (id == Pc || !replan && _startedStep != id || !InCombatMode(id) || RawBuild(id) is not { } build) return count;
-        (count, var charge) = RealTimeCombatRules.RunStep(count, RunChargePeriod(_session, id, Fields(id)?.Critter?.Flags ?? 0, Fields(id)?.Critter?.Flags2 ?? 0));
-        if (charge) _session.ChargeCombatRun(_session.Version, build.Target);
-        return count;
     }
 
     /// <summary>

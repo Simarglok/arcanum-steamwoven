@@ -349,6 +349,33 @@ public sealed partial class AreaAiHost
         return open ? AiStepBlock.Clear : flight ? AiStepBlock.Occupied : AiStepBlock.CannotStart;
     }
 
+    /// <summary>The step onto <paramref name="next"/>: a map NPC's mover takes the cell at once and slides its body there over the step's
+    /// time; ARC-WORLD-115: a companion's own walk is told to step there (<see cref="IAreaAiFollowers.Step"/>), its cell changing as
+    /// that walk goes.</summary>
+    // ARC-WORLD-115: the step's terrain test with the T0 records the planner moves too (the moved NPCs' and the companions'; the ones
+    // the session removed), no live cells (the destination's critter is LivingCritterOn's): a route through a companion's home cell or
+    // a walked NPC's origin is then not refused step by step while its planner keeps planning it.
+    private AreaOccupancy MovedRecords() => MovedRecords(Pieces());
+
+    private AreaOccupancy MovedRecords(IReadOnlySet<CellCoord> pieces)
+    {
+        var occupancy = new AreaOccupancy(Movers.Moved.Concat(_followers.Values.Select(n => n.Row.Key))
+            .Concat((_scene.Companions?.Invoke() ?? []).Select(c => c.Key)), []).WithPieces(pieces);
+        return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-5395 (0x430FC0), <see cref="IAiGoalWorld.CountRunStep"/>: the runner's own combat mode decides (in a round or not) and its critter flags give the period; every NPC and companion alike. The charge is the
+    /// session's plain fatigue write, whose knock-out starts the fall and ends the walk.
+    /// </summary>
+    public int CountRunStep(string id, int count, bool replan)
+    {
+        if (id == Pc || !replan && _startedStep != id || !InCombatMode(id) || RawBuild(id) is not { } build) return count;
+        (count, var charge) = RealTimeCombatRules.RunStep(count, RunChargePeriod(_session, id, Fields(id)?.Critter?.Flags ?? 0, Fields(id)?.Critter?.Flags2 ?? 0));
+        if (charge) _session.ChargeCombatRun(_session.Version, build.Target);
+        return count;
+    }
+
     // Critter flags 0x80000000 (fatigue-limiting) and flags2 0x8 (fatigue-draining).
     private const uint FatigueLimitingCritter = 0x8000_0000, FatigueDrainingCritter2 = 0x8;
 

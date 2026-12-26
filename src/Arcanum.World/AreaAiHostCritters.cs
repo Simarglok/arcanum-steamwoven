@@ -91,6 +91,17 @@ public sealed partial class AreaAiHost
     public bool Paralysed(string id) => (_session.QueryObjectFlags(id).Critter(id == Pc ? 0 : unchecked((int)(Fields(id)?.Critter?.Flags ?? 0))) & ParalysedCritter) != 0
         && (id == Pc || Fields(id)?.Critter is not null);
 
+    // ---- perform's world (IAiPerformWorld) ----
+
+    /// <summary>Active (0x45D790): not dead, unconscious, stunned, paralysed or stoned.</summary>
+    public bool Active(string id)
+    {
+        if (Status(id) is not { } status || status.IsDead || status.IsUnconscious) return false;
+        if (id == Pc) return status.IsActive;
+        return Build(id) is { } build && !build.Facts.Traits.HasFlag(LifeTraits.Stoned) && !build.Facts.Traits.HasFlag(LifeTraits.Paralyzed)
+            && !Stoned(id) && !Paralysed(id) && !(LifeState(id)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
+    }
+
     /// <summary>ARC-DEV-302 (GT145): the spell flag entangled (0x1000000) the spells wrote over the critter's data.</summary>
     public bool Entangled(string id) => (_session.QueryObjectFlags(id).Spell(id == Pc ? 0 : unchecked((int)(Fields(id)?.Object.SpellFlags ?? 0))) & EntangledSpell) != 0
         && (id == Pc || Fields(id) is not null);

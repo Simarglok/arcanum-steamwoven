@@ -129,19 +129,4 @@ public sealed partial class AreaAiHost
         spells?.KeepDamageStep(SessionSpellCaster.Hero, step, applied);
         spells?.FireItemEvents(applied.ItemEvents);
     }
-
-    /// <summary>The step onto <paramref name="next"/>: a map NPC's mover takes the cell at once and slides its body there over the step's
-    /// time; ARC-WORLD-115: a companion's own walk is told to step there (<see cref="IAreaAiFollowers.Step"/>), its cell changing as
-    /// that walk goes.</summary>
-    // ARC-WORLD-115: the step's terrain test with the T0 records the planner moves too (the moved NPCs' and the companions'; the ones
-    // the session removed), no live cells (the destination's critter is LivingCritterOn's): a route through a companion's home cell or
-    // a walked NPC's origin is then not refused step by step while its planner keeps planning it.
-    private AreaOccupancy MovedRecords() => MovedRecords(Pieces());
-
-    private AreaOccupancy MovedRecords(IReadOnlySet<CellCoord> pieces)
-    {
-        var occupancy = new AreaOccupancy(Movers.Moved.Concat(_followers.Values.Select(n => n.Row.Key))
-            .Concat((_scene.Companions?.Invoke() ?? []).Select(c => c.Key)), []).WithPieces(pieces);
-        return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
-    }
 }

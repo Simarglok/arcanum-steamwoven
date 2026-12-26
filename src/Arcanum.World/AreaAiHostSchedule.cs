@@ -1,7 +1,6 @@
 // smoke zones: as src/Arcanum.World/AreaAiHost.cs
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
-using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 
 namespace Arcanum.World;
@@ -233,16 +232,5 @@ public sealed partial class AreaAiHost
     {
         _roundEvents.AddRange(result.Events);
         SubturnsEnded(result.Events);
-    }
-
-    // ---- perform's world (IAiPerformWorld) ----
-
-    /// <summary>Active (0x45D790): not dead, unconscious, stunned, paralysed or stoned.</summary>
-    public bool Active(string id)
-    {
-        if (Status(id) is not { } status || status.IsDead || status.IsUnconscious) return false;
-        if (id == Pc) return status.IsActive;
-        return Build(id) is { } build && !build.Facts.Traits.HasFlag(LifeTraits.Stoned) && !build.Facts.Traits.HasFlag(LifeTraits.Paralyzed)
-            && !Stoned(id) && !Paralysed(id) && !(LifeState(id)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
     }
 }
