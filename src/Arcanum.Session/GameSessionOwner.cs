@@ -45,7 +45,7 @@ public sealed partial class GameSessionOwner : IDisposable
     private readonly LifeDomain _life;
     private readonly ReactionDomain _reactions;
     private readonly CombatDomain _combat;
-    private DangerDomain _danger = new();
+    private DangerDomain _danger;
     private readonly GameEventQueue _events;
     // Set only while a pass runs: the host's answers for the timers it fires and the life steps they made.
     private ISessionEventWorld? _passWorld;
@@ -89,7 +89,7 @@ public sealed partial class GameSessionOwner : IDisposable
         _events = events;
         sink.Owner = this;
         _combatRolls = new(this);
-        _danger.Here = () => _actor.Map;
+        _danger = new(() => _actor.Map);
         WatchNpcLists();
     }
 
@@ -139,7 +139,7 @@ public sealed partial class GameSessionOwner : IDisposable
             clock.Owner.Dispose();
             return Rejected(GameSessionFailure.FlagsRejected, flagReason: flags.Reason);
         }
-        var life = new LifeDomain { Hero = hero is null ? null : new SessionLifeRecord(LifeState.Unharmed, null) };
+        var life = LifeDomain.OfNewGame(hero is not null);
         var sink = new SessionEventSink();
         var owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, descriptor.Actor, 0, new(), new(), new(), hero, inventory,
             new(), new(), new(descriptor.Experience), new(descriptor.AutoLevel), new(descriptor.RandomSeed), life, new(), new(), null, sink,
@@ -230,7 +230,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportSchematics(snapshot.Schematics, hero is not null, limits, out var found);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportLife(snapshot.Life, hero is not null, snapshot.Clock.GameTimestampMs, limits, out var life,
+        failure = LifeDomain.Restore(snapshot.Life, hero is not null, snapshot.Clock.GameTimestampMs, limits, out var life,
             HoldsHeroStun(goalTable));
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportBloodPools(snapshot.Objects.BloodPools, hero is not null, snapshot.Clock.GameTimestampMs, inventory);
@@ -242,14 +242,14 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-DEV-352 (SUM7): a created object whose run the save did not keep is on no run's list (a later run in that slot must not find it).
         foreach (var run in inventory.Objects.Created.Select(made => made.Run).OfType<int>().Distinct().ToArray())
             if (spellTable[run] is null) inventory.Objects.ReleaseRun(run);
-        failure = ImportEffects(snapshot.Effects, hero, life, snapshot.Clock.GameTimestampMs, out var effects);
-        if (failure == GameSessionFailure.None) failure = ImportCritterEffects(snapshot.Effects.Critters, effects);
+        failure = EffectDomain.Restore(snapshot.Effects, hero, life, snapshot.Clock.GameTimestampMs, out var effects);
+        if (failure == GameSessionFailure.None) failure = effects.RestoreCritters(snapshot.Effects.Critters);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportExperience(snapshot.Experience, options.Experience, limits, out var experience);
+        failure = ExperienceDomain.Restore(snapshot.Experience, options.Experience, limits, out var experience);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportAdvancement(snapshot.Advancement, options.AutoLevel, limits, out var advancement);
+        failure = AdvancementDomain.Restore(snapshot.Advancement, options.AutoLevel, limits, out var advancement);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportReactions(snapshot.Reactions, limits, out var reactions);
+        failure = ReactionDomain.Restore(snapshot.Reactions, limits, out var reactions);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportCombat(snapshot.Combat, hero is not null, out var combat);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -257,7 +257,9 @@ public sealed partial class GameSessionOwner : IDisposable
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportConcealment(snapshot.Concealment, hero is not null, combat);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportDanger(snapshot.Danger, snapshot.Objects.Links, limits, out var danger);
+        // The danger records ask for the hero's map when a link is written: only the finished session does that, and by then it is there.
+        GameSessionOwner? owner = null;
+        failure = ImportDanger(snapshot.Danger, snapshot.Objects.Links, limits, () => owner!._actor.Map, out var danger);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportSound(snapshot.Sound, GameRules.For(options.Rules).Sound, options.SoundMapDefault, out var sound);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -293,14 +295,13 @@ public sealed partial class GameSessionOwner : IDisposable
         }
         // GI6 (ARC-DEV-077): the Original setting goes on with the host's running generator, Steamwoven with the saved one.
         var random = GameRules.For(options.Rules).Lifecycle.LoadKeepsRunningRandom ? options.LoadRandom ?? new(0, 0) : snapshot.Random;
-        var owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, snapshot.Actor, snapshot.Revision, maps, story, party,
+        owner = new GameSessionOwner(clock.Owner, flags.Owner, limits, snapshot.Actor, snapshot.Revision, maps, story, party,
             hero, inventory, equipment, effects, experience, advancement, new(random.Seed, random.Draws), life, reactions, combat,
             snapshot.Lighting, sink, events!, frame)
         { _rules = GameRules.For(options.Rules), _difficulty = options.Difficulty, _sound = sound, _danger = danger, _durability = durability, _foundSchematics = found,
           _reputationCatalog = options.Reputations ?? ReputationCatalog.Empty, _hotkeys = hotkeys, _recentActions = recentActions, _scripts = scripts, _pendingHistory = pendingHistory,
           _spellRuns = spellTable, _maintainBar = maintainBar, _spellLastCost = snapshot.Spells.LastCost, _objectFlags = objectFlags, _traitArt = traitArt, _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
         foreach (var use in encounterUses) owner._encounterUses[use.Key] = use.Value;
-        owner._danger.Here = () => owner._actor.Map;
         // ARC-DEV-208 (MIG14 S2): the saved runs and their steps (a run's step is re-created at its due time).
         owner.RestoreFlights(snapshot.Flights);
         owner.RestoreGoalSteps(goalTable);
@@ -3030,8 +3031,7 @@ public sealed partial class GameSessionOwner : IDisposable
             if ((target.IsHero || map == _actor.Map.RuntimeMap) && (outcome.Events & LifeEvents.KnockedDown) != 0) StartCritterStates(target, outcome, facts!);
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, outcome, new(_identity, _revision)) { ItemEvents = itemEvents };
         }
-        if (target.IsHero) _life.Hero = next;
-        else _life.Critters[target.Entity!] = next;
+        _life.ChangeHealth(target, next.State, next.DeathTimeMs);
         EndSubturnOnIncapacitation(target, outcome);
         TellCritterRunEnds(target, outcome, facts!, killRuns: !dying);
         // ARC-UI-5728 (TB34): the kill's first call comes before the script. The hit points are committed: a host that throws changes nothing here.
@@ -3052,7 +3052,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (outcome.Events.HasFlag(LifeEvents.Died) && !deathStopped) LeaveCombatModeOnDeath(target);
         if (dying && !deathStopped)
         {
-            if (_life.Critters.TryGetValue(target.Entity!, out var current)) _life.Critters[target.Entity!] = current with { DeathTimeMs = now };
+            _life.CritterDied(target.Entity!, now);
             TellCritterRunEnds(target, outcome, facts!, killRuns: true, demaintain: false);
         }
         // OL25, ARC-AI-1312 (VA15, VAG1; 0x4AA1B0 → 0x4AA8C0 with force 1): the kill notification unwaits the NPC: its wait timers go and a waiting companion joins its leader again.
@@ -3407,34 +3407,6 @@ public sealed partial class GameSessionOwner : IDisposable
                     new(clock.RealMs, clockMs, clock.AnimationMs)).Disposition != GameEventScheduleDisposition.Added)
                 return GameSessionFailure.InvalidEvents;
         events = result.Queue;
-        return GameSessionFailure.None;
-    }
-
-    // The hero's record exists exactly when the hero does; NPC records are valid states with a death time no later than the
-    // saved clock, unique, in ordinal order and within the caller's budget.
-    private static GameSessionFailure ImportLife(SessionLifeState saved, bool hero, long clockMs, GameSessionLimits limits, out LifeDomain life, bool heroStunRun = false)
-    {
-        life = new();
-        if (saved.Hero.HasValue != hero) return GameSessionFailure.InvalidSnapshot;
-        if (saved.Hero is { } heroRecord)
-        {
-            if (!LifeDomain.ValidRecord(heroRecord, clockMs)) return GameSessionFailure.InvalidLifeState;
-            // ARC-DEV-187: a stunned bit saved between the hit and the stun goal's first step clears only at that goal's end. ARC-DEV-290: the hero's stun run is saved, so the bit stays with it; a save
-            // without the run (an older one, or a run the save could not keep) would keep the bit for ever: the load drops it.
-            if (!heroStunRun && heroRecord.State.Conditions.HasFlag(LifeConditions.Stunned))
-                heroRecord = heroRecord with { State = heroRecord.State with { Conditions = heroRecord.State.Conditions & ~LifeConditions.Stunned } };
-            life.Hero = heroRecord;
-        }
-        if (saved.Critters.Count > limits.MaxLifeRecords) return GameSessionFailure.BudgetExceeded;
-        string? previous = null;
-        foreach (var critter in saved.Critters)
-        {
-            if (!SessionValidation.Entity(critter.Entity)) return GameSessionFailure.InvalidLifeTarget;
-            if (!LifeDomain.ValidRecord(critter.Record, clockMs)) return GameSessionFailure.InvalidLifeState;
-            if (previous is not null && string.CompareOrdinal(previous, critter.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
-            previous = critter.Entity;
-            life.Critters.Add(critter.Entity, critter.Record);
-        }
         return GameSessionFailure.None;
     }
 

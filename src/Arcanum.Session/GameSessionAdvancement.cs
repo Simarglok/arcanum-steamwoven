@@ -163,16 +163,42 @@ public sealed record SessionFollowerLevelResult(GameSessionDisposition Dispositi
     public IReadOnlyList<ScrEyeCandy> EyeCandies { get; init; } = [];
 }
 
-/// <summary>The advancement domain of one owner: its scheme data and the NPC records it changed.</summary>
+/// <summary>The advancement domain of one owner: its scheme data and the NPC records it changed. Everybody reads them, only the methods here change them.</summary>
 internal sealed class AdvancementDomain(SessionAutoLevelRules? rules)
 {
     internal SessionAutoLevelRules? Rules { get; } = rules;
-    internal Dictionary<string, SessionNpcAdvancement> Npcs { get; } = new(StringComparer.Ordinal);
-    internal Dictionary<string, IReadOnlyList<MissedLevelStep>> Missed { get; } = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionNpcAdvancement> _npcs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<MissedLevelStep>> _missed = new(StringComparer.Ordinal);
+
+    internal IReadOnlyDictionary<string, SessionNpcAdvancement> Npcs => _npcs;
+    /// <summary>The level steps of the hero that a waiting follower missed, by follower.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<MissedLevelStep>> Missed => _missed;
+
+    /// <summary>An NPC advances: a level with what its scheme bought, or one point of that scheme on the way there.</summary>
+    internal void Advance(SessionNpcAdvancement npc) => _npcs[npc.Entity] = npc;
+
+    /// <summary>An NPC follows another auto-level scheme from now on.</summary>
+    internal void FollowScheme(SessionNpcAdvancement npc, int scheme) => _npcs[npc.Entity] = npc with { AutoLevelScheme = scheme };
+
+    /// <summary>An NPC masters a college.</summary>
+    internal void MasterCollege(SessionNpcAdvancement npc, int college) => _npcs[npc.Entity] = npc with { Sheet = npc.Sheet with { MasteredCollege = college } };
+
+    /// <summary>A stat of a levelled NPC is written, or put back when the rest of that write is refused.</summary>
+    internal void WriteSheet(SessionNpcAdvancement npc, AdvancementSheet sheet) => _npcs[npc.Entity] = npc with { Sheet = sheet };
+
+    /// <summary>A waiting follower misses a level step of the hero: all the steps it has to make up for now.</summary>
+    internal void MissLevels(string follower, IReadOnlyList<MissedLevelStep> steps) => _missed[follower] = steps;
+
+    /// <summary>A follower made up for the levels it missed: they are forgotten. <paramref name="levelled"/> is the follower after them, null when they changed nothing.</summary>
+    internal void MakeUpLevels(string follower, SessionNpcAdvancement? levelled)
+    {
+        if (levelled is not null) Advance(levelled);
+        _missed.Remove(follower);
+    }
 
     internal SessionAdvancementState Capture() =>
-        new(Npcs.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).ToArray(),
-            Missed.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new SessionMissedLevelSteps(pair.Key, pair.Value)).ToArray());
+        new(_npcs.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).ToArray(),
+            _missed.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new SessionMissedLevelSteps(pair.Key, pair.Value)).ToArray());
 
     /// <summary>A missed-step list a session may hold: 1..<see cref="ExperienceRules.MaxMissedStepEntries"/> entries, each a step
     /// between levels 0..51 that rises, counted 1..51 times.</summary>
@@ -245,6 +271,32 @@ internal sealed class AdvancementDomain(SessionAutoLevelRules? rules)
             [.. Skills(EffectAttributeKind.TechSkill, true)], effects.Maximum(EffectSpecial.MaxHitPoints, innate), effects.Maximum(EffectSpecial.MaxFatigue, innate),
             poisonLevel);
     }
+
+    // NPC records are valid, unique, in ordinal order and within the caller's budget.
+    internal static GameSessionFailure Restore(SessionAdvancementState saved, SessionAutoLevelRules? rules, GameSessionLimits limits,
+        out AdvancementDomain advancement)
+    {
+        advancement = new(rules);
+        if (saved.Npcs.Count > limits.MaxAdvancementRecords) return GameSessionFailure.BudgetExceeded;
+        string? previous = null;
+        foreach (var npc in saved.Npcs)
+        {
+            if (!Valid(npc)) return GameSessionFailure.InvalidAdvancement;
+            if (previous is not null && string.CompareOrdinal(previous, npc.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
+            previous = npc.Entity;
+            advancement._npcs.Add(npc.Entity, npc);
+        }
+        if (saved.Missed.Count > limits.MaxAdvancementRecords) return GameSessionFailure.BudgetExceeded;
+        previous = null;
+        foreach (var missed in saved.Missed)
+        {
+            if (missed is null || !SessionValidation.Entity(missed.Entity) || !ValidMissed(missed.Steps)) return GameSessionFailure.InvalidAdvancement;
+            if (previous is not null && string.CompareOrdinal(previous, missed.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
+            previous = missed.Entity;
+            advancement._missed.Add(missed.Entity, Array.AsReadOnly(missed.Steps.ToArray()));
+        }
+        return GameSessionFailure.None;
+    }
 }
 
 public sealed partial class GameSessionOwner
@@ -305,7 +357,7 @@ public sealed partial class GameSessionOwner
         var writes = outcome?.Writes ?? [];
         if (!RevisionsLeft(writes.Length)) return RejectFollower(GameSessionFailure.RevisionExhausted);
         var ran = RunAutoLevelWrites(record, writes, wield);
-        _advancement.Npcs[next.Entity] = next;
+        _advancement.Advance(next);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, up, outcome, next, Version)
         { RewieldFailure = ran.Failure, Messages = ran.Messages, EyeCandies = ran.EyeCandies, EncumbranceFailure = ran.Encumbrance };
@@ -347,7 +399,7 @@ public sealed partial class GameSessionOwner
                 if (encumbrance == GameSessionFailure.None) encumbrance = refused;
                 continue;
             }
-            _advancement.Npcs[record.Entity] = record with { Sheet = sheet };
+            _advancement.Advance(record with { Sheet = sheet });
             Revise();
             var map = QueryActor().Map;
             // ARC-SCRIPT-4411 (IAT36, ARC-SCRIPT-4611): the sheet came first (above) and the rewield runs at its lines over it, as the original's write does, whatever map is shown; the printed lines and eye candy are kept.
@@ -366,7 +418,7 @@ public sealed partial class GameSessionOwner
     // ARC-COMBAT-5649: one strength point of a scheme: the level before the store, the store, the recalculation when the level changed. Without the NPC's combat values (no wield context) its load cannot be read.
     private GameSessionFailure WriteAutoLevelStrength(SessionNpcAdvancement written, int before, SessionNpcWieldScripts? wield)
     {
-        _advancement.Npcs[written.Entity] = written;
+        _advancement.Advance(written);
         if (wield is null) return GameSessionFailure.InventoryUnavailable;
         var map = QueryActor().Map;
         var (failure, change) = PlanNpcStrengthWrite(wield.Target, map, NpcStatsOverSheet(written.Entity, wield.Stored), before, written.Sheet.Stats[0]);
@@ -416,7 +468,7 @@ public sealed partial class GameSessionOwner
         // The repeat count at its cap: one more step changes nothing.
         if (before is not null && before.SequenceEqual(steps)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, before, Version);
         if (_revision == long.MaxValue) return RejectDefer(GameSessionFailure.RevisionExhausted);
-        _advancement.Missed[entity] = steps;
+        _advancement.MissLevels(entity, steps);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps, Version);
     }
@@ -452,8 +504,7 @@ public sealed partial class GameSessionOwner
             return RejectFollower(GameSessionFailure.BudgetExceeded);
         if (!RevisionsLeft(writes.Count)) return RejectFollower(GameSessionFailure.RevisionExhausted);
         var ran = RunAutoLevelWrites(record, writes, wield);
-        if (levelled) _advancement.Npcs[now.Entity] = now;
-        _advancement.Missed.Remove(loaded.Entity);
+        _advancement.MakeUpLevels(loaded.Entity, levelled ? now : null);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, last, lastOutcome, now, Version)
         { RewieldFailure = ran.Failure, Messages = ran.Messages, EyeCandies = ran.EyeCandies, EncumbranceFailure = ran.Encumbrance };
@@ -494,7 +545,7 @@ public sealed partial class GameSessionOwner
             if (record.AutoLevelScheme == scheme) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, scheme, Version);
             if (!saved && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords) return RejectScheme(GameSessionFailure.BudgetExceeded);
             if (_revision == long.MaxValue) return RejectScheme(GameSessionFailure.RevisionExhausted);
-            _advancement.Npcs[npc.Entity] = record with { AutoLevelScheme = scheme };
+            _advancement.FollowScheme(record, scheme);
         }
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, scheme, Version);
@@ -517,31 +568,5 @@ public sealed partial class GameSessionOwner
         var modifiers = AdvancementDomain.HeroModifiers(hero, new EffectDomain(), 0);
         var outcome = AutoLevelRules.Apply(AdvancementDomain.HeroSheet(hero.State), modifiers, scheme, null, npc: false, rules.SpellWillpower);
         return AdvancementDomain.HeroBounded(outcome.Sheet) ? outcome : null;
-    }
-
-    // NPC records are valid, unique, in ordinal order and within the caller's budget.
-    private static GameSessionFailure ImportAdvancement(SessionAdvancementState saved, SessionAutoLevelRules? rules, GameSessionLimits limits,
-        out AdvancementDomain advancement)
-    {
-        advancement = new(rules);
-        if (saved.Npcs.Count > limits.MaxAdvancementRecords) return GameSessionFailure.BudgetExceeded;
-        string? previous = null;
-        foreach (var npc in saved.Npcs)
-        {
-            if (!AdvancementDomain.Valid(npc)) return GameSessionFailure.InvalidAdvancement;
-            if (previous is not null && string.CompareOrdinal(previous, npc.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
-            previous = npc.Entity;
-            advancement.Npcs.Add(npc.Entity, npc);
-        }
-        if (saved.Missed.Count > limits.MaxAdvancementRecords) return GameSessionFailure.BudgetExceeded;
-        previous = null;
-        foreach (var missed in saved.Missed)
-        {
-            if (missed is null || !SessionValidation.Entity(missed.Entity) || !AdvancementDomain.ValidMissed(missed.Steps)) return GameSessionFailure.InvalidAdvancement;
-            if (previous is not null && string.CompareOrdinal(previous, missed.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
-            previous = missed.Entity;
-            advancement.Missed.Add(missed.Entity, Array.AsReadOnly(missed.Steps.ToArray()));
-        }
-        return GameSessionFailure.None;
     }
 }

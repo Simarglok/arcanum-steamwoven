@@ -208,6 +208,8 @@ class; the restore of each class moves into it in the same step.
 | 11 | `session-item-weight` | 1 | 1, 1 | 2 | - | - |
 | 12 | `client-eye-candy`, `client-bodies`, `client-fallen`, `client-sound` | - | - | 8 | `TerrainViewerAttack.cs` | - |
 
+- **Step 3 is done** (ARC-DEV-6017): the seven classes hand out read-only views of their own lists and are changed by their methods only. The danger class gets the question for the
+  hero's map when it is made. `EffectDomain` has a file of its own.
 - All session cuts wait for `SessionCore` (#5913), all client cuts for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.

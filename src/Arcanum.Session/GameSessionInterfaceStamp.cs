@@ -33,7 +33,8 @@ public sealed partial class GameSessionOwner
         foreach (var kind in new[] { SessionBlessingKind.Blessing, SessionBlessingKind.Curse })
         {
             logbook = unchecked(logbook * 31 + (int)kind);
-            foreach (var blessing in _effects.List(kind)) logbook = unchecked(logbook * 31 + HashCode.Combine(blessing.Number, blessing.Effect, blessing.TimeMs));
+            var held = _effects.List(kind);
+            for (var i = 0; i < held.Count; i++) logbook = unchecked(logbook * 31 + HashCode.Combine(held[i].Number, held[i].Effect, held[i].TimeMs));
         }
         logbook = unchecked(logbook * 31 + 7);
         foreach (var reputation in _story.Reputations) logbook = unchecked(logbook * 31 + HashCode.Combine(reputation.Reputation, reputation.TimestampMs));

@@ -321,7 +321,7 @@ public sealed partial class GameSessionOwner
     // concealment. Concealment is added only for the critters the hero leads (its followers and theirs: ARC-WORLD-2118), so a set bit for another NPC is not stored.
     private GameSessionFailure WriteAiCritterFlags(string npc, AiCritterFlags flags, (LifeState State, LifeFacts Facts, SessionLifeTarget Target)? life)
     {
-        var recorded = _life.Critters.TryGetValue(npc, out var record);
+        var recorded = _life.Critters.ContainsKey(npc);
         var lifeChanges = life is { } l && l.State.Conditions != flags.Conditions;
         var danger = _danger.Get(npc);
         var bits = (danger.Flags & ~AiCritterFlags.CritterBits) | (flags.Danger & AiCritterFlags.CritterBits);
@@ -334,8 +334,7 @@ public sealed partial class GameSessionOwner
             return GameSessionFailure.BudgetExceeded;
         if (combat && flags.CombatMode && _combat.Critters.Count >= SessionCombatModeLimits.MaxCritters) return GameSessionFailure.BudgetExceeded;
         if (_revision == long.MaxValue) return GameSessionFailure.RevisionExhausted;
-        if (lifeChanges)
-            _life.Critters[npc] = new(life!.Value.State with { Conditions = flags.Conditions }, recorded ? record.DeathTimeMs : null);
+        if (lifeChanges) _life.ChangeCritterHealth(npc, life!.Value.State with { Conditions = flags.Conditions });
         if (bits != danger.Flags) _danger.Put(next);
         if (combat && flags.CombatMode) _combat.Critters.Add(npc);
         else if (combat) _combat.Critters.Remove(npc);

@@ -57,7 +57,7 @@ public sealed partial class GameSessionOwner
         _hero.Apply(_hero.State.WithFate(change.After));
         // Every damage the heal removes goes to 0, so no life timer is due (fatigue, poison and resting timers start only on a
         // rise); a pending one finds nothing to do when it fires.
-        if (heal is not null) _life.Hero = new(heal.After, _life.Hero!.Value.DeathTimeMs);
+        if (heal is not null) _life.ChangeHeroHealth(heal.After);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, change, heal, Version);
     }

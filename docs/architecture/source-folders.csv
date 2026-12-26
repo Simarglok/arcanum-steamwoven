@@ -233,6 +233,7 @@ World,WorldAssembly.cs,.
 World,WorldMapPress.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
+Session,EffectDomain.cs,Character
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
 Session,GameSessionAdvancement.cs,Character
