@@ -2192,7 +2192,7 @@ python3 -B tools/steamwoven_ui/wide_button_kit.py self-test
 
 ## Steamwoven large and special round buttons as kit parts, pack first (ARC-UI-3271)
 
-The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place where the button keeps a sign move (139 and 808 keep the pack's own sign, and 813 is not fitted to the circle: ARC-UI-5204). No Codex plate is used. The kit rows come from `build_kit.py`; `plate.nextbut` and `plate.backbut` are wired into the menu screens M05 to M10 (ARC-UI-5203); 813, 139, 563 and 808 are wired into the world map, the bottom strip and the loot window (ARC-UI-5204). Masters live in `local/steamwoven-ui/` and are never in git.
+The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place where the button keeps a sign move (139 and 808 keep the pack's own sign, and 813 is not fitted to the circle: ARC-UI-5204). NextBut and BackBut are not pack frames since ARC-UI-4481: `menu_dome.py` builds one dome for both from the original's frames in `local/steamwoven-ui/census/frames` (`build --only nextbut,backbut`). No Codex plate is used. The kit rows come from `build_kit.py`; `plate.nextbut` and `plate.backbut` are wired into the menu screens M05 to M10 (ARC-UI-5203); 813, 139, 563 and 808 are wired into the world map, the bottom strip and the loot window (ARC-UI-5204). Masters live in `local/steamwoven-ui/` and are never in git. Since ARC-UI-5974 their lit arrows (hover, pressed) have a stronger step between the light and dark cells (`menu_dome.CELL_STEP`), because the bake and the screen flatten the fine check; `build` also writes the lit parts' own `x1-3` pictures (`masters/steps/`), where the original's step stays.
 
 ```sh
 python3 -B tools/steamwoven_ui/big_button_kit.py build [--only ART] [--dry-run] [--out DIR]   # masters and provenance
@@ -2812,6 +2812,25 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 ## Steamwoven common brass (ARC-UI-2934)
 
 `tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
+
+## Steamwoven ring of the menu strip's Back and Next (ARC-UI-5992)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_ring_build.py build --out <dir>       # hardware.menu_ring from the original's art 335, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_ring_build.py compare <picture>       # mean colour of the band, whole and by quarters, against the original
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Tests: `tools.steamwoven_ui.test_menu_ring_build`.
+
+## Steamwoven wood of the menu strip (ARC-UI-5997)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py build --out <dir> [--board <png>]   # board.charcreatebottombar, about 40 seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py compare <picture>                   # the wood's mean colour by fields and round the rings against art 335
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. It makes all of the board but the message window, which it takes from the board that is there (`--board`, else the installed
+master), so after `board_build.py strips` has made that board anew, run it again. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
 
 ## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
 
