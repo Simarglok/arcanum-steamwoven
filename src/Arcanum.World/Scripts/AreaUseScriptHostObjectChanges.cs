@@ -70,7 +70,7 @@ public sealed partial class AreaUseScriptHost
             ObjectChangeStep.DestroyScenery => DestroyScenery(obj),
             ObjectChangeStep.DestroyCreatedCritter => AlreadyDestroyed(obj) || RemoveCreatedCritter(obj, Place(obj)),
             ObjectChangeStep.DestroyNpc => AlreadyDestroyed(obj) || DestroyNpc(obj),
-            ObjectChangeStep.KillHero => ScrEffectApplier.KillHero(_session),
+            ObjectChangeStep.KillHero => ScrEffectApplier.KillHero(_session, _world?.HeroKilled),
             ObjectChangeStep.KillNpc => _world!.Kill!(Here(obj)),
             ObjectChangeStep.ToggleNpcStoredOff => ToggleNpcStoredOff(obj),
             ObjectChangeStep.ToggleScenery => ToggleScenery(obj),

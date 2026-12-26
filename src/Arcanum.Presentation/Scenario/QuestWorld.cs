@@ -207,7 +207,7 @@ public sealed partial class QuestWorld : IDisposable
         var world = AreaScriptEmptyWorld.World with { PcCell = () => HeroCell,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.
             Kill = obj => ScriptWrites.Kill(obj),
-            CanKill = obj => ScriptWrites.CanKill(obj),
+            CanKill = obj => ScriptWrites.CanKill(obj), HeroKilled = killed => ScriptWrites.HeroKilled(killed),
             // ARC-DEV-4751: a script's damage, heals, vitals and transform percentages are the shared AreaScriptCritterWrites, as the viewer's.
             ScriptDamage = (victim, amount, type, unresistable) => ScriptWrites.Damage(victim, amount, type, unresistable),
             ScriptHeal = (victim, amount) => ScriptWrites.HealHitPoints(victim, amount),

@@ -1,8 +1,12 @@
 using Arcanum.Presentation.Scenario;
 using Arcanum.Data.Area;
+using Arcanum.Data.Combat;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
@@ -80,9 +84,15 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
             try
             {
                 var here = there.HeroCell;
+                var arrow = Shoots(there, entity);
                 var again = there.LoadInto(there.Launch.AreaMapName!, here, there.QuickSave(reread));
                 again.BindFollowers();
                 var back = Body(again, entity);
+                // Its arrow is still in the air, and the loaded map knows whose it is.
+                var flying = again.ProjectileHostNow().Projectiles.SingleOrDefault(p => p.Shot == arrow);
+                Assert.IsNotNull(flying, "the visitor's arrow came back with the save");
+                Assert.AreEqual(back.Template.Key, flying.Shooter!.Key);
+                again.ProjectileHostNow().LoseAll("the arrow was judged");
                 Assert.AreEqual(CompanionStanding.Following, back.Standing, "it still follows");
                 Assert.AreEqual(companion.Template.Key, back.Template.Key);
                 var drawnFrames = back.Template.Commands.Select(c => c.Frame).Distinct().ToArray();
@@ -113,6 +123,31 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
             finally { Delete(reread); }
         }
         finally { Delete(saves); }
+    }
+
+    // The visitor shoots at the hero with a bow of invented values: the arrow leaves it, though the shown map has no row for it, and is still in the air.
+    private static SessionShot Shoots(QuestWorld world, string entity)
+    {
+        var session = world.Session;
+        Assert.IsFalse(world.Inventory.Map(world.MapNumber)!.TryGetRow(entity, out _), "the shown map has no row for the visitor");
+        var none = new CombatDamageRange(0, 0);
+        var bow = new CombatFields(CombatFieldOrigin.AreaObject, new CombatObjectFields(5, 5000, 0, 0, 0, 0, 0, 10, 0, 0, 4, [0, 0, 0, 0, 0], 0),
+            new CombatItemFields(0, 1, 1, 0, 0, 0, (int)EquipmentSlot.Weapon, [10000, 10000, 10000, 10000, 10000], 0, 0, CombatItemArt.ItemArtType << 28, 0),
+            new CombatWeaponFields(0, CombatWeaponSkill.Bow, 0, 0, [new(1, 2), none, none, none, none], [0, 0, 0, 0, 0], 10, 0, 12, 0, 0, 0, 10000, 0, 0, 0, 0, 0, 0, 0) { MissileArt = 0x40000000 },
+            null, null, null, null, null);
+        var archer = SessionCritterCombat.From(entity, world.Combat.Fields(entity)!, [bow]).Combat!;
+        var held = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+        Assert.IsNotNull(session.CreateMadeItem(new(held, new(SessionItemType.Weapon, 1000, 2, 30002), SessionCreatePlace.NpcList, new SessionItemWeight(1, 0, 0), Holder: entity)), "it holds the bow");
+        var decided = session.AttackByNpc(session.Version, new SessionNpcAttack(archer)
+        {
+            Distance = 1, LineOfFire = new(0, false), Flight = true,
+            AttackerWorn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new(held, new(1000, 0, 0, false)) { MissileArt = 0x40000000 } },
+        });
+        Assert.IsNotNull(decided.Shot, $"the session decided a shot that flies: {decided.Failure} {decided.Resolution?.Refusal} {decided.Resolution?.Outcome}");
+        foreach (var extra in decided.Shots.Skip(1)) session.EndShot(extra);
+        var (x, y) = world.Group()!.WorldCell(Body(world, entity).Speaker);
+        Assert.IsTrue(world.Flights.AiLaunchShot(entity, AiSchedulerRules.Pc, decided.Shot!.Value, new(checked((int)x), checked((int)y)), world.HeroCell), "the visitor's arrow flies");
+        return decided.Shot!.Value;
     }
 
     [TestMethod, TestCategory("RealData")]

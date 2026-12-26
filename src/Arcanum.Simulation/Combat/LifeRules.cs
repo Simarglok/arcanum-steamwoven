@@ -100,11 +100,13 @@ public static class LifeRules
         var events = LifeEvents.None;
         var death = DeathAnimation.None;
         var current = 0;
+        int? printed = null;
         var s = state;
         if (IsDead(state, facts)) events |= LifeEvents.AlreadyDead;
         else if ((facts.Traits & (LifeTraits.Invulnerable | LifeTraits.NighInvulnerable)) == 0)
         {
             current = MaxHitPoints(facts, state.PoisonLevel) - state.HitPointDamage;
+            printed = current;
             s = s with { HitPointDamage = AddDamage(s.HitPointDamage, current), PoisonLevel = PoisonLevel(s.PoisonLevel, facts) };
             if (IsDead(s, facts))
             {
@@ -113,7 +115,7 @@ public static class LifeRules
             }
         }
         var after = s with { HitPointDamage = LifeLimits.DeathHitPointDamage };
-        return new(state, after, events | Consciousness(state, after, facts), current, death);
+        return new(state, after, events | Consciousness(state, after, facts), current, death) { StepDamage = printed };
     }
 
     /// <summary>
@@ -286,7 +288,8 @@ public static class LifeRules
             return new(state, state, LifeEvents.None, 0, DeathAnimation.None);
         var damage = state.PoisonLevel >= 550 ? 3 : state.PoisonLevel >= 200 ? 2 : 1;
         if (facts.NormalResistance > 0) damage -= facts.NormalResistance * damage / 100;
-        return Damage(state, facts, new LifeDamage { HitPoints = damage }, NoRolls.Instance);
+        var tick = Damage(state, facts, new LifeDamage { HitPoints = damage }, NoRolls.Instance);
+        return tick.Events.HasFlag(LifeEvents.AlreadyDead) ? tick : tick with { StepDamage = tick.HitPointDamage };
     }
 
     /// <summary>
