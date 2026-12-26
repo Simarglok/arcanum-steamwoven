@@ -223,12 +223,7 @@ public sealed partial class GameSessionOwner
         foreach (var (kind, payload) in timers)
             if (_events.ScheduleAfter(kind, payload, SessionEventKinds.Delay(TimerOf(kind)), EventClocks(now)).Disposition != GameEventScheduleDisposition.Added)
                 throw new InvalidOperationException("Timer scheduling failed after admission.");
-        if (lifeChanged)
-        {
-            var next = new SessionLifeRecord(life!.After, record.DeathTimeMs);
-            if (target.IsHero) _life.Hero = next;
-            else _life.Critters[target.Entity!] = next;
-        }
+        if (lifeChanged) _life.ChangeHealth(target, life!.After);
         // Only the hero's request arms a fate.
         if (check.Fated) _hero!.Apply(_hero.State.WithFate(FateRules.Use(_hero.State.Fate, FateKind.Heal).After));
         if (destroyed) DestroyObject(item.Entity);

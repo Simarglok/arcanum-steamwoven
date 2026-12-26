@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	41887
+lines	GameSessionOwner	41571
 lines	TerrainViewerApp	34918
 files	GameSessionOwner	188
 files	TerrainViewerApp	189
@@ -279,10 +279,6 @@ field-written-elsewhere	TerrainViewerApp._worldMenuAnalogDirection	1
 field-written-elsewhere	TerrainViewerApp._worldPointer	1
 field-written-elsewhere	TerrainViewerApp._worldRoute	1
 field-written-elsewhere	TerrainViewerApp._worldRouteSession	1
-state-write	AdvancementDomain from Arcanum.Session/GameSessionAdvancement.cs	9
-state-write	AdvancementDomain from Arcanum.Session/GameSessionSpellBook.cs	1
-state-write	AdvancementDomain from Arcanum.Session/GameSessionTraitIndexWrites.cs	2
-state-write	DangerDomain from Arcanum.Session/GameSessionOwner.cs	2
 state-write	DurabilityDomain from Arcanum.Session/GameSessionDurability.cs	7
 state-write	DurabilityDomain from Arcanum.Session/GameSessionGeneratorItems.cs	4
 state-write	DurabilityDomain from Arcanum.Session/GameSessionHeal.cs	1
@@ -293,8 +289,6 @@ state-write	DurabilityDomain from Arcanum.Session/GameSessionRepair.cs	2
 state-write	DurabilityDomain from Arcanum.Session/GameSessionRestock.cs	1
 state-write	DurabilityDomain from Arcanum.Session/GameSessionSpellRuns.cs	2
 state-write	DurabilityDomain from Arcanum.Session/GameSessionTestSeams.cs	1
-state-write	EffectDomain from Arcanum.Session/GameSessionEffects.cs	11
-state-write	EffectDomain from Arcanum.Session/GameSessionNpcEffects.cs	3
 state-write	EquipmentDomain from Arcanum.Session/GameSessionBreakTakeOff.cs	1
 state-write	EquipmentDomain from Arcanum.Session/GameSessionDestroyWornAtLine.cs	1
 state-write	EquipmentDomain from Arcanum.Session/GameSessionDurability.cs	3
@@ -307,7 +301,6 @@ state-write	EquipmentDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	1
 state-write	EquipmentDomain from Arcanum.Session/GameSessionOwner.cs	1
 state-write	EquipmentDomain from Arcanum.Session/GameSessionRepair.cs	2
 state-write	EquipmentDomain from Arcanum.Session/GameSessionTransferAtLine.cs	1
-state-write	ExperienceDomain from Arcanum.Session/GameSessionExperience.cs	2
 state-write	InventoryDomain from Arcanum.Session/GameSessionAmmo.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionAssembly.cs	3
 state-write	InventoryDomain from Arcanum.Session/GameSessionBarter.cs	13
@@ -340,17 +333,6 @@ state-write	InventoryDomain from Arcanum.Session/GameSessionScriptItems.cs	3
 state-write	InventoryDomain from Arcanum.Session/GameSessionStandingScripts.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionTestSeams.cs	1
 state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	3
-state-write	LifeDomain from Arcanum.Session/GameSessionAi.cs	1
-state-write	LifeDomain from Arcanum.Session/GameSessionBlinded.cs	3
-state-write	LifeDomain from Arcanum.Session/GameSessionEffects.cs	1
-state-write	LifeDomain from Arcanum.Session/GameSessionFate.cs	1
-state-write	LifeDomain from Arcanum.Session/GameSessionHeal.cs	2
-state-write	LifeDomain from Arcanum.Session/GameSessionNpcEffects.cs	1
-state-write	LifeDomain from Arcanum.Session/GameSessionNpcEncumbrance.cs	1
-state-write	LifeDomain from Arcanum.Session/GameSessionOwner.cs	6
-state-write	ReactionDomain from Arcanum.Session/GameSessionDanger.cs	2
-state-write	ReactionDomain from Arcanum.Session/GameSessionLoyalty.cs	2
-state-write	ReactionDomain from Arcanum.Session/GameSessionReaction.cs	3
 state-write	SessionMapChanges from Arcanum.Session/GameSessionNpcLoad.cs	1
 state-write	Story from Arcanum.Session/GameSessionAreas.cs	3
 state-write	Story from Arcanum.Session/GameSessionItemScripts.cs	4
@@ -360,25 +342,13 @@ state-write	Story from Arcanum.Session/GameSessionMapNotes.cs	2
 state-write	Story from Arcanum.Session/GameSessionOwner.cs	27
 state-write	Story from Arcanum.Session/GameSessionReputation.cs	2
 state-write	Story from Arcanum.Session/GameSessionTownMaps.cs	4
-open-collection	AdvancementDomain.Missed	1
-open-collection	AdvancementDomain.Npcs	1
-open-collection	DangerDomain.LinkMaps	1
-open-collection	DangerDomain.Records	1
 open-collection	DurabilityDomain.Charges	1
 open-collection	DurabilityDomain.Destroyed	1
 open-collection	DurabilityDomain.ManaStores	1
 open-collection	DurabilityDomain.Records	1
 open-collection	DurabilityDomain.Uses	1
-open-collection	EffectDomain.Applied	1
-open-collection	EffectDomain.Blessings	1
-open-collection	EffectDomain.Critters	1
-open-collection	EffectDomain.Curses	1
-open-collection	EffectDomain.Definitions	1
-open-collection	EffectDomain.Entries	1
-open-collection	EffectDomain.List	1
 open-collection	EquipmentDomain.MoveScripts	1
 open-collection	EquipmentDomain.Worn	1
-open-collection	ExperienceDomain.Npcs	1
 open-collection	HeroDomain.PcFlags	1
 open-collection	HeroDomain.PcVariables	1
 open-collection	InventoryDomain.Ammo	1
@@ -393,12 +363,6 @@ open-collection	InventoryDomain.Piles	1
 open-collection	InventoryDomain.ScriptSlots	1
 open-collection	InventoryDomain.Seeds	1
 open-collection	InventoryDomain.Weights	1
-open-collection	LifeDomain.Critters	1
-open-collection	PartyDomain.NpcArrays	1
-open-collection	PartyDomain.NpcLed	1
-open-collection	PartyDomain.Order	1
-open-collection	PartyDomain.Records	1
-open-collection	ReactionDomain.Records	1
 open-collection	Story.GlobalQuests	1
 open-collection	Story.HeroKeys	1
 open-collection	Story.Injuries	1

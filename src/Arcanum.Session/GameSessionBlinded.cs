@@ -25,7 +25,7 @@ public sealed partial class GameSessionOwner
             var next = With(hero.State, blinded);
             if (next == hero.State) return NoChange();
             if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-            _life.Hero = hero with { State = next };
+            _life.ChangeHeroHealth(next);
             return Changed();
         }
         if (target.Entity is not { } entity || !SessionValidation.Entity(entity)) return Reject(GameSessionFailure.InvalidLifeTarget);
@@ -35,7 +35,7 @@ public sealed partial class GameSessionOwner
         if (changed == state) return NoChange();
         if (!recorded && _life.Critters.Count >= _limits.MaxLifeRecords) return Reject(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _life.Critters[entity] = new(changed, recorded ? record.DeathTimeMs : null);
+        _life.ChangeCritterHealth(entity, changed);
         return Changed();
     }
 
@@ -49,7 +49,7 @@ public sealed partial class GameSessionOwner
         var next = record.State with { Conditions = record.State.Conditions & ~LifeConditions.Blinded };
         if (next == record.State) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _life.Critters[entity] = record with { State = next };
+        _life.ChangeCritterHealth(entity, next);
         return Changed();
     }
 }

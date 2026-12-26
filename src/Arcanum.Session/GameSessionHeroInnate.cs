@@ -211,7 +211,7 @@ public sealed partial class GameSessionOwner
         var innate = HeroInnateRules(final);
         stages.Add(new(final, innate));
         // A durable effect, blessing or curse with the number of the innate effect now in the list would have been refused at its add (the list holds the innate entries first).
-        if (_effects.Entries.Any(entry => EffectDomain.IsInnate(final, entry.Number)) || _effects.Blessings.Concat(_effects.Curses).Any(entry => EffectDomain.IsInnate(final, entry.Effect)))
+        if (_effects.Entries.Any(entry => EffectDomain.IsInnate(final, entry.Number)) || _effects.List(SessionBlessingKind.Blessing).Concat(_effects.List(SessionBlessingKind.Curse)).Any(entry => EffectDomain.IsInnate(final, entry.Effect)))
             return GameSessionFailure.InvalidEffect;
         // ARC-MAGIC-1723: the durable entries with the new innate ones stay within the bounds of the reaction and maximum changes (the innate entries cannot be removed, so no later removal is refused for them).
         if (!EffectDomain.Bounded(_effects.Entries, _effects.Definitions, innate: innate)) return GameSessionFailure.InvalidEffect;

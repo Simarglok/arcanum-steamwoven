@@ -285,11 +285,11 @@ public sealed partial class GameSessionOwner
 
         // ARC-SCRIPT-3786: the hero's list as the run's plan leaves it, copied from the session at the first planned change.
         private List<SessionBlessing> Held(SessionBlessingKind kind) =>
-            kind == SessionBlessingKind.Blessing ? _blessings ??= [.. _owner._effects.Blessings] : _curses ??= [.. _owner._effects.Curses];
+            kind == SessionBlessingKind.Blessing ? _blessings ??= new(_owner._effects.List(kind)) : _curses ??= new(_owner._effects.List(kind));
 
         /// <summary>ARC-SCRIPT-3786 (SQ6): whether the hero holds the blessing or curse.</summary>
         internal bool HoldsBlessing(SessionBlessingKind kind, int number) => _owner._hero is not null
-            && (kind == SessionBlessingKind.Blessing ? _owner._effects.Blessings : _owner._effects.Curses).Any(held => held.Number == number);
+            && _owner._effects.List(kind).Any(held => held.Number == number);
 
         private static bool IsBlessingChange(ScrStateKind kind) => kind is ScrStateKind.AddBlessing or ScrStateKind.RemoveBlessing or ScrStateKind.AddCurse or ScrStateKind.RemoveCurse;
 
@@ -307,7 +307,7 @@ public sealed partial class GameSessionOwner
             _owner = owner; _host = host; _map = map; _items = items; _npc = npc;
             if (npc is null)
             {
-                _entries = [.. owner._effects.Entries];
+                _entries = new(owner._effects.Entries);
                 _definitions = new(owner._effects.Definitions);
             }
             else
@@ -1230,8 +1230,8 @@ public sealed partial class GameSessionOwner
             foreach (var (slot, blocked) in _generatorBlocked) _owner._generators.SetBlocked(slot, blocked);
             if (_prepared is not null) _owner.ApplyEffects(_prepared);
             if (_blessingsChanged)
-                foreach (var (planned, kept) in new[] { (_blessings, _owner._effects.Blessings), (_curses, _owner._effects.Curses) })
-                    if (planned is not null) { kept.Clear(); kept.AddRange(planned); }
+                foreach (var (planned, kind) in new[] { (_blessings, SessionBlessingKind.Blessing), (_curses, SessionBlessingKind.Curse) })
+                    if (planned is not null) _owner._effects.LeaveBlessings(kind, planned);
             foreach (var receipt in _received) _owner.NoteBlessingReceived(receipt.Kind, receipt.Number);
             if (_npc is { } npc && _npcOps.Count > 0 && _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: false, revise: false).Failure != GameSessionFailure.None)
                 throw new InvalidOperationException("ITEM_SCRIPT_NPC_EFFECTS_COMMIT");
@@ -1336,7 +1336,7 @@ public sealed partial class GameSessionOwner
     private int TrialAptitude(IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions, IReadOnlyList<int>? stored = null)
     {
         var trial = TrialHero(stored);
-        foreach (var entry in entries) ApplyStats(trial.Stats, entry, definitions);
+        foreach (var entry in entries) EffectDomain.ApplyStats(trial.Stats, entry, definitions);
         return Math.Clamp(trial.Stats.Query(HeroStatContext()).Snapshot!.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
     }
 
@@ -1351,7 +1351,7 @@ public sealed partial class GameSessionOwner
         if (IsStoredScriptStat(stat)) return HeroStoredStat(stat, entries, definitions);
         if (EffectiveScriptStat(stat) is not { } effective || QueryHeroLife() is not { } life) return null;
         var trial = TrialHero(stored);
-        foreach (var entry in entries) ApplyStats(trial.Stats, entry, definitions);
+        foreach (var entry in entries) EffectDomain.ApplyStats(trial.Stats, entry, definitions);
         var state = life.Record.State;
         var read = trial.Stats.Query(new(0, Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)));
         return read.Snapshot?.GetEffective(effective);

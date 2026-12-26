@@ -131,7 +131,7 @@ public sealed partial class GameSessionOwner
     // ARC-WORLD-2116: a follower that waits under its NPC leader (the wait flag on its record) has left the leader's array (0x4AA7A0's forced leave) and kept the leader handle.
     private IReadOnlyList<string> FollowersOf(string leader) =>
         leader == SessionEventKinds.PlayerEntity ? _party.Order.ToArray()
-        : _party.NpcArrays.TryGetValue(leader, out var array) ? array.Where(entity => !_party.Get(entity).WaitFlag).ToArray() : [];
+        : _party.NpcFollowersOf(leader) is { } array ? array.Where(entity => !_party.Get(entity).WaitFlag).ToArray() : [];
 
     // Whether the critter waits under an NPC leader: the wait flag with an NPC leader kept (the hero's waiting NPC is a standing, a leaderless one has no leader).
     private bool WaitsUnderNpcLeader(string entity) => _party.NpcLed.ContainsKey(entity) && _party.Get(entity).WaitFlag;
@@ -216,7 +216,7 @@ public sealed partial class GameSessionOwner
     private FollowConsent NpcLeaderConsent(string entity, string leader, NpcLeaderUnwaitFacts facts, bool mindControlAccepted)
     {
         var onEnemyList = _danger.Get(entity).Enemies.Contains(SessionCombatant.Critter(leader));
-        var nonForced = _party.NpcArrays.TryGetValue(leader, out var array)
+        var nonForced = _party.NpcFollowersOf(leader) is { } array
             ? array.Count(member => !_party.NpcLed[member].Forced && !_party.Get(member).WaitFlag) : 0;
         return FollowConsentRules.Evaluate(new(mindControlAccepted, facts.LeaderPersuasion, 0, facts.LeaderAlignment, facts.LeaderLevel, null, false,
             onEnemyList ? 0 : NpcLeaderFixedReaction, facts.Thresholds, facts.NpcAlignment, facts.NpcLevel, facts.MaxFollowers, nonForced, false));
@@ -283,7 +283,7 @@ public sealed partial class GameSessionOwner
     private void DisbandNpcLinks(string entity)
     {
         if (_party.NpcLed.ContainsKey(entity)) LeaveNpcLeader(entity);
-        if (!_party.NpcArrays.TryGetValue(entity, out var array)) return;
+        if (_party.NpcFollowersOf(entity) is not { } array) return;
         foreach (var follower in array.ToArray())
         {
             DropConcealmentOfSubtree(follower);

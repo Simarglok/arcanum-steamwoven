@@ -115,51 +115,58 @@ public sealed record PartyLeave(bool Force, int LeaderCharisma = 0, bool MindCon
 public readonly record struct PartyMutationResult(GameSessionDisposition Disposition, GameSessionFailure Failure,
     FollowConsent? Consent, GameSessionVersion Version);
 
-/// <summary>Mutable party domain of one owner.</summary>
+/// <summary>The party domain of one owner. Everybody reads it, only the methods here change it.</summary>
 internal sealed class PartyDomain
 {
-    internal List<string> Order { get; } = [];
-    internal Dictionary<string, SessionCompanion> Records { get; } = new(StringComparer.Ordinal);
+    private readonly List<string> _order = [];
+    private readonly Dictionary<string, SessionCompanion> _records = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _npcArrays = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionNpcFollower> _npcLed = new(StringComparer.Ordinal);
+
+    /// <summary>The hero's followers in join order.</summary>
+    internal IReadOnlyList<string> Order => _order;
+    internal IReadOnlyDictionary<string, SessionCompanion> Records => _records;
 
     internal SessionCompanion Get(string entity) =>
-        Records.TryGetValue(entity, out var record) ? record : new(entity, CompanionStanding.Free, false, false, false);
+        _records.TryGetValue(entity, out var record) ? record : new(entity, CompanionStanding.Free, false, false, false);
 
-    internal int NonForcedFollowers => Order.Count(entity => !Records[entity].Forced);
+    internal int NonForcedFollowers => _order.Count(entity => !_records[entity].Forced);
 
     /// <summary>Stores a record, keeping the follower array: a follower is (re)appended at the end, others leave it.</summary>
     internal void Put(SessionCompanion record, bool append)
     {
-        if (append || record.Standing != CompanionStanding.Following) Order.Remove(record.Entity);
-        if (append) Order.Add(record.Entity);
-        if (record.IsBaseline) Records.Remove(record.Entity);
-        else Records[record.Entity] = record;
+        if (append || record.Standing != CompanionStanding.Following) _order.Remove(record.Entity);
+        if (append) _order.Add(record.Entity);
+        if (record.IsBaseline) _records.Remove(record.Entity);
+        else _records[record.Entity] = record;
     }
 
     internal SessionPartyState Capture() => new(
-        Order.Select(entity => Records[entity]).ToArray(),
-        Records.Values.Where(record => record.Standing != CompanionStanding.Following)
+        _order.Select(entity => _records[entity]).ToArray(),
+        _records.Values.Where(record => record.Standing != CompanionStanding.Following)
             .OrderBy(record => record.Entity, StringComparer.Ordinal).ToArray(),
-        NpcArrays.OrderBy(pair => pair.Key, StringComparer.Ordinal).SelectMany(pair => pair.Value.Select(entity => NpcLed[entity])).ToArray());
+        _npcArrays.OrderBy(pair => pair.Key, StringComparer.Ordinal).SelectMany(pair => pair.Value.Select(entity => _npcLed[entity])).ToArray());
 
-    /// <summary>ARC-WORLD-1840: the follower arrays of leaders that are not the hero (leader → followers in join order) and each such follower's record. A leader with no follower has no entry.</summary>
-    internal Dictionary<string, List<string>> NpcArrays { get; } = new(StringComparer.Ordinal);
-    internal Dictionary<string, SessionNpcFollower> NpcLed { get; } = new(StringComparer.Ordinal);
+    /// <summary>ARC-WORLD-1840: the followers of a leader that is not the hero, in join order; null for one that leads nobody.</summary>
+    internal IReadOnlyList<string>? NpcFollowersOf(string leader) => _npcArrays.GetValueOrDefault(leader);
+    /// <summary>The record of each follower whose leader is not the hero.</summary>
+    internal IReadOnlyDictionary<string, SessionNpcFollower> NpcLed => _npcLed;
 
     /// <summary>Appends a follower at the end of its NPC leader's array (the caller has removed any earlier link).</summary>
     internal void PutNpcLed(SessionNpcFollower record)
     {
-        if (!NpcArrays.TryGetValue(record.Leader, out var array)) NpcArrays[record.Leader] = array = [];
+        if (!_npcArrays.TryGetValue(record.Leader, out var array)) _npcArrays[record.Leader] = array = [];
         array.Add(record.Entity);
-        NpcLed[record.Entity] = record;
+        _npcLed[record.Entity] = record;
     }
 
     /// <summary>Takes a follower out of its NPC leader's array (the original's removal closes the gap); false when it has no NPC leader.</summary>
     internal bool RemoveNpcLed(string entity)
     {
-        if (!NpcLed.Remove(entity, out var record)) return false;
-        var array = NpcArrays[record.Leader];
+        if (!_npcLed.Remove(entity, out var record)) return false;
+        var array = _npcArrays[record.Leader];
         array.Remove(entity);
-        if (array.Count == 0) NpcArrays.Remove(record.Leader);
+        if (array.Count == 0) _npcArrays.Remove(record.Leader);
         return true;
     }
 }

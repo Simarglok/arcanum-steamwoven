@@ -67,7 +67,8 @@ public sealed class SessionHostErrorTests
     [
         "GameSaveLibrary.cs|Exception e when e is JsonException or InvalidOperationException or FormatException or ArgumentException|1",
         "GameSessionAttack.cs|ArgumentException|3",
-        "GameSessionEffects.cs|InvalidOperationException|2",
+        "EffectDomain.cs|InvalidOperationException|1",
+        "GameSessionEffects.cs|InvalidOperationException|1",
         "GameSessionEquipment.cs|Exception e when e is InvalidOperationException or OverflowException or ArgumentOutOfRangeException|1",
         "GameSessionHeroThrow.cs|ArgumentException|1",
         "GameSessionHeroThrowScripts.cs|ArgumentException|1",

@@ -28,13 +28,6 @@ public sealed record SessionNpcEffectsView(string Entity, IReadOnlyList<SessionE
 /// <summary>ARC-MAGIC-1644: one change of an NPC's effect list: an add of <see cref="AddCount"/> entries of a rule with a cause, or the removal of the first <see cref="RemoveCount"/> entries of a number (or of a cause).</summary>
 internal readonly record struct NpcEffectOp(SessionEffectDefinition? Add, EffectCause AddCause, int AddCount, int? RemoveNumber, int RemoveCount, EffectCause? RemoveCause);
 
-/// <summary>One NPC's list in the effect domain: the entries and the rule of each number in use.</summary>
-internal sealed class CritterEffectList
-{
-    internal List<SessionEffect> Entries { get; } = [];
-    internal Dictionary<int, SessionEffectDefinition> Definitions { get; } = [];
-}
-
 /// <summary>
 /// ARC-DEV-348 (E1-d of the missing-systems plan, magic plan P1): the effect list of an NPC. The original keeps one list per PC or NPC
 /// (<c>effect_add</c> 0x4E9F70 takes either, ledger EF1); until now the session kept the hero's alone. An NPC's list starts as the one its map or prototype
@@ -60,18 +53,7 @@ public sealed partial class GameSessionOwner
             _loadedLists = new();
             _deadByLife.Clear();
             _npcLevels.Clear();
-            if (value is null) return;
-            foreach (var (entity, list) in _effects.Critters.ToArray())
-            {
-                var found = list.Definitions.Values.Where(rule => rule.Changes.IsEmpty).Select(rule => LoadedRule(rule.Number)).Where(rule => !rule.Changes.IsEmpty).ToArray();
-                if (found.Length == 0) continue;
-                // A new list object: the life stamp (QueryNpcLifeStamp) tells a changed list by its reference.
-                var filled = new CritterEffectList();
-                filled.Entries.AddRange(list.Entries);
-                foreach (var pair in list.Definitions) filled.Definitions[pair.Key] = pair.Value;
-                foreach (var rule in found) filled.Definitions[rule.Number] = rule;
-                _effects.Critters[entity] = filled;
-            }
+            if (value is not null) _effects.LearnCritterRules(LoadedRule);
         }
     }
 
@@ -167,7 +149,7 @@ public sealed partial class GameSessionOwner
     }
 
     // A mobile NPC: the hero has its own list, a static object no critter state.
-    private static bool NpcEffectEntity(string? entity) => entity is not null && SessionValidation.Entity(entity)
+    internal static bool NpcEffectEntity(string? entity) => entity is not null && SessionValidation.Entity(entity)
         && entity != SessionEventKinds.PlayerEntity && entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal);
 
     // A loaded number's rule: the host's, else none (no changes).
@@ -373,13 +355,8 @@ public sealed partial class GameSessionOwner
 
         // ARC-COMBAT-5707 (0x4E9F70, 0x4EA520): the strength and the level before the change, read only when an entry that comes or goes touches the strength.
         var load = steps.Count > 0 && ops.Any(op => TouchesStrength(op, definitionsBefore)) ? NpcStrengthLoad(target) : null;
-        // ARC-WORLD-4635: a changed list is a new instance (the life stamp compares it by reference).
-        var record = new CritterEffectList();
-        record.Entries.AddRange(entries);
-        foreach (var pair in definitions) record.Definitions[pair.Key] = pair.Value;
-        _effects.Critters[entity] = record;
-        var next2 = new SessionLifeRecord(state, life.DeathTimeMs);
-        if (lifeChanged) _life.Critters[entity] = next2;
+        _effects.ChangeCritterEffects(entity, entries, definitions);
+        if (lifeChanged) _life.ChangeCritterHealth(entity, state);
         foreach (var from in stray)
             if (_events.Relocate(from, map, e => e.Code == entity, SessionEventKinds.MovesWithNpc).Failure != GameEventFailure.None)
                 throw new InvalidOperationException("Timer relocation failed after admission.");
@@ -388,39 +365,8 @@ public sealed partial class GameSessionOwner
                 throw new InvalidOperationException("Timer scheduling failed after admission.");
         if (load is { } strengthBefore) SettleNpcStrength(target, strengthBefore);
         if (revise) Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, lifeChanged ? next2 : null, new(_identity, _revision));
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, lifeChanged ? new SessionLifeRecord(state, life.DeathTimeMs) : null, new(_identity, _revision));
 
         static int Shift(int damage, long change) => (int)Math.Clamp(damage + change, 0, LifeLimits.MaxDamage);
-    }
-
-    // A save's NPC lists: ascending distinct mobile NPC entities, each list within the bound with a rule admitted and in use for every number, causes the source's. The maxima's bound depends on the NPC's
-    // facts, which a restore does not have: the overlay checks the combined facts on use (WithWrittenEffects).
-    private static GameSessionFailure ImportCritterEffects(IReadOnlyList<SessionCritterEffectRecord> saved, EffectDomain effects)
-    {
-        if (saved.Count > SessionNpcEffectLimits.MaxCritters) return GameSessionFailure.EffectCapacityExceeded;
-        string? previous = null;
-        foreach (var record in saved)
-        {
-            if (record is null || !NpcEffectEntity(record.Entity) || (previous is not null && string.CompareOrdinal(previous, record.Entity) >= 0)) return GameSessionFailure.InvalidSnapshot;
-            previous = record.Entity;
-            if (record.Entries.Count > SessionNpcEffectLimits.MaxEntries) return GameSessionFailure.EffectCapacityExceeded;
-            var list = new CritterEffectList();
-            var last = int.MinValue;
-            foreach (var definition in record.Definitions)
-            {
-                if (!EffectDomain.IsValid(definition) || definition.Number <= last) return GameSessionFailure.InvalidEffect;
-                last = definition.Number;
-                list.Definitions.Add(definition.Number, definition);
-            }
-            foreach (var entry in record.Entries)
-            {
-                if (!Enum.IsDefined(entry.Cause) || !list.Definitions.ContainsKey(entry.Number)) return GameSessionFailure.InvalidEffect;
-                list.Entries.Add(entry);
-            }
-            var used = list.Entries.Select(e => e.Number).ToHashSet();
-            if (list.Definitions.Keys.Any(number => !used.Contains(number))) return GameSessionFailure.InvalidEffect;
-            effects.Critters.Add(record.Entity, list);
-        }
-        return GameSessionFailure.None;
     }
 }

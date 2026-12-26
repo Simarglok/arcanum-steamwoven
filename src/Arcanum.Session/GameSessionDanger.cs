@@ -109,18 +109,19 @@ public sealed record SessionDangerResult(GameSessionDisposition Disposition, Gam
 }
 
 /// <summary>The danger domain of one owner: the danger bits of an NPC and (ARC-DEV-095, MIG7d) its link fields, which the snapshot saves apart.</summary>
-internal sealed class DangerDomain
+/// <param name="here">The hero's map now: where a link written by a call stands.</param>
+internal sealed class DangerDomain(Func<SessionMapId> here)
 {
-    internal Dictionary<string, SessionDanger> Records { get; } = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionDanger> _records = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionMapId> _linkMaps = new(StringComparer.Ordinal);
+
+    internal IReadOnlyDictionary<string, SessionDanger> Records => _records;
     internal int Enemies { get; private set; }
 
     /// <summary>The map each holder's links were last written on (its object stood there then). A holder with no link has none.</summary>
-    internal Dictionary<string, SessionMapId> LinkMaps { get; } = new(StringComparer.Ordinal);
+    internal IReadOnlyDictionary<string, SessionMapId> LinkMaps => _linkMaps;
 
-    /// <summary>The hero's map now: where a link written by a call stands. Set by the owner.</summary>
-    internal Func<SessionMapId> Here { get; set; } = static () => default;
-
-    internal SessionDanger Get(string entity) => Records.TryGetValue(entity, out var record) ? record : SessionDanger.Baseline(entity);
+    internal SessionDanger Get(string entity) => _records.TryGetValue(entity, out var record) ? record : SessionDanger.Baseline(entity);
 
     internal static bool HasLinks(SessionDanger record) =>
         record.Focus is not null || record.FleeingFrom is not null || record.HitBy is not null || record.Enemies.Count > 0;
@@ -130,42 +131,42 @@ internal sealed class DangerDomain
 
     internal void Put(SessionDanger record)
     {
-        Records.TryGetValue(record.Entity, out var current);
+        _records.TryGetValue(record.Entity, out var current);
         // The links are written on the hero's map: the holder is a critter of the map the fight is on. A write that leaves them as they were keeps the map.
-        if (!HasLinks(record)) LinkMaps.Remove(record.Entity);
-        else if (current is null || !SameLinks(current, record) || !LinkMaps.ContainsKey(record.Entity)) LinkMaps[record.Entity] = Here();
+        if (!HasLinks(record)) _linkMaps.Remove(record.Entity);
+        else if (current is null || !SameLinks(current, record) || !_linkMaps.ContainsKey(record.Entity)) _linkMaps[record.Entity] = here();
         Store(record, current);
     }
 
     /// <summary>A restore: the record with the map its links were saved on.</summary>
     internal void PutRestored(SessionDanger record, SessionMapId? linksMap)
     {
-        Records.TryGetValue(record.Entity, out var current);
-        if (linksMap is { } map) LinkMaps[record.Entity] = map; else LinkMaps.Remove(record.Entity);
+        _records.TryGetValue(record.Entity, out var current);
+        if (linksMap is { } map) _linkMaps[record.Entity] = map; else _linkMaps.Remove(record.Entity);
         Store(record, current);
     }
 
     private void Store(SessionDanger record, SessionDanger? current)
     {
         if (current is not null) Enemies -= current.Enemies.Count;
-        if (record.IsBaseline) { Records.Remove(record.Entity); return; }
-        Records[record.Entity] = record;
+        if (record.IsBaseline) { _records.Remove(record.Entity); return; }
+        _records[record.Entity] = record;
         Enemies += record.Enemies.Count;
     }
 
     /// <summary>The records as the holder-facing query sees them: bits and links together.</summary>
     internal SessionDangerState Capture() =>
-        new(Records.Values.OrderBy(record => record.Entity, StringComparer.Ordinal).ToArray());
+        new(_records.Values.OrderBy(record => record.Entity, StringComparer.Ordinal).ToArray());
 
     /// <summary>The snapshot's danger section (schema 65): the bits alone, for the NPCs that have some; their links are <see cref="CaptureLinks"/>'s.</summary>
     internal SessionDangerState CaptureBits() =>
-        new(Records.Values.Where(record => record.Flags != DangerFlags.None).OrderBy(record => record.Entity, StringComparer.Ordinal)
+        new(_records.Values.Where(record => record.Flags != DangerFlags.None).OrderBy(record => record.Entity, StringComparer.Ordinal)
             .Select(record => new SessionDanger(record.Entity, record.Flags, null, null, null, [])).ToArray());
 
     /// <summary>The link fields of one holder, in field order (ordinal).</summary>
     internal IEnumerable<SessionObjectLink> LinksOf(string entity)
     {
-        if (!Records.TryGetValue(entity, out var record) || !LinkMaps.TryGetValue(entity, out var map)) yield break;
+        if (!_records.TryGetValue(entity, out var record) || !_linkMaps.TryGetValue(entity, out var map)) yield break;
         if (record.Enemies.Count > 0) yield return new(entity, ObjectLinkVocabulary.Enemies, map, record.Enemies);
         if (record.FleeingFrom is { } fleeing) yield return new(entity, ObjectLinkVocabulary.FleeingFrom, map, [fleeing]);
         if (record.Focus is { } focus) yield return new(entity, ObjectLinkVocabulary.Focus, map, [focus]);
@@ -174,7 +175,7 @@ internal sealed class DangerDomain
 
     /// <summary>Every link field, by holder then field (ordinal): the snapshot's <c>objects.links</c>.</summary>
     internal SessionObjectLink[] CaptureLinks() =>
-        Records.Keys.Order(StringComparer.Ordinal).SelectMany(LinksOf).ToArray();
+        _records.Keys.Order(StringComparer.Ordinal).SelectMany(LinksOf).ToArray();
 }
 
 public sealed partial class GameSessionOwner
@@ -303,9 +304,9 @@ public sealed partial class GameSessionOwner
     // Records are unique, in ordinal order, carry danger bits and nothing else (schema 65 saves the links apart), with defined bits and within the
     // caller's budgets; the link rows are by holder then field (ordinal), name a vocabulary field, a valid map and valid handles, one map per holder, one
     // target for a single-valued field and unique entries for the enemy list.
-    private static GameSessionFailure ImportDanger(SessionDangerState? saved, IReadOnlyList<SessionObjectLink>? links, GameSessionLimits limits, out DangerDomain danger)
+    private static GameSessionFailure ImportDanger(SessionDangerState? saved, IReadOnlyList<SessionObjectLink>? links, GameSessionLimits limits, Func<SessionMapId> here, out DangerDomain danger)
     {
-        danger = new();
+        danger = new(here);
         if (saved?.Records is not { } records || links is null) return GameSessionFailure.InvalidSnapshot;
         if (records.Count > limits.MaxDangerRecords) return GameSessionFailure.BudgetExceeded;
         string? previous = null;
@@ -656,11 +657,7 @@ public sealed partial class GameSessionOwner
             if (!apply) return with(result, GameSessionDisposition.Changed, owner.Version);
             foreach (var record in changed) danger.Put(record);
             foreach (var entity in leaving) owner._combat.LeaveCombatMode(entity);
-            foreach (var write in writes)
-            {
-                if (write.IsBaseline) owner._reactions.Records.Remove(write.Entity);
-                else owner._reactions.Records[write.Entity] = write;
-            }
+            foreach (var write in writes) owner._reactions.Remember(write);
             // ARC-WORLD-045 (OL17): a reaction drop of a follower arms its leader check in the same revision.
             foreach (var arm in armed) owner._party.Put(arm, false);
             owner.Revise();
