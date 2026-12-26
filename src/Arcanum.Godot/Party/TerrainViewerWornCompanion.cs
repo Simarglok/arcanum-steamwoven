@@ -21,12 +21,12 @@ public partial class TerrainViewerApp
     private void ForgetWornCompanions() { _wornCompanions.Clear(); _wornCompanionsStamp = null; }
 
     /// <summary>A group bound again on the shown map: the redressed bodies stay until the next refresh compares them, so a companion that died in what it wore keeps it (ARC-RENDER-5716).</summary>
-    private void RecheckWornCompanions() { _wornCompanionsStamp = null; _fallenStamp = null; }
+    private void RecheckWornCompanions() { _wornCompanionsStamp = null; RecheckFallenBodies(); }
 
     /// <summary>Brings the redressed companion bodies up to date with what the group's companions and the fallen visitors (<see cref="FallenVisitorsHere"/>) wear. Cheap while nothing changed: nothing is asked unless the session revision, the map or the group changed.</summary>
     private void RefreshWornCompanions(AreaCompanionGroup? group)
     {
-        if (_areaSession is not { } session || _combatHost is not { } combat || _readyArea is not { } area)
+        if (_scene.Session is not { } session || _combatHost is not { } combat || _scene.Area is not { } area)
         {
             _wornCompanions.Clear(); _wornCompanionsStamp = null;
             return;
@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
             if (!_wornArtLoads.TryGetValue(aid, out var load))
             {
                 if (ExtraArt() is not { } extra) continue;
-                _wornArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, area.ArtSources, extra.MappedName, _bodyArchives);
+                _wornArtLoads[aid] = load = ReadCritterArt(aid, area, extra);
                 GD.Print($"ARC-RENDER-4174 worn-art art=0x{aid:X8} status={load.Status} detail={load.Detail}");
             }
             // An art that does not read keeps the body as the template draws it.
@@ -55,10 +55,10 @@ public partial class TerrainViewerApp
             found.Add(entity);
             if (_wornCompanions.TryGetValue(entity, out var held) && held.Art == aid && ReferenceEquals(held.Visual, visual)) continue;
             _wornCompanions[entity] = new(aid, visual, pose);
-            RedrawFallen(area, area.Snapshot.RuntimeMap, entity); _fallenStamp = null;
+            RedrawFallen(area, area.Snapshot.RuntimeMap, entity); RecheckFallenBodies();
             GD.Print($"ARC-RENDER-4174 worn-companion entity={entity} art=0x{aid:X8}");
         }
-        foreach (var gone in _wornCompanions.Keys.Where(entity => !found.Contains(entity)).ToArray()) { _wornCompanions.Remove(gone); RedrawFallen(area, area.Snapshot.RuntimeMap, gone); _fallenStamp = null; }
+        foreach (var gone in _wornCompanions.Keys.Where(entity => !found.Contains(entity)).ToArray()) { _wornCompanions.Remove(gone); RedrawFallen(area, area.Snapshot.RuntimeMap, gone); RecheckFallenBodies(); }
     }
 
     /// <summary>The body of the companion <paramref name="entity"/> (its map data's <paramref name="row"/>) with the art of what it wears now, in place of its template's one (<paramref name="command"/>, of the visual <paramref name="was"/>); null when its body stands as the template draws it.</summary>

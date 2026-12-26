@@ -1,3 +1,4 @@
+using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
@@ -83,6 +84,16 @@ public sealed partial class GameSessionOwner
             if (kept.Count == candidates.Count) return (spells, kept.Select(run => run.Handle.Slot).ToHashSet());
             candidates = kept;
         }
+    }
+
+    private HashSet<int> SavedSpellRunSlots() => SavedCasts().Spells;
+
+    [OriginalFunction(0x57BB60, OriginalFunctionScope.Partial)]
+    private SessionSpellState CaptureSpells()
+    {
+        var saved = SavedSpellRunSlots();
+        var bar = _maintainBar.Slots.Select(slot => slot.State != MaintainSlotState.Empty && saved.Contains(slot.Run) ? slot : MaintainSlot.Empty).ToArray();
+        return new([.. _spellRuns.Runs.Where(run => saved.Contains(run.Id))], bar, _spellLastCost) { ObjectFlags = CaptureObjectFlags(), TraitArt = CaptureTraitArt() };
     }
 
     // ARC-DEV-289: the shapes of the saved missiles the codec cannot know: on the saved map, numbered at most the counter, each with a flight that can resume, a caster that is a

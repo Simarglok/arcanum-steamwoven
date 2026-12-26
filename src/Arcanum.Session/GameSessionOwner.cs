@@ -299,7 +299,10 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             snapshot.Lighting, sink, events!, frame, GameRules.For(options.Rules), options.Difficulty)
         { _sound = sound, _danger = danger, _durability = durability, _foundSchematics = found,
           _reputationCatalog = options.Reputations ?? ReputationCatalog.Empty, _hotkeys = hotkeys, _recentActions = recentActions, _scripts = scripts, _pendingHistory = pendingHistory,
-          _spellRuns = spellTable, _maintainBar = maintainBar, _spellLastCost = snapshot.Spells.LastCost, _objectFlags = objectFlags, _traitArt = traitArt, _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
+          _newspaper = snapshot.Newspaper, _generators = generators, _barLights = snapshot.BarLights, _gamblingRoll = snapshot.GamblingRoll, _spellCollege = snapshot.SpellCollege, _heroOffset = snapshot.HeroOffset };
+        owner.RestoreSpellRuns(spellTable, maintainBar, snapshot.Spells.LastCost);
+        owner.RestoreObjectFlags(objectFlags);
+        owner.RestoreTraitArt(traitArt);
         foreach (var use in encounterUses) owner._encounterUses[use.Key] = use.Value;
         // ARC-DEV-208 (MIG14 S2): the saved runs and their steps (a run's step is re-created at its due time).
         owner.RestoreFlights(snapshot.Flights);
@@ -1703,7 +1706,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             ? _events.QueryPending(SessionEventKinds.Restock).Select(e => e.Payload.Entities[0]).ToHashSet()
             : null;
         _passRespawns = respawns;
-        _passSpellRuns = spellRuns;
+        ReportSpellEvents(spellRuns);
         _passWorld = world;
         // ARC-WORLD-1159: a host with the encounter tables starts the Random Encounters chain with its first pass.
         ArmRandomEncounter();
@@ -1744,7 +1747,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             _passLocks = null;
             _passWaits = null;
             _passRespawns = null;
-            _passSpellRuns = null;
+            StopReportingSpellEvents();
             _passDecays = null;
             _passNpcEncumbranceEnds = null;
             _passBodyDecays = null;
@@ -1818,6 +1821,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
 
     private static bool ValidRole(SessionScriptRole? role) => role is not { } r ||
         SessionValidation.Map(r.Map) && SessionValidation.Entity(r.Entity) && r.Entity != SessionEventKinds.AbsentRole;
+
+    // Runs one spell event through the pass's host, when the host runs spells at all.
+    internal GameEventHandlerOutcome FireSpellRun(GameEventFiring firing) => FireSpellRun(firing, (_passWorld as ISessionSpellWorld)?.SpellRuns);
 
     // Runs one deferred call through the pass's host; a host that cannot run scripts consumes it unrun.
     internal GameEventHandlerOutcome FireScriptCall(GameEventFiring firing)

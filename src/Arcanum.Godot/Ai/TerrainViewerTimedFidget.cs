@@ -50,7 +50,7 @@ public partial class TerrainViewerApp
     {
         if (_readyArea is not { } area) return null;
         var shown = host.ShownWeapon(entity);
-        return AreaBodyMoveArt.FidgetStand(host.Movers.Of(entity) is not null || RewieldedNpcs(host).Contains(entity) || host.InCombatMode(entity), shown.Weapon,
+        return AreaBodyMoveArt.FidgetStand(host.Movers.Of(entity) is not null || WasRewielded(host, entity) || host.InCombatMode(entity), shown.Weapon,
             () => ArmedArt(area, visual, entity, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield), () => BodyMovesOf(area, visual).Stand);
     }
 
