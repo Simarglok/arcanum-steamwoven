@@ -1,15 +1,20 @@
 # What ./arcanum port-report measures (docs/workflow/port-report.md). Tabs between the columns, blanks inside a list.
 # core    OWNER  MEMBERS         what every part of the class gets from the shared core or scene: not counted, but listed
-# slice   NAME   OWNER  LIMIT  FILES   files of OWNER that become a class of their own; File.cs:Method takes the file from that method on
+# view    OWNER  MEMBERS         what will be a class of its own below the planned ones: reading it is no way back then, changing it is
+# slice   NAME   OWNER  LIMIT  FILES   files of OWNER that become a class of their own; File.cs:First..Next takes only the part from one member up to another,
+#                              File.cs:First to the end, File.cs:..Next from the start; a file may stand there several times
 # class   TYPE   LIMIT           a class that exists: what it is given to reach back with
 # shared  TYPE                   the core or scene itself: how large its open side is
 core	Arcanum.Session.GameSessionOwner	_revision _random _actor _rules _difficulty _identity _disposed Version Revise IsCurrent ThrowIfDisposed
-slice	session-flights	Arcanum.Session.GameSessionOwner	10	GameSessionProjectiles.cs GameSessionProjectileObjects.cs GameSessionMissiles.cs GameSessionTrapShots.cs GameSessionSavedFlights.cs
-slice	session-spell-runs	Arcanum.Session.GameSessionOwner	10	GameSessionSpellRuns.cs GameSessionSavedSpells.cs GameSessionSpellCollege.cs GameSessionSpellTraitFields.cs GameSessionTraitArt.cs GameSessionObjectFlags.cs GameSessionObjectStandingStamp.cs
-slice	session-carry-load	Arcanum.Session.GameSessionOwner	10	GameSessionNpcEffects.cs GameSessionNpcLoad.cs GameSessionNpcCarry.cs GameSessionNpcEncumbrance.cs GameSessionNpcInnate.cs GameSessionCarry.cs GameSessionMadeWeightBackfill.cs
+view	Arcanum.Session.GameSessionOwner	_clock _events _maps _story _party _inventory _equipment _effects _experience _advancement _hero _life _reactions _combat _danger _durability _generators _sound
+slice	session-flights	Arcanum.Session.GameSessionOwner	10	GameSessionProjectiles.cs:_shots..LandThrownItem GameSessionProjectiles.cs:EndShot..ThrowingHero GameSessionProjectiles.cs:EndStrike..ShotProjectiles GameSessionTrapShots.cs GameSessionProjectileObjects.cs GameSessionMissiles.cs GameSessionSavedFlights.cs GameSessionNpcAttack.cs:_npcArrows..IsBoomerang GameSessionNpcAttack.cs:EndNpcStrike..HeroArrowTarget
+slice	session-object-flags	Arcanum.Session.GameSessionOwner	10	GameSessionObjectFlags.cs:MaxObjectFlagCritters..LiveSpellRuns GameSessionObjectFlags.cs:ImportObjectFlags GameSessionObjectStandingStamp.cs GameSessionTraitArt.cs
+slice	session-spell-runs	Arcanum.Session.GameSessionOwner	10	GameSessionSpellRuns.cs:_spellRuns..HeroEffectiveStat GameSessionSpellRuns.cs:NewSpellSystem..PaySpellFatigue GameSessionSpellRuns.cs:RejectRun GameSessionSavedSpells.cs:SpellRunIsSaved..SavedSpellRunSlots GameSessionSavedSpells.cs:ImportSpells
+slice	session-item-weight	Arcanum.Session.GameSessionOwner	10	GameSessionCarry.cs:_itemWeights..AttachItemWeights GameSessionCarry.cs:HasItemWeightSource
 core	Arcanum.TerrainViewer.TerrainViewerApp	_areaSession _readyArea _readyMapName _readyMode _worldActor CurrentAreaMap
 slice	client-sound	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAudio.cs TerrainViewerAudioCues.cs TerrainViewerAudioScheme.cs TerrainViewerSoundCallers.cs TerrainViewerScriptSounds.cs TerrainViewerInterfaceSounds.cs TerrainViewerMenuMusic.cs TerrainViewerDialogVoice.cs
-slice	client-eye-candy	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerEyeCandy.cs TerrainViewerEyeCandyLight.cs TerrainViewerEyeCandySounds.cs TerrainViewerScriptEyeCandy.cs TerrainViewerWispGlow.cs TerrainViewerSpellMissiles.cs
-slice	client-bodies	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf TerrainViewerBodyMoves.cs TerrainViewerBodyStyles.cs TerrainViewerTraitBody.cs TerrainViewerWornBody.cs TerrainViewerWornCompanion.cs TerrainViewerDyingAnimation.cs
+slice	client-eye-candy	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerEyeCandy.cs TerrainViewerEyeCandyLight.cs
+slice	client-bodies	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerBodyMoves.cs TerrainViewerBodyStyles.cs TerrainViewerTraitBody.cs TerrainViewerWornBody.cs:_wornBodies..RedrawBody TerrainViewerWornCompanion.cs
+slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs TerrainViewerWornBody.cs:RedrawBody
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene

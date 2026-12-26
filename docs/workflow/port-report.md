@@ -20,8 +20,9 @@ decision (90 s when the queue is free), no gate: exit 0 means measured, also abo
 
 | Row | What it reports |
 | --- | --- |
-| `slice NAME OWNER LIMIT FILES` | A planned cut: which members of the owner these files use and do not hold themselves. `File.cs:Method` takes a file from that method on |
+| `slice NAME OWNER LIMIT FILES` | A planned cut: which members of the owner these files use and do not hold themselves. `File.cs:First..Next` takes the part from one member up to another (`Next` stays outside), `File.cs:First` the rest of the file, `File.cs:..Next` its beginning; a file may stand there several times |
 | `core OWNER MEMBERS` | What every part gets from the shared core or scene. A slice names those it uses and does not count them |
+| `view OWNER MEMBERS` | State that will be a closed class of its own, below the planned ones. A slice says a second number: without the reads of these members, changes still count |
 | `class TYPE LIMIT` | A class that exists: what it is given to reach back with |
 | `shared TYPE` | The core or the scene itself: its public and internal members, a settable one counted twice |
 
@@ -43,10 +44,10 @@ The PR that carries out a cut replaces its `slice` row with a `class` row; a tes
   a name are told apart by their parameters.
 - The class itself given to other code, or put into another object, counts as one, `this to NAME`; it stands for every member that
   code uses, so look at it.
-- The line also says how many of the slice's own members the rest of the old class uses: the size of the new class's open side.
+- The line also says how many of the slice's own members the rest of the old class uses, and a line below names them: the size of the new class's open side.
 - Not counted but listed: members from the `core` row and static methods, which go wherever they belong.
-- The number is of today's code. A member that only the slice uses can move along with it; adding its file, or the file from that
-  method on, to the row shows the effect.
+- The number is of today's code. A member that only the slice uses can move along with it; adding its file, or the part of
+  the file it stands in, to the row shows the effect.
 
 It cannot see: a change through an object that the slice keeps in a field of its own (`_mine.Add(_bag)`, later `_mine[0].Put(1)`);
 the read of `_bag` is counted, the change is not. What reflection does. What code of another library does later with an object it
@@ -79,19 +80,9 @@ It cannot see a way back through a static field, or through `object` and a cast.
 
 ## The planned cuts of stage 2
 
-Measured on 2026-12-26 at `8d4b75423`; the names are in the command's output.
-
-| Cut | Ways back | Read | Change | Limit | Over | Its members the rest uses |
-| --- | --- | --- | --- | --- | --- | --- |
-| `session-flights` | 21 | 12 | 9 | 10 | 11 | 27 |
-| `session-spell-runs` | 41 | 22 | 19 | 10 | 31 | 37 |
-| `session-carry-load` | 55 | 27 | 28 | 10 | 45 | 27 |
-| `client-sound` | 39 | 21 | 18 | 40 | within | 95 |
-| `client-eye-candy` | 67 | 25 | 42 | 40 | 27 | 48 |
-| `client-bodies` | 58 | 23 | 35 | 40 | 18 | 49 |
-
-Only the sound fits as its files stand today. The flights are 11 over. The other four need another cut or a move of the state they
-share first, before their issue starts.
+The first measurement (2026-12-26, whole files): flights 21, spell runs 41, carry load 55, eye candy 67, bodies 58, sound 39. Only the sound fitted.
+The list now holds the cuts that fit; why these, what else was measured, and the order of the work are on the page
+[stage 2: the cuts inside the limits](../architecture/stage-2-cuts.md).
 
 For comparison, two classes that were cut out before this rule: `AreaProjectileFlights` has 66 ways back, `SessionSpellCaster` 95.
 `SessionCore` and `ViewerScene` do not exist yet; their rows report the size once they do.
