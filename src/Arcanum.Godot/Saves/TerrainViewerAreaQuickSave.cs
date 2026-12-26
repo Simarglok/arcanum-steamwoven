@@ -339,7 +339,7 @@ public partial class TerrainViewerApp
         var busy = QuickBusyReason();
         if (busy is QuickBusy.NoActor or QuickBusy.Lifecycle or QuickBusy.MapLoading or QuickBusy.LoadPending) { SetQuickStatus(prefix + "quick load refused: " + Describe(busy)); return false; }
         // ARC-UI-5101 (FW5): every load closes the Fate Point window first, a failed one too (0x542200, the first line of 0x5432B0).
-        if (FateOpen && messages != AreaLoadMessageRoute.NotesOnly) CloseFate(); // NotesOnly: F8 with no save listed returns before the loader (no load)
+        if (messages != AreaLoadMessageRoute.NotesOnly) _windows.Close(WindowCloseReason.GameLoads); // NotesOnly: F8 with no save listed returns before the loader (no load)
         // ARC-DEV-168 (B35): F8 says it is loading before it reads (0x549770, message 5061).
         if (messages is AreaLoadMessageRoute.QuickKey or AreaLoadMessageRoute.NotesOnly) PostMessage(AreaSaveMessages.Note(SaveMessageTexts(), AreaSaveMessages.Loading), "load note");
         var maps = AreaRuntimes();
@@ -445,6 +445,7 @@ public partial class TerrainViewerApp
         _readyArea = _caveLoad is { } cave && runtime.RuntimeMap == cave.Area.Snapshot.RuntimeMap ? cave.Area : _exteriorArea ?? _readyArea;
         ConfigureAreaActor(runtime, runtime.Chart.ToChart(new AreaStepCell(actor.Cell.X, actor.Cell.Y)), actor.Facing);
         AreaHeroOffset.Restore(loaded, _worldActor); // ARC-WORLD-5697
+        _windows.SessionReplaced();
         // ARC-DEV-351: a game loaded on this map opens it again (a quick load to another map goes through StartMapTransfers): marks the save holds here are taken.
         if (_mapTransfers is not null) TakeTeleportedMarks(loaded, actor.Map);
         _camera!.SetAreaPlan(_readyArea!.Plan, WorldViewport, window: _mapWindowCentre is not null, _mapOverview);

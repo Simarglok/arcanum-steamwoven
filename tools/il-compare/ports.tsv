@@ -16,5 +16,6 @@ slice	client-sound	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAudio.
 class	Arcanum.TerrainViewer.ViewerEyeCandy	40
 slice	client-bodies	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerBodyMoves.cs TerrainViewerBodyStyles.cs TerrainViewerTraitBody.cs TerrainViewerWornBody.cs:_wornBodies..RedrawBody TerrainViewerWornCompanion.cs
 slice	client-fallen	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAttack.cs:DeathAnimationOf..AreaFrames TerrainViewerAttack.cs:SyncAreaCombatBodies..AiArtOf TerrainViewerDyingAnimation.cs TerrainViewerWornBody.cs:RedrawBody
+class	Arcanum.TerrainViewer.FateWindow	40
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene

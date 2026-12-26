@@ -1,6 +1,7 @@
 using Arcanum.Input;
 using Arcanum.Input.Godot;
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.World;
 using Godot;
 
@@ -16,18 +17,47 @@ namespace Arcanum.TerrainViewer;
 // (quantity picker 13, follower order 18) are on the same stack. The viewer's state for each (the targeting spell, the armed lockpicks,
 // the pick-pocket flag, the question, the pending order) is set after the stack took the mode and is cleared by the mode's leave step
 // only, so "is a target open" is one question to the stack and a window that replaces a target closes its cursor with the pop.
-public partial class TerrainViewerApp
+public partial class TerrainViewerApp : IFateWindowPort
 {
     private protected readonly AreaInterfaceWindows _interfaceWindows;
     /// <summary>The eye candy; its old names are in TerrainViewerEyeCandyPort.cs.</summary>
     private protected readonly ViewerEyeCandy _eyeCandy;
+
+    /// <summary>The windows in the common shape (<see cref="IViewerWindow"/>), in their written order. The others are still closed by name.</summary>
+    private readonly ViewerWindows _windows;
+    private protected readonly FateWindow _fate;
 
     public TerrainViewerApp()
     {
         _interfaceWindows = new() { PutHeldItemBack = () => PutBackGameCursorItem("the interface mode changed") };
         // The classes cut out of the client, in their order (docs/architecture/code-structure.md): each is given only the scene, its port and classes that stand above it.
         _eyeCandy = new(_scene, this);
+        _fate = new(_scene, this);
+        _windows = new(_fate);
     }
+
+    bool IFateWindowPort.SelfTest => SelfTestBootstrap;
+    bool IFateWindowPort.HeroDead => HeroDownState().Dead;
+    bool IFateWindowPort.WorldTakesKeys => _worldFocused && !WorldModal && !WorldUiFocus;
+    bool IFateWindowPort.SaveListOpen => SaveListOpen;
+    bool IFateWindowPort.QuitAsking => QuitAsking;
+    bool IFateWindowPort.HeroDeathCovering => HeroDeathCovering;
+    bool IFateWindowPort.OptionsOpen => _mainMenu is { Window: AreaMenuWindow.Options };
+    bool IFateWindowPort.OtherWindowOpen => AnyWindowOpen || MainMenuOpen || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen;
+    void IFateWindowPort.AddLayer(CanvasLayer layer) => AddChild(layer);
+    void IFateWindowPort.PlayBarSound(int id, string what) => PlayBarSound(id, what);
+    void IFateWindowPort.ShowBarNotice(string text) => _gameBarNotice = text;
+    void IFateWindowPort.RefreshStatus() => RefreshAreaStatus();
+
+    // The names under which the smoke and the self-test know the Fate window.
+    private protected bool FateOpen => _fate.IsOpen;
+    private protected AreaFateView? _fateView => _fate.View;
+    private protected AreaFateContent? _fateContent => _fate.Content;
+    private protected List<(int Kind, bool Arm, GameSessionDisposition Disposition, GameSessionFailure Failure)> _fateLog => _fate.Log;
+    private protected bool _fateOnTop { get => _fate.OnTop; set => _fate.OnTop = value; }
+    private protected AreaFateContent? AdoptFateContent() => _fate.AdoptContent();
+    private protected void ToggleFate(string source) => _fate.Toggle(source);
+    private protected void ApplyFateStacking() => _fate.ApplyStacking();
 
     /// <summary>True when the window mode is on the stack.</summary>
     private protected bool WindowOpen(InterfaceMode mode) => _interfaceWindows.IsOpen(mode);
