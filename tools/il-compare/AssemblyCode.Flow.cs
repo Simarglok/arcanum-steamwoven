@@ -28,7 +28,7 @@ internal sealed partial class AssemblyCode
             /// <summary>What it puts into an argument or into its receiver.</summary>
             public HashSet<(string Into, Root What)> Kept { get; } = [];
             /// <summary>What still stands in its receiver ("0") or a static field of the class in focus when it is over, by the field of the class in focus when it is known. <see cref="Kept"/> also has what a finally takes out again.</summary>
-            public HashSet<(string Into, string? Field, Root What)> Left { get; } = [];
+            public HashSet<(string Into, string? Field, Root What, bool Late)> Left { get; } = [];
         }
 
         public readonly record struct Method(AssemblyCode Code, MethodDefinitionHandle Handle);
@@ -82,7 +82,22 @@ internal sealed partial class AssemblyCode
         }
 
         /// <summary>The parameters that a method keeps: puts, itself or by what it calls, into its object or a static field of its class, also something that the parameter hands out. What a finally takes out again is not kept. A method without code here keeps all, in doubt.</summary>
-        public IReadOnlyList<string> KeptOf(Method method) => method.Code._md.GetMethodDefinition(method.Handle).RelativeVirtualAddress == 0
+        public IReadOnlyList<string> KeptOf(Method method)
+        {
+            var kept = LeftBy(method);
+            if (_excused.Count == 0 || _checked) return kept;
+            // A finally was trusted: does any method of the class copy such a field? Then all is read again without that trust.
+            _checked = true;
+            var (code, type) = _types[focus];
+            foreach (var one in code._md.MethodDefinitions.Where(m => code._md.GetMethodDefinition(m) is { RelativeVirtualAddress: not 0 } d && code.Outermost(d.GetDeclaringType()) == code.Outermost(type) && !code.IsNumbered(m))) Of(new(code, one));
+            if (!_copied.Overlaps(_excused)) return kept;
+            _known.Clear();
+            _users.Clear();
+            return LeftBy(method);
+        }
+        private bool _checked;
+
+        private IReadOnlyList<string> LeftBy(Method method) => method.Code._md.GetMethodDefinition(method.Handle).RelativeVirtualAddress == 0
             ? [.. method.Code.ParametersOf(method.Handle).Select((_, i) => method.Code.ParameterName(method.Handle, i + 1))]
             : [.. Of(method).Left.Where(k => int.TryParse(k.What.At, out var at) && at > 0).Select(k => method.Code.ParameterName(method.Handle, int.Parse(k.What.At))).Distinct()];
 
@@ -218,15 +233,18 @@ internal sealed partial class AssemblyCode
         {
             var (found, il) = (new HashSet<string>(), CodeOf(method).Code.Il);
             for (var i = from; i < il.Count && il[i].Op.FlowControl is FlowControl.Next or FlowControl.Call; i++)
-                if (i > from && il[i - 1].Op == OpCodes.Ldnull && (il[i].Op == OpCodes.Stfld || il[i].Op == OpCodes.Stsfld) && FieldOf(method.Code, (EntityHandle)il[i].Operand!) is var field && field.Type == focus) found.Add(field.Name);
+                if (i > from && il[i - 1].Op == OpCodes.Ldnull && (il[i].Op == OpCodes.Stfld && i > from + 1 && OnThis(i - 2) || il[i].Op == OpCodes.Stsfld) && FieldOf(method.Code, (EntityHandle)il[i].Operand!) is var field && field.Type == focus) found.Add(field.Name);
                 else if (il[i].Op == OpCodes.Call && _nulling.Add(method) && CalleeOf(method.Code, (EntityHandle)il[i].Operand!) is { Own: { } own } callee)
                 {
-                    if (callee.Type == focus && own.Code._md.GetMethodDefinition(own.Handle).RelativeVirtualAddress != 0) found.UnionWith(Nulls(own));
+                    if (callee.Type == focus && (!callee.Instance || callee.Parameters.Length == 0 && i > from && OnThis(i - 1)) && own.Code._md.GetMethodDefinition(own.Handle).RelativeVirtualAddress != 0) found.UnionWith(Nulls(own));
                     _nulling.Remove(method);
                 }
             return found;
+            bool OnThis(int at) => CodeOf(method).Instance && il[at].Op == OpCodes.Ldarg_0;
         }
         private readonly HashSet<Method> _nulling = [];
+        /// <summary>The fields of the class in focus whose value is also put somewhere else, and those that a finally was trusted with.</summary>
+        private readonly HashSet<string> _copied = [], _excused = [];
 
         /// <summary>The types right below a class or an interface.</summary>
         private ILookup<string, (AssemblyCode Code, TypeDefinitionHandle Type)> Below => _below ??= _types.SelectMany(t => Lines(t.Value.Code, t.Value.Type).Select(up => (up, t.Value))).ToLookup(p => p.up, p => p.Value);
@@ -336,7 +354,7 @@ internal sealed partial class AssemblyCode
                 do { _grew = false; _read.Clear(); Enter(start); } while (_grew);
                 foreach (var root in _results.GetValueOrDefault(start, None))
                     if (!root.Made) _summary.Returned.Add(root);
-                    else { _summary.Fresh = true; _summary.Inside.UnionWith(Closure([root]).Where(r => !r.Made)); }
+                    else { _summary.Fresh = true; _summary.Inside.UnionWith(Reached([root])); }
                 return Size() > before;
             }
 
@@ -390,15 +408,15 @@ internal sealed partial class AssemblyCode
             private bool Tells(Callee callee, HashSet<Root> on) => callee.Type == flow.Focus && on.Contains(new("0"));
 
             /// <summary>
-            /// Whether a finally of this method sets the field to null again whatever happens after the instruction that is read now: this stands in its try, or before it with nothing that leaves in between.
+            /// Whether a finally of this method sets the field to null again whatever happens after the instruction that is read now: this stands in its try, or before it with no call and no way out in between.
             /// </summary>
             private bool Cleared(string? field)
             {
-                if (field is null) return false;
+                if (field is null || flow._copied.Contains(field)) return false;
                 var code = flow.CodeOf(start).Code;
                 return code.Body.ExceptionRegions.Any(r => r.Kind == ExceptionRegionKind.Finally && _here < code.At(r.HandlerOffset)
-                    && code.Il.Skip(_here).Take(code.At(r.TryOffset) - _here).All(i => i.Op.FlowControl is FlowControl.Next or FlowControl.Call)
-                    && flow.Nulls(new(start.Code, start.Handle), code.At(r.HandlerOffset)).Contains(field));
+                    && code.Il.Skip(_here + 1).Take(code.At(r.TryOffset) - _here - 1).All(i => i.Op.FlowControl == FlowControl.Next)
+                    && flow.Nulls(new(start.Code, start.Handle), code.At(r.HandlerOffset)).Contains(field) && flow._excused.Add(field) is var _);
             }
 
             /// <summary>Puts values into what is made here, and tells the caller of those that go into something it gave.</summary>
@@ -409,21 +427,32 @@ internal sealed partial class AssemblyCode
                     if (root.Made) { if (root.At[0] is 'L' or 'N') Put(Cell(root.At, root.At[0] == 'L' || root.At.Contains('|') ? "" : "*"), kept.Where(r => r != root)); }
                     else
                     {
-                        foreach (var one in kept.Any(r => r.Made) ? kept.Where(r => !r.Made).Concat(Closure(kept.Where(r => r.Made)).Where(r => !r.Made)) : kept) if (one.At != root.At) _summary.Kept.Add((root.At, one));
+                        foreach (var one in Reached(kept)) if (one.At != root.At) _summary.Kept.Add((root.At, one));
                         // A method of the class itself says what it leaves there.
-                        if ((root.At == "0" || root is { At: "static", Name: not null }) && !(told && root == new Root("0"))) Leave(root.At, root.Deep ? null : root.Name, what);
+                        if ((root.At == "0" || root is { At: "static", Name: not null }) && !(told && root == new Root("0"))) Leave(root.At, root.Deep ? null : root.Name, what, _here == int.MaxValue);
                     }
             }
 
-            /// <summary>Notes what is left in the object or a static field: also what is in an object or a lambda made here.</summary>
-            private void Leave(string into, string? field, IEnumerable<Root> what)
+            /// <summary>What was not made here among these and in the objects and lambdas made here, with what a lambda took along.</summary>
+            private HashSet<Root> Reached(IEnumerable<Root> what)
             {
-                if (field is not null && !flow.Holds(field) || Cleared(field)) return;
-                var (seen, todo) = (new HashSet<Root>(), new Stack<Root>(what));
+                var (found, seen, todo) = (new HashSet<Root>(), new HashSet<Root>(), new Stack<Root>(what));
                 while (todo.TryPop(out var one))
-                    if (!seen.Add(one)) continue;
-                    else if (!one.Made) { if (one.At != into) _summary.Left.Add((into, field, one with { Name = null })); }
-                    else foreach (var inside in Closure([one]).Concat(_functions.TryGetValue(one.At, out var function) ? function.On : None).ToArray()) todo.Push(inside);
+                    if (!one.Made) found.Add(one);
+                    else if (seen.Add(one)) foreach (var inside in Closure([one]).Concat(_functions.TryGetValue(one.At, out var function) ? function.On : None).ToArray()) todo.Push(inside);
+                return found;
+            }
+
+            /// <summary>Notes what is left in the object or a static field.</summary>
+            /// <param name="late">It may be put there after the call: by a lambda or an async method.</param>
+            private void Leave(string into, string? field, IEnumerable<Root> what, bool late)
+            {
+                if (field is not null && !flow.Holds(field)) return;
+                var reached = Reached(what);
+                // A copy of a field outlives the field.
+                foreach (var one in reached) if (one.Name is { } from && from != field) flow._copied.Add(from);
+                if (!late && Cleared(field)) return;
+                foreach (var one in reached) if (one.At != into) _summary.Left.Add((into, field, one with { Name = null }, late));
             }
 
             private void Change(IEnumerable<Root> value, string what, bool deep)
@@ -634,8 +663,8 @@ internal sealed partial class AssemblyCode
                             Change(value, label, change.Deep);
                         }
                         foreach (var kept in summary.Kept.ToArray().GroupBy(k => k.Into).Where(k => k.Key != "static")) Keep(kept.Key == "0" ? on : given.ElementAtOrDefault(int.Parse(kept.Key) - 1) ?? None, kept.SelectMany(k => Named(k.What)), told: kept.Key == "0" && Tells(callee, on));
-                        foreach (var (into, field, what) in summary.Left.ToArray().Where(l => l.Into == "static" ? callee.Type == flow.Focus : Tells(callee, on)))
-                            Leave(into, field, Named(what));
+                        foreach (var (into, field, what, late) in summary.Left.ToArray().Where(l => l.Into == "static" ? callee.Type == flow.Focus : Tells(callee, on)))
+                            Leave(into, field, Named(what), late || _here == int.MaxValue);
                         back.UnionWith(summary.Returned.ToArray().SelectMany(Named));
                         if (summary.Fresh) { back.Add(new(site)); Put(Cell(site, "*"), summary.Inside.ToArray().SelectMany(Named)); }
                     }

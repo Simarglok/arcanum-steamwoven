@@ -27,6 +27,7 @@ internal sealed partial class Ports
         // How it is made: by its constructors, or by its own methods that make one, whichever is given more.
         var (kept, seen) = new[] { open.Where(m => m.Name == "constructor"), open.Where(m => Makes(m) && m.Name != "constructor") }.Select(by => Count(by, [], (_, _) => true)).MaxBy(m => m.Ways.Sum(g => g.Names.Count));
         var rest = open.Where(m => !Makes(m)).ToArray();
+        foreach (var m in rest.Where(m => m.At is not null)) flow.KeptOf(m.At!.Value); // what one method shows of a field may change the answer for another
         var keeps = rest.Where(m => m.At is not null).ToDictionary(m => m, m => flow.KeptOf(m.At!.Value).ToHashSet());
         bool Keeps(AssemblyCode.OpenMember m, string parameter) => m.At is null || keeps[m].Contains(parameter);
         kept.AddRange(Count(rest, seen, Keeps).Ways);

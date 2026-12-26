@@ -13,7 +13,7 @@ public sealed partial class PortsTests
         public record Bundle(Func<int> Count, Action Done); public record Everything(IPort Port, Bundle Rest);
         public sealed class Options { public required IPort Port { get; init; } public Func<int>? Count { get; set; } public Action? Done { get; set; } }
         public readonly record struct Pair(Func<int> Count, Action Done);
-        public record Limits(int Most, int Least); public sealed class Peer { public void Work() { } } public sealed class Job(IPort port, Limits limits) { public Limits Limits { get; private set; } = limits; public void Do() { port.Revise(); Limits = new(port.Cell, 1); } }
+        public record Limits(int Most, int Least); public sealed class Peer { public void Work() { } } public sealed class Later { private Action? _a; public void Set(IPort p) => _a = () => p.Revise(); public void Go() => _a?.Invoke(); } public sealed class Job(IPort port, Limits limits) { public Limits Limits { get; private set; } = limits; public void Do() { port.Revise(); Limits = new(port.Cell, 1); } }
         public record Upper(IPort Port, Func<int> Count); public record Lower(IPort Port, Func<int> Count, Action Done) : Upper(Port, Count);
         public class OptionsBase { public IPort? Port { get; set; } public Func<int>? Count { get; set; } } public sealed class OptionsBelow : OptionsBase { public Action? Done { get; set; } }
         public sealed class OptionsThatWork { public IPort? Port { get; set; } public Func<int>? Count { get; set; } public Action? Done { get; set; } public bool Ready() => Port != null; }
@@ -87,6 +87,15 @@ public sealed partial class PortsTests
     [DataRow("private (int N, IPort P)? _pair; public void Attach(IPort port) { var pair = (1, port); _pair = pair; }", "Attach(port)", DisplayName = "in a tuple")]
     [DataRow("private IPort? _p; public void Attach(IPort port) { _p = port; try { port.Revise(); } catch { _p = null; } }", "Attach(port)", DisplayName = "taken out only when the call fails")]
     [DataRow("private IPort? _p; public async System.Threading.Tasks.Task Attach(IPort port) { await System.Threading.Tasks.Task.Yield(); _p = port; }", "Attach(port)", DisplayName = "in an async method")]
+    [DataRow("private readonly Later _l = new(); public void Attach(IPort port) => _l.Set(port);", "Attach(port)", DisplayName = "in a lambda that a helper object makes")]
+    [DataRow("private Action? _a; public void Attach(IPort port) => _a = Wrap(port); private static Action Wrap(IPort p) => () => p.Revise();", "Attach(port)", DisplayName = "in a lambda that a method hands out")]
+    [DataRow("private readonly List<Action> _q = []; public void Attach(IPort port) => Queue(_q, port); private static void Queue(List<Action> q, IPort p) => q.Add(() => p.Revise());", "Attach(port)", DisplayName = "in a lambda put into a list by a method")]
+    [DataRow("private IPort? _t, _k; public void Run(IPort port) { _t = port; try { _k = _t; } finally { _t = null; } }", "Run(port)", DisplayName = "copied to a second field before the finally")]
+    [DataRow("private IPort? _t, _k; public void Run(IPort port) { _t = port; try { Go(); } finally { _t = null; } } private void Go() => _k = _t;", "Run(port)", DisplayName = "copied by a method called in the try")]
+    [DataRow("private IPort? _t, _k; public void Run(IPort port) { _t = port; try { Go(); } finally { _t = null; } } private IPort? Now() => _t; private void Go() => _k = Now();", "Run(port)", DisplayName = "copied by way of a method that hands it out")]
+    [DataRow("private IPort? _t; public void Run(IPort port) { try { _ = Go(port); } finally { _t = null; } } private async System.Threading.Tasks.Task Go(IPort p) { await System.Threading.Tasks.Task.Yield(); _t = p; }", "Run(port)", DisplayName = "put in by an async method after the finally")]
+    [DataRow("private IPort? _t; public void Run(IPort port, Part o) { _t = port; try { port.Revise(); } finally { o._t = null; } }", "Run(port)", DisplayName = "taken out of another object")]
+    [DataRow("private IPort? _t; public void Run(IPort port) { _t = port; port.Revise(); try { port.Revise(); } finally { _t = null; } }", "Run(port)", DisplayName = "a call before the try that may fail")]
     [DataRow("private IPort? _p; public void Attach(IPort port) { Run(port); _p = port; } public void Run(IPort port) => port.Revise();", "Attach(port)", DisplayName = "kept by one method and passed to another: kept")]
     [DataRow("private IPort? _p; public void Run(IPort port) { _p = port; port.Revise(); _p = null; }", "Run(port)", DisplayName = "taken out again, but not when the call fails")]
     [DataRow("private IPort? _p; public void Run(IPort port) { try { port.Revise(); } finally { _p = null; } _p = port; }", "Run(port)", DisplayName = "put in after the finally")]

@@ -72,7 +72,7 @@ internal sealed partial class Ports
         // What it is given itself, counted as for a class: hooks that others set and parameters it keeps are ways back too, the other parameters are passed.
         var usedOutside = uses.Where(u => !Inside(u.FromFile, u.FromLine) && !u.Building && Mine(u)).ToArray();
         var open = code.Open(slice.Owner, given: true, (usedOutside.Where(u => !u.Method.IsNil).Select(u => u.Method).ToHashSet(), usedOutside.Where(u => u.Method.IsNil && u.Write).Select(u => u.Member).ToHashSet()))
-            .Where(m => m.At is { } at ? handles.Contains(at.Handle) : state.Contains(m.Name) || held.Any(h => h.Name == m.Name));
+            .Where(m => m.Name != "constructor" && (m.At is { } at ? handles.Contains(at.Handle) : state.Contains(m.Name) || held.Any(h => h.Name == m.Name)));
         var (kept, passed) = Given(open, flow, new HashSet<string> { slice.Owner.Replace('+', '/') }, new SortedSet<string>(StringComparer.Ordinal));
         var sum = reads.Length + changes.Length + kept.Sum(g => g.Names.Count);
         var views = reads.Where(m => slice.Views.Contains(m.Split('.', '(')[0])).ToArray();
