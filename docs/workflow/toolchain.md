@@ -2253,6 +2253,16 @@ python3 -B tools/steamwoven_ui/ring_button_kit.py sheet --out FILE [--only NAME,
 python3 -B tools/steamwoven_ui/ring_button_kit.py self-test
 ```
 
+## Steamwoven round brass of the schematic window (ARC-UI-5743, ARC-UI-5742)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py build --local-root local/steamwoven-ui --out DIR        # five masters, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py check --local-root local/steamwoven-ui --masters DIR    # circles, middles, light against the original
+```
+
+`tools/steamwoven_ui/schem_rounds.py` (private venv of `schematic.py`) makes the list tab (art 6, at rest and pressed), the rim of the assemble dome (357) and the bar under it (`fixture.schem_channel`) from the original's window.
+Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`.
+
 ## Steamwoven square HUD buttons, batch B-BUTTONS slice 1 (ARC-UI-2482)
 
 Production of the kit parts of the five square buttons of the top strip (Character 169, Inventory 186, Logbook 187, Map of the town 193, World map 194; lit arts 561, 559, 560, 558, 195), the first slice of batch B-BUTTONS
@@ -2846,11 +2856,11 @@ The variant `toprounds` (about 30 s) saves the six round bar buttons idle, hover
 ## Steamwoven strip seams and top strip board (ARC-UI-3189)
 
 ```sh
-python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json OUT]     # SWI-VER-5 at both strip joins of every kit window and two-strip screen, about 10 s; exit 1 while a join fails
+python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--originals DIR] [--bare] [--json OUT]     # SWI-VER-5: the wood at both strip joins of every kit window and two-strip screen against the original's, about 6 s; exit 1 while a join fails
 "$SCHEM_PY" -B tools/steamwoven_ui/top_strip_build.py --out DIR [--masters DIR]         # the top strip's board, iron ends, slots and plugs from the original's strip, about 6 s (SCHEM_PY: the private venv of schematic.py)
 ```
 
-Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
+Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. It needs the census frames (the original's window arts). The seam ratio is a number without a bound. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
 
 ## Steamwoven top strip small parts (ARC-UI-5835)
 

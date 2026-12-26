@@ -84,6 +84,7 @@ SIGNS = {"m_dnbut": RED_SIGN, "m_upbut": RED_SIGN,
          "combineindicator2": (lambda r, g, b: r >= 60 and g >= 60, lambda r, g, b: ramp(min(r, g) - b, 50, 110)),
          "combineindicator3": (lambda r, g, b: g >= 100 and r >= 70, lambda r, g, b: ramp(g, 100, 160))}
 SIGN_REACH = {"plate": 0.66, "picture": 0.80}   # shares of the disc's radius within which a sign lies (outside: the ring, the gloss, the rim)
+MOVED = ("plate.bgrn_but", "plate.bgrn_but_pressed", "plate.combinebutt", "plate.combinebutt_pressed")   # the kit's come from schem_rounds.py (ARC-UI-5743, ARC-UI-5742): `build` writes them only into an --out of its own
 CODEX_PAD = 2                           # art units of flat ground round the piece on its square Codex canvas
 GROUND = school_kit.GROUND
 LABEL_FONT = button_kit.LABEL_FONT
@@ -134,6 +135,12 @@ def provenance_of(ident: str) -> str:
 
 def note_of(ident: str) -> str:
     """The manifest's note of a part with the default look."""
+    if ident in MOVED:
+        return f"{_note_of(ident)}; " + ("rim: schem_rounds.py, ARC-UI-5742" if "combinebutt" in ident else "ring and pressed shade: schem_rounds.py, ARC-UI-5743")
+    return _note_of(ident)
+
+
+def _note_of(ident: str) -> str:
     b = coverage()[ident]
     if ident.startswith("glyph."):
         return f"EMPTY: the face of art {b.art} is whole in the plate (ring_button_kit.py, ARC-UI-3269)"
@@ -856,7 +863,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     local_root, frames = args.local_root, frames_of(args)
     out = args.out or local_root / "masters"
     records = local_root / "provenance" / "rule" if args.out is None else out / "records"
-    built = [(b, button_parts(local_root, frames, b, args.dome, args.source)) for b in selected(args)]
+    shared = out.resolve() == (local_root / "masters").resolve()
+    built = [(b, {ident: image for ident, image in button_parts(local_root, frames, b, args.dome, args.source).items() if not shared or ident not in MOVED}) for b in selected(args)]
     for _, parts in built:
         for ident, image in parts.items():
             covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)

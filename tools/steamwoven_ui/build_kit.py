@@ -144,6 +144,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
     if tool == "window_parts" and window_parts.BY_ID[fixture.ident].find == "rule":
         task = "ARC-UI-4632" if fixture.ident == "fixture.panel_divider_shade" else "ARC-UI-4613"
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
+    if fixture.ident == window_parts.MOVED:
+        how = "made from the original with three round holes by schem_rounds.py (ARC-UI-5742), once cut from the HD frame by window_parts.py"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
     if tool == "count_icons":
@@ -599,6 +601,9 @@ LOGBOOK_FRAME = "sheet.book_quests"
 # ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
 READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
+# ARC-UI-5793 (BD-D): the pictures a written item or a script opens there; reading_picture.py pins the accepted files (a test pins the ids)
+READING_PICTURES = frozenset({"sheet.tarantsewer", "sheet.tarantmap", "sheet.saltysmap", "sheet.tollosmap", "sheet.tullamural", "sheet.mazzerinsmystery", "sheet.musicboxmap", "sheet.bloodstone",
+                              "sheet.vorman"})
 # ARC-UI-5833, ARC-UI-5847: the reading window, the logbook, the schematic window, the inventory family and the character sheet have one wood, the original's own plank in high resolution (plank.py)
 PLANK = "the original's own plank in high resolution (plank.py, ARC-UI-5833)"
 READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
@@ -610,6 +615,7 @@ MENU_COVER = "hardware.saveshotcover"
 MENU_WAITS = "menu_backdrop.py, ARC-UI-2934; not installed before #5888"
 # ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
 MAP_FRAME = "backdrop.mapmain"
+SLOT_OVERLAYS = {"hardware.schem_no_item": "red", "hardware.schem_have_item": "green"}   # ARC-UI-5676: the schematic window's component overlays (slot_overlay.py)
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
 
 # ARC-UI-2935 (BD-H): of the eight full-screen plates only the options window's is drawn from the kit; options_backdrop.py makes it (a test pins the id)
@@ -759,6 +765,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:reading_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
+        if ident in READING_PICTURES:  # ARC-UI-5793 (BD-D): a script-given picture with its shadow, clear round it
+            part["status"], part["provenance"] = "master", f"rule:reading_picture:{ident}"
+            part["note"] = "worked by hand from the original art, its enlargement and the HD pack's frame; its own cast shadow, clear round it; accepted by the owner, pinned and checked by reading_picture.py"
         if ident in MENU_PIECES or ident == MENU_COVER:  # ARC-UI-2934 (BD-G)
             part["status"], part["provenance"] = "generated", f"codex:menu_backdrop:{ident}"      # the plank's fine detail has two Codex pictures (plank.py)
             what = ("the preview's frame, a cut of the same picture as backdrop.saveloadbackground, the oval open" if ident == MENU_COVER else
@@ -768,6 +777,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "
                             "bracket from the old HD pack (map_backdrop.py, #3112, #5674); Travel dome kept (#5491)")
+        if ident in SLOT_OVERLAYS:
+            part["status"], part["provenance"] = "master", f"rule:slot_overlay:{ident}"
+            part["note"] = (f"the art's paper dyed {SLOT_OVERLAYS[ident]}, opaque, no frame: the art's own specks with crisp irregular edges, thin fibres by rule; under the item's picture; "
+                            "drawn at slot_overlay.DRAWN, up to 0.41 units past the art (slot_overlay.py, ARC-UI-5676)")
         if ident == MAP_COVER:
             part["status"], part["provenance"] = "master", f"rule:map_cover:{ident}"
             part["note"] = ("the upper half of backdrop.mapmain's bracket: the same brass (the old HD pack's art 138), place and light, its outline fitted to art 217, "

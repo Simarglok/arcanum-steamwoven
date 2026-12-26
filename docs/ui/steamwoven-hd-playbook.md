@@ -56,7 +56,8 @@ In this order (TRD [Asset kit](steamwoven-interface-trd.md#asset-kit) and
    original stays solid (the plus and minus 23/24/770/771, the triangles 757/758); signs at rest are
    solid; lamps carry a fine lattice; a sign keeps the original's share of its dome or well.
 4. **Method A for surfaces** (SWI-GEN-5): wood by Codex, metal, text and runtime zones from the original
-   by mask; seam target at most 1.8 (SWI-GEN-5), kit joins gated at 1.5 (SWI-VER-5).
+   by mask; seam target at most 1.8 (SWI-GEN-5); a window's wood keeps its own
+   light to the strips, as the original's (SWI-VER-5).
 5. **Difference cut from the old HD frame** for labels and fixtures on a surface (#3299, #3321): inpaint
    the ground under the part and take the difference (lighter = fill with alpha, darker = a translucent
    shadow layer).
@@ -156,7 +157,7 @@ part carries both of these, apart from the other numbers and pictures:
 - **(b) Join crops.** 4x crops of every join (part and background, part and socket ring, part and
   neighbouring part) on the real kit background, at 2560x1440 and at a fractional scale (1920x1080 or
   1366x768), each beside the original's same join. No gap, light or dark fringe, halo, step, doubled
-  ring or seam of a different tone. This look check is on top of the seam ratio gate of
+  ring or seam of a different tone. This look check is on top of the join check of
   [TRD SWI-VER-5](steamwoven-interface-trd.md#verification) and the fit tool's halo gate (SWI-VER-3)
   and replaces neither.
 

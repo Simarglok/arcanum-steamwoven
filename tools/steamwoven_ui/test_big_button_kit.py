@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import io
 import json
 import math
@@ -167,6 +168,30 @@ class PartTests(unittest.TestCase):
                     p = at(idle, x, y)
                     if p[3] > 0:
                         self.assertLess(p[0], 150, (x, y, p))      # the old background of the synthetic frame is (200, 40, 200)
+
+    def test_the_travel_domes_gap_is_black_and_the_dome_unchanged(self):
+        # ARC-UI-5863: the old ring starts at 26.7 units here, inside the cut of 27.2
+        by = {b.name: b for b in bk.BUTTONS}
+        b = by["maptravelbut"]
+        self.assertEqual([x.name for x in bk.BUTTONS if x.gap], ["maptravelbut"])
+        near, far = b.gap
+        self.assertAlmostEqual(b.circle.cut, 27.2)
+        frame = olive_frame(b, 4, (27.51, 28.05), 25.0)
+        master = bk.master_of(b)
+        plain = bk.round_part(frame, dataclasses.replace(b, gap=None), master, None)
+        part = bk.round_part(frame, b, master, None)
+        stray = 0
+        for y in range(part.h):
+            for x in range(part.w):
+                d = math.hypot((x + 0.5) * 57 / part.w - b.face[0], (y + 0.5) * 57 / part.h - b.face[1])
+                p, q = at(part, x, y), at(plain, x, y)
+                self.assertEqual(p[3], q[3])
+                if d <= near:
+                    self.assertEqual(p, q, (x, y))
+                elif d >= far:
+                    self.assertEqual(p[:3], (0, 0, 0), (x, y))
+                    stray += max(q[:3]) > 60
+        self.assertGreater(stray, 100)      # without the gap rule the old ring shows
 
     def test_the_glyph_is_empty_and_the_states_share_the_size(self):
         by = {b.name: b for b in bk.BUTTONS}

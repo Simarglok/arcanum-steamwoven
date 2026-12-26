@@ -73,8 +73,8 @@ class Table(unittest.TestCase):
             if not part.frame:
                 by_source.setdefault(part.source, set()).add(part.art.art)
         self.assertEqual(by_source["pack"], {241, 242, 243, 245, 246, 247})
-        self.assertEqual(by_source["codex"], {141, 142, 143, 144, 204, 244, 248, 249})
-        self.assertEqual(by_source["rule"], {205, 206, 814})
+        self.assertEqual(by_source["codex"], {141, 142, 143, 144, 244, 248, 249})
+        self.assertEqual(by_source["rule"], {204, 205, 206, 814})
         self.assertEqual({p.source for p in marker_kit.PARTS.values() if p.frame}, {"rule"})
         self.assertEqual(marker_kit.provenance_of("glyph.mm_cross_lit"), "rule:marker_kit:glyph.mm_cross_lit")
         self.assertEqual(marker_kit.provenance_of("glyph.cvr_armor"), "codex:marker_kit:glyph.cvr_armor")
@@ -99,6 +99,26 @@ class Rule(unittest.TestCase):
         self.assertEqual(made.pixel(15, 15), (0, 0, 0, 255))
         self.assertEqual(made.pixel(15, 1), (217, 142, 249, 255))
         self.assertEqual(made.pixel(1, 1)[3], 0)
+
+    def test_the_party_cross_has_open_notches_and_the_originals_arms(self) -> None:
+        size = (44, 44)   # four master pixels an original one
+        made = marker_kit.cross_marker(size)
+
+        def cell(x: int, y: int) -> tuple[float, float]:
+            """The mean red (over clear ground) and the coverage of one original cell."""
+            pixels = [made.pixel(x * 4 + i, y * 4 + j) for j in range(4) for i in range(4)]
+            return sum(p[0] * p[3] for p in pixels) / 255 / 16, sum(p[3] for p in pixels) / 255 / 16
+
+        for x, y in ((5, 5), (5, 1), (4, 1), (3, 1), (4, 2), (5, 3)):
+            self.assertGreater(cell(x, y)[0], 235, f"red at {x}, {y}")
+        for x, y in ((2, 2), (3, 3), (5, 0)):
+            self.assertLess(cell(x, y)[0], 40, f"black at {x}, {y}")
+            self.assertGreater(cell(x, y)[1], 0.9, f"solid at {x}, {y}")
+        self.assertLess(sum(cell(x, y)[1] for x in range(2) for y in range(2)) / 4, 0.15, "the notch is open")
+        for y in range(size[1]):
+            for x in range(size[0]):
+                self.assertEqual(made.pixel(x, y), made.pixel(size[0] - 1 - x, y))
+                self.assertEqual(made.pixel(x, y), made.pixel(y, x), "the four arms are one shape")
 
     def test_the_new_place_ring_keeps_its_cross_and_a_clear_inside(self) -> None:
         yellow = (255, 246, 0, 255)
@@ -309,7 +329,8 @@ class Chain(unittest.TestCase):
         self.assertEqual(read("glyph.mm_chest")["source"]["picture"], f"{marker_kit.MARKER_ITEM}.png")
         self.assertEqual(read("glyph.mm_skull")["source"]["picture"], "skull-neutral.png")
         lit = read("glyph.mm_cross_lit")
-        self.assertEqual((lit["made_from"], lit["source"]), ("glyph.mm_cross", read("glyph.mm_cross")["source"]), "a highlighted frame traces to the sheet")
+        self.assertEqual((lit["made_from"], lit["source"]), ("glyph.mm_cross", read("glyph.mm_cross")["source"]), "a highlighted frame traces to the first part's source")
+        self.assertIsNone(lit["source"], "the party's cross is drawn by rule, not read from the sheet (#5672)")
         self.assertEqual(lit["original"]["frame"], "204-MM_Cross/f0.png")
         self.assertIsNone(read("glyph.mm_loc_lit")["source"])
 
