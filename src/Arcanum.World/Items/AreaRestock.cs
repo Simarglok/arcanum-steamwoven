@@ -66,7 +66,7 @@ public sealed class AreaRestockHost
     /// <summary>
     /// The restock schedule at an inventory window open (0x5733A9 in 0x5727B0, ledger RK2): the window's shown object (in the barter
     /// mode the merchant's substitute container when it has one, else the merchant, RK9; in the loot mode the looted holder) gets a new
-    /// restock event when its T0 inventory source is not 0. Null when the object is no seed holder of the actor's map (a junk pile, the
+    /// restock event when its T0 inventory source is not 0. Null when the object is no seed holder that stands on the actor's map (a junk pile, the
     /// PC): nothing is asked of the session.
     /// </summary>
     public static GameSessionMutationResult? Schedule(GameSessionOwner session, AreaInventoryHost inventory, string shown)
@@ -76,9 +76,9 @@ public sealed class AreaRestockHost
         ArgumentNullException.ThrowIfNull(shown);
         var runtimeMap = session.QueryActor().Map.RuntimeMap;
         var map = inventory.Maps.FirstOrDefault(found => found.RuntimeMap == runtimeMap);
-        // ARC-DEV-386 (E1-c4): a critter the session created on that map is a holder of its one-row map.
+        // ARC-DEV-386 (E1-c4): a critter the session created is a holder of its one-row map. An NPC of another map that stands here (a companion the hero dismissed or leads here) is one of its home map (ARC-WORLD-5892).
         if (map is null || !map.Seed.Holders.Any(holder => holder.Entity == shown))
-            map = inventory.Resolver.CreatedMap(shown) is { } created && created.RuntimeMap == runtimeMap ? created : null;
+            map = AreaInventoryHost.HolderOn(session, runtimeMap, shown) is null ? null : inventory.Resolver.Resolve(shown).Record?.Map;
         if (map is null) return null;
         return session.ScheduleRestock(session.Version, shown, map.RestockSeed(shown).InventorySource != 0);
     }
@@ -304,9 +304,9 @@ public sealed class AreaRestockHost
         _ => Arcanum.Data.Lighting.CarriedLightSize.None,
     };
 
-    /// <summary>Whether a seed item carries the persistent flag 0x2000 (RK5); an item the session made carries none.</summary>
+    /// <summary>Whether a seed item carries the persistent flag 0x2000 (RK5); an item the session made carries none. Asked of <paramref name="map"/>, else of the map of that number the resolver read (the home map of an NPC dismissed elsewhere is no map of the host's own).</summary>
     public bool Persistent(SessionMapId map, string item) =>
-        _inventory.Maps.FirstOrDefault(found => found.RuntimeMap == map.RuntimeMap)?.Persistent(item) == true;
+        _inventory.Map(map.RuntimeMap)?.Persistent(item) == true || _inventory.Resolver.Resolve(item).Record is { } read && read.Map.RuntimeMap == map.RuntimeMap && read.Map.Persistent(item);
 
     /// <summary>
     /// The set of an inventory source as the regeneration reads it (0x4BF5D0, RK6, RK7): a parsed set generates; a set the load emptied
