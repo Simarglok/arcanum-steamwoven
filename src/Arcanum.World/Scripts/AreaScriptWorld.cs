@@ -127,7 +127,7 @@ public sealed record AreaScriptWorld
     public required Func<string, int, string>? ScriptStopSpell { get; init; }
     /// <summary>A script's attack (36, 0x447D2F): raises the attack event of the attacker on the victim (flags 2, loudness 1) and answers the stop of its plan. (ARC-SCRIPT-1620, TI6.)</summary>
     public required Func<string, string, string>? ScriptAttack { get; init; }
-    /// <summary>A script's change of an NPC's reaction toward the PC: set reaction (30) when the flag is true, else adjust reaction (31). (ARC-SCRIPT-1163, E5-a, NS2.)</summary>
+    /// <summary>A script's change of an NPC's reaction toward the PC: set reaction (30) when the flag is true, else adjust reaction (31). Without it a quest giver's own reaction change is skipped and that run still applies. (ARC-SCRIPT-1163, E5-a, NS2.)</summary>
     public required Func<string, int, bool, string>? ScriptReaction { get; init; }
     /// <summary>A script's use item with skill (79): NPC, item (null: none), target, skill, modifier; the NPC's goal 40. (ARC-SCRIPT-2752, SX3.)</summary>
     public required Func<string, string?, string, int, int, string>? ScriptUseItemWithSkill { get; init; }
