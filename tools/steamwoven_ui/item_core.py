@@ -38,6 +38,7 @@ RECOLOUR_REACH, RECOLOUR_TONE = 2, 28.0 # units, levels: how a master pixel find
 PINHOLE = 6                             # square units
 LIMITS = {"misfit": 0.05, "outline_p95": 1.5, "clipped": 0.02, "colour": 9.0, "rim": 0.45, "detail": 1.2}
 VARIANT_WORSE = 4.0                     # dE a recoloured master may be farther from its original than the base master from its own
+GOES_ON = 1.5                           # units: the master goes on where it reaches farther than this past the other size's outline
 SIZE_LIMITS = {"cover": 0.97, "match": 0.80, "colour": 9.0, "outline_p95": 1.5}
 
 
@@ -533,9 +534,14 @@ def make_size(master: np.ndarray, other: np.ndarray, how: dict) -> np.ndarray:
     h, w = other.shape[:2]
     params = (how["scale"], how["scale"], *how["shift"])
     fine = _sample(source, K, params, (h * K * 2, w * K * 2), K * 2).reshape(h * K, 2, w * K, 2, 4).mean((1, 3))
-    solid = np.pad((other[..., 3] > 127).astype(float), 2)
-    smooth = ndi.gaussian_filter(solid.repeat(K, 0).repeat(K, 1), 0.7 * K)[2 * K:-2 * K, 2 * K:-2 * K]
-    keep = np.clip((smooth - 0.32) / 0.12 + 0.5, 0, 1)            # a little outside the original's edge pixels, so only what truly goes on is cut
+    solid = np.pad(other[..., 3] > 127, 4, mode="edge").repeat(K, 0).repeat(K, 1)
+    room = np.s_[4 * K:-4 * K, 4 * K:-4 * K]
+    beyond = (fine[..., 3] > 127) & (ndi.distance_transform_edt(~solid)[room] > GOES_ON * K)
+    keep = np.ones(beyond.shape)
+    if beyond.any():                                              # only there the outline is cut, along a smooth line, not along the original's pixel steps
+        near = ndi.gaussian_filter((ndi.distance_transform_edt(~beyond) < 3 * GOES_ON * K).astype(float), K / 2)
+        line = np.clip((ndi.gaussian_filter(solid.astype(float), 1.5 * K)[room] - 0.45) * 1.5 * K + 0.5, 0, 1)
+        keep = 1 - near * (1 - line)
     out = np.clip(straight(fine * keep[..., None]), 0, 255)
     out[out[..., 3] < 3] = 0
     if not (out[..., 3] > 127).any():
