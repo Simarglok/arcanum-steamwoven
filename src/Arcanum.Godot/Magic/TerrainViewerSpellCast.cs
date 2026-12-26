@@ -32,7 +32,7 @@ namespace Arcanum.TerrainViewer;
 // 0x5570D0).
 public partial class TerrainViewerApp
 {
-    private protected SessionSpellRecord[]? _spellRecords;
+    private protected SessionSpellRecord[]? _spellRecords => _spellReader.Records;
     private readonly KeptWith<GameSessionOwner, SessionSpellCaster> _spellCasters = new();
     private protected SessionSpellCaster? _spellCaster => _spellCasters.Of(_areaSession);
     private protected readonly ShownCastMap _castMaps = new();
@@ -63,7 +63,6 @@ public partial class TerrainViewerApp
     private protected SessionSpellRecord[]? SpellRecordsNow()
     {
         AdoptSpellData();
-        if (_spellRecords is null && _spellData?.Data is { } data) _spellRecords = AreaSpellCasting.Records(data);
         return _spellRecords;
     }
 
@@ -80,7 +79,7 @@ public partial class TerrainViewerApp
             ClearEyeCandy("the map changed");
         }
         var runtimeMap = area.Snapshot.RuntimeMap;
-        var made = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, AreaEvents,
+        var made = new SessionSpellCaster(owner, _spellReader.Record, map, AreaEvents,
             id => HeroItemSpells(id, true) ?? _combatHost!.NpcItemSpells(owner, id) ?? _combatHost.ContainerItemSpells(owner, id));
         // ARC-DEV-4420: the hooks are wired by the shared AreaSpellCasterHost, the headless quest kit's too.
         AreaSpellCasterHost.Wire(made, new()

@@ -52,7 +52,7 @@ public sealed class CreatedCritterScaleCensusRealDataTests
             if (int.TryParse(key.AsSpan(4, 5), out var number) && content.Script(number).Program is { } program)
                 scripted.AddRange(program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }).Where(c => c.Type == ScrCatalogue.Action.CreateObject && c.Kind(0) == (byte)ScrValueKind.Number).Select(c => c.Value(0) + PrototypeOffset));
 
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal).Data!.Records.Records;
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Records.Records;
         var summons = spells.SelectMany(r => r.Components).Select(c => c.Data).OfType<SummonData>().ToArray();
         var summoned = summons.Where(s => s.Prototype > 0).Select(s => s.Prototype + PrototypeOffset)
             .Concat(summons.Where(s => s.Prototype <= 0).SelectMany(s => SummonLists.EntriesOf(s.List)).Select(e => e.Prototype + PrototypeOffset));

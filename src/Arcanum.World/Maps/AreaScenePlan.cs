@@ -25,7 +25,7 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     public int ArtClass { get; init; }
 
     /// <summary>ARC-MAGIC-045: the frame's hotspot as an offset inside <see cref="Destination"/> at the drawn size (set where a body is placed or re-placed from its frame, so a later shrink
-    /// can scale the rectangle about it, <see cref="AreaBodyStyleRules"/>); null for a command that has none (the actor marker, a terrain tile, a body some seam moved without one).</summary>
+    /// can scale the rectangle about it, <see cref="AreaBodyStyleRules"/>); null for a command that has none (a terrain tile, a body some seam moved without one).</summary>
     public (int X, int Y)? Hot { get; init; }
 
     /// <summary>ARC-RENDER-018: multiply blend (blit <c>0x40</c>): each opaque source pixel multiplies the colour
@@ -438,7 +438,11 @@ public sealed class AreaScenePlan
         var ranks = SameCellRanks(placement.InstanceOffsetX!.Value, placement.InstanceOffsetY!.Value);
         // ActorIdentity is a reserved session sentinel, never a DATA009 identity.
         return new AreaDrawCommand(default, default!, actorIdentity, default, actor.Destination, actor.FlipX, false, 4,
-            checked((int)(chart.OriginX + placement.MapX!.Value)), checked((int)(chart.OriginY + placement.MapY!.Value)), ranks.First, ranks.Second, 255, false);
+            checked((int)(chart.OriginX + placement.MapX!.Value)), checked((int)(chart.OriginY + placement.MapY!.Value)), ranks.First, ranks.Second, 255, false)
+        {
+            // The anchor inside the rectangle, so a spell's shrink halves the hero's body about it as any other's (ARC-RENDER-5832).
+            Hot = (checked((int)(actor.AnchorX - actor.Destination.X)), checked((int)(actor.AnchorY - actor.Destination.Y))),
+        };
     }
 
     /// <summary>ARC-RENDER-033: the plan's order of two commands (phase first, then the upright order and the visual's index), as

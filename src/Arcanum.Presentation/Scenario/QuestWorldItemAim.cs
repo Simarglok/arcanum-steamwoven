@@ -90,7 +90,7 @@ public sealed partial class QuestWorld
 /// </summary>
 public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
 {
-    private SessionSpellRecord[]? _records;
+    private readonly AreaSpellDataReader _spells = new();
     private (GameSessionOwner Owner, SessionSpellCaster Caster, AreaSpellCastMap Map, SessionItemTileUse Use)? _cast;
 
     /// <summary>The inventory window is open (the use icon's window); a scenario sets it before the use icon.</summary>
@@ -106,11 +106,11 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
 
     public GameSessionOwner? Session => world.Session;
     public bool InventoryReady => true;
-    public SessionSpellRecord[]? Records => _records ??= AreaSpellsPage.LoadData(world.Module).Data is { } data ? AreaSpellCasting.Records(data) : null;
+    public SessionSpellRecord[]? Records => _spells.Now(world.Module, world.Session.Rules.Data) is null ? null : _spells.Records;
 
     private (SessionSpellCaster Caster, AreaSpellCastMap Map, SessionItemTileUse Use)? Cast()
     {
-        if (Records is not { } records) return null;
+        if (Records is null) return null;
         var owner = world.Session;
         if (_cast is { } known && ReferenceEquals(known.Owner, owner)) return (known.Caster, known.Map, known.Use);
         var grid = (AreaGridSession)world.Hero.Session!;
@@ -120,7 +120,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
             held: Holds, objects: row => world.ObjectTargetsOrNull()?.Target(owner, row.Key, trapped => world.Use.IsTrap(trapped) == true), dropMap: () => world.DropMap());
         var sceneries = world.CreatedSceneryTargets();
         map.CreatedTarget = entity => world.TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
-        var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, world.Events,
+        var caster = new SessionSpellCaster(owner, _spells.Record, map, world.Events,
             id => ItemSpells(id, true) ?? world.Combat.NpcItemSpells(owner, id) ?? world.Combat.ContainerItemSpells(owner, id));
         // The shown map's combat world as the kit knows it: the round's own once a round host runs (ARC-MAGIC-5564), else the hero alone (no NPC is scanned), no NPC facts.
         var combat = world.RoundWorldOrNull() ?? new AreaCombatWorld(runtimeMap, () => AreaCombatScan.Critters([], world.HeroCell, _ => null, new AreaSectorEntries()), _ => null);
