@@ -225,8 +225,8 @@ class; the restore of each class moves into it in the same step.
 - `session-flights` comes first among the cuts: most state, fewest ways back, and its other half (what the hero throws) is a rule that stays beside the attack.
 - `client-bodies` goes before `client-fallen`, which uses it.
 - `client-eye-candy` is done (#6079, #6080): the class `ViewerEyeCandy`, [the shape of the client cuts](code-structure.md#a-class-cut-out-of-the-client). It had 34 ways back on `main` before the cut (the 30 above are of `7aec57e70`). As a class it has 23: a field that is read and changed counts once in the port.
-- Step A of `client-bodies` is done (#6081): the cut is its five whole files. The rest of the client calls `NoteRewielded`, `WasRewielded` and `CloseBodyArchives` and reads art through `ReadFallenPose` and `ReadCritterArt`; the
-  bodies tell the fallen ones that a look changed (`RedrawFallen`, `RecheckFallenBodies`, both now with the fallen bodies). It has 34 ways back on `main` of 2026-12-26, 35 before the step; `client-fallen` has 32, 35 before.
+- `client-bodies` is done (#6081, #6082): the class `ViewerBodies`. The rest of the client calls `NoteRewielded`, `WasRewielded` and `CloseBodyArchives` and reads art through `ReadFallenPose` and `ReadCritterArt`; the
+  bodies tell the fallen ones that a look changed (`RedrawFallen`, `RecheckFallenBodies`, both with the fallen bodies). It had 34 ways back on `main` before the cut; as a class it has 25. `client-fallen` had 32 after step A, 35 before.
 - Step A of the client cuts has writes from outside to replace as well. The fallen bodies: `_deathAnimations` in 4 places (strikes, AI, projectiles, script writes), `_fallenStamp` in 1
   (companions), and `AreaFrames` and `NpcAnimationClip`, which stay in the client and renew the overlay, the bodies and the poses.
 
