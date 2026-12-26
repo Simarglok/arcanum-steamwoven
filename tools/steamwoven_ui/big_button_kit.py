@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ARC-UI-3271 (batch B-BUTTONS, slice 3d): the large and special round buttons NextBut 321, BackBut 323 (61 x 61 units), MapTravelBut 813 (57 x 57), TakeAllButt 808 (51 x 50), navbutton 139 (45 x 45) and MagickWeapon_Butt 563 (35 x 36) as kit
-parts, PACK FIRST (rule P, owner 2026-11-25): the old HD pack has a 4x frame of every state of every one of these arts, so a part is that frame + an ANALYTIC alpha (the runtime's soft shadow is the round-part layer's, not baked); nothing is generated and the
+parts, PACK FIRST (rule P, owner 2026-11-25; not NextBut and BackBut, below): the old HD pack has a 4x frame of every state of every one of these arts, so a part is that frame + an ANALYTIC alpha (the runtime's soft shadow is the round-part layer's, not baked); nothing is generated and the
 symbol of a frame is the pack's own (it is not recomputed, redrawn or recoloured).
 
     python3 -B tools/steamwoven_ui/big_button_kit.py measure [--only NAME,...]                       (the circle of each art on the original and on the pack frames: the numbers the table below holds)
@@ -14,7 +14,7 @@ Two cuts, by the art:
 * `round` (NextBut, BackBut, MapTravelBut: an olive dome in a black outline; navbutton: a bronze ball in a gold ring; MagickWeapon_Butt: a silver ring round a black well): the circle the runtime's round-part layer cuts (`AreaKitRoundParts`:
   centre and the gold's or the dome's radius in units from the art's corner, plus the half unit `Trim`), measured on the original's frames and checked on the pack's (`measure`). The olive domes' circle is the dome's face plus its black outline
   (1.5 units); the old drop shadow that the original paints lower right inside its frame lies outside the cut and is dropped. NextBut and BackBut are ONE picture in the original (the two frames are identical apart from the arrow), but the pack
-  redrew them at two sizes (the dome's face is 1.0 unit smaller in the pack's NextBut, TRD `MenuBackButton`), so each pack frame of the three olive domes is put onto the ORIGINAL's face circle (a similarity: shift and scale, Catmull-Rom) before the cut.
+  redrew them at two sizes with two rims, so since ARC-UI-4481 they are not pack frames: `menu_dome.py` builds one dome for both from the original's own frames (the census), and only the cut is this tool's.
 TakeAllButt has a cut of its own: the original paints a ragged disc of its wood round the gold ring, redder than the window's. The part ends at the ring's outer edge and casts a soft short shadow to the lower right, baked in because the runtime draws this art `Uncut` and
 `Shadowless` (ARC-UI-5847, owner 2026-12-26).
 * `pack` (no art now): the pack's own alpha, resampled to the master (bilinear), no circle; the colour beyond the alpha is carried outwards.
@@ -41,27 +41,27 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import button_kit, pngio, prompt_library, school_kit
+    from . import bake, button_kit, menu_dome, pngio, prompt_library, school_kit
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import button_kit  # type: ignore
+    import bake  # type: ignore
+    import menu_dome  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
     import school_kit  # type: ignore
 
 Image = pngio.Image
 Circle = school_kit.Circle
-TOOL_VERSION = 1
+TOOL_VERSION = 2
 MANIFEST = HERE / "kit.json"
 PACK_PX = 4                    # px per unit of the pack's frames
 SMOOTH_MEDIAN, SMOOTH_SIGMA = 0.75, 0.5      # units: the median window and the Gaussian of the grain smoothing (the wide button's dome, #3365, `ring_button_kit.py`)
 SMOOTH_FACE = (23.4, 24.4)                  # units: full smoothing inside the first radius, none from the second (the wide button's is (20.8, 22.0) on its 25.0 dome; here the thin ring and the rim dots lie just outside 24)
 GLYPH_FLOOR = 20                             # the sign's weight is its colour excess over this
-GLYPH_GROW = {"olive": 1.5, "ring": 1.0}     # units: the region round a sign that moves with it (its cells, bevel lines and glow)
+GLYPH_GROW = 1.0                             # units: the region round a sign that moves with it (its bevel lines and glow)
 GLYPH_TOLERANCE = 0.02                       # units: a sign nearer than this to the original's is left alone
-FACE_PASSES = 2                              # read-back corrections of the dome's shift and scale
 RIM_MEDIAN = 0.5                             # units: the median window that takes the single-pixel dots off the dome's rim
-SIGN_KEEP = 1.5                              # units: a sign's cells and bevel lines are kept this far round the sign's colour
 OUTLINE = 1.5                  # units: the olive domes' black outline kept outside the face
 FACE_GAP = 18                  # luma at or under which a pixel is the black gap round an olive dome's face
 LABEL_FONT = button_kit.LABEL_FONT
@@ -79,17 +79,15 @@ class Button:
     name: str                                      # the pack's art name and the parts' name
     frames: dict[str, int]                         # state -> frame number
     circle: Circle | None                          # the runtime's cut (None: the pack's own alpha)
-    face: tuple[float, float, float] | None = None  # the dome's face circle on the ORIGINAL (cx, cy, radius, units): every pack frame is put onto it (None: the pack frame as it is)
-    sign: object = None                            # the test of a sign pixel (r, g, b) -> bool on an olive dome (None: a plain dome); the dome's fine grain is smoothed off outside the sign
-    excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
-    swap: bool = False                             # the pressed frame's sign is the hover frame's moved to where the original's pressed sign stands (the pack's pressed sign carries a doubled bevel edge)
-    rim: tuple = ()                                # ((state, dx, dy), ...): the state's rim and body are moved by (dx, dy) units, the sign and the alpha stay (ARC-UI-5203: the pack's pressed Next frame has its rim off the original's)
+    face: tuple[float, float, float] | None = None  # the dome's face circle on the ORIGINAL (cx, cy, radius, units): the olive domes' (None: no such dome)
+    excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign, or one that is not moved); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
+    built: bool = False                            # made from the original's own frames by `menu_dome.py`, not from the pack (ARC-UI-4481)
     shadow: object = None                          # `school_kit.Shadow`, units: a soft shadow baked in under the cut (None: the runtime casts it)
-    fit: bool = True                               # put every pack frame onto the original's face circle (a similarity); False: the frame stays on the art's grid as the pack has it (the face circle is read only to find the dome the grain smoothing covers)
 
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
-OLIVE_FACE = 26.63
+OLIVE_FACE = menu_dome.FACE
+SMALL_STEP = "x1-3"             # the bake's step of a 1024 x 768 window
 
 
 def _excess(index: int):
@@ -97,29 +95,17 @@ def _excess(index: int):
     return lambda r, g, b: (r, g, b)[index] - max((r, g, b)[others[0]], (r, g, b)[others[1]])
 
 
-def green_sign(r: int, g: int, b: int) -> bool:
-    return g - r >= 25 and g >= 60
-
-
-def red_sign(r: int, g: int, b: int) -> bool:
-    return r - g >= 30 and r >= 60
-
-
-# ARC-UI-5203 (owner 2026-12-22, option A): the pack's pressed NextBut frame, put on the idle frame's face circle like the other states, has its rim 0.3 to 0.46 unit right and 0.2 down of where the original's pressed frame stands relative to its idle one
-# (two estimators on the 61 px original: the face edge at the black gap and the half-rise of the rim; `plate.backbut_pressed` is within 0.05). The rim and body move by this shift; the sign (already on the original's place) and the alpha stay.
-RIM_SHIFT_NEXT_PRESSED = (("pressed", -0.50, -0.24),)
-
 # ARC-UI-5847: the outer edge of the take-all button's gold ring, on the original's and the pack's frames; its shadow ends about 5 units past the ring, as the dark in the original's disc does
 TAKE_ALL = Circle(51, 50, 24.30, 24.00, 18.30, 0.0)
 TAKE_ALL_SHADOW = school_kit.Shadow(2.4, 1.4, 0.8)
 
 BUTTONS = (
-    Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True, RIM_SHIFT_NEXT_PRESSED),
-    Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
-    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False),
-    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, None),
-    Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, None, _excess(2)),
-    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, TAKE_ALL, None, None, None, shadow=TAKE_ALL_SHADOW),
+    Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), menu_dome.CENTRE + (OLIVE_FACE,), built=True),
+    Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), menu_dome.CENTRE + (OLIVE_FACE,), built=True),
+    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE)),
+    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4)),
+    Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, _excess(2)),
+    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, TAKE_ALL, shadow=TAKE_ALL_SHADOW),
 )
 # The glyph of every button is empty (the symbol is in the frame); the order the parts are written in
 _MANIFEST: dict | None = None
@@ -150,9 +136,10 @@ def note_of(ident: str) -> str:
         return f"EMPTY: the face of art {b.art} is whole in the plate (big_button_kit.py, ARC-UI-3271); the plate's canvas, size open"
     state = next(s for s in b.frames if ident_of(b, s) == ident)
     how = "cut at the ring's outer edge with a soft short shadow to the lower right (ARC-UI-5847)" if b.shadow is not None else "round alpha" if b.circle is not None else "the pack's own alpha (the wooden ring's ragged edge is the art)"
-    aligned = ", put onto the original's dome circle" if b.face and b.fit else ""
+    if b.built:
+        return f"built from the original's {state} frames of arts 321 and 323: one dome for both, straight arrow, cells of one unit, round alpha (menu_dome.py, ARC-UI-4481)" + ("" if state == "idle" else "; the plate's canvas, size open")
     tail = "" if state == "idle" else "; the plate's canvas, size open"
-    return f"the old HD pack's {state} frame of art {b.art}{aligned}, {how} (pack-first); big_button_kit.py, ARC-UI-3271{tail}"
+    return f"the old HD pack's {state} frame of art {b.art}, {how} (pack-first); big_button_kit.py, ARC-UI-3271{tail}"
 
 
 def master_of(b: Button) -> tuple[int, int]:
@@ -258,10 +245,9 @@ def face_circle(frame: Image, scale: float, start: tuple[float, float], gap: int
 
 # --- the grain of the pack's upscale ------------------------------------------------------------------------------------------------
 
-def calm_face(frame: Image, face: tuple[float, float, float], sign=None) -> Image:
+def calm_face(frame: Image, face: tuple[float, float, float]) -> Image:
     """The dome's frame without the fine grain of the pack's upscale (the dot grid, the thin scratches, a thin ring: the original's olive is smooth; the wide button's dome did the same, #3365): a median, then a Gaussian that takes the face's pixels
-    only (the dark rim is never mixed in), fading out between the radii of SMOOTH_FACE; `sign` (a pixel test) keeps the sign's cells, its colour and the bevel lines round it SIGN_KEEP units wide as the frame has them. `face` is the dome's face circle in
-    this frame's own geometry (units)."""
+    only (the dark rim is never mixed in), fading out between the radii of SMOOTH_FACE. `face` is the dome's face circle in this frame's own geometry (units)."""
     scale = PACK_PX
     cx, cy = face[0] * scale, face[1] * scale
     k = face[2] / OLIVE_FACE
@@ -273,29 +259,6 @@ def calm_face(frame: Image, face: tuple[float, float, float], sign=None) -> Imag
     w, h = frame.w, frame.h
     distance = {(x, y): math.hypot(x + 0.5 - cx, y + 0.5 - cy) for y in range(h) for x in range(w)}
     face_px = [point for point, d in distance.items() if d < edge]
-    keep: dict[tuple[int, int], float] = {}
-    if sign is not None:
-        marks = [(x, y) for y in range(h) for x in range(w) if frame.data[(y * w + x) * 4 + 3] and sign(*frame.data[(y * w + x) * 4:(y * w + x) * 4 + 3])]
-        grow = round(SIGN_KEEP * scale)
-        near = set(marks)
-        for _ in range(grow):
-            near |= {(x + dx, y + dy) for x, y in near for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))}
-        for point in near:
-            keep[point] = 1.0
-        soft = round(0.5 * scale)
-        for _ in range(soft):   # a short feather outwards so the smoothing does not stop on a line
-            ring = {(x + dx, y + dy) for x, y in list(keep) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - set(keep)
-            for point in ring:
-                keep[point] = 0.0
-        feather = {}
-        for (x, y), v in keep.items():
-            total = n = 0
-            for dy in range(-soft, soft + 1):
-                for dx in range(-soft, soft + 1):
-                    total += keep.get((x + dx, y + dy), 0.0)
-                    n += 1
-            feather[x, y] = total / n
-        keep = feather
     out = Image(w, h, bytearray(frame.data))
     for channel in range(3):
         value = {(x, y): frame.data[(y * w + x) * 4 + channel] for x, y in face_px}
@@ -312,7 +275,7 @@ def calm_face(frame: Image, face: tuple[float, float, float], sign=None) -> Imag
             around = [(wt, rows[x, y + i]) for i, wt in weights if (x, y + i) in rows]
             mean = sum(wt * total for wt, (total, _) in around) / sum(wt * weight for wt, (_, weight) in around)
             t = min(1.0, (edge - distance[x, y]) / (edge - full))
-            t = t * t * (3.0 - 2.0 * t) * (1.0 - keep.get((x, y), 0.0))
+            t = t * t * (3.0 - 2.0 * t)
             o = (y * w + x) * 4 + channel
             out.data[o] = clamp8(out.data[o] + (mean - out.data[o]) * t)
     # the rim: its dots are single pixels, so a median of radius RIM_MEDIAN takes them off and keeps the highlight (several pixels wide) and the dark gap
@@ -323,7 +286,7 @@ def calm_face(frame: Image, face: tuple[float, float, float], sign=None) -> Imag
     for y in range(h):
         for x in range(w):
             d = distance[x, y]
-            if not inner - 1 <= d <= outer or keep.get((x, y), 0.0) > 0.0:
+            if not inner - 1 <= d <= outer:
                 continue
             for channel in range(3):
                 around = sorted(base.data[((y + dy) * w + x + dx) * 4 + channel] for dx, dy in small if 0 <= x + dx < w and 0 <= y + dy < h)
@@ -366,8 +329,8 @@ def clamp8(v: float) -> int:
     return 0 if v < 0 else 255 if v > 255 else int(round(v))
 
 
-def round_part(frame: Image, b: Button, master: tuple[int, int], pack_face: tuple[float, float, float] | None) -> Image:
-    """A pack frame as a round kit part: the frame at the master's scale (put onto the original's face circle when `pack_face` says where its own face is), the colour beyond the cut carried outwards, the analytic round alpha."""
+def round_part(frame: Image, b: Button, master: tuple[int, int]) -> Image:
+    """A pack frame as a round kit part: the frame at the master's scale, the colour beyond the cut carried outwards, the analytic round alpha."""
     circle = b.circle
     assert circle is not None
     aw, ah = circle.width, circle.height
@@ -381,9 +344,6 @@ def round_part(frame: Image, b: Button, master: tuple[int, int], pack_face: tupl
             d = math.hypot(u - circle.cx, v - circle.cy)
             if d > clamp_r:           # outside the cut: the colour at the edge, so no old background reaches the smoothed alpha
                 u, v = circle.cx + (u - circle.cx) * clamp_r / d, circle.cy + (v - circle.cy) * clamp_r / d
-            if pack_face is not None:
-                k = pack_face[2] / b.face[2]  # type: ignore[index]
-                u, v = pack_face[0] + (u - b.face[0]) * k, pack_face[1] + (v - b.face[1]) * k  # type: ignore[index]
             r, g, bl = sample(frame, u * PACK_PX, v * PACK_PX)
             o = (j * mw + i) * 4
             out.data[o], out.data[o + 1], out.data[o + 2] = clamp8(r), clamp8(g), clamp8(bl)
@@ -511,13 +471,11 @@ def filled(image: Image, region: dict[tuple[int, int], float], passes: int = 80)
     return out
 
 
-def moved_glyph(dst: Image, src: Image, b: Button, shift: tuple[float, float], art: tuple[int, int]) -> Image:
-    """`dst` with its sign taken out (the colour round it carried over the gap) and the sign of `src` (the same image, or another state's) put in, moved by `shift` units as a whole: the sign, its bevel lines and glow keep their shapes, nothing is redrawn."""
+def moved_glyph(dst: Image, b: Button, shift: tuple[float, float], art: tuple[int, int]) -> Image:
+    """`dst` with its sign taken out (the colour round it carried over the gap) and put back moved by `shift` units as a whole: the sign, its bevel lines and glow keep their shapes, nothing is redrawn."""
     scale = dst.w / art[0]
-    kind = "olive" if b.face is not None else "ring"
-    grow = round(GLYPH_GROW[kind] * scale)
-    cleared = filled(dst, glyph_region(dst, b.excess, grow))
-    region = glyph_region(src, b.excess, grow)
+    region = glyph_region(dst, b.excess, round(GLYPH_GROW * scale))
+    cleared = filled(dst, region)
     dx, dy = shift[0] * scale, shift[1] * scale
     out = Image(dst.w, dst.h, bytearray(cleared.data))
     # inverse mapping over the moved region's bounding pixels
@@ -531,12 +489,12 @@ def moved_glyph(dst: Image, src: Image, b: Button, shift: tuple[float, float], a
             total, colour = 0.0, [0.0, 0.0, 0.0]
             for (i, j, wgt) in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
                 q = (x0 + i, y0 + j)
-                if wgt > 0 and 0 <= q[0] < src.w and 0 <= q[1] < src.h:
+                if wgt > 0 and 0 <= q[0] < dst.w and 0 <= q[1] < dst.h:
                     wt = region.get(q, 0.0)
-                    k = (q[1] * src.w + q[0]) * 4
+                    k = (q[1] * dst.w + q[0]) * 4
                     total += wgt * wt
                     for c in range(3):
-                        colour[c] += wgt * wt * src.data[k + c]
+                        colour[c] += wgt * wt * dst.data[k + c]
             if total > 0:
                 k = (y * dst.w + x) * 4
                 for c in range(3):
@@ -546,92 +504,88 @@ def moved_glyph(dst: Image, src: Image, b: Button, shift: tuple[float, float], a
 
 
 def place_glyphs(local_root: Path, frames: Path, b: Button, parts: dict[str, Image]) -> None:
-    """Put every state's sign where the ORIGINAL's stands (whole-glyph shift, owner remark 2026-12-08 on centring): the pack redrew the sign a little off. NextBut and BackBut: the pressed sign is the hover frame's, moved
-    to the original's pressed place (the pack's pressed sign has a doubled bevel edge)."""
+    """Put every state's sign where the ORIGINAL's stands (whole-glyph shift, owner remark 2026-12-08 on centring): the pack redrew the sign a little off."""
     art = art_size(b)
-    done: dict[str, Image] = {}
-    for state in sorted(b.frames, key=lambda s: s == "pressed" and b.swap):
+    for state in b.frames:
         ident = ident_of(b, state)
         target = glyph_centre(original_frame(frames, b, b.frames[state]), art, b.excess)
         part = parts[ident]
-        source = done[ident_of(b, "hover")] if (b.swap and state == "pressed") else part
-        here = glyph_centre(source, art, b.excess)
+        here = glyph_centre(part, art, b.excess)
         if target is None or here is None:
-            done[ident] = part
             continue
         shift = (target[0] - here[0], target[1] - here[1])
-        if source is part and math.hypot(*shift) < GLYPH_TOLERANCE:
-            done[ident] = part
+        if math.hypot(*shift) < GLYPH_TOLERANCE:
             continue
-        moved = moved_glyph(part, source, b, shift, art)
+        moved = moved_glyph(part, b, shift, art)
         for _ in range(4):   # read back, move by what is left (a dark sign's weight changes when it is moved)
             here = glyph_centre(moved, art, b.excess)
             left = (target[0] - here[0], target[1] - here[1]) if here else (0.0, 0.0)
             if math.hypot(*left) < GLYPH_TOLERANCE:
                 break
-            moved = moved_glyph(moved, moved, b, left, art)
-        done[ident] = moved
-    parts.update(done)
+            moved = moved_glyph(moved, b, left, art)
+        parts[ident] = moved
 
 
-def shift_rim(part: Image, b: Button, shift: tuple[float, float], art: tuple[int, int]) -> Image:
-    """`part` with its colour moved by `shift` units (Catmull-Rom) everywhere except the sign and what moves with it (its cells, bevel lines and glow, feathered), which stay where they are; the alpha is the part's own."""
-    scale = part.w / art[0]
-    grow = round(GLYPH_GROW["olive" if b.face is not None else "ring"] * scale)
-    keep = glyph_region(part, b.excess, grow)
-    dx, dy = shift[0] * scale, shift[1] * scale
-    out = Image(part.w, part.h, bytearray(part.data))
-    for y in range(part.h):
-        for x in range(part.w):
-            k = (y * part.w + x) * 4
-            moved = sample(part, x + 0.5 - dx, y + 0.5 - dy)
-            w = keep.get((x, y), 0.0)
-            for c in range(3):
-                out.data[k + c] = clamp8(moved[c] * (1 - w) + part.data[k + c] * w)
-    return out
+def built_parts(local_root: Path, b: Button, frames: Path | None, master: tuple[int, int], steps: dict[str, float] | None = None) -> dict[str, Image]:
+    """The parts of NextBut or BackBut: one dome from the original's frames of both (`menu_dome.py`), this tool's cut; `steps`: see `menu_dome.parts`."""
+    frames = frames or local_root / "census" / "frames"
+    pair = {other.name: {state: original_frame(frames, other, number) for state, number in other.frames.items()} for other in BUTTONS if other.built}
+    circle = b.circle
+    assert circle is not None
+    made = menu_dome.parts(b.name, pair, master, lambda i, j: school_kit.coverage(circle, master, i + 0.5, j + 0.5), steps)
+    return {ident_of(b, state): image for state, image in made.items()}
+
+
+def step_pictures(local_root: Path, b: Button, frames: Path | None = None) -> dict[str, Image]:
+    """The lit parts' own pictures of the bake's step SMALL_STEP: the check with the original's step, not CELL_STEP's, which shows as patches there (ARC-UI-5974)."""
+    if not b.built:
+        return {}
+    plain = built_parts(local_root, b, frames, master_of(b), {})
+    return {ident: bake.resample(plain[ident], SMALL_STEP) for ident in (ident_of(b, state) for state in b.frames if state in menu_dome.CELL_STEP)}
 
 
 def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dict[str, Image]:
-    local = school_kit.pack_local(local_root)
     master = master_of(b)
     parts: dict[str, Image] = {}
-    pack_face = None
-    if b.face is not None:   # one shift and scale per button, from its idle frame: a pressed frame's rim is darkened and its gap wider, so its own face does not fit, and the states are one render in the pack
-        idle = pack_frame(local, b, "idle")[0]
-        cx, cy, r, _ = face_circle(idle, PACK_PX, (b.face[0], b.face[1]))
-        pack_face = (cx, cy, r)
-        for _ in range(FACE_PASSES if b.fit else 0):   # the part's own face is read back (the same fit as on the original) and the shift corrected by what is left
-            probe = round_part(calm_face(idle, pack_face, b.sign), b, master, pack_face)
-            fx, fy, fr, _ = face_circle(probe, master[0] / b.circle.width, (b.face[0], b.face[1]))
-            k = pack_face[2] / b.face[2]
-            pack_face = (pack_face[0] + (fx - b.face[0]) * k, pack_face[1] + (fy - b.face[1]) * k, pack_face[2] * (1 + (fr - b.face[2]) / b.face[2]))
-    for state in b.frames:
-        frame = pack_frame(local, b, state)[0]
-        if b.face is not None:
-            frame = calm_face(frame, pack_face, b.sign)
-        parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master, pack_face if b.fit else None)
-        if b.shadow is not None:
-            parts[ident_of(b, state)] = with_shadow(parts[ident_of(b, state)], b.circle, b.shadow)
+    if b.built:
+        parts = built_parts(local_root, b, frames, master)
+    else:
+        local = school_kit.pack_local(local_root)
+        face = None
+        if b.face is not None:   # where the pack's own dome is, read on the idle frame for every state (a pressed frame's rim is darkened, so its own face does not fit)
+            cx, cy, r, _ = face_circle(pack_frame(local, b, "idle")[0], PACK_PX, (b.face[0], b.face[1]))
+            face = (cx, cy, r)
+        for state in b.frames:
+            frame = pack_frame(local, b, state)[0]
+            if face is not None:
+                frame = calm_face(frame, face)
+            parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master)
+            if b.shadow is not None:
+                parts[ident_of(b, state)] = with_shadow(parts[ident_of(b, state)], b.circle, b.shadow)
     if b.excess is not None:
         frames = frames or local_root / "census" / "frames"
         if all((frames / b.folder / f"f{n}.png").is_file() for n in b.frames.values()):
             place_glyphs(local_root, frames, b, parts)
-    for state, dx, dy in b.rim:
-        parts[ident_of(b, state)] = shift_rim(parts[ident_of(b, state)], b, (dx, dy), art_size(b))
     parts[f"glyph.{b.name}"] = school_kit.empty_layer(master)
     return {ident: parts[ident] for ident in part_ids(b)}
 
 
 # --- records and commands -----------------------------------------------------------------------------------------------------------
 
-def record_of(local_root: Path, b: Button, ident: str, image_path: Path, image: Image) -> dict:
-    """The provenance record of a part (SWI-GEN-6): no generator, the rule and the hash of the pack frame."""
+def record_of(local_root: Path, frames: Path, b: Button, ident: str, image_path: Path, image: Image) -> dict:
+    """The provenance record of a part (SWI-GEN-6): no generator, the rule and the hashes of the pack frame or, for a built part, of the original's frames."""
     state = next((s for s in b.frames if ident_of(b, s) == ident), None)
     sources: dict[str, dict] = {}
-    if state is not None:
+    if b.built and state is not None:
+        for other in (o for o in BUTTONS if o.built):
+            number = other.frames[state]
+            sources[f"census/{other.folder}-f{number}"] = {"sha256": button_kit.sha256_file(frames / other.folder / f"f{number}.png")}
+    elif state is not None:
         path, index_sha = school_kit.pack_path(school_kit.pack_local(local_root), b.name, b.frames[state])
         sources[f"{school_kit.PACK_DIR}/{b.name}-f{b.frames[state]:03d}"] = {"sha256": button_kit.sha256_file(path), "index_sha12": index_sha}
-    parameters: dict = {"master": [image.w, image.h], "pack_px_per_unit": PACK_PX}
+    parameters: dict = {"master": [image.w, image.h]}
+    if not b.built:
+        parameters["pack_px_per_unit"] = PACK_PX
     if b.circle is not None:
         c = b.circle
         parameters["circle_units"] = {"cx": c.cx, "cy": c.cy, "radius": c.radius, "trim": c.trim, "art_size": [c.width, c.height]}
@@ -639,9 +593,7 @@ def record_of(local_root: Path, b: Button, ident: str, image_path: Path, image: 
         parameters["shadow_units"] = {"offset": b.shadow.offset, "sigma": b.shadow.sigma, "strength": b.shadow.strength}
     if b.face is not None:
         parameters["original_face_circle_units"] = list(b.face)
-    if state is not None and any(entry[0] == state for entry in b.rim):
-        parameters["rim_shift_units"] = [[entry[1], entry[2]] for entry in b.rim if entry[0] == state]
-    return {"part": ident, "rule": "big_button_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": "pack" if state is not None else "none (empty layer)",
+    return {"part": ident, "rule": "big_button_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": "none (empty layer)" if state is None else "original" if b.built else "pack",
             "sources": sources, "empty": not any(image.data[3::4]), "parameters": parameters, "image_sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(), "image_size": [image.w, image.h], "run_by": "agent"}
 
 
@@ -659,9 +611,10 @@ def frames_of(args: argparse.Namespace) -> Path:
 def cmd_check(args: argparse.Namespace) -> int:
     for b in selected(args):
         master_of(b)
-        for number in sorted(b.frames.values()):
-            original_frame(frames_of(args), b, number)
-        for state in b.frames:
+        for source in (o for o in BUTTONS if o is b or (b.built and o.built)):      # a built button is made from the frames of both arts
+            for number in sorted(source.frames.values()):
+                original_frame(frames_of(args), source, number)
+        for state in () if b.built else b.frames:
             pack_frame(school_kit.pack_local(args.local_root), b, state)
     print(f"BIG BUTTON KIT check PASS ({len(selected(args))} arts)")
     return 0
@@ -698,10 +651,13 @@ def cmd_build(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     records.mkdir(parents=True, exist_ok=True)
     for b, parts in built:
+        small = step_pictures(local_root, b, frames_of(args))
         for ident, image in parts.items():
             path = out / f"{ident}.png"
             pngio.write(path, image)
-            (records / f"{ident}.json").write_text(json.dumps(record_of(local_root, b, ident, path, image), indent=2) + "\n", encoding="utf-8")
+            if ident in small:
+                bake.write_step_picture(out, SMALL_STEP, ident, small[ident], bake.sha256(path.read_bytes()))
+            (records / f"{ident}.json").write_text(json.dumps(record_of(local_root, frames_of(args), b, ident, path, image), indent=2) + "\n", encoding="utf-8")
     print(f"BIG BUTTON KIT build PASS ({count} parts written to {out})")
     return 0
 

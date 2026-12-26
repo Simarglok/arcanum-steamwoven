@@ -130,6 +130,7 @@ BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 FOLLOWER_FRAME = "hardware.followerframe"
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
+MENU_RING = "hardware.menu_ring"   # ARC-UI-5992: made by menu_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 # ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
 TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet",
@@ -1106,6 +1107,8 @@ def run_fit(args: argparse.Namespace) -> dict:
         raise FitError(f"{part['id']} is made by follower_frame.py alone (ARC-UI-5677)")
     if part["id"] == HUD_RING:
         raise FitError(f"{part['id']} is made by hud_ring_build.py alone (ARC-UI-5881)")
+    if part["id"] == MENU_RING:
+        raise FitError(f"{part['id']} is made by menu_ring_build.py alone (ARC-UI-5992)")
     want = master_size(part, parse_size(args.size) if args.size else None)
     source_path, source, generator = load_source(args, local_root)
     try:
