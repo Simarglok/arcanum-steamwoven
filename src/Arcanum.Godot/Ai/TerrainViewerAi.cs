@@ -433,9 +433,10 @@ public partial class TerrainViewerApp
     private AreaScriptVitals? ScriptVitals(string npc) => ScriptWrites.Vitals(npc);
     private bool CarryTransformVitals(GameSessionOwner session, string entity, int hitPointPercent, int fatiguePercent) => ScriptWrites.CarryTransformVitals(session, entity, hitPointPercent, fatiguePercent);
 
-    /// <summary>ARC-SCRIPT-2519 (TI5c): the facing an NPC of the shown map stands in now: its mover's (the AI walked or turned it), else the rotation of its map art (its T0 body's nominal facing); null when the host does not hold it or its body is unknown.</summary>
-    private Arcanum.Simulation.Movement.NeighborDirection? ScriptNpcFacing(string entity)
+    /// <summary>ARC-SCRIPT-2519 (TI5c): the facing an NPC of the shown map stands in now: its mover's (the AI walked or turned it), a follower's own (ARC-RENDER-5886: the companion group moves it, at home and away), else the rotation of its map art (its T0 body's nominal facing); null when the host does not hold it or its body is unknown.</summary>
+    private protected Arcanum.Simulation.Movement.NeighborDirection? ScriptNpcFacing(string entity)
     {
+        if (_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion) return companion.Facing;
         if (AreaAiHostNow() is not { } host) return null;
         if (host.Movers.Of(entity) is { } mover) return mover.Facing;
         return host.Scene.Npcs.FirstOrDefault(npc => npc.Entity == entity) is { } held && NpcT0Body(held.Row.Key) is { } command && TryBodyVisual(command.Visual, out var visual) && visual.NominalFacing is >= 0 and <= 7
@@ -593,7 +594,7 @@ public partial class TerrainViewerApp
             switch (notice.Kind)
             {
                 case AreaAiNoticeKind.Swing:
-                    PlayNpcAttackStartSounds(host, notice.Npc, notice.AttackBark);
+                    PlayNpcAttackStartSounds(notice.Npc, notice.AttackBark);
                     GD.Print($"ARC-WORLD-092 ai-swing npc={notice.Npc} target={notice.Target} action={notice.Swing.ActionFrameMs} rest={notice.Swing.RestMs}"
                         + $" animation={notice.Play?.Wanted.Animation} weapon={notice.Play?.Wanted.Weapon} shield={notice.Play?.Wanted.Shield}"
                         + $" art={(notice.Play?.Art is { } art ? $"{art.Animation}/{art.Weapon}/{art.Shield} frames={art.Frames} actionFrame={art.ActionFrame}" : "fixed")}");
@@ -694,11 +695,11 @@ public partial class TerrainViewerApp
                 case AreaAiNoticeKind.FidgetSound:
                     // ARC-COMBAT-3979 (0x42CF40): the fidget's frame step leaving frame 1, of the hero (ARC-COMBAT-4060) as of an NPC.
                     if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) { PlayHeroFidgetSound(); break; }
-                    PlayNpcFidgetBark(host, notice.Npc);
+                    PlayNpcFidgetBark(notice.Npc);
                     break;
                 case AreaAiNoticeKind.Sound:
                     // ARC-RENDER-1126: the combat approach goal's alerted bark (0x4296D0), the id the setter stored (AreaAiScene.AlertedSound).
-                    PlayNpcSoundId(host, notice.Npc, notice.Sound, "alerted bark");
+                    PlayNpcSoundId(notice.Npc, notice.Sound, "alerted bark");
                     break;
             }
         }
@@ -781,9 +782,9 @@ public partial class TerrainViewerApp
         {
             _aiNotice = $"{AiName(notice.Npc)} cannot throw: no ammunition for the weapon (it lies switched off on its tile)";
             // ARC-COMBAT-2698 (0x4B3170): the refusal's out-of-ammunition sound on the thrower (the thrown weapon's sound base + 7); an NPC gets no auto switch (0x4ADFF0 marks it, ARC-COMBAT-2415).
-            if (_aiHost is { } throwHost && NpcOf(throwHost, notice.Npc) is { } thrower && thrower.Row.WorldX is not null && notice.Item is { } refusedItem)
+            if (KnownObjects()?.Critter(notice.Npc) is { WorldX: not null } thrower && notice.Item is { } refusedItem)
             {
-                var (sx, sy) = LiveWorldCell(thrower.Row);
+                var (sx, sy) = LiveWorldCell(thrower);
                 // ARC-COMBAT-5012: a session-made item (no row) left the NPC's list with the refusal, so its sound fields come from the prototype the host read before the throw.
                 PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc) ?? (notice.ThrownPrototype is { } prototype ? PrototypeSounds(prototype) : null), sx, sy);
             }

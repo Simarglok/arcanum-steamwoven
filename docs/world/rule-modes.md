@@ -20,6 +20,7 @@ and the [verification ledger](../research/original-verification-ledger.md) recor
 | Technical bug of the original game (owner rule 2026-10-28, below) | the fix | the fix (no switch) |
 | Bug of the original game, no fix recorded | the original's bug | the original's bug |
 | Behaviour of the original | the original | the original |
+| Doubtful behaviour of the original (owner rule 2026-12-27, [below](#doubtful-behaviour)) | what we hold to be more logical | the original's behaviour (a switch) |
 | Project improvement recorded by the owner (for example persisted AI ticks, OQ2) | the improvement | the original's behaviour (a switch) |
 
 So a switch exists only where Steamwoven deliberately differs from the retail game. A row that only corrects an earlier reading of a function states the original's behaviour and never becomes a switch.
@@ -32,6 +33,19 @@ a hang and the like, which a player cannot read as a rule of the game — **is f
 gameplay bug** — behaviour that raises logical questions or assumptions for a player — keeps the original behaviour behind an
 Original switch and is fixed in Steamwoven. A task that finds a new anomaly proposes its class with the fix; the first case was
 MG43 (ARC-MAGIC-019). Switches recorded before the rule keep their owner decisions until the owner reclassifies them.
+
+### Doubtful behaviour
+
+Owner rule (2026-12-27, [#6227](https://github.com/Simarglok/arcanum-steamwoven/issues/6227)): where it is doubtful whether
+the original's behaviour is right, nobody is asked. **Original keeps what the original does; Steamwoven gets what we hold to be
+more logical**, behind a switch of its own name. A clear technical bug is still fixed in both modes without a switch.
+How it is applied:
+
+- One doubt, one switch, never joined to another: so it is found and turned back easily. Its registry row says "doubtful
+  behaviour" and gives the reason for the Steamwoven side.
+- What the original does is read in the executable first: a doubt about the reading is not a doubt about the behaviour.
+- The worker names each such case in its report (switch, both behaviours, reason) and the coordinator tells the owner, who may
+  turn it back.
 
 ## Mechanism
 

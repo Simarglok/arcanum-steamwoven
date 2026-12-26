@@ -26,7 +26,8 @@ Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
    the `Requirements:` rows in the
    [coverage matrix](../../../docs/requirements/coverage.md) (`cut -c1-300` of the
    requirement's page, `coverage/<FR code>*.md`). A task too big is sliced; a contradiction or a missing
-   input goes to the owner with options.
+   input goes with options to the coordinator, or to the owner
+   ([who decides](../../../docs/workflow/orca.md#who-decides)).
 4. **Worktree and branch**: `git fetch origin main`, own worktree, branch
    `arc-type-n-slug` (or the assigned one) from `origin/main`
    ([worktrees](../../../docs/workflow/tasks.md#worktrees)); an Orca workspace

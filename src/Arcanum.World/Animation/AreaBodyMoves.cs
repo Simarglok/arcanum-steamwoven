@@ -222,9 +222,16 @@ public static class AreaBodyMoveArt
         ArgumentNullException.ThrowIfNull(command); ArgumentNullException.ThrowIfNull(body); ArgumentNullException.ThrowIfNull(visual);
         ArgumentNullException.ThrowIfNull(moves);
         if (command.Visual != visual.Key || moves.Status != AreaBodyMoveStatus.Ready) return (command, null);
-        if (action == ActorDiagnosticAction.Idle && octant == visual.NominalFacing && !moved) return (command, null);
+        if (StandsAtT0(visual, action, octant, moved)) return (command, null);
         if (moves.For(action) is not { } art) return (command, null);
         return Place(command, body, visual, art.Pose(octant, action == ActorDiagnosticAction.Idle ? 0 : (int)(frame % art.FramesPerGroup)));
+    }
+
+    /// <summary>Whether a body is its T0 frame: it stands, has not <paramref name="moved"/> and faces as its map data draws it. A companion back on a rebuilt group (another map, a load) in another facing is not (ARC-RENDER-5871).</summary>
+    public static bool StandsAtT0(AreaVisualRecord visual, ActorDiagnosticAction action, int octant, bool moved)
+    {
+        ArgumentNullException.ThrowIfNull(visual);
+        return action == ActorDiagnosticAction.Idle && !moved && octant == visual.NominalFacing;
     }
 
     /// <summary>
@@ -323,8 +330,11 @@ public sealed class AreaBodyCycle
     private double _frames, _frameMs;
 
     public ActorDiagnosticAction Action { get; private set; } = ActorDiagnosticAction.Idle;
-    /// <summary>Whether the walker has moved since the clock began (until then a standing companion keeps its T0 frame).</summary>
+    /// <summary>Whether the walker has moved or turned in place since the clock began (until then one that stands facing as its map data keeps its T0 frame).</summary>
     public bool Moved { get; private set; }
+
+    /// <summary>The walker turned in place: from now on it stands on its stand ART in whatever facing, so turning back never shifts it to the T0 frame's placement (ARC-RENDER-5871).</summary>
+    public void Turn() => Moved = true;
 
     /// <summary>Observes the walker's action at <paramref name="nowMs"/>, one frame of which takes <paramref name="frameMs"/> (its pace, ARC-WORLD-5458); returns the frames its gait has run.
     /// A changed pace goes on from the frame the cycle is on, as the original's (the frame is not reset, ledger WP6).</summary>
