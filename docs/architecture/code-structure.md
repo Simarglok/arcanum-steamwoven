@@ -73,7 +73,8 @@ the client, at most 40 members (`./arcanum port-report`, a `class` row in `tools
   rest of the session. Static methods, nested records and views are named at the class itself (`FlightDomain.TurnedBack`, `_flights.Shots`).
 - **The order**: `SessionCore`, then the state classes, then the cut classes in the order in which they were cut. A class is given only what stands before it and reaches the state of all others
   through its port; a static rule without state (`DropCellFits`) may still be called at `GameSessionOwner`. That one stands last and makes them all; a class asks its port nothing while it is made.
-- **The restore** keeps its order: `Restore` calls the static checks where it did. A check that needs what stayed behind stays too (`ImportMissiles`, beside the spell runs).
+- **The restore** keeps its order: `SessionRestore.Read` ([`SessionRestore.cs`](../../src/Arcanum.Session/Saves/SessionRestore.cs)) calls the static checks where `Restore` did and never sees the session; `GameSessionOwner.Restore` makes one from the
+  parts it gives back (`RestoredSession`). A class reads its own part back; a part of `GameSessionOwner` is read in the file that captures it (`ImportGoals`). A check that needs what stayed behind stays too (`ImportMissiles`, beside the spell runs).
 
 ## A class cut out of the client
 

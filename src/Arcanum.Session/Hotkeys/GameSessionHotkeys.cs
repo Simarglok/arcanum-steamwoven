@@ -203,7 +203,7 @@ public sealed partial class GameSessionOwner
     // in saved order, which turns the two around (HK7); here they come back as saved.
     [OriginalFunction(0x57DBA0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x57DEF0, OriginalFunctionScope.Partial)]
-    private static GameSessionFailure ImportHotkeys(SessionHotkeyState saved, bool hasHero, InventoryDomain inventory, EquipmentDomain equipment,
+    internal static GameSessionFailure ImportHotkeys(SessionHotkeyState saved, bool hasHero, InventoryDomain inventory, EquipmentDomain equipment,
         out HotkeyEntry[] entries, out HotkeyEntry[] recent)
     {
         entries = [.. SessionHotkeyState.Empty.Entries];

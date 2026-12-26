@@ -300,7 +300,7 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
 
-    private static GameSessionFailure ImportSound(SessionSoundState? saved, SoundRuleProfile rules, SessionMapSound? mapDefault, out SoundDomain sound)
+    internal static GameSessionFailure ImportSound(SessionSoundState? saved, SoundRuleProfile rules, SessionMapSound? mapDefault, out SoundDomain sound)
     {
         sound = new();
         if (saved is null) return GameSessionFailure.InvalidSnapshot;
