@@ -647,7 +647,7 @@ public sealed class AreaInventoryHost
     /// (every item fits, as the barter's sales do); a follower carried from another map has its home map's seed attached before its list is read.</summary>
     public SessionDialogItemTakePort TakeItemDialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
         new(session, AreaConversationState.PcParticipant, entityOf, DiagnosticInsertCheck, entity => AttachHolderMap(session, entity),
-            // ARC-WORLD-5887: a refused item is laid where the NPC stands now, not on its map data's cell.
+            // A refused item is laid where the NPC stands now, not on its map data's cell (ARC-WORLD-5887).
             entity => HolderCell(session, entity), ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
 
     /// <summary>ARC-DEV-194: the dialog's <c>in</c> and <c>ni</c> conditions through the session (<see cref="SessionDialogItemHoldPort"/>); a follower carried from another map has its

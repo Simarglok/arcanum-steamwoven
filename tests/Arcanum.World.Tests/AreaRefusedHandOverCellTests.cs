@@ -9,7 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-WORLD-5887: the item an NPC the hero leads does not take in a dialog lies where the NPC stands now, at home and on another map, whatever cell its map's data gives. Invented values, no original data.</summary>
+/// <summary>The item an NPC the hero leads does not take in a dialog lies where the NPC stands now, at home and on another map, whatever cell its map's data gives. Invented values, no original data (ARC-WORLD-5887).</summary>
 [TestClass]
 public sealed class AreaRefusedHandOverCellTests
 {
