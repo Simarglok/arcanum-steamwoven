@@ -337,20 +337,20 @@ def dome_hud_parts(plates: dict[str, dict]) -> list[dict]:
     parts = []
     rows = [(b.name, b.art, "round_kit.py", f"a {round_kit.ROUND_MASTER} x {round_kit.ROUND_MASTER} canvas") for b in round_kit.SKILL_BUTTONS]
     rows += [(m.name, m.art, "disc_kit.py" if m.here else "menu_backdrop.py", f"a {f.master[0]} x {f.master[1]} canvas") for f in disc_kit.FAMILIES for m in f.members]
-    rows += [(t.name, t.art, "school_kit.py", None) for t in school_kit.TABS]  # ARC-UI-3204: the college tabs and the skill-school buttons (coloured domes), the canvas is the plate's size
+    rows += [(t.name, t.art, "school_draw.py", None) for t in school_kit.TABS]  # ARC-UI-3204: the college tabs and the skill-school buttons (coloured domes), the canvas is the plate's size
     for name, art, tool, canvas in rows:
         plate = plates.get(f"plate.{name}")
         if canvas is None and plate is not None:
             canvas = f"{'an' if str(plate['size'][0]).startswith('8') else 'a'} {plate['size'][0]} x {plate['size'][1]} canvas"
-        pack = tool == "school_kit.py"
+        school = tool == "school_draw.py"   # ARC-UI-4224: whole faces drawn from the original; the empty glyph layer is school_kit's
         if plate is None:  # a census without the button (a test's synthetic one): nothing to hang the parts on (the real census has all eight, `build_kit.py --check` pins it)
             continue
-        rule = tool.removesuffix(".py")
-        for ident, kind, states, what in ((f"glyph.{name}", "glyph", ["idle"], f"the symbol of art {art} as the idle frame shows it over the plate" if not pack else f"an EMPTY layer: the symbol of art {art} is in the plate (the pack's frame as it is)"),
-                                          (f"plate.{name}_hover", "plate", ["hover"], f"overlay of art {art}'s hover frame over its idle frame (" + ("the pack's hover frame in full, over the idle face" if pack else "the symbol lights up and glows") + ")"),
-                                          (f"plate.{name}_pressed", "plate", ["pressed"], f"overlay of art {art}'s pressed frame over its idle frame (" + ("the pack's pressed frame in full, over the idle face" if pack else "the lit symbol, and the plate darkened where the original darkens it") + ")")):
+        for ident, kind, states, what in ((f"glyph.{name}", "glyph", ["idle"], f"the symbol of art {art} as the idle frame shows it over the plate" if not school else f"an EMPTY layer: the symbol of art {art} is in the plate"),
+                                          (f"plate.{name}_hover", "plate", ["hover"], f"overlay of art {art}'s hover frame over its idle frame (" + ("the hover face in full, over the idle face" if school else "the symbol lights up and glows") + ")"),
+                                          (f"plate.{name}_pressed", "plate", ["pressed"], f"overlay of art {art}'s pressed frame over its idle frame (" + ("the pressed face in full, over the idle face" if school else "the lit symbol, and the plate darkened where the original darkens it") + ")")):
+            maker = "school_kit.py" if school and kind == "glyph" else tool
             parts.append(new_part(ident, kind, plate["anchor"], list(plate["used_by"]), None, "B-BUTTONS",
-                                  f"{what}; {tool} " + (("writes it, " if ident.startswith("glyph.") else "cuts it from the HD pack's frame, ") + "no Codex" if pack else "draws its sign as a shape (no Codex)" if tool == "menu_backdrop.py" else "draws it from the original frames (no Codex)") + f", {canvas}, so the size is open", states=states, master=True, provenance=f"rule:{rule}:{ident}"))
+                                  f"{what}; {maker} " + ("writes it, no Codex" if school and kind == "glyph" else "draws its sign as a shape (no Codex)" if tool == "menu_backdrop.py" else "draws it from the original frames (no Codex)") + f", {canvas}, so the size is open", states=states, master=True, provenance=f"rule:{maker.removesuffix('.py')}:{ident}"))
     return parts
 
 
@@ -657,10 +657,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = ("a clean dark dome, no piece of ring painted in: it needs a whole ring under it, here "
                             + ("hardware.delete_ring; H05 and H09 have none yet, #5932" if ident == "plate.cncl_big" else "hardware.portrait_ring") + " (menu_backdrop.py, ARC-UI-2934)" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
         if ident in SCHOOL_PLATES:
-            part["status"], part["provenance"] = "master", f"rule:school_kit:{ident}"
-            part["note"] = ("the pack's own idle frame of the button as it is, cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204, owner 2026-11-25); the states are the pack's frames"
-                            if ident.removeprefix("plate.") not in school_kit.CODEX_SYMBOLS else
-                            "the pack's frame with its symbol redrawn by Codex (the pack read it wrongly), cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204); the states are redrawn the same way")
+            part["status"], part["provenance"] = "master", f"rule:school_draw:{ident}"
+            part["note"] = ("drawn from the original's own frame of each state: symbol over its pixels, glass, highlight and ring colours read from it, a true round ring in the kit's brass "
+                            "(school_draw.py, ARC-UI-4224, owner 2026-12-26)")
         if ident in TAB_PLATES:  # ARC-UI-4331: pack first, the old HD pack's 4x frame with an analytic outline
             part["status"], part["provenance"] = "master", f"rule:tab_kit:{ident}"
             part["note"] = (f"the {ident.removeprefix('plate.').removesuffix('_tab')} discipline tab, idle (frame 0): the old HD pack's 4x frame cut by an analytic outline "

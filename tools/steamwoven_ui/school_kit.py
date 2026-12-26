@@ -2,11 +2,14 @@
 """ARC-UI-3204 (batch B-BUTTONS, slice 4): the college tabs of the spell window (16 arts, 24 x 24 units) and the skill-school buttons (12 arts, 31 to 34 x 31 to 32 units), round buttons with a coloured dome in a thin brass ring, three
 frames each (idle 0, pressed 1, hover 2).
 
+SUPERSEDED for the plates by `school_draw.py` (ARC-UI-4224, owner decision 2026-12-26): the kit's 84 `plate.*` masters are drawn from the original. This tool still holds the buttons' table, circles, cut and shadow, which `school_draw`,
+`socket_check` and others use, the empty glyph layers, and the old frames for comparison (`build --out DIR`; it refuses the kit's own folder).
+
 Owner decision 2026-11-25: the kit parts are the player's own HD-pack frames of these buttons AS THEY ARE (symbol, dome and ring; the old generated pack icons read better than any rebuilt dome or symbol and agree with each other), one frame
 per state, cut to the circle of the ring by an ANALYTIC round alpha (an even smoothed edge: no corners of the old background, no staircase). The soft shadow under round parts is the run-time layer's (`AreaKitRoundParts`, #3249 and #3288: the
 disc moved 13 px down and right, sigma 16 px, strength 0.7 of a 3.6 px unit), cast from the very same circle, so it fits the part. Nothing of the symbol, the dome or the ring is recalculated; no Codex item is used.
 
-    python3 -B tools/steamwoven_ui/school_kit.py build [--only NAME,...] [--out DIR] [--dry-run]               (the parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/school_kit.py build --out DIR [--only NAME,...] [--dry-run]                 (the pack's frames as parts, for comparison)
     python3 -B tools/steamwoven_ui/school_kit.py check [--only NAME,...]                                       (every button has its three pack frames; the circles lie inside the frames)
     python3 -B tools/steamwoven_ui/school_kit.py codex-inbox --stage idle|states [--only NAME,...]            (the Codex batch B-BUTTONS-FIX for the three symbols the pack reads wrongly: the inbox, prompts and references)
     python3 -B tools/steamwoven_ui/school_kit.py codex-place [--only NAME,...]                               (the generated frames registered onto the pack frames' geometry -> work/B-BUTTONS-FIX/placed)
@@ -43,7 +46,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -369,47 +371,23 @@ def state_frame(local: Path, tab: Tab, state: str, local_root: Path | None = Non
     return read_pack(local, tab.name, STATE_FRAMES[state])[0], "pack"
 
 
-def tab_parts(local: Path, tab: Tab, local_root: Path | None = None, align: bool = False) -> dict[str, Image]:
-    """The button's four parts; `align` (ARC-UI-4224) brings the painted ring and dome onto the circle (`school_align`)."""
+def tab_parts(local: Path, tab: Tab, local_root: Path | None = None) -> dict[str, Image]:
     circle, master = circle_of(tab), master_of(tab.name)
     frames = {state: state_frame(local, tab, state, local_root)[0] for state in STATE_FRAMES}
     for state, frame in frames.items():
         check_aspect(tab, frame, state)
-    if align:
-        faces = _aligner().aligned_states(frames, circle, master)
-    else:
-        if tab.name in SHORT_ALPHA:
-            frames = {state: filled(frame, circle) for state, frame in frames.items()}
-        faces = {state: round_part(frame, circle, master) for state, frame in frames.items()}
-    return {f"plate.{tab.name}": faces["idle"],
+    if tab.name in SHORT_ALPHA:
+        frames = {state: filled(frame, circle) for state, frame in frames.items()}
+    return {f"plate.{tab.name}": round_part(frames["idle"], circle, master),
             f"glyph.{tab.name}": empty_layer(master),
-            f"plate.{tab.name}_hover": faces["hover"],
-            f"plate.{tab.name}_pressed": faces["pressed"]}
+            f"plate.{tab.name}_hover": round_part(frames["hover"], circle, master),
+            f"plate.{tab.name}_pressed": round_part(frames["pressed"], circle, master)}
 
 
-def _aligner():
-    """`school_align` (it imports this module, so it is loaded when it is needed)."""
-    try:
-        from . import school_align
-    except ImportError:  # run as a script
-        import school_align  # type: ignore
-    return school_align
-
-
-def _tab_job(job: tuple[Path, str, Path | None, bool]) -> dict[str, Image]:
-    return tab_parts(job[0], tab_named(job[1]), job[2], job[3])
-
-
-def build_parts(local: Path, tabs: list[Tab], local_root: Path | None = None, align: bool = False) -> dict[str, Image]:
-    jobs = [(local, tab.name, local_root, align) for tab in tabs]
+def build_parts(local: Path, tabs: list[Tab], local_root: Path | None = None) -> dict[str, Image]:
     parts: dict[str, Image] = {}
-    if align and len(jobs) > 1:
-        with ProcessPoolExecutor(_aligner().WORKERS) as pool:
-            made = list(pool.map(_tab_job, jobs))
-    else:
-        made = [_tab_job(job) for job in jobs]
-    for one in made:
-        parts.update(one)
+    for tab in tabs:
+        parts.update(tab_parts(local, tab, local_root))
     return parts
 
 
@@ -475,7 +453,7 @@ def selected(args: argparse.Namespace) -> list[Tab]:
     return tabs
 
 
-def record_of(local: Path, tab: Tab, ident: str, image_path: Path, image: Image, local_root: Path | None = None, align: bool = False) -> dict:
+def record_of(local: Path, tab: Tab, ident: str, image_path: Path, image: Image, local_root: Path | None = None) -> dict:
     """The provenance record of a part (SWI-GEN-6): no generator, the rule, and the hash of the pack frame it was cut from."""
     state = "idle" if ident == f"plate.{tab.name}" else ("hover" if ident.endswith("_hover") else "pressed")
     sources = {}
@@ -496,7 +474,7 @@ def record_of(local: Path, tab: Tab, ident: str, image_path: Path, image: Image,
     filled_alpha = {"filled_alpha": {"reach_px": FILL_REACH_PX, "why": "the pack frame is transparent inside the circle (ARC-UI-4219)"}} if tab.name in SHORT_ALPHA and sources else {}
     return {"part": ident, "rule": "school_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": source,
             "sources": sources, "empty": not any(image.data[3::4]),
-            "parameters": {"circle_units": {"cx": circle.cx, "cy": circle.cy, "radius": circle.radius, "trim": circle.trim, "art_size": [circle.width, circle.height]}, "extrude_px": EXTRUDE_PX, "master": [image.w, image.h], **filled_alpha, **({"aligned": True} if align and sources else {})},
+            "parameters": {"circle_units": {"cx": circle.cx, "cy": circle.cy, "radius": circle.radius, "trim": circle.trim, "art_size": [circle.width, circle.height]}, "extrude_px": EXTRUDE_PX, "master": [image.w, image.h], **filled_alpha},
             "image_sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(), "image_size": [image.w, image.h], "run_by": "agent"}
 
 
@@ -810,10 +788,12 @@ def cmd_check(args: argparse.Namespace) -> int:
 def cmd_build(args: argparse.Namespace) -> int:
     local_root = args.local_root
     local = pack_local(local_root)
+    if not args.dry_run and (args.out is None or args.out.resolve() == (local_root / "masters").resolve()):
+        raise SchoolError("the kit's 84 plates are school_draw.py's since ARC-UI-4224; build the pack's frames into another folder with --out")
     out = args.out or local_root / "masters"
-    records = local_root / "provenance" / "rule" if args.out is None else out / "records"
+    records = out / "records"
     tabs = selected(args)
-    parts = build_parts(local, tabs, local_root, args.align)
+    parts = build_parts(local, tabs, local_root)
     for ident, image in parts.items():
         covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)
         print(f"{ident:34s} {image.w} x {image.h}  covered {covered * 100:5.1f} %")
@@ -826,7 +806,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     for ident, image in parts.items():
         path = out / f"{ident}.png"
         pngio.write(path, image)
-        (records / f"{ident}.json").write_text(json.dumps(record_of(local, by_ident[ident], ident, path, image, local_root, args.align), indent=2) + "\n", encoding="utf-8")
+        (records / f"{ident}.json").write_text(json.dumps(record_of(local, by_ident[ident], ident, path, image, local_root), indent=2) + "\n", encoding="utf-8")
     print(f"SCHOOL KIT build PASS ({len(parts)} parts written to {out})")
     return 0
 
@@ -911,7 +891,6 @@ def main(argv: list[str] | None = None) -> int:
         if name == "build":
             s.add_argument("--out", type=Path)
             s.add_argument("--dry-run", action="store_true")
-            s.add_argument("--align", action="store_true", help="ARC-UI-4224: bring the painted ring and dome onto the button's circle")
         if name == "sheet":
             s.add_argument("--out", type=Path, required=True)
             s.add_argument("--zoom", type=int, default=3)

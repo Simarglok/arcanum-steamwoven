@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
-"""ARC-UI-4224: the brass ring and the dome painted into the round school buttons (`school_kit`), measured and brought onto the button's circle.
+"""ARC-UI-4224: the brass ring and the dome painted into the round school buttons (`school_kit`'s 28 arts), measured against the button's circle.
 
-    python3 -B tools/steamwoven_ui/school_align.py measure [--masters DIR] [--only NAME,...] [--limit UNITS]
+    python3 -B tools/steamwoven_ui/school_align.py measure [--masters DIR] [--only NAME,...] [--limit UNITS] [--local-root DIR]
 
-The pack frames of the college tabs and the skill-school buttons are cut to a true circle, but the ring painted in them waves by up to about half a unit and its inner edge has another centre than the circle.
-`measure` finds the ring's inner edge (gold against the dark groove round the dome) and the dome's own edge in every direction and prints their centres against the circle, their radii and how far they leave a true circle, in original units: of the pack
-frames, or of finished masters (`--masters`; with `--limit` an offset above it fails). `aligned_states` draws the frames again with both edges true circles on the button's centre:
-
-* inside `RIGID` of the dome's radius nothing moves: the symbol and the highlight stay to the pixel where the frame has them, which is where the original has them;
-* from there to the dome's edge the picture is moved along the radius, more and more, until the edge is round;
-* the dark groove, from the dome's edge to the gold's, and the ring's band, from there to its outer edge, are laid evenly between the round edges and the cut.
-
-Colours are the frame's own (one cubic resampling); one factor per button keeps the ring's mean lightness. One set of edges serves the three states, so nothing moves when the button is pointed at or pressed. Standard library only.
-Exit 0 = done, 1 = an offset above `--limit`, 2 = an input could not be used.
+Finds the ring's inner edge (gold against the dark groove round the dome) and the dome's own edge in every direction and prints their centres against the circle, their radii and how far they leave a true circle, in original units:
+of finished masters (`--masters`; with `--limit` an offset above it fails), or of the old HD pack's frames. The three states count one by one for the ring, together for the dome (one state alone shows its edge too weakly).
+Standard library only. Exit 0 = done, 1 = an offset above `--limit`, 2 = an input could not be used.
 """
 from __future__ import annotations
 
@@ -21,7 +14,7 @@ import cmath
 import math
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,11 +31,6 @@ ANGLES = 360
 FINE = 3                  # steps on either side of the path the edge's middle is taken over
 STEP = 0.05               # units: the radial step the edges are looked for with
 INNER_REACH = (3.6, 0.2)  # units inside the ring's gold radius: where the inner edge is looked for
-OUTER_REACH = 0.8         # units: the ring is at least this wide
-NOTCH = 5                 # directions to either side over which the nearest dark step of the ring's outer edge holds the course back
-NEAR_EDGE = 0.35          # units inside the outer edge's course from which a dark step counts as the edge's
-DIM = 0.4                 # brass under this share of the ring's mean is a dark step, not brass
-OUTER_LIMIT = 1.2         # units outside the gold radius: where the outer edge is looked for at most
 ORDER = 5                 # harmonics kept of an edge's course (the ring of a frame waves slowly; anything finer is a pit or a streak of the brass)
 STRAY = 0.1               # units: a direction further from the smooth course is a streak the search ran along; it is held at this distance
 STRAY_TURNS = 8
@@ -52,13 +40,7 @@ GROOVE = (0.1, 1.0)       # units under the gold's edge: where the dome's edge i
 GROOVE_DEPTH = 0.6        # units: the usual depth of the dome's edge under the gold's
 GROOVE_PULL = 0.3         # the score a unit away from that depth costs: where the dome is black it has no step of colour, and its edge keeps the usual depth
 GROOVE_LEAST = 0.2        # units: the least width of the groove once the courses are smoothed
-CORRECTION = 0.15         # units: the most one correction moves an edge
 BEND = 0.4                # the cost, per frame, of a step of the edge between neighbouring directions: a course does not leave the ring's edge for a streak beside it
-RIGID = 0.70              # share of the dome's radius inside which nothing moves
-SQUEEZE = (0.5, 1.3)      # the band of the frame laid over the ring, in shares of the ring's width
-SUPER = 2                 # samples per master pixel and axis
-WAVES = 2                 # corrections of an edge's whole course by the part drawn with it
-CENTRINGS = 1             # further corrections, of the edges' centres alone
 WORKERS = 4               # the Mac is shared: never one process per core
 
 
@@ -221,164 +203,6 @@ def dome_edge(frames: list[Image], circle: school_kit.Circle, inner: Edge) -> Ed
     radii = [circle.radius - INNER_REACH[0] + STEP * i for i in range(int((INNER_REACH[0] + 0.4) / STEP) + 1)]
     course = smoothed(_course(_summed([_dome_score(frame, circle, inner, radii) for frame in frames]), radii, len(frames)))
     return Edge(tuple(min(d, gold - GROOVE_LEAST) for d, gold in zip(course, inner.radii)))
-
-
-def frame_reach(circle: school_kit.Circle, n: int) -> float:
-    """How far the art's rectangle reaches from the circle's centre in the direction `n` (less half a source pixel's worth)."""
-    c, s = math.cos(2 * math.pi * n / ANGLES), math.sin(2 * math.pi * n / ANGLES)
-    across = (circle.width - circle.cx if c > 0 else circle.cx) / max(abs(c), 1e-9)
-    down = (circle.height - circle.cy if s > 0 else circle.cy) / max(abs(s), 1e-9)
-    return min(across, down) - 0.15
-
-
-def outer_edge(frames: list[Image], circle: school_kit.Circle, inner: Edge) -> Edge:
-    """The ring's outer edge (brass against what is outside it), never beyond the frame nor over the dark steps the frame's own edge has there."""
-    radii = [circle.radius - 2.4 + STEP * i for i in range(int((2.4 + OUTER_LIMIT) / STEP) + 1)]
-    sharp = [_polar(_signals(frame)[1], frame.w, frame.h, circle, radii, STEP) for frame in frames]
-    scores = [_brass_score(_polar(_signals(frame)[1], frame.w, frame.h, circle, radii), radii, -1, lambda i, r: r >= inner.radii[i] + OUTER_REACH) for frame in frames]
-    course = smoothed([min(r, frame_reach(circle, i)) for i, r in enumerate(_course(_summed(scores), radii, len(frames)))])
-    solid = [min(_solid(lines[i], radii, inner.radii[i], course[i] - NEAR_EDGE) for lines in sharp) for i in range(ANGLES)]
-    near = [min(solid[(i + k) % ANGLES] for k in range(-NOTCH, NOTCH + 1)) for i in range(ANGLES)]
-    held = [min(c, n - STEP) for c, n in zip(course, near)]
-    return Edge(tuple(sum(held[(i + k) % ANGLES] for k in range(-NOTCH, NOTCH + 1)) / (2 * NOTCH + 1) for i in range(ANGLES)))
-
-
-def _solid(line: list[float], radii: list[float], gold: float, least: float) -> float:
-    """How far out the brass of one direction is unbroken: the first radius from `least` on (a pit further in belongs to the brass) where it falls under `DIM` of the ring's mean."""
-    band = [v for v, r in zip(line, radii) if gold + 0.1 <= r <= gold + 0.7]
-    floor = DIM * sum(band) / len(band)
-    for v, r in zip(line, radii):
-        if r > max(least, gold + 0.5) and v < floor:
-            return r
-    return radii[-1]
-
-
-def _cubic(t: float) -> tuple[float, float, float, float]:
-    """Catmull-Rom weights."""
-    return (-0.5 * t + t * t - 0.5 * t ** 3, 1 - 2.5 * t * t + 1.5 * t ** 3, 0.5 * t + 2 * t * t - 1.5 * t ** 3, -0.5 * t * t + 0.5 * t ** 3)
-
-
-@dataclass(frozen=True)
-class Courses:
-    """The three edges of a button's picture, one set for its three states."""
-    dome: Edge
-    inner: Edge
-    outer: Edge
-
-
-def courses(frames: list[Image], circle: school_kit.Circle) -> Courses:
-    inner = inner_edge(frames, circle)
-    return Courses(dome_edge(frames, circle, inner), inner, outer_edge(frames, circle, inner))
-
-
-def _between(radii: tuple[float, ...], i: int, f: float) -> float:
-    return radii[i] * (1 - f) + radii[(i + 1) % ANGLES] * f
-
-
-def aligned_part(frame: Image, circle: school_kit.Circle, master: tuple[int, int], found: Courses, dome: float, ring: float, draft: bool = False) -> Image:
-    """`frame` (opaque a little beyond the circle) at the master's size with the dome's edge and the gold's inner edge true circles of the radii `dome` and `ring` on the circle's centre, cut by the analytic alpha.
-    A `draft` holds the ring's surroundings alone, one sample a pixel: enough to find the edges in."""
-    samples = 1 if draft else SUPER
-    hollow = circle.radius - INNER_REACH[0] - 4 * BLUR if draft else -1.0
-    mx, my, ux, uy = master[0] / circle.width, master[1] / circle.height, frame.w / circle.width, frame.h / circle.height
-    rigid, band, groove = RIGID * dome, circle.cut - ring, ring - dome
-    data, w, h = frame.data, frame.w, frame.h
-    out = Image(master[0], master[1], bytearray(master[0] * master[1] * 4))
-    for py, row in enumerate(school_kit.coverage_rows(circle, master)):
-        for px, cover in enumerate(row):
-            if cover <= 0.0 or math.hypot((px + 0.5) / mx - circle.cx, (py + 0.5) / my - circle.cy) < hollow:
-                continue
-            red = green = blue = weight = 0.0
-            for sub in range(samples * samples):
-                x, y = (px + (sub % samples + 0.5) / samples) / mx - circle.cx, (py + (sub // samples + 0.5) / samples) / my - circle.cy
-                r = math.hypot(x, y)
-                if r <= rigid:
-                    sx, sy = x, y
-                else:
-                    c, s = x / r, y / r
-                    at = math.atan2(y, x) / (2 * math.pi) * ANGLES % ANGLES
-                    i, f = int(at) % ANGLES, at - int(at)
-                    start = _between(found.dome.radii, i, f)
-                    if r < dome:
-                        t = (r - rigid) / (dome - rigid)
-                        t = t * t * (3 - 2 * t)
-                        sx, sy = x + t * (start - dome) * c, y + t * (start - dome) * s
-                    else:
-                        gold = _between(found.inner.radii, i, f)
-                        if r < ring:
-                            far = start + (r - dome) / groove * (gold - start)
-                        else:
-                            share = max(SQUEEZE[0], min(SQUEEZE[1], (_between(found.outer.radii, i, f) - gold) / band))
-                            far = gold + min(r - ring, band) * share
-                        sx, sy = far * c, far * s
-                fx, fy = (circle.cx + sx) * ux - 0.5, (circle.cy + sy) * uy - 0.5
-                ix, iy = math.floor(fx), math.floor(fy)
-                across, down = _cubic(fx - ix), _cubic(fy - iy)
-                for m in range(4):
-                    line = max(0, min(h - 1, iy + m - 1)) * w
-                    for n in range(4):
-                        k = (line + max(0, min(w - 1, ix + n - 1))) * 4
-                        a = across[n] * down[m] * data[k + 3]
-                        red += data[k] * a
-                        green += data[k + 1] * a
-                        blue += data[k + 2] * a
-                        weight += a
-            if weight <= 0:
-                raise school_kit.SchoolError(f"no opaque colour under the master pixel {px},{py}")
-            o = (py * master[0] + px) * 4
-            out.data[o:o + 4] = bytes((*(max(0, min(255, round(v / weight))) for v in (red, green, blue)), round(255 * cover)))
-    return out
-
-
-def _held(step: float) -> float:
-    return max(-CORRECTION, min(CORRECTION, step))
-
-
-def _shift_course(offset: tuple[float, float]) -> list[float]:
-    return [offset[0] * math.cos(2 * math.pi * i / ANGLES) + offset[1] * math.sin(2 * math.pi * i / ANGLES) for i in range(ANGLES)]
-
-
-def aligned_states(frames: dict[str, Image], circle: school_kit.Circle, master: tuple[int, int]) -> dict[str, Image]:
-    """The button's states brought onto the circle by one set of courses, so nothing moves between them. The courses found in the drawn parts (the finest waves were smoothed away in the first ones) correct the first ones `WAVES` times, and their centres `CENTRINGS` times more."""
-    found = courses(list(frames.values()), circle)
-    dome, ring = found.dome.radius, found.inner.radius
-    opaque = {state: school_kit.filled(frame, replace(circle, trim=OUTER_LIMIT)) for state, frame in frames.items()}   # a frame transparent in places inside the circle lends its nearest brass
-    for turn in range(WAVES + CENTRINGS):
-        drafts = [aligned_part(frame, circle, master, found, dome, ring, draft=True) for frame in opaque.values()]
-        inner = inner_edge(drafts, circle)
-        left = dome_edge(drafts, circle, inner)
-        if turn < WAVES:   # the whole course, wave by wave
-            off_gold, off_dome = [_held(e - ring) for e in inner.radii], [_held(e - dome) for e in left.radii]
-        else:   # only the centre
-            off_gold, off_dome = _shift_course(inner.offset), _shift_course(left.offset)
-        gold = tuple(r + e for r, e in zip(found.inner.radii, off_gold))
-        found = Courses(Edge(tuple(min(r + e, g - GROOVE_LEAST) for r, e, g in zip(found.dome.radii, off_dome, gold))), Edge(gold), found.outer)
-    out = {state: aligned_part(frame, circle, master, found, dome, ring) for state, frame in opaque.items()}
-    idle = next(iter(frames))
-    gain = _band_light(school_kit.round_part(opaque[idle], circle, master), circle, ring) / _band_light(out[idle], circle, ring)
-    for part in out.values():
-        _toned(part, circle, dome, ring, gain)
-    return out
-
-
-def _band_light(part: Image, circle: school_kit.Circle, ring: float) -> float:
-    """The mean lightness of the ring's band."""
-    total = weight = 0.0
-    for k in range(part.w * part.h):
-        if ring <= math.hypot((k % part.w + 0.5) * circle.width / part.w - circle.cx, (k // part.w + 0.5) * circle.height / part.h - circle.cy) <= circle.cut:
-            r, g, b, a = part.data[k * 4:k * 4 + 4]
-            total += (0.299 * r + 0.587 * g + 0.114 * b) * a
-            weight += a
-    return total / weight
-
-
-def _toned(part: Image, circle: school_kit.Circle, dome: float, ring: float, gain: float) -> None:
-    """One factor on the whole ring, fading out over the groove: laid evenly, the ring lost the frame's dark nicks and its highlights fill more of it, and its mean tone must stay the frame's."""
-    for k in range(part.w * part.h):
-        r = math.hypot((k % part.w + 0.5) * circle.width / part.w - circle.cx, (k // part.w + 0.5) * circle.height / part.h - circle.cy)
-        if r > dome and part.data[k * 4 + 3]:
-            factor = 1 + (gain - 1) * min(1.0, (r - dome) / (ring - dome))
-            part.data[k * 4:k * 4 + 3] = bytes(min(255, round(v * factor)) for v in part.data[k * 4:k * 4 + 3])
 
 
 def _measure(job: tuple[str, str, str | None]) -> tuple[str, list[tuple[str, Edge]]]:
