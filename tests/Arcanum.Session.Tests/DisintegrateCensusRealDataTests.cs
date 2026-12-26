@@ -16,7 +16,7 @@ public sealed class DisintegrateCensusRealDataTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var records = Enumerable.Range(0, SpellRecord.Count).Select(number => SessionSpellRecords.Translate(spells.Data!.Records[number])).ToArray();
         // The object test runs with a self, object or radius bit (low 0x15) only.

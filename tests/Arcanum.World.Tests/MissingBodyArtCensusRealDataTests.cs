@@ -55,7 +55,7 @@ public sealed class MissingBodyArtCensusRealDataTests
         void Made(int basic, string by) { if (!makers.TryGetValue(basic + PrototypeOffset, out var held)) makers[basic + PrototypeOffset] = held = new(StringComparer.Ordinal); held.Add(by); }
         for (var list = 0; list < SummonLists.Count; list++) foreach (var entry in SummonLists.EntriesOf(list)) Made(entry.Prototype, $"summon list {list}");
         var species = new SortedDictionary<int, SortedSet<int>>();
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         for (var number = 0; number < SpellRecord.Count; number++)
             foreach (var component in spells.Data!.Records[number].Components)
