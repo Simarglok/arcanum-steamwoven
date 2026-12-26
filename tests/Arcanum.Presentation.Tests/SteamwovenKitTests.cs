@@ -929,7 +929,10 @@ public sealed class SteamwovenKitTests
         int[] plates = [671, 688];
         // ARC-UI-3352 (#3269): the wells of the schematic window's assemble button, one look each.
         int[] wells = [358, 359, 360];
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        // The bottom strip's counter pictures, one look each; the mana store's (469) stays the pack's. (ARC-UI-5928)
+        int[] counters = [Arcanum.Presentation.Hud.BarCounterRules.GoldIcon, 250, 251, 252, 253];
+        Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(469));
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-3189: the maintain bar's slots and plugs, each its own part.
         CollectionAssert.AreEqual(new[] { "splslt1", "splslt2", "splslt3", "splslt4", "splslt5", "sp_plugged1", "sp_plugged2", "sp_plugged3", "sp_plugged4", "sp_plugged5" },
@@ -944,7 +947,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well or a maintain slot none");
+            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !counters.Contains(art) && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well, a counter picture or a maintain slot none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));

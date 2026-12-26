@@ -822,6 +822,12 @@ public static class SteamwovenKitTable
         // ARC-UI-5671 (#3279, popup_kit.py): the plates of the options controls, 213 x 56 units, a list's and a slider's, one look each; only together with the kit's arrows (SteamwovenKitComposer.OptionControls).
         [AreaMenuArtLayout.ListArt] = new("hardware.optionmultichoice", 768, 204),
         [AreaMenuArtLayout.SliderArt] = new("hardware.optionslider", 768, 204),
+        // The pictures of the bottom strip's counter, 37 x 24 units on black (bar_icons.py, ARC-UI-5928). The mana store (469) keeps its art's frame.
+        [Hud.BarCounterRules.GoldIcon] = new("picture.ammo_icon_gold", 132, 84),
+        [250] = new("picture.ammo_icon_arrows", 132, 84),
+        [251] = new("picture.ammo_icon_bullets", 132, 84),
+        [252] = new("picture.ammo_icon_charges", 132, 84),
+        [253] = new("picture.ammo_icon_fuel", 132, 84),
         // ARC-UI-3352 (#3269, ring_button_kit.py): the wells of the schematic window's assemble button, 117 x 22 units, one look each; only together with its dome and the list tabs (SteamwovenKitComposer.SchematicControls).
         [358] = new("picture.combineindicator1", 420, 78),
         [359] = new("picture.combineindicator2", 420, 78),
