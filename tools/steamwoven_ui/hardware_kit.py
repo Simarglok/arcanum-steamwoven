@@ -42,11 +42,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import bake, fit, pngio, prompt_library
+    from . import bake, fit, pinned_source, pngio, prompt_library
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import bake  # type: ignore
     import fit  # type: ignore
+    import pinned_source  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
 
@@ -79,9 +80,8 @@ LENS_PAD = 18                 # master px added on every side of a lens art's sq
 BRASS_ROWS = 18               # rows of the brass texture a band is made of (the kit's HUD and socket rings are 18 master px wide); a narrower band compresses them, light and grain with it
 # the approved brass of the kit the ring's grain is taken from: the menu socket ring (#3260) and the HUD socket ring (#3259), each a circle of brass; (file under the kit's local root, first row of a band of BRASS_ROWS rows,
 # counted from the centre, the file's sha256). ARC-UI-4400: the accepted lens ring was drawn from the HUD ring as it was BEFORE ARC-UI-4226 recentred and retoned it (the new master no longer has brass at these rows),
-# so the HUD ring is read from the image archive's accepted copy, never from `masters/`, and since ARC-UI-5992 the menu ring as well; both files are pinned, so a changed source is refused and can never change the ring silently.
-BRASS_SOURCES = (("archive/ARC-UI-5992/master/hardware.menu_ring-before.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
-                 ("archive/ARC-UI-3165/final/hardware.hud_ring.png", 73, "9a20939f3ca51667ca1d2dbecdb18a35d16a32e3df9fa729fcbb3512128b7092"))
+# so the HUD ring is read from a kept copy (`pinned_source.py`), never from `masters/`, and since ARC-UI-5992 the menu ring as well; both are pinned, so a changed source is refused and can never change the ring silently.
+BRASS_SOURCES = tuple((pinned_source.SOURCES[key].file, first_row, pinned_source.SOURCES[key].sha256) for key, first_row in (("menu_ring_3260", 104), ("hud_ring_2481", 73)))
 # ARC-UI-4408: the grain is fitted so that each quarter of the ring at each baked step reads as noisy as the ring before (RMS of brightness against the along-ring median) with no texel more than 30 off it. Fitted to RING_WIDTH: at the bottom right of step x1-3 it stays at 1.16 of that ring, as the owner accepted it; another `--ring-width` takes the same values unfitted.
 GRAIN_QUADRANTS = (1.6191, 5.0, 3.5363, 4.3657)  # how strongly the grain (the brass's detail without its slow light) is added, per luminance step of the strip, at the middle of the quarters bottom right, bottom left, top left, top right (45, 135, 225, 315 degrees); smooth between
 GRAIN_CLIP = 47.1763  # the strip's grain is soft-clipped to this (luminance steps), so no single texel reads as a black pit or a white spark

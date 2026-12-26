@@ -21,6 +21,7 @@ LIST_LINE = "REFERENCE: all records of the slice, nothing to decide here"    # t
 FAILED_LABEL = "FAILED A GATE"                         # kept on the list: a failing record is never quiet
 CHANGED_LABEL = "CHANGED THIS ROUND"                   # the only label a list row carries: what needs the owner's eye
 NOTES_FILE = "notes.txt"                               # the long per-record notes and contexts, not on the list pages
+REGION_CHECK = "CHECKLIST, per region beside the original: the same parts and their count; the same place and size; the same connections; the same view and facing."
 CROP = 40                                              # units, side of an edge crop
 MASTER_ZOOM = 3                                        # whole zoom of the master crops (128 master px, the middle of the crop)
 CHANGED_SPOTS = 3                                      # crops where the despill changed most
@@ -69,6 +70,11 @@ def number_lines(record: dict) -> list[tuple[str, tuple]]:
     dx, dy = shape["shift"]
     lines.append((f"remaining shift: {dx:+.2f}, {dy:+.2f}  (at most {bounds['shift']})", GOOD if max(abs(dx), abs(dy)) <= bounds["shift"] else BAD))
     lines.append((f"fit: scale {fitted['sx']:.3f}, {fitted['sy']:.3f}; shift {fitted['tx']:+.2f}, {fitted['ty']:+.2f}", TEXT if fitted["within_bounds"] else BAD))
+    if shape.get("opened_units"):
+        lines.append((f"enclosed paper in the original: {shape['opened_units']} square units, {shape['opened_painted']:.0%} painted over (a pale part or a real opening? look)", TEXT))
+    pockets = n["cut"].get("pockets")
+    if pockets and (pockets["cleared"] or pockets["left"]):
+        lines.append((f"key-coloured pockets: {pockets['cleared']} source px cleared, {pockets['left']} left", BAD if pockets["left"] else TEXT))
     colour = n["recolour"]
     lines.append((f"detail ratio {colour['detail_ratio']:.2f}{', capped' if colour['detail_capped'] else ''}{', flat emblem rule' if colour['flat'] else ''}", TEXT))
     if "despill" in n["cut"]:
@@ -235,6 +241,38 @@ def overview(results: list[dict], scale: float, size: str, changed: frozenset = 
     return headline(with_notes(out, NOTES + (f"The notes, contexts and numbers of every record are in {NOTES_FILE} and metrics.json, not on this page.",)), LIST_LINE)
 
 
+def region_lines(record: dict) -> list[str]:
+    """The region table as text: per box the overlap, the ink left bare and the drawing outside the ink."""
+    percent = lambda v: "none" if v is None else f"{v:.0%}"
+    return [f"{i}. {r['name']}  x {r['box'][0]}-{r['box'][2]} y {r['box'][1]}-{r['box'][3]}:  overlap {percent(r['iou'])},  ink left bare {percent(r['missing'])},  drawing outside the ink {percent(r['outside'])}"
+            for i, r in enumerate(record["numbers"]["regions"], 1)]
+
+
+def region_sheet(record: dict, scale: float = 2.4, decide: str | None = None) -> Image.Image:
+    """The numbered boxes on the original and on the result, the region table and the checklist to go through by eye."""
+    made = cells(record, scale)
+    w, h = made[0][1].size
+    gap, bar = 8, 34
+    lines = [("REGIONS (open paper of the original left out)", NOTE)] + [(line, TEXT) for line in region_lines(record)]
+    lines += [("", TEXT), (REGION_CHECK, NOTE)] + [(f"[  ] {i}. {r['name']}", TEXT) for i, r in enumerate(record["numbers"]["regions"], 1)]
+    used = font(20)
+    probe = ImageDraw.Draw(made[0][1])
+    rows = [(part, colour) for text, colour in lines for part in wrapped(probe, text, used, 2 * w)]
+    out = Image.new("RGB", (2 * w + 3 * gap, h + bar + 2 * gap + 27 * len(rows) + 8), BACK)
+    draw = ImageDraw.Draw(out)
+    for column, (label, image) in enumerate((made[0], made[2])):
+        x = gap + column * (w + gap)
+        draw.text((x, 6), f"{label}: art {record['art']}", fill=TEXT, font=used)
+        out.paste(image, (x, bar))
+        for i, region in enumerate(record["numbers"]["regions"], 1):
+            x0, y0, x1, y1 = (round(v * scale) for v in region["box"])
+            draw.rectangle([x + x0, bar + y0, x + x1 - 1, bar + y1 - 1], outline=(200, 0, 0), width=2)
+            draw.text((x + x0 + 5, bar + y0 + 2), str(i), fill=(200, 0, 0), font=used)
+    for i, (text, colour) in enumerate(rows):
+        draw.text((gap, bar + h + gap + 27 * i), text, fill=colour, font=used)
+    return headline(out, decide or REFERENCE_LINE)
+
+
 def _save(image: Image.Image, folder: Path, name: str) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     image.save(folder / name)
@@ -244,6 +282,8 @@ def _save(image: Image.Image, folder: Path, name: str) -> int:
 def write_record_sheets(record: dict, folder: Path, decide: str | None = None) -> int:
     """One record's sheets (both screen sizes and the edges); returns how many were written."""
     written = sum(_save(record_sheet(record, scale, size, decide), folder, f"{record['art']}-{size}.png") for scale, size in SCREENS)
+    if record["numbers"].get("regions"):
+        written += _save(region_sheet(record, decide=decide), folder, f"{record['art']}-regions.png")
     return written + _save(edge_sheet(record, decide=decide), folder, f"{record['art']}-edges-x4.png")
 
 

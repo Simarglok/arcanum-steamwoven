@@ -45,7 +45,7 @@ can decide.
   batch name carries the task number and its inbox folder must not exist yet.
 - **Kit parts**: `tools/steamwoven_ui/` tools, a `kit.json` row, `kit_check.py`,
   unit tests beside the tool. A part reaches the game only after install
-  (`kit_install.py`, or `bake.py bake --dry-run` first); confirm it in the
+  (`kit_install.py parts`, never a script of the task); confirm it in the
   viewer's start-up `kit:` line and its skip lines. **Every smoke run and run
   from the workspace's source passes `ARC_STEAMWOVEN_KIT`**
   ([which runs find the kit](../../docs/ui/steamwoven-interface-trd.md#the-kit-runtime-arc-ui-2461)).
@@ -60,8 +60,8 @@ can decide.
   variables), never to the worktree, `/tmp` or another folder
   ([where files go](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
 - **Accepted results.** When the caller continues you with the owner's OK, and
-  before the PR: copy the accepted masters to the shared `masters/` (the replaced
-  ones first to `backup-pre-<TASK>/`), register them, and mark the accepted image
+  before the PR: install the accepted masters with `kit_install.py parts` (it takes
+  the lock and the backup), register them, and mark the accepted image
   `final` (`image_archive.py mark <TASK> composite/NAME.png final`), which puts it
   into `archive/<TASK>/final/`. Never before the OK. Leave the candidate set in
   `work/<TASK>` in place: the caller's `./arcanum tidy --task` deletes it after the

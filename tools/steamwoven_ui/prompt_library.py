@@ -143,8 +143,49 @@ def check(library: dict, prompts_dir: Path = PROMPTS, trd_text: str | None = Non
         for pid in spec.get("prompts", []):
             if pid not in ids:
                 problems.append(f"batch {batch}: unknown prompt {pid}")
+    if (prompts_dir / "schematic").is_dir():
+        problems += check_schematic(prompts_dir / "schematic")
     if trd_text is not None and trd_kinds(trd_text) != list(KINDS):
         problems.append(f"TRD asset kit kinds {trd_kinds(trd_text)} differ from KINDS {list(KINDS)}")
+    return problems
+
+
+SCHEMATIC_SLOTS = {"subject", "details", "detail_art", "schematic", "sketch", "extra", "priority", "style", "ground", "ground_rule"}
+SCHEMATIC_EDIT_SLOTS = {"schematic", "change", "parts", "ground", "ground_rule"}
+SCHEMATIC_ROLES = {"detail_art": "DETAIL ART", "schematic": "SCHEMATIC", "sketch": "SKETCH", "pack": "PACK"}
+SCHEMATIC_LAYOUT = "layout of the DETAIL ART is NOT the layout of your picture"
+
+
+def check_schematic(folder: Path) -> list[str]:
+    """Problems of the schematic record prompt (`schematic/record.txt`, `edit.txt` and `records.json`, ARC-UI-4480): the slots, the reference roles, the records' lines; empty means valid."""
+    problems: list[str] = []
+    try:
+        text, edit, data = (folder / "record.txt").read_text(encoding="utf-8"), (folder / "edit.txt").read_text(encoding="utf-8"), read_json(folder / "records.json")
+        roles, grounds, records = data["roles"], data["grounds"], data["records"]
+    except (OSError, ValueError, KeyError) as error:
+        return [f"schematic: {type(error).__name__}: {error}"]
+    if set(PLACEHOLDER.findall(text)) != SCHEMATIC_SLOTS:
+        problems.append(f"schematic: record.txt has the slots {sorted(set(PLACEHOLDER.findall(text)))}, not {sorted(SCHEMATIC_SLOTS)}")
+    if set(PLACEHOLDER.findall(edit)) != SCHEMATIC_EDIT_SLOTS:
+        problems.append(f"schematic: edit.txt has the slots {sorted(set(PLACEHOLDER.findall(edit)))}, not {sorted(SCHEMATIC_EDIT_SLOTS)}")
+    if not text.isascii() or not edit.isascii() or not json.dumps(data, ensure_ascii=False).isascii():
+        problems.append("schematic: non-ASCII text (prompts are plain ASCII)")
+    for role, label in SCHEMATIC_ROLES.items():
+        if not str(roles.get(role, "")).startswith(label):
+            problems.append(f"schematic: the role {role} must be described and start with {label}")
+    if SCHEMATIC_LAYOUT not in roles.get("detail_art", ""):
+        problems.append("schematic: the detail art's role must say that its layout is not the layout")
+    for art, record in records.items():
+        for key in ("subject", "details"):
+            if not str(record.get(key, "")).strip():
+                problems.append(f"schematic {art}: no {key}")
+        if record.get("ground") not in grounds:
+            problems.append(f"schematic {art}: unknown ground {record.get('ground')}")
+        if "retry" in record:
+            problems.append(f"schematic {art}: a refused record is not worded again (owner decision 2026-12-26)")
+        for key in ("detail_art", "sketch"):
+            if key in record and not str(record[key].get("path", "")):
+                problems.append(f"schematic {art}: {key} names no picture")
     return problems
 
 

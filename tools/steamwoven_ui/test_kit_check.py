@@ -217,13 +217,16 @@ class SyntheticManifestTests(unittest.TestCase):
         self.assertEqual(self.check(manifest, census=False), [])
         self.assertFails(self.edit(5, source_arts=["33"], size=None, size_basis="open"), "from original art has a size")
 
-    def test_pilot_parts_are_masters_with_a_record(self) -> None:
-        parts = {p["id"]: p for p in kit_check.load_manifest()["parts"]}
-        for ident in ("plate.round_button", "plate.round_button_pressed"):
-            self.assertEqual((parts[ident]["status"], parts[ident]["provenance"], parts[ident]["source_arts"]), ("master", f"fit:{ident}", []), ident)
-        for glyph in ("key", "gear", "arrows", "shield"):
-            for ident in (f"glyph.{glyph}", f"glyph.{glyph}_lit"):  # drawn by rule from the original's frame (round 3), no fit record
-                self.assertEqual((parts[ident]["status"], parts[ident]["provenance"], parts[ident]["source_arts"]), ("master", f"rule:glyph_cells:{ident}", []), ident)
+    def test_parts_nothing_draws_are_not_in_the_manifest(self) -> None:  # ARC-UI-5965: the pilot's ten parts; ARC-UI-5678: seven arts of the hardware batch
+        manifest = kit_check.load_manifest()
+        ids = {p["id"] for p in manifest["parts"]}
+        pilot = {"plate.round_button", "plate.round_button_pressed", *(f"glyph.{g}{s}" for g in ("key", "gear", "arrows", "shield") for s in ("", "_lit"))}
+        self.assertEqual(ids & pilot, set())
+        self.assertLessEqual({"plate.combat_button", "glyph.combat_button"}, ids)  # what the round buttons are drawn from
+        sources = {art for p in manifest["parts"] for art in p["source_arts"]}
+        arts = {"128", "131", "140", "199", "285", "286", "287"}
+        self.assertEqual(sources & arts, set())
+        self.assertLessEqual(arts, set(manifest["excluded"]["unused"]))
 
     def test_cap_agrees_with_its_id_strip_and_window(self) -> None:
         self.assertFails(self.edit(2, anchor="bottom-strip-right-end"), "to match its id")

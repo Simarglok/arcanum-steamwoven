@@ -264,7 +264,7 @@ public sealed partial class GameSessionOwner
         var triggers = request.ItemTriggers;
         if (triggers is null && (worn?.ItemSpells == true || HasItemRuns(request.Item))) return Refused(GameSessionFailure.ItemEffectUnsupported);
         // A wielded boomerang away on its own shot is not in the hand to throw (its shot still names it).
-        if (_shots.Values.Any(pending => pending.Boomerang && pending.WeaponItem == request.Item)) return Refused(GameSessionFailure.WeaponInFlight);
+        if (_flights.Shots.Values.Any(pending => pending.Boomerang && pending.WeaponItem == request.Item)) return Refused(GameSessionFailure.WeaponInFlight);
 
         if (removal || throwScript)
         {
@@ -382,7 +382,7 @@ public sealed partial class GameSessionOwner
             if (unrolledAmmo is { Disposition: GameSessionDisposition.Rejected } unrolledRefused)
                 return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
                     new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, null, null, null, unrolledRefused.Failure, Version) { Ammunition = unrolledRefused }, Version) { AtLocation = true });
-            var flying = Launch(new PendingShot(ShotFacts.Of(hero), AttackResolver.ForcedHit(false), false, null, null)
+            var flying = Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), AttackResolver.ForcedHit(false), false, null, null)
                 { Thrown = new SessionThrownShot(legacyItem, range), WeaponItem = legacyItem }, 1);
             return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
                 new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, null, null, null, GameSessionFailure.None, Version) { Shots = flying, Ammunition = unrolledAmmo }, Version) { Destination = request.Target, AtLocation = true });
@@ -405,7 +405,7 @@ public sealed partial class GameSessionOwner
                 new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, refusedSpend.Failure, Version) { Ammunition = refusedSpend }, Version) { AtLocation = true });
         var scatter = scatterRotation is { } rotation ? ScatterThrow(request.Target, hero.SkillLevel, rotation, request.DropMap) : (CellCoord?)null;
         var hit = resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-        var shots = Launch(new PendingShot(ShotFacts.Of(hero), resolution, hit, null, null)
+        var shots = Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), resolution, hit, null, null)
             { Thrown = new SessionThrownShot(thrownItem, range), WeaponItem = thrownItem }, 1);
         var destination = scatter ?? request.Target;
         // ARC-COMBAT-2979: nothing is applied at the throw: a hit waits for the strike and a critical miss hurts nobody.
@@ -447,7 +447,7 @@ public sealed partial class GameSessionOwner
     {
         var kind = request.Facts.Kind;
         var carry = HeroCarryFacts();
-        var weight = carry is { } held ? Math.Clamp(HeroItemWeight(held, ammoSplit ? CarriedUnits(_liftedThrow?.Entity ?? request.Item, request.Count!.Value) : Carried(request.Item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
+        var weight = carry is { } held ? Math.Clamp(CarryDomain.HeroItemWeight(held, ammoSplit ? CarriedUnits(_liftedThrow?.Entity ?? request.Item, request.Count!.Value) : Carried(request.Item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
         var hero = QueryHeroAttack()!;
         var throwing = HeroSkills()[Arcanum.Simulation.Skills.Skill.Throwing];
         range = ThrowRules.Range(hero.Combatant.Strength, throwing.Training, weight);
@@ -492,7 +492,7 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(item)) throw new ArgumentException("Invalid entity id.", nameof(item));
         if (_hero is null || (item == SessionHeroGrid.GoldEntity ? _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : (SessionItemKind?)null : HeldKind(item)) is not { } kind) return null;
         // ARC-UI-086: of an ammunition stack only the units the throw would split off count.
-        var weight = HeroCarryFacts() is { } held ? Math.Clamp(HeroItemWeight(held, units is { } n && kind.Type == SessionItemType.Ammo ? CarriedUnits(item, Math.Max(0, n)) : Carried(item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
+        var weight = HeroCarryFacts() is { } held ? Math.Clamp(CarryDomain.HeroItemWeight(held, units is { } n && kind.Type == SessionItemType.Ammo ? CarriedUnits(item, Math.Max(0, n)) : Carried(item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
         return ThrowRules.Range(QueryHeroAttack()!.Combatant.Strength, HeroSkills()[Arcanum.Simulation.Skills.Skill.Throwing].Training, weight);
     }
 
@@ -601,7 +601,7 @@ public sealed partial class GameSessionOwner
     {
         if (hero.Skill != CombatSkill.Throwing || hero.Weapon.Kind != WeaponKind.Weapon || HeroCarryFacts() is not { } facts
             || !_equipment.Worn.TryGetValue(EquipmentSlot.Weapon, out var wielded)) return;
-        var weight = Math.Clamp(HeroItemWeight(facts, Carried(wielded.Entity, SessionItemType.Weapon)), 0, ThrowRules.MaxWeight);
+        var weight = Math.Clamp(CarryDomain.HeroItemWeight(facts, Carried(wielded.Entity, SessionItemType.Weapon)), 0, ThrowRules.MaxWeight);
         hero = hero with { Weapon = hero.Weapon with { Range = ThrowRules.Range(hero.Combatant.Strength, hero.Training, weight) } };
     }
 
@@ -647,7 +647,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         // ARC-DEV-258: an NPC's thrown item lies on the cell where the flight ends (its own item by the map change a throw writes, any other by its ground record, ARC-MAGIC-5723), in one revision.
-        if (_npcShots.TryGetValue(shot, out var npcShot))
+        if (_flights.NpcShots.TryGetValue(shot, out var npcShot))
         {
             if (!DropCellFits(cell)) return Reject(GameSessionFailure.InvalidAttack);
             if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
@@ -657,7 +657,7 @@ public sealed partial class GameSessionOwner
             var landed = LandNpcItem(npcShot.Thrower, npcShot.Thrown.Item, cell);
             return landed == GameSessionFailure.None ? new(GameSessionDisposition.Changed, GameSessionFailure.None, Version) : Reject(landed);
         }
-        if (!_shots.TryGetValue(shot, out var pending) || pending.Thrown is not { } thrown || !DropCellFits(cell))
+        if (!_flights.Shots.TryGetValue(shot, out var pending) || pending.Thrown is not { } thrown || !DropCellFits(cell))
             return Reject(GameSessionFailure.InvalidAttack);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);

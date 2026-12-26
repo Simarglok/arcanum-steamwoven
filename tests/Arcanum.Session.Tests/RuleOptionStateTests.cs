@@ -57,6 +57,66 @@ public sealed class RuleOptionStateTests
             }
     }
 
+    // Twenty hits of 3 on an NPC worth 60 with 60 hit points; what the hero has got after each half.
+    private static (int Half, int All) SmallHits(GameRules first, GameRules second, bool saved = false)
+    {
+        var owner = Owner();
+        try
+        {
+            int Got() => owner.QueryHeroExperience()!.Experience;
+            void Ten(GameRules rules)
+            {
+                owner.SelectRules(rules);
+                for (var hit = 0; hit < 10; hit++) Assert.AreEqual(GameSessionFailure.None, owner.RecordNpcDamage(owner.Version, new(Npc, 60, 60), 3, 60, true).Failure);
+            }
+            var start = Got();
+            Ten(first);
+            var half = Got() - start;
+            if (saved)
+            {
+                var restored = Restore(owner.Capture(), RestoreOptions() with { Experience = ExperienceStateTests.Rules() });
+                owner.Dispose();
+                owner = restored;
+            }
+            Ten(second);
+            Assert.AreEqual(new SessionNpcExperience(Npc, 60, 0), owner.QueryNpcExperience(Npc));
+            return (half, Got() - start);
+        }
+        finally { owner.Dispose(); }
+    }
+
+    [TestMethod]
+    public void SmallHitsPayThePercentageOfTheWholeFight()
+    {
+        GameRules At(int percent) => With(GameRules.Steamwoven, RuleOptions.KillExperience, percent);
+        foreach (var (percent, half, all) in new[] { (0, 0, 0), (10, 3, 6), (50, 15, 30), (100, 30, 60), (200, 60, 120) })
+        {
+            Assert.AreEqual((half, all), SmallHits(At(percent), At(percent)), $"{percent} %");
+            Assert.AreEqual((half, all), SmallHits(At(percent), At(percent), saved: true), $"{percent} % with a save between the halves");
+            Assert.AreEqual((30, 60), SmallHits(With(GameRules.Original, RuleOptions.KillExperience, percent), GameRules.Original), $"{percent} % waits under the Original rules");
+        }
+        Assert.AreEqual((15, 75), SmallHits(At(50), At(200)), "a change pays nothing twice");
+        Assert.AreEqual((60, 75), SmallHits(At(200), At(50)), "a change takes nothing back");
+    }
+
+    [TestMethod]
+    public void AnotherAttackersHitsMoveEachHitOfTheHeroByLessThanAPoint()
+    {
+        foreach (var percent in new[] { 0, 10, 50, 99, 100, 200 })
+            foreach (var heroFirst in new[] { true, false })
+            {
+                using var owner = Owner();
+                owner.SelectRules(With(owner.Rules, RuleOptions.KillExperience, percent));
+                var start = owner.QueryHeroExperience()!.Experience;
+                for (var hit = 0; hit < 20; hit++)
+                    Assert.AreEqual(GameSessionFailure.None, owner.RecordNpcDamage(owner.Version, new(Npc, 60, 60), 3, 60, hit % 2 == 0 == heroFirst).Failure);
+                Assert.AreEqual(new SessionNpcExperience(Npc, 60, 0), owner.QueryNpcExperience(Npc));
+                // The hero's ten hits took 30 of the 60.
+                var off = Math.Abs(owner.QueryHeroExperience()!.Experience - start - 30 * percent / 100.0);
+                Assert.IsTrue(percent % 100 == 0 ? off == 0 : off < 10, $"{percent} %, hero first {heroFirst}: off by {off}");
+            }
+    }
+
     [TestMethod]
     public void AChangeActsFromTheNextAwardOnAndTouchesNothingElse()
     {

@@ -19,7 +19,7 @@ With an address of the original, search it in [`functions.csv`](../verification/
 - `Profile`: the settings a rule is asked with, mostly the Original and the Steamwoven choice (`ItemRuleProfile`); `CrashSiteProfile` holds bounds of a map.
 - `Host`: connects rules and state with a map that is shown or played without a screen.
 - `View`: draws; it decides nothing about the game. `Panel` is the window around it.
-- `Domain` (and `Story`): a closed part of the session's state that only its own methods change.
+- `Domain` (and `Story`): a closed part of the session's state that only its own methods change; [how one is cut out](code-structure.md#a-class-cut-out-of-the-session).
 - `Area...`: about the shown map or its windows; `TerrainViewer...`: a part of the client's app. Both names are history, not a topic.
 - `...AtLine`: the effect lands at its place in the original's order, between the steps of a script or a move.
 - *kit* means three things: `SteamwovenKit`, `AreaKit...` are the parts HD windows are built of; the *quest kit* (`QuestWorld`) plays
@@ -71,7 +71,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Experience, levels, character points, automatic level-ups | `ExperienceRules`, `CharacterPointRules`, `AutoLevelRules` | `GameSessionExperience`, `GameSessionPoints`, `GameSessionAdvancement` | `AreaAdvancement` | `TerrainViewerLevelMessages` | [experience-runtime](../world/experience-runtime.md) |
 | Character sheet: its pages, buttons and lists | - | - | `AreaCharacterSheet`, `AreaSkillsPage`, `AreaSpellsPage`, `AreaSchemesPage` | `TerrainViewerAreaSheet`, `AreaCharacterSheetArtView`, `AreaCharacterSheetPageView`, `AreaCharacterSheetSpellsView`, `AreaCharacterSheetSchemesView` | [terrain-viewer](../rendering/terrain-viewer.md) |
 | A new character: race, background, opening kit | `CharacterCreationRules`, `OpeningKitRules` | `GameSessionBackground` | `AreaNewCharacter`, `AreaCreationEditor`, `AreaOpeningShop` | `TerrainViewerAreaCreationEditor`, `AreaNewCharacterArtView` | [terrain-viewer](../rendering/terrain-viewer.md) |
-| Weight carried and what it does | `CarryRules` | `GameSessionCarry`, `GameSessionEncumbrance`, `GameSessionNpcEncumbrance`, `GameSessionNpcLoad` | - | - | [inventory-runtime](../world/inventory-runtime.md) |
+| Weight carried and what it does | `CarryRules` | `CarryDomain`, `GameSessionEncumbrance`, `GameSessionNpcEncumbrance`, `GameSessionNpcLoad` | - | - | [inventory-runtime](../world/inventory-runtime.md) |
 | What people think of the hero: reaction, reputation | `ReactionRules`, `ReputationRules` | `GameSessionReaction`, `GameSessionReputation` | `AreaReactionFacts`, `AreaReputations` | - | [npc-reaction-runtime](../world/npc-reaction-runtime.md) |
 
 ### Combat
@@ -81,7 +81,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | Whether a blow hits and what it does (hit, damage, critical) | `AttackRules`, `AttackResolver`, `CriticalEffects` | `GameSessionAttack`, `GameSessionCritical` | `AreaCombat` | - | [attack-resolver-runtime](../world/attack-resolver-runtime.md) |
 | The hero attacks; line of fire | `RealTimeCombatRules`, `LineOfFireRules` | `GameSessionAttack`, `GameSessionAmmo` | `AreaHeroAttacks`, `AreaHeroBlows`, `AreaLineOfFire` | `TerrainViewerAttack` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
 | Turn-based rounds, action points | `TurnBasedRules` | `GameSessionCombat`, `GameSessionRoundCallback`, `CombatDomain` | `AreaCombatRound`, `AreaHeroCombatHost`, `AreaRoundScan` | `TerrainViewerTurnBased`, `AreaCombatHud` | [turn-based-round-runtime](../world/turn-based-round-runtime.md) |
-| Shots and throws; the script of a thrown item | `ThrowRules`, `ProjectileRules` | `GameSessionHeroThrow`, `GameSessionProjectiles` | `AreaProjectileHost`, `AreaHeldThrow`, `AreaThrownItemScripts`, `AreaUseScriptHostItemRuns` | `TerrainViewerProjectiles`, `TerrainViewerThrownItems` | [goal-table](goal-table.md) |
+| Shots and throws; the script of a thrown item | `ThrowRules`, `ProjectileRules` | `FlightDomain` (what is in the air), `GameSessionHeroThrow` | `AreaProjectileHost`, `AreaHeldThrow`, `AreaThrownItemScripts`, `AreaUseScriptHostItemRuns` | `TerrainViewerProjectiles`, `TerrainViewerThrownItems` | [goal-table](goal-table.md) |
 | Wounds, falling down, dying | `LifeRules`, `DyingAnimationRules`, `KnockbackRules` | `GameSessionLife`, `GameSessionCritterStates` | `AreaHeroDeath`, `AreaHeroKnockdown`, `AreaKnockbackHost` | `TerrainViewerDyingAnimation`, `TerrainViewerHeroDeath` | [life-state-runtime](../world/life-state-runtime.md) |
 | What is left of the dead: blood, bodies | `BloodPoolRules`, `BodyDecayRules` | `GameSessionBloodPools`, `GameSessionBodyDecay` | `AreaFallenPoses` | `TerrainViewerBloodPools` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
 
@@ -102,10 +102,10 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
-| Casting a spell: cost, target, missile | `SpellCostRules`, `SpellTargetRules`, `SpellMissileRules` | `SessionSpellCaster`, `GameSessionMagic`, `GameSessionMissiles` | `AreaHeroCastGoals`, `AreaSpellCasting`, `AreaMissileHost` | `TerrainViewerSpellCast`, `TerrainViewerSpellMissiles` | [spell-cast-host](../world/spell-cast-host.md) |
+| Casting a spell: cost, target, missile | `SpellCostRules`, `SpellTargetRules`, `SpellMissileRules` | `SessionSpellCaster`, `GameSessionMagic`, `FlightDomain` | `AreaHeroCastGoals`, `AreaSpellCasting`, `AreaMissileHost` | `TerrainViewerSpellCast`, `TerrainViewerSpellMissiles` | [spell-cast-host](../world/spell-cast-host.md) |
 | A spell keeps running, ends or is dispelled; maintain bar | `SpellRunRules`, `SpellRunSystem`, `MaintainBarRules` | `GameSessionSpellRuns`, `SessionSpellCasterDispel` | `AreaSpellHolds` | `TerrainViewerMaintainBar` | [spell-run-rules](../world/spell-run-rules.md) |
 | What a spell does to its target; resistance | `SpellResistanceRules`, `SpellDamageRules`, `SpellTargetStage` | `SessionSpellCaster`, `SessionSpellCasterComponents`, `SessionSpellCasterDamageSteps`, `SessionSpellCasterEffects` | `AreaSpellSocial`, `AreaTraitEquipment` | `TerrainViewerSummon`, `TerrainViewerTrait` | [spell-cast-host](../world/spell-cast-host.md) |
-| Visual effects (eye candy) | `SpellEyeCandyRules`, `HitGoreRules` | `SessionSpellCaster` | `AreaEyeCandyHost`, `AreaCastEyeCandy`, `AreaBodyStand` | `TerrainViewerEyeCandy` | [goal-table](goal-table.md) |
+| Visual effects (eye candy) | `SpellEyeCandyRules`, `HitGoreRules` | `SessionSpellCaster` | `AreaEyeCandyHost`, `AreaCastEyeCandy`, `AreaBodyStand` | `ViewerEyeCandy`, `ViewerEyeCandyLight` (its light) | [goal-table](goal-table.md) |
 | Skills: heal, pick pocket, pick lock, prowl | `SkillCheckRules`, `HealRules`, `PickPocketRules`, `PickLockRules`, `StealthRules` | `GameSessionHeal`, `GameSessionPickPocket`, `GameSessionPickLock`, `GameSessionStealth` | `AreaPickPocket`, `AreaLockpicks` | `TerrainViewerSkillBar`, `TerrainViewerStealth` | [skill-check-runtime](../world/skill-check-runtime.md) |
 | Traps: find, disarm, lay, set off | `TrapRules`, `TrapDeviceRules` | `GameSessionTraps`, `GameSessionTrapDevices`, `SessionSpellCasterTraps` | `AreaTraps`, `AreaTrapShooters` | `TerrainViewerTraps`, `TerrainViewerAreaDisarm` | [trap-state-runtime](../world/trap-state-runtime.md) |
 
@@ -136,7 +136,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
-| What the pointer is on, cursor, open window (interface mode) | - | - | `AreaHover`, `AreaHoverIndex`, `PickHideRules`, `InterfaceModes` | `TerrainViewerAreaHover`, `TerrainViewerCursor`, `TerrainViewerInterfaceModes` | [interface-modes](interface-modes.md) |
+| What the pointer is on, cursor, open window (interface mode), a window as a class of its own (the Fate Point window) | - | - | `AreaHover`, `AreaHoverIndex`, `PickHideRules`, `InterfaceModes` | `TerrainViewerAreaHover`, `TerrainViewerCursor`, `TerrainViewerInterfaceModes`, `ViewerWindows` (their shape and list), `FateWindow` | [interface-modes](interface-modes.md), [a window](code-structure.md#a-window) |
 | Bars of the game view: hotkeys, counters, lights, life bars | `HotkeyRules` | `GameSessionHotkeys`, `GameSessionBarLights` | `InterfaceBarVisibility` | `TerrainViewerAreaGameBar`, `AreaGameBarPanel`, `TerrainViewerHotkeyBar`, `TerrainViewerBarCounters` | [terrain-viewer](../rendering/terrain-viewer.md) |
 | Music, voices and sound effects | `SoundCueRules` | `GameSessionSound`, `SessionSoundCues` | `AreaSoundListener`, `AreaStrikeWeapon` | `TerrainViewerAudio`, `TerrainViewerAudioScheme`, `TerrainViewerSoundCallers`, `TerrainViewerDialogVoice` | [sound-cues](../audio/sound-cues.md) |
 | HD pictures and the Steamwoven look of windows | - | - | `HdPresentation` | `HdPackSource`, `TerrainViewerHd`, `SteamwovenKit`, `SteamwovenLayout`, `SteamwovenKitStore` | [hd-pack](../formats/hd-pack.md) |

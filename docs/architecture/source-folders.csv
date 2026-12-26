@@ -239,10 +239,12 @@ World,WorldAssembly.cs,.
 World,WorldMapPress.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
+Session,CarryDomain.cs,Items
 Session,CombatDomain.cs,Combat
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
 Session,EquipmentDomain.cs,Equipment
+Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
 Session,GameSessionAdvancement.cs,Character
@@ -285,6 +287,7 @@ Session,GameSessionEvents.cs,Events
 Session,GameSessionExecutor.cs,Ai
 Session,GameSessionExperience.cs,Character
 Session,GameSessionFate.cs,Character
+Session,GameSessionFlights.cs,Combat
 Session,GameSessionFocusWipe.cs,Ai
 Session,GameSessionFollowerSkills.cs,Skills
 Session,GameSessionFollowers.cs,Party
@@ -332,7 +335,6 @@ Session,GameSessionMagic.cs,Magic
 Session,GameSessionManaStores.cs,Magic
 Session,GameSessionMapChanges.cs,Objects
 Session,GameSessionMapNotes.cs,Travel
-Session,GameSessionMissiles.cs,Magic
 Session,GameSessionMorale.cs,Ai
 Session,GameSessionNewspaper*.cs,Story
 Session,GameSessionNoDrop.cs,Items
@@ -370,7 +372,6 @@ Session,GameSessionPickLock.cs,Skills
 Session,GameSessionPickPocket.cs,Skills
 Session,GameSessionPileInsertScript.cs,Items
 Session,GameSessionPoints.cs,Character
-Session,GameSessionProjectile*.cs,Combat
 Session,GameSessionRandom.cs,Randomness
 Session,GameSessionReaction.cs,Reaction
 Session,GameSessionReading.cs,Story
@@ -383,7 +384,6 @@ Session,GameSessionRestock.cs,Items
 Session,GameSessionRoundCallback.cs,Combat
 Session,GameSessionSaveSlot.cs,Saves
 Session,GameSessionSavedCasts.cs,Magic
-Session,GameSessionSavedFlights.cs,Combat
 Session,GameSessionSavedGoals.cs,Goals
 Session,GameSessionSavedSpells.cs,Magic
 Session,GameSessionSchematics.cs,Technology
@@ -496,6 +496,7 @@ Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
+Godot,FateWindow.cs,Character
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
@@ -524,7 +525,6 @@ Godot,TerrainViewerAreaCreationEditor.cs,Character
 Godot,TerrainViewerAreaDisarm.cs,Traps
 Godot,TerrainViewerAreaEarlyMenu.cs,Menus
 Godot,TerrainViewerAreaEncounters.cs,Travel
-Godot,TerrainViewerAreaFate.cs,Character
 Godot,TerrainViewerAreaFloaters.cs,Hud
 Godot,TerrainViewerAreaGameBar.cs,Hud
 Godot,TerrainViewerAreaHero.cs,Character
@@ -589,8 +589,7 @@ Godot,TerrainViewerDirectFrameWarm.cs,Hd
 Godot,TerrainViewerDyingAnimation.cs,Animation
 Godot,TerrainViewerEdgeScroll.cs,Input
 Godot,TerrainViewerEvidence.cs,Diagnostics
-Godot,TerrainViewerEyeCandy.cs,Animation
-Godot,TerrainViewerEyeCandyLight.cs,Lighting
+Godot,TerrainViewerEyeCandyPort.cs,Animation
 Godot,TerrainViewerEyeCandySounds.cs,Sound
 Godot,TerrainViewerFateCounter.cs,Hud
 Godot,TerrainViewerFire.cs,Combat
@@ -680,8 +679,11 @@ Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerEngineTeardown.cs,Launcher
+Godot,ViewerEyeCandy.cs,Animation
+Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
 Godot,WorldMapHd.cs,Hd

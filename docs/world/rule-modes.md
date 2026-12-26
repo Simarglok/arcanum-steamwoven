@@ -67,9 +67,9 @@ A **rule option** is a number of the balance that the player may change, in perc
 
 | Option | Range | What it changes |
 | --- | --- | --- |
-| `kill-experience` | 0..1000 | All experience of a fight: the share each hit earns and the award at the enemy's death. The NPC's pool and worth fall as without the option, so nothing pays twice |
+| `kill-experience` | 0..1000 | All experience of a fight: the share each hit earns and the award at the enemy's death. The NPC's pool and worth fall as without the option, so nothing pays twice. When all hits are the hero's, they together pay the percentage of what the pool lost, cut once (before the difficulty changes each award), however small each hit is; with another attacker's hits between, which use up the pool for nothing, each hit of the hero can be off by less than 1 point. The award at the death is cut on its own |
 | `quest-experience` | 0..1000 | The experience of a quest level, however it comes: a completed quest, a dialog, a script, an item's script |
-| `buy-price` | 10..1000 | What a merchant asks for one unit, in the opening shop too. Never less than the item's worth + 1, the original's own floor: else an item bought and sold back would make money. The stake of a gamble and the gift of a generous price follow the price asked |
+| `buy-price` | 10..1000 | What a merchant asks for one unit, in the opening shop too. Never less than the item's worth + 1, the original's own floor: else an item bought and sold back would make money. The stake of a gamble and the gift of a generous price follow the price asked, and so does the limit of a gamble: the merchant refuses an item whose price asked is above what the hero's gambling skill and training allow (`GamblingRules.Gate`), so a higher percentage puts more items out of reach of a gamble and a lower one fewer |
 
 100 is the standard value of each and plays as the game does without options.
 
