@@ -251,11 +251,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportReactions(snapshot.Reactions, limits, out var reactions);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportCombat(snapshot.Combat, hero is not null, out var combat);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportCombatMode(snapshot.CombatMode, hero is not null, combat);
-        if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportConcealment(snapshot.Concealment, hero is not null, combat);
+        failure = CombatDomain.Restore(snapshot.Combat, snapshot.CombatMode, snapshot.Concealment, hero is not null, out var combat);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportDanger(snapshot.Danger, snapshot.Objects.Links, limits, out var danger);
         if (failure != GameSessionFailure.None) return Rejected(failure);
