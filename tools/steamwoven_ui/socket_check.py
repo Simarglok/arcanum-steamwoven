@@ -8,7 +8,7 @@
 The socketed parts and their centres come from the tools and the viewer that place them; there is no table here:
 
 * the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
-  face centred on its circle is centred in its socket);
+  face centred on its circle is centred in its socket); a face `big_button_kit` cuts smaller than that circle (813, ARC-UI-5863) is judged at its own size;
 * the menu strips' NextBut and BackBut of `big_button_kit` (arts 321 and 323, ARC-UI-5203): the art's circle, as the rings;
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
 * the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round;
@@ -27,7 +27,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -110,7 +110,10 @@ def socketed() -> list[Socketed]:
     # ARC-UI-5203: the menu strips' NextBut 321 and BackBut 323 are round parts of the viewer's table, cut on the original's face circle (big_button_kit); their states are whole faces.
     for button in big_button_kit.BUTTONS:
         if button.art in viewer and button.art not in named and button.circle is not None:
-            out[button.name] = Socketed(f"plate.{button.name}", (button.circle.width, button.circle.height), viewer[button.art], False, button.art)
+            circle = viewer[button.art]      # the socket's centre is the viewer's; ARC-UI-5863: a face the tool cuts smaller (813) is judged at its own size, which the art's frame may no longer clip
+            if button.circle.radius < circle.radius - 0.01:
+                circle = replace(circle, radius=button.circle.radius)
+            out[button.name] = Socketed(f"plate.{button.name}", (button.circle.width, button.circle.height), circle, False, button.art)
             named.add(button.art)
     unnamed = sorted(set(viewer) - named)
     if unnamed:
