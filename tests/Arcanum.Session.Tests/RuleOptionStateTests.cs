@@ -100,6 +100,24 @@ public sealed class RuleOptionStateTests
     }
 
     [TestMethod]
+    public void AnotherAttackersHitsMoveEachHitOfTheHeroByLessThanAPoint()
+    {
+        foreach (var percent in new[] { 0, 10, 50, 99, 100, 200 })
+            foreach (var heroFirst in new[] { true, false })
+            {
+                using var owner = Owner();
+                owner.SelectRules(With(owner.Rules, RuleOptions.KillExperience, percent));
+                var start = owner.QueryHeroExperience()!.Experience;
+                for (var hit = 0; hit < 20; hit++)
+                    Assert.AreEqual(GameSessionFailure.None, owner.RecordNpcDamage(owner.Version, new(Npc, 60, 60), 3, 60, hit % 2 == 0 == heroFirst).Failure);
+                Assert.AreEqual(new SessionNpcExperience(Npc, 60, 0), owner.QueryNpcExperience(Npc));
+                // The hero's ten hits took 30 of the 60.
+                var off = Math.Abs(owner.QueryHeroExperience()!.Experience - start - 30 * percent / 100.0);
+                Assert.IsTrue(percent % 100 == 0 ? off == 0 : off < 10, $"{percent} %, hero first {heroFirst}: off by {off}");
+            }
+    }
+
+    [TestMethod]
     public void AChangeActsFromTheNextAwardOnAndTouchesNothingElse()
     {
         using var owner = Owner();

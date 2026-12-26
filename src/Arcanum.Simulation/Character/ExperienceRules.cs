@@ -294,7 +294,8 @@ public static class ExperienceRules
     /// <summary>
     /// One hit's share under the player's options. The pool loses what it always does. The award is the scaled loss of the pool after the hit less the scaled loss
     /// before it, so the cut is made once for the whole fight and not at every hit, and a change of the option during a fight counts for the hits still to come only.
-    /// The loss is counted from <paramref name="worth"/>, which a full pool holds.
+    /// The loss is counted from <paramref name="worth"/>, which a full pool holds. The hits of all attackers share the one cut: when another attacker's award is dropped,
+    /// each hit of the hero can be off by less than 1 point.
     /// </summary>
     [AppliesRuleOption(nameof(RuleOptions.KillExperience), nameof(DamageShare))]
     public static (int Award, int Pool) TunedDamageShare(int worth, int pool, int damage, int maxHitPoints, RuleOptions options)
