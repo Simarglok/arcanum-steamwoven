@@ -759,6 +759,9 @@ public static class SteamwovenKitTable
         // ARC-UI-3364 (#3272): the follower cycle arrows of the NPC sheet, 12 x 19 units (idle, pressed and hover).
         [AreaCharacterSheetArtLayout.CycleLeftArt] = new(SteamwovenKitWindow.Character, "plate.followercycleleft", 42, 66),
         [AreaCharacterSheetArtLayout.CycleRightArt] = new(SteamwovenKitWindow.Character, "plate.followercycleright", 42, 66),
+        // The scroll arrows of the schemes page, 11 x 15 and 11 x 14 units: the idle plate holds the arrow's own shadow, so a state lies over it (AreaCharacterSheetSchemesView). (ARC-UI-5984)
+        [AreaCharacterSheetSchemesLayout.UpArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrllup", 42, 54),
+        [AreaCharacterSheetSchemesLayout.DownArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrlldwn", 42, 48),
         [AreaSchematicWindowLayout.PreviousArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_larrow", 66, 78),
         [AreaSchematicWindowLayout.NextArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_rarrow", 66, 78),
         // ARC-UI-5216 (#3310): the logbook's page arrows (18 x 22 units, the pack's frames cut as opaque patches of the page; idle, pressed and hover).
