@@ -585,6 +585,12 @@ for _name, _art in (("combat_button", 470), ("schematics_button", 471), ("skills
         f"glyph.{_name}": f"the sign of art {_art} sunk into the dome: a drawn outline, the idle frame's two colours in its own cells, a dark edge up left and a light one down right (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open",
         f"plate.{_name}_hover": f"overlay of art {_art}'s hover frame: the same sign lit (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open",
         f"plate.{_name}_pressed": f"overlay of art {_art}'s pressed frame: the sign lit, the dome darkened where the original's is (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open"})
+SHEET_TAB_SIGN_NOTES = {}
+for _name, _art in (("char_common_skills", 34), ("char_tech_skills", 35), ("char_spells_skills", 36)):  # ARC-UI-5961: the sheet tabs' signs by the bottom strip's rule; the domes are not touched
+    SHEET_TAB_SIGN_NOTES.update({
+        f"glyph.{_name}": f"the sign of art {_art} sunk into the dome: a drawn outline, the idle frame's two colours in its own cells (sheet_tab_signs.py, ARC-UI-5961); a 138 x 138 canvas, so the size is open",
+        f"plate.{_name}_hover": f"overlay of art {_art}'s hover frame: the same sign lit (sheet_tab_signs.py, ARC-UI-5961); a 138 x 138 canvas, so the size is open",
+        f"plate.{_name}_pressed": f"overlay of art {_art}'s pressed frame: the sign lit, the dome darkened as before (sheet_tab_signs.py, ARC-UI-5961); a 138 x 138 canvas, so the size is open"})
 TOP_ROUND_NOTES = {
     "plate.lilgrnbut": "the ball of the Fate Points and Sleep buttons: a dome with no rim of its own about the canvas middle, the original's own light enlarged (top_round_build.py, ARC-UI-5869), no Codex",
     "plate.lilgrnbut_pressed": "the ball pressed: the pressed frame's dome and the ring's inner side with the light it takes, a whole disc about the canvas middle (top_round_build.py, ARC-UI-5869); 84 x 84, size open",
@@ -840,6 +846,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = BOTTOM_STRIP_NOTES[part["id"]]
         if part["id"] in fit.SCROLL_ARROWS:  # ARC-UI-5977: the scroll bar's arrows, the original's bevel
             part["status"], part["provenance"], part["note"] = "master", f"rule:{fit.SCROLL_ARROWS[part['id']]}:{part['id']}", SCROLL_ARROW_NOTE
+        if part["id"] in SHEET_TAB_SIGN_NOTES:
+            part["status"], part["provenance"], part["note"] = "master", f"rule:sheet_tab_signs:{part['id']}", SHEET_TAB_SIGN_NOTES[part["id"]]
         if part["id"] in TOP_ROUND_NOTES:
             part["status"], part["provenance"], part["note"] = "master", f"rule:top_round_build:{part['id']}", TOP_ROUND_NOTES[part["id"]]
     for part in parts:  # ARC-UI-5981: the four small olive plates, one writer; their glyph parts stay empty layers of small_kit.py
