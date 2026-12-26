@@ -48,9 +48,9 @@ class CodeQuestionsTests(unittest.TestCase):
 
     def test_a_merge_from_before_a_move_counts_for_the_file_where_it_lies_now(self):
         world, session = "src/" + "Arcanum.World", "src/" + "Arcanum.Session"
-        tree = f"{world}/Ai/AreaAiHost.cs\n{session}/Items/Coin.cs\n{world}/A/packages.json\n{world}/B/packages.json\n"
+        tree = f"{world}/Ai/AreaAiHost.cs\n{session}/Items/Coin.cs\n{session}/A/Coin2.cs\n{session}/B/Coin2.cs\n"
         log = (f"@{'a' * 40}\tMerge pull request #7 from x/ARC-AI-6-y\n\n18\t0\t{world}/AreaAiHost.cs\n3\t0\t{session}/Coin.cs\n99\t0\t{session}/Gone.cs\n"
-               f"99\t0\t{world}/packages.json\n99\t0\ttools/AreaAiHost.cs\n")
+               f"99\t0\t{session}/Coin2.cs\n99\t0\ttools/AreaAiHost.cs\n")
         with mock.patch.object(draw, "git", side_effect=lambda command, *_: tree if command == "ls-tree" else log):
             drawn = draw.draw("x", "s", "u", "seed")
         self.assertEqual({"ai": [{"pr": 7, "code": "ARC-AI-6", "merge": "a" * 9, "files": [f"{world}/Ai/AreaAiHost.cs"]}]}, {area: rows for area, rows in drawn.items() if rows})
