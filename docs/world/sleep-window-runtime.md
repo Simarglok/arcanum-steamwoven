@@ -27,7 +27,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger SWB1–SWB13](.
 - **Press** (SWB8, [`AreaRestRun.Press`](../../src/Arcanum.World/AreaRest.cs)): the pending step is removed and the first is due 50 ms of real time
   later, but not before the screen is black (`AreaRestRun.HoldUntil`, ARC-UI-5434: the original's fade is a blocking call inside the press, VJ8), so a second press during the fade waits for its end too and one under the black screen its 50 ms; the buttons **stay** (the handler hides nothing) and a press during a rest restarts it: the pending step is removed and re-added, event 29 and the maintained-spell ending run again; once per rest the screen fades to black (2.0 s in 48 steps, `AreaRestFade`) and the hourly light apply is held
   until the stop; script event 29 (leader sleeping) runs on the hero's followers
-  ([`AreaUseScriptHost.RunLeaderSleeping`](../../src/Arcanum.World/AreaUseScripts.cs), the heartbeat admission set, its answer decides nothing); then **the sleeper's maintained spells end**
+  ([`AreaUseScriptHost.RunLeaderSleeping`](../../src/Arcanum.World/AreaUseScriptHostCritterRunPoints.cs), the heartbeat admission set, its answer decides nothing); then **the sleeper's maintained spells end**
   (ARC-MAGIC-1161, ledger UE6; the ending is queued by the press and told by the next frame pass of the cast host, before the first step is due: `SessionSpellCaster.EndMaintainedSpells` for the hero, 0x457450, so every run the hero is the source of ends but technology runs and item-trigger runs with no maintenance period; the
   followers' spells go on; no interrupt of the hero's actions is asked, unlike the world-map start; the same in the wait window; nothing ends when the window only opens, and a close without a press ends nothing).
 - **Step** (SWB9, TL27): the game clock jumps an hour, the hero and every follower of the hero's tree the
@@ -56,7 +56,7 @@ exit object, [`AreaMapTransfers.Beds`](../../src/Arcanum.World/AreaMapTransfers.
 1. The gates of the ground rest: a dead hero does nothing, an open window is closed, an unconscious hero is refused (message 11), a hero in combat mode
    is asked the exit gate (message 9) and otherwise leaves combat mode at once. **A call with a bed skips the town-map test** (SWB3): a bed is usable in a
    town whatever its `townmap.mes` entry says, and it is never the wait window (eight buttons, until healed included).
-2. **The bed's use script** (attachment point 1, the hero as triggerer, [`AreaUseScriptHost.RunBed`](../../src/Arcanum.World/AreaUseScripts.cs), the trap
+2. **The bed's use script** (attachment point 1, the hero as triggerer, [`AreaUseScriptHost.RunBed`](../../src/Arcanum.World/AreaUseScriptHostRunPoints.cs), the trap
    meeting and effects as for any use): the answer **1** refuses the hero with message 8 and nothing changes. The answer 1 is what the script entry point
    gives for *run default* and **for an object with no script on the point** (SA10), so a bed with no use script refuses the hero (owner decision
    2026-11-12 after the census below). Any other answer (*skip default*, a normal end, a trap that ended the call) goes on. The hero has already left combat

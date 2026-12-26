@@ -40,7 +40,7 @@ class CodeQuestionsTests(unittest.TestCase):
 
     def test_a_merge_belongs_to_the_area_with_most_added_lines(self):
         self.assertEqual("ai", draw.area_of({"src/Arcanum.World/AreaAiHost.cs": 5, "src/Arcanum.Session/A.cs": 4, "tests/A.cs": 90}))
-        self.assertEqual("scripts", draw.area_of({"src/Arcanum.World/AreaUseScripts.cs": 1}))
+        self.assertEqual("scripts", draw.area_of({"src/Arcanum.World/AreaUseScriptHostSlots.cs": 1}))
         self.assertIsNone(draw.area_of({"src/Arcanum.Simulation/A.cs": 5}))
 
 
