@@ -1,8 +1,8 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	39558
-lines	TerrainViewerApp	34335
-files	GameSessionOwner	183
-files	TerrainViewerApp	187
+lines	GameSessionOwner	39397
+lines	TerrainViewerApp	33794
+files	GameSessionOwner	181
+files	TerrainViewerApp	183
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
@@ -219,7 +219,6 @@ field-written-elsewhere	TerrainViewerApp._streamKeptView	1
 field-written-elsewhere	TerrainViewerApp._talkOpenPending	1
 field-written-elsewhere	TerrainViewerApp._teleportMode	1
 field-written-elsewhere	TerrainViewerApp._throwOwner	1
-field-written-elsewhere	TerrainViewerApp._tileArt	1
 field-written-elsewhere	TerrainViewerApp._turnBasedNotice	2
 field-written-elsewhere	TerrainViewerApp._turnBasedSetting	1
 field-written-elsewhere	TerrainViewerApp._useOpenInventory	1

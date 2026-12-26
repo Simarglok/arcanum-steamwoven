@@ -10,12 +10,9 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-RENDER-1126: the world events that played no sound before get their callers (docs/audio/positional-sound.md; checked in the 1.0.7.4
-// executable, docs/research/audio-evidence.md SN23-SN26): the looping sound of an animated scenery (0x42DA50), the busting and destroying
-// sounds of a broken object (0x43F1C0), the footsteps of the NPCs and companions on their walk and run frames 3 and 8 (0x4305D0), the sound
-// of an item dropped from the inventory window (the release 0x575930), and the NPCs' barks: fidget (frame 1 of the fidget animation, 0x42CF40),
-// attacking (1 attack in 4, 0x432700) and alerted (the combat approach goal, 0x4296D0). The rules are the Godot-free ones of the earlier
-// slices (SoundCueRules, SceneryLoopSoundRules); these callers read the object's sound fields and play through PlayCueAt.
+// World events that sound on their object's tile (docs/audio/positional-sound.md; checked in the 1.0.7.4 executable, docs/research/audio-evidence.md SN23-SN26): the looping sound of an animated scenery (0x42DA50), the busting and
+// destroying of an object (0x43F1C0), the footsteps of NPCs and companions on walk and run frames 3 and 8 (0x4305D0), an item dropped from the inventory window (the release 0x575930), and the barks of NPCs: fidget (0x42CF40),
+// attacking (1 attack in 4, 0x432700) and alerted (the combat approach goal, 0x4296D0). The rules are SoundCueRules and SceneryLoopSoundRules; the callers here read the object's sound fields and play through PlayCueAt (ARC-RENDER-1126).
 public partial class TerrainViewerApp
 {
     // The looping voices of the shown map's sceneries, by entity: the begin node starts one only when it has none (0x42DA50 tests its handle).
@@ -119,7 +116,7 @@ public partial class TerrainViewerApp
         var now = (action, frame);
         if (_gaitFrames.TryGetValue(key, out var last) && last == now) return;
         _gaitFrames[key] = now;
-        if (_audio is null || !AreaCritterFlags.FootstepSounds(_areaSession, row, frame)) return;
+        if (_audio is null || !AreaCritterFlags.FootstepSounds(_scene.Session, row, frame)) return;
         if (ObjectSoundReader.Read(row).Fields is not { } fields) return;
         var cue = SoundCueRules.Critter(CritterSoundAction.Footsteps, SessionSoundCues.Critter(fields, TileSoundAt(cell.X, cell.Y)), SessionSoundCues.LocalPc(HeroSounds()));
         if (cue is null) return;
@@ -179,7 +176,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private void PlayNpcAttackStartSounds(AreaAiHost host, string entity, bool bark)
     {
-        if (_audio is not null && _areaSession is { } session && _combatHost?.Worn(session, entity) is { } worn && EntityRow(entity) is { WorldX: not null } row
+        if (_audio is not null && _scene.Session is { } session && _combatHost?.Worn(session, entity) is { } worn && EntityRow(entity) is { WorldX: not null } row
             && worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is { Entity: { } weapon }
             && SessionSoundCues.AttackStart(EntitySounds(weapon, entity)) is { } start)
         {

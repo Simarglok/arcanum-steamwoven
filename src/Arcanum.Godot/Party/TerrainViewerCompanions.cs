@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 // block each other where they stand; a companion's T0 record no longer blocks its serialized cell. The group is
 // rebuilt from the session whenever the PC's session is (spawn, reset, reload, transfer, quick load); a companion's
 // cell is written to the session when the PC leaves the map and on F7, like the PC's. The body is the NPC's T0 frame
-// moved with the actor, drawn with its walk or run cycle and facing since ARC-WORLD-111 (TerrainViewerBodyMoves.cs).
+// moved with the actor, drawn with its walk or run cycle and facing since ARC-WORLD-111 (ViewerBodies.cs).
 // ARC-WORLD-017: a following companion goes with the PC through the cave entrance and exit and is drawn, lit, picked and
 // talked to where it stands there; on the exterior its T0 body is not in the world while it is away.
 public partial class TerrainViewerApp

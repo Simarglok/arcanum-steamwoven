@@ -52,14 +52,14 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | World map, town maps, random encounters | `WorldTravelRules`, `EncounterRules` | `GameSessionAreas`, `GameSessionEncounters`, `GameSessionTownMaps` | `AreaWorldMap`, `AreaEncounterHost` | `TerrainViewerAreaWorldMap`, `AreaWorldMapPanel` | [world-map-travel-runtime](../world/world-map-travel-runtime.md) |
 | Day, night, lamps and glows | - | - | `AreaAmbient`, `AreaLocalLighting`, `AreaEyeCandyLights` | `TerrainViewerAreaLighting`, `TerrainViewerAreaLocalLighting` | [area-lighting](../rendering/area-lighting.md) |
 | Drawing ground, walls and roofs; what a wall or roof hides | - | - | `AreaTerrainChunks`, `AreaWallCheck`, `AreaRoofCover` | `TerrainCanvas`, `TerrainCanvasArea`, `TerrainViewerAreaRoofs`, `TerrainViewerAreaWalls` | [roofs](../rendering/roofs.md) |
-| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `GameSessionObjectFlags` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
+| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `ObjectFlagDomain` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
 
 ### Walking
 
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
 | A click or key becomes an action of the hero (walk, use, talk, attack) | `HeroClickRules`, `HeroInputRules` | `GameSessionGoals` | `HeroRequests`, `HeroAdapter`, `AreaHeroRunsHost` | `TerrainViewerHeroRequests`, `TerrainViewerHeroRuns` | [goal-table](goal-table.md) |
-| Finding a way and walking it: route, steps, pace | `RoutePlanner`, `RouteFollower`, `ImmediatePathWalk` | `GameSessionCells` | `AreaRouteSource`, `AreaRouteApproachPlanner`, `WalkPaces` | `TerrainViewerMovement`, `TerrainViewerGait` | [click-route-runtime](../world/click-route-runtime.md) |
+| Finding a way and walking it: route, steps, pace; drawing the bodies that stand and walk (weapon in hand, worn armour, monster shape, hidden or shrunk) | `RoutePlanner`, `RouteFollower`, `ImmediatePathWalk` | `GameSessionCells` | `AreaRouteSource`, `AreaRouteApproachPlanner`, `WalkPaces`, `AreaBodyMoves` | `TerrainViewerMovement`, `TerrainViewerGait`, `ViewerBodies`, `ViewerBodiesWorn`, `ViewerBodiesWornCompanion`, `ViewerBodiesTrait`, `ViewerBodiesStyles` | [click-route-runtime](../world/click-route-runtime.md), [gait-runtime](../world/gait-runtime.md) |
 | Who stands where and is in the way of others | `TileSharerRules` | `GameSessionNpcPlacement` | `AreaOccupancy`, `AreaPcOverlay` (for the hero), `AreaAiHostOccupancy` (for NPCs), `AreaLiveCell` | `TerrainViewerHeroLocation` | [click-route-runtime](../world/click-route-runtime.md) |
 | Doors and locks: open, close, lock | `LockRules`, `ExecutorDoorGoals` | `GameSessionLocks`, `GameSessionKeys` | `AreaDoorHost`, `AreaPortals`, `AreaPortalSteps`, `AreaAiHostCritters` | `TerrainViewerAreaPortals` | [lock-state-runtime](../world/lock-state-runtime.md) |
 

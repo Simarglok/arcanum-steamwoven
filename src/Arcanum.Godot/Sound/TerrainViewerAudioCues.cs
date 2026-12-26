@@ -11,10 +11,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-042: positional event sounds in the AREA viewer (docs/audio/positional-sound.md). The event rules of ARC-WORLD-041
-// choose a cue; the cue plays on the object's tile with the original's attenuation and pan around a listener at the tile in
-// the centre of the view, and every live positional sound is recalculated when that tile changes. Wired events: the hero's
-// footsteps, a pickup from the ground, the hero's attack (use, attacking bark, hit, critical, miss) and the target's death.
+// Positional event sounds of the area view (docs/audio/positional-sound.md). The event rules choose a cue; it plays on the object's tile with the original's attenuation and pan around a listener at the tile in the centre of the view,
+// and every live positional sound is recalculated when that tile changes. Here: the hero's footsteps, a pickup from the ground, the sounds of an attack (use, bark, out of ammunition, hit, critical, miss) and the dying bark (ARC-UI-042).
 public partial class TerrainViewerApp
 {
     private sealed record PositionalVoice(ViewerAudioHandle Handle, SoundPoint Point, PositionalSize Size);
@@ -46,6 +44,9 @@ public partial class TerrainViewerApp
         return (prototypes, tiles.Table);
     }
 
+    /// <summary>The scene goes: the art of its ground, read for the sound of a tile, goes with it.</summary>
+    private void ForgetSceneTiles() => _tileArt = null;
+
     private void ReleaseCueContent()
     {
         _cueContent = null; _tileArt = null; _prototypeSounds.Clear(); _cuePayloads.Clear();
@@ -72,7 +73,7 @@ public partial class TerrainViewerApp
     /// no armour, so its footsteps still follow the ground.</summary>
     private ObjectSoundFields HeroSounds()
     {
-        var hero = _areaSession?.QueryHero();
+        var hero = _scene.Session?.QueryHero();
         return SessionSoundCues.Hero(hero, hero is null ? null : PrototypeSounds(hero.Prototype));
     }
 
@@ -81,19 +82,16 @@ public partial class TerrainViewerApp
     /// prototype's (<see cref="AreaMadeItems"/>).</summary>
     private ObjectSoundFields? EntitySounds(string entity, string? holder = null)
     {
-        if (_areaSession is { } session && session.QueryHeroKit().FirstOrDefault(k => k.Entity == entity) is { Entity: not null } kit)
+        if (_scene.Session is { } session && session.QueryHeroKit().FirstOrDefault(k => k.Entity == entity) is { Entity: not null } kit)
             return PrototypeSounds(kit.Kind.Prototype);
         if (EntityRow(entity) is { } row) return ObjectSoundReader.Read(row).Fields;
-        return _areaSession is { } made && AreaMadeItems.Prototype(made, entity, holder) is { } prototype ? PrototypeSounds(prototype) : null;
+        return _scene.Session is { } made && AreaMadeItems.Prototype(made, entity, holder) is { } prototype ? PrototypeSounds(prototype) : null;
     }
-
-    // ARC-WORLD-5810: wherever the entity's map is (a companion carried here from another map, its items).
-    private AreaObjectRecord? EntityRow(string entity) => _inventoryHost?.KnownRow(entity);
 
     /// <summary>The footstep class of the ground tile at a world cell (the area's terrain), or null.</summary>
     private protected int? TileSoundAt(long x, long y)
     {
-        if (_readyArea is not { } area || CueContent().Tiles is not { } tiles) return null;
+        if (_scene.Area is not { } area || CueContent().Tiles is not { } tiles) return null;
         if (_tileArt is not { } art || !ReferenceEquals(art.Snapshot, area.Snapshot))
         {
             var map = new Dictionary<(long, long), uint>();
@@ -106,7 +104,7 @@ public partial class TerrainViewerApp
     /// <summary>The listener: the tile at the centre of the view (SN7), in world cells.</summary>
     private SoundPoint? ViewListener()
     {
-        if (_camera is null || _worldActor.Session is not AreaGridSession grid) return null;
+        if (_camera is null || _scene.Actor.Session is not AreaGridSession grid) return null;
         var cell = AreaSoundListener.ChartCell(_camera.State.X, _camera.State.Y);
         var world = grid.Chart.ToWorld(cell);
         return PositionalSoundRules.Point(world.X, world.Y);
@@ -143,7 +141,7 @@ public partial class TerrainViewerApp
     private protected (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false)
     {
         if (_audio is null || AreaSoundCatalog() is not { } catalog) return (cue.Id, null);
-        var emptyFallsBack = _areaSession?.Rules.Sound.EmptyHitRecordSilent != true;
+        var emptyFallsBack = _scene.Session?.Rules.Sound.EmptyHitRecordSilent != true;
         var id = SoundCueRules.Choose(cue, i => catalog.ResolveSfx(i).Status switch
         {
             SfxStatus.Named => SoundIdState.Named,
@@ -172,8 +170,8 @@ public partial class TerrainViewerApp
     /// <summary>The hero's footsteps on frames 3 and 8 of its walk or run (SN26).</summary>
     private void TickFootsteps()
     {
-        if (_worldActor.Session is not AreaGridSession grid) { _stepFrame = null; return; }
-        var current = (_worldActor.CurrentFrame, _worldActor.State.Action);
+        if (_scene.Actor.Session is not AreaGridSession grid) { _stepFrame = null; return; }
+        var current = (_scene.Actor.CurrentFrame, _scene.Actor.State.Action);
         if (_stepFrame == current) return;
         _stepFrame = current;
         if (current.Action is not (ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run) || !SoundCueRules.FootstepFrame(current.CurrentFrame)) return;
@@ -196,7 +194,7 @@ public partial class TerrainViewerApp
     }
 
     private ObjectSoundFields? HeroWeaponSounds() =>
-        _areaSession?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Weapon) is { Entity: { } entity } ? EntitySounds(entity) : null;
+        _scene.Session?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Weapon) is { Entity: { } entity } ? EntitySounds(entity) : null;
 
     /// <summary>An attack starts: the weapon's use sound on the hero and, when the attack sound roll is 1, its attacking bark.</summary>
     private void PlayAttackStartSounds(int? attackSoundRoll)
@@ -232,7 +230,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-COMBAT-2710: an NPC's ordinary attack the ammunition check refused plays its wielded weapon's out-of-ammunition sound on the NPC (the weapon is still in its hand: a refusal changes nothing).</summary>
     private void PlayNpcAmmunitionRefusalSound(string npc, AttackRefusal? refusal)
     {
-        if (_audio is null || refusal != AttackRefusal.OutOfAmmunition || _areaSession is not { } session || _combatHost?.Worn(session, npc) is not { } worn || EntityRow(npc) is not { WorldX: not null } row) return;
+        if (_audio is null || refusal != AttackRefusal.OutOfAmmunition || _scene.Session is not { } session || _combatHost?.Worn(session, npc) is not { } worn || EntityRow(npc) is not { WorldX: not null } row) return;
         if (worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is not { Entity: { } weapon }) return;
         var (x, y) = LiveWorldCell(row);
         PlayAmmunitionRefusalSound(EntitySounds(weapon, npc), x, y);
@@ -270,7 +268,7 @@ public partial class TerrainViewerApp
     /// <summary>The body armour the hero (null) or a critter wears, which a hit on it sounds on; ARC-DEV-315: by entity, so a made armour (no row) sounds through its prototype too.</summary>
     private ObjectSoundFields? WornArmorSounds(string? critter)
     {
-        if (_areaSession is not { } session) return null;
+        if (_scene.Session is not { } session) return null;
         if (critter is null) return session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Armor) is { Entity: { } worn } ? EntitySounds(worn) : null;
         if (_combatHost?.WornArmorEntity(session, critter) is not { } armor) return null;
         return _combatHost.WornArmor(session, critter) is { } row ? ObjectSoundReader.Read(row).Fields : EntitySounds(armor, critter);
@@ -279,13 +277,16 @@ public partial class TerrainViewerApp
     // The deaths whose bark played (by death time), so the attack's own call and the dying animation's start (any killer) play it once.
     private protected readonly Dictionary<(int Map, string Entity), long?> _dyingBarked = [];
 
+    /// <summary>The bodies that lie there are seen for the first time under this game and map: every death may be heard again.</summary>
+    private void ForgetDyingBarks() => _dyingBarked.Clear();
+
     /// <summary>
     /// ARC-DEV-296 (B38, SN26): an NPC's dying bark, played where the dying animation starts (<c>AGbeginAnimDying</c>, 0x42D570), so for
     /// any death whoever dealt it (a spell, a follower, a burn); type 1 for the fall-down death, else type 2 (gruesome). Once per death.
     /// </summary>
     private void PlayDyingBark(string entity, AreaObjectRecord row, int animation, long? deathMs)
     {
-        var key = (CurrentAreaMap, entity);
+        var key = (_scene.CurrentMap, entity);
         if (_dyingBarked.TryGetValue(key, out var seen) && seen == deathMs) return;
         _dyingBarked[key] = deathMs;
         if (ActorCell() is null || ObjectSoundReader.Read(row).Fields is not { } fields || row.WorldX is null || row.WorldY is null) return;
