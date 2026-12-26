@@ -72,7 +72,7 @@ public static partial class TerrainViewerSelfTest
         finally
         {
             viewport.Free();
-            InterfaceHd.Configure(pack, enabled); SteamwovenHud.Suspended = suspended;
+            SteamwovenHud.Suspended = suspended; InterfaceHd.Configure(pack, enabled);
         }
         GD.Print("popup scale self-test PASS the sleep and fate windows stand at the strips' scale and take a click on every row at three sizes");
     }
