@@ -215,7 +215,7 @@ public sealed partial class GameSessionOwner
         return shots;
     }
 
-    /// <summary>What an NPC throws without a check leaves its hand and flies as one shot (ARC-DEV-258).</summary>
+    /// <summary>An item an NPC threw flies as one shot (ARC-DEV-258); a throw with a check carries it too (<see cref="LaunchNpcArrows"/>).</summary>
     private SessionShot LaunchNpcThrow(string thrower, SessionThrownShot thrown)
     {
         var shot = NextShot();
