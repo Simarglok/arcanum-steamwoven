@@ -36,10 +36,12 @@ public partial class TerrainViewerApp : Node
     private protected ActorDiagnosticPlacementInput? _readyActorInput;
     private protected ActorDiagnosticScenePlan? _readyActorPlan;
     private protected DiagnosticScenePlan? _readyDiagnosticPlan;
-    private protected TerrainViewerMode? _readyMode;
-    private protected AreaLoadResult? _readyArea;
+    /// <summary>What runs now, for the parts of the client; the names below and in the other files of this class (<c>_areaSession</c>, <c>_worldActor</c> ...) read and set it.</summary>
+    private protected readonly ViewerScene _scene = new() { Actor = new(), RuleMode = Arcanum.Session.RuleMode.Steamwoven };
+    private protected TerrainViewerMode? _readyMode { get => _scene.Mode; set => _scene.Mode = value; }
+    private protected AreaLoadResult? _readyArea { get => _scene.Area; set => _scene.Area = value; }
     /// <summary>ARC-RENDER-017: the interior shown by <c>--area-map</c>; null for the Crash Site exterior.</summary>
-    private protected string? _readyMapName;
+    private protected string? _readyMapName { get => _scene.MapName; set => _scene.MapName = value; }
     private long _readyElapsedMilliseconds;
 
     /// <summary>Internal-only bootstrap used by the deterministic SubViewport self-test.</summary>

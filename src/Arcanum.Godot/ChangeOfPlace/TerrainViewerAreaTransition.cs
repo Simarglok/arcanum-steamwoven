@@ -18,8 +18,8 @@ namespace Arcanum.TerrainViewer;
 // Every other click is left to its existing handling.
 public partial class TerrainViewerApp
 {
-    private protected AreaTransitionCoordinator? _areaTransitions;
-    private protected GameSessionOwner? _areaSession;
+    private protected AreaTransitionCoordinator? _areaTransitions { get => _scene.CavePair; set => _scene.CavePair = value; }
+    private protected GameSessionOwner? _areaSession { get => _scene.Session; set => _scene.Session = value; }
 
     /// <summary>ARC-DEV-080 (GI6): the gameplay generator's seed for a session the player starts, taken from the clock as the original
     /// does at its start-up (<see cref="AreaRandomSeed"/>); an explicit test or smoke launch keeps seed 0, which its checks rely on.</summary>
@@ -83,16 +83,7 @@ public partial class TerrainViewerApp
         // ARC-UI-036: a carried new character's kit tables come from the session's own kit (the load read the generic start again).
         var heroTables = carried is null ? result.Hero : SessionKitTables(result.Hero, carried);
         _areaEffectRules = heroTables?.Effects;
-        _areaKitHealing = heroTables?.KitHealing;
-        _areaKitLockpicks = heroTables?.KitLockpicks;
-        _areaKitDurability = heroTables?.KitDurability;
-        _areaKitWear = heroTables?.KitWear;
-        _areaKitGridMove = heroTables?.KitGridMove;
-        _areaKitArt = heroTables?.KitArt;
-        _areaKitMissileArt = heroTables?.KitMissileArt;
-        _areaKitThrowWeight = heroTables?.KitThrowWeight;
-        _areaKitItemSpells = heroTables?.KitItemSpells;
-        _areaKitUse = heroTables?.KitUse;
+        _scene.Kit.Take(heroTables);
         if (carried is not null) { _areaSession = carried; AttachAreaEncumbranceEffect(); AttachAreaDyingScript(); AttachAreaHeroGround(); SyncTurnBasedSetting(carried); }
         else
         {
@@ -149,13 +140,14 @@ public partial class TerrainViewerApp
 
     private void StopAreaTransitions()
     {
-        EndSheet(); _sheetStatus = null;
-        EndLogbook(); _logbookStatus = null;
-        EndSchematics(); _schematicsStatus = null; _schematicScriptOpen = null;
-        EndBarter(); EndItemService(); _serviceStatus = null; _servicePending = null; _barterStatus = null; _barterPending = null; _npcSheetPending = null; _identifySheetPending = null;
-        EndReading(); _readingStatus = null; _readingScriptOpen = null;
-        _restFlow?.ResetCover(); EndSleep(); _sleepStatus = null; _sleepPanel?.SetFade(0); SyncRestCover();
-        EndWorldMap(); _worldMapStatus = null;
+        // One step for each window, sound and the rest, in the file that will take its state along; the order is part of the reset (docs/workflow/il-compare.md, the pins).
+        RetireSheet();
+        RetireLogbook();
+        RetireSchematics();
+        RetireBarterAndService();
+        RetireReading();
+        RetireRest();
+        RetireWorldMap();
         EndMainMenuForTeardown();
         EndSaveList();
         UnbindAreaInventory();
@@ -171,11 +163,7 @@ public partial class TerrainViewerApp
         _areaTransitions = null; _areaSession = null; _useOpenPending = null; _useTargets.Clear(); _mapTransfers = null; _mapEntered.Clear(); _useScriptHost = null;
         _exteriorArea = null; _caveLoad = null; _areaUseStatus = "cave: not loaded"; _companionTemplates = [];
         // ARC-RENDER-3129: a window move under the same session (the swap callback, `_streamSwapActive`) is no map change; the song and the sector it follows go on (KeepAreaSoundAcrossWindowMove).
-        if (!_streamSwapActive || _schemePlayer is null)
-        {
-            StopAllSounds(); _schemePlayer = null; _schemeVoices.Clear(); _combatStinger = _combatLoop = null; _soundSector = null;
-            StopPositionalSound();
-        }
+        if (!_streamSwapActive || _schemePlayer is null) RetireAreaSound();
         _tileArt = null; // the scene's terrain must not outlive it (reload retention check)
     }
 

@@ -202,6 +202,7 @@ public partial class TerrainViewerApp
     // The player closed it (T, Escape, Cancel, the button): the close sound plays (SW3); a teardown closes it silently.
     private protected void CloseSchematicsByPlayer() => EndSchematics(byPlayer: true);
 
+    private void RetireSchematics() { EndSchematics(); _schematicsStatus = null; _schematicScriptOpen = null; }
     private protected void EndSchematics() => EndSchematics(byPlayer: false);
 
     private protected void EndSchematics(bool byPlayer)

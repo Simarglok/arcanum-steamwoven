@@ -52,11 +52,12 @@ public sealed partial class GameSessionOwner
         return _encumbranceChange;
     }
 
-    // Every change of the session's state passes here: the revision, the hotkey entries whose items left (ARC-UI-022), the hero's grid
+    private void Revise() => _core.Revise();
+
+    // Every change of the session's state passes here after its revision: the hotkey entries whose items left (ARC-UI-022), the hero's grid
     // (ARC-UI-019), then the level's recalculation where the original has one.
-    private void Revise()
+    void ISessionSettlement.Settle()
     {
-        _revision++;
         SettleHotkeys();
         SettleHeroGrid();
         MarkHotkeyPlaces();
