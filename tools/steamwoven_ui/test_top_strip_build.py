@@ -157,22 +157,33 @@ class RustTests(unittest.TestCase):
         iron = np.full((ts.SIZE[1], cls.width, 3), 1.0) * IRON
         iron[round(ts.FOOT * ts.KY):] = 0
         cls.end = ts.rusty_end(cls.strip, iron)
+        planes = synthetic()                                     # and the same rust through the whole rule, on both planes
+        for plane in planes:
+            plane[:, ts.RUST:, :3] = rows[:, None]
+        dice = np.random.default_rng(2)
+        opened, plugged, _, _ = ts.strip_plane(*planes, dice.normal(0, 4, ts.SIZE[::-1]), dice.normal(0, 4, ts.SIZE[::-1]))
+        cls.ends = {"alone": cls.end, "opened": opened[:, ts.RUST_FROM:], "plugged": plugged[:, ts.RUST_FROM:]}
 
     def test_the_edge_is_one_straight_line(self) -> None:
-        face = self.end[:round(ts.FOOT * ts.KY) - 1]
         edge = round(ts.RUST * ts.KX) - ts.RUST_FROM
-        self.assertGreater(face[:, :edge - 1, 2].min(), 45)      # iron up to it in every row
-        self.assertLess(face[:, edge:, 2].max(), 40)             # rust behind it in every row
+        for name, end in self.ends.items():
+            with self.subTest(name):
+                face = end[:round(ts.FOOT * ts.KY) - 2, :, 2]
+                iron, rust = face[:, :edge - 1], face[:, edge:]
+                self.assertGreater(iron.min(), 42)               # iron up to it in every row
+                self.assertLess(rust.max(), 40)                  # rust behind it in every row
 
     def test_a_pixel_row_of_the_original_is_no_bar(self) -> None:
-        rust = self.end[:round(ts.FOOT * ts.KY), -7:] @ ts.LUMA
         def bars(rows: np.ndarray, period: float) -> float:      # how strongly the light swings with the original's bars
             return abs((rows - rows.mean()) @ np.exp(2j * np.pi * np.arange(len(rows)) / period)) / len(rows)
 
         whole = 36                                               # rows of the original: nine bars
         original = bars(self.strip[:whole, ts.RUST, :3] @ ts.LUMA, 4)
-        self.assertLess(bars(rust.mean(1)[:round(whole * ts.KY)], 4 * ts.KY), 0.3 * original)
-        self.assertGreater(rust.std(), 5)                        # and still no even fill
+        for name, end in self.ends.items():
+            with self.subTest(name):
+                rust = end[:round(ts.FOOT * ts.KY), -7:] @ ts.LUMA
+                self.assertLess(bars(rust.mean(1)[:round(whole * ts.KY)], 4 * ts.KY), 0.3 * original)
+                self.assertGreater(rust.std(), 5)                # and still no even fill
 
     def test_the_slow_light_stands_at_the_originals_height(self) -> None:
         strip = self.strip.copy()

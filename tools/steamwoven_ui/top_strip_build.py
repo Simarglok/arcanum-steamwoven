@@ -167,7 +167,7 @@ def rusty_end(opened: np.ndarray, iron: np.ndarray) -> np.ndarray:
     dim = own[FOOT:].mean((1, 2)) / max(float(own[:FOOT].mean()), 1e-6)
     out *= np.where(y < FOOT, 1.0, dim[np.clip(y.astype(int) - FOOT, 0, rows - FOOT - 1)])[:, None, None]
     edge = np.clip((x - RUST) * KX + 0.5, 0, 1)[None, :, None]
-    # At the original's size the last iron column and the two rust columns keep the original's mean colour, face and foot apart.
+    # At the original's size the last iron column and the two rust columns keep the original's mean colour; in the foot only the rust does, the iron's foot stays black.
     first, end = RUST - 1, iron * (1 - edge) + out * edge
     wanted = opened[:, first:, :3]
     whole = np.zeros((SIZE[1], round(10 * KX), 3))                # ten units are a whole number of master px
