@@ -373,6 +373,24 @@ def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = 
     return not (missing or errors), lines
 
 
+def _default_root(instead: str) -> Path:
+    """The shared kit of the main checkout; InstallError in a copy without a repository, which must name its folders (ARC-DEV-6220)."""
+    try:
+        return prompt_library.default_local_root()
+    except (OSError, subprocess.CalledProcessError):
+        raise InstallError(f"{ROOT} is not a git checkout, so the shared kit is unknown: run it in a checkout or give {instead}") from None
+
+
+def _is_shared_baked(out: Path) -> bool:
+    """Whether `out` is the baked folder of a main checkout. Git is asked at `out`, not at this tool: `./arcanum package` runs the tool from
+    an exported copy that has no repository (ARC-DEV-6220)."""
+    out = out.resolve()
+    try:
+        return out == prompt_library.main_checkout(out.parent) / "local" / "steamwoven-ui" / "baked"
+    except (OSError, subprocess.CalledProcessError):  # no such folder, or not in a repository
+        return False
+
+
 def _parts_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="kit_install.py", description="ARC-UI-6065: install named parts of a task into the shared kit.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -390,8 +408,8 @@ def _parts_main(argv: list[str]) -> int:
         command.add_argument("--timeout", type=float, default=LOCK_WAIT_S, help="seconds to wait for the lock (default 900)")
     args = parser.parse_args(argv)
     ids = [part_id.strip() for part_id in args.parts.split(",") if part_id.strip()]
-    root = args.root or prompt_library.default_local_root()
     try:
+        root = args.root or _default_root("--root")
         if args.command == "hashes":
             with kit_lock(root, args.timeout):
                 print(json.dumps(part_hashes(root, ids), indent=1, sort_keys=True))
@@ -416,11 +434,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kit", type=Path, default=bake.KIT)
     parser.add_argument("--dry-run", action="store_true", help="bake nothing, only compare")
     args = parser.parse_args(argv)
-    local = prompt_library.default_local_root()
-    masters, out = args.masters or local / "masters", args.out or local / "baked"
-    shared = not args.dry_run and out.is_dir() and out.resolve() == (local / "baked").resolve()
     try:
-        with kit_lock(local) if shared else contextlib.nullcontext():
+        masters = args.masters or _default_root("both --masters and --out") / "masters"
+        out = args.out or _default_root("both --masters and --out") / "baked"
+        writes = not args.dry_run and (masters.is_dir() or out.is_dir())  # with neither folder there is no kit, and no lock file is left
+        with kit_lock(out.resolve().parent) if writes and _is_shared_baked(out) else contextlib.nullcontext():
             passed, lines = install(masters, out, args.kit, args.dry_run)
     except InstallError as error:
         passed, lines = False, [f"KIT install FAIL: {error}"]

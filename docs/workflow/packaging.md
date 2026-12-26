@@ -118,7 +118,8 @@ a task installs single parts with `kit_install.py parts`, [playbook](../ui/steam
   run of `origin/main` brings them back.
 
 The `WARN` and `KIT` lines are also in the run's output. By hand: `python3 -B tools/steamwoven_ui/kit_install.py
---dry-run` compares only.
+--dry-run` compares only. The exported copy has no repository: there the tool needs both `--masters` and `--out`, and it asks git
+at the `--out` folder whether that is the shared kit, whose lock it then takes (ARC-DEV-6220).
 
 ### FFmpeg in the packages (ARC-DEV-5788)
 
