@@ -40,7 +40,7 @@ def report(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., in
     plan = (args.plan or root / PLAN).resolve()
     if not plan.is_file():
         raise ValueError(f"no list {plan}")
-    known = [line.split("\t")[1] for line in plan.read_text(encoding="utf-8").splitlines() if "\t" in line and line[0] != "#" and not line.startswith("core\t")]
+    known = [line.split("\t")[1] for line in plan.read_text(encoding="utf-8").splitlines() if "\t" in line and line[0] != "#" and not line.startswith(("core\t", "view\t"))]
     if unknown := [name for name in args.name if name not in known]:
         raise ValueError(f"{plan.name} has no line for {', '.join(unknown)}; it has {', '.join(known)}")
     commit, _ = package.resolve(root, args.ref)

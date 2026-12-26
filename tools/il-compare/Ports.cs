@@ -4,8 +4,12 @@ using System.Text.RegularExpressions;
 
 namespace Arcanum.IlCompare;
 
-/// <summary>A planned cut: the files of a class that would become a class of their own. A file may begin at a method: File.cs:Method.</summary>
-internal sealed record Slice(string Name, string Owner, int Limit, IReadOnlyList<string> Files, IReadOnlySet<string> Shared);
+/// <summary>A planned cut: the files of a class that would become a class of their own. A part of a file stands from one member up to another: File.cs:First..Next.</summary>
+internal sealed record Slice(string Name, string Owner, int Limit, IReadOnlyList<string> Files, IReadOnlySet<string> Shared)
+{
+    /// <summary>What will be a class of its own below the planned one: reading it is no way back then, changing it is.</summary>
+    public IReadOnlySet<string> Views { get; init; } = new HashSet<string>();
+}
 
 /// <summary>
 /// How much a class reaches back into the classes around it (docs/workflow/port-report.md). For a class that exists it is what it is given;
@@ -29,18 +33,21 @@ internal sealed partial class Ports
     {
         var code = _all.FirstOrDefault(c => c.HasType(slice.Owner)) ?? throw new InvalidDataException($"there is no class {slice.Owner}");
         var (methods, fields) = code.Declared(slice.Owner);
-        var texts = slice.Files.Select(f => f.Split(':')).ToDictionary(f => f[0], f => (Lines: Source(f[0]), From: f.Length > 1 ? f[1] : null));
         static string Bare(string file) => Path.GetFileName(file.Replace('\\', '/'));
-        var from = texts.ToDictionary(t => t.Key, t => t.Value.From is not { } name ? 1
-            : methods.Where(m => m.Name == name).Select(m => code.Place(m.Method)).Where(p => p is { } at && Bare(at.File) == t.Key).Select(p => p!.Value.Line).DefaultIfEmpty(0).Min() is var at and > 0 ? at : throw new InvalidDataException($"{t.Key} has no method {name}"));
-        bool Inside(string file, int line) => from.TryGetValue(Bare(file), out var first) && line >= first;
+        var texts = slice.Files.Select(f => f.Split(':')[0]).Distinct().ToDictionary(f => f, f => Own(Source(f), slice.Owner.Split('.', '+')[^1], f).ToArray());
+        // Where a member begins in a file: its field's line, or the first line of a method's code.
+        int At(string file, string name) => methods.Where(m => m.Name == name).Select(m => code.Place(m.Method)).Where(p => p is { } at && Bare(at.File) == file).Select(p => p!.Value.Line)
+            .Concat(fields.Contains(name) ? Enumerable.Range(1, texts[file].Length).Where(l => Declares(texts[file][l - 1], name)) : []).DefaultIfEmpty(0).Min() is var at and > 0 ? at : throw new InvalidDataException($"{file} has no member {name}");
+        var parts = slice.Files.Select(f => (Text: f, File: f.Split(':')[0], Ends: f.Split(':') is [_, var span] ? span.Split("..") : []))
+            .Select(f => (f.Text, f.File, From: f.Ends is ["", _] or [] ? 1 : At(f.File, f.Ends[0]), Until: f.Ends is [_, var next] ? At(f.File, next) : int.MaxValue)).ToArray();
+        bool Inside(string file, int line) => Bare(file) is var bare && parts.Any(p => p.File == bare && line >= p.From && line < p.Until);
 
         var uses = code.UsesInside(slice.Owner).ToArray();
         var held = methods.Where(m => code.Place(m.Method) is { } at && Inside(at.File, at.Line)).ToArray();
-        var declared = texts.ToDictionary(t => t.Key, t => fields.Where(f => Own(t.Value.Lines, slice.Owner.Split('.', '+')[^1], t.Key).Skip(from[t.Key] - 1).Any(l => Declares(l, f))).ToArray());
-        var state = declared.Values.SelectMany(f => f).ToHashSet();
-        if (texts.Keys.FirstOrDefault(f => declared[f].Length == 0 && !held.Any(m => Bare(code.Place(m.Method)!.Value.File) == f)) is { } foreign) throw new InvalidDataException($"{foreign} holds nothing of {slice.Owner}");
-        if (slice.Shared.FirstOrDefault(m => !fields.Contains(m) && !methods.Any(o => o.Name == m)) is { } gone) throw new InvalidDataException($"{slice.Owner} has no member {gone}");
+        var declared = parts.Select(p => fields.Where(f => texts[p.File].Take(p.Until - 1).Skip(p.From - 1).Any(l => Declares(l, f))).ToArray()).ToArray();
+        var state = declared.SelectMany(f => f).ToHashSet();
+        if (parts.Where((p, i) => declared[i].Length == 0 && !held.Any(m => code.Place(m.Method)!.Value is var at && Bare(at.File) == p.File && at.Line >= p.From && at.Line < p.Until)).Select(p => p.Text).FirstOrDefault() is { } foreign) throw new InvalidDataException($"{foreign} holds nothing of {slice.Owner}");
+        if (slice.Shared.Concat(slice.Views).FirstOrDefault(m => !fields.Contains(m) && !methods.Any(o => o.Name == m)) is { } gone) throw new InvalidDataException($"{slice.Owner} has no member {gone}");
         var handles = held.Select(m => m.Method).ToHashSet();
         bool Mine(Use use) => use.Method.IsNil ? state.Contains(use.Member) || held.Any(m => m.Name == use.Member) : handles.Contains(use.Method);
 
@@ -60,12 +67,14 @@ internal sealed partial class Ports
         var shared = read.Concat(change).Where(m => slice.Shared.Contains(m.Split('.', '(')[0])).ToArray();
         string[] Port(IEnumerable<string> of) => [.. of.Except(shared)];
         var (reads, changes) = (Port(read), Port(change));
-        var outside = uses.Where(u => !Inside(u.FromFile, u.FromLine) && !u.Building && Mine(u)).Select(u => u.Member).Distinct().Count();
+        var outside = uses.Where(u => !Inside(u.FromFile, u.FromLine) && !u.Building && Mine(u)).Select(u => u.Member).Distinct().Order(StringComparer.Ordinal).ToArray();
         var sum = reads.Length + changes.Length;
+        var views = reads.Where(m => slice.Views.Contains(m.Split('.', '(')[0])).ToArray();
         return
         [
-            $"slice {slice.Name}: {sum} members outside itself, {reads.Length} read and {changes.Length} that change state (limit {slice.Limit}{(sum > slice.Limit ? $", {sum - slice.Limit} over" : "")}); {held.Select(m => m.Name).Distinct().Count()} members and {state.Count} fields of its own, {outside} of them used by the rest of the class",
-            $"  change: {string.Join(", ", changes)}", $"  read: {string.Join(", ", reads)}", $"  from what all share, not counted: {string.Join(", ", shared)}", $"  static methods, not counted: {string.Join(", ", helpers)}",
+            $"slice {slice.Name}: {sum} members outside itself, {reads.Length} read and {changes.Length} that change state (limit {slice.Limit}{(sum > slice.Limit ? $", {sum - slice.Limit} over" : "")}); {held.Select(m => m.Name).Distinct().Count()} members and {state.Count} fields of its own, {outside.Length} of them used by the rest of the class",
+            $"  change: {string.Join(", ", changes)}", $"  read: {string.Join(", ", reads)}", $"  from what all share, not counted: {string.Join(", ", shared)}", $"  static methods, not counted: {string.Join(", ", helpers)}", $"  its own that the rest uses: {string.Join(", ", outside)}",
+            .. slice.Views.Count == 0 ? Array.Empty<string>() : [$"  once the classes of the view row are there: {sum - views.Length} (limit {slice.Limit}{(sum - views.Length > slice.Limit ? $", {sum - views.Length - slice.Limit} over" : "")}); read as a view then: {string.Join(", ", views)}"],
         ];
     }
 

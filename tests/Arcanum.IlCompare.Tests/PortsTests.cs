@@ -173,6 +173,16 @@ public sealed class PortsTests
             // From a method on: Launch is outside, and so is what only it uses.
             Assert.AreEqual("  read: _bag, _marks", ports.Report(new("late", "Game.Owner", 5, ["Flights.cs:Note"], new HashSet<string>()))[2]);
             Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("late", "Game.Owner", 5, ["Flights.cs:Gone"], new HashSet<string>())));
+            // Up to a member, which stays outside; a field may be the end too, and one file may give several parts.
+            Assert.AreEqual("  change: Far, Note, _next, _seen", ports.Report(new("early", "Game.Owner", 5, ["Flights.cs:.._next", "Flights.cs:Launch..Note"], new HashSet<string> { "Revise" }))[1]);
+            Assert.AreEqual("  its own that the rest uses: Launch", ports.Report(new("whole", "Game.Owner", 5, ["Flights.cs:..Note", "Flights.cs:Note"], new HashSet<string>()))[5]);
+            Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("late", "Game.Owner", 5, ["Flights.cs:Launch..Gone"], new HashSet<string>())));
+            Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("none", "Game.Owner", 5, ["Flights.cs:Note..Launch"], new HashSet<string>())), "a part that holds nothing");
+            // What will be a class below the planned one: reading it is no way back then, changing it still is.
+            var view = ports.Report(new("flights", "Game.Owner", 5, ["Flights.cs"], new HashSet<string> { "Revise" }) { Views = new HashSet<string> { "_bag", "_marks" } });
+            Assert.AreEqual(report[0], view[0]);
+            Assert.AreEqual("  once the classes of the view row are there: 6 (limit 5, 1 over); read as a view then: _bag, _marks", view[^1]);
+            Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("flights", "Game.Owner", 5, ["Flights.cs"], new HashSet<string>()) { Views = new HashSet<string> { "_gone" } }));
             Assert.ThrowsExactly<InvalidDataException>(() => ports.Report(new("late", "Game.Owner", 5, ["Gone.cs"], new HashSet<string>())));
         }
         finally { Directory.Delete(folder, recursive: true); }
