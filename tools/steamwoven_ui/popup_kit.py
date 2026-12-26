@@ -43,10 +43,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import fit, pngio
+    from . import fit, pinned_source, pngio
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import fit  # type: ignore
+    import pinned_source  # type: ignore
     import pngio  # type: ignore
 
 TOOL_VERSION = 2
@@ -65,7 +66,7 @@ LIGHT = (-0.50, -0.62, 0.60)
 COPPER = (214, 118, 44)
 BRASS_DARK = (24, 14, 6)
 BRASS_HIGH = (240, 194, 106)
-BRASS_SOURCES = ("hardware.hud_ring", "hardware.hud_top_clock", "hardware.menu_window")    # the approved brass of the kit the tone and the grain are taken from
+BRASS_SOURCES = ("hud_ring_2481", "hud_top_clock_2481", "menu_window_3260")    # `pinned_source`, never the masters (ARC-UI-5881, ARC-UI-5835 and ARC-UI-6003 replaced all three): the approved brass of the kit the tone and the grain are taken from
 
 
 class KitError(Exception):
@@ -454,20 +455,18 @@ def brass_stats(image: pngio.Image) -> tuple[list[float], float, int]:
     return total, detail, n
 
 
-def brass_material(masters: Path) -> dict:
+def brass_material(local: Path) -> dict:
     """The approved brass: its mean colour (the pooled mean of the HUD socket ring #3259, the HUD clock frame #3259 and the menu message window frame #3260) and the sd of its fine grain (the detail of a pixel against its neighbours)."""
     total, detail, n, hashes = [0.0, 0.0, 0.0], 0.0, 0, {}
     for part in BRASS_SOURCES:
-        path = masters / f"{part}.png"
-        if not path.is_file():
-            raise KitError(f"{path} is missing: the approved brass of the kit (#3259, #3260) the tone and the grain are taken from")
+        path = pinned_source.path(local, part, KitError)
         t, d, c = brass_stats(pngio.read(path))
         if c < 500:
             raise KitError(f"{part}: too little brass found ({c} px) to take the tone from")
         total = [a + b for a, b in zip(total, t)]
         detail += d
         n += c
-        hashes[part] = sha256_file(path)
+        hashes[pinned_source.SOURCES[part].file] = pinned_source.SOURCES[part].sha256
     return {"tone": [t / n for t in total], "grain_sd": math.sqrt(detail / n) * 0.9, "sha256": hashes}
 
 
@@ -1130,7 +1129,7 @@ def provenance_record(spec: Spec, frames: Path, extra: dict, size: tuple[int, in
     for pack_file in pack_files:
         record["sources_sha256"]["pack:" + "/".join(pack_file.parts[pack_file.parts.index("interface") + 1:])[:-len(".png")]] = sha256_file(pack_file)
     if brass:
-        record.update({"brass_sources": list(BRASS_SOURCES), "brass_sha256": brass["sha256"], "brass_tone": [round(t, 1) for t in brass["tone"]], "grain_sd": round(brass["grain_sd"], 2)})
+        record.update({"brass_sources": list(brass["sha256"]), "brass_sha256": brass["sha256"], "brass_tone": [round(t, 1) for t in brass["tone"]], "grain_sd": round(brass["grain_sd"], 2)})
     return record
 
 
@@ -1175,7 +1174,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             continue
         size = master_of(spec.ident, manifest)
         original = read_frame(frames, spec)
-        brass = brass or brass_material(masters)
+        brass = brass or brass_material(local)
         pack_files = [pack_root / "interface" / f"{name}-f000.png" for name in ([spec.pack] if spec.pack else sorted({p.pack for p in spec.compose}))]
         for pack_file in pack_files:
             if not pack_file.is_file():

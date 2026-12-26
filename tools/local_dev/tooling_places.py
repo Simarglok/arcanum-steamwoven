@@ -70,7 +70,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cutouts doll_rim family_backdrop flat_button_kit
     follower_frame hardware_build hud_ring_build icon_rule image_archive iron_panes lens_ring_build light_check logbook_backdrop map_backdrop map_cover menu_backdrop
     menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build message_frame_build note_tab_kit options_backdrop pack_plan parchment_kit part_batch
-    pit_rim popup_kit pressed_centre prompt_library rag_paper reading_backdrop reading_picture reflection_meter ring_kit round_kit schem_rounds school_kit sheet_parts
+    pinned_source pit_rim popup_kit pressed_centre prompt_library rag_paper reading_backdrop reading_picture reflection_meter ring_kit round_kit schem_rounds school_kit sheet_parts
     slot_overlay socket_check strip_details surface_compose symbol_centre tab_kit tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts
     venv_guard wide_button_kit window_parts
     """),

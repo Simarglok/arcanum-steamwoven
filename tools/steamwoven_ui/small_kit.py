@@ -45,11 +45,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import button_kit, fit, pngio, prompt_library
+    from . import button_kit, fit, pinned_source, pngio, prompt_library
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import button_kit  # type: ignore
     import fit  # type: ignore
+    import pinned_source  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
 
@@ -335,8 +336,8 @@ def button_parts(pack: Path, rows: dict[tuple[str, int], str], b: Small) -> tupl
 
 DOME_FLAT = 10.5      # cells from the middle: the symbol is looked for inside it (outside it is the ring)
 DOME_OWN = 11.5       # cells: what a symbol or a glow may take
-DOME_PLATE = "plate.combat_button"     # the accepted round face of the bottom strip (#3202, glossy arc baked in), 138 x 138 px
-DOME_RING = "hardware.hud_ring"        # the brass setting of the round sockets (#2481), 198 x 192 px
+DOME_PLATE = "combat_button_3202"      # `pinned_source`: the accepted round face of the bottom strip (#3202, glossy arc baked in), 138 x 138 px; never the master, which ARC-UI-5889 replaced
+DOME_RING = "hud_ring_4226"            # `pinned_source`: the brass setting of the round sockets (#2481, #4226), 198 x 192 px; the radii below are this ring's, ARC-UI-5881 made the master anew
 DOME_CENTRE = (14.5, 14.5)             # units: the middle of the button, where the original's plus and minus have theirs
 DOME_OUTER, DOME_FACE = 14.2, 11.5     # units: the radius of the brass ring's outer edge and of the dome (the original's dome is 23 units across; ARC-UI-5666, owner 2026-12-24: a true circle, the dome as large as the original's)
 DOME_RING_RADII = (66.9, 91.0)         # px of the ring's master: its opening and its outer edge (the alpha's equal-area circles); the band between them is laid over DOME_FACE to DOME_OUTER, angle by angle
@@ -426,8 +427,8 @@ def from_samples(master: tuple[int, int], colour_at) -> Image:
 def dome_plate(local: Path, master: tuple[int, int], pressed: bool = False) -> Image:
     """The plate of a dome button: the accepted round face of the bottom strip (its glossy arc with it) as wide as the original's dome, and the brass ring of the sockets round it, its band made as narrow as the original's; both true circles in the art's units.
     With `pressed` the dome is dark, its arc out, and the ring stays as it is (ARC-UI-5669: the original darkens the dome alone)."""
-    face = pngio.read(local / "masters" / f"{DOME_PLATE}.png")
-    ring = pngio.read(local / "masters" / f"{DOME_RING}.png")
+    face = pngio.read(pinned_source.path(local, DOME_PLATE, SmallError))
+    ring = pngio.read(pinned_source.path(local, DOME_RING, SmallError))
     inner, outer = DOME_RING_RADII
 
     def at(r: float, angle: float) -> tuple[float, float, float, float]:
@@ -1810,8 +1811,8 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
             for key, name in (("paper", PAPER_PIECE), ("slab", PAPER_SLAB)):
                 record["source"][key] = sheet_record(source.parent / f"{name}.png")
     elif b.family == "dome" and not empty:
-        masters = args.local_root / "masters"
-        record["source"] = {"face": DOME_PLATE, "face_sha256": button_kit.sha256_file(masters / f"{DOME_PLATE}.png"), "ring": DOME_RING, "ring_sha256": button_kit.sha256_file(masters / f"{DOME_RING}.png"), "frames": b.folder}
+        face, ring = (pinned_source.SOURCES[key] for key in (DOME_PLATE, DOME_RING))
+        record["source"] = {"face": face.file, "face_sha256": face.sha256, "ring": ring.file, "ring_sha256": ring.sha256, "frames": b.folder}
     return record
 
 

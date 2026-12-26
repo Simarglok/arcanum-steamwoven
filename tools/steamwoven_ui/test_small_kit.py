@@ -10,8 +10,9 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from . import build_kit, pngio
+from . import build_kit, pinned_source, pngio
 from . import small_kit as sk
+from .test_pinned_source import plant
 
 BASE = (60, 60, 40)
 RIM = (200, 150, 60)
@@ -137,8 +138,7 @@ class DomeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             local = Path(tmp)
             (local / "masters").mkdir()
-            pngio.write(local / "masters" / f"{sk.DOME_PLATE}.png", flat_frame(138, 138, (30, 40, 10)))
-            pngio.write(local / "masters" / f"{sk.DOME_RING}.png", flat_frame(198, 192, (180, 140, 60)))
+            self.pin(local, flat_frame(138, 138, (30, 40, 10)), flat_frame(198, 192, (180, 140, 60)))
             group = [b for b in sk.SMALL if b.name in ("skiladdbut", "skilminusbut")]
             frames = local / "frames"
             for b in group:
@@ -158,6 +158,11 @@ class DomeTest(unittest.TestCase):
             self.assertEqual(len(record["source"]["face_sha256"]), 64)
             self.assertEqual(len(record["source"]["ring_sha256"]), 64)
 
+    def pin(self, local, face, ring):
+        patch = mock.patch.dict(pinned_source.SOURCES, plant(local, {sk.DOME_PLATE: face, sk.DOME_RING: ring}))
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def dome_sources(self, local):
         """A flat olive face with a bright spot up and left, and a flat brass ring, at the sizes of the real masters."""
         (local / "masters").mkdir()
@@ -165,14 +170,13 @@ class DomeTest(unittest.TestCase):
         for y in range(20, 40):
             for x in range(20, 40):
                 face.data[(y * 138 + x) * 4:(y * 138 + x) * 4 + 3] = bytes((200, 200, 160))
-        pngio.write(local / "masters" / f"{sk.DOME_PLATE}.png", face)
         ring = pngio.Image.blank(198, 192)
         inner, outer = sk.DOME_RING_RADII
         for y in range(192):
             for x in range(198):
                 if inner <= math.hypot(x + .5 - sk.DOME_RING_MIDDLE[0], y + .5 - sk.DOME_RING_MIDDLE[1]) <= outer:
                     ring.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((180, 140, 60, 255))
-        pngio.write(local / "masters" / f"{sk.DOME_RING}.png", ring)
+        self.pin(local, face, ring)
 
     def test_the_dome_plate_is_a_true_circle_in_the_arts_units(self):
         # ARC-UI-5666 (owner 2026-12-24: the ring round the button must be a ring, not stretched).
