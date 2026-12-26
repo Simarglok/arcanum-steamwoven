@@ -9,8 +9,8 @@ and this is it, with the colours of that art, moved inside its picture (`SHIFT`)
 - place: the brass is five units wide on every side, its field 389 x 91 units (`FIELD`), square inside and round outside;
 - brass: across a side the original's five tones, read from the outer edge inward, joined to one moulding with clear lines; along a side its slow changes of light. The four sides meet in a mitre. Over it
   lies the kit's common wear (`brass.py`), and it keeps the original's mean colour;
-- iron: the forged iron of the quantity pane (`iron_panes.forged`, ARC-UI-5994), so the two are one metal. The menu strip's frame still has the
-  original's figure with the grain of the accepted top strip (`top_strip_build.sharp_iron`), as its look was accepted;
+- iron: the forged iron of the quantity pane (`iron_panes.forged`, ARC-UI-5994), so the panes and the frames of both strips are one metal
+  (the menu strip's since ARC-UI-6091);
 - light from the upper left (SWI-KIT-8): the original's black pixels under the brass and at the right end are a short soft shadow, no outline (L3).
 
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
@@ -216,7 +216,6 @@ def build(local_root: Path, out: Path) -> dict:
         raise FrameError(f"{source} is not the iron this rule was measured on")
     art, menu = original(local_root), menu_original(local_root)
     fine = ts.fine_iron(ts.rgba(source, (ts.PLATE_W, ts.SIZE[1])))
-    tiled = np.tile(fine, (-(-SIZES["hardware.dialoguewindow"][1] // fine.shape[0]), 1))     # the menu strip's frame was accepted with this grain (ARC-UI-6003), before ARC-UI-5994's
     fine = ts.even_grain(fine, (max(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values())))
     forge = iron_panes.pack_relief(local_root)
     out.mkdir(parents=True, exist_ok=True)
@@ -229,7 +228,7 @@ def build(local_root: Path, out: Path) -> dict:
         path = out / f"{name}.png"
         Image.fromarray(picture, "RGBA").save(path)
         files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    picture = moved(np.rint(frame(menu, tiled, SIZES["hardware.dialoguewindow"])).clip(0, 255).astype(np.uint8))
+    picture = moved(np.rint(frame(menu, fine, SIZES["hardware.dialoguewindow"], forge)).clip(0, 255).astype(np.uint8))
     picture[picture[..., 3] == 0] = 0
     path = out / f"{MENU}.png"
     Image.fromarray(picture, "RGBA").save(path)

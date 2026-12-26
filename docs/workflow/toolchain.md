@@ -3043,7 +3043,7 @@ It writes the frame of the bottom strip's message window (art 354) twice from th
 
 The third file, `hardware.menu_window.png` (1476 x 384 px, ARC-UI-6003), is the same frame for the menu screens' strip: art 335 has it painted in at (196, 51), a little different in colour. The game lays the part about one unit left of and above that place, so the frame stands
 4 px right and 3 px down inside its picture. What the player sees of it: with the kit on, whole with an empty field on New Character and Pick Character (HD off leaves the middle black, #6008); on the creation editor, the shop and the save and load screens the message view covers it with art 354 (today the HD pack's
-`dialoguewindow-f000`). One frame on all of them therefore needs both files. Its iron is still the one it was accepted with; `dialoguewindow` has the forged iron ([#6091](https://github.com/Simarglok/arcanum-steamwoven/issues/6091)).
+`dialoguewindow-f000`). One frame on all of them therefore needs both files. Both have the same forged iron ([#6091](https://github.com/Simarglok/arcanum-steamwoven/issues/6091)).
 
 ## Steamwoven private message window and quantity pane (ARC-UI-5980)
 
