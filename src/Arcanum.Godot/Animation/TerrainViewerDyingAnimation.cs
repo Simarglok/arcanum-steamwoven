@@ -34,12 +34,12 @@ public partial class TerrainViewerApp
 
     /// <summary>The next sync draws the fallen bodies again: what one of them is drawn with changed.</summary>
     private void RecheckFallenBodies() => _fallenStamp = null;
-    /// <summary>Other companions of another map stand or lie on the shown one: the next sync draws the fallen bodies again.</summary>
+    /// <summary>The companions that can stand or lie on the shown map changed: the next sync draws the fallen bodies again.</summary>
     private void NoteVisitorsChanged() => _fallenStamp = null;
     /// <summary>The drawn bodies go with the frames of the map they were drawn with; the next sync draws them again.</summary>
     private void RetireFallenBodies() { _fallenBodies = []; _fallenStamp = null; }
 
-    /// <summary>The pose a body of the shown map lies in for an animation, read once for each NPC and animation of the running game.</summary>
+    /// <summary>The pose a body of the shown map lies in for an animation, kept until another game runs or the look of the body changes.</summary>
     private AreaFallenLoad FallenPoseOf(AreaLoadResult area, string entity, AreaVisualRecord visual, int animation)
     {
         var key = (area.Snapshot.RuntimeMap, entity, animation);
