@@ -134,6 +134,7 @@ class Master(unittest.TestCase):
         original = np.zeros((40, 40, 4))
         original[..., :] = (90, 90, 90, 255)
         original[:, 20:, :3] = 30
+        original[::2, :, :3] *= 0.2
         rings = np.zeros((160, 160, 4))
         rings[..., 3] = 255
         rings[::4, :, :3] = rings[1::4, :, :3] = (100, 100, 130)
@@ -145,9 +146,23 @@ class Master(unittest.TestCase):
     def test_specks_in_mail_close_and_an_opening_stays(self):
         a = np.full((60, 60, 4), 255.0)
         a[10:14, 10:14] = a[30:45, 30:45] = a[0:3, 20:23] = 0
-        out = core.without_holes(a)
+        drawn = np.full((15, 15, 4), 255.0)
+        out = core.without_holes(a, drawn)
         self.assertEqual((out[12, 12, 3], out[37, 37, 3], out[1, 21, 3]), (255, 0, 0))
         self.assertLess(out[12, 12, 0], 20)
+        drawn[2:4, 2:4, 3] = 0
+        self.assertEqual(core.without_holes(a, drawn)[12, 12, 3], 0)                   # an open net stays open
+
+    def test_a_smooth_plate_beside_mail_is_no_mail(self):
+        original = np.zeros((30, 30, 4))
+        original[..., :] = (100, 100, 100, 255)
+        original[::2, :12, :3] = 20
+        plate = np.full((120, 120, 4), 255.0)
+        plate[..., :3] = 100
+        plate[::4, :, :3] = 80
+        out, _ = core.match_mail(plate, original)
+        step = lambda a: a[60:64, 100, 0].max() - a[60:64, 100, 0].min()
+        self.assertAlmostEqual(step(out), step(plate), delta=1)
 
     def test_no_tint_the_original_does_not_show(self):
         original = np.zeros((20, 20, 4))

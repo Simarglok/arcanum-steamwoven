@@ -73,6 +73,11 @@ def ring_sample(side: int = 768) -> "Image.Image":
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
 
+def is_mail(data: dict, row) -> bool:
+    """Whether the item shows mail: the list `mail` of words.json, by the table's number. The census kind says too much (nets and a jacket of straps) and too little (gloves)."""
+    return row.number in data["mail"]
+
+
 def subject(data: dict, row) -> str:
     own = item_words(data, row).get("subject")
     if own:
@@ -92,7 +97,7 @@ def compose(data: dict, rows: list, key: str, canvas: tuple[int, int], grid: tup
     for n, row in enumerate(rows, 1):
         details = item_words(data, row).get("details")
         lines.append(f"{'ITEM' if len(rows) == 1 else f'CELL {n}'}: {subject(data, row)}." + (f" Keep: {details}" if details else "")
-                     + f" Surface: {data['surfaces'][kind_words(data, row.kind)['surface']]}")
+                     + f" Surface: {data['surfaces']['mail' if is_mail(data, row) else kind_words(data, row.kind)['surface']]}")
     references = [data["roles"]["original"]] + [(f"For {cell(n)}: " if len(rows) > 1 else "") + data["roles"][role] + f" (file {file})" for n, role, file in roles]
     names = {(1448, 1086): "4:3", (1254, 1254): "1:1", (1536, 1024): "3:2", (1086, 1448): "3:4", (1024, 1536): "2:3"}
     text = (folder / "picture.txt").read_text(encoding="utf-8").format(
@@ -158,7 +163,7 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
                     file = f"cell{n}-{role}.png" if len(members) > 1 else f"{role}.png"
                     references.append((f"{role.upper()} {n}" if len(members) > 1 else role.upper(), file, schematic_batch.fitted(picture)))
                     roles.append((n, role, file))
-                if kind_words(data, row.kind)["surface"] == "mail":
+                if is_mail(data, row):
                     file = f"cell{n}-rings.png" if len(members) > 1 else "rings.png"
                     references.append((f"RINGS {n}" if len(members) > 1 else "RINGS", file, ring_sample()))
                     roles.append((n, "rings", file))
@@ -170,7 +175,7 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
                 if entry["clash"] > core.KEY_CLASH:
                     say(f"WARNING {row.ident} {row.file}: {entry['clash']:.0%} of it leans to the {sheet['key']} ground, and more to the other: look at its edges")
             layout.append({"id": name, "canvas": list(sheet["canvas"]), "key": sheet["key"], "grid": list(sheet["grid"]), "pictures": [
-                {"set": r.set, "number": r.number, "file": r.file, "palette": r.palettes[0], "kind": r.kind, "name": r.name, "size": list(e["size"]), **at,
+                {"set": r.set, "number": r.number, "file": r.file, "palette": r.palettes[0], "kind": r.kind, "mail": is_mail(data, r), "name": r.name, "size": list(e["size"]), **at,
                  "original": f"originals/{r.stem}.png", "sha256": prompt_library.sha256_file(root / "originals" / f"{r.stem}.png")} for r, e, at in zip(members, entries, sheet["places"])]})
             say(f"{name}: {len(members)} item(s), {sheet['canvas'][0]}x{sheet['canvas'][1]}, {sheet['key']}, {min(p['scale'] for p in sheet['places'])} px a unit, {len(references)} references")
         (root / "layout.json").write_text(json.dumps({"batch": batch, "sheets": layout}, indent=1) + "\n", encoding="utf-8")
