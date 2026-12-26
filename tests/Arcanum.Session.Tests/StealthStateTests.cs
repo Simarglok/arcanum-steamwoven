@@ -89,6 +89,17 @@ public sealed class StealthStateTests
         Assert.AreEqual(0, restored.QueryConcealment().Npcs.Count);
     }
 
+    [TestMethod]
+    public void AHostThatThrowsAtTheConcealmentNoticeChangesNothingAndIsTold()
+    {
+        using var owner = Owner();
+        using var watch = new HostErrorWatch();
+        owner.ConcealmentNotice = _ => throw new KeyNotFoundException("a host's fault");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ToggleHeroConcealment(owner.Version).Disposition);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero));
+        CollectionAssert.AreEqual(new[] { "ConcealmentNotice in TellConcealment" }, watch.Places);
+    }
+
     // The change of place orders an unconscious follower to wait with the same 0x4AA7A0 (ledger social FM2).
     [TestMethod]
     public void TheChangeOfPlacesWaitOrderEndsTheWaitersConcealmentToo()

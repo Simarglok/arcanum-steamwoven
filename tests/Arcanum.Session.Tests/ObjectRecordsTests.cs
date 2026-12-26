@@ -59,7 +59,9 @@ public sealed class ObjectRecordsTests
     [TestMethod]
     public void PoolsAreFoundByEntityAndCapturedWithTheMarks()
     {
-        var records = new ObjectRecords { LastJunkNumber = 4, LastPoolNumber = 6 };
+        var records = new ObjectRecords();
+        records.NumberGiven(SessionObjectOrigin.JunkPile, 4);
+        records.NumberGiven(SessionObjectOrigin.BloodPool, 6);
         records.AddPool(Pool("pool:5"));
         records.AddPool(Pool("pool:6"));
         Assert.AreEqual("pool:6", records.Pool("pool:6")!.Entity);

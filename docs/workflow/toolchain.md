@@ -352,7 +352,7 @@ history held about 500 runs of such copies of one template).
   was only seen to pass in one place its default is that place and another one is not refused. `junk` runs on the
   ruins (the main map has no container with two items), `critter-light` on `tulla interior - battle - conveyance` (an NPC
   there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset). A new stage needs a row
-  (the tests fail without one); the zones below are built on this table.
+  (the tests fail without one) and one line of its own in each list that names it, beside the stage it is most like and not at the end, so that two branches that each add a stage merge; the zones below are built on this table.
 - **Stage times (ARC-DEV-399, Q3 of the diagnosis).** The viewer's map smoke times each stage it runs
   (`TerrainViewerSmokeStageSet`: the chain's own question "does this stage run" is the stage's start, the next one its end) and prints
   `ARC-DEV-399 stage-time NAME ms=N` as each ends (a failing run prints the interrupted stage's too; a whole-battery run with no
@@ -412,7 +412,7 @@ history held about 500 runs of such copies of one template).
   plan. A click or walk change still runs `--stages map` and `smoke self-test` as before (`core` holds `map`; the self-test is its
   own target). A new heavy stage or a new path gets a row in `TRIGGERS` in the same PR (the tests check that every row matches a
   tracked file and that every stage is in exactly one zone).
-  **A file split out of another one** names it in a comment line of its own, `// smoke zones: as src/Arcanum.Godot/TerrainViewerArea.cs`
+  **A file split out of another one** names it in a comment line of its own, `// smoke zones: as src/Arcanum.Godot/Maps/TerrainViewerArea.cs`
   (one line for each origin), and then selects what that file selects besides its own rows (ARC-DEV-5895). `test_zone_origins.py`, one
   of the `mac-tests`, reads the diff against `origin/main` and fails for a new client or session file that took its lines from a
   file with more zones than `core` and does not select them. A row that names a file holds in every subfolder of the row's folder, so moving
@@ -516,7 +516,8 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
   holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841), and
   requires the root .NET, viewer and tooling tests, the self-tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855) and
-  `smoke mac-tests` on these files (ARC-DEV-5856). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+  `smoke mac-tests` on these files (ARC-DEV-5856). It also fails on a new comment that begins with a task code and on a raised number of the
+  [code structure's list](../architecture/code-structure.md). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
@@ -957,6 +958,13 @@ severity in its docstring; `fail` fails, `warn` is named only:
 | `repeated-destroy` | fail | 3 | the same object in `object-destroyed` lines, or one NPC's heartbeat asking the same Destroy/Kill of one object |
 | `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
 | `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
+| `swallowed-host-error` | warn | 1 | an error of a host (a script, a sink, a notice) the session caught and went on from: one hit per hook, place in the session, kind of error and method that threw |
+
+The lines of the last rule come from `SessionHostErrors` in `src/Arcanum.Session`, the one helper of the session's catches around a
+host's call: the answer of the call is the same as without it, only the log line `ARC-DEV-5903 host-error hook=... in=... error=... at=...
+message=...` is added. A host may refuse by throwing, so a hit is read before it is called a defect. `SessionHostErrorTests` fails
+for a new catch in the session that can take a host's plain bug and does not use the helper. The tests print the same lines into
+their output, and `./arcanum smoke data-checks` lists them ([the regular run](completability-checks.md#the-regular-run-arc-dev-5365)).
 
     ./arcanum watchdog [LOG|REPORT_DIR ...]    # a log, a report's log.txt or report.md, or a report folder; default: the newest Ctrl+B report of the player package; exit 1 on a fail hit
     ./arcanum watchdog --rules      # the rules, thresholds and severities
@@ -2613,6 +2621,12 @@ win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodet
 
 `./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
 code, also into another class (`--move-map`); it pins the client's order of calls, its resets and its event subscriptions: [what it tolerates and cannot see](il-compare.md).
+`./arcanum port-report` counts how much a planned cut of a large class, or a class cut out of one, reaches back: [the count and today's numbers](port-report.md).
+
+## Sessions of the tests of two commits (ARC-DEV-5901)
+
+`./arcanum session-trace` runs the Session, World and Presentation tests of a branch and its merge base and names the tests
+whose sessions ended with another revision, number of random draws or snapshot: [what it compares and cannot see](session-trace.md).
 
 ## Function oracle
 
@@ -2720,6 +2734,8 @@ To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results
 ### Real-data pins (ARC-DATA-1435)
 
 Epic [#3540](https://github.com/Simarglok/arcanum-steamwoven/issues/3540): a real-data pin is not typed by hand. A test that pins counts builds one `key|counts` line per key and hands them to `RealDataPins.Verify` ([`tests/Shared/RealDataPins.cs`](../../tests/Shared/RealDataPins.cs), linked into the test project) with the repository path of its pins file and the comment lines that say what is counted, how and from which build. A run reports every differing line at once. With `ARC_PINS_WRITE=1` the run writes the file from the installation and ends inconclusive (skipped, not a pass): find why each changed line changed, fix or file a regression, review the diff, then run again without the variable. Set it only together with a filter that selects the tests meant to be rewritten. A pins file holds counts only, never game content. A count of how many installed scripts each admission set runs whole goes through [`ScriptAdmissionPins`](../../tests/Arcanum.World.Tests/ScriptAdmissionPins.cs) in the World tests (ARC-DEV-3808): the test gives the predicate that selects its scripts and the named sets.
+
+**After a merge conflict in a `*.pins.txt` file** leave its markers, solve the other files, run the one test that writes it, `DAT_ROOT=<game folder> ARC_PINS_WRITE=1 ./arcanum run --kind dotnet -- dotnet test tests/<project> --filter "FullyQualifiedName=<namespace.class.method>" -v q --nologo` (it reads nothing of the old file and writes all of it from the merged code; skipped is its good end), explain every number that `git diff origin/main -- <file>` shows by your task's change (it moved by as much as on your branch before the merge, or you know why not), then run the test again without `ARC_PINS_WRITE`.
 
 Example, with `DAT_ROOT` already set locally:
 
@@ -2906,7 +2922,7 @@ the exact semantics.
 | `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |
 | `ARC_STEAMWOVEN_FIT_WINDOW` | `0` | `TerrainViewerSteamwovenSmoke.cs` | skips the smoke's fit-the-window step |
 | `ARC_WORLD_INPUT_TRACE` | `1` | `TerrainViewerWorldLifecycleTest.cs` | traces the input of the world lifecycle test |
-| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/TerrainViewerAi.cs` | the NPC tile-script log (ARC-DEV-206) prints every tile-script result, not only those where a script ran |
+| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/Ai/TerrainViewerAi.cs` | the NPC tile-script log (ARC-DEV-206) prints every tile-script result, not only those where a script ran |
 | `ARC_DEV203_CAPTURE` | a path prefix | `TerrainViewerFireOrderSmoke.cs` | saves the fire-order smoke's frames as `PREFIX-si<source>-f<frame>.png` (ARC-DEV-203, still read) |
 | `RENDER006_CANDIDATE`, `RENDER006_HOST`, `RENDER006_TASK`, `RENDER006_HUMAN_ORACLE` | set by `tools/terrain-viewer/Godot/tools/world_validate.py`; the oracle is a private reference file you pass | the human-validation smoke parts | the candidate commit, host (`source` or `exported`) and task written into the validation record (ARC-RENDER-006, still used by `world_validate.py --kind human`) |
 | `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |

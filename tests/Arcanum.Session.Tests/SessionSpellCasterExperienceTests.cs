@@ -350,10 +350,12 @@ public sealed class SessionSpellCasterExperienceTests
         var (owner, caster) = Session(record);
         using var _ = owner;
         Watch(owner, Thug, Cat);
+        using var watch = new HostErrorWatch();
         var calls = 0;
         owner.LeaderKillingScript = _ => { calls++; throw new InvalidOperationException("host failure"); };
         CastAtRat(owner, caster, record);
         Assert.AreEqual(1, calls);
         Assert.IsNotNull(owner.QueryLifeRecord(Rat)!.Value.DeathTimeMs);
+        CollectionAssert.AreEqual(new[] { "LeaderKillingScript in RunLeaderKilling" }, watch.Places);
     }
 }

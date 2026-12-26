@@ -53,7 +53,7 @@ public sealed class AreaAiEnemyPurgeTests
     {
         using var f = AreaAiHostRebindTests.Open();
         var removed = new HashSet<AreaObjectKey>();
-        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { Removed = () => removed });
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { Shared = AreaAiEmptyScene.Shared with { Removed = () => removed, IsRemoved = removed.Contains } });
         Assert.IsTrue(host.Exists(f.B), "a row of the shown map the host never held");
         removed.Add(f.RowB.Key);
         Assert.IsFalse(host.Exists(f.B), "destroyed, though no window holds it");
@@ -86,7 +86,7 @@ public sealed class AreaAiEnemyPurgeTests
             AreaAiHostRebindTests.NpcWith(new("created", row.Map.RuntimeMap, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(row.Entity), 0), row.Cell, (1, 1))));
         f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
         var removed = new HashSet<AreaObjectKey>();
-        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { Removed = () => removed });
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { Shared = AreaAiEmptyScene.Shared with { Removed = () => removed, IsRemoved = removed.Contains } });
         Assert.IsTrue(host.Exists(critter.Entity));
         removed.Add(f.Combat.RowKey(Map, critter.Entity)!.Value);
         Assert.IsFalse(host.Exists(critter.Entity));

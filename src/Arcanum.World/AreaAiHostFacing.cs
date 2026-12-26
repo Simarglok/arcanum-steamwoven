@@ -12,8 +12,8 @@ public sealed partial class AreaAiHost
     /// </summary>
     public NeighborDirection? FacingOf(string id)
     {
-        if (id == Pc) return _scene.HeroRotation?.Invoke() is { } hero ? (NeighborDirection)(hero & 7) : null;
-        if (_followers.TryGetValue(id, out var follower)) return _scene.Followers?.Stance(id)?.Facing ?? follower.MapFacing;
+        if (id == Pc) return _scene.HeroRotation() is { } hero ? (NeighborDirection)(hero & 7) : null;
+        if (_followers.TryGetValue(id, out var follower)) return _scene.Shared.Followers?.Stance(id)?.Facing ?? follower.MapFacing;
         return _npcs.TryGetValue(id, out var npc) || _ledOutRows.TryGetValue(id, out npc) ? FacingOf(npc) : Movers.Of(id)?.Facing;
     }
 

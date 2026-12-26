@@ -39,7 +39,7 @@ public sealed class AreaMapPlansRealDataTests
         {
             // ARC-DEV-375: the pinned request counts are of a cold strict build; the process-wide resident memo would serve earlier maps' selections.
             AreaResidentVisuals.Shared.Clear();
-            var plan = AreaMapPlans.Create(stack, catalog, map.Name);
+            var plan = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             Assert.AreEqual(AreaMapPlanStatus.Ready, plan.Status, $"{map.Name}: {plan.Detail}");
             Assert.AreEqual(AreaSectorSelection.AllSectors, plan.Plan!.Plan.Selection);
             using var owner = plan.Plan.Open();

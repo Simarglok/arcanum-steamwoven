@@ -23,7 +23,7 @@ public sealed class AreaRuleSetRealDataTests
         if (string.IsNullOrEmpty(cave) || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DAT_ROOT")))
             Assert.Inconclusive("DAT_ROOT and the pinned cave inputs are required.");
         using var stack = Stack();
-        var planned = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "Crash Site Cave");
+        var planned = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "Crash Site Cave", data: null);
         Assert.AreEqual(AreaMapPlanStatus.Ready, planned.Status, planned.Detail);
         using var owner = planned.Plan!.Open();
         var whole = owner.LoadStrict();

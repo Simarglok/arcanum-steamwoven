@@ -71,7 +71,7 @@ public sealed class CreatedPieceBreaks5489Tests
     {
         var pieces = new AreaCreatedPieces();
         return AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new(30, 30), rules: rules, corridor: corridor,
-            adjust: (session, scene) => scene with { Pieces = () => pieces.Cells(session, AreaAiRouteTests.Map, Prototype) });
+            adjust: (session, scene) => scene with { Shared = scene.Shared with { Pieces = () => pieces.Cells(session, AreaAiRouteTests.Map, Prototype) } });
     }
 
     private static SessionCreatedObject Put(GameSessionOwner session, int prototype, CellCoord cell) =>

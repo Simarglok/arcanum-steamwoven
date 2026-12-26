@@ -21,6 +21,9 @@ from tools.local_dev.source_files import source_files
 own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
 REPO = Path(__file__).resolve().parents[2]
+# ARC-DEV-5896: the lists that name the smoke stages, by file; the sets among them are in the alphabet's order.
+STAGE_SETS = ("HERO_STAGES", "ALONE_STAGES", "AWAY_STAGES", "LATE_STAGES", "BATTERY_ALSO")
+STAGE_LISTS = {smoke.STAGES_SOURCE: ("MapSmokeStageNames",), "tools/local_dev/smoke.py": ("STAGE_PASS", "STAGE_NEEDS", *STAGE_SETS)}
 ENVIRON = {"HOME": "/Users/x", "PATH": "/usr/bin", "DOTNET_ROOT": "/sdk", "DAT_ROOT": "/game", "ARC_HD_PACK": "/hd",
            "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_EXE": "/exe", "VISUAL_PROFILE_TEST_PATH": "/owner/v.json",
            "LAUNCHER_SETTINGS_TEST_PATH": "/owner/l.json", run_queue.TICKET_ENV: "7", run_queue.KIND_ENV: "window"}
@@ -229,7 +232,7 @@ class PlanTests(unittest.TestCase):
             self.plan("pr", "--zones", "walk", "--all", "--no-build")  # ARC-DEV-4490: walk has no full mode
         self.assertTrue(all(smoke.ALL_ENV + "=1" in step.command for step in self.plan("complete", "--no-build") if step.name.startswith("stages")))
         # with --auto the diff picks the zones, so --all is ignored (with a line) when none of them is sampled
-        with mock.patch.object(smoke.smoke_zones, "changed_files", return_value=("abc", ("src/Arcanum.Session/GameSessionHeal.cs",))), \
+        with mock.patch.object(smoke.smoke_zones, "changed_files", return_value=("abc", ("src/Arcanum.Session/Skills/GameSessionHeal.cs",))), \
                 mock.patch.object(smoke.smoke_zones, "changed_lines", return_value=[]):
             self.said.clear()
             self.assertTrue(any(smoke.ALL_ENV + "=1" in step.command for step in self.plan("pr", "--auto", "--all", "--no-build")))  # core holds `slides`
@@ -278,6 +281,49 @@ class PlanTests(unittest.TestCase):
         known = set(smoke.map_stages())
         for group in (smoke.HERO_STAGES, smoke.MENU_STAGES, smoke.ALONE_STAGES, smoke.BATTERY_ALSO, smoke.BATTERY_STAGES):
             self.assertLessEqual(set(group), known)
+
+    def stage_list(self, text: str, name: str) -> list[str]:
+        """The lines between the line that opens the list `name` and the line that closes it."""
+        lines = text.splitlines()
+        first = next(at for at, line in enumerate(lines) if re.search(rf"\b{name}\b.*= .*[\[{{]$", line))
+        return lines[first + 1:next(at for at in range(first, len(lines)) if re.match(r"\s*[\]}]", lines[at]))]
+
+    def test_every_stage_list_has_one_stage_per_line(self) -> None:
+        for path, names in STAGE_LISTS.items():
+            text = (REPO / path).read_text(encoding="utf-8")
+            for name in names:
+                found = [re.match(r'\s+"([a-z0-9-]+)"(?=[:,])', line) for line in self.stage_list(text, name)]
+                self.assertTrue(all(found), name)
+                stages = [match.group(1) for match in found if match]
+                self.assertEqual(len(stages), len(set(stages)), name)  # none twice
+                self.assertEqual(set(stages), set(smoke.map_stages() if name == "MapSmokeStageNames" else getattr(smoke, name)), name)  # none hidden on a line
+                if name in STAGE_SETS:
+                    self.assertEqual(stages, sorted(stages), name)
+
+    def test_two_branches_that_each_add_a_stage_merge(self) -> None:
+        for path, names in STAGE_LISTS.items():
+            base = (REPO / path).read_text(encoding="utf-8")
+
+            def add(stage: str, place: int) -> str:
+                """The file with `stage` added to every list after its line `place`."""
+                text = base
+                for name in names:
+                    rows = self.stage_list(text, name)
+                    old = "\n".join(rows)
+                    rows.insert(place, re.sub(r'"[a-z0-9-]+"', f'"{stage}"', rows[place - 1], count=1))
+                    self.assertEqual(text.count(old), 1, name)
+                    text = text.replace(old, "\n".join(rows))
+                return text
+
+            with tempfile.TemporaryDirectory() as folder:
+                files = [Path(folder) / name for name in ("ours", "base", "theirs")]
+                for file, text in zip(files, (add("new-ours", 1), base, add("new-theirs", 2))):  # beside neighbours: the closest two places
+                    file.write_text(text, encoding="utf-8")
+                merged = subprocess.run(["git", "merge-file", "-p", *map(str, files)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(merged.returncode, 0, path)
+            for name in names:
+                rows = "\n".join(self.stage_list(merged.stdout, name))
+                self.assertTrue('"new-ours"' in rows and '"new-theirs"' in rows, name)
 
     def test_the_stages_that_run_only_without_map_come_from_the_viewer(self) -> None:
         text = (REPO / smoke.VIEWER / "TerrainViewerNativeSmoke.cs").read_text(encoding="utf-8")

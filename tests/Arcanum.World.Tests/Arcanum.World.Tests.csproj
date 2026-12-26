@@ -12,6 +12,9 @@
     <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
     <Compile Include="../Shared/AreaInventoryFixture.cs" Link="Shared/AreaInventoryFixture.cs" />
     <Compile Include="../Shared/RealDataPins.cs" Link="Shared/RealDataPins.cs" />
+    <Compile Include="../Shared/SessionTraceRecorder.cs" Link="Shared/SessionTraceRecorder.cs" />
+    <Compile Include="../Shared/HostErrorOutput.cs" Link="Shared/HostErrorOutput.cs" />
+    <Compile Include="../Shared/SessionTraceRun.cs" Link="Shared/SessionTraceRun.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- ARC-DEV-4426: the fixtures the presentation and tool tests build on. -->

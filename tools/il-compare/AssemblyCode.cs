@@ -623,7 +623,7 @@ internal sealed partial class AssemblyCode : IDisposable
         {
             if (handle.Kind == HandleKind.MethodSpecification) return Shape(Md.GetMethodSpecification((MethodSpecificationHandle)handle).Method);
             var signature = handle.Kind == HandleKind.MethodDefinition ? Md.GetMethodDefinition((MethodDefinitionHandle)handle).DecodeSignature(this, null) : Md.GetMemberReference((MemberReferenceHandle)handle).DecodeMethodSignature(this, null);
-            return (signature.ParameterTypes.Length, signature.Header.IsInstance, signature.ReturnType == "Void");
+            return (signature.ParameterTypes.Length, signature.Header.IsInstance, signature.ReturnType == "Void" || signature.ReturnType.StartsWith("Void modreq", StringComparison.Ordinal)); // an init accessor
         }
 
         public MethodDefinitionHandle? OwnMethod(EntityHandle handle) => handle.Kind switch

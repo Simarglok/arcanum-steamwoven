@@ -238,6 +238,42 @@
      "count": 2
     }
    ]
+  },
+  {
+   "name": "host errors the session went on from warn, one hit per place",
+   "lines": [
+    "ARC-DEV-5903 host-error hook=DropScript in=AskDropScript error=InvalidOperationException at=AreaItemHost.Drop message=no row of item 7",
+    "ARC-DEV-5903 host-error hook=DropScript in=AskDropScript error=InvalidOperationException at=AreaItemHost.Drop message=no row of item 8",
+    "ARC-DEV-5903 host-error hook=ItemRunOutput in=DeliverStanding error=ArgumentOutOfRangeException at=<>c.<Attach>b__0 message=",
+    "ARC-DEV-5903 another line"
+   ],
+   "expect": [
+    {
+     "rule": "swallowed-host-error",
+     "severity": "warn",
+     "count": 2
+    },
+    {
+     "rule": "swallowed-host-error",
+     "severity": "warn",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "a host error that quotes another line counts for its own rule only",
+   "lines": [
+    "ARC-DEV-5903 host-error hook=DyingScript in=ApplyLife error=InvalidOperationException at=Host.Die message=ARC-SCRIPT-005 conversation status=Started detail=x phase=Ended",
+    "ARC-DEV-5903 host-error hook=DyingScript in=ApplyLife error=InvalidOperationException at=Host.Die message=ARC-SCRIPT-2514 object-destroyed object=oid:a1",
+    "ARC-DEV-5903 host-error hook=DyingScript in=ApplyLife error=InvalidOperationException at=Host.Die message=ARC-DEV-047 build x"
+   ],
+   "expect": [
+    {
+     "rule": "swallowed-host-error",
+     "severity": "warn",
+     "count": 3
+    }
+   ]
   }
  ]
 }

@@ -110,8 +110,10 @@ public sealed class AmmoGoldRemoveScriptTests
     public void A_standing_host_that_throws_counts_as_none()
     {
         using var owner = Owner();
+        using var watch = new HostErrorWatch();
         owner.StandingItemScripts = () => throw new InvalidOperationException("no host");
         Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.SpendAmmo(owner.Version, new("merchant"), 1, 8).Failure);
+        CollectionAssert.AreEqual(new[] { "StandingItemScripts in ResolveItemScripts" }, watch.Places);
     }
 
     [TestMethod]

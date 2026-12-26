@@ -51,7 +51,7 @@ same files at once:
   `StatContext` in `GameSessionAttack.cs`, `GameSessionNpcWieldScripts.cs`, `GameSessionNpcBestAtLine.cs`, `AreaCreatedCritters.cs`).
   #2746 (spells) and #1323 (spells) are therefore in lane C. While layer 2 runs, lane A leaves the stat and life-trait code of
   `GameSessionAttack.cs` alone. Lane A is then on layer 3 in `AreaAiHost.cs`, so the two do not meet.
-- **Layer 3 runs in lane A only** (`AreaAiHost*.cs`, `AreaAiHostSlot.cs`, `src/Arcanum.Godot/TerrainViewerAi.cs`). For the same
+- **Layer 3 runs in lane A only** (`AreaAiHost*.cs`, `AreaAiHostSlot.cs`, `src/Arcanum.Godot/Ai/TerrainViewerAi.cs`). For the same
   files, lane A also takes three layer-1 issues of #3535 and #4147 (#4281, #3720, #3721), before its layer-3 issues.
 - **Layer 5 runs in lane B only** (`GameSessionObjectLifecycle.cs`, `GameSessionJunkPiles.cs`, `GameSessionPileInsertScript.cs`,
   `GameSessionAmmo.cs`, `GameSessionNpcInventory.cs`, `GameSessionNpcTransfer.cs`, `GameSessionDestroyDrop.cs`, `GameSessionBarter.cs`,

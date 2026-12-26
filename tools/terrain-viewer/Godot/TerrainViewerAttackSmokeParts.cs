@@ -24,6 +24,6 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>The poses added to the shown map's repository: they may be resident besides its own frames.</summary>
-    private (int Frames, long Bytes) AreaOverlayExtra() => _areaOverlay is { } overlay && ReferenceEquals(overlay.Area, _readyArea)
+    private (int Frames, long Bytes) AreaOverlayExtra() => _areaOverlay is { } overlay
         ? (overlay.Frames.AddedCount, overlay.Frames.AddedBytes) : (0, 0);
 }

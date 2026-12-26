@@ -16,7 +16,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    smoke stages `./arcanum smoke pr --auto` selects. Docs-only: only
    `python3 -B tools/docs_check.py`. Record every command and result.
 2. **Records**: coverage rows, catalogue, ledger and launcher docs the
-   change touches, in the same diff. The owner's checks go into a new file
+   change touches, in the same diff; coverage statements and ledger rows it adds go
+   into [the task's own files](../../../docs/workflow/tasks.md#area-files-of-the-catalogue-matrix-and-ledger). The owner's checks go into a new file
    `docs/project/owner-rechecks/<code>.md`
    ([where a new check goes](../../../docs/workflow/owner-checks.md#where-a-new-check-goes)),
    not into the old list.

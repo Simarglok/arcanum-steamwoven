@@ -95,7 +95,7 @@ public static class AreaReading
 
     /// <summary>The spread of a document: its decoded header and pages; the newspaper's filler under the session's reading rules
     /// (<paramref name="rules"/>, WRD3; null reads as the original). A refused document gives null.</summary>
-    public static AreaReadingView? View(WrittenDocument document, WrittenTexts texts, int spread, MesTextProfile profile, WrittenRuleProfile? rules = null)
+    public static AreaReadingView? View(WrittenDocument document, WrittenTexts texts, int spread, MesTextProfile profile, WrittenRuleProfile? rules)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(texts);

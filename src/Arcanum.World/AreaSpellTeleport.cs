@@ -17,7 +17,7 @@ public readonly record struct AreaTeleportPick(AreaTeleportPickOutcome Outcome, 
 /// without a row is refused); the area helper (0x452650) finds the area the same two ways (on the start map the area whose radius covers the object's tile, 0x4CB4D0 with the arrival flag clear). The world-map data is
 /// loaded in the background at the start: until it is there the module counts as off and the answers are "allowed" with no area. Single-player only (the host branch of the original is not built).
 /// </summary>
-public sealed class AreaSpellTeleport(Func<AreaWorldMapData?> data, Func<int> currentMap, Func<string, CellCoord?> where, TravelRuleProfile? rules = null) : ISpellTeleportHost
+public sealed class AreaSpellTeleport(Func<AreaWorldMapData?> data, Func<int> currentMap, Func<string, CellCoord?> where, TravelRuleProfile? rules) : ISpellTeleportHost
 {
     private readonly TravelRuleProfile _rules = rules ?? TravelRuleProfile.Steamwoven;
 

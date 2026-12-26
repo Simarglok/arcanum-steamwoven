@@ -187,14 +187,14 @@ public interface IHeroPorts
 public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 {
     private readonly IHeroLive _live;
-    private (AreaGridSession Session, CellCoord Cell)? _turnAt;
+    private (ObjectMark Session, CellCoord Cell)? _turnAt;
     // A turn asked for while the hero is still finishing a step: it begins once the hero stands (the route stops at the next centre).
     private int? _turnPending;
-    private AreaGridSession? _turnSession;
+    private ObjectMark? _turnSession;
     // The session whose turns the body has seen (started or adopted); a turn run of another session found with no turn begun is one a load restored (ARC-DEV-290).
-    private GameSessionOwner? _turnOwner;
+    private ObjectMark? _turnOwner;
     // ARC-COMBAT-4100: a facing written over a fidget run while the hero was still finishing a step: written when it stands, as long as that run is still held.
-    private (AreaGridSession Session, GoalHandle Fidget, int Rotation)? _facingWrite;
+    private (ObjectMark Session, GoalHandle Fidget, int Rotation)? _facingWrite;
 
     public HeroAdapter(IHeroLive live) => _live = live ?? throw new ArgumentNullException(nameof(live));
 
@@ -262,20 +262,20 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         ProcessFacingWrite();
         if (_turnPending is not { } target) return;
         if (Grid is not { } grid || _live.Lying) { _turnPending = null; _turnAt = null; return; }
-        if (!ReferenceEquals(_turnSession, grid) || _live.StickHeld || _live.Attacking || _live.RouteFollowing) { _turnPending = null; return; }
+        if (!ReferenceEquals(_turnSession, ObjectMark.Of(grid)) || _live.StickHeld || _live.Attacking || _live.RouteFollowing) { _turnPending = null; return; }
         if (grid.State.Phase != MovementPhase.Settled) return;
         _turnPending = null;
         // The rotate goal is a run of the table (0x433440 starts goal 53 through 0x44D4E0): a run of the hero that refuses it (a spell attempt) leaves the hero as it is; without a session there is no run.
         if (Runs is not { } runs || !runs.Turn(target)) return;
         TurnStarts++; TurnTarget = target;
-        _turnAt = (grid, grid.State.CommittedCell); _turnOwner = _live.Session;
+        _turnAt = (ObjectMark.Of(grid), grid.State.CommittedCell); _turnOwner = ObjectMark.Of(_live.Session);
         _live.Log($"ARC-DEV-145 hero-turn goal=53 from={_live.ActorFacing} to={target}");
     }
 
     private void ProcessFacingWrite()
     {
         if (_facingWrite is not { } write) return;
-        if (Grid is not { } grid || !ReferenceEquals(write.Session, grid) || _live.Lying || Runs?.FidgetRun?.Handle != write.Fidget) { _facingWrite = null; return; }
+        if (Grid is not { } grid || !ReferenceEquals(write.Session, ObjectMark.Of(grid)) || _live.Lying || Runs?.FidgetRun?.Handle != write.Fidget) { _facingWrite = null; return; }
         if (grid.State.Phase != MovementPhase.Settled) return;
         _facingWrite = null;
         ShowFacing(write.Rotation);
@@ -289,12 +289,12 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         get
         {
             // (A turn of the replaced session may still be marked: its run was given up with the disposed session, whose end node never ran.)
-            if (_live.Session is { } session && !ReferenceEquals(_turnOwner, session) && Grid is { } settled && settled.State.Phase == MovementPhase.Settled && !_live.Lying)
+            if (_live.Session is { } session && !ReferenceEquals(_turnOwner, ObjectMark.Of(session)) && Grid is { } settled && settled.State.Phase == MovementPhase.Settled && !_live.Lying)
             {
-                _turnOwner = session; _turnAt = (settled, settled.State.CommittedCell);
+                _turnOwner = ObjectMark.Of(session); _turnAt = (ObjectMark.Of(settled), settled.State.CommittedCell);
                 _live.Log($"ARC-DEV-290 hero-turn adopted at={settled.State.CommittedCell}");
             }
-            return !_live.Lying && Grid is { } grid && _turnAt is { } at && ReferenceEquals(at.Session, grid) && at.Cell == grid.State.CommittedCell && grid.State.Phase == MovementPhase.Settled;
+            return !_live.Lying && Grid is { } grid && _turnAt is { } at && ReferenceEquals(at.Session, ObjectMark.Of(grid)) && at.Cell == grid.State.CommittedCell && grid.State.Phase == MovementPhase.Settled;
         }
     }
 
@@ -312,7 +312,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         _turnPending = null;
         _turnAt = null;
         // Only the hero the turn began with snaps: a run given up with a replaced session (a quick load, a map change) must not turn the hero that stands there now.
-        if (Grid is not { } grid || turned is not { } at || !ReferenceEquals(at.Session, grid) || at.Cell != grid.State.CommittedCell
+        if (Grid is not { } grid || turned is not { } at || !ReferenceEquals(at.Session, ObjectMark.Of(grid)) || at.Cell != grid.State.CommittedCell
             || grid.State.Phase != MovementPhase.Settled || _live.ActorFacing == rotation) return;
         _live.SetTurnedFacing(rotation, grid.State.Facing);
     }
@@ -421,14 +421,14 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void WriteFacing(int rotation)
     {
         if (Grid is not { } grid || Runs?.FidgetRun is not { } fidget) return;
-        _facingWrite = (grid, fidget.Handle, rotation);
+        _facingWrite = (ObjectMark.Of(grid), fidget.Handle, rotation);
         ProcessFacingWrite();
     }
 
     public void StartTurn(int rotation)
     {
         if (Grid is not { } grid) return;
-        _turnPending = rotation; _turnSession = grid;
+        _turnPending = rotation; _turnSession = ObjectMark.Of(grid);
     }
 
     // ---- IAreaHeroRunsViewer: the feet ----

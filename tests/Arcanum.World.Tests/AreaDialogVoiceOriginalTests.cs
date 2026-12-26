@@ -30,7 +30,7 @@ public sealed class AreaDialogVoiceOriginalTests
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
             AreaSnapshot snapshot;
-            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open()) snapshot = owner.LoadStrict();
+            using (var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open()) snapshot = owner.LoadStrict();
             if (AreaConversationHost.FindSpeakers(snapshot).Count == 0 || snapshot.RuntimeMap == 0) continue;
             using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
             var host = new AreaConversationHost(snapshot, scripts, session);

@@ -41,7 +41,7 @@ Sixteen questions of the form "where is this behaviour decided?", four for each 
 | AI | 40 of 40 | 13,449 | 84,584 | 4.8 | 5.2 % |
 | **All** | 160 of 160 | 13,670 | 87,572 | 4.4 | 2.2 % |
 
-**Weak questions**, found by the review after the answers and left as they were. A1: `Occupancy` in `AreaAiHost.cs` is as right as the fixed answers. S2: `PlayCheckRefusal` decides a part. Both
+**Weak questions**, found by the review after the answers and left as they were. A1: `Occupancy` in `AreaAiHostOccupancy.cs` is as right as the fixed answers. S2: `PlayCheckRefusal` decides a part. Both
 now count as right (`found_right_later`). P1 and P2: their files hold several methods with the right name, and the grading by file and name cannot tell them apart. No answer given
 so far is touched: all ten agents named the same method for every question.
 
@@ -150,4 +150,4 @@ Both ran on 2026-12-26 in a clean checkout of `f796abcf0`.
 - `./arcanum smoke data-checks`: **passed**, 208 of 209 tests, no finding and no known failure. The skipped one, `Complete_original_owner_matches_independent_full_area_oracle_and_repeats`,
   needs a private manifest.
 
-Known on clean main but outside this set of steps: the `resources` stage after the wide core group ([#5918](https://github.com/Simarglok/arcanum-steamwoven/issues/5918)).
+Known on clean main then but outside this set of steps: the `resources` stage after the wide core group (repaired with [#5918](https://github.com/Simarglok/arcanum-steamwoven/issues/5918)).

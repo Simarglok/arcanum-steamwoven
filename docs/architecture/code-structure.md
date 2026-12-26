@@ -1,0 +1,51 @@
+# Rules of the code structure
+
+Why: code that is easy to find, parts that cannot reach into each other, and room for customization later, without a change of
+behaviour. The plan, its order and its proof are in the epic [#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894).
+
+Owner decision (Aleksandr, 2026-12-25), word for word: «доделай задачи которые ждали, потом переходи к плану рефакторинга. Предлагаю
+1 и 2 этап до запуска игровых задач».
+
+## The rules
+
+`tests/Arcanum.Session.Tests/Architecture` reads the source of `src/` with the compiler and checks them with the root tests. What
+broke a rule on 2026-12-26 is listed in [`code-structure.tsv`](../../tests/Arcanum.Session.Tests/Architecture/code-structure.tsv)
+(rule, name, number). The numbers only fall.
+
+| Rule | Named in the list | Why |
+| --- | --- | --- |
+| A project refers only to the projects and packages `CodeStructureTests.cs` lists for it; only the client (`Arcanum.Godot`) names Godot | - | The rules run and are tested without the engine |
+| `GameSessionOwner` and `TerrainViewerApp` do not grow, in lines or in files | `lines`, `files` | New behaviour goes into a class of its own |
+| A source file has at most 1,000 lines | `long-file` | One topic, read in one go |
+| A field of these two classes is set only in the file that declares it | `field-written-elsewhere`, the number of other files that set it | Who changes it is seen in one place |
+| A session state class (`PartyDomain`, `Story` ...) is changed only by itself | `state-write`, the places in one file that set its members or change its collections | Its rules cannot be passed by |
+| A session state class hands out no collection that others can change | `open-collection` | The same |
+| A port of the script world (`AreaScriptWorld`) and of the AI scene (`AreaAiScene`, `AreaAiSharedPorts`) is required | `optional-port` | A forgotten port is a compile error, not a refusal at run time |
+| Rules (`RuleMode`, `GameRules` and the profiles in it) are never left to a silent default | `defaulted-rules` | A call that forgets them plays by the wrong mode |
+| No other class is given `GameSessionOwner` or `TerrainViewerApp` or keeps one | `holds-large-class` | A class says what it needs: a port |
+| A new comment says first what the code does; a task code stands last or only in the commit. Old text stays | - | The reader wants the behaviour, not its history |
+
+The comment rule needs the diff, so `./arcanum smoke verify-pr` checks it
+([`structure_check.py`](../../tools/local_dev/structure_check.py)), and there a raised number fails too.
+
+A part that a state class holds (`HeroLists`, `ObjectRecords` ...) counts as the class itself: the names of its changing methods stand in `PartChanges` of `Measures.cs`, and a new one is added there.
+
+The tests cannot see a change through a local name (`var order = _party.Order; order.Add(x)`), nor a collection that a method hands out
+through one, and they do not read `tools/terrain-viewer`, whose app derives from the client's.
+
+## When the test is red
+
+- **MORE**: the change broke a rule at the place named. Correct the code, not the list.
+- **LESS**: something was repaired. Write it down, in the same PR; the lines of the two large classes only when they are more than
+  250 below their number:
+
+  ```sh
+  ARC_STRUCTURE_UPDATE=1 ./arcanum run --kind dotnet -- "$(python3 -B tools/local_dev/sdk.py)/dotnet" test tests/Arcanum.Session.Tests --filter "FullyQualifiedName~CodeStructureTests" -v q --nologo --logger "console;verbosity=minimal"
+  ```
+
+- **A rename or a move** shows as MORE and LESS. The same command takes the new name as long as the rule's sum does not grow (never a new
+  long file). Look at the lines it added: one repaired and one new fault look the same.
+- **A merge conflict in the list** (two tasks lowered neighbouring lines): keep both sides, delete the markers, run the command. It
+  measures the merged source and takes the lower of two lines, so nobody works a number out by hand.
+- **A number that has to rise** needs the owner's word. Change the line by hand and add a fourth column with the date and the reason;
+  `verify-pr` lets a raised line pass only with a new reason.

@@ -74,8 +74,10 @@ public sealed class NpcDropWieldScriptTests
         unknown.NpcWearerScripts = _ => null;
         Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(unknown));
         using var throwing = Owner(SessionScriptPoint.WieldOff);
+        using var watch = new HostErrorWatch();
         throwing.NpcWearerScripts = _ => throw new InvalidOperationException("a host refusal");
         Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(throwing));
+        CollectionAssert.AreEqual(new[] { "NpcWearerScripts in NpcDropContext" }, watch.Places);
         Assert.IsTrue(InList(throwing));
     }
 
@@ -172,8 +174,10 @@ public sealed class NpcDropWieldScriptTests
         var host = Context(owner, out var context);
         host.Programs[WieldOffScript] = PrintAndRun;
         owner.NpcWearerScripts = _ => context;
+        using var watch = new HostErrorWatch();
         owner.ItemRunOutput = (_, _) => throw new InvalidOperationException("a host refusal");
         Assert.AreEqual(SessionCriticalStepOutcome.Dropped, Drop(owner));
+        Assert.AreEqual("ItemRunOutput", watch.Told.Single().Hook);
         Assert.IsFalse(InList(owner));
         Assert.AreEqual(DangerFlags.LookForWeapon, owner.QueryDanger(Golem).Flags & DangerFlags.LookForWeapon);
     }

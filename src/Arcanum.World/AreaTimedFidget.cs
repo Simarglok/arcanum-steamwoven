@@ -46,7 +46,7 @@ public readonly record struct AreaFidgetCells(int MinX, int MinY, int MaxX, int 
 /// </summary>
 public sealed class AreaTimedFidget
 {
-    private GameSessionOwner? _game;
+    private ObjectMark? _game;
 
     /// <summary>Whether the chain has ended for good (read only under the Original setting).</summary>
     public bool Ended { get; private set; }
@@ -63,11 +63,11 @@ public sealed class AreaTimedFidget
     {
         ArgumentNullException.ThrowIfNull(game);
         var staysDead = game.Rules.Combat.TimedFidgetChainNeverRestarts;
-        if (!ReferenceEquals(_game, game))
+        if (!ReferenceEquals(_game, ObjectMark.Of(game)))
         {
             // The original's module reset (new game, load) frees the pending event and nothing adds it again.
             if (_game is not null && staysDead) Ended = true;
-            _game = game;
+            _game = ObjectMark.Of(game);
         }
         if (!staysDead) Ended = false;
         var pending = game.HasRealStep(SessionRealStep.Fidget);
