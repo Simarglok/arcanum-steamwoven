@@ -37,6 +37,7 @@ import logbook_backdrop as lb  # noqa: E402
 import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 from cast_shadow import Shadow, book_outline, pages_shade, polygon_cover, shadow_of  # noqa: E402
+from cover_foot import Foot, even_foot  # noqa: E402
 
 PACK_K = 4                                       # the HD pack's px per unit
 UNITS = (668, 400)                               # a sheet's art
@@ -61,6 +62,12 @@ class Sheet:
     strip: bool = False                          # the upper strip shades the desk round this art's object (`strip_shade`)
     move: tuple[int, int] = (0, 0)               # pack px: the object of the pack's frame is laid this much farther right and down, onto the original's place
     pages: tuple[float, float] | None = None     # units: the cover's corner of an open book, whose pages cast a shadow on its flaps (ARC-UI-5838)
+    foot: Foot | None = None                     # the lower flap of that cover, where the pack's weave has joins and stretched threads (`cover_foot`, ARC-UI-6055)
+
+
+# The green cover's lower flap: whole weave in these rows; the spine (columns 283..358) stays the pack's.
+FLAP_CLOTH = ((80.0, 129.0), (134.0, 278.0), (387.0, 590.0))
+GREEN_FOOT = Foot(clean=(367.6, 375.9), end=378.0, rims=(((46.0, 283.0), FLAP_CLOTH), ((361.0, 592.0), FLAP_CLOTH)), joins=((71.5, 78.0), (130.8, 133.2), (382.6, 384.6)), lent=FLAP_CLOTH)
 
 
 # The newspapers curl at the lower right: their shadow is a polygon read off the original (ratio 0.72 of the desk), with a narrow dark one where the paper touches it.
@@ -68,7 +75,7 @@ NEWS_SHADOW = (Shadow(0.29, 1.2, polygon=((600, 46), (616, 54), (622, 100), (627
                Shadow(0.45, 1.6, (2.5, 2.5)))
 PAPER_SHADOW = (Shadow(0.52, 0.8, (5.5, 5.5)),)
 SHEETS = {
-    "sheet.bookbackground": Sheet(477, "477-BookBackground", "logbook/panels/bookbackground", (80, 60, 200, 340), (Shadow(0.52, 0.7, polygon=book_outline(132)),), box=(40.4, 23.4, 599.6, 377.4), corner=3.0, strip=True, move=(8, -6), pages=(40, 23)),
+    "sheet.bookbackground": Sheet(477, "477-BookBackground", "logbook/panels/bookbackground", (80, 60, 200, 340), (Shadow(0.52, 0.7, polygon=book_outline(132)),), box=(40.4, 23.4, 599.6, 377.4), corner=3.0, strip=True, move=(8, -6), pages=(40, 23), foot=GREEN_FOOT),
     "sheet.newsbackground": Sheet(487, "487-NewsBackground", "barter-loot/panels/newsbackground", (60, 110, 180, 330), NEWS_SHADOW, floors=((39.7, 300, 600.5, 378.6),),
                                   stack=((598, 50), (609.7, 50), (609.4, 85), (608.4, 152), (607.3, 202), (606, 275), (604.4, 376), (598, 376)), fall=(601.6, 225, 345, 0.12), strip=True),
     "sheet.notebackground": Sheet(489, "489-NoteBackground", "logbook/panels/notebackground", (200, 60, 440, 340), PAPER_SHADOW, floors=((187.7, 26.5, 220, 50),)),
@@ -158,11 +165,13 @@ def cut_sheet(sheet: Sheet, frame: np.ndarray, original: np.ndarray) -> tuple[np
     if any(sheet.move):
         frame = np.roll(frame, sheet.move, (1, 0))
     cover = box_cover(sheet.box, sheet.corner, PACK_K, frame.shape[:2]) if sheet.box else paper_cover(frame, sheet.floors, sheet.stack)
-    colour = np.clip(clean_edge(frame, cover) * tone_field(frame, original, cover), 0, 255)
+    cloth, tone = clean_edge(frame, cover), tone_field(frame, original, cover)
+    colour = np.clip(cloth * tone, 0, 255)
     if sheet.fall:
         colour *= fall_of(sheet.fall, cover.shape)[..., None]
     if sheet.pages:
-        colour *= pages_shade(colour, sheet.pages, PACK_K)[..., None]
+        shade = pages_shade(colour, sheet.pages, PACK_K)[..., None]      # measured before the flap's weave is mended, so nothing outside the flap moves
+        colour = (np.clip(even_foot(cloth, sheet.foot, PACK_K) * tone, 0, 255) if sheet.foot else colour) * shade
     dark = shadow_of(cover, sheet.shadows, PACK_K)
     alpha = cover + (1 - cover) * dark
     rgb = colour * (cover / np.maximum(alpha, 1e-6))[..., None]
