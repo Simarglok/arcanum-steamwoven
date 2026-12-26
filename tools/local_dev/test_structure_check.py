@@ -70,9 +70,10 @@ class CommentTests(unittest.TestCase):
         self.write("src/P/Other.cs", long.replace("line", "row"))
         self.write(structure_check.BASELINE, "long-file\tP/Topic/Long.cs\t1\nlong-file\tP/Other.cs\t1\n")
         self.assertEqual([f"{structure_check.BASELINE}: long-file P/Other.cs was 0 and is 1: the baseline only falls"], self.faults())
-        self.git("mv", "src/P/Topic/Long.cs", "src/P/Long.cs")  # the long file stays where it was, and its line goes to a new file
-        self.write(structure_check.BASELINE, "long-file\tP/Other.cs\t1\n")
-        self.assertIn("P/Other.cs was 0", self.faults()[0])
+        self.git("mv", "src/P/Topic/Long.cs", "src/P/Long.cs")  # the long file stays where it was, and its line goes to a copy
+        self.write("src/P/Copy.cs", long)
+        self.write(structure_check.BASELINE, "long-file\tP/Copy.cs\t1\n")
+        self.assertIn("P/Copy.cs was 0", self.faults()[0])
 
 
 class BaselineTests(unittest.TestCase):
