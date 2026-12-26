@@ -1,0 +1,7 @@
+# Floaters of a poison tick and a script's kill (ARC-UI-5915)
+
+Source: [#5915](https://github.com/Simarglok/arcanum-steamwoven/issues/5915). It continues [CH12 and CH13](ui-audio.md#combat-hud-arc-ui-017). Prose and addresses only.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R5915-1 | poison tick 0x4B1170 and kill 0x45D900 → damage step 0x4B4390 (ARC-UI-5915) | Read on 2026-12-27 in the exports (one reader, decompiled C, no oracle). Both make a packet with no attacker and call the damage step, so both float the CH12 damage line at level 2 in the critter's colour. The tick's number is its normal damage 1, 2 or 3 after resistance; the line is made also for 0 (a stoned critter, a full resistance): "0 line-1". The kill sets the packet's death flag, so the number is the hit points the critter still has, not the 32,000 written after the step. A veto of the taking-damage script, an invulnerable, nigh-invulnerable or dead critter returns before the lines. The step makes the line, then calls the kill 0x45DA20, which trims the queued lines (TB34): a number that starts at 4h stays, one queued at 5h or more goes. A follower the tick brings below 20 % says its near-death line (0x4AEAB0) as after any step. Built: `LifeOutcome.StepDamage`, `SessionSpellCaster.KeepOwnStep`. Limit: ours queues the ticks of a pass after the pass, so lines another event of the same pass makes over the same critter come before them. | Original |
