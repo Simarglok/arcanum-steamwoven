@@ -34,8 +34,8 @@ PLATES = {"hardware.menu_plate_left": "5c3e07466542", "hardware.menu_plate_right
 FADE = 2                                         # px
 FINE = 4                                         # the distance is taken on a mesh this much finer
 DARK_WIDE, LIT_WIDE = 2.0, 2.2                   # units
-SHADOW_REACH, SHADOW = 5.5, 0.55                 # units; the share of the wood's light it takes at the plate
-DARK_TURN, LIT_TURN = (-0.02, 0.12), (0.2, 0.5)  # how far the end must look away from the light, or toward it (cosine), from none to all
+SHADOWS = {True: (4.5, 0.55), False: (3.0, 0.28)}  # the left and the right plate: reach in units, the share of the wood's light it takes at the plate (at the right one the board has a dark of its own)
+DARK_TURN, LIT_TURN = (-0.02, 0.12), (0.1, 0.42)  # how far the end must look away from the light, or toward it (cosine), from none to all
 BLACK, NAVY, LIT = (2.0, 2.0, 2.0), (0.0, 0.0, 30.0), (106.0, 105.0, 114.0)
 LUMA = np.array([0.299, 0.587, 0.114])
 
@@ -54,11 +54,15 @@ def moved(image: np.ndarray, by: int) -> np.ndarray:
     return np.concatenate([image[:, by:], np.repeat(image[:, -1:], by, 1)], 1)
 
 
+def is_left(alpha: np.ndarray) -> bool:
+    return bool(alpha[-FADE - 1, FADE] > alpha[-FADE - 1, -FADE - 1])
+
+
 def sided(alpha: np.ndarray) -> np.ndarray:
     """The old plate's alpha without the fade in its outermost rows and in the columns at the strip's end: those are the strip's own sides, no edge of the plate."""
     out = alpha.copy()
     out[:FADE], out[-FADE:] = out[FADE], out[-FADE - 1]
-    if out[-FADE - 1, FADE] > out[-FADE - 1, -FADE - 1]:       # the left plate
+    if is_left(alpha):
         out[:, :FADE], out[:, -1] = out[:, FADE:FADE + 1], 0
     else:
         out[:, -FADE:], out[:, 0] = out[:, -FADE - 1:-FADE], 0
@@ -81,8 +85,10 @@ def round_end(alpha: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def edged(plate: np.ndarray) -> np.ndarray:
     """The plate (RGBA) with its round end moved, dark or lit as it looks, its shadow and the two dark units at its foot."""
-    old = sided(plate[..., 3])
+    old, left = sided(plate[..., 3]), is_left(plate[..., 3])
     alpha = moved(old, MOVE)
+    if not left:
+        alpha[:, 0] = 0                            # the tip of the right plate now ends with the canvas: that side is its edge
     whole = ndi.binary_erosion(np.pad(old > 250, 3, mode="edge"), iterations=3)[3:-3, 3:-3]
     metal = np.where(whole[..., None], plate[..., :3], moved(plate[..., :3], MOVE))
     far, away = round_end(alpha)
@@ -95,11 +101,11 @@ def edged(plate: np.ndarray) -> np.ndarray:
     colour = colour * (1 - bevel[..., None]) + np.array(LIT) * (grain * bevel)[..., None]
     rows = (plate.shape[0] - np.arange(plate.shape[0]) - 0.5) / UNIT_ROWS          # units over the foot
     foot, navy = 1 - step(rows, 1.85, 2.15), 1 - step(rows, 0.7, 1.3)
-    foot = np.broadcast_to(foot[:, None], light.shape) * (1 - 0.7 * bevel)
+    foot = np.broadcast_to(foot[:, None], light.shape)
     under = np.array(BLACK) * (1 - navy[:, None]) + np.array(NAVY) * navy[:, None]
     colour = colour * (1 - foot[..., None]) + under[:, None] * foot[..., None]
     cover = np.clip(alpha / 255, 0, 1)
-    shade = dark * SHADOW * (1 - step(-far, 0, SHADOW_REACH))
+    shade = dark * SHADOWS[left][1] * (1 - step(-far, 0, SHADOWS[left][0]))
     columns = np.arange(alpha.shape[1])
     shade = shade * np.clip((np.minimum(columns, columns[::-1])) / MOVE, 0, 1)     # nothing is cut off at the canvas's side
     out = cover + shade * (1 - cover)
@@ -111,6 +117,7 @@ def plate_of(local_root: Path, name: str) -> np.ndarray:
     for folder in (local_root / "backup-pre-ARC-UI-5988" / "masters", local_root / "masters"):
         path = folder / f"{name}.png"
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest().startswith(PLATES[name]):
+            print(f"{name}: from {folder.parent.name}/{folder.name}")
             return np.asarray(Image.open(path).convert("RGBA"), float)
     raise PlateError(f"the plate of ARC-UI-3260 is not there: {name}.png")
 

@@ -42,6 +42,13 @@ class PlateTests(unittest.TestCase):
         under = int(np.flatnonzero(out[:, column, 3] > 250).max())
         self.assertLess(out[under - 3, column, :3].max(), 8)
 
+    def test_the_right_tip_at_the_canvas_side_is_lit_and_the_light_ends_over_the_foot(self):
+        out = m.edged(plate(False)[:, 70:])        # the tip stands at the canvas's side and the move takes it past it
+        self.assertGreater(out[4, 3, :3].mean(), 70)
+        self.assertAlmostEqual(out[4, 14, 0], 40.0, delta=1)
+        first = int((out[148, :, 3] > 200).argmax())
+        self.assertLess(out[148, first:first + 12, :2].max(), 3)
+
     def test_the_foot_is_black_then_navy_and_the_sides_are_no_edge(self):
         out = m.edged(plate())
         self.assertLess(out[144, 60, :3].max(), 6)
