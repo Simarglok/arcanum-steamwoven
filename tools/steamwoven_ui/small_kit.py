@@ -185,7 +185,7 @@ SIGNED = ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll
 
 def kit_owned(parts: dict[str, Image]) -> dict[str, Image]:
     """The parts this tool may write into the shared masters/: all but the plates of `SIGNED`."""
-    return {ident: image for ident, image in parts.items() if ident.startswith("glyph.") or owner_of(ident).name not in SIGNED}
+    return {ident: image for ident, image in parts.items() if ident.startswith("glyph.") or ident.removeprefix("plate.").removesuffix("_hover").removesuffix("_pressed") not in SIGNED}
 
 
 def selected(only: str | None) -> list[Small]:
