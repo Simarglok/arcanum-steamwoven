@@ -555,7 +555,7 @@ public partial class TerrainViewerApp : Node
         _conversationHost = null; ReleaseConversationContent(); ReleaseShopContent();
         DisposeAudio();
         // ARC-RENDER-3414: the body loaders' open art archives.
-        _bodyArchives.Dispose();
+        CloseBodyArchives();
         // ARC-RENDER-033: the extra art's content stack.
         _extraArt?.Dispose(); _extraArt = null;
         // ARC-WORLD-081: the created items' prototypes.

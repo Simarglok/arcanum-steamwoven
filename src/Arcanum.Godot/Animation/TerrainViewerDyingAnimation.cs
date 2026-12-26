@@ -23,15 +23,11 @@ public partial class TerrainViewerApp
     private protected object? _lyingBaseline;
     private string? _lyingFramesDrawn;
 
-    /// <summary>
-    /// ARC-RENDER-040: what an NPC the session knocked out or killed shows now, as the original plays it (ledger DA1–DA6). A body lying
-    /// when the map and session are first seen holds its last frame (the original's load sets the dead art's last frame). A new fall or
-    /// death plays from now: frame 1 at once, one more per 1000 / rate ms, the last kept (<see cref="DyingAnimationRules.Frame"/>); a
-    /// death's goal ends one delay after its last frame shows. A death of an NPC lying in its fall (knocked out) is not played (0x45D730):
-    /// it keeps the fall (also after a map change or load: the kill's animation becomes the fall) and its goal ends at once. A new death
-    /// or knockout (another death time, or dead again after standing) plays again. <paramref name="dyingStarts"/> runs where a death's
-    /// animation starts (ARC-DEV-296: its bark, SN26).
-    /// </summary>
+    /// <summary>ARC-RENDER-040: what an NPC the session knocked out or killed shows now, as the original plays it (ledger DA1–DA6). A body lying when the map and session are first seen holds its last frame (the
+    /// original's load sets the dead art's last frame). A new fall or death plays from now: frame 1 at once, one more per 1000 / rate ms, the last kept (<see cref="DyingAnimationRules.Frame"/>); a death's goal ends
+    /// one delay after its last frame shows. A death of an NPC lying in its fall (knocked out) is not played (0x45D730): it keeps the fall (also after a map change or load: the kill's animation becomes the fall)
+    /// and its goal ends at once. A new death or knockout (another death time, or dead again after standing) plays again. <paramref name="dyingStarts"/> runs where a death's animation starts (ARC-DEV-296: its bark,
+    /// SN26).</summary>
     private LyingShow ObserveLying((int Map, string Entity) key, int wanted, bool dead, long? deathMs, AreaFallenLoad load, long now, bool firstSight,
         Action? dyingStarts = null)
     {
@@ -72,10 +68,8 @@ public partial class TerrainViewerApp
         return _aiHost is { } host ? stamp + $"art{host.ArtRevision}" : stamp;
     }
 
-    /// <summary>Whether the critter's dying goal has not ended yet: its pool of blood waits (0x42FED0 runs when the frames have played).
-    /// An NPC with no played dying (its pose does not read, or it is not drawn) ends at once; the hero's dying is its fall
-    /// (ARC-COMBAT-021), so where the hero's knockdown runs its pool waits until the dead hero lies down (standing before the fall
-    /// starts, or falling).</summary>
+    /// <summary>Whether the critter's dying goal has not ended yet: its pool of blood waits (0x42FED0 runs when the frames have played). An NPC with no played dying (its pose does not read, or it is not drawn) ends
+    /// at once; the hero's dying is its fall (ARC-COMBAT-021), so where the hero's knockdown runs its pool waits until the dead hero lies down (standing before the fall starts, or falling).</summary>
     private protected bool DyingPending(int map, string critter, long now)
     {
         if (critter == Arcanum.Session.SessionEventKinds.PlayerEntity)
@@ -95,8 +89,7 @@ public partial class TerrainViewerApp
         return stamp;
     }
 
-    /// <summary>Per world frame: while a lying body plays its frames, the fallen bodies are redrawn when a frame changes (the last one
-    /// included).</summary>
+    /// <summary>Per world frame: while a lying body plays its frames, the fallen bodies are redrawn when a frame changes (the last one included).</summary>
     private void ProcessLyingAnimations()
     {
         if (_lyingShows.Count == 0 || LyingFramesStamp(WorldMilliseconds()) == _lyingFramesDrawn) return;
@@ -104,4 +97,17 @@ public partial class TerrainViewerApp
         SyncAreaCombatBodies();
         if (!ReferenceEquals(before, _fallenBodies)) _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
+
+    // The fallen half of a body whose art changed (RedrawBody), also of a companion of another home map: its poses go for every map it was shown on (ARC-COMBAT-5673).
+    private void RedrawFallen(AreaLoadResult area, int runtimeMap, string entity)
+    {
+        foreach (var stale in _fallenPoses.Keys.Where(k => k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
+        if (!_lyingShows.TryGetValue((runtimeMap, entity), out var show) || BodyVisualOf(area, entity) is not { } visual) return;
+        var load = ReadFallenPose(area, visual, show.Load.Pose!.Animation);
+        if (load.Pose is null) { GD.Print($"ARC-RENDER-4167 worn-body entity={entity} fallen pose not read, kept: {load.Detail}"); return; }
+        _lyingShows[(runtimeMap, entity)] = show with { Load = load };
+    }
+
+    /// <summary>The next sync draws the fallen bodies again: what one of them is drawn with changed.</summary>
+    private void RecheckFallenBodies() => _fallenStamp = null;
 }

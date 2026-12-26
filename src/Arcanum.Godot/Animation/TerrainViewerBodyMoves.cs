@@ -8,20 +8,18 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-WORLD-111: the critters that walk off their T0 cell (the companions following the PC, the NPCs the AI walks) are drawn with
-// their own walk or run cycle and facing, as the original draws every walker (step animation 0x42EDC0), not as their T0 frame slid
-// across the map. The move ARTs are read on demand from the body's archive, once per standing art (AreaBodyMoveArt), and their frames
-// join the shown map's frame overlay as the fallen poses do; the move ARTs and the NPCs' gait clocks are dropped with that overlay (a map
-// change or a reload), a companion's clock lives with its group. A body whose move ARTs cannot be read keeps its T0 frame and says why once.
-// ARC-RENDER-038: an NPC the AI host moved plays its attack ART while its attack animation runs (the AI host's play: the animation
-// and weapon of WeaponArtRules, ledger WA1/WA4) and in combat mode stands with its weapon (WA1); those armed ARTs are read the same way
-// (AreaBodyMoveArt.LoadArmed), once per body, animation, weapon and shield.
+// Standing and walking bodies, with TerrainViewerTraitBody.cs, TerrainViewerWornBody.cs, TerrainViewerWornCompanion.cs (changed looks) and TerrainViewerBodyStyles.cs (hidden, shrunk, see-through). The five files share their
+// state, which nothing else in the game writes (smoke stages do), and read what runs now from the scene. They stand below the fallen bodies, which they tell that a look changed.
+// Critters that walk off their T0 cell (the companions following the PC, the NPCs the AI walks) are drawn with their own walk or run cycle and facing, as the original draws every walker (step animation 0x42EDC0), not as
+// their T0 frame slid across the map. The move ARTs are read on demand from the body's archive, once per standing art (AreaBodyMoveArt), and their frames join the shown map's frame overlay as the fallen poses do; the move
+// ARTs and the NPCs' gait clocks are dropped with that overlay (a map change or a reload), a companion's clock lives with its group. A body whose move ARTs cannot be read keeps its T0 frame and says why once (ARC-WORLD-111).
+// An NPC the AI host moved plays its attack ART while its attack animation runs (the AI host's play: the animation and weapon of WeaponArtRules, ledger WA1/WA4) and in combat mode stands with its weapon (WA1); those
+// armed ARTs are read the same way (AreaBodyMoveArt.LoadArmed), once per body, animation, weapon and shield (ARC-RENDER-038).
 public partial class TerrainViewerApp
 {
     private protected readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _bodyMoves = [];
     private readonly Dictionary<AreaObjectKey, AreaBodyCycle> _bodyCycles = [];
-    // Whether the last AI mover drawing showed a body stepping (its stand pose is drawn once more after the step), and the movers'
-    // version it drew (a turn in place is drawn too).
+    // Whether the last AI mover drawing showed a body stepping (its stand pose is drawn once more after the step), and the movers' version it drew (a turn in place is drawn too).
     private bool _aiMoversStepping;
     private long _aiMoversDrawn = -1;
     /// <summary>Smoke observation: the moved bodies drawn with a walk or run frame, and the distinct frames drawn so.</summary>
@@ -48,7 +46,7 @@ public partial class TerrainViewerApp
     {
         var now = WorldMilliseconds();
         // ARC-RENDER-1544: a companion shows the weapon part and shield of 0x465020 (AreaAiHost.ShownWeapon) over the weapon letter of its map art, stand and walk, as an AI-moved NPC does.
-        var host = !_weaponArtOldDrawing && _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai : null;
+        var host = !_weaponArtOldDrawing && _aiHost is { } ai && ReferenceEquals(ai.Session, _scene.Session) ? ai : null;
         var drawn = new List<AreaDrawCommand>(commands.Count);
         // ARC-RENDER-4174: the companions whose body armour is not the one their map data wears are drawn with the art they wear now.
         RefreshWornCompanions(group);
@@ -86,6 +84,12 @@ public partial class TerrainViewerApp
     private readonly HashSet<string> _rewieldedNpcs = [];
     private ObjectMark? _rewieldedHost;
 
+    /// <summary>An NPC was re-wielded: from now on its stand shows the weapon part it has now, not the one of its map art.</summary>
+    private void NoteRewielded(AreaAiHost host, string npc) => RewieldedNpcs(host).Add(npc);
+
+    /// <summary>Whether the NPC was re-wielded while this host ran.</summary>
+    private bool WasRewielded(AreaAiHost host, string npc) => RewieldedNpcs(host).Contains(npc);
+
     private HashSet<string> RewieldedNpcs(AreaAiHost host)
     {
         if (!ReferenceEquals(_rewieldedHost, ObjectMark.Of(host))) { _rewieldedNpcs.Clear(); _rewieldedHost = ObjectMark.Of(host); _unmovedArmed = null; }
@@ -107,13 +111,11 @@ public partial class TerrainViewerApp
         return found;
     }
 
-    /// <summary>
-    /// ARC-RENDER-1544: the bodies of the NPCs the AI never moved that were re-wielded or are in combat mode, drawn standing at their T0 cell and facing with the weapon part and shield they show now
-    /// (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020), in place of the weapon letter of their map art. A fallen, transformed or hidden body, or an ART that does not read, keeps the plan's own drawing.
-    /// </summary>
+    /// <summary>ARC-RENDER-1544: the bodies of the NPCs the AI never moved that were re-wielded or are in combat mode, drawn standing at their T0 cell and facing with the weapon part and shield they show now
+    /// (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020), in place of the weapon letter of their map art. A fallen, transformed or hidden body, or an ART that does not read, keeps the plan's own drawing.</summary>
     private IReadOnlyList<AreaDrawCommand> UnmovedArmedBodies(AreaAiHost host, long now)
     {
-        if (_weaponArtOldDrawing || _readyArea is null) return [];
+        if (_weaponArtOldDrawing || _scene.Area is null) return [];
         var drawn = new List<AreaDrawCommand>();
         // ARC-COMBAT-3979: and the ones whose fidget shows a later stand frame.
         var armed = UnmovedArmedNpcs(host);
@@ -150,8 +152,7 @@ public partial class TerrainViewerApp
         return drawn.AsReadOnly();
     }
 
-    /// <summary>Whether an AI mover is stepping now, was at the last drawing (so its stand pose is drawn once), or the movers changed
-    /// since (a turn in place).</summary>
+    /// <summary>Whether an AI mover is stepping now, was at the last drawing (so its stand pose is drawn once), or the movers changed since (a turn in place).</summary>
     private bool AiMoversAnimating(AreaAiHost host, long now)
     {
         // ARC-RENDER-038: an attack animation plays like a step; a weapon shown or put away (combat mode) is drawn once.
@@ -170,14 +171,11 @@ public partial class TerrainViewerApp
         return animating;
     }
 
-    /// <summary>
-    /// ARC-RENDER-038: an NPC standing where the AI moved it, drawn armed: the frame of its attack ART while its attack animation plays
-    /// (the ART the host timed the attack with), else in combat mode its stand with the weapon and shield it shows (frame 0). Null when
-    /// neither applies or the ART is not read (the stand then is its move stand).
-    /// </summary>
+    /// <summary>An NPC standing where the AI moved it, drawn armed: the frame of its attack ART while its attack animation plays (the ART the host timed the attack with), else in combat mode its stand with the weapon
+    /// and shield it shows (frame 0). Null when neither applies or the ART is not read (the stand then is its move stand; ARC-RENDER-038).</summary>
     private AreaDrawCommand? ArmedBody(AreaAiHost host, string entity, AreaObjectRecord row, AreaDrawCommand command, AreaVisualRecord visual, int octant, long now, bool attacks = true)
     {
-        if (_readyArea is not { } area) return null;
+        if (_scene.Area is not { } area) return null;
         AreaBodyArmedLoad load; int frame; bool attack;
         if (attacks && host.AttackPose(entity, now) is { Play.Art: { } art } pose)
         {
@@ -210,13 +208,11 @@ public partial class TerrainViewerApp
         }
     }
 
-    /// <summary>
-    /// ARC-RENDER-1485: the walk ART of an NPC the AI walks, with the weapon part its body shows now (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020: the wielded weapon in combat mode, none out of
-    /// it; the walk keeps the weapon and clears the shield, MA2) in place of the weapon letter of its map art. Null when the ART with that very weapon cannot be read (the walk of its map art is drawn then).
-    /// </summary>
+    /// <summary>ARC-RENDER-1485: the walk ART of an NPC the AI walks, with the weapon part its body shows now (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020: the wielded weapon in combat mode, none out of it; the
+    /// walk keeps the weapon and clears the shield, MA2) in place of the weapon letter of its map art. Null when the ART with that very weapon cannot be read (the walk of its map art is drawn then).</summary>
     private AreaBodyArt? ArmedWalk(AreaAiHost host, string entity, AreaVisualRecord visual)
     {
-        if (_readyArea is not { } area || ArmedWalkArt(area, host, entity, visual) is not { } art) return null;
+        if (_scene.Area is not { } area || ArmedWalkArt(area, host, entity, visual) is not { } art) return null;
         _npcArmedWalkDraws++; // any weapon part, none included: the path is the one that draws the weapon a re-wield gives
         return art;
     }
@@ -232,10 +228,10 @@ public partial class TerrainViewerApp
     /// when the shown map has no body for it.</summary>
     private protected GaitTiming? NpcBodyTiming(string entity)
     {
-        if (_readyArea is not { } area) return null;
+        if (_scene.Area is not { } area) return null;
         AreaFrames();
         if (BodyVisualOf(area, entity) is not { } visual) return null;
-        var armed = !_weaponArtOldDrawing && _aiHost is { } host && ReferenceEquals(host.Session, _areaSession) ? ArmedWalkArt(area, host, entity, visual) : null;
+        var armed = !_weaponArtOldDrawing && _aiHost is { } host && ReferenceEquals(host.Session, _scene.Session) ? ArmedWalkArt(area, host, entity, visual) : null;
         return BodyMovesOf(area, visual).Timing(visual.RawArt, armed);
     }
 
@@ -249,8 +245,7 @@ public partial class TerrainViewerApp
         return _companionTemplates.FirstOrDefault(t => t.Entity == entity) is { } fallen && AreaCompanionBodies.BodyOf(fallen) is { } lying ? CompanionBodyVisual(entity, lying.Visual) : null;
     }
 
-    /// <summary>ARC-RENDER-038: the body's armed ART for an animation, weapon part and shield (read once; the load names the file the
-    /// repair chose, which is kept under that key too).</summary>
+    /// <summary>ARC-RENDER-038: the body's armed ART for an animation, weapon part and shield (read once; the load names the file the repair chose, which is kept under that key too).</summary>
     private protected AreaBodyArmedLoad ArmedArt(AreaLoadResult area, AreaVisualRecord visual, string entity, int animation, int weapon, int shield)
     {
         var key = (visual.Entry, visual.RequestedPalette, animation, weapon, shield);
@@ -263,11 +258,11 @@ public partial class TerrainViewerApp
         return load;
     }
 
-    /// <summary>ARC-RENDER-038: the AI host's attack ART of an NPC's body (<see cref="AreaAiScene.AttackArt"/>), or null when the shown
-    /// map's overlay does not hold its body or the ART does not read; <see cref="AreaAiAttackArt.NoFile"/> when no file exists.</summary>
+    /// <summary>ARC-RENDER-038: the AI host's attack ART of an NPC's body (<see cref="AreaAiScene.AttackArt"/>), or null when the shown map's overlay does not hold its body or the ART does not read;
+    /// <see cref="AreaAiAttackArt.NoFile"/> when no file exists.</summary>
     private AreaAiAttackArt? NpcAttackArt(AreaAiNpc npc, AreaAiAttackArtRequest wanted)
     {
-        if (_readyArea is not { } area) return null;
+        if (_scene.Area is not { } area) return null;
         AreaFrames();
         AreaVisualRecord? visual = null;
         if (NpcT0Body(npc.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own)) visual = own;
@@ -280,6 +275,16 @@ public partial class TerrainViewerApp
         if (load.Status == AreaBodyMoveStatus.ArtMissing) return AreaAiAttackArt.NoFile(wanted);
         return load.Art is { } art ? new(load.Animation, load.Weapon, load.Shield, art.FramesPerGroup, art.ActionFrame, art.FramesPerSecond) : null;
     }
+
+    /// <summary>The pose of a fallen body, read from the art archives kept open for the bodies.</summary>
+    private AreaFallenLoad ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation) =>
+        AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);
+
+    /// <summary>The stand body of a critter art id, read from the same archives: a monster's, a redressed or a created critter's.</summary>
+    private AreaCreatedCritterArtLoad ReadCritterArt(uint art, AreaLoadResult area, AreaExtraArt extra) => AreaCreatedCritterArt.Load(art, area.ArtSources, extra.MappedName, _bodyArchives);
+
+    /// <summary>The viewer closes: the art archives kept open for the bodies are closed.</summary>
+    private void CloseBodyArchives() => _bodyArchives.Dispose();
 
     /// <summary>Drops the move ARTs and the NPCs' gait clocks with the frame overlay they were drawn into.</summary>
     private void ResetBodyMoves() { _bodyMoves.Clear(); _bodyCycles.Clear(); _bodyWalkFrames.Clear(); _armedArts.Clear(); _npcAttackFrames.Clear(); _npcAttackFramesOf.Clear(); _sneakFramesOf.Clear(); _swungCompanions.Clear(); }
@@ -298,7 +303,7 @@ public partial class TerrainViewerApp
     private AreaDrawCommand AnimateBody(AreaDrawCommand command, AreaObjectRecord row, AreaVisualRecord visual, ActorDiagnosticAction action,
         int octant, long now, AreaBodyCycle cycle, double frameMs, bool keepT0Until, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, AreaBodyArt? walkArt = null)
     {
-        if (command.Identity is not { } key || _readyArea is not { } area) return command;
+        if (command.Identity is not { } key || _scene.Area is not { } area) return command;
         var frame = cycle.Observe(action, now, frameMs);
         if (keepT0Until && !cycle.Moved) return command;
         var moves = BodyMovesOf(area, visual);
