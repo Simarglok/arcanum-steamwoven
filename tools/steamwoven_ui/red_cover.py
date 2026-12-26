@@ -18,7 +18,7 @@ SPINE = (243.6, 317.2)                           # columns the spine's cloth cov
 SMEAR = (314.0, 320.6)                          # columns where the pack's weave is smeared by its rivet: the weave right of them is laid there
 SPINE_SOFT = 0.8                                 # units: its ends
 HEADS = {"top": ((-1.0, 12.9), (7.6, 12.9)), "foot": ((342.9, 356.0), (342.9, 347.1))}      # rows of the spine beyond the pages, and of the headband in them
-CLEAR = (1, 12, 344, 354)                        # rows of the original between which its spine is cloth or headband: the outermost row is the desk's brown, the middle is pages
+CLEAR = (1, 11, 344, 354)                        # rows of the original between which its spine is cloth or headband: the outermost row is the desk's brown, the middle is pages
 WARP = ((-1.0, 2.0, 7.9, 11.5, 12.9), (-1.0, 2.0, 6.3, 10.9, 12.9))      # rows of the head: the original's, and where the drawing has them (its headband is taller)
 BAND = (250.8, 310.6)                            # columns of the headband
 SHIFT = 0.4                                      # units: the drawn beads stand this much left of the original's
@@ -123,11 +123,17 @@ def spine(cloth: np.ndarray, book: np.ndarray, original: np.ndarray, scale: floa
         beads = ndi.gaussian_filter1d(box(band, BAND, shape, scale, 0.5), 0.15 * scale, axis=0, mode="nearest")
         part = box(rows, (0, shape[1] / scale), shape, scale)
         painted = np.zeros_like(out)
-        for share, kind_1, tone, detail in ((part * (1 - beads), part_1 & ~beads_1, TONE, CLOTH_DETAIL), (beads, part_1 & beads_1, BEAD_TONE, BEAD_DETAIL)):
+        band_1 = part_1 & beads_1
+        for share, kind_1, tone, detail in ((part * (1 - beads), part_1 & ~beads_1, TONE, CLOTH_DETAIL), (beads, band_1, BEAD_TONE, BEAD_DETAIL)):
             light = grown(original[..., :3], kind_1.astype(float), tone, shape, scale)
             weave = (np.maximum(luma, 1) / np.maximum(soften(luma, share, tone * scale), 1)) ** detail
             level = soften(weave, share, tone * scale)
-            painted += light * weave / np.maximum(level, 1e-3) * share[..., None]
+            kind = light * weave / np.maximum(level, 1e-3)
+            if kind_1 is band_1:                                                       # the drawing's dark contact with the pages must not darken the whole band
+                r0, r1 = (round(v * scale) for v in (np.flatnonzero(kind_1.any(1))[[0, -1]] + (0, 1)))
+                c0, c1 = (round(v * scale) for v in (np.flatnonzero(kind_1.any(0))[[0, -1]] + (0, 1)))
+                kind *= original[..., :3][kind_1].mean() / max(kind[r0:r1, c0:c1].mean(), 1e-3)
+            painted += kind * share[..., None]
         place = box(rows, SPINE, shape, scale, SPINE_SOFT)[..., None]
         out = out * (1 - place) + np.clip(painted, 0, 255) * place
     return out
