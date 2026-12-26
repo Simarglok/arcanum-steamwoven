@@ -213,7 +213,10 @@ class; the restore of each class moves into it in the same step.
 - **Steps 5 to 7 share one class in parts by topic**, `InventoryDomain*.cs`: a step takes its lists out of `InventoryDomain.cs` into a part with the methods that change them, and
   their piece of the restore out of `InventoryDomain.Restore.cs`, whose order of checks stays. After step 7 no state class of the session is changed from outside or hands out
   a collection others can change: the lists `state-write` and `open-collection` are empty.
-- All session cuts wait for `SessionCore` (#5913), all client cuts for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
+- The session cuts have what they waited for: `SessionCore` (#5913) gives a part the version, the hero's place, the random numbers, the rules and the difficulty, `Revise`, and the
+  answers `Changed`, `NoChange` and `Reject`. Of what the cuts call core (above), `_limits` is not in it: they are fixed values, none of the four recommended cuts reads them, and a part
+  that does is given them by itself. Answers of another type (`RejectItem`, `RejectEffect`) go with their topic.
+- All client cuts wait for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.
 - The seven closing steps replace 354 writes. They are more work than the four session cuts, and they are what keeps rules from being changed past their owner.

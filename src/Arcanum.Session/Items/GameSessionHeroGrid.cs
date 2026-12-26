@@ -67,7 +67,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         _itemArtSizes = sizes;
         if (sizes is null || !_inventory.Grid.Values.Any(SizeChanged) || _revision == long.MaxValue) return;
-        _revision++;
+        _core.ReviseWithoutSettling();
         SettleHeroGrid();
         MarkHotkeyPlaces();
     }

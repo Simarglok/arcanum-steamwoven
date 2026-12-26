@@ -5,7 +5,7 @@
 #                              File.cs:First to the end, File.cs:..Next from the start; a file may stand there several times
 # class   TYPE   LIMIT           a class that exists: what it is given to reach back with
 # shared  TYPE                   the core or scene itself: how large its open side is
-core	Arcanum.Session.GameSessionOwner	_revision _random _actor _rules _difficulty _identity _disposed Version Revise IsCurrent ThrowIfDisposed
+core	Arcanum.Session.GameSessionOwner	_revision _random _actor _rules _difficulty _identity _disposed _core Version Revise IsCurrent ThrowIfDisposed Changed NoChange Reject
 view	Arcanum.Session.GameSessionOwner	_clock _events _maps _story _party _inventory _equipment _effects _experience _advancement _hero _life _reactions _combat _danger _durability _generators _sound
 slice	session-flights	Arcanum.Session.GameSessionOwner	10	GameSessionProjectiles.cs:_shots..LandThrownItem GameSessionProjectiles.cs:EndShot..ThrowingHero GameSessionProjectiles.cs:EndStrike..ShotProjectiles GameSessionTrapShots.cs GameSessionProjectileObjects.cs GameSessionMissiles.cs GameSessionSavedFlights.cs GameSessionNpcAttack.cs:_npcArrows..IsBoomerang GameSessionNpcAttack.cs:EndNpcStrike..HeroArrowTarget
 slice	session-object-flags	Arcanum.Session.GameSessionOwner	10	GameSessionObjectFlags.cs:MaxObjectFlagCritters..LiveSpellRuns GameSessionObjectFlags.cs:ImportObjectFlags GameSessionObjectStandingStamp.cs GameSessionTraitArt.cs
