@@ -759,7 +759,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = f"{PLANK}, and the HD pack's book with the original's cast shadow on it (logbook_backdrop.py); no lens ring shadow in it"
         if ident == LOGBOOK_FRAME:  # ARC-UI-2930 (BD-C): the cloth cover round the pages
             part["status"], part["provenance"] = "master", f"rule:logbook_backdrop:{ident}"
-            part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master, the pages' hole open (logbook_backdrop.py, ARC-UI-2930)"
+            part["note"] = "pack first (#3206): the old HD pack's red cloth at the original's tone, the pages' hole open; the headband and page edges are backdrop.book_main's (logbook_backdrop.py, red_cover.py; ARC-UI-2930, ARC-UI-5978)"
         if ident == READING_SIDE:  # ARC-UI-2931 (BD-D): the left 132 units of the one desk
             part["status"], part["provenance"], part["note"] = "master", f"codex:reading_backdrop:{ident}", READING_WOOD
         if ident in READING_SHEETS:  # ARC-UI-2931 (BD-D): the sheet alone with its shadow, clear round it
