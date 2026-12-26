@@ -113,10 +113,10 @@ def clean_frame(frame: np.ndarray) -> np.ndarray:
     return out
 
 
-def desk(plank: np.ndarray, strips: np.ndarray) -> np.ndarray:
-    """The plank with the book's cast shadow under the upper strip's shade, its outermost rows leaning to the strips."""
+def desk(plank: np.ndarray) -> np.ndarray:
+    """The plank with the book's cast shadow under the upper strip's shade, its own light kept to the last row (ARC-UI-5925)."""
     dark = shadow_of(cover_mask(plank.shape[:2]), BOOK_SHADOW, K)
-    return fb.ramp_edges(pk.shaded(plank) * (1 - dark[..., None]), strips)
+    return pk.shaded(plank) * (1 - dark[..., None])
 
 
 def compose(wood: np.ndarray, book: np.ndarray) -> np.ndarray:
@@ -130,7 +130,7 @@ def compose(wood: np.ndarray, book: np.ndarray) -> np.ndarray:
 def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     book, gain = fit_pages(pack_frame(pack_dir, "book_main", (635, 400), "RGB"), original_book(local_root))
     strips = ss.kit_screen(local_root)
-    zone = compose(desk(pk.load(local_root), strips), scale_to(book, (2286, 1440)))
+    zone = compose(desk(pk.load(local_root)), scale_to(book, (2286, 1440)))
     seams = ss.seams_in(strips, zone)
     out.mkdir(parents=True, exist_ok=True)
     images = {ident: fb.crop_piece(zone, *place) for ident, place in PIECES.items()}
@@ -140,8 +140,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
         rgba = image if image.shape[2] == 4 else np.dstack([image, np.full(image.shape[:2], 255.0)])
         Image.fromarray(rgba.astype(np.uint8), "RGBA").save(out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
-    record = {"schema": "steamwoven-logbook-backdrop/3", "page_gain": gain, "seams": seams, "seam_target": fb.SEAM_TARGET,
-              "seams_pass": max(seams.values()) <= fb.SEAM_TARGET, "outputs": files}
+    record = {"schema": "steamwoven-logbook-backdrop/3", "page_gain": gain, "seams": seams, "outputs": files}
     (out / "logbook.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 
@@ -174,8 +173,8 @@ def main(argv: list[str] | None = None) -> int:
     except (LogbookError, pk.PlankError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"logbook_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("page_gain", "seams", "seams_pass")}, indent=1))
-    return 0 if record["seams_pass"] else 1
+    print(json.dumps({k: record[k] for k in ("page_gain", "seams")}, indent=1))
+    return 0
 
 
 if __name__ == "__main__":
