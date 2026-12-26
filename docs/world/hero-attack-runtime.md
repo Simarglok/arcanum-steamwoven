@@ -509,12 +509,12 @@ them; MA2) when they read (`HeroBodyArt`, `ActorDiagnosticProfile.LowAttack`/`Th
 not read again). The installed creatable bodies have the throw and the low attack of bare hands (with and without a shield) and the bow
 (`v` files of weapons `B` and `I`): in underwear the low attack is 7 frames at 13 fps (action frame 5), the throw 11 at 12 fps (action
 frame 4), 435 keys a body; every other weapon's low attack is the attack's ART. At each attack start `HeroAttackArt.Animation` picks the
-animation from the session's weapon skill (the throwing skill is the returning weapon) and the target's placed art and object flags,
+animation from the session's weapon skill (the throwing skill is the returning weapon) and the target's placed art and its object flags
+as they are now (`AreaObjectFlags`: the written ones over the placed ones, so a target the Shrink spell (47) holds takes the low attack until the spell ends, ARC-COMBAT-5831),
 with the fall (7) or dying animation of an NPC the session knocked out or killed; `HeroAttackArt.Clip` gives the ART, the drawn action
 (`DiagnosticGridActor.AttackPose` carries it) and the rate table. A hero body without the chosen ART (none installed) does not
 attack, and the refusal comes before the turn-based action-point charge (whether the original charges first is not read, F0); the
-fixed human stand-in drawn when the body does not load plays its attack ART at the chosen rate. Not ready: no session shrink state (only the placed object flag
-makes a target shrunk; the shrink spell does not set it), and the NPC's own animation while the AI walks it is its placed art's.
+fixed human stand-in drawn when the body does not load plays its attack ART at the chosen rate. Not ready: the NPC's own animation while the AI walks it is its placed art's.
 
 Native smoke: the `attack` stage (`ARC-COMBAT-005 native-smoke attack PASS`, now with `Weapon`) checks that in combat mode the
 attack and stand ARTs show the wielded weapon's part (above 1 for a weapon whose use art reads, bare hands 1 without one) and that
