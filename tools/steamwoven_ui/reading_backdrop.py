@@ -9,7 +9,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 - `backdrop.writensidebar` (art 494, 474 x 1440 px) and `backdrop.readingdesk` (2406 x 1440 px): crops of ONE plane of the window zone, the original's own plank (`plank.py`, ARC-UI-5833),
   its own light kept to the last row (ARC-UI-5925). The side bar lies under the upper strip's shade; the desk does not (ARC-UI-5964): twelve of the seventeen arts that lie on it show the wood
   without it. The five that have it (477, 487, 633, 816, 817) bring it in their own sheet (`strip_shade`). The game lays desk and
-  sheet from one place (`SteamwovenKitComposer.ReadingSheetPlace`, ARC-UI-5991). No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
+  sheet from one place (`SteamwovenKitTable.ReadingSheetPlace`, ARC-UI-5991). No lens ring and no shadow of one is in it. The original has no art of the bare desk: it is painted into every sheet's art.
 - `sheet.bookbackground` (art 477), `.newsbackground` (487), `.notebackground` (489), `.telebackground` (491), `.stone_plaque` (633) and `.vendnewsback` (817), 2406 x 1440 px each (the
   art's 668 x 400 units): the sheet of the HD pack's frame (pack first, #3206) cut from the pack's own desk, in the original's tone (its slow light and stains included, `TONE_REACH`), and under it the shadow the original has there
   (measured against the original's desk, which repeats every 189 rows) as black with alpha. Everything else is clear, so the one desk shows under each of them.
