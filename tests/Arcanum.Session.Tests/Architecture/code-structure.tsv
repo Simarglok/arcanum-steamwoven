@@ -1,0 +1,716 @@
+# What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
+lines	GameSessionOwner	42003
+lines	TerrainViewerApp	34918
+files	GameSessionOwner	188
+files	TerrainViewerApp	189
+long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
+long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
+long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
+long-file	Arcanum.Godot/TerrainViewerWorld.cs	1
+long-file	Arcanum.Presentation/SteamwovenKitComposer.cs	1
+long-file	Arcanum.Scripting/DialogConversation.cs	1
+long-file	Arcanum.Scripting/ScrDispatchTypes.cs	1
+long-file	Arcanum.Scripting/ScrInterpreter.cs	1
+long-file	Arcanum.Session/GameSessionAttack.cs	1
+long-file	Arcanum.Session/GameSessionInventory.cs	1
+long-file	Arcanum.Session/GameSessionItemScripts.cs	1
+long-file	Arcanum.Session/GameSessionNpcTransfer.cs	1
+long-file	Arcanum.Session/GameSessionOwner.cs	1
+long-file	Arcanum.Session/GameSessionSnapshotCodec.cs	1
+long-file	Arcanum.Session/SessionSpellCaster.cs	1
+long-file	Arcanum.World/AreaCompanions.cs	1
+long-file	Arcanum.World/AreaConversation.cs	1
+long-file	Arcanum.World/AreaHeroRunsHost.cs	1
+long-file	Arcanum.World/AreaInventoryHost.cs	1
+long-file	Arcanum.World/AreaUseScripts.cs	1
+field-written-elsewhere	GameSessionOwner.CritterRunEnd	1
+field-written-elsewhere	GameSessionOwner.DangerHookScript	3
+field-written-elsewhere	GameSessionOwner.DropScript	2
+field-written-elsewhere	GameSessionOwner.DyingScript	3
+field-written-elsewhere	GameSessionOwner.GenerateOnceWorld	1
+field-written-elsewhere	GameSessionOwner.HeroGround	1
+field-written-elsewhere	GameSessionOwner.HeroLight	1
+field-written-elsewhere	GameSessionOwner.HeroRewieldRefused	1
+field-written-elsewhere	GameSessionOwner.HeroWearerScripts	1
+field-written-elsewhere	GameSessionOwner.ItemRunOutput	1
+field-written-elsewhere	GameSessionOwner.KillNotice	2
+field-written-elsewhere	GameSessionOwner.KillStarted	2
+field-written-elsewhere	GameSessionOwner.LeaderKillingScript	2
+field-written-elsewhere	GameSessionOwner.MindControllerLookup	1
+field-written-elsewhere	GameSessionOwner.NpcSectorAptitude	1
+field-written-elsewhere	GameSessionOwner.NpcWearerScripts	1
+field-written-elsewhere	GameSessionOwner.StandingItemScripts	1
+field-written-elsewhere	GameSessionOwner.StandingItemTriggers	1
+field-written-elsewhere	GameSessionOwner.TakingDamageScript	2
+field-written-elsewhere	GameSessionOwner._barLights	1
+field-written-elsewhere	GameSessionOwner._changeOfPlace	1
+field-written-elsewhere	GameSessionOwner._checkingItemObjectStates	1
+field-written-elsewhere	GameSessionOwner._difficulty	1
+field-written-elsewhere	GameSessionOwner._durability	1
+field-written-elsewhere	GameSessionOwner._foundSchematics	1
+field-written-elsewhere	GameSessionOwner._frame	1
+field-written-elsewhere	GameSessionOwner._gamblingRoll	2
+field-written-elsewhere	GameSessionOwner._generators	1
+field-written-elsewhere	GameSessionOwner._goals	1
+field-written-elsewhere	GameSessionOwner._heroOffset	1
+field-written-elsewhere	GameSessionOwner._hotkeys	1
+field-written-elsewhere	GameSessionOwner._lastMissileNumber	1
+field-written-elsewhere	GameSessionOwner._lastProjectileNumber	1
+field-written-elsewhere	GameSessionOwner._liftedNpcThrow	1
+field-written-elsewhere	GameSessionOwner._liftedThrow	1
+field-written-elsewhere	GameSessionOwner._lootedPile	2
+field-written-elsewhere	GameSessionOwner._maintainBar	1
+field-written-elsewhere	GameSessionOwner._newspaper	2
+field-written-elsewhere	GameSessionOwner._nextShot	5
+field-written-elsewhere	GameSessionOwner._objectFlags	2
+field-written-elsewhere	GameSessionOwner._passFoldTicks	1
+field-written-elsewhere	GameSessionOwner._passGoalSteps	1
+field-written-elsewhere	GameSessionOwner._passRealSteps	1
+field-written-elsewhere	GameSessionOwner._passSpellRuns	1
+field-written-elsewhere	GameSessionOwner._passWorld	1
+field-written-elsewhere	GameSessionOwner._pendingHistory	3
+field-written-elsewhere	GameSessionOwner._pendingMade	5
+field-written-elsewhere	GameSessionOwner._random	16
+field-written-elsewhere	GameSessionOwner._recentActions	1
+field-written-elsewhere	GameSessionOwner._reputationCatalog	1
+field-written-elsewhere	GameSessionOwner._reservedMade	2
+field-written-elsewhere	GameSessionOwner._residency	1
+field-written-elsewhere	GameSessionOwner._revision	3
+field-written-elsewhere	GameSessionOwner._scripts	1
+field-written-elsewhere	GameSessionOwner._sectors	4
+field-written-elsewhere	GameSessionOwner._sound	1
+field-written-elsewhere	GameSessionOwner._spellCollege	1
+field-written-elsewhere	GameSessionOwner._spellLastCost	1
+field-written-elsewhere	GameSessionOwner._spellRuns	1
+field-written-elsewhere	GameSessionOwner._spellRunsBusy	1
+field-written-elsewhere	GameSessionOwner._traitArt	2
+field-written-elsewhere	TerrainViewerApp._aiKeepAcrossWindowMove	1
+field-written-elsewhere	TerrainViewerApp._areaEffectRules	2
+field-written-elsewhere	TerrainViewerApp._areaKitArt	2
+field-written-elsewhere	TerrainViewerApp._areaKitDurability	2
+field-written-elsewhere	TerrainViewerApp._areaKitGridMove	2
+field-written-elsewhere	TerrainViewerApp._areaKitHealing	2
+field-written-elsewhere	TerrainViewerApp._areaKitItemSpells	2
+field-written-elsewhere	TerrainViewerApp._areaKitLockpicks	2
+field-written-elsewhere	TerrainViewerApp._areaKitMissileArt	2
+field-written-elsewhere	TerrainViewerApp._areaKitThrowWeight	2
+field-written-elsewhere	TerrainViewerApp._areaKitUse	2
+field-written-elsewhere	TerrainViewerApp._areaKitWear	2
+field-written-elsewhere	TerrainViewerApp._areaRoofDeparture	1
+field-written-elsewhere	TerrainViewerApp._areaSession	1
+field-written-elsewhere	TerrainViewerApp._areaTransitions	1
+field-written-elsewhere	TerrainViewerApp._areaTraps	1
+field-written-elsewhere	TerrainViewerApp._areaUseStatus	11
+field-written-elsewhere	TerrainViewerApp._arguments	3
+field-written-elsewhere	TerrainViewerApp._arrangeLayout	2
+field-written-elsewhere	TerrainViewerApp._attackNotice	1
+field-written-elsewhere	TerrainViewerApp._audioOrigin	1
+field-written-elsewhere	TerrainViewerApp._audioVolumes	1
+field-written-elsewhere	TerrainViewerApp._automatedHost	1
+field-written-elsewhere	TerrainViewerApp._barterMessage	1
+field-written-elsewhere	TerrainViewerApp._barterPending	1
+field-written-elsewhere	TerrainViewerApp._barterStatus	1
+field-written-elsewhere	TerrainViewerApp._bloodPoolArt	1
+field-written-elsewhere	TerrainViewerApp._callDialogsHeldAt	1
+field-written-elsewhere	TerrainViewerApp._clockHostMs	1
+field-written-elsewhere	TerrainViewerApp._combatLoop	1
+field-written-elsewhere	TerrainViewerApp._combatModeNotice	1
+field-written-elsewhere	TerrainViewerApp._combatStinger	1
+field-written-elsewhere	TerrainViewerApp._companionNotice	3
+field-written-elsewhere	TerrainViewerApp._companionTemplates	1
+field-written-elsewhere	TerrainViewerApp._containerLootSession	2
+field-written-elsewhere	TerrainViewerApp._contentsHolder	1
+field-written-elsewhere	TerrainViewerApp._conversationEndPending	3
+field-written-elsewhere	TerrainViewerApp._conversationHost	2
+field-written-elsewhere	TerrainViewerApp._conversationNotice	1
+field-written-elsewhere	TerrainViewerApp._createdCritters	1
+field-written-elsewhere	TerrainViewerApp._createdCrittersHost	1
+field-written-elsewhere	TerrainViewerApp._createdCrittersSession	1
+field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
+field-written-elsewhere	TerrainViewerApp._createdPrototypeRead	1
+field-written-elsewhere	TerrainViewerApp._createdSpeakersSeen	1
+field-written-elsewhere	TerrainViewerApp._cueNotice	2
+field-written-elsewhere	TerrainViewerApp._cursorReapply	1
+field-written-elsewhere	TerrainViewerApp._dragging	2
+field-written-elsewhere	TerrainViewerApp._endGameAsked	1
+field-written-elsewhere	TerrainViewerApp._extraArt	1
+field-written-elsewhere	TerrainViewerApp._extraVisuals	1
+field-written-elsewhere	TerrainViewerApp._fadingChange	1
+field-written-elsewhere	TerrainViewerApp._fadingGrid	1
+field-written-elsewhere	TerrainViewerApp._fadingOwner	1
+field-written-elsewhere	TerrainViewerApp._fallenStamp	2
+field-written-elsewhere	TerrainViewerApp._frameTap	1
+field-written-elsewhere	TerrainViewerApp._gameBarNotice	3
+field-written-elsewhere	TerrainViewerApp._gameMenuEscapeArmed	1
+field-written-elsewhere	TerrainViewerApp._gameSettings	1
+field-written-elsewhere	TerrainViewerApp._gameSettingsStore	1
+field-written-elsewhere	TerrainViewerApp._generation	2
+field-written-elsewhere	TerrainViewerApp._groundBodies	1
+field-written-elsewhere	TerrainViewerApp._groundOnly	1
+field-written-elsewhere	TerrainViewerApp._groundStamp	5
+field-written-elsewhere	TerrainViewerApp._heartbeatKills	1
+field-written-elsewhere	TerrainViewerApp._heartbeatOffs	1
+field-written-elsewhere	TerrainViewerApp._heldWalkFlag	1
+field-written-elsewhere	TerrainViewerApp._heroAttackSeedForSelfTest	1
+field-written-elsewhere	TerrainViewerApp._heroBodyPrefetch	1
+field-written-elsewhere	TerrainViewerApp._homes	1
+field-written-elsewhere	TerrainViewerApp._hotkeyBarShown	1
+field-written-elsewhere	TerrainViewerApp._hotkeyDescriptionsForSelfTest	1
+field-written-elsewhere	TerrainViewerApp._hotkeyItemIcons	1
+field-written-elsewhere	TerrainViewerApp._hotkeyNotice	1
+field-written-elsewhere	TerrainViewerApp._hoverIndex	1
+field-written-elsewhere	TerrainViewerApp._hoverIndexArea	1
+field-written-elsewhere	TerrainViewerApp._hoverOverWorld	1
+field-written-elsewhere	TerrainViewerApp._hoverStamp	4
+field-written-elsewhere	TerrainViewerApp._hoverWindowKey	2
+field-written-elsewhere	TerrainViewerApp._humanActorFrames	1
+field-written-elsewhere	TerrainViewerApp._identifySheetPending	1
+field-written-elsewhere	TerrainViewerApp._installCancel	1
+field-written-elsewhere	TerrainViewerApp._inventoryItemIcons	1
+field-written-elsewhere	TerrainViewerApp._inventoryStatus	11
+field-written-elsewhere	TerrainViewerApp._itemPaneItem	3
+field-written-elsewhere	TerrainViewerApp._lastCritterAttackForSelfTest	2
+field-written-elsewhere	TerrainViewerApp._lastGroundDrop	1
+field-written-elsewhere	TerrainViewerApp._lastItemUse	1
+field-written-elsewhere	TerrainViewerApp._lastLoad	7
+field-written-elsewhere	TerrainViewerApp._lastPublishedFailure	2
+field-written-elsewhere	TerrainViewerApp._launchArguments	1
+field-written-elsewhere	TerrainViewerApp._ledMapNpcLooked	1
+field-written-elsewhere	TerrainViewerApp._lineOfFireStruck	1
+field-written-elsewhere	TerrainViewerApp._loadCancellation	1
+field-written-elsewhere	TerrainViewerApp._lockpickArmed	2
+field-written-elsewhere	TerrainViewerApp._lockpickTrying	1
+field-written-elsewhere	TerrainViewerApp._logbookStatus	1
+field-written-elsewhere	TerrainViewerApp._lyingBaseline	1
+field-written-elsewhere	TerrainViewerApp._lyingFramesDrawn	1
+field-written-elsewhere	TerrainViewerApp._mainMenu	1
+field-written-elsewhere	TerrainViewerApp._mainMenuShown	1
+field-written-elsewhere	TerrainViewerApp._mainMenuStatus	1
+field-written-elsewhere	TerrainViewerApp._mapHandoff	4
+field-written-elsewhere	TerrainViewerApp._mapStreamStatus	2
+field-written-elsewhere	TerrainViewerApp._mapTransfers	1
+field-written-elsewhere	TerrainViewerApp._menuLoadingSave	1
+field-written-elsewhere	TerrainViewerApp._messagePaneMode	1
+field-written-elsewhere	TerrainViewerApp._messagePaneShown	1
+field-written-elsewhere	TerrainViewerApp._movieSkipKey	1
+field-written-elsewhere	TerrainViewerApp._newGameRecipe	1
+field-written-elsewhere	TerrainViewerApp._npcSheetPending	1
+field-written-elsewhere	TerrainViewerApp._optionsKeyArmed	1
+field-written-elsewhere	TerrainViewerApp._orderKeyArmed	1
+field-written-elsewhere	TerrainViewerApp._overlayPanelState	1
+field-written-elsewhere	TerrainViewerApp._pcOverlay	2
+field-written-elsewhere	TerrainViewerApp._perfFirstSelection	1
+field-written-elsewhere	TerrainViewerApp._pickPocketTrying	1
+field-written-elsewhere	TerrainViewerApp._pickPocketVictim	1
+field-written-elsewhere	TerrainViewerApp._pictureShowing	1
+field-written-elsewhere	TerrainViewerApp._pointerInWindow	1
+field-written-elsewhere	TerrainViewerApp._portalNotice	6
+field-written-elsewhere	TerrainViewerApp._portraitAllows	3
+field-written-elsewhere	TerrainViewerApp._portraitContent	2
+field-written-elsewhere	TerrainViewerApp._portraitHoverKey	3
+field-written-elsewhere	TerrainViewerApp._portraitModule	2
+field-written-elsewhere	TerrainViewerApp._prepareTask	1
+field-written-elsewhere	TerrainViewerApp._pressFromInput	1
+field-written-elsewhere	TerrainViewerApp._pressSpared	1
+field-written-elsewhere	TerrainViewerApp._prototypeItems	1
+field-written-elsewhere	TerrainViewerApp._prowlNotice	1
+field-written-elsewhere	TerrainViewerApp._quantityMove	1
+field-written-elsewhere	TerrainViewerApp._quarantineKeepsRuns	1
+field-written-elsewhere	TerrainViewerApp._readingScriptOpen	1
+field-written-elsewhere	TerrainViewerApp._readingStatus	1
+field-written-elsewhere	TerrainViewerApp._readyActor	3
+field-written-elsewhere	TerrainViewerApp._readyActorInput	3
+field-written-elsewhere	TerrainViewerApp._readyActorPlan	3
+field-written-elsewhere	TerrainViewerApp._readyArea	3
+field-written-elsewhere	TerrainViewerApp._readyDiagnosticPlan	1
+field-written-elsewhere	TerrainViewerApp._readyElapsedMilliseconds	1
+field-written-elsewhere	TerrainViewerApp._readyMapName	1
+field-written-elsewhere	TerrainViewerApp._readyMode	1
+field-written-elsewhere	TerrainViewerApp._readySourceId	1
+field-written-elsewhere	TerrainViewerApp._renderThreadRestarted	1
+field-written-elsewhere	TerrainViewerApp._rightPressPoppedWindow	1
+field-written-elsewhere	TerrainViewerApp._rightPressTaken	1
+field-written-elsewhere	TerrainViewerApp._saveList	1
+field-written-elsewhere	TerrainViewerApp._saveListPreview	1
+field-written-elsewhere	TerrainViewerApp._saveListThumbnail	1
+field-written-elsewhere	TerrainViewerApp._saveListThumbnailStale	1
+field-written-elsewhere	TerrainViewerApp._sceneFlow	1
+field-written-elsewhere	TerrainViewerApp._schematicMessage	1
+field-written-elsewhere	TerrainViewerApp._schematicScriptOpen	1
+field-written-elsewhere	TerrainViewerApp._schematicsStatus	1
+field-written-elsewhere	TerrainViewerApp._schemePlayer	1
+field-written-elsewhere	TerrainViewerApp._servicePending	1
+field-written-elsewhere	TerrainViewerApp._serviceStatus	1
+field-written-elsewhere	TerrainViewerApp._sheetStamp	1
+field-written-elsewhere	TerrainViewerApp._sheetStatus	2
+field-written-elsewhere	TerrainViewerApp._shopInventoryHost	1
+field-written-elsewhere	TerrainViewerApp._shopInventorySession	1
+field-written-elsewhere	TerrainViewerApp._sleepStatus	1
+field-written-elsewhere	TerrainViewerApp._soundSector	1
+field-written-elsewhere	TerrainViewerApp._soundWorld	1
+field-written-elsewhere	TerrainViewerApp._spellBarShown	1
+field-written-elsewhere	TerrainViewerApp._spellCasterStamp	1
+field-written-elsewhere	TerrainViewerApp._spellNotice	5
+field-written-elsewhere	TerrainViewerApp._spellRecords	1
+field-written-elsewhere	TerrainViewerApp._startLoadLazy	1
+field-written-elsewhere	TerrainViewerApp._startLoadPending	1
+field-written-elsewhere	TerrainViewerApp._steamWatchAtPlay	1
+field-written-elsewhere	TerrainViewerApp._steamwovenZoomWasActive	1
+field-written-elsewhere	TerrainViewerApp._stickHeld	3
+field-written-elsewhere	TerrainViewerApp._streamKeptView	1
+field-written-elsewhere	TerrainViewerApp._talkOpenPending	2
+field-written-elsewhere	TerrainViewerApp._teleportMode	1
+field-written-elsewhere	TerrainViewerApp._throwOwner	1
+field-written-elsewhere	TerrainViewerApp._tileArt	1
+field-written-elsewhere	TerrainViewerApp._turnBasedNotice	2
+field-written-elsewhere	TerrainViewerApp._turnBasedSetting	1
+field-written-elsewhere	TerrainViewerApp._useOpenInventory	1
+field-written-elsewhere	TerrainViewerApp._useOpenPending	3
+field-written-elsewhere	TerrainViewerApp._useScriptHost	2
+field-written-elsewhere	TerrainViewerApp._visualKeyNotice	1
+field-written-elsewhere	TerrainViewerApp._visualStore	1
+field-written-elsewhere	TerrainViewerApp._weaponPaneCache	3
+field-written-elsewhere	TerrainViewerApp._worldFitView	8
+field-written-elsewhere	TerrainViewerApp._worldGridInput	3
+field-written-elsewhere	TerrainViewerApp._worldLastStepAttempt	1
+field-written-elsewhere	TerrainViewerApp._worldMapFramesTask	1
+field-written-elsewhere	TerrainViewerApp._worldMapStatus	2
+field-written-elsewhere	TerrainViewerApp._worldMenuAnalogDirection	1
+field-written-elsewhere	TerrainViewerApp._worldPointer	1
+field-written-elsewhere	TerrainViewerApp._worldRoute	1
+field-written-elsewhere	TerrainViewerApp._worldRouteSession	1
+state-write	AdvancementDomain from Arcanum.Session/GameSessionAdvancement.cs	9
+state-write	AdvancementDomain from Arcanum.Session/GameSessionSpellBook.cs	1
+state-write	AdvancementDomain from Arcanum.Session/GameSessionTraitIndexWrites.cs	2
+state-write	CombatDomain from Arcanum.Session/GameSessionAi.cs	4
+state-write	CombatDomain from Arcanum.Session/GameSessionChangeOfPlaceMovers.cs	1
+state-write	CombatDomain from Arcanum.Session/GameSessionCombat.cs	12
+state-write	CombatDomain from Arcanum.Session/GameSessionCombatMode.cs	10
+state-write	CombatDomain from Arcanum.Session/GameSessionDanger.cs	1
+state-write	CombatDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	1
+state-write	CombatDomain from Arcanum.Session/GameSessionRoundCallback.cs	1
+state-write	CombatDomain from Arcanum.Session/GameSessionStealth.cs	12
+state-write	DangerDomain from Arcanum.Session/GameSessionOwner.cs	2
+state-write	DurabilityDomain from Arcanum.Session/GameSessionDurability.cs	7
+state-write	DurabilityDomain from Arcanum.Session/GameSessionGeneratorItems.cs	4
+state-write	DurabilityDomain from Arcanum.Session/GameSessionHeal.cs	1
+state-write	DurabilityDomain from Arcanum.Session/GameSessionManaStores.cs	1
+state-write	DurabilityDomain from Arcanum.Session/GameSessionNpcRepair.cs	1
+state-write	DurabilityDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	5
+state-write	DurabilityDomain from Arcanum.Session/GameSessionRepair.cs	2
+state-write	DurabilityDomain from Arcanum.Session/GameSessionRestock.cs	1
+state-write	DurabilityDomain from Arcanum.Session/GameSessionSpellRuns.cs	2
+state-write	DurabilityDomain from Arcanum.Session/GameSessionTestSeams.cs	1
+state-write	EffectDomain from Arcanum.Session/GameSessionEffects.cs	11
+state-write	EffectDomain from Arcanum.Session/GameSessionNpcEffects.cs	3
+state-write	EquipmentDomain from Arcanum.Session/GameSessionBreakTakeOff.cs	1
+state-write	EquipmentDomain from Arcanum.Session/GameSessionDestroyWornAtLine.cs	1
+state-write	EquipmentDomain from Arcanum.Session/GameSessionDurability.cs	3
+state-write	EquipmentDomain from Arcanum.Session/GameSessionEquipBest.cs	2
+state-write	EquipmentDomain from Arcanum.Session/GameSessionEquipment.cs	12
+state-write	EquipmentDomain from Arcanum.Session/GameSessionHeroThrowAtLine.cs	1
+state-write	EquipmentDomain from Arcanum.Session/GameSessionNpcRepair.cs	1
+state-write	EquipmentDomain from Arcanum.Session/GameSessionNpcTransfer.cs	1
+state-write	EquipmentDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	1
+state-write	EquipmentDomain from Arcanum.Session/GameSessionOwner.cs	1
+state-write	EquipmentDomain from Arcanum.Session/GameSessionRepair.cs	2
+state-write	EquipmentDomain from Arcanum.Session/GameSessionTransferAtLine.cs	1
+state-write	ExperienceDomain from Arcanum.Session/GameSessionExperience.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionAmmo.cs	1
+state-write	InventoryDomain from Arcanum.Session/GameSessionAssembly.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionBarter.cs	13
+state-write	InventoryDomain from Arcanum.Session/GameSessionBodyDecay.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionCreatedObjects.cs	4
+state-write	InventoryDomain from Arcanum.Session/GameSessionEquipment.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionGeneratorItems.cs	7
+state-write	InventoryDomain from Arcanum.Session/GameSessionHeroDrop.cs	7
+state-write	InventoryDomain from Arcanum.Session/GameSessionHeroGrid.cs	10
+state-write	InventoryDomain from Arcanum.Session/GameSessionHeroThrow.cs	4
+state-write	InventoryDomain from Arcanum.Session/GameSessionHeroThrowAtLine.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionHeroThrowScripts.cs	1
+state-write	InventoryDomain from Arcanum.Session/GameSessionHolderGrid.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionIdentify.cs	1
+state-write	InventoryDomain from Arcanum.Session/GameSessionItemScripts.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionMadeWeightBackfill.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcAssembly.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcHandOver.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcInventory.cs	1
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcLoad.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcPickup.cs	4
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcThrowScripts.cs	1
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcTransfer.cs	20
+state-write	InventoryDomain from Arcanum.Session/GameSessionNpcWear.cs	2
+state-write	InventoryDomain from Arcanum.Session/GameSessionObjectDirectory.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionObjectLifecycle.cs	15
+state-write	InventoryDomain from Arcanum.Session/GameSessionOwner.cs	28
+state-write	InventoryDomain from Arcanum.Session/GameSessionRestock.cs	8
+state-write	InventoryDomain from Arcanum.Session/GameSessionScriptItems.cs	3
+state-write	InventoryDomain from Arcanum.Session/GameSessionStandingScripts.cs	1
+state-write	InventoryDomain from Arcanum.Session/GameSessionTestSeams.cs	1
+state-write	InventoryDomain from Arcanum.Session/GameSessionTransferAtLine.cs	3
+state-write	LifeDomain from Arcanum.Session/GameSessionAi.cs	1
+state-write	LifeDomain from Arcanum.Session/GameSessionBlinded.cs	3
+state-write	LifeDomain from Arcanum.Session/GameSessionEffects.cs	1
+state-write	LifeDomain from Arcanum.Session/GameSessionFate.cs	1
+state-write	LifeDomain from Arcanum.Session/GameSessionHeal.cs	2
+state-write	LifeDomain from Arcanum.Session/GameSessionNpcEffects.cs	1
+state-write	LifeDomain from Arcanum.Session/GameSessionNpcEncumbrance.cs	1
+state-write	LifeDomain from Arcanum.Session/GameSessionOwner.cs	6
+state-write	ReactionDomain from Arcanum.Session/GameSessionDanger.cs	2
+state-write	ReactionDomain from Arcanum.Session/GameSessionLoyalty.cs	2
+state-write	ReactionDomain from Arcanum.Session/GameSessionReaction.cs	3
+state-write	SessionMapChanges from Arcanum.Session/GameSessionNpcLoad.cs	1
+state-write	Story from Arcanum.Session/GameSessionAreas.cs	3
+state-write	Story from Arcanum.Session/GameSessionItemScripts.cs	4
+state-write	Story from Arcanum.Session/GameSessionKeys.cs	1
+state-write	Story from Arcanum.Session/GameSessionKillLog.cs	2
+state-write	Story from Arcanum.Session/GameSessionMapNotes.cs	2
+state-write	Story from Arcanum.Session/GameSessionOwner.cs	27
+state-write	Story from Arcanum.Session/GameSessionReputation.cs	2
+state-write	Story from Arcanum.Session/GameSessionTownMaps.cs	4
+open-collection	AdvancementDomain.Missed	1
+open-collection	AdvancementDomain.Npcs	1
+open-collection	CombatDomain.Concealed	1
+open-collection	CombatDomain.Critters	1
+open-collection	DangerDomain.LinkMaps	1
+open-collection	DangerDomain.Records	1
+open-collection	DurabilityDomain.Charges	1
+open-collection	DurabilityDomain.Destroyed	1
+open-collection	DurabilityDomain.ManaStores	1
+open-collection	DurabilityDomain.Records	1
+open-collection	DurabilityDomain.Uses	1
+open-collection	EffectDomain.Applied	1
+open-collection	EffectDomain.Blessings	1
+open-collection	EffectDomain.Critters	1
+open-collection	EffectDomain.Curses	1
+open-collection	EffectDomain.Definitions	1
+open-collection	EffectDomain.Entries	1
+open-collection	EffectDomain.List	1
+open-collection	EquipmentDomain.MoveScripts	1
+open-collection	EquipmentDomain.Worn	1
+open-collection	ExperienceDomain.Npcs	1
+open-collection	HeroDomain.PcFlags	1
+open-collection	HeroDomain.PcVariables	1
+open-collection	InventoryDomain.Ammo	1
+open-collection	InventoryDomain.Generated	1
+open-collection	InventoryDomain.Grid	1
+open-collection	InventoryDomain.HolderSlots	1
+open-collection	InventoryDomain.Identified	1
+open-collection	InventoryDomain.ItemFields	1
+open-collection	InventoryDomain.NpcBodyArt	1
+open-collection	InventoryDomain.NpcWorn	1
+open-collection	InventoryDomain.Piles	1
+open-collection	InventoryDomain.ScriptSlots	1
+open-collection	InventoryDomain.Seeds	1
+open-collection	InventoryDomain.Weights	1
+open-collection	LifeDomain.Critters	1
+open-collection	PartyDomain.NpcArrays	1
+open-collection	PartyDomain.NpcLed	1
+open-collection	PartyDomain.Order	1
+open-collection	PartyDomain.Records	1
+open-collection	ReactionDomain.Records	1
+open-collection	Story.GlobalQuests	1
+open-collection	Story.HeroKeys	1
+open-collection	Story.Injuries	1
+open-collection	Story.KillRecords	1
+open-collection	Story.KnownAreas	1
+open-collection	Story.MapNotes	1
+open-collection	Story.QuelledRumors	1
+open-collection	Story.Quests	1
+open-collection	Story.Reputations	1
+open-collection	Story.RevealedTownMaps	1
+open-collection	Story.Rumors	1
+open-collection	Story.TownMapCells	1
+open-collection	Story.TownNotes	1
+optional-port	AreaAiScene.AlertedSound	1
+optional-port	AreaAiScene.AnimationClip	1
+optional-port	AreaAiScene.ArmourScripts	1
+optional-port	AreaAiScene.AttackArt	1
+optional-port	AreaAiScene.Beds	1
+optional-port	AreaAiScene.BodyTiming	1
+optional-port	AreaAiScene.CastEyeCandy	1
+optional-port	AreaAiScene.CatchingThief	1
+optional-port	AreaAiScene.CaughtThief	1
+optional-port	AreaAiScene.CellLight	1
+optional-port	AreaAiScene.ClosedPortalsOf	1
+optional-port	AreaAiScene.CombatScript	1
+optional-port	AreaAiScene.Companions	1
+optional-port	AreaAiScene.ConversationEnded	1
+optional-port	AreaAiScene.ConversationPartner	1
+optional-port	AreaAiScene.DoorWorld	1
+optional-port	AreaAiScene.DropMap	1
+optional-port	AreaAiScene.FastTurnBased	1
+optional-port	AreaAiScene.FollowFacts	1
+optional-port	AreaAiScene.Followers	1
+optional-port	AreaAiScene.GuardCatchingThief	1
+optional-port	AreaAiScene.Heartbeat	1
+optional-port	AreaAiScene.HeroAutoAttack	1
+optional-port	AreaAiScene.HeroCombatMode	1
+optional-port	AreaAiScene.HeroIdle	1
+optional-port	AreaAiScene.HeroItemCondition	1
+optional-port	AreaAiScene.HeroPush	1
+optional-port	AreaAiScene.HeroRotation	1
+optional-port	AreaAiScene.HeroTurnBased	1
+optional-port	AreaAiScene.HeroWorn	1
+optional-port	AreaAiScene.HitScripts	1
+optional-port	AreaAiScene.Homecomings	1
+optional-port	AreaAiScene.IsRemoved	1
+optional-port	AreaAiScene.ItemScripts	1
+optional-port	AreaAiScene.ItemUseScript	1
+optional-port	AreaAiScene.KnownTraps	1
+optional-port	AreaAiScene.LaunchShot	1
+optional-port	AreaAiScene.LaunchShotAtObject	1
+optional-port	AreaAiScene.LaunchThrown	1
+optional-port	AreaAiScene.LedOut	1
+optional-port	AreaAiScene.LineOfFire	1
+optional-port	AreaAiScene.LoadedSteps	1
+optional-port	AreaAiScene.LootWindowOpen	1
+optional-port	AreaAiScene.MapListed	1
+optional-port	AreaAiScene.MissileArt	1
+optional-port	AreaAiScene.NextTurnDecides	1
+optional-port	AreaAiScene.NpcSheet	1
+optional-port	AreaAiScene.ObjectAttackTarget	1
+optional-port	AreaAiScene.ObjectFacts	1
+optional-port	AreaAiScene.ObjectStruck	1
+optional-port	AreaAiScene.ObjectTarget	1
+optional-port	AreaAiScene.ObserverStep	1
+optional-port	AreaAiScene.Parameters	1
+optional-port	AreaAiScene.Passages	1
+optional-port	AreaAiScene.PassagesOf	1
+optional-port	AreaAiScene.PickLockTarget	1
+optional-port	AreaAiScene.Pieces	1
+optional-port	AreaAiScene.Removed	1
+optional-port	AreaAiScene.Screen	1
+optional-port	AreaAiScene.ScriptTeleports	1
+optional-port	AreaAiScene.SectorsTouched	1
+optional-port	AreaAiScene.Spells	1
+optional-port	AreaAiScene.SwitchedOn	1
+optional-port	AreaAiScene.TakingDamage	1
+optional-port	AreaAiScene.TargetTrapClass	1
+optional-port	AreaAiScene.TileScriptOn	1
+optional-port	AreaAiScene.Timing	1
+optional-port	AreaAiScene.Traps	1
+optional-port	AreaAiScene.WillKos	1
+optional-port	AreaScriptWorld.Aptitude	1
+optional-port	AreaScriptWorld.ArtExists	1
+optional-port	AreaScriptWorld.BodyArmorUseArt	1
+optional-port	AreaScriptWorld.CanHear	1
+optional-port	AreaScriptWorld.CanKill	1
+optional-port	AreaScriptWorld.CanSee	1
+optional-port	AreaScriptWorld.CarryVitals	1
+optional-port	AreaScriptWorld.Companions	1
+optional-port	AreaScriptWorld.CreatedRow	1
+optional-port	AreaScriptWorld.Critter	1
+optional-port	AreaScriptWorld.CritterCell	1
+optional-port	AreaScriptWorld.CritterMade	1
+optional-port	AreaScriptWorld.HealFatigue	1
+optional-port	AreaScriptWorld.HeroTeleportRefusal	1
+optional-port	AreaScriptWorld.HeroWeaponUseArt	1
+optional-port	AreaScriptWorld.Kill	1
+optional-port	AreaScriptWorld.MapArea	1
+optional-port	AreaScriptWorld.NpcBodyArmor	1
+optional-port	AreaScriptWorld.NpcEffectTarget	1
+optional-port	AreaScriptWorld.NpcFacing	1
+optional-port	AreaScriptWorld.NpcStats	1
+optional-port	AreaScriptWorld.NpcTeleportRefusal	1
+optional-port	AreaScriptWorld.NpcWeapon	1
+optional-port	AreaScriptWorld.ObjectDestroyed	1
+optional-port	AreaScriptWorld.Openable	1
+optional-port	AreaScriptWorld.PeaceFacts	1
+optional-port	AreaScriptWorld.RequestHeroTeleport	1
+optional-port	AreaScriptWorld.RequestNpcTeleport	1
+optional-port	AreaScriptWorld.ScriptAnimate	1
+optional-port	AreaScriptWorld.ScriptAttack	1
+optional-port	AreaScriptWorld.ScriptCast	1
+optional-port	AreaScriptWorld.ScriptDamage	1
+optional-port	AreaScriptWorld.ScriptDamageAsk	1
+optional-port	AreaScriptWorld.ScriptHeal	1
+optional-port	AreaScriptWorld.ScriptHealLife	1
+optional-port	AreaScriptWorld.ScriptProne	1
+optional-port	AreaScriptWorld.ScriptReaction	1
+optional-port	AreaScriptWorld.ScriptSteal	1
+optional-port	AreaScriptWorld.ScriptStopSpell	1
+optional-port	AreaScriptWorld.ScriptUseItemWithSkill	1
+optional-port	AreaScriptWorld.ScriptWalk	1
+optional-port	AreaScriptWorld.SectorAptitude	1
+optional-port	AreaScriptWorld.SectorEntries	1
+optional-port	AreaScriptWorld.StandardReaction	1
+optional-port	AreaScriptWorld.StartMapAreaAt	1
+optional-port	AreaScriptWorld.Stopped	1
+optional-port	AreaScriptWorld.TransformMade	1
+optional-port	AreaScriptWorld.Vitals	1
+defaulted-rules	AreaGameOptions..ctor(Rules)	1
+defaulted-rules	AreaMainMenu.Rules	1
+defaulted-rules	AreaMapPlans.CreateWindow(data)	1
+defaulted-rules	GameSessionDescriptor..ctor(Rules)	1
+defaulted-rules	GameSessionRestoreOptions..ctor(Rules)	1
+defaulted-rules	ScrRunOptions.Rules	1
+defaulted-rules	ScriptContent.Dialog(rules)	1
+defaulted-rules	SpellData.Create(fixes)	1
+defaulted-rules	SpellData.Open(fixes)	1
+defaulted-rules	TerrainViewerArguments.DataRules	1
+holds-large-class	AreaAiAssembly.PassageViews holds GameSessionOwner	1
+holds-large-class	AreaAiHost holds GameSessionOwner	1
+holds-large-class	AreaAiHostStamp holds GameSessionOwner	1
+holds-large-class	AreaAiObjects holds GameSessionOwner	1
+holds-large-class	AreaAmbientDriver holds GameSessionOwner	1
+holds-large-class	AreaBarter holds GameSessionOwner	1
+holds-large-class	AreaCanSpeak holds GameSessionOwner	1
+holds-large-class	AreaCombatHost holds GameSessionOwner	1
+holds-large-class	AreaConversationHost holds GameSessionOwner	1
+holds-large-class	AreaConversationHost.NewspaperPort holds GameSessionOwner	1
+holds-large-class	AreaConversationState holds GameSessionOwner	1
+holds-large-class	AreaCreatedCritters holds GameSessionOwner	1
+holds-large-class	AreaCreatedPieces.Known holds GameSessionOwner	1
+holds-large-class	AreaCreatedSceneryTargets holds GameSessionOwner	1
+holds-large-class	AreaCreationEditor holds GameSessionOwner	1
+holds-large-class	AreaDoorHost holds GameSessionOwner	1
+holds-large-class	AreaEyeCandyHost holds GameSessionOwner	1
+holds-large-class	AreaFireBurner holds GameSessionOwner	1
+holds-large-class	AreaFrameDriver holds GameSessionOwner	1
+holds-large-class	AreaGreeting holds GameSessionOwner	1
+holds-large-class	AreaHeroCastGoals holds GameSessionOwner	1
+holds-large-class	AreaHeroCombatHost holds GameSessionOwner	1
+holds-large-class	AreaHeroRunsHost holds GameSessionOwner	1
+holds-large-class	AreaItemScriptHost holds GameSessionOwner	1
+holds-large-class	AreaItemWindowContext holds GameSessionOwner	1
+holds-large-class	AreaKnockbackHost holds GameSessionOwner	1
+holds-large-class	AreaKnockbackItems holds GameSessionOwner	1
+holds-large-class	AreaKnownObjects holds GameSessionOwner	1
+holds-large-class	AreaKnownTraps holds GameSessionOwner	1
+holds-large-class	AreaLedMapNpcBodies holds GameSessionOwner	1
+holds-large-class	AreaMissileHost holds GameSessionOwner	1
+holds-large-class	AreaObjectRunEnds holds GameSessionOwner	1
+holds-large-class	AreaPortals.LivePassages holds GameSessionOwner	1
+holds-large-class	AreaProjectile holds GameSessionOwner	1
+holds-large-class	AreaProjectileFlights.ProjectileMap holds GameSessionOwner	1
+holds-large-class	AreaProjectileHost holds GameSessionOwner	1
+holds-large-class	AreaQuickLoadResult holds GameSessionOwner	1
+holds-large-class	AreaRestockHost holds GameSessionOwner	1
+holds-large-class	AreaSceneryHost holds GameSessionOwner	1
+holds-large-class	AreaScriptHost holds GameSessionOwner	1
+holds-large-class	AreaShopLines holds GameSessionOwner	1
+holds-large-class	AreaShopSession holds GameSessionOwner	1
+holds-large-class	AreaSlideScripts.Host holds GameSessionOwner	1
+holds-large-class	AreaSpellCastMap holds GameSessionOwner	1
+holds-large-class	AreaThrownItemScripts holds GameSessionOwner	1
+holds-large-class	AreaTimedFidget holds GameSessionOwner	1
+holds-large-class	AreaTransitionCoordinator holds GameSessionOwner	1
+holds-large-class	AreaTraps holds GameSessionOwner	1
+holds-large-class	AreaUseScriptHost holds GameSessionOwner	1
+holds-large-class	AreaWorldMap holds GameSessionOwner	1
+holds-large-class	DialogStage holds GameSessionOwner	1
+holds-large-class	FrameStep holds GameSessionOwner	1
+holds-large-class	GameSessionCreationResult holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.BestPlan holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.CritterStatePorts holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.DangerPlan holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.DestroyedOwnerPorts holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.ItemScriptRuns holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.PassRemovals holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.RoundCallbackHold holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.SessionAiAdapter holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.SessionCellSource holds GameSessionOwner	1
+holds-large-class	GameSessionOwner.SessionFlagReads holds GameSessionOwner	1
+holds-large-class	HeroAdapter holds GameSessionOwner	1
+holds-large-class	IAiSceneLive holds GameSessionOwner	1
+holds-large-class	IAreaSpellMissileLive holds GameSessionOwner	1
+holds-large-class	IContainerOpeningLive holds GameSessionOwner	1
+holds-large-class	IHeroCastLive holds GameSessionOwner	1
+holds-large-class	IHeroCombatLive holds GameSessionOwner	1
+holds-large-class	IHeroKnockdownLive holds GameSessionOwner	1
+holds-large-class	IHeroLive holds GameSessionOwner	1
+holds-large-class	IItemAimLive holds GameSessionOwner	1
+holds-large-class	IMapChangeLive holds GameSessionOwner	1
+holds-large-class	IPcOccupancyLive holds GameSessionOwner	1
+holds-large-class	IProjectileLive holds GameSessionOwner	1
+holds-large-class	IScriptHooksLive holds GameSessionOwner	1
+holds-large-class	IScriptWritesLive holds GameSessionOwner	1
+holds-large-class	ISpellMissileCaster holds GameSessionOwner	1
+holds-large-class	QuestHeroLive holds GameSessionOwner	1
+holds-large-class	QuestItemAimLive holds GameSessionOwner	1
+holds-large-class	QuestWindowWalk holds GameSessionOwner	1
+holds-large-class	QuestWorld holds GameSessionOwner	1
+holds-large-class	QuestWorld.ContainerLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.KitAiSceneLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.KitProjectileLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.KitSpellMissileLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.MapLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.PcOccupancyLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.QuestCombatLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.QuestHeroCastLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.QuestKnockdownLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.QuestScriptHooksLive holds GameSessionOwner	1
+holds-large-class	QuestWorld.QuestScriptWritesLive holds GameSessionOwner	1
+holds-large-class	SessionAiRolls holds GameSessionOwner	1
+holds-large-class	SessionCombatRolls holds GameSessionOwner	1
+holds-large-class	SessionDialogAreaPort holds GameSessionOwner	1
+holds-large-class	SessionDialogCollegePort holds GameSessionOwner	1
+holds-large-class	SessionDialogCompanionPort holds GameSessionOwner	1
+holds-large-class	SessionDialogExperiencePort holds GameSessionOwner	1
+holds-large-class	SessionDialogFatePort holds GameSessionOwner	1
+holds-large-class	SessionDialogFollowerNamePort holds GameSessionOwner	1
+holds-large-class	SessionDialogGoldPort holds GameSessionOwner	1
+holds-large-class	SessionDialogInventoryPort holds GameSessionOwner	1
+holds-large-class	SessionDialogItemHoldPort holds GameSessionOwner	1
+holds-large-class	SessionDialogItemTakePort holds GameSessionOwner	1
+holds-large-class	SessionDialogPartyPort holds GameSessionOwner	1
+holds-large-class	SessionDialogPursePort holds GameSessionOwner	1
+holds-large-class	SessionDialogQuestPort holds GameSessionOwner	1
+holds-large-class	SessionDialogReputationPort holds GameSessionOwner	1
+holds-large-class	SessionDialogScriptStorePort holds GameSessionOwner	1
+holds-large-class	SessionDialogSkillPort holds GameSessionOwner	1
+holds-large-class	SessionDialogStatPort holds GameSessionOwner	1
+holds-large-class	SessionDialogStoryPort holds GameSessionOwner	1
+holds-large-class	SessionDialogTrainerPort holds GameSessionOwner	1
+holds-large-class	SessionEventSink holds GameSessionOwner	1
+holds-large-class	SessionFrame holds GameSessionOwner	1
+holds-large-class	SessionHeroMagickSave holds GameSessionOwner	1
+holds-large-class	SessionRestockRolls holds GameSessionOwner	1
+holds-large-class	SessionSpellCaster holds GameSessionOwner	1
+holds-large-class	SessionSpellCaster.FlagCastMap holds GameSessionOwner	1
+holds-large-class	SessionSpellRolls holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.CasterDamageLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.CaveChangeHost holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ClockLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.CompanionLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.DeathHost holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.GameCursorItem holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.HeroMessagesLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.HoverLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.MapChangeLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.MapChangeLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.MapTransferHandoff holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.PickLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ProjectileLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ProjectileLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.RestLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.RestockScreen holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ScriptFloatLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerAiSceneLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerAiSceneLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerCombatLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerCombatLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerContainerOpeningLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerContainerOpeningLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerDialogLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerEncounterLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerHeroCastLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerHeroCastLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerHeroLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerHeroLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerHeroPorts holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerHeroPush holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerItemAimLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerItemAimLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerKnockdownLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerKnockdownLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerPcOccupancyLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerPcOccupancyLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerScriptHooksLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerScriptHooksLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerScriptWritesLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerScriptWritesLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds GameSessionOwner	1
+holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds TerrainViewerApp	1
+holds-large-class	TerrainViewerApp.ViewerTileScriptLive holds TerrainViewerApp	1

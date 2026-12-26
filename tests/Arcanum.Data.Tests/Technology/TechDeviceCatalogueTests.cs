@@ -26,7 +26,7 @@ public sealed class TechDeviceCatalogueTests
             (L(151, 5), "[Maintain], Type: ChargeNBranch, Cost: 1"),
             (L(152, 1), "ChargesFromCells: 1"),
             (L(152, 5), "[Begin], Type: ChargeNBranch, Cost: 2"),
-            (L(153, 1), "Maintain: (3 @ 5), ChargesFromCells: 1")), SpellRecordTableTests.Types, SpellRecordMode.Strict);
+            (L(153, 1), "Maintain: (3 @ 5), ChargesFromCells: 1")), SpellRecordTableTests.Types, SpellRecordMode.Strict, fixes: null);
         Assert.AreEqual(SpellDataStatus.Read, read.Status, $"{read.Refusal}");
         var catalogue = TechDeviceCatalogue.Build([
             (6020, Item(7, -80, 1, 151, 10000, 10000, 10000, 10000)),

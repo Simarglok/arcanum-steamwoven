@@ -13,6 +13,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Architecture direction](architecture/decisions.md)
 - [Topic folders of the source projects](architecture/source-folders.md)
 - [Stage 2 of the code structure: the cuts inside the limits and the state to close first](architecture/stage-2-cuts.md)
+- [Rules of the code structure and the numbers that only fall](architecture/code-structure.md)
 - [Arcanum.Data: API, limits and commands](project/components/Arcanum.Data.md)
 - [Arcanum.Executable: the x86 interpreter of the player's Arcanum.exe](project/components/Arcanum.Executable.md)
 - [Arcanum.Godot viewer: shared-toolchain commands and known limits](project/components/Arcanum.Godot.md)

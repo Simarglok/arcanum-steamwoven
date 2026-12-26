@@ -108,7 +108,7 @@ public sealed class LifeStateTests
         LifeDamage? damage;
         do
         {
-            var resolution = AttackResolver.Resolve(request, owner.CombatRolls);
+            var resolution = AttackResolver.Resolve(request, owner.CombatRolls, criticalEffects: null, profile: CombatAnomalyProfile.Steamwoven);
             damage = resolution.Damage?.Recipient == DamageRecipient.Target ? LifeDamage.FromAttack(resolution) : null;
         }
         while (damage is not { HitPoints: > 0 and < 30 });

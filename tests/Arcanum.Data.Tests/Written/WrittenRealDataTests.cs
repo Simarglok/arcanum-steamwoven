@@ -32,7 +32,7 @@ public sealed class WrittenRealDataTests
         Console.WriteLine($"with a use script {useScripts}, with other scripts only {otherScripts}, magical {magical}, targeted {targeted}");
         Assert.AreEqual(0, targeted, "no written prototype asks for a target before its use");
         var bySubtype = rows.GroupBy(r => r.Written.Subtype).OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}");
-        var statuses = rows.Select(r => texts.Read(r.Written.Subtype, r.Written.TextStartLine, r.Prototype == WrittenTexts.NewspaperAlternatePrototype))
+        var statuses = rows.Select(r => texts.Read(r.Written.Subtype, r.Written.TextStartLine, r.Prototype == WrittenTexts.NewspaperAlternatePrototype, rules: null))
             .ToArray();
         var empty = rows.Zip(statuses).Count(p => p.Second.Readable && p.Second.Subtype is not WrittenSubtype.Picture && p.Second.Body.Count == 0);
         var spans = rows.Where(r => r.Written.Subtype is not (4 or 5)).Select(r => r.Written.TextEndLine - r.Written.TextStartLine).ToArray();
@@ -66,8 +66,8 @@ public sealed class WrittenRealDataTests
         var written = CombatFieldReader.ReadPrototype(prototypes.Read, vendorPrototype).Fields?.Written;
         Assert.IsNotNull(written, "the vendor's newspaper prototype is a written item");
         Assert.AreEqual((int)WrittenSubtype.Newspaper, written.Subtype);
-        Assert.IsTrue(texts.Headline(5000).Length > 0, "the new game's head issue has a headline");
-        Assert.IsTrue(texts.DefaultIssueChoices() > 0, "the newspaper file offers default issues above 5000");
-        Console.WriteLine($"default issue choices {texts.DefaultIssueChoices()}; vendor prototype start line {written.TextStartLine}");
+        Assert.IsTrue(texts.Headline(5000, rules: null).Length > 0, "the new game's head issue has a headline");
+        Assert.IsTrue(texts.DefaultIssueChoices(rules: null) > 0, "the newspaper file offers default issues above 5000");
+        Console.WriteLine($"default issue choices {texts.DefaultIssueChoices(rules: null)}; vendor prototype start line {written.TextStartLine}");
     }
 }

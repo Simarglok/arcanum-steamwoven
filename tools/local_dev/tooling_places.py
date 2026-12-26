@@ -58,7 +58,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
     il_compare launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn move_sources owner_checks perf_correlate port_report qa render007_dev sdk session_trace smoke smoke_history
-    smoke_pair smoke_verify smoke_waits smoke_zones start_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
+    smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
     world_dev world_runner world_zoom_dev
     """) + _in("steamwoven_ui", """
     bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check

@@ -46,14 +46,14 @@ public sealed class SpellRecordTableTests
 
     private static SpellRecordTable Read(MesFile list, SpellRecordMode mode)
     {
-        var read = SpellRecordTable.Read(list, Types, mode);
+        var read = SpellRecordTable.Read(list, Types, mode, fixes: null);
         Assert.AreEqual(SpellDataStatus.Read, read.Status, $"{mode}: {read.Refusal}");
         return read.Table!;
     }
 
     private static void Refused(MesFile list, SpellRecordMode mode, SpellDataStatus status, int entry, string? token = null)
     {
-        var read = SpellRecordTable.Read(list, Types, mode);
+        var read = SpellRecordTable.Read(list, Types, mode, fixes: null);
         Assert.AreEqual(status, read.Status, $"{mode}: {read.Refusal}");
         Assert.IsNull(read.Table);
         Assert.AreEqual((status, SpellRecordTable.Path, (int?)entry), (read.Refusal!.Status, read.Refusal.File, read.Refusal.Entry), $"{mode}");
@@ -332,7 +332,7 @@ public sealed class SpellRecordTableTests
     {
         var list = List((L(0, 1), "  IQ: 14, Cost: 5"), (L(7, 1), "Cost: 2, IQ: 30"), (L(79, 1), "IQ:-2"));
         var willpower = AutoLevelTables.ReadSpellWillpower(list);
-        var table = SpellRecordTable.Read(list, Types, SpellRecordMode.LikeOriginal).Table!;
+        var table = SpellRecordTable.Read(list, Types, SpellRecordMode.LikeOriginal, fixes: null).Table!;
         CollectionAssert.AreEqual(willpower.Minima!.ToArray(), table.Records.Take(80).Select(r => r.MinimumWillpower).ToArray());
     }
 
@@ -393,7 +393,7 @@ public sealed class SpellRecordTableTests
         var mes = Mes("{10}{a}");
         Assert.ThrowsExactly<ArgumentNullException>(() => SpellData.Create(mes, null!, mes, SpellRecordMode.Strict));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SpellData.Create(mes, mes, mes, (SpellRecordMode)7));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SpellRecordTable.Read(mes, Types, (SpellRecordMode)7));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SpellRecordTable.Read(mes, Types, (SpellRecordMode)7, fixes: null));
     }
 
     [TestMethod]

@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import github_tests, merge_turn, smoke, smoke_history, smoke_verify, smoke_zones
+from tools.local_dev import github_tests, merge_turn, smoke, smoke_history, smoke_verify, smoke_zones, structure_check
 
 KNOWN = ("map", "resources", "cast", "ai", "walk", "container-click", "census")
 CHECKOUT = "mine"
@@ -189,7 +189,7 @@ class RunTests(unittest.TestCase):
 
     github = {check: github_tests.Answer("ok", "GitHub run 7") for check in github_tests.JOBS}
 
-    def go(self, files: list[str], entries: list[dict], tree: str = "T1", half: bool = True) -> tuple[int, str]:
+    def go(self, files: list[str], entries: list[dict], tree: str = "T1", half: bool = True, faults: tuple[str, ...] = ()) -> tuple[int, str]:
         entries = [*entries, entry(99, step="mac-tests", tree=tree)] if half else entries  # the Mac's own half (ARC-DEV-5856)
         output = io.StringIO()
         with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", tuple(files))), \
@@ -199,9 +199,18 @@ class RunTests(unittest.TestCase):
                 mock.patch.object(smoke_history, "work_tree", return_value=tree), \
                 mock.patch.object(github_tests, "Github", return_value=mock.Mock(answer=lambda check: self.github.get(check, github_tests.Answer("none", "no run")))), \
                 mock.patch.object(smoke_verify, "docs_check", return_value=True), \
+                mock.patch.object(structure_check, "faults", return_value=list(faults)), \
                 mock.patch.object(smoke, "ROOT", Path("/x") / CHECKOUT), redirect_stdout(output):
             code = smoke.run(argparse.Namespace(target="verify-pr", base=None))
         return code, output.getvalue()
+
+    def test_a_fault_against_the_code_structure_fails_a_diff_whose_runs_are_all_there(self) -> None:  # ARC-DEV-5912
+        covered = (["tools/local_dev/smoke_zones.py"], [entry(1, "map", "resources", "cast", "ai")])
+        self.assertEqual(self.go(*covered)[0], 0)
+        code, text = self.go(*covered, faults=("src/A.cs:3: the comment begins with ARC-UI-1",))
+        self.assertEqual(code, 1)
+        self.assertIn("STRUCTURE src/A.cs:3", text)
+        self.assertNotIn("verify-pr PASS", text)
 
     def test_the_root_tests_and_docs_come_from_github_else_from_the_mac(self) -> None:  # ARC-DEV-5855
         files, root = ["tests/X.cs"], entry(4, step="root-tests")

@@ -31,13 +31,13 @@ public sealed class WholeMapMobileRowsRealDataTests
     {
         var (stack, catalog) = Open();
         using var _ = stack;
-        var patch = AreaMapPlans.ReadMapPatch(stack);
+        var patch = AreaMapPlans.ReadMapPatch(stack, data: null);
         int extra = 0, compared = 0, refusedBySnapshot = 0, rowsTotal = 0, wholeOnly = 0;
         var failures = new List<string>();
         foreach (var map in catalog.Maps)
         {
             if (map.SectorFiles.Count > AreaMapPlans.MaxSectorFiles) continue;
-            var created = AreaMapPlans.Create(stack, catalog, map.Name);
+            var created = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             if (created.Status != AreaMapPlanStatus.Ready) { failures.Add($"{map.Name}: plan {created.Status}"); continue; }
             using var owner = created.Plan!.Open();
             var snapshot = owner.LoadStrict();
@@ -79,7 +79,7 @@ public sealed class WholeMapMobileRowsRealDataTests
         var (stack, catalog) = Open();
         using var _ = stack;
         var map = catalog.Maps.Single(candidate => candidate.SectorFiles.Count > AreaMapPlans.MaxSectorFiles && candidate.Name == "arcanum1-024-fixed");
-        var read = WholeMapMobileRows.Read(catalog, map, AreaMapPlans.ReadMapPatch(stack));
+        var read = WholeMapMobileRows.Read(catalog, map, AreaMapPlans.ReadMapPatch(stack, data: null));
         Assert.IsTrue(read.Ready, read.Detail);
         var build = WholeMapMobileRows.Build(read.Facts);
         Assert.AreEqual(MapResidentRowsStatus.Ready, build.Status, build.Detail);
