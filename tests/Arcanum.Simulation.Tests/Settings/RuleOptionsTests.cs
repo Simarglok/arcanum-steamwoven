@@ -96,6 +96,60 @@ public sealed class RuleOptionsTests
         Assert.AreEqual((3300, 670), ExperienceRules.TunedDamageShare(1000, 1000, 10, 30, RuleOptions.Standard.With(RuleOptions.KillExperience, 1000)));
     }
 
+    // What the hits of a whole fight pay together, and what the last one leaves in the pool. The option of a hit is the one that holds when it falls.
+    private static (long Paid, int Pool) Fight(int worth, int damage, int maxHitPoints, int hits, Func<int, int> percent)
+    {
+        var (paid, pool) = (0L, worth);
+        for (var hit = 0; hit < hits; hit++)
+        {
+            (var award, pool) = ExperienceRules.TunedDamageShare(worth, pool, damage, maxHitPoints, RuleOptions.Standard.With(RuleOptions.KillExperience, percent(hit)));
+            Assert.IsTrue(award >= 0, $"hit {hit} pays {award}");
+            paid += award;
+        }
+        return (paid, pool);
+    }
+
+    [TestMethod]
+    [DataRow(60, 3, 60, 20, 50, 30L, DisplayName = "twenty small hits at half")]
+    [DataRow(60, 3, 60, 20, 10, 6L, DisplayName = "twenty small hits at a tenth")]
+    [DataRow(100, 1, 100, 100, 99, 99L, DisplayName = "a hundred hits just below the standard")]
+    [DataRow(100, 1, 100, 1, 99, 0L, DisplayName = "the first of them")]
+    public void SmallHitsPayThePercentageOfTheWholeFight(int worth, int damage, int maxHitPoints, int hits, int percent, long paid) =>
+        Assert.AreEqual(paid, Fight(worth, damage, maxHitPoints, hits, _ => percent).Paid);
+
+    [TestMethod]
+    public void TheHitsPayThePercentageOfWhatThePoolLostWhateverTheirSize()
+    {
+        foreach (var worth in new[] { 0, 1, 7, 60, 100, 1999, 100_000_000 })
+            foreach (var percent in new[] { 0, 1, 10, 33, 50, 99, 100, 101, 250, 1000 })
+                foreach (var damage in new[] { 1, 3, 7, 40, 150 })
+                    foreach (var hits in new[] { 1, 2, 5, 40, 120 })
+                    {
+                        var (paid, pool) = Fight(worth, damage, 100, hits, _ => percent);
+                        Assert.AreEqual((long)(worth - pool) * percent / 100, paid, $"worth {worth} at {percent} %, {hits} hits of {damage}");
+                    }
+    }
+
+    [TestMethod]
+    public void AtTheStandardEveryHitPaysItsShareFromAnyPool()
+    {
+        foreach (var worth in new[] { 0, 1, 60, 1999, 100_000_000 })
+            foreach (var pool in new[] { 0, 1, 59, 60, 2500, 100_000_000 })
+                foreach (var damage in new[] { 0, 1, 3, 40, 100, 1_000_000 })
+                    Assert.AreEqual(ExperienceRules.DamageShare(worth, pool, damage, 60), ExperienceRules.TunedDamageShare(worth, pool, damage, 60, RuleOptions.Standard));
+    }
+
+    [TestMethod]
+    public void AChangeDuringAFightCountsForTheHitsToComeOnly()
+    {
+        // Ten hits of 3 take 30 from the pool, the other ten the rest: each half pays at its own percentage.
+        Assert.AreEqual((15 + 60L, 0), Fight(60, 3, 60, 20, hit => hit < 10 ? 50 : 200));
+        Assert.AreEqual((60 + 15L, 0), Fight(60, 3, 60, 20, hit => hit < 10 ? 200 : 50));
+        Assert.AreEqual((0 + 30L, 0), Fight(60, 3, 60, 20, hit => hit < 10 ? 0 : 100));
+        // Changed to and fro at every hit: the ten hits at half pay 1 each, for a change cuts once more.
+        Assert.AreEqual((40L, 0), Fight(60, 3, 60, 20, hit => hit % 2 == 0 ? 50 : 100));
+    }
+
     [TestMethod]
     public void BuyingAndSellingBackNeverMakesMoneyAtTheLowestPrice()
     {
