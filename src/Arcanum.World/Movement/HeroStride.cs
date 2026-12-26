@@ -5,7 +5,7 @@ using Arcanum.Simulation.Navigation;
 namespace Arcanum.World;
 
 /// <summary>
-/// ARC-WORLD-5747 (ledger R5747-1): what the original's walk of the hero has left of its pixel offset at the centre of the tile it stands on. The original's walk adds one frame of its ART after another (0x43F7F0), so it seldom meets a
+/// What the original's walk of the hero has left of its pixel offset at the centre of the tile it stands on (ledger R5747-1). The original's walk adds one frame of its ART after another (0x43F7F0), so it seldom meets a
 /// centre exactly, and what is over stays while the path goes straight on; ours walks from centre to centre in even time. This counts the frames beside it, one step at a time, for the one question that depends on them: whether a
 /// retargeted walk plans off its tile's centre (0x426560, <see cref="HeroAdapter.PlanOwnWalk"/>). Nothing is drawn from it.
 /// </summary>

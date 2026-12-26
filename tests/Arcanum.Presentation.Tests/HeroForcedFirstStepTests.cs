@@ -116,7 +116,7 @@ public sealed class HeroForcedFirstStepTests
         CollectionAssert.AreEqual(f.Live.Adapter.PlanWalk(Goal, false, false).Steps.ToArray(), f.Plan(Goal).Steps.ToArray());
     }
 
-    // ARC-WORLD-5747: a walk ART whose ten frames each move the hero (x, y) pixels along +X (screen down and left); the other ways stand still, so their steps end on the centre.
+    // A walk ART whose ten frames each move the hero (x, y) pixels along +X (screen down and left); the other ways stand still, so their steps end on the centre.
     private static GaitTiming Timing(int x, int y)
     {
         var frames = new StrideFrames(Enumerable.Range(0, 80).Select(i => i / 10 == (int)NeighborDirection.XPlus ? (-x, y) : (0, 0)));
@@ -174,7 +174,7 @@ public sealed class HeroForcedFirstStepTests
         }
     }
 
-    // ARC-WORLD-5747 (0x4B7790 stores the cost and takes none, 0x433270 and the end step spare the local PC): a refused forced step is free, a walked tile is paid once.
+    // A refused forced step is free, a walked tile is paid once (0x4B7790 stores the cost and takes none, 0x433270 and the end step spare the local PC).
     [TestMethod]
     [DataRow(RuleMode.Original)]
     [DataRow(RuleMode.Steamwoven)]

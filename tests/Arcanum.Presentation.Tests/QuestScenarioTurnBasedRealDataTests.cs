@@ -468,7 +468,7 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         }
     }
 
-    // ARC-WORLD-5747: a hero off its tile's centre that faces a living critter pays nothing for the walk that critter refuses (Original); Steamwoven walks the ordinary route and pays its tiles alone.
+    // A hero off its tile's centre that faces a living critter pays nothing for the walk that critter refuses (Original); Steamwoven walks the ordinary route and pays its tiles alone.
     [TestMethod, TestCategory("RealData")]
     [DataRow(RuleMode.Steamwoven)]
     [DataRow(RuleMode.Original)]

@@ -18,7 +18,7 @@ public sealed record GaitStride(int FramesPerCycle, int ArtFramesPerSecond, int 
     // tile fraction for this symmetric stride), research L7.
     internal const int AxisAlong = 40, AxisAcross = 20, DiagonalStep = 80;
 
-    /// <summary>ARC-WORLD-5747: the offsets of the ART's single frames, which only <see cref="HeroStride"/> reads; null for a stride given by its sums alone or an ART without the eight rotations.</summary>
+    /// <summary>The offsets of the ART's single frames, which only <see cref="HeroStride"/> reads; null for a stride given by its sums alone or an ART without the eight rotations.</summary>
     public StrideFrames? Frames { get; init; }
 
     /// <summary>
@@ -39,7 +39,7 @@ public sealed record GaitStride(int FramesPerCycle, int ArtFramesPerSecond, int 
     }
 }
 
-/// <summary>ARC-WORLD-5747: the pixel offset each frame of a walk or run ART adds to the walker, by rotation (<see cref="NeighborDirection"/>, the original's numbers). Compared by value, as the stride that holds it.</summary>
+/// <summary>The pixel offset each frame of a walk or run ART adds to the walker, by rotation (<see cref="NeighborDirection"/>, the original's numbers). Compared by value, as the stride that holds it.</summary>
 public sealed class StrideFrames : IEquatable<StrideFrames>
 {
     private const int Rotations = 8;

@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-WORLD-5747 opt-in (<c>DAT_ROOT</c>, the game folder): what an ordinary walk of the original leaves of its pixel offset at a tile's centre (ledger R5747-1), counted by <see cref="HeroStride"/> over the frame offsets of the
+/// Opt-in (<c>DAT_ROOT</c>, the game folder): what an ordinary walk of the original leaves of its pixel offset at a tile's centre (ledger R5747-1), counted by <see cref="HeroStride"/> over the frame offsets of the
 /// installed walk (animation letter b) and run (g) ARTs of the hero's bodies. A path of at most 8 tiles starts on frame 0 and offset 0, 0 and ends with 0, 0, so its first seven centres are the ones a retarget can meet.
 /// Numbers only, no art.
 /// </summary>

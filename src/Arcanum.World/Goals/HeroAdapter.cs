@@ -530,7 +530,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         return LosesClick ? new(AiHeroPlanOutcome.NoPath) : PlanWalk(destination, running, straight);
     }
 
-    // ARC-WORLD-5747 (ledger R5747-1): a retarget on a straight way finds the rest of the original's stride at the centre, so its plan begins with one more tile straight on too.
+    // A retarget on a straight way finds the rest of the original's stride at the centre, so its plan begins with one more tile straight on too (ledger R5747-1).
     private bool KeepsStride(CellCoord here) => _live.Session?.Rules.Navigation.RetargetWalksOneMoreTile == true && ReferenceEquals(_strideSession, ObjectMark.Of(_live.Session)) && _stride.RestOn(here) != (0, 0);
 
     private bool LosesClick => _live.Session?.Rules.Navigation.OffCentreWalkLosesClick == true;

@@ -102,7 +102,7 @@ public sealed class RuleModeTests
         // ARC-WORLD-5698: WO6, the hero's walk off the tile's centre loses its click before a refused forced step under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.OffCentreWalkLosesClick);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.OffCentreWalkLosesClick);
-        // ARC-WORLD-5747: R5747-1, a retargeted walk goes one more tile straight on under Original only.
+        // A retargeted walk goes one more tile straight on under Original only (R5747-1).
         Assert.IsTrue(GameRules.Original.Navigation.RetargetWalksOneMoreTile);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.RetargetWalksOneMoreTile);
         Assert.IsTrue(GameRules.Original.Navigation.FarNpcWalkDoesNotStart);
