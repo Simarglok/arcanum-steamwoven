@@ -124,6 +124,11 @@ class SheetTabSignTests(unittest.TestCase):
             st.build(self.root, own)
 
     def test_the_shared_sets_are_never_written(self) -> None:
+        with tempfile.TemporaryDirectory() as bare:          # not there yet: they are not made either
+            for name in ("masters", "baked/x1", "Baked/x1", "backup-pre-X"):
+                with self.subTest(absent=name), self.assertRaises(st.SignError):
+                    st.write(self.parts, Path(bare) / name, Path(bare), self.masters)
+            self.assertEqual([], list(Path(bare).iterdir()))
         source, backup = self.root / "set", self.root / "backup-pre-X"
         for folder in (source, backup, self.root / "baked"):
             folder.mkdir()

@@ -154,7 +154,8 @@ def write(parts: dict[str, np.ndarray], folder: Path, local_root: Path, source: 
     here, root = folder.resolve(), local_root.resolve()
     kept = [p for p in (root / "masters", root / "baked", source, *root.glob("backup-*")) if p.exists()]
     held = [p for p in (here, *here.parents) if p.exists()]          # by identity: a disk may not tell `Masters` from `masters`
-    if root not in here.parents or any(p.samefile(k) for p in held for k in kept):
+    first = here.relative_to(root).parts[0].casefold() if root in here.parents else ""
+    if not first or first in ("masters", "baked") or first.startswith("backup-") or any(p.samefile(k) for p in held for k in kept):
         raise SignError(f"{folder} must be a folder of its own in the ignored {local_root}, not the masters read, the shared masters, a baked set or a backup")
     here.mkdir(parents=True, exist_ok=True)
     for ident, part in parts.items():
