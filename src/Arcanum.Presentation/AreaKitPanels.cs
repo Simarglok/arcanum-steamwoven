@@ -1,9 +1,11 @@
+using Arcanum.Presentation.Hud;
+
 namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-3335: the panels of the pop-ups that stand over the world or a window with no kit window of their own, drawn whole from the kit: the part of the art's rectangle and, outside it, the kit's shared soft shadow (#3249: 13 px down and right,
 /// sigma 16 px, strength 0.7 of a master 3.6 px to the unit, the numbers of <see cref="AreaKitRoundParts"/>). The numbers are the panel's own scale: a panel is a large part, so they do not grow with it as a round button's do. Godot-free: the table and
-/// the function the shader mirrors. The follower's order menu (art 826) keeps its art until its master's rows stand on the original's; the six panes of the bottom strip's message window (arts 200, 274, 291, 298, 354, 564) are not here yet, and arts 7, 288, 290, 328, 642 and 842 are drawn by no window of the viewer.
+/// the function the shader mirrors. The follower's order menu (art 826) keeps its art until its master's rows stand on the original's; the panes of the bottom strip's message window are <see cref="Panes"/>; arts 7, 288, 290, 328, 642 and 842 are drawn by no window of the viewer.
 /// </summary>
 public static class AreaKitPanels
 {
@@ -13,6 +15,20 @@ public static class AreaKitPanels
         [AreaFateLayout.BackgroundArt] = new("hardware.fate_base", 900, 852),
         [AreaSleepLayout.BackgroundArt] = new("hardware.sleep_base", 816, 546),
         [AreaDialogBoxLayout.BackgroundArt] = new("hardware.dialoguebox", 1170, 492),
+    };
+
+    /// <summary>
+    /// The panes of the bottom strip's message window and their kit parts: the message window, the skills, the order line, the magick weapon, the quantity and the map note. They lie in the strip's own window, where the original paints a black seam round
+    /// them and no shadow, so the shared shadow is not cast. (ARC-UI-5803)
+    /// </summary>
+    public static IReadOnlyDictionary<int, SteamwovenKitFlatSpec> Panes { get; } = new Dictionary<int, SteamwovenKitFlatSpec>
+    {
+        [AreaMessageLayout.BackgroundArt] = new("hardware.dialoguewindow", 1476, 384),
+        [SkillPaneRules.BackgroundArt] = new("hardware.skill_rot", 1476, 384),
+        [OrderLine.BackgroundArt] = new("hardware.broadcast_rot", 1476, 384),
+        [MagickWeaponPaneRules.BackgroundArt] = new("hardware.magickweapon_rot", 1476, 384),
+        [QuantityPaneRules.BackgroundArt] = new("hardware.multimove_base", 1500, 402),
+        [MapNoteEntry.BackgroundArt] = new("hardware.mpwt_rot", 1476, 384),
     };
 
     public const float ShadowOffset = AreaKitRoundParts.BaseShadowOffset, ShadowSigma = AreaKitRoundParts.BaseShadowSigma, ShadowStrength = AreaKitRoundParts.ShadowStrength;

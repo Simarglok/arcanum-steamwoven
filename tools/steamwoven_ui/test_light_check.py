@@ -168,7 +168,7 @@ class TableTests(unittest.TestCase):
     def test_the_round_parts_stand_on_the_middle_of_the_originals_circle(self) -> None:
         middles = {"hardware.cycle_ring": ((15.0, 15.0), follower_plate.SOCKETS[0]), "hardware.delete_ring": ((26.67, 26.67), (131.61, 372.10)),
                    "hardware.hud_ring": ((27.42, 26.65), (86 + hud_ring_build.CENTRE[0], 16 + hud_ring_build.CENTRE[1])), "hardware.hud_top_ring": ((15.0, 15.0), (605 + 10.55, 9 + 10.37)),
-                   "hardware.lens_ring": ((52.5, 52.5), (56.5, 53.5)), "hardware.lens_ring_filled": ((52.5, 52.5), (56.5, 53.5)), "hardware.menu_ring": ((35.53, 35.03), (703.5, 83.05)), "hardware.sheet_tab_ring": ((27.39, 26.78), (615.0, 30.5))}
+                   "hardware.lens_ring": ((52.5, 52.5), (56.5, 53.5)), "hardware.lens_ring_filled": ((52.5, 52.5), (56.5, 53.5)), "hardware.menu_ring": ((35.53, 35.03), (703.5, 83.05)), "hardware.pane_ring": ((26.67, 26.67), (101.65, 74.2)), "hardware.sheet_tab_ring": ((27.39, 26.78), (615.0, 30.5))}
         for ident, (own, circle) in middles.items():       # the opening's middle in the part, the circle fitted to the original's ring (units)
             corner = lc.PLACES[ident][1:]
             self.assertLessEqual(math.dist((corner[0] + own[0], corner[1] + own[1]), circle), 0.5, ident)

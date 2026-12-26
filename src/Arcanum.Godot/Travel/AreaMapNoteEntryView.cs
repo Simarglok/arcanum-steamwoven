@@ -34,22 +34,9 @@ public partial class AreaMapNoteEntryView : Control
     // ARC-UI-3347: the note markers of the kit, through the round-part layer (their rects stay for the pointer).
     internal readonly AreaKitRoundPartsLayer _rings = new();
 
-    public override void _EnterTree()
-    {
-        InterfaceHd.Changed += KitChanged;
-        GetViewport().SizeChanged += KitChanged;
-    }
+    internal readonly AreaKitPane _kit;
 
-    public override void _ExitTree()
-    {
-        InterfaceHd.Changed -= KitChanged;
-        GetViewport().SizeChanged -= KitChanged;
-    }
-
-    private void KitChanged()
-    {
-        if (IsNodeReady()) RenderButtons();
-    }
+    public AreaMapNoteEntryView() => _kit = new(RenderButtons);
 
     public override void _Ready()
     {
@@ -59,6 +46,7 @@ public partial class AreaMapNoteEntryView : Control
         // The background takes the clicks over the pane, so the message window under it does not scroll its entries.
         _background = new TextureRect { Name = "Background", Position = Local(MapNoteEntry.BackgroundX, MapNoteEntry.BackgroundY), MouseFilter = MouseFilterEnum.Stop };
         AddChild(_background);
+        AddChild(_kit);
         _text = new TextLayer { Name = "Text", MouseFilter = MouseFilterEnum.Ignore, Position = Local(MapNoteEntry.TextX, MapNoteEntry.TextY), ClipContents = true,
             Size = new Vector2(MapNoteEntry.TextWidth, MapNoteEntry.TextHeight) };
         AreaArtTextDraw.Prepare(_text);
@@ -74,6 +62,7 @@ public partial class AreaMapNoteEntryView : Control
             _markers[m] = MakeButton("NoteMarker" + marker.Type, marker.X, marker.Y, true, m);
         }
         AddChild(_rings);
+        AddChild(_kit.Faces);
         // Hidden mid-press (the bars went away): no release reaches the view, so the press and the hover are forgotten.
         VisibilityChanged += () => { if (!Visible) { _held = null; _hovered = null; Render(); } };
         Render();
@@ -147,13 +136,19 @@ public partial class AreaMapNoteEntryView : Control
     private void RenderButtons()
     {
         var rings = new List<AreaKitRoundPartsLayer.Item>();
-        for (var b = 0; b < _buttons.Length; b++) DrawButton(_buttons[b], _look?.Buttons.ElementAtOrDefault(b), (false, b), false);
+        _kit.Show(MapNoteEntry.BackgroundArt, _background);
+        for (var b = 0; b < _buttons.Length; b++)
+        {
+            var frame = DrawButton(_buttons[b], _look?.Buttons.ElementAtOrDefault(b), (false, b), false);
+            if (!_kit.Lay(_buttons[b], MapNoteEntry.Buttons[b].Art, frame)) _buttons[b].SelfModulate = Colors.White;
+        }
         for (var m = 0; m < _markers.Length; m++)
         {
             var frame = DrawButton(_markers[m], _look?.Markers.ElementAtOrDefault(m), (true, m), MapNoteEntry.Markers[m].Type == _marker);
-            AreaKitRingButtonRect.Apply(_markers[m], MapNoteEntry.Markers[m].Art, frame, rings);
+            if (!_kit.Lay(_markers[m], MapNoteEntry.Markers[m].Art, frame)) AreaKitRingButtonRect.Apply(_markers[m], MapNoteEntry.Markers[m].Art, frame, rings);
         }
         _rings.Show(rings);
+        _kit.ShowFaces();
     }
 
     // A button's frame (GB4): down while held with the pointer over it (a radio button also while chosen); lit (two steps) under the pointer; else idle. A button whose art

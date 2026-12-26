@@ -18,7 +18,7 @@ public sealed class SteamwovenKitTests
         ("hardware.hud_plate_left", 948, 150), ("hardware.hud_plate_right", 948, 150), ("hardware.hud_top_slot", 150, 144), ("hardware.hud_top_ring", 108, 108),
         ("hardware.hud_top_clock", 486, 132), ("hardware.hud_top_infinity", 108, 108), ("hardware.hud_top_hourglass", 78, 132), ("hardware.hud_top_rivet", 30, 30),
         ("hardware.hud_vial", 204, 558), ("hardware.hud_vial_r", 204, 558), ("hardware.hud_cylinder", 108, 324), ("hardware.hud_cylinder_r", 108, 324), ("hardware.hud_wires", 114, 144),
-        ("hardware.hud_ring", 198, 192), ("hardware.hud_dial", 144, 144), ("hardware.hud_gem", 138, 144), ("hardware.hud_slot", 138, 144), ("hardware.hud_rail", 144, 48),
+        ("hardware.hud_ring", 198, 192), ("hardware.hud_dial", 144, 144), ("hardware.hud_gem", 138, 144), ("hardware.hud_slot", 138, 144),
         // ARC-UI-3260: the metal of the two-strip menu screens' strips (their top strip's rivets are the HUD's own part).
         ("hardware.menu_plate_left", 966, 150), ("hardware.menu_plate_right", 966, 150), ("hardware.menu_window", 1476, 384), ("hardware.menu_ring", 258, 258),
     ];
@@ -190,30 +190,34 @@ public sealed class SteamwovenKitTests
         Assert.IsTrue(layer.Exact);
     }
 
-    /// <summary>ARC-UI-4226: the four rings of the bottom strip are anchored to their buttons: at each size the centre of a ring's opening is on the centre of its button (the button's top left snapped to whole pixels as the engine does)
-    /// to half a device pixel on each axis, the opening's own fraction of a pixel and nothing else.</summary>
+    /// <summary>The four rings of the bottom strip stand where the original paints them, 0.68 right of and 0.29 below the middle of their button's 39-unit art, at every window size: they are not rounded to whole pixels. The dome goes with the
+    /// ring; its signs are drawn at the original's places in the parts (SIGN_SHIFT of tools/steamwoven_ui/strip_details.py). (ARC-UI-4226, ARC-UI-5939)</summary>
     [TestMethod]
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
     [DataRow(1366, 768, SteamwovenStep.Half)]
-    public void BottomStripRingsStandOnTheirButtons(int width, int height, SteamwovenStep step)
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void BottomStripRingsStandOnTheOriginalsRings(int width, int height, SteamwovenStep step)
     {
-        (double X, double Y)[] buttons = [(86.0, 16.0), (693.0, 15.0), (649.0, 53.0), (693.0, 98.0)];   // combat, skills, spells, schematics: art 470, 472, 473, 471
+        (AreaBarButton Button, double X, double Y)[] buttons = [(AreaBarButton.Combat, 86, 16), (AreaBarButton.Skills, 693, 15), (AreaBarButton.Spells, 649, 53), (AreaBarButton.Schematics, 693, 98)];
         var plan = Plan(width, height);
         var composed = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Bottom).Value!;
-        var spec = SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers;
         var rect = plan.Column.BottomStrip;
         var unit = (double)rect.Width / 800;
-        var rings = Enumerable.Range(0, spec.Count).Where(i => spec[i].Part == "hardware.hud_ring").ToList();
+        var rings = composed.Layers.Where(layer => layer.PartId == "hardware.hud_ring").ToList();
         Assert.AreEqual(buttons.Length, rings.Count);
-        for (var k = 0; k < rings.Count; k++)
+        foreach (var ((button, x, y), ring) in buttons.Zip(rings))
         {
-            Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
-            var draw = composed.Layers[rings[k]].Rect;
-            var (openX, openY) = (draw.X + SteamwovenKitComposer.RingOpeningX / 198 * draw.Width, draw.Y + SteamwovenKitComposer.RingOpeningY / 192 * draw.Height);
-            var (centreX, centreY) = (rect.X + buttons[k].X * unit + 39 * unit / 2, rect.Y + buttons[k].Y * unit + 39 * unit / 2);
-            Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
+            var place = ring.Place!.Value;
+            var (ringX, ringY) = ((place.X + SteamwovenKitComposer.RingOpeningX / 198 * place.Width - rect.X) / unit, (place.Y + SteamwovenKitComposer.RingOpeningY / 192 * place.Height - rect.Y) / unit);
+            Assert.AreEqual(x + 20.18, ringX, 0.05, $"{button} at {width}x{height}");
+            Assert.AreEqual(y + 19.79, ringY, 0.05, $"{button} at {width}x{height}");
+            Assert.IsTrue(Math.Abs(ring.Rect.X - place.X) <= 1 && Math.Abs(ring.Rect.Y - place.Y) <= 1, "the whole-pixel bounds are the same place");
+            var face = SteamwovenKitComposer.RingedFace(composed, button)!.Value;
+            Assert.AreEqual(ringX, (face.X + face.Side / 2 - rect.X) / unit, 0.001, "the dome is concentric with the ring");
+            Assert.AreEqual(ringY, (face.Y + face.Side / 2 - rect.Y) / unit, 0.001, "the dome is concentric with the ring");
         }
+        Assert.IsTrue(composed.Layers.All(layer => layer.Place is null == layer.PartId is not ("hardware.hud_ring" or SteamwovenKitTable.LampHousing)), "every other part stands on whole pixels");
     }
 
     /// <summary>ARC-UI-5407: the ten hotkey slot frames stand on their slots to half a device pixel, and a slot's icon (32 units from the slot's whole-pixel corner) covers the frame's opening from side to side: no strip of the well shows beside it.</summary>
@@ -925,7 +929,10 @@ public sealed class SteamwovenKitTests
         int[] plates = [671, 688];
         // ARC-UI-3352 (#3269): the wells of the schematic window's assemble button, one look each.
         int[] wells = [358, 359, 360];
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        // The bottom strip's counter pictures, one look each; the mana store's (469) stays the pack's. (ARC-UI-5928)
+        int[] counters = [Arcanum.Presentation.Hud.BarCounterRules.GoldIcon, 250, 251, 252, 253];
+        Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(469));
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-3189: the maintain bar's slots and plugs, each its own part.
         CollectionAssert.AreEqual(new[] { "splslt1", "splslt2", "splslt3", "splslt4", "splslt5", "sp_plugged1", "sp_plugged2", "sp_plugged3", "sp_plugged4", "sp_plugged5" },
@@ -940,7 +947,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well or a maintain slot none");
+            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !counters.Contains(art) && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well, a counter picture or a maintain slot none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
@@ -975,16 +982,16 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
-    [DataRow(1024, 768, SteamwovenStep.Half)]
-    public void The_hot_key_lamp_s_socket_is_in_the_housing_as_it_is_drawn(int width, int height, SteamwovenStep step)
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void The_hot_key_lamp_s_socket_is_at_the_original_s_lamp(int width, int height, SteamwovenStep step)
     {
-        // ARC-UI-5240: 1.51 units right of and 0.83 below the original's lamp (623, 21), and never more than half a pixel's rounding of the housing from it.
+        // The original's lamp stands at 623, 21 of the strip; the housing is not rounded to whole pixels. (ARC-UI-5941)
         var plan = Plan(width, height);
         var strip = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Bottom).Value!;
         var at = SteamwovenKitComposer.LampSocketCentre(strip)!.Value;
         var unit = strip.Board.Rect.Width / 800.0;
-        Assert.AreEqual(strip.Board.Rect.X + 624.51 * unit, at.X, 0.75);
-        Assert.AreEqual(strip.Board.Rect.Y + 21.83 * unit, at.Y, 0.75);
+        Assert.AreEqual(623, (at.X - strip.Board.Rect.X) / unit, 0.1);
+        Assert.AreEqual(21, (at.Y - strip.Board.Rect.Y) / unit, 0.1);
         Assert.IsNull(SteamwovenKitComposer.LampSocketCentre(strip with { Layers = [] }));
         Assert.IsNull(SteamwovenKitComposer.LampSocketCentre(null));
     }

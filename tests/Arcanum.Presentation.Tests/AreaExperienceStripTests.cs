@@ -113,14 +113,15 @@ public sealed class AreaExperienceStripTests
             var draws = SteamwovenKitComposer.ExperienceSections(plan, SectionSet(plan.Layout.Step)).Value!;
             Assert.AreEqual(10, draws.Count);
             var strip = plan.Column.BottomStrip;
-            var units = SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers.Where(layer => layer.Part == "hardware.hud_rail").ToArray();
+            // Where the ten unlit units of the row start (RAIL_LEFT of tools/steamwoven_ui/gauge_kit.py); they are in the strip's dial, no layer of their own.
+            int[] units = [780, 918, 1056, 1200, 1338, 1464, 1602, 1740, 1884, 2022];
             for (var n = 0; n < 10; n++)
             {
                 var (draw, section) = (draws[773 + n], SteamwovenKitTable.ExperienceSections[773 + n]);
                 Assert.AreEqual((strip.X + SteamwovenKitComposer.Device(plan, section.MasterX), strip.Y + SteamwovenKitComposer.Device(plan, section.MasterY)), (draw.Rect.X, draw.Rect.Y), $"{width}x{height} section {n + 1}");
                 Assert.AreEqual(draw.Rect, draw.Clip, "the section lies inside the strip");
                 // The tube of the unit (master px 26 to 77 of it) lies inside the section with room for its light on both sides.
-                Assert.IsTrue(units[n].MasterX + 26 - section.MasterX >= 36 && section.MasterX + section.MasterWidth - units[n].MasterX - 77 >= 36, $"section {n + 1}");
+                Assert.IsTrue(units[n] + 26 - section.MasterX >= 36 && section.MasterX + section.MasterWidth - units[n] - 77 >= 36, $"section {n + 1}");
                 if (width != 1024) Assert.IsTrue(draw.Exact, $"{width}x{height} section {n + 1} is drawn pixel for pixel");
             }
         }

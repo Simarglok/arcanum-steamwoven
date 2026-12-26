@@ -298,13 +298,12 @@ class LitSectionTests(unittest.TestCase):
             full = [x for x in range(image.w) if image.pixel(x, row)[3] == 255]
             self.assertEqual((full[0], full[-1]), (left, right - 1), n + 1)
 
-    def test_the_viewer_lays_the_sections_and_the_units_at_the_same_places(self) -> None:
+    def test_the_viewer_lays_the_sections_at_the_same_places(self) -> None:
         text = (Path(gk.__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         manifest = gk.load_manifest()
         for n in range(1, 11):
             w, h = gk.master_of(f"gauge.xp_pip{n}", manifest)
             self.assertIn(f'[{772 + n}] = ("gauge.xp_pip{n}", {gk.SECTION_LEFT[n - 1]}, {gk.SECTION_TOP}, {w}, {h})', text)
-            self.assertIn(f'new("hardware.hud_rail", {gk.RAIL_LEFT[n - 1]}, {gk.RAIL_TOP})', text)
 
 
 if __name__ == "__main__":
