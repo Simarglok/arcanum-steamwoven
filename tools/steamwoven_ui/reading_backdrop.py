@@ -197,8 +197,9 @@ def strip_shade(image: np.ndarray) -> np.ndarray:
 
 def desk_pictures(wood: np.ndarray, own_steps: bool) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """The desk (RGB) and its own pictures of the baked steps. The window lays the desk from px 474 (unit 131.67) and a sheet from unit 132, so one column of the desk stays open between the side bar and
-    a sheet; it takes the side bar's shade, else the shade of a sheet that brings it breaks there in a light line. The column is the first one of the master and of the steps x2-3 and x1-2 whatever
-    they average, so they get their own picture; at x1-3 the sheet covers it."""
+    a sheet; it takes the side bar's shade, else the shade of a sheet that brings it breaks there in a light line. The column is the first one of the master and of
+    the steps x2-3 and x1-2 whatever they average, so they get their own picture. A window below 1920 x 1080 scales x1-2 and there the sheet covers the column: under a shaded sheet it is one
+    pixel darker by a third at 1024 x 768, until the game lays both from one pixel."""
     shaded = pk.shaded(wood)
     desk = wood.copy()
     desk[:, 0] = shaded[:, 0]
