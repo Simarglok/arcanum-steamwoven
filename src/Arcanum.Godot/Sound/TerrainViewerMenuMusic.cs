@@ -5,13 +5,10 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-139: the main menu's music without a game session or a scene. The original's main theme loops the whole time from the start until a
-// game begins or a save loads (docs/audio/scheme-player.md, SN38). Since ARC-DEV-387 the start map loads only for a new character, so the menu
-// stands over no scene and no session; its pair (the shop map's start sector, 26/29: scheme 26 loops arcanum.mp3 at every hour, 29 loads
-// nothing) plays through a scheme player of its own, from the two slots <see cref="MainMenuSound.Choose(MainMenuSound.SoundPair?, MainMenuSound.SoundPair?, Func{int, bool})"/>
-// fills. The song belongs to the menu: it starts when the main menu (root window Main) opens and goes when the menu ends (a new game's map
-// open, a save loaded, any close); a scene published under the menu (the lazy start, a save's map) neither restarts nor stops it, and the
-// scene's own pair is not played while the menu stands. The in-play menu keeps the game's music. The session's sound state is not touched.
+// The main menu's music, without a game session or a scene: the main theme loops from the start until a game begins or a save loads (docs/audio/scheme-player.md, SN38). Its pair (the shop map's start sector, 26/29: scheme 26 loops
+// arcanum.mp3 at every hour, 29 loads nothing) plays through a scheme player of its own, from the two slots <see cref="MainMenuSound.Choose(MainMenuSound.SoundPair?, MainMenuSound.SoundPair?, Func{int, bool})"/> fills. The song
+// belongs to the menu: it starts when the main menu (root window Main) opens and goes when the menu ends (a new game's map, a loaded save, any close); a scene published under the menu neither restarts nor stops it, and the scene's own
+// pair is not played while the menu stands. The in-play menu keeps the game's music, and the session's sound state is not touched (ARC-UI-139, ARC-DEV-387).
 public partial class TerrainViewerApp
 {
     /// <summary>The menu has no game clock; its scheme plays at every hour (a reversed or short window in another module's menu scheme is not modelled).</summary>
@@ -41,7 +38,7 @@ public partial class TerrainViewerApp
         var slots = MainMenuSound.Choose(mapDefault, sector is null ? null : new(sector.MusicScheme, sector.AmbientScheme),
             id => catalog.Scheme(id).Status == SoundSchemeStatus.Loaded);
         // A scene that already stands under this menu (the menu reopened over a game) loses its sounds: the menu's song replaces them.
-        if (_areaSession is not null) StopSceneSound();
+        if (_scene.Session is not null) StopSceneSound();
         _menuMusic = new(new SchemePlayer(WrapReversedWindows), SchemeContent(slots.Slot0), SchemeContent(slots.Slot1));
         GD.Print($"ARC-UI-139 menu-music map={place.Map.Name} sector={(place.Sector is { } c ? $"{c.X},{c.Y}" : "none")} "
             + $"default={(mapDefault is { } d ? $"{d.Music}/{d.Ambient}" : "none")} pair={(sector is not null ? $"{sector.MusicScheme}/{sector.AmbientScheme}" : "none")} slots={slots.Slot0}/{slots.Slot1}");

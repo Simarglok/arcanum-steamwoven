@@ -202,7 +202,7 @@ public partial class TerrainViewerApp
         if (npc.Row.WorldX is null || npc.Row.WorldY is null || Number(npc.Row, CurrentArtSlot) is not { } aid) return null;
         if (!_createdCritterArt.TryGetValue(aid, out var load))
         {
-            _createdCritterArt[aid] = load = AreaCreatedCritterArt.Load(aid, area.ArtSources, extra.MappedName, _bodyArchives);
+            _createdCritterArt[aid] = load = ReadCritterArt(aid, area, extra);
             GD.Print($"ARC-DEV-370 created-critter-art art=0x{aid:X8} status={load.Status} detail={load.Detail}");
         }
         if (load.Visual is not { } visual || load.Pose is not { } pose) return null;

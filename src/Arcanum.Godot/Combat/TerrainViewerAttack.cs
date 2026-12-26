@@ -978,6 +978,9 @@ public partial class TerrainViewerApp
     private protected AreaDrawnBodies? _areaOverlay => _areaOverlays.Of(_readyArea);
     private protected object? _fallenStamp;
 
+    /// <summary>The next sync draws the fallen bodies again: what one of them is drawn with changed.</summary>
+    private void RecheckFallenBodies() => _fallenStamp = null;
+
     /// <summary>The shown map's frames with the fallen poses read so far (one instance per published map).</summary>
     private protected IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames()
     {
@@ -1073,7 +1076,7 @@ public partial class TerrainViewerApp
         var firstSight = !Equals((ObjectMark.Of(area), ObjectMark.Of(session)), _lyingBaseline);
         // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
         if (!ReferenceEquals(_fallenPosesOf, ObjectMark.Of(session))) { _fallenPoses.Clear(); _fallenPosesOf = ObjectMark.Of(session); }
-        if (firstSight) { _lyingBaseline = (ObjectMark.Of(area), ObjectMark.Of(session)); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
+        if (firstSight) { _lyingBaseline = (ObjectMark.Of(area), ObjectMark.Of(session)); _lyingShows.Clear(); ForgetDyingBarks(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
@@ -1103,7 +1106,7 @@ public partial class TerrainViewerApp
             if (animation is not { } anim || command is null || (visual is null && !TryBodyVisual(command.Visual, out visual))) continue;
             if (!_fallenPoses.TryGetValue((runtimeMap, entity, anim), out var load))
             {
-                load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), anim, _bodyArchives);
+                load = ReadFallenPose(area, visual, anim);
                 _fallenPoses[(runtimeMap, entity, anim)] = load;
                 GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={anim} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
             }
@@ -1201,7 +1204,7 @@ public partial class TerrainViewerApp
         var key = (area.Snapshot.RuntimeMap, entity, animation);
         if (!_fallenPoses.TryGetValue(key, out var load))
         {
-            load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);
+            load = ReadFallenPose(area, visual, animation);
             _fallenPoses[key] = load;
             GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
         }

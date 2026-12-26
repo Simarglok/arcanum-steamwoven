@@ -1,4 +1,5 @@
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 
 namespace Arcanum.Session;
 
@@ -39,5 +40,14 @@ public sealed partial class GameSessionOwner
         var dark = background == CharacterStatRules.DarkBackground && HeroLight is { } light && light() < DarkLightBelow;
         return new(Math.Clamp(ground.SectorAptitudeAdjustment, -100, 100), poisonLevel, crippledLegs, background, _clock.QueryClockSnapshot().Hour,
             ground.OutdoorTile, ground.NatureTile, HeroTempusFugitShift(), ground.WaterTile, dark);
+    }
+
+    /// <summary>The hero's effective stat with its life's poison and crippled legs (the cast host's and the maintain bar's reading);
+    /// null without a hero.</summary>
+    internal int? HeroEffectiveStat(CharacterStat stat)
+    {
+        if (QueryHeroLife() is not { } life) return null;
+        var state = life.Record.State;
+        return QueryHeroStats(HeroStatContext(Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)))?.Snapshot?.GetEffective(stat);
     }
 }
