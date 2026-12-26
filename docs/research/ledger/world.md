@@ -778,6 +778,9 @@ rotation for a companion's eye candy. `AreaCompanionTemplate.MapFacing` is now w
 placement recorded for it here, else `AreaAiHost.FacingOf` as the hero leaves, and the eye candy asks `FacingOf`. Not covered: an NPC with a dialog that walked or was turned (its
 greeting turns it) before it joined still starts from its map data, cell and facing (#5873). Both rule modes, no switch, no save step: an older save's missing placement now reads as the map data's facing.
 
+ARC-RENDER-5871 (2026-12-27, the same readings, nothing read anew): the picture follows it. A companion was drawn in its map data's facing until its first step after its group was built again (another map, a window move, a load);
+it is now always drawn in its own (`AreaCompanion.Facing`), and a turn in place is drawn at once. Both rule modes, no switch, nothing new saved.
+
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
 the AI walks, `AreaCompanionGroup.StandOf` for a companion. For the walking hero it is the grid actor's placement

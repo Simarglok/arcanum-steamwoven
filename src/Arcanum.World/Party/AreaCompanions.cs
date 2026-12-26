@@ -230,7 +230,9 @@ public sealed class AreaCompanion
     /// request's flag 0x10 (the approach walks' path step asks the flag builder with its second argument set, as the PC's walk does,
     /// ledger LR2 and LR10) and its steps are admitted like the PC's since ARC-WORLD-074; false keeps the ordinary overlay.</summary>
     public bool PassesCritters { get; internal set; }
-    /// <summary>ARC-WORLD-111: the gait clock of its drawn walk cycle; a rebuilt group starts a fresh one (its body at T0 until it moves).</summary>
+    /// <summary>ARC-RENDER-5871: the way it faces now, the one answer of the group for the drawing, the rules and the travel (the original's art rotation, which travels with the object, 0x4D39A0).</summary>
+    public NeighborDirection Facing => Grid.State.Facing;
+    /// <summary>ARC-WORLD-111: the gait clock of its drawn walk cycle; a rebuilt group starts a fresh one (until it moves or turns, its body is the T0 frame when it faces as its map data).</summary>
     public AreaBodyCycle Cycle { get; } = new();
     /// <summary>ARC-WORLD-115: whether the AI host's last step of it runs (its gait while the host holds it).</summary>
     public bool AiRunning { get; internal set; }
@@ -500,6 +502,7 @@ public sealed class AreaCompanionGroup
         var facing = RoutePlanner.Toward(state.CommittedCell, toward);
         if (facing == state.Facing) return;
         companion.Grid = Rebuilt(grid, state.Time, state.CommittedCell, facing);
+        companion.Cycle.Turn();
     }
 
     /// <summary>ARC-DEV-105 (MIG9 S5, the follower catch-up 0x4AD4D0, which ends in the move 0x43E770): the AI host's move of the companion
@@ -513,6 +516,7 @@ public sealed class AreaCompanionGroup
         var grid = companion.Grid;
         companion.Follow.Interrupt(grid.State.Time);
         companion.Grid = Rebuilt(grid, grid.State.Time, cell, facing ?? grid.State.Facing);
+        if (companion.Facing != grid.State.Facing) companion.Cycle.Turn();
         if (!keepOffset) companion.Centre();
         companion.Jumps++;
         return true;
@@ -770,7 +774,7 @@ public sealed class AreaCompanionGroup
         foreach (var companion in _companions)
         {
             if (!travelling.Contains(companion.Entity)) { changes.AddRange(Stay(companion)); continue; }
-            changes.AddRange(Arrive(companion.Template, _map, destination, arrival, companion.Grid.State.Facing));
+            changes.AddRange(Arrive(companion.Template, _map, destination, arrival, companion.Facing));
             carried.Add(companion);
         }
         return (changes.AsReadOnly(), carried.AsReadOnly());
@@ -837,7 +841,7 @@ public sealed class AreaCompanionGroup
     {
         ArgumentNullException.ThrowIfNull(session);
         return _companions.Where(c => session.QueryCompanion(c.Entity).Standing == CompanionStanding.Following)
-            .Select(c => (c.Template, c.Grid.State.Facing)).ToArray();
+            .Select(c => (c.Template, c.Facing)).ToArray();
     }
 
     /// <summary>
@@ -860,7 +864,7 @@ public sealed class AreaCompanionGroup
     {
         ArgumentNullException.ThrowIfNull(moveList);
         var travelling = moveList.Travelling.ToHashSet(StringComparer.Ordinal);
-        return _companions.Where(c => travelling.Contains(c.Entity)).Select(c => (c.Template, c.Grid.State.Facing)).ToArray();
+        return _companions.Where(c => travelling.Contains(c.Entity)).Select(c => (c.Template, c.Facing)).ToArray();
     }
 
     /// <summary>The companion of a speaker, if it stands on this map.</summary>

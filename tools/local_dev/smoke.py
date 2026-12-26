@@ -235,6 +235,7 @@ STAGE_ALSO_PASS = {
         "ARC-RENDER-5716 native-smoke visitor-worn PASS",
         "ARC-RENDER-5731 native-smoke visitor-light PASS",
         "ARC-RENDER-5735 native-smoke visitor-eye-candy PASS",
+        "ARC-RENDER-5871 native-smoke visitor-facing PASS",
         "ARC-RENDER-5795 native-smoke fallen-light PASS",
         "ARC-WORLD-5730 native-smoke visitor-steal PASS",
         "ARC-WORLD-5810 native-smoke visitor-item PASS",

@@ -306,6 +306,32 @@ public sealed class AreaCompanionTests
         }
     }
 
+    // ARC-RENDER-5871: a turn in place counts for the drawing as a step does, and the group built again from the record (another map, a load) answers the same facing on a new gait clock.
+    [TestMethod]
+    public void ACompanionTurnedInPlaceKeepsItsFacingInTheGroupBuiltAgain()
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var template = Templates(f).Single();
+        AreaCompanionGroup Build(int map) => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(map), SimulationTime.At(0));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+        var group = Build(1); var companion = group.Companions.Single();
+        Assert.AreEqual((template.MapFacing, false), (companion.Facing, companion.Cycle.Moved));
+        var away = (NeighborDirection)(((int)template.MapFacing + 4) % 8);
+        group.FaceTo(companion.Entity, RoutePlanner.Neighbor(companion.Grid.State.CommittedCell, template.MapFacing));
+        Assert.IsFalse(companion.Cycle.Moved, "a turn to where it faces is none");
+        group.FaceTo(companion.Entity, RoutePlanner.Neighbor(companion.Grid.State.CommittedCell, away));
+        Assert.AreEqual((away, true), (companion.Facing, companion.Cycle.Moved));
+        Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+        var again = Build(1).Companions.Single();
+        Assert.AreEqual((away, false), (again.Facing, again.Cycle.Moved));
+
+        // Carried to another map it arrives in the facing it left with.
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, AreaCompanionGroup.Arrive(template, new(1), new(2), new(3, 3), again.Facing)).Disposition);
+        var there = AreaCompanionPlacement.Where(session, new(1), template.Entity);
+        Assert.AreEqual((new SessionMapId(2), away), (there.Map, there.Placement!.Value.Facing));
+    }
+
     // ARC-RENDER-5551 (ledger WO9): the viewer's own follower host puts the offset of an interrupted push on the companion; it is drawn there, saved with its place, and gone with an action's end or on another map.
     [TestMethod]
     public void ACompanionKeepsTheOffsetOfAnInterruptedPush()

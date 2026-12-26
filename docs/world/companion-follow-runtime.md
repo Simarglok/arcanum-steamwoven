@@ -200,7 +200,9 @@ facing selects the ART rotation; a stand is animation 0 frame 0 (ST1, and the en
 - **Clock** (`AreaBodyCycle`): as the PC's, a walk's steps share one cycle; it restarts when the walker starts moving or
   changes gait. Frame = elapsed ms × ART fps ÷ 1000 mod frames, on the viewer's world clock (the clock the walks run on).
   A companion: its grid's drawn action and facing (`DiagnosticGridActor.RenderState`), its clock `AreaCompanion.Cycle`
-  living with its group; until it first moves it keeps its T0 frame and facing. An AI mover: walking or running while
+  living with its group; it is drawn in its own facing (`AreaCompanion.Facing`) also before it moves in a group built
+  again (another map, a load), as the original's art rotation travels with the object (0x4D39A0, ARC-RENDER-5871), and a turn
+  in place is drawn at once; only unmoved and facing as its map data it keeps its T0 frame. An AI mover: walking or running while
   its step lasts (`AreaAiMover.Stepping`, `Running` from the run's gait), else its stand frame turned as it faces (a
   turn in place is drawn at once); until it first moves, standing with its T0 facing keeps its T0 frame. Once moved, a
   body always stands on its stand ART: the T0 frame of a mirrored critter is placed by its unmirrored hotspot (the T0
