@@ -48,7 +48,7 @@ public sealed class HealingItemRealDataTests
         var placed = new SortedDictionary<int, int>(); var maps = 0; var withScripts = 0;
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            var plan = AreaMapPlans.Create(stack, catalog, map.Name);
+            var plan = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             if (plan.Plan is null) continue;
             using var owner = plan.Plan.Open();
             if (owner.Inspect().Snapshot is not { } snapshot || CombatFieldReader.ReadArea(snapshot).Objects is not { } objects) continue;

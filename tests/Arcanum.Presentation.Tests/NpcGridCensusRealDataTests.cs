@@ -36,7 +36,7 @@ public sealed class NpcGridCensusRealDataTests
         foreach (var map in catalog.Maps)
         {
             if (map.SectorFiles.Count > AreaMapPlans.MaxSectorFiles) continue;
-            var created = AreaMapPlans.Create(stack, catalog, map.Name);
+            var created = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             if (created.Status != AreaMapPlanStatus.Ready) { notReady++; continue; }
             using var owner = created.Plan!.Open();
             var snapshot = owner.LoadStrict();

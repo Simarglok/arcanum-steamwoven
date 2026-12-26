@@ -40,7 +40,7 @@ public sealed class LockpickRealDataTests
         var difficulties = new SortedDictionary<long, int>();
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            var plan = AreaMapPlans.Create(stack, catalog, map.Name);
+            var plan = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             if (plan.Plan is null) continue;
             using var owner = plan.Plan.Open();
             if (owner.Inspect().Snapshot is not { } snapshot) continue;
