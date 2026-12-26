@@ -5,7 +5,7 @@
     python3 -B tools/steamwoven_ui/fixtures.py build [--out DIR] [--only ID,...]
     python3 -B tools/steamwoven_ui/fixtures.py self-test
 
-Owner decision 2026-11-24 (#3098, option A): these parts are kit parts, not a layer of the window's old art. All but two (the item cell, drawn here, and the count signs, `count_icons.py`) are cut from the player's own HD pack (rule P, pack first): the character sheet's by `label_parts.py`
+Owner decision 2026-11-24 (#3098, option A): these parts are kit parts, not a layer of the window's old art. All but five (the item cell, drawn here, the count signs, `count_icons.py`, and the sheet's stat oval and two discs, made from the original's art 22 by `sheet_sockets.py`, ARC-UI-5989) are cut from the player's own HD pack (rule P, pack first): the character sheet's by `label_parts.py`
 (ARC-UI-3299) and `sheet_parts.py` (ARC-UI-3321), the inventory family's and the schematic window's by `window_parts.py` (ARC-UI-3474). One is drawn here by rule, deterministically, with no pixel of the original: the item grids'
 cell well (`grid.inventory_cells`, ARC-UI-3342). `build` writes its master PNG, RGBA, at the part's master size (the unit size x 3.6 on the 6 px grid, `kit_check.snap`), to `local/steamwoven-ui/masters/<id>.png`
 (ignored by git), ready for `bake.py`. The viewer's table of the same parts is `SteamwovenKitTable.FixtureUnits` (`src/Arcanum.Presentation/SteamwovenKitComposer.cs`); a test pins it to `FIXTURES` through `kit.json`.
@@ -51,7 +51,7 @@ class Fixture:
     height: int
     windows: tuple[str, ...]  # census windows that draw it
     note: str
-    cut: bool = False  # not drawn here: a picture cut from the player's own HD frame by `label_parts.py` (ARC-UI-3299), `sheet_parts.py` (ARC-UI-3321) `window_parts.py` (ARC-UI-3474), or made by `count_icons.py` (ARC-UI-3315)
+    cut: bool = False  # not drawn here: a picture cut from the player's own HD frame by `label_parts.py` (ARC-UI-3299), `sheet_parts.py` (ARC-UI-3321) `window_parts.py` (ARC-UI-3474), or made by `count_icons.py` (ARC-UI-3315) or `sheet_sockets.py` (ARC-UI-5989)
 
     @property
     def master(self) -> tuple[int, int]:
@@ -81,11 +81,11 @@ FIXTURES: tuple[Fixture, ...] = (
     Fixture("fixture.arrange_legend", 68, 34, INV, "the arrange button's legend at 691, 193: scattered tiles, a red arrow, a grid, old HD look", cut=True),
     Fixture("fixture.sheet_name_box", 390, 102, ("G05",), "the name and info box of the character sheet at 106, 2 in the old HD version's look: the figured brass frame with its curls and the black field (ARC-UI-3321)", cut=True),
     Fixture("fixture.sheet_derived_box", 488, 128, ("G05",), "the derived-stats and resistance box at 10, 270 in the old HD version's look: the figured brass frame with its curls, the black field and the divider (ARC-UI-3321)", cut=True),
-    Fixture("fixture.stat_oval", 80, 44, ("G05",), "the brass oval round a stat number, two sockets and the black pit, in the old HD look: eight of them, the first at 167, 105, then 143 right and 40 down", cut=True),
+    Fixture("fixture.stat_oval", 80, 44, ("G05",), "the brass oval round a stat number, two sockets and the dark green pit, as in the original: eight of them, the first at 167, 105, then 143 right and 40 down", cut=True),
     Fixture("fixture.align_dial", 109, 111, ("G05",), "the alignment dial at 3, 128 in the old HD look: brass bezel, paper face with ticks, hub, number pit (E and G are the label part; needle and number are live)", cut=True),
     Fixture("fixture.align_needle", 245, 105, ("G05",), "art 254's 21 needle frames from the HD pack, the baked grey shadow replaced by the soft shadow (#3249, 1.2 blur), 35-unit cells (#3312)", cut=True),
-    Fixture("fixture.health_disc", 87, 68, ("G05",), "the health disc, red heart, two sockets, at 405, 122, old HD look; kit +/- are 21 units, centred (original 19: minus 1 left, both 0.5 up)", cut=True),
-    Fixture("fixture.fatigue_disc", 87, 67, ("G05",), "the fatigue disc, blue cross, two sockets, at 405, 192, old HD look; kit +/- are 21 units, centred (original 19: minus 1 left, both 0.5 up)", cut=True),
+    Fixture("fixture.health_disc", 87, 68, ("G05",), "the health disc, red heart, two sockets, at 405, 122, as in the original; kit +/- are 21 units, centred (original 19: minus 1 left, both 0.5 up)", cut=True),
+    Fixture("fixture.fatigue_disc", 87, 67, ("G05",), "the fatigue disc, blue cross, two sockets, at 405, 192, as in the original; kit +/- are 21 units, centred (original 19: minus 1 left, both 0.5 up)", cut=True),
     Fixture("fixture.mt_ruler", 60, 332, ("G05",), "the magic and technology ruler at 740, 60 in the old HD look: parchment strip with ticks and divisions 75 50 25 0 25 50 75, magic sign, gear, two number caps", cut=True),
     Fixture("fixture.sheet_stat_names_l", 50, 160, ("G05",), "the stat names ST CN DX BE of the sheet at 131, 115 + 40 r in the old HD version's look (the part's corner is 120, 108)", cut=True),
     Fixture("fixture.sheet_stat_names_r", 55, 160, ("G05",), "the stat names IN WP PE CH of the sheet at 263, 115 + 40 r in the old HD version's look (the part's corner is 255, 108)", cut=True),

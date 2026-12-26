@@ -2833,6 +2833,15 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 
 `tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
 
+## Steamwoven stat ovals and discs of the character sheet (ARC-UI-5989)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/sheet_sockets.py build --out <dir>                      # the three parts from the original's art 22, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/sheet_sockets.py compare <picture> <x> <y> <scale>        # mean colour of the light and dark brass and of the inside against the original; the sheet's corner in px, px a unit
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. At 2560 x 1440 the sheet's corner is 320, 98 and the scale 2.4. Tests: `tools.steamwoven_ui.test_sheet_sockets`. `sheet_parts.py build` no longer writes these parts.
+
 ## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
 
 ```sh

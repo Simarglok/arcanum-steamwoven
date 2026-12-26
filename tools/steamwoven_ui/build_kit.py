@@ -117,13 +117,15 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "sheet_sockets": "ARC-UI-5989", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
     """ARC-DEV-4095: the module whose table makes this fixture's master; the provenance record names it, so a fixture no tool makes is an error."""
     if not fixture.cut:
         return "fixtures"
+    if fixture.ident in sheet_parts.REMADE:                   # the module itself needs the private venv
+        return "sheet_sockets"
     for module in (label_parts, sheet_parts, window_parts, follower_plate):
         if fixture.ident in module.BY_ID or module is sheet_parts and fixture.ident == sheet_parts.NEEDLE:
             return module.__name__.rsplit(".", 1)[-1]
@@ -146,6 +148,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
     if fixture.ident == window_parts.MOVED:
         how = "made from the original with three round holes by schem_rounds.py (ARC-UI-5742), once cut from the HD frame by window_parts.py"
+    if tool == "sheet_sockets":
+        how = "made from the original's own light by sheet_sockets.py (ARC-UI-5989)"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
     if tool == "count_icons":

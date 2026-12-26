@@ -26,7 +26,7 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual((row["status"], row["provenance"]), ("master", f"rule:{tool}:{fixture.ident}"), fixture.ident)
             self.assertIn(f"{tool}.py", row["note"], fixture.ident)
         for ident, tool in (("grid.inventory_cells", "fixtures"), ("fixture.sheet_dial_letters", "label_parts"), ("fixture.align_needle", "sheet_parts"),
-                            ("fixture.stat_oval", "sheet_parts"), ("fixture.pack_pit", "window_parts")):
+                            ("fixture.stat_oval", "sheet_sockets"), ("fixture.pack_pit", "window_parts")):
             self.assertEqual(build_kit.fixture_tool(BY(ident)), tool, ident)
 
     def test_a_cut_fixture_no_tool_makes_fails_the_build(self) -> None:
