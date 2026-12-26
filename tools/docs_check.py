@@ -31,6 +31,8 @@ Findings (each is an error, the exit code is 1 when there is one):
 * ``root-checks`` the root check block of ``AGENTS.md`` or of ``docs/workflow/toolchain.md`` is missing or differs from
               the commands of the daily build (``check_steps`` in ``tools/local_dev/daily.py``, ARC-DEV-3821; importing
               it needs Python 3.10+).
+* ``instructions``, ``where`` a path or command that the instructions of the agents name, or a file that the page "where is what" names, and
+              nobody has (``tools/docs_instructions.py``, ARC-DEV-5911).
 
 Links inside fenced code blocks and inline code are examples, not links.
 """
@@ -71,7 +73,7 @@ KNOWN_MISSING_SOURCES: dict[tuple[str, str], int] = {
     ("docs/research/dead-code-audit-2026-11-26.md", "tools/steamwoven_ui/image_rescue.py"): 1,
 }
 # files whose docs/ paths are synthetic test data, not references
-SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check.py")
+SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check.py", "tools/docs_instructions.py")
 
 
 OWNER_LIST = "docs/project/owner-recheck-list.md"
@@ -165,11 +167,16 @@ def ledger_problems(pages: dict[str, str], area_lines: int) -> list[str]:
     return problems
 
 
-def daily_root_checks() -> list[str]:
-    """The commands of the daily build's root check steps, one per line of a root check block."""
+def import_from_repository() -> None:
+    """Lets `from tools...` find this checkout."""
     repo = str(Path(__file__).resolve().parents[1])
     if repo not in sys.path:
         sys.path.append(repo)
+
+
+def daily_root_checks() -> list[str]:
+    """The commands of the daily build's root check steps, one per line of a root check block."""
+    import_from_repository()
     from tools.local_dev import daily
     steps = daily.check_steps("python3")
     run = [step.command[-1] if step.name == "dotnet" else " ".join(step.command) for step in steps]
@@ -379,6 +386,9 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
             problems.append(f"{page}: stale: it is in KNOWN_ORPHANS but does not exist")
     if "AGENTS.md" in present:  # the synthetic trees of the self-test have no agent rules
         problems += root_check_problems(texts)
+        import_from_repository()
+        from tools import docs_instructions
+        problems += docs_instructions.problems_of(present, texts, docs_instructions.launcher_parser(root))
     problems += source_problems(present, texts, KNOWN_MISSING_SOURCES if known_orphans is None else {})
     return problems
 
@@ -540,6 +550,11 @@ def self_test() -> int:
             return 1
     if slug("A `title` with [code](x.md) and link, 1") != "a-title-with-code-and-link-1":
         print("self-test: slug")
+        return 1
+    import_from_repository()
+    from tools import docs_instructions
+    if wrong := docs_instructions.self_test():
+        print("self-test: the instructions of the agents or where-is-what:", *wrong, sep="\n")
         return 1
     print("docs_check self-test passed")
     return 0
