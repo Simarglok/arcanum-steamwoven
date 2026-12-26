@@ -2,7 +2,7 @@
 
 docs/architecture/clocks-frame.md section 3.3: "Nothing in the rules reads Godot time". The viewer's one reader of the host's time for the
 world is the clock source in TerrainViewerWorld.cs (the fallback where no frame runs) and the frame stamp TickAreaClock hands to the frame
-step; the files below hold the rules that read the world clock and must hold no host-time call of their own.
+step. Every other read in the client is presentation, input or a measurement and stands in HOST_READS with its reason.
 """
 from __future__ import annotations
 
@@ -16,15 +16,50 @@ from tools.local_dev.source_files import source_files
 REPO = Path(__file__).resolve().parents[2]
 CLIENT = REPO / "src" / "Arcanum.Godot"
 GODOT = REPO / "tools" / "terrain-viewer" / "Godot"  # the tool project: the smoke files
-# The hero's attack and cast, projectiles, spell missiles, eye candy, dying and lying animations, body moves, blood pools, scenery,
-# the hero's knockdown, the light animation and the world clock's reader of the frame (TerrainViewerAreaLighting.cs also holds the one
-# host stamp the frame step is given, allowed below).
-RULE_FILES = (
-    "TerrainViewerAttack.cs", "TerrainViewerSpellCast.cs", "TerrainViewerProjectiles.cs", "TerrainViewerSpellMissiles.cs",
-    "TerrainViewerEyeCandy.cs", "TerrainViewerBodyMoves.cs", "TerrainViewerBloodPools.cs", "TerrainViewerDyingAnimation.cs",
-    "TerrainViewerHeroKnockdown.cs", "TerrainViewerSceneryAnimation.cs",
-)
-HOST_CALL = re.compile(r"\bTime\.GetTicks(?:Msec|Usec)\b")
+PRESS = "a held window button: its repeat (input)"
+# Every client file that reads the host's clock: how many times, and what for. None decides a rule of the world. A new reader, one more read in a
+# file of the list and an entry whose reads are gone each fail the check: either the code reads the session's frame clocks instead, or its line
+# here says why it may not (ARC-DEV-5897).
+HOST_READS = {
+    "AreaCharacterSheetArtView.cs": (2, PRESS),
+    "AreaCharacterSheetPageView.cs": (2, PRESS),
+    "AreaCharacterSheetSchemesView.cs": (2, PRESS),
+    "AreaCharacterSheetSpellsView.cs": (2, PRESS),
+    "AreaGameBarPanel.cs": (3, "how long a clicked bar button is drawn down"),
+    "AreaInventoryGridArea.cs": (4, PRESS + ", and the pointer's rest before an item's tip"),
+    "AreaQuantityPaneView.cs": (2, PRESS),
+    "AreaSaveListArtView.cs": (2, PRESS),
+    "AreaSchematicWindowView.cs": (2, PRESS),
+    "AreaWorldMapArtView.cs": (5, "the world map's scroll, compass and drag repeat"),
+    "TerrainCanvasHd.cs": (1, "the bounded wait of an HD switch, and how long it took"),
+    "TerrainViewerAreaCombatHud.cs": (1, "the blink of the combat bar's lights"),
+    "TerrainViewerAreaEarlyMenu.cs": (6, "start-up times in the log"),
+    "TerrainViewerAreaFloaters.cs": (2, "text bubbles and floating lines, which the original times by the real clock"),
+    "TerrainViewerAreaHoverRing.cs": (1, "the hover ring's animation"),
+    "TerrainViewerAreaLighting.cs": (1, "the one host stamp of a frame, handed to the frame step"),
+    "TerrainViewerAreaMenuArt.cs": (2, "load time in the log"),
+    "TerrainViewerAreaPremadeBrowserArt.cs": (2, "load time in the log"),
+    "TerrainViewerAreaSaveList.cs": (2, "load time in the log"),
+    "TerrainViewerAreaSheetArt.cs": (2, "load time in the log"),
+    "TerrainViewerAudioScheme.cs": (1, "the music's scheduler, which follows playing sound"),
+    "TerrainViewerControllers.cs": (1, "controller input: holds and repeats"),
+    "TerrainViewerCursor.cs": (1, "the cursor's animation"),
+    "TerrainViewerEvidence.cs": (1, "stamps of the evidence log"),
+    "TerrainViewerGameFolder.cs": (5, "bounds of the waits for the launcher window and the monitor move"),
+    "TerrainViewerHeldMouse.cs": (1, "how long the mouse button is held (input)"),
+    "TerrainViewerHeldThrow.cs": (2, "how long a notice stays in the status line"),
+    "TerrainViewerLevelMessages.cs": (1, "how long the message window shows a line"),
+    "TerrainViewerMenuMusic.cs": (1, "the menu music's scheduler"),
+    "TerrainViewerOwnerQa.cs": (1, "how often the owner's check list is read again"),
+    "TerrainViewerPacing.cs": (1, "frame pacing"),
+    "TerrainViewerPerfOverlay.cs": (2, "the performance panel's measurement"),
+    "TerrainViewerPressTrace.cs": (2, "the stamp of a logged mouse press"),
+    "TerrainViewerQuitRequest.cs": (1, "how long the quit key is held"),
+    "TerrainViewerSoak.cs": (4, "the soak run's frame times and length, a measurement"),
+    "TerrainViewerWorld.cs": (1, "the world clock's fallback where no frame runs"),
+    "ViewerAudioBackend.cs": (2, "how long a voice has played and faded"),
+}
+HOST_CALL = re.compile(r"\bGetTicks(?:Msec|Usec)\b")
 CODE_LINE = re.compile(r"^\s*(?!//)")
 
 
@@ -37,7 +72,13 @@ def client_file(name: str) -> Path:
 def microsecond_readers(*folders: Path) -> set[str]:
     """The names of the files that read Godot's microsecond clock."""
     return {path.name for folder in folders for path in source_files(folder)
-            if any(re.search(r"\bTime\.GetTicksUsec\b", line) for _, line in code_lines(path))}
+            if any(re.search(r"\bGetTicksUsec\b", line) for _, line in code_lines(path))}
+
+
+def host_reads(folder: Path) -> dict[str, int]:
+    """How many times each file under `folder` reads the host's clock; the files that do not are left out."""
+    reads = {path.name: sum(len(HOST_CALL.findall(line)) for _, line in code_lines(path)) for path in source_files(folder)}
+    return {name: count for name, count in reads.items() if count}
 
 
 def code_lines(path: Path):
@@ -47,22 +88,24 @@ def code_lines(path: Path):
 
 
 class WorldClockSyncTests(unittest.TestCase):
-    def test_rule_files_hold_no_host_time_call(self):
-        for name in RULE_FILES:
-            path = client_file(name)
-            hits = [f"{name}:{n}: {line.strip()}" for n, line in code_lines(path) if HOST_CALL.search(line)]
-            self.assertEqual([], hits, "a rule reads the session's frame clocks (WorldMilliseconds), not Godot time")
+    maxDiff = None
 
-    def test_the_world_time_reads_the_host_only_in_the_clock_source(self):
-        # TerrainViewerWorld.cs: the clock source (WorldTime's fallback, the AI host's own clock until S5) and the restore of a smoke's
-        # time; TerrainViewerPacing.cs: frame pacing, a presentation matter; TerrainViewerPressTrace.cs (ARC-INPUT-1400): the real-time stamp
-        # of a logged mouse press, a diagnostic line that decides no rule; TerrainViewerRelightSmoke.cs, TerrainViewerRelightCitySmoke.cs and TerrainViewerRelightCycleSmoke.cs
-        # (ARC-RENDER-2076, ARC-DEV-2199, ARC-RES-2000): the smoke's frame-time measurement of a relight, timing only, no rule reads it; TerrainViewerSoak.cs (ARC-DEV-3128): the real-time frame cost of the bug report's Resources line, a diagnostic that decides no rule; TerrainViewerPerfOverlay.cs (ARC-DEV-3389): the frame times of the on-screen performance overlay, a diagnostic that decides no rule; TerrainViewerWorldSmokeParts.cs (ARC-DEV-4425): the smoke's time restore, moved out of TerrainViewerWorld.cs.
-        allowed = {"TerrainViewerWorld.cs", "TerrainViewerPacing.cs", "TerrainViewerPressTrace.cs",
-                   "TerrainViewerRelightSmoke.cs", "TerrainViewerRelightCitySmoke.cs", "TerrainViewerRelightCycleSmoke.cs", "TerrainViewerSoak.cs",
-                   "TerrainViewerPerfOverlay.cs",
-                   "TerrainViewerWorldSmokeParts.cs"}
-        self.assertEqual(set(), microsecond_readers(CLIENT, GODOT) - allowed, "the microsecond host clock is the world clock's fallback only")
+    def test_every_read_of_the_host_clock_in_the_client_has_its_reason(self):
+        self.assertEqual({name: count for name, (count, _) in HOST_READS.items()}, host_reads(CLIENT),
+                         "a rule reads the session's frame clocks (WorldMilliseconds), not Godot time; any other read has its line in HOST_READS")
+
+    def test_the_tools_read_the_microsecond_clock_only_to_measure(self):
+        # The relight smokes measure frame times; TerrainViewerWorldSmokeParts.cs gives the world time back after a smoke's own.
+        allowed = {"TerrainViewerRelightSmoke.cs", "TerrainViewerRelightCitySmoke.cs", "TerrainViewerRelightCycleSmoke.cs", "TerrainViewerWorldSmokeParts.cs"}
+        self.assertEqual(set(), microsecond_readers(GODOT) - allowed, "the microsecond host clock is the world clock's fallback only")
+
+    def test_a_planted_read_of_either_clock_is_counted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            deep = Path(folder, "Combat")
+            deep.mkdir()
+            (deep / "Planted.cs").write_text("// Time.GetTicksMsec()\nvar now = Time.GetTicksMsec();\nvar fine = Godot.Time.GetTicksUsec() + GetTicksUsec();\n")
+            (deep / "Clean.cs").write_text("var now = WorldMilliseconds();\n")
+            self.assertEqual({"Planted.cs": 3}, host_reads(Path(folder)))
 
     def test_a_reader_of_the_host_clock_is_found_in_a_subfolder(self):
         with tempfile.TemporaryDirectory() as folder:
