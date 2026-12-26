@@ -60,6 +60,7 @@ public sealed class DyingScriptTests
         {
             using var owner = Seeded();
             var calls = new List<string>();
+            using var watch = new HostErrorWatch();
             owner.KillStarted = victim => { calls.Add("kill " + victim); throw new InvalidOperationException("a host's fault changes nothing"); };
             owner.DyingScript = _ => { calls.Add("script"); return goesOn; };
             owner.ApplyDamage(owner.Version, Npc(), new() { HitPoints = 1 });
@@ -68,6 +69,7 @@ public sealed class DyingScriptTests
             CollectionAssert.AreEqual(new[] { "kill oid:wolf", "script" }, calls);
             Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, Npc("oid:bear")).Disposition);
             CollectionAssert.AreEqual(new[] { "kill oid:wolf", "script", "kill oid:bear", "script" }, calls);
+            Assert.IsTrue(watch.Places.Length == 2 && watch.Places.All(place => place.StartsWith("KillStarted in ", StringComparison.Ordinal)), string.Join(", ", watch.Places));
         }
     }
 
@@ -139,11 +141,13 @@ public sealed class DyingScriptTests
     public void A_host_that_throws_counts_as_run_default_and_the_step_still_commits()
     {
         using var owner = Seeded();
+        using var watch = new HostErrorWatch();
         owner.DyingScript = _ => throw new InvalidOperationException("host failure");
         var killed = owner.Kill(owner.Version, Npc());
         Assert.IsFalse(killed.DeathStopped);
         Assert.AreEqual(owner.Version, killed.Version);
         Assert.IsNotNull(owner.QueryLifeRecord("oid:wolf")!.Value.DeathTimeMs);
+        Assert.AreEqual("DyingScript", watch.Told.Single().Hook);
     }
     // ARC-AI-1134 (DY3, DY7): the kill's focus step and the host's kill notification after the death processing.
     [TestMethod]
@@ -217,8 +221,10 @@ public sealed class DyingScriptTests
     public void A_kill_notice_host_that_throws_does_not_undo_the_death()
     {
         using var owner = Seeded();
+        using var watch = new HostErrorWatch();
         owner.KillNotice = _ => throw new KeyNotFoundException("host failure");
         var killed = owner.Kill(owner.Version, Npc());
+        Assert.AreEqual(("KillNotice", "host failure"), (watch.Told.Single().Hook, watch.Told[0].Error.Message));
         Assert.AreEqual(GameSessionDisposition.Changed, killed.Disposition);
         Assert.AreEqual(owner.Version, killed.Version);
         Assert.IsNotNull(owner.QueryLifeRecord("oid:wolf")!.Value.DeathTimeMs);

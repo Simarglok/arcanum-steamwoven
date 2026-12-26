@@ -88,7 +88,7 @@ public sealed partial class GameSessionOwner
         _concealmentCalls.Clear();
         if (ConcealmentNotice is not { } tell) return;
         try { tell(Array.AsReadOnly(calls)); }
-        catch (Exception) { }
+        catch (Exception error) when (SessionHostErrors.CaughtAny(error, nameof(ConcealmentNotice))) { }
     }
     /// <summary>The hero's and its followers' concealment.</summary>
     public SessionConcealmentState QueryConcealment() { ThrowIfDisposed(); return CaptureConcealment(); }

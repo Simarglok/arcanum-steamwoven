@@ -29,8 +29,8 @@ public sealed partial class GameSessionOwner
     private void TakeOffBrokenHero(EquipmentSlot slot, string entity)
     {
         var worn = _equipment.Worn[slot];
-        var scripts = Asked(HeroWearerScripts);
-        var triggers = Asked(StandingItemTriggers);
+        var scripts = Asked(HeroWearerScripts, nameof(HeroWearerScripts));
+        var triggers = Asked(StandingItemTriggers, nameof(StandingItemTriggers));
         var off = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers);
         TellHeroLines(off.Messages);
         // Only the original's refusals lead to the drop: a refusal of the session's own (no script or spell host, a run it cannot apply) does not.
@@ -79,8 +79,8 @@ public sealed partial class GameSessionOwner
         foreach (var slot in Enum.GetValues<EquipmentSlot>())
         {
             if (!_equipment.Worn.ContainsKey(slot)) continue;
-            var scripts = Asked(HeroWearerScripts);
-            var triggers = Asked(StandingItemTriggers);
+            var scripts = Asked(HeroWearerScripts, nameof(HeroWearerScripts));
+            var triggers = Asked(StandingItemTriggers, nameof(StandingItemTriggers));
             var failure = GameSessionFailure.None;
             for (var pass = 0; pass < 2 && _equipment.Worn.ContainsKey(slot); pass++)
             {
@@ -99,14 +99,14 @@ public sealed partial class GameSessionOwner
     {
         if (lines.Count == 0) return;
         try { ItemRunOutput?.Invoke(lines, []); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ItemRunOutput))) { }
     }
 
     // One worn item of an NPC: the unwield (0x464C80) and/or the drop (0x461AB0), which with both comes only when the unwield refuses.
     private void TakeOffNpcWornItem(string holder, string entity, ItemCondition condition, bool unwield, bool drop)
     {
         if (QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { } item || !item.Facts.Worn ||
-            Asked(() => NpcWearerScripts?.Invoke(holder)) is not { } wearer || !NpcHolderSeed(holder, out var map, out var seed, out _)) return;
+            Asked(() => NpcWearerScripts?.Invoke(holder), nameof(NpcWearerScripts)) is not { } wearer || !NpcHolderSeed(holder, out var map, out var seed, out _)) return;
         // The take-off needs the NPC's worn record: one that does not fit the saved budget moves nothing and runs nothing.
         if (!_inventory.NpcWorn.ContainsKey(holder) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return;
         var slot = (EquipmentSlot)item.Facts.InventoryLocation;
@@ -115,7 +115,7 @@ public sealed partial class GameSessionOwner
         var stats = NpcStatsOverSheet(holder, wearer.Stored);
         var refused = noDrop || (stats.Count > 0 && QueryNpcCarry(map, wearer.Target, stats, stats[0]) is { } carry && carry.Weight > carry.CarryWeight) ||
             HolderFreeSlotFor(holder, item with { Facts = item.Facts with { InventoryLocation = -1 } }, container: false) < 0;
-        var triggers = Asked(StandingItemTriggers);
+        var triggers = Asked(StandingItemTriggers, nameof(StandingItemTriggers));
         if (!unwield || refused)
         {
             if (!drop) return;
@@ -186,12 +186,13 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (planned && _revision != long.MaxValue) Revise();
         try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+        catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ItemRunOutput))) { }
     }
 
-    private static T? Asked<T>(Func<T?>? ask) where T : class
+    // The caller of Asked goes into the report: Asked itself says nothing about the place.
+    private static T? Asked<T>(Func<T?>? ask, string hook, [System.Runtime.CompilerServices.CallerMemberName] string caller = "") where T : class
     {
         try { return ask?.Invoke(); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return null; }
+        catch (Exception error) when (SessionHostErrors.Caught(error, hook, caller)) { return null; }
     }
 }

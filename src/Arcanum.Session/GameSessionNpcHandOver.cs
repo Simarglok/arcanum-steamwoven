@@ -44,7 +44,7 @@ public sealed partial class GameSessionOwner
         var scripted = wieldOff || removeOwn || insertOwn;
         // The script host answers for the shown map's rows and the carried ones it reads; a script it cannot reach is never skipped.
         if (scripted && (scripts is null || RowUnread(item, _actor.Map, scripts))) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-        var triggers = Asked(StandingItemTriggers);
+        var triggers = Asked(StandingItemTriggers, nameof(StandingItemTriggers));
         if (triggers is null && HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         if (HolderMoveBudget(from, to, SessionHolderKind.Npc, item, worn) is { } full) return RejectItem(full);
         // The revisions of the item's spell steps and scripts stay free, so the move never ends half made.
