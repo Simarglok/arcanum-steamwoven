@@ -121,6 +121,7 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 
 # The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
 # The bottom strip's board, slot frame and columns (ARC-UI-5836), its brackets, dial with the lamps under the slots, lamp, wires and four round buttons (ARC-UI-5889): part -> its one writer.
+MARKER_FACES = ((145, "mmb_chest"), (146, "mmb_note"), (148, "mmb_skull"))     # the marker buttons of the map note (ARC-UI-6170); art 147 has no button there
 BOTTOM_STRIP_PARTS = {"hardware.pane_ring": "strip_panes", "board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit",
                       **{f"hardware.{name}": "strip_details" for name in ("hud_cylinder", "hud_cylinder_r", "hud_dial", "hud_gem", "hud_wires")},
                       **{f"{part}_button{state}": "strip_details" for name in ("combat", "schematics", "skills", "spells")
@@ -131,7 +132,8 @@ BOTTOM_STRIP_PARTS = {"hardware.pane_ring": "strip_panes", "board.intbotom": "bo
                       **{f"hardware.{name}": "strip_panes" for name in ("mpwt_rot", "skill_rot", "broadcast_rot", "magickweapon_rot")},     # ARC-UI-5803
                       **{f"picture.ammo_icon_{name}": "bar_icons" for name in ("gold", "arrows", "bullets", "charges", "fuel")},     # ARC-UI-5928
                       "board.charcreatebottombar": "menu_socket_build",     # ARC-UI-5997, ARC-UI-6003: the menu screens' strip
-                      **{f"plate.sm_rightarrow{state}": "pane_faces" for state in ("", "_hover", "_pressed")}}     # ARC-UI-5993
+                      **{f"plate.sm_rightarrow{state}": "pane_faces" for state in ("", "_hover", "_pressed")},     # ARC-UI-5993
+                      **{f"plate.{name}{state}": "marker_faces" for _, name in MARKER_FACES for state in ("", "_pressed")}}     # ARC-UI-6170
 # ARC-UI-5869: the ball of the top strip's two round buttons, its pressed part and their ring are made together from the original's picture by top_round_build.py; no other tool writes them.
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 FOLLOWER_FRAME = "hardware.followerframe"
