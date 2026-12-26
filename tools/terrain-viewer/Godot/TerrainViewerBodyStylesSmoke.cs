@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Magic;
 using Arcanum.Data.Terrain;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
@@ -240,6 +241,16 @@ public partial class ViewerToolsApp
                 Require(!Shown(), $"the resisted effect on {target} ends by itself");
                 GD.Print($"ARC-MAGIC-5550 resisted-effect entry={entry} sound={EyeCandyTable?.At(entry).Sound} shot={shot} target={target}");
             }
+            // Whole world frames run here, in which a hostile critter goes on fighting the hero and may die, so it comes after what needs the critter alive; the hero is put back beside it.
+            if (_worldActor.Session is AreaGridSession beside)
+            {
+                var npcCell = LiveWorldCell(npc.Row); var place = new AreaMapRuntime(area.Snapshot, beside.Snapshot, beside.Chart);
+                AreaSmokePlace(place, AreaSmokeStandable(place, new(checked((int)(npcCell.X - beside.Chart.OriginX)), checked((int)(npcCell.Y - beside.Chart.OriginY))), 2));
+                PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                await Settle(3);
+            }
+            Require(!session.QueryNpcDead(entity), "the critter lives for the shrunk eye candy");
+            await BodyStylesShrunkEyeCandyAsync(entity, key, Write, Settle, capture, Require);
             await BodyStylesNightLightAsync(AreaAiHostNow()!, Write, Require, capture);
             GD.Print("ARC-MAGIC-045 native-smoke body-styles PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Width = plain.Destination.Width, Height = plain.Destination.Height }));
         }
@@ -253,6 +264,102 @@ public partial class ViewerToolsApp
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
+    }
+
+    // Part of stage "body-styles" (ARC-RENDER-5832, ledger R5832-1 to R5832-3): the eye candy of a critter and of the hero, a foreground with a background (the cast effect of Shrink) and an underlay (script eye candy 30, what the trap scripts play),
+    // is drawn at full size, then at half size about the body's own anchor once the shrunk flag is written; under the Original rules the underlay is the cut quarter. The hero's body halves with them.
+    private async Task BodyStylesShrunkEyeCandyAsync(string npc, AreaObjectKey npcKey, Action<string, SessionObjectFlagField, int, bool> write, Func<int, Task> settle, string? capture, Action<bool, string> require)
+    {
+        const int ShrinkSpell = 47, ScriptUnderlay = 30;
+        var session = _areaSession!; var rules = session.Rules.Mode;
+        var overlay = SpellEyeCandyRules.EntryIndex(ShrinkSpell, SpellEyeCandyRules.Cast);
+        var underlay = EyeCandyEntryRef.Make(EyeCandyList.Script, ScriptUnderlay) ?? throw new InvalidOperationException("AREA_BODY_STYLES_UNDERLAY_ENTRY");
+        AreaDrawCommand? Body(string who) => who == SessionSpellCaster.Hero
+            ? _canvas!.GetChildren().OfType<AreaDrawItem>().FirstOrDefault(i => i.Visible && i.Actor is not null)?.Command
+            : _canvas!.AreaVisibleCommands.FirstOrDefault(c => c.Identity == npcKey);
+        // The parts drawn on the object now, by variant.
+        Dictionary<int, AreaDrawCommand> Parts(string who, int entry)
+        {
+            var labels = (ShownEyeCandyHost?.Shown() ?? []).Where(o => o.Owner == who && o.Eye.Entry == entry).Select(o => $"r{o.Handle.Slot}.{o.Handle.RunId}:").ToArray();
+            return _eyeCandyBodies.Where(b => labels.Any(l => b.Key.ObjectIdSha256.StartsWith(l, StringComparison.Ordinal)))
+                .GroupBy(b => int.Parse(b.Key.ObjectIdSha256.Split(':')[^1], System.Globalization.CultureInfo.InvariantCulture)).ToDictionary(g => g.Key, g => g.First().Value);
+        }
+        // What the drawn command says of the whole frame it is made from: its size and hotspot before the shrink.
+        (int Width, int Height, int HotX, int HotY) Whole(AreaDrawCommand part)
+        {
+            var art = ((IEyeCandyPort)this).ExtraVisuals[part.Visual]; var aid = art.RawArt;
+            var percent = EyeCandyArt.Variant(aid) == EyeCandyVariant.Underlay ? 100 : EyeCandyArt.DrawScales[EyeCandyArt.Scale(aid)];
+            return (art.Width * percent / 100, art.Height * percent / 100, art.HotX * percent / 100, art.HotY * percent / 100);
+        }
+        async Task Step()
+        {
+            TickAreaClock(_talkSmokeHostMs += 40); AreaSmokeFrame(); SyncAreaBodyStyles();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        // The window as it is drawn now, no clock step between it and the checks.
+        async Task Picture(string name)
+        {
+            if (capture is not { Length: > 0 }) return;
+            var hudShown = _hud!.Visible; _hud.Visible = false;
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            _hud.Visible = hudShown;
+            if (image is null || image.SavePng($"{capture}-{name}.png") != Error.Ok) throw new InvalidOperationException("AREA_BODY_STYLES_CAPTURE_FAILED " + name);
+        }
+        async Task Check(string who, bool shrunk, bool crops, string name)
+        {
+            foreach (var (entry, variants) in new[] { (overlay, new[] { (int)EyeCandyVariant.Foreground, (int)EyeCandyVariant.Background }), (underlay, new[] { (int)EyeCandyVariant.Underlay }) })
+            {
+                ShownEyeCandyHost?.Remove(who, entry, -1, true);
+                require(EyeCandyHostNow()?.Play(who, entry, 0, -1) == true, $"the eye candy {entry} plays on {who}");
+                // frames: the overlay run steps on the smoke's own clock; some more after the first drawn one, so the picture is well begun
+                for (int i = 0, drawn = 0; i < 100 && drawn < 4; i++) { await Step(); if (Parts(who, entry).Count > 0) drawn++; }
+                var parts = Parts(who, entry); var body = Body(who);
+                await Picture($"eye-{(entry == overlay ? "overlay" : "underlay")}-{name}");
+                require(body?.Hot is not null && variants.All(parts.ContainsKey), $"the body and the parts {string.Join(",", variants)} of {entry} are drawn on {who} ({name}: {string.Join(",", parts.Keys)})");
+                foreach (var variant in variants)
+                {
+                    var part = parts[variant]; var (width, height, hotX, hotY) = Whole(part); var at = part.Destination; var by = shrunk ? 1 : 0;
+                    var seat = body!.WadeRows > 0 ? 0 : body.Destination.Y + body.Hot!.Value.Y;
+                    require((at.Width, at.Height) == (Math.Max(1, width >> by), Math.Max(1, height >> by)), $"{name}: part {variant} of {entry} on {who} is drawn {at.Width}x{at.Height} of {width}x{height}");
+                    require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && (seat == 0 || at.Y + (hotY >> by) == seat), $"{name}: part {variant} of {entry} on {who} stands about the body's anchor ({at}, body {body.Destination} {body.Hot})");
+                    var cut = crops && variant == (int)EyeCandyVariant.Underlay;
+                    require((part.Source.Width, part.Source.Height) == (cut ? (at.Width, at.Height) : (((IEyeCandyPort)this).ExtraVisuals[part.Visual].Width, ((IEyeCandyPort)this).ExtraVisuals[part.Visual].Height)), $"{name}: part {variant} of {entry} on {who} takes {part.Source}");
+                    GD.Print($"ARC-RENDER-5832 body-styles eye-candy {name} object={who} entry={entry} part={variant} full={width}x{height} drawn={at.Width}x{at.Height} source={part.Source.Width}x{part.Source.Height}");
+                }
+                ShownEyeCandyHost?.Remove(who, entry, -1, true);
+                await settle(1);
+            }
+        }
+        try
+        {
+            foreach (var (who, tag) in new[] { (npc, "npc"), (SessionSpellCaster.Hero, "hero") })
+            {
+                session.SelectRules(RuleMode.Steamwoven);
+                await Check(who, false, false, tag + "-full");
+                var whole = Body(who)!;
+                var ratio = (double)whole.Destination.Width / BodyFrameWidth(whole);
+                write(who, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, true);
+                await settle(3);
+                var half = Body(who)!;
+                require(Math.Abs((double)half.Destination.Width / BodyFrameWidth(half) - ratio / 2) < 0.05, $"the body of {who} is half as large ({half.Destination})");
+                await Check(who, true, false, tag + "-shrunk");
+                session.SelectRules(RuleMode.Original);
+                await Check(who, true, true, tag + "-shrunk-original");
+                write(who, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, false);
+                await settle(3);
+                require(Math.Abs((double)Body(who)!.Destination.Width / BodyFrameWidth(Body(who)!) - ratio) < 0.05, $"the body of {who} is full size again");
+            }
+            GD.Print("ARC-RENDER-5832 body-styles shrunk-eye-candy checked npc and hero");
+        }
+        finally
+        {
+            session.SelectRules(rules);
+            foreach (var who in new[] { npc, SessionSpellCaster.Hero }) foreach (var entry in new[] { overlay, underlay }) ShownEyeCandyHost?.Remove(who, entry, -1, true);
+        }
+        // The hero's marker carries no source of its own: its frame is the actor plan's.
+        int BodyFrameWidth(AreaDrawCommand command) => Math.Max(1, command.Source.Width > 0 ? command.Source.Width : _canvas!.GetChildren().OfType<AreaDrawItem>().First(i => i.Visible && i.Actor is not null).Actor!.Destination.Width);
     }
 
     // ARC-RENDER-5619 (part of stage "body-styles", ledger OD3): at night a translucent body takes the light of its cell alike from the map's plan (standing) and from the mover's moving command.
