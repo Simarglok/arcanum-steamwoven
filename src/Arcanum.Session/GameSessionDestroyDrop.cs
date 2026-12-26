@@ -105,7 +105,7 @@ public sealed partial class GameSessionOwner
         if (written.Disposition != GameSessionDisposition.Changed) return written;
         EndGoalsOfDestroyed(entity);
         // ARC-SCRIPT-2506 (0x45E180, 0x45E040): a destroy that goes through the object's own destroy (a transform's) takes the NPC out of its NPC leader's array and frees the followers it led.
-        var unlinked = leaveLeaders && (_party.NpcLed.ContainsKey(entity) || _party.NpcArrays.ContainsKey(entity));
+        var unlinked = leaveLeaders && (_party.NpcLed.ContainsKey(entity) || _party.NpcFollowersOf(entity) is not null);
         if (unlinked) DisbandNpcLinks(entity);
         // ARC-SCRIPT-4119 (0x43CCA0 → 0x45E180, before the inventory drop): a destroyed follower of the hero, or one that waits for the hero, leaves the party.
         unlinked |= DisbandHeroFollower(entity);

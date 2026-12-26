@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
         SyncAreaCombatBodies();
         if (!ReferenceEquals(fallenBefore, _fallenBodies)) _canvas?.SetAreaMovingBodies(AreaMovingCommands());
         var now = WorldMilliseconds();
-        var stamp = (area, session, session.Version.Revision, CurrentAreaMap, DyingPendingStamp(CurrentAreaMap, now));
+        var stamp = (ObjectMark.Of(area), session, session.Version.Revision, CurrentAreaMap, DyingPendingStamp(CurrentAreaMap, now));
         if (Equals(stamp, _bloodPoolDeathStamp)) return;
         _bloodPoolDeathStamp = stamp;
         var deaths = new List<(string Critter, long DeathMs, Func<(CellCoord Cell, int OffsetX, int OffsetY, BloodPoolFacts Facts)?> Where)>();
@@ -49,7 +49,7 @@ public partial class TerrainViewerApp
             deaths.Add((SessionEventKinds.PlayerEntity, heroDeath, HeroPoolPlace));
         // ARC-RENDER-5824, ARC-WORLD-5877 (0x432D90 takes any critter): a companion carried here and a created critter leave one too; a death on another map is only noted.
         foreach (var (critter, death) in session.QueryCritterDeaths()) deaths.Add((critter, death, () => NpcPoolPlace(critter)));
-        var baseline = (area, session, CurrentAreaMap);
+        var baseline = (ObjectMark.Of(area), session, CurrentAreaMap);
         if (!Equals(baseline, _bloodPoolDeathBaseline))
         {
             _bloodPoolDeathBaseline = baseline;

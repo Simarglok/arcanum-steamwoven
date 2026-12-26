@@ -16,7 +16,7 @@ public partial class TerrainViewerApp
     // session. Derived data: a load or a rebuilt host reads the session's critters again. ARC-DEV-370 (E1-c2): the body is drawn, animated and picked like a map NPC's (below).
     private AreaCreatedCritters? _createdCritters;
     private GameSessionOwner? _createdCrittersSession;
-    private AreaAiHost? _createdCrittersHost;
+    private ObjectMark? _createdCrittersHost;
     private long _createdCrittersRevision = -1;
     private int _createdCrittersMap;
 
@@ -30,8 +30,8 @@ public partial class TerrainViewerApp
         if (_createdCrittersMap != 0 && _createdCrittersMap != CurrentAreaMap && ReferenceEquals(_createdCrittersSession, session))
             DestroyEncounterCritters(session, new SessionMapId(_createdCrittersMap), "left-map");
         var revision = session.Version.Revision;
-        if (revision == _createdCrittersRevision && ReferenceEquals(_createdCrittersHost, host) && _createdCrittersMap == CurrentAreaMap) return;
-        _createdCrittersRevision = revision; _createdCrittersHost = host; _createdCrittersMap = CurrentAreaMap;
+        if (revision == _createdCrittersRevision && ReferenceEquals(_createdCrittersHost, ObjectMark.Of(host)) && _createdCrittersMap == CurrentAreaMap) return;
+        _createdCrittersRevision = revision; _createdCrittersHost = ObjectMark.Of(host); _createdCrittersMap = CurrentAreaMap;
         var map = new SessionMapId(CurrentAreaMap);
         inventory.Resolver.SetCreated(critters.Maps(map));
         var added = host.SyncCreated(critters.Npcs(map));

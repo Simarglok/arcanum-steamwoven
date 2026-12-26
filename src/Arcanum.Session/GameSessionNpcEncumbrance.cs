@@ -67,7 +67,7 @@ public sealed partial class GameSessionOwner
         if (Resolve(target, out var record, out _, out var recorded) != GameSessionFailure.None) return;
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         var scheduled = _events.ScheduleAfter(SessionEventKinds.NpcEncumbrance, new([new GameEventEntity(map.RuntimeMap, target.Entity!)], [now]), delayMs, EventClocks(now));
-        if (scheduled.Disposition == GameEventScheduleDisposition.Added && !recorded) _life.Critters[target.Entity!] = record;
+        if (scheduled.Disposition == GameEventScheduleDisposition.Added && !recorded) _life.KeepLoadedHealth(target.Entity!, record.State);
     }
 
     /// <summary>

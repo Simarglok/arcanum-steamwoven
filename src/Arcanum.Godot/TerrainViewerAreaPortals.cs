@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Traversal;
 using Arcanum.Presentation.Audio;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
@@ -53,7 +54,7 @@ public partial class TerrainViewerApp
             DisarmLockpicks();
             return;
         }
-        var stamp = (area, session);
+        var stamp = (ObjectMark.Of(area), session);
         if (!Equals(stamp, _areaPortalsStamp))
         {
             // ARC-SCRIPT-4292: the portals, the door host and its AI-host hooks are the shared assembly's; the hero's and the openers' sides are the viewer's. Built first: a throw leaves the stamp, so the next frame retries.

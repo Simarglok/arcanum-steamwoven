@@ -92,7 +92,7 @@ public partial class ViewerToolsApp
         // ARC-WORLD-1162 slice 3 (SWB15): the occupied bed is drawn at the next frame of its ART (the plan holds every frame of a bed, whatever its scenery flags), and the empty one at its own.
         Require(area.Plan.SceneryFrames.TryGetValue(good.Item1, out var bedFrames) && bedFrames.Count > 1, $"the plan holds the other frames of a bed's ART: {(area.Plan.SceneryFrames.TryGetValue(good.Item1, out var f) ? f.Count : 0)}");
         ProcessAreaSceneryAnimation();
-        var plain = _areaOverlay!.Value.Bodies[good.Item1];
+        var plain = _areaOverlay!.Bodies[good.Item1];
         Require(_sceneryBodies.TryGetValue(good.Item1, out var occupiedBed) && occupiedBed.Frame.Frame == AreaBeds.OccupiedFrame(plain.Frame.Frame, bedFrames!.Count) && occupiedBed.Frame.Frame != plain.Frame.Frame,
             $"the occupied bed is drawn at its next frame: {(_sceneryBodies.TryGetValue(good.Item1, out var shown) ? shown.Frame.Frame : -1)} against {plain.Frame.Frame}");
         // A second open (the key) closes the window and empties the bed; a third lies down again.

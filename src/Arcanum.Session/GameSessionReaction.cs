@@ -49,19 +49,45 @@ public sealed record SessionReactionQueryResult(GameSessionFailure Failure, Sess
 public sealed record SessionReactionResult(GameSessionDisposition Disposition, GameSessionFailure Failure,
     ReactionAdjustment? Adjustment, bool FollowCheck, GameSessionVersion Version);
 
-/// <summary>The reaction domain of one owner.</summary>
+/// <summary>The reaction domain of one owner: what each NPC remembers of the hero. Everybody reads it, only <see cref="Remember"/> changes it.</summary>
 internal sealed class ReactionDomain
 {
-    internal Dictionary<string, SessionReaction> Records { get; } = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionReaction> _records = new(StringComparer.Ordinal);
 
-    internal SessionReaction Get(string entity) => Records.TryGetValue(entity, out var record) ? record : new(entity, null, null);
+    internal IReadOnlyDictionary<string, SessionReaction> Records => _records;
+
+    /// <summary>What an NPC thinks of the hero from now on; one with nothing to remember (the baseline) has no record.</summary>
+    internal void Remember(SessionReaction reaction)
+    {
+        if (reaction.IsBaseline) _records.Remove(reaction.Entity);
+        else _records[reaction.Entity] = reaction;
+    }
+
+    internal SessionReaction Get(string entity) => _records.TryGetValue(entity, out var record) ? record : new(entity, null, null);
 
     internal SessionReactionState Capture() =>
-        new(Records.Values.OrderBy(record => record.Entity, StringComparer.Ordinal).ToArray());
+        new(_records.Values.OrderBy(record => record.Entity, StringComparer.Ordinal).ToArray());
 
     internal static bool ValidRecord(SessionReaction record) =>
         !record.IsBaseline && (record.Remembered is not { } r || ReactionLimits.InRange(r)) &&
         (record.Conversation is not { } c || ReactionLimits.InRange(c));
+
+    // Records are unique, in ordinal order, not at the baseline, in range and within the caller's budget.
+    internal static GameSessionFailure Restore(SessionReactionState saved, GameSessionLimits limits, out ReactionDomain reactions)
+    {
+        reactions = new();
+        if (saved.Records.Count > limits.MaxReactionRecords) return GameSessionFailure.BudgetExceeded;
+        string? previous = null;
+        foreach (var record in saved.Records)
+        {
+            if (!SessionValidation.Entity(record.Entity)) return GameSessionFailure.InvalidReactionTarget;
+            if (!ValidRecord(record)) return GameSessionFailure.InvalidReactionAmount;
+            if (previous is not null && string.CompareOrdinal(previous, record.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
+            previous = record.Entity;
+            reactions._records.Add(record.Entity, record);
+        }
+        return GameSessionFailure.None;
+    }
 
     /// <summary>The hero's side of a reaction (see <see cref="GameSessionOwner.QueryHeroReactionFacts"/>); the reaction, good and
     /// bad reaction effects are the hero's durable effects' (ARC-WORLD-029).</summary>
@@ -280,11 +306,7 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, adjustment, follow, Version);
         if (!unchanged && !recorded && _reactions.Records.Count >= _limits.MaxReactionRecords) return RejectReaction(GameSessionFailure.BudgetExceeded, follow);
         if (_revision == long.MaxValue) return RejectReaction(GameSessionFailure.RevisionExhausted, follow);
-        if (!unchanged)
-        {
-            if (next.IsBaseline) _reactions.Records.Remove(next.Entity);
-            else _reactions.Records[next.Entity] = next;
-        }
+        if (!unchanged) _reactions.Remember(next);
         // The leader check needs a PC leader, so the NPC already has a party record and keeps its place in the array.
         if (armed != companion) _party.Put(armed, false);
         Revise();
@@ -302,21 +324,4 @@ public sealed partial class GameSessionOwner
 
     private SessionReactionResult RejectReaction(GameSessionFailure failure, bool follow = false) =>
         new(GameSessionDisposition.Rejected, failure, null, follow, new(_identity, _revision));
-
-    // Records are unique, in ordinal order, not at the baseline, in range and within the caller's budget.
-    private static GameSessionFailure ImportReactions(SessionReactionState saved, GameSessionLimits limits, out ReactionDomain reactions)
-    {
-        reactions = new();
-        if (saved.Records.Count > limits.MaxReactionRecords) return GameSessionFailure.BudgetExceeded;
-        string? previous = null;
-        foreach (var record in saved.Records)
-        {
-            if (!SessionValidation.Entity(record.Entity)) return GameSessionFailure.InvalidReactionTarget;
-            if (!ReactionDomain.ValidRecord(record)) return GameSessionFailure.InvalidReactionAmount;
-            if (previous is not null && string.CompareOrdinal(previous, record.Entity) >= 0) return GameSessionFailure.InvalidSnapshot;
-            previous = record.Entity;
-            reactions.Records.Add(record.Entity, record);
-        }
-        return GameSessionFailure.None;
-    }
 }

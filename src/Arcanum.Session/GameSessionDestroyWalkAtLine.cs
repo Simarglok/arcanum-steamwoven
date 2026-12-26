@@ -77,7 +77,7 @@ public sealed partial class GameSessionOwner
     private bool DisbandBeforeWalk(string holder, bool leaveLeaders)
     {
         var unlinked = false;
-        if (leaveLeaders && (_party.NpcLed.ContainsKey(holder) || _party.NpcArrays.ContainsKey(holder))) { DisbandNpcLinks(holder); unlinked = true; }
+        if (leaveLeaders && (_party.NpcLed.ContainsKey(holder) || _party.NpcFollowersOf(holder) is not null)) { DisbandNpcLinks(holder); unlinked = true; }
         return DisbandHeroFollower(holder) || unlinked;
     }
 
