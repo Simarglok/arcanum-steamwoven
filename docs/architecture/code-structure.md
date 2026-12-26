@@ -50,6 +50,19 @@ through one, and they do not read `tools/terrain-viewer`, whose app derives from
   through its port; a static rule without state (`DropCellFits`) may still be called at `GameSessionOwner`. That one stands last and makes them all; a class asks its port nothing while it is made.
 - **The restore** keeps its order: `Restore` calls the static checks where it did. A check that needs what stayed behind stays too (`ImportMissiles`, beside the spell runs).
 
+## A class cut out of the client
+
+`ViewerEyeCandy` (playing and drawing eye candy, and its light) is the first one; the next cuts have the same shape:
+
+- **The class** is `Viewer<Topic>*.cs` in the topic folders and holds the state and every method that changes it. Private is what only it uses. It is no Godot node: the app stays the only one.
+- **Its constructor** takes `ViewerScene` and one port, never `TerrainViewerApp`, and keeps both in readonly fields. What runs now it reads from the scene.
+- **The port** (`IEyeCandyPort`, above the class) names the ways back, at most 40, by their old names. The app implements it explicitly in `TerrainViewer<Topic>Port.cs`. An answer is asked anew
+  each time and never kept: a load puts another game and another map behind it.
+- **The old names** stay in that same file as plain forwarders, for the rest of the client and for the smoke stages, so the tool assembly stays identical. Fields that smoke stages change are internal.
+- **The order**: `ViewerScene`, then the cut classes in the order in which they were cut. The constructor of the app (`TerrainViewerInterfaceModes.cs`) makes them all; a class asks its port nothing
+  while it is made and is given only what stands above it. Frame, ready, exit and reset lines stay in the app and call the old names.
+- **What il-compare still shows**: a moved method that asks the port, as `changed in its move`. With the old names put back for those of the port its text must be the one on `main`.
+
 ## When the test is red
 
 - **MORE**: the change broke a rule at the place named. Correct the code, not the list.
