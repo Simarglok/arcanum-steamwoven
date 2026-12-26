@@ -124,9 +124,9 @@ internal sealed partial class Ports
         {
             var (sum, lines) = (0, new List<string>());
             foreach (var (name, settable, method, types, _, _) in members)
-                foreach (var (parameter, given) in types.Where(t => method || settable || Fillable(t.Type)))
+                foreach (var (parameter, given) in types.Where(t => method || settable || Fillable(t.Type, [])))
                 {
-                    if (Weigh(given, seen, method || settable ? peers : [], whole: name == "constructor" || name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)) is not (> 0 and var weight)) continue;
+                    if (Weigh(given, seen, peers, whole: name == "constructor" || name.StartsWith(AssemblyCode.Making, StringComparison.Ordinal)) is not (> 0 and var weight)) continue;
                     sum += weight;
                     lines.Add($"  {weight} by {(method ? $"{name}({parameter})" : name)}: {AssemblyCode.Readable(given)}");
                 }
@@ -177,10 +177,11 @@ internal sealed partial class Ports
         };
     }
 
-    /// <summary>An object that is only handed out, but that others can put ways back into: a list of them, or a class that holds nothing else.</summary>
-    private bool Fillable(string type) => Parts(type) is var (name, parts) && !AssemblyCode.Flow.IsUnwritable(name)
+    /// <summary>An object that is only handed out, but that others can put ways back into: a list of them, or an object with a member of that kind that can be set.</summary>
+    private bool Fillable(string type, HashSet<string> asked) => asked.Add(type) && Parts(type) is var (name, parts) && !AssemblyCode.Flow.IsUnwritable(name)
         && (name[0] == '[' && !name.StartsWith("[Arcanum.", StringComparison.Ordinal) || type.EndsWith(']') ? !Delegate().IsMatch(name) && parts.Any(IsWayBack) || type.EndsWith("[]", StringComparison.Ordinal) && IsWayBack(type[..^2])
-            : !Delegate().IsMatch(name) && _all.Select(c => c.ShapeOf(AssemblyOf().Replace(name, ""))).FirstOrDefault(s => s is not null) == AssemblyCode.Shape.Class);
+            : !Delegate().IsMatch(name) && AssemblyOf().Replace(name, "") is var own && _all.Select(c => c.ShapeOf(own)).FirstOrDefault(s => s is not null) is AssemblyCode.Shape.Class or AssemblyCode.Shape.Record
+                && Open(own, given: false).Any(m => !m.Method && !m.Hidden && m.Types.Any(t => m.Settable && IsWayBack(t.Type) || Fillable(t.Type, asked))));
 
     private bool IsWayBack(string type) => Parts(AssemblyOf().Replace(type, m => m.Value.StartsWith("[Arcanum.", StringComparison.Ordinal) ? "" : m.Value)) is var (name, parts)
         && (Delegate().IsMatch(name) || parts.Any(IsWayBack) || _all.Select(c => c.ShapeOf(name)).FirstOrDefault(s => s is not null) is { } shape

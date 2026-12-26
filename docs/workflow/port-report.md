@@ -38,7 +38,7 @@ The PR that carries out a cut replaces its `slice` row with a `class` row; a tes
   lists, elements, results, references and arguments, whatever the order of the code. **In doubt it is a change**: a query that fills
   a cache, a delegate the class holds, whatever it does, an interface nothing here implements. For code of other libraries the
   name decides (`Add`, `Clear`, `Set…`, a method that returns nothing, a `ref` argument, an array that is read into). The number of changes is therefore
-  rather too high than too low.
+  rather too high than too low; a list written as `[_bag]`, for one, adds a change `_bag.Value` that is not there.
 - What a method outside the slice hands out goes by that method (`Give.Put`), not by the field it took it from. Methods that share
   a name are told apart by their parameters.
 - The class itself given to other code, or put into another object, counts as one, `this to NAME`; it stands for every member that
@@ -51,6 +51,7 @@ The PR that carries out a cut replaces its `slice` row with a `class` row; a tes
 It cannot see: a change through an object that the slice keeps in a field of its own (`_mine.Add(_bag)`, later `_mine[0].Put(1)`);
 the read of `_bag` is counted, the change is not. What reflection does. What code of another library does later with an object it
 was given. A change through a static field that other code keeps the class in.
+A member that the old class implements for an interface alone, when a nested class of the slice calls it through that interface.
 
 A row that names a file without a member of the class, a member or a method that is not there, or a class that does not exist is an
 error, never a low number. Only a `shared` row may name a class that is still to come.
@@ -65,7 +66,8 @@ its base classes.
   but ways back. What a port's method, a delegate or a property hands out is opened in the same way.
 - A class whose constructors are all private is given what its private ones get, or what its static methods that make one get,
   whichever is more. A method that implements an interface for that interface alone counts like a public one.
-- A list or an object of ways back that the class only hands out counts too, because others can fill it.
+- A list or an object of ways back that the class only hands out counts too, because others can fill it. An object with state of its
+  own that has such a member is named.
 - **Grouping does not help.** The same members in a record, in a record inside a record, inherited, or split over two interfaces
   never give a lower number (tests).
 - The same port given twice counts once.

@@ -22,6 +22,7 @@ public sealed class PortsTests
         public class PartBase { protected IPort? Port { get; set; } protected Func<int>? Count; public void Attach(Action done) { } }
         public readonly struct Hidden { private readonly IPort _port; private readonly Func<int> _count; private readonly Action _done; public Hidden(IPort p, Func<int> c, Action d) { _port = p; _count = c; _done = d; } public void Do() { _port.Revise(); _done(); _count(); } }
         public sealed class Hooks { public Func<int>? Count { get; set; } public Action? Done { get; set; } public IPort? Port { get; set; } }
+        public sealed class Flagged { public Func<int>? Count { get; set; } public event Action? Done; public bool On { get; set; } public void Run() => Done?.Invoke(); } public record Loose { public Func<int>? Count { get; set; } public IPort? Port { get; set; } public Action? Done { get; set; } }
         public interface IAttach { void Attach(IPort port, Func<int> count, Action done); } public record Mixed(int A, int B, int C, int D); public record MixedOut(Mixed M);
         public record OldBox(Peer Owner); public interface IOldBox { Peer Owner { get; } } public readonly struct OldStruct { private readonly Peer _old; public OldStruct(Peer old) { _old = old; } public void Do() => _old.Work(); }
 
@@ -56,6 +57,7 @@ public sealed class PortsTests
     [DataRow("public Part(PortClass port, Func<int> count, Action done) { }", DisplayName = "an abstract class as the port")]
     [DataRow("public void Attach<T>(T port, Func<int> count, Action done) where T : IPort { }", DisplayName = "a type parameter bound to the port")]
     [DataRow("public Hooks Hooks { get; } = new();", DisplayName = "an object of them that others fill")]
+    [DataRow("public Loose Hooks { get; } = new();", DisplayName = "a record of them that others fill")]
     [DataRow("public List<Action> A { get; } = []; public Dictionary<int, IPort> B { get; } = []; internal readonly Func<int>[] C = [];", DisplayName = "lists that others fill")]
     [DataRow("private Part(IPort port, Func<int> count, Action done) { } public static Part Create(Everything all) => new(all.Port, all.Rest.Count, all.Rest.Done);", DisplayName = "a private constructor")]
     [DataRow("private IPort? _p; public static Part Create(IPort port, Func<int> count, Action done) => new() { _p = port };", DisplayName = "a method that makes one")]
@@ -87,6 +89,13 @@ public sealed class PortsTests
     [DataRow("public Part(Lazy<Mixed> m) { }")]
     [DataRow("public Part(Mixed m) { } public Mixed? Now { get; set; }")]
     public void Plain_data_given_to_the_constructor_counts_however_it_is_wrapped(string members) => Assert.AreEqual(4, Sum(members));
+
+    [TestMethod]
+    public void A_class_with_state_that_others_can_put_a_way_back_into_is_named()
+    {
+        Assert.AreEqual("  also given, whole classes: Flagged", Class("public Flagged Hooks { get; } = new();")[^1]);
+        Assert.HasCount(1, Class("public Peer Peer { get; } = new(); public Limits Limits { get; } = new(1, 2); public Action? Done { get; } public IPort? Port { get; }"));
+    }
 
     [TestMethod]
     public void State_of_other_libraries_is_named()
