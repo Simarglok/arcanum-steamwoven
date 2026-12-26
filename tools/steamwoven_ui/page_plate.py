@@ -118,7 +118,7 @@ def _step(value: np.ndarray, low, high) -> np.ndarray:
     return t * t * (3 - 2 * t)
 
 
-def draw(plate: np.ndarray, *, seed: int, relief: float = 1.0, grain: float = 1.0) -> np.ndarray:
+def draw(plate: np.ndarray, *, seed: int, relief: float = 1.2, grain: float = 1.3) -> np.ndarray:
     """The full-size plate (RGB floats) after the bare plate of the art's size."""
     shape = (round(plate.shape[0] * K), round(plate.shape[1] * K))
     rng = np.random.default_rng(seed)
@@ -137,7 +137,7 @@ def draw(plate: np.ndarray, *, seed: int, relief: float = 1.0, grain: float = 1.
     lo, hi = at(dark), at(light)
     span = np.maximum(hi - lo, 1e-3)
     t = (drawn - lo) / span + 0.10 * noise(shape, 1.0, rng)
-    patch = _step(t, 0.30, 0.74)
+    patch = _step(t, 0.38, 0.64)
     tone = lo + span * patch + np.maximum(t - 1, 0) * span * 0.85 + np.minimum(t, 0) * span * 0.7
     # low relief: the worn patch stands a little proud of the ground, light from the upper left
     height = ndi.gaussian_filter(patch, 0.7) + 0.10 * noise(shape, 1.6, rng)
@@ -246,7 +246,7 @@ def pits(plate: np.ndarray, places, radius: float) -> np.ndarray:
     return plate
 
 
-def build(local_root: Path, accepted: dict[str, np.ndarray], *, relief: float = 1.0, grain: float = 1.0) -> dict[str, np.ndarray]:
+def build(local_root: Path, accepted: dict[str, np.ndarray], *, relief: float = 1.2, grain: float = 1.3) -> dict[str, np.ndarray]:
     """The three pages (RGB floats, 846 x 1170). `accepted` holds the pages the machinery (`skills`) and the blue strip (`technology`) are taken from."""
     arts = {page: art(local_root, page) for page in ARTS}
     out = {}
