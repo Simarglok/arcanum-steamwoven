@@ -464,6 +464,7 @@ public sealed class QuestScenarioHeroShotRealDataTests
         var end = world.Flights.TrapShotEnds.Single();
         Assert.IsTrue(end is { Strike: ProjectileStrikeKind.Target, Struck: SessionSpellCaster.Hero, Hit: SessionTrapHit.Damaged }, $"the missile struck the hero where it met it ({end.Strike}:{end.Struck} {end.Hit})");
         Assert.AreEqual(struck.Amount, hp - HeroHp(), "for the drawn amount");
+        Assert.AreEqual($"{SessionSpellCaster.Hero} 30002", string.Join(' ', world.Log.Of("trap-fires").Select(e => $"{e.Subject} {e.Detail}")), "the host hears of the run once, for its bow");
         // The hit is heard once, from the shooter object.
         string[] Heard() => world.Log.Of("trap-shot-hit").Select(e => $"{e.Subject}: {e.Detail}").ToArray();
         CollectionAssert.AreEqual(new[] { $"{id}: 15 from {shooterCell.X},{shooterCell.Y}" }, Heard());
