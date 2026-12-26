@@ -133,6 +133,9 @@ public partial class TerrainViewerApp
         foreach (var companion in group.Companions) if (!CompanionFallen(session, companion)) _livingBeforeRebind.Add(companion.Entity);
     }
 
+    /// <summary>A map and session are first shown: only the companions alive now count as seen alive.</summary>
+    private void NoteLivingCompanionsAfresh() { _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
+
     private void UnbindAreaCompanions()
     {
         CompanionBodies.Unbind(); ForgetWornCompanions(); _companionNotice = null; _unreadVisitors = []; _visitorFrames.Clear(); if (_pendingOrder is not null) CloseTargetMode(Arcanum.World.InterfaceMode.FollowerOrder);
@@ -213,7 +216,7 @@ public partial class TerrainViewerApp
         bodies.AddRange(led);
         IReadOnlyList<AreaCompanionTemplate> next = [.. _ownCompanionTemplates, .. bodies];
         if (next.SequenceEqual(_companionTemplates, ReferenceEqualityComparer.Instance)) return;
-        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null; _fallenStamp = null;
+        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null; RecheckFallenBodies();
     }
 
     /// <summary>Adds the frames of the visiting companions' bodies (read from their home maps) to the shown map's frame repository.</summary>
