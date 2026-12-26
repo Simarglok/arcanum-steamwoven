@@ -386,6 +386,7 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
             problems.append(f"{page}: stale: it is in KNOWN_ORPHANS but does not exist")
     if "AGENTS.md" in present:  # the synthetic trees of the self-test have no agent rules
         problems += root_check_problems(texts)
+    if "arcanum" in present:    # nor a launcher
         import_from_repository()
         from tools.local_dev import docs_instructions
         problems += docs_instructions.problems_of(present, texts, docs_instructions.launcher_parser(root))
