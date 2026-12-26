@@ -2,8 +2,8 @@
 
     python3 -B tools/steamwoven_ui/kit_install.py [--masters DIR] [--out DIR] [--kit FILE] [--dry-run]
 
-`./arcanum package` (and so `./arcanum daily`) runs it from the commit being packaged; defaults: `local/steamwoven-ui/masters` and `.../baked` of
-the main checkout.
+The HD task or group that installed accepted masters runs it after its merge (playbook, "Running an HD task in Orca"); no package or daily build
+does (ARC-DEV-6220). Defaults: `local/steamwoven-ui/masters` and `.../baked` of the main checkout.
 
 The accepted parts are the `kit.json` parts that have a master file, and those `kit.json` calls `master` or `baked` (but for the arts
 `icon_rule.py` makes: they go into the HD pack, not the kit). The tool bakes what is missing or older than its master (`bake.py`, only those
