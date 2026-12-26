@@ -99,7 +99,7 @@ Measured on `bd3912ff0`; what is passed is named [on the page of the cuts](stage
 
 - **Every class is inside its limit by what it keeps.** Four of the five session classes stand nearly alone.
 - **The spell runs are the exception.** 31 further members come in with the calls, and the host behind them holds the whole session: through them the spells still reach the rest of the game. The owner accepted that on 2026-12-26 for this class only.
-- **The client classes lean on the client much more**, 22 to 27 members each: easier to find, but not free of `TerrainViewerApp`.
+- **The client classes lean on the client much more**, 22 to 27 members each (the Fate window 12): easier to find, but not free of `TerrainViewerApp`.
 
 ## What the pilots showed
 
