@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import dataclasses
 import tempfile
 import types
 import unittest
@@ -41,7 +42,7 @@ class PopupKitTests(unittest.TestCase):
 
     def test_pack_first_where_a_frame_exists(self):
         by = popup_kit.BY_ID
-        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "671", "688", "826"])
+        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "292", "565", "671", "688", "826"])
         self.assertTrue(all(s.compose for s in popup_kit.SPECS if not s.pack), "an art without a frame of its own is composed from pack frames")
         self.assertEqual(popup_kit.provenance_of("hardware.mess_rot"), "pack:popup_kit:hardware.mess_rot")
         self.assertEqual(popup_kit.provenance_of("hardware.broadcast_rot"), "pack:popup_kit:hardware.broadcast_rot")
@@ -103,7 +104,7 @@ class PopupKitTests(unittest.TestCase):
             original = pngio.Image.blank(410, 107, (60, 60, 60, 255))
             pngio.write(folder / "f0.png", original)
             pack = local / "pack"
-            args = types.SimpleNamespace(local_root=local, frames=None, pack=pack, alt_dir=None, only=spec.ident, dry_run=True)
+            args = types.SimpleNamespace(local_root=local, frames=None, pack=pack, alt_dir=None, tone=None, only=spec.ident, dry_run=True)
             with mock.patch.object(popup_kit, "brass_material", return_value=BRASS):
                 with self.assertRaises(popup_kit.KitError) as ctx:          # no pack frame on disk
                     popup_kit.cmd_build(args)
@@ -163,6 +164,133 @@ class PopupKitTests(unittest.TestCase):
             self.assertNotIn("brass_gain", extra, "the plate keeps the pack's colours")
             self.assertEqual(master.pixel(384, 20)[:3], pack_plate[:3])
             self.assertEqual(popup_kit.gates(spec, master, (768, 204), original, rule_build=False), [])
+
+    def test_the_rows_of_the_list_panels_stand_on_the_originals_places(self):
+        """#5806: a pack frame with its rows where the old pack drew them (565: the left ends 3 px too far right) fails the gate as it is and passes with the recipe's moves; the iron outside the rows stays the pack's."""
+        spec = dataclasses.replace(popup_kit.BY_ID["hardware.sleep_base"], tone="pack")
+        x0, x1, y0, pitch, count, height = spec.rows[0]
+        iron, rim, dark = (44, 42, 40, 255), (80, 76, 70, 255), (14, 14, 14, 255)
+        off = (0.25, 0.0, 0.0, 0.25)
+        frame = pngio.Image.blank(908, 608, iron)
+        for r in range(count):
+            left, top, right, bottom = (round(v * 4) for v in (x0 + 3, y0 + r * pitch - off[r], x1, y0 + r * pitch + height - off[r]))
+            for y in range(top - 3, bottom + 3):
+                for x in range(left - 3, right + 3):
+                    frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(dark if left <= x < right and top <= y < bottom else rim)
+        original = pngio.Image.blank(227, 152, (40, 40, 40, 255))
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "interface" / "world-map" / "panels"
+            folder.mkdir(parents=True)
+            pngio.write(folder / "sleep_base-f000.png", frame)
+            moved = popup_kit.compose_frame(spec, Path(tmp), original)
+        for r, edges in enumerate(popup_kit.recess_edges(moved, (227, 152), spec.rows[0])):
+            top = y0 + r * pitch
+            for got, want in zip(edges, (x0, top, x1, top + height)):
+                self.assertAlmostEqual(got, want, delta=0.2)
+        outside = [(x, y) for y in range(0, 608, 5) for x in range(0, 908, 5) if not any(y0 + r * pitch - 2 <= y / 4 < y0 + r * pitch + height + 2 for r in range(count))]
+        self.assertTrue(all(moved.pixel(x, y) == frame.pixel(x, y) for x, y in outside))
+        self.assertEqual(popup_kit.gates(spec, moved, (908, 608), original, rule_build=False), ["size 908x608 is not on the 6 px grid"])
+        self.assertEqual(sum("the left edge of the recessed row" in f for f in popup_kit.gates(spec, frame, (908, 608), original, rule_build=False)), count)
+
+    def test_the_follower_menu_is_the_sleep_frames_right_end_with_its_rims(self):
+        """#5802: 826 comes from the pack's Sleep frame unsqueezed: the rows on the original's places, the iron 1:1 from 91 px further right, the bottom rim 4 px higher, the left rim at the left and, turned, along the top."""
+        spec = popup_kit.BY_ID["hardware.follwercomandmenu"]
+        x0, x1, y0, pitch, count, height = popup_kit.SLEEP_ROWS
+        rim, dark, light, low, corner = (80, 76, 70, 255), (14, 14, 14, 255), (127, 127, 127, 255), (16, 16, 16, 255), (70, 90, 70, 255)
+        inner, end = (30, 60, 30, 255), (110, 127, 110, 255)               # the left rim's inner px and its lower end
+        off = (0.25, 0.0, 0.0, 0.25)
+        frame = pngio.Image.blank(908, 608, (44, 42, 40, 255))
+        for y in range(608):
+            for x in range(908):                       # the iron of every place is its own
+                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(corner if y >= 600 and x < 56 else low if y >= 600 else end if y >= 572 and x < 7 else light if x < 6 else inner if x < 9 else (40 + x // 4 % 8, 42, 38 + y // 4 % 8, 255))
+        for r in range(count):
+            left, top, right, bottom = (round(v * 4) for v in (x0 + 3, y0 + r * pitch - off[r], x1, y0 + r * pitch + height - off[r]))
+            for y in range(top - 3, bottom + 3):
+                for x in range(left - 3, right + 3):
+                    frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(dark if left <= x < right and top <= y < bottom else rim)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "interface" / "world-map" / "panels"
+            folder.mkdir(parents=True)
+            pngio.write(folder / "sleep_base-f000.png", frame)
+            menu = popup_kit.compose_frame(spec, Path(tmp), pngio.Image.blank(136, 148, (40, 40, 40, 255)))
+        self.assertEqual((menu.w, menu.h), (544, 592))
+        mx0, mx1 = spec.rows[0][:2]
+        for r, edges in enumerate(popup_kit.recess_edges(menu, (136, 148), spec.rows[0])):
+            top = y0 + r * pitch
+            for got, want in zip(edges, (mx0, top, mx1, top + height)):
+                self.assertAlmostEqual(got, want, delta=0.2)
+        outside = [(x, y) for y in range(12, 576, 5) for x in range(60, 544, 5) if not any(y0 + r * pitch - 2.5 <= y / 4 < y0 + r * pitch + height + 2.5 for r in range(count))]
+        self.assertTrue(all(menu.pixel(x, y) == frame.pixel(x + 91 * 4, y) for x, y in outside))
+        self.assertEqual((menu.pixel(300, 590), menu.pixel(2, 590), menu.pixel(14, 590)), (low, corner, corner))
+        self.assertEqual((menu.pixel(2, 300), menu.pixel(2, 562)), (light, end))
+        top, under = (117, 117, 117, 255), (28, 55, 28, 255)               # 0.92 of the left rim and of its inner px
+        self.assertEqual((menu.pixel(300, 2), menu.pixel(542, 2), menu.pixel(300, 6)), (top, top, under))
+        self.assertNotEqual(menu.pixel(542, 6), under)
+
+    def test_the_tone_of_a_list_panel_is_the_packs_or_the_originals(self):
+        """#5802, #5962: with `tone` "original" the darker and the lighter half of iron and recesses take the original's mean colour, the right and bottom edge its dark band, and nothing moves; "pack" leaves the frame as it was."""
+        spec = dataclasses.replace(popup_kit.BY_ID["hardware.sleep_base"], tone="pack", compose=(), pack="x")
+        x0, x1, y0, pitch, count, height = spec.rows[0]
+
+        def panel(iron, recess, rim, edge, noise, foot) -> pngio.Image:
+            image = pngio.Image.blank(227, 152, (0, 0, 0, 255))
+            for y in range(152):
+                for x in range(227):
+                    light = noise * ((x * 7 + y * 5) % 11 - 5) / 5
+                    inside = x0 <= x < x1 and any(y0 + r * pitch <= y < y0 + r * pitch + height for r in range(count))
+                    base = rim if x < 2 else edge if x >= 225 or y >= 150 else recess if inside else iron
+                    image.data[(y * 227 + x) * 4:(y * 227 + x) * 4 + 3] = bytes(round(c + (0 if base in (rim, edge) else light)) for c in base)
+            for x in (0, 1):                                         # the rim's outer px ends at `foot`, the inner one a row earlier, below it is the dark band
+                for y in range(foot - x, 152):
+                    image.data[(y * 227 + x) * 4:(y * 227 + x) * 4 + 3] = bytes(edge)
+            for y in range(40, 50):                                  # an opening, as in art 292
+                for x in range(205, 220):
+                    image.data[(y * 227 + x) * 4 + 3] = 0
+            return image
+
+        original = panel((40, 38, 41), (30, 28, 31), (120, 120, 122), (22, 22, 23), 10, 152)
+        warm = panel((46, 42, 38), (24, 22, 20), (126, 126, 126), (38, 36, 34), 8, 148)
+        frame = pngio.Image.blank(908, 608, (0, 0, 0, 255))
+        for y in range(608):
+            for x in range(908):
+                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 4] = bytes(warm.pixel(x // 4, y // 4))
+        for y in range(160, 176):                                                      # a spot the pack has neutral already, in the iron
+            for x in range(720, 740):
+                frame.data[(y * 908 + x) * 4:(y * 908 + x) * 4 + 3] = bytes((84, 83, 83))
+        kept, extra = popup_kit.pack_master(spec, frame, original, (816, 546))
+        self.assertNotIn("tone", extra)
+        toned_spec = dataclasses.replace(spec, tone="original")
+        toned, extra = popup_kit.pack_master(toned_spec, frame, original, (816, 546))
+        self.assertIn("tone", extra)
+        want = popup_kit.tone_halves(popup_kit.unit_means(original, original), original, spec.rows[0])
+        have = popup_kit.tone_halves(popup_kit.unit_means(toned, original), original, spec.rows[0])
+        for name in ("iron", "recess"):
+            for o, m in zip(want[name], have[name]):
+                self.assertLess(max(abs(a - b) for a, b in zip(o, m)), 2.5)
+        self.assertEqual(toned.pixel(3, 300), kept.pixel(3, 300))                      # the light rim stays
+        self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(812, 300)[:3], (22, 22, 23))), 4)
+        self.assertLess(max(abs(a - b) for a, b in zip(toned.pixel(400, 542)[:3], (22, 22, 23))), 4)
+        spot = toned.pixel(656, 151)
+        self.assertLess(spot[2] - spot[0], 4.5)                                        # it does not turn blue
+        self.assertEqual(toned.data[3::4], kept.data[3::4])                            # and so does the opening
+        self.assertGreater(min(toned.pixel(1, 544)[:3]), 100)                          # the rim that faded out at row 148 runs to where the original's ends
+        self.assertLess(max(toned.pixel(5, 544)[:3]), 60)
+        self.assertGreater(min(toned.pixel(5, 538)[:3]), 80)
+        self.assertEqual(popup_kit.gates(toned_spec, toned, (816, 546), original, rule_build=False, untoned=kept), [])
+        failures = " ".join(popup_kit.gates(toned_spec, kept, (816, 546), original, rule_build=False, untoned=kept))
+        for text in ("half of the iron", "dark right edge", "dark bottom edge", "of the left rim does not end"):
+            self.assertIn(text, failures)
+
+    def test_an_opening_beside_a_recess_is_not_read_as_its_dark_inside(self):
+        """#5806: the openings of art 292 end 1 px before the recess's right edge; read as black they hid an edge that stood too far out."""
+        rows = (6, 242, 20, 36, 1, 16)
+        for right in (242.0, 243.0):
+            image = pngio.Image.blank(1000, 200, (44, 42, 40, 255))
+            for y in range(80, 144):
+                for x in range(24, int(right * 4) + 3):
+                    inside = x < right * 4
+                    image.data[(y * 1000 + x) * 4:(y * 1000 + x) * 4 + 4] = bytes((0, 0, 0, 0) if 892 <= x < 964 else (24, 24, 24, 255) if inside else (80, 76, 70, 255))
+            self.assertAlmostEqual(popup_kit.recess_edges(image, (250, 50), rows)[0][2], right, delta=0.2)
 
     def test_a_piece_keeps_its_clip_and_gain(self):
         with tempfile.TemporaryDirectory() as tmp:
