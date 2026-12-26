@@ -230,17 +230,16 @@ public sealed class GameEventQueue
     /// Builds a queue from a snapshot after checking it strictly: same registry version, next sequence at least 1,
     /// at most <see cref="GameEventQueueLimits.MaxPending"/> events in queue order, each of a known saved kind with
     /// its kind's domain, a unique sequence in 1..next − 1, a nonnegative deadline, a valid payload with the scope map
-    /// it implies, and no two events of a unique kind with the same key. The profile defaults to
-    /// <see cref="GameEventQueueProfile.Steamwoven"/>; with <see cref="GameEventQueueProfile.RebuildOnLoad"/> (the
+    /// it implies, and no two events of a unique kind with the same key. With <see cref="GameEventQueueProfile.RebuildOnLoad"/> (the
     /// <see cref="GameEventQueueProfile.Original"/> setting) the events of
     /// <see cref="GameEventPersistence.SavedUnlessRebuilt"/> kinds are checked, left out and returned in
     /// <see cref="GameEventRestoreResult.Rebuild"/>. A failure builds nothing.
     /// </summary>
     public static GameEventRestoreResult Restore(GameEventRegistry registry, GameEventQueueSnapshot snapshot,
-        GameEventQueueProfile? profile = null, GameEventQueueLimits? limits = null)
+        GameEventQueueProfile profile, GameEventQueueLimits? limits = null)
     {
         var queue = new GameEventQueue(registry, limits);
-        profile ??= GameEventQueueProfile.Steamwoven;
+        ArgumentNullException.ThrowIfNull(profile);
         if (snapshot is null || snapshot.Events.IsDefault) return Fail(GameEventFailure.InvalidSnapshot, null);
         if (snapshot.RegistryVersion != registry.Version) return Fail(GameEventFailure.RegistryMismatch, null);
         if (snapshot.NextSequence < 1) return Fail(GameEventFailure.InvalidSequence, null);

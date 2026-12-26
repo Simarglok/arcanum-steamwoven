@@ -27,7 +27,7 @@ public sealed class AreaExtraArtOriginalTests
             row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } value ? unchecked((uint)value) : null;
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            using var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open();
+            using var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open();
             var inspection = owner.Inspect();
             if (!inspection.IsComplete) continue;
             maps++;
@@ -63,7 +63,7 @@ public sealed class AreaExtraArtOriginalTests
         var byFrames = new SortedDictionary<int, int>();
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            using var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open();
+            using var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open();
             var inspection = owner.Inspect();
             if (!inspection.IsComplete) continue;
             foreach (var row in inspection.Snapshot!.Objects.Where(r => r.Scope == AreaScope.Core && r.Type == 3))

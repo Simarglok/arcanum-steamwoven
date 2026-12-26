@@ -23,7 +23,7 @@ public sealed class JunkPileCensusOriginalTests
         var onMaps = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
-            using var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open();
+            using var owner = AreaMapPlans.Create(stack, catalog, map.Name, data: null).Plan!.Open();
             var inspection = owner.Inspect();
             if (!inspection.IsComplete) continue;
             maps++;

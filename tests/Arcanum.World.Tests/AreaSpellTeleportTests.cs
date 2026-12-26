@@ -35,7 +35,7 @@ public sealed class AreaSpellTeleportTests
 
     private static AntiTeleportZones Zones(params int[] disabled) => new([new(new(1000, 1000), 64)], disabled);
 
-    private static AreaSpellTeleport Host(AreaWorldMapData? data, int map, CellCoord? hero) => new(() => data, () => map, id => id == Hero ? hero : null);
+    private static AreaSpellTeleport Host(AreaWorldMapData? data, int map, CellCoord? hero) => new(() => data, () => map, id => id == Hero ? hero : null, rules: null);
 
     [TestMethod]
     public void On_the_start_map_the_object_is_measured_from_its_own_tile()

@@ -108,7 +108,7 @@ public sealed partial class SpellRecordTable
 
     /// <summary>Reads all 223 records of a parsed <c>rules\spelllist.mes</c>; <paramref name="componentTypes"/> are the 25
     /// <c>Type:</c> names of <c>rules\magictech.mes</c> (<see cref="SpellData.ComponentTypeNames"/>).</summary>
-    public static SpellRecordRead Read(MesFile list, IReadOnlyList<string> componentTypes, SpellRecordMode mode, DataFixProfile? fixes = null)
+    public static SpellRecordRead Read(MesFile list, IReadOnlyList<string> componentTypes, SpellRecordMode mode, DataFixProfile? fixes)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(componentTypes);

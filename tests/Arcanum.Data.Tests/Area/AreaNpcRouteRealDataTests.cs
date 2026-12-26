@@ -30,7 +30,7 @@ public sealed class AreaNpcRouteRealDataTests
         foreach (var map in catalog.Maps)
         {
             if (map.SectorFiles.Count > AreaMapPlans.MaxSectorFiles) { windows++; continue; }
-            var created = AreaMapPlans.Create(stack, catalog, map.Name);
+            var created = AreaMapPlans.Create(stack, catalog, map.Name, data: null);
             if (created.Status != AreaMapPlanStatus.Ready) { failures.Add($"{map.Name}: plan {created.Status}"); continue; }
             using var owner = created.Plan!.Open();
             var snapshot = owner.LoadStrict();
