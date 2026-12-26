@@ -211,6 +211,7 @@ World,InterfaceMode*.cs,Interface
 World,LightAnimationProbe.cs,Diagnostics
 World,LoadedSectorChart.cs,Residency
 World,MapResidentRows.cs,Maps
+World,ObjectMark.cs,Residency
 World,OriginalHomeKey.cs,Input
 World,OriginalScroll.cs,Input
 World,PerfProbe.cs,Diagnostics
