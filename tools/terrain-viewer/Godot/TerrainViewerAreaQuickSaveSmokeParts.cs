@@ -84,7 +84,6 @@ public partial class ViewerToolsApp
             var retired = SceneBefore("quick-load", map: false, session: true); // for the leak guard below; the cave and its exterior are one loaded map, which stays
             DeferredQuickLoadForSelfTest(Require, "F8 from the cave");
             Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
-            RequireShownCastRows("quick-load");
             Require(!ReferenceEquals(caveSession, _areaSession) && _areaTransitions.CurrentMap == 1 && !InCave && ReferenceEquals(_readyArea, _exteriorArea),
                 "F8 restored the exterior under a new session");
             // ARC-DEV-168 (B35): the load's result is the window's one stored entry (the replaced session's went with it); the completion note
@@ -102,6 +101,12 @@ public partial class ViewerToolsApp
             }
 
             RequireRetired(retired);
+            // The same load once more, at once: the frame that ends a deferred load is a world frame already, and the check is about what the first one finds.
+            for (var i = 0; i < 3; i++) AreaSmokeFrame();
+            var loadedOnce = _areaSession;
+            QuickKey(Key.F8);
+            Require(!ReferenceEquals(loadedOnce, _areaSession) && ReferenceEquals(_readyArea, _exteriorArea), "F8 loaded the shown map again: " + _quickSaveStatus);
+            RequireShownCastRows("quick-load");
             // ARC-UI-1542: the loaded session shows the Logbook button lit again and the saved Map face; the sector's answer holds no sway until it changes.
             Require(!ReferenceEquals(caveSession, _areaSession) && _areaSession!.QueryBarLights() is { } restoredLights && restoredLights.LitMask == savedMask && restoredLights.MapMode == (int)savedFace,
                 "the loaded session holds the saved lights: " + _areaSession.QueryBarLights());
