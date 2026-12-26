@@ -54,7 +54,7 @@ class SheetPartTests(unittest.TestCase):
             self.assertEqual((fixture.width, fixture.height), (part.width, part.height), part.ident)
             row = manifest[part.ident]
             self.assertEqual((row["size"], row["size_basis"], row["used_by"]), ([fixtures.snap(part.width), fixtures.snap(part.height)], "placed", ["G05"]))
-            self.assertIn("sheet_parts.py", row["note"])
+            self.assertIn("sheet_sockets.py" if part.ident in sheet_parts.REMADE else "sheet_parts.py", row["note"])
             with self.assertRaises(KeyError):
                 fixtures.draw(part.ident)
 
