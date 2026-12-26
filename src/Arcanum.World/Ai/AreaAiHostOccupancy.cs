@@ -65,6 +65,12 @@ public sealed partial class AreaAiHost
         return value;
     }
 
+    /// <summary>
+    /// The created critters the host runs whose saved light burns, dead or alive: the original's create builds the light of the object at once, a kill leaves it, a destroy frees it and the
+    /// object's off flag switches it off (<see cref="Gone"/>). A created critter in the party is the companion group's (0x442260, 0x4D9590; ledger R5857-1, ARC-RENDER-5857).
+    /// </summary>
+    public IReadOnlyList<AreaAiNpc> CreatedLit() => _created.Count == 0 ? [] : [.. _created.Where(entity => !Gone(entity)).Select(entity => _npcs.GetValueOrDefault(entity)).OfType<AreaAiNpc>()];
+
     /// <summary>ARC-AI-4617: how many planner overlays the host built since it was built (one per route plan or step question while what the
     /// overlay reads stays as it is, never one per assessed step).</summary>
     public int OverlayBuilds { get; private set; }

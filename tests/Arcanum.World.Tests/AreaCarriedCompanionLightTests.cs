@@ -258,7 +258,7 @@ public sealed class AreaCarriedCompanionLightTests
         AreaAiNpc Lit(int index, long art, CellCoord at) => new(Entity(index), NpcRow() with { Key = Key(index), EffectiveFields = [Field(2, 5), Field(3, -4), .. NpcRow().EffectiveFields, Field(12, 0x80), Field(13, art), Field(14, SmallColor)] }, at);
         var (own, carried, dark, dressed, body) = (Lit(2, SmallLight, new(1, 1)), Lit(3, SmallLight, new(30, 40)), Lit(4, 0xFFFFFFFF, new(31, 40)), Lit(5, SmallLight, new(32, 40)), Lit(6, SmallLight, new(33, 40)));
         IReadOnlyList<AreaAiNpc> scene = [own];
-        var lights = AreaCritterLights.Visitors(scene, [own, carried, dark, dressed], [(body, 7, 8)], [dressed.Entity]);
+        var lights = AreaCritterLights.Visitors(scene, [own, carried, dark, dressed], [(body, 7, 8)], [], [dressed.Entity]);
         CollectionAssert.AreEqual(new[] { (carried.Row.Key, 30L, 40L, 5, -4, false), (body.Row.Key, 33L, 40L, 7, 8, true) },
             lights.Select(one => (one.Light.Object, one.Light.X, one.Light.Y, one.Light.OffsetX, one.Light.OffsetY, one.Lies)).ToArray(), "the scene's own is the plan's, a dressed one's is recalculated");
         var light = lights[0].Light;
@@ -266,7 +266,7 @@ public sealed class AreaCarriedCompanionLightTests
         Assert.AreEqual((1, 0, new AmbientColor(0xA7, 0x58, 0x3A), StationaryLightFlags.None), (light.ArtNumber, light.Frame, light.Color, light.Flags), "the runtime bit is dropped");
         var stood = AreaCritterLights.Place(light, new AreaCritterPose(carried.Row.Key, 31, 40, -40, 20));
         Assert.AreEqual((31L, 40L, 5, -4), (stood.X, stood.Y, stood.OffsetX, stood.OffsetY), "a step moves it with the body");
-        Assert.AreEqual(0, AreaCritterLights.Visitors(scene, scene, [], []).Count);
+        Assert.AreEqual(0, AreaCritterLights.Visitors(scene, scene, [], [], []).Count);
         Assert.IsNull(ObjectLightReader.CritterPrimary(carried.Row with { Type = 14 }));
         Assert.IsNull(ObjectLightReader.CritterPrimary(Lit(3, 0x10080000, default).Row), "no light ART");
     }
