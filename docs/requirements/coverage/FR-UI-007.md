@@ -102,7 +102,7 @@ ARC-UI-3202 (slice 2): the four round bottom-strip buttons and the Fate/Sleep ba
 
 ARC-UI-3203 (slice 3, part one): the three skill-group buttons on the round plate and the crescent family (Cancel, Done, Clear, the two Big Green arrows), two more generated plates, glyphs and overlays by rule (`round_kit.py`, `disc_kit.py`; the status does not change).
 
-ARC-UI-3204 (slice 4): the 16 college tabs and the 12 skill-school buttons are the HD pack's own frames per state cut to the ring's circle by an analytic round alpha (`school_kit.py`; the status does not change).
+ARC-UI-3204 (slice 4): the 16 college tabs and the 12 skill-school buttons are drawn from the original's own frames per state (ARC-UI-4224, `school_draw.py`; until 2026-12-26 they were the HD pack's frames) and cut to the ring's circle by an analytic round alpha (`school_kit.py`; the status does not change).
 
 ARC-UI-3205 (slice 5, part one): the three parchment oval boxes (Drop, Use, Gamble) with their lit and refused faces as the old HD pack's frames with an analytic alpha (the pack-first rule, `parchment_kit.py`; the status does not change).
 
