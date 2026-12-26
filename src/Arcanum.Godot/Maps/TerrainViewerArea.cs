@@ -68,7 +68,7 @@ public partial class TerrainViewerApp
         BindAreaBarter(arguments);
         BindAreaReading(arguments);
         BindAreaSleep(arguments);
-        BindAreaFate(arguments);
+        _fate.Bind(arguments);
         BindAreaWorldMap(arguments);
         lap.Step("ambient");
         StartAreaAmbient(area);

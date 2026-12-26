@@ -228,8 +228,8 @@ public partial class TerrainViewerApp
                 break;
             case AreaBarButton.FatePoints:
                 // ARC-UI-1112: the button and the key F call one function (0x56FBF0); only the dialog's modal hook and the panels outside the stack keep the press from acting.
-                if (AreaGameBarRules.FateRefusal(FateActive, FateOpen, BarSurfaces()) is { } fate) _gameBarNotice = fate;
-                else ToggleFate("button");
+                if (AreaGameBarRules.FateRefusal(_fate.Active, _fate.IsOpen, BarSurfaces()) is { } fate) _gameBarNotice = fate;
+                else _fate.Toggle("button");
                 break;
             case AreaBarButton.Clock: ClockButton(); break;
             case AreaBarButton.Sleep:
@@ -265,7 +265,7 @@ public partial class TerrainViewerApp
         if (ItemServiceOpen) EndItemService();
         if (ReadingOpen) CloseReadingByPlayer();
         if (SleepOpen) EndSleep();
-        // ARC-UI-5101 (FW5): the Fate Point window is no interface window: it stays (its closers are CloseFateForScreens, SyncAreaFate and its own key and button).
+        _windows.Close(WindowCloseReason.OtherWindowOpens);
     }
 
     /// <summary>The Spells toggle changed: on shows the spell pane, off hides it. False when an on press is refused.</summary>

@@ -500,6 +500,7 @@ Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
+Godot,FateWindow.cs,Character
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd
 Godot,Launcher*.cs,Launcher
@@ -524,7 +525,6 @@ Godot,TerrainViewerAreaCreationEditor.cs,Character
 Godot,TerrainViewerAreaDisarm.cs,Traps
 Godot,TerrainViewerAreaEarlyMenu.cs,Menus
 Godot,TerrainViewerAreaEncounters.cs,Travel
-Godot,TerrainViewerAreaFate.cs,Character
 Godot,TerrainViewerAreaFloaters.cs,Hud
 Godot,TerrainViewerAreaGameBar.cs,Hud
 Godot,TerrainViewerAreaHero.cs,Character
@@ -683,5 +683,6 @@ Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
 Godot,WorldMapHd.cs,Hd
