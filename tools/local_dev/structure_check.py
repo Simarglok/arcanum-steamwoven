@@ -3,7 +3,7 @@ begins with a task code, and a raised line of the baseline `code-structure.tsv`.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 import re
 
@@ -11,33 +11,44 @@ from . import smoke_history
 
 BASELINE = "tests/Arcanum.Session.Tests/Architecture/code-structure.tsv"
 CODE = r"\(?(ARC-[A-Z]+-\d+|#\d+)\b"
-# A comment line, or a comment after code; the text may stand behind an opening tag such as <summary>.
-LEAD = re.compile(r"(?:^\s*///?|(?<=[;{},)]) +//)\s*(?P<tag><\w[^>]*>\s*)*" + CODE)
-OPEN_COMMENT = re.compile(r"^\s*//+(?!/)\s*(?![\s]|<\w[^>]*>\s*$)(?!.*</\w+>\s*$)\S")
+OPENING = r"<(?:summary|remarks|param|typeparam|returns|value|para|exception|example|item|term|description)\b[^>/]*>"
+# A comment on a line of its own or after code; the text may stand behind an opening tag such as <summary>.
+LEAD = re.compile(rf"(?P<code>^|^.*?\s)(?:///?|/\*+)\s*(?P<tag>{OPENING}\s*)*" + CODE)
+OPEN_COMMENT = re.compile(rf"^\s*//+(?!/)\s*(?!\s|(?:{OPENING}\s*)+$)(?!.*</\w+>\s*$)\S")
 NEVER_EXCHANGED = ("lines", "files", "long-file")
+
+
+def lead(line: str) -> tuple[str, bool] | None:
+    """The task code a comment of this line begins with, and whether the comment surely begins here (behind an opening tag or after code)."""
+    found = LEAD.match(line)
+    if not found or found["code"].count('"') % 2:  # inside a string
+        return None
+    return found[3], bool(found["tag"] or found["code"].strip())
 
 
 def comments(diff: str, text_of) -> list[str]:
     """The added comment lines that begin with a task code. `diff` is a `git diff -U0` of C# files, `text_of(path)` the new text of one.
-    A line whose code already led a removed line is old text that was moved or edited; a line that goes on with the sentence above is no beginning."""
-    old, added, path, at = set(), [], "", 0
+    For each removed line that began with a code, one added line with the same code is that old text, moved or edited; a line that goes on with
+    the sentence above is no beginning."""
+    old, added, path, at = Counter(), [], "", 0
     for line in diff.splitlines():
         if line.startswith("+++ "):
             path = line[6:].rstrip("\t")
         elif line.startswith("@@"):
             at = int(re.search(r"\+(\d+)", line)[1])
         elif line.startswith("-") and not line.startswith("--- "):
-            if found := LEAD.search(line[1:]):
-                old.add(found[2])
+            if found := lead(line[1:]):
+                old[found[0]] += 1
         elif line.startswith("+"):
-            if found := LEAD.search(line[1:]):
-                added.append((path, at, found[2], bool(found["tag"]) or not re.match(r"^\s*//", line[1:])))
+            if found := lead(line[1:]):
+                added.append((path, at, *found))
             at += 1
     out = []
     for path, at, code, begins in added:
-        if code in old:
-            continue
         if not begins and at > 1 and OPEN_COMMENT.match(text_of(path).split("\n")[at - 2]):
+            continue
+        if old[code] > 0:
+            old[code] -= 1
             continue
         out.append(f"{path}:{at}: the comment begins with {code}: say first what the code does, the code of the task last or only in the commit")
     return out

@@ -62,7 +62,7 @@ internal sealed class Measures(SourceModel model)
         from type in Types() where IsState(type.Symbol)
         from member in type.Symbol.GetMembers()
         where member.DeclaredAccessibility != Accessibility.Private && !member.IsImplicitlyDeclared
-        let held = member switch { IFieldSymbol field => field.Type, IPropertySymbol property => property.Type, _ => null }
+        let held = member switch { IFieldSymbol field => field.Type, IPropertySymbol property => property.Type, IMethodSymbol { MethodKind: MethodKind.Ordinary } method when HandsOut(method) => method.ReturnType, _ => null }
         where held is not null && Changeable(held)
         select new Measured("open-collection", $"{type.Symbol.Name}.{member.Name}", 1, [type.File.Key]);
 
@@ -148,7 +148,7 @@ internal sealed class Measures(SourceModel model)
 
     // The collection a call such as Add or Remove changes.
     private static IEnumerable<ExpressionSyntax> Changed(SourceFile file) => file.Nodes<InvocationExpressionSyntax>()
-        .Where(call => call.Expression is MemberAccessExpressionSyntax member && Changes.Contains(member.Name.Identifier.Text)).Select(call => Bare(((MemberAccessExpressionSyntax)call.Expression).Expression));
+        .Where(call => Changes.Contains(NameOf(call.Expression))).Select(call => Before(call.Expression)).OfType<ExpressionSyntax>();
 
     private static readonly HashSet<string> Changes = ["Add", "AddRange", "AddFirst", "AddLast", "TryAdd", "Insert", "InsertRange", "Remove", "RemoveAll", "RemoveAt", "RemoveRange", "RemoveWhere", "RemoveFirst",
         "RemoveLast", "Clear", "Enqueue", "Dequeue", "TryDequeue", "Push", "Pop", "TryPop", "UnionWith", "ExceptWith", "IntersectWith", "SymmetricExceptWith", "Sort", "Reverse", "SetValue", "EnsureCapacity"];
@@ -158,10 +158,19 @@ internal sealed class Measures(SourceModel model)
     {
         for (ExpressionSyntax? at = Bare(node); at is not null;)
         {
-            if (at is not ElementAccessExpressionSyntax) yield return at;
-            at = at switch { MemberAccessExpressionSyntax member => Bare(member.Expression), ElementAccessExpressionSyntax element => Bare(element.Expression), _ => null };
+            if (at is not (ElementAccessExpressionSyntax or ElementBindingExpressionSyntax)) yield return at;
+            at = Before(at);
         }
     }
+
+    // What stands before the last dot or index, also before a question mark: _party.Records of _party.Records?.Add.
+    private static ExpressionSyntax? Before(ExpressionSyntax node) => node switch
+    {
+        MemberAccessExpressionSyntax member => Bare(member.Expression),
+        ElementAccessExpressionSyntax element => Bare(element.Expression),
+        MemberBindingExpressionSyntax or ElementBindingExpressionSyntax => Bare(node.Ancestors().OfType<ConditionalAccessExpressionSyntax>().First(maybe => maybe.WhenNotNull.Span.Contains(node.Span)).Expression),
+        _ => null,
+    };
 
     private static ExpressionSyntax Bare(ExpressionSyntax node) => node switch
     {
@@ -170,12 +179,25 @@ internal sealed class Measures(SourceModel model)
         _ => node,
     };
 
-    private static string NameOf(ExpressionSyntax node) => node switch { IdentifierNameSyntax name => name.Identifier.Text, MemberAccessExpressionSyntax member => member.Name.Identifier.Text, _ => "" };
+    private static string NameOf(ExpressionSyntax node) => node switch { IdentifierNameSyntax name => name.Identifier.Text, MemberAccessExpressionSyntax member => member.Name.Identifier.Text, MemberBindingExpressionSyntax member => member.Name.Identifier.Text, _ => "" };
 
     private bool Within(SyntaxNode node, INamedTypeSymbol type, SourceFile file) =>
         node.Ancestors().OfType<TypeDeclarationSyntax>().Any(around => SymbolEqualityComparer.Default.Equals(model.Meaning(file).GetDeclaredSymbol(around), type));
 
-    private static bool Changeable(ITypeSymbol type) => type is IArrayTypeSymbol || type.Name is "List" or "Dictionary" or "HashSet" or "SortedSet" or "SortedDictionary" or "SortedList" or "Queue" or "Stack" or "LinkedList"
+    // A method that returns one of the class's own fields or properties, or a part of one; a list it makes for the caller is the caller's.
+    private bool HandsOut(IMethodSymbol method) => Changeable(method.ReturnType) && method.DeclaringSyntaxReferences.Select(part => part.GetSyntax()).Any(node =>
+        node.DescendantNodes().Where(part => part is ReturnStatementSyntax or ArrowExpressionClauseSyntax).SelectMany(part => part.DescendantNodes().OfType<ExpressionSyntax>().Take(1))
+            .SelectMany(Results).SelectMany(Chain).Any(part => method.ContainingType.GetMembers(NameOf(part)).Any(member => member is IFieldSymbol or IPropertySymbol)));
+
+    private static IEnumerable<ExpressionSyntax> Results(ExpressionSyntax node) => Bare(node) switch
+    {
+        SwitchExpressionSyntax choice => choice.Arms.SelectMany(arm => Results(arm.Expression)),
+        ConditionalExpressionSyntax choice => Results(choice.WhenTrue).Concat(Results(choice.WhenFalse)),
+        BinaryExpressionSyntax either when either.IsKind(SyntaxKind.CoalesceExpression) => Results(either.Left).Concat(Results(either.Right)),
+        var one => [one],
+    };
+
+    private static bool Changeable(ITypeSymbol type) => type is IArrayTypeSymbol || type.BaseType is { } under && Changeable(under) || type.Name is "List" or "Dictionary" or "HashSet" or "SortedSet" or "SortedDictionary" or "SortedList" or "Queue" or "Stack" or "LinkedList"
         or "IList" or "IDictionary" or "ISet" or "ICollection" or "PriorityQueue";
 
     private bool IsRulesType(ITypeSymbol type) => (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } maybe ? maybe.TypeArguments[0] : type) is INamedTypeSymbol named && _rules.Contains(named, SymbolEqualityComparer.Default);

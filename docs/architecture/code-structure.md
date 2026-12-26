@@ -28,8 +28,8 @@ broke a rule on 2026-12-26 is listed in [`code-structure.tsv`](../../tests/Arcan
 The comment rule needs the diff, so `./arcanum smoke verify-pr` checks it
 ([`structure_check.py`](../../tools/local_dev/structure_check.py)), and there a raised number fails too.
 
-The tests cannot see a change through a local name (`var order = _party.Order; order.Add(x)`), and they do not read
-`tools/terrain-viewer`, whose app derives from the client's.
+The tests cannot see a change through a local name (`var order = _party.Order; order.Add(x)`), nor a collection that a method hands out
+through one, and they do not read `tools/terrain-viewer`, whose app derives from the client's.
 
 ## When the test is red
 
@@ -38,7 +38,7 @@ The tests cannot see a change through a local name (`var order = _party.Order; o
   250 below their number:
 
   ```sh
-  ARC_STRUCTURE_UPDATE=1 ./arcanum run --kind dotnet -- "$(python3 -B tools/local_dev/sdk.py)/dotnet" test tests/Arcanum.Session.Tests --filter "FullyQualifiedName~CodeStructureTests" -v q --nologo
+  ARC_STRUCTURE_UPDATE=1 ./arcanum run --kind dotnet -- "$(python3 -B tools/local_dev/sdk.py)/dotnet" test tests/Arcanum.Session.Tests --filter "FullyQualifiedName~CodeStructureTests" -v q --nologo --logger "console;verbosity=minimal"
   ```
 
 - **A rename or a move** shows as MORE and LESS. The same command takes the new name as long as the rule's sum does not grow (never a new

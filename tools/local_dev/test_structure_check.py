@@ -37,7 +37,8 @@ class CommentTests(unittest.TestCase):
     def test_a_new_comment_that_begins_with_a_code_is_named_with_its_line(self) -> None:
         for bad in ("/// <summary>ARC-UI-8: shows the bar.</summary>", "/// <summary>\n/// ARC-UI-8: shows the bar.\n/// </summary>", "// ARC-UI-8: shows the bar.",
                     "// #4123: shows the bar.", "/// (ARC-UI-8) shows the bar.", 'int a = 1; // ARC-UI-8: the bar', '/// <param name="b">ARC-UI-8: the bar.</param>',
-                    "/// <summary>Shows it.</summary>\n// ARC-UI-8: the bar."):
+                    "/// <summary>Shows it.</summary>\n// ARC-UI-8: the bar.", "/* ARC-UI-8: shows the bar. */", "int[] a = [1] // ARC-UI-8: the bar",
+                    "/// <remarks><para>ARC-UI-8: shows the bar.</para></remarks>", "/// <summary>ARC-UI-7: a second one beside the old.</summary>"):
             with self.subTest(bad):
                 self.write("src/A.cs", self.old + bad + "\nclass B { }\n")
                 found = self.faults()
@@ -46,7 +47,8 @@ class CommentTests(unittest.TestCase):
                 self.assertTrue(found[0].startswith(f"src/A.cs:{line}: "), found)
 
     def test_a_comment_that_says_what_the_code_does_passes(self) -> None:
-        for good in ("/// <summary>Shows the bar (ARC-UI-8).</summary>", "// Shows the bar as it stood before\n// ARC-UI-8 moved it.", 'var a = "// ARC-UI-8";', "#pragma warning disable"):
+        for good in ("/// <summary>Shows the bar (ARC-UI-8).</summary>", "// Shows the bar as it stood before\n// ARC-UI-8 moved it.", 'var a = "see // ARC-UI-8";', '/// <see cref="A"/> (ARC-UI-8) is its bar.',
+                     '/// <summary>Shows the bar of\n/// <see cref="A"/> (ARC-UI-8) and more.</summary>', "#pragma warning disable"):
             with self.subTest(good):
                 self.write("src/A.cs", self.old + good + "\nclass B { }\n")
                 self.assertEqual(self.faults(), [])

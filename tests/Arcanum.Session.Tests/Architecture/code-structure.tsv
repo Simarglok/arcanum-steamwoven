@@ -385,11 +385,13 @@ open-collection	EffectDomain.Critters	1
 open-collection	EffectDomain.Curses	1
 open-collection	EffectDomain.Definitions	1
 open-collection	EffectDomain.Entries	1
+open-collection	EffectDomain.List	1
 open-collection	EquipmentDomain.MoveScripts	1
 open-collection	EquipmentDomain.Worn	1
 open-collection	ExperienceDomain.Npcs	1
 open-collection	HeroDomain.PcFlags	1
 open-collection	HeroDomain.PcVariables	1
+open-collection	InventoryDomain.Ammo	1
 open-collection	InventoryDomain.Generated	1
 open-collection	InventoryDomain.Grid	1
 open-collection	InventoryDomain.HolderSlots	1
