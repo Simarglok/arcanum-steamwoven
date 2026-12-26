@@ -122,7 +122,8 @@ public sealed partial class GameSessionOwner
         IReadOnlyDictionary<string, SessionItemKind> Listed, IReadOnlySet<string> Party);
 
     // The mobile fields that move a resident or change its flags.
-    private const string CompanionCellProperty = "npc.cell", AwayMapProperty = "npc.map", OffProperty = "obj.off", DestroyedFieldProperty = "obj.destroyed";
+    private const string CompanionCellProperty = "npc.cell", OffProperty = "obj.off", DestroyedFieldProperty = "obj.destroyed";
+    internal const string AwayMapProperty = "npc.map";
 
     private static readonly IReadOnlySet<string> ResidentFields = new HashSet<string>(StringComparer.Ordinal)
     {

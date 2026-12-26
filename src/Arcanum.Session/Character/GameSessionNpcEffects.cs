@@ -229,7 +229,7 @@ public sealed partial class GameSessionOwner
     // the facts carry the layered test, so it can run on facts that already went through it. Facts with no base or no stored bits (a host that gives none) keep their value.
     private LifeFacts WithWrittenMonstrous(string entity, LifeFacts facts)
     {
-        var written = _objectFlags.GetValueOrDefault(entity);
+        var written = _writtenFlags.Flags.GetValueOrDefault(entity);
         if (written.IsEmpty || facts.NormalResistanceBase is not { } baseResistance || facts.MonstrousBits == 0 && facts.NormalResistanceUnclamped) return facts;
         var layered = unchecked((uint)written.Critter(unchecked((int)facts.MonstrousBits))) & MonstrousTestMask;
         var monstrous = layered != 0;
@@ -240,7 +240,7 @@ public sealed partial class GameSessionOwner
     // The hold flags alone, over facts as the host gave them (an effect list's change of an NPC's stats must be laid over those, once: ChangeNpc).
     private LifeFacts WithHoldFlags(string entity, LifeFacts facts)
     {
-        var written = _objectFlags.GetValueOrDefault(entity);
+        var written = _writtenFlags.Flags.GetValueOrDefault(entity);
         if (written.IsEmpty) return facts;
         facts = WithWrittenMonstrous(entity, facts);
         var traits = facts.Traits;

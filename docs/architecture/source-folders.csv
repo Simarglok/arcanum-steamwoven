@@ -405,7 +405,6 @@ Session,GameSessionTeleportedMark.cs,ChangeOfPlace
 Session,GameSessionTestSeams.cs,Diagnostics
 Session,GameSessionTownMaps.cs,Travel
 Session,GameSessionTrace.cs,Diagnostics
-Session,GameSessionTraitArt.cs,Magic
 Session,GameSessionTraitIndexWrites.cs,Character
 Session,GameSessionTransfer.cs,ChangeOfPlace
 Session,GameSessionTransferAtLine.cs,Items
@@ -418,6 +417,7 @@ Session,HdTextFontChoice.cs,Launcher
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
+Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
