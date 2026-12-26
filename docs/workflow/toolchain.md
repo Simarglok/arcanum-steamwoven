@@ -2138,7 +2138,7 @@ puts the real masters in place of the flat colours. Under a look capture no chec
 The strips of the two-strip menu screens (`board.charcreatetopbar` art 336, `board.charcreatebottombar` art 335: the save and load windows, the pre-made browser, the new character screen, the creation editor and the opening shop) get the
 same treatment by the same tool: four new parts and one shared. Top strip: `hardware.menu_plate_left` (the iron end section, no openings; the HUD top plate's silhouette) and `hardware.menu_plate_right` (its mirror, relit to the top left,
 `mirror_of`; its place mirrors the left one's about the strip's middle, `footprint` is the original's right section that the strip art loses), and the HUD's `hardware.hud_top_rivet` laid at the same four places (`layers_of` follows the parts' `instances`, so one part
-can stand on two strips). Bottom strip: `hardware.menu_window` (the thin iron and brass frame of the message window, `keep_hole`) and `hardware.menu_ring` (the brass setting of a round button socket, one master at two places, `keep_hole`).
+can stand on two strips). Bottom strip: `hardware.menu_window` (the frame of the message window; `message_frame_build.py` makes it since ARC-UI-6003) and `hardware.menu_ring` (the brass setting of a round button socket, one master at two places, `keep_hole`).
 `brass_match` (L*, chroma, hue) brings a part's brass to the HUD strips' brass (owner check of 2026-11-25: one material; the window frame's tone fit alone had left it more golden, chroma 41 against 30 to 36, hue 82 against 76 to 78). `keep_hole` keeps a ring's or a frame's inside out of the erase (the socket and the window's dark field are the strip's own, not the original's metal) and the part's inside is transparent, so what the screen draws there (the button, the message
 box) shows through. Sheets `menu-top` and `menu-bottom` (batch `B-HARDWARE-MENU`: `prompt_library.py inbox B-HARDWARE-MENU`, `codex_batch.py run B-HARDWARE-MENU`), the other steps as above (`cut` without `--sheet`, because the rivet's new places are written by the cut of its own sheet `hud-top-parts`, and `strips` refuses a strip whose parts have no places; then `fit`, `strips`, `art`). The runtime lays them
 through `SteamwovenKitScreenSpec.TopLayers` and `BottomLayers` (`SteamwovenKitTable.MenuTopLayers`, `MenuBottomLayers`): a layer's master position and size scale by the strip's own ratio on each axis (the screen's strips are drawn stretched into their 41 and
@@ -2825,12 +2825,12 @@ Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steam
 ## Steamwoven wood of the menu strip (ARC-UI-5997)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py build --out <dir> [--board <png>]   # board.charcreatebottombar, about 40 seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py build --out <dir>   # board.charcreatebottombar, about 40 seconds
 "$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py compare <picture>                   # the wood's mean colour by fields and round the rings against art 335
 ```
 
-Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. It makes all of the board but the message window, which it takes from the board that is there (`--board`, else the installed
-master), so after `board_build.py strips` has made that board anew, run it again. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. It makes the whole board. Under the message window it is
+plain black (ARC-UI-6003): the frame is a layer of its own, [`hardware.menu_window`](#steamwoven-message-window-frame-arc-ui-5834). After `board_build.py strips` has made that board anew, run it again. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
 
 ## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
 
@@ -2904,6 +2904,10 @@ opening and the two bar slots end, in units (limit 0.05). `--size 160 196` rende
 ```
 
 It writes the frame of the bottom strip's message window (art 354) twice from the same rule: the kit master `hardware.dialoguewindow.png` (1476 x 384 px) and `dialoguewindow-f000.png` (1640 x 428 px), a frame of the HD pack's size. The game does not lay the kit master yet (`AreaKitPanels.Table` has no row for art 354, #5803); it draws the HD pack's frame `interface/dialogue/panels/dialoguewindow-f000.png`, and the pack's own picture there holds two frames, one inside a blurred copy of the other. Inputs, below `local/steamwoven-ui/`: the census frame of art 354 and the iron grain `archive/ARC-UI-3189/master/iron-grain-source.png`, pinned by hash. `fit.py` and `popup_kit.py` do not make this part. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_message_frame_build`.
+
+The third file, `hardware.menu_window.png` (1476 x 384 px, ARC-UI-6003), is the same frame for the menu screens' strip: art 335 has it painted in at (196, 51), a little different in colour. The game lays the part about one unit left of and above that place, so the frame stands
+3 px right and 3 px down inside its picture. What the player sees of it: on the creation editor, the shop and the save and load screens the message view covers it with art 354 (today the HD pack's `dialoguewindow-f000`), and on New Character and Pick Character the game
+blacks out x 200 to 600, so only the two ends of the iron show. One frame on all of them therefore needs both files.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

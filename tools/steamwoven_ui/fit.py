@@ -126,7 +126,7 @@ BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot
                       **{f"{part}_button{state}": "strip_details" for name in ("combat", "schematics", "skills", "spells")
                          for part, state in ((f"plate.{name}", ""), (f"plate.{name}", "_hover"), (f"plate.{name}", "_pressed"), (f"glyph.{name}", ""))},
                       "plate.hktshoff": "strip_details", "plate.hktshon": "strip_details",
-                      "hardware.dialoguewindow": "message_frame_build"}     # ARC-UI-5834: the message window's frame
+                      "hardware.dialoguewindow": "message_frame_build", "hardware.menu_window": "message_frame_build"}     # ARC-UI-5834, ARC-UI-6003: the message window's frame
 # ARC-UI-5869: the ball of the top strip's two round buttons, its pressed part and their ring are made together from the original's picture by top_round_build.py; no other tool writes them.
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 FOLLOWER_FRAME = "hardware.followerframe"

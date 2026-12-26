@@ -566,6 +566,7 @@ BOTTOM_STRIP_NOTES = {
     "hardware.hud_vial": "the health column's housing with its nozzles and its glass; a layer over the strip art (drawn once); one Codex picture relit to the original's light, the glass the original's own (column_kit.py, ARC-UI-5836); open size",
     "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
     "hardware.dialoguewindow": "the message window's one frame (art 354): brass moulding and iron at the original's places, by rule from the original's own picture (message_frame_build.py, ARC-UI-5834)",
+    "hardware.menu_window": "the same frame round the message window of the menu screens' strip, in the colours of art 335 and at its place there; a layer over the strip art, black inside (message_frame_build.py, ARC-UI-6003); open size",
 }
 for _name, _art in (("combat_button", 470), ("schematics_button", 471), ("skills_button", 472), ("spells_button", 473)):  # ARC-UI-5889: by rule from the original's frames, no Codex
     BOTTOM_STRIP_NOTES.update({
@@ -812,7 +813,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"], part["note"] = "master", f"rule:hud_ring_build:{part['id']}", HUD_RING_NOTE
         if part["id"] == fit.MENU_RING:
             part["status"], part["provenance"], part["note"] = "master", f"rule:menu_ring_build:{part['id']}", MENU_RING_NOTE
-        if part["id"] == "board.charcreatebottombar":  # ARC-UI-5997, ARC-UI-6000: all wood outside the message window
+        if part["id"] == "board.charcreatebottombar":  # ARC-UI-5997, ARC-UI-6000: all wood; ARC-UI-6003: black under the message window
             part["note"] += "; wood of art 335 with the plank's pores (menu_socket_build.py, ARC-UI-5997)"
         if part["id"] in fit.CLOCK_SKY:  # ARC-UI-5921: the clock window's sky, one picture
             part["provenance"], part["note"] = f"rule:clock_fresco:{part['id']}", CLOCK_SKY_NOTE

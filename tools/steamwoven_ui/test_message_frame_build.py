@@ -100,7 +100,32 @@ class FrameTests(unittest.TestCase):
                 mf.build(Path(folder), Path(folder) / "out")
             self.assertFalse((Path(folder) / "out").exists())
 
+    def test_the_menu_strips_part_stands_at_the_originals_place(self) -> None:
+        part, (right, down) = mf.moved(self.picture), mf.SHIFT
+        self.assertEqual(part.shape, self.picture.shape)
+        self.assertTrue(np.array_equal(part[down:, right:], self.picture[:-down, :-right]))
+        self.assertEqual(part[:down].max() + part[:, :right].max(), 0)
+        self.assertTrue((self.picture[-down:, 40:, :3].max(1) < 20).all() and (self.picture[40:, -right:, :3].max(1) < 20).all())     # only black leaves the picture
+        for at, laid, shift, scale, size in zip(mf.MENU_AT, mf.MENU_LAID, mf.SHIFT, (2880 / 800, 570 / 159), (self.kx, self.ky)):
+            for edge in (mf.FIELD[:2] + mf.FIELD[2:])[mf.MENU_AT.index(at)::2]:
+                self.assertLess(abs((laid + shift + edge * size) / scale - at - edge), 0.2)
+
+    def test_the_menu_strips_frame_is_cut_from_its_place(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with self.assertRaisesRegex(mf.FrameError, "no frame of art 335"):
+                mf.menu_original(root)
+            strip = np.zeros((*mf.MENU_UNITS[::-1], 4), np.uint8)
+            strip[..., 3] = 255
+            left, top = mf.MENU_AT
+            strip[top:top + mf.UNITS[1], left:left + mf.UNITS[0], :3] = self.art[..., :3]
+            place = root / "census" / "frames" / "335-x"
+            place.mkdir(parents=True)
+            mf.Image.fromarray(strip, "RGBA").save(place / "f0.png")
+            self.assertTrue(np.array_equal(mf.menu_original(root), self.art))
+
     def test_the_part_has_one_writer(self) -> None:
+        self.assertEqual(fit.BOTTOM_STRIP_PARTS[mf.MENU], "message_frame_build")
         self.assertEqual(fit.BOTTOM_STRIP_PARTS["hardware.dialoguewindow"], "message_frame_build")
         self.assertNotIn("hardware.dialoguewindow", popup_kit.BY_ID)
 
