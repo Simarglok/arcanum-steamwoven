@@ -491,9 +491,7 @@ public sealed partial class GameSessionOwner
         DestroyObject(entity);
         if (SessionMadeItem.Number(entity) is not { } number) return;
         _durability.ForgetDestroyed(entity);
-        _inventory.Taken.Remove(entity);
-        _inventory.ForgetSlot(entity);
-        _inventory.LastDiscardedMade = Math.Max(_inventory.LastDiscardedMade, number);
+        _inventory.ForgetDiscarded(entity, number);
     }
 }
 

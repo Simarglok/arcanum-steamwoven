@@ -77,18 +77,15 @@ public sealed partial class GameSessionOwner
                 _inventory.Add(item);
                 break;
             case SessionCreatePlace.NpcList:
-                _inventory.AddToNpc(creation.Holder ?? throw new ArgumentException("HOLDER_REQUIRED", nameof(creation)), item);
-                _inventory.Taken.Add(creation.Entity);
+                _inventory.MakeInHolder(creation.Holder ?? throw new ArgumentException("HOLDER_REQUIRED", nameof(creation)), item, container: false);
                 // ARC-WORLD-1284 (VPG1): the insert 0x466640 sets NPC flag 0x40 on the receiver (a new object never merges here).
                 MarkCheckWield(creation.Holder);
                 break;
             case SessionCreatePlace.ContainerList:
-                _inventory.AddToContainer(creation.Holder ?? throw new ArgumentException("HOLDER_REQUIRED", nameof(creation)), item);
-                _inventory.Taken.Add(creation.Entity);
+                _inventory.MakeInHolder(creation.Holder ?? throw new ArgumentException("HOLDER_REQUIRED", nameof(creation)), item, container: true);
                 break;
             case SessionCreatePlace.Ground:
-                _inventory.Hero.AddPlaced(new(creation.Entity, creation.Kind, creation.Source, null, creation.Map, creation.Cell, creation.Complexity));
-                _inventory.Taken.Add(creation.Entity);
+                _inventory.MakeOnGround(new(creation.Entity, creation.Kind, creation.Source, null, creation.Map, creation.Cell, creation.Complexity));
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(creation));
@@ -109,7 +106,7 @@ public sealed partial class GameSessionOwner
         var number = AllocateObjectNumber(SessionObjectOrigin.JunkPile);
         var pile = new SessionJunkPile(SessionJunkPile.EntityPrefix + number.ToString(System.Globalization.CultureInfo.InvariantCulture), map, cell,
             Array.AsReadOnly(items.ToArray()));
-        _inventory.Objects.AddPile(pile);
+        _inventory.GatherPile(pile);
         return pile;
     }
 
@@ -122,7 +119,7 @@ public sealed partial class GameSessionOwner
         var number = AllocateObjectNumber(SessionObjectOrigin.BloodPool);
         var pool = new SessionBloodPool(SessionBloodPool.EntityPrefix + number.ToString(System.Globalization.CultureInfo.InvariantCulture),
             critter, deathTimeMs, map, cell, offsetX, offsetY, createdMs);
-        _inventory.Objects.AddPool(pool);
+        _inventory.LeavePool(pool);
         return pool;
     }
 
@@ -159,26 +156,24 @@ public sealed partial class GameSessionOwner
         switch (ObjectOriginOf(entity))
         {
             case SessionObjectOrigin.JunkPile:
-                _inventory.Objects.RemovePile(entity);
+                _inventory.ForgetJunkPile(entity);
                 return;
             case SessionObjectOrigin.BloodPool:
-                _inventory.Objects.RemovePool(entity);
+                _inventory.ForgetPool(entity);
                 return;
             case SessionObjectOrigin.Scenery:
             case SessionObjectOrigin.EyeCandy:
                 // ARC-MAGIC-5489: its damage and condition go with it (its number is never given again, so nothing would clear them).
                 foreach (var property in new[] { ObjectDamageProperty, ObjectConditionProperty })
                     if (_inventory.Objects.CreatedObject(entity) is { } made) _maps.Remove(made.Map, MapChangeKey.ForEntity(entity, property));
-                _inventory.Objects.RemoveCreated(entity);
+                _inventory.ForgetCreated(entity);
                 return;
             case SessionObjectOrigin.Critter:
                 // ARC-DEV-386 (E1-c4): what the critter holds is destroyed with it (the original destroys an object's inventory with it, 0x43CCA0 on each entry), and its holder leaves the seed.
                 _destroyingHolder = true;
                 try { foreach (var held in _inventory.AddedTo(entity).Select(item => item.Entity).ToArray()) Discard(held); }
                 finally { _destroyingHolder = false; }
-                _inventory.ForgetHolder(entity);
-                foreach (var seed in _inventory.Seeds.Values) if (seed.RemoveCreatedHolder(entity)) _inventory.SeedGeneration++;
-                _inventory.Objects.RemoveCreated(entity);
+                _inventory.ForgetCreatedCritter(entity);
                 // ARC-MAGIC-053 (E1-e): a summoned creature the mind control made a follower leaves the party with its destruction (the record would otherwise name an object that is gone).
                 if (_party.Get(entity) is var following && (following.Standing != CompanionStanding.Free || following.WaitFlag))
                 {
@@ -262,21 +257,7 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-5707: the NPC that holds it is marked while the item still has its units and weight.
         MarkNpcHolderOf(entity);
         _equipment.TakeOff(entity);
-        _inventory.Hero.Remove(entity);
-        _inventory.Hero.ForgetLastDrop(entity);
-        _inventory.RemoveFromNpc(entity);
-        // ARC-WORLD-103: a deleted item an NPC wore is worn no more.
-        _inventory.Unwear(entity);
-        // ARC-WORLD-066: a deleted ammunition stack is gone with its units; ARC-WORLD-071: a gold pile with its coins, a given item with
-        // its origin.
-        _inventory.ForgetStack(entity);
-        _inventory.Hero.TakeGiven(entity);
-        _inventory.ForgetMarks(entity);
-        if (!keepScript) _inventory.ForgetScriptsAndWeight(entity);
-        // ARC-WORLD-063: a deleted item leaves its junk pile.
-        _inventory.Objects.LeaveItem(entity);
-        // Taken hides an item from every seed view and from pickup and loot.
-        _inventory.Taken.Add(entity);
+        _inventory.Destroy(entity, keepScript);
         _durability.Destroy(entity);
         _events.RemoveAll(SessionEventKinds.ItemRecharge, e => e.Payload.Entities[0].Code == entity);
         // ARC-SCRIPT-1826: the art id a script wrote on it goes too (a made item's record would otherwise stay in the save, counted against the budget).

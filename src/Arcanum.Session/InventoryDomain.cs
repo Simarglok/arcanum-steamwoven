@@ -7,48 +7,13 @@ namespace Arcanum.Session;
 /// The items of one session: the attached map seeds, the hero's gold and lists, what was added to NPCs and containers, and what is recorded about single items. One class in parts by topic:
 /// <c>InventoryDomain.Stacks.cs</c> (gold, coin piles, ammunition), <c>InventoryDomain.Grid.cs</c> (the hero's grid), <c>InventoryDomain.Weights.cs</c>, <c>InventoryDomain.NpcWear.cs</c> (what NPCs wear),
 /// <c>InventoryDomain.Holders.cs</c> (places in the lists of NPCs and containers, containers filled once), <c>InventoryDomain.ItemRecords.cs</c> (identified marks, item fields, item scripts),
-/// <c>InventoryDomain.Restore.cs</c> (the state of a save), and here the rest.
-/// The parts named are changed only by the methods that stand in them: the session asks for a change and reads the rest. None of them takes a revision, runs a script or refuses for a full budget: the session's
+/// <c>InventoryDomain.Seeds.cs</c> (the lists each map begins with), <c>InventoryDomain.Moves.cs</c> (items that change hands, are made or destroyed), <c>InventoryDomain.Objects.cs</c> (junk piles, pools of blood,
+/// created objects and their numbers), <c>InventoryDomain.Restore.cs</c> (the state of a save), and here the lists themselves and what a map shows of them.
+/// All of it is changed only by the methods of this class: the session asks for a change and reads the rest. None of them takes a revision, runs a script or refuses for a full budget: the session's
 /// call that asks does, at its place in the move.
 /// </summary>
 internal sealed partial class InventoryDomain
 {
-    internal sealed class Seed(SessionMapInventorySeed source, Dictionary<string, SessionSeedItem> items,
-        Dictionary<string, SessionSeedHolder> holders, Dictionary<string, string> holderOf)
-    {
-        internal SessionMapInventorySeed Source { get; private set; } = source;
-        internal Dictionary<string, SessionSeedItem> Items { get; } = items;
-        internal Dictionary<string, SessionSeedHolder> Holders { get; } = holders;
-        /// <summary>Item entity to its T0 holder entity.</summary>
-        internal Dictionary<string, string> HolderOf { get; } = holderOf;
-
-        /// <summary>
-        /// ARC-DEV-386 (E1-c4, OM16): a holder the host's map data does not list: a critter the session created on this map. It has no seed items (its list is what the session adds to it), no
-        /// script points (the session reads no game data) and is alive; it joins <see cref="Source"/> after the map's own holders, so a view lists it last. False when the entity is already a holder
-        /// or an item of the seed (an entity is never given twice).
-        /// </summary>
-        internal bool AddCreatedHolder(string entity)
-        {
-            if (Holders.ContainsKey(entity) || Items.ContainsKey(entity)) return false;
-            var holder = new SessionSeedHolder(entity, SessionHolderKind.Npc, false, false, [], []);
-            Holders.Add(entity, holder);
-            Source = Source with { Holders = Array.AsReadOnly([.. Source.Holders, holder]) };
-            return true;
-        }
-
-        /// <summary>ARC-DEV-386: takes a created holder out again (its critter was destroyed); false for an entity that is no holder of this seed.</summary>
-        internal bool RemoveCreatedHolder(string entity)
-        {
-            if (!Holders.Remove(entity)) return false;
-            Source = Source with { Holders = Array.AsReadOnly(Source.Holders.Where(holder => holder.Entity != entity).ToArray()) };
-            return true;
-        }
-    }
-
-    internal Dictionary<SessionMapId, Seed> Seeds { get; } = [];
-    /// <summary>Moves on every seed attach; a seed is not state, so it moves no revision, but a transfer that called the host must
-    /// see that the seeds it read are still the same.</summary>
-    internal long SeedGeneration { get; set; }
     /// <summary>ARC-DEV-090 (MIG6d-2): the hero's kit, taken, made and placed items and the given records, as directory entries found by
     /// entity (<see cref="HeroLists"/>); the only owner of those lists.</summary>
     internal HeroLists Hero { get; } = new();
@@ -61,7 +26,7 @@ internal sealed partial class InventoryDomain
     internal HolderLists Lists { get; } = new();
 
     /// <summary>ARC-WORLD-094: the highest made number a regeneration discarded (<see cref="SessionInventoryState.LastDiscardedMade"/>).</summary>
-    internal int LastDiscardedMade { get; set; }
+    internal int LastDiscardedMade { get; private set; }
 
     /// <summary>ARC-DEV-091 (MIG6d-3): the junk piles and pools of blood, as directory records found by entity (<see cref="ObjectRecords"/>);
     /// the only owner of those records and of their number marks.</summary>
@@ -79,7 +44,7 @@ internal sealed partial class InventoryDomain
     internal void AddToNpc(string npc, SessionMadeItem item) { NpcListChanging?.Invoke(npc); ForgetSlot(item.Entity); Lists.Add(npc, item, container: false); }
 
     /// <summary>ARC-COMBAT-5707: told the NPC whose added list gains or loses an item, before it does (the session's encumbrance recalculation, 0x466640 and 0x467860). A map item's entry or exit is <see cref="TakenItems.Changing"/>'s.</summary>
-    internal Action<string>? NpcListChanging { get; set; }
+    internal Action<string>? NpcListChanging { get; private set; }
 
     /// <summary>ARC-WORLD-090: an item at the end of a container's added list.</summary>
     internal void AddToContainer(string container, SessionMadeItem item) { ForgetSlot(item.Entity); Lists.Add(container, item, container: true); }
@@ -187,9 +152,6 @@ internal sealed partial class InventoryDomain
     /// <summary>ARC-WORLD-083: the facts of an item in an NPC's added list, with its complexity and tracked units.</summary>
     internal SessionItemFacts AddedFacts(SessionMadeItem item) => WithAmmo(item.Entity, MadeFacts(item.Kind, AddedComplexity(item)));
 
-    private int SeedComplexity(SessionMapId map, string entity) =>
-        Seeds.TryGetValue(map, out var seed) && seed.Items.TryGetValue(entity, out var row) ? row.Facts.Complexity : 0;
-
     /// <summary>The map's current inventory; an NPC holder is dead when its seed says so or <paramref name="killed"/> (the session's
     /// life records, ARC-COMBAT-005) does. Ground items in seed order, then each spilled container's items at its cell (a container
     /// an attack broke holds nothing, ARC-COMBAT-008), then the NPC items a critical dropped at their cells (ARC-COMBAT-009,
@@ -252,55 +214,6 @@ internal sealed partial class InventoryDomain
                 ? AddedTo(holder.Entity).Select(item => Item(item.Entity, AddedFacts(item)))
                 : []);
     }
-
-    /// <summary>Checks a seed's structure and copies it, so later changes to the caller's lists cannot reach the
-    /// session; null when it is not admissible.</summary>
-    internal static Seed? Validate(SessionMapInventorySeed? source)
-    {
-        if (source?.Holders is null || source.Items is null) return null;
-        if (source.Items.Count > SessionMapInventorySeed.MaxItems || source.Holders.Count > SessionMapInventorySeed.MaxHolders) return null;
-        var items = new Dictionary<string, SessionSeedItem>(StringComparer.Ordinal);
-        var itemOrder = new List<SessionSeedItem>(source.Items.Count);
-        foreach (var raw in source.Items)
-        {
-            if (raw is null || !SessionValidation.Entity(raw.Entity) || !Facts(raw.Facts)) return null;
-            if (raw.Cell is { } cell && (cell.X < 0 || cell.Y < 0)) return null;
-            var item = raw with { Facts = raw.Facts with { ScriptPoints = Array.AsReadOnly(raw.Facts.ScriptPoints.ToArray()) } };
-            if (!items.TryAdd(item.Entity, item)) return null;
-            itemOrder.Add(item);
-        }
-        var holders = new Dictionary<string, SessionSeedHolder>(StringComparer.Ordinal);
-        var holderOrder = new List<SessionSeedHolder>(source.Holders.Count);
-        var holderOf = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var raw in source.Holders)
-        {
-            if (raw?.Items is null || raw.ScriptPoints is null || !SessionValidation.Entity(raw.Entity) ||
-                !Enum.IsDefined(raw.Kind) || !Points(raw.ScriptPoints) || raw.Items.Count > SessionMapInventorySeed.MaxListLength) return null;
-            // A container has no life and no substitute inventory.
-            if (raw.Kind == SessionHolderKind.Container && (raw.Dead || raw.HasSubstituteInventory)) return null;
-            var holder = raw with { ScriptPoints = Array.AsReadOnly(raw.ScriptPoints.ToArray()), Items = Array.AsReadOnly(raw.Items.ToArray()) };
-            if (items.ContainsKey(holder.Entity) || !holders.TryAdd(holder.Entity, holder)) return null;
-            foreach (var entity in holder.Items)
-                if (entity is null || !items.TryGetValue(entity, out var listed) || listed.Cell is not null || !holderOf.TryAdd(entity, holder.Entity))
-                    return null;
-            holderOrder.Add(holder);
-        }
-        // Every item is either listed once or on the ground.
-        if (items.Values.Any(item => item.Cell is null && !holderOf.ContainsKey(item.Entity))) return null;
-        return new(new(Array.AsReadOnly(holderOrder.ToArray()), Array.AsReadOnly(itemOrder.ToArray())) { Window = source.Window }, items, holders, holderOf);
-    }
-
-    // ARC-WORLD-066: an ammunition item carries its type in the original's range (a type out of it indexes past the original's tables,
-    // crash class: refused in both settings); a negative count is refused too (the original lets it grow the source of a use).
-    private static bool Facts(SessionItemFacts? facts) => facts?.ScriptPoints is not null && Enum.IsDefined(facts.Kind.Type) &&
-        Points(facts.ScriptPoints) && (facts.Quantity is null) == (facts.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo)) &&
-        facts.Quantity is null or >= 0 && (facts.AmmoType is null) == (facts.Kind.Type != SessionItemType.Ammo) &&
-        facts.AmmoType is null or >= 0 and < SessionAmmoRecord.AmmoTypes && (facts.KeyId is null || facts.Kind.Type == SessionItemType.Key) && facts.WeightFacts.IsValid &&
-        // ARC-WORLD-063: a size in cells as the original's art read gives it (at least one cell a side, at most 2^27).
-        facts.InventoryWidth is >= 1 and <= SessionItemFacts.MaxInventoryCells && facts.InventoryHeight is >= 1 and <= SessionItemFacts.MaxInventoryCells;
-
-    private static bool Points(IReadOnlyList<int> points) =>
-        points.All(point => point is >= 0 and <= SessionScriptPoint.Last) && points.Distinct().Count() == points.Count;
 
     /// <summary>Gold merges into the PC's gold and a key goes onto the PC's key ring when it has one; neither is modelled. Since
     /// ARC-WORLD-066 ammunition is admitted: it merges into a held stack of the same prototype (<see cref="SessionAmmoRecord"/>).</summary>

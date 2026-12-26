@@ -157,17 +157,8 @@ public sealed partial class GameSessionOwner
     {
         var item = ground.Entity;
         if (facts.Worn) UnwearNpcItem(from, item);
-        if (_inventory.NpcOf(item) is null)
-        {
-            _inventory.ForgetSlot(item);
-            _inventory.TakeFromMap(item, facts.WeightFacts);
-        }
-        else
-        {
-            _inventory.RemoveFromNpc(item);
-            _inventory.Hero.TakeGiven(item);
-        }
-        _inventory.Hero.AddPlaced(ground);
+        if (_inventory.NpcOf(item) is null) _inventory.LayFromMap(ground, facts.WeightFacts);
+        else _inventory.LayFromHolder(ground);
     }
 
     // The seed whose row holds an item's own flags: for an item the hero gave or a hand-over moved, the map's it came from; else the holder's.
@@ -191,8 +182,7 @@ public sealed partial class GameSessionOwner
         {
             // A seed item stays taken (no seed shows it), keeps its weight facts and remembers the map it came from, as an NPC's pickup records it.
             if (!NpcHolderSeed(from, out var map, out _, out _)) throw new InvalidOperationException("HOLDER_MOVE_GIVER_UNSEEDED");
-            _inventory.TakeFromMap(item, facts.WeightFacts);
-            _inventory.Hero.SetGiven(new(item, map));
+            _inventory.TakeFromMapForHolder(item, map, facts.WeightFacts);
             added = new SessionMadeItem(item, facts.Kind, 0);
         }
         else _inventory.RemoveFromNpc(item);

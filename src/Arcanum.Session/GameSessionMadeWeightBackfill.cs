@@ -19,15 +19,11 @@ public sealed partial class GameSessionOwner
         foreach (var made in kinds.Where(item => SessionMadeItem.Number(item.Entity) is not null))
             if (Backfilled(made.Entity, made.Kind, made.Complexity) is { } fixedFacts)
             {
-                if (made.Complexity == 0 && fixedFacts.Complexity != 0)
-                {
-                    var changed = made with { Complexity = fixedFacts.Complexity };
-                    if (!_inventory.Hero.ReplaceMade(changed)) _inventory.Lists.Replace(changed);
-                }
+                if (made.Complexity == 0 && fixedFacts.Complexity != 0) _inventory.LearnComplexity(made, fixedFacts.Complexity);
             }
         foreach (var placed in _inventory.Hero.Placed.Where(item => SessionMadeItem.Number(item.Entity) is not null).ToArray())
             if (Backfilled(placed.Entity, placed.Kind, placed.Complexity) is { } fixedFacts && placed.Complexity == 0 && fixedFacts.Complexity != 0)
-                _inventory.Hero.ReplacePlaced(placed with { Complexity = fixedFacts.Complexity });
+                _inventory.LearnComplexity(placed, fixedFacts.Complexity);
     }
 
     // Writes the weight row a fresh creation would have and returns the prototype's facts, or null when the source gives none.

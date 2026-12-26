@@ -138,7 +138,7 @@ public sealed class InventoryAmountsStateTests
 
         // Who weighs the load is told a stack before it changes, with the units it is about to hold.
         var told = new List<(int Now, int Next)>();
-        inventory.StackChanging = stack => told.Add((inventory.Ammo.TryGetValue(stack.Entity, out var now) ? now.Units : 0, stack.Units));
+        inventory.WatchLoads(_ => { }, _ => { }, stack => told.Add((inventory.Ammo.TryGetValue(stack.Entity, out var now) ? now.Units : 0, stack.Units)));
         inventory.AddStack(new("cells", 2, 10));
         inventory.TakeUnits(inventory.Ammo["cells"], 4);
         inventory.JoinUnits(inventory.Ammo["cells"], 7);
