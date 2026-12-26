@@ -32,9 +32,8 @@ public partial class AreaSaveListPanel : CanvasLayer
     // (and are the diagnostic window's). ARC-UI-3503: the box is the original's bottom message window, which shows a button's hint
     // (MW32); the selected save's details show in the preview, as the original's.
     internal AreaArtParagraph _noticeArt = null!;
-    private Control _messageHost = null!;
-    internal AreaMessageLogView _messageView = null!;
-    private readonly AreaMessageLog _messageLog = new();
+    private MenuMessageWindow _message = null!;
+    internal AreaMessageLogView _messageView => _message._view;
     internal AreaDialogBoxView _dialog = null!;
     private AreaTextFonts? _fonts;
     private static readonly (byte R, byte G, byte B) NoticeColour = (255, 153, 102);
@@ -101,14 +100,11 @@ public partial class AreaSaveListPanel : CanvasLayer
         _art.SoundRequested += id => SoundRequested?.Invoke(id);
         _art.HintChanged += message => HintRequested?.Invoke(message);
         // ARC-UI-3503 (MW33): the bottom message window at the strip's origin of the 800 × 600 screen, as the creation windows' (ARC-UI-3120).
-        _messageHost = new Control { Name = "SaveListMessageHost", Position = new Vector2(0, AreaGameBarLayout.BottomTop), MouseFilter = Control.MouseFilterEnum.Ignore };
-        _messageView = new AreaMessageLogView();
-        _messageView.Bind(_messageLog, new Dictionary<int, Texture2D[]>());
-        _messageHost.AddChild(_messageView);
+        _message = new MenuMessageWindow { Name = "SaveListMessageHost", KitFrame = () => _art._kit.Active };
         _noticeArt = new AreaArtParagraph { Name = "SaveNoticeArt", Position = new(BoxLeft, BoxTop), WrapWidth = BoxWidth, Room = BoxHeight };
         _dialog = new AreaDialogBoxView();
         _dialog.AnswerRequested += yes => AnswerRequested?.Invoke(yes);
-        _art.AddChild(_messageHost); _art.AddChild(_noticeArt); _art.AddChild(_dialog);
+        _art.AddChild(_message); _art.AddChild(_noticeArt); _art.AddChild(_dialog);
         AddChild(_art);
         AddChild(_panel);
         var contents = new VBoxContainer(); _panel.AddChild(contents);
@@ -162,13 +158,12 @@ public partial class AreaSaveListPanel : CanvasLayer
     /// <summary>ARC-UI-3503: the pointer came over a button or the toggle (its hint's number) or left it (null).</summary>
     public event Action<int?>? HintRequested;
 
-    /// <summary>ARC-UI-3503: writes a button's hint to the message window; null: the pointer left, the window is blank again. A notice gives way to the
-    /// hint until the next notice, which takes the window back (<see cref="ShowArtTexts"/>).</summary>
-    public void ShowHint(AreaMessageEntry? hint, long now)
+    /// <summary>The pointer is over a button with this hint, or over none (null): the message window's one rule. A notice gives way to the
+    /// hint until the pointer leaves or the next notice comes (<see cref="ShowArtTexts"/>).</summary>
+    public void PointAt(AreaMainMenuTexts texts, int? hint, long now)
     {
-        if (hint is null) _messageLog.ClearHover(); else _messageLog.Post(hint, now);
-        _noticeArt.Visible = hint is null;
-        _messageView.Render();
+        _message.Point(texts, hint, now);
+        _noticeArt.Visible = _message.Log.Shown is null;
     }
 
     /// <summary>ARC-UI-3503 (MW34): true when the window opens with no game behind it, so its lens is black.</summary>
@@ -178,11 +173,11 @@ public partial class AreaSaveListPanel : CanvasLayer
     public void SetLensView(Texture2D? view) => _art.LensView = view;
 
     /// <summary>ARC-UI-3503: the message window's background and icon art.</summary>
-    public void SetMessageArt(IReadOnlyDictionary<int, Texture2D[]> art) => _messageView.Bind(_messageLog, art);
+    public void SetMessageArt(IReadOnlyDictionary<int, Texture2D[]> art) => _message.SetArt(art);
 
     public void Open(AreaSaveList list, byte[]? preview)
     {
-        _messageLog.Clear(); _noticeArt.Visible = true;
+        _message.Reset(); _noticeArt.Visible = true;
         Show();
         _binding = true; _description.Text = list.Description; _binding = false;
         Render(list, preview);
@@ -196,7 +191,7 @@ public partial class AreaSaveListPanel : CanvasLayer
     {
         _art.SetArt(art, font, messages, dateOrder);
         _fonts = new AreaTextFonts(title ?? font, font);
-        _noticeArt.SetFonts(_fonts); _messageView.SetFonts(_fonts);
+        _noticeArt.SetFonts(_fonts); _message.SetFonts(_fonts);
         _newSaveLabel = newSaveLabel ?? throw new ArgumentNullException(nameof(newSaveLabel));
         _storyTexts = storyTexts ?? throw new ArgumentNullException(nameof(storyTexts));
     }
@@ -214,7 +209,7 @@ public partial class AreaSaveListPanel : CanvasLayer
     public void CloseView()
     {
         Hide(); _preview.Texture = null; _previewOf = null; _art.CloseView(); _sides.Clear(); _dialog.Close();
-        _messageLog.Clear(); _messageView.Render();
+        _message.Reset();
         GetViewport().GuiReleaseFocus();
     }
 
@@ -272,10 +267,9 @@ public partial class AreaSaveListPanel : CanvasLayer
         _noticeArt.SetText(boxed ? "" : notice, NoticeColour);
         if (!boxed && notice.Length > 0)
         {
-            _messageLog.ClearHover();
+            _message.Blank();
             _noticeArt.Visible = true;
         }
-        _messageView.Render();
     }
 
     private void ShowPreview((string, DateTime)? of, byte[]? png)

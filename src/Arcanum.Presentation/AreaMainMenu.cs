@@ -129,7 +129,12 @@ public sealed class AreaMainMenu
     public int Hero { get; private set; }
     /// <summary>The focused shown button (controller); -1 none.</summary>
     public int Focus { get; private set; }
-    public string? Notice { get; set; }
+    private string? _notice, _nameRefusal;
+    public string? Notice { get => _notice; set { _notice = value; (_nameRefusal, NameRefused) = (null, false); } }
+    /// <summary>The notice is the refusal of a missing name, which the window's art writes into the bottom message window (ledger MW27).</summary>
+    public bool NameRefused { get; private set; }
+    /// <summary>The refusal an Accept has just made, once: a later redraw does not write it again.</summary>
+    public string? TakeNameRefusal() { var text = _nameRefusal; _nameRefusal = null; return text; }
     public IReadOnlyList<AreaMenuWindow> BackStack => _back;
 
     /// <summary>The window's buttons in the original's order (hidden ones included; <see cref="Shown"/> lists the visible ones).</summary>
@@ -393,7 +398,12 @@ public sealed class AreaMainMenu
         if (Window == AreaMenuWindow.Shop) { Notice = null; return new(AreaMenuCommandKind.StartNewCharacter); }
         if (Window != AreaMenuWindow.NewCharacter) return AreaMenuCommand.Nothing;
         creation.EndName(enter: false);
-        if (!creation.AcceptName().Accepted) { Notice = Texts.Text(CharacterNameRules.RefusalMessage); return AreaMenuCommand.Nothing; }
+        if (!creation.AcceptName().Accepted) 
+        {
+            Notice = Texts.Text(CharacterNameRules.RefusalMessage);
+            (_nameRefusal, NameRefused) = (Notice, true);
+            return AreaMenuCommand.Nothing;
+        }
         Notice = null;
         return new(AreaMenuCommandKind.OpenCharacterEditor);
     }
