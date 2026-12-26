@@ -38,16 +38,6 @@ public sealed partial class GameSessionOwner
     // ARC-DEV-289: a run before its BEGIN (its casting goal's release, its missile's arrival or its BEGIN event begins it); saved with what waits to begin it (SavedCasts).
     internal static bool SpellRunAwaitsBegin(SpellRun run) => run.Action == SpellRunAction.Begin && (run.Flags & SpellRunFlags.Processed) == 0;
 
-    private HashSet<int> SavedSpellRunSlots() => SavedCasts().Spells;
-
-    [OriginalFunction(0x57BB60, OriginalFunctionScope.Partial)]
-    private SessionSpellState CaptureSpells()
-    {
-        var saved = SavedSpellRunSlots();
-        var bar = _maintainBar.Slots.Select(slot => slot.State != MaintainSlotState.Empty && saved.Contains(slot.Run) ? slot : MaintainSlot.Empty).ToArray();
-        return new([.. _spellRuns.Runs.Where(run => saved.Contains(run.Id))], bar, _spellLastCost) { ObjectFlags = CaptureObjectFlags(), TraitArt = CaptureTraitArt() };
-    }
-
     // Shapes the codec cannot know: the run table's slots, the entity strings of the objects a run names, the actions the build saves, and a bar that shows only runs that exist.
     // ARC-DEV-289: a run before its BEGIN is checked against what waits to begin it once the goals, flights and events are in (CheckCastRuns).
     [OriginalFunction(0x57BBB0, OriginalFunctionScope.Partial)]

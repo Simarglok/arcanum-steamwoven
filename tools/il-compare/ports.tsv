@@ -10,7 +10,7 @@ view	Arcanum.Session.GameSessionOwner	_clock _events _maps _story _party _invent
 class	Arcanum.Session.FlightDomain	10
 class	Arcanum.Session.CarryDomain	10
 slice	session-object-flags	Arcanum.Session.GameSessionOwner	10	GameSessionObjectFlags.cs:MaxObjectFlagCritters..LiveSpellRuns GameSessionObjectFlags.cs:ImportObjectFlags GameSessionObjectStandingStamp.cs GameSessionTraitArt.cs
-slice	session-spell-runs	Arcanum.Session.GameSessionOwner	10	GameSessionSpellRuns.cs:_spellRuns..HeroEffectiveStat GameSessionSpellRuns.cs:NewSpellSystem..PaySpellFatigue GameSessionSpellRuns.cs:RejectRun GameSessionSavedSpells.cs:SpellRunIsSaved..SavedSpellRunSlots GameSessionSavedSpells.cs:ImportSpells
+slice	session-spell-runs	Arcanum.Session.GameSessionOwner	10	GameSessionSpellRuns.cs GameSessionSavedSpells.cs
 core	Arcanum.TerrainViewer.TerrainViewerApp	_scene _areaSession _readyArea _readyMapName _readyMode _worldActor CurrentAreaMap _ruleMode _areaKitHealing _areaKitLockpicks _areaKitDurability _areaKitWear _areaKitGridMove _areaKitArt _areaKitMissileArt _areaKitThrowWeight _areaKitItemSpells _areaKitUse
 slice	client-sound	Arcanum.TerrainViewer.TerrainViewerApp	40	TerrainViewerAudio.cs TerrainViewerAudioCues.cs TerrainViewerAudioScheme.cs TerrainViewerSoundCallers.cs TerrainViewerScriptSounds.cs TerrainViewerInterfaceSounds.cs TerrainViewerMenuMusic.cs TerrainViewerDialogVoice.cs
 class	Arcanum.TerrainViewer.ViewerEyeCandy	40
