@@ -124,7 +124,10 @@ internal sealed class SessionMapChanges
     internal long TrapWrites { get; private set; }
 
     /// <summary>ARC-COMBAT-5707: told the item whose dropped cell (<see cref="GameSessionOwner.ItemDroppedProperty"/>) is written or removed, before it is: the write takes a map item out of its holder's list.</summary>
-    internal Action<string>? DropChanging { get; set; }
+    internal Action<string>? DropChanging { get; private set; }
+
+    /// <summary>Whom to tell before the dropped cell of an item changes.</summary>
+    internal void WatchDrops(Action<string> told) => DropChanging = told;
 
     private void Changing(MapChangeKey key)
     {

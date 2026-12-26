@@ -695,9 +695,7 @@ public sealed partial class GameSessionOwner
                 if (step.Placed is { } placed)
                 {
                     // A sold item leaves the container's list (and, for the hero's own, its given record) to lie on the ground.
-                    _inventory.RemoveFromNpc(step.Entity);
-                    _inventory.Hero.TakeGiven(step.Entity);
-                    _inventory.Hero.AddPlaced(placed);
+                    _inventory.LayFromHolder(placed);
                 }
                 SettleDrop(step.Entity, target.Map, target.Baseline.Cell, later);
                 ScheduleDecay(step.Entity, target.Map);

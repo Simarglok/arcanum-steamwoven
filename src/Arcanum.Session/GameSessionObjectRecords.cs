@@ -77,11 +77,19 @@ internal sealed class ObjectRecords
     private readonly Dictionary<string, SessionCreatedObject> _createdByEntity = new(StringComparer.Ordinal);
 
     /// <summary>The highest junk pile number ever given (the saved mark): a number is never given again.</summary>
-    internal int LastJunkNumber { get; set; }
+    internal int LastJunkNumber { get; private set; }
     /// <summary>The highest blood pool number ever given.</summary>
-    internal int LastPoolNumber { get; set; }
+    internal int LastPoolNumber { get; private set; }
     /// <summary>ARC-DEV-347: the highest number of the shared scenery and eye-candy counter ever given.</summary>
-    internal int LastCreatedNumber { get; set; }
+    internal int LastCreatedNumber { get; private set; }
+
+    /// <summary>The number was given to an object of this origin: it is the highest of its counter now. An origin that has no counter here changes nothing.</summary>
+    internal void NumberGiven(SessionObjectOrigin origin, int number)
+    {
+        if (origin == SessionObjectOrigin.JunkPile) LastJunkNumber = number;
+        else if (origin == SessionObjectOrigin.BloodPool) LastPoolNumber = number;
+        else if (origin is SessionObjectOrigin.Scenery or SessionObjectOrigin.EyeCandy or SessionObjectOrigin.Critter) LastCreatedNumber = number;
+    }
 
     /// <summary>The junk piles in the order they were made.</summary>
     internal IReadOnlyList<SessionJunkPile> Piles => _piles;

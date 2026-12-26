@@ -296,10 +296,7 @@ public sealed partial class GameSessionOwner
         foreach (var entity in entities)
         {
             if (_inventory.Objects.CreatedObject(entity) is not { Kind: SessionCreatedKind.Critter } held || held.Map == map) continue;
-            _inventory.Objects.MoveCreated(entity, map, cell);
-            foreach (var (seedMap, seed) in _inventory.Seeds)
-                if (seedMap != map && seed.RemoveCreatedHolder(entity)) _inventory.SeedGeneration++;
-            if (_inventory.Seeds.TryGetValue(map, out var destination) && destination.AddCreatedHolder(entity)) _inventory.SeedGeneration++;
+            _inventory.MoveCreatedCritter(entity, map, cell);
         }
     }
 
@@ -458,29 +455,7 @@ public sealed partial class GameSessionOwner
     {
         var number = AllocateObjectNumber(CreatedOrigin(kind));
         var made = new SessionCreatedObject(SessionCreatedObject.PrefixOf(kind) + number.ToString(System.Globalization.CultureInfo.InvariantCulture), kind, prototype, map, cell, offsetX, offsetY, createdMs, spellFlags, summoner, run);
-        _inventory.Objects.AddCreated(made);
-        // ARC-DEV-386 (E1-c4): a created critter is at once a holder of its map's seed (when one is attached; the next attach adds it otherwise).
-        if (kind == SessionCreatedKind.Critter && _inventory.Seeds.TryGetValue(map, out var seed) && seed.AddCreatedHolder(made.Entity)) _inventory.SeedGeneration++;
+        _inventory.RecordCreated(made);
         return made;
-    }
-
-    // The saved created objects within the bounds, each a scenery or eye-candy entity once, by the prefix of its kind, of a prototype in range, on a valid map and cell, created not after the saved clock.
-    private static GameSessionFailure ImportCreatedObjects(SessionObjectRecords saved, long clockMs, InventoryDomain inventory)
-    {
-        if (saved.Created.Count > SessionCreatedObject.MaxObjects) return GameSessionFailure.BudgetExceeded;
-        if (saved.LastCreatedNumber < 0) return GameSessionFailure.InvalidSnapshot;
-        var entities = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var made in saved.Created)
-        {
-            if (made is null || !Enum.IsDefined(made.Kind) || SessionCreatedObject.KindOf(made.Entity) != made.Kind || !entities.Add(made.Entity) ||
-                made.Prototype is < 1 or > SessionCreatedObject.MaxPrototype || !SessionValidation.Map(made.Map) || !DropCellFits(made.Cell) ||
-                Math.Abs((long)made.OffsetX) > SessionCreatedObject.MaxOffset || Math.Abs((long)made.OffsetY) > SessionCreatedObject.MaxOffset ||
-                made.CreatedMs < 0 || made.CreatedMs > clockMs || made.Run is < 0 ||
-                made.Summoner is not null && (!SessionValidation.Entity(made.Summoner) || made.Summoner == SessionEventKinds.AbsentRole))
-                return GameSessionFailure.InvalidSnapshot;
-            inventory.Objects.AddCreated(made);
-        }
-        inventory.Objects.LastCreatedNumber = Math.Max(saved.LastCreatedNumber, saved.Created.Select(made => SessionCreatedObject.Number(made.Entity) ?? 0).DefaultIfEmpty(0).Max());
-        return GameSessionFailure.None;
     }
 }

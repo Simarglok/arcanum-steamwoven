@@ -54,20 +54,19 @@ public sealed partial class GameSessionOwner
         else
         {
             _equipment.TakeOff(item);
-            _inventory.Hero.Remove(item);
             if (kind == SessionHolderKind.Container)
             {
-                _inventory.AddToContainer(npc, new SessionMadeItem(item, held.Kind, held.Complexity));
+                _inventory.GiveFromHero(npc, new SessionMadeItem(item, held.Kind, held.Complexity), container: true);
                 StoreInsertPlace(npc, item, container: true);
             }
             else
             {
-                _inventory.AddToNpc(npc, new SessionMadeItem(item, held.Kind, held.Complexity));
+                _inventory.GiveFromHero(npc, new SessionMadeItem(item, held.Kind, held.Complexity), container: false);
                 StoreInsertPlace(npc, item);
                 // ARC-WORLD-1284 (VPG1): the insert sets NPC flag 0x40 on the receiver.
                 MarkCheckWield(npc);
             }
-            if (held.Source != SessionPlacedSource.Made) _inventory.Hero.SetGiven(new(item, held.Origin));
+            if (held.Source != SessionPlacedSource.Made) _inventory.RememberOrigin(item, held.Origin);
             if (identify) _inventory.Identify(item);
         }
         Revise();

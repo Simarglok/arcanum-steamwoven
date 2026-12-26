@@ -196,9 +196,7 @@ public sealed partial class GameSessionOwner
         var entity = item.Entity;
         if (!item.Seed)
         {
-            _inventory.RemoveFromNpc(entity);
-            _inventory.Hero.TakeGiven(entity);
-            _inventory.Hero.AddPlaced(placed);
+            _inventory.LayFromHolder(placed);
             return entity;
         }
         var facts = _inventory.Seeds.Values.Select(seed => seed.Items.GetValueOrDefault(entity)).First(row => row is not null)!.Facts;
@@ -214,10 +212,7 @@ public sealed partial class GameSessionOwner
         }
         var ammo = facts.Kind.Type == SessionItemType.Ammo ? AmmoOf(entity, facts) : null;
         _inventory.Unwear(entity);
-        _inventory.ForgetSlot(entity);
-        _inventory.TakeFromMap(entity, facts.WeightFacts);
-        if (ammo is { } units) _inventory.AddStack(units);
-        _inventory.Hero.AddPlaced(placed);
+        _inventory.LayFromMap(placed, facts.WeightFacts, ammo);
         return entity;
     }
 

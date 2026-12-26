@@ -120,5 +120,192 @@ public sealed class InventorySeedsStateTests
         Assert.AreEqual(text.Replace("\"nextSequence\":16,", "\"nextSequence\":18,"), GameSessionSnapshotCodec.Encode(restored.Capture()));
     }
 
+    [TestMethod]
+    public void A_refused_state_names_its_first_faulty_part()
+    {
+        using var owner = Moved();
+        var sound = owner.Capture().Objects;
+        const long Now = 1_000_000_000;
+        GameSessionFailure Of(SessionJunkPile[]? piles = null, SessionBloodPool[]? pools = null, SessionCreatedObject[]? created = null, int junk = 1, int pool = 2, int made = 5)
+        {
+            Assert.AreEqual(GameSessionFailure.None, InventoryDomain.Restore(owner.Capture().Inventory, true, new(), new HashSet<string>(), out var inventory));
+            var saved = new SessionObjectRecords(piles ?? [.. sound.JunkPiles], pools ?? [.. sound.BloodPools], junk, pool, null, null, created ?? [.. sound.Created], made);
+            var failure = inventory.RestoreJunkPiles(saved.JunkPiles, new HashSet<string>());
+            if (failure == GameSessionFailure.None) failure = inventory.RestoreBloodPools(saved.BloodPools, true, Now);
+            if (failure == GameSessionFailure.None) failure = inventory.RestoreObjectMarks(saved);
+            return failure != GameSessionFailure.None ? failure : inventory.RestoreCreatedObjects(saved, Now);
+        }
+        const GameSessionFailure Invalid = GameSessionFailure.InvalidSnapshot, TooMany = GameSessionFailure.BudgetExceeded;
+        Assert.AreEqual(GameSessionFailure.None, Of());
+        var (heap, blood, thing) = (sound.JunkPiles[0], sound.BloodPools[0], sound.Created[0]);
+        Assert.AreEqual(Invalid, Of(piles: [heap, heap]));
+        Assert.AreEqual(Invalid, Of(piles: [heap with { Cell = Lone }]), "its items lie elsewhere");
+        Assert.AreEqual(TooMany, Of(piles: new SessionJunkPile[SessionJunkPile.MaxPiles + 1]));
+        Assert.AreEqual(Invalid, Of(pools: [blood, blood]));
+        Assert.AreEqual(TooMany, Of(pools: new SessionBloodPool[SessionBloodPool.MaxPools + 1]));
+        Assert.AreEqual(Invalid, Of(created: [thing, thing]));
+        Assert.AreEqual(TooMany, Of(created: new SessionCreatedObject[SessionCreatedObject.MaxObjects + 1]));
+        foreach (var (junk, pool, made) in new[] { (-1, 2, 5), (1, -1, 5), (1, 2, -1) }) Assert.AreEqual(Invalid, Of(junk: junk, pool: pool, made: made));
+    }
+
+    [TestMethod]
+    public void A_move_is_one_act_and_tells_who_weighs_the_load_before_it()
+    {
+        var inventory = new InventoryDomain();
+        var told = new List<string>();
+        inventory.WatchLoads(npc => told.Add($"{npc}:{inventory.AddedTo(npc).Count}"), item => told.Add($"{item}:{inventory.Taken.Contains(item)}"), stack => told.Add($"{stack.Entity}:{inventory.Ammo.ContainsKey(stack.Entity)}"));
+        void Told(params string[] what) { CollectionAssert.AreEqual(what, told, string.Join(", ", told)); told.Clear(); }
+
+        inventory.StartWithItem(new("kit:1", Herb), default);
+        inventory.StartWithItem(new("kit:2", Herb), default);
+        inventory.TakeFromMap(new SessionPcItem("apple", Exterior, Herb), new(3));
+        Told("kit:1:False", "kit:2:False", "apple:False");
+
+        // From the hero to an NPC, from it to the ground, from there to another NPC and into a container.
+        inventory.GiveFromHero(Merchant, new("kit:1", Herb), container: false);
+        inventory.RememberOrigin("kit:1", null);
+        Told("merchant:0");
+        Assert.AreEqual((Merchant, true, null), (inventory.NpcOf("kit:1"), inventory.Hero.IsGiven("kit:1"), inventory.Hero.PlaceOf("kit:1")));
+        inventory.LayFromHolder(new("kit:1", Herb, SessionPlacedSource.Kit, null, Exterior, Heap));
+        Told("merchant:1");
+        Assert.AreEqual((null, false, HeroPlace.Placed), (inventory.NpcOf("kit:1"), inventory.Hero.IsGiven("kit:1"), inventory.Hero.PlaceOf("kit:1")));
+        inventory.MoveOnGround(inventory.PlacedItem("kit:1")!, Lone);
+        inventory.PickUpForNpc(inventory.PlacedItem("kit:1")!);
+        inventory.AddToNpc(Guard, new("kit:1", Herb));
+        Told("guard:0");
+        Assert.AreEqual((Lone, new SessionGivenItem("kit:1", null)), (inventory.Hero.LastDrops["kit:1"], inventory.Hero.GivenOf("kit:1")));
+        inventory.GiveFromHero(Chest, new("kit:2", Herb), container: true);
+        Told();
+        Assert.IsTrue(inventory.Lists.IsContainer(Chest));
+
+        var apple = inventory.TakeFromHero("apple", Exterior, Heap);
+        Assert.AreEqual((SessionPlacedSource.Pc, (SessionMapId?)Exterior, null), (apple.Source, apple.Origin, inventory.Hero.PlaceOf("apple")));
+        inventory.LayOnGround(apple);
+        inventory.LearnComplexity(apple, 9);
+        Assert.AreEqual(9, inventory.PlacedItem("apple")!.Complexity);
+        Assert.ThrowsExactly<InvalidOperationException>(() => inventory.TakeFromHero("apple", Exterior, Heap), "it is not in the pack");
+
+        // From a list of the map's data: to the ground with its units, to another holder with its origin.
+        inventory.LayInHolder(Guard, "cells", 4);
+        inventory.LayFromMap(new("cells", Herb, SessionPlacedSource.Pc, Exterior, Exterior, Heap), new(1), new("cells", 2, 10));
+        Told("cells:False", "cells:False");
+        Assert.AreEqual((10, null, HeroPlace.Placed), (inventory.Ammo["cells"].Units, inventory.SlotsOf(Guard), inventory.Hero.PlaceOf("cells")));
+        inventory.TakeFromMapForHolder("ledger", Exterior, new(2));
+        Assert.AreEqual((Exterior, 2), (inventory.Hero.GivenOf("ledger")!.Value.Origin, inventory.Weights["ledger"].Weight));
+        told.Clear();
+
+        // A made item: into a list, better known, destroyed; its number stays used.
+        inventory.MakeInHolder(Merchant, new("made:7", Herb), container: false);
+        Told("merchant:0", "made:7:False");
+        inventory.LearnComplexity(new SessionMadeItem("made:7", Herb), 5);
+        Assert.AreEqual(5, inventory.AddedTo(Merchant).Single().Complexity);
+        inventory.Destroy("made:7", keepScript: false);
+        Told("merchant:1");
+        inventory.ForgetDiscarded("made:7", 7);
+        inventory.ForgetDiscarded("made:3", 3);
+        Told("made:7:True");
+        Assert.AreEqual((7, false), (inventory.LastDiscardedMade, inventory.Taken.Contains("made:7")));
+        inventory.MakeOnGround(new("made:8", Herb, SessionPlacedSource.Created, null, Exterior, Heap));
+        Assert.IsTrue(inventory.Taken.Contains("made:8") && inventory.Created == 1);
+
+        // A pile: gathered, joined, laid out, left by a destroyed item; gone, its items stay.
+        inventory.GatherPile(new("junk:1", Exterior, Heap, [new("apple", 0, 1, 1), new("cells", 1, 1, 1)]));
+        inventory.JoinPile(inventory.Objects.Pile("junk:1")!, new("made:8", 2, 1, 1));
+        inventory.ArrangePile(inventory.Objects.Pile("junk:1")!, [new("apple", 5), new("cells", 6), new("made:8", 7)]);
+        CollectionAssert.AreEqual(new[] { 5, 6, 7 }, inventory.Objects.Pile("junk:1")!.Items.Select(item => item.Slot).ToArray());
+        inventory.Destroy("cells", keepScript: true);
+        Assert.AreEqual((2, 1, false, false), (inventory.Objects.PileItems, inventory.Weights["cells"].Weight, inventory.Ammo.ContainsKey("cells"), inventory.Hero.LastDrops.ContainsKey("cells")));
+        inventory.LeavePile("made:8");
+        inventory.ForgetJunkPile("junk:1");
+        Assert.AreEqual((0, HeroPlace.Placed), (inventory.Objects.PileItems, inventory.Hero.PlaceOf("apple")));
+    }
+
+    [TestMethod]
+    public void A_seed_knows_the_critters_the_session_created_and_the_rows_a_window_leaves_out()
+    {
+        var inventory = new InventoryDomain();
+        var (here, there) = (Exterior, new SessionMapId(Exterior.RuntimeMap + 1));
+        InventoryDomain.Seed Admit(SessionMapId map, SessionMapInventorySeed seed)
+        {
+            var admitted = InventoryDomain.Validate(seed)!;
+            inventory.Complete(map, admitted);
+            inventory.Attach(map, admitted);
+            return admitted;
+        }
+        string[] Holders(SessionMapId map) => [.. inventory.Seeds[map].Source.Holders.Select(holder => holder.Entity)];
+        SessionCreatedObject Critter(int number, SessionMapId map) => new("oid:critter:" + number, SessionCreatedKind.Critter, 28359, map, Heap, 0, 0, 0);
+
+        inventory.RecordCreated(Critter(1, here));
+        Assert.AreEqual(0, inventory.SeedGeneration, "no seed to join yet");
+        Admit(here, Seed());
+        Admit(there, new([], []));
+        CollectionAssert.AreEqual(new[] { Merchant, Guard, Chest, "oid:critter:1" }, Holders(here), "after the map's own holders");
+        inventory.RecordCreated(Critter(2, here));
+        inventory.RecordCreated(new("scenery:3", SessionCreatedKind.Scenery, 4100, here, Heap, 0, 0, 0));
+        Assert.AreEqual((3, 5), (inventory.SeedGeneration, Holders(here).Length), "two attached, one critter joined, scenery holds nothing");
+        inventory.MoveCreatedCritter("oid:critter:1", there, Lone);
+        Assert.AreEqual((5, there, 4), (inventory.SeedGeneration, inventory.Objects.CreatedObject("oid:critter:1")!.Map, Holders(here).Length));
+        CollectionAssert.AreEqual(new[] { "oid:critter:1" }, Holders(there));
+        inventory.LayInHolder("oid:critter:1", "made:1", 3);
+        inventory.ForgetCreatedCritter("oid:critter:1");
+        Assert.AreEqual((6, 0, null, null), (inventory.SeedGeneration, Holders(there).Length, inventory.SlotsOf("oid:critter:1"), inventory.Objects.CreatedObject("oid:critter:1")));
+        inventory.ForgetCreated("scenery:3");
+        Assert.AreEqual((6, 1), (inventory.SeedGeneration, inventory.Objects.Created.Count));
+
+        // A window that lists nothing keeps the rows of what was taken or lies in a pile, not of the rest.
+        inventory.TakeFromMap("ledger", new(3));
+        inventory.GatherPile(new("junk:1", here, Heap, [new("gem", 0, 1, 1)]));
+        var window = Admit(here, new([], []) { Window = true });
+        CollectionAssert.AreEquivalent(new[] { "ledger", "gem" }, window.Items.Keys.ToArray());
+        Assert.AreEqual((0, 1), (window.Source.Items.Count, window.Source.Holders.Count), "rows to ask, no items to show; the critter is there again");
+        Assert.AreEqual(0, Admit(here, new([], [])).Items.Count, "a whole map's seed lists all it has");
+
+        inventory.RecordCreated(Critter(4, here) with { Run = 8 });
+        inventory.RecordCreated(Critter(5, here) with { Run = 9 });
+        inventory.LetGoOfLostRuns(run => run == 9);
+        Assert.AreEqual((null, 9), (inventory.Objects.CreatedObject("oid:critter:4")!.Run, inventory.Objects.CreatedObject("oid:critter:5")!.Run));
+        inventory.LetGoOfRun(9);
+        Assert.IsNull(inventory.Objects.CreatedObject("oid:critter:5")!.Run);
+        foreach (var origin in new[] { SessionObjectOrigin.JunkPile, SessionObjectOrigin.BloodPool, SessionObjectOrigin.EyeCandy, SessionObjectOrigin.Made }) inventory.NumberGiven(origin, 10 + (int)origin);
+        Assert.AreEqual((10 + (int)SessionObjectOrigin.JunkPile, 10 + (int)SessionObjectOrigin.BloodPool, 10 + (int)SessionObjectOrigin.EyeCandy, 0),
+            (inventory.Objects.LastJunkNumber, inventory.Objects.LastPoolNumber, inventory.Objects.LastCreatedNumber, inventory.LastDiscardedMade));
+    }
+
+    [TestMethod]
+    public void Nobody_can_change_the_seeds_through_the_view_of_them()
+    {
+        var inventory = new InventoryDomain();
+        inventory.Attach(Exterior, InventoryDomain.Validate(Seed())!);
+        ICollection<KeyValuePair<SessionMapId, InventoryDomain.Seed>> view = inventory.Seeds;
+        var pair = view.Single();
+        Assert.IsTrue(view.IsReadOnly && view.Contains(pair));
+        Assert.ThrowsExactly<NotSupportedException>(() => view.Add(pair));
+        Assert.ThrowsExactly<NotSupportedException>(() => view.Remove(pair));
+        Assert.ThrowsExactly<NotSupportedException>(view.Clear);
+        Assert.AreEqual(Exterior, inventory.Seeds.OrderBy(seed => seed.Key.RuntimeMap).Single().Key);
+    }
+
+    [TestMethod]
+    public void Reading_the_lists_allocates_nothing()
+    {
+        var inventory = new InventoryDomain();
+        inventory.Attach(Exterior, InventoryDomain.Validate(Seed())!);
+        inventory.Attach(new(Exterior.RuntimeMap + 1), InventoryDomain.Validate(new([], []))!);
+        Free("a row", () => inventory.Seeds.TryGetValue(Exterior, out var seed) && seed.Items.TryGetValue("ledger", out var row) && row.Facts.Weight == 3 && seed.HolderOf.TryGetValue("ledger", out var holder) && holder == Merchant);
+        Free("a holder", () => inventory.Seeds.ContainsKey(Exterior) && inventory.Seeds[Exterior].Holders.ContainsKey(Guard) && inventory.Seeds.Count == 2 && inventory.SeedGeneration == 2);
+        Free("every map", () => { var maps = 0; foreach (var (map, seed) in inventory.Seeds) if (seed.Holders.ContainsKey(Chest) == (map == Exterior)) maps++; return maps == 2; });
+        Free("every seed", () => { var seeds = 0; foreach (var seed in inventory.Seeds.Values) if (!seed.Items.ContainsKey("sword")) seeds++; return seeds == 2; });
+    }
+
+    private static void Free(string what, Func<bool> read)
+    {
+        for (var i = 0; i < 100; i++) Assert.IsTrue(read(), what);
+        GC.Collect(); // as in AllocationProbe of the World tests: waits out a background collection that would falsify the reading
+        var seen = 0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) if (read()) seen++;
+        Assert.AreEqual((0L, 100), (GC.GetAllocatedBytesForCurrentThread() - before, seen), what);
+    }
+
     private static string Saved([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "Fixtures", SavedText);
 }

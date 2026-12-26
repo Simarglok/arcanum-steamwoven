@@ -61,11 +61,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return Rejected(GameSessionFailure.RevisionExhausted);
         // ARC-RES-1441: a save keeps the slots of so many holders (<c>SessionInventoryState.MaxHolderSlots</c>); past that bound the layout stays the map data's (nothing is written).
         if (pile is null && !_inventory.CanLayIn(holder)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, true, 0, Version);
-        if (pile is not null)
-        {
-            var slots = placements.ToDictionary(placement => placement.Key, placement => placement.Slot, StringComparer.Ordinal);
-            _inventory.Objects.ReplacePile(pile with { Items = Array.AsReadOnly(pile.Items.Select(item => item with { Slot = slots[item.Entity] }).ToArray()) });
-        }
+        if (pile is not null) _inventory.ArrangePile(pile, placements);
         else
         {
             // The arranged items replace the holder's earlier record; the items left out (worn, quick slots) keep their locations.

@@ -61,7 +61,7 @@ public sealed partial class GameSessionOwner
             case JunkPilePlacementKind.JoinPile:
                 if (_inventory.Objects.PileItems >= SessionJunkPile.MaxItems) return;
                 var pile = piles[placement.Pile];
-                _inventory.Objects.ReplacePile(pile with { Items = Array.AsReadOnly([.. pile.Items, new(entity, placement.Slot, width, height)]) });
+                _inventory.JoinPile(pile, new(entity, placement.Slot, width, height));
                 break;
             case JunkPilePlacementKind.NewPile:
                 var items = new List<SessionJunkPileItem>();
@@ -262,7 +262,7 @@ public sealed partial class GameSessionOwner
         if (result.Disposition == GameSessionDisposition.Changed && result.Item is not null)
         {
             // An ammunition stack that merged was deleted, which already took it out of its pile.
-            _inventory.Objects.LeaveItem(item);
+            _inventory.LeavePile(item);
             CancelDecay(item);
         }
         return result;

@@ -152,9 +152,7 @@ public sealed partial class GameSessionOwner
     internal int AllocateObjectNumber(SessionObjectOrigin origin)
     {
         var number = NextObjectNumber(origin);
-        if (origin == SessionObjectOrigin.JunkPile) _inventory.Objects.LastJunkNumber = number;
-        else if (origin == SessionObjectOrigin.BloodPool) _inventory.Objects.LastPoolNumber = number;
-        else if (origin is SessionObjectOrigin.Scenery or SessionObjectOrigin.EyeCandy or SessionObjectOrigin.Critter) _inventory.Objects.LastCreatedNumber = number;
+        _inventory.NumberGiven(origin, number);
         return number;
     }
 
