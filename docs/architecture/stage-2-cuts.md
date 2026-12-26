@@ -216,6 +216,7 @@ class; the restore of each class moves into it in the same step.
 - The session cuts have what they waited for: `SessionCore` (#5913) gives a part the version, the hero's place, the random numbers, the rules and the difficulty, `Revise`, and the
   answers `Changed`, `NoChange` and `Reject`. Of what the cuts call core (above), `_limits` is not in it: they are fixed values, none of the four recommended cuts reads them, and a part
   that does is given them by itself. Answers of another type (`RejectItem`, `RejectEffect`) go with their topic.
+  With the three answers in the core `session-object-flags` has 1 way back, none later (4 and 3 in the table above); the other three cuts stay as they were.
 - All client cuts wait for `ViewerScene` (#5914). The client cuts do not wait for the session's state classes.
 - **By the numbers no session cut needs a closed domain.** That all four wait for steps 1 to 7 is decision 4 of the epic, not a result of the measurement. What closing brings them is a
   smaller number (column *Later*) and that nobody changes the state they read behind their back.
