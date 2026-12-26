@@ -32,7 +32,7 @@ record above (base, head, workspace, reviewer findings) plus the next item
 plan row verbatim), decisions taken, branch and open questions; it goes to the
 project's coordinator thread, which keeps the queue of follow-up work. The next code starts in a new
 thread with a fresh session from that handoff; a thread does not take a second
-code, even a small fix found on the way, which goes back to the coordinator
+code (only the worker that joins a [group or stack](#groups-and-stacks-of-game-tasks) carries several), even a small fix found on the way, which goes back to the coordinator
 thread. Inside one task, do not clear or restart the context while it is still
 needed for correctness (part of the same decision).
 
@@ -515,9 +515,10 @@ ready only when it follows these rules.
    AC2. ...
    ```
 
-   The one exception: HD interface tasks share a PR as a
+   Two exceptions let several tasks share one PR: HD interface tasks as a
    [group](../ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks)
-   (owner decision 2026-12-25).
+   (owner decision 2026-12-25) and game tasks as a
+   [group or stack](#groups-and-stacks-of-game-tasks) (owner decision 2026-12-26).
 
    An issue of the [backlog](#backlog-in-github-issues) is this contract: `Goal`
    is the `Result`, `Components` and `Requirements` are the same lines, the
@@ -770,12 +771,56 @@ this checkout did not take it. A checkout without the command (its branch has no
 merged ARC-DEV-5841 yet) works as before, so `main` can still move because of it. A
 docs-only PR needs no turn.
 
+### Groups and stacks of game tasks
+
+Owner decision 2026-12-26 ([decisions](../architecture/decisions.md)), in force after stage 2 of epic
+[#5894](https://github.com/Simarglok/arcanum-steamwoven/issues/5894): game tasks may enter `main` together, with
+one full run of the checks, one [merge turn](#merge-turn) and one PR. HD interface tasks follow
+[their own groups](../ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks).
+
+- **Group**: three to five game tasks of one topic; a related pair is fine.
+- **Stack**: up to four tasks, each built on the pushed and reviewed branch of the one below. A stack may also merge one PR at a time
+  ([stacked PRs](#stacked-prs)).
+- **Always alone**, in neither: walk handling, clicks on the world, the save schema.
+- **Size**: the coordinator picks it and changes it by what the first groups show (time per task, repeated
+  runs), a trial group of eight included, without asking the owner again.
+
+**Each task** keeps its issue, code, worker, branch, tests and independent review, and follows
+"one result, at most three components" for itself. It runs only the build and its own tests, and shows a visible
+change as always. It ends when its branch is pushed, reviewed and, where the owner must choose a look, accepted.
+It opens no PR and takes no merge turn; it is not done until the joined PR has merged.
+
+**Joining.** One worker makes the joined branch and its PR, under the code of the group's lowest issue
+(`arc-type-n-slug-group`, or `-stack`):
+
+1. Group: branch from a fresh `origin/main` and merge each task's branch with `git merge --no-ff`, one merge commit
+   per task. After every two or three of them run a short check: the build and the joined tasks' own tests.
+   Stack: branch from the pushed top branch, after each fix below has been merged upwards.
+2. An independent review of the joined diff (`git diff origin/main...HEAD`) covers the joining: the conflicts and how
+   they were solved, how the tasks act on each other, what changed after the single reviews, and that nothing but the tasks is in
+   it. It does not repeat the single reviews.
+3. Open one PR with base `main` and one `Closes #N` for each joined issue: GitHub ignores the keyword in a PR
+   with another base. `gh pr view P --json closingIssuesReferences` must list exactly these issues.
+4. Take the merge turn once and run the full checks once, on the joined head; then merge as usual.
+5. After the merge check that every joined issue is closed (close one that is not, with a link to the PR), and that every single
+   PR, if a task had opened one, is shown as merged or is closed with a comment that names the joined PR. GitHub
+   marks a PR merged only when its commits reach its own base, so the upper PRs of a stack stay open. The
+   single branches are not deleted.
+
+**A task that fails** is repaired by its author on its own branch; the changed diff is reviewed again and the branch
+merged again into the joined one. When that is not quick, the task leaves the group and the others merge: make a new joined
+branch and PR without it and close the old PR with a comment. Do not take it out with `git revert`: a later merge of
+its branch would then bring nothing back. In a stack the tasks above the failed one leave with it.
+
 ### Stacked PRs
 
 Owner request 2026-12-02 (ARC-DEV-3680): the slices of one epic (S1..Sn) may run
 as a stack, so that a slice does not wait for the merge of the slice below it.
 Each slice keeps its own issue, code, worker, branch and PR, and every rule
-above holds for it unless this section says otherwise.
+above holds for it unless this section says otherwise. Up to four game tasks may
+instead merge [as one](#groups-and-stacks-of-game-tasks), with one full run and one
+PR to `main`; the rules on the PRs and the merge order below are for a stack that
+merges one PR at a time.
 
 **Starting a slice.** A slice may start from the branch of an unmerged lower
 slice when the lower slice's PR is open and its review is addressed, or when the
@@ -794,7 +839,7 @@ rebase or a force-push. A change to the upper slice's own
 diff needs a new review of that diff; a conflict solved without one does not
 ([merge turn](#merge-turn), step 4).
 
-**Merge order.** The PRs of a stack merge one at a time from the bottom, each
+**Merge order.** Without a joined PR, the PRs of a stack merge one at a time from the bottom, each
 with its own `gh pr merge`. Never use Orca's **Merge through #N** or any other
 merge of several PRs at once: each PR must pass its own
 `./arcanum smoke verify-pr` (a docs-only PR: `docs_check.py`) on the files it

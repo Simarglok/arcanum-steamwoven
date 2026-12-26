@@ -31,13 +31,13 @@ public partial class TerrainViewerApp
         var art = _menuArtContent.Art;
         IReadOnlyList<Texture2D> Frames(int number) => [.. art[number].Frames.Select(frame => (Texture2D)PremultipliedTexture(frame))];
         // ARC-UI-070: the fonts drawn by the shared art-text draw in the original's blend (MW31).
-        var font = new AreaArtFontFace(art[AreaMenuArtLayout.FontArt].Frames);
+        var font = new AreaArtFontFace(art[AreaMenuArtLayout.FontArt].Frames) { Strength = AreaMenuArtLayout.LetterStrength };
         panel.SetArt(backgrounds, font);
         // ARC-UI-061: the options controls' art (MW9, MW10).
         panel.SetControlArt(new AreaMenuControlArt(
             new[] { AreaMenuArtLayout.SliderArt, AreaMenuArtLayout.ListArt }.ToDictionary(number => number, number => Frames(number)[0]),
             Frames(AreaMenuArtLayout.BarArt)[0], Frames(AreaMenuArtLayout.LessArt), Frames(AreaMenuArtLayout.MoreArt),
-            new AreaArtFontFace(art[AreaMenuArtLayout.LabelFontArt].Frames), new AreaArtFontFace(art[AreaMenuArtLayout.ValueFontArt].Frames)));
+            new AreaArtFontFace(art[AreaMenuArtLayout.LabelFontArt].Frames) { Strength = AreaMenuArtLayout.LetterStrength }, new AreaArtFontFace(art[AreaMenuArtLayout.ValueFontArt].Frames)));
         GD.Print($"ARC-UI-058 menu art ready {_menuArtContent.Detail}; glyphs={font.Frames.Count}; ms={Time.GetTicksMsec() - started}");
     }
 }

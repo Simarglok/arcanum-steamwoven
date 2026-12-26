@@ -32,7 +32,7 @@ public partial class AreaSaveListPanel : CanvasLayer
     // (and are the diagnostic window's). ARC-UI-3503: the box is the original's bottom message window, which shows a button's hint
     // (MW32); the selected save's details show in the preview, as the original's.
     internal AreaArtParagraph _noticeArt = null!;
-    private MenuMessageWindow _message = null!;
+    internal MenuMessageWindow _message = null!;
     internal AreaMessageLogView _messageView => _message._view;
     internal AreaDialogBoxView _dialog = null!;
     private AreaTextFonts? _fonts;
@@ -158,8 +158,17 @@ public partial class AreaSaveListPanel : CanvasLayer
     /// <summary>ARC-UI-3503: the pointer came over a button or the toggle (its hint's number) or left it (null).</summary>
     public event Action<int?>? HintRequested;
 
-    /// <summary>The pointer is over a button with this hint, or over none (null): the message window's one rule. A notice gives way to the
-    /// hint until the pointer leaves or the next notice comes (<see cref="ShowArtTexts"/>).</summary>
+    /// <summary>A failed load or save (5001, 5003; ledger MW33): the window, its list and its selection stay and the message window tells it, over a hint. The sound to
+    /// play, or null when the attempt <paramref name="posted"/> the message to the game's own log already, which played it (it does not when the viewer itself refused).</summary>
+    public int? ShowFailure(AreaSaveList list, byte[]? preview, AreaMessageEntry told, bool posted, long now)
+    {
+        Render(list, preview);
+        var sound = _message.Post(told, now);
+        return posted ? null : sound;
+    }
+
+    /// <summary>The pointer is over a button with this hint, or over none (null): the message window's one rule. A question written without the
+    /// dialog box art gives way to the hint until the pointer leaves (<see cref="ShowArtTexts"/>).</summary>
     public void PointAt(AreaMainMenuTexts texts, int? hint, long now)
     {
         _message.Point(texts, hint, now);
@@ -235,7 +244,7 @@ public partial class AreaSaveListPanel : CanvasLayer
         _confirm.Text = save ? "Save" : "Load";
         var entry = list.SelectedEntry;
         _detail.Text = entry is null ? save ? "A new numbered save of the game as it is now." : "" : AreaSaveList.Detail(entry);
-        _delete.Disabled = entry is null || entry.IsAuto;
+        _delete.Disabled = entry is null;
         var asking = list.Prompt != AreaSavePrompt.None;
         // ARC-UI-3137: without the dialog art the question has no buttons of its own, so the Yes/No row answers it for the mouse.
         _question.Visible = asking && (!_art.ArtSet || !_dialog.HasArt);
@@ -257,8 +266,7 @@ public partial class AreaSaveListPanel : CanvasLayer
         ResizePanel();
     }
 
-    /// <summary>The box's texts in the original's font: a notice (a refusal of the viewer's) takes the box from the hint under the pointer, so it
-    /// is seen, until the pointer moves to another button or away; a question is the dialog box.</summary>
+    /// <summary>The question in the original's font: the dialog box, or without its art a text that takes the box from the hint under the pointer.</summary>
     private void ShowArtTexts(bool asking)
     {
         var notice = _notice.Text;

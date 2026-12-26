@@ -37,6 +37,12 @@ public partial class ViewerToolsApp
             image.FillRect(new Rect2I(edge, edge, width - 2 * edge, height - 2 * edge), new Color(0, 0, 0, 0));
             return true;
         }
+        if (id == SoftEdgePart)
+        {
+            image.Fill(colour);
+            image.FillRect(new Rect2I(0, height * 3 / 4, width, height - height * 3 / 4), new Color(colour, SoftEdgeAlpha));
+            return true;
+        }
         if (MenuDome(id) is { } dome)
         {
             // A disc round the dome's middle that leaves the ring free, and on it the sign as a small one: the middle of each can be read in the picture.
@@ -57,6 +63,24 @@ public partial class ViewerToolsApp
             for (var x = 0; x < width; x++)
                 if (new Vector2(x + .5f - width / 2f, y + .5f - height / 2f).Length() / width is >= .4f and <= .48f) image.SetPixel(x, y, colour);
         return true;
+    }
+
+    // The synthetic iron end of the top strip has a half clear lower quarter, as the soft edge of a real part.
+    private const string SoftEdgePart = "hardware.menu_plate_right";
+    private const float SoftEdgeAlpha = 128 / 255f;
+
+    /// <summary>A half clear pixel of a strip's hardware is colour x alpha + ground x (1 - alpha) on the screen, within 2 of 255, though the screen's canvas blends premultiplied (ARC-UI-5998).</summary>
+    private void RequireSoftEdgeBlended(string tag, SteamwovenFullScreenPlan plan, Action<bool, string> require)
+    {
+        if (KitLookCapture) return;
+        using var image = GetViewport().GetTexture().GetImage();
+        var ratio = new Vector2(image.GetWidth(), image.GetHeight()) / GetViewport().GetVisibleRect().Size;
+        var (x, y) = plan.ToDevice(760, 36);
+        var seen = image.GetPixel((int)(x * ratio.X), (int)(y * ratio.Y));
+        var want = KitSaveTop.Lerp(KitHardware, SoftEdgeAlpha);
+        var off = Math.Max(Math.Abs(seen.R - want.R), Math.Max(Math.Abs(seen.G - want.G), Math.Abs(seen.B - want.B))) * 255;
+        require(off <= 2, $"[{tag}] a half clear pixel of the strip's hardware blends as straight alpha (got {seen}, wanted {want})");
+        GD.Print($"ARC-UI-5998 [{tag}] soft edge off by {off:F1} of 255");
     }
 
     /// <summary>Every socketed button drawn by <paramref name="faces"/> stands with its ring on the original's socket of the body as drawn, at most 0.05 units off; read from the items, in screen px by the view's own transform.</summary>
@@ -158,6 +182,30 @@ public partial class ViewerToolsApp
                     using var crop = image.GetRegion(new Rect2I((Vector2I)corner.Round(), (Vector2I)(new Vector2(60, 60) * view.Scale).Round()));
                     require(crop.SavePng($"{path}-{button}-{state}.png") == Error.Ok, $"the {state} look of {button} saved");
                 }
+                view._GuiInput(BigMotion(new Vector2(20, 445)));
+                view._GuiInput(BigClick(new Vector2(20, 445), false));
+                await frames(2);
+            }
+        }
+        finally { AreaHeldButton.DownForSelfTest = held; }
+    }
+
+    /// <summary>The whole screen with Back, then Next of the bottom strip held down: PATH-held-Back.png and PATH-held-Next.png. Each is let go off its place, so nothing is activated (ARC-UI-5998).</summary>
+    private async Task CaptureHeldStripAsync(string path, AreaNewCharacterArtView view, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var held = AreaHeldButton.DownForSelfTest;
+        try
+        {
+            foreach (var (button, name) in new[] { (AreaNewCharacterArtButton.Cancel, "Back"), (AreaNewCharacterArtButton.Accept, "Next") })
+            {
+                var (_, x, y) = AreaNewCharacterArtLayout.Button(button);
+                AreaHeldButton.DownForSelfTest = true;
+                view._GuiInput(BigClick(new Vector2(x + 28, y + 28), true));
+                await frames(3);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                require(view._pressed == button, $"{name} is held");
+                using var image = GetViewport().GetTexture().GetImage();
+                require(image.SavePng($"{path}-held-{name}.png") == Error.Ok, $"the strip with {name} held saved");
                 view._GuiInput(BigMotion(new Vector2(20, 445)));
                 view._GuiInput(BigClick(new Vector2(20, 445), false));
                 await frames(2);

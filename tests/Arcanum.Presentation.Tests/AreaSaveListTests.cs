@@ -95,12 +95,14 @@ public sealed class AreaSaveListTests
     }
 
     [TestMethod]
-    public void DeleteAsksFirstAndTheAutoSaveIsRefused()
+    public void DeleteAsksFirstAndTheAutoSaveStaysWithoutAWord()
     {
         var list = new AreaSaveList(AreaSaveListMode.Load, [Entry("quicksave"), Entry("slot0000")]);
         Assert.AreEqual(0, list.Selected);
         Assert.AreEqual(AreaSaveCommand.Nothing, list.RequestDelete());
-        Assert.AreEqual((AreaSavePrompt.None, "the auto-save cannot be deleted"), (list.Prompt, list.Notice));
+        Assert.AreEqual(AreaSavePrompt.ConfirmDelete, list.Prompt, "The original asks for the auto-save too.");
+        Assert.AreEqual(AreaSaveCommand.Nothing, list.Answer(true), "Yes deletes nothing.");
+        Assert.AreEqual((AreaSavePrompt.None, null, 0), (list.Prompt, list.Notice, list.Selected), "Nothing is told and the row stays selected.");
         list.Move(1);
         Assert.AreEqual(AreaSaveCommand.Nothing, list.RequestDelete());
         Assert.AreEqual(AreaSavePrompt.ConfirmDelete, list.Prompt);
@@ -108,19 +110,20 @@ public sealed class AreaSaveListTests
         list.RequestDelete();
         Assert.AreEqual(new AreaSaveCommand(AreaSaveCommandKind.Delete, "slot0000", ""), list.Answer(true));
 
-        list.Refresh([Entry("quicksave")], null, "deleted", clearSelection: true);
-        Assert.AreEqual((-1, "deleted", AreaSavePrompt.None), (list.Selected, list.Notice, list.Prompt), "A delete clears the selection, as the original.");
-        Assert.AreEqual(AreaSaveCommand.Nothing, list.Confirm());
-        list.Refresh([Entry("quicksave"), Entry("slot0004")], null, null);
+        list.Refresh([Entry("quicksave")], null, clearSelection: true);
+        Assert.AreEqual((-1, null, AreaSavePrompt.None), (list.Selected, list.Notice, list.Prompt), "A delete clears the selection, as the original.");
+        Assert.AreEqual((AreaSaveCommand.Nothing, null), (list.Confirm(), list.Notice));
+        Assert.AreEqual((AreaSaveCommand.Nothing, AreaSavePrompt.None), (list.RequestDelete(), list.Prompt));
+        list.Refresh([Entry("quicksave"), Entry("slot0004")], null);
         Assert.AreEqual(0, list.Selected, "Without clearing, the selection is kept in range.");
         Assert.AreEqual(new AreaSaveCommand(AreaSaveCommandKind.Load, "quicksave", ""), list.Confirm());
-        list.Refresh([Entry("slot0003"), Entry("slot0002")], "slot0002", null);
+        list.Refresh([Entry("slot0003"), Entry("slot0002")], "slot0002");
         Assert.AreEqual(1, list.Selected, "A refresh selects the named save.");
 
         var empty = new AreaSaveList(AreaSaveListMode.Load, []);
         Assert.AreEqual((-1, 0), (empty.Selected, empty.RowCount));
         Assert.AreEqual(AreaSaveCommand.Nothing, empty.Confirm());
-        Assert.AreEqual("select a save first", empty.Notice);
+        Assert.IsNull(empty.Notice, "Load with nothing selected says nothing, as the original.");
         empty.Move(1);
         Assert.AreEqual(-1, empty.Selected);
     }

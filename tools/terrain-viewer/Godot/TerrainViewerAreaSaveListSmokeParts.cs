@@ -40,7 +40,7 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>ARC-UI-2968: the notice and the question of an open save or load window are the original's text font and dialog box, not Godot's
-    /// font or buttons: a refusal's notice is an art paragraph, and a question is the dialog box with its text and no Godot button;
+    /// font or buttons: the auto-save is asked for and kept without a word, a load that fails shows the original's message with its icon, and a question is the dialog box with its text and no Godot button;
     /// the selection is put back at the end.</summary>
     private async Task SaveListArtTextsForSmoke(Action<bool, string> require, Func<int, Task> frames)
     {
@@ -53,14 +53,27 @@ public partial class ViewerToolsApp
         {
             SaveListCommand(() => { list.Select(auto); return AreaSaveCommand.Nothing; });
             SaveListCommand(() => list.RequestDelete());
+            require(list.Prompt == AreaSavePrompt.ConfirmDelete, "a delete of the auto-save asks first");
+            SaveListCommand(() => list.Answer(true));
             await frames(2);
-            require(panel.ArtNoticeForSelfTest() == "the auto-save cannot be deleted" && panel._noticeArt.Items.Count > 0 && !panel._dialog.Visible,
-                "a refusal's notice is art text in the message box: " + panel.ArtNoticeForSelfTest());
+            require(list.Selected == auto && panel.ArtNoticeForSelfTest().Length == 0 && !panel._dialog.Visible && SaveLibrary.AutoSlot.Exists,
+                "the auto-save is kept and nothing is written: " + panel.ArtNoticeForSelfTest());
+        }
+        // A save that is not there: the load fails, the window stays with its selection and says it as the original (5001, icon 442).
+        if (list.Mode == AreaSaveListMode.Load && !_menuAwaitsScene)
+        {
+            var selected = list.Selected;
+            SaveListCommand(() => new AreaSaveCommand(AreaSaveCommandKind.Load, "slot9998", ""));
+            await frames(2);
+            var told = AreaSaveMessages.LoadResult(SaveMessageTexts(), false);
+            require(SaveListOpen && list.Selected == selected && panel.FailureForSelfTest() == told.Title && AreaMessageLayout.Draw(told).Icon == 442
+                && panel._messageView._icon.IsVisibleInTree() && panel.ArtNoticeForSelfTest().Length == 0, "a failed load is told by the original's message: " + panel.FailureForSelfTest());
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } capture)
             {
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                SaveSmokeReadback(System.IO.Path.ChangeExtension(capture, null) + "-" + list.Mode.ToString().ToLowerInvariant() + "-notice.png", require);
+                SaveSmokeReadback(System.IO.Path.ChangeExtension(capture, null) + "-" + list.Mode.ToString().ToLowerInvariant() + "-failed.png", require);
             }
+            panel._message.Reset(); // the hints checked next are held back for three seconds after a stored message
         }
         // A question to ask: an overwrite of a listed save in the save window, a delete of a listed save that is not the auto-save in the load window.
         var saving = list.Mode == AreaSaveListMode.Save;

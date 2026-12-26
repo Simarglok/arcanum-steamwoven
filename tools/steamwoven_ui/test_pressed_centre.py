@@ -196,6 +196,8 @@ class MenuButtonTests(unittest.TestCase):
         base = self.measure()
         self.assertTrue(base.passed, base)
         self.assertEqual((323, "pressed Back", "hardware.menu_ring"), (base.art, base.state, base.part))
+        self.assertLess(max(abs(v) for v in base.laid), 0.05)
+        self.assertFalse(self.measure(move=(0.4, 0)).passed, "a face less than half a pixel off its ring fails too (ARC-UI-5966)")
         found = self.measure(move=(1.5, -1))
         self.assertFalse(found.passed)
         self.assertAlmostEqual(-1.5, found.pixels[0] - base.pixels[0], delta=0.05)

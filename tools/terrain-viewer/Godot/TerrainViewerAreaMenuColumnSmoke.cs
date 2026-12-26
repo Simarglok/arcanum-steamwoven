@@ -99,6 +99,8 @@ public partial class ViewerToolsApp
                         require(plan is not null && AreaGameBarPanel.ColumnMenuPlan(window.GetVisibleRect().Size) == plan, $"[{tag}] the menu is laid out by the column plan");
                         var layout = plan!;
                         await frames(2);
+                        // The menu's letters are made for the exact device scale: a resized window draws them again, without a move of the pointer (ARC-UI-5970).
+                        if (screen.Name is "main" or "options") require(Math.Abs(art.DrawnScale - art.DeviceScale) < 0.001f, $"[{tag}] the menu is drawn at the window's scale {art.DeviceScale}, not {art.DrawnScale}");
                         await CheckColumnCaseAsync(tag, layout, screen.Sides(), screen.Plate() ?? throw new InvalidOperationException($"[{tag}] the {screen.Name} view is not drawn"),
                             screen.Name is "main" or "options" ? art : null, frames, require);
                         // ARC-UI-2924: the two-strip screens' buttons are hit where the plan draws them.
@@ -145,6 +147,7 @@ public partial class ViewerToolsApp
                         await SaveAsync($"column-{tag}");
                         if (capture is not null && screen.Name == "premade") await CaptureMenuPartStatesAsync<AreaPremadeBrowserButton>($"{capture}-column-{tag}", panel._premadeArt, AreaPremadeBrowserArtLayout.Button, frames, require);
                         if (capture is not null && screen.Name == "newcharacter") await CaptureMenuPartStatesAsync<AreaNewCharacterArtButton>($"{capture}-column-{tag}", panel._newCharacterArt, AreaNewCharacterArtLayout.Button, frames, require);
+                        if (capture is not null && screen.Name == "newcharacter") await CaptureHeldStripAsync($"{capture}-column-{tag}", panel._newCharacterArt, frames, require);
                         checkedCases++;
                     }
                     screen.Close();
@@ -170,6 +173,7 @@ public partial class ViewerToolsApp
                         await frames(3);
                         require(!InterfaceHd.Enabled && art.FullScreenPlan is null, $"[legacy-{screen.Name}-{size.X}x{size.Y}] the HD option is off: no full-screen plan");
                         await SaveAsync($"legacy-{screen.Name}-{size.X}x{size.Y}");
+                        if (screen.Name == "newcharacter") await CaptureHeldStripAsync($"{capture}-legacy-newcharacter-{size.X}x{size.Y}", panel._newCharacterArt, frames, require);
                     }
                     screen.Close();
                     await frames(3);

@@ -41,6 +41,8 @@ public sealed class AreaMessageLog
     /// whose area it is in and the name; null none.</summary>
     public (int Mode, string Name)? PaneName { get; private set; }
     public int Count => _count;
+    /// <summary>How many stored entries were posted since the start, a repeat of the newest one too: whether an action told its result here.</summary>
+    public int Posts { get; private set; }
 
     /// <summary>The entry the scroll position is at (null with an empty log).</summary>
     public AreaMessageEntry? Viewed => _count == 0 ? null : _ring[_view];
@@ -74,6 +76,7 @@ public sealed class AreaMessageLog
             return new(false, true, null);
         }
         _lastStored = nowMilliseconds;
+        Posts++;
         if (_count != 0 && entry.Kind is AreaMessageKind.Message or AreaMessageKind.Plain && SameText(entry.Title, TextField(_ring[_head]!)))
         {
             // The repeat is not stored: the newest entry is shown and drawn with its sound again.
