@@ -14,7 +14,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` by two independent reade
 ([disciplines and degrees](../research/technology-evidence.md#disciplines-and-degrees-tech-module-0x4afcd00x4b0340)) and a
 second reading for this slice ([ledger "Tech degrees"](../research/ledger/technology.md#tech-degrees-arc-technology-002),
 rows TD1–TD9). Code: [`TechDegreeRules`](../../src/Arcanum.Simulation/Character/TechDegreeRules.cs),
-[`GameSessionTechnology`](../../src/Arcanum.Session/GameSessionTechnology.cs); tests
+[`GameSessionTechnology`](../../src/Arcanum.Session/Technology/GameSessionTechnology.cs); tests
 [`TechDegreeRulesTests`](../../tests/Arcanum.Simulation.Tests/Character/TechDegreeRulesTests.cs),
 [`TechDegreeStateTests`](../../tests/Arcanum.Session.Tests/TechDegreeStateTests.cs).
 

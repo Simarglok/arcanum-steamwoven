@@ -17,7 +17,7 @@ Every rule was read in the executable by two independent readers
 ([ledger "Object damage"](../research/ledger/combat.md#object-damage-arc-combat-008), rows OD1–OD12, F2).
 
 Code: [`ObjectDamageRules`](../../src/Arcanum.Simulation/Combat/ObjectDamageRules.cs),
-[`GameSessionObjects`](../../src/Arcanum.Session/GameSessionObjects.cs); tests
+[`GameSessionObjects`](../../src/Arcanum.Session/Objects/GameSessionObjects.cs); tests
 [`ObjectDamageRulesTests`](../../tests/Arcanum.Simulation.Tests/Combat/ObjectDamageRulesTests.cs),
 [`ObjectAttackStateTests`](../../tests/Arcanum.Session.Tests/ObjectAttackStateTests.cs).
 

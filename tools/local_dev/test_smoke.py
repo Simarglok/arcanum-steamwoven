@@ -232,7 +232,7 @@ class PlanTests(unittest.TestCase):
             self.plan("pr", "--zones", "walk", "--all", "--no-build")  # ARC-DEV-4490: walk has no full mode
         self.assertTrue(all(smoke.ALL_ENV + "=1" in step.command for step in self.plan("complete", "--no-build") if step.name.startswith("stages")))
         # with --auto the diff picks the zones, so --all is ignored (with a line) when none of them is sampled
-        with mock.patch.object(smoke.smoke_zones, "changed_files", return_value=("abc", ("src/Arcanum.Session/GameSessionHeal.cs",))), \
+        with mock.patch.object(smoke.smoke_zones, "changed_files", return_value=("abc", ("src/Arcanum.Session/Skills/GameSessionHeal.cs",))), \
                 mock.patch.object(smoke.smoke_zones, "changed_lines", return_value=[]):
             self.said.clear()
             self.assertTrue(any(smoke.ALL_ENV + "=1" in step.command for step in self.plan("pr", "--auto", "--all", "--no-build")))  # core holds `slides`
