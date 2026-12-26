@@ -1,9 +1,11 @@
 """Tests of sheet_tab_signs.py on synthetic pictures (the private venv: numpy, scipy, Pillow)."""
 from __future__ import annotations
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -30,7 +32,7 @@ def pictures(root: Path) -> Path:
         for state in range(3):
             frame = np.zeros((39, 39, 4)) + (*GREEN, 255)
             for piece, inks in zip(pieces, (RED, GOLD)):
-                ink = np.where(odd, inks[1], np.minimum(np.array(inks[0]) * (LIT if state else 1), 255))
+                ink = np.where(odd, inks[1], np.minimum(np.array(inks[0]) * (1, 1.9, LIT)[state], 255))
                 if state:
                     ink = np.where((np.hypot(xs - 19, ys - 19) < 6)[..., None] & ~odd, 255, ink)
                 frame[..., :3] = np.where(st.outline(piece, size=39, scale=1.0)[..., None] > 0.5, ink, frame[..., :3])
@@ -49,6 +51,9 @@ class SheetTabSignTests(unittest.TestCase):
         cls.folder = tempfile.TemporaryDirectory()
         cls.root = Path(cls.folder.name)
         cls.masters = pictures(cls.root)
+        cls.pins = mock.patch.object(st, "SHADE_FROM", {n: hashlib.sha256((cls.masters / f"plate.{n}_pressed.png").read_bytes()).hexdigest() for n in st.TABS})
+        cls.pins.start()
+        cls.addClassCleanup(cls.pins.stop)
         cls.parts = st.build(cls.root, cls.masters)
 
     @classmethod
@@ -84,17 +89,51 @@ class SheetTabSignTests(unittest.TestCase):
         self.assertFalse(magenta.any())
         self.assertAlmostEqual(128, int(self.at("plate.char_tech_skills_pressed", 19.55, 20.0, st.GLYPH_SHIFT)[3]), delta=12)
 
-    def test_each_lit_sign_keeps_the_strips_share_of_the_contrast(self) -> None:
-        out = self.root / "out"
+    def test_both_lit_looks_keep_the_strips_share_of_the_contrast(self) -> None:
+        out = self.root / "cand"
+        st.write(self.parts, out, self.root)
+        for name, twin in st.TWINS.items():          # the strip's own layers, from the same pictures
+            folder = next((self.root / "census" / "frames").glob(f"{st.TABS[name][0]}-*"))
+            strip = self.root / "census" / "frames" / f"{sd.SIGNS[twin][0]}-strip"
+            if not strip.exists():
+                strip.symlink_to(folder)
+            Image.open(self.masters / f"plate.{name}.png").save(self.masters / f"plate.{twin}.png")
+            for ident, state in ((f"glyph.{twin}", 0), (f"plate.{twin}_hover", 2), (f"plate.{twin}_pressed", 1)):
+                layer = sd.sign_layer(self.root, twin, state) * (1, 1, 1, 255)
+                Image.fromarray(np.rint(layer).clip(0, 255).astype(np.uint8), "RGBA").save(self.masters / f"{ident}.png")
+        shares = dict(st.measure(self.root, out, self.masters))
+        self.assertEqual(10, len(shares))
+        for name in st.TABS:
+            for end in ("_hover", "_pressed"):
+                self.assertGreater(shares[f"plate.{name}{end}"], 0.5)
+                if name in st.TWINS:
+                    self.assertGreater(shares[f"plate.{name}{end}"], shares[f"plate.{st.TWINS[name]}{end}"] - 0.02)
+
+    def test_a_folder_without_the_candidate_layers_is_not_measured(self) -> None:
+        empty = self.root / "empty"
+        empty.mkdir()
+        with self.assertRaisesRegex(st.SignError, "missing"):
+            st.measure(self.root, empty, self.masters)
+
+    def test_the_shade_is_never_read_from_the_tools_own_output(self) -> None:
+        own = self.root / "own"
+        st.write(self.parts, own, self.root)
+        for name in st.TABS:
+            Image.open(self.masters / f"plate.{name}.png").save(own / f"plate.{name}.png")
+        with self.assertRaisesRegex(st.SignError, "before ARC-UI-5961"):
+            st.build(self.root, own)
+
+    def test_the_shared_sets_are_never_written(self) -> None:
+        for folder in (self.masters, self.root / "baked" / "x1", self.root, self.root.parent):
+            with self.subTest(folder=folder.name), self.assertRaises(st.SignError):
+                st.write(self.parts, folder, self.root)
+        out, kept = self.root / "linked", self.masters / "plate.char_tech_skills_pressed.png"
         out.mkdir()
-        for ident, part in self.parts.items():
-            Image.fromarray(part, "RGBA").save(out / f"{ident}.png")
-        for name, (art, pieces) in st.TABS.items():
-            idle, frame = sd.button_frame(self.root, art, 0), sd.button_frame(self.root, art, 2)
-            own = np.any([st.own_cells(p, idle) for p in pieces], axis=0)
-            plate = np.asarray(Image.open(self.masters / f"plate.{name}.png"), float)
-            share = st.contrast(st.on_cells((plate, self.parts[f"plate.{name}_hover"].astype(float)), st.GLYPH_SHIFT), own) / st.contrast(frame, own)
-            self.assertGreater(share, 0.5, name)
+        before = kept.read_bytes()
+        (out / kept.name).symlink_to(kept)
+        st.write(self.parts, out, self.root)
+        self.assertEqual(before, kept.read_bytes())
+        self.assertFalse((out / kept.name).is_symlink())
 
 
 if __name__ == "__main__":

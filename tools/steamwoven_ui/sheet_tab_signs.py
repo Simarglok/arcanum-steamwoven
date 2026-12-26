@@ -1,6 +1,6 @@
 """ARC-UI-5961: the signs of the character sheet's three round tabs (arts 34, 35, 36) by rule E, at rest, under the pointer and pressed.
 
-    python3 -B tools/steamwoven_ui/sheet_tab_signs.py build --out DIR [--masters DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/sheet_tab_signs.py build --masters DIR --out DIR [--local-root DIR]
     python3 -B tools/steamwoven_ui/sheet_tab_signs.py measure DIR [--local-root DIR]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes nine layers into DIR (an ignored `local/` folder): the glyph and the hover and pressed overlays of each tab.
@@ -17,6 +17,8 @@ Local art in, local art out; no original or derived pixel is in git. Same inputs
 from __future__ import annotations
 
 import argparse
+import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -44,7 +46,17 @@ TABS = {
     "char_tech_skills": (35, ((tuple(sd.SIGNS["schematics_button"][1]), tuple(sd.SIGNS["schematics_button"][2]), 40),)),
     "char_spells_skills": (36, ((tuple(sd.SIGNS["spells_button"][1]), (), 40),)),
 }
+# the pressed overlays from before this tool (ARC-UI-4956), sha256: the dome's shade is read from them, never from the tool's own last output
+SHADE_FROM = {
+    "char_common_skills": "90be027793fee446ff6daabd225132e4a6737c64665992ae49fd7904f3b6720b",
+    "char_tech_skills": "f11c2b8383dd5748a07dfe6e7d1b55904459ee414a2bcf59846e271ff06c13aa",
+    "char_spells_skills": "7d243db2069a7c15014feaff13885d12f8da9fa7abd1cb2ece673810f7a6c36e",
+}
 TWINS = {"char_tech_skills": "schematics_button", "char_spells_skills": "spells_button"}
+
+
+class SignError(ValueError):
+    pass
 
 
 def outline(piece, shift=(0.0, 0.0), size: int = FACE, scale: float = S) -> np.ndarray:
@@ -104,6 +116,9 @@ def ground_shade(name: str, old: np.ndarray, plate: np.ndarray) -> np.ndarray:
 def build(local_root: Path, masters: Path) -> dict[str, np.ndarray]:
     parts = {}
     for name in TABS:
+        source = masters / f"plate.{name}_pressed.png"
+        if hashlib.sha256(source.read_bytes()).hexdigest() != SHADE_FROM[name]:
+            raise SignError(f"{source} is not the pressed overlay of ARC-UI-4956 the shade is read from; give --masters the set from before ARC-UI-5961")
         plate, old = (np.asarray(Image.open(masters / f"plate.{name}{end}.png").convert("RGBA"), float) for end in ("", "_pressed"))
         parts[f"glyph.{name}"] = sign(local_root, name, 0)
         parts[f"plate.{name}_hover"] = sign(local_root, name, 2, GLYPH_SHIFT)
@@ -134,19 +149,37 @@ def on_cells(layers, shift) -> np.ndarray:
     return big.reshape(39, 12, 39, 12, 3).mean((1, 3))
 
 
+def write(parts: dict[str, np.ndarray], folder: Path, local_root: Path) -> None:
+    """Into a folder of its own in the ignored `local_root`, never into the shared masters or a baked set, and never through a link."""
+    here, root = folder.resolve(), local_root.resolve()
+    if root not in here.parents or any(here == shared or shared in here.parents for shared in (root / "masters", root / "baked")):
+        raise SignError(f"{folder} must be a folder of its own in the ignored {local_root}, not the shared masters or baked set")
+    here.mkdir(parents=True, exist_ok=True)
+    for ident, part in parts.items():
+        fresh = here / f"{ident}.png.new"
+        fresh.unlink(missing_ok=True)
+        Image.fromarray(part, "RGBA").save(fresh, "PNG")
+        os.replace(fresh, here / f"{ident}.png")      # a link is replaced, not followed
+
+
 def measure(local_root: Path, folder: Path, masters: Path) -> list[tuple[str, float]]:
     """(layer, the share of the original's contrast it keeps) for the lit signs of the tabs and of their twins on the bottom strip."""
-    def read(ident):
+    def read(ident, own_layer=False):
         path = folder / f"{ident}.png"
+        if own_layer and not path.is_file():
+            raise SignError(f"{path} is missing: a candidate folder holds the glyph and both overlays of every tab")
         return np.asarray(Image.open(path if path.is_file() else masters / f"{ident}.png").convert("RGBA"), float)
     rows = []
     for name, (art, pieces) in TABS.items():
-        twin = TWINS.get(name)
-        for part, shift in ((name, GLYPH_SHIFT), (twin, (19.5 - sd.DOME[0] + sd.SIGN_SHIFT.get(twin, 0.0), 19.5 - sd.DOME[1]))):
-            for end, state in (("_hover", 2), ("_pressed", 1)) if part else ():
-                idle, frame = sd.button_frame(local_root, art, 0), sd.button_frame(local_root, art, state)
-                own = np.any([own_cells(p, idle) for p in pieces], axis=0)
-                rows.append((f"plate.{part}{end}", contrast(on_cells((read(f"plate.{part}"), read(f"plate.{part}{end}")), shift), own) / contrast(frame, own)))
+        idle = sd.button_frame(local_root, art, 0)
+        own = np.any([own_cells(p, idle) for p in pieces], axis=0)
+        for end, state in (("_hover", 2), ("_pressed", 1)):
+            goal = contrast(sd.button_frame(local_root, art, state), own)
+            under = ndi.shift(read(f"glyph.{name}", True), (GLYPH_SHIFT[1] * S, GLYPH_SHIFT[0] * S, 0), order=1)   # as the game lays it
+            rows.append((f"plate.{name}{end}", contrast(on_cells((read(f"plate.{name}"), under, read(f"plate.{name}{end}", True)), GLYPH_SHIFT), own) / goal))
+            if twin := TWINS.get(name):
+                place = (19.5 - sd.DOME[0] + sd.SIGN_SHIFT.get(twin, 0.0), 19.5 - sd.DOME[1])
+                rows.append((f"plate.{twin}{end}", contrast(on_cells([read(f"{part}.{twin}{tail}") for part, tail in (("plate", ""), ("glyph", ""), ("plate", end))], place), own) / goal))
     return rows
 
 
@@ -155,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=("build", "measure"))
     parser.add_argument("folder", nargs="?", type=Path)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--masters", type=Path, help="the masters the domes and the old pressed shade are read from (the shared ones when none)")
+    parser.add_argument("--masters", type=Path, help="build: the set from before ARC-UI-5961 (required), whose domes and pressed shade are read; measure: where the domes and the strip's parts are (the shared masters when none)")
     parser.add_argument("--local-root", type=Path)
     args = parser.parse_args(argv)
     if args.local_root is None:
@@ -164,16 +197,21 @@ def main(argv: list[str] | None = None) -> int:
     masters, folder = args.masters or args.local_root / "masters", args.out or args.folder
     if folder is None:
         parser.error("a folder is needed (build --out DIR, measure DIR)")
+    try:
+        return run(args, folder, masters)
+    except SignError as error:
+        parser.error(str(error))
+
+
+def run(args: argparse.Namespace, folder: Path, masters: Path) -> int:
     if args.command == "measure":
         for ident, share in measure(args.local_root, folder, masters):
             print(f"{ident} {share:.0%}")
         return 0
-    if folder.resolve() == masters.resolve() or args.local_root.resolve() not in folder.resolve().parents:
-        parser.error(f"--out must be a folder of its own in the ignored {args.local_root}")
+    if args.masters is None:
+        raise SignError("build needs --masters, the set from before ARC-UI-5961")
     parts = build(args.local_root, masters)
-    folder.mkdir(parents=True, exist_ok=True)
-    for ident, part in parts.items():
-        Image.fromarray(part, "RGBA").save(folder / f"{ident}.png")
+    write(parts, folder, args.local_root)
     print(f"SHEET TAB SIGNS {len(parts)} layers in {folder}")
     return 0
 

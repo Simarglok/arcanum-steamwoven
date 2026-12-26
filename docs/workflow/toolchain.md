@@ -2353,7 +2353,7 @@ SCHEM_PY="$(python3 -B -c 'import sys; sys.path.insert(0, "tools/steamwoven_ui")
 "$SCHEM_PY" -B tools/steamwoven_ui/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--json OUT]   # every tab and state: ring and dome against the socket, glyph against dome, pressed and hover shift against the original's
 ```
 
-The signs on the three tabs, at rest, hovered and pressed, are made by `sheet_tab_signs.py` (ARC-UI-5961, [#5961](https://github.com/Simarglok/arcanum-steamwoven/issues/5961)) after the domes, with the same venv; it reads the domes and the old pressed shade from `--masters` and changes no dome. Give it the set from before its own last run (`backup-pre-ARC-UI-5961`): the shade beside the sign is read from the old pressed overlay.
+The signs on the three tabs, at rest, hovered and pressed, are made by `sheet_tab_signs.py` (ARC-UI-5961, [#5961](https://github.com/Simarglok/arcanum-steamwoven/issues/5961)) after the domes, with the same venv; it reads the domes and the old pressed shade from `--masters` and changes no dome. `build` takes only the set from before ARC-UI-5961 (`backup-pre-ARC-UI-5961`, checked by hash), because the shade beside the sign is read from the old pressed overlay, and refuses to write into the shared `masters/` or `baked/`.
 
 ```sh
 "$SCHEM_PY" -B tools/steamwoven_ui/sheet_tab_signs.py build --masters DIR --out DIR    # the glyph, hover and pressed layer of each tab
