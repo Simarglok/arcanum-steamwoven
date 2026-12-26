@@ -16,6 +16,8 @@ public partial class ViewerToolsApp
         require(FateArtReadyForSelfTest && SleepArtReadyForSelfTest, $"[{tag}] the windows' art is read");
         var layer = new CanvasLayer { Name = "PopupScaleSmoke", Layer = AreaSleepPanel.WindowLayer };
         AddChild(layer);
+        var hudWasShown = _hud?.Visible ?? false;
+        if (_hud is not null) _hud.Visible = false;
         if (!FateOpen) ToggleFate("smoke");
         try
         {
@@ -49,6 +51,7 @@ public partial class ViewerToolsApp
         finally
         {
             layer.QueueFree();
+            if (_hud is not null) _hud.Visible = hudWasShown;
             if (FateOpen) ToggleFate("smoke");
             await frames(2);
         }
