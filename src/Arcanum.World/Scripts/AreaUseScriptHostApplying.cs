@@ -131,7 +131,7 @@ public sealed partial class AreaUseScriptHost
         {
             if (_session.IsItemDestroyed(request.Object.Code)) return true;
             if (_session.DestroyLyingItem(_session.Version, request.Object.Code).Disposition == GameSessionDisposition.Rejected) return false;
-            _world?.ObjectDestroyed?.Invoke(request.Object);
+            _world?.ObjectDestroyed(request.Object);
             return true;
         }
         if (request.Change == ScrObjectStateChange.Destroy)
@@ -153,7 +153,7 @@ public sealed partial class AreaUseScriptHost
             {
                 if (_session.IsItemDestroyed(request.Object.Code)) return true;
                 if (_session.DestroyLyingItem(_session.Version, request.Object.Code).Disposition == GameSessionDisposition.Rejected) return false;
-                _world?.ObjectDestroyed?.Invoke(request.Object);
+                _world?.ObjectDestroyed(request.Object);
                 return true;
             }
             // ARC-SCRIPT-2501 (BS3): a scenery of the shown map; ARC-WORLD-2502: a container of it (its destroy point first, then the destroy with the drop of its invulnerable items).
@@ -493,7 +493,7 @@ public sealed partial class AreaUseScriptHost
             LastDamage = _world!.ScriptDamage!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value, request.Value2,
                 request.Change == ScrObjectStateChange.DamageUnresistable);
         // ARC-DEV-261 (GT198): the taking-damage script comes before the destroyed gate, so a destroyed object is asked all the same (its answer cannot change the outcome: it takes none).
-        else if (StandsHere(request.Object) || ShownDamageable(request.Object)) _world!.ScriptDamageAsk?.Invoke(request.Object.Code);
+        else if (StandsHere(request.Object) || ShownDamageable(request.Object)) _world!.ScriptDamageAsk(request.Object.Code);
     }
 
     /// <summary>One heal hit points (75) request of a run, applied (GT196: a living PC or NPC of the shown map; any other object does nothing in the original). ARC-SCRIPT-1563: shared by the dialog host.</summary>
@@ -524,7 +524,7 @@ public sealed partial class AreaUseScriptHost
         var stop = _session.StopAttacking(_session.Version, new SessionStopAttackingRequest
             { Combatant = hero ? SessionCombatant.Hero : SessionCombatant.Critter(obj.Code), Facts = facts });
         if (stop.Disposition == GameSessionDisposition.Rejected) return false;
-        foreach (var step in stop.Steps) _world?.Stopped?.Invoke(step);
+        foreach (var step in stop.Steps) _world?.Stopped(step);
         return true;
     }
 
@@ -555,6 +555,6 @@ public sealed partial class AreaUseScriptHost
     private void NpcDestroyed(ScrObjectRef npc)
     {
         _session.EndGoalsOfDestroyed(npc.Code);
-        _world?.ObjectDestroyed?.Invoke(npc);
+        _world?.ObjectDestroyed(npc);
     }
 }

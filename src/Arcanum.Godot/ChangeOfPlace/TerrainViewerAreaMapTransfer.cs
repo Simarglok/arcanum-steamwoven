@@ -258,58 +258,58 @@ public partial class TerrainViewerApp
             && ReferenceEquals(cached.Content, content) && ReferenceEquals(cached.Inventory, _inventoryHost)) return cached.Host;
         var aiHooks = WorldAssembly.ScriptAi(AreaAiHostNow); // ARC-SCRIPT-4292: the actions that start a goal in the AI host, as the kit wires them
         // ARC-WORLD-081: the world actions read the live actor, the session's removed objects, the module's prototypes and the shown map.
-        var world = new AreaScriptWorld(
-            () => _plantSmokePcCell ?? (_worldActor.Session is AreaGridSession grid ? LiveCell(grid) : null),
-            row => _areaSession is { } now && ObjectTargets()?.Gone(now).Contains(row.Key) == true,
-            number => PrototypeItems()?.ScriptItem(number),
-            AreaDropMapNow,
+        var world = new AreaScriptWorld
+        {
+            PcCell = () => _plantSmokePcCell ?? (_worldActor.Session is AreaGridSession grid ? LiveCell(grid) : null),
+            Gone = row => _areaSession is { } now && ObjectTargets()?.Gone(now).Contains(row.Key) == true,
+            Item = number => PrototypeItems()?.ScriptItem(number), DropMap = AreaDropMapNow,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything.
-            KillByScript, CanKillByScript,
+            Kill = KillByScript, CanKill = CanKillByScript,
             // ARC-SCRIPT-047: the critters in a run's vicinity stand where the AI or the party walked them.
-            ScriptCritterCell,
+            CritterCell = ScriptCritterCell,
             // ARC-SCRIPT-050: get area reads the shown map's map-list row.
-            () => _mapTransfers?.Transitions is { Entry: { } entry } transitions ? (entry.Area, transitions.IsStartMap) : null,
+            MapArea = () => _mapTransfers?.Transitions is { Entry: { } entry } transitions ? (entry.Area, transitions.IsStartMap) : null,
             // ARC-SCRIPT-052: a tile script's stop attacking reads the AI host's facts and interrupts the stopped NPC's run, as an order's stop does.
-            npc => AreaAiHostNow()?.OrderFacts(npc) ?? new(), step => AreaAiHostNow()?.ApplyStop(step),
+            PeaceFacts = npc => AreaAiHostNow()?.OrderFacts(npc) ?? new(), Stopped = step => AreaAiHostNow()?.ApplyStop(step),
             // ARC-DEV-178: get area on the start map places an object by its location, which needs the world-map data's areas and town maps.
             // The data load runs in the background from the module's bind; a talk that comes before it is done is reported as not ready.
-            cell => { AdoptWorldMapData(); return _worldMapData is { Data: { } mapData } ? AreaStartMapAreas.AreaAt(mapData, snapshot.Sectors, cell) : null; },
+            StartMapAreaAt = cell => { AdoptWorldMapData(); return _worldMapData is { Data: { } mapData } ? AreaStartMapAreas.AreaAt(mapData, snapshot.Sectors, cell) : null; },
             // ARC-DEV-231 (MIG13 S14a): a script's walk to (69) and run to (74) start the NPC's goal 7 / 55 in the AI host.
-            aiHooks.Walk,
+            ScriptWalk = aiHooks.Walk,
             // ARC-DEV-233 (S14b): a script's heal fatigue goes through the session's life step.
-            HealFatigueByScript,
+            HealFatigue = HealFatigueByScript,
             // ARC-DEV-233 (S14b): a script's perform animation (62) starts goal 0 or 60 in the AI host.
-            aiHooks.Animate,
+            ScriptAnimate = aiHooks.Animate,
             // ARC-DEV-234 (S14c): a script's try to steal 100 coins starts the thief's pickpocket skill goal in the AI host.
-            (thief, victim) => AreaAiHostNow()?.ScriptSteal(thief, victim) ?? "no AI host",
+            ScriptSteal = (thief, victim) => AreaAiHostNow()?.ScriptSteal(thief, victim) ?? "no AI host",
             // ARC-DEV-236 (S14e): a script's become prone interrupts the NPC's runs at level 4 and lays it in the fall pose.
-            npc => AreaAiHostNow()?.ScriptProne(npc) ?? "no AI host",
+            ScriptProne = npc => AreaAiHostNow()?.ScriptProne(npc) ?? "no AI host",
             // ARC-DEV-241 (S14f): a script's cast runs the cast host's script entry point; an NPC caster's casting goal starts in the AI host.
-            WorldAssembly.ScriptCast(AreaAiHostNow, CastByScriptAsHero),
+            ScriptCast = WorldAssembly.ScriptCast(AreaAiHostNow, CastByScriptAsHero),
             // ARC-DEV-243 (S14g): a script's damage and heal of hit points go through the cast host's damage step and the session's life step.
-            DamageByScript, HealHitPointsByScript,
+            ScriptDamage = DamageByScript, ScriptHeal = HealHitPointsByScript,
             // ARC-DEV-261 (GT198): a destroyed object's taking-damage script is asked all the same; the answer cannot change the outcome.
-            code => TakingDamageGoesOn(code, null),
+            ScriptDamageAsk = code => TakingDamageGoesOn(code, null),
             // ARC-DEV-371 (E1-c3): a script's create object of a critter prototype makes a critter; a created critter's row is the session's (the maps' rows hold none).
-            ScriptCritterPrototype, entity => CreatedCrittersRow(entity),
+            Critter = ScriptCritterPrototype, CreatedRow = entity => CreatedCrittersRow(entity),
             // ARC-DEV-386 (E1-c4): the creation's finish generates the new critter's inventory (queued for the frame, see TakeCreatedInventories).
-            CritterMade: entity => QueueCreatedInventory(entity),
+            CritterMade = entity => QueueCreatedInventory(entity),
             // ARC-SCRIPT-3915: the critter a use run's transform made is run by the AI host before the run's later actions on it.
-            TransformMade: _ => { if (AreaAiHostNow() is { } ai) SyncCreatedCritters(owner, ai); },
+            TransformMade = _ => { if (AreaAiHostNow() is { } ai) SyncCreatedCritters(owner, ai); },
             // ARC-SCRIPT-1163 (E5-a): a script's set and adjust reaction go through the AI host's reaction change of an NPC toward the hero.
-            ScriptReaction: aiHooks.Reaction,
+            ScriptReaction = aiHooks.Reaction,
             // ARC-SCRIPT-1164 (E5-b): a script's set lock state, toggle open or closed and obj is open read the shown map's portals and containers.
-            Openable: ScriptOpenable,
+            Openable = ScriptOpenable,
             // ARC-SCRIPT-1294 (RM6): a script's stop spell on object interrupts the first run of the spell that holds the object, in the cast host.
-            ScriptStopSpell: (obj, spell) => AreaAiHostNow()?.ScriptStopSpell(obj, spell) ?? "no AI host",
+            ScriptStopSpell = (obj, spell) => AreaAiHostNow()?.ScriptStopSpell(obj, spell) ?? "no AI host",
             // ARC-SCRIPT-1481: get hit points, get fatigue points and get stat 24 of an NPC read the session's life; heal fatigue (the hero's) and heal poison go through its life step.
-            Vitals: ScriptVitals, ScriptHealLife: HealLifeByScript,
+            Vitals = ScriptVitals, ScriptHealLife = HealLifeByScript,
             // ARC-SCRIPT-2506 (TI5): the made critter of a script's transform takes the old NPC's hit-point and fatigue percentages through the session's life.
-            CarryVitals: (entity, hitPointPercent, fatiguePercent) => CarryTransformVitals(owner, entity, hitPointPercent, fatiguePercent),
+            CarryVitals = (entity, hitPointPercent, fatiguePercent) => CarryTransformVitals(owner, entity, hitPointPercent, fatiguePercent),
             // ARC-SCRIPT-2519 (TI5c): the made critter of a script's transform takes the old NPC's facing (its mover's, else its map art's rotation).
-            NpcFacing: ScriptNpcFacing,
+            NpcFacing = ScriptNpcFacing,
             // ARC-SCRIPT-1620 (TI6): a script's attack (36) raises the attack event of the attacker on the victim in the AI host, no fan-out (flags 2).
-            ScriptAttack: (attacker, victim) =>
+            ScriptAttack = (attacker, victim) =>
             {
                 if (AreaAiHostNow() is not { } ai) return "no AI host";
                 // A critter this run created is synced first (the host holds the attacker only then), as the thrown item's attack does.
@@ -317,46 +317,46 @@ public partial class TerrainViewerApp
                 return $"{ai.ScriptAttack(attacker, victim)}";
             },
             // ARC-SCRIPT-1562: the magick-tech adjustments (91, 80) of a combat-point script read an NPC's effective aptitude from the session's life.
-            Aptitude: ScriptAptitude,
+            Aptitude = ScriptAptitude,
             // ARC-SCRIPT-3894: get stat of an NPC reads its stored stats and the aptitude adjustment of the sector it stands in.
-            NpcStats: ScriptNpcStats, SectorAptitude: ScriptSectorAptitude,
+            NpcStats = ScriptNpcStats, SectorAptitude = ScriptSectorAptitude,
             // ARC-SCRIPT-3717: a combat-point script's add effect and remove effect on an NPC change its list through its life target.
-            NpcEffectTarget: ScriptEffectTarget,
+            NpcEffectTarget = ScriptEffectTarget,
             // ARC-SCRIPT-1733 (CS5, CS6): obj can see obj and obj can hear obj are the AI host's sight (0x4AF260) and hearing (0x4AF470, normal loudness) checks of an NPC.
-            CanSee: aiHooks.CanSee,
-            CanHear: aiHooks.CanHear,
+            CanSee = aiHooks.CanSee,
+            CanHear = aiHooks.CanHear,
             // ARC-SCRIPT-1735 (E5-a tail, NS5): a script's change art number writes the new art id only when an ART file of the module's content names it.
-            ArtExists: aid => ExtraArt()?.Exists(aid) == true,
+            ArtExists = aid => ExtraArt()?.Exists(aid) == true,
             // ARC-SCRIPT-2326: get armor of the hero reads the armour part of the use art of its worn body armour (the viewer's hero body reads it, null when not read: NOT READY).
-            BodyArmorUseArt: () => _areaSession is { } armorSession ? WornBodyArmorUseArt(armorSession) : null,
+            BodyArmorUseArt = () => _areaSession is { } armorSession ? WornBodyArmorUseArt(armorSession) : null,
             // ARC-SCRIPT-2342 (AR2, AR7): get armor of an NPC the session dressed reads the use art of the body armour it wears now from the AI host's combat reads.
-            NpcBodyArmor: npc => AreaAiHostNow()?.WornBodyArmor(npc),
+            NpcBodyArmor = npc => AreaAiHostNow()?.WornBodyArmor(npc),
             // ARC-SCRIPT-3528: get weapon type reads the use art of the wielded weapon, the hero's from the viewer's hero body reads and an NPC's from the AI host's combat reads.
-            HeroWeaponUseArt: () => _areaSession is { } weaponSession ? WornWeaponUseArt(weaponSession) : null,
-            NpcWeapon: npc => AreaAiHostNow()?.WieldedWeapon(npc), SectorEntries: () => HeroCombat.SectorEntries,
+            HeroWeaponUseArt = () => _areaSession is { } weaponSession ? WornWeaponUseArt(weaponSession) : null,
+            NpcWeapon = npc => AreaAiHostNow()?.WieldedWeapon(npc), SectorEntries = () => HeroCombat.SectorEntries,
             // ARC-SCRIPT-2505: get reaction of an NPC that is no dialog speaker reads the AI host's standard reaction toward the hero.
-            StandardReaction: aiHooks.StandardReaction,
+            StandardReaction = aiHooks.StandardReaction,
             // ARC-WORLD-1837 (TT20): a script's teleport of an NPC alone to a cell of the shown map is a request in the session's one slot; the AI host's relocation carries it out at the next ping (PingNpcChangeOfPlace).
-            NpcTeleportRefusal: teleport => AreaAiHostNow() is { } ai ? ai.ScriptTeleportRefusal(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y)) : "no AI host",
-            RequestNpcTeleport: teleport =>
+            NpcTeleportRefusal = teleport => AreaAiHostNow() is { } ai ? ai.ScriptTeleportRefusal(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y)) : "no AI host",
+            RequestNpcTeleport = teleport =>
             {
                 if (AreaAiHostNow() is not { } ai) return;
                 var (flags, seconds) = AreaChangeOfPlace.Flags(teleport.Fade);
                 GD.Print($"ARC-WORLD-1837 script-teleport npc={teleport.Object.Code} to={teleport.X},{teleport.Y} request={ai.RequestScriptTeleport(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y), flags, seconds)}");
             },
             // ARC-SCRIPT-3598, ARC-SCRIPT-3602 (TT20): the hero's teleport of a handed-up item run or of an item's use script is the same request a dialog script's is (TerrainViewerConversation.cs), queued as the map transfer.
-            HeroTeleportRefusal: teleport => AreaMapChange.HeroTeleportRefusal(ReferenceEquals(_readyArea?.Snapshot, snapshot) ? _mapTransfers : null, teleport),
-            RequestHeroTeleport: teleport =>
+            HeroTeleportRefusal = teleport => AreaMapChange.HeroTeleportRefusal(ReferenceEquals(_readyArea?.Snapshot, snapshot) ? _mapTransfers : null, teleport),
+            RequestHeroTeleport = teleport =>
             {
                 if (!ReferenceEquals(_readyArea?.Snapshot, snapshot) || AreaMapChange.RequestHeroTeleport(_mapTransfers, teleport) is not { } queued) return;
                 GD.Print($"ARC-SCRIPT-3598 item-script-teleport hero outcome={queued.Outcome} to={queued.Site?.DestinationCatalogue} arrival={queued.Site?.Arrival} reason={queued.Reason}");
             },
             // ARC-SCRIPT-2514 (BS3c), ARC-SCRIPT-3959: a script's destroy of a scenery, container or critter ends the object's goal runs and tells its spell runs.
-            ObjectDestroyed: EndDestroyedObjectRuns,
+            ObjectDestroyed = EndDestroyedObjectRuns,
             // ARC-SCRIPT-2752 (SX3): a script's use item with skill (79) starts the NPC's goal 40 in the AI host.
-            ScriptUseItemWithSkill: (npc, item, target, skill, modifier) => AreaAiHostNow()?.ScriptUseItemWithSkill(npc, item, target, skill, modifier) ?? "no AI host",
+            ScriptUseItemWithSkill = (npc, item, target, skill, modifier) => AreaAiHostNow()?.ScriptUseItemWithSkill(npc, item, target, skill, modifier) ?? "no AI host",
             // ARC-SCRIPT-3530: the companions the party holds here, each read by its home map's record (its home sector or map may not be shown).
-            Companions: ScriptCompanions);
+            Companions = ScriptCompanions };
 
         var inventory = _inventoryHost;
         var host = new AreaUseScriptHost(owner, snapshot.RuntimeMap, snapshot.Objects, inventory?.Maps ?? [], content, world)

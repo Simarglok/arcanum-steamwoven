@@ -112,7 +112,7 @@ public sealed class AreaScriptHooksCombatTests
             }
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             using var session = ConversationSessionFixture.Create();
-            var host = new AreaUseScriptHost(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var host = new AreaUseScriptHost(session, 1, shown, [], content, AreaScriptEmptyWorld.World);
             var live = new Live(session, host, shown);
             test(new AreaScriptHooks(live), live, flag => session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true);
         }

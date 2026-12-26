@@ -60,7 +60,7 @@ public sealed class AreaBodyDecayDestroyScriptRealDataTests
                 var record = load.Map.Row(held.Entity)!;
                 using var session = ConversationSessionFixture.CreateWithHero(runtime);
                 Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(runtime), load.Map.Seed).Disposition);
-                var uses = new AreaUseScriptHost(session, runtime, [record], [], content, new AreaScriptWorld(() => at, _ => false, _ => null, () => null, CritterCell: _ => at));
+                var uses = new AreaUseScriptHost(session, runtime, [record], [], content, AreaScriptEmptyWorld.World with { PcCell = () => at, CritterCell = _ => at });
                 var world = new World(at, uses);
                 var facts = world.CritterFacts(new(runtime), held.Entity)!;
                 Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(held.Entity, facts, LifeState.Unharmed)).Disposition);

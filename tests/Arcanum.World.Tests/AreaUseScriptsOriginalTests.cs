@@ -261,7 +261,7 @@ public sealed class AreaUseScriptsOriginalTests
         {
             using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
             var teleports = new List<ScrTeleport>();
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, NpcTeleportRefusal: _ => null, RequestNpcTeleport: teleports.Add);
+            var world = AreaScriptEmptyWorld.World with { NpcTeleportRefusal = _ => null, RequestNpcTeleport = teleports.Add };
             var host = new AreaUseScriptHost(session, snapshot.RuntimeMap, snapshot.Objects, [], content, world);
             var virgil = snapshot.Objects.Where(r => r.Type == 16).Select(r => new ScrObjectRef(snapshot.RuntimeMap, AreaUseScriptHost.EntityId(r)))
                 .Single(r => host.NameOf(r) == 6409);

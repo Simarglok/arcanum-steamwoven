@@ -222,7 +222,7 @@ public sealed class AreaItemScriptIdentifiedTests
                 if (found.Prototype == 6050)
                 {
                     shown = new AreaUseScriptHost(session, map.RuntimeMap, [used], [map], content,
-                        new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptDamage: (victim, amount, type, _) => { damaged.Add((victim, amount, type)); return "damaged"; }));
+                        AreaScriptEmptyWorld.World with { ScriptDamage = (victim, amount, type, _) => { damaged.Add((victim, amount, type)); return "damaged"; } });
                     inventory.ShownScripts = () => shown;
                 }
                 var worn = session.Equip(session.Version, entity, slot, wearable, (_, _) => true, inventory.InsertCheck, inventory.ItemScripts(session));

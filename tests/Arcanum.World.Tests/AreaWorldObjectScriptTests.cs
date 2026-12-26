@@ -223,14 +223,14 @@ public sealed partial class AreaWorldObjectScriptTests
         finally { root.Delete(true); }
     }
 
-    private static AreaScriptWorld World(Func<ScrObjectRef, AreaScriptOpenable?>? openable = null) => new(() => null, _ => false, number => number switch
+    private static AreaScriptWorld World(Func<ScrObjectRef, AreaScriptOpenable?>? openable = null) => AreaScriptEmptyWorld.World with { Item = number => number switch
     {
         10041 => new AreaPrototypeItem(Herb, 0x1234, new(1)),
         10042 => new AreaPrototypeItem(new(SessionItemType.Gold, 10042, 7002, 10042), 0x1234, new(1)),
         10043 => new AreaPrototypeItem(new(SessionItemType.Food, 10063, 7003, 10063), 0x1234, new(1)) { Scripts = [new(SessionScriptPoint.Get, AreaAiShotTests.PickupScripts.ScriptNumber, 0, 0)] },
         10044 => new AreaPrototypeItem(new(SessionItemType.Ammo, 10064, 7004, 10064), 0x1234, new(1)) { Ammo = (1, 12) },
         _ => null,
-    }, () => null, Openable: openable);
+    }, Openable = openable ?? AreaScriptEmptyWorld.World.Openable };
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content, AreaScriptWorld? world, params AreaObjectRecord[] shown) =>
         new(session, 1, shown, [], content, world ?? World());
@@ -793,8 +793,8 @@ public sealed partial class AreaWorldObjectScriptTests
             session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
             var queued = new List<ScrTeleport>();
             string? answer = "arrival not admitted";
-            var host = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, HeroTeleportRefusal: _ => answer, RequestHeroTeleport: queued.Add));
-            var bare = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
+            var host = Host(session, content, AreaScriptEmptyWorld.World with { HeroTeleportRefusal = _ => answer, RequestHeroTeleport = queued.Add });
+            var bare = Host(session, content, AreaScriptEmptyWorld.World);
             var shown = bare;
             var items = new AreaItemScriptHost(session, [], content, shownScripts: () => shown);
             var version = session.Version;
@@ -822,8 +822,8 @@ public sealed partial class AreaWorldObjectScriptTests
             using var session = ConversationSessionFixture.CreateWithHero();
             var npc = Row(1, 16, ScrPoint.Use, 853);
             var moved = new List<ScrTeleport>();
-            var host = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, NpcTeleportRefusal: _ => null, RequestNpcTeleport: moved.Add,
-                HeroTeleportRefusal: _ => null, RequestHeroTeleport: moved.Add), npc);
+            var host = Host(session, content, AreaScriptEmptyWorld.World with { NpcTeleportRefusal = _ => null, RequestNpcTeleport = moved.Add,
+                HeroTeleportRefusal = _ => null, RequestHeroTeleport = moved.Add }, npc);
             var other = new ScrTeleport(new ScrObjectRef(1, AreaUseScriptHost.EntityId(npc)), 5076, 5, 6, null);
             var hero = other with { Object = host.Pc };
             Assert.IsNull(host.ItemTeleportRefusal([other]));
@@ -845,9 +845,9 @@ public sealed partial class AreaWorldObjectScriptTests
             var skip = Row(7, GenericType, ScrPoint.Use, 863);
             string? answer = "arrival not admitted";
             var queued = new List<ScrTeleport>();
-            var host = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, HeroTeleportRefusal: t => answer ?? transfers.ScriptTeleportRefusal(t),
-                RequestHeroTeleport: t => { queued.Add(t); transfers.QueueScriptTeleport(t); }), away, skip);
-            var bare = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null), away);
+            var host = Host(session, content, AreaScriptEmptyWorld.World with { HeroTeleportRefusal = t => answer ?? transfers.ScriptTeleportRefusal(t),
+                RequestHeroTeleport = t => { queued.Add(t); transfers.QueueScriptTeleport(t); } }, away, skip);
+            var bare = Host(session, content, AreaScriptEmptyWorld.World, away);
             var entity = AreaUseScriptHost.EntityId(away);
 
             foreach (var refused in new[] { bare.RunItemUse(1, entity, session.Rules.Scripts), host.RunItemUse(1, entity, session.Rules.Scripts) })

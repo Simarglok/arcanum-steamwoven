@@ -51,9 +51,9 @@ public sealed class AreaImmediateReactionScriptTests
 
     private sealed class Reaction { public int Value = 20; public readonly List<int> Deltas = []; }
 
-    private static AreaScriptWorld World(Reaction reaction, bool aiHost = true) => new(() => new Arcanum.Simulation.Movement.CellCoord(12, 21), _ => false, _ => null, () => null,
-        ScriptReaction: aiHost ? (_, value, set) => { reaction.Deltas.Add(value); reaction.Value = set ? value : reaction.Value + value; return "ok"; } : null,
-        StandardReaction: _ => reaction.Value);
+    private static AreaScriptWorld World(Reaction reaction, bool aiHost = true) => AreaScriptEmptyWorld.World with { PcCell = () => new Arcanum.Simulation.Movement.CellCoord(12, 21),
+        ScriptReaction = aiHost ? (_, value, set) => { reaction.Deltas.Add(value); reaction.Value = set ? value : reaction.Value + value; return "ok"; } : null,
+        StandardReaction = _ => reaction.Value };
 
     private static void With(int script, Action<GameSessionOwner, AreaUseScriptHost, Reaction, string> test, bool aiHost = true)
     {

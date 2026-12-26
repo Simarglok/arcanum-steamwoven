@@ -162,9 +162,9 @@ public sealed class AreaCombatPointScriptTests
 
     // ARC-SCRIPT-1562: the aptitudes the world gives the NPC rows by entity (an NPC without one has none known).
     private static AreaUseScriptHost HostWith(GameSessionOwner session, ScriptContent content, List<(string Victim, int Amount, int Type)>? damaged, Dictionary<AreaObjectRecord, int>? aptitudes, params AreaObjectRecord[] shown) =>
-        new(session, 1, shown, [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-            ScriptDamage: (victim, amount, type, unresistable) => { damaged?.Add((victim, amount, type)); return "damaged"; },
-            Aptitude: entity => aptitudes?.FirstOrDefault(pair => AreaUseScriptHost.EntityId(pair.Key) == entity) is { Key: not null } found ? found.Value : null));
+        new(session, 1, shown, [], content, AreaScriptEmptyWorld.World with {
+            ScriptDamage = (victim, amount, type, unresistable) => { damaged?.Add((victim, amount, type)); return "damaged"; },
+            Aptitude = entity => aptitudes?.FirstOrDefault(pair => AreaUseScriptHost.EntityId(pair.Key) == entity) is { Key: not null } found ? found.Value : null });
 
     private static bool Flag(GameSessionOwner session, int flag) =>
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
@@ -185,9 +185,9 @@ public sealed class AreaCombatPointScriptTests
             (stats[0], stats[27]) = (20, 0);
             var target = SessionLifeTarget.Critter(AreaUseScriptHost.EntityId(attacker), new Arcanum.Simulation.Combat.LifeFacts(), default);
             var damaged = new List<(string Victim, int Amount, int Type)>();
-            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptDamage: (hit, amount, type, _) => { damaged.Add((hit, amount, type)); return "damaged"; },
-                NpcStats: entity => entity == target.Entity ? new(target, stats) : null));
+            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, AreaScriptEmptyWorld.World with {
+                ScriptDamage = (hit, amount, type, _) => { damaged.Add((hit, amount, type)); return "damaged"; },
+                NpcStats = entity => entity == target.Entity ? new(target, stats) : null });
             var byNpc = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), Ref(attacker), Ref(victim), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, byNpc.Outcome, byNpc.Detail);
             var byHero = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), host.Pc, Ref(victim), session.Rules.Scripts);
@@ -778,8 +778,8 @@ public sealed class AreaCombatPointScriptTests
             var other = CritterRow(6, 0);
             var otherEntity = AreaConversationState.EntityId(other);
             var map = new AreaInventoryMap(2, new([new(otherEntity, SessionHolderKind.Npc, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [otherEntity] = other });
-            var host = new AreaUseScriptHost(session, 1, [weapon, victim], [map], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                CreatedRow: entity => entity == AreaUseScriptHost.EntityId(created) ? created : null));
+            var host = new AreaUseScriptHost(session, 1, [weapon, victim], [map], content, AreaScriptEmptyWorld.World with {
+                CreatedRow = entity => entity == AreaUseScriptHost.EntityId(created) ? created : null });
             var createdRef = Ref(created);
             var otherRef = new ScrObjectRef(2, otherEntity);
             Assert.IsTrue(host.CanAdjustStat(createdRef, 19));
@@ -874,7 +874,7 @@ public sealed class AreaCombatPointScriptTests
             var weapon = Row(1, WeaponType, 930, ScrPoint.Hit);
             var near = Row(2, NpcType, 0, ScrPoint.Heartbeat);
             var far = Row(20, NpcType, 0, ScrPoint.Heartbeat);
-            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptDamage: (victim, amount, type, unresistable) => { damaged.Add((victim, amount, type)); return "damaged"; });
+            var world = AreaScriptEmptyWorld.World with { ScriptDamage = (victim, amount, type, unresistable) => { damaged.Add((victim, amount, type)); return "damaged"; } };
             var host = new AreaUseScriptHost(session, 2, [near, far], [], content, world) { OtherMapRow = obj => obj.Map == 1 && obj.Code == AreaUseScriptHost.EntityId(weapon) ? weapon : null };
             var ran = host.RunCombatPoint(ScrPoint.Hit, Ref(weapon), host.Pc, Ref(near), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
@@ -952,9 +952,9 @@ public sealed class AreaCombatPointScriptTests
             var attacker = CritterRow(2, 0);
             var victim = CritterRow(3, 0);
             // The world answers as the viewer's does for a cast, a damage and a timed effect on an NPC.
-            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null,
-                ScriptCast: (_, _, _, _, _) => "cast", ScriptDamage: (_, _, _, _) => "damaged", Aptitude: _ => 0,
-                NpcEffectTarget: entity => SessionLifeTarget.Critter(entity, new() { HitPointPoints = 10, FatiguePoints = 10 }, Arcanum.Simulation.Combat.LifeState.Unharmed)))
+            var host = new AreaUseScriptHost(session, 1, [weapon, attacker, victim], [], content, AreaScriptEmptyWorld.World with {
+                ScriptCast = (_, _, _, _, _) => "cast", ScriptDamage = (_, _, _, _) => "damaged", Aptitude = _ => 0,
+                NpcEffectTarget = entity => SessionLifeTarget.Critter(entity, new() { HitPointPoints = 10, FatiguePoints = 10 }, Arcanum.Simulation.Combat.LifeState.Unharmed) })
             { ItemScripts = new AreaItemScriptHost(session, [], content, effects) };
             var ran = host.RunCombatPoint(ScrPoint.Miss, Ref(weapon), Ref(attacker), Ref(victim), session.Rules.Scripts);
             report.Add($"run script {script}: outcome {ran.Outcome} run {ran.Run?.Outcome} stop {ran.Run?.Stop} detail {ran.Detail}");

@@ -73,7 +73,7 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var damaged = new List<int>();
         var shown = new AreaUseScriptHost(session, snapshot.RuntimeMap, [item.Row, twin, .. others], [map], content,
-            new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ScriptDamage: (_, amount, _, _) => { damaged.Add(amount); return "damaged"; }));
+            AreaScriptEmptyWorld.World with { ScriptDamage = (_, amount, _, _) => { damaged.Add(amount); return "damaged"; } });
         inventory.ShownScripts = () => shown;
         return (session, inventory, shown, damaged);
     }

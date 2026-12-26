@@ -83,7 +83,7 @@ public sealed class AreaDialogShopStockRealDataTests
             var inventory = new AreaInventoryHost([shown], records: new AreaMapRecords(launch, nearEntity: (_, _) => at));
             Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
             var talks = new AreaConversationHost(area, content, session, inventory: inventory, party: true);
-            var uses = new AreaUseScriptHost(session, 1, area.Objects, inventory.Maps, content, new AreaScriptWorld(() => at, _ => false, _ => null, () => null));
+            var uses = new AreaUseScriptHost(session, 1, area.Objects, inventory.Maps, content, AreaScriptEmptyWorld.World with { PcCell = () => at });
             talks.Scripts.QueryHost = () => uses;
             var speaker = talks.Speakers.Single(candidate => candidate.ScriptId == Dialog);
             // His shop container: the one container beside him the session lists wares in.

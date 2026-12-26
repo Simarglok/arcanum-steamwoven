@@ -122,7 +122,7 @@ public sealed partial class AreaUseScriptHost
             : _session.ApplyChanges(_session.Version, null,
                 [new(new SessionMapId(obj.Map), MapChangeKey.ForEntity(obj.Code, GameSessionOwner.ObjectConditionProperty), (long)SessionObjectCondition.Destroyed)]).Disposition != GameSessionDisposition.Rejected;
         // ARC-SCRIPT-2514 (BS3c): the destroy (0x43CCA0) kills every goal run of the object (0x423FF0) and tells the spell runs (0x459740): the viewer's hosts end them.
-        if (applied) _world?.ObjectDestroyed?.Invoke(obj);
+        if (applied) _world?.ObjectDestroyed(obj);
         return applied;
     }
 
@@ -261,7 +261,7 @@ public sealed partial class AreaUseScriptHost
     private bool DestroyLying(ScrObjectRef item)
     {
         if (_session.DestroyLyingItem(_session.Version, item.Code).Disposition == GameSessionDisposition.Rejected) return false;
-        _world?.ObjectDestroyed?.Invoke(item);
+        _world?.ObjectDestroyed(item);
         return true;
     }
 

@@ -107,8 +107,8 @@ public sealed class AreaCompanionWindowItemsRealDataTests
         var inventory = new AreaInventoryHost([shown], records: new AreaMapRecords(launch, nearEntity: (_, _) => at));
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
-        var uses = new AreaUseScriptHost(session, 1, [], [], content, new AreaScriptWorld(() => away, _ => false, _ => null, () => null,
-            CritterCell: _ => away, Companions: () => [new(entity, own.Row(entity), 1)]));
+        var uses = new AreaUseScriptHost(session, 1, [], [], content, AreaScriptEmptyWorld.World with { PcCell = () => away,
+            CritterCell = _ => away, Companions = () => [new(entity, own.Row(entity), 1)] });
         var self = new ScrObjectRef(1, entity);
         var items = held.Items.Select(item => own.Seed.Items.Single(listed => listed.Entity == item)).ToArray();
         var names = items.Select(item => item.Facts.Kind.Name).ToArray();
