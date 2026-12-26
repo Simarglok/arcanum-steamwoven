@@ -17,9 +17,12 @@ The pictures of the comparison are in the local image archive, not in git: `ARC-
 | 619 | Helmet of Vision | an open helmet with cheek pieces | a closed helmet with a visor | another item | first look |
 | 689 | Wheel Clan Spectacles | clear eight-sided lenses | oval green lenses | partly: the lenses | first look |
 | 709 | Time Bomb | a plain wooden crate | a gift box with a red bow | another item | first look |
+| 725 | Compound Bow | the bow without its strings and with one spoked wheel | the bow with two strings and a wheel at each end (`i_bow01`) | partly: the strings and the lower wheel | two looks |
 | 767 | Droch's Warbringer | the Hand Crafted Flintlock, the subject of picture 622 | a revolver with several barrels and a green grip | another item | first look |
 
 Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
+
+The arts 710 to 730 (#4243) had a second look on 2026-12-27: 710 to 724 and 726 show the item they make, 725 is in the table. Looked at and not counted: 716 (Charged Accelerator Gun: its rear end has two ribbed spools, an open frame in the icon). 727 to 730 are equal to picture 598 pixel by pixel.
 
 ## Pictures without a schematic
 
