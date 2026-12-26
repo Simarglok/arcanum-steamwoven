@@ -36,7 +36,9 @@ OPENING, OUTER = follower_plate.RING_IN, follower_plate.RING_OUT     # units: th
 FIRST, LAST = 11.0, 13.0                                     # units: nearer the edges the original's pixels are half dome or half plate, so the light goes on from here
 SHADOW, SHADOW_AT, SHADOW_END = 0.35, np.radians(50.0), 14.6     # the contact shadow: strength, direction (y down), end in units
 HUE = (11.6, 12.3)                                           # units: the brass's own colour is read here; outside it the original's stray purple pixels lend only their light
-WEAR, LIT, WEAR_AT = 1.4, 0.0, (960, 360)                       # the common wear; the lit edge is in the original's own light; the place on the wear tile, px: one without a scratch across the ring
+GROOVE = (12.5, 13.0)                                        # units: the groove outside the ring begins; where the original's pixels are read for its least light
+INNER = (11.3, 28.0)                                         # units, luma: the inner edge is dark brass, not black
+WEAR, LIT, WEAR_AT = 1.8, 0.0, (960, 360)                       # the common wear; the lit edge is in the original's own light; the place on the wear tile, px: one without a scratch across the ring
 
 
 def original(frames: Path) -> np.ndarray:
@@ -51,7 +53,19 @@ def original(frames: Path) -> np.ndarray:
 
 
 def light_of(picture: np.ndarray) -> np.ndarray:
-    return hud_ring_build.unrolled(picture, (PAD + CENTRE[0], PAD + CENTRE[1]), SEEN, TURNS, STEP)
+    middle = (PAD + CENTRE[0], PAD + CENTRE[1])
+    return lifted(hud_ring_build.unrolled(picture, middle, SEEN, TURNS, STEP), by_angle(picture, middle, 1.0, np.array([GROOVE[1]]), TURNS)[:, 0])
+
+
+def lifted(light: np.ndarray, groove: np.ndarray) -> np.ndarray:
+    """No line darker than the original's pixels show it: finer than a pixel, the groove outside the ring is solved nearly black and would read as a drawn outline (playbook, L3). The luma outside `GROOVE[0]` is at least `groove` (by angle),
+    the one of the inner edge, where the dome's shadow comes in, at least `INNER`."""
+    radii = SEEN[0] + STEP * np.arange(light.shape[0])
+    light = np.clip(light, 0, 255)
+    body = light[(radii > HUE[0] - 0.01) & (radii < HUE[1] + 0.01)].mean(0)
+    least = np.clip((radii - GROOVE[0]) / 0.2, 0, 1)[:, None] * groove[None] + np.where(radii < INNER[0], INNER[1], 0.0)[:, None]
+    missing = np.clip(least - light @ hud_ring_build.LUMA, 0, None)
+    return light + missing[..., None] * (body / np.maximum(body @ hud_ring_build.LUMA, 1.0)[:, None])[None]
 
 
 def brassy(light: np.ndarray) -> np.ndarray:

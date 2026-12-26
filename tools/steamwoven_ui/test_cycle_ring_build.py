@@ -55,6 +55,15 @@ class CycleRingTests(unittest.TestCase):
             red, _, blue, _ = self.at(degrees, 13.1)
             self.assertLess(blue, red * 0.75)
 
+    def test_no_line_is_darker_than_the_original_shows_it(self) -> None:
+        radii = b.SEEN[0] + b.STEP * np.arange(29)
+        light = np.where(((radii > 12.7) | (radii < 11.3))[:, None, None], 5.0, np.array([150.0, 110.0, 50.0])) * np.ones((1, b.TURNS, 1))
+        groove = np.linspace(40, 90, b.TURNS)
+        luma = b.lifted(light, groove) @ b.hud_ring_build.LUMA
+        np.testing.assert_allclose(luma[radii > 12.75], np.broadcast_to(groove, luma[radii > 12.75].shape), atol=1e-6)
+        np.testing.assert_allclose(luma[radii < 11.25], b.INNER[1], atol=1e-6)
+        np.testing.assert_allclose(b.lifted(light, groove)[(radii > 11.5) & (radii < 12.3)], light[(radii > 11.5) & (radii < 12.3)])
+
     def test_the_shadow_falls_to_the_lower_right_only(self) -> None:
         self.assertGreater(self.at(50, 13.8)[3], 30)
         self.assertEqual(self.at(230, 13.8)[3], 0)
