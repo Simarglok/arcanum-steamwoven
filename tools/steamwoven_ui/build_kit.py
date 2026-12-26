@@ -117,7 +117,7 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "sheet_sockets": "ARC-UI-5989", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-5995", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "sheet_sockets": "ARC-UI-5989", "window_parts": "ARC-UI-3474", "follower_plate_build": "ARC-UI-5995", "doll_rim": "ARC-UI-5443", "count_icons": "ARC-UI-3315"}  # the tools that make a fixture `fixtures.py` does not draw, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
@@ -128,7 +128,7 @@ def fixture_tool(fixture: fixtures.Fixture) -> str:
         return "sheet_sockets"
     for module in (label_parts, sheet_parts, window_parts, follower_plate):
         if fixture.ident in module.BY_ID or module is sheet_parts and fixture.ident == sheet_parts.NEEDLE:
-            return module.__name__.rsplit(".", 1)[-1]
+            return "follower_plate_build" if module is follower_plate else module.__name__.rsplit(".", 1)[-1]     # the drawing itself needs the private venv
     if fixture.ident == doll_rim.SMALL_ID:
         return "doll_rim"
     if fixture.ident == "fixture.count_icons":  # the module itself needs the private venv
@@ -152,7 +152,7 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
         how = "made from the original's own light by sheet_sockets.py (ARC-UI-5989)"
     if tool == "doll_rim":
         how = "rims, shadow and grid by rule, curls from the player's own HD frame, by doll_rim.py"
-    if tool == "follower_plate":  # the module of its places; the drawing needs the private venv
+    if tool == "follower_plate_build":
         how = "by follower_plate_build.py (ARC-UI-5995; places: follower_plate.py)"
     if tool == "count_icons":
         how = "two Codex sheets, place, light, hue and shadow by art 221"

@@ -134,6 +134,14 @@ TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hard
 FOLLOWER_FRAME = "hardware.followerframe"
 # ARC-UI-5977: the two arrows of the schemes list's scroll bar: part -> its one writer.
 SCROLL_ARROWS = {f"plate.{name}{state}": "scroll_arrow_build" for name in ("scrllup", "scrlldwn") for state in ("", "_hover", "_pressed")}
+# More parts with one writer, pictures of their own tasks: the sheet tabs' signs (ARC-UI-5961; the domes `plate.char_*_skills` are the round plate and stay fit's), the olive plates (ARC-UI-5981), the small stone buttons
+# (ARC-UI-3356), the whole lens rings (ARC-UI-5838) and the cycle buttons' ring (ARC-UI-5976).
+SHEET_TAB_SIGNS = {f"{kind}.char_{name}_skills{state}": "sheet_tab_signs" for name in ("common", "tech", "spells") for kind, state in (("glyph", ""), ("plate", "_hover"), ("plate", "_pressed"))}
+OWN_WRITERS = {**SHEET_TAB_SIGNS,
+               **{f"plate.{name}{state}": "olive_plate" for name in ("oldchar_minus", "oldchar_plus", "followercycleleft", "followercycleright") for state in ("", "_hover", "_pressed")},
+               **{f"plate.{name}{state}": "stone_sign" for name in ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off",
+                                                                    "followerarrow_dwn", "followerarrow_up") for state in ("", "_hover", "_pressed")},
+               "hardware.lens_ring": "lens_ring_build", "hardware.lens_ring_filled": "lens_ring_build", "hardware.cycle_ring": "cycle_ring_build"}
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 # ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
@@ -1104,7 +1112,9 @@ def run_fit(args: argparse.Namespace) -> dict:
     if part["id"] in CLOCK_SKY:
         raise FitError(f"{part['id']} is made by clock_fresco.py alone (ARC-UI-5921)")
     if part["id"] in BOTTOM_STRIP_PARTS:
-        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836, ARC-UI-5889)")
+        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (fit.BOTTOM_STRIP_PARTS)")
+    if part["id"] in OWN_WRITERS:
+        raise FitError(f"{part['id']} is made by {OWN_WRITERS[part['id']]}.py alone (fit.OWN_WRITERS)")
     if part["id"] in SCROLL_ARROWS:
         raise FitError(f"{part['id']} is made by {SCROLL_ARROWS[part['id']]}.py alone (ARC-UI-5977)")
     if part["id"] in TOP_ROUND_PARTS:

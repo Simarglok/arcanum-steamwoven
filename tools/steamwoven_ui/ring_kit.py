@@ -1150,7 +1150,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     out = args.out or local_root / "masters"
     records = local_root / "provenance" / "rule" if args.out is None else out / "records"
     built = [(ring, ring_parts(local_root, frames, ring)) for ring in selected(args)]
-    for _, parts in built if args.out is None else ():
+    for _, parts in built if out.resolve() == (local_root / "masters").resolve() else ():
         for ident in [i for i in parts if i in fit.BOTTOM_STRIP_PARTS]:
             print(f"{ident}: passed by, {fit.BOTTOM_STRIP_PARTS[ident]}.py makes it (ARC-UI-5993)")
             del parts[ident]
