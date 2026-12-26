@@ -231,7 +231,8 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
     base = getattr(args, "base", None) or "origin/main"
     try:
         mark, files = smoke_zones.changed_files(base)
-        selection = smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path))
+        selection = smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path),
+                                             lambda path: smoke_zones.source_text(path, mark))
         known = smoke.map_stages()
     except ValueError as error:
         say(f"SMOKE verify-pr: {error}")

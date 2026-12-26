@@ -83,12 +83,31 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertGreater(out[mask].min(), 45)
         self.assertLess(out[mask].max(), 155)
 
-    def test_the_wood_target_ignores_the_boxes_of_parts(self):
-        original = np.full((400, 800, 3), 70.0)
-        original[150:200, 200:240] = 0.0           # inside NOT_WOOD
-        stats = s.wood_target(original)
-        self.assertAlmostEqual(stats["rgb_mean"][0], 70.0, places=1)
+    def test_the_missing_shadows_fall_right_and_down_of_the_frames_and_the_tabs(self):
+        dark = s.shadow_of(np.zeros((s.ZONE[1], s.ZONE[0])), s.SHEET_SHADOWS, s.K)
 
+        def at(x, y):
+            return float(dark[int(y * s.K), int(x * s.K)])
+        for x, y in [(300.0, 101.0), (483.0, 80.0), (483.0, 350.0), (300.0, 396.0), (565.0, 49.0), (633.0, 49.0), (701.0, 49.0)]:
+            self.assertGreater(at(x, y), 0.2, (x, y))
+        for x, y in [(110.0, 90.0), (300.0, 3.0), (12.0, 330.0), (300.0, 268.0), (521.0, 14.0), (300.0, 115.0), (499.5, 330.0)]:
+            self.assertLess(at(x, y), 0.06, (x, y))
+
+    def test_the_join_numbers_are_those_of_the_returned_picture(self):
+        rng = np.random.default_rng(5)
+        plank, strips = rng.uniform(40, 80, (s.ZONE[1], s.ZONE[0], 3)), rng.uniform(40, 80, (2160, s.ZONE[0], 3))
+        out, numbers = s.backdrop(plank, strips)
+        for key, value in s.ss.seams_in(strips, out).items():
+            self.assertAlmostEqual(numbers["seams"][key], value, delta=0.02)
+
+    def test_a_recess_has_a_dark_upper_left_and_a_lit_lower_right_edge(self):
+        ratio = s.recess_edges((s.ZONE[1], s.ZONE[0]))
+        x0, y0, x1, y1 = s.PAGE_PIT
+
+        def at(x, y):
+            return round(float(ratio[int(y * s.K), int(x * s.K)]), 2)
+        self.assertEqual((at(x0 - 0.5, 200), at(600, y0 - 0.5), at(x1 + 0.5, 200), at(600, y1 + 0.5)), (0.49, 0.49, 2.05, 2.05))
+        self.assertEqual((at(x0 - 1.7, 200), at(600, y0 - 1.7), at(x1 + 1.7, 200), at(600, y1 + 1.7), at(300, 200)), (1, 1, 1, 1, 1))
 
     def test_punch_leaves_a_black_socket_at_the_original_centre_and_a_flat_surround(self):
         page = np.full((1300, 940, 3), 60.0)

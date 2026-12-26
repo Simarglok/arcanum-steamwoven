@@ -14,6 +14,10 @@ that the selection has a passing run.
 The table is a safe miss when it lacks a row: a changed file that no rule names selects `complete`, and so does a file of
 the shared data, save schema, render or shared UI code. A file that no smoke can cover (documents, unit tests, research and
 packaging tools) selects nothing, and a diff of such files runs no smoke and says so.
+
+A row that names a file also holds when the file lies in a subfolder of the row's folder. A file split out of another one names it in a
+comment line, `// smoke zones: as src/Arcanum.Godot/TerrainViewerArea.cs`, and then also selects what that file selects (ARC-DEV-5895); a
+file with several origins has a line for each. test_zone_origins.py fails for a client or session file that was split out and lacks the line.
 """
 from __future__ import annotations
 
@@ -24,6 +28,8 @@ from fnmatch import fnmatchcase
 import re
 import subprocess
 from typing import Callable, Iterable, Sequence
+
+from .source_files import source_files
 
 ROOT = Path(__file__).resolve().parents[2]
 CORE, WALK, CONTAINER_CLICK, CRASH_SITE, CENSUS, SOAK, DIRECT_WARM, COMPLETE = ("core", "walk", "container-click", "crash-site", "census",
@@ -104,9 +110,12 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("tools/research/", _NONE, "research probes"), ("tools/hd_pack/", _NONE, "HD pack tool"),
     ("tools/hd-interface-import/", _NONE, "HD import tool"), ("tools/hd_font/", _NONE, "font tool"),
     ("tools/font_pilot/", _NONE, "font trial tool"),
+    ("tools/code_questions/", _NONE, "questions of the code-finding baseline"),
+    ("tools/load_scenario/", _NONE, "frame time comparison of two commits"),
     ("tools/steamwoven_ui/", _NONE, "Steamwoven kit tools"),
     ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"), ("tools/il-compare/", _NONE, "comparison of compiled code"), ("tools/input/", _NONE, "input evidence summary"),
-    ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"), ("*.uid", _NONE, "Godot ids"),
+    ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"),
+    ("tools/docs_check.py", _NONE, "documentation check"), ("*.uid", _NONE, "Godot ids"),
     (_V + "tools/", _NONE, "viewer export and validation scripts"),
     (_V + "HdReview/", _NONE, "the HD review viewer (a debug mode, no smoke)"),
     # the runner itself: one zone proves it still runs
@@ -208,8 +217,64 @@ REGISTRATIONS: dict[str, tuple[re.Pattern[str], tuple[str, ...]]] = {
 
 
 def pattern_matches(pattern: str, path: str) -> bool:
-    """A trailing `/` names a whole folder; otherwise fnmatch with `*` crossing `/`."""
-    return path.startswith(pattern) if pattern.endswith("/") else fnmatchcase(path, pattern)
+    """A trailing `/` names a whole folder; otherwise fnmatch with `*` crossing `/`. A source file also fits by its name when it lies in a
+    subfolder of the pattern's folder, so a row holds after its file moves into a topic folder."""
+    if pattern.endswith("/"):
+        return path.startswith(pattern)
+    folder, slash, name = pattern.rpartition("/")
+    return fnmatchcase(path, pattern) or (bool(slash) and path.endswith(".cs") and path.startswith(folder + slash)
+                                          and fnmatchcase(path.rpartition("/")[2], name))
+
+
+ORIGIN = re.compile(r"^[ \t]*// smoke zones: as (\S+\.cs)[ \t]*\r?$", re.M)
+Text = Callable[[str], "str | None"]
+
+
+def located(path: str) -> list[str]:
+    """`path` and, when it is not there, the files of its name in the subfolders of its project."""
+    if (ROOT / path).is_file():
+        return [path]
+    home = _V if path.startswith(_V) else "/".join(path.split("/")[:2])
+    return [path, *(found.relative_to(ROOT).as_posix() for found in source_files(ROOT / home, path.rpartition("/")[2]))]
+
+
+def source_text(path: str, mark: str = "") -> str | None:
+    """The text of a source file as it is now, or as it was in the commit `mark` when the diff deletes it; None without either."""
+    if (ROOT / path).is_file():
+        return (ROOT / path).read_text(encoding="utf-8-sig", errors="replace")
+    try:
+        return git_output("show", f"{mark}:{path}") if mark else None
+    except ValueError:
+        return None
+
+
+def origins(path: str, text: Text = source_text) -> list[str]:
+    """The file itself and every file whose zones it takes: the ones its ORIGIN lines name and, for XSmokeParts.cs of the tool
+    project (ARC-DEV-4425), the X.cs of the client (ARC-DEV-4710) or of the tool project; and theirs in turn."""
+    found = [path]
+    for each in found:  # grows while it is read
+        more = [near for name in ORIGIN.findall(text(each) or "") for near in located(name)] if each.endswith(".cs") else []
+        if each.startswith(_V) and each.endswith("SmokeParts.cs") and each not in REGISTRATIONS:
+            name = each[len(_V):-len("SmokeParts.cs")].rpartition("/")[2] + ".cs"
+            more += [_V + name, *located(_C + name)]
+        found += [other for other in dict.fromkeys(more) if other not in found]
+    return found
+
+
+def zones_of(path: str, lines: Callable[[str], Sequence[str]] | None = None, text: Text = source_text) -> set[str] | None:
+    """The zones one changed file selects (empty: no smoke covers it), None when no row names it or an origin of it."""
+    sources = origins(path, text)
+    rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if any(pattern_matches(pattern, source) for source in sources)]
+    if not rows:
+        return None
+    vetoed = any(not zones for _, zones in rows)  # a `none` row beats the generic rows (`*.csproj`, ...)
+    chosen = {zone for pattern, zones in rows if not (vetoed and pattern.startswith("*")) for zone in zones}
+    for registered, (plain, extra) in REGISTRATIONS.items():
+        if any(pattern_matches(registered, source) for source in sources):
+            changed = lines(path) if lines is not None else None
+            if changed is None or any(not plain.search(line) for line in changed):
+                chosen |= set(extra)
+    return chosen
 
 
 @dataclass(frozen=True)
@@ -233,31 +298,18 @@ class Selection:
         return PR_COMPLETE if self.complete else self.zones
 
 
-def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | None = None) -> Selection:
+def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | None = None, text: Text = source_text) -> Selection:
     """The zones the changed files select: the union over files of the rules each matches; a file that matches no rule
     selects `complete` (a missing row is a safe miss); a file whose only rules say `none` is uncovered. `lines` gives the
-    changed lines of a file (REGISTRATIONS); without it such a file selects its extra zones as well."""
+    changed lines of a file (REGISTRATIONS); without it such a file selects its extra zones as well. `text` gives a file's text (ORIGIN)."""
     paths = sorted(set(path.strip().replace("\\", "/") for path in paths if path.strip()))
     because: dict[str, list[str]] = {}
     uncovered, unmapped = [], []
     for path in paths:
-        # ARC-DEV-4425: X.cs's smoke members are in XSmokeParts.cs, which therefore also selects what X.cs selects; X.cs is a
-        # client file (ARC-DEV-4710) or a tool one
-        origins = [path]
-        if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS:
-            name = path[len(_V):-len("SmokeParts.cs")] + ".cs"
-            origins += [_V + name, _C + name, *(found.relative_to(ROOT).as_posix() for found in (ROOT / _C).glob(f"[A-Z]*/{name}"))]
-        rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if any(pattern_matches(pattern, origin) for origin in origins)]
-        vetoed = any(not zones for _, zones in rows)  # a `none` row beats the generic rows (`*.csproj`, ...)
-        hit = [zones for pattern, zones in rows if not (vetoed and pattern.startswith("*"))]
-        chosen = {zone for zones in hit for zone in zones} if rows else {COMPLETE}
-        if not rows:
+        chosen = zones_of(path, lines, text)
+        if chosen is None:
             unmapped.append(path)
-        if path in REGISTRATIONS:
-            plain, extra = REGISTRATIONS[path]
-            changed = lines(path) if lines is not None else None
-            if changed is None or any(not plain.search(line) for line in changed):
-                chosen |= set(extra)
+            chosen = {COMPLETE}
         if not chosen:
             uncovered.append(path)
         for zone in chosen:

@@ -412,6 +412,11 @@ history held about 500 runs of such copies of one template).
   plan. A click or walk change still runs `--stages map` and `smoke self-test` as before (`core` holds `map`; the self-test is its
   own target). A new heavy stage or a new path gets a row in `TRIGGERS` in the same PR (the tests check that every row matches a
   tracked file and that every stage is in exactly one zone).
+  **A file split out of another one** names it in a comment line of its own, `// smoke zones: as src/Arcanum.Godot/TerrainViewerArea.cs`
+  (one line for each origin), and then selects what that file selects besides its own rows (ARC-DEV-5895). `test_zone_origins.py`, one
+  of the `mac-tests`, reads the diff against `origin/main` and fails for a new client or session file that took its lines from a
+  file with more zones than `core` and does not select them. A row that names a file holds in every subfolder of the row's folder, so moving
+  a file into a topic folder changes no zone; when an origin is gone, the file gets rows of its own.
 - **Known failures on main (ARC-DEV-391).** `tools/local_dev/smoke_known_failures.json` lists failures seen on clean
   `origin/main`: the stage (or `crash-site`), a regex for the line its log holds, the owning task (`ARC-TYPE-NNN` or
   `unassigned`) and the day. A failed step whose requested stage did not pass and whose log holds that line is reported
@@ -1725,7 +1730,7 @@ wrapper runs).
 two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
 those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
 run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its lock on first use (needs the network then; a failed
-install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot` and
+install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario` and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
 (`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed from one read of the lock into a private staging folder under a lock file `<venv>.lock`, then renamed into place (`tools/steamwoven_ui/venv_guard.py`, shared by the schematic, `hd_font` and `font_pilot` venvs): concurrent runs never remove a venv in use, an interrupted install leaves only an ignored staging folder, and an existing destination that is no complete venv for the lock (a stale `ARCANUM_*_VENV` override, a relative one anchored to the repository) is refused, never replaced. An override pointed by hand at another hash's default folder is not a supported setup (about 15 s the first time, in parallel with the other modules).
@@ -2610,6 +2615,11 @@ win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodet
 code, also into another class (`--move-map`); it pins the client's order of calls, its resets and its event subscriptions: [what it tolerates and cannot see](il-compare.md).
 `./arcanum port-report` counts how much a planned cut of a large class, or a class cut out of one, reaches back: [the count and today's numbers](port-report.md).
 
+## Sessions of the tests of two commits (ARC-DEV-5901)
+
+`./arcanum session-trace` runs the Session, World and Presentation tests of a branch and its merge base and names the tests
+whose sessions ended with another revision, number of random draws or snapshot: [what it compares and cannot see](session-trace.md).
+
 ## Function oracle
 
 ARC-DEV-007, [`tools/original-oracle`](../../tools/original-oracle/README.md), method in the
@@ -2857,6 +2867,16 @@ It needs the census frames of arts 207 to 215, the owner's day picture in the im
 ```
 
 They write 28 masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F and the Codex pictures `outbox/ARC-UI-5836-columns/columns.png` and `outbox/ARC-UI-5889-details/details.png` (`strip_details.py batch` writes that batch). The lit sections of the experience strip stand on the lamps' new places: `gauge_kit.py rule --only gauge.xp_pip1,...` (`RAIL_TUBES`). Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_bottom_strip_build tools.steamwoven_ui.test_column_kit tools.steamwoven_ui.test_strip_details`.
+
+## Steamwoven follower portrait frame (ARC-UI-5677)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/follower_frame.py --out DIR [--size W H]     # hardware.followerframe from art 503, a few seconds
+```
+
+Reads the census frame of art 503 and the kept iron plate of ARC-UI-3189 (pinned by hash). It prints the part brought down to the original's size against the original (dark tenth, middle and light tenth, mean difference) and where the
+opening and the two bar slots end, in units (limit 0.05). `--size 160 196` renders it at the old HD pack's frame size, for a capture through a private copy of the pack until the viewer draws the part from the kit. Tests:
+`tools.steamwoven_ui.test_follower_frame` (private venv). [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

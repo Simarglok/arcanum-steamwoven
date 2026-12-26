@@ -17,7 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, follow_main, il_compare, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, qa, run_queue, sdk, smoke, start_check, tidy  # noqa: E402
+from tools.local_dev import clean, config, daily, follow_main, il_compare, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, qa, run_queue, sdk, session_trace, smoke, start_check, tidy  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -652,6 +652,11 @@ def parser() -> argparse.ArgumentParser:
                                   "one commit is built through the launch queue and measured (ARC-DEV-5900)")
     port_report.configure(command)
     command.set_defaults(func=port_report.run)
+    # ARC-DEV-5901: the proof that a change leaves the outcome of every tested session alone (docs/workflow/session-trace.md).
+    command = commands.add_parser("session-trace", help="run the Session, World and Presentation tests of two commits (default: HEAD and its merge base with "
+                                  "origin/main) through the launch queue and name the tests whose sessions ended differently (ARC-DEV-5901)")
+    session_trace.configure(command)
+    command.set_defaults(func=session_trace.run)
     command = commands.add_parser("queue", help="show the launch queue: the runs holding a place and the waiters in order; --wait blocks until a run or the queue is done")
     command.add_argument("--history", type=positive, default=0, metavar="N", help="show the last N finished runs instead")
     command.add_argument("--unguarded", nargs="?", const="today", metavar="DAY", help="list the window and solo runs of a day "

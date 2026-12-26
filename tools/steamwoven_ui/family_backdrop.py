@@ -1,16 +1,17 @@
-"""ARC-UI-2928: the window backgrounds of the inventory family (census BD-A: inventory, loot, barter, steal, identify and repair) as bare wood.
+"""The window backgrounds of the inventory family (census BD-A: inventory, loot, barter, steal, identify and repair) as bare wood: the original's own plank (ARC-UI-2928, wood ARC-UI-5847).
 
-    python3 -B tools/steamwoven_ui/family_backdrop.py build --wood WOOD.png [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/family_backdrop.py build [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/family_backdrop.py self-test
 
 Run both with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the eight BD-A masters and `family.json`:
 
-- One plane of 2880 x 1440 px (the window zone) from ONE generated wood (method A, batch `ARC-UI-2928-wood`; the family keeps one wood, SWI-BDR-4): its Lab mean and lightness
-  spread are fitted to the wood of the inventory screen's own art (the tone check's wood mask of `ctx-inventory`), its outermost 4 px lean to the HUD strips' adjacent rows (the
-  seam ratios with the kit's strips are in the record), and no shadow of the lens ring is baked in (`RING_SHADOW`; the ring itself is `hardware.lens_ring`, #3296).
-- The background carries NO kit part: no socket, grid, doll corner frame, slot cover, pit, counter field or button (#3207, #3342, #3360, #3338, #3358, #3474); under them is
+- One plane of 2880 x 1440 px (the window zone): the plank the original paints into all these arts (`plank.py`; one wood for all such windows, owner 2026-12-25) under the upper strip's shade, its
+  outermost rows leaning to the HUD strips' adjacent rows (the seam ratios with the kit's strips are in the record).
+- Each art paints the plank in a palette of its own, up to 11 levels lighter in green and blue (greyer) than the reading window's. The drawing and its fine detail are the shared ones; each piece takes the tone of its own art
+  (`ARTS`), the dark figure and the light ground each with its own shift, and leads over to its neighbour's where two pieces meet (`MEETS`).
+- The background carries NO kit part and no part's shadow: no socket, grid, doll corner frame, slot cover, pit, counter field or button (#3207, #3342, #3360, #3338, #3358, #3474); under them is
   the wood. The lens is a plain stretch of wood the viewer opens (`AreaKitLens`).
-- The eight masters are crops of that plane: `backdrop.pdoll`, `.loot`, `.barter` and `.barter_follower` (the left 1290 px), `backdrop.inventor` (the right 1590 px) and the three
+- The eight masters are cut from that plane: `backdrop.pdoll`, `.loot`, `.barter` and `.barter_follower` (the left 1290 px), `backdrop.inventor` (the right 1590 px) and the three
   covers the windows lay over them, at the places where the viewer draws them (`backdrop.barter_pd` at unit y 157, `backdrop.loot_pd` at 134, `backdrop.pd_cover4inven` at unit x 361),
   so a cover shows the same wood as the piece under it and no edge.
 
@@ -26,22 +27,13 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import schematic_surface as ss  # noqa: E402
 
 ZONE = ss.ZONE                      # 2880 x 1440 px
 K = ss.K                            # master px per unit
-SCREEN_TOP = 150                    # the zone's first row in the 2880 x 2160 screen master (strip 150 px)
 LEFT = 1290                         # SWI-BDR-5: the left half's width
-# the lens of the family's windows (AreaKitLens, corner (11, 8)): the centre in zone px, the open and the ring's outer radius (surface_compose `lens_holes` of ctx-inventory)
-LENS_CENTRE = (199.8, 339.0 - SCREEN_TOP)
-LENS_OPEN, LENS_RING = 159.0, 171.0
-SHADOW_DX = SHADOW_DY = 13          # the shared soft shadow of a disc (surface_compose, #3101): down and right
-SHADOW_SIGMA = 16.0
-SHADOW_STRENGTH = 0.7
-RING_SHADOW = False                 # the background carries no socket detail (look review 2026-12-10): the ring's cast shadow is not baked into the wood (the ring part's canvas holds 6 px beyond the ring, so no shadow comes with it)
 # id -> (x0, y0, width, height) on the plane in master px; a cover is cut where the viewer draws it (AreaLootArtLayout.DollView, AreaHeroDollToggle.Cover, the barter doll at y 157)
 PIECES = {
     "backdrop.pdoll": (0, 0, LEFT, 1440),
@@ -53,24 +45,36 @@ PIECES = {
     "backdrop.loot_pd": (0, round(134 * K), LEFT, 960),
     "backdrop.pd_cover4inven": (round(361 * K), 0, 1230, 1440),
 }
+# Each piece has the tone its own art paints the plank in (`plank.art_tone`): id -> (art folder, the unit of the window where its wood lies)
+ARTS = {
+    "backdrop.pdoll": ("223-PDoll", (0, 0)),
+    "backdrop.loot": ("234-Loot", (0, 0)),
+    "backdrop.barter": ("235-Barter", (0, 0)),
+    "backdrop.barter_follower": ("825-Barter_Follower", (0, 0)),
+    "backdrop.inventor": ("221-Inventor", (358, 0)),
+    "backdrop.barter_pd": ("337-Barter_PD", (0, 157)),
+    "backdrop.loot_pd": ("349-Loot_PD", (0, 134)),
+    "backdrop.pd_cover4inven": ("341-PD_Cover4Inven", (358, 0)),    # its plank is painted for 358, though the cover is drawn at 361
+}
+# The arts' tones differ by up to 6 levels, a step the original shows where two pieces meet. Here a piece leads over to the tone of the piece beside or under it at these edges, so no step is seen.
+MEETS = {
+    "backdrop.pdoll": (("right", "backdrop.inventor"),),
+    "backdrop.loot": (("right", "backdrop.inventor"),),
+    "backdrop.barter": (("right", "backdrop.inventor"),),
+    "backdrop.barter_follower": (("right", "backdrop.inventor"),),
+    "backdrop.barter_pd": (("top", "backdrop.barter"), ("right", "backdrop.inventor")),
+    "backdrop.loot_pd": (("top", "backdrop.loot"), ("right", "backdrop.inventor")),
+    "backdrop.pd_cover4inven": (("left", "backdrop.inventor"), ("right", "backdrop.inventor")),
+}
+LEAD = 144                          # px (40 units) over which it does
 SEAM_TARGET = ss.SEAM_TARGET
 # the share of the neighbouring strip's row in the zone's outermost 8 px (2.2 units), from the join inward: the original's own rows under the top strip darken over about 6 px, and the
 # schematic's 4 px ramp leaves the top join at 1.73 here (the gate is 1.5)
 EDGE_RAMP = (0.9, 0.75, 0.6, 0.45, 0.3, 0.2, 0.1, 0.05)
-SCREEN = "ctx-inventory"
 
 
 class FamilyError(Exception):
     """An input that cannot be used."""
-
-
-def ring_shadow(shape: tuple[int, int]) -> np.ndarray:
-    """The multiplier (1 = no shadow) of the soft shadow the lens ring part casts on the wood: the ring's outer disc shifted down and right, blurred, scaled; none inside the opening."""
-    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
-    disc = ((xx + 0.5 - LENS_CENTRE[0] - SHADOW_DX) ** 2 + (yy + 0.5 - LENS_CENTRE[1] - SHADOW_DY) ** 2 <= LENS_RING ** 2).astype(float)
-    factor = 1.0 - SHADOW_STRENGTH * ndi.gaussian_filter(disc, SHADOW_SIGMA)
-    inside = np.clip(LENS_OPEN - np.hypot(xx + 0.5 - LENS_CENTRE[0], yy + 0.5 - LENS_CENTRE[1]), 0.0, 1.0)     # the open circle is plain wood: the ring casts no shadow into its own opening
-    return factor * (1 - inside) + inside
 
 
 def ramp_edges(surface: np.ndarray, strips: np.ndarray) -> np.ndarray:
@@ -82,19 +86,13 @@ def ramp_edges(surface: np.ndarray, strips: np.ndarray) -> np.ndarray:
     return out
 
 
-def plane_of(wood: Image.Image, target: dict, strips: np.ndarray) -> tuple[np.ndarray, dict]:
-    """The fitted, edge-leaned plane with the lens ring's shadow, and the numbers."""
-    if abs(wood.width / wood.height / (ZONE[0] / ZONE[1]) - 1) > 0.01:
-        raise FamilyError(f"the wood is {wood.width} x {wood.height}, not 2:1")
-    plane = np.asarray(wood.convert("RGB").resize(ZONE, Image.LANCZOS), float)
-    fitted = ss.fit_wood(plane, target)
-    shadowed = fitted * ring_shadow(fitted.shape[:2])[..., None] if RING_SHADOW else fitted
-    out = np.clip(np.rint(ramp_edges(shadowed, strips)), 0, 255)
+def plank_plane(plank: np.ndarray, strips: np.ndarray, shade=None) -> tuple[np.ndarray, dict]:
+    """The original's plank (`plank.load`) under the upper strip's shade, its outermost rows leaning to the strips, and the numbers of the joins (ARC-UI-5847); `shade` is
+    an art's own light by row where it differs from `plank.TOP_SHADE`."""
+    import plank as pk                            # plank.py takes this module's zone
+    out = np.clip(np.rint(ramp_edges(pk.shaded(plank, shade or pk.TOP_SHADE), strips)), 0, 255)
     seams = ss.seams_in(strips, out)
-    far = np.ones(out.shape[:2], bool)
-    yy, xx = np.mgrid[0:ZONE[1], 0:ZONE[0]]
-    far &= (xx - LENS_CENTRE[0]) ** 2 + (yy - LENS_CENTRE[1]) ** 2 > (LENS_RING + 4 * SHADOW_SIGMA + SHADOW_DX * 1.5) ** 2
-    return out, {"result_wood": ss.wood_stats(out, far), "seams": seams, "seam_target": SEAM_TARGET, "seams_pass": max(seams.values()) <= SEAM_TARGET}
+    return out, {"seams": seams, "seam_target": SEAM_TARGET, "seams_pass": max(seams.values()) <= SEAM_TARGET}
 
 
 def crop_piece(plane: np.ndarray, x0: int, y0: int, width: int, height: int) -> np.ndarray:
@@ -107,17 +105,18 @@ def crop_piece(plane: np.ndarray, x0: int, y0: int, width: int, height: int) -> 
     return out
 
 
-def original_wood_target(local_root: Path) -> tuple[dict, np.ndarray]:
-    """The wood of the original inventory screen (the tone check's wood class) and the screen (for the strips' rows)."""
-    refs = local_root / "refs"
-    screen_path, mask_path = refs / "ctx-inventory-master-2880x2160.png", refs / "ctx-inventory-wood-mask-2880x2160.png"
-    for path in (screen_path, mask_path):
-        if not path.is_file():
-            raise FamilyError(f"{path} not found")
-    screen = np.asarray(Image.open(screen_path).convert("RGB"), float)
-    mask = np.asarray(Image.open(mask_path).convert("L")) > 127
-    zone = slice(SCREEN_TOP, SCREEN_TOP + ZONE[1])
-    return ss.wood_stats(screen[zone], mask[zone]), screen
+def tone_field(ident: str, tones: dict[str, np.ndarray]) -> np.ndarray:
+    """The tone of a piece at each of its px (height x width x 2 x 3): its own art's, leading over to its neighbours' at the edges of `MEETS`."""
+    _, _, width, height = PIECES[ident]
+    field = np.broadcast_to(tones[ident], (height, width, 2, 3))
+    for edge, other in MEETS.get(ident, ()):
+        length = height if edge == "top" else width
+        at = np.arange(length) if edge != "right" else np.arange(length)[::-1]
+        own = np.clip(at / LEAD, 0, 1)
+        own = own * own * (3 - 2 * own)
+        own = own[:, None, None, None] if edge == "top" else own[None, :, None, None]
+        field = tones[other] * (1 - own) + field * own
+    return field
 
 
 def save_rgba(array: np.ndarray, path: Path) -> None:
@@ -125,31 +124,30 @@ def save_rgba(array: np.ndarray, path: Path) -> None:
     Image.fromarray(rgba.astype(np.uint8), "RGBA").save(path)
 
 
-def tone_report(plane: np.ndarray, local_root: Path, screen: np.ndarray, work: Path) -> dict:
-    """The project's tone check (`tone_check.py`, the screen's wood class) of the original screen with its wood replaced by the plane where the wood mask says wood."""
-    import tone_check
-    mask = np.asarray(Image.open(local_root / "refs" / "ctx-inventory-wood-mask-2880x2160.png").convert("L"), float) / 255
-    zone = slice(SCREEN_TOP, SCREEN_TOP + ZONE[1])
-    out = screen.copy()
-    out[zone] = screen[zone] * (1 - mask[zone][..., None]) + plane * mask[zone][..., None]
-    work.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8)).save(work / "tone-screen.png")
-    report = tone_check.compare_screen_files(SCREEN, local_root / "refs" / "ctx-inventory-master-2880x2160.png", work / "tone-screen.png")
-    return {"pass": bool(report["pass"]), "failed": report.get("failed", []), "regions": {k: {"pass": v["pass"], "values": v["values"]} for k, v in report["regions"].items()}}
-
-
-def build(wood: Path, local_root: Path, out: Path) -> dict:
-    if not wood.is_file():
-        raise FamilyError(f"{wood} not found")
-    target, screen = original_wood_target(local_root)
-    plane, numbers = plane_of(Image.open(wood), target, ss.kit_screen(local_root))
+def build(local_root: Path, out: Path) -> dict:
+    import plank as pk                            # plank.py takes this module's zone
+    bare = pk.bare_plank(local_root)
+    wood, strips = pk.load(local_root, bare), ss.kit_screen(local_root)
+    tones = {}
+    for ident, (name, (x, y)) in ARTS.items():
+        path = local_root / "census" / "frames" / name / "f0.png"
+        if not path.is_file():
+            raise FamilyError(f"{path} not found")
+        tones[ident] = pk.art_tone(np.asarray(Image.open(path).convert("RGB"), float), bare, x, y)
     out.mkdir(parents=True, exist_ok=True)
-    numbers["tone"] = tone_report(plane, local_root, screen, out.parent / "tone")
     files = {}
+    numbers = {"seams": {}, "seam_target": SEAM_TARGET, "seams_pass": True}
     for ident, (x0, y0, width, height) in PIECES.items():
+        tone = np.empty((ZONE[1], ZONE[0], 2, 3), np.float32)
+        tone[:] = tones[ident]
+        field = tone_field(ident, tones)[:ZONE[1] - y0, :ZONE[0] - x0]
+        tone[y0:y0 + field.shape[0], x0:x0 + field.shape[1]] = field
+        plane, joins = plank_plane(pk.in_tone(wood, tone), strips)
+        numbers["seams"][ident], numbers["seams_pass"] = joins["seams"], numbers["seams_pass"] and joins["seams_pass"]
         save_rgba(crop_piece(plane, x0, y0, width, height), out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
-    record = {"schema": "steamwoven-family-backdrop/1", "wood_sha256": ss.sha256(wood), "original_wood": target, **numbers, "pieces": {k: list(v) for k, v in PIECES.items()}, "outputs": files}
+    record = {"schema": "steamwoven-family-backdrop/3", "likeness": {"original": pk.likeness(bare, bare), "plank": pk.likeness(wood, bare)}, "tones": {k: np.round(v, 4).tolist() for k, v in tones.items()}, **numbers,
+              "pieces": {k: list(v) for k, v in PIECES.items()}, "outputs": files}
     (out / "family.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 
@@ -178,7 +176,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--wood", type=Path, required=True)
     b.add_argument("--out", type=Path)
     b.add_argument("--local-root", type=Path)
     sub.add_parser("self-test")
@@ -186,17 +183,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "self-test":
         return self_test()
     root = args.local_root or default_local_root()
-    out = args.out or root / "work" / "ARC-UI-2928" / "masters"
+    out = args.out or root / "work" / "ARC-UI-5847" / "masters"
     if root.resolve() not in out.resolve().parents:
         print("the output folder must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
+    import plank as pk                            # as a script this module is not the one plank.py takes its error from
     try:
-        record = build(args.wood, root, out)
-    except (FamilyError, ss.SurfaceError) as error:
+        record = build(root, out)
+    except (FamilyError, pk.PlankError, ss.SurfaceError) as error:
         print(f"family_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("original_wood", "result_wood", "seams", "seams_pass")} | {"tone_pass": record["tone"]["pass"], "tone_wood": record["tone"]["regions"].get("wood")}, indent=1))
-    return 0 if record["seams_pass"] and record["tone"]["pass"] else 1
+    print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass")}, indent=1))
+    return 0 if record["seams_pass"] else 1
 
 
 if __name__ == "__main__":
