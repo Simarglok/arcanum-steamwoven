@@ -6,7 +6,8 @@ Writes `hardware.privmes_window` (art 642, the private message window, 1476 x 38
 pack: the game draws that one). The measure is the original:
 
 - the brass frame of 642 is the rule of `message_frame_build.py` (ARC-UI-5834) with this window's narrower field: the two arts share the frame, its light and its wear;
-- the iron of both keeps the original's figure and its cold tone with clear specks and a fine grain (`top_strip_build.sharp_iron`), the bright worn place at the lower right too;
+- the iron of both keeps the original's figure, its many tones and its cold colour, the bright worn place at the lower right too; over it lies the fine forged relief of the HD pack's older frame of art 298, its light alone,
+  without the long scratches the original has not;
 - lines (the plate's lit lip, the sunk window, the counter's brass) stand on the original's units, dark at the upper left and light at the lower right where they go into the iron;
 - rings and domes are read as samples about the fitted centre, so they are round; the shadow they throw goes to the lower right (SWI-KIT-8);
 - the plus and the minus of the counter belong to `olive_plate.py` (#5981): their two rectangles are carried over from the archived master of before, and the game lays their plates over them.
@@ -20,6 +21,7 @@ import hashlib
 import importlib.util
 import json
 import sys
+import types
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +38,16 @@ ARTS = {PRIVATE: ("642-*/f0.png", (410, 107)), QUANTITY: ("298-*/f0.png", (416, 
 SIZES = {PRIVATE: (1476, 384), QUANTITY: (1500, 402), PACK: (1664, 448)}
 BEFORE = "archive/ARC-UI-3278/master/hardware.multimove_base-4bbc6ea5.png"     # the plus and the minus come from here
 BLACK = np.array([4.0, 0.0, 8.0])
+
+# The iron: the original's figure and tones, with the fine relief of the HD pack's frame of art 298 of before (its light alone, no colour of it)
+RELIEF = "archive/ARC-UI-5980/master/multimove_base-f000-pack-before.png"
+RELIEF_SHA = "7428240dad0652f0c9f4f370117917ee62b3a8dd6e9e1868852f550563cac2e3"
+SCRATCHES = (((60, 130), (190, 30)), ((548, 100), (608, 38)), ((715, 34), (745, 42), (825, 66)), ((782, 168), (848, 108)), ((1000, 197), (1030, 165), (1110, 110), (1222, 62)), ((155, 435), (255, 368)))     # px of that frame: its long scratches, which the original has not
+FORGE_AT = (-783, 0)                                    # px of the master: 642's bare iron takes the relief of the calm middle of 298
+CALM_RELIEF = 1.25                                      # of the relief's usual strength: iron livelier than that is one of the pack's own rust specks
+FORGED = 1.5                                            # of the pack's relief on dark iron; on lighter iron less, so that its lines stay as strong in levels
+FLOW = ((9.0, 0.35), (3.2, 0.25))                       # px, units: how far the original's pixel steps are bent, by waves of these sizes
+WORN = (22.0, 40.0)                                     # levels over the iron round it: from here a bright worn place gets a clear edge
 
 # art 642, units
 OUTER, FIELD, END = (5.0, 3.0, 373.0, 104.0), (10.0, 8.0, 368.0, 99.0), 409.0
@@ -136,6 +148,67 @@ def sign_cover(art: np.ndarray, at: Round, size: tuple[int, int], x: np.ndarray,
     return np.clip((soft - 0.5) * 1.6 * size[0] / units[0] + 0.5, 0, 1)
 
 
+def relief(pack: np.ndarray) -> np.ndarray:
+    """The fine light and dark of the pack's forged iron as a share of its own light; under the parts and the long scratches lies the same iron from beside them."""
+    light = pack[..., :3] @ ts.LUMA
+    slow = ndi.gaussian_filter(light, 5)
+    fine = np.clip((light - slow) / (slow + 8), -0.45, 0.6)
+    lines = Image.new("L", (pack.shape[1], pack.shape[0]))
+    for line_ in SCRATCHES:
+        ImageDraw.Draw(lines).line(line_, fill=255, width=11)
+    free = np.asarray(lines) == 0
+    x, y = grid((pack.shape[1], pack.shape[0]), ARTS[QUANTITY][1])
+    for a, b, c, d in (WINDOW, (COUNTER[0], COUNTER[1], BUTTONS[2], BUTTONS[3])):
+        free &= ~((x > a - 4) & (x < c + 4) & (y > b - 4) & (y < d + 4))
+    for at in ROUNDS[QUANTITY]:
+        free &= np.hypot(x - at.x, y - at.y) > at.outer + 5
+    free &= (x > PLATE[0] + 6) & (x < PLATE[2] - 5) & (y > PLATE[1] + 6) & (y < PLATE[3] - 5)
+    power = np.sqrt(ndi.gaussian_filter(np.where(free, fine, 0) ** 2, 7) / np.maximum(ndi.gaussian_filter(free.astype(float), 7), 0.05))
+    free &= power < CALM_RELIEF * np.median(power[free])          # the outlines of the pack's own rust specks stay out: the specks are the original's
+    if free.mean() < 0.05:
+        raise PaneError("the HD pack's frame has no calm iron to take the relief from")
+    share = np.clip(ndi.distance_transform_edt(free) / 5, 0, 1)
+    out, done = fine * share, share
+    rng = np.random.default_rng(298)
+    for _ in range(400):                                          # always the same places; a piece never comes round the frame's edge
+        if done.min() > 0.99:
+            break
+        dx, dy = int(rng.integers(-1500, 1501)), int(rng.integers(-330, 331))
+        moved = [np.zeros_like(fine), np.zeros_like(fine)]
+        to = np.s_[max(dy, 0):fine.shape[0] + min(dy, 0), max(dx, 0):fine.shape[1] + min(dx, 0)]
+        of = np.s_[max(-dy, 0):fine.shape[0] + min(-dy, 0), max(-dx, 0):fine.shape[1] + min(-dx, 0)]
+        moved[0][to], moved[1][to] = fine[of], share[of]
+        there = moved[1] * (1 - done)
+        out, done = out + moved[0] * there, done + there
+    return out / np.maximum(done, 0.2)
+
+
+def forged(bare: np.ndarray, known: np.ndarray, forge: np.ndarray, size: tuple[int, int], at: tuple[int, int] = (0, 0)) -> np.ndarray:
+    """The original's iron at the master's size: its tones run over into each other in many steps, as in the original, only a bright worn place has a clear edge, and the forged relief lies over all of it.
+    Brought down to the original's size it is the original again. `at` is where on the relief this plate starts, px."""
+    units = (bare.shape[1], bare.shape[0])
+    k = size[0] / units[0]
+    x, y = grid(size, units)
+    rng = np.random.default_rng(642298)
+    for soft, far in FLOW:
+        for axis in range(2):
+            wave = ndi.gaussian_filter(rng.normal(size=x.shape), soft * k / 4)
+            wave *= far / wave.std() / 1.5
+            x, y = (x + wave, y) if axis == 0 else (x, y + wave)
+    whole = np.where(known[..., None], bare, ts.spread(bare, known, 0.3))
+    texture = np.roll(np.asarray(Image.fromarray(forge.astype(np.float32)).resize((round(forge.shape[1] * k / 4), round(forge.shape[0] * k / 4)), Image.LANCZOS)), (-at[1], -at[0]), (0, 1))
+    texture = np.tile(texture, (2, 1))[:size[1], :size[0]]
+    smooth = np.dstack([ndi.map_coordinates(ndi.gaussian_filter(whole[..., c], 0.55), [y - 0.5, x - 0.5], order=3, mode="nearest") for c in range(3)])
+    light = smooth @ ts.LUMA
+    worn = np.clip((light - ndi.gaussian_filter(light, 4 * k) - WORN[0]) / (WORN[1] - WORN[0]), 0, 1)
+    crisp = light + worn * 2.6 * (light - ndi.gaussian_filter(light, 0.6 * k))
+    out = np.maximum(smooth * (crisp / np.maximum(light, 2))[..., None], 0) * np.maximum(1 + FORGED * np.minimum((45 / np.maximum(light, 1)) ** 0.7, 1) * texture, 0.3)[..., None]
+    for _ in range(3):                                  # what the bending and the relief took from the original's figure goes back in, softly: no pixel step comes with it
+        lost = whole - ts.resized(out, units, Image.BOX)
+        out = np.maximum(out + 0.8 * ts.resized(np.dstack([ndi.gaussian_filter(lost[..., c], 0.6) for c in range(3)]), size), 0)
+    return np.maximum(out, 0)
+
+
 def shadow(iron: np.ndarray, rounds: tuple[Round, ...], x: np.ndarray, y: np.ndarray, k: float) -> np.ndarray:
     """The soft short shadow of the rings on the iron, to the lower right."""
     for at in rounds:
@@ -212,16 +285,18 @@ def even_grain(fine: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     return grain / grain.std() * whole.std()
 
 
-def same_frame():
-    """The rule of the message window's frame with this window's measures: a copy of the module, so that the two never share a constant by accident."""
+def same_frame(forge: np.ndarray | None = None):
+    """The rule of the message window's frame with this window's measures: a copy of the module, so that the two never share a constant by accident. With `forge` its iron is the quantity pane's."""
     spec = importlib.util.spec_from_file_location("message_frame_of_642", mf.__file__)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.UNITS, module.OUTER, module.FIELD, module.END = ARTS[PRIVATE][1], OUTER, FIELD, END
+    if forge is not None:
+        module.ts = types.SimpleNamespace(**{**vars(ts), "sharp_iron": lambda bare, known, _, size: forged(bare, known, forge, size, FORGE_AT)})
     return module
 
 
-def private_window(art: np.ndarray, fine: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+def private_window(art: np.ndarray, forge: np.ndarray, fine: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     rounds, units = ROUNDS[PRIVATE], ARTS[PRIVATE][1]
     x, y = grid(size, units)
     k = size[0] / units[0]
@@ -229,7 +304,7 @@ def private_window(art: np.ndarray, fine: np.ndarray, size: tuple[int, int]) -> 
     right = (gx >= OUTER[2]) & (gx < 408) & (gy >= 3) & (gy < 105)
     known = known_iron(art, rounds, right)
     bare = calm(carried(art, known, right & ~known, 0, 38), right)
-    picture = same_frame().frame(bare, fine, size)
+    picture = same_frame(forge).frame(bare, fine, size)
     colour, alpha = picture[..., :3], picture[..., 3]
     foot = y[:, 0] > units[1] - 2                             # right of the frame the plate runs on to the last row, a little darker: the frame's rule ends it in shadow
     inner = (x[0] > OUTER[2] + 1.5) & (x[0] < END - 0.6)
@@ -277,7 +352,7 @@ def counter(picture: np.ndarray, art: np.ndarray, x: np.ndarray, y: np.ndarray, 
     return over(picture, np.repeat(drums[..., None], 3, 2), box(x, y, COUNTER_IN, k))
 
 
-def quantity_pane(art: np.ndarray, before: np.ndarray, fine: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+def quantity_pane(art: np.ndarray, before: np.ndarray, forge: np.ndarray, fine: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     rounds, units, rgb = ROUNDS[QUANTITY], ARTS[QUANTITY][1], art[..., :3]
     x, y = grid(size, units)
     k = size[0] / units[0]
@@ -290,7 +365,7 @@ def quantity_pane(art: np.ndarray, before: np.ndarray, fine: np.ndarray, size: t
     known = known_iron(art, rounds, solid)
     hidden = (gx >= px0) & (gx < px1) & (gy >= py0) & (gy < py1) & ~known
     bare = calm(carried(art, known, hidden, -48, 0), known | hidden)
-    iron = ts.sharp_iron(bare[..., :3], known | hidden, fine[:size[1], :size[0]], size)
+    iron = forged(bare[..., :3], known | hidden, forge, size)
     iron = shadow(iron, rounds, x, y, k)
 
     # the plate's edges: lit at the top and the left, a thin line at the right, dark at the foot
@@ -354,12 +429,16 @@ def build(local_root: Path, out: Path) -> dict:
         raise PaneError(f"{before} is missing: the plus and the minus are taken from it")
     fine = ts.fine_iron(ts.rgba(source, (ts.PLATE_W, ts.SIZE[1])))
     fine = even_grain(fine, (max(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values())))
+    pack = local_root / RELIEF
+    if not pack.is_file() or ts.sha256(pack) != RELIEF_SHA:
+        raise PaneError(f"{pack} is not the HD pack's frame of before, whose relief this rule takes")
+    forge = relief(np.asarray(Image.open(pack).convert("RGBA")).astype(float))
     old = np.asarray(Image.open(before).convert("RGBA")).astype(float)
     arts = {part: original(local_root, part) for part in ARTS}
     out.mkdir(parents=True, exist_ok=True)
     files = {}
     for name, size in SIZES.items():
-        picture = private_window(arts[PRIVATE], fine, size) if name == PRIVATE else quantity_pane(arts[QUANTITY], old, fine, size)
+        picture = private_window(arts[PRIVATE], forge, fine, size) if name == PRIVATE else quantity_pane(arts[QUANTITY], old, forge, fine, size)
         picture = np.rint(picture).clip(0, 255).astype(np.uint8)
         picture[picture[..., 3] == 0] = 0
         path = out / f"{name}.png"

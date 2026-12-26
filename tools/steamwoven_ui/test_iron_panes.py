@@ -52,7 +52,7 @@ class QuantityPaneTests(unittest.TestCase):
         before = np.full((cls.size[1], cls.size[0], 4), 255.0)
         before[..., :3] = (40, 40, 10)
         fine = np.random.default_rng(1).normal(0, 4, cls.size[::-1])
-        cls.picture = ip.quantity_pane(cls.art, before, fine, cls.size)
+        cls.picture = ip.quantity_pane(cls.art, before, np.random.default_rng(4).normal(0, 0.05, (448, 1664)), fine, cls.size)
         cls.x, cls.y = ip.grid(cls.size, ip.ARTS[ip.QUANTITY][1])
 
     def mean(self, box: tuple) -> np.ndarray:
@@ -104,7 +104,7 @@ class PrivateWindowTests(unittest.TestCase):
         art[b:d, a:c, :3] = BRASS
         a, b, c, d = (int(v) for v in ip.FIELD)
         art[b:d, a:c, :3] = ip.BLACK
-        picture = ip.private_window(art, np.random.default_rng(2).normal(0, 4, size[::-1]), size)
+        picture = ip.private_window(art, np.random.default_rng(5).normal(0, 0.05, (448, 1664)), np.random.default_rng(2).normal(0, 4, size[::-1]), size)
         x, y = ip.grid(size, ip.ARTS[ip.PRIVATE][1])
         row = picture[size[1] // 2, :, 0]
         dark = x[0][(row < 40) & (x[0] > 6) & (x[0] < 370)]
@@ -113,6 +113,32 @@ class PrivateWindowTests(unittest.TestCase):
         blue = (picture[..., 2] > 60) & (picture[..., 0] < 10)
         for got, want in zip((x[blue].min(), y[blue].min(), x[blue].max(), y[blue].max()), ip.BLUE):
             self.assertLess(abs(got - want), 0.4)
+
+
+class IronTests(unittest.TestCase):
+    def test_a_speck_runs_over_into_the_iron_and_the_figure_stays(self) -> None:
+        art = np.full((40, 60, 3), 40.0)
+        art[10:25, 20:40] = 62
+        out = ip.forged(art, np.ones((40, 60), bool), np.zeros((160, 240)), (240, 160))
+        light = out @ ip.ts.LUMA
+        cut = ip.ts.sharp_iron(art, np.ones((40, 60), bool), np.zeros((160, 240)), (240, 160)) @ ip.ts.LUMA
+        steep = [np.median(np.abs(np.diff(v[48:92, 60:100], axis=1)).max(1)) for v in (light, cut)]
+        self.assertLess(steep[0], 0.8 * steep[1])          # the tone runs over in steps, no cut-out piece
+        small = ip.ts.resized(out, (60, 40), ip.Image.BOX) @ ip.ts.LUMA
+        self.assertGreater(np.corrcoef(small.ravel(), (art @ ip.ts.LUMA).ravel())[0, 1], 0.97)
+        self.assertLess(abs(small.mean() - (art @ ip.ts.LUMA).mean()), 0.5)
+
+    def test_the_relief_has_no_part_and_no_scratch(self) -> None:
+        pack = np.full((448, 1664, 4), 50.0)
+        pack[..., :3] += np.random.default_rng(6).normal(0, 2, (448, 1664, 1))
+        a, b, c, d = (4 * v for v in ip.WINDOW)
+        pack[b:d, a:c, :3] = 0
+        for k in range(-1, 2):
+            for x in range(60, 190):
+                pack[round(130 - (x - 60) * 100 / 130) + k, x, :3] = 200
+        out = ip.relief(pack)
+        self.assertLess(np.abs(out).max(), 0.3)
+        self.assertGreater(out[b + 40:d - 40, a + 40:c - 40].std(), 0.01)
 
 
 class ToolTests(unittest.TestCase):
