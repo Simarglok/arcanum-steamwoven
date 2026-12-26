@@ -1,5 +1,5 @@
 {
- "note": "ARC-UI-2486, ARC-UI-4480: per-record lines of the schematic record prompt (TRD 'Schematic record constructor'). Text only. `schematic_batch.py` composes the prompt of a record from record.txt: {subject} and {details} from 'records'; {detail_art}, {schematic} and {sketch} are the reference roles of 'roles' (a role the record has no picture for is left out), {extra} its other pictures; {priority} and {style} from 'variants' ('pack' when the installed HD pack has a frame of the record, else 'original'); {ground}, {ground_rule} from 'grounds'. A record may hold 'detail_art' and 'sketch' ({path below local/steamwoven-ui, text}), 'extra_files', 'extra', 'extra2', 'no_pack' (the pack frame reads the object wrongly) and 'regions' ([{name, box [x0, y0, x1, y1] in units of the 295 x 225 picture}]: the region table of its sheet). A record Codex refuses is not worded again: `schematic_batch.py refused` sets it aside (owner decision 2026-12-26). Slices 2-6 add their arts here.",
+ "note": "ARC-UI-2486, ARC-UI-4480: per-record lines of the schematic record prompt (TRD 'Schematic record constructor'). Text only. `schematic_batch.py` composes the prompt of a record from record.txt: {subject} and {details} from 'records'; {detail_art}, {schematic} and {sketch} are the reference roles of 'roles' (a role the record has no picture for is left out), {extra} its other pictures; {priority} and {style} from 'variants' ('pack' when the installed HD pack has a frame of the record, else 'original'); {ground}, {ground_rule} from 'grounds'. A record may hold 'detail_art' and 'sketch' ({path below local/steamwoven-ui, text}), 'extra_files', 'extra', 'extra2', 'no_pack' (the pack frame reads the object wrongly) and 'regions' ([{name, box [x0, y0, x1, y1] in units of the 295 x 225 picture}]: the region table of its sheet). A record Codex refuses is not worded again: `schematic_batch.py refused` sets it aside (owner decision 2026-12-26). Slices 2-6 add their arts here. Art 537 has no lines on purpose: it is rebuilt only from the accepted pilot drawing (MIRRORED_RINGS in schematic_core.py), never drawn again.",
  "roles": {
   "detail_art": "DETAIL ART = the game's own picture of this item (its inventory, worn or ground picture, enlarged): what to depict, the construction and the detail of the parts. The layout of the DETAIL ART is NOT the layout of your picture: take no position, size, angle or outline from it.",
   "schematic": "SCHEMATIC (the ORIGINAL) = the original record picture enlarged 4 times; it shows the object over aged paper with a ruled grid: the truth for the layout (position, size, angle, outline) and for the style (sepia drawing, light and dark areas).",
@@ -45,25 +45,25 @@
      "name": "lid",
      "box": [
       107,
-      12,
+      7,
       211,
-      46
+      37
      ]
     },
     {
      "name": "gap",
      "box": [
       107,
-      46,
+      37,
       211,
-      58
+      56
      ]
     },
     {
      "name": "bowl",
      "box": [
       107,
-      58,
+      56,
       206,
       114
      ]

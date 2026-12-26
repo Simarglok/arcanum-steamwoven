@@ -60,7 +60,7 @@ BROAD_GAIN = (0.4, 2.0)                 # step 3: the least and the most the ori
 TAIL_FLOOR = {531: 0.1}                 # per record: the share below which the drawing's darkest pixels all take the same ramp colour (531: no dark blotch in the dark liquid)
 GAIN_BOUNDS = {531: (0.9, 1.0), 535: (0.4, 1.0), 538: (0.4, 1.0), 539: (0.4, 1.2), 541: (0.4, 1.0), 547: (0.4, 1.2), 550: (0.4, 1.0), 551: (0.4, 1.0), 552: (0.4, 1.0)}
 # per record: narrower bounds where the owner wants the drawing's own dark body and highlight kept (531: dark liquid with one highlight)
-# (535 to 552, ARC-UI-4240: beside open paper the original's broad tone lightens thin dark parts, hoses, rods and a fork, that the drawing has right; the upper bound stops that)
+# (the other eight, ARC-UI-4240: beside open paper the original's broad tone lightens thin dark parts, hoses, rods and a fork, that the drawing has right; the upper bound limits that)
 FLAT_EMBLEMS = frozenset({659})         # discipline title pages whose original is one smooth silhouette (set after a look at each)
 # A ring the generator turned the wrong way, mirrored by rule (owner, 2026-12-08), in units of the picture: columns left..right, rows above `bottom`, fading out over the
 # last `fade` units of it. It holds for the drawing the owner accepted (art 537: the first generation, whose lens ring stands above the mount lugs).
