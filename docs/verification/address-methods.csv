@@ -907,6 +907,7 @@ Arcanum.World,CheckGamble,,exempt,host
 Arcanum.World,ChooseSkillUser,,exempt,host
 Arcanum.World,Close,,pending,
 Arcanum.World,CountRunStep,,exempt,host
+Arcanum.World,CreatedLit,,exempt,reference
 Arcanum.World,CrossTile,,pending,
 Arcanum.World,DeadCritter,,exempt,reference
 Arcanum.World,Deals,,pending,
