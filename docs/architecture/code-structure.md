@@ -25,6 +25,7 @@ broke a rule on 2026-12-26 is listed in [`code-structure.tsv`](../../tests/Arcan
 | A session state class hands out no collection that others can change | `open-collection` | The same |
 | A port of the script world (`AreaScriptWorld`) and of the AI scene (`AreaAiScene`, `AreaAiSharedPorts`) is required | `optional-port` | A forgotten port is a compile error, not a refusal at run time |
 | Rules (`RuleMode`, `GameRules` and the profiles in it) are never left to a silent default | `defaulted-rules` | A call that forgets them plays by the wrong mode |
+| An option of the rules is applied only in the function marked `AppliesRuleOption` beside its formula | - | A call past it would play without the player's setting |
 | No other class is given `GameSessionOwner` or `TerrainViewerApp` or keeps one | `holds-large-class` | A class says what it needs: a port |
 | A new comment says first what the code does; a task code stands last or only in the commit. Old text stays | - | The reader wants the behaviour, not its history |
 

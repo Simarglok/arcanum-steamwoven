@@ -1,5 +1,6 @@
 using Arcanum.Simulation.Reaction;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Settings;
 using Arcanum.Simulation.Skills;
 
 namespace Arcanum.Simulation.Items;
@@ -128,6 +129,19 @@ public static class TradeRules
             if (cost is 1 or 2) cost = 3;
             return Bounded(cost);
         }
+    }
+
+    /// <summary>
+    /// The barter price of one unit under the player's options, which change only what the merchant asks. The original never asks less than the worth + 1, and
+    /// neither does an option: else an item bought and sold back would make money.
+    /// </summary>
+    [AppliesRuleOption(nameof(RuleOptions.BuyPrice), nameof(Price))]
+    public static TradeQuote TunedPrice(TradeDirection direction, TradeItem item, TradeParties parties, RuleOptions options)
+    {
+        var quote = Price(direction, item, parties);
+        if (direction != TradeDirection.PcBuys || quote.Refusal != TradeRefusal.None) return quote;
+        var floor = Math.Min(quote.Price, item.Worth + 1L);
+        return quote with { Price = (int)Math.Max(floor, options.Percent(RuleOptions.BuyPrice, quote.Price)) };
     }
 
     /// <summary>

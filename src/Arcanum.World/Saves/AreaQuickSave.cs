@@ -166,6 +166,8 @@ public static class AreaQuickSave
         var restored = GameSessionOwner.Restore(snapshot, options);
         if (restored.Owner is null)
             return new(null, read, restored.Failure, "quick load REFUSED: " + Describe(restored.Failure));
+        // The player's options are the game's, not the save's: the loaded session goes on with those of the running one.
+        restored.Owner.SelectRules(current.Rules);
         var actor = restored.Owner.QueryActor();
         return new(restored.Owner, read, GameSessionFailure.None,
             $"quick loaded: map {actor.Map.RuntimeMap} cell ({actor.Cell.X},{actor.Cell.Y}), session rev {restored.Owner.Version.Revision}");

@@ -532,7 +532,7 @@ public sealed class AreaCarriedCompanionScriptTests
             Assert.IsTrue(AreaUseScriptHost.SwitchedOff(session, Home.RuntimeMap, entity));
             Assert.AreEqual(true, uses.IsSwitchedOff(new(Visited.RuntimeMap, entity)), "an object is off wherever it is asked about");
             // The second toggle names it by the shown map.
-            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.ToggleOff, new(Visited.RuntimeMap, entity))));
+            Assert.IsTrue(uses.ApplyMadeRequest(new(ScrObjectStateChange.ToggleOff, new(Visited.RuntimeMap, entity))).Ok);
             Assert.IsFalse(AreaUseScriptHost.SwitchedOff(session, Home.RuntimeMap, entity));
         });
     }
@@ -595,7 +595,7 @@ public sealed class AreaCarriedCompanionScriptTests
         WithBodyAction("prone", (_, uses, _, calls, entity) =>
         {
             var body = new ScrObjectRef(Home.RuntimeMap, entity);
-            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.BecomeProne, body)));
+            Assert.IsTrue(uses.ApplyObjectState(new(ScrObjectStateChange.BecomeProne, body), null));
             Assert.IsNull(uses.HitPoints(body));
             Assert.IsNotNull(uses.NpcTeleportRefusedBecause(new(body, 5001, 14, 21)));
             Assert.AreEqual(0, calls.Count);
