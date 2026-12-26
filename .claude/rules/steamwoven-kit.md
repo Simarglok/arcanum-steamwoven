@@ -25,8 +25,8 @@ of them:
   prove "unchanged" by a pixel diff against the accepted picture; label stand-in
   parts on a capture; never disable a smoke check to get a capture.
 - An accepted master is not in the game until it is baked into the installed set
-  (`bake.py bake --dry-run` first, or `kit_install.py`, which `./arcanum package`
-  runs); the runtime falls back to the HD pack, so check the viewer's start-up
+  (`kit_install.py parts`, the only way to install into the shared kit,
+  [playbook](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)); the runtime falls back to the HD pack, so check the viewer's start-up
   `ARC-DEV-3475 kit:` line (part counts) and its per-part skip lines.
 - Every smoke run and run from the workspace's source of an HD task passes
   `ARC_STEAMWOVEN_KIT`
@@ -45,7 +45,7 @@ of them:
 - End of task: after the PR merged and the images are in the archive, run
   `./arcanum tidy --task <TASK> --apply --strict`; it refuses when `work/<TASK>`
   holds `backup*`, images without `archive/<TASK>/`, or a candidate `masters*` or
-  `baked*` picture that is not in the shared `masters/`; what to do with a named one:
+  `baked*` picture that is neither in the shared `masters/` nor kept by the archive; what to do with a named one:
   [playbook, the candidate set after the merge](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)
   ([T1-T5](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)).
   Temporary files go only to the scratchpad or `work/<TASK>/`; a kit backup to

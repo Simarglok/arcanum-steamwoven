@@ -12,8 +12,9 @@ from pathlib import Path
 
 from . import button_kit as bk
 from . import disc_kit as dk
-from . import pngio
+from . import pinned_source, pngio
 from . import round_kit as rk
+from .test_pinned_source import plant
 
 W, H = 24, 22
 FAM = dk.Family("test", "plate-test", (W, H), (84, 78), (10.0, 10.0), 10.0, (1, 1),
@@ -298,7 +299,9 @@ class CommandTests(unittest.TestCase):
         self.patch = mock.patch.object(dk, "FAMILIES", (FAM,))
         self.patch.start()
         (self.local / "masters").mkdir()
-        pngio.write(self.local / "masters" / f"{dk.RING_MASTER}.png", ring_master())
+        pinned = mock.patch.dict(pinned_source.SOURCES, plant(self.local, {dk.RING_MASTER: ring_master()}))
+        pinned.start()
+        self.addCleanup(pinned.stop)
 
     def tearDown(self):
         self.patch.stop()
@@ -328,7 +331,7 @@ class CommandTests(unittest.TestCase):
         code, text = self.run_main("build")
         self.assertEqual(code, 0, text)
         masters, rules = self.local / "masters", self.local / "provenance" / "rule"
-        self.assertEqual(json.loads((self.local / "provenance" / "fit" / "plate.a_btn.json").read_text())["crescent"]["ring_master"], f"{dk.RING_MASTER}.png")
+        self.assertEqual(json.loads((self.local / "provenance" / "fit" / "plate.a_btn.json").read_text())["crescent"]["ring_master"], Path(pinned_source.SOURCES[dk.RING_MASTER].file).name)
         self.assertEqual(len(list(masters.glob("glyph.*.png"))), 3)
         glyph = json.loads((rules / "glyph.b_btn.json").read_text())
         hover = json.loads((rules / "plate.b_btn_hover.json").read_text())
@@ -363,12 +366,12 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertFalse((self.local / "masters" / "plate.a_btn.png").exists())
 
-    def test_gloss_refuses_without_the_ring_master(self):
+    def test_gloss_refuses_without_the_pinned_ring(self):
         self.fitted()
-        (self.local / "masters" / f"{dk.RING_MASTER}.png").unlink()
+        (self.local / pinned_source.SOURCES[dk.RING_MASTER].file).unlink()
         code, text = self.run_main("gloss")
         self.assertEqual(code, 2)
-        self.assertIn("no ring master", text)
+        self.assertIn("is missing", text)
 
     def test_only_and_family_must_agree(self):
         code, text = self.run_main("build", "--only", "nope")

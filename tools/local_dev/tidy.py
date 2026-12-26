@@ -22,6 +22,8 @@ import shutil
 import subprocess
 import time
 
+from tools.steamwoven_ui import image_archive
+
 TARGET_NAMES = {"bin", "obj"}
 PROTECTED_TOP = {"artifacts", "local", "research-private", "toolkit", ".worktrees", ".git", ".claude"}
 # Never searched at any depth: other sessions' worktrees, virtualenvs, package folders.
@@ -318,28 +320,67 @@ def _shared_masters(main: Path) -> dict[str, str]:
     return {_sha256(f): f.relative_to(root).as_posix() for f in _walk_files(root) if f.suffix.lower() in IMAGE_SUFFIXES and _plain_file(f)}
 
 
-def _archived_rejected(main: Path, task: str) -> set[str]:
-    """Content hashes the task's archive holds, in a file that still has that content, as rejected and not as final.
+class _Archive:
+    """What the image archive proves about a picture by its content (ARC-DEV-5388, ARC-UI-6090). A row counts only while its
+    file, a plain one inside its own task's folder, still has the registered content; files are hashed when asked for.
 
+    A pipeline row (a file the pipeline may rewrite) says what the task accepted, and never that a file is kept.
     `intermediate` proves nothing: at the merge a task marks everything that is not final so, a forgotten master too."""
-    archive = main / ARCHIVE_REL
-    if archive.is_symlink() or (archive / task).is_symlink():
-        return set()
-    try:
-        rows = [json.loads(line) for line in (archive / "registry.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    except (OSError, ValueError):
-        return set()
-    rows = [row for row in rows if isinstance(row, dict) and row.get("task") == task and isinstance(row.get("sha256"), str)]
-    final = {row["sha256"] for row in rows if row.get("status") == "final"}
-    home = (archive / task).resolve()
-    held = set()
-    for row in rows:
-        if row.get("location", "archive") != "archive" or row.get("status") != "rejected" or row["sha256"] in final or not isinstance(row.get("file"), str):
-            continue
-        stored = home / row["file"]
-        if _plain_file(stored) and home in stored.resolve().parents and _sha256(stored) == row["sha256"]:
-            held.add(row["sha256"])
-    return held
+
+    def __init__(self, main: Path, task: str) -> None:
+        self.root, self.task = main / ARCHIVE_REL, task
+        self.rows: dict[str, list[dict]] = {}
+        self.known: dict[Path, bool] = {}
+        try:
+            lines = [] if self.root.is_symlink() else (self.root / "registry.jsonl").read_text(encoding="utf-8").splitlines()
+            rows = [json.loads(line) for line in lines if line.strip()]
+        except (OSError, ValueError):
+            rows = []
+        for row in rows:
+            if isinstance(row, dict) and all(isinstance(row.get(key), str) for key in ("task", "file", "sha256")):
+                self.rows.setdefault(row["sha256"], []).append(row)
+
+    def holds(self, row: dict) -> bool:
+        if row.get("location", "archive") != "archive":
+            return False
+        home, stored = self.root / row["task"], self.root / row["task"] / row["file"]
+        if stored not in self.known:
+            self.known[stored] = (not home.is_symlink() and _plain_file(stored) and home.resolve() in stored.resolve().parents
+                                  and _sha256(stored) == row["sha256"])
+        return self.known[stored]
+
+    def _replacement(self, row: dict) -> tuple[bool, str]:
+        """(the later task's accepted picture is there, what to say) of an accepted row."""
+        by = row.get("replaced_by")
+        if not (isinstance(by, dict) and isinstance(by.get("task"), str) and isinstance(by.get("part"), str)):
+            return False, "is accepted (final) in the task's archive and not in the shared masters/: install it, or note the later task that replaced it (image_archive.py replaced)"
+        new = [r for rows in self.rows.values() for r in rows if r["task"] == by["task"] != self.task and r.get("status") == "final"
+               and r["sha256"] != row["sha256"] and image_archive.shows_part(r, by["part"])]
+        if any(self.holds(r) for r in new):
+            return True, f"the task's archive holds it as accepted, and {by['task']} replaced it"
+        return False, f"is noted as replaced by {by['task']}, whose archive holds no accepted picture of {by['part']}"
+
+    def judge(self, digest: str) -> tuple[bool, str]:
+        """(the picture is kept, why); (False, "") when the archive says nothing about it.
+
+        The task's own accepted picture passes only when a later task replaced it; its own rejected one passes; else a
+        copy of another task's picture passes when that task's archive holds it as final or rejected and this task never
+        archived it: it is not this task's result, and nothing is lost with the copy."""
+        rows = self.rows.get(digest, [])
+        own = [row for row in rows if row["task"] == self.task]
+        accepted = [row for row in own if row.get("status") == "final"]
+        if accepted:
+            if not any(self.holds(row) for row in accepted):
+                return False, "is accepted (final) by the task, and no file of its archive holds it as final (missing, changed or never added)"
+            answers = [self._replacement(row) for row in accepted if self.holds(row)]
+            return next((a for a in answers if a[0]), next((a for a in answers if "noted" in a[1]), answers[0]))
+        if any(row.get("status") == "rejected" and self.holds(row) for row in own):
+            return True, "the task's archive holds it as rejected"
+        for status in () if own else ("final", "rejected"):
+            for row in sorted(rows, key=lambda r: (r["task"], r["file"])):
+                if row["task"] != self.task and row.get("status") == status and self.holds(row):
+                    return True, f"a copy of a picture of {row['task']}, whose archive holds it as {status}"
+        return False, ""
 
 
 def _manifest_parts(folder: Path) -> dict[str, dict] | None:
@@ -358,11 +399,12 @@ def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> t
     No refusal means nothing accepted would be lost.
 
     Compared by content, never by name. A master passes when the shared masters/ holds it, or when the task's archive
-    holds it as rejected. A baked picture passes when it is the one its step manifest names and its
+    holds it as rejected, or as accepted and replaced by a later task, or when it is a copy of a picture another task's
+    archive holds as final or rejected (_Archive.judge). A baked picture passes when it is the one its step manifest names and its
     master (and step picture) passes. Any other file is not recognised and refuses."""
     shared = _shared_masters(main)
     names = set(shared.values())
-    rejected = _archived_rejected(main, task)
+    archive = _Archive(main, task)
     problems: list[str] = []
     notes: dict[str, str] = {}
     missing: set[str] = set()
@@ -370,10 +412,14 @@ def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> t
     def judge(digest: str, rel: str, name: str) -> None:
         if digest in shared or digest in notes or digest in missing:
             return
-        if digest in rejected:
-            notes[digest] = f"{rel} goes: the task's archive holds it as rejected"
+        kept, reason = archive.judge(digest)
+        if kept:
+            notes[digest] = f"{rel} goes: {reason}"
             return
         missing.add(digest)
+        if reason:
+            problems.append(f"{rel} {reason}")
+            return
         why = f"differs from {MASTERS_REL}/{name}" if name in names else f"is not in {MASTERS_REL}/"
         problems.append(f"{rel} {why}")
 
@@ -468,7 +514,7 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: s
             refusals.append(f"a file is open: {Path(hit).relative_to(target).as_posix() if hit != str(target) else '.'}")
     size = size_of(target)
     why = [f"candidate set {item.relative_to(target).as_posix()}/ ({size_of(item) / 1e6:.1f} MB) {'goes' if not apply else 'went'} too: every "
-           f"accepted picture is in {MASTERS_REL}/" for item in sets] + notes
+           f"accepted picture is in {MASTERS_REL}/ or kept in the archive" for item in sets] + notes
     if refusals:
         lines = [f"REFUSED task {task} ({size / 1e6:.1f} MB stays): {item}" for item in refusals]
         return (1 if strict else 0), lines
