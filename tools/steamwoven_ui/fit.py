@@ -150,7 +150,8 @@ HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
 MENU_RING = "hardware.menu_ring"   # ARC-UI-5992: made by menu_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 # ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
-TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet",
+TOP_RIVETS = ("hardware.hud_top_rivet_left", "hardware.hud_top_rivet_shade", "hardware.hud_top_rivet_right")     # ARC-UI-5885: beside the lower right one, hud_top_rivet
+TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet", *TOP_RIVETS,
                              *(f"{kind}.{name}_but{state}" for name in ("char", "log", "tmap", "invn", "wmap")
                                for kind, state in (("plate", ""), ("plate", "_hover"), ("plate", "_pressed"), ("glyph", ""), ("glyph", "_lit"))),
                              *(f"state.{name}_on" for name in ("char", "log", "tmap", "invn", "wmap")), *(f"state.{name}_on_pressed" for name in ("log", "tmap", "invn", "wmap"))))
