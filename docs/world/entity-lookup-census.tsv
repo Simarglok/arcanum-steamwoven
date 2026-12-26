@@ -14,15 +14,15 @@ src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	combat-by-m
 src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	record-of-map	1	right	leaves out an NPC of the map that went to another one
 src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	row	1	right	the walk over the map rows; carried companions and created critters are added beside it
 src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	SyncAreaCombatBodies	seed-holder	1	right	the walk over the map rows; carried companions and created critters are added beside it
-src/Arcanum.Godot/Animation/TerrainViewerBodyMoves.cs	AnimateAiMovers	scene-npc	1	right	the bodies of NPCs the AI host holds; the companion group draws its own
+src/Arcanum.Godot/Animation/ViewerBodies.cs	AnimateAiMovers	scene-npc	1	right	the bodies of NPCs the AI host holds; the companion group draws its own
 src/Arcanum.Godot/Items/TerrainViewerGroundItems.cs	SyncAreaGroundBodies	row	2	right	falls to the inventory host, which knows the item by identity
 src/Arcanum.Godot/Ai/TerrainViewerGuardWitnesses.cs	ObjectRowByEntity	row	1	never	the guarded door, container or scenery object of the map
 src/Arcanum.Godot/Interface/TerrainViewerMovingPick.cs	PickRefusalDetail	scene-npc	1	never	a diagnostic line that names map objects; it decides nothing
 src/Arcanum.Godot/Sound/TerrainViewerSoundCallers.cs	NpcOf	scene-npc	1	open	#5886: a follower is not in the scene list, so its barks are silent at home as well as away
-src/Arcanum.Godot/Animation/TerrainViewerTraitBody.cs	SyncTraitBodies	scene-npc	1	open	#5886: a follower is not in the scene list, so its polymorphed body is not drawn at home as well as away
+src/Arcanum.Godot/Animation/ViewerBodiesTrait.cs	SyncTraitBodies	scene-npc	1	open	#5886: a follower is not in the scene list, so its polymorphed body is not drawn at home as well as away
 src/Arcanum.Godot/Traps/TerrainViewerTraps.cs	TrapFiring	row	1	never	the shooter scenery beside a trap
-src/Arcanum.Godot/Animation/TerrainViewerWornBody.cs	SyncWornBodies	combat-by-map	1	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
-src/Arcanum.Godot/Animation/TerrainViewerWornBody.cs	SyncWornBodies	row	2	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
+src/Arcanum.Godot/Animation/ViewerBodiesWorn.cs	SyncWornBodies	combat-by-map	1	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
+src/Arcanum.Godot/Animation/ViewerBodiesWorn.cs	SyncWornBodies	row	2	right	the walk over the map rows; companions from elsewhere are refreshed by RefreshWornCompanions
 src/Arcanum.Presentation/Scenario/QuestWorld.cs	EntityAt	row	1	never	kit helper: names an NPC by the cell its map data stores
 src/Arcanum.Presentation/Scenario/QuestWorld.cs	EntityAt	seed-holder	1	never	kit helper: names an NPC by the cell its map data stores
 src/Arcanum.Presentation/Scenario/QuestWorldBodies.cs	BodyVisualOf	row	1	right	the map row, else the companion and created bodies the kit keeps

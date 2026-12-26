@@ -6,10 +6,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-SCRIPT-040: the effect sounds of the dialog scripts the viewer runs (docs/scripting/scr-dispatcher-runtime.md, sound
-// actions). Play sound
-// plays its effect once without a position (volume 127, centre), play sound on plays it once on the object's tile (the PC or
-// a dialog NPC); scheme requests already went to the session when the run's effects were applied.
+// The effect sounds of the scripts the client runs (docs/scripting/scr-dispatcher-runtime.md, sound actions): "play sound" plays its effect once without a position (volume 127, centre), "play sound on" plays it once on the object's tile
+// (the hero or a dialog NPC). Scheme requests went to the session when the run's effects were applied (ARC-SCRIPT-040).
 public partial class TerrainViewerApp
 {
     private protected int _scriptSoundsPlayed;

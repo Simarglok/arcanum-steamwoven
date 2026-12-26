@@ -6,10 +6,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-040: sound output, the three original channel volumes and the original's sound catalogue for the area's module
-// (docs/audio/viewer-audio.md). The catalogue is opened once per module archive through the same content root as the
-// script content (any map of any module); the palette's sound test plays the original's fixed interface sounds by id,
-// music and ambient play through TerrainViewerAudioScheme (ARC-UI-041), and later tasks add event, voice and interface sounds.
+// The sound of the client: its output, the three original channel volumes and the original's sound catalogue for the area's module, opened once per module archive through the content root of the scripts (docs/audio/viewer-audio.md).
+// The other TerrainViewer*.cs files of this folder and Dialog/TerrainViewerDialogVoice.cs belong to it. They share their state, which nothing else in the game writes (smoke stages do), and read what runs now from ViewerScene.
 public partial class TerrainViewerApp
 {
     /// <summary>The original's fixed interface sound ids (docs/research/audio-evidence.md SN31), in the order the test plays.</summary>
@@ -94,6 +92,16 @@ public partial class TerrainViewerApp
         return (sfx, payload, _audio.Play(payload, AudioChannel.Effects, volume));
     }
 
+    /// <summary>Plays a sound file of the slides (their music, a slide's voice) without a place, at its channel's volume; null without sound output or a catalogue.</summary>
+    private ViewerAudioResult? PlaySlideSound(string file, AudioChannel channel, bool loop = false) => _audio is not { } audio || AreaSoundCatalog() is not { } catalog ? null
+        : audio.Play(catalog.OpenPayload(catalog.ResolveFile(file)), channel, AudioVolumeRules.ChannelVolume(_audioVolumes, channel), loop);
+
+    private protected void StopDeathSound(ref ViewerAudioHandle? handle)
+    {
+        if (handle is { } playing) _audio?.Stop(playing);
+        handle = null;
+    }
+
     /// <summary>Palette: plays the next of the original's interface sounds and reports what happened.</summary>
     private void PaletteSoundTest()
     {
@@ -108,13 +116,6 @@ public partial class TerrainViewerApp
         BindAudioPalette(); RefreshReadyStatus();
     }
 
-    private void BindAudioPalette()
-    {
-        if (_worldPanel is null || !GodotObject.IsInstanceValid(_worldPanel)) return;
-        _worldPanel.SetSoundStatus($"Sound: {AudioSummary()}.");
-        _worldPanel.BindVolumes(_audioVolumes);
-    }
-
     private string AudioSummary() => _audio is null ? "off"
         : $"{(_audio.Audible ? "device " + _audio.Driver : "no output device (" + _audio.Driver + ")")}; effects {_audioVolumes.Effects}, voice {_audioVolumes.Voice}, music {_audioVolumes.Music} ({_audioOrigin})"
           + (_soundContent is { } content ? $"; catalogue {content.Detail}" : "") + (_audioNotice is null ? "" : "; " + _audioNotice);
@@ -127,7 +128,7 @@ public partial class TerrainViewerApp
         // ARC-RENDER-1170: nothing starts under a movie.
         if (!MovieCovering) TickMenuMusic();
         // ARC-UI-026: under the death screen the scene's sounds stand still (only the slides' music and voice play).
-        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) { if (_menuMusic is null) TickSceneSound(); TickPositionalSound(); TickDialogVoice(); TickScriptSounds(); TickInterfaceSounds(); }
+        if (_scene.Mode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) { if (_menuMusic is null) TickSceneSound(); TickPositionalSound(); TickDialogVoice(); TickScriptSounds(); TickInterfaceSounds(); }
     }
 
     private void DisposeAudio()

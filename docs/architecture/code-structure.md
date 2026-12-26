@@ -68,6 +68,7 @@ the client, at most 40 members (`./arcanum port-report`, a `class` row in `tools
 - **The class** holds the state and every method that changes it, in `<Name>Domain*.cs` files of one topic folder. Lists and counters are private, others get read-only views.
 - **Its constructor** takes `SessionCore` and one port, never `GameSessionOwner`, and keeps both in readonly fields. A closed state class it needs is given beside them.
 - **The port** (`IFlightPort`) names the ways back, at most 10. It stands above the class that asks; `GameSessionOwner` implements it explicitly. What changes later (`Goals`) is asked anew each time, never kept.
+  A class that asks nothing back has no port (`ObjectFlagDomain`).
 - **The old names** that callers use on an object stay in one file of `GameSessionOwner` (`GameSessionFlights.cs`) as plain forwarders: the public ones for the host, the private ones for the
   rest of the session. Static methods, nested records and views are named at the class itself (`FlightDomain.TurnedBack`, `_flights.Shots`).
 - **The order**: `SessionCore`, then the state classes, then the cut classes in the order in which they were cut. A class is given only what stands before it and reaches the state of all others
@@ -76,7 +77,7 @@ the client, at most 40 members (`./arcanum port-report`, a `class` row in `tools
 
 ## A class cut out of the client
 
-`ViewerEyeCandy` (playing and drawing eye candy, and its light) is the first one; the next cuts have the same shape:
+`ViewerEyeCandy` (playing and drawing eye candy, and its light) is the first one, `ViewerBodies` (standing and walking bodies) the second; the next cuts have the same shape:
 
 - **The class** is `Viewer<Topic>*.cs` in the topic folders and holds the state and every method that changes it. Private is what only it uses. It is no Godot node: the app stays the only one.
 - **Its constructor** takes `ViewerScene` and one port, never `TerrainViewerApp`, and keeps both in readonly fields. What runs now it reads from the scene.

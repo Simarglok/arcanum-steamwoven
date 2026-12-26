@@ -68,6 +68,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly SessionCore _core;
     private readonly FlightDomain _flights;
     private readonly CarryDomain _carry;
+    private readonly ObjectFlagDomain _writtenFlags;
+    private readonly SpellRunDomain _spells;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -86,6 +88,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _flights = new(_core, this);
         _carry = new(_core, hero, inventory, life, this);
+        _writtenFlags = new(_core, maps);
+        _spells = new(_core, clock, events, inventory, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
@@ -205,11 +209,11 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = CheckMissileRuns(snapshot.Flights, goalTable);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        failure = ImportSpells(snapshot.Spells, out var spellTable, out var maintainBar);
+        failure = SpellRunDomain.ImportSpells(snapshot.Spells, out var spellTable, out var maintainBar);
         var objectFlags = ImmutableSortedDictionary.Create<string, SessionObjectFlags>(StringComparer.Ordinal);
-        if (failure == GameSessionFailure.None) failure = ImportObjectFlags(snapshot.Spells.ObjectFlags, out objectFlags);
+        if (failure == GameSessionFailure.None) failure = ObjectFlagDomain.ImportObjectFlags(snapshot.Spells.ObjectFlags, out objectFlags);
         var traitArt = ImmutableSortedDictionary.Create<string, SessionTraitArt>(StringComparer.Ordinal);
-        if (failure == GameSessionFailure.None) failure = ImportTraitArt(snapshot.Spells.TraitArt, out traitArt);
+        if (failure == GameSessionFailure.None) failure = ObjectFlagDomain.ImportTraitArt(snapshot.Spells.TraitArt, out traitArt);
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportNewspaper(snapshot.Newspaper);
         if (failure != GameSessionFailure.None) return Rejected(failure);
@@ -1666,7 +1670,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(world);
         // A pass inside the spell-run rules (a host port) is refused: it would consume their events without running them.
-        if (_passWorld is not null || _spellRunsBusy || budget < 1 || budget > _events.Limits.MaxPerPass)
+        if (_passWorld is not null || _spells.Busy || budget < 1 || budget > _events.Limits.MaxPerPass)
             return new(GameSessionFailure.InvalidEventPass, null, Array.Empty<SessionLifeFiring>(), new(_identity, _revision));
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         ReturnWaitingTimers(now);
@@ -2065,7 +2069,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // ARC-MAGIC-1190 (XR7, TF3): the join (0x45DE90) first leaves an existing leader (0x45DFC0: the flag is cleared) and then copies the leader's Tempus Fugit flag; the copy needs room in the
         // written-flags bound, so a full bound refuses before anything changes (a clear only edits an entry that exists).
         var copyTempus = JoinCopiesTempusFugit(current.Entity);
-        if (copyTempus && !_objectFlags.ContainsKey(current.Entity) && _objectFlags.Count >= MaxObjectFlagCritters)
+        if (copyTempus && !_writtenFlags.Flags.ContainsKey(current.Entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters)
             return RejectParty(GameSessionFailure.BudgetExceeded, consent);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted, consent);
         // ARC-WORLD-1840: a follower of an NPC leaves that leader first (0x45DFC0 inside the join; its Tempus Fugit flag is cleared, then the hero's copied below).
@@ -2097,7 +2101,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _party.Put(current with { Standing = CompanionStanding.Following, Forced = true, Jilted = false, WaitFlag = false }, true);
         // A waiting NPC lost the flag at the wait (0x4AA7A0), so the leave half of the join has nothing to clear; the clear keeps the join's order all the same.
         ClearTempusFugitOnLeave(entity);
-        if (JoinCopiesTempusFugit(entity) && (_objectFlags.ContainsKey(entity) || _objectFlags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
+        if (JoinCopiesTempusFugit(entity) && (_writtenFlags.Flags.ContainsKey(entity) || _writtenFlags.Flags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
         TakeLeaderConcealment(entity, SessionEventKinds.PlayerEntity);
     }
 
@@ -2743,7 +2747,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     {
         var saved = _events.CaptureSnapshot();
         var runs = SavedSpellRunSlots();
-        return new(saved.RegistryVersion, saved.NextSequence, saved.Events.Where(e => KeepEvent(e, runs))
+        return new(saved.RegistryVersion, saved.NextSequence, saved.Events.Where(e => SpellRunDomain.KeepEvent(e, runs))
             .Select(e => new SessionPendingEvent(e.Sequence, e.Kind, e.DeadlineMs, e.Payload.Entities, e.Payload.Values)).ToArray());
     }
 

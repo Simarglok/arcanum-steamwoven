@@ -13,10 +13,10 @@ namespace Arcanum.TerrainViewer;
 // NPC's, AnimateAiMovers) and, for an NPC that never moved, among the moving bodies the canvas draws over the plan's own T0 body. The restore removes the record and the NPC's own body is back. Not done: a
 // companion's body (drawn by the companion group from its template), the fallen pose of a transformed NPC (AreaFallenPoses reads the T0 visual), the weapon a monster shows in combat mode (the armed ART repairs
 // to bare hands when the monster has none) and the hero (the actor profile is the human's).
-public partial class TerrainViewerApp
+internal sealed partial class ViewerBodies
 {
     // The monster bodies of the shown map by NPC row, the session's records they were built from and the map and host they were built for.
-    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _traitBodies = [];
+    internal Dictionary<AreaObjectKey, AreaDrawCommand> _traitBodies = [];
     private IReadOnlyList<SessionTraitArtRecord> _traitBodiesFrom = [];
     // ARC-DEV-2150: the stamp names the map, host and scene the bodies were built for by weak references: strong fields held the retired map's AreaLoadResult (host -> scene -> area)
     // after a map stage (the resources smoke stage's RETIRED_GENERATION_ALIVE), and a stamp must never keep a generation alive.
@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
     private bool TraitBodiesForIs(AreaLoadResult area, AreaAiHost host, AreaAiScene scene)
         => _traitBodiesFor.Area is { } a && ReferenceEquals(a.Target, area) && _traitBodiesFor.Host is { } h && ReferenceEquals(h.Target, host) && _traitBodiesFor.Scene is { } s && ReferenceEquals(s.Target, scene);
     /// <summary>A cleared scene forgets the monster bodies of its map, their records and the stamp they were built for.</summary>
-    private void RetireTraitBodies()
+    internal void RetireTraitBodies()
     {
         foreach (var key in _traitBodies.Keys) _bodyCycles.Remove(key);
         _traitBodies = []; _traitBodiesFrom = []; _traitBodiesFor = default; _traitArtLoads.Clear();
@@ -39,11 +39,11 @@ public partial class TerrainViewerApp
 
     /// <summary>Brings the monster bodies of the shown map up to date with the session's records: built for each hosted NPC that has one, dropped for each that lost it. Returns whether the set changed (the canvas
     /// is then republished). Cheap when no record exists and none was drawn: one query.</summary>
-    private bool SyncTraitBodies()
+    internal bool SyncTraitBodies()
     {
         var records = _scene.Session?.QueryAllTraitArt() ?? [];
-        var host = _aiHost;
-        var ready = _areaOverlay is not null && host is not null && ExtraArt() is not null;
+        var host = _client.AiHost;
+        var ready = _client.AreaOverlay is not null && host is not null && _client.ExtraArt() is not null;
         if (!ready || records.Count == 0)
         {
             if (_traitBodies.Count == 0) { _traitBodiesFrom = []; return false; }
@@ -55,13 +55,13 @@ public partial class TerrainViewerApp
         if (!ReferenceEquals(_traitBodiesFor.Area?.Target, shown)) _traitArtLoads.Clear();
         _traitBodiesFor = (new WeakReference(shown), new WeakReference(host), new WeakReference(host.Scene));
         _traitBodiesFrom = records;
-        var extra = ExtraArt()!;
-        var frames = (AreaFrameOverlay)AreaFrames();
+        var extra = _client.ExtraArt()!;
+        var frames = (AreaFrameOverlay)_client.AreaFrames();
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         foreach (var record in records)
         {
             if (host!.Scene.Npcs.FirstOrDefault(n => n.Entity == record.Entity) is not { } npc) continue;
-            if (npc.Row.WorldX is null || npc.Row.WorldY is null || Number(npc.Row, CurrentArtSlot) is not { } own) continue;
+            if (npc.Row.WorldX is null || npc.Row.WorldY is null || _client.CurrentArt(npc.Row) is not { } own) continue;
             var aid = TraitArtId(own, record.Art);
             if (!_traitArtLoads.TryGetValue(aid, out var load))
             {
@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
             }
             if (load.Visual is not { } visual || load.Pose is not { } pose) continue;
             frames.Add(pose.Key, pose.Frame);
-            _extraVisuals[visual.Key] = visual;
+            _client.ExtraVisuals[visual.Key] = visual;
             var key = npc.Row.Key;
             // ARC-RENDER-5610: the apply writes the art, not the blit flags (but for the elemental species, whose 0x10 the body styles add), so the NPC's own blend stays on its new body, and so do its scale and shrunk flag (ARC-RENDER-5700).
             bodies[key] = AreaScenePlan.PlaceRow(shown.Plan.Chart, npc.Row, visual) with { Frame = pose.Key };
