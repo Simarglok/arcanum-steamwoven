@@ -54,11 +54,18 @@ another method under a new name, or a list walked by hand, is not found.
 | `AreaCreatedCritters.SummonOf` | a creature a companion summoned took the companion's stored faction, not the one a script had set |
 | `AreaPickPocket.Pressed`, `RowOf` | right for companions (ARC-WORLD-5730), but a created critter could not be robbed; both are replaced by the query |
 
-Not repaired here: the flights of arrows and throws ([#5823](https://github.com/Simarglok/arcanum-steamwoven/issues/5823)), and three readers that miss a follower at home as well
-([#5886](https://github.com/Simarglok/arcanum-steamwoven/issues/5886): barks, polymorphed body, script facing). A companion dismissed on another map is never restocked there ([#5892](https://github.com/Simarglok/arcanum-steamwoven/issues/5892)). The laid item of a refused hand-over at home is [#5887](https://github.com/Simarglok/arcanum-steamwoven/issues/5887).
+Three readers asked the AI scene's own list, which holds no follower of the hero, so they missed a companion at home as well (ARC-RENDER-5886):
+
+| Reader | What was wrong for a companion |
+| --- | --- |
+| `ViewerSoundWorldEvents.NpcOf` (now `CritterRow`) | its attacking, fidget and alerted barks were silent; the original's sound getter (0x4F0ED0) has no follower test |
+| `ViewerBodies.SyncTraitBodies` | under Polymorph it kept its own look; now `RefreshWornCompanions` gives its body the monster's art, alive or dead (0x452B00 tests only for a critter) |
+| `ScriptNpcFacing`, `AreaUseScriptHost.ApplyTransform` | a transform gave the new critter its prototype's facing; the group's own facing goes over now (0x447E89 reads the rotation of the art shown, whoever the NPC is) |
+
+Not repaired here: the flights of arrows and throws ([#5823](https://github.com/Simarglok/arcanum-steamwoven/issues/5823)). A companion dismissed on another map is never restocked there ([#5892](https://github.com/Simarglok/arcanum-steamwoven/issues/5892)). The laid item of a refused hand-over at home is [#5887](https://github.com/Simarglok/arcanum-steamwoven/issues/5887).
 
 ## Tests
 
 `AreaCarriedCompanionEverywhereTests` takes one companion through joining, an order, a changed look, a hit, its death, the map entered again, a load, a loot and its decay, once at home and once on another map, and compares every answer.
 `AreaFollowerLineVoiceTests` says a line to a carried companion, `CreatedCritterRound5586Tests` asks for a created critter, `AreaCarriedCompanionPickPocketTests` for the press of the pick pocket. Opt-in: `QuestScenarioFallenCompanionRealDataTests`, `QuestScenarioCompanionCarryRealDataTests`.
-Smoke stage `follower-home`: `ARC-WORLD-5877 native-smoke visitor-known PASS`, `ARC-RENDER-5824 native-smoke visitor-pool PASS`.
+Smoke stage `follower-home`: `ARC-WORLD-5877 native-smoke visitor-known PASS`, `ARC-RENDER-5824 native-smoke visitor-pool PASS`, `ARC-RENDER-5886 native-smoke companion-readers-home PASS` and `companion-readers-away PASS`.

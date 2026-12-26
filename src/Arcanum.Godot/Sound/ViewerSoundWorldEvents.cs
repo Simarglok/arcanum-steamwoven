@@ -135,17 +135,15 @@ internal sealed partial class ViewerSound
         return new(checked((int)world.X), checked((int)world.Y));
     }
 
-    internal AreaAiNpc? NpcOf(AreaAiHost host, string entity) => host.Scene.Npcs.FirstOrDefault(n => n.Entity == entity);
-
     /// <summary>The sound id of an NPC's alerted bark (its sound base + 5), stored by the setter when the danger update makes it hostile (<see cref="AreaAiScene.AlertedSound"/>);
     /// null without a sound base, or while the local PC is absent or off.</summary>
     internal int? AiAlertedSound(string entity)
     {
         // The danger update asks inside the session's frame step: without a backend nothing is read, and a failing audio content read changes no AI state.
-        if (_audio is null || _client.AiHost is not { } host || NpcOf(host, entity) is not { } npc) return null;
+        if (_audio is null || _client.AiHost is null || _client.CritterRow(entity) is not { } row) return null;
         try
         {
-            return ObjectSoundReader.Read(npc.Row).Fields is { } fields
+            return ObjectSoundReader.Read(row).Fields is { } fields
                 ? SoundCueRules.Critter(CritterSoundAction.Alerted, SessionSoundCues.Critter(fields), SessionSoundCues.LocalPc(HeroSounds()))?.Id : null;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or InvalidOperationException or Arcanum.Data.DatException)
@@ -157,7 +155,7 @@ internal sealed partial class ViewerSound
 
     /// <summary>The fidget the AI host started for an NPC: its fidget bark at its tile (the original plays it on frame 1 of the fidget animation, which is not drawn
     /// for an NPC, so the bark sounds with the fidget's start).</summary>
-    internal void PlayNpcFidgetBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Fidget, "fidget bark");
+    internal void PlayNpcFidgetBark(string entity) => PlayNpcBark(entity, CritterSoundAction.Fidget, "fidget bark");
 
     /// <summary>ARC-COMBAT-4060 (sound kind 3 at the step leaving frame 1, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
     internal void PlayHeroFidgetSound()
@@ -169,12 +167,12 @@ internal sealed partial class ViewerSound
     }
 
     /// <summary>An NPC's attack began and its roll for the attacking bark came up 1 (<see cref="AreaAiNotice.AttackBark"/>, 0x432700).</summary>
-    private void PlayNpcAttackBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Attacking, "attacking bark");
+    private void PlayNpcAttackBark(string entity) => PlayNpcBark(entity, CritterSoundAction.Attacking, "attacking bark");
 
     /// <summary>
     /// ARC-COMBAT-5011 (the dispatcher's use sound, action 2): an NPC's attack began: its wielded weapon's use sound on the NPC, then the attacking bark when its roll came up 1 (an NPC's arrow shot starts the same way).
     /// </summary>
-    internal void PlayNpcAttackStartSounds(AreaAiHost host, string entity, bool bark)
+    internal void PlayNpcAttackStartSounds(string entity, bool bark)
     {
         if (_audio is not null && _scene.Session is { } session && _client.CombatHost?.Worn(session, entity) is { } worn && _client.EntityRow(entity) is { WorldX: not null } row
             && worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is { Entity: { } weapon }
@@ -183,22 +181,23 @@ internal sealed partial class ViewerSound
             var (x, y) = _client.LiveWorldCell(row);
             PlayCueAt(start.Cue, x, y, PositionalSize.Large, "attack");
         }
-        if (bark) PlayNpcAttackBark(host, entity);
+        if (bark) PlayNpcAttackBark(entity);
     }
 
-    private void PlayNpcBark(AreaAiHost host, string entity, CritterSoundAction action, string kind)
+    // ARC-RENDER-5886: the critter is asked for by identity: the AI scene's list leaves out every follower of the hero, whose barks sound like any NPC's.
+    private void PlayNpcBark(string entity, CritterSoundAction action, string kind)
     {
-        if (_audio is null || NpcOf(host, entity) is not { } npc || npc.Row.WorldX is null || ObjectSoundReader.Read(npc.Row).Fields is not { } fields) return;
+        if (_audio is null || _client.CritterRow(entity) is not { WorldX: not null } row || ObjectSoundReader.Read(row).Fields is not { } fields) return;
         if (SoundCueRules.Critter(action, SessionSoundCues.Critter(fields), SessionSoundCues.LocalPc(HeroSounds())) is not { } cue) return;
-        var (x, y) = _client.LiveWorldCell(npc.Row);
+        var (x, y) = _client.LiveWorldCell(row);
         if (PlayCueAt(cue, x, y, PositionalSize.Large, kind).Result?.Started == true) _npcBarks++;
     }
 
     /// <summary>A sound id a goal asked for on an NPC (the alerted bark of the approach goal): played on its tile, nothing without an audio backend.</summary>
-    internal void PlayNpcSoundId(AreaAiHost host, string entity, int? id, string kind)
+    internal void PlayNpcSoundId(string entity, int? id, string kind)
     {
-        if (_audio is null || id is not { } sound || NpcOf(host, entity) is not { } npc || npc.Row.WorldX is null) return;
-        var (x, y) = _client.LiveWorldCell(npc.Row);
+        if (_audio is null || id is not { } sound || _client.CritterRow(entity) is not { WorldX: not null } row) return;
+        var (x, y) = _client.LiveWorldCell(row);
         if (PlayCueAt(new SoundCue(sound), x, y, PositionalSize.Large, kind).Result?.Started == true) _npcBarks++;
     }
 

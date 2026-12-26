@@ -324,12 +324,8 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
     {
         if (_scene.Area is not { } area) return null;
         _client.AreaFrames();
-        AreaVisualRecord? visual = null;
-        if (_client.NpcT0Body(npc.Row.Key) is { } command && _client.TryBodyVisual(command.Visual, out var own)) visual = own;
-        // ARC-COMBAT-2769: a companion's body is its template's (a visitor of another home map has none among the shown map's), as the drawing reads it (AnimateCompanions).
-        else if (_client.AreaCompanions?.Companions.FirstOrDefault(c => c.Entity == npc.Entity) is { } companion
-            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated)) visual = CompanionBodyVisual(companion.Entity, templated);
-        if (visual is null) return null;
+        // The body it is drawn with now: a companion's (ARC-COMBAT-2769) with its worn armour or monster body in it, any other NPC's as the shown map draws it.
+        if (BodyVisualOf(area, npc.Entity) is not { } visual) return null;
         var load = ArmedArt(area, visual, npc.Entity, wanted.Animation, wanted.Weapon, wanted.Shield);
         // ARC-COMBAT-1932: a file that exists nowhere (after the repair and the fallbacks) fails the attack's start; an unreadable one keeps the fixed timing.
         if (load.Status == AreaBodyMoveStatus.ArtMissing) return AreaAiAttackArt.NoFile(wanted);
