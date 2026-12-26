@@ -1,0 +1,141 @@
+# Where is what: from behaviour to code
+
+Look here first for one plain word of the behaviour (door, spell, script), open the files of its row, and only then search wider. Each name is a source file, `src/**/<name>.cs`.
+The first file of a cell is the entry. A large class is split into files with the same beginning, one topic each: list
+`src/**/AreaAiHost*.cs` and take the topic. The columns, and where most of their files lie:
+
+- **Formula**: numbers and conditions without any state (`Arcanum.Simulation`, for scripts and talk `Arcanum.Scripting`).
+- **State**: what the game remembers and the one place that changes it (`Arcanum.Session`; most `GameSession*` files are parts of the class `GameSessionOwner`; the save format is a class of its own).
+- **Host**: reads the map, asks the formula and the state, and carries out the answer in the running world (`Arcanum.World`).
+- **Window**: drawing, sound and input (`Arcanum.Godot`; its models without Godot are in `Arcanum.Presentation`).
+- **Contract**: the page that says how it has to behave.
+
+What lies in which folder: [topic folders](source-folders.md). What new code may do: [rules of the code structure](code-structure.md).
+With an address of the original, search it in [`functions.csv`](../verification/functions.csv).
+
+## What the names mean
+
+- `Rules`: functions without state. A `Host` or the session asks them.
+- `Profile`: the settings a rule is asked with, mostly the Original and the Steamwoven choice (`ItemRuleProfile`); `CrashSiteProfile` holds bounds of a map.
+- `Host`: connects rules and state with a map that is shown or played without a screen.
+- `View`: draws; it decides nothing about the game. `Panel` is the window around it.
+- `Domain` (and `Story`): a closed part of the session's state that only its own methods change.
+- `Area...`: about the shown map or its windows; `TerrainViewer...`: a part of the client's app. Both names are history, not a topic.
+- `...AtLine`: the effect lands at its place in the original's order, between the steps of a script or a move.
+- *kit* means three things: `SteamwovenKit`, `AreaKit...` are the parts HD windows are built of; the *quest kit* (`QuestWorld`) plays
+  quests without a screen; the *opening kit* (`OpeningKitRules`) is what a new hero owns.
+- *PC* and *hero* are the same person: `PC` in what is told of the original, `Hero` in our code. All others are `Npc`; a *critter* is either.
+
+## The table
+
+A row names where to begin, not every file. A row that sends you to the wrong place is corrected in the PR that found it; at most 60 rows.
+`tools/docs_check.py` fails when a file or a page named here does not exist.
+
+### The game as a whole
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| The running game: one change at a time, revision, limits, random numbers, start and end of a session | `OriginalRandom` | `GameSessionOwner`, `GameSessionRandom` | `WorldAssembly` | - | [game-session-runtime](../world/game-session-runtime.md) |
+| A frame of the client: what happens in which order, what the scene shows | `FrameClocks` | `GameSessionFrameClocks` | `AreaFrameDriver`, `FrameStep` | `TerrainViewerApp`, `TerrainViewerWorld` | [clocks-frame](clocks-frame.md) |
+| Original or Steamwoven rules, difficulty (rule modes) | `ItemRuleProfile`, `CombatAnomalyProfile`, `MagicAnomalyProfile` | `GameRules`, `InterfaceRuleProfile` | `AreaOptionsPage` | `TerrainViewerAreaOptions` | [rule-modes](../world/rule-modes.md) |
+| Game time, sleeping and waiting | `ClockCalendar`, `GameTimeFlow` | `GameSessionFrameClocks` | `AreaRest`, `AreaRestFlow` | `TerrainViewerAreaSleep`, `AreaSleepView` | [sleep-window-runtime](../world/sleep-window-runtime.md) |
+| Something happens after a time (event queue) | `GameEventQueue`, `GameEventRegistry` | `GameSessionEvents` | `AreaEvents` | - | [game-event-queue-runtime](../world/game-event-queue-runtime.md) |
+| Saving and loading a game; reading old saves | - | `GameSessionSnapshotCodec`, `GameSessionSnapshotUpgrade`, `GameSaveLibrary` | `AreaQuickSave`, `AreaSaveLaunch` | `TerrainViewerAreaQuickSave` | [game-session-runtime](../world/game-session-runtime.md) |
+| The save and load window | - | `GameSaveLibrary` | - | `TerrainViewerAreaSaveList`, `AreaSaveListPanel`, `AreaSaveListArtView`, `AreaSaveList` | [original-windows](../ui/original-windows.md) |
+
+### Maps, places and light
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| Reading a map and its objects; which part of it is loaded, what a left sector remembers | `SectorCacheRules` | `GameSessionMapChanges`, `GameSessionSectorHistory` | `AreaMapLoadOperation`, `AreaMapRecords`, `AreaMapStreamPolicy`, `AreaResidency` | `TerrainViewerAreaMap`, `TerrainViewerAreaMapStream` | [record-resolver](../world/record-resolver.md) |
+| Going to another map: hero, followers, script teleports | `ChangeOfPlaceRules`, `TransferMoveListRules` | `GameSessionChangeOfPlace`, `GameSessionTransfer` | `AreaChangeOfPlace`, `AreaMapTransfers` | `TerrainViewerChangeOfPlace`, `TerrainViewerAreaMapTransfer` | [change-of-place](change-of-place.md) |
+| World map, town maps, random encounters | `WorldTravelRules`, `EncounterRules` | `GameSessionAreas`, `GameSessionEncounters`, `GameSessionTownMaps` | `AreaWorldMap`, `AreaEncounterHost` | `TerrainViewerAreaWorldMap`, `AreaWorldMapPanel` | [world-map-travel-runtime](../world/world-map-travel-runtime.md) |
+| Day, night, lamps and glows | - | - | `AreaAmbient`, `AreaLocalLighting`, `AreaEyeCandyLights` | `TerrainViewerAreaLighting`, `TerrainViewerAreaLocalLighting` | [area-lighting](../rendering/area-lighting.md) |
+| Drawing ground, walls and roofs; what a wall or roof hides | - | - | `AreaTerrainChunks`, `AreaWallCheck`, `AreaRoofCover` | `TerrainCanvas`, `TerrainCanvasArea`, `TerrainViewerAreaRoofs`, `TerrainViewerAreaWalls` | [roofs](../rendering/roofs.md) |
+| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `GameSessionObjectFlags` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
+
+### Walking
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| A click or key becomes an action of the hero (walk, use, talk, attack) | `HeroClickRules`, `HeroInputRules` | `GameSessionGoals` | `HeroRequests`, `HeroAdapter`, `AreaHeroRunsHost` | `TerrainViewerHeroRequests`, `TerrainViewerHeroRuns` | [goal-table](goal-table.md) |
+| Finding a way and walking it: route, steps, pace | `RoutePlanner`, `RouteFollower`, `ImmediatePathWalk` | `GameSessionCells` | `AreaRouteSource`, `AreaRouteApproachPlanner`, `WalkPaces` | `TerrainViewerMovement`, `TerrainViewerGait` | [click-route-runtime](../world/click-route-runtime.md) |
+| Who stands where and is in the way of others | `TileSharerRules` | `GameSessionNpcPlacement` | `AreaOccupancy`, `AreaPcOverlay` (for the hero), `AreaAiHostOccupancy` (for NPCs), `AreaLiveCell` | `TerrainViewerHeroLocation` | [click-route-runtime](../world/click-route-runtime.md) |
+| Doors and locks: open, close, lock | `LockRules`, `ExecutorDoorGoals` | `GameSessionLocks`, `GameSessionKeys` | `AreaDoorHost`, `AreaPortals`, `AreaPortalSteps`, `AreaAiHostCritters` | `TerrainViewerAreaPortals` | [lock-state-runtime](../world/lock-state-runtime.md) |
+
+### Characters
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| Stats and what changes them (effects) | `CharacterStatRules`, `CharacterStatsOwner`, `EffectModifiers` | `GameSessionHero`, `GameSessionEffects`, `GameSessionNpcEffects`, `EffectDomain` | `AreaScriptNpcStats` | - | [character-stats-runtime](../world/character-stats-runtime.md) |
+| Experience, levels, character points, automatic level-ups | `ExperienceRules`, `CharacterPointRules`, `AutoLevelRules` | `GameSessionExperience`, `GameSessionPoints`, `GameSessionAdvancement` | `AreaAdvancement` | `TerrainViewerLevelMessages` | [experience-runtime](../world/experience-runtime.md) |
+| Character sheet: its pages, buttons and lists | - | - | `AreaCharacterSheet`, `AreaSkillsPage`, `AreaSpellsPage`, `AreaSchemesPage` | `TerrainViewerAreaSheet`, `AreaCharacterSheetArtView`, `AreaCharacterSheetPageView`, `AreaCharacterSheetSpellsView`, `AreaCharacterSheetSchemesView` | [terrain-viewer](../rendering/terrain-viewer.md) |
+| A new character: race, background, opening kit | `CharacterCreationRules`, `OpeningKitRules` | `GameSessionBackground` | `AreaNewCharacter`, `AreaCreationEditor`, `AreaOpeningShop` | `TerrainViewerAreaCreationEditor`, `AreaNewCharacterArtView` | [terrain-viewer](../rendering/terrain-viewer.md) |
+| Weight carried and what it does | `CarryRules` | `GameSessionCarry`, `GameSessionEncumbrance`, `GameSessionNpcEncumbrance`, `GameSessionNpcLoad` | - | - | [inventory-runtime](../world/inventory-runtime.md) |
+| What people think of the hero: reaction, reputation | `ReactionRules`, `ReputationRules` | `GameSessionReaction`, `GameSessionReputation` | `AreaReactionFacts`, `AreaReputations` | - | [npc-reaction-runtime](../world/npc-reaction-runtime.md) |
+
+### Combat
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| Whether a blow hits and what it does (hit, damage, critical) | `AttackRules`, `AttackResolver`, `CriticalEffects` | `GameSessionAttack`, `GameSessionCritical` | `AreaCombat` | - | [attack-resolver-runtime](../world/attack-resolver-runtime.md) |
+| The hero attacks; line of fire | `RealTimeCombatRules`, `LineOfFireRules` | `GameSessionAttack`, `GameSessionAmmo` | `AreaHeroAttacks`, `AreaHeroBlows`, `AreaLineOfFire` | `TerrainViewerAttack` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
+| Turn-based rounds, action points | `TurnBasedRules` | `GameSessionCombat`, `GameSessionRoundCallback`, `CombatDomain` | `AreaCombatRound`, `AreaHeroCombatHost`, `AreaRoundScan` | `TerrainViewerTurnBased`, `AreaCombatHud` | [turn-based-round-runtime](../world/turn-based-round-runtime.md) |
+| Shots and throws; the script of a thrown item | `ThrowRules`, `ProjectileRules` | `GameSessionHeroThrow`, `GameSessionProjectiles` | `AreaProjectileHost`, `AreaHeldThrow`, `AreaThrownItemScripts`, `AreaUseScriptHostItemRuns` | `TerrainViewerProjectiles`, `TerrainViewerThrownItems` | [goal-table](goal-table.md) |
+| Wounds, falling down, dying | `LifeRules`, `DyingAnimationRules`, `KnockbackRules` | `GameSessionLife`, `GameSessionCritterStates` | `AreaHeroDeath`, `AreaHeroKnockdown`, `AreaKnockbackHost` | `TerrainViewerDyingAnimation`, `TerrainViewerHeroDeath` | [life-state-runtime](../world/life-state-runtime.md) |
+| What is left of the dead: blood, bodies | `BloodPoolRules`, `BodyDecayRules` | `GameSessionBloodPools`, `GameSessionBodyDecay` | `AreaFallenPoses` | `TerrainViewerBloodPools` | [hero-attack-runtime](../world/hero-attack-runtime.md) |
+
+### Items
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| Items in the grid: take, move, stack, give | `InventoryArrangeRules` | `InventoryDomain`, `GameSessionInventory`, `GameSessionHolderGrid`, `GameSessionNpcTransfer` | `AreaInventoryHost`, `AreaInventoryDrag` | `TerrainViewerAreaInventory`, `AreaInventoryPanel` | [inventory-runtime](../world/inventory-runtime.md) |
+| Items on the ground: drops, piles, what an owner leaves behind | `DropPlacementRules`, `JunkPileRules` | `GameSessionHeroDrop`, `GameSessionDestroyDrop`, `GameSessionJunkPiles` | `AreaDropMap` | `TerrainViewerGroundItems` | [inventory-runtime](../world/inventory-runtime.md) |
+| Wearing and wielding, choosing the best weapon | `EquipmentRules`, `EquipmentChoice` | `GameSessionEquipment`, `GameSessionEquipBest`, `GameSessionNpcWear`, `GameSessionNpcWieldScripts` | `AreaHeroDollToggle`, `AreaHeroAutoSwitch`, `AreaAiHostItems` | `TerrainViewerAreaHeroDollMoves` | [equipment-runtime](../world/equipment-runtime.md) |
+| Using an item, also on a target | `ExecutorItemTileUse` | `GameSessionItemScripts`, `SessionItemTileUse` | `AreaItemUse`, `AreaItemAiming` | `TerrainViewerAreaItemUse`, `TerrainViewerItemAiming` | [goal-table](goal-table.md) |
+| Looting containers and the dead | - | `InventoryDomain.Holders`, `GameSessionGeneratedOnce` | `AreaContainerLoot`, `AreaContainerOpening`, `AreaLootArt` | `TerrainViewerAreaContainerLoot` | [inventory-runtime](../world/inventory-runtime.md) |
+| Trade and gambling: prices, shops, new stock, bets | `TradeRules`, `RestockRules`, `GamblingRules` | `GameSessionBarter`, `GameSessionRestock`, `GameSessionGambling` | `AreaBarter`, `AreaRestock`, `AreaShopMerchant` | `TerrainViewerAreaBarter`, `AreaBarterPanel` | [barter-runtime](../world/barter-runtime.md) |
+| Wear, breaking and repair of items | `ItemDurabilityRules`, `CombatWearRules`, `ItemServiceRules` | `GameSessionDurability`, `GameSessionRepair`, `DurabilityDomain` | `AreaItemService` | `TerrainViewerAreaItemService` | [item-durability-runtime](../world/item-durability-runtime.md) |
+| Schematics and assembling, tech degrees | `SchematicAssemblyRules`, `TechDegreeRules` | `GameSessionAssembly`, `GameSessionSchematics`, `GameSessionTechnology` | `AreaSchematicData` | `TerrainViewerAreaSchematics`, `AreaSchematicsPanel` | [schematic-assembly-runtime](../world/schematic-assembly-runtime.md) |
+
+### Magic and skills
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| Casting a spell: cost, target, missile | `SpellCostRules`, `SpellTargetRules`, `SpellMissileRules` | `SessionSpellCaster`, `GameSessionMagic`, `GameSessionMissiles` | `AreaHeroCastGoals`, `AreaSpellCasting`, `AreaMissileHost` | `TerrainViewerSpellCast`, `TerrainViewerSpellMissiles` | [spell-cast-host](../world/spell-cast-host.md) |
+| A spell keeps running, ends or is dispelled; maintain bar | `SpellRunRules`, `SpellRunSystem`, `MaintainBarRules` | `GameSessionSpellRuns`, `SessionSpellCasterDispel` | `AreaSpellHolds` | `TerrainViewerMaintainBar` | [spell-run-rules](../world/spell-run-rules.md) |
+| What a spell does to its target; resistance | `SpellResistanceRules`, `SpellDamageRules`, `SpellTargetStage` | `SessionSpellCaster`, `SessionSpellCasterComponents`, `SessionSpellCasterDamageSteps`, `SessionSpellCasterEffects` | `AreaSpellSocial`, `AreaTraitEquipment` | `TerrainViewerSummon`, `TerrainViewerTrait` | [spell-cast-host](../world/spell-cast-host.md) |
+| Visual effects (eye candy) | `SpellEyeCandyRules`, `HitGoreRules` | `SessionSpellCaster` | `AreaEyeCandyHost`, `AreaCastEyeCandy`, `AreaBodyStand` | `TerrainViewerEyeCandy` | [goal-table](goal-table.md) |
+| Skills: heal, pick pocket, pick lock, prowl | `SkillCheckRules`, `HealRules`, `PickPocketRules`, `PickLockRules`, `StealthRules` | `GameSessionHeal`, `GameSessionPickPocket`, `GameSessionPickLock`, `GameSessionStealth` | `AreaPickPocket`, `AreaLockpicks` | `TerrainViewerSkillBar`, `TerrainViewerStealth` | [skill-check-runtime](../world/skill-check-runtime.md) |
+| Traps: find, disarm, lay, set off | `TrapRules`, `TrapDeviceRules` | `GameSessionTraps`, `GameSessionTrapDevices`, `SessionSpellCasterTraps` | `AreaTraps`, `AreaTrapShooters` | `TerrainViewerTraps`, `TerrainViewerAreaDisarm` | [trap-state-runtime](../world/trap-state-runtime.md) |
+
+### What NPCs do
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| Which NPCs the AI runs, and when each has its turn | `SchedulerRules` | `GameSessionAi` | `AreaAiHost`, `AreaAiMovers`, `AreaAiHostRoster`, `AreaAiHostSlot`, `AreaAiHostSchedule` | `TerrainViewerAi` | [ai-scheduler](../world/ai-scheduler.md) |
+| An NPC's chosen action step by step (goal run) | `ExecutorRules`, `ExecutorActionGoals`, `GoalRunTable` | `GameSessionGoals`, `GameSessionExecutor` | `AreaAiHostRuns`, `GoalStepper` | - | [ai-executor](../world/ai-executor.md) |
+| Friend or enemy, flight, witnesses | `HostilityRules`, `DangerRules`, `MoraleRules`, `GuardWitnessRules` | `GameSessionHostility`, `GameSessionDanger`, `GameSessionMorale` | `AreaAiHostDanger`, `AreaAiHostStruck`, `AreaAiHostPerception`, `AreaGuardWitnesses` | `TerrainViewerGuardWitnesses` | [ai-hostility](../world/ai-hostility.md) |
+| An NPC in a fight: weapon, spells, help | `SupportRules`, `ActionLists`, `AiAttackSwing` | `GameSessionSupport`, `GameSessionNpcAttack`, `SessionSpellCasterAi` | `AreaAiHostAttack`, `AreaAiHostSupport`, `AreaAiHostCasting`, `AreaAiHostThrows` | - | [ai-support](../world/ai-support.md) |
+| An NPC outside a fight: idling, daily places, beds, picking things up | `GroundRules`, `NpcRouteRules`, `TimedFidgetRules` | `GameSessionNpcPickup`, `GameSessionNpcBed`, `GameSessionNpcRouteState` | `AreaAiHostRuns`, `AreaAiHostGround`, `AreaAiHostRoutes`, `AreaAiHostBeds`, `AreaTimedFidget` | `TerrainViewerTimedFidget` | [ai-host](../world/ai-host.md) |
+| Followers: join, leave, orders, loyalty | `FollowerRules`, `FollowConsentRules`, `CompanionOrderRules`, `CompanionLoyaltyRules` | `GameSessionParty`, `GameSessionFollowers`, `GameSessionOrders`, `GameSessionLoyalty` | `AreaCompanions`, `AreaCompanionRoster`, `AreaCompanionOrders` | `TerrainViewerCompanions`, `TerrainViewerCompanionOrders` | [party-runtime](../world/party-runtime.md) |
+
+### Talk, scripts and story
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| A conversation: lines, replies and what a reply does | `DialogConversation` | `SessionDialogPartyPort`, `SessionDialogQuestPort` | `AreaConversation`, `AreaDialogFlow`, `AreaGreeting` | `TerrainViewerConversation`, `AreaConversationPanel` | [dialog-conversation-runtime](../scripting/dialog-conversation-runtime.md) |
+| A script runs: which one, when, in what order its effects land | `ScrDispatcher`, `ScrInterpreter` | `GameSessionItemScripts` | `AreaUseScriptHost`, `AreaScriptHost` (talk), `AreaScriptHooks` (NPCs), `AreaItemScriptHost`, `AreaUseScriptHostRunPoints`, `AreaUseScriptHostFinish`, `ScrEffectApplier` | `TerrainViewerScriptHooksLive` | [scr-dispatcher-runtime](../scripting/scr-dispatcher-runtime.md) |
+| What a script can find out about the world: objects, critters, story | `ScrWorldService` | `GameSessionScriptStats`, `GameSessionScriptItems` | `AreaUseScriptHostVicinityQueries`, `AreaUseScriptHostObjectQueries`, `AreaUseScriptHostCritterQueries`, `AreaUseScriptHostStoryQueries` | - | [scr-dispatcher-runtime](../scripting/scr-dispatcher-runtime.md) |
+| What a script remembers and changes on its object: flags, counters, variables | `GlobalFlagOwner` | `GameSessionScriptStores`, `GameSessionItemScripts` | `AreaUseScriptHostSlots`, `AreaUseScriptHostItemRuns` | - | [global-flag-state-runtime](../scripting/global-flag-state-runtime.md) |
+| Lines over heads and in the message window | `ScrPrintedLine` | - | `AreaScriptFloatActions`, `AreaScriptMessages`, `AreaFollowerSpeech` | `TextBubbles`, `TerrainViewerAreaFloaters`, `AreaMessageLog` | [terrain-viewer](../rendering/terrain-viewer.md) |
+| Quests, logbook, newspapers, books | - | `Story`, `GameSessionKillLog`, `GameSessionNewspaper`, `GameSessionReading` | `AreaScriptStory`, `AreaReading` | `TerrainViewerAreaLogbook`, `TerrainViewerAreaReading` | [reading-window-runtime](../world/reading-window-runtime.md), [logbook](../rendering/terrain-viewer.md#logbook-arc-ui-008) |
+
+### Screen, sound and controls
+
+| Behaviour | Formula | State | Host | Window | Contract |
+| --- | --- | --- | --- | --- | --- |
+| What the pointer is on, cursor, open window (interface mode) | - | - | `AreaHover`, `AreaHoverIndex`, `PickHideRules`, `InterfaceModes` | `TerrainViewerAreaHover`, `TerrainViewerCursor`, `TerrainViewerInterfaceModes` | [interface-modes](interface-modes.md) |
+| Bars of the game view: hotkeys, counters, lights, life bars | `HotkeyRules` | `GameSessionHotkeys`, `GameSessionBarLights` | `InterfaceBarVisibility` | `TerrainViewerAreaGameBar`, `AreaGameBarPanel`, `TerrainViewerHotkeyBar`, `TerrainViewerBarCounters` | [terrain-viewer](../rendering/terrain-viewer.md) |
+| Music, voices and sound effects | `SoundCueRules` | `GameSessionSound`, `SessionSoundCues` | `AreaSoundListener`, `AreaStrikeWeapon` | `TerrainViewerAudio`, `TerrainViewerAudioScheme`, `TerrainViewerSoundCallers`, `TerrainViewerDialogVoice` | [sound-cues](../audio/sound-cues.md) |
+| HD pictures and the Steamwoven look of windows | - | - | `HdPresentation` | `HdPackSource`, `TerrainViewerHd`, `SteamwovenKit`, `SteamwovenLayout`, `SteamwovenKitStore` | [hd-pack](../formats/hd-pack.md) |
