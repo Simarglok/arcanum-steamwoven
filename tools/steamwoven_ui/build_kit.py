@@ -599,7 +599,7 @@ LOGBOOK_FRAME = "sheet.book_quests"
 # ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
 READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
-# ARC-UI-5793 (BD-D): the pictures a written item or a script opens there; reading_picture.py holds the places and says what each is made from (a test pins the ids)
+# ARC-UI-5793 (BD-D): the pictures a written item or a script opens there; reading_picture.py pins the accepted files (a test pins the ids)
 READING_PICTURES = frozenset({"sheet.tarantsewer", "sheet.tarantmap", "sheet.saltysmap", "sheet.tollosmap", "sheet.tullamural", "sheet.mazzerinsmystery", "sheet.musicboxmap", "sheet.bloodstone",
                               "sheet.vorman"})
 # ARC-UI-5833, ARC-UI-5847: the reading window, the logbook, the schematic window, the inventory family and the character sheet have one wood, the original's own plank in high resolution (plank.py)
@@ -765,8 +765,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
         if ident in READING_PICTURES:  # ARC-UI-5793 (BD-D): a script-given picture with its shadow, clear round it
             part["status"], part["provenance"] = "master", f"rule:reading_picture:{ident}"
-            finer = "its Real-ESRGAN enlargement" if ident == "sheet.mazzerinsmystery" else "the old HD pack's frame"
-            part["note"] = f"the original art with the finer detail of {finer}, corrected to the art's pixels; its own cast shadow, clear round it (reading_picture.py)"
+            part["note"] = "worked by hand from the original art, its enlargement and the HD pack's frame; its own cast shadow, clear round it; accepted by the owner, pinned and checked by reading_picture.py"
         if ident in MENU_PIECES or ident == MENU_COVER:  # ARC-UI-2934 (BD-G)
             part["status"], part["provenance"] = "generated", f"codex:menu_backdrop:{ident}"      # the plank's fine detail has two Codex pictures (plank.py)
             what = ("the preview's frame, a cut of the same picture as backdrop.saveloadbackground, the oval open" if ident == MENU_COVER else
