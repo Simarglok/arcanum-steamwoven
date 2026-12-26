@@ -10,7 +10,7 @@ Two sources (`--source`), by size:
   signs stay solid. `pack` keeps the pack cut for comparison.
 * The wide button's dome (art 357, 51 units), `--dome`: `smooth` is pack-first (rule P), the player's own HD-pack frame of each state, with the fine grain of the pack's upscale (the dot grid, thin scratches and a thin ring that the
   original's smooth olive has not) smoothed off the dome's face by rule (owner 2026-11-26, #3365; the large soft spots, the highlight and the rim stay); `pack` keeps the frame as it is; `olive` is the accepted olive plate of #3202
-  (`masters/plate.combat_button.png`), enlarged to the dome's circle, its pressed look the darkening of art 357's own pressed frame (rule E, `button_kit.render_crisp`).
+  (pinned, `pinned_source.py`), enlarged to the dome's circle, its pressed look the darkening of art 357's own pressed frame (rule E, `button_kit.render_crisp`).
 
 Every part is cut by an ANALYTIC round alpha (an even smoothed edge, the colour outside it carried outwards so nothing of an old background is mixed in). The soft shadow under a round button is the run-time layer's (`AreaKitRoundParts`, #3249 and
 #3288) and is not baked.
@@ -44,10 +44,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import button_kit, pngio, prompt_library, school_kit
+    from . import button_kit, pinned_source, pngio, prompt_library, school_kit
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import button_kit  # type: ignore
+    import pinned_source  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
     import school_kit  # type: ignore
@@ -56,7 +57,7 @@ Image = pngio.Image
 Circle = school_kit.Circle
 TOOL_VERSION = 1
 MANIFEST = HERE / "kit.json"
-OLIVE_PLATE = "plate.combat_button"     # the accepted olive round face of #3202 (glossy arc baked in), 138 x 138 px
+OLIVE_PLATE = "combat_button_3202"      # `pinned_source`: the accepted olive round face of #3202 (glossy arc baked in), 138 x 138 px
 OLIVE_EXTRUDE_PX = 1.5                  # px of the olive master: the colour inside this far from its edge is carried outwards
 DOMES = ("smooth", "pack", "olive")     # the dome of the wide button (51 units): the pack's frames with the face's grain smoothed off (#3365); `pack` the frames as they are; `olive` the variant built from the #3202 plate
 # The smoothing of the dome's face, in original units: a median takes out the thin scratches and the thin ring of the pack's upscale, a Gaussian its dot grain; the large soft spots stay. It fades out from the first radius of SMOOTH_FACE
@@ -67,7 +68,7 @@ SMOOTH_FACE = (20.8, 22.0)
 SOURCES = ("codex", "pack")             # the source of the parts under ~40 units (the ringed buttons and the wells): owner rule of 2026-11-26 (#3272): Codex by default, generated large and reduced; the pack frame kept for comparison
 CODEX_BATCH = "B-BUTTONS-3269"
 CODEX_FRAME_PX = 8                      # px per art unit of a placed Codex frame (twice the pack's), reduced once to the master by `cut`
-BRASS_REFS = ("hardware.hud_ring", "hardware.menu_ring")   # the accepted brass of the strips' metal (#3259, #3260): a generated ring takes its tone (it came back yellower and lighter)
+BRASS_REFS = ("hud_ring_2481", "menu_ring_3260")   # `pinned_source`, never the masters (ARC-UI-5881 and ARC-UI-5992 replaced both): the accepted brass of the strips' metal (#3259, #3260): a generated ring takes its tone (it came back yellower and lighter)
 BRASS_INNER = (0.80, 0.84)              # shares of the cut radius: from nothing to the whole tone change (inside lie the black gap and the dome)
 BRASS_DARK = (6.0, 16.0)                # CIE L*: a darker pixel (the ring's outline, the gap) keeps its colour, a lighter one takes the tone
 # The burning signs (owner 2026-11-26): the outline is Codex's, the inside the original's own cells as even squares (rule E, as art 299 of #3270). Idle signs of the buttons stay solid.
@@ -320,9 +321,7 @@ def original_frame(frames: Path, b: Button, number: int) -> Image:
 
 def olive_parts(local_root: Path, frames: Path) -> dict[str, Image]:
     """The olive look of the dome: the idle face and the pressed overlay (what art 357's pressed frame darkens and lights over its idle frame, rule E)."""
-    plate = local_root / "masters" / f"{OLIVE_PLATE}.png"
-    if not plate.is_file():
-        raise RingError(f"no master {plate} (the accepted olive plate of #3202)")
+    plate = pinned_source.path(local_root, OLIVE_PLATE, RingError)
     master = master_of(DOME)
     face = olive_dome(pngio.read(plate), DOME.circles[0], master)
     idle, pressed = (original_frame(frames, DOME, DOME.frames[s]) for s in ("idle", "pressed"))
@@ -363,10 +362,7 @@ def reference_brass(local_root: Path) -> Stats:
     """The tone of the accepted brass: the lit pixels of the reference masters."""
     colours = []
     for name in BRASS_REFS:
-        path = local_root / "masters" / f"{name}.png"
-        if not path.is_file():
-            raise RingError(f"no master {path} (the accepted brass tone)")
-        image = pngio.read(path)
+        image = pngio.read(pinned_source.path(local_root, name, RingError))
         for k in range(0, len(image.data), 4):
             if image.data[k + 3] >= 200:
                 colour = button_kit.lab(*image.data[k:k + 3])
@@ -793,8 +789,8 @@ def record_of(local_root: Path, frames: Path, b: Button, ident: str, dome: str, 
     source = "none (empty layer)"
     if state is not None and b == DOME and dome == "olive":
         source = "the olive plate of #3202" if state == "idle" else "the original's frames (rule E)"
-        plate = local_root / "masters" / f"{OLIVE_PLATE}.png"
-        sources[f"masters/{OLIVE_PLATE}.png"] = {"sha256": button_kit.sha256_file(plate)}
+        plate = pinned_source.SOURCES[OLIVE_PLATE]
+        sources[plate.file] = {"sha256": plate.sha256}
         if state == "pressed":
             for number in sorted(b.frames.values()):
                 sources[f"census/{b.folder}/f{number}"] = {"sha256": button_kit.sha256_file(frames / b.folder / f"f{number}.png")}
@@ -815,7 +811,7 @@ def record_of(local_root: Path, frames: Path, b: Button, ident: str, dome: str, 
             if state != "idle":   # the idle frame sets the ring's tone change for every state
                 sources[f"work/{CODEX_BATCH}/placed/{b.name}-f{b.frames['idle']}"] = {"sha256": button_kit.sha256_file(codex_frame(local_root, b, "idle")), "use": "brass tone of the ring"}
             for name in BRASS_REFS:
-                sources[f"masters/{name}.png"] = {"sha256": button_kit.sha256_file(local_root / "masters" / f"{name}.png"), "use": "brass tone of the ring"}
+                sources[pinned_source.SOURCES[name].file] = {"sha256": pinned_source.SOURCES[name].sha256, "use": "brass tone of the ring"}
     elif state is not None:
         source = "pack"
         path, index_sha = school_kit.pack_path(school_kit.pack_local(local_root), b.name, b.frames[state])
@@ -853,8 +849,8 @@ def cmd_check(args: argparse.Namespace) -> int:
                     raise RingError(f"{b.name} {state}: the placed Codex frame is {placed.w} x {placed.h}, not the art's size x {CODEX_FRAME_PX}")
         if args.source == "codex" and b in RINGED:
             reference_brass(args.local_root)
-    if args.dome == "olive" and not (args.local_root / "masters" / f"{OLIVE_PLATE}.png").is_file():
-        raise RingError(f"no master {OLIVE_PLATE} (the accepted olive plate of #3202)")
+    if args.dome == "olive":
+        pinned_source.path(args.local_root, OLIVE_PLATE, RingError)
     print(f"RING BUTTON KIT check PASS ({len(selected(args))} arts)")
     return 0
 
