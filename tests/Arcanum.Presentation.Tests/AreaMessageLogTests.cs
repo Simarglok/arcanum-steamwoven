@@ -14,7 +14,7 @@ public sealed class AreaMessageLogTests
     private static AreaMessageEntry Hover(string text) => AreaMessageEntry.Text(AreaMessageKind.Hover, text);
     private static AreaMessageEntry Level(int level) => new(AreaMessageKind.LevelUp, "Level up", $"Level {level}", "Unspent points: 1");
 
-    /// <summary>ARC-UI-6149: the count tells an attempt that posted its result, a repeated one too, from one that posted nothing; a hint does not count.</summary>
+    /// <summary>The count tells an attempt that posted its result, a repeated one too, from one that posted nothing; a hint does not count (ARC-UI-6149).</summary>
     [TestMethod]
     public void EveryStoredPostCountsTheRepeatedOneToo()
     {
