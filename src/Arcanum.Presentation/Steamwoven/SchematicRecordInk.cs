@@ -22,7 +22,7 @@ public static class SchematicRecordInk
 
     /// <summary>A redraw: paper is lighter than the first share of the picture's middle light; a place is drawn under the second share of the paper's light this near to the original's drawing, and under the third as far as a redraw may reach over it.</summary>
     private const float PaperLight = 0.85f, Drawn = 0.90f, Firm = 0.75f;
-    private const int Near = 3, Far = 16;
+    private const int Near = 3, Far = 16, Inside = 4;
 
     /// <summary>The ink of a redraw fades in between these two shares of the paper's light, so the paper's own grain leaves no trace.</summary>
     private const float InkFrom = 0.99f, InkFull = 0.89f;
@@ -38,8 +38,9 @@ public static class SchematicRecordInk
     {
         if (width < Width || height < Height || rgba.Length != width * height * 4 || original.Length != Count * 4 || bare.Length != Count * 4) return null;
         var own = OwnInk(original, bare);
-        var body = OwnDrawing(own);
-        return width == Width && height == Height ? Original(own, body) : Redraw(rgba, width, height, body);
+        var solid = OwnDrawing(own);
+        var body = Filled(solid);
+        return width == Width && height == Height ? Original(own, body) : Redraw(rgba, width, height, solid, body);
     }
 
     /// <summary>The original's three channels as shares of the bare sheet's. On the ruling's lines, where the sheet has no light to compare with, what stands on the two sides goes straight across.</summary>
@@ -48,16 +49,17 @@ public static class SchematicRecordInk
         float[][] ink = [new float[Count], new float[Count], new float[Count]];
         for (var i = 0; i < Count; i++)
             for (var k = 0; k < 3; k++) ink[k][i] = Math.Min(1f, original[i * 4 + k] / (float)Math.Max(bare[i * 4 + k], (byte)1));
-        foreach (var channel in ink) AcrossRuling(channel, OwnReach, keepLighter: false);
+        foreach (var channel in ink) AcrossRuling(channel);
         return ink;
     }
 
+    // The original's drawing, open where it leaves the sheet bare.
     private static bool[] OwnDrawing(float[][] ink)
     {
         var light = Boxed(Boxed(Light(ink), 1, Width, 1, Height, Width), 1, Height, Width, Width, 1);
         var dark = new bool[Count];
         for (var i = 0; i < Count; i++) dark[i] = light[i] < OwnDrawn;
-        return Filled(Grown(Pieces(dark, piece => piece.Count >= Least), 1));
+        return Grown(Pieces(dark, piece => piece.Count >= Least), 1);
     }
 
     private static byte[] Original(float[][] own, bool[] body)
@@ -71,12 +73,12 @@ public static class SchematicRecordInk
         return ink;
     }
 
-    private static byte[] Redraw(ReadOnlySpan<byte> rgba, int width, int height, bool[] body)
+    private static byte[] Redraw(ReadOnlySpan<byte> rgba, int width, int height, bool[] solid, bool[] body)
     {
         var small = Reduced(rgba, width, height);
         var (light, near) = (Light(small), Grown(body, Near));
         var paper = Paper(small, light, near);
-        var share = RedrawDrawing(light, paper, body, near);
+        var share = RedrawDrawing(small, light, paper, solid, body, near, out var line);
         var ink = new byte[rgba.Length];
         var (stepX, stepY) = ((float)Width / width, (float)Height / height);
         Span<float> of = stackalloc float[3];
@@ -93,6 +95,7 @@ public static class SchematicRecordInk
                 var drawn = share[a] * wa + share[b] * wb + share[c] * wc + share[d] * wd;
                 if (drawn <= 0f) continue;
                 for (var k = 0; k < 3; k++) of[k] = Math.Min(1f, rgba[at + k] / (paper[k][a] * wa + paper[k][b] * wb + paper[k][c] * wc + paper[k][d] * wd));
+                if (line[(int)((y + 0.5f) * stepY) * Width + (int)((x + 0.5f) * stepX)]) drawn *= Math.Clamp(((OfRuling(of[0], of[1]) ? 0.72f : 0.88f) - of[0]) / 0.12f, 0f, 1f);
                 var fade = Math.Clamp((InkFrom - Luma(of[0], of[1], of[2])) / (InkFrom - InkFull), 0f, 1f);
                 drawn *= fade * fade * (3 - 2 * fade);
                 for (var k = 0; k < 3; k++) ink[at + k] = (byte)MathF.Round(255 * (1 - (1 - of[k]) * drawn));
@@ -169,42 +172,55 @@ public static class SchematicRecordInk
         return most[most.Count / 2];
     }
 
-    /// <summary>How much of each unit belongs to the redraw's drawing, 0 to 1 with a soft edge.</summary>
-    private static float[] RedrawDrawing(float[] light, float[][] paper, bool[] body, bool[] near)
+    /// <summary>
+    /// How much of each unit belongs to the redraw's drawing, 0 to 1 with a soft edge, and where one of the redraw's own ruling lines may run beside the drawing (<paramref name="line"/>). The ruling is orange ink: it leaves the paper's red as light as it was, and a drawing
+    /// darkens it, so on the lines the red says what is drawn.
+    /// </summary>
+    private static float[] RedrawDrawing(float[][] small, float[] light, float[][] paper, bool[] solid, bool[] body, bool[] near, out bool[] line)
     {
-        var (share, calm, dark, far) = (new float[Count], new float[Count], new bool[Count], Grown(body, Far));
-        for (var i = 0; i < Count; i++) share[i] = light[i] / Luma(paper[0][i], paper[1][i], paper[2][i]);
-        AcrossRuling(share, LineReach, keepLighter: true);
+        var (share, dark, far) = (new float[Count], new bool[Count], Grown(body, Far));
+        line = new bool[Count];
+        for (var i = 0; i < Count; i++)
+        {
+            var (y, x) = Math.DivRem(i, Width);
+            line[i] = OnLine(x, LineX) || OnLine(y, LineY);
+            share[i] = light[i] / Luma(paper[0][i], paper[1][i], paper[2][i]);
+            if (!line[i]) continue;
+            var (red, green) = (small[0][i] / paper[0][i], small[1][i] / paper[1][i]);
+            share[i] = OfRuling(red, green) && red > 0.6f ? 1f : Math.Max(red, share[i]);
+        }
         for (var y = 0; y < Height; y++)
             for (var x = 0; x < Width; x++)
             {
                 var (up, left) = (Math.Max(y - 1, 0) * Width, Math.Max(x - 1, 0));
                 var i = y * Width + x;
-                calm[i] = (share[i] + share[up + x] + share[y * Width + left] + share[up + left]) / 4;
-                dark[i] = (near[i] && calm[i] < Drawn) || (far[i] && calm[i] < Firm);
+                var calm = (share[i] + share[up + x] + share[y * Width + left] + share[up + left]) / 4;
+                dark[i] = (near[i] && calm < Drawn) || (far[i] && calm < Firm);
             }
-        var drawn = Edged(Filled(Shrunk(Grown(Pieces(dark, piece => piece.Exists(at => body[at])), 2), 2)));
-        // The redraw's own ruling runs on over the bare paper beside the drawing: on a line only what is dark on both sides of it stays.
-        for (var i = 0; i < Count; i++)
-        {
-            var (y, x) = Math.DivRem(i, Width);
-            if (OnLine(x, LineX) || OnLine(y, LineY)) drawn[i] *= Math.Clamp((0.98f - calm[i]) / 0.08f, 0f, 1f);
-        }
-        return drawn;
+        dark = Pieces(dark, piece => piece.Exists(at => body[at]));
+        // Well inside a drawing the lines stay: a light metal there is no paper.
+        var whole = new bool[Count];
+        for (var i = 0; i < Count; i++) whole[i] = dark[i] || solid[i];
+        whole = Shrunk(Shrunk(Grown(whole, 2), 2), Inside);
+        for (var i = 0; i < Count; i++) line[i] &= !whole[i];
+        return Edged(Filled(Shrunk(Grown(dark, 2), 2)));
     }
+
+    // The darker lines of the ruling are a full orange red.
+    private static bool OfRuling(float red, float green) => green < 0.6f * red;
 
     private static bool OnLine(int at, int first) => (at - first + LineReach + Pitch) % Pitch <= 2 * LineReach;
 
-    private static void AcrossRuling(float[] share, int reach, bool keepLighter)
+    private static void AcrossRuling(float[] share)
     {
-        for (var line = LineX; line < Width + reach; line += Pitch) Across(share, line, reach, keepLighter, Width, 1, Height, Width);
-        for (var line = LineY; line < Height + reach; line += Pitch) Across(share, line, reach, keepLighter, Height, Width, Width, 1);
+        for (var line = LineX; line < Width + OwnReach; line += Pitch) Across(share, line, Width, 1, Height, Width);
+        for (var line = LineY; line < Height + OwnReach; line += Pitch) Across(share, line, Height, Width, Width, 1);
     }
 
-    // A ruling line lets what stands on its two sides through: from side to side of the line's reach; what is lighter there may stay.
-    private static void Across(float[] share, int line, int reach, bool keepLighter, int length, int step, int lines, int next)
+    // A ruling line lets what stands on its two sides through: from side to side of the line's reach.
+    private static void Across(float[] share, int line, int length, int step, int lines, int next)
     {
-        var (low, high) = (line - reach - 1, line + reach + 1);
+        var (low, high) = (line - OwnReach - 1, line + OwnReach + 1);
         for (var n = 0; n < lines; n++)
         {
             var start = n * next;
@@ -214,8 +230,7 @@ public static class SchematicRecordInk
             for (var at = Math.Max(low + 1, 0); at < Math.Min(high, length); at++)
             {
                 var t = (float)(at - low) / (high - low);
-                var through = before * (1 - t) + after * t;
-                share[start + at * step] = keepLighter ? Math.Max(share[start + at * step], through) : through;
+                share[start + at * step] = before * (1 - t) + after * t;
             }
         }
     }

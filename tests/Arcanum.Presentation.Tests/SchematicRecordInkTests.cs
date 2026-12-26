@@ -72,6 +72,21 @@ public sealed class SchematicRecordInkTests
     }
 
     [TestMethod]
+    public void A_redraws_thin_bar_is_whole_where_the_ruling_crosses_it()
+    {
+        // A bar of six units over the pale one of the original, across the lines at x 115 and 147; beside it the orange line is no ink.
+        const int scale = 3;
+        var record = Sheet(1, 0.9f, (x, y) => x is >= 90 and < 180 && y is >= 110 and < 116 ? 0.9f : 1f);
+        var redraw = Sheet(scale, 0.8f, (x, y) => x is >= 88 and < 182 && y is >= 110 and < 116 ? 0.45f : 1f);
+        var ink = SchematicRecordInk.Of(redraw, Width * scale, Height * scale, record, Bare);
+        Assert.IsNotNull(ink);
+        for (var x = 90; x < 180; x++)
+            for (var y = 111; y < 115; y++) Assert.IsLessThan(150, (int)ink[((y * scale + 1) * Width * scale + x * scale + 1) * 4], $"{x}, {y}");
+        foreach (var x in new[] { 115, 147 })
+            foreach (var y in new[] { 104, 106, 120, 122 }) Assert.AreEqual(255, ink[((y * scale + 1) * Width * scale + x * scale + 1) * 4], $"{x}, {y}");
+    }
+
+    [TestMethod]
     public void A_picture_that_is_no_whole_record_gives_none()
     {
         Assert.IsNull(SchematicRecordInk.Of(new byte[64 * 64 * 4], 64, 64, Bare, Bare));
