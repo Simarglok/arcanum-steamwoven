@@ -176,9 +176,7 @@ public sealed partial class GameSessionOwner
                 _destroyingHolder = true;
                 try { foreach (var held in _inventory.AddedTo(entity).Select(item => item.Entity).ToArray()) Discard(held); }
                 finally { _destroyingHolder = false; }
-                _inventory.NpcWorn.Remove(entity);
-                _inventory.NpcBodyArt.Remove(entity);
-                _inventory.HolderSlots.Remove(entity);
+                _inventory.ForgetHolder(entity);
                 foreach (var seed in _inventory.Seeds.Values) if (seed.RemoveCreatedHolder(entity)) _inventory.SeedGeneration++;
                 _inventory.Objects.RemoveCreated(entity);
                 // ARC-MAGIC-053 (E1-e): a summoned creature the mind control made a follower leaves the party with its destruction (the record would otherwise name an object that is gone).
@@ -273,12 +271,7 @@ public sealed partial class GameSessionOwner
         // its origin.
         _inventory.ForgetStack(entity);
         _inventory.Hero.TakeGiven(entity);
-        // ARC-WORLD-090: and its identified flag.
-        _inventory.Identified.Remove(entity);
-        // ARC-SCRIPT-1279: and the fields a script wrote on it.
-        _inventory.ItemFields.Remove(entity);
-        // ARC-RES-1441: and the slot an arrangement gave it (the save refuses a slot of a deleted item).
-        _inventory.ForgetSlot(entity);
+        _inventory.ForgetMarks(entity);
         if (!keepScript) _inventory.ForgetScriptsAndWeight(entity);
         // ARC-WORLD-063: a deleted item leaves its junk pile.
         _inventory.Objects.LeaveItem(entity);

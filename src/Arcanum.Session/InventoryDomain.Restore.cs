@@ -1,5 +1,3 @@
-using Arcanum.Scripting.Scr;
-using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 
 namespace Arcanum.Session;
@@ -148,99 +146,15 @@ internal sealed partial class InventoryDomain
         }
         // A deleted item is hidden from every seed, from pickup and from loot, like a taken one.
         foreach (var entity in destroyed) inventory.Taken.Add(entity);
-        // ARC-WORLD-090: the identified items by entity in ordinal order, within the bound, none deleted.
-        if (saved.Identified.Count > SessionInventoryState.MaxIdentified) return GameSessionFailure.BudgetExceeded;
-        string? lastIdentified = null;
-        foreach (var entity in saved.Identified)
-        {
-            if (!SessionValidation.Entity(entity) || lastIdentified is not null && string.CompareOrdinal(lastIdentified, entity) >= 0 || destroyed.Contains(entity))
-                return GameSessionFailure.InvalidSnapshot;
-            lastIdentified = entity;
-            inventory.Identified.Add(entity);
-        }
-        // ARC-SCRIPT-1279: the item fields by entity in ordinal order, within the bound, none empty, none of a deleted item.
-        if (saved.ItemFields.Count > SessionInventoryState.MaxItemFields) return GameSessionFailure.BudgetExceeded;
-        string? lastFielded = null;
-        foreach (var row in saved.ItemFields)
-        {
-            if (row is null || !SessionValidation.Entity(row.Entity) || row.Writes.IsEmpty || lastFielded is not null && string.CompareOrdinal(lastFielded, row.Entity) >= 0 || destroyed.Contains(row.Entity))
-                return GameSessionFailure.InvalidSnapshot;
-            lastFielded = row.Entity;
-            inventory.ItemFields.Add(row.Entity, row.Writes);
-        }
-        // ARC-RES-1441 (schema 95): the arranged slots of seed holders by holder entity in ordinal order, within the bound, none empty: a holder (a container or an NPC of a map),
-        // its items in strictly ascending ordinal order, none deleted, each in a cell of the largest grid.
-        if (saved.HolderSlots.Count > SessionInventoryState.MaxHolderSlots) return GameSessionFailure.BudgetExceeded;
-        string? lastArranged = null;
-        foreach (var row in saved.HolderSlots)
-        {
-            if (row?.Slots is null || row.Slots.Count == 0 || row.Slots.Count > InventoryGridRules.Columns * InventoryGridRules.ContainerRows || !SessionEventKinds.RestockHolder(row.Holder) ||
-                lastArranged is not null && string.CompareOrdinal(lastArranged, row.Holder) >= 0) return GameSessionFailure.InvalidSnapshot;
-            lastArranged = row.Holder;
-            var slots = new SortedDictionary<string, int>(StringComparer.Ordinal);
-            string? lastItem = null;
-            foreach (var slot in row.Slots)
-            {
-                if (!SessionValidation.Entity(slot.Item) || slot.Slot is < 0 or >= InventoryGridRules.Columns * InventoryGridRules.ContainerRows || destroyed.Contains(slot.Item) ||
-                    lastItem is not null && string.CompareOrdinal(lastItem, slot.Item) >= 0) return GameSessionFailure.InvalidSnapshot;
-                lastItem = slot.Item;
-                slots.Add(slot.Item, slot.Slot);
-            }
-            inventory.HolderSlots.Add(row.Holder, slots);
-        }
+        if (inventory.RestoreIdentified(saved.Identified, destroyed) is not GameSessionFailure.None and var badMark) return badMark;
+        if (inventory.RestoreItemFields(saved.ItemFields, destroyed) is not GameSessionFailure.None and var badField) return badField;
+        if (inventory.RestoreHolderSlots(saved.HolderSlots, destroyed) is not GameSessionFailure.None and var badSlot) return badSlot;
         // ARC-WORLD-094: the highest discarded made number.
         if (saved.LastDiscardedMade < 0) return GameSessionFailure.InvalidSnapshot;
         inventory.LastDiscardedMade = saved.LastDiscardedMade;
-        // ARC-WORLD-100: the generated-once containers by map and then entity in ordinal order, within the bound.
-        if (saved.Generated.Count > SessionInventoryState.MaxGenerated) return GameSessionFailure.BudgetExceeded;
-        SessionGeneratedContainer? lastGenerated = null;
-        foreach (var row in saved.Generated)
-        {
-            if (row.Map.RuntimeMap < 1 || !SessionEventKinds.RestockHolder(row.Entity) || lastGenerated is { } before &&
-                (before.Map.RuntimeMap > row.Map.RuntimeMap || before.Map == row.Map && string.CompareOrdinal(before.Entity, row.Entity) >= 0))
-                return GameSessionFailure.InvalidSnapshot;
-            lastGenerated = row;
-            inventory.Generated.Add(row);
-        }
-        // ARC-WORLD-103: the dressed NPCs by entity in ordinal order, within the bound: an NPC (an object of a map), its worn items in
-        // ascending slots, each item worn once and not deleted.
-        if (saved.NpcWorn.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
-        string? lastDressed = null;
-        var wornItems = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var npc in saved.NpcWorn)
-        {
-            if (npc?.Worn is null || !SessionEventKinds.RestockHolder(npc.Npc) || lastDressed is not null && string.CompareOrdinal(lastDressed, npc.Npc) >= 0)
-                return GameSessionFailure.InvalidSnapshot;
-            lastDressed = npc.Npc;
-            var record = new SortedDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, string>();
-            foreach (var worn in npc.Worn)
-                if (!Enum.IsDefined(worn.Slot) || !SessionValidation.Entity(worn.Item) || destroyed.Contains(worn.Item) || !wornItems.Add(worn.Item) ||
-                    !record.TryAdd(worn.Slot, worn.Item) || record.Keys.Last() != worn.Slot) return GameSessionFailure.InvalidSnapshot;
-            inventory.NpcWorn.Add(npc.Npc, record);
-        }
-        // ARC-RENDER-4176: the NPCs whose body art the hooks wrote name a holder, in ascending order, within the dressed NPCs' bound.
-        if (saved.NpcBodyArt.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
-        string? lastBodyArt = null;
-        foreach (var npc in saved.NpcBodyArt)
-        {
-            // The session marks only an NPC it holds a worn record for (the record can be empty), so a mark without one is no save of this session.
-            if (!SessionEventKinds.RestockHolder(npc) || !inventory.NpcWorn.ContainsKey(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
-            lastBodyArt = npc;
-            inventory.NpcBodyArt.Add(npc);
-        }
-        // ARC-SCRIPT-042: the kept item script slots by entity in ordinal order and then by point, within the bound; a slot of an object
-        // point (not the dialog-override one) of an item that was not deleted, with a script number 0..99999.
-        if (saved.ScriptSlots.Count > SessionItemScripts.MaxStoredSlots) return GameSessionFailure.BudgetExceeded;
-        SessionItemScriptSlot? lastSlot = null;
-        foreach (var slot in saved.ScriptSlots)
-        {
-            if (slot is null || !SessionValidation.Entity(slot.Entity) || slot.Point is < 0 or >= ScrPoint.Count || slot.Point == ScrPoint.DialogOverride ||
-                slot.Script is < 0 or > Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber || destroyed.Contains(slot.Entity) || lastSlot is not null &&
-                (string.CompareOrdinal(lastSlot.Entity, slot.Entity) is var order && (order > 0 || order == 0 && lastSlot.Point >= slot.Point)))
-                return GameSessionFailure.InvalidSnapshot;
-            lastSlot = slot;
-            inventory.ScriptSlots[(slot.Entity, slot.Point)] = new(slot.Script, slot.LocalFlags, slot.Counters);
-        }
+        if (inventory.RestoreGenerated(saved.Generated) is not GameSessionFailure.None and var badContainer) return badContainer;
+        if (inventory.RestoreNpcWear(saved.NpcWorn, saved.NpcBodyArt, destroyed) is not GameSessionFailure.None and var badWear) return badWear;
+        if (inventory.RestoreScriptSlots(saved.ScriptSlots, destroyed) is not GameSessionFailure.None and var badScript) return badScript;
         if (inventory.RestoreAmmo(saved.Ammo, limits, destroyed) is not GameSessionFailure.None and var badStack) return badStack;
         return inventory.RestoreWeights(saved.Weights, destroyed);
     }

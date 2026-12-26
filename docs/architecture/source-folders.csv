@@ -470,7 +470,7 @@ Godot,AreaQuantityPaneView.cs,Interface
 Godot,AreaQuitPanel.cs,Menus
 Godot,AreaReading*.cs,Story
 Godot,AreaRelight.cs,Lighting
-Godot,AreaRoundView.cs,Items
+Godot,AreaRoundView.cs,Interface
 Godot,AreaSave*.cs,Saves
 Godot,AreaSchematic*.cs,Technology
 Godot,AreaShopArtView.cs,Items
@@ -489,7 +489,7 @@ Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,Hd*.cs,Hd
-Godot,HeldImage.cs,Interface
+Godot,HeldImage.cs,Rendering
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd

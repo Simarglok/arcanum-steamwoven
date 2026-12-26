@@ -60,7 +60,7 @@ public sealed partial class GameSessionOwner
         if (moved == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, false, 0, Version);
         if (_revision == long.MaxValue) return Rejected(GameSessionFailure.RevisionExhausted);
         // ARC-RES-1441: a save keeps the slots of so many holders (<c>SessionInventoryState.MaxHolderSlots</c>); past that bound the layout stays the map data's (nothing is written).
-        if (pile is null && !_inventory.HolderSlots.ContainsKey(holder) && _inventory.HolderSlots.Count >= SessionInventoryState.MaxHolderSlots) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, true, 0, Version);
+        if (pile is null && !_inventory.CanLayIn(holder)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, true, 0, Version);
         if (pile is not null)
         {
             var slots = placements.ToDictionary(placement => placement.Key, placement => placement.Slot, StringComparer.Ordinal);
@@ -69,7 +69,7 @@ public sealed partial class GameSessionOwner
         else
         {
             // The arranged items replace the holder's earlier record; the items left out (worn, quick slots) keep their locations.
-            _inventory.HolderSlots[holder] = new(placements.ToDictionary(placement => placement.Key, placement => placement.Slot, StringComparer.Ordinal), StringComparer.Ordinal);
+            _inventory.ArrangeHolder(holder, placements);
         }
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, false, moved, Version);
@@ -119,10 +119,9 @@ public sealed partial class GameSessionOwner
     {
         if (QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == item) is not { } listed) return;
         if (!container && (listed.Facts.Worn || listed.Facts.Kind.Type is SessionItemType.Gold or SessionItemType.Key)) return;
-        if (!_inventory.HolderSlots.TryGetValue(holder, out var slots) && _inventory.HolderSlots.Count >= SessionInventoryState.MaxHolderSlots) return;
+        if (!_inventory.CanLayIn(holder)) return;
         var slot = HolderFreeSlotFor(holder, listed, container);
         if (slot < 0) return;
-        if (slots is null) _inventory.HolderSlots[holder] = slots = new(StringComparer.Ordinal);
-        slots[item] = slot;
+        _inventory.LayInHolder(holder, item, slot);
     }
 }

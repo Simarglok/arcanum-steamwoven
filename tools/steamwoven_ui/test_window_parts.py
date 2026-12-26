@@ -10,7 +10,7 @@ from tools.steamwoven_ui import build_kit, fixtures, pngio, window_parts
 
 VIEWER = Path(__file__).resolve().parents[1] / "terrain-viewer"
 CLIENT = Path(__file__).resolve().parents[2] / "src" / "Arcanum.Godot"
-STAND_INS = CLIENT / "AreaKitStandIns.cs"
+STAND_INS = CLIENT / "Hd/AreaKitStandIns.cs"
 
 
 class WindowPartTests(unittest.TestCase):
@@ -90,7 +90,7 @@ class WindowPartTests(unittest.TestCase):
             if part.ident == "fixture.schem_page":  # ARC-UI-4230: not drawn any more; the unruled sheet and its ruling are laid at its corner instead
                 self.assertEqual(found, [])
                 composer = (VIEWER.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
-                view = (CLIENT / "AreaSchematicWindowView.cs").read_text(encoding="utf-8")
+                view = (CLIENT / "Technology/AreaSchematicWindowView.cs").read_text(encoding="utf-8")
                 self.assertIn(f"SchematicSheetAt {{ get; }} = ({x}, {y});", composer)
                 self.assertIn("var (x, y) = SteamwovenKitTable.SchematicSheetAt;", view)
                 for layer in ("SchematicPaper", "SchematicGrid"):

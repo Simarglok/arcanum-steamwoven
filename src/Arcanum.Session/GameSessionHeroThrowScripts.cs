@@ -86,7 +86,7 @@ public sealed partial class GameSessionOwner
     /// made item that takes the same entity inherits nothing.</summary>
     private void ForgetNeverMadeThrowItem(string entity)
     {
-        foreach (var key in _inventory.ScriptSlots.Keys.Where(key => key.Entity == entity).ToArray()) _inventory.ScriptSlots.Remove(key);
+        _inventory.ForgetScriptSlots(entity);
         while (_events.RemoveFirst(SessionEventKinds.ScriptCall, e => SessionEventKinds.Call(e.Payload).Attachee?.Entity == entity) is not null) { }
     }
 

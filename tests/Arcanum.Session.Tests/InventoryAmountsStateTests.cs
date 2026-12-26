@@ -161,8 +161,7 @@ public sealed class InventoryAmountsStateTests
         inventory.MarkSummoned("feather");
         Assert.AreEqual(new SessionItemWeight(75, SpellFlags: SessionItemWeight.SummonedSpellFlag, ItemFlags: SessionItemWeight.NoDropItemFlag), inventory.Weights["anvil"]);
         Assert.AreEqual(2, inventory.Weights.Count, "the mark keeps a row without weight");
-        inventory.ScriptSlots[("anvil", 1)] = default;
-        inventory.ScriptSlots[("feather", 1)] = default;
+        inventory.KeepScriptSlots(new Dictionary<(string, int), Arcanum.Scripting.Scr.ScrSlot> { [("anvil", 1)] = default, [("feather", 1)] = default });
         inventory.ForgetScriptsAndWeight("anvil");
         Assert.AreEqual(("feather", "feather"), (inventory.Weights.Single().Key, inventory.ScriptSlots.Single().Key.Entity));
     }

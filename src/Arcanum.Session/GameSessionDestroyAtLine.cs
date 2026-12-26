@@ -42,7 +42,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The unwear writes the NPC's worn record: it must fit the saved budget.
-    private bool WornRecordFits(string npc) => _inventory.NpcWorn.ContainsKey(npc) || _inventory.NpcWorn.Count < SessionInventoryState.MaxNpcWorn;
+    private bool WornRecordFits(string npc) => _inventory.CanDress(npc);
 
     /// <summary>
     /// The destroy of an item whose removal runs at its line (<see cref="RemovalAtLine"/>): remove item (28) applies every effect group at its line, then the item is deleted (unless a line destroyed it), one revision for the destroy. The item stays in the

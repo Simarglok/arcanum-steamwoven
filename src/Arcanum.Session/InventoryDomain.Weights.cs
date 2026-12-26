@@ -46,7 +46,7 @@ internal sealed partial class InventoryDomain
     /// <summary>A deleted item's kept script slots and weight facts go with it.</summary>
     internal void ForgetScriptsAndWeight(string entity)
     {
-        foreach (var key in ScriptSlots.Keys.Where(key => key.Entity == entity).ToArray()) ScriptSlots.Remove(key);
+        ForgetScriptSlots(entity);
         _weights.Remove(entity);
     }
 

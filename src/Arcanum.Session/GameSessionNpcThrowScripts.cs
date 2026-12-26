@@ -59,7 +59,7 @@ public sealed partial class GameSessionOwner
     // saved budget (a record that does not fit leaves the map data's location, as the wield's would).
     private void UnwearNpcItem(string npc, string item)
     {
-        if (_inventory.NpcWorn.ContainsKey(npc))
+        if (_inventory.WornBy(npc) is not null)
         {
             _inventory.Unwear(item);
             return;
@@ -73,6 +73,6 @@ public sealed partial class GameSessionOwner
             if (held.Entity == item) wasWorn = true;
             else kept[(EquipmentSlot)held.Facts.InventoryLocation] = held.Entity;
         }
-        if (wasWorn && _inventory.NpcWorn.Count < SessionInventoryState.MaxNpcWorn) _inventory.NpcWorn[npc] = kept;
+        if (wasWorn && _inventory.CanDress(npc)) _inventory.Dress(npc, kept);
     }
 }
