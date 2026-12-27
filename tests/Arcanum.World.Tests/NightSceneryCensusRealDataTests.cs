@@ -1,4 +1,5 @@
 using System.Globalization;
+using Arcanum.Data.Audio;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -6,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-RENDER-5759 opt-in census (<c>DAT_ROOT</c>): the placed scenery of every installed map that the original shows only at night (scenery flag 0x4 on an outdoor tile, 0x4F7940). Numbers only: maps by name, cells, prototypes, art ids and flags.
+/// Opt-in census (<c>DAT_ROOT</c>, ledger R5759-1, ARC-RENDER-5759): the placed scenery of every installed map that the original shows only at night (scenery flag 0x4 on an outdoor tile, 0x4F7940). Numbers only: maps by name, cells, prototypes, art ids and flags.
 /// <c>ARC_NIGHT_SCENERY_REPORT</c>, when set, names a text file the rows are written to.
 /// </summary>
 [TestClass]
@@ -30,6 +31,7 @@ public sealed class NightSceneryCensusRealDataTests
         }
         uint Word(WorldObject placed, int slot) => unchecked((uint)(Field(placed, slot)?.Number ?? 0));
         var rows = new List<string>();
+        int outdoor = 0, outdoorOff = 0, outdoorBlocks = 0, indoorOff = 0;
         foreach (var map in catalog.Maps)
         {
             var sectors = map.SectorFiles.Select(c => (Coordinate: c, catalog.ReadSector(map, c).Sector)).ToArray();
@@ -39,12 +41,20 @@ public sealed class NightSceneryCensusRealDataTests
                 if (o.Type != Scenery || !o.Fields.ContainsKey(LocationSlot) || (Word(o, TypeFlagsSlot) & 0x4) == 0) continue;
                 var at = Field(o, LocationSlot)!.Number!.Value; long x = at & 0xFFFFFFFF, y = at >> 32;
                 var tile = tiles.TryGetValue((x >> 6, y >> 6), out var words) ? words[(int)((y & 63) << 6 | (x & 63))] : (uint?)null;
+                var off = (Word(o, ObjectFlagsSlot) & 0x2) != 0;
+                if (tile is { } art && TileSoundTable.IsOutdoor(art))
+                {
+                    outdoor++;
+                    if (off) outdoorOff++;
+                    if ((Word(o, ObjectFlagsSlot) & 0x400) == 0) outdoorBlocks++;
+                }
+                else if (off) indoorOff++;
                 rows.Add(string.Create(CultureInfo.InvariantCulture, $"{map.Name}\t{x},{y}\tproto {o.PrototypeNumber}\tname {Word(o, NameSlot)}\tart {Word(o, ArtSlot):X8}\tlight {Word(o, LightArtSlot):X8}\tflags {Word(o, ObjectFlagsSlot):X}\tscenery {Word(o, TypeFlagsSlot):X}\ttile {tile:X8}\tscripts {Field(o, ScriptSlot)?.Elements.Count ?? 0}"));
             }
         }
         rows.Sort(StringComparer.Ordinal);
         if (Environment.GetEnvironmentVariable("ARC_NIGHT_SCENERY_REPORT") is { Length: > 0 } output) File.WriteAllLines(output, rows);
-        Console.WriteLine($"ARC-RENDER-5759 night scenery {rows.Count}");
-        Assert.IsTrue(rows.Count > 0);
+        Assert.AreEqual((567, 373, 372, 5, 0), (rows.Count, outdoor, outdoorOff, outdoorBlocks, indoorOff), "all, on outdoor tiles, of these stored off and blocking a step, indoors stored off");
+        Assert.IsTrue(rows.All(row => row.Contains("name 1600", StringComparison.Ordinal) && row.EndsWith("scripts 0", StringComparison.Ordinal)), "no script of its own, and not a name a toggling script looks for (ledger OT9)");
     }
 }

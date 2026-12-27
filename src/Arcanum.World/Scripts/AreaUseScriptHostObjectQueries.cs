@@ -78,7 +78,7 @@ public sealed partial class AreaUseScriptHost
         if (Row(obj) is not { } row) return null;
         var data = Number(row, ObjectFlagsSlot) ?? 0;
         if (row.Type == NpcType) return NpcOff(_session, obj.Map, obj.Code, data);
-        // The hour decides the off flag of night scenery, over the data's and a script's (ledger NS1); the shown world knows it.
+        // The hour decides the off flag of night scenery, over the data's and a script's (ledger R5759-1); the shown world knows it.
         if (NightScenery.Is(row) && _world is { } world) return world.Gone(row);
         // ARC-SCRIPT-2324 (OT8): a scenery's off flag is the map data's under a script's toggle state of it; any other object type reads the map data's.
         return row.Type == Arcanum.Data.Combat.CombatFieldReader.SceneryType ? _session.QueryObjectOff(new SessionMapId(obj.Map), obj.Code, (data & OffObjectFlag) != 0) : (data & OffObjectFlag) != 0;

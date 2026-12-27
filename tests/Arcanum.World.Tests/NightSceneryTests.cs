@@ -9,7 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-RENDER-5759 (ledger NS1): night scenery stands by the hour and the tile, whatever the map data or a script say. Invented rows, no original data; the session's clock starts at 15:00.</summary>
+/// <summary>Night scenery (ledger R5759-1, ARC-RENDER-5759) stands by the hour and the tile, whatever the map data or a script say. Invented rows, no original data; the session's clock starts at 15:00.</summary>
 [TestClass]
 public sealed class NightSceneryTests
 {

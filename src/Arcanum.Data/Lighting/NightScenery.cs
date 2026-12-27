@@ -7,8 +7,8 @@ using Arcanum.Data.Audio;
 namespace Arcanum.Data.Lighting;
 
 /// <summary>
-/// ARC-RENDER-5759 (ledger LT4, LT5, NS1): night scenery, a scenery with scenery flag 0x4 (the street lamps' light cones). The hour and the tile under it decide its object flag "off" (0x2): on an outdoor tile it is off
-/// in the hours 6 to 17 and on in the others, on an indoor tile it is always on. What the map data store in that flag does not count, so a night scenery stored off is a standing object of the map.
+/// Night scenery (ledger LT4, LT5, R5759-1): a scenery with scenery flag 0x4 (the street lamps' light cones). The hour and the tile under it decide its object flag "off" (0x2): on an outdoor tile it is off
+/// in the hours 6 to 17 and on in the others, on an indoor tile it is always on. What the map data store in that flag does not count, so a night scenery stored off is a standing object of the map (ARC-RENDER-5759).
 /// </summary>
 public static class NightScenery
 {

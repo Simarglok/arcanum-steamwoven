@@ -11,6 +11,6 @@ public readonly record struct SessionObjectStandingStamp
     private object Changes { get; }
     private long Writes { get; }
     private long FlagWrites { get; }
-    // Whether it is day for the night scenery, whose off flag is the hour's (ledger NS1).
+    // Whether it is day for the night scenery, whose off flag is the hour's (ledger R5759-1).
     private bool Day { get; }
 }

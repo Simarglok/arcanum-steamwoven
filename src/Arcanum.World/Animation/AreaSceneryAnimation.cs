@@ -76,7 +76,7 @@ public sealed class AreaSceneryAnimation
     }
 
     /// <summary>The object flags (field 18), the scenery flags (36) and the spell flags (19) of the row, as the start rule reads them (0 when absent). The stored off flag of night scenery does not count: the hour
-    /// writes it, and the switch-on in the evening starts the loop (0x43D280 → 0x43F710, ledger NS1); the loop runs on unseen by day.</summary>
+    /// writes it, and the switch-on in the evening starts the loop (0x43D280 → 0x43F710, ledger R5759-1); the loop runs on unseen by day.</summary>
     public static uint ObjectFlags(AreaObjectRecord row) => Flags(row, ObjectFlagsSlot) & (NightScenery.Is(row) ? ~0x2u : uint.MaxValue);
     public static uint SceneryFlags(AreaObjectRecord row) => Flags(row, SceneryFlagsSlot);
     public static uint SpellFlags(AreaObjectRecord row) => Flags(row, SpellFlagsSlot);

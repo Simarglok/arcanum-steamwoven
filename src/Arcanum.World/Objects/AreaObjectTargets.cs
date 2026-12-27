@@ -43,7 +43,7 @@ public sealed class AreaObjectTargets
     private readonly Dictionary<AreaObjectKey, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind)> _objects = [];
     // ARC-RENDER-3126: the sceneries the map data stores off (object flag 0x2), read once: the data does not change, and the removed-object test runs for every row.
     private readonly HashSet<AreaObjectKey> _dataOff = [];
-    // The night scenery by key: whether it stands on an outdoor tile, where the hour switches it (ledger NS1).
+    // The night scenery by key: whether it stands on an outdoor tile, where the hour switches it (ledger R5759-1).
     private readonly Dictionary<AreaObjectKey, bool> _night = [];
     private readonly List<AreaObjectKey> _dontDrawTraps = [];
     private readonly List<(AreaObjectKey Key, string Entity, CellCoord Cell, int Flags)> _traps = [];
@@ -180,7 +180,7 @@ public sealed class AreaObjectTargets
     /// <summary>
     /// ARC-SCRIPT-2324 (ledger OT8): whether a scenery's off flag (0x2) is set now: the map data's bit, or the record of a script's toggle state (56) over it
     /// (<see cref="GameSessionOwner.QueryObjectOff"/>). Any other static object type is never asked: only a scenery is toggled and read as off.
-    /// Night scenery reads neither: the original's hourly refresh and its sector load write the flag from the hour and the tile over the data's and a script's (ledger NS1).
+    /// Night scenery reads neither: the original's hourly refresh and its sector load write the flag from the hour and the tile over the data's and a script's (ledger R5759-1).
     /// </summary>
     private bool SceneryOff(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
         found.Kind == DamageableObjectKind.Scenery && (_night.TryGetValue(found.Row.Key, out var outdoor)
