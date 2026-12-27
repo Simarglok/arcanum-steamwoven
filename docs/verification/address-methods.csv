@@ -925,6 +925,7 @@ Arcanum.World,DestroyPointAllows,,exempt,host
 Arcanum.World,DestroyScenery,,exempt,host
 Arcanum.World,Destroyed,,exempt,host
 Arcanum.World,DialogStart,,exempt,host
+Arcanum.World,DiedInFall,,exempt,reference
 Arcanum.World,Direction,,pending,
 Arcanum.World,DisarmByNpc,,exempt,host
 Arcanum.World,Distance,,exempt,reference

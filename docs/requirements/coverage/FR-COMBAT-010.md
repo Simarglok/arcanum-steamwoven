@@ -8,7 +8,7 @@ Death at HP ≤ 0, knockout by Fatigue without death, injuries and poison in the
 
 The hero in the viewer (ARC-COMBAT-021; checked against the exe, UC1–UC5) falls unconscious at Fatigue ≤ 0 (the fall animation of the hero's body), lies, accepts no clicks on the world and no walking, and after recovery stands up (the rise animation; in a turn-based round only on the hero's own turn for 5 AP);
 
-a dead hero plays the dying animation its dying goal names by the killing blow (ARC-COMBAT-1793: the plain fall 7, or the bloody 17 decapitation, 18 blown-out chunk, 19 severed leg, which the human bodies carry as optional ARTs; the Violence Filter forces 7; a missing ART falls plain; a hero in a monster body reads the species' own optional bloody ARTs too, ARC-COMBAT-1865: 21 species have at least one) and lies on its last frame.
+a dead hero plays the dying animation its dying goal names by the killing blow (ARC-COMBAT-1793: the plain fall 7, or the bloody 17 decapitation, 18 blown-out chunk, 19 severed leg, which the human bodies carry as optional ARTs; the Violence Filter forces 7; a missing ART falls plain; a hero in a monster body reads the species' own optional bloody ARTs too, ARC-COMBAT-1865: 21 species have at least one) and lies on its last frame; one killed while it falls lies on the fall's last frame at once, and the death's 5 s count from there (ARC-COMBAT-6322; checked against the exe, R5781-1).
 
 A killed NPC plays the death animation, and an unconscious NPC the fall animation, and stays on the last frame (ARC-RENDER-040; checked against the exe, DA1–DA6); an NPC killed while it lies in its fall or still falls does not replay it on death: it lies at once on the fall's last frame, while one killed as it gets up or before its fall starts plays the kill's animation (ARC-COMBAT-5781; checked against the exe, R5781-1).
 
@@ -28,7 +28,7 @@ A companion that dies on a map it was carried to and a created critter leave the
 
 ## Left
 
-The death sounds beside the dying line do not play (no issue); a hero killed while it falls goes on falling (#6322).
+The death sounds beside the dying line do not play (no issue); a hero raised from the dead gets up instead of standing at once (#6345).
 
 ## Documents
 

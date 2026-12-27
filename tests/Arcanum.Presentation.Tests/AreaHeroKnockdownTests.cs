@@ -53,10 +53,11 @@ public sealed class AreaHeroKnockdownTests
         public int GotUps;
         public long Ms;
         public Arcanum.Session.GameSessionOwner? Session => session;
-        public AreaKnockdownBody? Body => new(1, profile, true, 4, 4);
+        public bool Settled = true;
+        public AreaKnockdownBody? Body => new(1, profile, Settled, 4, 4);
         public long Milliseconds => Ms;
         public bool ViolenceFilter => false;
-        public Arcanum.Simulation.Goals.GoalRun? DownRun => null;
+        public Arcanum.Simulation.Goals.GoalRun? DownRun { get; set; }
         public (int Animation, int Frame)? HeroArt => null;
         public bool InTurnBasedRound => false;
         public bool ChargeGetUp(int actionPoints) => true;
@@ -84,6 +85,74 @@ public sealed class AreaHeroKnockdownTests
         host.ForceDown(false);
         Tick(); Tick(); Tick();
         Assert.AreEqual((AreaKnockdownStage.Standing, 1), (host.Stage, live.GotUps));
+    }
+
+    private static Arcanum.Simulation.Goals.GoalRun DyingRun(int animation, bool lying) =>
+        new(Arcanum.Simulation.Ai.AiSchedulerRules.Pc, new(0, 1), Arcanum.Simulation.Ai.AiExecutorRules.DyingFrame(animation, lying));
+
+    // Ledger R5781-1 (0x42FFE0): the dying goal's end node leaves the last frame, so a hero killed at a middle frame of its fall lies at once.
+    [TestMethod]
+    public void AHeroKilledAtAMiddleFrameOfItsFallLiesOnTheLastFrameAtTheNextStep()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        host.ForceDown(true);
+        host.Tick();
+        live.Ms += 150; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Falling, 1), (host.Stage, host.Pose!.Value.Frame), "a middle frame of three");
+        Assert.AreEqual(Arcanum.Session.GameSessionDisposition.Changed, session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero).Disposition);
+        live.DownRun = DyingRun(Arcanum.Simulation.Combat.DyingAnimationRules.Decapitation, lying: false);
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Down, true), (host.Stage, host.FellDown), "the dying goal, which waits for this, ends at its next step");
+        Assert.AreEqual((ActorDiagnosticAction.FallDown, 2), (host.Pose!.Value.Action, host.Pose.Value.Frame));
+    }
+
+    // The fall's goal had started when the kill came, but no frame has drawn it: the original's art shows it already. A hero in the middle of a step reaches its cell first.
+    [TestMethod]
+    public void AHeroKilledInAFallNoFrameHasDrawnLiesOnceItsStepHasEnded()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var live = new Live(session, Profile(true, true)) { Settled = false };
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+        live.DownRun = DyingRun(Arcanum.Simulation.Combat.DyingAnimationRules.Decapitation, lying: true);
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual(AreaKnockdownStage.Standing, host.Stage, "the step under way ends first");
+        live.Settled = true;
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Down, 2), (host.Stage, host.Pose!.Value.Frame));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AHeroKilledStandingOrGettingUpPlaysTheKillsAnimation(bool gettingUp)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        if (gettingUp)
+        {
+            host.ForceDown(true);
+            host.Tick();
+            live.Ms += 1000; host.Tick();
+            host.ForceDown(false);
+            host.Tick();
+            live.Ms += 50; host.Tick();
+            Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+        }
+        session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+        live.DownRun = DyingRun(Arcanum.Simulation.Combat.DyingAnimationRules.FallDown, lying: false);
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Falling, 0), (host.Stage, host.Pose!.Value.Frame), "from its first frame");
+        live.Ms += 150; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Falling, 1), (host.Stage, host.Pose!.Value.Frame), "the kill's own fall is played, not cut");
+        live.Ms += 200; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Down, 2), (host.Stage, host.Pose!.Value.Frame));
     }
 
     [TestMethod]
