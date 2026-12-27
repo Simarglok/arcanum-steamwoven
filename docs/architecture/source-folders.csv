@@ -210,6 +210,7 @@ World,DiagnosticGridSession.cs,Movement
 World,DiagnosticScenePlan.cs,Maps
 World,DiagnosticWorldBounds.cs,Maps
 World,DiagnosticWorldPolicy.cs,Movement
+World,DialogSlotUse.cs,Dialog
 World,EntityHomes.cs,Maps
 World,FacingFirstRoute.cs,Navigation
 World,FrameStep.cs,Clock

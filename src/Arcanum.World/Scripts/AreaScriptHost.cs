@@ -263,7 +263,8 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (point == ScrPoint.Use) return Queries?.Slot(attachee, point);
         // ARC-SCRIPT-2198: an object this host holds no speaker for (a call-ex or change script on another object of the shown map, at any point) is the use host's to answer.
         if (point != ScrPoint.Dialog || Speaker(attachee) is null) return Queries?.Slot(attachee, point);
-        if (LoadedSlot(Speaker(attachee)!) is not { } loaded) return null;
+        // An NPC loaded without a dialog slot: a slot a change script placed is the use host's to answer, listed as a speaker or not.
+        if (LoadedSlot(Speaker(attachee)!) is not { } loaded) return Queries?.Slot(attachee, point);
         // ARC-DEV-081: a carried companion's slot is its home map's key (AreaConversationState.MapOf).
         var stateMap = _state.MapOfEntity(attachee.Code);
         long? Read(string property) => _session.QueryObjectChange(stateMap, MapChangeKey.ForEntity(attachee.Code, property));

@@ -3,6 +3,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Objects;
 using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
@@ -52,6 +53,12 @@ public sealed class AreaGreeterTests
             Write("modules/Syn.dat", AreaOwnerFixture.Dat());
             foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_cls_{file}.mes", Encoding.ASCII.GetBytes($"{{10000}}{{{Hello}}}"));
             foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_npc_{file}.mes", Encoding.ASCII.GetBytes("{3000}{I yield.}"));
+            // The two talks a script starts at node 5: of 880 only node 1, which node 5 does not lead to, holds an lf; a reply of 881 leads there.
+            foreach (var (number, reply) in new[] { (880, "-2"), (881, "1") })
+            {
+                Write($"modules/Syn/scr/00{number}talk.scr", new byte[64]);
+                Write($"modules/Syn/dlg/00{number}talk.dlg", Encoding.ASCII.GetBytes("{1}{Hello.}{}{}{}{}{}{2}{Flag.}{}{1}{lf 1 0}{0}{}{5}{We know you.}{}{}{}{}{gf 1 1}{6}{Leaving.}{}{1}{}{" + reply + "}{}"));
+            }
             Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
             Write("modules/Syn/mes/gamereplog.mes", Encoding.ASCII.GetBytes("{1000}{Name}"));
             Write("modules/Syn/mes/game_rp_npc_m2m.mes", Encoding.ASCII.GetBytes("{1000}{Hero}"));
@@ -170,6 +177,73 @@ public sealed class AreaGreeterTests
         Assert.AreEqual(777, host.Speakers.Single().ScriptId);
         Assert.IsNull(host.Scripts.SpeakerOf(new ScrObjectRef(host.Map.RuntimeMap, AreaConversationState.EntityId(guard))));
     });
+
+    private static AreaDialogFlowTests.Live StartedByAScript(AreaConversationHost host, string npc, int script, int point = ScrPoint.Heartbeat)
+    {
+        var live = new AreaDialogFlowTests.Live { Host = host, Map = host.Map.RuntimeMap };
+        new AreaDialogFlow(live).BeginScriptedConversation(new ScrDialogStart(host.Scripts.Pc, new(host.Map.RuntimeMap, npc), script, 9, 5) { Point = point });
+        return live;
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "never pointed at")]
+    [DataRow(true, DisplayName = "pointed at before")]
+    public void A_script_opens_its_conversation_with_an_npc_without_a_dialog_script(bool pointedAt) => On(RuleMode.Steamwoven, (host, session, guard, _) =>
+    {
+        var entity = AreaConversationState.EntityId(guard);
+        if (pointedAt) Assert.IsNotNull(host.Greeters.Of(guard.Key));
+        var live = StartedByAScript(host, entity, 880);
+        Assert.AreEqual((AreaConversationStartStatus.Started, "We know you."), (live.Opened?.Status, live.Opened?.Conversation?.NpcLine?.Text), live.LastNotice);
+        Assert.AreEqual(entity, AreaConversationState.EntityId(live.Opened!.Speaker!.Row));
+        Assert.AreEqual(true, session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new Arcanum.Scripting.GlobalFlags.FlagId(1))).Value, "the node's action ran");
+        var talk = live.Opened.Conversation!;
+        talk.Select(talk.Options.Single().Token);
+        Assert.AreEqual(DialogEndKind.ReturnToScript, talk.End?.Kind);
+        Assert.AreEqual(AreaConversationStartStatus.ScriptRemoved, host.Resume(live.Opened.Speaker, talk.End!.ScriptLine!.Value).Status, "no dialog script to return to");
+        host.EndReaction();
+
+        // The same NPC is one speaker however often a script talks with it, and a click still meets the greeter.
+        Assert.AreSame(live.Opened.Speaker, StartedByAScript(host, entity, 880).Opened?.Speaker);
+        Assert.AreEqual(2, host.Speakers.Count);
+        Assert.IsTrue(host.Greeters.Holds(host.PresentTalker(guard.Key, _ => true)!));
+        Assert.IsNull(host.Nearest(guard.WorldX!.Value, guard.WorldY!.Value, present: speaker => speaker.ScriptId == 0));
+    });
+
+    [TestMethod]
+    [DataRow(ScrPoint.Heartbeat)]
+    [DataRow(ScrPoint.Dialog)]
+    public void A_scripted_conversation_that_can_come_to_a_local_flag_is_refused_for_an_npc_without_a_dialog_script(int point) => On(RuleMode.Steamwoven, (host, _, guard, _) =>
+    {
+        var live = StartedByAScript(host, AreaConversationState.EntityId(guard), 881, point);
+        Assert.AreEqual(AreaConversationStartStatus.EntryNotAdmitted, live.Opened?.Status);
+        Assert.IsNull(live.Opened!.Conversation);
+    });
+
+    [TestMethod]
+    public void A_script_opens_no_conversation_with_what_is_no_npc_of_the_map() => On(RuleMode.Steamwoven, (host, _, guard, _) =>
+    {
+        Assert.IsNull(StartedByAScript(host, "oid:nobody", 880).Opened);
+        Assert.IsNull(StartedByAScript(host, AreaScriptHost.PcCode, 880).Opened);
+        Assert.IsNull(host.ScriptedTalker(new ScrObjectRef(host.Map.RuntimeMap + 1, AreaConversationState.EntityId(guard))), "another map's");
+        Assert.AreEqual(1, host.Speakers.Count);
+    });
+
+    [TestMethod]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{}", false, DisplayName = "leads nowhere")]
+    [DataRow("{5}{A.}{}{}{}{}{gf 1 1}{6}{B.}{}{1}{gf 1 0}{0}{}", false, DisplayName = "an operand of a state operation is no node")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{-2}{}", false, DisplayName = "a line of the script is no node")]
+    [DataRow("{5}{I count 1, 2.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{}", false, DisplayName = "a spoken number is no node")]
+    [DataRow("{5}{g:1}{}{}{}{}{}{6}{B.}{}{1}{}{0}{}", true, DisplayName = "a generated text")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{1}{}", true, DisplayName = "a response")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{co, fl 1}", true, DisplayName = "a final line")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{jo 0 1}", true, DisplayName = "a join")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{q:1000}{}{1}{}{0}{}", true, DisplayName = "a quest reply")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{lc 1 2}", true, DisplayName = "its own reply")]
+    public void What_a_start_leads_to_is_followed(string start, bool reaches)
+    {
+        var read = Arcanum.Data.DlgReader.Read(Encoding.ASCII.GetBytes("{1}{Hello.}{}{}{}{}{}{2}{Flag.}{}{1}{lf 1 0}{0}{}" + start), Arcanum.Data.Scripts.ScriptContent.OriginalDialogs);
+        Assert.AreEqual(reaches, DialogSlotUse.Reaches(read!, 5));
+    }
 
     [TestMethod]
     [DataRow(0x1000, CanSpeakRules.Resting, DisplayName = "asleep")]

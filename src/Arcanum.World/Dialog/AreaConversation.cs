@@ -250,6 +250,33 @@ public sealed class AreaConversationHost
         return speaker;
     }
 
+    // The NPCs without a dialog script a scripted start has listed: speakers for the open talk and its ports, never for a click, which goes to the greeter as before.
+    private readonly HashSet<AreaSpeaker> _scriptedTalkers = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// The NPC a script's dialog action opens a conversation with: a listed speaker, else an NPC of the shown map (its own, or one the session created there) that holds no dialog script, which is listed now. The original's
+    /// dialog start (0x567460) asks nothing about the NPC's scripts. Null for anything else, and for an NPC whose stored dialog state cannot be read.
+    /// </summary>
+    public AreaSpeaker? ScriptedTalker(ScrObjectRef? npc)
+    {
+        if (npc is not { } named) return null;
+        if (_speakers.FirstOrDefault(listed => AreaConversationState.EntityId(listed.Row) == named.Code) is { } known) return known;
+        if (named.Map != _map.RuntimeMap || _refusedVisitors.ContainsKey(named.Code)) return null;
+        var row = _snapshot.Objects.FirstOrDefault(o => AreaConversationState.EntityId(o) == named.Code)
+            ?? (SessionCreatedObject.KindOf(named.Code) == SessionCreatedKind.Critter ? _givenInventory?.Known(_session, _map.RuntimeMap).Critter(named.Code) : null);
+        if (row is null || !AreaGreeters.IsGreeter(row)) return null;
+        var speaker = new AreaSpeaker(_speakers.Count, row, 0, row.WorldX!.Value, row.WorldY!.Value);
+        try { State.Admit(speaker.Index, named.Code, Scope(row), _map, _party, row); }
+        catch (ArgumentException exception)
+        {
+            _refusedVisitors[named.Code] = exception.Message;
+            return null;
+        }
+        _speakers.Add(speaker);
+        _scriptedTalkers.Add(speaker);
+        return speaker;
+    }
+
     // The speaker a row is: an NPC with a dialog script (point of slot 31) at a known cell, else null.
     private static AreaSpeaker? SpeakerOf(AreaObjectRecord row, int index)
     {
@@ -282,7 +309,12 @@ public sealed class AreaConversationHost
         ArgumentNullException.ThrowIfNull(template);
         refusal = null;
         // One object, one speaker: a row of the same entity id counts as listed too (the id, not the row's key, names its dialog state).
-        if (_speakers.FirstOrDefault(listed => listed.Row.Key == template.Key || AreaConversationState.EntityId(listed.Row) == template.Entity) is { } known) return known;
+        if (_speakers.FirstOrDefault(listed => listed.Row.Key == template.Key || AreaConversationState.EntityId(listed.Row) == template.Entity) is { } known)
+        {
+            // An NPC a script talked with before it joined the party is the companion from now on.
+            if (_party && _scriptedTalkers.Remove(known)) _visitorFacts[template.Key] = template.Facts;
+            return known;
+        }
         if (!_party) return null;
         if (_refusedVisitors.ContainsKey(template.Entity)) return null;
         var speaker = template.Speaker with { Index = _speakers.Count };
@@ -356,12 +388,12 @@ public sealed class AreaConversationHost
 
     /// <summary>The NPC a click on <paramref name="identity"/> talks to: the present speaker with that key, else the present NPC without a dialog script; null for anything else.</summary>
     public AreaSpeaker? PresentTalker(AreaObjectKey identity, Func<AreaSpeaker, bool> present) =>
-        _speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && present(candidate)) ?? (GreeterOf(identity) is { } greeter && present(greeter) ? greeter : null);
+        _speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && !_scriptedTalkers.Contains(candidate) && present(candidate)) ?? (GreeterOf(identity) is { } greeter && present(greeter) ? greeter : null);
 
     /// <summary>The NPC a talk goal's target string names (<paramref name="targetOf"/> gives a speaker's), or null when it is none here (<see cref="AreaGreeters.Talker"/>).</summary>
     public AreaSpeaker? TalkerOf(string target, Func<AreaSpeaker, string> targetOf, Func<AreaSpeaker, bool> present)
     {
-        var listed = _speakers.FirstOrDefault(speaker => targetOf(speaker) == target);
+        var listed = _speakers.FirstOrDefault(speaker => !_scriptedTalkers.Contains(speaker) && targetOf(speaker) == target);
         return AreaGreeters.Talker(listed, () => Greeters.Named(target) ?? (listed is null ? null : GreeterOf(listed.Row.Key)), present);
     }
 
@@ -423,7 +455,7 @@ public sealed class AreaConversationHost
     /// <summary>The nearest speaker within the profile's Chebyshev reach (a project diagnostic rule, not source range),
     /// among those <paramref name="present"/> admits (ARC-WORLD-017: a companion standing on another map is not here).</summary>
     public AreaSpeaker? Nearest(long worldX, long worldY, Func<AreaSpeaker, (long X, long Y)>? at = null, Func<AreaSpeaker, bool>? present = null) => Speakers
-        .Where(speaker => present?.Invoke(speaker) ?? true)
+        .Where(speaker => !_scriptedTalkers.Contains(speaker) && (present?.Invoke(speaker) ?? true))
         .Select(speaker => (speaker, distance: Distance(speaker, worldX, worldY, at)))
         .Where(item => item.distance <= Profile.Reach)
         .OrderBy(item => item.distance).ThenBy(item => item.speaker.Index)
@@ -486,7 +518,7 @@ public sealed class AreaConversationHost
             // is left unapplied whole (what applied at its line stays, Abandon), as a tile script's is (AreaUseScriptHost); the caller opens it after the run applied (LastCallDialog), with the speaker rules of any scripted talk start.
             if (result.Effects.Dialog is { } dialog)
             {
-                if (dialog.Npc is not { } talker || !Speakers.Any(speaker => AreaConversationState.EntityId(speaker.Row) == talker.Code))
+                if (ScriptedTalker(dialog.Npc) is null)
                 { detail = $"script {call.Script}: a conversation of script {dialog.Script} with {dialog.Npc?.Code ?? "no NPC"}, which is no dialog NPC here, is not modelled"; return false; }
             }
             // ARC-WORLD-2382: the dialog action stores the run's changed flags or counters into the speaker's use slot (0x447282, point 1); Apply writes it through the shown map's use host, and refuses the run whole where that host cannot place it.
@@ -617,7 +649,7 @@ public sealed class AreaConversationHost
             if (result.Effects.Dialog is { Npc: { } named })
             {
                 if (named.Code == AreaConversationState.EntityId(speaker.Row)) talker = speaker;
-                else if (Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == named.Code) is not { } found)
+                else if (ScriptedTalker(named) is not { } found)
                     return new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {result.Script}: a conversation of script {result.Effects.Dialog.Script} with {named.Code}, which is no dialog NPC of this host, is not modelled");
                 else talker = found;
             }
@@ -634,6 +666,7 @@ public sealed class AreaConversationHost
             if (startRefused?.Invoke(talker) == true) return new(AreaConversationStartStatus.DialogStartRefused, null, talker, $"script {result.Script}: the dialog start refused after the run's effects");
             if (loaded.Status != AreaConversationStartStatus.Started) return new(loaded.Status, null, talker, loaded.Detail);
             // The new speaker's local flags and counters (its dialog slot, as the run's call left them) are the ones the DLG's LF and LC read.
+            if (!ReferenceEquals(talker, speaker) && WithoutSlot(talker, dialog, loaded.Document!) is { } withoutSlot) return withoutSlot;
             if (!ReferenceEquals(talker, speaker)) State.Bind(talker.Index, AreaScriptHost.LoadedSlot(talker)?.LocalFlags ?? 0, AreaScriptHost.LoadedSlot(talker)?.Counters ?? 0);
             var opened = Open(talker, dialog, loaded.Document!);
             // ARC-SCRIPT-3250 (ledger TG10, inferred from 0x567460 -> 0x412FD0 and 0x441980, not run): the talk opens inside the dialog action, so the first NPC line's action string has run
@@ -768,7 +801,7 @@ public sealed class AreaConversationHost
     /// talk (the action side and the condition side both pass attachment point 9), so a start at another point uses the same state
     /// as a talk's; the dialog action's own store went to the attachment of the run's point (X11, <see cref="AreaScriptHost.Apply"/>). A speaker
     /// whose live dialog slot holds no script makes lf and lc do nothing and read false and 0, which the state does not model (KC3): such a
-    /// start is refused (<see cref="AreaConversationStartStatus.EntryNotAdmitted"/>) when its DLG holds an LF or LC operation. A "return to
+    /// start is refused (<see cref="AreaConversationStartStatus.EntryNotAdmitted"/>) when it can come to an LF or LC operation (<see cref="DialogSlotUse"/>). A "return to
     /// script" end resumes the speaker's dialog slot as a talk's does (<see cref="Resume"/>: the original runs point 9 of the NPC at the reply's
     /// line, or the held line + 1 where the line is the dialog action's own line in the script that started the talk, ledger TG10).
     /// </summary>
@@ -784,8 +817,7 @@ public sealed class AreaConversationHost
         State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
         var loaded = AreaScriptHost.LoadDialog(_content, dialog.Script, dialog.Node, _session.Rules.Data);
         if (loaded.Status != AreaConversationStartStatus.Started) return new(loaded.Status, null, speaker, loaded.Detail);
-        if (dialog.Point != ScrPoint.Dialog && UsesLocalFlags(loaded.Document!) && Scripts.Slot(Scripts.Object(speaker), ScrPoint.Dialog) is not { Script: > 0 })
-            return new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {dialog.Script}: the DLG of a scripted conversation reads local flags or counters of a speaker with no dialog script (not modelled)");
+        if (WithoutSlot(speaker, dialog, loaded.Document!) is { } refused) return refused;
         token.ThrowIfCancellationRequested();
         return Open(speaker, dialog, loaded.Document!);
     }
@@ -802,13 +834,11 @@ public sealed class AreaConversationHost
         return Open(speaker, dialog, document);
     }
 
-    // ARC-SCRIPT-046: whether any condition or action field of the DLG holds an LF operation (operations are comma-separated, the
-    // opcode their first two letters, case-insensitive, as the conversation grammar reads them).
-    private static bool UsesLocalFlags(DlgDocument document) => document.Records.Any(record => new[] { record.Condition, record.Action }
-        .Any(field => System.Text.Encoding.Latin1.GetString(field.Bytes.ToArray()).Split(',')
-            .Any(operation => operation.TrimStart(' ', '\t').StartsWith("lf", StringComparison.OrdinalIgnoreCase)
-                // ARC-DEV-196: the LC counters are the same attachment's as the flags (the speaker's dialog slot, point 9).
-                || operation.TrimStart(' ', '\t').StartsWith("lc", StringComparison.OrdinalIgnoreCase))));
+    // The refusal of a talk that can come to an LF or LC of a speaker whose live dialog slot holds no script (KC3, DialogSlotUse); null admits it. A start from the dialog point has the slot it ran from, except for an NPC loaded without one.
+    private AreaConversationStart? WithoutSlot(AreaSpeaker speaker, ScrDialogStart dialog, DlgDocument document) =>
+        (dialog.Point != ScrPoint.Dialog || !HasDialogScript(speaker.Row)) && Scripts.Slot(Scripts.Object(speaker), ScrPoint.Dialog) is not { Script: > 0 } && DialogSlotUse.Reaches(document, dialog.Node)
+            ? new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {dialog.Script}: the conversation from node {dialog.Node} reads local flags or counters of a speaker with no dialog script (not modelled)")
+            : null;
 
     [OriginalFunction(0x412FD0, OriginalFunctionScope.Partial)]
     private AreaConversationStart Open(AreaSpeaker speaker, ScrDialogStart dialog, DlgDocument document)
