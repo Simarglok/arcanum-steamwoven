@@ -24,6 +24,16 @@ public partial class AreaArtTextBlock : Control
         AreaArtTextDraw.Prepare(this);
     }
 
+    public override void _EnterTree() => InterfaceHd.Changed += Relay;
+
+    public override void _ExitTree() => InterfaceHd.Changed -= Relay;
+
+    /// <summary>Lays the kept lines out again after the HD switch changed: the HD text font has advances of its own. The lines stay the same ones, because a text breaks at the original's widths in both looks. (ARC-UI-4339)</summary>
+    internal virtual void Relay()
+    {
+        if (_items.Count > 0) Set([.. _items.Select(item => item with { Lines = [.. item.Lines.Select(line => line with { Glyphs = item.Face.Font.Layout(AreaArtGlyphs.TextOf(line.Glyphs)) })] })]);
+    }
+
     public void Set(IReadOnlyList<AreaArtTextItem> items)
     {
         _items = items ?? throw new ArgumentNullException(nameof(items));

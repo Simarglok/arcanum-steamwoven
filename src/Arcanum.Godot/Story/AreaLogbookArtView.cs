@@ -17,7 +17,7 @@ public partial class AreaLogbookArtView : Control
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private AreaTextFonts? _fonts;
     private AreaLogbookView? _view;
-    private IReadOnlyList<IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>>> _wrapped = [];
+    internal IReadOnlyList<IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>>> _wrapped = [];
     // What the spreads lay out: the entries' texts, but a background's text cut into column-sized pieces (LB18); each with its entry's style.
     private IReadOnlyList<AreaLogbookStyle> _styles = [];
     private IReadOnlyList<int> _starts = [0];
@@ -65,12 +65,14 @@ public partial class AreaLogbookArtView : Control
     {
         AreaGameBarPanel.KitBackgroundChanged += QueueRedraw;
         AreaKitSheets.Changed += QueueRedraw;
+        InterfaceHd.Changed += TextFontChanged;
     }
 
     public override void _ExitTree()
     {
         AreaGameBarPanel.KitBackgroundChanged -= QueueRedraw;
         AreaKitSheets.Changed -= QueueRedraw;
+        InterfaceHd.Changed -= TextFontChanged;
     }
 
     // ARC-UI-5216, ARC-UI-5209: the page arrows (plate.pageturn_l and _r) and the note tabs (plate.tab_*) of the kit over the art's rectangles, through the face layer; the arts whose own frame was drawn instead are kept for the self-test.
@@ -168,6 +170,9 @@ public partial class AreaLogbookArtView : Control
         Place();
         QueueRedraw();
     }
+
+    // The HD switch changed the text font's widths: the open book's lines are laid out again, at the spread it shows. (ARC-UI-4339)
+    private void TextFontChanged() { if (_view is { } view && _fonts is not null && Visible) Render(view); }
 
     /// <summary>A game reset (a new session): the first spread again (the original sets the rumors tab and the first page, LB3).</summary>
     public void ResetPage() { _pageTab = null; _spreadIndex = 0; _starts = [0]; }

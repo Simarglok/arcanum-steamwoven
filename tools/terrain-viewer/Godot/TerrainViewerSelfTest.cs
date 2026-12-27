@@ -203,6 +203,8 @@ public static partial class TerrainViewerSelfTest
             await AssertAreaSheetAsync(host);
             Stage("AreaLogbook");
             await AssertAreaLogbookAsync(host);
+            Stage("KeptTexts");
+            await AssertKeptTextsFollowTheHdSwitchAsync(host);
             Stage("AreaSaveList");
             await AssertAreaSaveListAsync(host);
             Stage("AreaMainMenu");
