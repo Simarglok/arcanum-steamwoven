@@ -904,7 +904,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
                 case GoalType.KnockDown:
                     if (!_viewer.HeroStateMayWait(false)) { _viewer.HeroFalls(false); return SessionGoalStepAnswer.End; }
                     _viewer.HeroFalls(true);
-                    if (!_viewer.HeroFellDown) return SessionGoalStepAnswer.After(DownStepMs);
+                    // The mark of the started fall: a kill from now on finds the hero in it (ledger R5781-1).
+                    if (!_viewer.HeroFellDown) return SessionGoalStepAnswer.After(DownStepMs, AiExecutorRules.StartedFall(run));
                     _viewer.HeroFalls(false);
                     return SessionGoalStepAnswer.End;
                 case GoalType.GetUp:

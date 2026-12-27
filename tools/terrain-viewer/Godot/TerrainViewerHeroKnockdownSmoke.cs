@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // ARC-COMBAT-021 native observation (with --hero, on the installed exterior and in map mode): the windowed stub (ARC-DEV-4516). A fatigue packet leaves the hero unconscious; it falls, the fall's last
-    // frame is drawn and uploaded and the status line names it; a press on the ground and the stick do nothing (the viewer's own gates); healed, it gets up (drawn), stands and takes a press again.
+    // frame is drawn and uploaded and the status line names it; a press on the ground and the stick do nothing (the viewer's own gates); healed, it gets up (drawn), stands and takes a press again; knocked out once more and killed in the fall, it is drawn lying at the next step.
     // The game state (the recovery event, the stun, the knock-down goal, the dying animations, the monster body, an NPC's stun) is the opt-in QuestScenarioHeroKnockdownRealDataTests.
     private async Task RunAreaHeroKnockdownSmokeAsync(TerrainLoadResult? mapMode = null)
     {
@@ -54,6 +54,37 @@ public partial class ViewerToolsApp
             }
             var grid = (AreaGridSession)_worldActor.Session!;
 
+            // Ledger R5781-1: a hero killed at a middle frame of its fall is drawn on the fall's last frame at the next step. ARC_AREA_HERO_FALL_KILL_CAPTURE=PREFIX saves the view at the kill and one step after it (a windowed run).
+            async Task KillInTheFall()
+            {
+                async Task Shot(string name)
+                {
+                    if (System.Environment.GetEnvironmentVariable("ARC_AREA_HERO_FALL_KILL_CAPTURE") is not { Length: > 0 } prefix || DisplayServer.GetName() == "headless") return;
+                    var hud = _hud?.Visible ?? false;
+                    if (_hud is not null) _hud.Visible = false;
+                    for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    if (_hud is not null) _hud.Visible = hud;
+                    GD.Print($"ARC-COMBAT-6322 smoke capture {name} hero={Screen(grid.State.CommittedCell)}");
+                    Require(image.SavePng($"{prefix}-{name}.png") == Error.Ok, "the view was saved: " + name);
+                }
+                for (var i = 0; i < 100 && grid.State.Phase != MovementPhase.Settled; i++) Frame();
+                session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+                var last = profile.FallDown!.FramesPerGroup - 1;
+                for (var i = 0; i < 100 && _readyActor is not { Action: ActorDiagnosticAction.FallDown, Frame: >= 3 }; i++) Frame();
+                Require(_heroKnockdown.Stage == AreaKnockdownStage.Falling && _readyActor!.Frame < last - 1, $"the fall is under way: {_heroKnockdown.Stage} {_readyActor?.Frame} of {last}");
+                await Shot("kill");
+                var killed = session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 5000, Location = HitLocation.Head });
+                Require(killed.Outcome is { } blow && blow.Events.HasFlag(LifeEvents.Died), "the blow kills the falling hero: " + killed.Failure);
+                Frame();
+                await Shot("after");
+                Require(_heroKnockdown.FellDown && _readyActor is { Action: ActorDiagnosticAction.FallDown } lies && lies.Frame == last, $"the killed hero lies on the fall's last frame: {_heroKnockdown.Stage} {_readyActor?.Action} {_readyActor?.Frame} of {last}");
+                HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.MaxLevel, "SMOKE_DONE");
+                session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+                for (var i = 0; i < 200 && _heroKnockdown.Lying; i++) Frame();
+                Require(!_heroKnockdown.Lying && session.QueryHeroLife()!.Status is { IsDead: false, IsUnconscious: false }, "the raised hero stands");
+            }
+
             // The fatigue packet: current fatigue to −3, as in the owner's report.
             var fatigue = session.QueryHeroLife()!.Status.Fatigue;
             Require(fatigue > 0 && !HeroLyingDown, $"the hero starts conscious and standing (fatigue {fatigue})");
@@ -90,6 +121,7 @@ public partial class ViewerToolsApp
             WorldRouteClick(Screen(far.Value));
             Require(HeroWalkGoal == far && _worldRouteClick != "ignored (the hero is down)", $"the standing hero takes a press again: {_worldRouteClick}");
             HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "SMOKE_DONE"); StopWorldRoute("SMOKE_DONE");
+            await KillInTheFall();
             GD.Print($"ARC-COMBAT-021 native-smoke knockdown PASS map={_readyMapName ?? "crash-site"} rose={rose}");
         }
         finally

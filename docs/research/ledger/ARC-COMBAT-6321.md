@@ -11,4 +11,4 @@ It continues HL4 ([skills](skills.md)) and [R5781-1](ARC-COMBAT-5781.md).
 
 **Built** for NPCs in both rule modes in the AI host (`AreaAiHost.ArtOf`, `ShowArt`): the pose a critter died in goes when it lives again; the fall of a living critter (a knock-down, a faint, a script's prone) stays.
 A dying goal that outlives the raise runs to its end without a pose. In the original it plays the frames of the standing art once; and a raise in the 5 ms before the goal's first step would still let the living critter play its death. Neither is built.
-The hero's half is [#6322](https://github.com/Simarglok/arcanum-steamwoven/issues/6322).
+The hero's half, which still plays its get-up, is [#6345](https://github.com/Simarglok/arcanum-steamwoven/issues/6345).
