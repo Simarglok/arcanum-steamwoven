@@ -4,4 +4,4 @@ The look of the HD item pictures is accepted by the owner on a pilot of 14 items
 
 ## Left
 
-The old gears of the pilot, the groups and the drawing by the client: [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175).
+The groups and the drawing by the client: [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175).

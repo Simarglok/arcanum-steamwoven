@@ -2,7 +2,7 @@
 
 How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/item_batch.py`; its input is the [census table](item-pictures.md) of the item pictures, read by column names.
 
-Status: the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219) is drawn (18 pictures), 15 more are made by rule, and the owner accepted the look for all item pictures on 2026-12-27 ([decision](../architecture/decisions.md)). Of the pilot only the old gears are open: they are drawn again with more of the original's detail. NOT READY: the drawing of the masters by the client.
+Status: the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219) is drawn (18 pictures), 15 more are made by rule, and the owner accepted the look for all item pictures on 2026-12-27 ([decision](../architecture/decisions.md)). All 14 items are accepted, the old gears after they were drawn again. NOT READY: the drawing of the masters by the client.
 
 ## The look
 
@@ -104,6 +104,6 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 - **Requests**: 14, one of them a repeat (the sheet of six, after the template was corrected).
 - **Second round** for the owner's choice: four more requests, the mail again (twice in the grid, once worn) and the sheet of six with new words for paper, gold and the gear. The worn mail came out up to two units too narrow at one side and was brought to the outline by a smooth shift, with a script of the task.
-- **After the choice**: mail, scroll, ring and potion of the second round and everything else of the first are the accepted set; the gears went into a third round of their own, two versions in one picture.
+- **After the choice**: mail, scroll, ring and potion of the second round and everything else of the first are the accepted set; the gears went into a third round of their own, two requests with two versions in each picture. The words listed every patch and glint, the painter also saw the original enlarged softly, and fine rust, pits and chips were added by a script of the task; the owner took that version.
 - **Moderation** refused one: the worn revolver. The revolver in the grid, the grenade and the bullets passed. The worn one was made without the generator, from the new grid picture mirrored and turned by 106 degrees, and passes the checks. This was done by a script of the task; it is no command of the tool and was tried on this one weapon only.
 - **Price**: the 14 requests took the five-hour limit from 57 to 77 % and the weekly one from 36 to 39 %, with no other picture batch running: about 1.4 % and 0.2 % a request (the weekly figure is rough, whole percents). About 650 requests for the 589 images need some 9 to 11 full five-hour windows and one to two weekly limits.
