@@ -373,7 +373,13 @@ public sealed class QuestScenarioCastRealDataTests
         var queued = queue ? Cast(stage, spell).Run : null;
         bool AtNode() => world.Actions.Runs.CastRun?.Top is { Goal: GoalType.AttemptSpell } top && top.Node == node && top.SpellRun == run;
         for (var frames = 0; frames < 200 && !AtNode(); frames++) world.Frames(1);
+        // A frame into the play, so that one from the first frame would be seen after the load (node 3, the rest after the release, is far enough).
+        if (node < 3) world.Frames(1);
         Assert.IsTrue(AtNode(), $"the goal is at node {node}");
+        ShownOverlay? Shown() => world.ShownCastEyeCandies().SingleOrDefault(s => s.Owner == SessionSpellCaster.Hero);
+        var saved = Shown();
+        Assert.AreEqual(SpellEyeCandyRules.EntryIndex(spell.Data.Number, SpellEyeCandyRules.Cast), saved?.Eye.Entry);
+        Assert.IsTrue(saved!.Eye.Frame > 1, $"the play is under way: frame {saved.Eye.Frame}");
         Assert.AreEqual(node >= 3, world.HeroCastState.Playing!.Released);
 
         var captured = stage.Session.Capture();
@@ -393,6 +399,9 @@ public sealed class QuestScenarioCastRealDataTests
             var frames = 0;
             for (; frames < 1200 && world.HeroCasting; frames++)
             {
+                // Ledger R5760-1: the playing cast shows its entry on the hero with its light, before and after the load, and nothing is left of it between two casts.
+                var plays = world.Actions.Runs.CastRun?.Top is { Goal: GoalType.AttemptSpell, Node: > 1 };
+                Assert.AreEqual((plays, plays), (Shown() is not null, world.ShownCastLights().Any(l => l.Owner == SessionSpellCaster.Hero)), $"shown and lit while it plays, frame {frames}");
                 if (stage.Session.QueryLife(stage.Life).View?.Status is { IsActive: false }) { killed = true; stage.Raise(); }
                 // ARC-MAGIC-1399 (QC7): the first cast's kill ends the run queued on it before its goal starts.
                 if (killed && queued is { } waiting && world.HeroCastState.QueuedStarts == starts && stage.Session.QuerySpellRuns()[waiting] is null) ended = true;
@@ -414,12 +423,14 @@ public sealed class QuestScenarioCastRealDataTests
             world.Load(slot);
             world.StartAi();
             Assert.AreNotSame(running, world.Session, "the load gave a new session");
+            Assert.AreEqual((saved.Handle, saved.Eye), (Shown()?.Handle, Shown()?.Eye), "the cast eye candy goes on from the frame of the save");
             Assert.IsTrue(world.Actions.Runs.CastRun is { Top.Goal: GoalType.AttemptSpell } held && held.Top.Node == node && held.Frames.Length == (queue ? 2 : 1), "the hero's casting run is the saved one");
             world.Frames(1);
             Assert.AreEqual(run, world.HeroCastState.Playing?.Run, "the restored cast was adopted");
             Assert.AreEqual(queue ? 1 : 0, world.HeroCastState.Queue.Count, "with its queue");
             if (queued is { } q) Assert.AreEqual(q, world.HeroCastState.Queue[0].Run);
             Assert.AreEqual(live, Finish(), "the restored casts play as the live ones");
+            Assert.IsNull(Shown());
         }
         finally { Directory.Delete(directory, true); }
     }

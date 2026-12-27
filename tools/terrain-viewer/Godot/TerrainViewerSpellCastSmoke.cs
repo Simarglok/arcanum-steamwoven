@@ -128,7 +128,7 @@ public partial class ViewerToolsApp
             Require(TargetModeOpen(InterfaceMode.SpellTarget) && TargetsMatchStack, $"mode 1 stays on the stack after the cast: {StackText()}");
             Require(_spellGoal is not null, "the casting goal plays: " + _spellNotice);
             var timed = false;
-            var frames = PlayOut(() => timed |= _spellGoal is { Animation.Immediate: false });
+            var frames = PlayOut(() => timed |= _spellGoal is { Played: true });
             Require(timed, "the viewer's cast eye candy times the casting goal");
 
             // The cast eye candy was drawn on the hero, and a component's on its target.
@@ -251,7 +251,6 @@ public partial class ViewerToolsApp
                     {
                         caster.Act(new(SessionSpellRunActionKind.Free, run));
                         // Its component eye candy (drawn on the NPC until the run ends) goes with it.
-                        _eyeCandies.RemoveAll(e => e.Run == run);
                         ShownEyeCandyHost?.EndTagged(run);
                     }
                 Require(session.QuerySpellRuns().Runs.All(r => r.Source?.Id != wielded.Entity), "no run keeps the weapon as its source");

@@ -1,3 +1,4 @@
+using Arcanum.Data.Magic;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
@@ -144,7 +145,8 @@ public sealed class AreaHeroRunsHostTests
         // ARC-DEV-183: the casting goals (a play with the action frame at 300 ms and 200 ms of rest).
         public readonly List<string> Casts = [];
         public AiCastGoalStart HeroStartCast(int run) { Casts.Add("start " + run); return AiCastGoalStart.Started; }
-        public AiCastSwing HeroBeginCast(int run) { Casts.Add("begin"); return new(true, 300, 200); }
+        public AiCastSwing HeroBeginCast(int run) { Casts.Add("begin"); return new(true, 300, 200) { EyeCandy = CastEyeCandy }; }
+        public GoalEyeCandy? CastEyeCandy;
         public bool HeroCastActionFrame(int run) { Casts.Add("release"); return true; }
         public void HeroCastEnds(int run, HeroCastEnd how) => Casts.Add("ends " + how);
         public void HeroCastInterrupted(int run, string why) => Casts.Add("interrupted " + why);
@@ -1718,6 +1720,47 @@ public sealed class AreaHeroRunsHostTests
         f.Run(500);
         CollectionAssert.AreEqual(new[] { "start 7", "begin", "release", "ends Popped" }, f.Feet.Casts);
         Assert.IsNull(f.Host.CastRun);
+    }
+
+    // Ledger R5760-1: the hero's cast eye candy is lit on the hero from the play's start until the goal pops, past the release, and a load in the middle goes on from the saved frame.
+    [TestMethod]
+    public void ACastLightsTheHeroWhileItPlaysAndALoadGoesOnFromTheSavedFrame()
+    {
+        const int Entry = 30; // the cast entry of spell 5
+        // Ten frames of 50 ms, the action frame the seventh: the waits the ports above answer (300 ms, then 200 ms).
+        AreaEyeCandyHost Overlay(GameSessionOwner session) => new(session, i => i == Entry ? new(0x1000, SpellEyeCandyFlags.Animates | SpellEyeCandyFlags.Foreground, -1, 5, (9, 8, 7), 0) : null, (art, parts) => new(10, 7, 50, 0, true, true));
+        using var f = new Fixture(ConversationSessionFixture.CreateWithHero());
+        f.Feet.CastEyeCandy = new(0x1000, Entry, -1);
+        var overlay = Overlay(f.Session);
+        Assert.IsTrue(f.Host.Cast(7, "npc:1"));
+        Assert.AreEqual(0, overlay.Lights().Count(), "not before the play's start");
+        f.Run(200);
+        var light = overlay.Lights().Single();
+        Assert.AreEqual((AreaHeroRunsHost.Hero, f.Host.CastRun!.Handle, 0, 5, ((byte)9, (byte)8, (byte)7)), (light.Owner, light.Handle, light.Slot, light.ArtNumber, light.Color));
+        var saved = overlay.Shown().Single();
+        Assert.IsTrue(saved.Eye.Frame is > 0 and < 7, $"the save is taken in the middle of the play, at frame {saved.Eye.Frame}");
+
+        using var g = new Fixture(ConversationSessionFixture.SaveAndLoad(f.Session));
+        var loaded = Overlay(g.Session);
+        Assert.AreEqual((saved.Eye, light), (loaded.Shown().Single().Eye, loaded.Lights().Single()), "the frame and the light of the save");
+        foreach (var (now, shown) in new[] { (f, overlay), (g, loaded) })
+        {
+            var last = saved.Eye.Frame;
+            for (; now.Host.CastRun is not null; now.Run(20))
+            {
+                Assert.IsTrue(shown.Lights().Any(), $"lit after frame {last}");
+                Assert.IsTrue(shown.Shown().Single().Eye.Frame >= last, "the frames go on");
+                last = shown.Shown().Single().Eye.Frame;
+            }
+            Assert.IsTrue(last > 7, $"it played on past the release, to frame {last}");
+            Assert.AreEqual((0, 0), (shown.Shown().Count(), shown.Lights().Count()), "both leave with the goal");
+        }
+        // A cut takes both at once.
+        Assert.IsTrue(f.Host.Cast(8, "npc:1"));
+        f.Run(200);
+        Assert.AreEqual(1, overlay.Lights().Count());
+        Assert.IsTrue(f.Host.EndCast("test"));
+        Assert.AreEqual(0, overlay.Lights().Count());
     }
 
     // ARC-DEV-318 (MIG14 S9c): a cast queued beneath the playing one is a goal 26 at the bottom of the hero's casting run (0x44D9B0), played when the goals above it pop, first cast first; a save holds the queue with the run.
