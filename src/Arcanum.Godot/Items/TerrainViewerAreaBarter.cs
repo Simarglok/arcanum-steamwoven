@@ -114,7 +114,11 @@ public partial class TerrainViewerApp
             (item, kind) => inventory.KnownRow(item) is not null ? inventory.Name(item, _hoverNames?.Catalog) : AreaInventoryHost.KindName(kind, _hoverNames?.Catalog),
             // ARC-UI-1740: the merchant's Gambling skill from its sheet, and its generated lines for the bet (the gate's refusals, the confirm, the won and lost lines).
             merchantGambling: () => AreaFollowerSheet(entity) is { } sheet ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Gambling] : null,
-            npcLine: category => host.PickLine(host.Speakers[speaker], new(GamblingRules.LineRange(category).First, GamblingRules.LineRange(category).Last))), null);
+            npcLine: category => host.PickLine(host.Speakers[speaker], new(GamblingRules.LineRange(category).First, GamblingRules.LineRange(category).Last)))
+        {
+            Lines = new((first, last) => host.PickLine(host.Speakers[speaker], new(first, last)), group => host.PickClassLine(host.Speakers[speaker], group),
+                () => DialogStartCanSpeak(host.Speakers[speaker]) == CanSpeakRules.Free),
+        }, null);
     }
 
     /// <summary>Shows the window over the area session for <paramref name="barter"/> (the dialog path above, or a self-test's model), after
@@ -243,7 +247,7 @@ public partial class TerrainViewerApp
         if (_barterPanel is null || _barter is null) return false;
         var view = _barter.View();
         var line = (sell ? view.Hero : view.Wares).FirstOrDefault(l => l.Entity == entity);
-        if (line is not { Stack: true } || QuantityBar.Ask((int)line.Kind.Type, line.Count, takenFromLoot: false, takeAll: false) is not null) return false;
+        if (line is not { Stack: true } || !_barter.CanTrade(view, line, sell) || QuantityBar.Ask((int)line.Kind.Type, line.Count, takenFromLoot: false, takeAll: false) is not null) return false;
         var name = line.Text.Replace($" ×{line.Count}", "");
         if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null))
         {
@@ -479,16 +483,14 @@ public partial class TerrainViewerApp
         SyncAreaBarter(force: true);
     }
 
-    /// <summary>ARC-UI-064: the pointer rested on an item of the original look: its quote goes on the quote line (PROJECT text, 0x578330 prints
-    /// a generated phrase); resting on no item keeps the line. ARC-UI-1120 (HK25): the window's still-pointer handler is the inventory's (0x573C74,
-    /// mode 1 among its modes), which first describes the item for the window's holder, the PC (0x57CCF0: the item's examine script, then the item
-    /// window in the message mode, <see cref="DescribeItem"/>), and only then, in mode 1, makes the quote; an examine that answers skip default leaves
-    /// no description and the quote is made all the same.</summary>
+    /// <summary>ARC-UI-064: the pointer rested on an item of the original look, or on none: the quote line takes what <see cref="AreaBarter.Hover"/> says.
+    /// ARC-UI-1120 (HK25): the still-pointer handler (0x573C74) first describes the item for the PC (0x57CCF0, <see cref="DescribeItem"/>) and then
+    /// quotes it, whatever the item's examine script answered.</summary>
     private protected void BarterPointerStill(string? item)
     {
-        if (!BarterOpen || _barterPanel?.View is not { } view || item is null) return;
-        if (_barterInShop) ShopDescribeItem(item);
-        else if (_areaSession is { } session && InterfaceBarsOn)
+        if (!BarterOpen || _barterPanel?.View is null || _barter is null) return;
+        if (_barterInShop && item is not null) ShopDescribeItem(item);
+        else if (item is not null && _areaSession is { } session && InterfaceBarsOn)
         {
             // The viewer hides the bars while the window is open (PROJECT: its message window is not there), so the examine script runs and the window
             // is drawn only when the bars show (known gap: the bars are normally hidden under the barter window, so only the script runs); the script's effects
@@ -498,9 +500,7 @@ public partial class TerrainViewerApp
             if (_gameBarPanel is { Visible: true }) DescribeItem(session, item);
             else if (InventoryItemKind(session, item) is not null) ItemExamineAllows(session, item, out _);
         }
-        var quote = AreaBarterArtLayout.Quote(view, item);
-        if (quote.Length == 0 || quote == _barterMessage) return;
-        // Only the quote line changes: no rebuild of the window's lists.
+        if (_barter.Hover(item) is not { } quote || quote == _barterMessage) return;
         _barterMessage = quote;
         _barterPanel.ShowQuote(quote);
     }

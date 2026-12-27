@@ -84,12 +84,18 @@ public sealed record ItemRuleProfile
     /// </summary>
     public bool StackGivenToPileStays { get; init; }
 
+    /// <summary>
+    /// Ledger R5756-6 (0x578330): the barter quote joins its parts (the "not for sale" line, the price line and the markup in brackets) with nothing between them, and the installed lines have no space at
+    /// their ends, so the text runs together, as the retail executable does. Steamwoven puts one space between them, as the original's own bet quote does (owner rule 2026-12-27, ARC-SCRIPT-5756).
+    /// </summary>
+    public bool QuotePartsRunTogether { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly ItemRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };
