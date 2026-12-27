@@ -47,6 +47,8 @@ internal interface ISoundPort
     (long X, long Y) LiveWorldCell(AreaObjectRecord row);
     /// <summary>The map row of an entity; null for one that the session made.</summary>
     AreaObjectRecord? EntityRow(string entity);
+    /// <summary>The row of a critter wherever its home is: an NPC of the shown map, a follower of the hero, a created critter.</summary>
+    AreaObjectRecord? CritterRow(string entity);
     /// <summary>The host of the fights, which knows what a critter wears.</summary>
     AreaCombatHost? CombatHost { get; }
     /// <summary>The AI host of the shown map, whose list names the NPCs.</summary>

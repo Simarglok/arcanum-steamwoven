@@ -14,7 +14,7 @@ An NPC has a carry weight and its overload timer (ARC-MAGIC-1651, ARC-UI-2571).
 
 ## Left
 
-Key rings have no weight (no issue, FR-ITEM-004).
+Key rings have no weight ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249), FR-ITEM-004).
 
 ## Documents
 

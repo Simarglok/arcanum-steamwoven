@@ -24,6 +24,8 @@ public sealed record AreaSpellCasterHooks
     public required Action<SessionSpellDamageStep>? DamageStepApplied { get; init; }
     /// <summary>A trap's shot flies as a projectile.</summary>
     public required Func<SessionTrapShotLaunch, bool>? LaunchTrapShot { get; init; }
+    /// <summary>A native trap run begins (<see cref="SessionSpellCaster.TrapFires"/>).</summary>
+    public required Action<SessionTrapFiring>? TrapFires { get; init; }
     /// <summary>The teleport types of the Movement component.</summary>
     public required ISpellTeleportHost? Teleport { get; init; }
     /// <summary>The rule of an effect number (the Effect component).</summary>
@@ -72,6 +74,7 @@ public static class AreaSpellCasterHost
         // ARC-AI-2402: a worn mana store drained to 0 drops the payer's slot of the AI list cache (0x4CCC40), as the original's payment does.
         caster.ManaStoreEmptied = (payer, item) => ai()?.ManaStoreEmptied(payer, item);
         caster.LaunchTrapShot = hooks.LaunchTrapShot; // ARC-TECHNOLOGY-1635 (TT15)
+        caster.TrapFires = hooks.TrapFires;
         // ARC-MAGIC-035 (MA-4): the social and AI flags (charm and mind control's reactions and peace, fear's flight) run through the AI host.
         caster.Social = new AreaSpellSocial(ai);
         caster.Teleport = hooks.Teleport; // ARC-MAGIC-038

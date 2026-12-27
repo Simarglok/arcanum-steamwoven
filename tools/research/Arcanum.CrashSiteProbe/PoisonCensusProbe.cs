@@ -40,7 +40,7 @@ internal static partial class Program
         }
 
         // 1. Spells: Damage and Heal components of the poison type, and every spell a poison spell casts onward.
-        var spellLoad = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spellLoad = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         if (spellLoad.Data is not { } spellData) throw new InvalidDataException($"POISON_CENSUS_SPELLS_{spellLoad.Status}");
         var poisonDamageSpells = new SortedDictionary<int, List<object>>();
         var poisonHealSpells = new SortedDictionary<int, List<object>>();

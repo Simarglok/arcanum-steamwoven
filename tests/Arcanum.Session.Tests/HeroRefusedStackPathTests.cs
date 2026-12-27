@@ -94,7 +94,7 @@ public sealed class HeroRefusedStackPathTests
     {
         using var owner = Hero();
         var host = new Host(owner);
-        // Two stacks of the hero's and a gold pile make a junk pile on the tile; the hero then holds no stack.
+        // Two drops of the hero's stack (one stack on the ground) and a gold pile make a junk pile on the tile; the hero then holds no stack.
         var stack = owner.TakeAmmoFromNpc(owner.Version, "archer", "arrows", 30, Bullets, Accept, host).Item!;
         var dropped = owner.DropHeroAmmo(owner.Version, stack, 10, Bullets).Item!;
         Assert.AreEqual(GameSessionFailure.None, owner.DropHeroGold(owner.Version, 40, Coins).Failure);
@@ -103,7 +103,7 @@ public sealed class HeroRefusedStackPathTests
         if (getSkips) SkipGet(host);
         var taken = owner.TakeAmmoFromJunkPile(owner.Version, pile, dropped, 4, Bullets, getSkips ? Accept : _ => SessionInsertVerdict.TechnologyRefused, host);
         AssertOnTile(owner, taken, 4, getSkips ? null : SessionInsertVerdict.TechnologyRefused, getSkips ? SessionScriptPoint.Get : null);
-        Assert.AreEqual(6, owner.QueryAmmo(dropped)!.Value.Units, "the rest stays in the pile");
+        Assert.AreEqual(26, owner.QueryAmmo(dropped)!.Value.Units, "the rest stays in the pile");
     }
 
     [TestMethod]

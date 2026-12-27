@@ -18,7 +18,7 @@ public sealed class SpellRecordRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in spell record check; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var like = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var like = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, like.Status, $"{like.Refusal}");
         var table = like.Data!.Records;
         var records = table.Records;
@@ -112,7 +112,7 @@ public sealed class SpellRecordRealDataTests
             .Select(g => $"{g.Key}={g.Count()}")));
         Assert.AreEqual("Damage=1, Destroy=40, Identify=3", string.Join(", ", table.Unread.Select(u => Owner(records, u.Entry!.Value).Type)
             .GroupBy(t => t).OrderBy(g => g.Key.ToString(), StringComparer.Ordinal).Select(g => $"{g.Key}={g.Count()}")));
-        var strict = SpellData.Open(stack, SpellRecordMode.Strict);
+        var strict = SpellData.Open(stack, SpellRecordMode.Strict, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual((SpellDataStatus.UnknownKey, (int?)table.Unread[0].Entry), (strict.Status, strict.Refusal!.Entry), "strict mode refuses the first");
     }
 
@@ -124,8 +124,8 @@ public sealed class SpellRecordRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in spell record check; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var original = SpellData.Open(stack, SpellRecordMode.LikeOriginal, fixes: Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Records.Records;
-        var steamwoven = SpellData.Open(stack, SpellRecordMode.LikeOriginal, fixes: Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Data!.Records.Records;
+        var original = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Records.Records;
+        var steamwoven = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Data!.Records.Records;
         var life = original.SelectMany(r => r.Components).Where(c => c.Type is SpellComponentType.Damage or SpellComponentType.Heal).ToList();
         string Types(SpellComponentType type) => string.Join(" ", life.Where(c => c.Type == type).GroupBy(c => ((DamageData)c.Data!).DamageType)
             .OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}"));

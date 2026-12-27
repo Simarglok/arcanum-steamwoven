@@ -306,6 +306,110 @@ public sealed class AreaCompanionTests
         }
     }
 
+    // An NPC with a dialog joins where the AI host walked it to, or as the greeting turned it, not as its map data stands it (0x45DE90 writes neither the location nor the rotation; ARC-WORLD-5873).
+    [TestMethod]
+    public void AnNpcThatWalkedOrTurnedBeforeItJoinsStandsWhereItWas()
+    {
+        var f = Load();
+        var template = Templates(f).Single();
+        SessionMapId home = new(1);
+        var turned = (NeighborDirection)(((int)template.MapFacing + 4) % 8);
+        foreach (var at in new[] { template.HomeWorld with { X = template.HomeWorld.X + 1 }, template.HomeWorld })
+        {
+            using var session = ConversationSessionFixture.Create();
+            AreaCompanion Built() => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, home, SimulationTime.At(0)).Companions.Single();
+            Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, home, template.Entity, at, turned).Disposition);
+            Assert.AreEqual((template.HomeWorld, template.MapFacing), Stands(Built()), "a free NPC is the AI host's: the group takes nothing over");
+            Assert.IsNotNull(session.QueryNpcPlace(template.Entity));
+
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            Assert.AreEqual((at, turned), Stands(Built()));
+            Assert.AreEqual((at, turned), AreaCompanionPlacement.Where(session, home, template.Entity).Placement, "the companion's own record from the join on");
+            Assert.IsNull(session.QueryNpcPlace(template.Entity), "the walked place is used up");
+            Assert.AreEqual((at, turned), Stands(Built()), "the group built again");
+        }
+
+        // A place the shown map does not admit is not taken: its map data's cell stands in, as for the AI host.
+        using var far = ConversationSessionFixture.Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, far.RecordNpcPlace(far.Version, home, template.Entity, new(1, 1), turned).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, far.ForceJoinParty(far.Version, template.Entity).Disposition);
+        Assert.AreEqual((template.HomeWorld, template.MapFacing), Stands(AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, far, home, SimulationTime.At(0)).Companions.Single()));
+    }
+
+    // The place is taken at the join only: a companion that joined, travelled and was dismissed elsewhere, or came to stand as its map data has it, does not go back to the place it first joined from (ARC-WORLD-5873).
+    [TestMethod]
+    public void AFormerCompanionThatJoinsAgainDoesNotGoBackToAnOlderPlace()
+    {
+        var f = Load();
+        var template = Templates(f).Single(); var entity = template.Entity;
+        SessionMapId home = new(1), away = new(2);
+        CellCoord At(int x) => template.HomeWorld with { X = template.HomeWorld.X + x };
+        var turned = (NeighborDirection)(((int)template.MapFacing + 4) % 8);
+        using var session = ConversationSessionFixture.Create();
+        AreaCompanionGroup Build(SessionMapId map) => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, map, SimulationTime.At(0));
+        void Join() => Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
+        void Dismiss() => Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, entity, new PartyLeave(Force: true)).Disposition);
+        void Travel(SessionMapId from, SessionMapId to, CellCoord cell, NeighborDirection facing) => Assert.AreEqual(GameSessionDisposition.Changed,
+            session.ApplyChanges(session.Version, null, AreaCompanionGroup.Arrive(template, from, to, cell, facing)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, home, entity, At(1), turned).Disposition);
+        Join();
+        Assert.AreEqual((At(1), turned), Stands(Build(home).Companions.Single()));
+
+        // It travels, is dismissed on the other map and joins again there.
+        Travel(home, away, At(3), NeighborDirection.YPlus);
+        Dismiss(); Join();
+        Assert.AreEqual((At(3), NeighborDirection.YPlus), Stands(Build(away).Companions.Single()));
+        Assert.AreEqual(0, Build(home).Companions.Count, "nobody stands on the place it once joined from");
+
+        // Back home it is dismissed exactly as its map data stands it, which keeps no record: neither the next join nor the AI host has an older place to go back to.
+        Travel(away, home, template.HomeWorld, template.MapFacing);
+        Assert.AreEqual(GameSessionFailure.None, Build(home).Record(session));
+        Assert.IsNull(AreaCompanionPlacement.Where(session, home, entity).Placement);
+        Dismiss();
+        Assert.AreEqual(0, session.QueryNpcPlaces(home).Count);
+        Join();
+        Assert.AreEqual((template.HomeWorld, template.MapFacing), Stands(Build(home).Companions.Single()));
+
+        // The AI host walks it while it is free: the newer place is the one the next join takes.
+        Dismiss();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, home, entity, At(2), NeighborDirection.XPlus).Disposition);
+        Join();
+        Assert.AreEqual((At(2), NeighborDirection.XPlus), Stands(Build(home).Companions.Single()));
+    }
+
+    // The world cell and the facing a companion of the group stands on.
+    private static (CellCoord, NeighborDirection) Stands(AreaCompanion companion)
+    {
+        var at = AreaChart.Exterior.ToWorld(companion.Grid.State.CommittedCell);
+        return (new(checked((int)at.X), checked((int)at.Y)), companion.Facing);
+    }
+
+    // A turn in place counts for the drawing as a step does, and the group built again from the record (another map, a load) answers the same facing on a new gait clock (ARC-RENDER-5871).
+    [TestMethod]
+    public void ACompanionTurnedInPlaceKeepsItsFacingInTheGroupBuiltAgain()
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var template = Templates(f).Single();
+        AreaCompanionGroup Build(int map) => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(map), SimulationTime.At(0));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+        var group = Build(1); var companion = group.Companions.Single();
+        Assert.AreEqual((template.MapFacing, false), (companion.Facing, companion.Cycle.Moved));
+        var away = (NeighborDirection)(((int)template.MapFacing + 4) % 8);
+        group.FaceTo(companion.Entity, RoutePlanner.Neighbor(companion.Grid.State.CommittedCell, template.MapFacing));
+        Assert.IsFalse(companion.Cycle.Moved, "a turn to where it faces is none");
+        group.FaceTo(companion.Entity, RoutePlanner.Neighbor(companion.Grid.State.CommittedCell, away));
+        Assert.AreEqual((away, true), (companion.Facing, companion.Cycle.Moved));
+        Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+        var again = Build(1).Companions.Single();
+        Assert.AreEqual((away, false), (again.Facing, again.Cycle.Moved));
+
+        // Carried to another map it arrives in the facing it left with.
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, AreaCompanionGroup.Arrive(template, new(1), new(2), new(3, 3), again.Facing)).Disposition);
+        var there = AreaCompanionPlacement.Where(session, new(1), template.Entity);
+        Assert.AreEqual((new SessionMapId(2), away), (there.Map, there.Placement!.Value.Facing));
+    }
+
     // ARC-RENDER-5551 (ledger WO9): the viewer's own follower host puts the offset of an interrupted push on the companion; it is drawn there, saved with its place, and gone with an action's end or on another map.
     [TestMethod]
     public void ACompanionKeepsTheOffsetOfAnInterruptedPush()
@@ -429,9 +533,9 @@ public sealed class AreaCompanionTests
     }
 
     [TestMethod]
-    public void AFarCompanionRunsAndANearOneWalksWithGaitTiming()
+    public void AFarCompanionRunsToTheEndOfItsWayWithGaitTiming()
     {
-        // ARC-WORLD-020: beyond range + 2 the follow decision is a run; with gait timing its steps take the run duration.
+        // ARC-WORLD-020: with gait timing the steps of a run take the run duration, up to the last one (ARC-AI-5879: the gait of a run is chosen once).
         var f = Load();
         using var session = ConversationSessionFixture.Create();
         var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0), GaitTiming.HumanFixed);
@@ -447,15 +551,78 @@ public sealed class AreaCompanionTests
         for (var i = 1; i <= 100; i++)
             foreach (var (_, advance) in group.Drive(session, pc.State, SimulationTime.At(110 + i, 10)))
                 permits.AddRange(advance.Movement.Events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Assessment!));
-        Assert.AreEqual(FollowAction.Run, FollowDistanceRules.Decide(new(5, 1), pc.State.CommittedCell, false, false));
+        Assert.AreEqual(FollowAction.Run, FollowDistanceRules.Decide(new(5, 1), pc.State.CommittedCell, false));
         var first = permits.First();
         CollectionAssert.Contains(first.Provenance.ToArray(), GaitTiming.RunProvenance);
         Assert.AreEqual(GaitTiming.HumanFixed.For(MovementGait.Run, first.Key.Direction), first.Duration);
-        // The last steps, within range + 2 of the PC, walk; it stops within 2.
+        // The last steps, near the PC, run too; it stops within 2.
         var last = permits.Last();
-        CollectionAssert.Contains(last.Provenance.ToArray(), GaitTiming.WalkProvenance);
-        Assert.AreEqual(GaitTiming.HumanFixed.For(MovementGait.Walk, last.Key.Direction), last.Duration);
+        CollectionAssert.Contains(last.Provenance.ToArray(), GaitTiming.RunProvenance);
+        Assert.AreEqual(GaitTiming.HumanFixed.For(MovementGait.Run, last.Key.Direction), last.Duration);
         Assert.AreEqual(2, FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.State.CommittedCell));
+    }
+
+    // The group of one follower and a PC of its own timing on the open steps of AreaCritterPassTests: Virgil on (10,40), the PC on (20,40).
+    private static (GameSessionOwner Session, AreaCompanionGroup Group, AreaGridSession Pc) OpenGroundFollow(RuleMode rules, MovementGait pcGait = MovementGait.Walk, int pcX = 20)
+    {
+        var f = Load(); var steps = AreaCritterPassTests.Steps(); var chart = AreaCritterPassTests.Chart;
+        var session = ConversationSessionFixture.Create();
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, session.SelectRules(rules));
+        var templates = AreaCompanionTemplate.From([f.Speaker with { WorldX = 10, WorldY = 40 }], AreaScenePlan.Create(f.Area), f.Area.Visuals, chart, new(1));
+        var group = AreaCompanionGroup.Create(templates, steps, chart, session, new(1), SimulationTime.At(0), GaitTiming.HumanFixed);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, group.Companions.Single().Entity).Disposition);
+        return (session, group, new(steps, SimulationTime.At(0), chart: chart, start: new(pcX, 40)) { Occupancy = group.OccupancyForPc, Timing = GaitTiming.HumanFixed, Gait = () => pcGait });
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original), DataRow(RuleMode.Steamwoven)]
+    public void AFollowerStartsAtItsAiPassInOriginalAndAtOnceInSteamwoven(RuleMode rules)
+    {
+        var (session, group, pc) = OpenGroundFollow(rules);
+        using var _ = session;
+        var companion = group.Companions.Single();
+        companion.NextAiTick = SimulationTime.At(1);
+        for (var i = 1; i <= 19; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        Assert.AreEqual(rules == RuleMode.Original, companion.Grid.State.CommittedCell == new CellCoord(10, 40), "before the pass");
+        for (var i = 20; i <= 80; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        Assert.IsTrue(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, new(20, 40)) <= 2, "after it");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original), DataRow(RuleMode.Steamwoven)]
+    public void AHeldFollowerStandsWhileTheHeroGoesOnAndComesAfterTheHold(RuleMode rules)
+    {
+        var (session, group, pc) = OpenGroundFollow(rules);
+        using var _ = session;
+        var companion = group.Companions.Single();
+        var hold = FollowHold.None;
+        group.HoldOf = entity => entity == companion.Entity ? hold : FollowHold.None;
+        for (var i = 1; i <= 6; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        hold = FollowHold.Held;
+        for (var i = 7; i <= 60; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        var held = companion.Grid.State.CommittedCell;
+        Assert.IsTrue(held.X is > 10 and <= 12, $"the step under way is its last: {held}");
+        Assert.AreEqual(MovementPhase.Settled, companion.Grid.State.Phase);
+        hold = FollowHold.None;
+        for (var i = 61; i <= 140; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        Assert.IsTrue(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, new(20, 40)) <= 2, "it comes after the hold");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, MovementGait.Walk, true), DataRow(RuleMode.Steamwoven, MovementGait.Walk, false), DataRow(RuleMode.Steamwoven, MovementGait.Run, true)]
+    public void AFollowerKeepsTheGaitOfItsRunBehindAWalkingAndARunningHero(RuleMode rules, MovementGait hero, bool runs)
+    {
+        var (session, group, pc) = OpenGroundFollow(rules, hero, pcX: 14);
+        using var _ = session;
+        var taken = new List<bool>();
+        for (var i = 1; i <= 100; i++)
+        {
+            pc.Advance(SimulationTime.At(i, 20), i == 1 ? [new(SimulationTime.At(0), [MovementInput.Set(0, ActorIntent.Toward(NeighborDirection.XPlus))])] : []);
+            foreach (var (_, advance) in group.Drive(session, pc.State, SimulationTime.At(i, 20)))
+                taken.AddRange(advance.Movement.Events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Assessment!.Provenance.Contains(GaitTiming.RunProvenance)));
+        }
+        Assert.IsTrue(taken.Count > 2, "it followed");
+        CollectionAssert.AreEqual(new[] { runs }, taken.Distinct().ToArray(), "one gait on the whole way");
     }
 
     // ARC-RENDER-2564 (0x42EDC0): the gait of a concealed follower the AI host does not hold. The companion is far from the PC (its follow decision is a run).
@@ -685,12 +852,12 @@ public sealed class AreaCompanionTests
     [TestMethod]
     public void A_following_companion_walks_through_an_NPC_record_and_Original_stops_before_it_once()
     {
-        // ARC-WORLD-075 through the group: Virgil stands on (10,30) of the open steps of AreaCritterPassTests, an NPC record on (18,30),
-        // the eighth cell of his first segment toward a PC on (30,30).
+        // ARC-WORLD-075 through the group: Virgil stands on (11,30) of the open steps of AreaCritterPassTests, an NPC record on (18,30),
+        // the seventh cell and so the last of his first segment toward a PC on (30,30) in Original (ARC-AI-5879).
         var f = Load();
         var steps = AreaCritterPassTests.Steps();
         var chart = AreaCritterPassTests.Chart;
-        var speaker = f.Speaker with { WorldX = 10, WorldY = 30 };
+        var speaker = f.Speaker with { WorldX = 11, WorldY = 30 };
         var templates = AreaCompanionTemplate.From([speaker], AreaScenePlan.Create(f.Area), f.Area.Visuals, chart, new(1));
         (HashSet<CellCoord> Visited, List<string?> Stops) Walk(RuleMode mode, bool npcDead)
         {
@@ -699,7 +866,7 @@ public sealed class AreaCompanionTests
             var group = AreaCompanionGroup.Create(templates, steps, chart, session, new(1), SimulationTime.At(0));
             if (npcDead) group.Dead = key => key == AreaCritterPassTests.FarNpc;
             var companion = group.Companions.Single();
-            Assert.AreEqual(new CellCoord(10, 30), companion.Grid.State.CommittedCell);
+            Assert.AreEqual(new CellCoord(11, 30), companion.Grid.State.CommittedCell);
             Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, companion.Entity).Disposition);
             var pc = new AreaGridSession(steps, SimulationTime.At(0), Step, chart: chart, start: new(30, 30)) { Occupancy = group.OccupancyForPc };
             var visited = new HashSet<CellCoord>(); var stops = new List<string?>();
@@ -711,7 +878,7 @@ public sealed class AreaCompanionTests
                 if (companion.Follow.Route.Status == RouteFollowStatus.Stopped && stops.LastOrDefault() != companion.Follow.Route.StopReason)
                     stops.Add(companion.Follow.Route.StopReason);
             }
-            Assert.AreEqual(new CellCoord(28, 30), companion.Grid.State.CommittedCell, string.Join(",", stops));
+            Assert.AreEqual(new CellCoord(mode == RuleMode.Original ? 29 : 28, 30), companion.Grid.State.CommittedCell, string.Join(",", stops));
             return (visited, stops);
         }
         var steamwoven = Walk(RuleMode.Steamwoven, npcDead: false);
@@ -984,7 +1151,8 @@ public sealed class AreaCompanionTests
         Assert.IsNull(session.QueryMapChange(second, AreaCompanionPlacement.Key(entity)), "the map it left forgets it");
         Assert.AreEqual(1, AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, third, SimulationTime.At(0)).Companions.Count);
         Assert.AreEqual(0, AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, second, SimulationTime.At(0)).Companions.Count);
-        Assert.AreEqual(2, AreaCompanionGroup.Arrive(template, third, third, At(4), NeighborDirection.XPlus).Count(e => e.Key.Property != SessionNpcOffset.Property), "on the same map only the cell (and its home map's stored cell, ARC-DEV-079)");
+        Assert.AreEqual(2, AreaCompanionGroup.Arrive(template, third, third, At(4), NeighborDirection.XPlus).Count(e => e.Key.Property is not (SessionNpcOffset.Property or SessionNpcPlacement.Property)),
+            "on the same map only the cell (and its home map's stored cell, ARC-DEV-079; the place it joined from is cleared, ARC-WORLD-5873)");
         // ARC-DEV-079 (MIG4): the home map keeps the cell its stored object lies on for as long as the companion is not on it.
         Assert.AreEqual(template.HomeWorld, AreaCompanionPlacement.HomeCell(session, home, entity));
         Go(third, home, At(1));
@@ -1279,6 +1447,8 @@ public sealed class AreaCompanionTests
         group.Drive(session, pc.State, frontier);
         Assert.IsTrue(apart > 2, $"the fixture rows stand apart ({apart})");
         Assert.AreNotEqual(FollowAction.Hold, follower.LastUpdate.Action, "the led NPC goes after its NPC leader");
+        Assert.AreEqual(0, group.Loyalty(session, pc.State, frontier, c => c == follower ? throw new AssertFailedException("a led NPC has no loyalty step") : null).Count);
+        Assert.IsTrue(follower.NextAiTick is { } next && next.Value.CompareTo(frontier.Value) > 0, "it has AI passes, at which it starts under Original");
     }
 
     [TestMethod]

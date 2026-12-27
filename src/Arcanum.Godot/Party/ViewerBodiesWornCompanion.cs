@@ -9,6 +9,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-RENDER-4174 (ledger BA1, BA2, BA7, BA10): a companion is drawn from its template (the T0 body of its home map), so what it wears now does not show. The same rule as an NPC's (AreaNpcWornArt, ARC-RENDER-4167) gives the art its
 // body shows once its body-armour slot is no longer the one its map data wears; a companion of the shown window and one of another window (a visitor) go through it alike, because the rule reads the session's NPC record by identity.
 // ARC-RENDER-5716 (BA7): a dead companion of another window or map, which the group no longer holds, goes through it too, so its corpse lies in what it wears, and a looted one is redrawn as a living wearer is.
+// ARC-RENDER-5886 (TR4, TR6): a companion a spell gave a monster body is drawn with that art (TraitArtId) in the same way, at home, away and dead; no worn armour shows on it (AreaNpcWornArt).
 // The body is substituted at the drawing, so the stand, the walk, the armed, the fidget and the attack art are all read from the worn art. The session keeps no NPC art: a loaded game or a new map derives it again.
 internal sealed partial class ViewerBodies
 {
@@ -40,7 +41,7 @@ internal sealed partial class ViewerBodies
         if (_client.InventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap) is { } shown) bodies = bodies.Concat(_client.FallenVisitorsHere(session, shown).Select(f => (f.Template.Entity, f.Template.Speaker.Row)));
         foreach (var (entity, row) in bodies.ToArray())
         {
-            var art = AreaNpcWornArt.Changed(row, entity, session, item => combat.HeldItemFields(session, entity, item)?.Item?.UseArtFragment);
+            var art = session.QueryTraitArt(entity) is { } monster ? _client.CurrentArt(row) is { } own ? TraitArtId(own, monster) : null : AreaNpcWornArt.Changed(row, entity, session, item => combat.HeldItemFields(session, entity, item)?.Item?.UseArtFragment);
             if (art is not { } aid) continue;
             if (!_wornArtLoads.TryGetValue(aid, out var load))
             {

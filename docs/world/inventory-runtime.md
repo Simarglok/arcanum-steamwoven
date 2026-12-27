@@ -481,7 +481,7 @@ Only a restock item is destroyed after such a refusal (0x463E20). The session fo
 the barter's sale of units into an NPC's or a container's new stack and the barter open's new pile of the merchant (`OpenBarter`).
 
 - **Tile source.** The host attaches `GameSessionOwner.AttachHolderCells` (not state: never saved, attached again after a restore): for an NPC's or a container's entity its world cell on the actor's map, or null. `AreaInventoryHost.Attach` attaches
-  `HolderCell`: the NPC's cell where the shown map's AI host has it now (`NpcLiveCell`), else the holder's row on the actor's map. Without a source, with a holder the host does not place, with a cell the ground cannot hold (`DropTileUnfit`'s test), with no hero
+  `HolderCell`: the NPC's cell where the shown map's AI host has it now (`NpcLiveCell`), else the cell the session recorded for it there (ARC-WORLD-5887), else the holder's row on the actor's map. Without a source, with a holder the host does not place, with a cell the ground cannot hold (`DropTileUnfit`'s test), with no hero
   (the placed items are the hero's store) or with the hero's item budget full (`MaxPcItems`; a ground made item counts against it, as the hero's first pile does) the move is refused as before: `InsertRefused`, nothing created; what the get run did at its lines stays.
 - **Result and state.** `Changed`, one revision, `Item` names the made object (the pile is a made gold item with a coin record, the stack an ammunition record with its units; both are placed items of source made on the actor's map at the holder's cell, `QueryPlacedItems`,
   `QueryMapInventory(map).Ground`, picked up as any ground pile or stack), `Verdict` is the insert check's refusing verdict (null when the get script skipped the default, then `DeclinedBy` = 4), the giver's coins or units are out, the holder's list and gold are unchanged,
@@ -552,6 +552,8 @@ nor looted from it.
 | Step | Value |
 | --- | --- |
 | Drop (JP1, JP2) | Every drop the session makes goes through the placement before its decay is scheduled: the hero's and an NPC's critical drops and a broken container's spill, whose items drop one by one, the last first (0x463730), so from the second item on they gather into a pile on the container's cell. An item swept into a new pile keeps its decay event (in a pile it still decays, JP6); the dropped item's starts over. A thrown item's plain placement (ARC-COMBAT-017) and an assembly product the inventory refused (ARC-WORLD-070, created on the tile) make no pile, as in the original; a later drop on their tile sweeps them in. An item in flight is not on the tile. |
+| Merge (R5774-1, R5774-2; ARC-WORLD-5774) | Gold and ammunition join the first stack of their prototype in the pile, as a new pile sweeps them up (no slot needed) and as they are dropped (a free slot is needed all the same, so a full pile is passed over): `DropPlacement.Settle`, with `StackMergeRules.Target` for the choice and `InventoryDomain.StackOf` and `MergeStack` for the counts. The added item is destroyed with its decay event, so the item a drop names may be gone (`IsItemDestroyed`). One loose stack and a drop of its kind leave a pile of one stack, which stands until its window closes. The grown stack takes the later decay time, in Original it keeps its own (`MergedStackKeepsOldDecay`). A sum past the 32-bit range, or a record store (destroyed items, coin or ammunition records) already three quarters full, merges nothing: the items stay two. No schema step: a stack's count and a destroyed item were saved before. |
+| Give (R5773; ARC-UI-5773) | `DropHeroItem`, `DropHeroGold` and `DropHeroAmmo` with `intoPile` put the hero's item, coins or units into that pile of the actor's map, wherever the hero stands: no drop script, an item needs a free place (`InsertRefused`), a stack joins its kind or takes a place, or lies beside a full pile. All of it decays two days on; in Original a new stack does not (`StackGivenToPileStays`). `GiveGoldToNpc` and `GiveAmmoToNpc` take a shown container too. |
 | Size | The frame of the item's inventory art in cells (`CellsOf`, 0x461780) when the host's art source answers for it (`AttachItemArtSizes`, ARC-UI-055); else `SessionItemFacts.InventoryWidth` and `InventoryHeight` of the attached seed that lists the item (a seed with a side below 1 or above 2^27 cells is refused); 1 × 1 otherwise (a kit or made item without an art source, a seed not attached). |
 | Ground | `QueryMapInventory(map).Ground` leaves out the items in piles; `JunkPiles` lists the map's piles with their items. `QueryJunkPiles` lists every pile. An item in a pile is not picked up from the ground (`PickUpItem`: `ItemNotAvailable`) and cannot be attacked there (`ObjectUnavailable`). |
 | Loot (JP6) | `LootItem(pile, item)` takes an item from a pile of the actor's map as a loot from a holder (the recipient's transfer, the item's remove-item and insert-item scripts through the host; a placed item goes back to the list it came from, as its pickup does); the item lies in its pile slot, not in a worn slot, and its decay ends. The pile stays while the host's loot window shows it. |
@@ -587,10 +589,9 @@ chest of 3 (one with the no-decay flag), all 3 in the pile.
   not dissolve on closing.
 - The tile's list order is the session's ground order (seed items, spilled, dropped, then placed items), not the original's object list
   order, which was not read; it decides only the order in a new pile and its slots.
-- The scripts the original runs on the way: the get script of a swept item and the insert-item event of every insertion. An item whose
+- The scripts the original runs on the way: the get script of a swept item (no installed item has one, [#6248](https://github.com/Simarglok/arcanum-steamwoven/issues/6248)) and the insert-item event of every insertion ([#6247](https://github.com/Simarglok/arcanum-steamwoven/issues/6247)). An item whose
   attached seed shows a get or insert-item script is not swept (it stays loose beside the pile), and a dropped item with an
   insert-item script lies loose and makes no pile.
-- Gold and ammunition do not merge into a stack of their kind in the pile (JP8); each stays an item of its own.
 - The viewer's seeds leave every item's facts 1 × 1; its items take their art's size through the art source (ARC-UI-055), so a pile
   only of seed items with no art source attached fills only after 960 items.
 - A deletion other than the decay (`DestroyItem`, a break) takes the item out of its pile without the dissolve check, so a pile can
@@ -739,8 +740,8 @@ rings stay out. Code: [`GameSessionAmmo`](../../src/Arcanum.Session/Combat/GameS
   `made:n` stack only when it holds none; a unit the insert check refuses is a stack of its own on the crafter's tile
   (ARC-WORLD-070). The installed recipes use it: four make ammunition (cells ×5 and ×1, bullets ×2, the fourth
   type ×5) and three take one unit of ammunition as a component. The NPC crafter does the same in its list.
-- **Not modelled.** Gold in containers (the AMA5 fix will apply to its container lookup too); transfers of units between the hero and an NPC are
-  ARC-WORLD-071's ([NPC gold and transfers](#npc-gold-and-transfers-arc-world-071)), other holders' are not modelled; the critter field and its
+- **Not modelled.** Transfers of units between the hero and an NPC are
+  ARC-WORLD-071's ([NPC gold and transfers](#npc-gold-and-transfers-arc-world-071)), those between the hero and a container are the [barter's](barter-runtime.md) and the [loot window's](../research/ledger/ARC-UI-5773.md), other holders' are not modelled; the critter field and its
   clearing (AM5: the session finds a holder's stack by type); the weight of a stack (the host's insert check). Since ARC-COMBAT-012 the hero's
   attacks spend a shot's ammunition through `SpendAmmo` with the weapon's ammunition type and per-shot count, hit or miss, and a
   short stack refuses the attack after the hit location ([hero attack](hero-attack-runtime.md#reach-and-line-of-fire-arc-combat-012));
@@ -1078,7 +1079,7 @@ weight and the room for it. With no ring the key stays an ordinary item. The ses
 - **Refusals,** nothing changed: `InvalidItem` (no number, or a negative one), `KeyRingFull` (3000 numbers, project policy),
   `ItemTypeUnsupported` for a session without a hero. A number may repeat in the list.
 - **Not modelled:** the key ring item (`ItemTypeUnsupported`), a key that stays loose while the PC holds no ring, the ring merge (0x466AA0),
-  keys in NPC lists, the pick-pocket steal, assembly and a script's created items (still refused), and the followers' keys the lock check also reads.
+  keys in NPC lists, the pick-pocket steal, assembly and a script's created items (still refused): the ring as an item is [#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249). The lock check reads the followers' key items since ARC-WORLD-5755 ([lock state](lock-state-runtime.md)).
 
 ## No-drop items in transfers (ARC-WORLD-1283)
 

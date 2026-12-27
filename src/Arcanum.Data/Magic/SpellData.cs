@@ -127,11 +127,12 @@ public sealed class SpellData
 
     /// <summary>Reads the three files from the first base source holding each, in the original's order (the component type
     /// file, the text file, the component type names, the record file). <paramref name="fixes"/> names the rule mode's data fixes
-    /// (DF4, a repeated <c>Dmg_Flags:</c>); none reads the data as the original does.</summary>
+    /// (DF4, a repeated <c>Dmg_Flags:</c>); <see cref="DataFixProfile.Original"/> reads the data as the original does.</summary>
     [OriginalFunction(0x44EF50, OriginalFunctionScope.Partial)]
-    public static SpellDataLoad Open(ContentStack stack, SpellRecordMode mode, MesReaderOptions? options = null, DataFixProfile? fixes = null)
+    public static SpellDataLoad Open(ContentStack stack, SpellRecordMode mode, DataFixProfile fixes, MesReaderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(stack);
+        ArgumentNullException.ThrowIfNull(fixes);
         ValidateMode(mode);
         options ??= new();
         options.Validate();
@@ -143,16 +144,17 @@ public sealed class SpellData
     }
 
     /// <summary>The data of the three parsed files (synthetic data or another loader).</summary>
-    public static SpellDataLoad Create(MesFile componentTypes, MesFile spellTexts, MesFile spellList, SpellRecordMode mode, DataFixProfile? fixes = null)
+    public static SpellDataLoad Create(MesFile componentTypes, MesFile spellTexts, MesFile spellList, SpellRecordMode mode, DataFixProfile fixes)
     {
         ArgumentNullException.ThrowIfNull(componentTypes);
         ArgumentNullException.ThrowIfNull(spellTexts);
         ArgumentNullException.ThrowIfNull(spellList);
+        ArgumentNullException.ThrowIfNull(fixes);
         ValidateMode(mode);
         return ReadComponentTypes(componentTypes, out var names) is { } missing ? Refused(missing) : Create(names, spellTexts, spellList, mode, fixes);
     }
 
-    private static SpellDataLoad Create(string[] names, MesFile spellTexts, MesFile spellList, SpellRecordMode mode, DataFixProfile? fixes)
+    private static SpellDataLoad Create(string[] names, MesFile spellTexts, MesFile spellList, SpellRecordMode mode, DataFixProfile fixes)
     {
         ArgumentNullException.ThrowIfNull(spellTexts);
         ArgumentNullException.ThrowIfNull(spellList);

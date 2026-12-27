@@ -264,7 +264,7 @@ public partial class TerrainViewerApp
             Gone = row => _areaSession is { } now && ObjectTargets()?.Gone(now).Contains(row.Key) == true,
             Item = number => PrototypeItems()?.ScriptItem(number), DropMap = AreaDropMapNow,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything.
-            Kill = KillByScript, CanKill = CanKillByScript,
+            Kill = KillByScript, CanKill = CanKillByScript, HeroKilled = ScriptWrites.HeroKilled,
             // ARC-SCRIPT-047: the critters in a run's vicinity stand where the AI or the party walked them.
             CritterCell = ScriptCritterCell,
             // ARC-SCRIPT-050: get area reads the shown map's map-list row.
@@ -598,16 +598,15 @@ public partial class TerrainViewerApp
         // The destination did not publish: the origin map is loaded again with the actor where the transfer started.
         var failure = _lastPublishedFailure ?? "not published";
         GD.Print($"ARC-WORLD-031 {handoff.Kind} failed to={handoff.To} failure={failure}; reloading the origin");
-        if (handoff.Kind == MapHandoffKind.QuickLoad)
-        {
-            SetQuickStatus($"F8 quick load FAILED: '{handoff.To}' did not load ({failure}); the running game is kept");
-            PostLoadMessages(false, handoff.LoadMessages);
-        }
+        if (handoff.Kind == MapHandoffKind.QuickLoad) SetQuickStatus($"F8 quick load FAILED: '{handoff.To}' did not load ({failure}); the running game is kept");
+        var windowTells = handoff.Kind == MapHandoffKind.QuickLoad && MenuSurfacesCarried; // the load window or the menu tells it when it comes back with the shown map (ARC-UI-6272)
+        if (!windowTells) PostLoadMessages(false, handoff.LoadMessages);
         var origin = handoff.Origin with { AreaMapArrival = new(handoff.OriginCell.X, handoff.OriginCell.Y) };
         _mapHandoff = handoff with { Loading = handoff.Origin.AreaMapName!, Failure = failure };
         _arguments = origin;
         await StartLoadAsync(origin, false);
         if (_mapHandoff is { } failed) { ClearTransition(); if (MenuSurfacesCarried) DropCarriedMenuSurfaces("the map did not load"); _mapHandoff = null; failed.Session?.Dispose(); failed.Previous?.Dispose(); }
+        else if (windowTells && !MenuSurfacesCarried) { var posts = _messageLog.Posts; ClearTransition(); PostLoadMessages(false, handoff.LoadMessages); MenuLoadFailed(_quickSaveStatus, posts); }
     }
 
     /// <summary>Per advance in map mode: every step the actor started into a tile, in order, for the jump point and tile

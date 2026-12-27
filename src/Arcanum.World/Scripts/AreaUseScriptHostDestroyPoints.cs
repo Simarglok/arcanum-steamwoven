@@ -203,6 +203,7 @@ public sealed partial class AreaUseScriptHost
     /// a container, a trap or an item on the ground. Its destroy point (2) runs first (the run is kept for <see cref="TakeDestroyPointRuns"/>); the answer 0 keeps the object, which stays off, as goal 32 set it before the call. Otherwise the object
     /// is destroyed as a script's destroy does it: the invulnerable items on its tile, everything else it holds gone with it, its party links, goal runs and spell runs ended. The hero is not destroyed (its death stands).
     /// Limit: a companion carried here from another map has no row its destroy point could run on (no installed companion has one).
+    /// A junk pile the session made answers <see cref="AreaGoalDestroyOutcome.NoObject"/>: it is invulnerable, so no spell that destroys takes it (ledger R5837-1, R5837-4).
     /// </summary>
     public AreaGoalDestroy DestroyByGoal(string entity)
     {

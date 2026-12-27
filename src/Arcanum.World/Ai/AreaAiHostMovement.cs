@@ -324,7 +324,7 @@ public sealed partial class AreaAiHost
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath, bool scripted)
     {
         if (Tile(id) is not { } from) return AiStepBlock.CannotStart;
-        // ARC-DEV-302 (GT148): the step start refuses a paralysed or stoned mover; the walk waits in place and goes on when the hold ends.
+        // ARC-DEV-302, ARC-AI-5882 (GT148): the step start refuses a paralysed or stoned mover, which ends its run.
         if (Paralysed(id) || Stoned(id)) return AiStepBlock.Held;
         var untested = !flight && !lastOfPath && PassesMiddleCritters(scripted);
         bool? stranded = null;

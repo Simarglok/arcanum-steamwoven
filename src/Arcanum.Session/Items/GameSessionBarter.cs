@@ -329,7 +329,7 @@ public sealed partial class GameSessionOwner
     /// a payment pile whose scripts cannot be run at all (no <paramref name="scripts"/> host, a row the host does not read; ARC-SCRIPT-2855, <see cref="GameSessionFailure.ItemScriptUnsupported"/>), a hero sum past 32 bits or a full record
     /// budget (<see cref="GameSessionFailure.BudgetExceeded"/>). ARC-WORLD-090: with a <paramref name="container"/> the item goes into the
     /// container's list (0x578EA0 moves a sold item into the shown object: <see cref="GiveItemToNpc"/>'s rules with the container as
-    /// holder; units of ammunition join its first stack of the type, which the original's lookup never finds, AMA5); the coins still come
+    /// holder; units of ammunition join its first stack of the prototype, R5773-2); the coins still come
     /// from the NPC. ARC-SCRIPT-4649 (IAD4): a payment script run that fails after the item moved does not stop the payment: the coins are paid and the changed result names the failure. With <paramref name="identify"/> (a merchant that is not a follower, BT5) a whole item that moved is marked identified
     /// in the move's revision; a full identified budget refuses before any effect. ARC-MAGIC-1743: with <paramref name="scripts"/> a sold item with item event scripts runs them as the move does
     /// (<see cref="GiveItemToNpc"/>); without a host it is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).
@@ -488,7 +488,7 @@ public sealed partial class GameSessionOwner
         return Take(seed, new(item, _inventory.WithAmmo(item, seed.Items[item].Facts)), container, insertCheck, scripts);
     }
 
-    // ARC-WORLD-090: GiveAmmoToNpc's move into an NPC or a container (whose stack lookup follows AMA5).
+    // ARC-WORLD-090: GiveAmmoToNpc's move into an NPC or a container (whose first stack of the prototype grows, R5773-2).
     private InventoryMutationResult GiveAmmoTo(string holder, SessionHolderKind kind, string stack, int count, SessionItemKind newStackKind, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null)
     {
@@ -496,15 +496,16 @@ public sealed partial class GameSessionOwner
         if (newStackKind.Type != SessionItemType.Ammo) return RejectItem(GameSessionFailure.InvalidAmmo);
         if (!HeroHeld().Any(held => held.Entity == stack && held.Kind.Type == SessionItemType.Ammo)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         var source = _inventory.Ammo[stack];
+        if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
         // ARC-SCRIPT-2855 (AM4): the hero's stack's insert-item script runs first with the container as the triggerer (no critter: the hero's reading of a printed line).
-        var into = ContainerStackOfType(holder, source.AmmoType);
+        var into = ContainerStackOf(holder, newStackKind.Prototype);
         if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
         var sourceFirst = SourceFirst(scripts, holder, hero: false);
         if (DestinationBudgetRefusal(sourceFirst, into is null, holder, kind, hero: false) is { } noRoom) return RejectItem(noRoom);
         var insert = RunPileInsert(scripts, source.Entity, holder, npcTriggerer: false, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         var report = new CreatedScripts { AfterSource = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOfType(holder, source.AmmoType), sourceFirst);
+        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOf(holder, newStackKind.Prototype), sourceFirst);
     }
 }

@@ -124,6 +124,25 @@ public sealed class AreaScenePlanTests
     }
 
     [TestMethod]
+    public void The_eye_candy_of_a_shrunk_object_halves_about_the_bodys_anchor_and_only_the_original_crops_an_underlay_ARC_RENDER_5832()
+    {
+        // 0x43B390 with 0x443620: size and hotspot halved, rounded down, the anchor kept; the source of an overlay part stays whole (scaled), the underlay's is cut to the halved size (not scaled).
+        var tile = TerrainKey(100, 0); var body = Body(1);
+        var plan = AreaScenePlan.Create([new AreaTerrainRecord(tile, 0, 0, 92928, 82560, 0, 0, AreaScope.Core, tile)], [body], [Visual(tile), BodyVisual(body, 121, 81, 61, 71)]);
+        var full = plan.Commands.Single(c => c.Identity == body.Key);
+        var half = new TerrainRect(full.Destination.X + 61 - 30, full.Destination.Y + 71 - 35, 60, 40);
+        foreach (var (underlay, crops) in new[] { (false, false), (false, true), (true, false) })
+        {
+            var part = AreaBodyStyleRules.ShrinkPart(full, underlay, crops);
+            Assert.AreEqual((half, full.Source, (30, 35)), (part.Destination, part.Source, part.Hot!.Value), $"scaled whole ({underlay} {crops})");
+        }
+        var cropped = AreaBodyStyleRules.ShrinkPart(full, underlay: true, cropsUnderlay: true);
+        Assert.AreEqual((half, new TerrainRect(0, 0, 60, 40)), (cropped.Destination, cropped.Source), "the top left quarter at full size");
+        Assert.IsTrue(Arcanum.Simulation.Magic.MagicAnomalyProfile.Original.ShrunkUnderlayIsCropped);
+        Assert.IsFalse(Arcanum.Simulation.Magic.MagicAnomalyProfile.Steamwoven.ShrunkUnderlayIsCropped);
+    }
+
+    [TestMethod]
     public void A_placed_body_stands_where_a_T0_body_of_its_frame_would_and_a_flat_one_joins_the_flat_commands_in_plan_order()
     {
         // ARC-RENDER-033: an item lying where no T0 body stood is placed by the rule Create places a body with.
