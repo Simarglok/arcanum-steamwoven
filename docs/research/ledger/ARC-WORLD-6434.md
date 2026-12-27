@@ -6,7 +6,7 @@ Source: [#6434](https://github.com/Simarglok/arcanum-steamwoven/issues/6434). It
 | --- | --- | --- | --- |
 | R6434-1 | pool of blood 0x432D90 | The pool is created by the common creation 0x43CBA0 on the tile of the dying critter; its tail 0x442130 ends in 0x442260, which asks the tile in mode 2 with no test of the type. So a pool on a sinkable tile gets the flag 0x20000. The critter's pixel offsets are written after that by 0x43EAF0 (0x4423E0, mode 0), which asks nothing. | Original (kept) |
 | R6434-2 | summon effect 0x450C40, tile trap 0x4BC480 | A summoned scenery (a wall's piece, the strike of Fireflash) and a trap's marker come from the same creation 0x43CBA0 and are asked in the same way. | Original (kept) |
-| R6434-3 | object draw 0x43B390 | The drawing is the one of any wading object: 15 pixels lower, a flat one (the pool) at alpha 92, an upright one with its lowest 15 rows so, an additive one only lower. How much of a flat one the original shows is [R6282-5](ARC-WORLD-6282.md). | Original (kept) |
+| R6434-3 | object draw 0x43B390 | The drawing is the one of any wading object: 15 pixels lower, a flat one (the pool) at alpha 92, an upright one with its lowest 15 rows so, an additive one (the wall of fire's piece, the trap markers, blit 0x10) only lower. How much of a flat one the original shows is [R6282-5](ARC-WORLD-6282.md). | Original (kept) |
 
 **What the game takes.** The drawing is the only reader of the flag (R6282-6), so the session keeps none: `AreaWading.Lying` gives the pool and the created scenery or eye-candy object the wading of its tile whenever the ground bodies are built. A save needs nothing new. Both rule settings draw it alike.
 

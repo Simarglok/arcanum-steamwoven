@@ -70,7 +70,7 @@ public sealed class AreaWading
         (flags & KeepsWading) != 0 || (flags & AreaOverlayPartRules.Wading) != 0 == sinkable ? null : sinkable;
 
     /// <summary>
-    /// The body of an object without a kept flag of its own (an item that came to lie on this tile, a junk pile made here, a projectile over it) as the location notification leaves it: in the water or not by the tile alone.
+    /// The body of an object without a kept flag of its own (an item that came to lie on this tile, a junk pile, a pool of blood or a scenery made here, a projectile over it) as the location notification leaves it: in the water or not by the tile alone.
     /// Nothing but the drawing reads an item's flag (ledger R6282-6), so the session keeps none for it: the place answers it anew.
     /// </summary>
     /// <param name="data">The object flags the object's data stores.</param>
