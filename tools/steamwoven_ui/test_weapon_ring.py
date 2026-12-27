@@ -50,6 +50,31 @@ class WeaponRingTests(unittest.TestCase):
         np.testing.assert_array_equal(self.out[inside], self.face[inside])
         np.testing.assert_array_equal(self.out[..., 3], self.face[..., 3])
 
+    def test_the_foot_hides_what_lies_under_the_lower_right_and_nothing_else(self) -> None:
+        frame = self.original.copy()
+        yy, xx = np.mgrid[:36, :35] + 0.5
+        dx, dy = xx - w.CENTRE[0], yy - w.CENTRE[1]
+        far = np.hypot(dx, dy)
+        frame[(far > 18) & (far < 19.4) & (dx > 0) & (dy > 0)] = (53, 43, 32, 255)
+        frame[(far >= 19.4) & (far < 20) & (dx > 0) & (dy > 0)] = (25, 25, 25, 255)
+        out = w.grounded(self.out, frame)
+        yy, xx = np.mgrid[:132, :126] + 0.5
+        dx, dy = xx * 35 / 126 - w.CENTRE[0], yy * 36 / 132 - w.CENTRE[1]
+        far, turn = np.hypot(dx, dy), np.degrees(np.arctan2(dy, dx))
+        foot = (np.abs(turn - 45) < 20) & (far > 18.6) & (far < 19)
+        np.testing.assert_allclose(out[foot][:, 3], 255)
+        np.testing.assert_allclose(out[foot][:, :3].mean(0), (53, 43, 32), atol=5)
+        away = (far < 17) | (turn < -15) | (turn > 95)
+        np.testing.assert_allclose(out[away], self.out[away])
+
+    def test_the_light_of_the_ring_is_warm(self) -> None:
+        cold = self.original.copy()
+        cold[..., 2] = np.where(cold[..., 0] > 60, 255, cold[..., 2])
+        out = w.ringed(self.face, w.light_of(cold))
+        yy, xx = np.mgrid[:132, :126] + 0.5
+        ring = np.hypot(xx * 35 / 126 - w.CENTRE[0], yy * 36 / 132 - w.CENTRE[1]) > 15.2
+        self.assertLess((out[..., 2] - out[..., 0])[ring].max(), 0)
+
     def test_the_output_never_goes_into_the_shared_masters(self) -> None:
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()):
             root = Path(folder) / "kit"
