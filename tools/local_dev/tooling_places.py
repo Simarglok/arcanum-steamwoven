@@ -73,7 +73,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     light_check logbook_backdrop map_backdrop map_cover marker_faces menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build
     message_frame_build note_tab_kit olive_plate options_backdrop pack_plan page_plate page_sockets pane_faces parchment_kit part_batch pinned_source pit_rim popup_kit pressed_centre
     prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit
-    scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay socket_check stone_sign strip_details strip_panes surface_compose symbol_centre tab_kit
+    scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay socket_check spell_icon_edge stone_sign strip_details strip_panes surface_compose symbol_centre tab_kit
     tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts venv_guard weapon_ring wide_button_kit window_parts
     """),
     MAC: tuple(MAC_ONLY),
