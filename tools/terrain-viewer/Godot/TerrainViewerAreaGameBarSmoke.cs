@@ -856,8 +856,9 @@ public partial class ViewerToolsApp
             // A press on the top strip right of every button (its clock) is the bar's, not the world's.
             var clock = topStripClock;
             var before = _worldRouteClick;
-            Move(clock);
+            Move(new Vector2(clock.X, panel.StripRectForSelfTest(AreaBarStrip.Top).End.Y + 40));
             Require(panel.HoverTextForSelfTest() == "", "leaving the buttons cleared the hover name");
+            Move(clock);
             await Tap(clock);
             Require(ReferenceEquals(before, _worldRouteClick), "the world took no press from the strip: " + _worldRouteClick);
             Require(_gameBarSoundsForSelfTest.All(sound => sound.Started), "every bar sound started: " + Sounds());
