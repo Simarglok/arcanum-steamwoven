@@ -18,26 +18,26 @@ public sealed class BrokenSceneryLightTests
 
     private static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
 
-    private static AreaObjectRecord Row(int index, long objectFlags, long sceneryFlags, long respawn) =>
-        new(new(Digest, 1, AreaSourceKind.Static, 86570436012, index, index * 100L, Digest, 100), 119, 3, 4040, Digest, Digest, Digest, Digest, AreaScope.Core, null, 92929, 82560,
+    private static AreaObjectRecord Row(int index, long objectFlags, long sceneryFlags, long respawn, int type = 3) =>
+        new(new(Digest, 1, AreaSourceKind.Static, 86570436012, index, index * 100L, Digest, 100), 119, type, 4040, Digest, Digest, Digest, Digest, AreaScope.Core, null, 92929, 82560,
             Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
             [Field(0, 0x40200540), Field(18, objectFlags), Field(19, 0), Field(21, 1600), Field(22, 1600), Field(25, 0), Field(26, 5), Field(27, 0), Field(28, 0), Field(29, 2),
                 new AreaFieldValue(30, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(0, [0])], null), new AreaFieldValue(31, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null),
                 Field(36, sceneryFlags), Field(38, respawn), Field(24, -1)], true, true, true);
 
     // A brazier that respawns after 80,000 ms (10 at the game rate), a night lamp that respawns after 36 hours, a statue without a respawn.
-    private static readonly AreaObjectRecord Brazier = Row(0, 0, 0x20, 10), Lamp = Row(1, 0x2, 0x24, -(36 * 60)), Statue = Row(2, 0, 0, 0);
+    private static readonly AreaObjectRecord Brazier = Row(0, 0, 0x20, 10), Lamp = Row(1, 0x2, 0x24, -(36 * 60)), Statue = Row(2, 0, 0, 0), Chest = Row(3, 0, 0, 0, type: 2);
 
-    private static AreaObjectTargets Targets() => new(1, [Brazier, Lamp, Statue], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null, new HashSet<AreaObjectKey> { Lamp.Key });
+    private static AreaObjectTargets Targets() => new(1, [Brazier, Lamp, Statue, Chest], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null, new HashSet<AreaObjectKey> { Lamp.Key });
 
     private static AreaLocalLighting Lighting()
     {
         var tile = new AreaVisualKey(AreaSourceKind.Terrain, new(Digest, 1, 100), 0, "");
-        ObjectLight Light(AreaObjectRecord row, bool night) => new(row.Key, 3, -1, 92929, 82560, 0, 0, StationaryLightFlags.None, 7u << 19, AmbientColor.Neutral, false, night, true);
+        ObjectLight Light(AreaObjectRecord row, bool night) => new(row.Key, row.Type, -1, 92929, 82560, 0, 0, StationaryLightFlags.None, 7u << 19, AmbientColor.Neutral, false, night, true);
         var mask = Enumerable.Range(0, 400).Select(i => (byte)(i % 4 is 0 or 3 ? 40 : 0)).ToArray();
         var frames = AreaStationaryLightSource.Create(1, [], [(7, 10, 10, 0, 0, mask)]).Frames;
         return AreaLocalLighting.Create([new AreaTerrainRecord(tile, 0, 0, 92929, 82560, 0x100, 0, AreaScope.Core, tile)], [], AreaChart.Exterior, AreaStationaryLightSource.Create(1, [], []),
-            new AreaObjectLightSource(1, null, [Light(Brazier, false), Light(Lamp, true), Light(Statue, false)], new Dictionary<int, StationaryLightFrame>(frames)));
+            new AreaObjectLightSource(1, null, [Light(Brazier, false), Light(Lamp, true), Light(Statue, false), Light(Chest, false)], new Dictionary<int, StationaryLightFrame>(frames)));
     }
 
     private static AreaObjectKey[] Burning(AreaObjectTargets targets, GameSessionOwner session, AreaLocalLighting lighting) =>
@@ -63,9 +63,9 @@ public sealed class BrokenSceneryLightTests
     {
         var session = ConversationSessionFixture.Create();
         var (targets, lighting) = (Targets(), Lighting());
-        CollectionAssert.AreEqual(new[] { Brazier.Key, Statue.Key }, Burning(targets, session, lighting), "15:00: the night lamp does not burn");
+        CollectionAssert.AreEqual(new[] { Brazier.Key, Statue.Key, Chest.Key }, Burning(targets, session, lighting), "15:00: the night lamp does not burn");
         Break(targets, session, Brazier, ObjectBreak.SceneryRespawns);
-        CollectionAssert.AreEqual(new[] { Statue.Key }, Burning(targets, session, lighting), "broken: its light is off with it");
+        CollectionAssert.AreEqual(new[] { Statue.Key, Chest.Key }, Burning(targets, session, lighting), "broken: its light is off with it");
         var states = targets.SceneryOffStates(session);
         Advance(session, 79_000);
         Assert.AreSame(states, targets.SceneryOffStates(session), "one relight for the break, not one per frame");
@@ -73,10 +73,10 @@ public sealed class BrokenSceneryLightTests
         // The record and the event are in the save, so the light stays off after a load too.
         session = ConversationSessionFixture.SaveAndLoad(session);
         targets = Targets();
-        CollectionAssert.AreEqual(new[] { Statue.Key }, Burning(targets, session, lighting), "loaded");
+        CollectionAssert.AreEqual(new[] { Statue.Key, Chest.Key }, Burning(targets, session, lighting), "loaded");
         Advance(session, 1_000);
         Assert.IsFalse(targets.IsGone(session, Brazier.Key));
-        CollectionAssert.AreEqual(new[] { Brazier.Key, Statue.Key }, Burning(targets, session, lighting), "respawned");
+        CollectionAssert.AreEqual(new[] { Brazier.Key, Statue.Key, Chest.Key }, Burning(targets, session, lighting), "respawned");
         Assert.AreEqual(0, targets.SceneryOffStates(session).Count, "nothing is left of the break");
     }
 
@@ -111,5 +111,7 @@ public sealed class BrokenSceneryLightTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
             [new(new(1), MapChangeKey.ForEntity(AreaUseScriptHost.EntityId(Statue), GameSessionOwner.ObjectConditionProperty), (long)SessionObjectCondition.Destroyed)]).Disposition);
         CollectionAssert.DoesNotContain(Burning(targets, session, lighting), Statue.Key, "destroyed");
+        Break(targets, session, Chest, ObjectBreak.ContainerSpilled);
+        CollectionAssert.DoesNotContain(Burning(targets, session, lighting), Chest.Key, "a destroyed container too");
     }
 }

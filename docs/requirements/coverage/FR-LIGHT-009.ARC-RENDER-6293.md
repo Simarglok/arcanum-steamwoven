@@ -1,6 +1,6 @@
 # [FR-LIGHT-009](FR-LIGHT-009.md), ARC-RENDER-6293
 
-The light of a scenery that broke and waits for its respawn, or that was destroyed, goes with it and comes back at the respawn, also after a load and for a night lamp (stage `map`).
+The light of a scenery that broke goes with it and comes back at its respawn (stage `map`, one lit scenery), also after a load and for a night lamp (`BrokenSceneryLightTests`; on a bridge of Tarant `InteriorLightRealDataTests`). A destroyed object has no light.
 
 ## Documents
 
