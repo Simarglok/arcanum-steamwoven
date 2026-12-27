@@ -40,7 +40,7 @@ public sealed partial class AreaAiHost
         return new(distance, values?.Weapon.Kind == WeaponKind.Weapon ? values.Range : 0, values?.Weapon.Kind == WeaponKind.Weapon, clear);
     }
 
-    // The line of an attack: as the hero's own, a target beside the attacker is read as the original reads it in both rule modes, past what stands on the side tiles of the corner (LineOfFireRules.ReachTrace).
+    // The line of an attack or a spell: as the hero's own, a target beside the attacker is read as the original reads it in both rule modes, past what stands on the side tiles of the corner (LineOfFireRules.ReachTrace).
     private LineOfFireTrace<AreaObjectRecord>? AttackLine(string id, string target, out AreaObjectRecord? targetRow)
     {
         targetRow = TryNpc(target, out var npc) ? npc.Row : null;

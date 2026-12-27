@@ -226,7 +226,7 @@ public static class LineOfFireRules
     }
 
     /// <summary>
-    /// The attack line of the hero (ARC-COMBAT-015; owner decision 2026-10-28) and of an NPC or companion (ledger R6288-3): <see cref="Trace{TObject}"/>, except that a target next to the
+    /// The attack line of the hero (ARC-COMBAT-015; owner decision 2026-10-28) and of an NPC or companion (ledger R6288-3), and the line of a spell (R6294-1, R6294-2): <see cref="Trace{TObject}"/>, except that a target next to the
     /// attacker is read as the Original setting reads it (<see cref="CombatAnomalyProfile.CornerStepCountsBothRoutes"/>: the side tiles'
     /// objects of a corner step into the target are skipped, AW14), so the Steamwoven fix of AW13/AW14 keeps every longer line and does
     /// not refuse or redirect an attack on an adjacent target past a companion, NPC or scenery on a side tile. Three of the four
