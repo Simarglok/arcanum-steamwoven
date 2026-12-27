@@ -25,6 +25,8 @@ BEVEL = (1.22, 0.74)                   # the light of the rim's outer edge and o
 SHADE = ((1.9, 0.90), (1.2, 0.72))     # units and strength of the rim's shadow on the stone: under the top, beside the left
 LUMA = np.array([0.299, 0.587, 0.114])
 OLD_SIDE, OLD_CORNER = 3.2, 6.6         # units: how far the pack's own rim of 442 and 443 reaches in on a side, and its notches at the corners
+ALONG = 4.0                             # units along a side between a px laid over the old rim and the stone it is taken from
+MITRE = 0.6                             # units: how softly two sides of the rim run into each other at a corner
 NAMES = {444: "levelupicon", 442: "exclaimation_icon", 443: "question_icon"}      # art: the pack's frame
 ICONS = "interface/character-sheet/icons"
 PACK = Path.home() / "Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x"
@@ -73,6 +75,9 @@ def rim(original: np.ndarray, neighbour: np.ndarray, even: bool = False) -> np.n
         drawn[: int(RIM * K)] = fine[..., None] * tone
         drawn[int(RIM * K):] = tone
         metal[i] = np.rot90(drawn, i)
+    if even:
+        share = np.exp(-(depth - depth.min(0)) / MITRE)
+        return (metal * share[..., None]).sum(0) / share.sum(0)[..., None]
     return np.take_along_axis(metal, depth.argmin(0)[None, ..., None], 0)[0]
 
 
@@ -82,13 +87,27 @@ def bare_stone(frame: np.ndarray) -> np.ndarray:
     side = SIDE / K
     near_x, near_y = np.minimum(x, side - x), np.minimum(y, side - y)
 
-    def mirrored(edge: float) -> np.ndarray:
+    def mirrored(edge: float, along: float = 0.0) -> np.ndarray:
+        """The picture mirrored about a line `edge` units in; `along`: the stone is taken that far further on, so no mark stands beside its own mirror image."""
         rows, columns = (np.where(at < edge, 2 * edge - at, np.where(at > side - edge, 2 * (side - edge) - at, at)) for at in (y, x))
+        inner = lambda at: at - along * np.sign(at - side / 2) * np.clip((np.abs(at - side / 2) - 12) / 6, 0, 1)      # towards the middle, but not in it: the sign's glow stays in line  # noqa: E731
+        rows, columns = np.where(near_y > near_x, inner(rows), rows), np.where(near_y > near_x, columns, inner(columns))
         return np.dstack([ndi.map_coordinates(frame[..., c], [rows * K - 0.5, columns * K - 0.5], order=1, mode="nearest") for c in range(3)])
     at_side = smooth(OLD_SIDE - np.minimum(near_x, near_y), 0.5)[..., None]
     at_corner = smooth(OLD_CORNER - np.maximum(near_x, near_y), 1.0)[..., None]
-    out = frame * (1 - at_side) + mirrored(OLD_SIDE) * at_side
-    return out * (1 - at_corner) + mirrored(OLD_CORNER) * at_corner
+    laid = mirrored(OLD_SIDE, ALONG)
+    # A mirrored glow would grow again towards the rim: over the old rim it is no redder than the stone where the rim began, and fades outwards.
+    glow = lambda picture: picture[..., 0] - picture[..., 1:].max(2)      # noqa: E731
+    line = [np.clip(at, OLD_SIDE + 0.5, side - OLD_SIDE - 0.5) * K - 0.5 for at in (y, x)]
+    most = ndi.map_coordinates(ndi.gaussian_filter(glow(frame), 3), line, order=1) * np.clip(np.minimum(near_x, near_y) / OLD_SIDE, 0, 1)
+    laid[..., 0] -= np.clip(glow(laid) - np.maximum(most, 12), 0, None)
+    out = frame * (1 - at_side) + laid * at_side
+    # The shadow under the rim runs on into the corners: the frame's own fall of light across the middle of its top and of its left.
+    middle, deep = slice(SIDE // 4, 3 * SIDE // 4), slice(round(OLD_CORNER * K), round(2 * OLD_CORNER * K))
+    top, left = (np.clip(ndi.gaussian_filter1d((lines @ LUMA).mean(1), 2) / (lines[deep] @ LUMA).mean(), 0, 1) for lines in (out[:, middle], out.transpose(1, 0, 2)[:, middle]))
+    top[SIDE // 2:] = left[SIDE // 2:] = 1
+    patch = mirrored(OLD_CORNER) * (np.where(np.arange(SIDE) < deep.start, top, 1)[:, None] * np.where(np.arange(SIDE) < deep.start, left, 1)[None])[..., None]
+    return out * (1 - at_corner) + patch * at_corner
 
 
 def build(original: np.ndarray, frame: np.ndarray, neighbour: np.ndarray, even: bool = False) -> np.ndarray:
