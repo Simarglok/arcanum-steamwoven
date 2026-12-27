@@ -411,7 +411,8 @@ public partial class AreaInventoryGridArea : Control
         }
         if (_stillReported || Time.GetTicksMsec() - _movedAt < StillMilliseconds) return;
         _stillReported = true;
-        StillAt(_pointer / _scale);
+        // Off the window the pointer rests on no item, which ends the fill too: the original offers the still event to every window without asking where the pointer is (0x51E790).
+        StillAt(_pointerOver ? _pointer / _scale : new Vector2(-1, -1));
     }
 
     /// <summary>ARC-UI-035: a still pointer at a point of the frame (0x573C74): with nothing held, the item under it is reported when it is
@@ -423,8 +424,21 @@ public partial class AreaInventoryGridArea : Control
             : AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)))?.Entity;
         // The service window remembers an item a pad step, a click or the reply's release left there too (0x681458): a rest elsewhere is then new, also on the item, or the empty place, rested on last.
         if (item == _stillItem && (!ServiceLook || item == _service!.Selected)) return;
-        _stillItem = item;
+        Remember(item);
         PointerStill?.Invoke(item);
+    }
+
+    /// <summary>The item a resting pointer left remembered, whose cells in the hero's grid are filled dark red in every mode (0x681458; ledger R6396-1): the service window's own memory, which a pad step or a click sets too, else the last item rested on.</summary>
+    internal string? Remembered => ServiceLook ? _service!.Selected : _stillItem;
+
+    private void Remember(string? item) { if (_stillItem == item) return; _stillItem = item; QueueRedraw(); }
+
+    // The remembered item's fill, drawn before its picture; true when its picture lies on it. (0x577607 in the hero's grid pass)
+    private bool FillRemembered(AreaInventoryView view, string entity)
+    {
+        if (entity != Remembered || AreaServiceArtLayout.SelectedRect(view, entity) is not { } cells) return false;
+        AddFill(new Rect2(cells.X * _scale, cells.Y * _scale, cells.Width * _scale, cells.Height * _scale), AreaServiceArtLayout.SelectedFill);
+        return true;
     }
 
     /// <summary>The window opened or closed: the still pointer forgets the last item it reported and waits for a move.</summary>
@@ -448,6 +462,7 @@ public partial class AreaInventoryGridArea : Control
         if (what != NotificationMouseExit && (what != NotificationVisibilityChanged || IsVisibleInTree())) return;
         if (!_pointerOver) return;
         _pointerOver = false; QueueRedraw();
+        _movedAt = Time.GetTicksMsec(); _stillReported = !IsVisibleInTree();
     }
 
     // ARC-UI-3370: the pointer at a point of the control; redraws when the button under it changes (its hover frame, or a held button's up frame once the pointer is off it).
@@ -764,7 +779,7 @@ public partial class AreaInventoryGridArea : Control
         {
             if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade)
             {
-                _stillItem = null;
+                Remember(null);
                 Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
             }
             else NoItem();
@@ -772,7 +787,7 @@ public partial class AreaInventoryGridArea : Control
         }
         if (LootLook)
         {
-            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
+            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) { Remember(null); Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred(); }
             else NoItem();
             return;
         }
@@ -824,9 +839,10 @@ public partial class AreaInventoryGridArea : Control
         _overGamble = false;
         // A drop on a grid or a doll slot of either side ends the rest (0x575200 and 0x575360 zero 0x681458): the next one is quoted anew on the same item too, and the drop's
         // text stays over no item. The bet box, the drop and use boxes and a release outside do not.
-        if (BarterLook && BarterHit(frame) is { Gamble: false } place && (place.Cell ?? place.Location ?? (int?)place.Slot) is not null) _stillItem = null;
+        if (BarterLook && BarterHit(frame) is { Gamble: false } place && (place.Cell ?? place.Location ?? (int?)place.Slot) is not null) Remember(null);
         var drop = BarterLook ? AreaBarterArtLayout.Release(held, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Release(held, LootHit(frame), Mode)
             : AreaInventoryDrag.Release(held, AreaInventoryDrag.HitTest(frame.X, frame.Y));
+        if (drop.GridSlot is not null || drop.Slot is not null) Remember(null);
         QueueRedraw();
         // The app re-renders the window, which may put an occupant on the cursor: after this input event returns.
         Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
@@ -1173,14 +1189,11 @@ public partial class AreaInventoryGridArea : Control
             var (bx, by) = AreaStatHotSpots.ArtButton(AreaInventoryMode.Own, weapon);
             DrawButton(look, weapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour, bx, by);
         }
-        // ARC-UI-1765: the remembered item's cells are filled before its art is drawn (the redraw 0x576520 tests the remembered object 0x681458 in its grid pass).
-        if (service is not null && AreaServiceArtLayout.SelectedRect(_view, service.Selected) is { } selected)
-            AddFill(Scaled(selected.X, selected.Y, selected.Width, selected.Height), AreaServiceArtLayout.SelectedFill);
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
-            _onFill = _fills.Count > 0 && item.Entity == service?.Selected;
+            _onFill = FillRemembered(_view, item.Entity);
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels),
                 name: item.Name, broken: item.Broken);
@@ -1352,8 +1365,10 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in heroDoll ? [] : view.Grid)
         {
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
+            _onFill = FillRemembered(view, item.Entity);
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels), item.Name, broken: item.Broken);
+            _onFill = false;
         }
         if (heroDoll)
         {

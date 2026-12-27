@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// The dark red fills of the inventory window, read back from the screen: under the remembered item of the identify and repair windows and under a too heavy weapon every pixel is the window's own with (64, 0, 0) added, or
+    /// The dark red fills of the inventory window, read back from the screen: under the remembered item of the identify and repair windows, under the item a pointer rests on in the hero's own window (ARC-UI-6396) and under a too heavy weapon every pixel is the window's own with (64, 0, 0) added, or
     /// the item's picture unchanged; an item on the cursor lies over the fill and the weapon. The weapon is the one the hero wields, the remembered item the hero's largest grid item. With a <paramref name="capture"/> prefix the two pictures are saved. (ARC-UI-6259)
     /// </summary>
     private async Task<string> CheckInventoryFillsAsync(AreaInventoryGridArea area, Func<int, Task> frames, Action<bool, string> require, string? capture = null, bool check = true)
@@ -19,9 +19,11 @@ public partial class ViewerToolsApp
         // A state the game can reach: the hero's own weapon in its hand, or one from the bag.
         var weapon = view.Doll.FirstOrDefault(slot => slot.Slot == EquipmentSlot.Weapon && slot.Entity is not null);
         require(weapon is not null && area.Look!.ItemArt(weapon.Entity!) is not null, "the hero wields a weapon with a picture");
-        async Task<Image> Shown(AreaInventoryView shown, AreaServiceFrame? frame)
+        async Task<Image> Shown(AreaInventoryView shown, AreaServiceFrame? frame, bool rest = false)
         {
             area.SetService(frame);
+            area.ResetStill();
+            if (rest) area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
             area.Render(shown);
             await frames(3);
             await WaitFramesResampledAsync(frames);
@@ -37,14 +39,15 @@ public partial class ViewerToolsApp
         var report = new List<string>();
         try
         {
-            foreach (var (name, plain, filled, rect) in new[]
+            foreach (var (name, plain, filled, rect, rest) in new[]
             {
-                ("weapon", (Weapon(false), (AreaServiceFrame?)null), (Weapon(true), (AreaServiceFrame?)null), new Rect2(weaponRect.X, weaponRect.Y, weaponRect.Width, weaponRect.Height)),
-                ("selected", (view, new AreaServiceFrame(null, "", null)), (view, new AreaServiceFrame(null, "", item.Entity)), new Rect2(cells.X, cells.Y, cells.Width, cells.Height)),
+                ("weapon", (Weapon(false), (AreaServiceFrame?)null), (Weapon(true), (AreaServiceFrame?)null), new Rect2(weaponRect.X, weaponRect.Y, weaponRect.Width, weaponRect.Height), false),
+                ("selected", (view, new AreaServiceFrame(null, "", null)), (view, new AreaServiceFrame(null, "", item.Entity)), new Rect2(cells.X, cells.Y, cells.Width, cells.Height), false),
+                ("rested", (view, null), (view, null), new Rect2(cells.X, cells.Y, cells.Width, cells.Height), true),
             })
             {
                 using var before = await Shown(plain.Item1, plain.Item2);
-                using var after = await Shown(filled.Item1, filled.Item2);
+                using var after = await Shown(filled.Item1, filled.Item2, rest);
                 if (capture is not null) require(after.SavePng($"{capture}-{name}.png") == Error.Ok, "the picture is saved");
                 var scale = GetViewport().GetVisibleRect().Size.X > 0 ? before.GetWidth() / GetViewport().GetVisibleRect().Size.X : 1;
                 var corner = area.GetGlobalTransformWithCanvas() * (rect.Position * area._scale) * scale;
@@ -87,8 +90,43 @@ public partial class ViewerToolsApp
                 require(covered > 100 && same >= covered * 3 / 4, $"the held item lies over the fill and the weapon: {report[^1]}");
             }
         }
-        finally { area._pointer = pointer; area.Hold(held); area.SetService(service); area.Render(view); await frames(2); }
+        finally { area.ResetStill(); area._pointer = pointer; area.Hold(held); area.SetService(service); area.Render(view); await frames(2); }
         return string.Join(", ", report);
+    }
+
+    /// <summary>
+    /// The hero's grid item under a resting pointer is filled in this window too, exactly its cells; the fill stays when the pointer only moves, goes with the hero's doll on, comes back with the bag and ends when the pointer rests on no item.
+    /// A window whose grid is empty checks nothing and says so. (ARC-UI-6396)
+    /// </summary>
+    private async Task RequireRestedFillAsync(string window, AreaInventoryGridArea area, Action<bool, string> require)
+    {
+        async Task Frames() { for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        if (area._view!.Grid.OrderByDescending(entry => entry.Width * entry.Height).FirstOrDefault() is not { } item) { GD.Print($"ARC-UI-6396 rested-fill SKIP {window}: the hero's grid is empty"); return; }
+        var cells = AreaServiceArtLayout.SelectedRect(area._view, item.Entity)!.Value;
+        var wanted = new AreaFillLayer.Fill(new Rect2(new Vector2(cells.X, cells.Y) * area._scale, new Vector2(cells.Width, cells.Height) * area._scale), AreaServiceArtLayout.SelectedFill);
+        bool Filled() => area._fillLayer._fills.Contains(wanted);
+        area.ResetStill(); area.QueueRedraw();
+        await Frames();
+        require(!Filled(), $"the {window} window fills nothing before the pointer rests");
+        area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
+        await Frames();
+        require(Filled(), $"the {window} window fills the cells of {item.Entity} under the resting pointer");
+        area.MoveAt(new Vector2(1, 1));
+        await Frames();
+        require(Filled(), $"a move alone keeps the {window} window's fill");
+        if (area.HeroTogglesShown)
+        {
+            var doll = area.HeroDoll;
+            area.SetHeroDoll(true); await Frames();
+            require(!Filled(), $"the {window} window with the hero's doll on has no fill in the grid");
+            area.SetHeroDoll(doll); await Frames();
+            require(Filled() != doll, $"the {window} window's bag has the fill again");
+        }
+        area.StillAt(new Vector2(-1, -1));
+        await Frames();
+        require(!Filled(), $"a rest on no item ends the {window} window's fill");
+        area.ResetStill();
+        GD.Print($"ARC-UI-6396 rested-fill PASS {window} item={item.Entity}");
     }
 
     /// <summary>The open inventory window with a too heavy weapon and with a remembered item, saved beside ARC_AREA_BAR_CAPTURE with HD off and on. It checks nothing, so the same file takes the pictures of an older version. (ARC-UI-6259)</summary>

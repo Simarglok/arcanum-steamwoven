@@ -116,6 +116,7 @@ public partial class ViewerToolsApp
                     !panel._takeAll.Visible, "no Take all in the steal window");
                 Require(view.HolderImage is { } image && grid.Look!.Art.ContainsKey(image), $"the victim's image {view.HolderImage?.ToString() ?? "none"} reads");
                 Require(panel.RoundViewShown, "the steal window's round view shows the game view");
+                await RequireRestedFillAsync("steal", grid, Require);
                 if (System.Environment.GetEnvironmentVariable("ARC_AREA_STEAL_CAPTURE") is { Length: > 0 } capture)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
