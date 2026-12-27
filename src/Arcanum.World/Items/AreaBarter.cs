@@ -183,10 +183,16 @@ public sealed record AreaBarterView(AreaBarterMerchant Merchant, int HeroGold, i
 /// worth, the worth a quote starts from, its condition (the default when its fields give none) and its stored condition (null when the fields give none).</summary>
 internal sealed record AreaItemFacts(CombatItemFields? Item, bool Identified, int Stored, int Worth, ItemCondition Condition, ItemCondition? Baseline);
 
-/// <summary>The outcome of one buy or sell: the session's result, the units, the price paid in all and the reaction change asked for.</summary>
+/// <summary>The outcome of one buy or sell: the session's result, the units, the price paid in all and the reaction change asked for. <paramref name="Text"/> is the project's report for the log and the
+/// diagnostic window, with the lines item scripts printed; the original look posts those lines (<see cref="Printed"/>) to the message window (0x44B390 → 0x550750).</summary>
 public sealed record AreaBarterTrade(InventoryMutationResult Result, int Count, int Total, int ReactionChange, string Text)
 {
     public bool Moved => Result.Disposition == GameSessionDisposition.Changed;
+
+    /// <summary>What the quote line takes: a refusal, or the quote a drop makes of an item the pointer never rested on; null when it stays as it is.</summary>
+    public string? Line { get; init; }
+
+    public IReadOnlyList<SessionScriptMessage> Printed => Result.Messages;
 }
 
 /// <summary>ARC-UI-1740: what the bet gate (0x579840) says of an item held over the bet box: the gate, the unit price it read and the line the quote area
@@ -201,6 +207,11 @@ public sealed record AreaBarterGambleCheck(GambleGate Gate, int Price, string Te
 public sealed record AreaBarterGambleResult(GambleGate Gate, SessionGambleResult? Bet, bool Won, int Paid, int ReactionChange, string Text)
 {
     public bool Settled => Bet?.Settled == true;
+
+    /// <summary>What the quote line takes: <see cref="Text"/> without the lines the item scripts printed.</summary>
+    public string Line { get; init; } = Text;
+
+    public IReadOnlyList<SessionScriptMessage> Printed => Bet?.Move?.Messages ?? [];
 }
 
 /// <summary>
@@ -303,16 +314,21 @@ public sealed class AreaBarter
     public bool CanTrade(AreaBarterView view, AreaBarterLine line, bool sell) =>
         Merchant.Follower || line.Quote.Price > 0 && (sell || view.HeroGold >= line.Quote.Price);
 
-    // A drop writes no refusal of its own: the text of the rest on this item stays, or the item is quoted now when the pointer never rested on it.
-    private string RefusalText(string entity, (string Entity, string Text)? quoted, string project) =>
-        Lines is null || Merchant.Follower ? project : quoted is { } last && last.Entity == entity ? last.Text : QuoteText(View(), entity) ?? project;
-
-    // A drop ends the rest: the next one, on the same item too, quotes anew.
-    private (string Entity, string Text)? TakeQuoted()
+    /// <summary>The text on the quote line as a drop begins (0x575200, 0x575360), before any test and before a stack's quantity question: that of the rest on this item, or the item is quoted now when the
+    /// pointer never rested on it. Null without a voice and in a follower's window.</summary>
+    public string? QuoteDrop(AreaBarterView view, string entity)
     {
-        var quoted = _quoted;
+        if (Lines is null || Merchant.Follower) return null;
+        if (_quoted?.Entity != entity) _quoted = QuoteText(view, entity) is { } text ? (entity, text) : null;
+        return _quoted?.Text;
+    }
+
+    // The same as the drop goes on. It ends the rest: the next one, on the same item too, quotes anew.
+    private string? DropQuote(AreaBarterView view, string entity)
+    {
+        var quote = QuoteDrop(view, entity);
         _quoted = null;
-        return quoted;
+        return quote;
     }
 
     // 0x413910: what the merchant says to a hero who cannot pay.
@@ -403,36 +419,37 @@ public sealed class AreaBarter
     [OriginalFunction(0x575200, OriginalFunctionScope.Partial)]
     public AreaBarterTrade Buy(string entity, int? units = null)
     {
-        var quoted = TakeQuoted();
         var view = View();
+        var quote = DropQuote(view, entity);
         // ARC-UI-1926: a worn item of the merchant (its doll view) is taken from the merchant itself, never from the substitute container.
         var worn = view.WornWares.FirstOrDefault(item => item.Entity == entity);
         var line = worn ?? view.Wares.FirstOrDefault(item => item.Entity == entity);
-        if (line is null) return Refused(RefusalText(entity, quoted, "not one of the merchant's wares"));
+        if (line is null) return Refused(quote ?? "not one of the merchant's wares");
         if (Counted(line, units) is { } counted) line = counted; else return Refused(units == 0 ? "nothing bought: 0 units" : "not that many units");
-        if (line.Quote.Price == 0 && !Merchant.Follower) return Refused(RefusalText(entity, quoted, $"won't sell ({line.Quote.Refusal})"));
+        if (line.Quote.Price == 0 && !Merchant.Follower) return Refused(quote ?? $"won't sell ({line.Quote.Refusal})");
         if (_session.QueryGold() < line.Quote.Price) return Refused(NoMoney());
         var result = _session.BarterBuy(_session.Version, Merchant.Entity, entity, line.Count, Merchant.Follower ? 0 : line.Quote.Price, line.Kind,
             GoldKind(), _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), worn is null ? Merchant.Container : null,
             wornItem: worn is not null, npcWearer: worn is null ? null : _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity));
-        return Settle(TradeDirection.PcBuys, line, result);
+        return Settle(TradeDirection.PcBuys, line, result, quote);
     }
 
     /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins.</summary>
     public AreaBarterTrade Sell(string entity, int? units = null)
     {
-        var quoted = TakeQuoted();
-        var line = View().Hero.FirstOrDefault(item => item.Entity == entity);
-        if (line is null) return Refused(RefusalText(entity, quoted, "not one of the hero's items"));
+        var view = View();
+        var quote = DropQuote(view, entity);
+        var line = view.Hero.FirstOrDefault(item => item.Entity == entity);
+        if (line is null) return Refused(quote ?? "not one of the hero's items");
         if (Counted(line, units) is { } counted) line = counted; else return Refused(units == 0 ? "nothing sold: 0 units" : "not that many units");
-        if (line.Quote.Price == 0 && !Merchant.Follower) return Refused(RefusalText(entity, quoted, $"won't buy ({line.Quote.Refusal})"));
+        if (line.Quote.Price == 0 && !Merchant.Follower) return Refused(quote ?? $"won't buy ({line.Quote.Refusal})");
         var price = Merchant.Follower ? 0 : TradeRules.SalePayment(line.Quote.Price, _session.QueryNpcGold(Merchant.Entity) ?? 0);
         var result = _session.BarterSell(_session.Version, Merchant.Entity, entity, line.Count, price, line.Kind,
             // ARC-UI-2571: a sale into the merchant itself takes the weight and grid room test of 0x466510 (code 1, code 2); a shown substitute container and a merchant the AI host cannot describe take the diagnostic check.
             Merchant.Container is null ? _inventory.NpcGridInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck : AreaInventoryHost.DiagnosticInsertCheck,
             // The sale's identify step is not read separately from the window's follower flag here: it keeps the follower test (the open's chain read, 0x572640, is the only one read).
             Merchant.Container, identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session));
-        return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result);
+        return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result, quote);
     }
 
     /// <summary>
@@ -461,14 +478,17 @@ public sealed class AreaBarter
     /// </summary>
     public AreaBarterTrade SellOnSlot(string entity, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers = null)
     {
-        var quoted = TakeQuoted();
-        var line = View().Hero.FirstOrDefault(item => item.Entity == entity);
+        var view = View();
+        var line = view.Hero.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the hero's items");
+        // A filled slot and the wear test come before the drop (0x573850), so a slot that refuses the item draws no quote.
+        if (_session.QueryNpcHolder(Merchant.Entity)?.Holder.Items.Any(item => item.Facts.Worn && item.Facts.InventoryLocation == (int)slot) == true) return Refused("");
         var test = MerchantWearRefusal(wearable, slot);
         // NOT READY: a merchant the host cannot describe (no wearer, a worn item without wear facts) takes nothing, and says so (the original's wear test refusal alone is silent).
         if (test is null) return Refused("the merchant's wear values are not known here");
         if (test != EquipmentRefusal.None) return Refused("");
-        if (line.Quote.Price == 0 && !Merchant.Follower) return Refused(RefusalText(entity, quoted, $"won't buy ({line.Quote.Refusal})"));
+        var quote = DropQuote(view, entity);
+        if (line.Quote.Price == 0 && !Merchant.Follower) return Refused(quote ?? $"won't buy ({line.Quote.Refusal})");
         var price = Merchant.Follower ? 0 : TradeRules.SalePayment(line.Quote.Price, _session.QueryNpcGold(Merchant.Entity) ?? 0);
         // ARC-UI-2159: the merchant wears it (the wield context gives its scripts their wearer) after the weight test of 0x466510; a merchant the AI host holds no build of takes the diagnostic check.
         var map = HolderMap();
@@ -477,7 +497,7 @@ public sealed class AreaBarter
             identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session), npcWearer: _inventory.NpcWearer?.Invoke(map, Merchant.Entity), triggers: triggers);
         // A slot the merchant's list shows filled goes back silently (the original never swaps an NPC's slot); the other refusals print as a grid sale's do.
         if (result.Disposition != GameSessionDisposition.Changed && result.Item is null && result.Failure == GameSessionFailure.InvalidEquipment) return Refused("");
-        return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result);
+        return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result, quote);
     }
 
     // ARC-UI-1740: the fallback texts of the bet's lines when no generated NPC line can be read (the window's own text, not the original's).
@@ -563,10 +583,9 @@ public sealed class AreaBarter
         var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
         if (!result.Settled)
         {
-            var text = result.Move is { } move
-                ? (move.Failure == GameSessionFailure.GoldShort ? "not enough money" : $"refused: {AreaInventoryHost.Refusal(move.Failure, move.Verdict)}") + AreaInventoryHost.Printed(move)
-                : $"refused: {result.Failure}";
-            return new(gate, result, result.Won, 0, 0, text);
+            var text = result.Move is not { } move ? $"refused: {result.Failure}"
+                : move.Failure == GameSessionFailure.GoldShort ? "not enough money" : $"refused: {AreaInventoryHost.Refusal(move.Failure, move.Verdict)}";
+            return new(gate, result, result.Won, 0, 0, text + PrintedOf(result)) { Line = text };
         }
         var change = 0;
         string said;
@@ -582,19 +601,21 @@ public sealed class AreaBarter
             said = BetLine(GamblingRules.LostCategory, result.Paid);
         }
         if (change != 0 && !_adjustReaction(change)) change = 0;
-        // ARC-UI-1824: the lines a won item's move scripts printed follow the line.
-        if (result.Move is { } moved) said += AreaInventoryHost.Printed(moved);
-        return new(gate, result, result.Won, result.Paid, change, said);
+        return new(gate, result, result.Won, result.Paid, change, said + PrintedOf(result)) { Line = said };
     }
 
+    // ARC-UI-1824: the lines a won item's move scripts printed follow the report.
+    private static string PrintedOf(SessionGambleResult bet) => bet.Move is { } move ? AreaInventoryHost.Printed(move) : "";
+
     /// <summary>
-    /// ARC-UI-1824: the trade's text. The lines the trade's item scripts printed (insert item, remove item, wield off: the original posts them to the message window)
-    /// follow the text as the loot window's do (<see cref="AreaInventoryHost.Printed"/>), for a refused trade too (a script that ran before the refusal may have printed).
+    /// ARC-UI-1824: the trade's report. The lines the trade's item scripts printed (insert item, remove item, wield off) follow the text as the loot window's do
+    /// (<see cref="AreaInventoryHost.Printed"/>), for a refused trade too (a script that ran before the refusal may have printed). A finished trade says nothing on the
+    /// quote line (0x578EA0, ledger R5756-7): <paramref name="quote"/>, the item's own from the drop, stands there.
     /// </summary>
-    internal AreaBarterTrade Settle(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result)
+    internal AreaBarterTrade Settle(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result, string? quote = null)
     {
         var trade = SettleWithoutPrinted(direction, line, result);
-        return trade with { Text = trade.Text + AreaInventoryHost.Printed(result) };
+        return trade with { Text = trade.Text + AreaInventoryHost.Printed(result), Line = trade.Moved ? quote : trade.Text };
     }
 
     private AreaBarterTrade SettleWithoutPrinted(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result)
@@ -624,7 +645,7 @@ public sealed class AreaBarter
     }
 
     private AreaBarterTrade Refused(string text) =>
-        new(new(GameSessionDisposition.Rejected, GameSessionFailure.None, null, null, _session.Version), 0, 0, 0, text);
+        new(new(GameSessionDisposition.Rejected, GameSessionFailure.None, null, null, _session.Version), 0, 0, 0, text) { Line = text };
 
     private TradeParties Parties(int haggle, SkillTraining training, int reaction) => new(Merchant.Multiplier, haggle, training, reaction,
         BuyScriptAccepts: !Merchant.BuyScript, Fence: Merchant.Fence);

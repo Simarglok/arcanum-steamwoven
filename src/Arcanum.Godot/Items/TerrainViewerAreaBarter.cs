@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
     private protected GameSessionOwner? _barterSession;
     private (long Revision, GameRules? Rules) _barterShown = (-1, null); // the player's options change the prices without a revision
     private protected string? _barterStatus;
-    private protected string? _barterMessage;
+    private protected AreaBarterText _barterText = new();
     private Task<(AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)>? _barterDataTask;
     private string? _barterDataModule;
     private protected (AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)? _barterData;
@@ -175,9 +175,9 @@ public partial class TerrainViewerApp
         }
         // A quick key held across the window must not act on its release afterwards (its press predates the window).
         QuarantineWorld(); _quickKeys.Reset();
-        _barterMessage = null; _barterStatus = null; _barterSession = session; _barterInShop = shop;
-        // ARC-SCRIPT-2855: a line the merchant's container piles' insert-item scripts printed at the open is the window's first message.
-        if (opened.Messages.Count > 0) _barterMessage = string.Join(" ", opened.Messages.Select(message => message.Text.Trim()));
+        _barterText = new(); _barterStatus = null; _barterSession = session; _barterInShop = shop;
+        // ARC-SCRIPT-2855: a line the merchant's container piles' insert-item scripts printed at the open.
+        PostBarterLines(opened.Messages);
         // ARC-DEV-339: the arrange button's layout flag is cleared at every open (ledger IW37).
         _arrangeLayout = InventoryArrangeLayout.Horizontal;
         _barterPanel.Docked = shop;
@@ -230,11 +230,25 @@ public partial class TerrainViewerApp
         // ARC-UI-3343 (QW1): an ammunition stack of more than one unit asks how many move, in both directions of the barter.
         if (units is null && AskBarterQuantity(entity, sell)) return false;
         var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
-        _barterMessage = trade.Text;
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
+        return ShowTrade(trade);
+    }
+
+    /// <summary>A trade's outcome on screen: the texts, the item scripts' lines, the trade sound of a move and the window's new lists.</summary>
+    private protected bool ShowTrade(AreaBarterTrade trade)
+    {
+        _barterText.Take(trade);
+        PostBarterLines(trade.Printed);
         if (trade.Moved) PlayBarterTradeSound();
         SyncAreaBarter(force: true);
         return trade.Moved;
+    }
+
+    // The message window under the barter window: the game bar's, or the menu's in the opening shop.
+    private void PostBarterLines(IReadOnlyList<SessionScriptMessage> lines)
+    {
+        if (!_barterInShop) PostScriptLines(lines);
+        else foreach (var entry in AreaScriptMessages.MessageEntries(lines)) MenuPost(entry, "script line");
     }
 
     /// <summary>
@@ -248,16 +262,17 @@ public partial class TerrainViewerApp
         var view = _barter.View();
         var line = (sell ? view.Hero : view.Wares).FirstOrDefault(l => l.Entity == entity);
         if (line is not { Stack: true } || !_barter.CanTrade(view, line, sell) || QuantityBar.Ask((int)line.Kind.Type, line.Count, takenFromLoot: false, takeAll: false) is not null) return false;
+        if (_barter.QuoteDrop(view, entity) is { } quote) { _barterText.Say(quote); _barterPanel.ShowQuote(quote); }
         var name = line.Text.Replace($" ×{line.Count}", "");
         if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null))
         {
-            _barterMessage = $"not moved: the quantity window did not open for {name}";
+            _barterText.Note($"not moved: the quantity window did not open for {name}");
             SyncAreaBarter(force: true);
             return true;
         }
         _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _areaSession?.QueryAmmo(entity)?.AmmoType };
-        _barterMessage = $"how many of {name}? (0..{line.Count})";
-        _barterPanel.AskQuantity(name, line.Count, _barterMessage, entity);
+        _barterText.Note($"how many of {name}? (0..{line.Count})");
+        _barterPanel.AskQuantity(name, line.Count, _barterText.Message, entity);
         GD.Print($"ARC-UI-3343 quantity-ask item={entity} kind={line.Kind.Type} units={line.Count} from=barter-{(sell ? "sell" : "buy")}");
         RefreshReadyStatus();
         return true;
@@ -268,14 +283,8 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         GD.Print($"ARC-UI-3343 quantity-move item={move.Item} count={count} of={move.Units} from=barter-{(sell ? "sell" : "buy")}");
-        if (count == 0)
-        {
-            _barterMessage = $"nothing {(sell ? "sold" : "bought")}: 0 of {move.Name}";
-            SyncAreaBarter(force: true);
-            RefreshReadyStatus();
-            return;
-        }
-        Trade(move.Item, sell, count);
+        if (count == 0) { _barterText.Note($"nothing {(sell ? "sold" : "bought")}: 0 of {move.Name}"); SyncAreaBarter(force: true); }
+        else Trade(move.Item, sell, count);
         RefreshReadyStatus();
     }
 
@@ -283,7 +292,7 @@ public partial class TerrainViewerApp
     private void CancelBarterQuantity(AreaQuantityMove move)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
-        _barterMessage = $"nothing moved: {move.Name} stays";
+        _barterText.Note($"nothing moved: {move.Name} stays");
         GD.Print($"ARC-UI-3343 quantity-cancel item={move.Item}");
         SyncAreaBarter(force: true);
         RefreshReadyStatus();
@@ -333,12 +342,12 @@ public partial class TerrainViewerApp
         if (!force && now == _barterShown) return;
         _barterShown = now;
         var view = _barter!.View();
-        _barterPanel!.Render(view, _barterMessage, BarterArt(view));
+        _barterPanel!.Render(view, _barterText.Message, BarterArt(view));
     }
 
     /// <summary>ARC-UI-064: the original look's view of the window: the hero's side and the shown object's grid (its substitute container when
     /// it has one, BT4) from the inventory host, the merchant's image (0x553D10 with the merchant, not the container, BW2), the background
-    /// by the follower rule, the merchant's name and the quote line (the last quote or trade message). ARC-UI-069: in the opening shop the
+    /// by the follower rule, the merchant's name and the quote line. ARC-UI-069: in the opening shop the
     /// shop session's, from the shop map's host and the kit's tables. Null without the art.</summary>
     private (AreaInventoryView Inventory, AreaBarterFrame Frame)? BarterArt(AreaBarterView view)
     {
@@ -353,7 +362,7 @@ public partial class TerrainViewerApp
         var merchant = view.Merchant;
         var inventory = WithMerchantDoll(InventoryView(merchant.Container ?? merchant.Entity) with { HolderImage = _inventoryHost.HolderImage(CurrentAreaMap, merchant.Entity), HolderPortrait = _inventoryHost.HolderPortrait(session, CurrentAreaMap, merchant.Entity) },
             merchant.Container is null ? null : InventoryView(merchant.Entity));
-        var frame = new AreaBarterFrame(AreaBarterArtLayout.Background(merchant.Follower, session.QueryParty().Followers.Count), merchant.Name, _barterMessage ?? string.Empty);
+        var frame = new AreaBarterFrame(AreaBarterArtLayout.Background(merchant.Follower, session.QueryParty().Followers.Count), merchant.Name, _barterText.Quote);
         return (inventory, frame);
     }
 
@@ -428,7 +437,7 @@ public partial class TerrainViewerApp
     private void BarterArrange()
     {
         if (!BarterOpen || _barter is null || !BarterActive || _barterSession is null) return;
-        _barterMessage = ArrangeHero(_barterSession, _barter.Merchant.Follower && !_barterInShop ? _barter.Merchant.Entity : null);
+        _barterText.Say(ArrangeHero(_barterSession, _barter.Merchant.Follower && !_barterInShop ? _barter.Merchant.Entity : null));
         SyncAreaBarter(force: true);
     }
 
@@ -454,7 +463,7 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || _barterPanel is null || !BarterActive) return;
         var check = _barter.CheckGamble(held.Entity);
-        _barterMessage = check.Text;
+        _barterText.Say(check.Text);
         _barterPanel.ShowQuote(check.Text);
         _barterPanel.SetGambleGate(check.Allowed);
         GD.Print($"ARC-UI-1740 barter gamble gate item={held.Entity} allowed={check.Allowed} refusal={check.Gate.Refusal} price={check.Price} text={check.Text}");
@@ -472,14 +481,10 @@ public partial class TerrainViewerApp
             SyncAreaBarter(force: true);
             return;
         }
-        _barterMessage = result.Text;
+        _barterText.Take(result);
+        PostBarterLines(result.Printed);
         GD.Print($"ARC-UI-1740 barter gamble item={entity} settled={result.Settled} won={result.Won} paid={result.Paid} reaction={result.ReactionChange} failure={result.Bet.Failure} roll={result.Bet.Check?.Check.Roll.ToString() ?? "-"} effectiveness={result.Bet.Check?.Check.Effectiveness.ToString() ?? "-"} fate={result.Bet.FateUsed} text={result.Text}");
-        if (result.Settled)
-        {
-            if (_barterSounds.Count == 16) _barterSounds.Dequeue();
-            _barterSounds.Enqueue(BarterTradeSound);
-            PlayInterfaceSound(BarterTradeSound, "barter gamble");
-        }
+        if (result.Settled) PlayBarterTradeSound();
         SyncAreaBarter(force: true);
     }
 
@@ -500,8 +505,8 @@ public partial class TerrainViewerApp
             if (_gameBarPanel is { Visible: true }) DescribeItem(session, item);
             else if (InventoryItemKind(session, item) is not null) ItemExamineAllows(session, item, out _);
         }
-        if (_barter.Hover(item) is not { } quote || quote == _barterMessage) return;
-        _barterMessage = quote;
+        if (_barter.Hover(item) is not { } quote || quote == _barterText.Quote && quote == _barterText.Message) return;
+        _barterText.Say(quote);
         _barterPanel.ShowQuote(quote);
     }
 

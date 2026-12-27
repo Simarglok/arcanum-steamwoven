@@ -133,7 +133,7 @@ wheel as its scroll (PROJECT: the scroll bar at (330, 168) is not drawn), the he
 the round view; a merchant's item released on the hero's grid is bought and a hero's item released on the merchant's grid sold through the
 session (PROJECT: into the hero's first free cells, a stack whole), and a right release on an item moves it to the other side the same
 way (IW36); the quote line shows the merchant's own line for the item under a resting
-pointer (ARC-SCRIPT-5756) and the trade messages; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
+pointer (ARC-SCRIPT-5756), which a finished trade leaves (ARC-SCRIPT-6258), and the refusals; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
 look too, docked at the screen's (0, 41) over window 15's strips, without the round view and its release (the main menu is up, IW33,
 IW34; [menu windows plan](#menu-windows-plan-arc-ui-058) item 5).
 

@@ -1130,6 +1130,7 @@ Arcanum.World,QueueDoorTeleport,,exempt,reference
 Arcanum.World,QueueGoal,AreaHeroRunsHost,exempt,host
 Arcanum.World,QueueGoal,IHeroActions,exempt,host
 Arcanum.World,QuickSaveClosesWindow,,pending,
+Arcanum.World,QuoteDrop,AreaBarter,exempt,reference
 Arcanum.World,RaiseRefuses,,exempt,reference
 Arcanum.World,ReWield,,exempt,host
 Arcanum.World,ReactionOf,,pending,
@@ -1203,6 +1204,7 @@ Arcanum.World,SeeToward,,pending,
 Arcanum.World,SellOnSlot,,exempt,host
 Arcanum.World,Set,,pending,
 Arcanum.World,SetNoFlee,,exempt,host
+Arcanum.World,Settle,AreaBarter,exempt,reference
 Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,

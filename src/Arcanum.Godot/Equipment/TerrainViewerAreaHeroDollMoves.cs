@@ -123,7 +123,8 @@ public partial class TerrainViewerApp
             }
             if (!Trade(item, sell: false)) return;
             var (bought, text) = WearHeroItem(session, item, slot, name);
-            _barterMessage = $"{_barterMessage}; {text}";
+            _barterText.Note($"{_barterText.Message}; {text}");
+            PostBarterLines(bought?.Messages ?? []);
             SyncAreaBarter(force: true);
             if (bought is { Disposition: GameSessionDisposition.Changed, Displaced: { } displaced }) _barterPanel!.Hold(new(displaced, null, 0));
             return;
@@ -132,16 +133,14 @@ public partial class TerrainViewerApp
         {
             // ARC-UI-2138 (IW35, BW5): the hero's item sold onto a slot of the merchant's doll, which the merchant wears. The wear test and a filled slot put it back silently.
             var sellable = _inventoryHost.Wearable(session, item, _areaKitWear);
-            if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterMessage = ""; SyncAreaBarter(force: true); return; }
+            if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterText.Say(""); SyncAreaBarter(force: true); return; }
             var trade = _barter.SellOnSlot(item, slot, sellable, ItemTriggersNow());
             GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} moved={trade.Moved} total={trade.Total} failure={trade.Result.Failure} text={trade.Text}");
-            _barterMessage = trade.Text;
-            if (trade.Moved) PlayBarterTradeSound();
-            SyncAreaBarter(force: true);
+            ShowTrade(trade);
             return;
         }
         var (result, message) = WearHeroItem(session, item, slot, name);
-        _barterMessage = message;
+        _barterText.Say(message);
         SyncAreaBarter(force: true);
         if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant }) _barterPanel!.Hold(new(occupant, null, 0));
     }

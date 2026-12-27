@@ -80,8 +80,8 @@ public partial class ViewerToolsApp
             BarterPointerStill(ware.Entity);
             require(panel.MessageLog.Shown is { Kind: AreaMessageKind.Item } itemWindow && itemWindow.Title.Length > 0,
                 $"the pointer on a ware writes the item window to the bottom message window: {panel.MessageLog.Shown?.Kind} '{panel.MessageLog.Shown?.Title}'");
-            require(_barterMessage is { Length: > 0 } spoken && !spoken.StartsWith("Buy ", StringComparison.Ordinal) && !spoken.Contains("%d", StringComparison.Ordinal),
-                $"the merchant quotes the ware in its own words: '{_barterMessage}'");
+            require(_barterText.Quote is { Length: > 0 } spoken && !spoken.StartsWith("Buy ", StringComparison.Ordinal) && !spoken.Contains("%d", StringComparison.Ordinal),
+                $"the merchant quotes the ware in its own words: '{_barterText.Quote}'");
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_SHOP_CAPTURE") is { Length: > 0 } itemCapture)
             {
@@ -90,7 +90,7 @@ public partial class ViewerToolsApp
             }
             var shownItem = panel.MessageLog.Shown;
             BarterPointerStill(null);
-            require(ReferenceEquals(panel.MessageLog.Shown, shownItem) && _barterMessage == "", $"leaving the ware leaves its item window in place and clears the quote: '{_barterMessage}'");
+            require(ReferenceEquals(panel.MessageLog.Shown, shownItem) && _barterText.Quote == "", $"leaving the ware leaves its item window in place and clears the quote: '{_barterText.Quote}'");
         }
         if (back)
             foreach (var pressed in new[] { true, false })
