@@ -58,7 +58,7 @@ def on_cells(local_root: Path, picture: Image.Image, size: tuple[int, int], scal
 
 
 def owner_sheet(items: list[dict], local_root: Path, decide: str) -> Image.Image:
-    """`items`: name, original and master (float RGBA), failures. At most `MAX_ROWS` rows; the first line says what the owner decides."""
+    """`items`: name, original and master (float RGBA), failures, an optional note (one line: how the new one differs). At most `MAX_ROWS` rows; the first line says what the owner decides."""
     if not 1 <= len(items) <= MAX_ROWS:
         raise core.ItemPictureError(f"{len(items)} items: a sheet holds 1 to {MAX_ROWS}")
     rows = []
@@ -74,9 +74,10 @@ def owner_sheet(items: list[dict], local_root: Path, decide: str) -> Image.Image
     gap, bar = 24, 34
     probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     widths = [max(max(cell[n].width for _, cell in rows), round(probe.textlength(HEADS[n], font=small))) for n in range(4)]
+    said = [item.get("note", "") for item, _ in rows]
     notes = [f"DID NOT PASS: {'; '.join(item['failures'])}" if item.get("failures") else "" for item, _ in rows]
-    width = max(sum(widths) + 5 * gap, *(round(probe.textlength(text, font=small)) + 2 * gap for text in (decide, *notes)))
-    height = bar * 2 + sum(max(c.height for c in cell) + bar + (26 if note else 0) + gap for (_, cell), note in zip(rows, notes))
+    width = max(sum(widths) + 5 * gap, *(round(probe.textlength(text, font=small)) + 2 * gap for text in (decide, *notes, *said)))
+    height = bar * 2 + sum(max(c.height for c in cell) + bar + (26 if note else 0) + (26 if line else 0) + gap for (_, cell), note, line in zip(rows, notes, said))
     out = Image.new("RGB", (width, height), BACK)
     draw = ImageDraw.Draw(out)
     draw.text((gap, 6), decide, fill=INK, font=font)
@@ -84,7 +85,7 @@ def owner_sheet(items: list[dict], local_root: Path, decide: str) -> Image.Image
     for left, head in zip(lefts, HEADS):
         draw.text((left, y), head, fill=DIM, font=small)
     y += bar - 4
-    for (item, cell), note in zip(rows, notes):
+    for (item, cell), note, line in zip(rows, notes, said):
         draw.text((gap, y), item["name"], fill=INK, font=font)
         y += bar
         if note:
@@ -93,4 +94,7 @@ def owner_sheet(items: list[dict], local_root: Path, decide: str) -> Image.Image
         for left, picture in zip(lefts, cell):
             out.paste(picture, (left, y))
         y += max(c.height for c in cell) + gap
+        if line:
+            draw.text((gap, y - gap + 4), line, fill=DIM, font=small)
+            y += 26
     return out
