@@ -28,7 +28,7 @@ The hero's companions fight in the viewer (ARC-WORLD-115, host I9): the AI host 
 
 Out of danger a companion with a healing item heals the wounded hero with the healing skill through goals 33/34 and the session (ARC-WORLD-116, HI1–HI2).
 
-Viewer orders go through the AI host (ARC-WORLD-117): the target of an attack order is the highlighted object (F2 — under the cursor on release, the portrait menu — the object of the next press), the companion's combat facts and the world of the attack event are the host's, after an order each companion gets an AI pass, the "back" interruption comes before the pass, as in the exe.
+Viewer orders go through the AI host (ARC-WORLD-117): the target of an attack order is the highlighted object (F2 — the hovered one at the release, whatever set it: the pointer, a follower's portrait or a maintain slot, [R6319](../../research/ledger/ARC-UI-6319.md), the portrait menu — the object of the next press), the companion's combat facts and the world of the attack event are the host's, after an order each companion gets an AI pass, the "back" interruption comes before the pass, as in the exe.
 
 ARC-WORLD-119: free (released and cursed) companions are driven by the host as ordinary NPCs without a leader, leaving the party removes the departed one's run (FO20), the attack event of a curse is executed by the host before the AI pass.
 

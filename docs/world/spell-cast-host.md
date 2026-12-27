@@ -487,7 +487,7 @@ Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.c
 8. **Saving** (MB9). The bar is saved with the settled runs it shows (ARC-DEV-210, schema 73): a loaded game shows the saved slots again.
 9. **Smoke.** Inside the cast stage, before the hotkey bar: the hero casts the first maintained college spell (no damage at BEGIN) at
    itself or the NPC, released at once; slot 0 shows its icon, the closed slots their plugged art, the open ones their slot art;
-   hovering slot 0 describes the spell; a click plays 3000 and 3001, ends the spell and empties the slot (marker
+   hovering slot 0 describes the spell and marks its object, which an attack order then takes, and does neither on another combatant's turn; a click plays 3000 and 3001, ends the spell and empties the slot (marker
    `ARC-MAGIC-026 native-smoke maintain-bar PASS`).
 
 ## The spell pane in the bottom strip (ARC-UI-053)
