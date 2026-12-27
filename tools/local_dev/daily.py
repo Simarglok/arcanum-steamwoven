@@ -12,7 +12,8 @@ neither that commit nor a later one (ARC-DEV-3478). Owner decision 2026-10-29: a
 with no package and the report names each failed step with its run log and first error, so a fix thread can start; the
 package is built by the first day after the fix. ARC-DEV-2224 (owner 2026-11-15): the smoke runs even when the root checks
 failed or timed out (a red or slow check hid a day of smoke); both results are reported, the timeout of a step with its
-cause (queue wait or run time), and either one still blocks the packages. The report and each step's whole output go to
+cause (queue wait or run time), and either one still blocks the packages. ARC-DEV-6398: once both packages are installed,
+`./arcanum release --daily` publishes them on GitHub; a publication that failed is tried again by the next run, whatever that run builds. The report and each step's whole output go to
 artifacts/packages/logs/daily/ in the main checkout;
 nothing else under artifacts/packages is written here (the packages' bug reports are never touched). ARC-DEV-3739: a
 run holds a power assertion against sleep, and its report says when it overlapped sleep or dark wake all the same
@@ -75,6 +76,7 @@ DAILY_RAN = re.compile(r"^map-smoke PASS\b", re.MULTILINE)  # BUILD.txt of a pac
 CONTEXT_LINES = 8  # of a failed step's first error (or of its last lines) in the report; its headers are always kept
 HEADERS = ("FAIL exit=", "first error at line", "last error (line", "no error line found", "the command printed nothing")
 FAILED_COMMIT = "failed commit "  # the report line of a commit that failed its checks or smoke (not a stop or a package)
+RELEASE_MINUTES = 120.0  # ARC-DEV-6398: the check of both packages and their upload
 PASS, FAIL = 0, 1
 
 Runner = Callable[[Sequence[str], Path, dict[str, str], Path, float | None], int]
@@ -284,6 +286,11 @@ def package_step(platform: str, commit: str, map_smoke: str) -> Step:
                                         "--hold-while-playing"))  # ARC-DEV-3949
 
 
+def release_step() -> Step:
+    """ARC-DEV-6398: the installed packages as a GitHub prerelease; one that is already published is no failure."""
+    return Step("release", ("./arcanum", "release", "--daily"), minutes=RELEASE_MINUTES)
+
+
 def _signal_step(child: subprocess.Popen[bytes], number: int) -> bool:
     """Signal (0: only look) the process group that `child` leads, started here with `start_new_session`; its id stays
     taken while any member lives, so it names nothing else (ARC-DEV-2280). False when the group is gone."""
@@ -451,6 +458,34 @@ class Daily:
         return code, text
 
 
+    def publish(self, cwd: Path | None = None) -> bool:
+        """ARC-DEV-6398: the release step, with its own result line in the report."""
+        code, text = self.run(release_step(), cwd)
+        for line in [line for line in text.splitlines() if line.startswith(("RELEASE PASS", "RELEASE NOTHING"))][-1:]:
+            self.note(line)
+        return code == 0
+
+
+def waiting_release(output: Path) -> bool:
+    """Whether both installed packages are the daily's own and of one commit, so that they may be published (the release step knows whether they are)."""
+    commits = {packaged_commit(output / platform.folder) for platform in package.PLATFORMS.values()}
+    return len(commits) == 1 and None not in commits and run_queue.playing_state() is None
+
+
+def publish_waiting(output: Path, environ: dict[str, str], runner: Runner, now: Callable[[], datetime]) -> bool:
+    """ARC-DEV-6398: a day that builds nothing repeats a publication that failed; its lines go under the last report. True: nothing is open."""
+    if not waiting_release(output):
+        return True
+    logs = output / "logs" / "daily"
+    logs.mkdir(parents=True, exist_ok=True)
+    day = Daily(package.ROOT, logs, environ, runner)
+    day.note(f"later run {now().strftime('%Y-%m-%dT%H:%M:%SZ')}: no build, only the publication")
+    published = day.publish()
+    with (logs / "report.txt").open("a", encoding="utf-8") as report:
+        report.write("\n".join(day.report) + "\n")
+    return published
+
+
 def remove_stale(root: Path, temporary: Path, prefix: str = TEMP_PREFIX) -> list[Path]:
     """The temporary folders an earlier daily run left (killed, or --keep-work), with their worktree registrations; only
     called under the lock, so no running day owns them."""
@@ -490,10 +525,12 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         + ", ".join(f"{key} {(value or 'none')[:10]}" for key, value in current.items()))
     if not force and all(value == commit for value in current.values()):
         say(f"SKIP no new commits since the last daily package ({commit[:10]}); --force builds it again")
-        return PASS
+        return PASS if dry_run or publish_waiting(output, environ, runner, now) else FAIL
     if not force and failed_attempt(output / "logs" / "daily") == commit:
         say(f"SKIP the last daily run already failed on {commit[:10]} (report {output / 'logs' / 'daily' / 'report.txt'}); "
             "the fix's commit builds, --force tries this one again")
+        if not dry_run:
+            publish_waiting(output, environ, runner, now)
         return FAIL  # the packages are not at main and main still fails
     python = sys.executable
     environ.setdefault("ARCANUM_ORACLE_VENV", str(root / ORACLE_VENV))
@@ -504,7 +541,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         return PASS
     if dry_run:
         for step in [*check_steps(python), viewer_step(), data_step(), smoke_step(), export_step(Path("<new folder>"), Path("<temporary folder>")),
-                     *(package_step(key, commit, "<map smoke result>") for key in package.PLATFORMS)]:
+                     *(package_step(key, commit, "<map smoke result>") for key in package.PLATFORMS), release_step()]:
             print(f"{step.name} [{step.environment} environment] {smoke.shown(step.command)}")
         say(f"dry run: would check out {commit[:10]} into a fresh worktree and run the steps above there; logs and "
             f"report in {output / 'logs' / 'daily'}")
@@ -626,6 +663,8 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             outcome = " and ".join(parts) + ("" if failure else "; smoke passed")
             day.note(f"RESULT FAIL {outcome}: no package (only green checks, smoke and export gates package; the packages "
                      "stay at their last commit)")
+            if smoke_code < smoke.STOPPED and not export_stopped and waiting_release(output):
+                day.publish()  # ARC-DEV-6398: the green packages of an earlier day, when their upload failed
             return code
         line = result.line()
         day.note(f"map-smoke {line}")
@@ -650,9 +689,11 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             day.note(f"RESULT SKIP owner is playing: package {', '.join(held)} not replaced"
                      + (f" (installed: {', '.join(packaged)})" if packaged else "")
                      + "; no result is recorded against the commit and the next daily builds it")
-        else:
+        elif day.publish():
             code = PASS
             day.note(f"RESULT PASS packaged {commit[:10]} for {', '.join(packaged)}")
+        else:
+            day.note(f"RESULT FAIL release failed: packaged {commit[:10]} for {', '.join(packaged)}, both installed; the next daily publishes them")
         return code
     except package.PackageError as error:
         day.note(f"RESULT {'STOPPED' if str(error).startswith('stopped by signal') else 'FAIL'} {error}")
