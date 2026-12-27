@@ -74,6 +74,27 @@ public sealed class RouteFires5779Tests
     }
 
     [TestMethod]
+    public void The_way_to_a_blow_goes_round_a_fire_and_through_it_when_nothing_else_strikes()
+    {
+        // The walker stands beside its target and strikes only from (5, 1) or from the far side.
+        var source = GridSource.Open(9, 4);
+        CellCoord from = new(5, 0), target = new(4, 1), near = new(5, 1), far = new(3, 1);
+        RoutePlan Plan(params CellCoord[] strikes) => RoutePlanner.PlanStrike(source, from, target, strikes.Contains);
+        Assert.AreEqual(near, Plan(near, far).Target);
+        source.Fires = new HashSet<CellCoord> { near };
+        Assert.AreEqual(far, Plan(near, far).Target, "round the fire");
+        Assert.AreEqual(near, Plan(near).Target, "the only cell that strikes burns");
+        source.Fires = new HashSet<CellCoord> { target };
+        Assert.AreEqual(near, Plan(near, far).Target, "the target's own tile is not entered");
+        // A way that costs more than sixteen steps with its fires is walked all the same.
+        var row = GridSource.Open(12, 1);
+        row.Fires = new HashSet<CellCoord> { new(2, 0), new(3, 0), new(4, 0) };
+        Assert.AreEqual((RouteOutcome.Found, 8), (RoutePlanner.PlanStrike(row, new(0, 0), new(9, 0), _ => true) is var walk ? walk.Outcome : default, walk.Steps.Count));
+        row.Traps.Add(new(5, 0));
+        Assert.AreEqual(RouteOutcome.NoRoute, RoutePlanner.PlanStrike(row, new(0, 0), new(9, 0), _ => true).Outcome, "never over a known trap");
+    }
+
+    [TestMethod]
     public void A_back_off_line_crosses_a_fire()
     {
         var source = GridSource.Open(20, 20);

@@ -17,11 +17,13 @@
 | R5779-10 | rows of fire with no way round (arithmetic from R5779-9) | One burning tile is always walked through, two from a distance of 4, three from 7, four from 9. Nearer than that the search finds nothing: an NPC gives up, the PC goes straight through (LR4). | Original; built |
 | R5779-11 | walk under way (0x427110, 0x425760) | No fire test on a step: a tile that begins to burn is walked over by the path already stored (at most 8 steps); the next plan goes round. | Original; built |
 | R5779-12 | standing in a fire (0x42A720, 0x4B4390, 0x4A84F0) | Nothing makes a critter leave a fire; the burn gives an NPC an ordinary AI pass, which does not ask for fire. | Original |
-| R5779-13 | requests through the builder | The walks of goals 3, 4 and 68 (0x426040), 7 and 55 (0x427730), 8, 33 and 56 (0x427990), the attack approach 79 (0x4280D0), the wanders 65 and 66 (0x425930, 0x425D60), the flight 52 (0x426A80), the attack-possible test 0x4294F0 and the path cost estimate 0x4B7BA0. | Original; built |
+| R5779-13 | requests through the builder | The walks of goals 3, 4 and 68 (0x426040), 7 and 55 (0x427730), 8, 33 and 56 (0x427990), the attack approach 79 (0x4280D0), the wanders 65 and 66 (0x425930, 0x425D60), the flight 52 (0x426A80), the attack-possible test 0x4294F0, the path cost estimate 0x4B7BA0 and the town map's waypoint check 0x44EB40 (through 0x426560). | Original; built but for the waypoint check |
 | R5779-14 | requests without it | The back-off 0x4AC7B0 (its lines stop at a known trap, not at a fire), the drop's cell 0x4F4E40, the spell target test 0x4F2D20, 0x455350 and 0x4B99C0. The PC's straight retry has the flag but tests nothing. | Original; built (back-off, drop, retry) |
 
 **Correction:** LR9 took 0x43D6D0 for the light at the mover; it is the resistance.
 
 **Whom the original does not keep out of fire:** any critter with a fire resistance of 45 or more, the hero's straight retry, a back-off line, and anybody whose path was planned before the fire began. Both rule modes do the same.
+
+**Steamwoven's own way to a blow** ([R6288](ARC-AI-6288.md), not in the original) goes round a fire when a way of at most sixteen steps is left, a fire counted as eight, and through it when nothing else strikes.
 
 **Not settled:** 0x44D2F0 looks at the object's first live run only, so a goal 75 behind an ordinary loop of the same scenery may be missed by the original (an inference); Steamwoven counts any live run.

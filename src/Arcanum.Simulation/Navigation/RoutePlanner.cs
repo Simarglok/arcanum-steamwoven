@@ -91,7 +91,7 @@ public static class RoutePlanner
 
     /// <summary>
     /// Steamwoven's way to a blow at <paramref name="target"/> (<see cref="Combat.CombatAnomalyProfile.BlockedAttackerStandsStill"/>): the cheapest route to a cell beside the target from which
-    /// <paramref name="strikesFrom"/> holds, at most <see cref="StrikeSteps"/> steps and never over a trap the walker knows. The limit is the same wherever the walker stands, so a walker on its way
+    /// <paramref name="strikesFrom"/> holds, at most <see cref="StrikeSteps"/> steps and never over a trap the walker knows. It goes round a fire the walker keeps out of when a way of that length is left (a fire counts as eight steps), else through it. The limit is the same wherever the walker stands, so a walker on its way
     /// finds the rest of the same way and does not turn back. None when no such cell is reached, or when the walker stands on one.
     /// </summary>
     public static RoutePlan PlanStrike(IRouteStepSource source, CellCoord from, CellCoord target, Func<CellCoord, bool> strikesFrom, RouteLimits? limits = null)
@@ -103,7 +103,13 @@ public static class RoutePlanner
         if (!source.Contains(target)) return Refused(from, target, "ROUTE_TARGET_OUTSIDE_AREA");
         if (from == target) return Refused(from, target, "ROUTE_APPROACH_ON_TARGET");
         if (Math.Max(Math.Abs((long)target.X - from.X), Math.Abs((long)target.Y - from.Y)) > StrikeSteps + 1) return Refused(from, target, "ROUTE_TARGET_OUT_OF_RANGE");
-        using var map = new SourceMap(source, target);
+        var round = PlanStrike(source, from, target, strikesFrom, limits, fire: true);
+        return round.Outcome == RouteOutcome.NoRoute && source.Fires is { Count: > 0 } ? PlanStrike(source, from, target, strikesFrom, limits, fire: false) : round;
+    }
+
+    private static RoutePlan PlanStrike(IRouteStepSource source, CellCoord from, CellCoord target, Func<CellCoord, bool> strikesFrom, RouteLimits limits, bool fire)
+    {
+        using var map = new SourceMap(source, target, fire: fire);
         BestFirst.Outcome found;
         // The step onto the target is the blow, one more than the walk.
         try { found = BestFirst.Run(new StrikeMap(map, target, strikesFrom), from, target, _ => true, StrikeSteps + 1, null); }
@@ -122,10 +128,10 @@ public static class RoutePlanner
     private sealed class StrikeMap(SourceMap map, CellCoord target, Func<CellCoord, bool> strikesFrom) : IOriginalPathMap
     {
         public CellCoord? Step(CellCoord from, int rotation) => map.Step(from, rotation);
-        public bool TileBlocked(CellCoord cell) => cell != target && map.EnterCost(cell) != OriginalPathRequest.BaseCost;
+        public bool TileBlocked(CellCoord cell) => cell != target && map.HoldsTrap(cell);
         public OriginalPathTraversal Traverse(CellCoord from, int rotation) =>
             OriginalPathRequest.Neighbor(from, rotation) != target ? map.Traverse(from, rotation) : strikesFrom(from) ? OriginalPathTraversal.Open : new(true, false, null);
-        public int EnterCost(CellCoord to) => OriginalPathRequest.BaseCost;
+        public int EnterCost(CellCoord to) => to == target ? OriginalPathRequest.BaseCost : map.EnterCost(to);
         public bool DestinationOpen(CellCoord to) => true;
     }
 
@@ -239,7 +245,9 @@ public static class RoutePlanner
 
         private readonly IReadOnlySet<CellCoord>? _fires = fire && source.Fires is { Count: > 0 } fires ? fires : null;
 
-        public int EnterCost(CellCoord to) => (_traps?.Contains(to) == true ? OriginalPathRequest.TrapCost : OriginalPathRequest.BaseCost)
+        internal bool HoldsTrap(CellCoord cell) => _traps?.Contains(cell) == true;
+
+        public int EnterCost(CellCoord to) => (HoldsTrap(to) ? OriginalPathRequest.TrapCost : OriginalPathRequest.BaseCost)
             + (_fires?.Contains(to) == true ? OriginalPathRequest.FireCost : 0);
 
         public bool DestinationOpen(CellCoord to)
