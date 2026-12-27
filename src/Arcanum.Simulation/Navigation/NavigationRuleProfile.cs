@@ -117,7 +117,8 @@ public sealed record NavigationRuleProfile
 
     /// <summary>
     /// The original's follower runs whole segments to the tile before the leader's and asks its range (2, spread out 5) only between two of them, so it stops 1 or 2 tiles away, a
-    /// spread out one too. Original keeps it; in Steamwoven it stops at the range, so a spread out companion stays spread out. The owner's rule for doubtful behaviour of 2026-12-27. Read when a run starts (ledger R5879-1 and R5879-2, 0x427990 and 0x425130).
+    /// spread out one too. Original keeps it; in Steamwoven it stops at the range, so a spread out companion stays spread out. The owner's rule for doubtful behaviour of 2026-12-27. Read when a run starts (ledger R5879-1 and R5879-2, 0x427990 and 0x425130)
+    /// and at each plan of an NPC the AI host walks near a leader or an object (R6276-1).
     /// </summary>
     public bool FollowRunEndsBesideLeader { get; init; }
 
