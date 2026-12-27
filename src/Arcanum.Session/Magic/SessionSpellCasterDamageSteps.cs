@@ -42,6 +42,12 @@ public sealed partial class SessionSpellCaster
     public Action<SessionSpellDamageStep>? DamageStepApplied { get; set; }
 
     /// <summary>
+    /// The host's callback at the end of a spell's damage step, after the experience and the victim's AI pass (the tail of 0x4B4390, where a PC whose weapon the step took wields the next one, 0x4B83E0) and before the next step of the
+    /// component. Null: no callback.
+    /// </summary>
+    public Action<SessionSpellDamageStep>? DamageStepEnded { get; set; }
+
+    /// <summary>
     /// ARC-MAGIC-5528 (0x42FA50, 0x4B4390): queues the damage step of a knockback's collision, whose life step the AI host applied (<paramref name="applied"/>), among this host's own (<see cref="TakeDamageSteps"/>,
     /// <see cref="DamageStepApplied"/>), with no attacker. A refused life step queues nothing. Its item events are the caller's to fire (<see cref="FireItemEvents"/>).
     /// </summary>
@@ -66,11 +72,12 @@ public sealed partial class SessionSpellCaster
         QueueDamageStep(victim, new(DamageRecipient.Target, normal, normal, amount, 0, 0, DamageMultiplier.None, false, CriticalHitEffects.None, CriticalMissEffects.None, false, DamagePrevention.None), life, null, fromScript: fromScript);
     }
 
-    private void QueueDamageStep(string victim, AttackDamage damage, LifeOutcome life, string? attacker, IReadOnlyList<SessionCriticalStep>? criticals = null, bool fromScript = false)
+    private SessionSpellDamageStep QueueDamageStep(string victim, AttackDamage damage, LifeOutcome life, string? attacker, IReadOnlyList<SessionCriticalStep>? criticals = null, bool fromScript = false)
     {
         if (_damageSteps.Count >= MaxPendingEntries) _damageSteps.RemoveAt(0);
         var step = new SessionSpellDamageStep(victim, damage, life, attacker) { Criticals = criticals ?? [], FromScript = fromScript };
         _damageSteps.Add(step);
         DamageStepApplied?.Invoke(step);
+        return step;
     }
 }

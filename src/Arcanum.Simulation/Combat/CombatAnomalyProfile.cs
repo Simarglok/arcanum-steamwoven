@@ -291,6 +291,13 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool RefusedApproachEndsTurn { get; init; }
 
+    /// <summary>
+    /// A follower ordered to attack an object that never breaks (its material takes all the damage, a junk pile whose damage a break sets back to 0, an object its own script keeps) strikes it for ever in the original: only a busted,
+    /// destroyed, switched-off or distant object ends the order (ledger R5766-3, 0x4AB990). Original keeps it; in Steamwoven the follower gives the order up at once after a break that left the object standing, or after
+    /// <see cref="FollowerRules.FutileBlows"/> blows in a row that did no damage, and follows its leader again. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool OrderedAttackOnUnbreakableNeverEnds { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -341,6 +348,7 @@ public sealed record CombatAnomalyProfile
         ShotStrikesGoneTarget = true,
         BlockedAttackerStandsStill = true,
         RefusedApproachEndsTurn = true,
+        OrderedAttackOnUnbreakableNeverEnds = true,
     };
 
     /// <summary>Both settings, default first.</summary>

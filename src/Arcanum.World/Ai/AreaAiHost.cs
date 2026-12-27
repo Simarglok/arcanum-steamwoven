@@ -281,7 +281,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ForgetHeldFidgets();
         _droppedByLeave.Clear();
         _traces.Clear();
-        _pickupItems.Clear();
+        _pickupItems.Clear(); _objectOrders.Clear();
         _notices.Clear();
         _roundEvents.Clear();
         _roundSeen = false; _subturnsSeen = -1; _turnSetActor = null; _pendingCost = 0; _pendingAt = -1; HookedSubturn = -1; _fidgetAfterHook = null;

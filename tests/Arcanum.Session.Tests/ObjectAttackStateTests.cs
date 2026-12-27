@@ -36,7 +36,7 @@ public sealed class ObjectAttackStateTests
         return new(Exterior, entity, with?.Invoke(baseline) ?? baseline);
     }
 
-    private static GameSessionOwner Owner()
+    internal static GameSessionOwner Owner()
     {
         var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);

@@ -89,12 +89,12 @@ public static class AreaKitRoundParts
         [823] = new(28, 29, 13.35f, 13.0f, 12.8f),
         [824] = new(28, 29, 13.35f, 13.0f, 12.8f),
         // ARC-UI-5204 (#3271, <c>big_button_kit.BUTTONS</c>): the big round buttons of the world map (Travel 813 and the compass 139), the weapon button of the bottom strip (563) and the loot window's Take all (808). 813: an olive dome, its face circle
-        // measured on the original (26.63 units) plus the 1.5 black outline less Trim, as 321 and 323; 139 and 563: the ring's outer circle of the original less Trim. 808 is a rough wooden ring whose ragged edge is the art: its circle (the alpha's
+        // measured on the original (26.63 units) plus the 1.5 black outline less Trim, as 321 and 323; 139 and 563: the ring's outer circle of the original less Trim (for 563 only its reference: its own row below). 808 is a rough wooden ring whose ragged edge is the art: its circle (the alpha's
         // centroid and equal-area radius on the original's frames) is only its reference, and the part is <see cref="Part.Uncut"/> (the kit face's own alpha is the edge). 563 and 808 are <see cref="Part.Shadowless"/>: the original paints no drop shadow
         // beside them (measured on its rendered window, the lower right of the ring is as bright as the upper left; the wooden ring of 808 is the art's own dark edge), where 813 and 139 have the original's own shadow and so keep the runtime's.
         [813] = new(57, 57, 27.51f, 28.05f, 27.73f),
         [139] = new(45, 45, 21.45f, 21.60f, 21.1f),
-        [563] = new Part(35, 36, 17.60f, 17.60f, 17.6f) with { Shadowless = true },
+        [563] = new(35, 36, 17.60f, 17.60f, 17.6f, true, true),   // its face carries the ring's dark foot at the lower right, outside the circle (ARC-UI-6256)
         [808] = new(51, 50, 25.70f, 25.35f, 24.6f, true, true),
         // ARC-UI-5203: NextBut 321 and BackBut 323 of the menu screens' bottom strip (one picture in the original; <c>big_button_kit.BUTTONS</c>: the dome's face circle measured on the original, 26.63 units, plus its 1.5 black outline less Trim). The face centre stands 2.00, 2.45 units up and left of the art's middle.
         [321] = new(61, 61, 28.50f, 28.05f, 27.73f),

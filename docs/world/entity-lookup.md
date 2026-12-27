@@ -52,6 +52,7 @@ another method under a new name, or a list walked by hand, is not found.
 | `AreaRestockHost.Schedule`, `Persistent`, `GameSessionOwner.FireRestock`, `RegenerateInventory` (ARC-WORLD-5892) | the goods of a companion dismissed on another map were never restocked there |
 | `GameSessionOwner.PlacedDestroyed` | the goals of a destroyed companion ran on |
 | `AreaUseScriptHost.Companion`, `WorldAssembly.ScriptNpcBuild`, `ScriptNpcWorn` | a script that named the body of a dead companion found no record, no list and no combat values |
+| `AreaCombatHost.Build(runtimeMap, entity)` (ARC-SCRIPT-6309) | right for companions, but a critter the session created on the map had no combat values: no script could read, hurt, heal or transform it, and its dead or knocked-out body was drawn standing |
 | `AreaCreatedCritters.SummonOf` | a creature a companion summoned took the companion's stored faction, not the one a script had set |
 | `AreaProjectileFlights.CritterRow`, `RowEntity`, `AiFlyShot` (#5823) | an arrow or a throw of a companion, or at it, did not fly but struck at once; the hero's arrow at it was lost at a load |
 | `AreaProjectileFlights.PresenceOf` and the target's cell of a flight (#5823) | an arrow at a companion that died while it flew missed the body; one that had left for a third map still counted as there |

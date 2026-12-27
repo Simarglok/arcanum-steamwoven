@@ -144,6 +144,11 @@ public partial class ViewerToolsApp
                         { Criticals = [new SessionCriticalStep(SessionCriticalStepKind.DropWeapon, DamageRecipient.Target, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, wielded.Entity, SessionCriticalStepOutcome.Dropped, null)] };
                     LoseWeapon();
                     Require(HeroWeaponLostToStrike(heroStruck, target.Row, false) == wielded.Entity, "auto switch on: a struck hero's dropped weapon wields the best weapon");
+                    // The end of a spell's damage step (Disarm) asks the same through the wired cast host.
+                    var disarmed = new SessionSpellDamageStep(SessionSpellCaster.Hero, null!, null!, target.Holder.Entity) { Criticals = heroStruck.Criticals };
+                    LoseWeapon();
+                    SpellCasterNow()!.DamageStepEnded!(disarmed);
+                    Require(session.QueryEquipment().Worn.Any(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && w.Entity == wielded.Entity), "auto switch on: a disarmed hero wields the best weapon");
                     // ARC-COMBAT-2698: a thrown weapon the ammunition check refused re-wields the same way; a throw that was not refused calls nothing.
                     var refusedThrow = new SessionHeroThrowResult(GameSessionDisposition.Changed, GameSessionFailure.None, null, session.Version) { AmmunitionShort = true };
                     Require(HeroThrowOutOfAmmunition(refusedThrow with { AmmunitionShort = false }, target.Row) is null, "a served throw calls no re-wield");

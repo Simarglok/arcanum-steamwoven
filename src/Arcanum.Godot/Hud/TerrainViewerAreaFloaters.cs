@@ -289,6 +289,7 @@ public partial class TerrainViewerApp
         return _floaters;
     }
 
+    private void ForgetFloaterScene() => _floaterScene = null; // the next frame drops the lines (a load on the shown map)
     /// <summary>A new scene drops the lines of the old one (and the cells kept for them).</summary>
     private void DropFloatersOfOldScene(AreaFloaterLayer layer)
     {

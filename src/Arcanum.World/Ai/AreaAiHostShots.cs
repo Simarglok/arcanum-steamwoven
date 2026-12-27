@@ -126,7 +126,7 @@ public sealed partial class AreaAiHost
     {
         if (_scene.ObjectTarget is not { } objectOf || Distance(id, target) <= 1 || Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map) return false;
         var trace = ShooterTrace(id, from, to, map);
-        if (trace.Blocker is not { } blocker || blocker.Type is 15 or 16 || blocker.Key == Key(target) || blocker.WorldX is not { } bx || blocker.WorldY is not { } by) return false;
+        if (trace.Blocker is not { } blocker || blocker.Type is 15 or 16 || blocker.Key == TargetRow(target)?.Key || blocker.WorldX is not { } bx || blocker.WorldY is not { } by) return false;
         AreaObjectAttackTarget? info = null;
         // A wall (type 0) is struck without a target; another blocker must be an object the session damages (an item or a projectile keeps the target, whose check the blocked line fails).
         if (blocker.Type != 0 && ((info = objectOf(blocker)) is not { Refusal: null, Object: not null } || info.Kind == DamageableObjectKind.Item)) return false;
@@ -144,18 +144,20 @@ public sealed partial class AreaAiHost
     private SessionObjectAttackResult? StrikeObject(string id, AreaObjectRecord blocker, AreaObjectAttackTarget? info, CellCoord from, CellCoord cell, CellCoord to, string what)
     {
         var struck = info?.Object;
+        var item = info?.Item;
         if (Build(id) is not { } attacker) return null;
         var weapon = WieldedPrototype(id);
         var strikeWeapon = StrikeWeaponOf(id);
         // ARC-COMBAT-2538 (RH5): the victim a script names: the object's entity, or a wall's row (a wall's scripts are offered like any struck object's).
-        var victim = struck?.Entity ?? (info is null ? AreaUseScriptHost.EntityId(blocker) : null);
+        var victim = struck?.Entity ?? item?.Entity ?? (info is null ? AreaUseScriptHost.EntityId(blocker) : null);
         var result = _session.AttackObjectByNpc(_session.Version, new SessionNpcObjectAttack(attacker)
         {
-            Target = struck, Wall = struck is null, Distance = AiExecutorRules.Distance(from, cell), AttackerWorn = _scene.Combat.WornItems(_session, id), AttackerCell = from, DropMap = _scene.DropMap(),
+            Target = struck, Item = item, ItemFacts = info?.ItemFacts, Wall = info is null, Distance = AiExecutorRules.Distance(from, cell), AttackerWorn = _scene.Combat.WornItems(_session, id), AttackerCell = from, DropMap = _scene.DropMap(),
             BoomerangWeight = BoomerangWeight(id),
             Flight = _scene.LaunchShotAtObject is not null, TakingDamage = TakingDamageOfObject(id, victim), HitScripts = HitScriptsOf(id, victim), ArmourScripts = ArmourScriptsOf(id, null),
         });
-        Trace(id).Hit = $"{what}: {result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Object?.Damage}";
+        Trace(id).Hit = $"{what}: {result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Object?.Damage ?? result.Item?.Condition?.Damage}";
+        if (result.Shots.Count == 0) NoteObjectBlow(id, info?.Entity, result);
         NeedsAmmunition(id, result.Resolution);
         if (result.Disposition == GameSessionDisposition.Rejected) return result;
         // ARC-RENDER-2011 (0x4B3170): the swing effect of an attack on an object or a wall too, unless the attack was refused (out of ammunition).
@@ -163,16 +165,17 @@ public sealed partial class AreaAiHost
         if ((result.Shots.Count == 0 || result.Life is not null) && result.Resolution?.Refusal == AttackRefusal.None) _scene.ObjectStruck(id, blocker, info, result, strikeWeapon);
         // The arrows leave the shooter's tile for the aimed target's; one the viewer cannot fly strikes the blocker at once.
         LaunchingWeapon = (id, weapon);
+        LaunchingObject = info;
         try
         {
             foreach (var shot in result.Shots)
                 if (_scene.LaunchShotAtObject?.Invoke(id, blocker, shot, from, to) != true)
                 {
-                    if (LandShotOnObject(id, shot, struck, struck is null, blocker) is { } landed && landed.Disposition != GameSessionDisposition.Rejected) _scene.ObjectStruck(id, blocker, info, landed, strikeWeapon);
+                    if (LandShotOnObject(id, shot, info, info is null, blocker) is { } landed && landed.Disposition != GameSessionDisposition.Rejected) _scene.ObjectStruck(id, blocker, info, landed, strikeWeapon);
                     _session.EndShot(shot);
                 }
         }
-        finally { LaunchingWeapon = null; }
+        finally { (LaunchingWeapon, LaunchingObject) = (null, null); }
         return result;
     }
 
@@ -220,14 +223,15 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-AI-1636 (VB2-2 gap d; the attack goal's hit step 0x4B3170 on a target that is no critter, exe read in the ledger): an NPC's attack on the object it holds as its COMBAT_FOCUS (a trap's shooter object a trap shot put there,
-    /// <see cref="AttackEvent"/>'s <c>VictimFightsObject</c>). The session damages the object as it does a blocker (<see cref="GameSessionOwner.AttackObjectByNpc"/>, no skill roll: an object has no dodge, RH5) and the attack event of the
+    /// <see cref="AttackEvent"/>'s <c>VictimFightsObject</c>). The focus may be an item on the ground too (a follower's order, ledger R5766). The session damages the object as it does a blocker (<see cref="GameSessionOwner.AttackObjectByNpc"/>, no skill roll: an object has no dodge, RH5) and the attack event of the
     /// record then goes out for the object as the victim (it tells the NPC's followers and stops). An object the session cannot damage (no target hook, a refusal) is swung at with no effect, as the trace says.
     /// </summary>
     private void HitObjectFocus(string id, string target)
     {
         if (Tile(id) is not { } from || Tile(target) is not { } cell) return;
-        if (_scene.ObjectAttackTarget(target) is not { Refusal: null, Object: not null } info || info.Kind == DamageableObjectKind.Item)
+        if (_scene.ObjectAttackTarget(target) is not { Refusal: null } info || info is { Object: null, Item: null })
         {
+            NoteObjectBlow(id, null, null);
             Trace(id).Hit = $"attack on object {target}: nothing the session damages";
             return;
         }
@@ -248,18 +252,19 @@ public sealed partial class AreaAiHost
     /// taking-damage script, as for any struck object). What follows (the floaters, the trap and BUST script, the sounds, the redraw) is the viewer's, from the returned result.
     /// Null when the shooter has no combat values (the shot is gone either way).
     /// </summary>
-    public SessionObjectAttackResult? LandShotOnObject(string shooter, SessionShot shot, SessionObjectTarget? target, bool wall, AreaObjectRecord? wallRow = null)
+    public SessionObjectAttackResult? LandShotOnObject(string shooter, SessionShot shot, AreaObjectAttackTarget? target, bool wall, AreaObjectRecord? wallRow = null)
     {
         // ARC-COMBAT-2538 (RH5): a wall's row names it for the hit scripts and its taking-damage script (a wall without a row offers none).
         var victim = target?.Entity ?? (wall && wallRow is not null ? AreaUseScriptHost.EntityId(wallRow) : null);
         if (Build(shooter) is not { } attacker) { EndStruckShot(shot); return null; }
         var result = _session.LandNpcShotOnObject(_session.Version, shot, new SessionNpcObjectAttack(attacker)
         {
-            Target = target, Wall = wall, AttackerWorn = _scene.Combat.WornItems(_session, shooter), AttackerCell = Tile(shooter), DropMap = _scene.DropMap(),
+            Target = target?.Object, Item = target?.Item, ItemFacts = target?.ItemFacts, Wall = wall, AttackerWorn = _scene.Combat.WornItems(_session, shooter), AttackerCell = Tile(shooter), DropMap = _scene.DropMap(),
             TakingDamage = TakingDamageOfObject(shooter, victim), HitScripts = HitScriptsOf(shooter, victim), ArmourScripts = ArmourScriptsOf(shooter, null),
         });
         EndStruckShot(shot);
-        Trace(shooter).Hit = $"shot on {target?.Entity ?? "a wall"} {result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Object?.Damage}";
+        Trace(shooter).Hit = $"shot on {target?.Entity ?? "a wall"} {result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Object?.Damage ?? result.Item?.Condition?.Damage}";
+        NoteObjectBlow(shooter, target?.Entity, result);
         return result;
     }
 

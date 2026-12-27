@@ -130,5 +130,5 @@ src/Arcanum.World/Maps/MapResidentRows.cs	Build	seed-holder	1	right	the rows of 
 src/Arcanum.World/WorldAssembly.cs	AiRoster	row	1	right	the walk over the map rows; companions come from the group
 src/Arcanum.World/WorldAssembly.cs	AiRoster	seed-holder	1	right	the walk over the map rows; companions come from the group
 src/Arcanum.World/WorldAssembly.cs	CarriedBody	combat-by-map	1	right	the map row only says that the body needs no other lookup
-src/Arcanum.World/WorldAssembly.cs	ScriptNpcBuild	combat-by-map	1	right	a companion and a body carried here are read by identity, only an NPC of the map by the map
-src/Arcanum.World/WorldAssembly.cs	ScriptNpcWorn	combat-by-map	1	right	a companion and a body carried here are read by identity, only an NPC of the map by the map
+src/Arcanum.World/WorldAssembly.cs	ScriptNpcBuild	combat-by-map	1	right	a companion and a body carried here are read by identity, only an NPC of the map, placed or created there, by the map
+src/Arcanum.World/WorldAssembly.cs	ScriptNpcWorn	combat-by-map	1	right	a companion and a body carried here are read by identity, only an NPC of the map, placed or created there, by the map

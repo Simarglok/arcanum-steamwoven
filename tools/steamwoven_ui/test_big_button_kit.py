@@ -321,6 +321,16 @@ class CommandTests(unittest.TestCase):
             self.assertIn("DRY-RUN PASS", out.getvalue())
             self.assertEqual(list((root / "masters").iterdir()), [])
 
+    def test_the_weapon_buttons_faces_are_never_written_into_the_shared_masters(self):
+        # ARC-UI-6256: weapon_ring.py lays the ring over this tool's cut and is their writer
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(bk.main(["build", "--local-root", str(root), "--only", "magickweapon_butt"]), 0)
+            self.assertIn("weapon_ring.py writes its faces", out.getvalue())
+            self.assertEqual(list(root.rglob("*.png")), [])
+        self.assertEqual({i: bk.provenance_of(i) for i in bk.part_ids(next(b for b in bk.BUTTONS if b.art == bk.RINGED))}["glyph.magickweapon_butt"], "rule:big_button_kit:glyph.magickweapon_butt")
+
     def test_an_unknown_name_is_refused(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(bk.main(["check", "--local-root", "/nonexistent", "--only", "nosuch"]), 2)

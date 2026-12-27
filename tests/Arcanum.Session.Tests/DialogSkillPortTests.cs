@@ -53,7 +53,8 @@ public sealed class DialogSkillPortTests
     public void ThePortReadsTheHerosSkillsByTheSourcesNumbers()
     {
         using var owner = Owner();
-        var port = new SessionDialogSkillPort(owner, Pc);
+        var lessons = 0;
+        var port = new SessionDialogSkillPort(owner, Pc, () => lessons++);
         Assert.AreEqual((8, 1), (port.Level(new(Pc, 2)), port.Training(new(Pc, 2))));
         Assert.AreEqual((7, 3), (port.Level(new(Pc, 11)), port.Training(new(Pc, 11))));
         Assert.AreEqual(6, port.Level(new(Pc, 13)), "12 + the tech index");
@@ -65,10 +66,13 @@ public sealed class DialogSkillPortTests
         Assert.AreEqual(DialogCommandResult.Applied, port.Execute(new SkillTrainingCommand(Pc, 2, 3)), "a refused tier goes on");
         Assert.AreEqual(DialogCommandResult.Applied, port.Execute(new SkillTrainingCommand(Pc, 20, 1)), "an unknown skill goes on");
         Assert.AreEqual(1, owner.Version.Revision, "only the firearms training was written");
+        Assert.AreEqual(1, lessons, "a refused tier and an unknown skill end before the Educator update");
+        Assert.AreEqual(DialogCommandResult.Applied, port.Execute(new SkillTrainingCommand(Pc, 13, 1)));
+        Assert.AreEqual((1L, 2), (owner.Version.Revision, lessons), "the same tier again changes nothing and still runs the update");
         Assert.AreEqual(DialogCommandResult.Rejected, port.Execute(new SkillTrainingCommand(new DialogParticipantId(3), 13, 1)));
 
         using var heroless = GameSessionOwner.Create(Descriptor()).Owner!;
-        var none = new SessionDialogSkillPort(heroless, Pc);
+        var none = new SessionDialogSkillPort(heroless, Pc, () => lessons++);
         Assert.ThrowsExactly<InvalidOperationException>(() => none.Level(new(Pc, 2)));
         Assert.AreEqual(DialogCommandResult.Rejected, none.Execute(new SkillTrainingCommand(Pc, 2, 1)));
     }

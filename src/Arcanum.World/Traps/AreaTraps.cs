@@ -329,7 +329,18 @@ public sealed class AreaTraps
     /// trap has no cast host to apply its effect (the trap is not consumed) or is the 30002 shot. An ordinary trap script (no native run) is a
     /// <see cref="SessionTrapOutcome.Fired"/> meeting without a run: the caller runs it (<see cref="AreaUseScriptHost.RunTrapScript"/>).
     /// </summary>
-    public AreaTrapMeeting? Attack(AreaObjectRecord row, bool byHero)
+    public AreaTrapMeeting? Attack(AreaObjectRecord row, bool byHero) => Attack(row, byHero ? TrapObserver.Player : TrapObserver.NotCritter, effects => byHero ? effects.Apply : effects.ApplyWithoutTriggerer);
+
+    /// <summary><see cref="Attack(AreaObjectRecord, bool)"/> for an object the melee attack of the NPC or companion <paramref name="striker"/> broke (ledger OD4, R5766): it is the trap's triggerer. Null too when the host cannot apply a critter's trap
+    /// (<see cref="AreaTrapEffects.ApplyByCritter"/>).</summary>
+    public AreaTrapMeeting? AttackByNpc(AreaObjectRecord row, string striker)
+    {
+        ArgumentNullException.ThrowIfNull(striker);
+        return Attack(row, _session.QueryPcLeader(striker) is null ? TrapObserver.FreeNpc : TrapObserver.LedNpc,
+            effects => effects.ApplyByCritter is { } by ? (r, run, counters, flags) => by(striker, r, run, counters, flags) : null);
+    }
+
+    private AreaTrapMeeting? Attack(AreaObjectRecord row, TrapObserver triggerer, Func<AreaTrapEffects, Func<AreaObjectRecord, NativeTrapRun, int, int, SessionTrapEffectResult>?> applyOf)
     {
         ArgumentNullException.ThrowIfNull(row);
         if (_host.TrapBaseline(row) is not { } baseline) return null;
@@ -339,9 +350,9 @@ public sealed class AreaTraps
         var native = TrapRules.NativeRun(state.Script, baseline.HeaderFlags);
         var effects = _effects();
         if (native is not null && (effects is null || IsShot(state, baseline) && !effects.ListsShooters)) return null;
-        var apply = byHero ? effects?.Apply : effects?.ApplyWithoutTriggerer;
+        var apply = effects is null ? null : applyOf(effects);
         if (native is not null && apply is null) return null;
-        var result = _session.TriggerTrap(_session.Version, trapped, baseline, byHero ? TrapObserver.Player : TrapObserver.NotCritter, SessionTrapCause.Attack, false);
+        var result = _session.TriggerTrap(_session.Version, trapped, baseline, triggerer, SessionTrapCause.Attack, false);
         if (result.Outcome != SessionTrapOutcome.Fired || result.Run is not { Effect: not NativeTrapEffect.None } run) return new(row, SessionTrapCause.Attack, result, null);
         return new(row, SessionTrapCause.Attack, result, apply!(row, run, baseline.Counters, result.State.ObjectFlags));
     }

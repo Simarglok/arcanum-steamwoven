@@ -119,10 +119,10 @@ public sealed class ScrStatTests
     }
 
     [TestMethod]
-    public void Get_stat_on_an_absent_object_stops_the_run_and_its_store_must_not_be_a_number()
+    public void Get_stat_on_an_absent_object_stores_0_and_its_store_must_not_be_a_number()
     {
         var (run, host) = Run(Program(Do(GetStat(3, Extra, 0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
-        Assert.AreEqual((ScrStop.MissingObject, 0), (run.Stop, run.StopLine), "no extra object: the run stops at the read, as at every object read");
+        Assert.AreEqual((ScrStop.ReturnRunDefault, 1), (run.Stop, run.StopLine), "no extra object: 0 is stored and the run goes on (ledger R6335-2)");
         Assert.AreEqual(0, host.AskedStats.Count);
 
         var literal = ScrAdmission.Admit(Program(Do(C(ScrCatalogue.Action.GetStat, N(3), (Triggerer, 0), N(5)))), Set);

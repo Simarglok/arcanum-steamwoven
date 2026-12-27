@@ -67,7 +67,7 @@ public partial class ViewerToolsApp
             Require(session.ArmHeroFate(session.Version, FateKind.CriticalHit).Disposition == GameSessionDisposition.Changed, "the critical-hit fate armed");
             var result = session.AttackCritter(session.Version, new(combat!)
             {
-                HeroWorn = AreaCombatHost.HeroWorn(session, _areaKitDurability), TargetWorn = host.WornItems(session, CurrentAreaMap, entity),
+                HeroWorn = host.HeroWornNow(session, _areaKitDurability), TargetWorn = host.WornItems(session, CurrentAreaMap, entity),
                 TargetCell = new(checked((int)npcCell.X), checked((int)npcCell.Y)), DropMap = AreaDropMapNow(),
             });
             Require(result.Disposition == GameSessionDisposition.Changed && result.Resolution?.Outcome == AttackOutcome.CriticalHit,
@@ -147,7 +147,7 @@ public partial class ViewerToolsApp
             SessionAttackResult? landed = null; string refusedAttack = "";
             for (var tries = 0; tries < 40 && landed is null; tries++)
             {
-                var attack = session.AttackByNpc(session.Version, new SessionNpcAttack(combat!) { TargetWorn = AreaCombatHost.HeroWorn(session, _areaKitDurability) });
+                var attack = session.AttackByNpc(session.Version, new SessionNpcAttack(combat!) { TargetWorn = host.HeroWornNow(session, _areaKitDurability) });
                 if (attack.Disposition == GameSessionDisposition.Rejected) { refusedAttack = $"rejected try={tries} failure={attack.Failure} npcLife={session.QueryLife(combat!.Target).View?.Status} hero={session.QueryHeroLife()?.Status}"; break; }
                 refusedAttack = $"last try={tries} disposition={attack.Disposition} failure={attack.Failure} outcome={attack.Resolution?.Outcome} cause={attack.Resolution?.MissCause} hero={session.QueryHeroLife()?.Status} npc={session.QueryLife(combat!.Target).View?.Status}";
                 if (attack.Resolution?.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit
