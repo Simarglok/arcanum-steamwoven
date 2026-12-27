@@ -19,6 +19,8 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **Look at every palette before writing the words.** The signs on the blade of the enchanted sword exist only in its other palettes; the prompt had named them for the first one.
 - **One light from the upper left**, light and dark where the original has them.
 - **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
+- **Every material has its own edge and its own light.** The owner refused a cardboard box that looked like a brass cube and a sugar sack with cut-out edges. Name the material and what it is not ("thin cardboard, not metal, no bright line along an edge"); cloth gets a seam, corner ears, loose threads and a soft, uneven outline, cardboard folded, rubbed and slightly dented edges. For an old thing look at photographs of real ones first. Fibres drawn all one way turn cardboard into brushed metal.
+- **A sign that stands twice on an item is the same sign.** The tin 4048 carries one picture on its side and, lying in perspective, on its lid; words on the lid were refused.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
 - **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
 - **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
@@ -123,15 +125,16 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC-UI-6184/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
 | Potions, herbs, food ([#6181](https://github.com/Simarglok/arcanum-steamwoven/issues/6181)) | 30: 28 drawn (4028 and 4079 by the pilot), 2 by rule | wine 4031, water 4051, tea 4074, absinthe 4075 |
 | Money, ammunition, papers, books ([#6182](https://github.com/Simarglok/arcanum-steamwoven/issues/6182)) | 28: 20 drawn (1020 and 5000 by the pilot), 8 manuals show the picture 8004 | newspaper 8006 (one picture for the papers of Tarant and Vendigroth, the title is THE TARANTIAN), schematic 8007, note 8008, telegram 8009, deed 9156 |
 | Medicines and tonics, part 1 ([#6183](https://github.com/Simarglok/arcanum-steamwoven/issues/6183)) | 24, all drawn: 23 here, 4044 with part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)), and here the elixir 4064 of part 2 | oil 4016, aqua vitae 4032, cologne 4034, blood pills 4036 |
+| Medicines and tonics, part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)) | 24: 23 drawn here, 4064 with part 1 | quinine 4047, rheumatism cure 4052, migraine cure 4053, tincture of arnica 4054 |
 
-Common to these groups:
+Common to the first three groups:
 
 - **Requests**: one a picture, a second only for a clear defect. Moderation refused none, the poisons, the wine and the bullets included.
 - **Price**: the five-hour limit was shared with other picture batches, so no price of one request can be read from it.
