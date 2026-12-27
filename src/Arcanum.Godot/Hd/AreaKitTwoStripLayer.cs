@@ -149,9 +149,11 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
                 sampled = new CanvasTexture { DiffuseTexture = soft ? AreaKitFixtures.PremultipliedCopy(texture) ?? texture : texture, TextureFilter = draw.Exact ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear };
                 _sampled[(texture, draw.Exact, soft)] = sampled;
             }
-            var rect = draw.Rect;
-            canvas.DrawTextureRect(sampled, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), false);
-            if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2((rect.X - position.X) / scale.X, (rect.Y - position.Y) / scale.Y, rect.Width / scale.X, rect.Height / scale.Y), draw.PartId);
+            // A rivet stands between device pixels, on the original's place.
+            var at = draw.Place ?? new(draw.Rect.X, draw.Rect.Y, draw.Rect.Width, draw.Rect.Height);
+            var rect = new Rect2((float)(at.X - position.X) / scale.X, (float)(at.Y - position.Y) / scale.Y, (float)at.Width / scale.X, (float)at.Height / scale.Y);
+            canvas.DrawTextureRect(sampled, rect, false);
+            if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, rect, draw.PartId);
         }
     }
 }

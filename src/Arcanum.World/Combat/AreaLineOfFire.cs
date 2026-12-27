@@ -1,3 +1,4 @@
+using Arcanum.Data.Lighting;
 using Arcanum.Session;
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
@@ -70,7 +71,7 @@ public sealed class AreaLineOfFire : ILineOfFireMap<AreaObjectRecord>
         var placed = new Placed([], []);
         foreach (var row in rows)
         {
-            if (row.WorldX is not { } x || row.WorldY is not { } y || (Flags(row, ObjectFlagsSlot) & (row.Type == NpcType ? DestroyedFlag : DestroyedOrOff)) != 0) continue;
+            if (row.WorldX is not { } x || row.WorldY is not { } y || (Flags(row, ObjectFlagsSlot) & (row.Type == NpcType || NightScenery.Is(row) ? DestroyedFlag : DestroyedOrOff)) != 0) continue;
             var cell = new CellCoord(checked((int)x), checked((int)y));
             if (row.Type is WallType or PortalType)
             {

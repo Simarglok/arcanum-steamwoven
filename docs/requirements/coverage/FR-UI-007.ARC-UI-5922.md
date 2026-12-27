@@ -1,0 +1,3 @@
+# [FR-UI-007](FR-UI-007.md), ARC-UI-5922
+
+One group of the inventory family and the sheet, drawn from the kit: the loot window leaves the bag's pit out under the body's doll cover, so no light line stands above it (#5922); the hero's round view and its ring stand at the original's height in every kit window (#5982); the schemes page's two scroll arrows (#5984) and the quantity box's plus and minus (#5986) are the kit's in every state; a follower's portrait frame is the kit's, the whole entry laid in whole device pixels (#5940). Without the parts, or with the HD option off, each draws its art as before. Unit tests hold the tables, the places and the pixel layout against the tool's numbers; the kit smoke holds the states. The status does not change.

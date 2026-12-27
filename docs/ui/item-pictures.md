@@ -1,7 +1,7 @@
 # HD item pictures: the census
 
 Status: **Research**, work item ARC-RES-6176, first part of the preparation of the epic
-[#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175). No picture is drawn before the owner's word.
+[#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175). The owner accepted the look on the pilot on 2026-12-27 ([recipe](item-picture-recipe.md)).
 
 ## The table
 
@@ -123,7 +123,7 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 
 ## Groups in the order of work
 
-38 groups of 15 to 30 pictures, each an issue under #6175, blocked until the batch tool, the pilot's look and the owner's word. The order is set by hand from how
+38 groups of 15 to 30 pictures, each an issue under #6175, started one after another by the coordinator now that the pilot's look is accepted. The order is set by hand from how
 often a kind lies on the maps and in the stock of placed critters and containers (objects placed plus holders of each item): potions, herbs and food 2,418,
 money, ammunition and papers 2,276, medicines 881, machine parts 1,556, daggers and thrown weapons 1,204, gems 1,362, chemicals 1,189, rings and amulets 1,733, down to
 suits 124, pistols 131, rifles 73 and grenades 14. Moved forward are the daggers and the jackets, which the first hours show; quest items (single pieces) and the kinds a

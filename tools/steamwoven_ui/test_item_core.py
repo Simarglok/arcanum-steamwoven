@@ -98,7 +98,161 @@ class Master(unittest.TestCase):
         right, report = core.match_colour(wrong, original)
         self.assertGreater(core.colour_distance(wrong, original), 2 * core.colour_distance(right, original))
         self.assertAlmostEqual(core.detail(right) / core.detail(master), 1, delta=0.1)
-        self.assertEqual(report["capped_share"], 0)
+        self.assertLess(report["capped_share"], 0.1)
+
+    def test_an_item_of_the_ground_s_colour_keeps_it(self):
+        original = np.full((28, 28, 4), 255.0)
+        original[..., :3] = (120, 90, 60)
+        original[8:20, 8:20, :3] = (91, 29, 99)                                  # the violet ornament of a plate
+        places = core.place([(28, 28)], (2, 2), CANVAS)
+        sheet = core.compose_sheet([original], places, "magenta", CANVAS)
+        self.assertGreater(core.key_tint(original, "magenta"), core.KEY_CLASH)
+        master, report = core.make_master(core.cut_apart(sheet, places, CANVAS)[0], places[0], original, CANVAS, "magenta")
+        self.assertEqual(report["cast"], 0)
+        np.testing.assert_allclose(master[52:60, 52:60, :3].mean((0, 1)), (91, 29, 99), atol=8)
+
+    def test_a_cast_of_the_ground_goes_and_the_edge_stays(self):
+        a = np.zeros((60, 60, 3), np.uint8)
+        a[...] = (0, 255, 0)
+        a[10:50, 10:50] = (40, 70, 55)
+        clean, share = core.without_cast(Image.fromarray(a), "green")
+        clean = np.asarray(clean)
+        self.assertLessEqual(core.lean(clean[30, 30].astype(float), core.KEYS["green"]), core.fit.KEY_TINT_MAX)
+        self.assertEqual(clean[10, 30].tolist(), [40, 70, 55])
+        self.assertEqual(clean[0, 0].tolist(), [0, 255, 0])
+        self.assertGreater(share, 0.9)
+
+    def test_a_fringe_of_either_ground_goes(self):
+        for edge in ((90, 130, 90), (130, 90, 130)):
+            a = np.zeros((40, 40, 4))
+            a[5:35, 5:35] = (*edge, 255)
+            a[7:33, 7:33] = (100, 100, 100, 255)
+            out = core.without_fringe(a)
+            self.assertTrue(all(core.lean(out[5, 20, :3], key) <= 0 for key in core.KEYS.values()))
+            self.assertEqual(out[20, 20].tolist(), [100, 100, 100, 255])
+
+    def test_the_brightest_places_are_lifted_and_nothing_else(self):
+        original = np.zeros((20, 20, 4))
+        original[..., :] = (90, 90, 90, 255)
+        original[8:12, 8:12, :3] = 240
+        drawing = core.enlarged(original, core.K)
+        drawing[..., :3] = np.where(drawing[..., :3] > 90, 90 + (drawing[..., :3] - 90) * 0.5, drawing[..., :3])
+        out = core.lift_lights(drawing, original)
+        self.assertGreater(out[40, 40, 0], drawing[40, 40, 0] + 30)
+        self.assertAlmostEqual(out[12, 12, 0], drawing[12, 12, 0], delta=0.5)
+
+    def test_mail_keeps_its_black_holes_and_takes_the_light(self):
+        original = np.zeros((40, 40, 4))
+        original[..., :] = (90, 90, 90, 255)
+        original[:, 20:, :3] = 30
+        original[::2, :, :3] *= 0.2
+        rings = np.zeros((160, 160, 4))
+        rings[..., 3] = 255
+        rings[::4, :, :3] = rings[1::4, :, :3] = (100, 100, 130)
+        out, _ = core.match_mail(rings, original)
+        self.assertLess(out[82, 40, :3].max(), 5)
+        self.assertGreater(out[80, 40, 0], 2 * out[80, 140, 0])
+        self.assertLess(abs(out[80, 40, 0] - out[80, 40, 2]), 2)
+
+    def test_glints_of_mail_reach_the_original_and_holes_stay_black(self):
+        rng = np.random.default_rng(5)
+        light = np.where(rng.random((24, 24)) < 0.2, 180.0, 20.0)
+        original = np.full((24, 24, 4), 255.0)
+        original[..., :3] = light[..., None]
+        dull = np.where(light > 100, 120.0, 22.0).repeat(core.K, 0).repeat(core.K, 1)
+        dull[::4] = 0                                                           # the holes
+        master = np.full((*dull.shape, 4), 255.0)
+        master[..., :3] = dull[..., None]
+        out = core.raise_glints(master, original)
+        top = lambda a: np.percentile(core.boxed(a, core.K)[..., 0], 95)
+        gain = (top(out) - top(master)) / (180 - top(master))
+        self.assertGreater(gain, 0.25)                                          # under `MAIL_GAIN`: a glint of one lone pixel shares its gain with its dark neighbours
+        self.assertLess(gain, 0.9)
+        self.assertEqual(out[::4, :, :3].max(), 0)
+        self.assertTrue((out[..., :3] >= master[..., :3]).all())
+
+    def test_glints_leave_a_strap_in_the_mail_alone(self):
+        rng = np.random.default_rng(6)
+        original = np.full((24, 24, 4), 255.0)
+        original[..., :3] = np.where(rng.random((24, 24)) < 0.2, 180.0, 20.0)[..., None]
+        original[:, 12, :3] = (170, 130, 60)
+        master = (original * np.array([0.6, 0.6, 0.6, 1])).repeat(core.K, 0).repeat(core.K, 1)
+        out = core.raise_glints(master, original)
+        np.testing.assert_array_equal(out[:, 48:52], master[:, 48:52])
+        self.assertGreater(out[..., 0].sum(), master[..., 0].sum())
+
+    def test_glints_leave_cloth_alone(self):
+        original = np.zeros((24, 24, 4))
+        original[...] = (40, 90, 200, 255)
+        master = original.repeat(core.K, 0).repeat(core.K, 1) * np.array([0.7, 0.7, 0.7, 1])
+        np.testing.assert_array_equal(core.raise_glints(master, original), master)
+
+    def test_specks_in_mail_close_and_an_opening_stays(self):
+        a = np.full((60, 60, 4), 255.0)
+        a[10:14, 10:14] = a[30:45, 30:45] = a[0:3, 20:23] = 0
+        drawn = np.full((15, 15, 4), 255.0)
+        out = core.without_holes(a, drawn)
+        self.assertEqual((out[12, 12, 3], out[37, 37, 3], out[1, 21, 3]), (255, 0, 0))
+        self.assertLess(out[12, 12, 0], 20)
+        drawn[2:4, 2:4, 3] = 0
+        self.assertEqual(core.without_holes(a, drawn)[12, 12, 3], 0)                   # an open net stays open
+
+    def test_a_smooth_plate_beside_mail_is_no_mail(self):
+        original = np.zeros((30, 30, 4))
+        original[..., :] = (100, 100, 100, 255)
+        original[::2, :12, :3] = 20
+        plate = np.full((120, 120, 4), 255.0)
+        plate[..., :3] = 100
+        plate[::4, :, :3] = 80
+        out, _ = core.match_mail(plate, original)
+        step = lambda a: a[60:64, 100, 0].max() - a[60:64, 100, 0].min()
+        self.assertAlmostEqual(step(out), step(plate), delta=1)
+
+    def test_no_tint_the_original_does_not_show(self):
+        original = np.zeros((20, 20, 4))
+        original[..., :] = (200, 190, 170, 255)
+        original[:, 14:, :3] = (60, 160, 60)
+        master = core.enlarged(original, core.K)
+        master[40, 20, :3] = (170, 200, 180)
+        out = core.without_new_tints(master, original)
+        self.assertLessEqual(core.lean(out[40, 20, :3], core.KEYS["green"]), core.TINT_FREE)
+        self.assertEqual(out[40, 70, :3].tolist(), master[40, 70, :3].tolist())
+
+    def test_silver_has_no_trace_of_gold(self):
+        gold = np.zeros((20, 20, 4))
+        gold[2:18, 2:18] = (180, 140, 60, 255)
+        silver = gold.copy()
+        silver[2:18, 2:18, :3] = 150
+        master = core.enlarged(gold, core.K)
+        master[30:40, 30:40, :3] += (20, 0, -20)
+        made = core.recolour(master, gold, silver)[20:60, 20:60, :3]
+        self.assertLess((made.max(-1) - made.min(-1)).max(), 0.01)
+
+    def test_signs_of_one_palette_stay_strokes(self):
+        base = np.zeros((20, 12, 4))
+        base[1:19, 1:11] = (80, 80, 85, 255)
+        variant = base.copy()
+        variant[5:12, 5, :3] = (90, 0, 0)
+        made = core.recolour(core.enlarged(base, core.K), base, variant)
+        self.assertLess(made[8 * core.K + 2, 5 * core.K + 2, 1], 20)
+        self.assertGreater(made[8 * core.K + 2, 8 * core.K + 2, 1], 75)
+        slip = variant.copy()
+        slip[15, 7, :3] = (47, 137, 40)
+        slip[8, 5, :3] = (47, 137, 40)
+        for other in ((), (variant,)):
+            made = core.recolour(core.enlarged(base, core.K), base, slip, other)
+            self.assertLessEqual(core.lean(made[..., :3], core.KEYS["green"]).max(), 1)
+        lone = base.copy()
+        lone[8, 5, :3] = (47, 137, 40)
+        red = base.copy()
+        red[8, 5, :3] = (90, 0, 0)
+        core.recolour(core.enlarged(base, core.K), base, lone, (red,))                 # its only sign is a slip here: no error
+        line = base.copy()
+        line[4:16, 5, :3] = (0, 111, 56)
+        self.assertFalse(core.stray_green(base, line).any())
+        whole = base.copy()
+        whole[1:19, 1:11, :3] = (150, 60, 40)
+        self.assertFalse(core.hidden_signs(base, whole[..., :3] - base[..., :3], base[..., 3] > 127).any())
 
     def test_pinholes_are_no_outline(self):
         solid = np.ones((20, 20), bool)

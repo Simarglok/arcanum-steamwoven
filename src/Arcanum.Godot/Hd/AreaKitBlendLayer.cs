@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal sealed partial class AreaKitBlendLayer : Control
 {
-    /// <summary>One picture to lay: the kit part it is, its texture, where it goes (view units) and the part of the texture it shows (texel rectangle; none: the whole).</summary>
+    /// <summary>One picture to lay: the kit part it is (empty for a picture that is none), its texture, where it goes (view units) and the part of the texture it shows (texel rectangle; none: the whole).</summary>
     internal readonly record struct Piece(string Part, Texture2D Texture, Rect2 Rect, Rect2? Region = null);
 
     internal Piece[] _pieces = [];
@@ -40,7 +40,7 @@ internal sealed partial class AreaKitBlendLayer : Control
         {
             if (piece.Region is { } region) DrawTextureRectRegion(piece.Texture, piece.Rect, region);
             else DrawTextureRect(piece.Texture, piece.Rect, false);
-            if (AreaSourceProbe.On) AreaSourceProbe.Kit(this, piece.Rect, piece.Part);
+            if (AreaSourceProbe.On && piece.Part.Length > 0) AreaSourceProbe.Kit(this, piece.Rect, piece.Part);
         }
     }
 }

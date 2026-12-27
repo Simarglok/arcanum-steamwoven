@@ -16,7 +16,7 @@ An NPC's and a companion's attack plays from its own ART, and the hero's death a
 
 ## Left
 
-The cast's eye candy has no sound, tint or autoscale (no issue, FR-MAGIC-012); an NPC's attack outside combat mode and without ART does not refuse as in the original (no issue, no installed case known).
+The cast's eye candy has no tint or autoscale ([#5770](https://github.com/Simarglok/arcanum-steamwoven/issues/5770), FR-MAGIC-012); an NPC's attack outside combat mode and without ART does not refuse as in the original (no issue, no installed case known).
 
 The weapon list's looping and static entry quirks, the no-art render flag and the NPC begin's gates are parked ([#2738](https://github.com/Simarglok/arcanum-steamwoven/issues/2738)).
 

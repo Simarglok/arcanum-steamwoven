@@ -44,7 +44,8 @@ public static class HeroBodyArt
     /// <summary>Upper bounds of one body: distinct frames (a monster body's too, ARC-COMBAT-5562) and their RGBA bytes (the five base actions of the human use 195 and 1,705,144; the whole installed body about 665 keys and 6 MB).</summary>
     // ARC-RENDER-2539: raised from 768 for the stealth walk (80 more keys). ARC-COMBAT-1793: raised from 512 (the installed bodies need 665: 195 for the five, 150 fall and get-up, 90 low attack and throw, 40 stunned, 190 for the three bloody dying ARTs).
     public const int MaxKeys = 896;
-    public const long MaxRgbaBytes = 16L * 1024 * 1024;
+    // 20 MiB, raised from 16 for the skill ART: the half-ogre in the plate body with a bow needs 17,500,168 bytes with it.
+    public const long MaxRgbaBytes = 20L * 1024 * 1024;
 
     public static HeroBodyLoad Load(DatArchive resource, HeroBody body, CancellationToken token = default)
     {
@@ -72,7 +73,9 @@ public static class HeroBodyArt
                 .Append((ActorDiagnosticAction.BlownOutChunk, ActorDiagnosticProfile.HumanBlownOutChunkSelector, true))
                 .Append((ActorDiagnosticAction.SeveredLeg, ActorDiagnosticProfile.HumanSeveredLegSelector, true))
                 // ARC-RENDER-2539: the stealth walk ART (animation 3, weapon and shield kept like the stand), optional: a body without it draws the walk at the stealth rate (MA1 pair 3 to 1).
-                .Append((ActorDiagnosticAction.Sneak, ActorDiagnosticProfile.HumanSneakSelector, true));
+                .Append((ActorDiagnosticAction.Sneak, ActorDiagnosticProfile.HumanSneakSelector, true))
+                // The skill ART (animation 12, weapon and shield cleared as the throw's), optional: a body without it shows no clip.
+                .Append((ActorDiagnosticAction.Skill, ActorDiagnosticProfile.HumanSkillSelector, true));
             foreach (var (action, humanSelector, optional) in wanted)
             {
                 token.ThrowIfCancellationRequested();
@@ -105,7 +108,7 @@ public static class HeroBodyArt
                 var descriptor = new ActorDiagnosticResource(action, selector, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                 {
                     Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
-                    ActionFrame = Attacks(action) ? h.ActionFrame : 0,
+                    ActionFrame = Attacks(action) || action == ActorDiagnosticAction.Skill ? h.ActionFrame : 0,
                 };
                 if (descriptor.Stride is { IsValid: false }) throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
                 read.Add(action, (descriptor, bytes, entries[0], metadata));
@@ -145,9 +148,10 @@ public static class HeroBodyArt
         var severed = falls ? Extra(ActorDiagnosticAction.SeveredLeg) : null;
         // ARC-RENDER-2539: the stealth walk last, so no older action loses its place to it under the key cap.
         var sneak = Extra(ActorDiagnosticAction.Sneak);
+        var skill = Extra(ActorDiagnosticAction.Skill);
         var profile = ActorDiagnosticProfile.ForHeroBody(read[ActorDiagnosticAction.Idle].Resource, read[ActorDiagnosticAction.Walk].Resource,
             read[ActorDiagnosticAction.Run].Resource, read[ActorDiagnosticAction.Vault].Resource, read[ActorDiagnosticAction.Attack].Resource, keys,
-            falls ? read[ActorDiagnosticAction.FallDown].Resource : null, falls ? read[ActorDiagnosticAction.GetUp].Resource : null, low, thrown, stunned, decapitation, blownOut, severed, sneak);
+            falls ? read[ActorDiagnosticAction.FallDown].Resource : null, falls ? read[ActorDiagnosticAction.GetUp].Resource : null, low, thrown, stunned, decapitation, blownOut, severed, sneak, skill);
         var frames = new List<ActorDiagnosticFrame>(keys);
         var textures = new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture>(keys);
         long rgbaBytes = 0;
@@ -181,9 +185,10 @@ public static class HeroBodyArt
     }
 
     /// <summary>ARC-MAGIC-1219: the RGBA bytes one monster body may take; its distinct frames are bounded by <see cref="MaxKeys"/> as the human body's. ARC-COMBAT-5562: the frame cap was 512, which
-    /// left out the fall, the get-up and the stealth walk of the air elemental (695 frames and 30.2 MB with its stunned ART) and ARTs of eleven other species; the most is 710 frames, the fire elemental's 31.5 MB the
+    /// left out the fall, the get-up and the stealth walk of the air elemental (695 frames and 30.2 MB with its stunned ART) and ARTs of eleven other species; the most is 710 frames, the fire elemental's 31.5 MB (33.6 with its skill ART) the
     /// most bytes of a body a spell makes. The spider queen (49.8 MB, no spell makes it) is refused.</summary>
-    public const long MonsterMaxRgbaBytes = 32L * 1024 * 1024;
+    // 40 MiB, raised from 32 for the skill ART: the fire elemental needs 33,594,548 bytes with it.
+    public const long MonsterMaxRgbaBytes = 40L * 1024 * 1024;
 
     /// <summary>
     /// ARC-MAGIC-052 (ledger TR4), ARC-MAGIC-1219 (PR1 to PR5): the hero's monster body (<see cref="HeroBody.Monster"/>): the ARTs the actor needs, read from the monster ARTs of the species by the art id the original
@@ -216,6 +221,8 @@ public static class HeroBodyArt
                 (ActorDiagnosticAction.BlownOutChunk, 18, true), (ActorDiagnosticAction.SeveredLeg, 19, true),
                 // ARC-RENDER-2564: the stealth walk ART (animation 3, the body's weapon part), optional: a species without one draws the walk at the stealth rate (MA1 pair 3 to 1, as the human body without it).
                 (ActorDiagnosticAction.Sneak, (int)HeroBody.SneakAnimation, true),
+                // The skill ART (animation 12), optional: a species without one shows no clip.
+                (ActorDiagnosticAction.Skill, Arcanum.Simulation.Animation.ActionClip.SkillAnimation, true),
             ];
             foreach (var (action, animation, optional) in wanted)
             {
@@ -237,7 +244,7 @@ public static class HeroBodyArt
                     byte[] bytes;
                     // ARC-COMBAT-1865: a stunned or bloody dying ART over the archive's entry size limit (AreaArtArchives.MaxArtBytes, as for the NPC bodies, ARC-COMBAT-5562; no installed one is) is no ART of the species: the body loads without it.
                     try { bytes = archive.ReadEntry(entries[0]); }
-                    catch (DatLimitExceededException) when (action is ActorDiagnosticAction.Stunned or ActorDiagnosticAction.Decapitation or ActorDiagnosticAction.BlownOutChunk or ActorDiagnosticAction.SeveredLeg or ActorDiagnosticAction.Sneak) { continue; }
+                    catch (DatLimitExceededException) when (action is ActorDiagnosticAction.Stunned or ActorDiagnosticAction.Decapitation or ActorDiagnosticAction.BlownOutChunk or ActorDiagnosticAction.SeveredLeg or ActorDiagnosticAction.Sneak or ActorDiagnosticAction.Skill) { continue; }
                     ArtMetadata metadata;
                     try { metadata = ArtDecoder.Inspect(bytes, options); }
                     catch (ArtException) { continue; }
@@ -249,7 +256,7 @@ public static class HeroBodyArt
                     var descriptor = new ActorDiagnosticResource(action, real ? selector : own | 0xFu, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                     {
                         Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
-                        ActionFrame = Attacks(action) && real ? h.ActionFrame : 0,
+                        ActionFrame = (Attacks(action) || action == ActorDiagnosticAction.Skill) && real ? h.ActionFrame : 0,
                     };
                     if (descriptor.Stride is { IsValid: false }) continue;
                     read.Add(action, (descriptor, bytes, entries[0], metadata));

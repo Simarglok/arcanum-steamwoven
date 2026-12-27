@@ -274,19 +274,10 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         goal.Animation = animation;
         if (animation.Immediate) return new(false);
         // ARC-MAGIC-018: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1).
-        animation.PaceAfterRelease = probe.PaceAfterRelease = live.MissileArt(goal.Spell) is not null;
-        long? release = null;
-        long end = probe.StartMs;
-        foreach (var step in probe.Advance(long.MaxValue, () => true))
-        {
-            if (step.Kind == EyeCandyStepKind.Release) release ??= step.AtMs;
-            end = Math.Max(end, step.AtMs);
-        }
-        if (release is null) goal.NoRelease = true;
+        animation.PaceAfterRelease = live.MissileArt(goal.Spell) is not null;
+        var (swing, releases) = probe.PlayThrough(animation.PaceAfterRelease);
+        if (!releases) goal.NoRelease = true;
         goal.Played = true;
-        var swing = release is { } at
-            ? new AiCastSwing(true, (int)Math.Clamp(at - probe.StartMs, 1, int.MaxValue), (int)Math.Clamp(end - at, 0, int.MaxValue))
-            : new AiCastSwing(true, (int)Math.Clamp(end - probe.StartMs, 1, int.MaxValue));
         goal.PlannedReleaseMs = swing.ActionFrameMs; goal.PlannedEndMs = swing.ActionFrameMs + swing.RestMs;
         return swing;
     }

@@ -97,7 +97,7 @@ public partial class ViewerToolsApp
         var quantity = new AreaQuantityPaneView();
         yield return ("quantity", QuantityPaneRules.BackgroundArt, quantity,
             () => { quantity.Bind(new(One(QuantityPaneRules.BackgroundArt), [.. QuantityPaneRules.Buttons.Select(button => Art(button.Art))], fonts.Roller)); quantity.SetState(125, null); },
-            () => [("all", quantity._buttons[0], 299), ("accept", quantity._buttons[3], 33), ("cancel", quantity._buttons[4], 32)]);
+            () => [("all", quantity._buttons[0], 299), ("plus", quantity._buttons[1], 805), ("minus", quantity._buttons[2], 804), ("accept", quantity._buttons[3], 33), ("cancel", quantity._buttons[4], 32)]);
         var note = new AreaMapNoteEntryView();
         yield return ("note", MapNoteEntry.BackgroundArt, note,
             () => { note.Bind(new(One(MapNoteEntry.BackgroundArt), [.. MapNoteEntry.Buttons.Select(b => Art(b.Art))], [.. MapNoteEntry.Markers.Select(m => Art(m.Art))], fonts.Text)); note.SetState("Old mine", MapNoteEntry.Markers[1].Type); },

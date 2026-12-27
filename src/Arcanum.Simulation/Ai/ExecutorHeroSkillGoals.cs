@@ -26,7 +26,7 @@ public static partial class AiExecutorRules
         }
     }
 
-    // Goal 67 (the NPC's AttemptPickLocksNode): the turn, then the attempt (0x42A4E0, no action points of its own); the pick-locks loops of the animation are not modelled for the hero (it plays none), so the attempt comes at once and the goal pops.
+    // Goal 67 (the NPC's AttemptPickLocksNode): the turn, then the attempt (0x42A4E0, no action points of its own); the hero plays no pick-locks loops (in the original its lockpicks are goal 40, which picks at once, R5753-3), so the attempt comes at once and the goal pops.
     private static Transition HeroAttemptPickLocksNode(GoalFrame goal, IAiHeroWalkWorld world)
     {
         if (goal.Target is not { } target || goal.Item is not { } item) return End(AiExecutorReason.ObjectGone);
@@ -36,14 +36,27 @@ public static partial class AiExecutorRules
         return new(Move.Pop, Reason: AiExecutorReason.SkillAttempted);
     }
 
-    // Goal 86 (GT143): node 1 turns the thief toward the victim (0x42C0F0), node 4 (0x42A2A0) pays the 4 action points and makes the check (0x4C7090, the plant's flag 0x2), and a success pops the run with no animation (node 8).
-    // Steamwoven's hero asks the viewer for the attempt at its next safe point (the victim's script and the attack event may change runs) and pops; the failure's animation 12 and the 2 extra points of a non-PC (node 9) are not modelled.
+    // Goal 86 (GT143): node 1 turns the thief toward the victim (0x42C0F0), then the attempt (0x42A2A0) pays the 4 action points and makes the check (0x4C7090, the plant's flag 0x2). The viewer makes it at its next safe point (the
+    // victim's script and the attack event may change runs), so node 2 waits for its answer (0x42A430): a success, a refusal and a body without the ART pop at once, a failure plays the skill clip from its first frame to its last,
+    // and node 3 pops when it is over. The effect lies before the clip, so nothing is lost with it. The 2 extra points of a non-PC (node 9) are not the hero's.
     private static Transition HeroAttemptPickpocketNode(GoalFrame goal, IAiHeroWalkWorld world)
     {
-        if (goal.Target is not { } target || goal.Item is not { } item) return End(AiExecutorReason.ObjectGone);
-        if (goal.Node != 1) return new(Move.Pop);
-        if (!world.HeroFaceSkill(target)) return End(AiExecutorReason.ActionRefused);
-        world.HeroPickPocket(target, item, (goal.Flags & GoalFrameFlags.Plant) != 0);
-        return new(Move.Pop, Reason: AiExecutorReason.SkillAttempted);
+        switch (goal.Node)
+        {
+            case 1:
+                if (goal.Target is not { } target || goal.Item is not { } item) return End(AiExecutorReason.ObjectGone);
+                if (!world.HeroFaceSkill(target)) return End(AiExecutorReason.ActionRefused);
+                world.HeroPickPocket(target, item, (goal.Flags & GoalFrameFlags.Plant) != 0);
+                return new(Move.Next, 2, Reason: AiExecutorReason.SkillAttempted);
+            case 2:
+                return (goal.Target is { } victim ? world.HeroPickPocketClip(victim) : 0) switch
+                {
+                    null => new(Move.Wait, Node: 2, Delay: HeroRoutePollMs),
+                    > 0 and var clip => Next(3, clip),
+                    _ => new(Move.Pop, Reason: AiExecutorReason.SkillAttempted),
+                };
+            default:
+                return new(Move.Pop, Reason: AiExecutorReason.SkillAttempted);
+        }
     }
 }
