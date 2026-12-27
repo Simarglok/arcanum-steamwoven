@@ -34,6 +34,7 @@ TINT_FREE = 4.0                         # levels: `without_new_tints`
 NEUTRAL = 6                             # levels: an original palette without colour stays without
 LIGHT_FROM, LIGHT_CAP = 150, 70         # levels of light: `lift_lights`
 CAST_GROUND, CAST_EDGE = 90, 4          # levels from the ground's colour that are surely the item; source px of its edge that `without_cast` leaves alone
+SPILL_INSIDE = " pixels behind the edge are key-coloured"   # `fit.spill_failures`
 FRINGE = 3                              # master px of the edge that may carry a fringe
 TINT_MORE = 0.03                        # more of the item than of the original may lean towards the ground's colour
 LUM = np.array([0.299, 0.587, 0.114])
@@ -575,14 +576,14 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
     size = (original.shape[1], original.shape[0])
     cut, margin, work, report = cut_out(picture, at, size, canvas)
     tint, own = key_tint(cut, key), key_tint(original, key)
-    if tint > own + TINT_MORE:
+    if tint > own + TINT_MORE or any(SPILL_INSIDE in f for f in report["gates"]):
         clean, cast = without_cast(picture, key)
         cut, margin, work, report = cut_out(clean, at, size, canvas)
         tint, report["cast"] = key_tint(cut, key), round(cast, 3)
     if tint > own + TINT_MORE:
         report["gates"].append(f"{tint:.1%} of the item leans to the {key} ground, {own:.1%} of the original does: the ground's colour got into the painting")
     if own > KEY_CLASH:                                     # dark mail and steel lean a few levels to green or violet by themselves: judged against the original above
-        report["gates"] = [f for f in report["gates"] if " behind the edge are key-coloured" not in f]
+        report["gates"] = [f for f in report["gates"] if SPILL_INSIDE not in f]
     params, placed = register(cut, work, margin, original)
     master, clipped = warp(cut, work, params, size)
     if at.get("mail"):                                             # set by item_batch from the list `mail` of words.json

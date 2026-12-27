@@ -2,7 +2,7 @@
 
 How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/item_batch.py`; its input is the [census table](item-pictures.md) of the item pictures, read by column names.
 
-Status: the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219) is drawn (18 pictures) and 15 more are made by rule. NOT READY: the look, which waits for the owner's choice, and the drawing of the masters by the client.
+Status: the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219) is drawn (18 pictures), 15 more are made by rule, and the owner accepted the look for all item pictures on 2026-12-27 ([decision](../architecture/decisions.md)). Of the pilot only the old gears are open: they are drawn again with more of the original's detail. NOT READY: the drawing of the masters by the client.
 
 ## The look
 
@@ -14,6 +14,8 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **The material is seen in the strokes and in the surface.** Every kind of item has its sentence (scratches along a blade, rings with dark gaps, weave and folds). Words such as smooth, quiet or clean bring the plastic look back.
 - **Light and dark first, the surface second.** The first sheet of the pilot asked for strokes alone and came back blotched, one thick daub on every material. The template now asks for the original's large light and dark first, and for a surface weaker than it.
 - **Mail needs a sample, not words.** Two prompts that named round rings still gave knitted loops. Every item of the list `mail` in `words.json` now gets the reference `RINGS`, a piece of mail drawn by rule (`ring_sample`), and the first picture made with it has real rings. The list is made by eye: the census kind `armour-chain` also holds open nets and a jacket of straps, and the chain gloves are `gloves`.
+- **The glints of mail are raised by rule.** Drawn rings are smaller than the glints of the original, so at the size of the game their average is dull. `raise_glints` multiplies every light unit of the mail until the spread of light is the original's; the holes stay black, cloth and straps stay as they are. This holds for every item of the list `mail`.
+- **A small item keeps the original's small detail, not a simplified form.** The owner refused both first gears for this: the prompt had called them "a toothed wheel", and the painter made one plain disc of what are two parts with a black gap. Before writing the `details` of an item under 56 units, look at the original enlarged twice, by whole pixels and softly (bicubic): the soft one shows the parts, the hard one the colours. Then list the parts with their widths against each other, every coloured patch and every white glint with its place, and what the shape is not (no thorns, no plain disc).
 - **Look at every palette before writing the words.** The signs on the blade of the enchanted sword exist only in its other palettes; the prompt had named them for the first one.
 - **One light from the upper left**, light and dark where the original has them.
 - **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
@@ -102,5 +104,6 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 - **Requests**: 14, one of them a repeat (the sheet of six, after the template was corrected).
 - **Second round** for the owner's choice: four more requests, the mail again (twice in the grid, once worn) and the sheet of six with new words for paper, gold and the gear. The worn mail came out up to two units too narrow at one side and was brought to the outline by a smooth shift, with a script of the task.
+- **After the choice**: mail, scroll, ring and potion of the second round and everything else of the first are the accepted set; the gears went into a third round of their own, two versions in one picture.
 - **Moderation** refused one: the worn revolver. The revolver in the grid, the grenade and the bullets passed. The worn one was made without the generator, from the new grid picture mirrored and turned by 106 degrees, and passes the checks. This was done by a script of the task; it is no command of the tool and was tried on this one weapon only.
 - **Price**: the 14 requests took the five-hour limit from 57 to 77 % and the weekly one from 36 to 39 %, with no other picture batch running: about 1.4 % and 0.2 % a request (the weekly figure is rough, whole percents). About 650 requests for the 589 images need some 9 to 11 full five-hour windows and one to two weekly limits.
