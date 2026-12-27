@@ -613,7 +613,7 @@ public sealed class AreaCompanionGroup
     /// <summary>
     /// ARC-WORLD-045: the AI ticks due at <paramref name="now"/> (the PC stands as <paramref name="pc"/>). A following companion's
     /// tick runs the session's loyalty step (<see cref="GameSessionOwner.RunLoyaltyStep"/>) with the facts the host gives (none:
-    /// no step) and whether a run of its walk lives, then schedules its next tick by its distance to the PC
+    /// no step) and whether a run of its walk lives or its pass starts one, then schedules its next tick by its distance to the PC
     /// (<see cref="AreaCompanionLoyalty.AiTickDelayMs"/>); a waiting or free companion has no tick. Returns each step's result.
     /// </summary>
     public IReadOnlyList<(AreaCompanion Companion, SessionLoyaltyResult Result)> Loyalty(GameSessionOwner session, MovementState pc, SimulationTime now,
@@ -623,15 +623,19 @@ public sealed class AreaCompanionGroup
         var results = new List<(AreaCompanion, SessionLoyaltyResult)>();
         foreach (var companion in _companions)
         {
-            companion.Standing = session.QueryCompanion(companion.Entity).Standing;
+            var record = session.QueryCompanion(companion.Entity);
+            companion.Standing = record.Standing;
             var following = companion.Standing == CompanionStanding.Following;
             // A map NPC that a critter of the group leads has its passes too (its follow starts at them); it has no loyalty step.
             if (!following && session.QueryNpcLink(companion.Entity) is null) { companion.NextAiTick = null; continue; }
             if (!AiPassDue(companion, now)) continue;
-            var delay = AreaCompanionLoyalty.AiTickDelayMs(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.CommittedCell));
+            var distance = FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.CommittedCell);
+            var delay = AreaCompanionLoyalty.AiTickDelayMs(distance);
             companion.NextAiTick = new SimulationTime(now.Value + ExactScalar.Create(delay, 1000));
             if (!following || facts(companion) is not { } stepFacts) continue;
-            var result = session.RunLoyaltyStep(session.Version, companion.Entity, stepFacts, companion.FollowGoal);
+            // Beyond the start distance the pass has just started a run (0x4346A0 comes before the test, OL19), also one that finds no way and ends at once here; only a follower that cannot act starts none (0x4348E0).
+            var runs = companion.FollowGoal || distance > FollowDistanceRules.StartOf(record.SpreadOut) && HoldOf?.Invoke(companion.Entity) != FollowHold.Held;
+            var result = session.RunLoyaltyStep(session.Version, companion.Entity, stepFacts, runs);
             if (result.Step is { Kind: LoyaltyStepKind.Left }) companion.Standing = CompanionStanding.Free;
             results.Add((companion, result));
         }

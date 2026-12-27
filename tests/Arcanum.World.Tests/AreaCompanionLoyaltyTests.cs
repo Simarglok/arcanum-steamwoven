@@ -263,6 +263,25 @@ public sealed class AreaCompanionLoyaltyTests
         Assert.IsFalse(companion.FollowGoal, "waiting ends it");
     }
 
+    // 0x4AC380 asks the follow starter before it tests for a run: beyond the start distance a run was just started, also one that finds no way; a follower that cannot act starts none (0x4348E0).
+    [TestMethod]
+    [DataRow(FollowHold.Entangled, 11, LoyaltyStepKind.GoalRunning), DataRow(FollowHold.Held, 11, LoyaltyStepKind.Left), DataRow(FollowHold.Entangled, 9, LoyaltyStepKind.Left)]
+    public void Beyond_the_start_distance_a_follower_without_a_way_does_not_judge_the_hero_but_one_that_cannot_act_does(FollowHold hold, int hero, LoyaltyStepKind expected)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create([f.Template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        group.HoldOf = _ => hold;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, Facts(companion)!, false).Disposition);
+        // The companion stands on (5,1): the hero is 6 tiles away, or 4.
+        var pc = MovementState.CreateSettled(new ActorBinding("CHART", "HERO", "TEST", "CAP", "CAP_FP", "PROFILE", "INPUT_FP", 1), new CellCoord(hero, 1), SimulationTime.At(1), NeighborDirection.XPlus);
+        group.Drive(session, pc, SimulationTime.At(1));
+        Assert.IsFalse(companion.FollowGoal, "no run lives");
+        var step = group.Loyalty(session, pc, SimulationTime.At(1), c => AreaCompanionRoster.Facts(c.Facts, 0, -1000)).Single().Result.Step!.Value;
+        Assert.AreEqual(expected, step.Kind);
+    }
+
     private sealed class Objects(string entity) : IAreaEventObjects
     {
         public LifeFacts? Facts(string id) => null;

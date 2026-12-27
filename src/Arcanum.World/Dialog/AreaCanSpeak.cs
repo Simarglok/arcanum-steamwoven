@@ -55,7 +55,7 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
         var host = ai();
         return CanSpeakRules.Test(Facts(owner, speaker, entity), skipsActivityTests: false,
             () => host?.ReadDanger(entity) is DangerState.CombatFocus or DangerState.Flee,
-            () => { interruptGoals?.Invoke(speaker.Row.Key); return host?.InterruptForTalk(entity) == false; }, otherPartner: false);
+            () => { if (host?.InterruptForTalk(entity) == false) return true; interruptGoals?.Invoke(speaker.Row.Key); return false; }, otherPartner: false);
     }
 
     /// <summary>ARC-DEV-304 (GT216): the spoken-with-dead spell flag (0x2000000) of an NPC now: the spells' writes over the stored fields' spell flags.</summary>

@@ -225,6 +225,7 @@ viewer (exterior, cave and map mode):
   its level now.
 - **Run gate (decision D5, both settings as the original).** No step runs while a run of the companion's own walk lives (`AreaCompanion.FollowGoal`: after the hero, to an ordered tile, off a shared cell, up to the
   end of its last step). The arrival, a refused step or a talk with it (`InterruptGoals`) ends the run, so the step comes at the next pass after the companion has come up to the hero (OL19, ARC-AI-6275).
+  Beyond the start distance no step runs either, also when the companion finds no way: the original has just started a run there. Only one that cannot act starts none, so its step runs at any distance.
 - **Passes that do not come to it.** `AreaAiHost.PassMissesLoyalty`: the companion runs a goal of the AI host (a fidget too), is in a danger state, is the partner of the open dialog, or is dead, hidden, stoned, stunned
   or unconscious. A paralysed one comes to it and may leave without a word, as in the original.
 - **Alignment.** The conversation state's `AL` arms the followers through `RecordPcAlignmentChange` before it changes the
