@@ -483,7 +483,7 @@ public partial class TerrainViewerApp
     private (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
     {
         if (_spellTargeting is not { } targeting || SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
-        var at = AreaObjectAtScreen(screen, spared: SpellPickSpared(), tested: false) is { } found ? SpellPickId(found) : null;
+        var at = AreaObjectAtScreen(screen, spared: SpellPickSpared(), mask: 0) is { } found ? SpellPickId(found) : null;
         var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, at, PointedTile(screen));
         return (pick.Object?.Id, pick.Tile, pick.Test);
     }

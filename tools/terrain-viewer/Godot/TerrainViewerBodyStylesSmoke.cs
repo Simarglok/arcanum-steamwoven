@@ -134,7 +134,7 @@ public partial class ViewerToolsApp
                 var transform = AreaDrawItem.RasterTransform(GetViewport()); var at = transform.Origin + new Vector2(transform.X.X * whole.Destination.X, transform.Y.Y * whole.Destination.Y);
                 for (var y = 0; y < transform.Y.Y * whole.Destination.Height; y++)
                 for (var x = 0; x < transform.X.X * whole.Destination.Width; x++)
-                    if (at + new Vector2(x + .5f, y + .5f) is var p && _hud?.Rect.HasPoint(p) != true && AreaObjectAtScreen(p, tested: false) == key) return p;
+                    if (at + new Vector2(x + .5f, y + .5f) is var p && _hud?.Rect.HasPoint(p) != true && AreaObjectAtScreen(p, mask: 0) == key) return p;
                 return null;
             }
             // What the hover names with the pointer at a point.

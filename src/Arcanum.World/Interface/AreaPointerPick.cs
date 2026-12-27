@@ -11,8 +11,11 @@ namespace Arcanum.World;
 /// </summary>
 public static class AreaPointerPick
 {
-    // The object bit alone (Tgt_Object): what the hover and a plain press ask of an object.
-    private static readonly SpellTargetArea AnyObject = new(0x4);
+    /// <summary>What the hover out of combat mode asks of an object: any (<c>Tgt_Object</c>, 0x5C7284).</summary>
+    public const ulong HoverMask = 0x4;
+
+    /// <summary>What a plain press, and the hover in combat mode, ask (0x551F80): any object but a wall. The bits that spare the followers and the dead are the pick's own (<see cref="AreaPickSparing"/>).</summary>
+    public const ulong PressMask = HoverMask | 0x200UL << 32;
 
     /// <summary>
     /// The object the pointer names: <paramref name="found"/> when the target test passes it. Behind a refused body the original looks for no other picture: it takes the first object of the pointer's
@@ -20,27 +23,28 @@ public static class AreaPointerPick
     /// </summary>
     /// <param name="found">The body the screen pick found. Null stays null: the tile's objects are not tried without a refused body (not built, ledger R5830-3).</param>
     /// <param name="map">The shown map's objects; null: nothing is known of the body, it stays.</param>
+    /// <param name="mask">What the pointer asks of an object: <see cref="HoverMask"/> or <see cref="PressMask"/>.</param>
     /// <param name="passable">Whether the pick may name an object of the tile: one the view knows and does not see through.</param>
     [OriginalFunction(0x4F28A0, OriginalFunctionScope.Partial)]
-    public static AreaObjectKey? Settle(AreaObjectKey? found, GameSessionOwner? session, AreaSpellCastMap? map, SpellLocation? tile, Func<AreaObjectKey, bool> passable)
+    public static AreaObjectKey? Settle(AreaObjectKey? found, GameSessionOwner? session, AreaSpellCastMap? map, SpellLocation? tile, ulong mask, Func<AreaObjectKey, bool> passable)
     {
         ArgumentNullException.ThrowIfNull(passable);
-        if (found is not { } body || session is null || map is null || map.IdOf(body) is not { } id || map.Object(id) is not { } candidate) return found;
-        // What else the test refuses (destroyed, switched off) the view does not draw or pick.
-        if ((Now(session, candidate).ObjectFlags & SpellTargetObject.DontDraw) == 0 || Passes(session, map, candidate)) return found;
+        // Asked first, as nearly every body stands unhidden: a body its map data hides is not drawn and so never found, and what else the test refuses (destroyed, switched off) the view does not pick.
+        if (found is not { } body || session is null || map?.IdOf(body) is not { } id || (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) == 0) return found;
+        if (map.Object(id) is not { } candidate || Passes(session, map, candidate, mask)) return found;
         if (tile is not { } at) return null;
         foreach (var listed in map.ObjectsAt(at, SpellUiRules.PickTileTypes))
-            if (listed.Type != SpellTargetObject.Pc && (listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Passes(session, map, listed) && map.Row(listed.Id)?.Key is { } key && passable(key)) return key;
+            if (listed.Type != SpellTargetObject.Pc && (listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Passes(session, map, listed, mask) && map.Row(listed.Id)?.Key is { } key && passable(key)) return key;
         return null;
     }
 
-    /// <summary>Whether the area test (0x4F2D20) of a mask that asks only for an object passes <paramref name="candidate"/> with the flags it has now: not one that is destroyed, switched off or hidden (don't-draw) and awake.</summary>
-    public static bool Passes(GameSessionOwner session, AreaSpellCastMap map, SpellTargetObject candidate)
+    /// <summary>Whether the area test (0x4F2D20) passes <paramref name="candidate"/> with the flags it has now for <paramref name="mask"/>: never one that is destroyed, switched off or hidden (don't-draw) and awake.</summary>
+    public static bool Passes(GameSessionOwner session, AreaSpellCastMap map, SpellTargetObject candidate, ulong mask = HoverMask)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(candidate);
         var now = Now(session, candidate);
-        return SpellTargetRules.Test(new(AnyObject, Candidate: now, Target: now), map, session.Rules.Magic).Passes;
+        return SpellTargetRules.Test(new(new(mask), Candidate: now, Target: now), map, session.Rules.Magic).Passes;
     }
 
     // The object with the flags the session wrote over its data's.

@@ -64,7 +64,7 @@ public partial class TerrainViewerApp
     {
         if (SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
         var spared = caster.PickSpared(SessionSpellCaster.Hero, aim.Mask);
-        var at = AreaObjectAtScreen(screen, spared: key => SpellPickId(key) is { } id && spared(id), tested: false) is { } found ? SpellPickId(found) : null;
+        var at = AreaObjectAtScreen(screen, spared: key => SpellPickId(key) is { } id && spared(id), mask: 0) is { } found ? SpellPickId(found) : null;
         return ItemAimHost.PickAt(aim, at, PointedTile(screen));
     }
 

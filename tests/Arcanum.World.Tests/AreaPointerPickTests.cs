@@ -12,7 +12,7 @@ public sealed class AreaPointerPickTests
 {
     private static readonly SpellLocation TileOfA = new(62, 10), TileOfB = new(130, 10), Bare = new(20, 20);
 
-    private static AreaSpellCastMap Map(AreaAiHostRebindTests.Fixture f) => new(f.Session, AreaAiHostRebindTests.Map, AreaAiHostRebindTests.Sector(0, 0), [f.RowA, f.RowB], f.Combat, () => AreaAiHostRebindTests.HeroCell, () => null);
+    private static AreaSpellCastMap Map(AreaAiHostRebindTests.Fixture f, params AreaObjectRecord[] before) => new(f.Session, AreaAiHostRebindTests.Map, AreaAiHostRebindTests.Sector(0, 0), [.. before, f.RowA, f.RowB], f.Combat, () => AreaAiHostRebindTests.HeroCell, () => null);
 
     private static void Write(AreaAiHostRebindTests.Fixture f, string entity, SessionObjectFlagField field, int mask, bool on) =>
         Assert.AreEqual(GameSessionFailure.None, f.Session.WriteObjectFlag(f.Session.Version, entity, field, mask, on, dataHas: false).Failure);
@@ -24,7 +24,7 @@ public sealed class AreaPointerPickTests
     {
         using var f = AreaAiHostRebindTests.Open();
         var map = Map(f);
-        AreaObjectKey? Pick(SpellLocation? tile, Func<AreaObjectKey, bool>? passable = null) => AreaPointerPick.Settle(f.RowA.Key, f.Session, map, tile, passable ?? (_ => true));
+        AreaObjectKey? Pick(SpellLocation? tile, Func<AreaObjectKey, bool>? passable = null) => AreaPointerPick.Settle(f.RowA.Key, f.Session, map, tile, AreaPointerPick.PressMask, passable ?? (_ => true));
 
         Assert.AreEqual(f.RowA.Key, Pick(TileOfB), "a drawn body is what the pointer is on, whatever its tile holds");
         Hide(f, f.A, true);
@@ -47,11 +47,11 @@ public sealed class AreaPointerPickTests
         var map = Map(f);
         Hide(f, f.A, true);
         Write(f, f.A, SessionObjectFlagField.Critter, SpellTargetObject.Sleeping, true);
-        Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, f.Session, map, Bare, _ => true), "the sleeper in a bed");
+        Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, f.Session, map, Bare, AreaPointerPick.HoverMask, _ => true), "the sleeper in a bed");
         Write(f, f.A, SessionObjectFlagField.Critter, SpellTargetObject.Sleeping, false);
-        Assert.IsNull(AreaPointerPick.Settle(f.RowA.Key, f.Session, map, Bare, _ => true), "awake and hidden");
+        Assert.IsNull(AreaPointerPick.Settle(f.RowA.Key, f.Session, map, Bare, AreaPointerPick.HoverMask, _ => true), "awake and hidden");
         Write(f, f.B, SessionObjectFlagField.Object, AreaBodyStyleRules.Invisible, true);
-        Assert.AreEqual(f.RowB.Key, AreaPointerPick.Settle(f.RowB.Key, f.Session, map, Bare, _ => true), "the target test does not ask for invisible");
+        Assert.AreEqual(f.RowB.Key, AreaPointerPick.Settle(f.RowB.Key, f.Session, map, Bare, AreaPointerPick.HoverMask, _ => true), "the target test does not ask for invisible");
     }
 
     [TestMethod]
@@ -59,8 +59,20 @@ public sealed class AreaPointerPickTests
     {
         using var f = AreaAiHostRebindTests.Open();
         Hide(f, f.A, true);
-        Assert.IsNull(AreaPointerPick.Settle(null, f.Session, Map(f), TileOfB, _ => true), "the tile alone is not tried");
-        Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, f.Session, null, Bare, _ => true), "no map of objects");
-        Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, null, Map(f), Bare, _ => true), "no session");
+        Assert.IsNull(AreaPointerPick.Settle(null, f.Session, Map(f), TileOfB, AreaPointerPick.PressMask, _ => true), "the tile alone is not tried");
+        Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, f.Session, null, Bare, AreaPointerPick.PressMask, _ => true), "no map of objects");
+        Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, null, Map(f), Bare, AreaPointerPick.PressMask, _ => true), "no session");
+    }
+
+    [TestMethod]
+    public void A_press_steps_over_a_wall_of_the_tile_and_the_hover_out_of_combat_does_not()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var wall = f.RowB with { Key = new(new string('a', 64), AreaAiHostRebindTests.Map, AreaSourceKind.Mobile, 1, 7, 700, new string('e', 64), 100), Type = AreaHoverIndex.WallType };
+        var map = Map(f, wall);
+        Hide(f, f.A, true);
+        AreaObjectKey? Pick(ulong mask) => AreaPointerPick.Settle(f.RowA.Key, f.Session, map, TileOfB, mask, _ => true);
+        Assert.AreEqual(f.RowB.Key, Pick(AreaPointerPick.PressMask), "the mask of a press names no wall");
+        Assert.AreEqual(wall.Key, Pick(AreaPointerPick.HoverMask), "the hover's mask has no such bit");
     }
 }
