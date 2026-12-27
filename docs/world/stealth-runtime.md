@@ -42,7 +42,7 @@ concealment. While the hero is concealed, its steps follow the stealth gait: a r
 prowling with fatigue left; the movement status names it. Since ARC-RENDER-2539 a concealed hero below prowling expert steps the stealth walk
 (`MovementGait.Sneak`, the gait function 0x42EDC0): the step is timed at the stealth rate (10 frames per second at Speed 8, research L6) and drawn with
 the stealth ART (animation 3, `ActorDiagnosticAction.Sneak`; a body without it draws the walk), a run wanted is ignored, an expert walks, a master
-runs while fatigue is left. The AI host gives a concealed follower or NPC below expert the same step (`AiExecutorRules.Sneaks`), drawn with the weapon and shield it shows (#6340). The crouch animation is not
+runs while fatigue is left. The AI host gives a concealed follower or NPC below expert the same step (`AiExecutorRules.Sneaks`), drawn with the weapon and shield it shows (#6340). While it shows the crouch it neither enters nor leaves combat mode, and a step ends the crouch (0x4B3F80, 0x42E9B0; #6435). The crouch animation is not
 drawn for the hero (the stand is).
 
 ## Boundaries (NOT READY)
