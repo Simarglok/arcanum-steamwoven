@@ -622,6 +622,9 @@ flags come from its map data (slot 36). PCs and NPCs on a tile are the map's cri
 plus the hero's and the companions' live cells, and the critters the session created on the tile they stand on now
 (`AreaPcOverlay.CreatedTiles`, ARC-WORLD-6443): a dead one is on its tile's list, but does not close the target's tile.
 A created critter's walked place (`npc.pos`) is written with its companion cell, so it stays where it left the party or fell.
+A dead critter of the map data that lies off its row (`AreaPcOverlay.MovedBodies`, ARC-WORLD-6461) is on the tile its body lies on, in the
+same way, and not on its row's: where the AI host has it, else its recorded place, else the cell it was recorded on when it died as a companion,
+one of another map too. The AI host itself still has a companion that died on its home map on its row's cell (#6228).
 
 **Not ready.**
 
