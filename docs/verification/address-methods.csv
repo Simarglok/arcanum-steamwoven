@@ -669,6 +669,7 @@ Arcanum.TerrainViewer,BedScriptAnswer,,exempt,host
 Arcanum.TerrainViewer,CancelNoteEdit,,exempt,host
 Arcanum.TerrainViewer,CancelSpellCast,,pending,
 Arcanum.TerrainViewer,CancelSpellTargeting,,pending,
+Arcanum.TerrainViewer,CastEyeCandyOn,,pending,
 Arcanum.TerrainViewer,CastSpell,,pending,
 Arcanum.TerrainViewer,Centred,,pending,
 Arcanum.TerrainViewer,Character,,pending,
@@ -808,7 +809,6 @@ Arcanum.TerrainViewer,SpellEndsDialog,,exempt,host
 Arcanum.TerrainViewer,SpellMissileArt,,pending,
 Arcanum.TerrainViewer,SpellTargetAt,,pending,
 Arcanum.TerrainViewer,SpellTargetClick,,pending,
-Arcanum.TerrainViewer,StartCastEyeCandy,,pending,
 Arcanum.TerrainViewer,StartCredits,,exempt,reference
 Arcanum.TerrainViewer,StartHotkeyDrag,,pending,
 Arcanum.TerrainViewer,StopKilledSceneryVoices,,exempt,host

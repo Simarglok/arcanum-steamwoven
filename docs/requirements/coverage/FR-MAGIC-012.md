@@ -50,11 +50,9 @@ The schematics window has the original's look (ARC-UI-142), the weapon's spell p
 
 A cast, a missile's launch and the eye candy of a hit, a lasting spell and its end have their sounds, the looping ones held while the effect is shown (ARC-MAGIC-5457); a lasting spell keeps its effect and sound over a window move and a door change and has them again after a map change (ARC-MAGIC-5467).
 
-An NPC, a companion and a creature made while playing show the cast effect on their bodies while they cast, with its light; it leaves with the cast, whatever cuts it, and a loaded cast goes on with it (ARC-MAGIC-5760).
+An NPC, a companion and a creature made while playing show the cast effect on their bodies while they cast, with its light; it leaves with the cast, whatever cuts it, and a loaded cast goes on with it (ARC-MAGIC-5760). The hero's cast effect lights the ground in the same way and goes on after a load from the frame of the save (ARC-MAGIC-6289).
 
 ## Left
-
-The hero's cast effect gives no light and starts again after a load ([#6289](https://github.com/Simarglok/arcanum-steamwoven/issues/6289)).
 
 Eye candy has no tint and no autoscale ([#5770](https://github.com/Simarglok/arcanum-steamwoven/issues/5770), parked: no installed entry carries either flag).
 
