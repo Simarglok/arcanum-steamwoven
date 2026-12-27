@@ -107,7 +107,7 @@ public sealed partial class AreaAiHost
     public bool Entangled(string id) => (_session.QueryObjectFlags(id).Spell(id == Pc ? 0 : unchecked((int)(Fields(id)?.Object.SpellFlags ?? 0))) & EntangledSpell) != 0
         && (id == Pc || Fields(id) is not null);
 
-    /// <summary>ARC-AI-5879 (ledger R5879-6): what keeps a follower from walking after its leader: it cannot act (0x45D790), or it is entangled and finds no way. Nothing for one without combat values.</summary>
+    /// <summary>What keeps a follower from walking after its leader: it cannot act (0x45D790), or it is entangled and finds no way. Nothing for one without combat values.</summary>
     public FollowHold FollowHoldOf(string id) => RawBuild(id) is null ? FollowHold.None : !Active(id) || Stunned(id) ? FollowHold.Held : Entangled(id) ? FollowHold.Entangled : FollowHold.None;
 
     /// <summary>ARC-WORLD-2144 (0x459040, mask OSF_MIND_CONTROLLED): the controller of a mind-controlled NPC, the parent of the spell run that holds it (see <see cref="SessionSpellCaster.AiMindController"/>); null when the NPC is not mind controlled or no cast host is built.</summary>

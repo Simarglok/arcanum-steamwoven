@@ -259,7 +259,7 @@ public sealed class AreaCompanion
     internal bool FollowRunning { get; set; }
     // The leader's step last compared, and the answer: a Speed is read once a step.
     private (ActiveSegment Step, bool Outpaced)? _leaderStep;
-    /// <summary>ARC-AI-5879: whether this companion's walk does not keep up with the step its leader takes (a stride up to a quarter longer still does); null while the leader stands.</summary>
+    /// <summary>Whether this companion's walk does not keep up with the step its leader takes (a stride up to a quarter longer still does); null while the leader stands.</summary>
     internal bool? OutpacedBy(MovementState leader)
     {
         if (leader.Segment is not { } step) return null;
@@ -481,7 +481,7 @@ public sealed class AreaCompanionGroup
     /// walk goes only where the host's steps send it (<see cref="StepTo"/>). Null is none held.</summary>
     public Func<string, bool>? HeldByAi { get; set; }
 
-    /// <summary>ARC-AI-5879 (ledger R5879-6): whether a spell or a state keeps the companion from walking after its leader (<see cref="AreaAiHost.FollowHoldOf"/>).</summary>
+    /// <summary>Whether a spell or a state keeps the companion from walking after its leader (<see cref="AreaAiHost.FollowHoldOf"/>).</summary>
     public Func<string, FollowHold>? HoldOf { get; set; }
 
     /// <summary>ARC-RENDER-5384: whether the walk the AI host gives a companion has steps left: its body rests between them, but the walk is not over. Null: none.</summary>
@@ -627,7 +627,7 @@ public sealed class AreaCompanionGroup
             companion.Standing = session.QueryCompanion(companion.Entity).Standing;
             var following = companion.Standing == CompanionStanding.Following;
             if (!following) companion.FollowGoal = false;
-            // ARC-AI-5879: a map NPC that a critter of the group leads has its passes too (its follow starts at them); it has no loyalty step.
+            // A map NPC that a critter of the group leads has its passes too (its follow starts at them); it has no loyalty step.
             if (!following && session.QueryNpcLink(companion.Entity) is null) { companion.NextAiTick = null; continue; }
             if (!AiPassDue(companion, now)) continue;
             var delay = AreaCompanionLoyalty.AiTickDelayMs(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.CommittedCell));
@@ -644,7 +644,7 @@ public sealed class AreaCompanionGroup
     private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || now.Value >= due.Value
         || due.Value > now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000);
 
-    // ARC-AI-5879: what the follow decision asks of this companion at the frame, with its leader's movement.
+    // What the follow decision asks of this companion at the frame, with its leader's movement.
     private FollowFacts FactsOf(GameSessionOwner session, AreaCompanion companion, MovementState leader, SimulationTime frontier) =>
         new(session.Rules.Navigation, AiPassDue(companion, frontier), () => companion.OutpacedBy(leader), () => HoldOf?.Invoke(companion.Entity) ?? FollowHold.None);
 

@@ -24,7 +24,7 @@ public interface ICompanionBodiesLive
     bool CritterDead(AreaObjectKey key);
     /// <summary>ARC-WORLD-115: the AI host holds this companion while it fights: it walks only the host's steps.</summary>
     bool HeldByAi(string entity);
-    /// <summary>ARC-AI-5879: whether a spell or a state keeps the companion from walking (<see cref="AreaAiHost.FollowHoldOf"/>); none without an AI host.</summary>
+    /// <summary>Whether a spell or a state keeps the companion from walking (<see cref="AreaAiHost.FollowHoldOf"/>); none without an AI host.</summary>
     FollowHold HoldOf(string entity);
     /// <summary>ARC-RENDER-5384: whether the walk the AI host gives the companion has steps left (<see cref="AreaAiHost.WalkGoesOn"/>).</summary>
     bool WalkGoesOn(string entity);

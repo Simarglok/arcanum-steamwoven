@@ -299,7 +299,7 @@ public sealed class CompanionFollowTests
         FollowAction Next(int moved) { leader += moved; return Frames(host, follow, () => new(leader, 1), 4, outpaces: () => outpaces)[^1]; }
         for (var i = 0; i < 10; i++) Assert.AreEqual(FollowAction.Walk, Next(1), $"step {i}: the walk keeps up");
         Assert.AreEqual(FollowAction.Run, Next(4), "more than 3 beyond the start distance behind");
-        for (var i = 0; i < 4; i++) Assert.AreEqual(FollowAction.Run, Next(1), "the run keeps its gait near the leader");
+        for (var i = 0; i < 4; i++) Assert.AreEqual(FollowAction.Run, Next(0), "the run keeps its gait near the leader");
         var after = new CompanionFollower(source);
         outpaces = true;
         Assert.AreEqual(FollowAction.Run, Frames(new(source, new(1, 1), Step), after, () => new(6, 1), 1, outpaces: () => outpaces)[0], "a leader who runs");
