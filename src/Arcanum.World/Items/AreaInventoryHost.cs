@@ -46,7 +46,11 @@ public sealed record AreaInventoryLine(string Entity, string Text)
 }
 
 /// <summary>ARC-UI-019: one item of the hero's grid as the window draws it: its entity, slot (row × 10 + column), size in cells and name.</summary>
-public sealed record AreaGridItem(string Entity, int Slot, int Width, int Height, string Name);
+public sealed record AreaGridItem(string Entity, int Slot, int Width, int Height, string Name)
+{
+    /// <summary>The item is broken, so the grid draws its picture in <see cref="AreaInventoryArtLayout.BrokenTint"/> (ledger R5763-1).</summary>
+    public bool Broken { get; init; }
+}
 
 /// <summary>ARC-UI-015: one wear slot of the paper doll: the slot and the worn item's entity and name, or none.</summary>
 public sealed record AreaDollSlot(EquipmentSlot Slot, string? Entity, string? Name)
@@ -734,6 +738,20 @@ public sealed class AreaInventoryHost
         return session.QueryItemOff(new(runtimeMap), entity, dataOff);
     }
 
+    /// <summary>
+    /// Whether an item is broken (ledger R5763-1, 0x5045A0): the destroyed bit of its current art, by the session's record of its condition, else by its row (an item without a row is as its
+    /// prototype, and none of those is broken). A master's repair clears it; the bit it leaves on the inventory art is not asked.
+    /// </summary>
+    public bool IsBroken(GameSessionOwner session, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var stored = HeldRow(entity) is { } row && row.EffectiveFields.FirstOrDefault(field => field.Slot == CurrentArtSlot) is { Presence: Arcanum.Data.Area.AreaPresence.Value, Number: { } art }
+            && CombatItemArt.Destroyed(unchecked((uint)art));
+        return session.QueryItemCondition(entity, new ItemCondition(0, 0, 0, stored)) is { Broken: true };
+    }
+
+    private const int CurrentArtSlot = 0;
+
     // ARC-WORLD-5730: RowOf, else the row of a map or window the resolver read already (a companion carried here and its items, listed by its home map): what a window names and draws. It reads no map; RowOf stays the test of which carried rows are still to be kept.
     private AreaObjectRecord? HeldRow(string entity) => RowOf(entity)
         ?? ((_resolver.HeldHome(entity) is { } home ? _resolver.Held(home) : _resolver.Window(entity))?.TryGetRow(entity, out var read) == true ? read : null);
@@ -832,7 +850,7 @@ public sealed class AreaInventoryHost
         var carry = session.QueryHeroCarry();
         // ARC-UI-019: the grid in slot order, with the items that found no room.
         var heroGrid = session.QueryHeroGrid();
-        var grid = heroGrid.Items.Where(item => !IsOff(session, runtimeMap, item.Entity)).Select(item => new AreaGridItem(item.Entity, item.Slot, item.Width, item.Height, ItemName(session, item.Entity, catalog))).ToArray();
+        var grid = heroGrid.Items.Where(item => !IsOff(session, runtimeMap, item.Entity)).Select(item => new AreaGridItem(item.Entity, item.Slot, item.Width, item.Height, ItemName(session, item.Entity, catalog)) { Broken = IsBroken(session, item.Entity) }).ToArray();
         var unplaced = heroGrid.Unplaced.Where(entity => !IsOff(session, runtimeMap, entity)).Select(entity => ItemName(session, entity, catalog)).ToArray();
         // ARC-UI-029: the four ammunition counts follow the gold (IW9: the stack each type's critter field names, the first here).
         var heroAmmo = session.QueryHeroAmmo();
@@ -863,7 +881,7 @@ public sealed class AreaInventoryHost
             .Select(pair => (pair.Entry, pair.Pile, Cells: pair.Pile is { } placed ? (placed.Width, placed.Height) : LootCells(session.QueryItemCells(pair.Entry.Entity))))
             .Select(row => new AreaLootGridItem(row.Entry.Entity, row.Pile?.Slot ?? row.Entry.Facts.InventoryLocation, row.Cells.Item1, row.Cells.Item2,
                 Rowless(row.Entry.Entity) is not null ? KindName(row.Entry.Facts.Kind, catalog) : Name(row.Entry.Entity, catalog), row.Entry.Facts.Kind)
-                { Quantity = row.Entry.Facts.Kind.Type == SessionItemType.Gold ? row.Entry.Facts.Quantity : null }).ToArray()).Where(item => !IsOff(session, runtimeMap, item.Entity)).ToArray();
+                { Quantity = row.Entry.Facts.Kind.Type == SessionItemType.Gold ? row.Entry.Facts.Quantity : null, Broken = IsBroken(session, row.Entry.Entity) }).ToArray()).Where(item => !IsOff(session, runtimeMap, item.Entity)).ToArray();
         // ARC-UI-072: the body's worn items by slot (its record over its map data, ARC-WORLD-103: the session's lists show it).
         var bodyDoll = listed is not { } wearer || wearer.Kind != SessionHolderKind.Npc
             ? Array.Empty<AreaDollSlot>()

@@ -34,7 +34,7 @@ Read in the redraw 0x576520 and the open 0x572340; rows [IW20–IW25](../researc
 | Pack background | 221 `Inventor` 442 × 400 | (358, 0) | grid 10 × 12 cells of 32 from (368, 8) (IW14) |
 | Empty wear slot | 241–249 `CVR_*` | the slot's top-left (table 0x5CAC58) | table 0x5CAF58; a held worn item's slot also shows its cover |
 | Worn item | item art | centred in the slot | weapons and armour draw their paper-doll art (fields 0x71, 0x97), others the inventory art (0x5D) |
-| Grid item | inventory art (0x5D) | centred in its cells | cell size of an item from 0x461780 (its art's size) |
+| Grid item | inventory art (0x5D) | centred in its cells | cell size of an item from 0x461780 (its art's size); a broken item red ([R5763-1](../research/ledger/ARC-UI-5763.md)) |
 | Drop box | 224 off / 225 on, 348 refused | (703, 344), hit area = art 80 × 43 | "on" while a held item is over it |
 | Use box | 342 off / 343 on, 347 refused | (703, 290), hit area = art 80 × 43 | "refused" only in modes 1–3 |
 | Lines | font 0x682C74 | (145, 29), (145, 44), (145, 59), 185 × 15 | `inven_ui.mes` 9 + 6, 10 + `critter.mes` 18 + level, 11 + speed |
