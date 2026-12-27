@@ -52,7 +52,7 @@ class SweepTests(TempCase):
         ours = ["arcanum_nofocus-0a1b2c", "arc-steamwoven-kit-WQ9qzA", "arc-steamwoven-kit-centring-gTFllM", "arc-steamwoven-kit-Inv.Slot_2-broken-aB3dE6",
                 "arc-dev-408-KJSnUa", "arcanum-smoke-i8kk90o_", "arcanum-test-home-eqnmu41e", f"arcanum-smoke-{dead}-i8kk90o_",
                 f"arcanum-viewer-automated-{dead}-{'0a' * 16}"]
-        others = ["arcanum_nofocus-0a1b2c3", "arcanum_nofocus-XYZ123", "arc-dev-4080-KJSnUa", "arc-ui-6371-notes", "arcanum-smoke-kept-i8kk90o_", "arcanum-smoke-mine",
+        others = ["arcanum_nofocus-0a1b2c3", "arcanum_nofocus-XYZ123", "arc-dev-4080-KJSnUa", "arc-ui-6371-notes", "arcanum-smoke-kept-i8kk90o_", "arcanum-smoke-mine", "arc-steamwoven-kit-backup", "arcanum-smoke-captures",
                   "arcanum-steamwoven-movies-me", "tmp.pHoonqojzv", "TRSqau", "com.openai.codex.Dt7a6d", "claude-501"]
         for name in ours + others:
             self.folder(name)
@@ -128,7 +128,7 @@ class MakerTests(TempCase):
 
     def test_run_tests_stopped_ends_its_test_process_and_removes_the_homes(self) -> None:
         body = ("import os, sys, threading, time\nfrom pathlib import Path\nfrom unittest import mock\nfrom tools.local_dev import run_tests\n"
-                "code = \"from tools.local_dev import own_home; import time; own_home.use(); open('started', 'w').close(); time.sleep(60)\"\n"
+                "code = \"from tools.local_dev import own_home; import subprocess, sys, time; own_home.use(); subprocess.Popen([sys.executable, '-c', 'import signal, time; signal.signal(15, signal.SIG_IGN); time.sleep(60)']); open('started', 'w').close(); time.sleep(60)\"\n"
                 "def tell():\n while not Path(os.environ['TMPDIR'], 'started').exists(): time.sleep(0.05)\n os.write(1, b'ready\\n')\n"
                 "threading.Thread(target=tell, daemon=True).start()\n"
                 "with mock.patch.object(run_tests, 'command_for', lambda *a: ([sys.executable, '-B', '-c', code.replace(\"'started'\", repr(os.environ['TMPDIR'] + '/started'))], run_tests.ROOT)):\n"

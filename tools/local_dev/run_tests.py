@@ -40,7 +40,7 @@ DEFAULT_JOBS = 4
 sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
-from tools.local_dev import own_home, temp_folders, tooling_places  # noqa: E402
+from tools.local_dev import own_home, run_queue, temp_folders, tooling_places  # noqa: E402
 from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
 from tools.steamwoven_ui import venv_guard  # noqa: E402
 
@@ -162,6 +162,9 @@ def command_for(name: str, python: str, tests: Sequence[str] = ()) -> tuple[list
     return [python, "-B", "-m", "unittest", *(tests or [name])], ROOT
 
 
+STOP_GRACE_SECONDS = 5.0
+
+
 class Running:
     """The test processes of the pool, so that a stop ends them and their homes go (ARC-DEV-6400)."""
 
@@ -172,7 +175,7 @@ class Running:
         with self.lock:
             if self.stopped:
                 return 128 + signal.SIGTERM, "stopped before it started"
-            child = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment)
+            child = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment, start_new_session=True)
             self.children.add(child)
         try:
             out, err = child.communicate()
@@ -184,8 +187,16 @@ class Running:
     def stop(self, _number: int) -> None:
         with self.lock:
             self.stopped = True
-            for child in self.children:
-                child.terminate()
+            groups = [child.pid for child in self.children if child.returncode is None]
+        self.signal(groups, signal.SIGTERM)
+        kill = threading.Timer(STOP_GRACE_SECONDS, self.signal, (groups, signal.SIGKILL))  # what a test process started holds its pipes and may not listen
+        kill.daemon = True
+        kill.start()
+
+    @staticmethod
+    def signal(groups: list[int], number: int) -> None:
+        for group in groups:
+            run_queue._signal_started_group(group, number)
 
 
 RUNNING = Running()

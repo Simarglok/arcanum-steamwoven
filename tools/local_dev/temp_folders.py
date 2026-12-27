@@ -156,6 +156,8 @@ def _hold(kind: str, path: Path, match: re.Match[str], now: float, in_use: set[s
         return "no plain folder of this user", 0
     if (pid := match.groupdict().get("pid")) and alive(int(pid)):
         return "its process lives", 0
+    if not pid and kind != "arcanum_nofocus" and re.fullmatch(r"[a-z]+", path.name.rsplit("-", 1)[1]):
+        return "ends in a word, so maybe named by hand", 0
     if path.name in in_use:
         return "a process has it open", 0
     if path.name in commands:
