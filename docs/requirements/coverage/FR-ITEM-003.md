@@ -14,13 +14,13 @@ the barter asks it for an ammunition stack in both directions (ARC-UI-3343).
 
 Gold and ammunition are taken, dropped, thrown, and traded in parts through the quantity window (ARC-UI-094, -1328, -1414, -3343).
 
-Evidence: `JunkPileStackTakeStateTests`, `HeroGridStateTests`, smoke stages `loot-worn` and `barter`.
+Gold and ammunition dropped on a tile where other items lie join the stack of their kind in the junk pile (ARC-WORLD-5774, R5774-1).
+
+Evidence: `JunkPileStackMergeStateTests`, `JunkPileStackTakeStateTests`, `HeroGridStateTests`, smoke stages `loot-worn` and `barter`.
 
 ## Left
 
 In the loot window gold or ammunition dragged onto the other side's picture goes back instead of being given (no issue, FR-ITEM-001).
-
-Gold and ammunition that fall on one tile do not merge into one stack of the pile (no issue, JP8).
 
 ## Documents
 

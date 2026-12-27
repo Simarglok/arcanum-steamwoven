@@ -44,7 +44,8 @@ public sealed class InventoryAmountsStateTests
     private static GameSessionOwner Traded()
     {
         var hero = HalfElf() with { Kit = [.. Kit.Select((item, index) => item with { Weight = new(20 + index, 0) })] };
-        var owner = GameSessionOwner.Create(Descriptor() with { Hero = hero }).Owner!;
+        // The bound leaves no record to spare for a merge, so the two dropped piles below stay two, as they did when the save was written (ARC-WORLD-5774).
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = hero, Limits = new(maxGoldRecords: 4) }).Owner!;
         owner.AttachItemWeights(prototype => prototype == Bullets.Prototype || prototype == Cells.Prototype ? new SessionItemWeight(3, 0) : null);
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
 

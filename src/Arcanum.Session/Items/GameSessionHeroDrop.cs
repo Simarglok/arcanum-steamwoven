@@ -137,7 +137,7 @@ public sealed partial class GameSessionOwner
     /// the stack (the stack goes at exactly the count, a deletion that runs its remove-item script (28, ARC-SCRIPT-2900), else it keeps the rest), then a new object
     /// of <paramref name="newStackKind"/> carries them (0x465A40: the original creates the type's base prototype; the host names the kind)
     /// and the drop's placement lays it on the hero's tile (0x466E50: a junk pile, then the decay timer). It joins the hero's placed items
-    /// as a made item. Unlike an ordinary item's drop (<see cref="DropHeroItem"/>) the stack's drop script and no-drop flag are not
+    /// as a made item, or joins a stack of its kind in a junk pile there and the item the result names is destroyed (R5774-1). Unlike an ordinary item's drop (<see cref="DropHeroItem"/>) the stack's drop script and no-drop flag are not
     /// consulted: the original's gold and ammunition path never reaches 0x461A70. No insert check, no events, no action points (IW8).
     /// A count of 0 changes nothing (<see cref="GameSessionDisposition.NoChange"/>), as the original's request does (QW5).
     /// Refused before any effect: an invalid input (<see cref="GameSessionFailure.InvalidItem"/>), a negative count or a kind that is
@@ -210,7 +210,7 @@ public sealed partial class GameSessionOwner
     /// carries them (0x464970: the original creates the base prototype 9056; the host names the kind) and the drop's placement lays it on the
     /// hero's tile (0x466E50: a junk pile when items lie there, then the decay timer). The new pile is a made item with a coin record
     /// on the ground, picked up with <see cref="PickUpItem"/> or looted from its junk pile,
-    /// which merge its coins into the hero's again. No drop script, no no-drop flag, no insert check, no events, no action points
+    /// which merge its coins into the hero's again; where coins lie in a junk pile it joined them, and the item the result names is destroyed (R5774-1). No drop script, no no-drop flag, no insert check, no events, no action points
     /// (QW5, IW8). A count of 0 changes nothing (<see cref="GameSessionDisposition.NoChange"/>). Refused before any effect: a negative
     /// count or a kind that is not gold (<see cref="GameSessionFailure.InvalidItem"/>), the version, no hero
     /// (<see cref="GameSessionFailure.GoldUnavailable"/>), fewer coins than the count (<see cref="GameSessionFailure.GoldShort"/>), the tile
