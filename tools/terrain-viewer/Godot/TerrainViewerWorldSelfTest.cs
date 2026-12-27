@@ -117,6 +117,7 @@ public static partial class TerrainViewerSelfTest
         // steps reached. At least two screen pixels/source pixel keep the last
         // sparse source column observable next to the 1px diagnostic outline.
         app.WorldZoomForSelfTest(FormerWheelZoom(app));
+        app.WorldCentreForSelfTest(); // the zoom keeps the view where the bounds held it
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         snapshot = app.GetSelfTestSnapshot();
         if (DisplayServer.GetName() != "headless")
@@ -167,6 +168,7 @@ public static partial class TerrainViewerSelfTest
             for (var i = 0; i < 3; i++) app.WorldFrameForSelfTest(none, pad, .1);
             app.WorldFitFollowForSelfTest();
             app.WorldZoomForSelfTest(FormerWheelZoom(app));
+            app.WorldCentreForSelfTest(); // the zoom keeps the view where the bounds held it
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             if (DisplayServer.GetName() != "headless")
             {
