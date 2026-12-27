@@ -563,7 +563,7 @@ public sealed class HeroBodyArtTests
     // ARC-COMBAT-1741, ARC-COMBAT-1793 and ARC-RENDER-2539: the stunned ART (23), the three bloody dying ARTs (17, 18, 19) and the stealth walk (3) come on top of a body's
     // other actions, five used groups of each, where the key cap allows.
     private static int ExtraKeys(ActorDiagnosticProfile profile) =>
-        5 * new[] { profile.Stunned, profile.Decapitation, profile.BlownOutChunk, profile.SeveredLeg, profile.Sneak }.Sum(art => art?.FramesPerGroup ?? 0);
+        5 * new[] { profile.Stunned, profile.Decapitation, profile.BlownOutChunk, profile.SeveredLeg, profile.Sneak, profile.Skill }.Sum(art => art?.FramesPerGroup ?? 0);
 
     [TestMethod, TestCategory("RealData")]
     public void EveryCreatableBodyLoadsFromTheInstalledArt()
