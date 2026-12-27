@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
                 if (TextOffBody(HeroFloater, bodyX, bodyY) is { } off) { failures++; if (worst.Length == 0) worst = off; }
                 foreach (var part in parts)
                 {
-                    // A scaled part's hot spot is scaled with it (rounded once more than the drawn rectangle).
+                    // The hot spot of a drawn part is in drawn pixels, whatever its scale.
                     double x = part.Destination.X + (part.Hot?.X ?? 0), y = part.Destination.Y + (part.Hot?.Y ?? 0);
                     if (Math.Abs(x - bodyX) <= 1.5 && Math.Abs(y - bodyY) <= 1.5 && (part.MapX, part.MapY, part.SecondRank) == (worldX, worldY, ranks.Second) && part.FirstRank - ranks.First is -2 or -1 or 1) continue;
                     failures++;
