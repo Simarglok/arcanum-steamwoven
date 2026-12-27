@@ -198,7 +198,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         var followers = map.Object(SessionSpellCaster.Hero) is { } self ? map.Party(self).Select(o => o.Id).Where(id => id != SessionSpellCaster.Hero).ToHashSet(StringComparer.Ordinal) : [];
         var mask = aim.Mask;
         return SpellUiRules.Pick(mask, SessionSpellCaster.Hero, followers, at is null ? null : map.Object(at), tile, map,
-            (candidate, _) => new SpellTargetTest(candidate is not null || (mask & SpellUiRules.TileBit) != 0));
+            (candidate, _) => new SpellTargetTest(candidate is not null ? live.Session is not { } session || AreaPointerPick.Passes(session, map, candidate) : (mask & SpellUiRules.TileBit) != 0));
     }
 
     /// <summary>A left press while the item cursor is open (the mode-16 branch of 0x54DE50, IA6) with the pick the viewer found: a target that passes is applied; with none, the message of the area test's reason, and the

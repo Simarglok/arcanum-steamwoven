@@ -468,23 +468,23 @@ public partial class TerrainViewerApp
     // A key-up lost to a focus change cannot leave an Alt held: some Alt must still be down (as the attack's left Alt).
     private bool SpellAltHeld => (_spellAltLeft || _spellAltRight) && Godot.Input.IsKeyPressed(Key.Alt);
 
+    /// <summary>The map tile under a screen point; null beyond the edge of the map's coordinates.</summary>
+    private SpellLocation? PointedTile(Vector2 screen)
+    {
+        if (_canvas is null || _worldActor.Session is not AreaGridSession grid) return null;
+        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+        return AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell && grid.Chart.ToWorld(cell) is { X: >= 0 and <= uint.MaxValue, Y: >= 0 and <= uint.MaxValue } at ? new SpellLocation((uint)at.X, (uint)at.Y) : null;
+    }
+
     /// <summary>What the cursor would cast at under the screen point (ARC-MAGIC-021: the pick 0x4F28A0's order, SU15–SU19): the object
     /// the screen pick finds there (seeing through what the mask spares), else the objects on the tile under the point (the hero
     /// first, then the map's rows), else the tile; an object that fails stands for its own tile once more. Null when the cursor is
     /// closed or there is no cast host; with no tile under the point only the object is tried.</summary>
     private (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
     {
-        if (_spellTargeting is not { } targeting || SpellCasterNow() is not { } caster || _spellCastMap is not { } map || _canvas is null
-            || _worldActor.Session is not AreaGridSession grid) return null;
-        var at = AreaObjectAtScreen(screen, spared: SpellPickSpared()) is { } found ? SpellPickId(found) : null;
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        SpellLocation? tile = null;
-        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell)
-        {
-            var world = grid.Chart.ToWorld(cell);
-            tile = new SpellLocation(checked((uint)world.X), checked((uint)world.Y));
-        }
-        var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, at, tile);
+        if (_spellTargeting is not { } targeting || SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
+        var at = AreaObjectAtScreen(screen, spared: SpellPickSpared(), tested: false) is { } found ? SpellPickId(found) : null;
+        var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, at, PointedTile(screen));
         return (pick.Object?.Id, pick.Tile, pick.Test);
     }
 

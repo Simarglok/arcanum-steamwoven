@@ -62,17 +62,10 @@ public partial class TerrainViewerApp
     /// BEGIN area, any other mask passes any object (and a tile only when the mask has the tile bit, IA3). Null when there is no cast host or no pointer target.</summary>
     private SpellPick? ItemAimPick(AreaItemAim aim, Vector2 screen)
     {
-        if (SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession grid) return null;
+        if (SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
         var spared = caster.PickSpared(SessionSpellCaster.Hero, aim.Mask);
-        var at = AreaObjectAtScreen(screen, spared: key => SpellPickId(key) is { } id && spared(id)) is { } found ? SpellPickId(found) : null;
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        SpellLocation? tile = null;
-        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell)
-        {
-            var world = grid.Chart.ToWorld(cell);
-            tile = new SpellLocation(checked((uint)world.X), checked((uint)world.Y));
-        }
-        return ItemAimHost.PickAt(aim, at, tile);
+        var at = AreaObjectAtScreen(screen, spared: key => SpellPickId(key) is { } id && spared(id), tested: false) is { } found ? SpellPickId(found) : null;
+        return ItemAimHost.PickAt(aim, at, PointedTile(screen));
     }
 
     private SpellPick? ItemAimPickAt(AreaItemAim aim, string? at, SpellLocation? tile) => ItemAimHost.PickAt(aim, at, tile);

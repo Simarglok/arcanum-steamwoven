@@ -139,7 +139,8 @@ public partial class TerrainViewerApp
     /// (ARC-RENDER-011) is see-through for the pick, as the original skips walls with OWAF_TRANS_LEFT/RIGHT.</summary>
     /// <param name="roofs">False only for the roof smoke, to find a body under a roof.</param>
     /// <param name="spared">Objects the pick sees through besides the click-through ones (the spell cursor's, ARC-MAGIC-021).</param>
-    private protected AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null)
+    /// <param name="tested">Whether a hidden body is refused for the objects of the pointer's tile (<see cref="AreaPointerPick"/>); false for a cursor that runs its own target test.</param>
+    private protected AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null, bool tested = true)
     {
         if (_readyArea is not { } area || HoverIndex() is not { } index) return null;
         spared ??= _pressSpared;
@@ -150,11 +151,12 @@ public partial class TerrainViewerApp
         // ARC-UI-004: an item the PC took is no longer in the world.
         // ARC-WORLD-016: a companion is picked where it is drawn now, never on its T0 cell.
         // ARC-WORLD-017: a companion standing on another map is not picked on its T0 cell here.
-        return index.Pick(command => !AreaTakenByPc(command) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
+        var found = index.Pick(command => !AreaTakenByPc(command) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
             // ARC-INPUT-5724: a body a spell shrank is picked at the size it is drawn.
             && AreaAlphaAt(_canvas?.AreaPickedBody(command) ?? command, AreaFrames(), transform, sx, sy) != 0
             && _canvas?.AreaWallFadeOf(command) is null or AreaWallFade.None
             && spared?.Invoke(command.Identity!.Value) != true, AreaMovingCommands());
+        return found is null || !tested ? found : AreaPointerPick.Settle(found, _areaSession, ShownCastMapNow(), PointedTile(screen), key => index.Contains(key) && spared?.Invoke(key) != true);
     }
 
     /// <summary>Per-frame entry from _Process: cheap unless something the decision reads has changed.</summary>
