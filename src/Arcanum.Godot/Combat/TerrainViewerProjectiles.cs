@@ -282,6 +282,7 @@ public partial class TerrainViewerApp
         public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result)
         {
             app.HeroWeaponWornOut(result.Wear, wall, false);
+            app.HeroWeaponLostToOwnMiss(result.Resolution, result.Criticals, result.Wear);
             app.PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal);
             app.HeroOutOfAmmunition(result.Resolution?.Refusal, wall, false);
         }

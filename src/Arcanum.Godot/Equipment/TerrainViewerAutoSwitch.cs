@@ -12,37 +12,25 @@ namespace Arcanum.TerrainViewer;
 // each wear, as the taunts' host does, and asks the session for the re-wield with the target's distance.
 public partial class TerrainViewerApp
 {
-    /// <summary>
-    /// After an attack of the hero on <paramref name="struck"/>: when the setting is on and the attack's wear broke (or deleted) the hero's weapon, wields the best
-    /// weapon the hero holds for that target (<see cref="GameSessionOwner.WieldBestWeapon"/>). The cell distance is the Chebyshev one the attack reads; without a
-    /// hero cell the choice has no target. Returns the entity wielded, or null.
-    /// </summary>
-    private protected string? HeroWeaponWornOut(SessionAttackWearResult? wear, AreaObjectRecord struck, bool magneticInversion)
-    {
-        return AreaHeroAutoSwitch.WornOut(_gameSettings.AutoSwitchWeapons, wear) ? HeroWieldBest("wear", struck, magneticInversion) : null;
-    }
+    /// <summary>After an attack of the hero on <paramref name="struck"/> whose wear broke or deleted its weapon (<see cref="AreaHeroAutoSwitch.WornOut"/>). Returns the entity wielded, or null, as every method here.</summary>
+    private protected string? HeroWeaponWornOut(SessionAttackWearResult? wear, AreaObjectRecord struck, bool magneticInversion) =>
+        AreaHeroAutoSwitch.WornOut(_gameSettings.AutoSwitchWeapons, wear) ? HeroWieldBest("wear", struck, magneticInversion) : null;
 
-    /// <summary>
-    /// ARC-COMBAT-1738 (OH3 case a, the attack dispatcher's no-ammunition branch): the hero's attack the ammunition check refused (<see cref="AttackRefusal.OutOfAmmunition"/>, the ammunition test answers
-    /// 0) wields the best weapon for the struck object when the setting is on. Returns the entity wielded, or null.
-    /// </summary>
+    /// <summary>ARC-COMBAT-1738: after an attack of the hero the ammunition check refused, with the struck object as the hint.</summary>
     private protected string? HeroOutOfAmmunition(AttackRefusal? refusal, AreaObjectRecord? struck, bool magneticInversion) =>
         AreaHeroAutoSwitch.OutOfAmmunition(_gameSettings.AutoSwitchWeapons, refusal) ? HeroWieldBest("no-ammunition", struck, magneticInversion) : null;
 
-    /// <summary>
-    /// ARC-COMBAT-2698 (0x4B3170, 0x4B83E0): the hero's throw of a weapon the ammunition check refused (<see cref="SessionHeroThrowResult.AmmunitionShort"/>) runs the same auto switch as an attack the check refused,
-    /// with the aimed critter (if any) as the hint; the thrown weapon already lies on the hero's tile, so the choice never counts it. Returns the entity wielded, or null.
-    /// </summary>
+    /// <summary>ARC-COMBAT-2698: the same for a refused throw of a weapon, with the aimed critter (if any) as the hint; the thrown weapon already lies on the hero's tile, so the choice never counts it.</summary>
     private protected string? HeroThrowOutOfAmmunition(SessionHeroThrowResult result, AreaObjectRecord? aimed) =>
         result.AmmunitionShort ? HeroOutOfAmmunition(AttackRefusal.OutOfAmmunition, aimed, false) : null;
 
-    /// <summary>
-    /// ARC-COMBAT-1738 (OH3 case c, the damage step's item-loss branches, messages 19, 22 and 23): an attack that struck the hero (an NPC's hit, an arrow, a throw) and took its
-    /// wielded weapon (the "drop weapon" critical, the "destroy weapon" and "explode weapon" criticals, the "damage weapon" critical that broke it) wields the best weapon
-    /// the hero still holds, with the attacker as the hint for the choice. Returns the entity wielded, or null.
-    /// </summary>
+    /// <summary>ARC-COMBAT-1738: after an attack that struck the hero (an NPC's hit, an arrow, a throw) and took its weapon (<see cref="AreaHeroWeaponLoss"/>), with the attacker as the hint.</summary>
     private protected string? HeroWeaponLostToStrike(SessionAttackResult result, AreaObjectRecord? attacker, bool magneticInversion) =>
         AreaHeroAutoSwitch.LostToStrike(_gameSettings.AutoSwitchWeapons, result) ? HeroWieldBest("struck", attacker, magneticInversion) : null;
+
+    /// <summary>After the hero's own critical miss that took its weapon (ledger R6326-1), with the hero itself as the hint.</summary>
+    private protected string? HeroWeaponLostToOwnMiss(AttackResolution? resolution, IReadOnlyList<SessionCriticalStep> criticals, SessionAttackWearResult? wear) =>
+        _areaSession is { } owner && AreaHeroAutoSwitch.LostToOwnMiss(_gameSettings.AutoSwitchWeapons, resolution, criticals, wear) ? HeroWieldBest("own-miss", "self", AreaHeroAutoSwitch.OwnHint(owner)) : null;
 
     // A spell took the hero's weapon (Disarm), with its caster as the hint; a caster left over from another session asks nothing.
     private void HeroWeaponLostToSpell(SessionSpellDamageStep step)
@@ -52,13 +40,17 @@ public partial class TerrainViewerApp
 
     private string? HeroWieldBest(string why, AreaObjectRecord? hint, bool magneticInversion)
     {
-        if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
         (long X, long Y)? hero = _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at ? (at.X, at.Y) : null;
-        var result = AreaHeroAutoSwitch.Wield(owner, host, _areaKitWear, CritterArtFileExists, hint is null ? null : LiveWorldCell(hint), hero, magneticInversion);
+        return HeroWieldBest(why, hint?.Key.ToString() ?? "none", AreaHeroAutoSwitch.Target(hint is null ? null : LiveWorldCell(hint), hero, magneticInversion));
+    }
+
+    private string? HeroWieldBest(string why, string hint, SessionWieldTarget? target)
+    {
+        if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
+        var result = AreaHeroAutoSwitch.Wield(owner, host, _areaKitWear, CritterArtFileExists, target);
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
         ShowEquipBest(result);
-        GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint?.Key.ToString() ?? "none"} disposition={result.Disposition} failure={result.Failure}"
-            + $" wielded={wielded} unsupported=[{string.Join(",", result.Steps.Where(step => step.Unsupported is not null).Select(step => step.Unsupported))}]");
+        GD.Print(AreaHeroAutoSwitch.Describe(why, hint, wielded, result));
         return wielded;
     }
 }

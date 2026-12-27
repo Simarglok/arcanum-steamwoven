@@ -727,7 +727,6 @@ Arcanum.TerrainViewer,HeroSpeechState,,exempt,host
 Arcanum.TerrainViewer,HeroStartsAttackBack,,exempt,host
 Arcanum.TerrainViewer,HeroStepGate,,pending,
 Arcanum.TerrainViewer,HeroThrowItem,,pending,
-Arcanum.TerrainViewer,HeroThrowOutOfAmmunition,,exempt,host
 Arcanum.TerrainViewer,HeroUseItem,,pending,
 Arcanum.TerrainViewer,HeroUseItemOnTile,,pending,
 Arcanum.TerrainViewer,HeroWeaponPrototype,,exempt,reference
