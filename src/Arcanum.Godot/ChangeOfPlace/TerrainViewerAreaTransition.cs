@@ -149,7 +149,7 @@ public partial class TerrainViewerApp
         RetireRest();
         RetireWorldMap();
         EndMainMenuForTeardown();
-        EndSaveList();
+        if (!_menuAwaitsScene) EndSaveList(); // before the first scene the load window stands like the menu (EndMainMenuForTeardown)
         UnbindAreaInventory();
         UnbindAreaCompanions();
         // A session a map transfer carries outlives the scene it leaves (ARC-WORLD-031).
