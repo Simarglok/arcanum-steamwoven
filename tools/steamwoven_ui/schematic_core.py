@@ -49,6 +49,7 @@ THIN_WIDTH = (4, 8)                     # source px: art at least as wide as the
 #                                         it 3 px of interior or less); a hair-line below that is all mixture (its own colours would print as two dark rims round nothing) and takes the colour of its middle
 HAIR_EDGE = 3                           # source px from wider art where its soft edge ends and a hair-line can begin
 HAIR_LENGTH = 12                        # source px: a shorter piece is a crumb or a corner of wider art
+HAIR_FAINT = 0.15                       # of the way from ground to clear art: what is drawn this strongly and joins a hair-line belongs to it
 HAIR_KNOT = 100                         # source px of area: less art that wide is a swelling of a hair-line, not wider art
 MAX_SCALE = 0.03                        # fit bounds
 MAX_SHIFT = 5.0
@@ -228,7 +229,9 @@ def thin_parts(image: pngio.Image, key: str) -> bytes:
     beside = ndi.binary_dilation(wide, np.ones((3, 3)), iterations=HAIR_EDGE)
     lines, _ = ndi.label(art & ~beside, np.ones((3, 3)))        # clear art only: the ground's own haze round an object is no line
     long = np.array([False, *(max(rows.stop - rows.start, columns.stop - columns.start) >= HAIR_LENGTH for rows, columns in ndi.find_objects(lines))])
-    hair = ndi.binary_dilation(long[lines], np.ones((3, 3)), iterations=fit.KEY_EDGE_ZONE) & ~beside
+    faint = ((rgb - colour) ** 2).sum(-1) >= (max(fit.KEY_LOW_MIN, spread + 2) + fit.KEY_SOFT * HAIR_FAINT) ** 2
+    whole = ndi.binary_propagation(long[lines], np.ones((3, 3)), faint & ~beside)     # on to the pale end of the line, where it is half lost in the ground
+    hair = ndi.binary_dilation(whole, np.ones((3, 3)), iterations=fit.KEY_EDGE_ZONE) & ~beside
     return np.where(hair, fit.HAIR, held & ~broad).astype(np.uint8).tobytes()
 
 

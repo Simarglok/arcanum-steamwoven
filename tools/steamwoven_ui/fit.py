@@ -455,9 +455,10 @@ def _hair_colours(data: bytearray, w: int, h: int, hair: list[int], colour: tupl
         core = near[:max(1, round(len(near) * HAIR_CORE))]
         middle = tuple(sum(data[j * 4 + c] for j in core) / len(core) for c in range(3))
         art = sorted((clean[j] for j in (near if channels else core) if clean[j][0] >= HAIR_ART_MIN), key=lambda one: _luma(one[1]) / one[0])
-        art = art[:max(1, round(len(art) * HAIR_SHADE))]
-        weight = sum(a for a, _ in art)
-        found[i] = middle, tuple(max(0.0, sum(rgb[c] for _, rgb in art) / weight) for c in range(3)) if weight else middle
+        art = art[:math.ceil(len(art) * HAIR_SHADE)]
+        art = art or [max((clean[j] for j in core), key=lambda one: one[0])]       # nothing but the pale end of a line: its purest pixel
+        weight = max(sum(a for a, _ in art), 1e-3)
+        found[i] = middle, tuple(max(0.0, sum(rgb[c] for _, rgb in art) / weight) for c in range(3))
     return found
 
 
