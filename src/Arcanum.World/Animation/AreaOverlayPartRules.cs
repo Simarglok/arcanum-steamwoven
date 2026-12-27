@@ -1,5 +1,4 @@
 using Arcanum.Data.Terrain;
-using Arcanum.Simulation;
 
 namespace Arcanum.World;
 
@@ -27,7 +26,6 @@ public static class AreaOverlayPartRules
     /// </summary>
     /// <param name="underlay">Whether the part is an underlay (object field 8).</param>
     /// <param name="cropsUnderlay">Whether the underlay of a shrunk object is cut instead of scaled (the rule switch <c>ShrunkUnderlayIsCropped</c>).</param>
-    [OriginalFunction(0x443620, OriginalFunctionScope.Partial)]
     public static AreaDrawCommand PlacePart(AreaDrawCommand full, int percent, uint objectFlags, bool underlay, bool cropsUnderlay)
     {
         ArgumentNullException.ThrowIfNull(full);
@@ -35,7 +33,7 @@ public static class AreaOverlayPartRules
         var part = Scale(full, percent);
         if (AreaObjectFlags.IsShrunk(objectFlags)) part = Shrink(part, underlay, cropsUnderlay);
         var at = part.Destination;
-        return Wades(objectFlags) ? part with { Destination = new TerrainRect(at.X, checked(at.Y + WadingShift), at.Width, at.Height) } : part;
+        return part with { Destination = new TerrainRect(at.X, checked(at.Y + WadingDrop(Wades(objectFlags))), at.Width, at.Height) };
     }
 
     private static AreaDrawCommand Scale(AreaDrawCommand full, int percent)

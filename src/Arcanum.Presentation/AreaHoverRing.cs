@@ -134,7 +134,7 @@ public static class AreaHoverRingRules
     /// <summary>
     /// The command that draws <paramref name="frame"/> as a ring of the object whose body is <paramref name="body"/> (as the canvas holds it
     /// this submission): additive, unlit (the colour is the draw's tint), placed at the body's anchor (its destination plus its hotspot, the
-    /// tile's centre and the object's offsets) plus the frame's delta less its centre; a wading body's ring is lower (0x443880, <see cref="AreaOverlayPartRules.WadingShift"/>). Null for a
+    /// tile's centre and the object's offsets) plus the frame's delta less its centre; a wading body's ring is lower (<see cref="AreaOverlayPartRules.WadingShift"/>). Null for a
     /// body without a hotspot (one a seam moved without placing it from its frame).
     /// </summary>
     public static AreaDrawCommand? Command(AreaDrawCommand body, AreaHoverRingFrame frame)
