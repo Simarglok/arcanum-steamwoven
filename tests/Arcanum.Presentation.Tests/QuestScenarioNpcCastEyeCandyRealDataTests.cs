@@ -148,7 +148,7 @@ public sealed class QuestScenarioNpcCastEyeCandyRealDataTests
         var animated = all.Where(s => (caster.SpellRecord(s)?.Run.CastAnimation ?? -1) != -1).ToArray();
         var secondary = all.Where(s => Entry(s, SpellEyeCandyTable.SecondaryCast).Art is not null).ToArray();
         var lit = all.Where(s => Entry(s, SpellEyeCandyTable.Cast) is { Art: not null, Light: not null }).ToArray();
-        // ARC-MAGIC-5760: goals 83 and 84 (a casting animation) and the release's own caster entry are of item and script records only: no spell of the books has either.
+        // Goals 83 and 84 (a casting animation) and the release's own caster entry are of item and script records only: no spell of the books has either.
         CollectionAssert.AreEqual(new[] { 207, 208 }, animated);
         CollectionAssert.AreEqual(new[] { 116, 117, 118, 119 }, secondary);
         Assert.IsTrue(Enumerable.Range(0, SpellBookRules.Spells).All(lit.Contains), "every spell of the books lights its caster while it is cast");

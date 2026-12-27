@@ -153,7 +153,7 @@ public sealed partial class QuestWorld
         return timing is null && background is null ? null : new CastEyeCandyAnimation(timing, background, release, 0, pace) { Art = _spellData?.EyeCandy?.Entry(spell, SpellEyeCandyTable.Cast).Art };
     }
 
-    /// <summary>ARC-MAGIC-5760: the eye candies the casting goals of the shown map's critters show now, as the viewer's overlay host answers them for the draw (the kit plays no other eye candy).</summary>
+    /// <summary>The eye candies the casting goals of the shown map's critters show now, as the viewer's overlay host answers them for the draw (the kit plays no other eye candy).</summary>
     public IReadOnlyList<ShownOverlay> ShownCastEyeCandies() => [.. new AreaEyeCandyHost(Session, index => _spellData?.EyeCandy?.At(index), (art, parts) =>
         AreaCastEyeCandy.Clips(art, parts, CastClip) is { Timing: { Frames: > 0 } clip } clips && clips.Pace?.PaceMs is { } pace
             ? new(clip.Frames, clip.ActionFrame, pace, clips.Background?.Frames ?? 0, parts.TimesRelease, false) : null).Shown()];

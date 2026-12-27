@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-MAGIC-5760 (stage "npc-cast", only when named; ledger R5760-1): an NPC's cast eye candy is drawn on its body in every frame of its casting goal's play and in none after it, and its light stands with it.
+    // An NPC's cast eye candy is drawn on its body in every frame of its casting goal's play and in none after it, and its light stands with it.
     // Who has it and when it starts and ends is the headless QuestScenarioNpcCastEyeCandyRealDataTests'; here is the draw. ARC_NPC_CAST_CAPTURE (an absolute directory) keeps three PNGs of the play; they stay local
     // (derived from the player's art).
     private async Task RunNpcCastEyeCandySmokeAsync(TerrainLoadResult? mapMode)

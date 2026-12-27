@@ -620,7 +620,7 @@ public partial class TerrainViewerApp
                         + $" action={notice.CastSwing.ActionFrameMs} rest={notice.CastSwing.RestMs}");
                     break;
                 case AreaAiNoticeKind.CastOverlay:
-                    // ARC-MAGIC-5760 (goal 84): the run sounds at its begin.
+                    // The run sounds at its begin.
                     EyeCandyHostNow()?.Play(notice.Npc, SpellEyeCandyRules.EntryIndex(notice.Spell, SpellEyeCandyRules.Cast), 0, -1);
                     break;
                 case AreaAiNoticeKind.Release:

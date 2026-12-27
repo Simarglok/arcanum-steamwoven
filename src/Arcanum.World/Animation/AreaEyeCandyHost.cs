@@ -101,7 +101,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     }
 
     /// <summary>
-    /// ARC-MAGIC-5760 (ledger R5760-1): the cast eye candies the casting goals of NPCs, companions and created critters show on their casters now. The goal's own frame holds the entry from the play's start on, so it is shown
+    /// The cast eye candies the casting goals of NPCs, companions and created critters show on their casters now. The goal's own frame holds the entry from the play's start on, so it is shown
     /// exactly while the goal is in the table (its end, an interrupt, a death, the map's close) and again after a load; the frames follow from the goal's node and the wait left to its next step.
     /// </summary>
     private IEnumerable<ShownOverlay> Casts()

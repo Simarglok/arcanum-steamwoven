@@ -227,7 +227,7 @@ public enum AiCastGoalStart
 /// </summary>
 public readonly record struct AiCastSwing(bool Plays, int ActionFrameMs = 0, int RestMs = 0)
 {
-    /// <summary>ARC-MAGIC-5760: the cast eye candy the goal holds and shows on its caster until it ends; null when nobody draws it.</summary>
+    /// <summary>The cast eye candy the goal holds and shows on its caster until it ends; null when nobody draws it.</summary>
     public GoalEyeCandy? EyeCandy { get; init; }
 }
 

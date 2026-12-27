@@ -132,7 +132,7 @@ public sealed class SpellEyeCandyRulesTests
         Assert.IsFalse(new EyeCandyParts(false, true, false).TimesRelease);
     }
 
-    // ARC-MAGIC-5760: the frames read back from the goal's node and the wait left are the frames the animation shows when it is stepped live.
+    // The frames read back from the goal's node and the wait left are the frames the animation shows when it is stepped live.
     [TestMethod]
     public void The_frames_of_a_casting_goal_follow_from_its_node_and_the_wait_left()
     {

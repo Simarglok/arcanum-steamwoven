@@ -122,7 +122,7 @@ public sealed class CastEyeCandyAnimation
     }
 
     public long StartMs { get; }
-    /// <summary>ARC-MAGIC-5760: the art id of the cast entry this animation plays (its frame 0), which the caster's goal holds while it shows it; null when nobody draws it.</summary>
+    /// <summary>The art id of the cast entry this animation plays (its frame 0), which the caster's goal holds while it shows it; null when nobody draws it.</summary>
     public uint? Art { get; init; }
     /// <summary>No cast eye candy plays: the release runs at the start and the goal ends.</summary>
     public bool Immediate { get; }
@@ -201,7 +201,7 @@ public sealed class CastEyeCandyAnimation
     }
 
     /// <summary>
-    /// ARC-MAGIC-5760: the frames a casting goal's eye candy shows now, from what the goal's run holds (so a loaded run shows what it showed): <paramref name="released"/> is whether its action frame passed
+    /// The frames a casting goal's eye candy shows now, from what the goal's run holds (so a loaded run shows what it showed): <paramref name="released"/> is whether its action frame passed
     /// (node 3) and <paramref name="remainingMs"/> the wait left to its next step. A step that is late (the owner's run waits) goes no further than its action frame.
     /// </summary>
     public static (int Frame, int BackgroundFrame) FramesAt(EyeCandyFacts facts, bool missile, bool released, long remainingMs)

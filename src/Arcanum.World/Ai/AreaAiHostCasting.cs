@@ -94,7 +94,7 @@ public sealed partial class AreaAiHost
         }
         // ARC-WORLD-105: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1), as the hero's does.
         var (planned, releases) = play.PlayThrough(_scene.MissileArt(r.Spell));
-        // ARC-MAGIC-5760 (0x456D20 → 0x4CCF70): the goal holds the eye candy it shows on the caster, whoever that is; it leaves with the goal, whatever ends it (0x431A40, 0x429CD0).
+        // The goal holds the eye candy it shows on the caster, whoever that is; it leaves with the goal, whatever ends it (0x431A40, 0x429CD0).
         // The spell run is the frame's own field, so the eye candy carries no tag.
         var swing = planned with { EyeCandy = play.Art is { } art ? new(art, SpellEyeCandyRules.EntryIndex(r.Spell, SpellEyeCandyRules.Cast), -1) : null };
         if (!releases) _noRelease.Add(run);
@@ -208,7 +208,7 @@ public sealed partial class AreaAiHost
         var castAnimation = (caster.SpellRecord(choice.Spell)?.Run.CastAnimation ?? -1) != -1;
         if (RunOf(npc) is not { } held || held.Bottom.Goal is not (GoalType.CastSpell or GoalType.AttemptSpell))
         {
-            // ARC-MAGIC-5760 (0x455C30, goal 84, ledger R5760-2): beside goal 82 the start plays the cast entry once as an overlay run of its own; goal 83 shows none, and a cast queued below starts none.
+            // Beside goal 82 the start plays the cast entry once as an overlay run of its own; goal 83 shows none, and a cast queued below starts none.
             if (castAnimation && _session.QuerySpellRuns()[run] is { } started && caster.TargetStillValid(started))
                 _notices.Add(new(AreaAiNoticeKind.CastOverlay, npc, started.Target?.Id) { Spell = choice.Spell, Run = run });
             return new(run, CastAnimation: castAnimation);
