@@ -131,6 +131,19 @@ public partial class ViewerToolsApp
             sheet = _sheetNpc!.View.Name;
             GD.Print($"ARC-UI-1127 item-aim identify sheet entity={patientNpc.Id} name={sheet} level={_sheetNpc.View.Level}");
             EndSheet();
+            // 8a. The checks on a door or window read the light it is drawn with, not its own tile's (ledger R6385-1): the row's reader (traps) and the lock's target agree with the drawn light.
+            if (_areaPortals is { } lightPortals && _readyArea is { } lightArea)
+            {
+                var rows = lightArea.Snapshot.Objects.Where(row => row.Type == 1).ToDictionary(row => row.Key);
+                var read = lightPortals.All.Where(portal => rows.ContainsKey(portal.Key)).ToArray();
+                foreach (var portal in read)
+                    Require(AreaRowLightLevel(rows[portal.Key]) == AreaPortalLightLevel(portal), $"the row of {portal.Entity} reads the portal's own light");
+                var apart = read.Where(portal => AreaPortalLightLevel(portal) != AreaCellLightLevel(portal.Cell.X, portal.Cell.Y)).ToArray();
+                if (apart.FirstOrDefault() is { } other)
+                    Require(AiPickLockTarget(other.Entity)?.Light == AreaPortalLightLevel(other), $"the pick of {other.Entity} reads the portal's own light");
+                GD.Print($"ARC-WORLD-6392 item-aim portal-light portals={read.Length} other-than-their-tile={apart.Length}");
+            }
+
             // 8b. ARC-DEV-4556 (#4545): the viewer's PickContainer composition, run on the nearest locked container with no unlock script (the headless QuestScenarioItemAimRealDataTests pick on the kit's full light): the pick reads
             //     the light at the container's cell, the session decides it, the status line says so, and the guards around the container are asked for their witnesses (silent: mode 0 when the lock opened, mode 1 when it failed).
             //     No walk (the old step walked 20 s): the pick is asked directly, the walk and turn are the hero runs' own.

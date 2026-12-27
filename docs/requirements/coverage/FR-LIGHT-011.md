@@ -10,7 +10,7 @@ The darkness penalty for skill and attack checks is researched (ARC-RES-044, ARC
 
 a darkness-penalty icon in the combat aim panel (ARC-UI-124);
 
-**ARC-WORLD-1149:** the light level of a cell (`LightLuminance.Gray` over `AreaLocalLighting.LightLevel`: the grey, weights 0.30/0.59/0.11 of 255, of the colour an object there is lit with: tile ambient of the game hour, sector lights as animated, the lights creatures carry), which the viewer feeds into the hero's melee, ranged and thrown attack on an NPC (`SessionAttack.TargetLight`, `SessionHeroThrow.StruckLight`), the combat panel's hit chance (`QueryHeroAttackChance`), the hero's lockpicking of a portal (the portal's cell) and the spot roll of a trap object (its cell, `AreaTraps`), whatever the lighting toggle shows;
+**ARC-WORLD-1149:** the light level of a cell (`LightLuminance.Gray` over `AreaLocalLighting.LightLevel`: the grey, weights 0.30/0.59/0.11 of 255, of the colour an object there is lit with: tile ambient of the game hour, sector lights as animated, the lights creatures carry), which the viewer feeds into the hero's melee, ranged and thrown attack on an NPC (`SessionAttack.TargetLight`, `SessionHeroThrow.StruckLight`), the combat panel's hit chance (`QueryHeroAttackChance`), the hero's lockpicking of a portal and the spot roll of a trap object (its cell, `AreaTraps`), whatever the lighting toggle shows;
 
 full light on a map without lighting;
 
@@ -19,6 +19,8 @@ full light on a map without lighting;
 **ARC-MAGIC-1280:** the overlay runs are saved ([saved runs](../../architecture/saved-runs.md#overlay-runs-arc-magic-1280)), so a loaded game shows the maintained glow again with no second cast (the stage `eye-light` saves and loads it).
 
 An NPC's attacks on the hero and on others read the light of the target's cell (`AreaAiHost`), and so do a container's pick and a trap's disarming (ARC-UI-1127, ARC-SKILLS-1156); a concealed hero's or follower's margin reads the light at it (ARC-AI-1518, -1560).
+
+**ARC-WORLD-6392:** a check on a door or window (the lockpick of the hero and of an NPC, the spot and disarm rolls of a trap on it) reads the light it is drawn with (`AreaLocalLighting.PortalLightLevel`), not its own tile's; a blow at one has no hit chance in the original ([ledger R6392](../../research/ledger/ARC-WORLD-6392.md)).
 
 ## Left
 
