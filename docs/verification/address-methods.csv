@@ -508,6 +508,7 @@ Arcanum.Simulation,GeneratedOnceSeed,,pending,
 Arcanum.Simulation,GetUpFrame,,pending,
 Arcanum.Simulation,Guard,,pending,
 Arcanum.Simulation,HandsWear,,pending,
+Arcanum.Simulation,HasActionArt,IAiGoalWorld,exempt,host
 Arcanum.Simulation,HeroAttackHit,,pending,
 Arcanum.Simulation,HeroAttackRepeats,,pending,
 Arcanum.Simulation,HeroAttackTauntFacts,,exempt,reference
