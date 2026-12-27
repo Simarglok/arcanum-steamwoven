@@ -42,7 +42,7 @@ public sealed class AreaExtraArt : IDisposable
     private readonly AreaExtraArtLimits _limits;
     private readonly Dictionary<AreaMappingRole, IReadOnlyDictionary<int, string>?> _tables = [];
     private readonly Dictionary<uint, AreaExtraArtLoad> _loads = [];
-    // ARC-RENDER-5758: the art ids whose file is missing, drawn from art/badart.art; apart from _loads, which Exists reads.
+    // The art ids whose file is missing, drawn from art/badart.art; apart from _loads, which Exists reads.
     private readonly Dictionary<uint, AreaExtraArtLoad> _badArts = [];
     private long _rgbaBytes;
 
@@ -71,7 +71,7 @@ public sealed class AreaExtraArt : IDisposable
     }
 
     /// <summary>
-    /// ARC-RENDER-5758 (ledger MA5, 0x51AA90): <see cref="Load"/>, but an art id whose name resolves and whose file no resource holds is drawn from <c>art/badart.art</c> (one frame of 1 x 2 pixels), as the original's art cache does: the
+    /// As <see cref="Load"/>, but an art id whose name resolves and whose file no resource holds is drawn from <c>art/badart.art</c> (one frame of 1 x 2 pixels), as the original's art cache does (0x51AA90, ledger MA5): the
     /// installed data has no busted picture for most grilles. <see cref="Exists"/> still answers no for the id.
     /// </summary>
     public AreaExtraArtLoad LoadOrBadArt(uint aid)

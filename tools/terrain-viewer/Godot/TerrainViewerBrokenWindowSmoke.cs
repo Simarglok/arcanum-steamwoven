@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// ARC-RENDER-5758 (ledger LK12, MA5) native observation (part of the stage "object-art", with --hero): every whole window within a few cells of one window of the shown map is broken through the session's damage, as a spell's area does it,
+    /// Native observation (part of the stage "object-art", with --hero): every whole window within a few cells of one window of the shown map is broken through the session's damage, as a spell's area does it,
     /// and drawn from its busted ART at once and after the map's portals are built again (as a map change and a load do); a window whose busted file the install has not is drawn from art/badart.art. The windows are whole again afterwards.
     /// ARC_AREA_BROKEN_WINDOW_CAPTURE=PREFIX saves the view as PREFIX-before.png and PREFIX-after.png (never committed).
     /// </summary>

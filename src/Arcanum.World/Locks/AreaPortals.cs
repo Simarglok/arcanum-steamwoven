@@ -17,7 +17,7 @@ public sealed record AreaPortal(AreaObjectKey Key, string Entity, AreaStepCell C
     /// <see cref="Art"/>, <see cref="FramesPerSecond"/> and <see cref="Frames"/> are then those of that art.</summary>
     public uint? ArtId { get; init; }
 
-    /// <summary>ARC-RENDER-5758: the art id the map's data gives the portal, frame bits included; null when the maker of the record does not know it (the portal then takes no busted ART).</summary>
+    /// <summary>The art id the map's data gives the portal, frame bits included; null when the maker of the record does not know it (the portal then takes no busted ART).</summary>
     public uint? DataArt { get; init; }
 
     /// <summary>The visual of one frame of the portal's ART, or null when the ART has no such frame.</summary>

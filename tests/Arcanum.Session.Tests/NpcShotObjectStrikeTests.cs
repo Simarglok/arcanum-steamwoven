@@ -55,7 +55,7 @@ public sealed class NpcShotObjectStrikeTests
         Assert.IsTrue(owner.QueryObject(door).Damage > 0);
     }
 
-    // ARC-RENDER-5758 (LK12): the break of a window by an NPC writes the same busted flag as the hero's and a spell's, from which the busted ART follows.
+    // The break of a window by an NPC writes the same busted flag as the hero's and a spell's, from which the busted ART follows.
     [TestMethod]
     public void AnNpcsArrowsLeaveAWindowBusted()
     {

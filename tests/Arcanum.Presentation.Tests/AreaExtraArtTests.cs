@@ -68,7 +68,7 @@ public sealed class AreaExtraArtTests
         });
     }
 
-    // ARC-RENDER-5758 (ledger MA5, 0x51AA90).
+    // The stand-in for a missing file (ledger MA5, 0x51AA90).
     [TestMethod]
     public void AMissingFileIsDrawnFromBadArtOnlyWhenAskedAndExistsStillSaysNo()
     {

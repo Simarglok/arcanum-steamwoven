@@ -160,7 +160,7 @@ public partial class ViewerToolsApp
                         if (only?.Contains("object-art") == true) await RunAreaObjectArtStageAsync();
                         // ARC-SCRIPT-1778: the same stage on a container and a door of the map (the new art closed and open, the new art's frames and open frame, the data's id returns the T0 body).
                         if (only?.Contains("object-art") == true) await RunAreaOpenableArtStageAsync();
-                        // ARC-RENDER-5758 (LK12): with it, a window a break left busted is drawn from its busted ART, also when the map's portals are built again.
+                        // With it, a window a break left busted is drawn from its busted ART, also when the map's portals are built again.
                         if (only?.Contains("object-art") == true) await RunAreaBrokenWindowStageAsync();
                         // ARC-SCRIPT-1779 (AN10): with it, an item takes another ground art id: an NPC's item dropped next to the hero, and an item a T0 body draws where it lies.
                         if (only?.Contains("object-art") == true) await RunAreaObjectArtItemsStageAsync();

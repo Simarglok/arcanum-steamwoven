@@ -46,7 +46,7 @@ public sealed class AreaExtraArtOriginalTests
         Assert.AreEqual(80, maps);
         Assert.AreEqual(0, failed.Count, string.Join("; ", failed.Take(20)));
     }
-    /// <summary>ARC-RENDER-5758 (opt-in, DAT_ROOT = the game folder; ledger LK12, MA5): every window of every map's sector files, the main map included: which are whole, which the data already holds busted, and that the busted ART of
+    /// <summary>Opt-in (DAT_ROOT = the game folder): every window of every map's sector files, the main map included: which are whole, which the data already holds busted, and that the busted ART of
     /// each whole one can be drawn: its own one-frame picture, or <c>art/badart.art</c> where the install has no file (the grilles and a few others). Ids and counts only.</summary>
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_whole_window_has_a_busted_picture_or_the_originals_stand_in()

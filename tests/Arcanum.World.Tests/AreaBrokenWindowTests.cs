@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-RENDER-5758 (ledger LK12, OD8, 0x4F06E0): which art id a door or window has after a break, a map change, a load and a script's change art number. Invented portals; no original data.</summary>
+/// <summary>Which art id a door or window has after a break, a map change, a load and a script's change art number. Invented portals; no original data.</summary>
 [TestClass]
 public sealed class AreaBrokenWindowTests
 {

@@ -89,7 +89,7 @@ public sealed class ObjectArtNumberTests
         Assert.IsTrue(outOfRange);
     }
 
-    // ARC-RENDER-5758 (ledger LK12, 0x4EC830).
+    // The busted id of a window (ledger LK12, 0x4EC830).
     [TestMethod]
     public void Only_a_window_has_a_busted_art_and_a_busted_one_keeps_its_id()
     {
