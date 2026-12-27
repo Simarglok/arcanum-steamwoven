@@ -481,7 +481,7 @@ class DailyTests(unittest.TestCase):
             self.run_daily(dry_run=True)
         lines = [line.split()[0] for line in printed.getvalue().splitlines() if "environment]" in line]
         self.assertEqual(lines, ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "viewer-tests", "data-checks", "smoke", "export-gates", "package-mac",
-                                 "package-win"])
+                                 "package-win", "release"])
 
     def test_failed_smokes_make_no_package_and_the_report_names_each_with_its_log(self) -> None:
         self.write_build("macos", "0" * 40)
