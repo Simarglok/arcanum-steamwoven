@@ -88,7 +88,7 @@ public sealed class InteriorLightRealDataTests
         Assert.AreEqual(0, read.Source!.SectorSchemes[new AreaSectorCoordinate(1234, 1651).Packed]);
     }
 
-    /// <summary>ARC-RENDER-6293 (ledger R6293-4): on a bridge of Tarant every lit lamp that respawns loses its light with its break and has it again after the respawn, and no other light changes.</summary>
+    /// <summary>On a bridge of Tarant (ledger R6293-4) every lit lamp that respawns loses its light with its break and has it again after the respawn, and no other light changes.</summary>
     [TestMethod, TestCategory("RealData")]
     public void A_broken_lamp_of_Tarant_takes_its_light_with_it_until_its_respawn()
     {
