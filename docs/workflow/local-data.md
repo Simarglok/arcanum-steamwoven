@@ -358,11 +358,11 @@ On 2026-12-28 about 30,000 empty folders without a telling name lay there. Each 
 #### Who makes the `.tmp` folders
 
 Codex without an account, on a local stand-in for its server, left none, so real runs were compared instead: the creation times of the 2,007 folders against the start and end
-of the 182 image batches of those days (`codex_batch.py`; the times are in the records of its outbox).
+of the 182 image batches of those days (`codex_batch.py`; the times are in the records of its outbox, 5 s added to the end).
 
 - 1,743 folders (87 %) were made while a batch ran; the batches cover 5 % of the time. One batch made none.
 - 45 batches had an equal stretch without a batch right before them: 465 folders came during these batches, 5 in the stretches before.
-- 264 folders were made outside the batches: 236 within the life of some other Codex session (by the times of the session files, which were not opened), 28 have no explanation.
+- 264 folders were made outside the batches: 236 within the life of some other Codex session (within 10 s of it, by the times of the session files, which were not opened; to the second it is 211), 28 have no explanation.
 - The one folder that is not empty holds Codex's own runtime files.
 
 ## Owner questions
