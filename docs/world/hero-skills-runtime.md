@@ -47,7 +47,7 @@ A hero with background 51 teaches its followers (0x4C2950, [ledger SR11](../rese
 | Question | Answer |
 | --- | --- |
 | Who | The hero's direct followers in the party array, a dead one included. A waiting follower is not in the array; the followers of a follower are not taught |
-| What | In each skill in which the hero is an expert or a master, the tiers up to one below the hero's, one after another. Each needs the follower's own effective level (apprentice 1, expert 9). An apprentice hero teaches nothing, and nothing is lowered |
+| What | In each skill in which the hero is an expert or a master, the tiers up to one below the hero's, one after another. Each needs the follower's own effective level (apprentice 1, expert 9). An apprentice hero teaches nothing, and nothing is lowered (except the stored melee tier of a monstrous follower, which no reader uses: its tier comes from its character level) |
 | When | At once after each training a dialog gives the hero (`tr`, `t:`; the same tier again counts), after a trainer's offer of a first tier, and after each new level of the hero, once the followers have made their own level step. Joining, a new day and a load teach nothing |
 | A follower that leaves | Keeps what it learned: it is its own stored training |
 | Save | The follower's advancement record (`npcs` of the advancement section), as a level step writes it. No field was added; an older save gets the lesson at the hero's next training or level |
@@ -55,6 +55,7 @@ A hero with background 51 teaches its followers (0x4C2950, [ledger SR11](../rese
 `EducatorRules.Teach` is the rule for one skill, `GameSessionOwner.TeachFollower(version, loaded, modifiers)` the lesson of one follower (Refused, in order: `InvalidAdvancement`,
 `NotInParty`, the version, `BudgetExceeded`, the revision; `NoChange` when nothing is learned) and `AreaEducator.Teach` the round over the party.
 The dialog port and `AreaAdvancement.LevelFollowers` call it. A follower whose map data cannot be read then is passed over until the next lesson.
+The headless quest kit (`QuestWorld`, `DialogStage`) gives its talks no sheets of NPCs, so a training there teaches nobody.
 
 ## Snapshot (schema 21)
 

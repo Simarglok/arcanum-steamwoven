@@ -124,6 +124,7 @@ World,AreaOccupancy.cs,Movement
 World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
+World,AreaEducator.cs,Skills
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
 World,AreaPortalSteps.cs,Locks
@@ -297,6 +298,7 @@ Session,GameSessionExperience.cs,Character
 Session,GameSessionFate.cs,Character
 Session,GameSessionFlights.cs,Combat
 Session,GameSessionFocusWipe.cs,Ai
+Session,FollowerTeaching.cs,Skills
 Session,GameSessionFollowerSkills.cs,Skills
 Session,GameSessionFollowers.cs,Party
 Session,GameSessionFrameClocks.cs,Clock

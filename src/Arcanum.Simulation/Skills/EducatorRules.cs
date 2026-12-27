@@ -10,7 +10,7 @@ public static class EducatorRules
 
     /// <summary>
     /// The follower's stored skill value after the teaching. From the tier the follower has now (<paramref name="current"/>, a monstrous one's melee tier included) each next tier below
-    /// <paramref name="teacher"/> is set through <see cref="SkillRules.SetTraining"/>, which refuses one whose minimum <paramref name="level"/> the follower does not reach. Nothing is ever lowered.
+    /// <paramref name="teacher"/> is set through <see cref="SkillRules.SetTraining"/>, which refuses one whose minimum <paramref name="level"/> the follower does not reach. Nothing is lowered, except the stored melee tier of a monstrous follower, which no reader uses.
     /// Who teaches whom (a PC of this background, its direct followers) and when (after each training the PC's setter accepts and after its level rises) is the caller's.
     /// </summary>
     [OriginalFunction(0x4C2950, OriginalFunctionScope.Partial)]
