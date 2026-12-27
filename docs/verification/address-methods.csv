@@ -1010,6 +1010,7 @@ Arcanum.World,Interrupted,,exempt,host
 Arcanum.World,Interrupts,,exempt,reference
 Arcanum.World,IsAnimal,,exempt,host
 Arcanum.World,IsBedArt,,exempt,reference
+Arcanum.World,IsBroken,AreaInventoryHost,exempt,host
 Arcanum.World,IsDead,,exempt,host
 Arcanum.World,IsIdentified,AreaItemScriptHost,exempt,host
 Arcanum.World,IsIdentified,AreaUseScriptHost,exempt,host
