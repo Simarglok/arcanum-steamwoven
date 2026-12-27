@@ -555,4 +555,27 @@ public sealed class AreaEyeCandyHostTests
         Assert.IsTrue(f.Host.PlacesFree("npc:mage", new(true, false, false)));
         Assert.AreEqual(0, f.Host.Lights().Count(), "the light goes with it");
     }
+
+    // The add tests the places before it takes one: a cast that shows already, or the one before it in the queue, is not in its own way.
+    [TestMethod]
+    public void A_cast_does_not_count_itself_against_its_casters_places_and_light_slots()
+    {
+        using var f = new Fixture();
+        const int Spell = 5, Entry = 30;
+        f.Entries[Entry] = new(0x1000, Fore, 77, 5, (9, 8, 7), 0);
+        f.Entries[11] = new(0x1100, Fore, -1, null, (0, 0, 0), 0);
+        for (var i = 0; i < AreaEyeCandyHost.ForegroundPlaces - 1; i++) { Assert.IsTrue(f.Host.Play("npc:mage", 11, 0, i)); f.Run(20); }
+        Assert.IsTrue(f.Host.CastFits("npc:mage", Spell));
+        var run = Casting(f, "npc:mage", Entry);
+        Assert.AreEqual(1, f.Host.Lights().Count());
+        Assert.IsTrue(f.Host.CastFits("npc:mage", Spell), "its own place is the last one");
+        Assert.IsTrue(f.Host.CastSound("npc:mage", Spell), "so it sounds");
+        Assert.IsTrue(f.Session.InterruptGoal(run, GoalInterruptRules.MaxLevel).Succeeded);
+        Assert.IsTrue(f.Host.Play("npc:mage", 11, 0, 9));
+        f.Run(20);
+        Assert.IsFalse(f.Host.CastFits("npc:mage", Spell), "a full list refuses");
+        Assert.IsFalse(f.Host.CastSound("npc:mage", Spell));
+        var full = new AreaEyeCandyHost(f.Session, i => f.Entries.GetValueOrDefault(i), (art, parts) => f.Facts, savedLightSlots: _ => 0b1111);
+        Assert.IsFalse(full.CastFits("npc:other", Spell), "four lights on the caster refuse a lit cast");
+    }
 }
