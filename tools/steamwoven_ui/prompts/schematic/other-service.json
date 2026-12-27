@@ -1,0 +1,723 @@
+{
+ "note": "ARC-UI-6178: the record pictures that Codex moderation refused, described anew for another image service that the owner chooses (schematic_other.py). `what` names the item plainly, `item` says how the item sheet relates to the picture, `parts` are places in the original (shares of its width x and height y), `samples` are arts of accepted pen and wash drawings, `note` goes into the list.",
+ "same_picture": {
+  "767": 622
+ },
+ "records": {
+  "520": {
+   "slug": "elephant-gun",
+   "title": "Elephant Gun",
+   "what": "A heavy single-barrelled hunting rifle of the 19th century: a wooden stock, an old-fashioned hammer lock, and a very thick round barrel. In the game it is made of a hunting rifle and a large iron pipe.",
+   "item": "The third picture on the sheet is the same gun seen from the same side: brown stock, brass lock with a tall hammer, steel barrel with thicker rings.",
+   "parts": [
+    "THE STOCK, x 0.01 to 0.22, y 0.51 to 0.77: a big dark wooden butt, its flat end at the left; a separate rounded hump on top at (0.20, 0.55); a short pointed spur below at (0.25, 0.62).",
+    "THE WRIST, thin, from (0.24, 0.62) up to the lock at (0.28, 0.45), light metal, with a small round knob at (0.24, 0.44).",
+    "THE HAMMER: a thin upright piece from (0.25, 0.42) to (0.245, 0.31), and a smaller curved one beside it at (0.275, 0.36).",
+    "THE LOCK, x 0.27 to 0.36, y 0.39 to 0.48: small dark metal with bright engraved scrolls.",
+    "THE TRIGGER GUARD: a thin open round loop, x 0.27 to 0.33, y 0.47 to 0.53, with a trigger in it.",
+    "THE REAR BARREL: a slim dark rod from (0.33, 0.38) to the thick barrel at (0.56, 0.29), with a dark lumpy fitting round it at (0.43, 0.36).",
+    "THE THICK BARREL: a round steel tube from (0.56, 0.30) to (0.83, 0.20); a thin pale ring stands round it at each end, at x 0.57 and x 0.84. Its middle is nearly black; its upper and lower edges are lit so strongly that only broken thin lines show them.",
+    "THE FRONT, from (0.83, 0.20) to the open mouth, a dark round disc at (0.955, 0.14); a small sight on top at (0.915, 0.10).",
+    "THE ROD under the barrel: thin and straight, from (0.47, 0.36) to a small knob at (0.935, 0.21)."
+   ],
+   "surface": "Polished steel with long strokes along the tube and bare highlights; the butt with drawn wood grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "526": {
+   "slug": "fancy-pistol",
+   "title": "Fancy Pistol",
+   "what": "A richly decorated antique pistol with a flared muzzle, pointing to the right. The file of the picture calls it the Fine Pistol.",
+   "item": "The third picture on the sheet is the same pistol from the same side: blue steel barrel with a black flared mouth, a brass band round it, brass hammers on top, a curved grip with a wide brass foot.",
+   "parts": [
+    "THE GRIP, from the lock at (0.27, 0.30) in a curve down to the lower left: dark wood at its inner side, x 0.10 to 0.20, y 0.53 to 0.72; pale metal strips run along its back edge.",
+    "THE FOOT of the grip: a wide flared metal cap, x 0.02 to 0.21, y 0.70 to 0.81, pale in the middle, dark at both ends.",
+    "THE REAR SPUR: a thin upright needle from (0.24, 0.19) to (0.225, 0.09) on a small engraved upright plate, x 0.22 to 0.29, y 0.19 to 0.30.",
+    "THE HAMMERS on top, x 0.34 to 0.58, y 0.10 to 0.33: a carved ornamental bracket with rounded lobes at (0.38, 0.14), (0.495, 0.14), (0.54, 0.15) and (0.47, 0.21) and a dark solid body at (0.38, 0.23); open paper between the lobes at (0.43, 0.17) and (0.52, 0.22).",
+    "THE LOCK, x 0.24 to 0.50, y 0.28 to 0.46: nearly black metal with a few bright curved lines, a small S-shaped pale piece at (0.40, 0.37).",
+    "THE TRIGGER GUARD: one open oval ring, x 0.235 to 0.345, y 0.46 to 0.64, with a thin trigger at (0.265, 0.53).",
+    "THE BARREL, x 0.50 to 0.90, y 0.20 to 0.47: a thick round tube, dark; its upper edge is lost in light at x 0.60 to 0.85. A smooth band lies round it, x 0.53 to 0.815, y 0.30 to 0.45, edged with a thin bright line.",
+    "A round dark boss under the front at (0.85, 0.41), the end of a second small tube.",
+    "THE MUZZLE: a flared pale rim with a dark oval opening, centre (0.95, 0.28), 0.06 wide and 0.13 high; a small pale ring below it at (0.93, 0.43)."
+   ],
+   "surface": "Dark blued steel with bare bright edges and scratches; engraved brass on the hammers.",
+   "samples": [
+    537,
+    549,
+    541
+   ],
+   "note": "No schematic of the game uses this picture."
+  },
+  "529": {
+   "slug": "folding-rifle",
+   "title": "Folding Rifle",
+   "what": "A rifle that folds in the middle, shown half folded: the barrel hangs down at the left, a short body lies across the top, the shoulder stock hangs down at the right.",
+   "item": "There is no picture of this item in the game. The item sheet shows a different rifle, only as a sample of the game's metal and wood. Take no part from it.",
+   "parts": [
+    "THE BARREL: a round metal tube from the upper right (0.42, 0.07) down to the lower left (0.21, 0.79), about 0.09 wide, with cloudy bright and dark patches along it.",
+    "ITS UPPER END, x 0.35 to 0.485, y 0.02 to 0.20: a thicker sleeve with a U-shaped notch, dark at both sides, bright in the middle; under it a thin bright ring at (0.37, 0.22).",
+    "ITS LOWER END, x 0.13 to 0.28, y 0.75 to 0.94: a bright thin ring, then a pale fluted end piece with an open round clip, x 0.13 to 0.21, y 0.82 to 0.94, and one separate short rod beside it at (0.24, 0.85).",
+    "THE RAIL on the right side of the barrel: at the top an open thin frame from (0.48, 0.10) to (0.545, 0.11) and down to (0.515, 0.24), clear ground inside it; lower down the rail goes on along the barrel, thin and very pale, by (0.40, 0.42) and (0.385, 0.53) to a small foot at (0.34, 0.58). Draw this lower part complete.",
+    "THE HINGE: a round pale bolt in a rounded bright-edged plate at (0.44, 0.31).",
+    "THE BODY across the top, x 0.40 to 0.72, y 0.21 to 0.37: a dark flat bar, bright along its lower half, a dark wedge under it at (0.65, 0.36).",
+    "THE DRUM on the body: a short dark cylinder, x 0.59 to 0.69, y 0.14 to 0.24.",
+    "THE LOCK, x 0.70 to 0.83, y 0.17 to 0.40, with a small curved hammer at (0.75, 0.15), a trigger guard at (0.86, 0.21) and a thin straight pin that points right and ends in two tiny rings at (0.87, 0.18) and (0.925, 0.17).",
+    "THE STOCK, x 0.71 to 0.95, y 0.36 to 0.945: a long frame of flat metal, narrow at the top, wide at the bottom. The whole middle of the frame is CLOSED by one plain pale metal plate, lit almost white, with a few faint spots at (0.78, 0.45) and (0.76, 0.56). It is no opening: no ground colour inside the stock. In its lower part, x 0.78 to 0.92, y 0.69 to 0.87, lies a dark soft shadow with a ragged upper edge; it is only a shadow, not a separate part, no rivets."
+   ],
+   "surface": "Worn steel: cloudy patches, scratches along the tube, pits.",
+   "samples": [
+    537,
+    551,
+    541
+   ],
+   "note": "An older accepted picture with known flaws is in the kit: a hole in the stock, and the lower part of the rail is missing. The new picture replaces it. No schematic of the game uses this picture; the Clarington Rifle on the item sheet is only a similar one."
+  },
+  "534": {
+   "slug": "hushed-pistol",
+   "title": "Hushed Pistol",
+   "what": "An antique pistol with a huge drum-shaped silencer on its barrel, pointing to the left.",
+   "item": "The same pistol from the same side: a dark iron drum with a spoked front, a dark lock, a pale ornamented grip.",
+   "parts": [
+    "THE SILENCER fills x 0.01 to 0.60. Its round front, seen at an angle, is a tall ellipse, x 0.015 to 0.31, y 0.04 to 0.59, with a thick dark rim and a thin bright line inside the rim.",
+    "IN THE FRONT: a round dark hole in a thin pale ring at (0.09, 0.30), and dark flat spokes from it to the rim; the openings between the spokes at the top (0.15, 0.14), the right (0.24, 0.26) and the lower right (0.21, 0.43) are pale metal inside the drum.",
+    "ITS BODY: a nearly black smooth cylinder that gets a little narrower to its rounded rear end at x 0.58, y 0.17 to 0.57; one soft brown reflection at (0.47, 0.24).",
+    "THE BARREL behind it, x 0.56 to 0.80, y 0.39 to 0.58, with two thin pale rings at x 0.67 and x 0.71.",
+    "THE LOCK on top: a dark lumpy block, x 0.62 to 0.82, y 0.23 to 0.42.",
+    "THE HAMMER: a thin upright pale piece at (0.885, 0.32), with a short dark bolt to the lock at (0.86, 0.35).",
+    "THE TRIGGER GUARD: a small upright oval ring, x 0.78 to 0.85, y 0.58 to 0.74, clear ground inside.",
+    "THE GRIP, from (0.88, 0.45) in a curve down to the wide ringed foot, x 0.84 to 0.995, y 0.78 to 0.90: dark at its inner edge, the rest pale metal with engraved scrolls."
+   ],
+   "surface": "Black iron with scratches and a few short highlights; engraved pale metal on the grip.",
+   "samples": [
+    537,
+    549,
+    541
+   ],
+   "note": "No schematic of the game uses this picture.",
+   "skip": [
+    "schematic"
+   ]
+  },
+  "540": {
+   "slug": "mechanized-gun",
+   "title": "Mechanized Gun",
+   "what": "A fast-firing hand-held gun with a wooden pistol grip at the back, a second handle in front and a long barrel, pointing to the upper right. In the game it is made of a repeater rifle and a box that loads it by itself.",
+   "item": "The same gun from its other side, lying level: a round grey barrel, a worn box, the front drum, two brown wooden handles.",
+   "parts": [
+    "THE REAR GRIP: dark curved wood, from (0.15, 0.42) down to its wide foot, x 0.01 to 0.19, y 0.80 to 0.93; a thin pale oval edge at the right of the foot; a small dark round knob on top at (0.16, 0.38).",
+    "THE BODY, x 0.20 to 0.42, y 0.34 to 0.56: dark metal with small screws and one bright curved seam at (0.23, 0.46).",
+    "THE BOX on top: long and flat, x 0.28 to 0.58, y 0.21 to 0.34, nearly black, thin bright lines along it; a thin pale rail above it from (0.43, 0.20) to a rounded end at (0.64, 0.14).",
+    "THE LOADING FAN under the box at (0.50, 0.39): five or six pale parallel ribs, slanting.",
+    "THE FRONT DRUM: a round metal sleeve, x 0.60 to 0.69, y 0.20 to 0.32, bright, dark below, with a thin collar at its right.",
+    "THE BARREL: one plain round TUBE from the collar at (0.70, 0.21) to its open end at (0.95, 0.07), as thick as its round end, about 0.07 high. Only its lower side is shaded, a dark strip from (0.70, 0.20) to (0.96, 0.09); the rest is lit almost white. It is not a thin rod with a hook.",
+    "UNDER THE BARREL a thin straight rod from (0.70, 0.27) to (0.81, 0.21) through a small open ring at (0.73, 0.28).",
+    "THE FRONT HANDLE: a straight dark wooden stick, x 0.56 to 0.62, y 0.41 to 0.69.",
+    "THE TRIGGER GUARD: a thin round loop with a small second ring in it, x 0.19 to 0.32, y 0.53 to 0.67."
+   ],
+   "surface": "Worn iron with scratches along the box and the tube; dark wood with long grain lines.",
+   "samples": [
+    537,
+    551,
+    541
+   ]
+  },
+  "544": {
+   "slug": "repeater-rifle",
+   "title": "Repeater Rifle",
+   "what": "A long hand-held gun with a revolving drum, a wooden pistol grip at the back and a second handle in front, pointing to the upper right. In the game it is made of a hunting rifle and a revolver chamber.",
+   "item": "The same gun from its other side, lying level: a round black barrel, the drum, an open frame, two dark handles.",
+   "parts": [
+    "THE REAR GRIP: short, dark, x 0.06 to 0.13, y 0.46 to 0.66, with a pale flared foot, x 0.04 to 0.13, y 0.65 to 0.71.",
+    "THE REAR BLOCK: dark, worn, lumpy metal, x 0.07 to 0.22, y 0.27 to 0.45.",
+    "THE FRAME, x 0.20 to 0.42, y 0.30 to 0.50: open, two dark bars, one above, one below, with small brackets; clear ground between them at (0.27, 0.42).",
+    "THE DRUM in the frame at (0.36, 0.35), pale metal with a few curved lines, and a dark round knob above it at (0.37, 0.27).",
+    "THE BARREL: one plain straight round TUBE from (0.42, 0.33) to its open mouth at the upper right, centre (0.91, 0.155). The tube is as thick as its mouth. Dark at the frame, x 0.41 to 0.55; from there only its upper side is dark, up to (0.88, 0.085); its lower side is lit almost white and must be drawn as metal with a thin complete outline.",
+    "THE MOUTH: a thin double pale ring, 0.08 wide and 0.15 high, with a dark band inside it.",
+    "THE ROD under the barrel: thin, dark, from (0.42, 0.42) to a small knob at (0.61, 0.37), through an open round ring, x 0.47 to 0.545, y 0.32 to 0.49.",
+    "THE FRONT HANDLE: straight, x 0.315 to 0.375, y 0.52 to 0.85, dark along its left side, pale along its right side.",
+    "TWO THIN TRIGGERS drawn with single lines, at (0.15, 0.60) and at (0.295, 0.57)."
+   ],
+   "surface": "Worn black iron with scratches along the tube; dark wood with grain lines.",
+   "samples": [
+    537,
+    551,
+    541
+   ]
+  },
+  "552": {
+   "slug": "feather-weight-axe",
+   "title": "Feather-Weight Axe",
+   "what": "A light battle axe, lying slanted: a crescent blade held away from the head by thin metal rods, and a long curved wooden handle. In the game it is made of dwarven ore and an oak axe handle.",
+   "item": "The same axe, standing upright there: steel blade, bright thin rods, dark head, brown wooden handle. In your picture it lies turned as in LAYOUT.",
+   "parts": [
+    "THE BLADE, x 0.025 to 0.46, y 0.33 to 0.80: a crescent that opens to the upper right; one sharp tip at (0.065, 0.33), the other at (0.45, 0.61); dark at the left, cloudy and pale at the right tip.",
+    "THE BLADE'S INNER MOUNT: two short curved dark arms, one with a round boss at (0.16, 0.52), one at (0.27, 0.60); a pointed horn goes up to (0.30, 0.37); an open curved slit separates the mount from the crescent, y 0.55 to 0.69.",
+    "THE HEAD at the top: a faceted steel wedge from its pale tip at (0.165, 0.12) over (0.31, 0.08) to a pointed corner at (0.455, 0.18); two dark round bosses on it, at (0.26, 0.23) and, larger, at (0.40, 0.27).",
+    "THE RODS: from the two bosses two straight thin pale rods run down to the left, parallel, from (0.26, 0.28) to (0.18, 0.49) and from (0.38, 0.34) to (0.29, 0.58); a short double bar joins the two bosses. Clear ground between the rods.",
+    "THE HANDLE: one long slim curved piece of wood from the head at (0.45, 0.30) by (0.52, 0.46), (0.60, 0.57) and (0.75, 0.71) to its flared end at (0.92, 0.80); about 0.035 thick, 0.07 at the end."
+   ],
+   "surface": "Forged steel: cloudy patches, short scratches, bright thin edges; the handle with long grain lines.",
+   "samples": [
+    551,
+    549,
+    538
+   ]
+  },
+  "600": {
+   "slug": "trap-springer",
+   "title": "Trap Springer",
+   "what": "A clockwork tool that sets off mechanical traps from a safe distance, shown taken apart: a long coil spring between two round pivots at the left, a toothed ring with two prongs at the right.",
+   "item": "The same tool, put together there: two dark round pivots with the spring, a brass toothed ring, the round screw and two copper prongs. In your picture the pieces lie APART as in LAYOUT.",
+   "parts": [
+    "THE UPPER PIVOT: a round disc, x 0.20 to 0.37, y 0.02 to 0.25: brown outer ring, thin broken bright circle, nearly black centre with a small bright dot at (0.28, 0.13). A short arm goes from its lower right side to (0.46, 0.22): dark at (0.40, 0.19), the rest very pale, only a few thin lines. It mirrors the arm of the lower pivot.",
+    "THE SPRING: one thin wire in about fourteen open zigzag turns, x 0.23 to 0.31, y 0.24 to 0.75, straight up and down.",
+    "THE LOWER PIVOT: the same disc, x 0.21 to 0.37, y 0.73 to 0.95, with a small bright ring in its centre at (0.285, 0.85); a bent arm from it to the right, x 0.36 to 0.49, y 0.76 to 0.85, pale at its square end with a notch below.",
+    "THE TOOTHED RING: a thick flat band bent to a C, x 0.37 to 0.71, y 0.23 to 0.75, open at the right between (0.67, 0.35) and (0.53, 0.70); about eleven short square teeth on its outer edge.",
+    "THE ROUND SCREW inside it, x 0.50 to 0.645, y 0.42 to 0.61: a collar, a thin bright ring, a dark ball with one bright spot at (0.555, 0.48) and one slanting slot; a short thick arm goes from it up to (0.54, 0.35) and one down to the lower end of the toothed ring at (0.55, 0.64).",
+    "TWO PRONGS from the screw to the right: slim flat bars, nearly parallel, one at y 0.475 with its tip bent up at (0.91, 0.465), one at y 0.555 with its tip bent down at (0.91, 0.565); clear ground between them."
+   ],
+   "surface": "Worn dark iron and brass: short strokes across the band, nicks on the teeth, curved scratches on discs and ball.",
+   "samples": [
+    541,
+    538,
+    551
+   ]
+  },
+  "618": {
+   "slug": "hushed-revolver",
+   "title": "Hushed Revolver",
+   "what": "A revolver with a big round engine muffler on its barrel, pointing to the right. In the game it is made of a fine revolver and an engine muffler.",
+   "item": "The third picture on the sheet is the same revolver from the same side: brown grip, dark steel, the muffler with its spoked end.",
+   "parts": [
+    "THE GRIP: a curved wooden handle, x 0.025 to 0.19, y 0.47 to 0.87, widest at its foot; one small bright pin at (0.085, 0.74).",
+    "THE DRUM: a fluted round cylinder, x 0.155 to 0.42, y 0.27 to 0.52, nearly black in its hollows, bright on its ribs.",
+    "THE FRAME right of and under the drum, x 0.18 to 0.56, y 0.30 to 0.58, with small domed screws at (0.34, 0.43), (0.455, 0.43) and (0.50, 0.485).",
+    "THE TRIGGER GUARD: a thin pale open loop, x 0.215 to 0.315, y 0.58 to 0.69, with a thin trigger.",
+    "THE LEVER ROD under the barrel, x 0.36 to 0.54, y 0.49 to 0.57, with its hinge; clear ground above it at (0.45, 0.485).",
+    "THE SHORT BARREL: nearly black, x 0.48 to 0.56, y 0.31 to 0.41.",
+    "THE MUFFLER: a large metal can, x 0.555 to 0.88, y 0.20 to 0.49, a rounded pale collar at its left end, brown above, a broad nearly black band along the middle, one bare highlight low at (0.79, 0.43).",
+    "THE MUFFLER'S FRONT: a wide round flange seen at an angle, x 0.835 to 0.97, y 0.16 to 0.515, deep inside, with four or more bright flat spokes to a small bright ring at (0.95, 0.33)."
+   ],
+   "surface": "Scratched worn steel, dents, rust spots; the grip with drawn wood grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "621": {
+   "slug": "fine-revolver",
+   "title": "Fine Revolver",
+   "what": "A well-made 19th-century revolver, pointing to the upper right. In the game it is made of revolver parts and a revolver chamber.",
+   "item": "The third picture on the sheet is the same revolver from the same side: brown grip, bright steel frame, drum and long round barrel with a rod below it.",
+   "parts": [
+    "THE GRIP: a curved wooden handle, x 0.05 to 0.19, y 0.45 to 0.90, wider at its foot; one small bright pin at (0.10, 0.77).",
+    "THE DRUM: a fluted round cylinder, x 0.13 to 0.39, y 0.19 to 0.49, nearly black at its left end, with rounded hollows and ribs.",
+    "THE FRAME, x 0.18 to 0.57, y 0.22 to 0.58, with small domed screws at (0.34, 0.36), (0.46, 0.33) and (0.52, 0.375).",
+    "THE TRIGGER GUARD: a thin pale open loop, x 0.215 to 0.335, y 0.56 to 0.68, with a thin trigger.",
+    "THE BARREL: a round tube from (0.40, 0.25) to its open end at (0.94, 0.12); nearly black along its middle, pale along its upper and lower side; a thin ring round the open end; one low rounded sight on top, x 0.79 to 0.87, y 0.02 to 0.09.",
+    "THE LEVER ROD: a thin round rod under the barrel from (0.57, 0.33) to its flat end at (0.815, 0.27), joined by a hinge at (0.55, 0.38) to the lower bar, x 0.33 to 0.57, y 0.41 to 0.48; clear ground at (0.46, 0.40)."
+   ],
+   "surface": "Worn steel with scratches along the barrel and small dents; the grip with drawn wood grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "622": {
+   "slug": "hand-crafted-flintlock",
+   "title": "Hand Crafted Flintlock",
+   "what": "A crude home-made flintlock pistol, put together from a broken pistol and a small metal tube and bound with cord, pointing to the right.",
+   "item": "The third picture on the sheet is the same pistol from the same side: black wood and iron, pale yellow cord, a pale ringed foot.",
+   "parts": [
+    "THE GRIP: a curved dark handle from (0.25, 0.37) down to the lower left, pale at its left edge and at the bottom; a wide pale ringed foot, x 0.015 to 0.195, y 0.75 to 0.875.",
+    "THE HAMMER: a thin upright piece from (0.23, 0.33) to (0.22, 0.16), with a small screw; two small bright spots at (0.25, 0.31) and (0.30, 0.33).",
+    "THE BARREL: a thick round dark tube, x 0.30 to 0.97, y 0.21 to 0.37, a narrow raised band round it at x 0.49, a round open mouth at the right end, centre (0.935, 0.28).",
+    "THE WOODEN BODY under the barrel, dark, x 0.24 to 0.81, y 0.33 to 0.53.",
+    "THE CORD: thin pale cord wound round the body in two groups, a slanting one, x 0.42 to 0.58, y 0.36 to 0.53, and a longer one, x 0.52 to 0.80, y 0.33 to 0.46; every turn is drawn singly.",
+    "THE FITTING under the mouth, x 0.79 to 0.95, y 0.36 to 0.50: small rounded lugs with a clear gap between them at (0.90, 0.43).",
+    "THE TRIGGER GUARD: one open round ring, x 0.22 to 0.33, y 0.52 to 0.69, with a curved trigger."
+   ],
+   "surface": "Rusty iron with pits and scratches, worn wood with grain, frayed cord.",
+   "samples": [
+    537,
+    551,
+    554
+   ],
+   "note": "Picture 767 (Droch's Warbringer) is this same picture. It is not drawn separately: the return command makes it from result 622."
+  },
+  "659": {
+   "slug": "explosives-emblem",
+   "title": "Explosives",
+   "what": "The emblem on the title page of the chapter Explosives in the game's book of schematics: the well-known cartoon symbol of a round black bomb with a burning fuse. It is a sign, not an object.",
+   "item": "There is no picture of an item for an emblem. Use LAYOUT alone.",
+   "parts": [
+    "THE BALL: a full circle, x 0.27 to 0.73, y 0.37 to 0.985.",
+    "THE NECK on top of it: a plain square block, x 0.43 to 0.57, y 0.33 to 0.40.",
+    "THE FUSE: one thin even line from the neck at (0.50, 0.33) up in an S-curve by (0.49, 0.26) and (0.57, 0.21) to (0.595, 0.15).",
+    "THE SPARK: eight short straight thin rays from (0.57, 0.105), like a star, 0.14 wide and 0.19 high."
+   ],
+   "surface": "One FLAT inked silhouette: no thickness, no bevel, no highlight, no shadow. It is filled with short crossing pen hatches over a rough brown wash, darkest in the middle of the ball, lighter towards every edge; along the edge a band about 0.03 wide is only thinly hatched and pale brown. The outline itself is sharp.",
+   "samples": [
+    554,
+    548,
+    546
+   ],
+   "attach_item": false
+  },
+  "697": {
+   "slug": "anaesthisizer",
+   "title": "Anaesthisizer",
+   "what": "A sleeping medicine: a metal pill tube with a screw cap and a long window in its side, through which a row of big dark round pills is seen. In the game it is made of two chemicals.",
+   "item": "The same tube, very small, standing upright there: a dark window with a brass edge, a bright metal cap.",
+   "parts": [
+    "THE TUBE: a round metal tube along the diagonal from the lower left to the upper right, x 0.085 to 0.78, y 0.17 to 0.95; a pale brown band along its upper left side, a dark one along its lower right side; the lower left end plainly rounded with a thin pale edge.",
+    "THE WINDOW: one long opening with rounded ends along the front of the tube, from (0.13, 0.80) to (0.71, 0.28), with a thin bright lip along its lower right edge. Between the pills it is almost white glass; paint it, it is no gap.",
+    "THE PILLS: SIX dark glossy balls in one row, touching each other, centres at (0.195, 0.76), (0.29, 0.67), (0.39, 0.58), (0.485, 0.49), (0.59, 0.39), and the last one at (0.665, 0.33), half hidden behind the upper end of the window; each has one tiny pale glint at its upper left.",
+    "THE NECK: narrow grooves and a ring, x 0.61 to 0.80, y 0.16 to 0.44, with a broad pale highlight.",
+    "THE CAP: a round screw cap, x 0.68 to 0.895, y 0.065 to 0.38, with many fine straight grooves along the tube's direction; very pale at the upper left, dark at the lower right."
+   ],
+   "surface": "Worn metal with long scratches along the tube; the pills with curved hatching.",
+   "samples": [
+    541,
+    546,
+    538
+   ]
+  },
+  "701": {
+   "slug": "tesla-gun",
+   "title": "Tesla Gun",
+   "what": "An electric gun bolted together from laboratory parts, which shoots lightning; it points to the upper left. In the game it is made of a Tesla rod and a rifle with a telescopic sight.",
+   "item": "The same gun from the same side: two orange copper cylinders in front, a round dial, a green hook, the grip with its hose, a red-brown wooden stock with a steel plate.",
+   "parts": [
+    "TWO CYLINDERS side by side in front, each with a ring at both ends: the upper one, x 0.12 to 0.365, y 0.08 to 0.32, the lower one, x 0.065 to 0.315, y 0.24 to 0.47; dark along the lower side.",
+    "TWO THIN BENT WIRES at their front ends: one to (0.055, 0.14), one to (0.03, 0.20). They do not meet.",
+    "BETWEEN the cylinders a small round joint at (0.24, 0.29) with a thin stepped rod to the housing at (0.38, 0.38).",
+    "THE HOUSING: a battered metal box with cut corners, x 0.375 to 0.67, y 0.26 to 0.64, small blocks and bolts at its left; in its middle ONE big round dial of concentric rings, centre (0.535, 0.46), 0.12 wide, with a small dome.",
+    "A thin wire loop at its right side, from (0.65, 0.42) round (0.69, 0.47) to (0.66, 0.51).",
+    "THE HOOK on top: a pale flat metal hook from (0.51, 0.28) up to (0.55, 0.17), bent to the right, its cut end at (0.65, 0.27).",
+    "THE GRIP below: two pale curved struts from (0.31, 0.48) and (0.39, 0.58) down to a small flat frame, x 0.305 to 0.435, y 0.71 to 0.91, with one opening and a thin trigger in it.",
+    "THE HOSE: one ribbed hose of small rings from the foot of the grip (0.42, 0.87) in a bow up to the housing at (0.61, 0.63); a thin plain wire from (0.35, 0.51) to (0.50, 0.65).",
+    "TWO SHORT ROUND RODS from the housing to the stock, at (0.66, 0.56) and (0.65, 0.68).",
+    "THE STOCK: a big flat wooden wedge, x 0.68 to 0.97, y 0.56 to 0.905, wider to its slightly curved end, a flat metal plate let into its side."
+   ],
+   "surface": "Beaten copper and iron with dents and scratches; the stock with grain lines along it.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "704": {
+   "slug": "pyrotechnic-bow",
+   "title": "Pyrotechnic Bow",
+   "what": "A mechanical bow that shoots burning arrows, lying slanted: a double-railed upper limb like a ladder, a small brass box in the middle, a solid lower limb and a thin string. In the game it is made of a compound bow and a fire device.",
+   "item": "The same bow, standing upright: red copper rails, the golden box with its lever, the green lower limb.",
+   "parts": [
+    "THE TIP at the upper left: a short straight piece from (0.115, 0.045) to (0.145, 0.11).",
+    "THE UPPER LIMB: TWO thin parallel metal rails in one big C that bulges to the lower left. The outer rail goes from (0.145, 0.11) by (0.06, 0.30), (0.09, 0.45) and (0.20, 0.57) to a corner at (0.375, 0.56); the inner one by (0.10, 0.25), (0.13, 0.38) and (0.22, 0.49) to a corner at (0.41, 0.50). From the corners both rails go straight to the box. Where the original fades at (0.08, 0.35) the rails go on, only paler.",
+    "THE RUNGS: six or seven short thin rungs between the rails, like a ladder.",
+    "THE BOX: small, dark, carved brass, x 0.44 to 0.59, y 0.57 to 0.76, turned with the bow; a pale left edge, one round bolt with a white glint at (0.525, 0.70), a small round nut at (0.555, 0.64).",
+    "THE LEVER under it: a thin arm from (0.53, 0.76) to a small joint at (0.525, 0.82) and on to the left to (0.40, 0.85).",
+    "THE LOWER LIMB: solid flat metal from (0.56, 0.75) in a curve by (0.65, 0.88) and (0.76, 0.93) to a round eye at (0.92, 0.825); near the box it splits into two branches with one long narrow gap between them; two short sharp spurs, at (0.555, 0.83) and (0.75, 0.975).",
+    "THE STRING: one straight hair-thin line from (0.15, 0.10) to (0.91, 0.82), complete. No arrow, no flame."
+   ],
+   "surface": "Worn copper and brass, short strokes across the rails, long strokes along the solid limb.",
+   "samples": [
+    549,
+    551,
+    550
+   ]
+  },
+  "708": {
+   "slug": "grenade-launcher",
+   "title": "Grenade Launcher",
+   "what": "A heavy hand-held gun with a wide cup-shaped mouth, a round riveted drum and a spade handle at the back; it points to the upper left. In the game it is made of an elephant gun and an explosive grenade.",
+   "item": "The same gun from the same side: copper cup and drum, a dark riveted plate, a grey perforated grip, the spade handle.",
+   "parts": [
+    "THE MOUTH: a wide cup seen from the side, x 0.01 to 0.21, y 0.07 to 0.335, dark at its open left end; it narrows like the neck of a bottle to (0.24, 0.28).",
+    "THE RING: one thick round ring, x 0.21 to 0.31, y 0.215 to 0.38, dark below.",
+    "THE NECK with two small steps, from (0.31, 0.32) to (0.39, 0.37).",
+    "THE DRUM: a round copper drum along the diagonal, x 0.365 to 0.655, y 0.31 to 0.64, pale brown above, rounded shoulders at both ends, small rivets along its edges; on its lower front a dark curved riveted plate, x 0.43 to 0.59, y 0.46 to 0.61.",
+    "THE GRIP below: a flat pale metal grip, x 0.40 to 0.52, y 0.58 to 0.845, with FOUR round holes in a column along its left side, at (0.445, 0.60), (0.44, 0.68), (0.425, 0.73) and (0.425, 0.78), clear ground in them, and small rivets along its right side.",
+    "THE ROD: thin and tapering, from the drum at (0.66, 0.52) to (0.80, 0.60).",
+    "THE SPRING: a cone of about six coils, x 0.80 to 0.89, y 0.58 to 0.68, wider to the right.",
+    "THE SPADE HANDLE: a pale square metal bow, x 0.845 to 0.995, y 0.57 to 0.81, clear ground inside; its right side is a round grip wrapped with about seven thick rings."
+   ],
+   "surface": "Beaten copper and iron: dents, scratches, soot at the mouth.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "710": {
+   "slug": "concussion-grenade",
+   "title": "Concussion Grenade",
+   "what": "A stick grenade: a thick iron head with round bosses on a short handle, lying slanted, the handle at the lower left. In the game it is made of an explosive grenade and sheet metal.",
+   "item": "The same grenade, very small, standing upright there: a rusty iron head with round studs and a thin handle.",
+   "parts": [
+    "THE HEAD: a thick short drum, x 0.34 to 1.00, y 0.00 to 0.80, with soft rounded corners at the lower left and a straight cut end at the upper right, from the corner (0.79, 0.01) to the corner (0.995, 0.42); darker towards its lower right side.",
+    "SIX ROUND BOSSES like half balls: two large ones on the face, at (0.60, 0.56), with a white highlight, and at (0.76, 0.41); two on the upper left edge, at (0.48, 0.33) and (0.645, 0.15); two that only peep out behind the lower right edge, at (0.885, 0.53) and (0.665, 0.71).",
+    "THE HANDLE: a smooth round tube from a thin collar at (0.40, 0.63) down to the lower left, x 0.09 to 0.43, y 0.59 to 0.92, a little wider at its end, with a pale open rim at (0.13, 0.84).",
+    "No cord, no pin, no lettering."
+   ],
+   "surface": "Rough CAST iron: mottled patches, pits and a few scratches, no wood-like grain and no dense parallel hatching; curved strokes round the bosses.",
+   "samples": [
+    554,
+    548,
+    538
+   ]
+  },
+  "715": {
+   "slug": "acid-gun",
+   "title": "Acid Gun",
+   "what": "A long gun that squirts acid: a trumpet-like funnel at its front, a glass jar of dark liquid on top, a wooden stock; it points to the upper left. In the game it is made of a repeater rifle and corrosive acid.",
+   "item": "The same gun from the same side: copper funnel, grey metal front, jar with a black lid, polished steel tube, dark stock with worn patches.",
+   "parts": [
+    "THE FUNNEL: a flared bell, x 0.03 to 0.205, y 0.12 to 0.39, its wide mouth at the left with a dark lumpy rim, pale brown behind it.",
+    "A SHORT DARK NECK at (0.23, 0.32).",
+    "THE FRONT BODY: a dark box-like casing, x 0.22 to 0.51, y 0.26 to 0.525, two thin bright strips along its upper edge.",
+    "THE TUBE behind it: a round polished metal body, x 0.46 to 0.72, y 0.31 to 0.49, a bright round end at (0.50, 0.36), a long bare white highlight at (0.65, 0.43).",
+    "THE JAR on top: a short glass jar, x 0.575 to 0.72, y 0.20 to 0.39, with a dark metal lid; its lower half is filled with very dark liquid, its upper half is clear pale glass.",
+    "A SMALL OPENING in the casing at (0.555, 0.495), clear ground.",
+    "THE TRIGGER: two pale thin curved claws, x 0.44 to 0.54, y 0.52 to 0.68.",
+    "THE STOCK: dark wood, x 0.61 to 0.985, y 0.45 to 0.83, wider to the lower right; a pale worn patch at its upper far end (0.94, 0.59), a lighter rough patch along its lower edge (0.83, 0.69)."
+   ],
+   "surface": "Worn sheet metal with rust and scratches; glass with a few quick strokes; the stock with drawn grain.",
+   "samples": [
+    537,
+    541,
+    551
+   ]
+  },
+  "716": {
+   "slug": "charged-accelerator-gun",
+   "title": "Charged Accelerator Gun",
+   "what": "A long gun that drives its bullet with an electric coil: an iron tube with wire wound round it, a leather-covered grip, a wide round end; it points to the upper left. In the game it is made of a repeater rifle and an electrical coil.",
+   "item": "The same gun from the same side: black tube, brown boards and coil, thin black wires, the ragged leather grip, copper-red end.",
+   "parts": [
+    "THE TUBE: dark round iron from its thicker end, x 0.04 to 0.11, y 0.11 to 0.22, to the body at (0.52, 0.47).",
+    "THE COIL on it, x 0.19 to 0.43, y 0.19 to 0.41: about fourteen even turns of wire between TWO flat boards, one along the upper side, one along the lower side, x 0.15 to 0.43, y 0.17 to 0.44; two small pegs on the upper board, at (0.295, 0.19) and (0.375, 0.25).",
+    "TWO VERY THIN LOOSE WIRES, pale but complete: they rise from the pegs in small arches, by (0.31, 0.13) and by (0.45, 0.27), pass behind the tube and hang below it, one by (0.30, 0.49) and (0.265, 0.64) to a small knot at (0.33, 0.83), the other a little to its right, and both end at the lower tip of the grip at (0.46, 0.82).",
+    "THE BODY: a boxy worn metal casing with rounded corners, x 0.51 to 0.705, y 0.37 to 0.60.",
+    "THE GRIP: a dark round socket at (0.54, 0.56) and under it a leather cover, x 0.40 to 0.57, y 0.57 to 0.82, that ends in ragged points.",
+    "THE TRIGGER: a pale curved claw with two points, x 0.56 to 0.66, y 0.59 to 0.73.",
+    "THE END: a dark sleeve, x 0.67 to 0.82, y 0.52 to 0.74, then two parallel round bars with fine even ribs, x 0.80 to 0.93, y 0.60 to 0.77, then a wide round end cap, x 0.90 to 0.995, y 0.65 to 0.835."
+   ],
+   "surface": "Worn iron with scratches; even wire turns; creased leather.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "717": {
+   "slug": "pyrotechnic-gun",
+   "title": "Pyrotechnic Gun",
+   "what": "A gun that shoots burning bullets: a pierced round muzzle on a thin barrel, four small copper flasks on its back, a wooden stock; it points to the upper left. In the game it is made of a long range pistol and magnesium.",
+   "item": "The same gun from the same side: steel muzzle, four copper flasks, the copper lock, the pink lever with its ring, the red-brown stock.",
+   "parts": [
+    "THE MUZZLE: a round metal sleeve, x 0.02 to 0.185, y 0.04 to 0.21, with a double row of round holes, bright at its left rim, dark underneath.",
+    "THE THIN BARREL: a pale straight rod from (0.18, 0.175) to (0.39, 0.295).",
+    "FOUR SMALL FLASKS in a row on the back, each a short cylinder that ends below in a funnel, centres at (0.47, 0.20), (0.53, 0.23), (0.59, 0.26) and (0.645, 0.30); from the third a long pale pipe goes down to the round wheel.",
+    "THE LOCK, x 0.32 to 0.67, y 0.27 to 0.54: a dark casing; at its left a pale rounded plate with scrolls, x 0.315 to 0.45, y 0.34 to 0.45; a small lever with a ball at (0.47, 0.36); a round pale wheel at (0.53, 0.46).",
+    "THE LONG THIN LEVER under it, very pale, drawn complete with a thin outline: from the lock at (0.55, 0.54) down to (0.48, 0.565), then to the left by (0.42, 0.51) and (0.35, 0.48) to a small open ring, centre (0.29, 0.455), 0.07 wide.",
+    "THE STOCK, x 0.61 to 0.985, y 0.43 to 0.90: a metal neck with a bright place at (0.67, 0.49), a wooden stock with a dark rim line, a flat metal plate at its end with a small square ornament at (0.88, 0.67)."
+   ],
+   "surface": "Worn copper and iron; the stock with drawn grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "718": {
+   "slug": "blade-launcher",
+   "title": "Blade Launcher",
+   "what": "A tube that shoots a dagger blade, drawn loaded: the long leaf-shaped blade stands out of its front, to the upper left. In the game it is made of an elephant gun and a fine steel dagger.",
+   "item": "The same item from the same side: polished blade, black iron tube, brown rail with a looped lever, small brown grip.",
+   "parts": [
+    "THE BLADE: a long slender leaf, x 0.02 to 0.385, y 0.035 to 0.39, its point at the far upper left; polished steel, almost white, with a thin complete outline and a middle rib of two thin lines; two darker cloudy reflections cross it, at (0.15, 0.15) and (0.32, 0.28).",
+    "A THIN SHAFT from the blade to the tube at (0.42, 0.40).",
+    "THE TUBE: a thick round dark metal cylinder, x 0.42 to 0.935, y 0.38 to 0.885; a stepped ringed head, nearly black, at (0.47, 0.45); a rounded far end at (0.90, 0.83); one long groove with a lighter bar in it along the middle, from (0.52, 0.48) to (0.81, 0.77).",
+    "THE RAIL along its upper side: flat, pale, from (0.53, 0.36) to (0.83, 0.68), with FOUR round holes in pairs, at (0.555, 0.415), (0.585, 0.44), (0.655, 0.505) and (0.68, 0.525).",
+    "THE LEVER: thin and curved, from (0.85, 0.71) up to an open oval loop at (0.92, 0.56).",
+    "THE GRIP below: a small turned rod from (0.64, 0.68) down to a round ball at (0.575, 0.845)."
+   ],
+   "surface": "Dark cast metal in mottled patches and scratches; the blade nearly bare with a few long strokes.",
+   "samples": [
+    549,
+    537,
+    541
+   ]
+  },
+  "719": {
+   "slug": "high-velocity-pistol",
+   "title": "High Velocity Pistol",
+   "what": "A crude pistol of riveted iron plates with a flared muzzle and a dark wooden grip, pointing to the upper left. In the game it is made of an accelerator gun and a fancy pistol.",
+   "item": "The same pistol turned the other way: riveted black plates, a bright worn box, two tubes, the flared mouth, the brown grip.",
+   "parts": [
+    "THE FLARED MUZZLE: a thin pale trumpet rim seen from the side, x 0.04 to 0.09, y 0.08 to 0.21.",
+    "THE BARREL: a round tube, x 0.07 to 0.32, y 0.12 to 0.27, pale above, darker below.",
+    "THE UPPER TUBE: thinner, along the top from its cut end with a small upright sight at (0.24, 0.14) to (0.69, 0.30).",
+    "THE RIVETED BOX under it, x 0.275 to 0.48, y 0.21 to 0.42: rough sheet metal, tiny rivets along its edges, a small dark stub in front at (0.26, 0.285).",
+    "THE MIDDLE, x 0.48 to 0.69, y 0.28 to 0.51: pale worn mechanism with small slots at (0.51, 0.35); under it an open round hook at (0.595, 0.505).",
+    "THE RIVETED PLATE: dark, x 0.67 to 0.85, y 0.31 to 0.58, small bright rivets at (0.785, 0.37), (0.81, 0.475), (0.83, 0.51), (0.795, 0.52) and (0.78, 0.545).",
+    "THE HAMMER: a small thin pale hook at the back, (0.88, 0.40). THE TRIGGER: a longer curved pale hook below, from (0.685, 0.56) to (0.67, 0.665).",
+    "THE GRIP: dark curved wood, x 0.76 to 0.965, y 0.42 to 0.91; its foot flares; the inner lower side is lit so strongly that only a thin line shows its edge, by (0.82, 0.77) to (0.785, 0.845)."
+   ],
+   "surface": "Rough sheet iron with scratches and rust; the grip with drawn grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "720": {
+   "slug": "schrecks-pistol",
+   "title": "Schreck's Multi-Barreled Pistol",
+   "what": "A pistol with six barrels in one thick bundle and an engraved lock, pointing to the left. In the game it is made of a hand cannon and a self-loading chamber.",
+   "item": "The third picture on the sheet is the same pistol turned the other way: blue steel barrels with wavy bright rims, a brass engraved lock, a brown grip, a looped lever.",
+   "parts": [
+    "THE BARRELS: a very thick fluted cylinder, a bundle of six round barrels seen from the side, x 0.04 to 0.71, y 0.23 to 0.72; its front end at the left has two wavy collars, x 0.04 to 0.26.",
+    "ITS MIDDLE: polished metal, dark along the top at (0.52, 0.33), with a long bare bright streak along the lower side from (0.31, 0.55) to (0.58, 0.55); the lower edge there is only a thin line.",
+    "THREE THIN WAVY PALE RIMS one after another at its rear end, at x 0.59, 0.64 and 0.70 at half height.",
+    "A SMALL UPRIGHT PLATE on top, pale, x 0.62 to 0.69, y 0.16 to 0.26, and a dark round lug behind it at (0.75, 0.27).",
+    "THE ENGRAVED LOCK, x 0.71 to 0.88, y 0.29 to 0.60: two panels with fine curling leaf scrolls, one above and one below a plain field, inside a wide pale curved ring.",
+    "THE LEVER: a short dark arm from (0.72, 0.60) to a large thin open oval ring, x 0.555 to 0.68, y 0.64 to 0.83; a thin pale curved line under the lock, from (0.71, 0.645) to (0.81, 0.58).",
+    "THE GRIP: curved worn wood, x 0.82 to 0.98, y 0.35 to 0.85, an engraved pale strip along its inner side, an ornamented foot, one small dark pin at (0.955, 0.60)."
+   ],
+   "surface": "Polished steel with long strokes along the barrels; engraved brass; the grip with grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "722": {
+   "slug": "long-range-pistol",
+   "title": "Long Range Pistol",
+   "what": "An elegant pistol with a very long barrel and a curved lever that ends in a ball, pointing to the upper left. In the game it is made of a rifle with a telescopic sight and a gun chassis.",
+   "item": "The third picture on the sheet is the same pistol turned the other way: black fluted barrel, a brass collar, the round boss, the long steel lever with its ball, the ornamented grip.",
+   "parts": [
+    "THE MUZZLE BAND: a pale short ring, x 0.05 to 0.125, y 0.11 to 0.28.",
+    "THE BARREL: long, fluted along its length, from the band to (0.70, 0.53); nearly black at the upper left, paler to the right, a thin pale lower edge; a small pale wedge-shaped sight on top at (0.21, 0.165).",
+    "THE COLLAR: pale, at (0.67, 0.51), with a small carved edge.",
+    "THE ROUND BOSS: an oval ring with a mottled disc in it, x 0.735 to 0.83, y 0.47 to 0.61.",
+    "TWO SMALL UPRIGHTS above it: a flat leaning bar at (0.76, 0.42) and a small screw at (0.82, 0.44).",
+    "THE LEVER: a long pale tapering rod from the boss (0.76, 0.61) in one big curve down to the left by (0.55, 0.85) and (0.40, 0.91) to (0.30, 0.85), ending in a round ball at (0.27, 0.79). Pale, with a complete outline.",
+    "THE TRIGGER GUARD: a thin small open loop with a small trigger, x 0.76 to 0.84, y 0.64 to 0.72.",
+    "THE GRIP: curved, x 0.82 to 0.965, y 0.53 to 0.885, dark wood above, a long bare pale inlay in its middle, a thin engraved border round it."
+   ],
+   "surface": "Blued steel with long strokes along the barrel; engraved metal and dark wood on the grip.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "723": {
+   "slug": "tranquilizer-gun",
+   "title": "Tranquilizer Gun",
+   "what": "A long gun that shoots sleeping darts, pointing to the upper left; three darts, small glass vials with feather ends, are kept in its wooden stock. In the game it is made of a marksman rifle and a sleeping medicine.",
+   "item": "The same gun from the same side: black tube and casing, brass lock, dark stock with three glass vials and red feather ends.",
+   "parts": [
+    "THE BARREL: a thick plain round tube from its thin end rim, x 0.03 to 0.07, y 0.065 to 0.19, to (0.39, 0.32); dark along its lower side.",
+    "THE CASING: a thicker cylinder, x 0.375 to 0.61, y 0.24 to 0.48, a pale rounded front edge, a thin raised strip with a small knob at (0.455, 0.355) on its side; a dark fore-end under it, x 0.345 to 0.53, y 0.38 to 0.51.",
+    "THE LOCK: a thin hammer that rises to (0.665, 0.355), and a round pale knob at (0.65, 0.48).",
+    "THE TRIGGER GUARD: a thin pale open loop, x 0.51 to 0.61, y 0.51 to 0.605, with a small curved trigger.",
+    "THE STOCK: a narrow neck, then a wide wooden butt, x 0.60 to 0.935, y 0.50 to 0.87; a small pointed corner below at (0.595, 0.66).",
+    "THREE GLASS VIALS lie side by side in the butt near its end, slanting with it, about at (0.84, 0.69), (0.83, 0.74) and (0.81, 0.79), each with a bare bright glint.",
+    "THREE SMALL FEATHER TUFTS, very pale, stick out behind the end of the butt, at (0.965, 0.76), (0.94, 0.82) and (0.915, 0.87)."
+   ],
+   "surface": "Plain dark metal with scratches along the tube; the butt with drawn grain; glass with one or two quick strokes.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "725": {
+   "slug": "compound-bow",
+   "title": "Compound Bow",
+   "what": "A mechanical bow, shown without its string: two bent limbs, a pierced metal bracket, a wound grip and a small spoked wheel at each end. In the game it is made of a long bow and boat pulleys.",
+   "item": "The first picture on the sheet is the same bow, standing upright: spoked wheels, the bracket with round holes, the red wound grip, the horn, the thin rod. It has two strings there; LAYOUT has none, and LAYOUT counts.",
+   "parts": [
+    "THE UPPER LIMB, from the bracket at (0.58, 0.19) in a flat arch by (0.75, 0.135) to the wheel at (0.93, 0.225): dark and wide at the bracket, thinner and paler to the right.",
+    "THE WHEEL: a thin ring with thin spokes, x 0.89 to 0.975, y 0.17 to 0.285, clear ground between the spokes.",
+    "THE BRACKET: a flat plate, x 0.47 to 0.57, y 0.15 to 0.32, with a point at the left (0.475, 0.20) and round holes in it: a large one at (0.53, 0.20), a middle one at (0.54, 0.26), small ones at (0.553, 0.17) and (0.49, 0.20); clear ground in them.",
+    "THE GRIP: a thin rod wound with about eight even turns of cord, from (0.51, 0.32) to (0.41, 0.37).",
+    "A SMALL PEG at (0.39, 0.345).",
+    "THE HORN: a curved pointed spur from (0.30, 0.37) up to (0.255, 0.26).",
+    "THE LOWER LIMB, from (0.38, 0.37) to the left and down by (0.20, 0.45) and (0.13, 0.57) to its end at (0.10, 0.73), with a small dark tip at (0.095, 0.755).",
+    "A SECOND WHEEL at that end, the same as the first, x 0.055 to 0.13, y 0.71 to 0.81, but so pale that LAYOUT hardly shows it: draw it complete with very thin pale lines.",
+    "THE ARROW REST: a very thin rod from (0.40, 0.385) by (0.44, 0.42) to (0.50, 0.58).",
+    "NO STRING anywhere and no arrow."
+   ],
+   "surface": "Long pen strokes along the horn and wood of the limbs, short ones on the metal bracket.",
+   "samples": [
+    551,
+    549,
+    550
+   ],
+   "note": "The original picture shows no strings, and its lower wheel is hardly visible; the item in the game has two strings and two wheels. The picture is drawn as the original, the pale wheel complete.",
+   "skip": [
+    "schematic"
+   ]
+  },
+  "726": {
+   "slug": "envenomed-bow",
+   "title": "Envenomed Bow",
+   "what": "A bow of flat metal plates that coats its arrows with poison from a small round flask, lying slanted. In the game it is made of a compound bow and a strong poison.",
+   "item": "The same bow: green metal limbs with one bolt each, a red-brown open frame in the middle, the small black flask, thin wires, the string. The second picture on the sheet lies nearly as in LAYOUT.",
+   "parts": [
+    "THE UPPER LIMB, x 0.02 to 0.17, y 0.035 to 0.47: a sharp point at the far upper left, a bend at (0.10, 0.09), then a flat band down with a dark right edge, wider at its lower end; a small pointed corner at (0.05, 0.40); one round bolt at (0.095, 0.40).",
+    "A SHORT PALE JOINT at (0.165, 0.465).",
+    "THE MIDDLE: a rough pitted metal plate, x 0.18 to 0.515, y 0.40 to 0.75, that rises in a curve to a pointed corner at (0.40, 0.405) and has a second corner at (0.51, 0.50). In it one OPENING at (0.435, 0.50), clear ground, with a dark round bar at each side of it, slanting, at (0.375, 0.49) and (0.47, 0.54).",
+    "THE FLASK: a small dark ball at (0.235, 0.64) with a short neck to the lower right.",
+    "THIN CURVED WIRES, pale but complete: from the plate at (0.33, 0.58) down to the flask's neck at (0.28, 0.72), and from (0.42, 0.70) down to the left to (0.34, 0.80).",
+    "THE LOWER LIMB, x 0.51 to 0.99, y 0.70 to 0.91: a pale flat band with a thin dark outline, wide with one round bolt at (0.615, 0.825) and a corner at (0.625, 0.905), then narrow to the right, a corner at (0.895, 0.705) and a long sharp point at (0.985, 0.82).",
+    "THE STRING: one thin straight line from (0.11, 0.115) to (0.895, 0.71). No arrow."
+   ],
+   "surface": "Flat metal with sparse hatching along the bands; the middle plate pitted and mottled.",
+   "samples": [
+    549,
+    551,
+    541
+   ]
+  },
+  "735": {
+   "slug": "pyrotechnic-axe",
+   "title": "Pyrotechnic Axe",
+   "what": "A big battle axe with a small burner in it that sets the blade on fire, lying slanted, without flames. In the game it is made of a feather-weight axe and fuel.",
+   "item": "The same axe, standing upright there: rough hammered blade, the slit with the small nozzle, the nut-like head, the brown handle with studded rings.",
+   "parts": [
+    "THE BLADE: a large crescent, x 0.025 to 0.56, y 0.28 to 0.87; its cutting edge is one long curve from the upper tip (0.045, 0.29) by (0.12, 0.62) and (0.30, 0.82) to the lower corner (0.56, 0.81), with a narrow bevel along it.",
+    "TWO ARMS join the crescent to the head: the upper one from (0.18, 0.43) to a square clamp, x 0.29 to 0.41, y 0.27 to 0.46, with one rivet at (0.35, 0.375); the lower one, broad, from (0.45, 0.72) straight up to a square clamp, x 0.38 to 0.50, y 0.38 to 0.55, with one rivet at (0.435, 0.485).",
+    "ONE LARGE OPENING between the crescent and the arms, x 0.20 to 0.42, y 0.43 to 0.66: clear ground.",
+    "THE NOZZLE in the slit between the two clamps: a thin pale rod with a small ball at its lower end, from (0.385, 0.43) to (0.46, 0.33), and a short coiled spring at (0.475, 0.275).",
+    "THE HEAD: a stepped iron block like a big nut, x 0.38 to 0.625, y 0.025 to 0.44, square notches in its upper left side, a rounded corner at (0.62, 0.21), nearly black at (0.54, 0.27).",
+    "THE JOINT: one bright polished round spot at (0.525, 0.41), then a collar with small bright beads, x 0.52 to 0.61, y 0.43 to 0.54.",
+    "THE HANDLE: straight, about 0.07 wide, from (0.57, 0.52) to the lower right; two collars with small beads at (0.77, 0.74) and (0.82, 0.79); a plain grip; at its end a round knob, x 0.87 to 0.965, y 0.87 to 0.99, pale, with two beads."
+   ],
+   "surface": "The blade is hammered iron: cloudy light and dark patches, dents, short broken strokes; the head has straight hatching along its faces; the handle long broken lines.",
+   "samples": [
+    551,
+    549,
+    548
+   ]
+  },
+  "736": {
+   "slug": "rifled-cannon",
+   "title": "Rifled Cannon",
+   "what": "A short, very wide-barrelled gun with a wooden butt, pointing to the upper left. In the game it is made of an accelerator gun and pure ore.",
+   "item": "The same gun from the same side: bright steel barrel, brown fore-end, green side plate, the ring lever, brass hammer, the butt of wood and steel.",
+   "parts": [
+    "THE BARREL: one wide steel tube from the upper left to (0.67, 0.42); at its mouth a thicker ring, x 0.05 to 0.31, y 0.03 to 0.33; the round OPEN MOUTH faces the left, x 0.045 to 0.18, y 0.03 to 0.28, dark inside with a pale inner rim. The upper side of the barrel between (0.32, 0.17) and (0.60, 0.33) is almost white with light. A flat ring ends the barrel, x 0.59 to 0.67, y 0.31 to 0.55.",
+    "THE WOODEN FORE-END under it: dark, x 0.195 to 0.42, y 0.36 to 0.51, its lower edge with four shallow finger notches.",
+    "THE SIDE PLATE: a pale flat metal plate from (0.40, 0.45) to (0.69, 0.71), four round screws at (0.445, 0.475), (0.48, 0.53), (0.66, 0.61) and (0.65, 0.70); a dark straight edge under it from (0.40, 0.51) to (0.61, 0.70).",
+    "THE LEVER: a flat pale tapering bar from (0.42, 0.55) down to a ring with a round hole at (0.52, 0.75), with a small point at the right (0.575, 0.75).",
+    "THE LOCK behind the barrel, x 0.66 to 0.74, y 0.39 to 0.60: a rough block, a thin curved hammer up to (0.755, 0.375), a small round disc at (0.72, 0.55).",
+    "THE BUTT: thick wood, from (0.68, 0.61) curving down to the lower right to its flat end between (0.93, 0.76) and (0.87, 0.985); one thin line divides an upper side panel from the lower part; small pale studs on the panel at (0.79, 0.74) and (0.85, 0.74)."
+   ],
+   "surface": "Smooth steel with long strokes along the tube, denser below, bare above, no pits and no wood grain on the metal; the butt with drawn grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "741": {
+   "slug": "flame-thrower",
+   "title": "Flame Thrower",
+   "what": "A hand-held flame thrower with a round fuel tank on its back, pointing to the upper left, without a flame. In the game it is made of a repeater rifle and a fire device.",
+   "item": "The same gun from the same side: pierced black muzzle, red-brown wood, the tank, the round slotted cover, the curled hose, the butt.",
+   "parts": [
+    "THE MOUTH: a short pale tube with a wavy edge, x 0.015 to 0.10, y 0.055 to 0.18.",
+    "THE MUZZLE SLEEVE: thicker and dark, x 0.065 to 0.295, y 0.09 to 0.30, with TWO round holes, at (0.16, 0.205) and (0.24, 0.245), clear ground in them, and a wavy lower edge.",
+    "THE BARREL: a plain round tube, x 0.28 to 0.50, y 0.24 to 0.42, with a wooden fore-end under it from (0.31, 0.33) to (0.48, 0.45).",
+    "A ROUND COLLAR at (0.51, 0.42).",
+    "THE HOSE: one thin ribbed hose of many small rings: from the barrel at (0.42, 0.31) in a round loop up over (0.475, 0.245) and down to (0.52, 0.34), then in a second flatter loop, crossing itself once, to the tank at (0.60, 0.35); clear ground inside both loops.",
+    "THE BODY: a metal case, x 0.515 to 0.80, y 0.38 to 0.62, one round domed bolt at (0.635, 0.47), one round cover with small slots at (0.76, 0.52).",
+    "THE TANK on top: a round cylinder with rounded ends, x 0.61 to 0.88, y 0.345 to 0.59, dark along its upper right edge, two bands round it at (0.69, 0.40) and (0.81, 0.49).",
+    "THE GRIP: pale wood, from (0.58, 0.55) down to its flat end at (0.58, 0.71); a thin trigger guard line left of it at (0.54, 0.53).",
+    "THE BUTT: first a block, x 0.74 to 0.955, y 0.58 to 0.74, with four thin parallel rods at (0.81, 0.62) and one round domed knob at (0.875, 0.65); then a plain pale wooden end from (0.80, 0.75) to (0.985, 0.76) and (0.925, 0.92)."
+   ],
+   "surface": "Dark iron and brass, short strokes across the round parts, long ones along the straight ones; even rings on the hose; wood with grain.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "743": {
+   "slug": "hand-cannon",
+   "title": "Hand Cannon",
+   "what": "A very short and thick pistol with a barrel built of iron bands and a curved wooden grip, pointing to the left. In the game it is made of a Clarington rifle and a fancy pistol.",
+   "item": "The same pistol turned the other way: a barrel of steel bands, a brass ring on top, the round trigger guard, a red-brown grip with brass inlay and a wide foot.",
+   "parts": [
+    "THE FRONT BARREL: a thick round drum, wider than the rest, x 0.08 to 0.42, y 0.11 to 0.60, wrapped in many narrow bands from top to bottom, crossed by two or three long thin seams; nearly black at (0.13, 0.17) and (0.13, 0.50); its left edge is the rim of the mouth seen from the side, pale, drawn with thin lines at x 0.07 to 0.10.",
+    "A FLAT RING on top, seen from its edge, so that it looks like one short round-ended bar, slanting up to the right from (0.18, 0.105) to (0.34, 0.03).",
+    "THE REAR BARREL, x 0.40 to 0.74, y 0.20 to 0.60: a little thinner, the same bands and seams, the upper outline uneven with low humps at (0.35, 0.13) and (0.57, 0.21), the right end rounded with small notches.",
+    "THE LOWER RAIL: a dark smooth strip along the bottom, from (0.10, 0.50) to (0.72, 0.59), with a thin broken bright line above it and one in it at (0.25, 0.525).",
+    "THE TRIGGER GUARD: a round pale metal ring, x 0.52 to 0.665, y 0.59 to 0.775, clear ground inside, with one curved trigger at (0.62, 0.67).",
+    "THE GRIP: from (0.73, 0.43) it bends down to the right to (0.89, 0.70) and goes straight down; thin curved ornamental lines along it, one small round badge at (0.795, 0.795); a wide moulded foot of thick rings, x 0.725 to 0.915, y 0.82 to 0.975. A small bright screw at (0.73, 0.50)."
+   ],
+   "surface": "Steel bands with short strokes along each band; dark polished wood with inlaid metal lines and long curved strokes.",
+   "samples": [
+    537,
+    549,
+    541
+   ]
+  },
+  "789": {
+   "slug": "charged-axe",
+   "title": "Charged Axe",
+   "what": "A battle axe charged with electricity, lying slanted: a crescent blade, a dark block with two electric terminals behind it, a thin spike, a wire-wound grip with a curved hand guard.",
+   "item": "The same axe, standing upright there: black iron blade with a brass edge, brass terminals and thin wires, a copper handle, the pierced hand guard.",
+   "parts": [
+    "THE BLADE: a wide dark crescent, x 0.015 to 0.43, y 0.47 to 0.715; its cutting edge a long curve from the left corner (0.02, 0.48) by (0.24, 0.71) to the right corner (0.43, 0.635), a narrow pale bevel along it.",
+    "THE BLADE BLOCK: a dark plate with an uneven outline, x 0.165 to 0.38, y 0.30 to 0.58, that joins the blade to the head; a rounded cut-out at each side, at (0.18, 0.46) and (0.34, 0.55), clear ground; at each outer corner a small terminal, at (0.175, 0.36) and (0.39, 0.45).",
+    "THE REAR BLOCK: dark, x 0.265 to 0.415, y 0.07 to 0.29; at its upper end TWO small terminals, at (0.35, 0.065) and (0.40, 0.09), each a short rod wound with fine wire.",
+    "THE CLAMPS that hold both blocks on the handle, x 0.26 to 0.36, y 0.23 to 0.37: two narrow straps.",
+    "HAIR-THIN PALE WIRES: from the terminal at (0.175, 0.36) in a small arch up to the clamps at (0.24, 0.26), from the one at (0.39, 0.45) a short end, and from the two upper terminals back along both sides of the rear block.",
+    "THE SPIKE: one long thin pale needle from the clamps to its tip at (0.11, 0.195).",
+    "THE HANDLE: a smooth round rod from (0.33, 0.31) to (0.65, 0.50), a pale wider sleeve, x 0.62 to 0.77, y 0.46 to 0.61, then a dark grip wound with thin wire, x 0.74 to 0.93, y 0.52 to 0.71, and a cap of two rings, x 0.89 to 0.99, y 0.60 to 0.75.",
+    "THE HAND GUARD: a flat curved plate from the sleeve at (0.70, 0.61), round to the left and down, to a sharp point at (0.865, 0.77); one point at its left at (0.57, 0.77); THREE round holes in it with clear ground: a big one at (0.635, 0.685), two smaller ones at (0.705, 0.845) and (0.77, 0.86)."
+   ],
+   "surface": "Dark iron with long strokes that follow the crescent and a dense wash; even turns of thin wire on grip and terminals.",
+   "samples": [
+    551,
+    549,
+    550
+   ],
+   "note": "No schematic of the game uses this picture."
+  },
+  "821": {
+   "slug": "molotov-cocktail",
+   "title": "Molotov Cocktail",
+   "what": "A glass bottle of fuel with a rag stuffed into its neck, lying slanted, not burning. In the game it is made of fuel and a rag.",
+   "item": "The same bottle, very small, from the same side: yellowish glass, a dark neck, a pale torn rag.",
+   "parts": [
+    "THE BOTTLE: clear thin glass, x 0.135 to 0.655, y 0.29 to 0.98, its round bottom at the lower left; straight sides, the upper left one from (0.14, 0.69) to (0.42, 0.295), the lower right one from (0.38, 0.94) to (0.65, 0.59); soft shoulders at (0.42, 0.295) and (0.65, 0.54).",
+    "THE BOTTOM, seen through the glass: a dark oval, x 0.155 to 0.375, y 0.72 to 0.975, darkest at the lower left.",
+    "THE NECK: from (0.56, 0.29) to the mouth at (0.76, 0.16), about 0.12 thick, plain grey brown glass.",
+    "THE LIGHT ON THE GLASS: a grey brown wash over the upper left half; a broad bare bright band along the lower right half and a bare bright patch at the shoulder (0.61, 0.42). These bright places are glass, painted pale, not gaps.",
+    "THE MOUTH: one dark ring, x 0.68 to 0.82, y 0.075 to 0.245, nearly black on its lower side, one small bright spot at (0.735, 0.135).",
+    "THE RAG: thin twisted cloth that comes out of the mouth, bends over at (0.79, 0.05), and hangs down at the right with thin folds, x 0.80 to 0.89, y 0.10 to 0.70, narrow at (0.84, 0.42); a short loose end at (0.915, 0.35), a frayed tuft at (0.80, 0.71), the last strip ends in a point at (0.87, 0.94).",
+    "No flame, no smoke, no label."
+   ],
+   "surface": "Glass with long quick strokes along the bottle and a thin outline; the rag with thin soft curved lines along its folds and frayed threads.",
+   "samples": [
+    541,
+    538,
+    548
+   ]
+  }
+ }
+}

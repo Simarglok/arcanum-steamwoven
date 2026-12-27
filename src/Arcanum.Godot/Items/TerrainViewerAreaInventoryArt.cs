@@ -16,8 +16,7 @@ public partial class TerrainViewerApp
     private AreaInventoryArtLook? _inventoryArtLook;
     private protected AreaInventoryArtLook? _inventoryArtLookForSelfTest;
     private AreaItemIcons? _inventoryItemIcons;
-    private readonly Dictionary<string, Texture2D?> _inventoryItemArtCache = new(StringComparer.Ordinal);
-    private ObjectMark? _inventoryItemArtSession;
+    private readonly InventoryItemPictures _inventoryItemPictures = new();
     private bool _inventoryItemIconsRead;
     private string? _inventoryItemIconsModule;
     private string _inventoryItemIconsDetail = "not read";
@@ -34,7 +33,7 @@ public partial class TerrainViewerApp
         _inventoryArtModule = module;
         _inventoryArtContent = SelfTestBootstrap || module is null ? AreaInventoryArtContent.Empty("self-test: no game folder")
             : WarmedWindowArt(module, slots => slots.Inventory) ?? AreaInventoryArtContent.Load(module);
-        _inventoryItemArtCache.Clear();
+        _inventoryItemPictures.Forget();
         _inventoryArtLook = null;
         if (_inventoryArtContent.ArtReady)
         {
@@ -44,7 +43,7 @@ public partial class TerrainViewerApp
             var buttons = InventoryLookLoads(_inventoryArtContent).Where(load => AreaArtButtonFrames.ButtonArts.Contains(load.Number)).ToDictionary(load => load.Number,
                 load => (IReadOnlyList<Texture2D>)load.Frames.Select((frame, i) => i == 0 ? art[load.Number] : HotkeyTexture(frame)).ToArray());
             _inventoryArtLook = new(art, InventoryItemArt, _inventoryArtContent.Texts)
-                { ButtonFrames = buttons, LootReady = _inventoryArtContent.LootArtReady, BarterReady = _inventoryArtContent.BarterArtReady, Fonts = TextFonts() };
+                { WornArt = item => InventoryItemArt(item, worn: true), ButtonFrames = buttons, LootReady = _inventoryArtContent.LootArtReady, BarterReady = _inventoryArtContent.BarterArtReady, Fonts = TextFonts() };
             GD.Print($"ARC-UI-051 inventory art ready {_inventoryArtContent.Detail}; item art {_inventoryItemIconsDetail}; ARC-UI-052 loot art ready={_inventoryArtContent.LootArtReady}; ARC-UI-064 barter art ready={_inventoryArtContent.BarterArtReady}");
         }
         else GD.Print($"ARC-UI-051 inventory art not ready: {_inventoryArtContent.Detail}");
@@ -63,7 +62,7 @@ public partial class TerrainViewerApp
         if (_inventoryItemIconsRead && module == _inventoryItemIconsModule) return _inventoryItemIcons;
         _inventoryItemIcons?.Dispose();
         _inventoryItemIcons = null;
-        _inventoryItemArtCache.Clear();
+        _inventoryItemPictures.Forget();
         _inventoryItemSizeCache.Clear();
         (_inventoryItemIconsRead, _inventoryItemIconsModule) = (true, module);
         if (SelfTestBootstrap || module is null) _inventoryItemIconsDetail = "not read (self-test: no game folder)";
@@ -112,21 +111,14 @@ public partial class TerrainViewerApp
     /// <summary>An item's inventory art (field 0x5D, IW22), read once per item and session; null when its fields or art do not read.
     /// ARC-UI-052: a looted holder's item too (its kind from the open window's grid). ARC-UI-069: the opening shop's barter window's items are
     /// its session's.</summary>
-    private protected Texture2D? InventoryItemArt(string item)
+    private protected Texture2D? InventoryItemArt(string item) => InventoryItemArt(item, worn: false);
+
+    // The same, or the picture the item has worn on a doll. (ARC-UI-6179)
+    private protected Texture2D? InventoryItemArt(string item, bool worn)
     {
         var shown = _barterInShop && BarterOpen ? _barterSession : _areaSession;
         if (shown is not { } session || InventoryItemIcons() is not { } icons) return null;
-        if (!ReferenceEquals(_inventoryItemArtSession, ObjectMark.Of(session))) { _inventoryItemArtCache.Clear(); _inventoryItemArtSession = ObjectMark.Of(session); }
-        if (_inventoryItemArtCache.TryGetValue(item, out var known)) return known;
-        Texture2D? texture = null;
-        if (InventoryItemKind(session, item) is { } kind)
-        {
-            var (frame, detail) = icons.InventoryFrame(kind, InventoryItemRow(item, session));
-            if (frame is not null) texture = ItemPictures.Texture(frame);
-            else GD.Print($"ARC-UI-051 inventory item-art item={item} not read: {detail}");
-        }
-        _inventoryItemArtCache[item] = texture;
-        return texture;
+        return _inventoryItemPictures.Of(item, worn, ObjectMark.Of(session), icons, () => InventoryItemKind(session, item) is { } kind ? (kind, InventoryItemRow(item, session)) : null);
     }
 
     /// <summary>ARC-UI-052: the kind of an item the hero holds or the open loot window's holder holds (ARC-UI-064: or the barter window's
