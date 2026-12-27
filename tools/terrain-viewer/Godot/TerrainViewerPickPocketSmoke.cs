@@ -207,6 +207,7 @@ public partial class ViewerToolsApp
             int attempts = 0, successes = 0;
             SessionPickPocketResult? failed = null;
             AreaPickPocketCaught? caught = null;
+            var clips = new List<string>();
             // frames: counts theft attempts
             while (attempts < 10 && InventoryOpen)
             {
@@ -229,6 +230,7 @@ public partial class ViewerToolsApp
                 failed = result; caught = consequences;
                 Require(VictimHolds(steal), "a failure moves nothing");
                 Require(result.Noticed == (consequences is not null) && result.Noticed == !InventoryOpen, "a noticed failure ran its consequences and closed the window");
+                clips.Add(await FailedTheftClipAsync(session, Require));
                 if (result.Noticed) break;
             }
             if (InventoryOpen) EndInventory();
@@ -247,6 +249,7 @@ public partial class ViewerToolsApp
                 Map = _readyMapName, Candidates = candidates.Length, Victim = victim[^6..], Training = training.ToString(),
                 Look = art ? "original" : "diagnostic", Dragged = dragged, SightWalk = far ? "walked" : "none",
                 Alignment = $"{alignment}->{stolenAlignment?.ToString() ?? "same"}", Attempts = attempts, Successes = successes,
+                Clips = string.Join("; ", clips),
                 Failure = failed is null ? "none" : $"critical={failed.Check!.Critical} die={failed.PerceptionRoll?.ToString() ?? "-"} noticed={failed.Noticed}",
                 Caught = caught?.Detail ?? "-", HitBy = session.QueryDanger(victim).HitBy?.IsHero, Refusal = refusal,
                 Lines = _gameBarContent?.Texts.GameSkillLineCount ?? 0,
@@ -268,6 +271,46 @@ public partial class ViewerToolsApp
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();
         }
+    }
+
+    // A failed theft plays the skill clip on the hero's body once the attempt is made, in the order of its frames, and leaves it standing; a round that started with it ends the run and shows none.
+    private async Task<string> FailedTheftClipAsync(GameSessionOwner session, Action<bool, string> require)
+    {
+        var capture = System.Environment.GetEnvironmentVariable("ARC_SKILL_CLIP_CAPTURE");
+        if (capture is { Length: > 0 } && InventoryOpen) EndInventory(); // the window hides the hero; closing it ends no goal
+        async Task Shot(string name)
+        {
+            if (capture is not { Length: > 0 }) return;
+            _camera!.ResetWorld(new(WorldAnchor.X, WorldAnchor.Y - 60), WorldViewport, 2); // below the diagnostic palette
+            for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
+        }
+        if (session.QueryCombatRound() is not null)
+        {
+            AreaSmokeFrame();
+            require(_worldActor.AttackPose is not { Action: ActorDiagnosticAction.Skill }, "a round's start leaves no skill clip");
+            return "cut by a round";
+        }
+        require(_worldActor.AttackPose is null, "the hero stands while the attempt is made");
+        await Shot("stand");
+        var shown = new List<int>();
+        // frames: each iteration is a tenth of a second of the goal's clock and of the body's (the common smoke frame gives the body a whole second)
+        var (start, frame) = (_areaSmokeTime * 10L, 0);
+        for (; frame < 60 && HeroRunsHost() is { SkillRun: not null }; frame++)
+        {
+            SmokeTickHeroRuns(100);
+            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .1, true, SimulationTime.At(start + frame + 1, 10));
+            if (_worldActor.AttackPose is not { Action: ActorDiagnosticAction.Skill } pose || shown.Contains(pose.Frame)) continue;
+            shown.Add(pose.Frame);
+            require(_worldActor.State.Action == ActorDiagnosticAction.Skill && _worldActor.CurrentFrame == pose.Frame, "the body is drawn with the clip");
+            await Shot("frame" + pose.Frame);
+        }
+        _areaSmokeTime += frame / 10 + 1;
+        AreaSmokeFrame();
+        require(shown.Count > 5 && shown[0] == 1 && shown.SequenceEqual(shown.Order()), "a failed theft plays the skill clip: " + string.Join(",", shown));
+        require(HeroRunsHost() is { SkillRun: null } && _worldActor.AttackPose is null, "the hero stands after the clip");
+        return "frames " + string.Join(",", shown);
     }
 
     // ARC-WORLD-5730 native observation (inside the follower-home stage, before the stun): the companion carried to this map, which the shown map does not list, is pressed with the armed pick pocket; the steal window opens on it with
@@ -413,7 +456,9 @@ public partial class ViewerToolsApp
             var loaded = _lastPickPocket!.Value.Result;
             require((loaded.Disposition, loaded.Moved, loaded.FateUsed, loaded.Noticed) == (live.Disposition, live.Moved, live.FateUsed, live.Noticed),
                 $"the restored attempt ends as the live one: moved {loaded.Moved}/{live.Moved}, fate {loaded.FateUsed}/{live.FateUsed}, noticed {loaded.Noticed}/{live.Noticed}");
-            require(!Stealing(session), "the restored theft ended");
+            // The run asks for the attempt's answer in its next step and pops: a won theft plays no clip.
+            for (var frame = 0; frame < 5 && Stealing(session); frame++) AreaSmokeFrame();
+            require(!Stealing(session) && _worldActor.AttackPose is null, "the restored theft ended and left no clip");
             var holds = (session.QueryPcInventory().Any(i => i.Entity == item) || session.QueryMadeItems().Any(i => i.Entity == item) || session.QueryHeroKit().Any(i => i.Entity == item)) && session.QueryMapInventory(new SessionMapId(map.RuntimeMap))?.Holders.Single(h => h.Entity == victim).Items.Any(i => i.Entity == item) == false;
             require(holds == (loaded.Moved > 0), "the loaded session's hero holds the item exactly when it moved");
             var after = _lastPickPocket;
