@@ -49,6 +49,7 @@ public partial class ViewerToolsApp
                 using var before = await Shown(plain.Item1, plain.Item2);
                 using var after = await Shown(filled.Item1, filled.Item2, rest);
                 if (capture is not null) require(after.SavePng($"{capture}-{name}.png") == Error.Ok, "the picture is saved");
+                if (capture is not null && rest) require(before.SavePng($"{capture}-{name}-before.png") == Error.Ok, "the picture is saved");
                 var scale = GetViewport().GetVisibleRect().Size.X > 0 ? before.GetWidth() / GetViewport().GetVisibleRect().Size.X : 1;
                 var corner = area.GetGlobalTransformWithCanvas() * (rect.Position * area._scale) * scale;
                 var end = area.GetGlobalTransformWithCanvas() * (rect.End * area._scale) * scale;
