@@ -470,6 +470,7 @@ public sealed class AreaWorldMapTests
         using var other = ConversationSessionFixture.Create();
         var kept = new KeptWorldRoute();
         var map = Travelling(session, kept);
+        kept.Leave(map); // an earlier close kept the route
         switch (why)
         {
             case "next segment refused": map.TravelCheck = () => false; while (map.Travelling) map.Step(_ => { }); break;

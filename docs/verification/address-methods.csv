@@ -562,6 +562,7 @@ Arcanum.Simulation,NextTurnDecides,IAiHeroWalkWorld,exempt,host
 Arcanum.Simulation,NotAllowed,,pending,
 Arcanum.Simulation,NoticesTrap,,exempt,host
 Arcanum.Simulation,NpcJump,,exempt,host
+Arcanum.Simulation,Onward,,exempt,reference
 Arcanum.Simulation,OpenDialog,,pending,
 Arcanum.Simulation,Parse,,pending,
 Arcanum.Simulation,PcCanActivate,,pending,
@@ -620,6 +621,7 @@ Arcanum.Simulation,StepTowardClear,IAiHeroWalkWorld,exempt,host
 Arcanum.Simulation,StoredRange,,exempt,reference
 Arcanum.Simulation,StunFrame,,pending,
 Arcanum.Simulation,SummonedListHolds,,pending,
+Arcanum.Simulation,TakenUpAt,,exempt,reference
 Arcanum.Simulation,TakesDefaultThrow,,exempt,host
 Arcanum.Simulation,TargetingMask,,pending,
 Arcanum.Simulation,TargetsInventory,,pending,
