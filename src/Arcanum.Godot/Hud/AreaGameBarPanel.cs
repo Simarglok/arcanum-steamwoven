@@ -397,7 +397,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             _buttons[button] = rect;
             _strips[spec.Strip].AddChild(rect);
         }
-        // ARC-UI-1111: the clock window, with the invisible button over it (GB9): it follows the same pointer rules, silently.
+        // ARC-UI-1111: the clock window, with the invisible button over it (GB11): it follows the same pointer rules, silently.
         _clock = new AreaClockView();
         _clock.MouseEntered += () => Raise(_bar.Enter(AreaBarButton.Clock));
         _clock.MouseExited += () => Raise(_bar.Exit(AreaBarButton.Clock));
@@ -570,7 +570,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void Raise(AreaBarEffect effect)
     {
         Render();
-        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged) Effect?.Invoke(effect);
+        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged || effect.WritesClock) Effect?.Invoke(effect);
     }
 
     /// <summary>Redraws the button frames from the bar state and the message window from the log.</summary>

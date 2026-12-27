@@ -23,8 +23,8 @@ public enum AreaBarButtonLook { Idle, Down, Hovered }
 /// <param name="X">The left edge on the original's 800×600 screen (the strip's own origin is subtracted when it is drawn).</param>
 /// <param name="Art">The interface art number (<c>art\interface\interface.mes</c>).</param>
 /// <param name="HoverMessage">The <c>mes\intgame.mes</c> message the original shows while the pointer is over the button (GB5); negative
-/// for none (the clock's hit area has no hover name).</param>
-/// <param name="Silent">True for a button made with no press and release sound (the clock's hit area, GB9; GB6 for the others).</param>
+/// for none (the clock's hit area has no hover name: the pointer entering it writes the time, GB11).</param>
+/// <param name="Silent">True for a button made with no press and release sound (the clock's hit area, GB11; GB6 for the others).</param>
 public sealed record AreaBarButtonSpec(AreaBarButton Button, AreaBarStrip Strip, int X, int Y, int Art, AreaBarButtonKind Kind, int HoverMessage, bool Silent = false);
 
 /// <summary>
@@ -76,7 +76,7 @@ public static class AreaGameBarLayout
         new(AreaBarButton.Sleep, AreaBarStrip.Top, 605, 9, 137, AreaBarButtonKind.Push, 1009),
     ];
 
-    /// <summary>ARC-UI-1111 (GB9): the invisible push button over the clock window (0x54ABD0 from the interface init: art -1, the window's
+    /// <summary>ARC-UI-1111 (GB11): the invisible push button over the clock window (0x54ABD0 from the interface init: art -1, the window's
     /// 128 × 30 rectangle, all four sounds -1). It is not one of the ten art buttons of <see cref="Buttons"/>.</summary>
     public static readonly AreaBarButtonSpec ClockSpec =
         new(AreaBarButton.Clock, AreaBarStrip.Top, AreaClockLayout.WindowX, AreaClockLayout.WindowY, -1, AreaBarButtonKind.Push, -1, Silent: true);
@@ -103,8 +103,10 @@ public static class AreaGameBarLayout
 /// <summary>What one pointer event on the bars did: the sounds to play in order, the button whose function runs (a push button's
 /// release over it, either change of a toggle), and the hover name to show (null clears it; unchanged when <see cref="HoverChanged"/>
 /// is false). <see cref="LetGo"/> is the other toggle of the Spells/Skills pair that a toggle turning on let go silently (the host
-/// sets it on again when it refuses the press).</summary>
-public sealed record AreaBarEffect(IReadOnlyList<int> Sounds, AreaBarButton? Act, bool HoverChanged, int? HoverMessage, AreaBarButton? LetGo = null)
+/// sets it on again when it refuses the press). <see cref="WritesClock"/>: the pointer entered the clock, which writes its time and date once
+/// (GB11).</summary>
+public sealed record AreaBarEffect(IReadOnlyList<int> Sounds, AreaBarButton? Act, bool HoverChanged, int? HoverMessage, AreaBarButton? LetGo = null,
+    bool WritesClock = false)
 {
     public static AreaBarEffect None { get; } = new([], null, false, null);
 }
@@ -148,10 +150,12 @@ public sealed class AreaGameBar
     {
         if (Held is { } held && held != button) return AreaBarEffect.None;
         Hovered = button;
-        var message = AreaGameBarLayout.Spec(button).HoverMessage;
+        HoverMessage = null;
         // An entry refused is not made up for when the turn comes back: the pointer has to enter again.
-        HoverMessage = message >= 0 && Refuses?.Invoke() != true ? message : null;
-        // The clock's hit area has no enter case in the filter: nothing is written or cleared on entering it (GB9).
+        if (Refuses?.Invoke() == true) return AreaBarEffect.None;
+        if (button == AreaBarButton.Clock) return AreaBarEffect.None with { WritesClock = true };
+        var message = AreaGameBarLayout.Spec(button).HoverMessage;
+        HoverMessage = message >= 0 ? message : null;
         return HoverMessage is null ? AreaBarEffect.None : new([], null, true, HoverMessage);
     }
 
@@ -187,7 +191,8 @@ public sealed class AreaGameBar
     {
         if (Held is not { } held) return AreaBarEffect.None;
         Held = null;
-        if (over != held) return AreaBarEffect.None;
+        // The filter tests the clock only when the pointer enters it: a click on it does nothing (GB11).
+        if (over != held || held == AreaBarButton.Clock) return AreaBarEffect.None;
         return new(AreaGameBarLayout.Spec(held).Silent ? [] : [AreaGameBarLayout.ReleaseSound], Refuses?.Invoke() == true ? null : held, false, null);
     }
 

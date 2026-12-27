@@ -15,4 +15,4 @@ Differences left, by part:
 - **A drag already going on** onto the hotkey bar still ends on another's turn here; the original drops the mouse event, so the drag goes on until the PC's turn.
 - **The arrow cursor** over the log's scroll areas goes when the turn passes; the original leaves the cursor it had.
 - **Keys** (C, I, L, F and the others of the bar filter) are refused in the original and still act here: [#6444](https://github.com/Simarglok/arcanum-steamwoven/issues/6444).
-- **The clock** writes its line in the original when the pointer enters it (event 2; the maintain slot's hover is in the same branch), not at the release as GB11 says; here it is the click: [#6445](https://github.com/Simarglok/arcanum-steamwoven/issues/6445). Refused on another's turn either way.
+- **The clock** writes its line in the original when the pointer enters it (event 2; the maintain slot's hover is in the same branch), not at the release: so it does here since [R6445](ARC-UI-6445.md). Refused on another's turn.

@@ -139,9 +139,17 @@ public partial class ViewerToolsApp
             }
             require(seen is (0, null), $"on another's turn the slot describes and marks nothing: {seen}");
             BarClicksOnAnothersTurn(session, centre, button, require);
+            string? ClockEntered()
+            {
+                ClockLineForSelfTest = null;
+                foreach (var at in new[] { away, _gameBarPanel!.ClockCentreForSelfTest() }) GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+                return ClockLineForSelfTest;
+            }
+            require(ClockEntered() is null && _gameBar.Hovered == AreaBarButton.Clock, $"on another's turn entering the clock writes nothing: '{ClockLineForSelfTest}' hovered {_gameBar.Hovered}");
             PassUntil(hero: true);
             Enter();
             require(_hotkeyDescriptionsForSelfTest == described + 1 && _maintainMark.Key is not null, "on the hero's turn it does both");
+            require(ClockEntered() is not null, "on the hero's turn entering the clock writes its line");
             var (skills, at) = (_gameBar.IsOn(AreaBarButton.Skills), _gameBarPanel!.ButtonCentreForSelfTest(AreaBarButton.Skills));
             button(at, true); button(at, false);
             require(_gameBar.IsOn(AreaBarButton.Skills) != skills, "on the hero's turn the Skills button acts");
