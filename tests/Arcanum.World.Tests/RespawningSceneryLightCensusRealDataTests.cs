@@ -12,7 +12,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class RespawningSceneryLightCensusRealDataTests
 {
-    private const int LocationSlot = 1, FirstLightArtSlot = 13, ObjectFlagsSlot = 18, NameSlot = 21, PointsSlot = 26, AdjustmentSlot = 27, TypeFlagsSlot = 36, Scenery = 3;
+    private const int LocationSlot = 1, FirstLightArtSlot = 13, ObjectFlagsSlot = 18, NameSlot = 21, PointsSlot = 26, AdjustmentSlot = 27, TypeFlagsSlot = 36, RespawnSlot = 38, Scenery = 3;
 
     [TestMethod, TestCategory("RealData")]
     public void The_installed_lit_sceneries_with_a_respawn_are_known()
@@ -30,7 +30,7 @@ public sealed class RespawningSceneryLightCensusRealDataTests
         }
         uint Word(WorldObject placed, int slot) => unchecked((uint)(Field(placed, slot)?.Number ?? 0));
         var rows = new List<string>();
-        var night = 0;
+        var (night, delayed) = (0, 0);
         var kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var map in catalog.Maps)
             foreach (var o in map.SectorFiles.SelectMany(s => catalog.ReadSector(map, s).Sector?.Objects ?? []).Concat(catalog.ReadMobiles(map).Objects))
@@ -43,11 +43,12 @@ public sealed class RespawningSceneryLightCensusRealDataTests
                 kinds[key] = kinds.GetValueOrDefault(key) + 1;
                 if (!respawns || !open) continue;
                 if ((own & 0x4) != 0) night++;
+                if (Word(o, RespawnSlot) != 0) delayed++;
                 var at = Field(o, LocationSlot)!.Number!.Value;
-                rows.Add(string.Create(CultureInfo.InvariantCulture, $"{map.Name}\t{at & 0xFFFFFFFF},{at >> 32}\tproto {o.PrototypeNumber}\tname {Word(o, NameSlot)}\tlight {art:X8}\tflags {flags:X}\tscenery {own:X}\tpoints {(int)Word(o, PointsSlot)}+{(int)Word(o, AdjustmentSlot)}"));
+                rows.Add(string.Create(CultureInfo.InvariantCulture, $"{map.Name}\t{at & 0xFFFFFFFF},{at >> 32}\tproto {o.PrototypeNumber}\tname {Word(o, NameSlot)}\tlight {art:X8}\tflags {flags:X}\tscenery {own:X}\tpoints {(int)Word(o, PointsSlot)}+{(int)Word(o, AdjustmentSlot)}\trespawn {(int)Word(o, RespawnSlot)}"));
             }
         rows.Sort(StringComparer.Ordinal);
         if (Environment.GetEnvironmentVariable("ARC_RESPAWN_LIGHT_REPORT") is { Length: > 0 } output) File.WriteAllLines(output, kinds.Select(k => $"{k.Key}: {k.Value}").Concat(rows));
-        Assert.AreEqual((2295, 482), (rows.Count, night), "lit sceneries that respawn and can be damaged; night scenery among them");
+        Assert.AreEqual((2295, 482, 0), (rows.Count, night, delayed), "lit sceneries that respawn and can be damaged; night scenery among them; with a respawn time other than the default of one day");
     }
 }
