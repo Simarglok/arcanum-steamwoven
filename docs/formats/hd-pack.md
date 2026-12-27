@@ -540,7 +540,7 @@ The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries 
 | place | staged as `interface/item-<file>-f0[-pP]-<hash>.png`, laid out as `interface/items/pictures/item-<file>-f000[-pP].png`; no row of `layout-map.tsv` is needed. |
 | device cache | left out, like the town maps: a picture is decoded on a worker when the game reads the item. |
 
-**How the client draws them** (`ItemPictures`, `src/Arcanum.Godot/Hd`). The frame keeps the original's size, so cells, place and click areas do not change; the HD pixels are area-resampled on a worker to the size the control draws them at, with the smooth filter,
+**How the client draws them** (`ItemPictures`, `src/Arcanum.Godot/Hd`). The frame keeps the original's size, so cells, place and click areas do not change; the HD pixels are area-resampled on a worker to the size the control draws them at and drawn on whole device pixels (moved by half a pixel at most, so nothing is filtered twice),
 and until that copy is there the original's pixels draw in the same rectangle. The copy is asked for when the game reads the item's picture (at a load, when an item is taken, when a container or a shop opens), so a window normally finds it ready. The copies
 kept, in memory and as textures together, are at most 96 MB (about 900 pictures at 1920 x 1080, 230 at 3840 x 2160); past that the least recently used go, never one that a visible control drew last. With the HD option off the pack is asked nothing.
 

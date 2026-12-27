@@ -42,6 +42,7 @@ internal static class ItemPictures
             (Texture, Of) = (texture, of);
             var place = Drawn;
             texture.ScaleSource = place.Scale;
+            texture.DeviceSource = place.Device;
             // Godot keeps a connected handler alive with the texture, so it must not reach the texture (or this object): the two would never be collected.
             texture.Changed += place.Redraw;
         }
@@ -65,6 +66,8 @@ internal static class ItemPictures
             (_canvas, _ratio, _frame) = (canvas, ratio, Engine.GetProcessFrames());
             LastDraw.GetOrCreateValue(canvas).Value = _frame;
         }
+
+        public Transform2D? Device() => Canvas is { } canvas && canvas.IsInsideTree() ? canvas.GetViewport().GetStretchTransform() * canvas.GetGlobalTransformWithCanvas() : null;
 
         public void Redraw() => Canvas?.QueueRedraw();
 

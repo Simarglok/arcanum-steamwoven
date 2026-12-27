@@ -509,6 +509,9 @@ public partial class HdInterfaceTexture : Texture2D
     /// size stands in until the right one is made.</summary>
     internal bool ItemPicture { get; set; }
 
+    /// <summary>An item's picture: the way from the drawing control's units to device pixels, null when it is on no screen. Its copy is drawn on whole device pixels, so it is not filtered a second time.</summary>
+    internal Func<Transform2D?>? DeviceSource { get; set; }
+
     /// <summary>True while a worker makes the copy the last draw asked for and nothing in HD draws yet.</summary>
     internal bool CopyPending => _areaPending;
 
@@ -711,9 +714,22 @@ public partial class HdInterfaceTexture : Texture2D
 
     public override void _DrawRect(Rid toCanvasItem, Rect2 rect, bool tile, Color modulate, bool transpose)
     {
-        RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
+        if (!tile && !transpose && Active() is { } hd && OnWholePixels(rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } whole)
+            RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, whole.Rect, hd.GetRid(), whole.Source, modulate);
+        else RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
         if (!tile) NoteDraw();
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, !tile && Active() is not null, modulate);
+    }
+
+    // The place on whole device pixels of the part of the picture (in the original's units) that goes to a rectangle, and the copy's pixels for it; null when the copy is not of the drawn size.
+    private (Rect2 Rect, Rect2 Source)? OnWholePixels(Rect2 rect, Rect2 part)
+    {
+        if (!ItemPicture || _area is null || DeviceSource?.Invoke() is not { } device || device.X.Y != 0 || device.Y.X != 0 || device.X.X <= 0 || device.Y.Y <= 0) return null;
+        var at = device * rect.Position;
+        if (InterfaceResample.WholePixels(at.X, rect.Size.X * device.X.X, part.Position.X, part.Size.X, _frame.Width, _area.GetWidth()) is not { } x
+            || InterfaceResample.WholePixels(at.Y, rect.Size.Y * device.Y.Y, part.Position.Y, part.Size.Y, _frame.Height, _area.GetHeight()) is not { } y) return null;
+        var place = new Vector2((x.At - device.Origin.X) / device.X.X, (y.At - device.Origin.Y) / device.Y.Y);
+        return (new(place, new Vector2(x.Count / device.X.X, y.Count / device.Y.Y)), new(x.From, y.From, x.Count, y.Count));
     }
 
     public override void _DrawRectRegion(Rid toCanvasItem, Rect2 rect, Rect2 srcRect, Color modulate, bool transpose, bool clipUv)
@@ -723,7 +739,9 @@ public partial class HdInterfaceTexture : Texture2D
         // An item's copy is rounded to whole pixels on each side by itself.
         var ratio = hd is not null && ItemPicture && _area is { } copy ? new Vector2(_activeRatio, (float)copy.GetHeight() / Math.Max(1, _frame.Height)) : new Vector2(_activeRatio, _activeRatio);
         var source = hd is null ? srcRect : new Rect2(srcRect.Position * ratio, srcRect.Size * ratio);
-        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, rect, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv);
+        var drawn = rect;
+        if (hd is not null && !transpose && OnWholePixels(rect, srcRect) is { } whole) (drawn, source) = whole;
+        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, drawn, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv);
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, hd is not null, modulate);
     }
 }
