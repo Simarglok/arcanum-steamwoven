@@ -23,6 +23,10 @@ public partial class TerrainViewerApp
     /// <summary>A right click (its release) on an item of the window, or its Use button (IW5).</summary>
     private void UseItemFromWindow(string item) => UseHeroItem(item, AreaItemUseSource.RightClick, shift: false);
 
+    /// <summary>The window's Read button: the use of a written item is its reading (0x462CC0), so it takes the use icon's way, with its turn
+    /// rule and its 4 action points in a round (ledger ARC-COMBAT-5764).</summary>
+    private protected void ReadFromWindow(string item) => UseHeroItem(item, AreaItemUseSource.UseIcon, shift: false);
+
     private protected void UseHeroItem(string item, AreaItemUseSource source, bool shift)
     {
         _lastItemUse = null;
