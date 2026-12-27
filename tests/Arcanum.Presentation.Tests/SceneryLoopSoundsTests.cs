@@ -184,6 +184,12 @@ public sealed class SceneryLoopSoundsTests
         Assert.IsTrue(f.Host.RemoveCreated("oid:scenery:1"));
         f.Run();
         Assert.AreEqual(0, f.Voices.Playing.Count);
+        Assert.IsTrue(f.Host.AddCreated("oid:scenery:3", Here, 1, 10, 0, 0, 0, null, 8521));
+        f.Run();
+        Assert.AreEqual(1, f.Voices.Playing.Count);
+        Assert.IsTrue(f.Host.ObjectDestroyed("oid:scenery:3"));
+        f.Run();
+        Assert.AreEqual(0, f.Voices.Playing.Count, "destroyed by a script: silent at once");
     }
 
     [TestMethod, DynamicData(nameof(BothModes))]

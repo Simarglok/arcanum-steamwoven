@@ -134,7 +134,9 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
         if (castId is not null && castId != entity) had |= KillRuns(castId);
         var loop = false;
         if (_byEntity.Remove(entity)) { _animation.Remove(entity); loop = true; }
-        if (loop) { _endedSounds.Add(entity); _changed = true; }
+        // One made in play keeps its loop until the session no longer holds it (RemoveCreated); its run is gone now, and so is its voice.
+        if (loop || _created.ContainsKey(entity)) _endedSounds.Add(entity);
+        if (loop) _changed = true;
         return had || loop;
     }
 
