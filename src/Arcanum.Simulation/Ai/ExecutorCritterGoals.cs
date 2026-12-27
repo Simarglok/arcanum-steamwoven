@@ -301,6 +301,13 @@ public static partial class AiExecutorRules
         return goal.Goal == GoalType.KnockDown && PlayingNow(goal);
     }
 
+    /// <summary>The run of a fall whose own nodes do not step it (the hero's, played by its host) with the mark of the start (<see cref="FallStarted"/>).</summary>
+    public static GoalRun StartedFall(GoalRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return FallStarted(run.Bottom) ? run : run.WithFrames(run.Frames.SetItem(0, WithPlaying(run.Bottom, true)));
+    }
+
     /// <summary>Whether a dying goal that has not played a frame will keep the fall the critter lies in or is falling in (node 3): the kill found it lying, or its art shows the fall.</summary>
     public static bool KeepsFall(GoalFrame dying, int shownAnimation)
     {

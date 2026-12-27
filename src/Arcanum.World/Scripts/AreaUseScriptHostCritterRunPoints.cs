@@ -181,7 +181,7 @@ public sealed partial class AreaUseScriptHost
 
     /// <summary>
     /// ARC-DEV-312 (exe read 2026-11-10, ledger DY1–DY3): the dying script (attachment point 12) of <paramref name="victim"/>, a creature of the shown map whose hit points the damage or kill has just written, which the kill (0x45DA20)
-    /// runs through the script dispatcher (0x441980, 0x45DA57) before any death processing: the killer (<paramref name="killer"/>, null for a death with no source: a script's kill or damage, a burn) as the triggerer, the victim as the
+    /// runs through the script dispatcher (0x441980, 0x45DA57) before any death processing: the killer (<paramref name="killer"/>, null for a death with no source: a script's kill or damage, a map fire's burn) as the triggerer, the victim as the
     /// attachee, no extra object, line 0, under <see cref="Admission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The caller reads <see cref="DyingStops"/>. A victim that is not a row of the shown map,
     /// or has no script at the point, runs nothing.
     /// </summary>

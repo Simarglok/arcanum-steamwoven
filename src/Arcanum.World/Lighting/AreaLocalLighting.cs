@@ -155,13 +155,18 @@ public sealed class AreaLocalLighting
         if (_poses is not null || _carried is not null) throw new InvalidOperationException("Switch the lights of the loaded lighting, before a view is made of it.");
         if (states.Count == 0) return this;
         var source = Field.Source.WithObjectsOff(states);
-        var day = _day?.WithObjectsOff(states);
+        // The day form holds no light of night scenery, so one that is on by day as well brings its light from the night form.
+        var day = _day?.WithLightsOf(source, states.Where(s => !s.Value).Select(s => s.Key).ToHashSet()).WithObjectsOff(states);
         if (ReferenceEquals(source, Field.Source) && ReferenceEquals(day, _day)) return this;
         return new(new StationaryLightField(source, Chart.OriginX, Chart.OriginY), Chart, _tiles, _visuals)
         {
             _day = day, _critterLights = _critterLights, _critterFrames = _critterFrames,
         };
     }
+
+    private AreaLocalLighting WithLightsOf(AreaStationaryLightSource night, IReadOnlySet<AreaObjectKey> owners) =>
+        Field.Source.WithLightsOf(night, owners) is var source && ReferenceEquals(source, Field.Source) ? this
+            : new(new StationaryLightField(source, Chart.OriginX, Chart.OriginY), Chart, _tiles, _visuals) { _critterLights = _critterLights, _critterFrames = _critterFrames };
 
     /// <summary>The lighting of a game hour: the day form (hours 6..17) when object lights differ by day, else this.</summary>
     public AreaLocalLighting AtHour(int hour)

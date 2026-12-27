@@ -20,6 +20,8 @@ public interface ICompanionBodiesLive
     IReadOnlySet<AreaObjectKey> Removed();
     /// <summary>ARC-WORLD-5470: the cells of the chart whose trap the PC's side knows (<see cref="AreaPcOverlay.KnownTraps(AreaChart)"/>).</summary>
     IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart);
+    /// <summary>The burning cells of the chart the companion keeps out of (<see cref="AreaPcOverlay.Fires"/>).</summary>
+    IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity);
     /// <summary>ARC-WORLD-075: whether a T0 critter record is dead now (outside combat mode they walk through living critters; the dead are not checked on a goal or a segment end).</summary>
     bool CritterDead(AreaObjectKey key);
     /// <summary>ARC-WORLD-115: the AI host holds this companion while it fights: it walks only the host's steps.</summary>
@@ -30,8 +32,8 @@ public interface ICompanionBodiesLive
     bool WalkGoesOn(string entity);
     /// <summary>ARC-WORLD-5458: the pace the companion walks at now, by its Speed (<see cref="WalkPaces"/>).</summary>
     GaitPace PaceOf(string entity);
-    /// <summary>ARC-WORLD-5468: the timing of the body the companion is drawn with (<see cref="AreaBodyMoves.Timing"/>); null when it has none to read.</summary>
-    GaitTiming? TimingOf(string entity);
+    /// <summary>ARC-WORLD-5468: the timing of the body the companion has now (<see cref="AreaCritterArtFiles.Timing"/>); null when it has none to read.</summary>
+    GaitTiming? TimingOf(string entity, AreaObjectRecord row);
     /// <summary>ARC-RENDER-2564 (0x42EDC0): a concealed follower the host does not hold steps the stealth walk below prowling expert; its training is its own sheet's, none reads as untrained.</summary>
     SkillTraining ProwlingTraining(string entity);
     /// <summary>The AI host's movers laid over a companion's overlay (identity without a host).</summary>
@@ -150,6 +152,7 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         group.Removed = live.Removed;
         var chart = grid.Chart;
         group.KnownTraps = () => live.KnownTraps(chart);
+        group.Fires = entity => live.Fires(chart, entity);
         group.Dead = live.CritterDead;
         group.HeldByAi = live.HeldByAi;
         group.HoldOf = live.HoldOf;

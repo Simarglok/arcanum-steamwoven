@@ -4,6 +4,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Arcanum.Presentation.Scenario;
 using Arcanum.World;
@@ -177,6 +178,45 @@ public sealed class QuestScenarioNpcShotRealDataTests
             + $"disposition={strike.Disposition} damage={strike.Damage} before={picked.State.Damage}/{picked.State.Condition} after={after.Damage}/{after.Condition}");
         Assert.IsTrue(strike.Struck == picked.Target.Entity && strike.Disposition != GameSessionDisposition.Rejected, "the archer's arrow struck the object through the session");
         Assert.IsTrue(after.Damage > picked.State.Damage || after.Condition != picked.State.Condition, "the arrow changed the object's damage or condition");
+    }
+
+    // Ledger R5766: an item on the ground takes the arrow shot at it: a made item lies four to six cells from an archer, whose attack step on it launches the arrow, and the arrow's strike damages it.
+    [TestMethod, TestCategory("RealData")]
+    public void An_archers_arrow_at_an_item_on_the_ground_strikes_it()
+    {
+        if (Open() is not { } world) return;
+        using var _ = world;
+        world.UseSpells();
+        world.StartAi();
+        var session = world.Session;
+        world.Frames(2);
+        world.NpcsAct = false; // only the shots asked below
+        const int weapon = 15100;
+        session.AttachItemWeights(world.Schematics.WeightOf);
+        var kind = world.Schematics.Kind(weapon) ?? throw new AssertFailedException("the prototype has a kind");
+        var tried = new List<string>();
+        foreach (var archer in Archers(world))
+        {
+            if (world.Ai.Tile(archer.Entity) is not { } at) continue;
+            foreach (var cell in QuestScenarioNpcThrowRealDataTests.Starts(at).Take(12))
+            {
+                if (world.Steps.Terrain(new(cell.X, cell.Y))?.Disposition != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
+                if (session.CreateGroundItem(session.Version, kind, new(world.MapNumber), cell, world.DropMap(), DropOwner.PcSide).Item is not { } item) continue;
+                var baseline = world.SpellCastMap.LyingTarget(item)?.Item?.Baseline ?? throw new AssertFailedException("the item is a target");
+                world.Ai.Hit(archer.Entity, item);
+                if (world.ProjectileHostNow().Projectiles.FirstOrDefault(p => p.Launched?.Target == item) is not { } arrow) { tried.Add($"{cell}: {world.Ai.TraceOf(archer.Entity)?.Hit}"); continue; }
+                for (var frame = 0; frame < 600 && Flying(world, arrow.Shot); frame++) world.Frames(1);
+                var strike = world.Flights.NpcShotStrikes.SingleOrDefault(s => s.Shot == arrow.Shot.Id);
+                var end = world.Flights.Ends.Single(e => e.Shot == arrow.Shot);
+                tried.Add($"{cell}: end={end.Strike} struck={end.Struck} {strike.Disposition}");
+                if (strike.Struck != item) continue;
+                Assert.AreEqual(GameSessionDisposition.Changed, strike.Disposition, tried[^1]);
+                // The item's material may take the whole of a weak arrow off: the next cell's item is tried then.
+                if (session.QueryItemCondition(item, baseline) is not { Damage: > 0 }) { tried[^1] += " unhurt"; continue; }
+                return;
+            }
+        }
+        Assert.Fail(string.Join("\n", tried.Take(20)));
     }
 
     // A shot the session decided a miss (an object past the destination is struck by a missed shot only), launched from one cell toward the next and flown to its end.

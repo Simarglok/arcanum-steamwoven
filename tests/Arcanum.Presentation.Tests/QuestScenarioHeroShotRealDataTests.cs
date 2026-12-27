@@ -88,7 +88,7 @@ public sealed class QuestScenarioHeroShotRealDataTests
     }
 
     // As in the smoke, the wielded kit weapon is lent a bow's values (or another skill's, for a returning weapon).
-    private static void LendBow(QuestWorld world, CombatSkill skill = CombatSkill.Bow)
+    internal static void LendBow(QuestWorld world, CombatSkill skill = CombatSkill.Bow)
     {
         var session = world.Session;
         var wielded = session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Weapon && w.Item.Weapon is not null);

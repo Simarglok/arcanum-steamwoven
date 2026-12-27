@@ -14,8 +14,6 @@ A refused pick posts the game's own message 640 of `mes\WorldMap.mes` to the mes
 
 ## Left
 
-The other refusals of the world map show the project's English text ([#6312](https://github.com/Simarglok/arcanum-steamwoven/issues/6312)).
-
 The network host branch is deferred.
 
 ## Documents

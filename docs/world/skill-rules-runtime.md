@@ -44,7 +44,7 @@ Requirements: [FR-CHAR-016](../requirements/characters-skills.md#fr-char-016) (r
 | Training (FA8, SR2) | The stored tier; a monstrous critter's melee takes the highest tier whose melee level (1, 9, 18) and character level (10, 20, 30) it reaches in order. | `Training` |
 | Minimum level of a tier (SR3) | None 0, apprentice 1, expert 9, master 18. | `MinimumLevel` |
 | Points set (AL5, SR9) | Negative points: refused (the source returns 0). Four times the points above the cap of the effective key stat: refused (the source returns the stored points); so no skill holds more than five bought points. Otherwise the point bits are replaced. A tech skill's change also moves the stored tech points by new − old points (the caller adds it, through its own stat clamp). | `SetPoints` → `SkillPointsChange` |
-| Training set (SR1) | A tier above the stored one must be the next one; a lower or the same tier skips that rule. Then the skill's effective level (effects and the monstrous melee included) must reach the tier's minimum, so none always succeeds and a master whose level fell to 5 cannot be set to expert. A change replaces the training bits; the source then runs the Educator background update, also when the same tier is written again. | `SetTraining` → `SkillTrainingChange` |
+| Training set (SR1) | A tier above the stored one must be the next one; a lower or the same tier skips that rule. Then the skill's effective level (effects and the monstrous melee included) must reach the tier's minimum, so none always succeeds and a master whose level fell to 5 cannot be set to expert. A change replaces the training bits; the caller then runs the Educator background update, also when the same tier is written again. | `SetTraining` → `SkillTrainingChange` |
 | Cost and refund (SR5) | One character point per skill point, one back per point removed. | `PointCost`, `PointRefund` |
 | The next point's key stat (SR7) | The lowest key stat whose cap reaches a level; the sheet's hint asks it for the base level + 4. 0 above level 20. | `MinimumKeyStat` |
 | Stat-lowering guard (SR8) | A key-stat value is refused when a skill keyed on it has a base level (four per point; no effects, no monstrous melee) above the value's cap. The stat setter asks only when it lowers the stored stat, with the effective value the new base would give, and keeps the stored stat on a refusal. | `CheckKeyStat`, `CheckBaseChange` → `SkillKeyStatCheck` |
@@ -59,7 +59,8 @@ the source answers too high for the key stat, and from 2^29 its 32-bit product w
 
 - The callers own the state: the session's hero and follower fields (ARC-WORLD-036, schema 20) are not touched here. The hero's
   skills in play are [hero skills](hero-skills-runtime.md) (S2), the [shared skill check](skill-check-runtime.md) S3, the dialog gates S4, buying points with the accepted floor S5 ([character point pool](character-point-pool.md), ARC-WORLD-052).
-- Not modelled: the Educator background update (S16), the network message of the training setters, and the spell and
+- The Educator background (`EducatorRules.Teach`, 0x4C2950, SR11): one skill of a follower rises tier by tier through `SetTraining` to one below an expert or master hero's; who and when: [hero skills](hero-skills-runtime.md#the-educator-background).
+- Not modelled: the network message of the training setters, and the spell and
   degree checks the stat setter runs after the skill guard when it lowers intelligence or willpower (magic and technology).
 - The stat setter's own clamp and write stay with `CharacterStatsOwner.SetBase`, which does not call the guard yet (the
   point transaction of S5 does).

@@ -367,9 +367,11 @@ public partial class ViewerToolsApp
                 foreach (var variant in variants)
                 {
                     var part = parts[variant]; var (width, height, hotX, hotY) = Whole(who, part); var at = part.Destination; var by = shrunk ? 1 : 0;
-                    var lower = drop ?? (body!.WadeRows > 0 ? 15 : 0); var seat = body!.Destination.Y + body.Hot!.Value.Y + lower;
+                    // The body's own rectangle holds the drop, so the parts stand at its anchor, in the water or not.
+                    var lower = body!.Sunk ? 15 : 0; var seat = body.Destination.Y + body.Hot!.Value.Y;
+                    require(drop is null || drop == lower, $"{name}: the body of {who} stands {lower} pixels lower, not {drop}");
                     require((at.Width, at.Height) == (Math.Max(1, width >> by), Math.Max(1, height >> by)), $"{name}: part {variant} of {entry} on {who} is drawn {at.Width}x{at.Height} of {width}x{height}");
-                    require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && at.Y + (hotY >> by) == seat, $"{name}: part {variant} of {entry} on {who} stands {lower} pixels below the body's anchor ({at}, body {body.Destination} {body.Hot})");
+                    require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && at.Y + (hotY >> by) == seat, $"{name}: part {variant} of {entry} on {who} stands at the body's anchor ({at}, body {body.Destination} {body.Hot})");
                     var cut = crops && variant == (int)EyeCandyVariant.Underlay;
                     require((part.Source.Width, part.Source.Height) == (cut ? (at.Width, at.Height) : (((IEyeCandyPort)this).ExtraVisuals[part.Visual].Width, ((IEyeCandyPort)this).ExtraVisuals[part.Visual].Height)), $"{name}: part {variant} of {entry} on {who} takes {part.Source}");
                     GD.Print($"ARC-RENDER-5832 body-styles eye-candy {name} object={who} entry={entry} part={variant} full={width}x{height} drawn={at.Width}x{at.Height} source={part.Source.Width}x{part.Source.Height} lower={lower}");

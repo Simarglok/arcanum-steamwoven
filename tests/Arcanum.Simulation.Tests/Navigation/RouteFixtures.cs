@@ -23,6 +23,8 @@ internal sealed class GridSource(params string[] rows) : IRouteStepSource
     /// <summary>ARC-WORLD-5470: cells whose trap the walker knows.</summary>
     public HashSet<CellCoord> Traps { get; set; } = [];
     public IReadOnlySet<CellCoord>? KnownTraps => Traps;
+    /// <summary>The burning cells the walker keeps out of; a new set stands for a fire that began or ended.</summary>
+    public IReadOnlySet<CellCoord>? Fires { get; set; }
     public int OriginX { get; init; }
     public int OriginY { get; init; }
     private char At(CellCoord c)

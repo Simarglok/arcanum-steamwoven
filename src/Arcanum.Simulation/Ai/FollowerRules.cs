@@ -16,13 +16,16 @@ public static class FollowerRules
     /// R2: nothing for an NPC leader).</summary>
     public const int ComplaintReaction = -5;
 
+    /// <summary>Steamwoven: after so many blows in a row that do no damage a follower gives up its attack on an object (<see cref="CombatAnomalyProfile.OrderedAttackOnUnbreakableNeverEnds"/>); a project value.</summary>
+    public const int FutileBlows = 10;
+
     /// <summary>The near-death line: a hit takes a follower of a PC from at least this hit-point percent to below it.</summary>
     public const int NearDeathPercent = 20;
 
     /// <summary>
     /// The follower rule (0x4A9C00) for <paramref name="follower"/> of <paramref name="leader"/> when <paramref name="target"/> is
     /// the other side of an attack on <paramref name="side"/>, first match: (1) the leader is the target → nothing; (2) a target that
-    /// is no PC or NPC → nothing when accidental, the lock when ordered, else COMBAT_FOCUS on it; (3) the follower is the target or
+    /// is no PC or NPC → nothing when accidental, the lock when ordered, else COMBAT_FOCUS on it (Steamwoven: nothing for an object it has given up, <see cref="IHostilityWorld.GaveUpOn"/>); (3) the follower is the target or
     /// dead → nothing; (4) upset attacking (follower, target, leader) is not NONE → nothing on the victim's side, for a target in
     /// combat mode or an accidental hit, else the complaint (the line when the follower is active; FO10: the line output always
     /// exists, so the −5 always comes with it); (5) → nothing when accidental, the lock when ordered, else the reaction to an attack
@@ -40,7 +43,7 @@ public static class FollowerRules
         var t = Get(world, target);
         if (leader == t.Id) return new(f.Id, FollowerRuleStep.LeaderIsTarget);
         if (!t.IsCritter)
-            return new(f.Id, accidental ? FollowerRuleStep.AccidentalObject : ordered ? FollowerRuleStep.Lock : FollowerRuleStep.Focus);
+            return new(f.Id, accidental ? FollowerRuleStep.AccidentalObject : ordered ? FollowerRuleStep.Lock : world.GaveUpOn(f.Id, t.Id) ? FollowerRuleStep.GaveUp : FollowerRuleStep.Focus);
         if (f.Id == t.Id || f.Dead) return new(f.Id, FollowerRuleStep.SelfOrDead);
         var upset = HostilityRules.Upset(world, f.Id, t.Id, leader, profile);
         if (upset != UpsetReason.None)

@@ -124,6 +124,7 @@ STAGE_PASS = {
     "roundtrip": "ARC-RENDER-024 native-smoke round-trip PASS",
     "stream": "ARC-RENDER-024 native-smoke stream PASS",
     "worldmap": "ARC-UI-048 native-smoke worldmap PASS",
+    "worldmap-interior": "ARC-UI-6348 native-smoke worldmap-interior PASS",
     "walk": "ARC-WORLD-042 native-smoke walk PASS",
     "census": "ARC-RENDER-027 native-smoke census PASS",
     "cast": "ARC-MAGIC-015 native-smoke cast PASS",
@@ -180,6 +181,7 @@ STAGE_PASS = {
     "sheet-tabs": "ARC-UI-4560 native-smoke sheet-tabs PASS",
     "please-move": "ARC-AI-1315 native-smoke please-move PASS",
     "walked-offset": "ARC-RENDER-5144 native-smoke walked-offset PASS",
+    "wading": "ARC-WORLD-6282 native-smoke wading PASS",
     "npc-cast": "ARC-MAGIC-5760 native-smoke npc-cast PASS",
     "npc-shot": "ARC-DEV-282 native-smoke npc-shot PASS",
     "npc-throw": "ARC-DEV-1762 native-smoke npc-throw PASS",
@@ -250,6 +252,9 @@ STAGE_ALSO_PASS = {
     ),
     "stream": (
         "ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=stream",
+    ),
+    "worldmap": (
+        "native-smoke teleport-music PASS",
     ),
     "roundtrip": (
         "ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip",
@@ -359,10 +364,12 @@ HERO_STAGES = frozenset({
     "trait-body",
     "transfer",
     "turn-based",
+    "wading",
     "walked-offset",
     "weapon-art",
     "weapon-hit",
     "worldmap",
+    "worldmap-interior",
     "worn-light",
 })
 AUTO_HERO = "human-male"  # the full chain's hero on the main map; a map of the chain gets its own (elven ruins: elf-female)
@@ -445,9 +452,11 @@ ALONE_STAGES = frozenset({
     "tech-products",
     "tile-ghost",
     "trait-body",
+    "wading",
     "walked-offset",
     "weapon-art",
     "weapon-hit",
+    "worldmap-interior",
     "worn-light",
     "wreck",
 })
@@ -570,6 +579,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "follower-home": _needs(**_MAIN_ONLY, **_BOTH),
     "stream": _needs(**_MAIN_ONLY),
     "worldmap": _needs(**_MAIN_ONLY),
+    "worldmap-interior": _needs(map=LIGHT_MAP, not_maps=(MAIN_MAP, CAVE, SCENE_MAP)),  # a map with an area and no town map; after `critter-light`, as its Teleportation pick ends on the start map
     "walk": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # a stub of a few seconds (ARC-DEV-4490); fails off the main map
     "census": _needs(own=True),  # every map of the catalogue in turn
     "cast": _needs(),
@@ -651,6 +661,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "critter-light": _needs(map=LIGHT_MAP),
     "npc-cast": _needs(),
     "walked-offset": _needs(map=SCENE_MAP),
+    "wading": _needs(sector=TOWN),  # the lake of the town; also on a sewer map
     "eye-light": _needs(),
     "summon-flash": _needs(portable=True),
     "summon-wall": _needs(portable=True),

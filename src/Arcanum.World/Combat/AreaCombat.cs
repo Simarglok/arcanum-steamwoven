@@ -33,18 +33,20 @@ public sealed class AreaCombatHost : IAreaEventObjects
     private readonly RecordResolver _resolver;
     private readonly Func<int, CombatFields?>? _prototypes;
     private readonly Func<GameSessionOwner?>? _session;
+    // An entity names another object after a load (a created critter's or a made item's number is given again), so each of the three caches below
+    // keeps the row its entry was read from and answers only for that same row.
     // ARC-MAGIC-1475: the session-less build over the written entries (SessionCritterIndexedWrites.Signature, empty when none) it was made for.
-    private readonly Dictionary<(int Map, string Entity), (string Written, SessionCritterCombatBuild Build)> _builds = [];
+    private readonly Dictionary<(int Map, string Entity), (AreaObjectRecord Row, string Written, SessionCritterCombatBuild Build)> _builds = [];
     // ARC-WORLD-106: the NPC's build over the session's worn set it was made for (slot:item:prototype, in slot order), for one session (a
     // loaded save may reuse a made item's number for another item); and the worn sets of one session revision, kept only when every
     // worn item had fields (a prototype may load later without a revision).
-    private readonly Dictionary<(int Map, string Entity), (string Worn, SessionCritterCombatBuild Build)> _wornBuilds = [];
+    private readonly Dictionary<(int Map, string Entity), (AreaObjectRecord Row, string Worn, SessionCritterCombatBuild Build)> _wornBuilds = [];
     // ARC-SCRIPT-4351: the session a cache was made for is held weakly, so a host kept across a load does not keep the replaced session alive.
     private WeakReference<GameSessionOwner>? _buildSession;
     private readonly Dictionary<(int Map, string Entity), IReadOnlyList<AreaNpcWornItem>?> _wornNow = [];
     private (WeakReference<GameSessionOwner> Session, long Revision)? _wornStamp;
-    // The combat fields of an item's object row, by entity (null: the row does not read), read once.
-    private readonly Dictionary<string, CombatFields?> _rowFields = new(StringComparer.Ordinal);
+    // The combat fields of an object row, by entity (null: the row does not read), read once per row; without a row: lent for a smoke, for any row of the entity.
+    private readonly Dictionary<string, (AreaObjectRecord? Row, CombatFields? Fields)> _rowFields = new(StringComparer.Ordinal);
     // The NPC holders of one map as the session last showed them, and the NPC holding each of their items (ARC-UI-031), rebuilt when
     // the session or its revision changes.
     // ARC-DEV-072: one entry per map (a visiting companion's holder lies on its home map, the shown map's NPCs on the shown one).
@@ -294,6 +296,36 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return null;
     }
 
+    /// <summary>
+    /// The items of the substitute container (0x45F650, <see cref="AreaInventoryHost.SubstituteContainer"/>: no leader, within 20 tiles) of an NPC of <paramref name="runtimeMap"/>, in the container's order, each with its fields. Empty for an NPC
+    /// with none, and for one of another map: its container stays there, and the original's teleport clears the link (ledger NI7).
+    /// </summary>
+    public IReadOnlyList<(string Entity, CombatFields Fields)> SubstituteItems(GameSessionOwner session, int runtimeMap, string npc)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(npc);
+        if (Record(npc)?.HomeMap != runtimeMap || !Held(runtimeMap, out var map) || _inventory.SubstituteContainer(session, npc) is not { } container
+            || HolderNow(session, runtimeMap, container) is not { Kind: SessionHolderKind.Container } holder)
+            return [];
+        var items = new List<(string, CombatFields)>();
+        foreach (var item in holder.Items)
+            if (!session.IsItemDestroyed(item.Entity) && ItemFields(map, item) is { Item: not null } fields) items.Add((item.Entity, fields));
+        return items;
+    }
+
+    /// <summary>The fields of an item a container of a map this host covers holds now; null for an item no container lists, a destroyed one and one without fields.</summary>
+    public CombatFields? ContainerItemFields(GameSessionOwner session, string item)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(item);
+        if (session.IsItemDestroyed(item)) return null;
+        foreach (var listing in _resolver.Maps)
+            if (Held(listing.RuntimeMap, out var map) && ContainerItemIndex(session, listing.RuntimeMap).TryGetValue(item, out var container)
+                && HolderNow(session, listing.RuntimeMap, container)?.Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } found)
+                return ItemFields(map, found);
+        return null;
+    }
+
     private Dictionary<string, string> ContainerItemIndex(GameSessionOwner session, int runtimeMap)
     {
         var (holders, _) = HolderIndex(session, runtimeMap);
@@ -530,7 +562,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
     public void LendItemFieldsForSmoke(string entity, CombatFields? fields)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (fields is null) _rowFields.Remove(entity); else _rowFields[entity] = fields;
+        if (fields is null) _rowFields.Remove(entity); else _rowFields[entity] = (null, fields);
         _wornNow.Clear(); _wornStamp = null; _wornBuilds.Clear(); _builds.Clear();
     }
 
@@ -538,33 +570,29 @@ public sealed class AreaCombatHost : IAreaEventObjects
     {
         fields = null;
         if (!map.TryGetRow(entity, out var row)) return false;
-        if (!_rowFields.TryGetValue(entity, out fields)) _rowFields[entity] = fields = CombatFieldReader.Read(row).Fields;
+        if (!_rowFields.TryGetValue(entity, out var read) || (read.Row is { } from && !ReferenceEquals(from, row))) _rowFields[entity] = read = (row, CombatFieldReader.Read(row).Fields);
+        fields = read.Fields;
         return true;
     }
 
-    /// <summary>ARC-COMBAT-025: the stored material, resistances and invulnerable flag of a starting-kit item (entity <c>kit:N</c>) from its prototype's
-    /// fields, for damage that reaches the item the hero wears (<see cref="SessionObjectFacts.ItemFacts"/>); null for an entity the kit does not
-    /// hold, a prototype that is not loaded or one that is no item.</summary>
-    public SessionObjectBaseline? KitItemFacts(GameSessionOwner session, string entity)
+    /// <summary>ARC-COMBAT-025: the stored material, resistances and invulnerable flag of an item the hero holds, from its stored fields (a starting-kit or a made item's are its prototype's, a taken item's its row's),
+    /// for damage that reaches the item the hero wears (<see cref="SessionObjectFacts.ItemFacts"/>); null for an item the hero does not hold, one whose fields do not read or that is no item.</summary>
+    public SessionObjectBaseline? HeroItemFacts(GameSessionOwner session, string entity)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(entity);
-        return session.QueryHeroKit().FirstOrDefault(item => item.Entity == entity) is { } kit && _prototypes?.Invoke(kit.Kind.Prototype) is { } fields
-            ? SessionObjectFacts.ItemFacts(fields) : null;
+        var fields = session.QueryHeroKit().FirstOrDefault(item => item.Entity == entity) is { Entity: not null } kit ? _prototypes?.Invoke(kit.Kind.Prototype) : _inventory.AcquiredItemFields(session, entity);
+        return fields is null ? null : SessionObjectFacts.ItemFacts(fields);
     }
 
-    /// <summary>ARC-COMBAT-008: the hero's worn items with their durability values (each kit item's from
-    /// <paramref name="kit"/>, by kit index), or null when one has none (the attack then wears none of the hero's items).</summary>
-    public static IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? HeroWorn(GameSessionOwner session,
-        IReadOnlyList<SessionWearItem?>? kit)
+    /// <summary>The hero's worn items by slot with the values of each, whether it started with the item, took it or was given a made one (<see cref="AreaInventoryHost.HeldItemWear"/>); null when one of them does not read.</summary>
+    public IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? HeroWornNow(GameSessionOwner session, IReadOnlyList<SessionWearItem?>? kit)
     {
         ArgumentNullException.ThrowIfNull(session);
         var worn = new Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>();
         foreach (var item in session.QueryEquipment().Worn)
         {
-            if (!item.Entity.StartsWith("kit:", StringComparison.Ordinal) ||
-                !int.TryParse(item.Entity.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ||
-                kit is null || number < 1 || number > kit.Count || kit[number - 1] is not { } wear || wear.Entity != item.Entity) return null;
+            if (_inventory.HeldItemWear(session, item.Entity, kit) is not { } wear) return null;
             worn[item.Slot] = wear;
         }
         return worn;
@@ -721,24 +749,30 @@ public sealed class AreaCombatHost : IAreaEventObjects
 
     /// <summary>The NPC's combat values with its map data's worn items (the items its seed lists in a wear slot by their stored
     /// location), read once per entity and map: for the values that do not depend on what it wears (<see cref="Critter(int, string)"/>).</summary>
-    public SessionCritterCombatBuild Build(int runtimeMap, string entity) => Held(runtimeMap, out var map)
+    public SessionCritterCombatBuild Build(int runtimeMap, string entity) => RowsOf(runtimeMap, entity) is { } map
         ? Build(map, entity) : new(SessionCritterCombatFailure.NotAnNpc, null);
+
+    /// <summary>The rows that list <paramref name="entity"/> on <paramref name="runtimeMap"/>: the held map's own, or the one-row map of a critter the session created there; null for an entity of neither.</summary>
+    private AreaInventoryMap? RowsOf(int runtimeMap, string entity) =>
+        Held(runtimeMap, out var map) && map.TryGetRow(entity, out _) ? map
+        : _resolver.CreatedMap(entity) is { } made && made.RuntimeMap == runtimeMap ? made : null;
 
     /// <summary>
     /// ARC-WORLD-106: the NPC's combat values with the items the session's NPC wears now (<see cref="Worn"/>, each in the slot the session
     /// names: <see cref="SessionCritterCombat.FromWorn"/>), rebuilt when that set changes: what it attacks with, defends with (armour class,
     /// resistances, light) and its life facts. An NPC the session does not list (no inventory for its map yet) keeps its map data's worn
     /// items; a worn item without durability values or two in one slot is <see cref="SessionCritterCombatFailure.InvalidWornItem"/>.
+    /// A critter the session created on the map is an NPC of it as its placed ones are.
     /// </summary>
     public SessionCritterCombatBuild Build(GameSessionOwner session, int runtimeMap, string entity)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return Held(runtimeMap, out var map) ? Build(session, map, entity) : new(SessionCritterCombatFailure.NotAnNpc, null);
+        return RowsOf(runtimeMap, entity) is { } map ? Build(session, map, entity) : new(SessionCritterCombatFailure.NotAnNpc, null);
     }
 
     private SessionCritterCombatBuild Build(GameSessionOwner session, AreaInventoryMap map, string entity)
     {
-        if (!map.TryGetRow(entity, out _) || HolderNow(session, map.RuntimeMap, entity) is null) return Build(map, entity, session);
+        if (!map.TryGetRow(entity, out var row) || HolderNow(session, map.RuntimeMap, entity) is null) return Build(map, entity, session);
         if (!RowFields(map, entity, out var fields) || fields is null) return new(SessionCritterCombatFailure.NotAnNpc, null);
         if (Worn(session, map.RuntimeMap, entity) is not { } worn) return new(SessionCritterCombatFailure.InvalidWornItem, null);
         if (_buildSession is null || !_buildSession.TryGetTarget(out var built) || !ReferenceEquals(built, session)) { _wornBuilds.Clear(); _buildSession = new(session); }
@@ -747,19 +781,19 @@ public sealed class AreaCombatHost : IAreaEventObjects
         fields = written.Apply(fields);
         // ARC-SCRIPT-4151: the fields' identity names the source an item's fields came from (its row, a window's row or its prototype), so a build made from one source is not served for another.
         var key = string.Join('|', worn.Select(item => $"{(int)item.Slot}:{item.Entity}:{item.Fields.Object.Prototype}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item.Fields)}")) + (written.IsEmpty ? "" : "#" + written.Signature);
-        if (_wornBuilds.TryGetValue((map.RuntimeMap, entity), out var cached) && cached.Worn == key) return cached.Build;
+        if (_wornBuilds.TryGetValue((map.RuntimeMap, entity), out var cached) && ReferenceEquals(cached.Row, row) && cached.Worn == key) return cached.Build;
         var build = SessionCritterCombat.FromWorn(entity, fields, worn.Select(item => KeyValuePair.Create(item.Slot, item.Fields)));
-        _wornBuilds[(map.RuntimeMap, entity)] = (key, build);
+        _wornBuilds[(map.RuntimeMap, entity)] = (row, key, build);
         return build;
     }
 
     private SessionCritterCombatBuild Build(AreaInventoryMap map, string entity, GameSessionOwner? session = null)
     {
         // ARC-SCRIPT-4145: a miss of a map that does not list the entity is not kept: the builds are keyed by the map's number, which another window of the same map shares.
-        if (!map.TryGetRow(entity, out _)) return new(SessionCritterCombatFailure.NotAnNpc, null);
+        if (!map.TryGetRow(entity, out var row)) return new(SessionCritterCombatFailure.NotAnNpc, null);
         // ARC-MAGIC-1475: the base stats and resistances a spell wrote into the NPC lie over its stored fields here too (and name the cached build).
         var written = Written(session, entity);
-        if (_builds.TryGetValue((map.RuntimeMap, entity), out var cached) && cached.Written == written.Signature) return cached.Build;
+        if (_builds.TryGetValue((map.RuntimeMap, entity), out var cached) && ReferenceEquals(cached.Row, row) && cached.Written == written.Signature) return cached.Build;
         SessionCritterCombatBuild build;
         // ARC-DEV-076 (MIG3): an entity that is no holder of the map's seed (an item's row) is no NPC: the identity questions reach any entity.
         if (!RowFields(map, entity, out var fields) || fields is null || map.Seed.Holders.FirstOrDefault(h => h.Entity == entity) is not { } holder)
@@ -771,7 +805,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
                 if (RowFields(map, item, out var itemFields) && itemFields is not null) carried.Add(itemFields);
             build = SessionCritterCombat.From(entity, written.Apply(fields), carried);
         }
-        _builds[(map.RuntimeMap, entity)] = (written.Signature, build);
+        _builds[(map.RuntimeMap, entity)] = (row, written.Signature, build);
         return build;
     }
 

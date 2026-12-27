@@ -97,14 +97,14 @@ public partial class ViewerToolsApp
             Require(InventoryOpen && _inventoryPanel!.ViewForSelfTest!.Pc.Count(line => line.Written) == 2
                 && _inventoryPanel.UseButtonsForSelfTest().Count(b => b.Text.StartsWith("Read: ", StringComparison.Ordinal)) == 2, "two Read buttons");
             var inventory = _inventoryPanel!;
-            ReadItem(documentEntity);
+            ReadItem(documentEntity, scriptRan: false);
             Require(InventoryOpen && !ReadingOpen && owner.QueryHeroFoundSchematics()!.Value.SequenceEqual([2000]) && owner.IsItemDestroyed(documentEntity)
                 && inventory.MessageForSelfTest() == "[tech 89] schematic 2000", "the document registered 2000 and is gone: " + inventory.MessageForSelfTest());
-            ReadItem(documentEntity);
+            ReadItem(documentEntity, scriptRan: false);
             Require(inventory.MessageForSelfTest() == "not read: not a written item the hero holds", "the gone document: " + inventory.MessageForSelfTest());
             Require(_readingSounds.Count == 0, "no reading sound for a schematic document");
 
-            ReadItem(bookEntity);
+            ReadItem(bookEntity, scriptRan: false);
             var first = _readingPanel?._view;
             Require(!InventoryOpen && ReadingOpen && WorldModal && !_worldGate.IsOpen && first is { Subtype: WrittenSubtype.Book, BackgroundArt: 477, Spread: 0, Spreads: > 1 },
                 "the book replaced the inventory (modal): " + first);
@@ -210,7 +210,7 @@ public partial class ViewerToolsApp
             // ARC-DEV-111 (SA52): the inventory opener itself refuses a dead hero, so the Read button is not reachable; the window never opens.
             OpenInventory();
             Require(!InventoryOpen && !ReadingOpen, "a dead hero: the inventory opener refused (stack " + StackText() + ")");
-            ReadItem(bookEntity);
+            ReadItem(bookEntity, scriptRan: false);
             Require(!ReadingOpen, "a dead hero: nothing reads");
             return "Read buttons, schematic document registered (89, gone), book replaces the inventory (3008, modal), page turns with 3010 and bounds, " +
                 "keys owned, Escape (3009), book kept, script plaque waits for the palette then opens (and ends an open dialog, #1467), controller cancel, picture art refused, dead hero refused";

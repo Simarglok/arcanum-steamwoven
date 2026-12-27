@@ -4,4 +4,4 @@ In a turn-based round a use, loot or pickup with Shift out of reach, and a melee
 
 ## Left
 
-A Shift item use beyond its spell's range: [#6302](https://github.com/Simarglok/arcanum-steamwoven/issues/6302). The range test behind a jumped window: [#6303](https://github.com/Simarglok/arcanum-steamwoven/issues/6303). A far walk under Steamwoven that gets Shift under way walks on: [#6305](https://github.com/Simarglok/arcanum-steamwoven/issues/6305).
+A Shift item use beyond its spell's range: [#6302](https://github.com/Simarglok/arcanum-steamwoven/issues/6302).

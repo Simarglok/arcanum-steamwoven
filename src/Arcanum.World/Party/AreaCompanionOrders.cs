@@ -130,6 +130,7 @@ public static class AreaCompanionOrders
             Ordered = outcome =>
             {
                 if (outcome.Stop is { } stop) ai.ApplyStop(stop);
+                if (outcome.Effect == CompanionOrderEffect.AttackLocked) ai.AttackOrdered(outcome.Entity);
                 ai.ObserveLeaves();
                 goals?.Invoke(outcome);
                 // ARC-SCRIPT-1421 (OL8, CF4): the flag newly set by the spread-out order starts goal 69 through 0x436960 (0x45F600), as the dialog action does; the starter's answer is never seen by the order.
@@ -147,12 +148,15 @@ public static class AreaCompanionOrders
     }
 
     /// <summary>ARC-WORLD-117: the attack order's target, the highlighted object <paramref name="key"/> (0x43C570) as its session
-    /// entity on the shown map, ARC-WORLD-5877: also of a critter its data does not list (a companion carried here, a created one); null without one (the order then does nothing, FO3).</summary>
+    /// entity on the shown map, ARC-WORLD-5877: also of a critter its data does not list (a companion carried here, a created one); null without one (the order then does nothing, FO3).
+    /// <paramref name="objects"/> names any other object of the map by the id the AI host knows it by (<see cref="AreaSpellCastMap.IdOf"/>): a door, window, container, scenery, trap, wall or item on the ground; the original filters no type (ledger R5766).
+    /// <paramref name="hero"/> is the key the hero's body is drawn under: a maintain slot can mark the hero, who is then the target (FO3 refuses no PC; FO9 only lifts the follower's stop).</summary>
     [OriginalFunction(0x43C570, OriginalFunctionScope.Partial)]
-    public static SessionCombatant? Target(AreaCombatHost combat, GameSessionOwner session, int runtimeMap, AreaObjectKey? key)
+    public static SessionCombatant? Target(AreaCombatHost combat, GameSessionOwner session, int runtimeMap, AreaObjectKey? key, Func<AreaObjectKey, string?>? objects = null, AreaObjectKey? hero = null)
     {
         ArgumentNullException.ThrowIfNull(combat);
-        return key is { } k && (combat.Entity(runtimeMap, k) ?? combat.Known(session, runtimeMap).CritterOf(k)) is { } entity ? SessionCombatant.Critter(entity) : null;
+        if (key is not null && key == hero) return SessionCombatant.Hero;
+        return key is { } k && (combat.Entity(runtimeMap, k) ?? combat.Known(session, runtimeMap).CritterOf(k) ?? objects?.Invoke(k)) is { } entity ? SessionCombatant.Critter(entity) : null;
     }
 
     /// <summary>The cell <see cref="SpreadStep"/> cells farther from <paramref name="pc"/> along each axis the companion stands off it

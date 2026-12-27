@@ -1,9 +1,11 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -27,14 +29,14 @@ public sealed class AreaAiObjectFocusFightTests
     private static AreaObjectAttackTarget SceneryTarget(AreaObjectRecord row, int points = 6) => new(Shooter, row, DamageableObjectKind.Scenery,
         new SessionObjectTarget(new SessionMapId(1), Shooter, new SessionObjectBaseline { Kind = DamageableObjectKind.Scenery, Points = points, Material = ObjectMaterial.Cloth, Cell = ShooterCell }), null, null, null);
 
-    // A line-of-fire map with one object on one tile.
-    private sealed class Line(AreaObjectRecord? blocker, CellCoord at) : ILineOfFireMap<AreaObjectRecord>
+    // A line-of-fire map with one object on one tile, or as a piece on every edge of that tile (a door on its edge).
+    private sealed class Line(AreaObjectRecord? blocker, CellCoord at, bool onEdge = false) : ILineOfFireMap<AreaObjectRecord>
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
         public bool Contains(CellCoord tile) => tile.X >= 0 && tile.Y >= 0 && tile.X < 64 && tile.Y < 64;
         public CellCoord? Step(CellCoord from, int rotation) => new CellCoord(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y) is var next && Contains(next) ? next : null;
-        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) => [];
-        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => blocker is not null && tile == at ? [new(blocker, false, 0)] : [];
+        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) => blocker is not null && onEdge && tile == at ? [new(blocker, LineOfFirePieceKind.Solid, 0)] : [];
+        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => blocker is not null && !onEdge && tile == at ? [new(blocker, false, 0)] : [];
     }
 
     private sealed class World
@@ -49,15 +51,17 @@ public sealed class AreaAiObjectFocusFightTests
         var f = AreaAiHostRebindTests.Open();
         var row = ShooterRow();
         var world = new World { Facts = facts ?? new AreaAiObjectFacts(3, ShooterCell), Target = withTarget ? SceneryTarget(row) : null };
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(f.A, f.RowA, new(2, 2)), new(f.B, f.RowB, npcAt)])
+        return (f, f.Build(SceneOf(f, world, npcAt)), world);
+    }
+
+    private static AreaAiScene SceneOf(AreaAiHostRebindTests.Fixture f, World world, CellCoord npcAt) =>
+        f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(f.A, f.RowA, new(2, 2)), new(f.B, f.RowB, npcAt)])
             with
             {
                 ObjectFacts = id => id == Shooter ? world.Facts : null,
                 ObjectAttackTarget = id => id == Shooter ? world.Target : null,
                 ObjectStruck = (who, _, target, result, _) => world.Struck.Add((who, target, result)),
             };
-        return (f, f.Build(scene), world);
-    }
 
     // The attack event of the shooter puts the NPC into COMBAT_FOCUS on it; then one pass: the danger update and perform.
     private static void FocusAndPass(AreaAiHostRebindTests.Fixture f, AreaAiHost host)
@@ -201,5 +205,208 @@ public sealed class AreaAiObjectFocusFightTests
         StringAssert.Contains(host.TraceOf(f.B)?.Hit, "nothing the session damages");
         Assert.AreEqual(0, world.Struck.Count);
         Assert.AreEqual(DangerState.CombatFocus, f.Session.QueryDanger(f.B).State, "the focus stays: nothing made it invalid");
+    }
+
+    // ---- a follower's attack order (ledger R5766) ----
+
+    private static CompanionOrderOutcome Order(AreaAiHostRebindTests.Fixture f, AreaAiHost host)
+    {
+        if (!f.Session.QueryCompanion(f.B).LedByPc) Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition);
+        var consent = new PartyConsentFacts(false, PersuasionTraining.None, 8, 0, 3, null, 50, new(-20, 300, 200, 5), 0, 3, 5);
+        return AreaCompanionOrders.Send(f.Session, new(CompanionOrderType.Attack, CompanionOrderAddressing.All, [new(f.B, "b", 1, false, consent, Combat: host.OrderFacts(f.B))]) { Target = SessionCombatant.Critter(Shooter) }, host).Outcomes.Single();
+    }
+
+    [TestMethod]
+    public void An_ordered_follower_locks_on_the_object_and_strikes_it_past_its_own_record_in_the_line()
+    {
+        var (f, host, world) = Open(Distant);
+        using var _ = f;
+        // The object stops the line to itself, as a door on its edge does.
+        host = f.Build(SceneOf(f, world, Distant) with { LineOfFire = () => new Line(world.Target!.Row with { }, ShooterCell, onEdge: true) });
+        var ordered = Order(f, host);
+        Assert.AreEqual((CompanionOrderEffect.AttackLocked, true), (ordered.Effect, ordered.Locked));
+        host.UpdateDanger(f.B);
+        host.Perform(f.B);
+        StepUntil(host, () => world.Struck.Count > 0);
+        Assert.IsTrue(world.Struck.Count > 0, $"{host.TraceOf(f.B)?.Hit} / {host.TraceOf(f.B)?.Step} / {host.TraceOf(f.B)?.Perform} at {host.Tile(f.B)}");
+        Assert.AreEqual(Shooter, world.Struck[0].Target!.Entity, host.TraceOf(f.B)?.Hit);
+        Assert.IsTrue(world.Struck[0].Result.Object is { Damage: > 0 });
+    }
+
+    [TestMethod]
+    public void An_order_on_an_object_that_cannot_break_is_given_up_in_Steamwoven_only()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var (f, host, world) = Open(Adjacent);
+            using var _ = f;
+            f.Session.SelectRules(mode);
+            // A wall of a material that takes ten points off is not hurt by bare hands.
+            world.Target = Hard(world.Target!.Row);
+            Assert.IsTrue(Order(f, host).Locked);
+            void Strike(int blows) { for (var pass = 0; pass < blows; pass++) { host.Hit(f.B, Shooter); host.UpdateDanger(f.B); } }
+
+            Strike(FollowerRules.FutileBlows - 1);
+            Assert.AreEqual(DangerState.CombatFocus, f.Session.QueryDanger(f.B).State, "not yet");
+            Strike(1);
+            Assert.AreEqual(FollowerRules.FutileBlows, world.Struck.Count, host.TraceOf(f.B)?.Hit);
+            Assert.AreEqual(mode == RuleMode.Original ? DangerState.CombatFocus : DangerState.None, f.Session.QueryDanger(f.B).State, mode.ToString());
+            Assert.AreEqual(mode != RuleMode.Original, host.GaveUpOn(f.B, Shooter));
+            Assert.IsTrue(Order(f, host).Locked, "a new order begins afresh");
+            Assert.IsFalse(host.GaveUpOn(f.B, Shooter));
+        }
+    }
+
+    [TestMethod]
+    public void A_break_that_leaves_the_object_standing_ends_the_order_at_once_in_Steamwoven()
+    {
+        var (f, host, world) = Open(Adjacent);
+        using var _ = f;
+        // A junk pile: its break sets the damage back to 0 (OD9).
+        world.Target = new(Shooter, world.Target!.Row, DamageableObjectKind.Container, new SessionObjectTarget(new SessionMapId(1), Shooter, new SessionObjectBaseline
+        {
+            Kind = DamageableObjectKind.Container, Points = 1, Material = ObjectMaterial.Cloth, Cell = ShooterCell, JunkPile = true, Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0, true),
+        }), null, null, null);
+        Assert.IsTrue(Order(f, host).Locked);
+        for (var blow = 0; blow < 100 && !host.GaveUpOn(f.B, Shooter); blow++) host.Hit(f.B, Shooter);
+        Assert.IsTrue(world.Struck[^1].Result.Object is { Broken: true, Break: ObjectBreak.Spared }, host.TraceOf(f.B)?.Hit);
+        host.UpdateDanger(f.B);
+        Assert.AreEqual(DangerState.None, f.Session.QueryDanger(f.B).State);
+    }
+
+    // ---- the hero's own attack on an object, which his followers join (ledger R5766-9) ----
+
+    // The host program of the hero's blows with nothing to show: the AI host, and a victim whose script lets the damage go on.
+    public class StrikeLive : System.Reflection.DispatchProxy
+    {
+        internal AreaAiHost? Ai;
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) => method!.Name switch
+        {
+            "get_AiBuilt" => Ai,
+            nameof(IHeroStrikeLive.TakingDamageGoesOn) => true,
+            _ => method.ReturnType is { IsValueType: true } type && type != typeof(void) ? Activator.CreateInstance(type) : null,
+        };
+    }
+
+    private static IHeroStrikeLive Live(AreaAiHost host)
+    {
+        var live = System.Reflection.DispatchProxy.Create<IHeroStrikeLive, StrikeLive>();
+        ((StrikeLive)(object)live).Ai = host;
+        return live;
+    }
+
+    // B follows the hero: the party's own walk moves it, and the host built anew runs it as a follower.
+    private static AreaAiHost Join(AreaAiHostRebindTests.Fixture f, World world)
+    {
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition);
+        var scene = SceneOf(f, world, Adjacent);
+        return f.Build(scene with { Npcs = [new(f.A, f.RowA, new(2, 2))], Shared = scene.Shared with { Companions = () => [(f.B, f.RowB.Key, Adjacent)], Followers = new AreaAiRouteTests.Walks(new(f.B, f.RowB, Adjacent)) } });
+    }
+
+    private static (DangerState State, string? Focus, bool Locked) Fights(AreaAiHostRebindTests.Fixture f) =>
+        f.Session.QueryDanger(f.B) is var danger ? (danger.State, danger.Focus?.Entity, (danger.Flags & DangerFlags.TargetLocked) != 0) : default;
+
+    [TestMethod]
+    public void The_heros_blow_on_an_object_gives_his_follower_the_focus_without_the_lock_and_he_strikes_it()
+    {
+        var (f, host, world) = Open(Adjacent);
+        using var _ = f;
+        var target = world.Target!;
+        AreaHeroBlows.Object(Live(host), f.Session, new(target, null), target, 1);
+        Assert.AreEqual(DangerState.None, Fights(f).State, "an NPC that is no follower stands by");
+        host = Join(f, world);
+
+        AreaHeroBlows.Object(Live(host), f.Session, new(target, null), target, 1);
+
+        Assert.AreEqual((DangerState.CombatFocus, Shooter, false), Fights(f), $"{host.TraceOf(f.B)?.Event} / {host.TraceOf(Shooter)?.Event} / {f.Session.AttackObject(f.Session.Version, target.Attack(1, null, null))}");
+        host.UpdateDanger(f.B);
+        host.Perform(f.B);
+        StepUntil(host, () => world.Struck.Count > 0);
+        Assert.AreEqual((f.B, Shooter), (world.Struck[0].Who, world.Struck[0].Target!.Entity), host.TraceOf(f.B)?.Hit);
+    }
+
+    [TestMethod]
+    public void A_blow_that_struck_an_object_in_the_line_tells_of_the_aimed_one_in_Original_and_of_none_in_Steamwoven()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var (f, host, world) = Open(Adjacent);
+            using var _ = f;
+            f.Session.SelectRules(mode);
+            host = Join(f, world);
+            var aimed = world.Target!;
+            var inTheLine = new AreaObjectAttackTarget("oid:other", aimed.Row, aimed.Kind, aimed.Object! with { Entity = "oid:other" }, null, null, null);
+            AreaHeroBlows.Object(Live(host), f.Session, new(aimed, null), inTheLine, 1, blocked: new(aimed, null));
+            Assert.AreEqual(mode == RuleMode.Original ? (DangerState.CombatFocus, Shooter, false) : (DangerState.None, null, false), Fights(f), mode + ": " + host.TraceOf(f.B)?.Event);
+        }
+    }
+
+    [TestMethod]
+    public void The_heros_shot_tells_his_follower_where_it_strikes_its_target_and_not_where_it_strikes_another_object()
+    {
+        var (f, host, world) = Open(Adjacent);
+        using var _ = f;
+        host = Join(f, world);
+        var result = f.Session.AttackObject(f.Session.Version, world.Target!.Attack(1, null, null));
+        AreaHeroAttackEvents.ObjectShot(Live(host), result, world.Target!, aimed: false);
+        Assert.AreEqual((DangerState.None, null, false), Fights(f), "a stray strike: the accidental bit");
+        AreaHeroAttackEvents.ObjectShot(Live(host), result with { Disposition = GameSessionDisposition.Rejected }, world.Target!, aimed: true);
+        Assert.AreEqual((DangerState.None, null, false), Fights(f), "a refused attack raises no event");
+        AreaHeroAttackEvents.ObjectShot(Live(host), result, world.Target!, aimed: true);
+        Assert.AreEqual((DangerState.CombatFocus, Shooter, false), Fights(f), host.TraceOf(f.B)?.Event);
+    }
+
+    [TestMethod]
+    public void An_attacker_takes_the_follower_from_the_object_he_joined_on_but_not_from_an_ordered_one()
+    {
+        foreach (var ordered in new[] { false, true })
+        {
+            var (f, host, world) = Open(Adjacent);
+            using var _ = f;
+            host = Join(f, world);
+            if (ordered) Assert.IsTrue(Order(f, host).Locked);
+            else AreaHeroBlows.Object(Live(host), f.Session, new(world.Target!, null), world.Target!, 1);
+            Assert.AreEqual((DangerState.CombatFocus, Shooter, ordered), Fights(f));
+            host.SpellAttacked(f.A, f.B);
+            var danger = f.Session.QueryDanger(f.B);
+            Assert.AreEqual(ordered ? Shooter : f.A, danger.State == DangerState.Flee ? danger.FleeingFrom?.Entity : danger.Focus?.Entity, $"ordered={ordered} {danger.State}: {host.TraceOf(f.B)?.Event}");
+        }
+    }
+
+    [TestMethod]
+    public void A_follower_who_joined_on_an_object_that_cannot_break_gives_it_up_in_Steamwoven_and_is_not_called_back_by_the_next_blow()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var (f, host, world) = Open(Adjacent);
+            using var _ = f;
+            f.Session.SelectRules(mode);
+            host = Join(f, world);
+            var target = world.Target = Hard(world.Target!.Row);
+            void HeroStrikes() => AreaHeroBlows.Object(Live(host), f.Session, new(target, null), target, 1);
+            HeroStrikes();
+            for (var pass = 0; pass < FollowerRules.FutileBlows; pass++) { Assert.AreEqual(DangerState.CombatFocus, Fights(f).State, $"{mode} {pass}"); host.Hit(f.B, Shooter); host.UpdateDanger(f.B); }
+            Assert.AreEqual(mode == RuleMode.Original ? DangerState.CombatFocus : DangerState.None, Fights(f).State, mode.ToString());
+            HeroStrikes();
+            Assert.AreEqual(mode == RuleMode.Original ? DangerState.CombatFocus : DangerState.None, Fights(f).State, $"{mode}: {host.TraceOf(f.B)?.Event}");
+            Assert.IsTrue(Order(f, host).Locked, "an order begins afresh");
+        }
+    }
+
+    private static AreaObjectAttackTarget Hard(AreaObjectRecord row) => new(Shooter, row, DamageableObjectKind.Container, new SessionObjectTarget(new SessionMapId(1), Shooter, new SessionObjectBaseline
+    {
+        Kind = DamageableObjectKind.Container, Points = 500, Material = ObjectMaterial.Metal, Cell = ShooterCell, Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0),
+    }), null, null, null);
+
+    // A thrown grenade that lies on the map is the first attacker its explosion names, its thrower the second (0x453F20): the struck NPC takes the item as its focus and then answers the critter.
+    [TestMethod]
+    public void An_npc_struck_by_an_item_on_the_ground_answers_the_critter_that_threw_it()
+    {
+        var (f, host, _) = Open(Distant, new AreaAiObjectFacts(5, ShooterCell));
+        using var _ = f;
+        host.SpellAttacked(Shooter, f.B);
+        Assert.AreEqual((nameof(AttackEventStop.ObjectAttacker), Shooter), (host.TraceOf(f.B)?.Event, f.Session.QueryDanger(f.B).Focus?.Entity));
+        host.SpellAttacked(f.A, f.B);
+        Assert.AreEqual((DangerState.Flee, f.A), (f.Session.QueryDanger(f.B).State, f.Session.QueryDanger(f.B).FleeingFrom?.Entity), "it answers the thrower (this weak one by flight)");
     }
 }

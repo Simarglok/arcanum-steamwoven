@@ -191,6 +191,18 @@ public sealed class ArtDecoderTests
     }
 
     [TestMethod]
+    public void InspectFrameTable_reads_the_frames_without_their_pictures()
+    {
+        var bytes = Fixture.Create(true, 2, [new Frame(1, 1, [0]), new Frame(2, 1, [0, 0])], new Dictionary<int, byte[]> { [0] = Palette((1, 2, 3, 0)), [2] = Palette((1, 2, 3, 0)) });
+        var end = ArtDecoder.FrameTableEnd(ArtDecoder.InspectHeader(bytes));
+        Assert.AreEqual(bytes.Length - 3, end, "the pictures' three bytes follow");
+        var whole = ArtDecoder.Inspect(bytes); var start = ArtDecoder.InspectFrameTable(bytes.AsSpan(0, end));
+        foreach (var frame in new[] { 0, 1 })
+            Assert.AreEqual((whole.GetFrame(0, frame).Width, whole.GetFrame(0, frame).OffsetX, whole.GetFrame(0, frame).OffsetY), (start.GetFrame(0, frame).Width, start.GetFrame(0, frame).OffsetX, start.GetFrame(0, frame).OffsetY));
+        Throws<ArtFormatException>(() => ArtDecoder.InspectFrameTable(bytes.AsSpan(0, end - 1)));
+    }
+
+    [TestMethod]
     public void Decode_rejects_structure_unsupported_format_and_policy_limits()
     {
         var valid = Fixture.Create(staticFlag: true, framesPerGroup: 1, [new Frame(1, 1, [1])], new Dictionary<int, byte[]> { [0] = Palette((1, 2, 3, 0)) });

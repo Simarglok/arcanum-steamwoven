@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 
 namespace Arcanum.World;
@@ -59,6 +60,18 @@ public sealed class AreaHeroGround
         foreach (var sector in snapshot.Sectors)
             if (sector.Present && sector.Coordinate.X == cell.X >> 6 && sector.Coordinate.Y == cell.Y >> 6) return sector.AptitudeAdjustment;
         return 0;
+    }
+
+    /// <summary>
+    /// Whether an object at a world cell stands on a sinkable tile (0x4D71A0: the tile's art and the letter of its name, <see cref="TileSoundTable.IsWater"/>); null for a cell the snapshot does not hold,
+    /// for which the original would read the sector.
+    /// </summary>
+    [OriginalFunction(0x4D71A0, OriginalFunctionScope.Partial)]
+    public static bool? Sinkable(AreaSnapshot snapshot, CellCoord cell, TileSoundTable tiles)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(tiles);
+        return Indexes.GetValue(snapshot, Build).Art.TryGetValue((cell.X, cell.Y), out var tile) ? tiles.IsWater(tile) : null;
     }
 
     private static Index Build(AreaSnapshot snapshot)

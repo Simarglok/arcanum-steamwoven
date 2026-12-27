@@ -316,7 +316,7 @@ public partial class TerrainViewerApp
     private void EnsureInventoryPanel()
     {
         if (_inventoryPanel is not null) return;
-        _inventoryPanel = new AreaInventoryPanel(); AddChild(_inventoryPanel); _inventoryPanel.DiagnosticSwitch = DebugMode;
+        _inventoryPanel = new AreaInventoryPanel { InterfaceRules = () => _areaSession?.Rules.Interface }; AddChild(_inventoryPanel); _inventoryPanel.DiagnosticSwitch = DebugMode;
         _inventoryPanel.CloseRequested += EndInventory;
         _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) TakeFromBody(item); };
         _inventoryPanel.TakeAllRequested += () => { if (!ContentsWindow) TakeAllFromBody(); };
@@ -328,7 +328,7 @@ public partial class TerrainViewerApp
         _inventoryPanel.ItemPicked += InventoryItemPicked;
         _inventoryPanel.PickCancelled += () => { if (_itemAiming is not null) CancelArmedLockpicks("right click"); else CancelSpellTargeting("right click"); };
         _inventoryPanel.PointerStill += InventoryPointerStill;
-        _inventoryPanel.ReadRequested += item => { if (!ContentsWindow) ReadItem(item); };
+        _inventoryPanel.ReadRequested += item => { if (!ContentsWindow) ReadFromWindow(item); };
         _inventoryPanel.PickRequested += item => { if (!ContentsWindow) ArmLockpick(item); };
         _inventoryPanel.RepairRequested += item => { if (!ContentsWindow) RepairItem(item); };
         _inventoryPanel.WearRequested += (item, slot) => { if (!ContentsWindow) WearItem(item, slot); };

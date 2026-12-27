@@ -6,6 +6,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Data.Objects;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -84,7 +85,7 @@ public sealed partial class QuestWorld
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, Area.Snapshot.Objects, Combat, () => HeroCell, LineOfFireNow, key => PcOverlay.IsRemoved(key),
             placed: () => AreaSpellCasterHost.Placed(_ai, runtimeMap, CreatedCrittersForCast(), _bodies.Group, Inventory.FallenHere(Session, runtimeMap)),
             visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. Inventory.FallenHere(Session, runtimeMap), .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
-            objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), dropMap: () => DropMap());
+            objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), heroKit: () => _premade?.KitDurability, dropMap: () => DropMap());
         // ARC-TECHNOLOGY-5471: a laid trap marker takes damage as in the viewer; the kit runs no break steps (a hit's trap and the marker's end are the caller's, AreaObjectBreakHost).
         // ARC-MAGIC-5489: and a created scenery.
         var sceneries = CreatedSceneryTargets();
@@ -97,7 +98,7 @@ public sealed partial class QuestWorld
             Combat = SpellCombatWorld(),
             Ai = () => _ai,
             TakingDamage = (victim, attacker) => ScriptHooks.TakingDamageGoesOn(victim, attacker), RaiseScript = (target, healer) => ScriptHooks.RaiseGoesOn(target, healer),
-            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, TrapFires = firing => Note(new("trap-fires", firing.Triggerer ?? "none", $"{firing.Run.Script}")), EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
+            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, DamageStepEnded = WieldAfterSpell, LaunchTrapShot = null, TrapFires = firing => Note(new("trap-fires", firing.Triggerer ?? "none", $"{firing.Run.Script}")), EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
             Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
             ItemScripts = () => Inventory.ItemScripts(owner),
             Summon = made =>
@@ -249,6 +250,24 @@ public sealed partial class QuestWorld
         }
         // The kit has no starting-kit wear table (as its projectile host), so only items whose own facts are wearable are chosen again.
         _traitEquipment.Drain(Session, Inventory, null, _ => { }, _ => { }, (_extraArt ??= new(_stack)).CritterArtExists);
+    }
+
+    /// <summary>The "auto switch weapons" setting of the kit's player; off, as in a new installation.</summary>
+    public bool AutoSwitchWeapons { get; set; }
+
+    // The viewer's HeroWeaponLostToSpell.
+    private void WieldAfterSpell(SessionSpellDamageStep step)
+    {
+        if (!AreaHeroAutoSwitch.LostToSpell(AutoSwitchWeapons, step)) return;
+        (long, long)? caster = step.Attacker is { } attacker && _ai?.Tile(attacker) is { } at ? (at.X, at.Y) : null;
+        AreaHeroAutoSwitch.Wield(Session, Inventory, _premade?.KitWear, (_extraArt ??= new(_stack)).CritterArtExists, caster, (HeroCell.X, HeroCell.Y), false);
+    }
+
+    // The viewer's HeroWeaponLostToOwnMiss.
+    private void WieldAfterOwnMiss(AttackResolution? resolution, IReadOnlyList<SessionCriticalStep> criticals, SessionAttackWearResult? wear)
+    {
+        if (AreaHeroAutoSwitch.LostToOwnMiss(AutoSwitchWeapons, resolution, criticals, wear))
+            AreaHeroAutoSwitch.Wield(Session, Inventory, _premade?.KitWear, (_extraArt ??= new(_stack)).CritterArtExists, AreaHeroAutoSwitch.OwnHint(Session));
     }
 
     /// <summary>

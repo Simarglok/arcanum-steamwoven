@@ -7,7 +7,7 @@ Writes, only into an ignored `local/` folder:
 - `backdrop.schematic_base.png` (2880 x 1440; since ARC-UI-5833 the kit's own is made by `schematic.py plank` from the original's plank, `plank_background`): the generated wood alone, its Lab mean and lightness spread fitted to the wood of the window's own art 365; the outermost
   4 px at the top and bottom lean to the HUD strips' adjacent rows; the seam ratios with the kit's strips are in `surface.json`. No part is in it.
 - `fixture.schem_paper.png` (1920 x 1374, at the window's 193, 6): the generated blank sheet without a ruling, its low frequencies fitted to the original page, cut by
-  the alpha of the accepted `fixture.schem_page` (outline and cast shadow), with that part's two component boxes and bracket put back.
+  the alpha of the accepted `fixture.schem_page` of #3474 (`pinned_source.py`; outline and cast shadow), with that part's two component boxes and bracket put back.
 - `grid.schematic.png` (same box): the ruling as a layer of its own that is SUBTRACTED: RGB = the levels taken away (a smooth field fitted to the original's lines),
   alpha = the line's coverage. `result = max(0, below - RGB * alpha / 255)`.
 - `preview.schem_page.png`: sheet minus grid, what the page looks like without a record; for look captures only, never a kit part.
@@ -28,6 +28,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
+import pinned_source
 import schematic_run
 import tab_kit
 
@@ -234,7 +235,10 @@ def ramp_edges(surface: np.ndarray, strips: np.ndarray) -> np.ndarray:
 
 
 def kit_screen(local_root: Path) -> np.ndarray:
-    """The two HUD strip masters as the game places them (the strips' 41 and 159 units: 148 and 572 px), black between."""
+    """The two HUD strip masters as the game places them (the strips' 41 and 159 units: 148 and 572 px), black between.
+
+    Today's masters on purpose (ARC-UI-6101): the window backgrounds are laid between these strips, and the seam ratios measured with them must be those of the strips the game shows. The backgrounds keep
+    their own light to the last row (ARC-UI-5925), so no pixel of theirs comes from here; only the wood of `surface`, which is no kit part since ARC-UI-5833, still leans to the strips."""
     out = np.zeros((2160, 2880, 3))
     for name, top, height in (("board.inttop", 0, SCREEN_ZONE[0]), ("board.intbotom", SCREEN_ZONE[1], 2160 - SCREEN_ZONE[1])):
         path = local_root / "masters" / f"{name}.png"
@@ -437,8 +441,8 @@ def save(array: np.ndarray, path: Path) -> None:
 
 
 def build(wood: Path, drawn_paper: Path, local_root: Path, out: Path, tone_of: str = "original") -> dict:
-    accepted = local_root / "masters" / "fixture.schem_page.png"
-    for path in (wood, drawn_paper, accepted):
+    accepted = pinned_source.path(local_root, tab_kit.PAGE_SOURCE, SurfaceError)
+    for path in (wood, drawn_paper):
         if not path.is_file():
             raise SurfaceError(f"{path} not found")
     template, window, _ = schematic_run.common_page(local_root, schematic_run.schematic_arts())

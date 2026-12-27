@@ -43,16 +43,17 @@ public sealed partial class QuestWorld
     /// <summary>W: the world map opens at the hero's place (the viewer's opener without its panel).</summary>
     public AreaWorldMap OpenWorldMap()
     {
+        CloseWorldMap();
         var data = WorldData;
-        var onStart = MapNumber == data.StartRuntime;
-        TravelLocation? start = onStart ? new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)) : null;
-        return _openMap = new AreaWorldMap(data, Session, start);
+        var stand = WorldMapStand.At(data, MapNumber, new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)), townSector: false, Session.Rules.Travel);
+        return _openMap = new AreaWorldMap(data, Session, stand?.Location, stand?.Walkable == true) { StopPartyAttacks = () => _ai?.StopPartyAttacks() };
     }
 
     /// <summary>The world map closes (a journey that ended leaves no travel step behind).</summary>
     public void CloseWorldMap()
     {
         if (_openMap is null) return;
+        _openMap.Close();
         Session.CancelRealStep(SessionRealStep.WorldMapStep);
         _openMap = null;
     }
@@ -113,7 +114,7 @@ public sealed partial class QuestWorld
         public bool RestWindowOpen => world.RestWindowOpen;
         public SessionMapId Map => new(world.MapNumber);
         public Arcanum.Simulation.Items.IDropMap? DropMap => world.DropMap();
-        public bool Blocked(CellCoord cell) => world.Steps.Terrain(new(cell.X, cell.Y))?.Disposition == CardinalTraversalDisposition.Blocked;
+        public bool? Blocked(CellCoord cell) => world.Steps.Terrain(new(cell.X, cell.Y)) is { } tile ? tile.Disposition == CardinalTraversalDisposition.Blocked : null;
         public bool WorldMapOpen => world._openMap is not null;
         public bool Travelling => world._openMap is { Travelling: true };
         public void QueueCreatedInventory(string entity) => world.QueuedInventories.Add(entity);

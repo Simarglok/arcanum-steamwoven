@@ -27,6 +27,7 @@ public sealed class WrittenRealDataTests
                 if (fields.Object.ScriptPoints.Contains(1)) useScripts++;
                 else if (fields.Object.ScriptPoints.Count > 0) otherScripts++;
                 if (fields.Item is { SpellManaStore: not 0 } || (fields.Item?.Flags & 0x4) != 0) magical++;
+                Assert.AreNotEqual(0u, (uint)((fields.Item?.Flags ?? 0) & 0x80), $"written prototype {number} can be used from the inventory"); // the use check behind the Read button
                 if ((fields.Item?.Flags & 0x100) != 0) targeted++; // ARC-SCRIPT-020, IU2: a use that first asks for a target
             }
         Console.WriteLine($"with a use script {useScripts}, with other scripts only {otherScripts}, magical {magical}, targeted {targeted}");

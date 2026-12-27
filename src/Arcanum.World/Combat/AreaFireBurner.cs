@@ -7,8 +7,8 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-DEV-144 (MIG13 S9c, docs/architecture/goal-table.md, GT94–GT97): the burn of a burning object (the fire damage 0x42A720 of goal 77 and of the eye candy 75/76) for the scenery and eye-candy hosts: the round they gate on and the damage to the critters
 /// on the burning object's tile through the cast host's damage step (<see cref="SessionSpellCaster.ApplyBurn"/>: resistance and armour as for any damage, the life step starts the stun, the fall or the death). Since ARC-COMBAT-025 the items lying on the
-/// tile burn too, after the critters (a project choice: each victim is independent, so the order only changes the log; types 5..14 of the same object list, through the item rules of the cast map; an item the cast map cannot damage, one in a container, a pack or a junk pile, is not listed and does not count for the round gate). <b>Not ready:</b> the source's
-/// witnesses, blame and experience (goal 77 has no source but a summoned piece's, ARC-DEV-352), the notified AI pass of a surviving NPC, and the eye candy's source stat bonus.
+/// tile burn too, after the critters (a project choice: each victim is independent, so the order only changes the log; types 5..14 of the same object list, through the item rules of the cast map; an item the cast map cannot damage, one in a container, a pack or a junk pile, is not listed and does not count for the round gate). The experience,
+/// the kill and the guilt go to the source of the burn (goal 77 has none but a summoned piece's, ARC-DEV-352, ARC-MAGIC-5780). <b>Not ready:</b> the eye candy's source.
 /// </summary>
 public sealed class AreaFireBurner(GameSessionOwner session, Func<SessionSpellCaster?> caster, Func<CellCoord, IReadOnlyList<string>> crittersOn, Func<string, CellCoord?> ownerTile,
     Func<CellCoord, IReadOnlyList<string>>? itemsOn = null, Action? afterBurn = null)

@@ -35,7 +35,7 @@ internal static class MovementValidation
         if (!KeyShape(a.Key) || !Enum.IsDefined(a.Coverage) ||
             (a.Disposition is { } disposition && !Enum.IsDefined(disposition)) ||
             a.Reasons.Count is < 1 or > 16 || a.Provenance.Count is < 1 or > 16 ||
-            !a.Reasons.All(Text) || !a.Provenance.All(Text) || (a.Duration is { } duration && !duration.IsValid)) return false;
+            !a.Reasons.All(Text) || !a.Provenance.All(Text) || (a.Duration is { } duration && !duration.IsValid) || (a.Entry is { } entry && !entry.IsValid)) return false;
         var canonical = a.Coverage == AssessmentCoverage.Supported
             ? a.Disposition is not null : a.Disposition is null;
         if (!canonical) return false;

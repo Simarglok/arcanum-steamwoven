@@ -111,9 +111,12 @@ candidate and chosen again nothing moves; with no weapon chosen it is taken off 
 the stored combat fields, which now also read the script points) and answers the art and insert checks. The hero's weapon
 skill levels (melee, bow, throwing, firearms) are its session skills since ARC-SKILLS-002 ([hero skills](hero-skills-runtime.md)), and since
 ARC-WORLD-066 its ammunition is the units of its stack of each type ([ammunition](inventory-runtime.md#ammunition-arc-world-066)). `SessionEquipBestStep` lists what happened per slot. Refused before any effect: version, no hero, invalid or
-mismatched facts, a callback that moved the session. **Project policy:** a chosen item with a move script or item spells
-is not wielded (the hero's call runs neither; the original wears it and runs them): its step names it, the slot keeps what it
-held when the call began (a failing item taken off at the start goes back on) and the call goes on.
+mismatched facts, a callback that moved the session. Over the shown map's script host (`scripts`) each slot's moves are
+`Unequip` and `Equip` instead, and the item spells of what moves run through the host's standing executors (`StandingItemTriggers`): a chosen item
+with item spells is wielded with its mark and its wear spells, and a marked one leaves its slot after its unwear, as in the original (0x464AE0, 0x464C80;
+[R6351-1](../research/ledger/ARC-MAGIC-6351.md)). **Project policy** without the hosts: a chosen item with a move script (no script host) or with item spells (no
+executors, or ones that do not know the item) is not wielded, its step names it and the call goes on; without a script host the slot keeps what it
+held when the call began (a failing item taken off at the start goes back on). The two starts of a new game run before either host exists.
 
 ARC-UI-036: `GameSessionOwner.WieldStartBest(expected, items, artCheck, insertCheck)` is the new character's start (the original's
 menu close 0x5412E0 with the best-items flag, [ledger OS5](../research/ledger/character.md#opening-shop-arc-ui-036)): the same plan,
@@ -142,7 +145,7 @@ call is given (`SessionWieldTarget`: its cell distance and magnetic inversion): 
 does not, and with no usable weapon the slot stays empty (NoChange). The gates of 0x4B83E0 are the host's: the "auto switch" setting (the settings
 file's `auto switch` line, default off: the original never registers it) and the lost weapon the PC's own; the viewer asks right after an attack whose
 wear step (`SessionWearStepKind.AttackerWeapon`) broke or deleted the hero's weapon, on a critter or an object. ARC-COMBAT-1738 adds the other two callers: an attack the ammunition check refused (`AttackRefusal.OutOfAmmunition`, 0x4B3170, the struck object as the target)
-and a strike that took the struck hero's weapon (0x4B4390: the "drop weapon" critical that dropped it, the "destroy weapon" and "explode weapon" criticals, the "damage weapon" critical that broke it; `AreaHeroWeaponLoss`, the attacker as the hint) from an NPC's hit, arrow or throw (`AiHit`). Not built: a critical self-hit of the hero's own attack, a hit by a spell, a trap or a script, and the attacker's magnetic inversion for the hint (false); the options window's Auto Switch Weapons line writes the setting at once.
+and a strike that took the struck hero's weapon (0x4B4390: the "drop weapon" critical that dropped it, the "destroy weapon" and "explode weapon" criticals, the "damage weapon" critical that broke it, and the weapon a crippled arm dropped; `AreaHeroWeaponLoss`, the attacker as the hint) from an NPC's hit, arrow or throw (`AiHit`). A spell that takes the weapon asks the same at the end of its damage step (`SessionSpellCaster.DamageStepEnded`, ledger [R5765-1](../research/ledger/ARC-MAGIC-5765.md)); a refused drop asks it too. No trap or script damage takes a weapon. The hero's own critical miss that took its weapon asks it too, on a critter, an object or a wall (`LostToOwnMiss`), with the hero itself as the hint: distance 0 and its own magnetic inversion (`OwnHint`, [R6326-1](../research/ledger/ARC-COMBAT-6326.md)); a projectile's critical miss has no damage step and asks nothing. Not built: the magnetic inversion of an attacker that struck the hero, for the hint (false); the options window's Auto Switch Weapons line writes the setting at once.
 
 Since ARC-WORLD-103 the same plan dresses an NPC at the end of its regeneration (0x463E20 → 0x4654F0, ledger RK15), with the NPC's
 wearer and chooser from the host and its list in place of the hero's items; the session then keeps what the NPC wears
@@ -260,7 +263,7 @@ the session models (stats, maxima, reactions) change values. Not modelled: a sec
 (BD11), the background of any object but the hero.
 
 Out of scope (ledger BG2, BG5–BG8; [characters and skills](../requirements/characters-skills.md)): the character creation screen,
-the start kit's gold and items, the low-intelligence speech, dark sight, the time- and place-dependent stat changes, Educator and
+the start kit's gold and items, the low-intelligence speech, dark sight, the time- and place-dependent stat changes and
 the container seed.
 
 ## Wield events (ARC-SCRIPT-042)
@@ -335,7 +338,7 @@ times; wield off reaches the same script's removal loop through call-ex, which r
 - **Other paths.** Giving a worn item with item event points to an NPC (ARC-WORLD-071) and throwing such a wielded weapon
   (ARC-COMBAT-017) are refused (`ItemScriptUnsupported`), as those paths run no item events; a worn item deleted by wear or destruction,
   a weapon a critical miss drops (ARC-COMBAT-009) and an item whose first break takes it off (ARC-WORLD-053) leave the slot without their
-  wield-off and remove-item scripts (their effects stay); item spells on wear are still refused; NPC equipment runs the wield scripts (24 and 25) in the rewield its TraitIdx magick and tech points run (ARC-MAGIC-1644, `GameSessionOwner.RewieldNpcAtLine`) and, with the item event scripts of the removal and insertion (28, 21), in its best-items wield (ARC-MAGIC-1684, see [NPC best items with item scripts](#npc-best-items-with-item-scripts-arc-magic-1684)); its barter, give, take and loot paths run none (#1743); the carried light of an NPC the session recalculated is `AreaRestockHost.NpcLight`, ARC-MAGIC-1561); the effect list's bound (`SessionEffectLimits.MaxHeroEffects`, 1024 entries since ARC-DEV-366, which raised it from 64 for the tech books' one entry per
+  wield-off and remove-item scripts (their effects stay); item spells on wear run only through the executors of a cast host ([item spell triggers](item-spell-triggers.md)); NPC equipment runs the wield scripts (24 and 25) in the rewield its TraitIdx magick and tech points run (ARC-MAGIC-1644, `GameSessionOwner.RewieldNpcAtLine`) and, with the item event scripts of the removal and insertion (28, 21), in its best-items wield (ARC-MAGIC-1684, see [NPC best items with item scripts](#npc-best-items-with-item-scripts-arc-magic-1684)); its barter, give, take and loot paths run none (#1743); the carried light of an NPC the session recalculated is `AreaRestockHost.NpcLight`, ARC-MAGIC-1561); the effect list's bound (`SessionEffectLimits.MaxHeroEffects`, 1024 entries since ARC-DEV-366, which raised it from 64 for the tech books' one entry per
   point of intelligence)
   refuses a move whose adds would pass it (the original has no bound). ARC-DEV-366: an item script may read the hero's stat (get stat, 33; see
   [tech books](inventory-runtime.md#tech-books-arc-dev-366)); the viewer's host answers effect rules from the hero's effect tables.
@@ -376,9 +379,7 @@ times; wield off reaches the same script's removal loop through call-ex, which r
 - **Paperdoll.** The viewer's inventory window has a diagnostic paper doll with wear and take-off buttons (ARC-UI-015, ledger
   IW1–IW9) and, since ARC-UI-019, the hero's grid with the mouse's drag onto cells and slots
   ([hero grid](inventory-runtime.md#hero-inventory-grid-arc-ui-019), IW10–IW15); the doll's art is not built, and a made item has
-  no wear values there. With a
-  worn taken item the viewer's attack wears none of the hero's items and a taken ranged weapon has no missile art (kit values only). The
-  pre-made start wields the kit (ARC-WORLD-034). The best-items choice reads the hero's skill levels (ARC-SKILLS-002) and its ammunition stacks (ARC-WORLD-066); a custom
+  no wear values there. The pre-made start wields the kit (ARC-WORLD-034). The best-items choice reads the hero's skill levels (ARC-SKILLS-002) and its ammunition stacks (ARC-WORLD-066); a custom
   character's start (weapon and armour only) and the AI's call with a target are not wired.
 - **NPC equipment.** NPC slots stay the host's (seed inventory locations) until a regeneration dresses the NPC (ARC-WORLD-103: the
   session's record then wins); `EquipmentRules.Evaluate` serves them too, and looting a worn item is still `WornItemUnsupported`.
@@ -387,7 +388,7 @@ times; wield off reaches the same script's removal loop through call-ex, which r
   target, SP13) is not wired: `AreaAiHost.ReWield` does nothing.
 - **Not tied to the round.** `Equip` and `Unequip` neither charge action points nor refuse during a turn-based round; the
   whether the original charges for changing equipment in a round is not researched here.
-- **Not modelled:** item spells on wear and unwear (such items are refused), scripts on wield without a script host (refused;
+- **Not modelled:** item spells on wear and unwear without the executors of a cast host (refused; with them, [item spell triggers](item-spell-triggers.md)) and in an NPC's best-items wield ([#6362](https://github.com/Simarglok/arcanum-steamwoven/issues/6362)), scripts on wield without a script host (refused;
   with one, [wield events](#wield-events-arc-script-042)), art and
   appearance changes other than the hero's body armour ([body armour art](#body-armour-art-arc-world-112)), the animation speed recalculation (EQ5), the paperdoll UI's own path, identification
   (combat reads every magic adjustment), weapon wear, hexed items, ammunition pools, drop, barter, weight effects,

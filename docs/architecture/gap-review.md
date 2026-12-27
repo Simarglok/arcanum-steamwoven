@@ -81,8 +81,8 @@ FR-AI ([001](../requirements/story-social-ai.md#fr-ai-001),
   from another map, jumps, teleport arrivals and created critters run none: that is the rest of slice 3 of the
   [script trigger audit](../research/script-trigger-audit.md#6-fix-slices-prioritised), not started;
   point 27 (new sector) for followers is its slice 9 (Virgil's 1568), not started. Wading
-  (OF_WADING) is drawn from a map body's T0 flag (`AreaScenePlan`, ARC-RENDER-018: NPCs, scenery and
-  containers); the hero is drawn as its marker and never wades; no relocation sets the flag.
+  (OF_WADING) follows the tile at every change of place of the hero, companions, NPCs and created critters since
+  ARC-WORLD-6282 ([ledger](../research/ledger/ARC-WORLD-6282.md)); an item that comes to lie in water stays dry (#6356).
 - **Original:** every relocation in modes 1 and 2 runs the wading test (which loads an absent
   sector), a PC or NPC runs the tile's scripts, the local PC's sector change runs the sector script
   and point 27 for each follower (RL5, RL6, RL18).
@@ -306,7 +306,7 @@ All five were answered on 2026-11-04 ("Везде по рекомендации"
 
 | Row | Correction |
 | --- | --- |
-| GR12 | Companions run tile scripts (ARC-SCRIPT-046); wading is drawn from a map body's T0 flag and the hero never wades; the open part is the AI host's movers, visitors, jumps, teleports and created critters, and point 27 |
+| GR12 | Companions run tile scripts (ARC-SCRIPT-046); wading follows the tile (ARC-WORLD-6282); the open part is the AI host's movers, visitors, jumps, teleports and created critters, and point 27 |
 | GR13 | Points 10 and 19 run from the AI tick (ARC-WORLD-114, ARC-SCRIPT-047, ARC-SCRIPT-049); the far branch is in the rules and never ends a heartbeat because the host answers every sector as loaded; the same correction in RL16's Steamwoven column ([object model](original-object-model.md)) |
 | GR30 | A busted container spills as the original (ARC-COMBAT-008, OD13) but for the never-opened container's generation; the gap is the generic destroy |
 | GR31 | A merchant's substitute container is a viewer lookup (ARC-WORLD-090), not a link |

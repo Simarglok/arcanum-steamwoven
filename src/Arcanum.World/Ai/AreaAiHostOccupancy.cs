@@ -80,7 +80,7 @@ public sealed partial class AreaAiHost
     // covers everything the overlay reads: the session's revision (the removed set and the switched-on NPCs), the movers' version, the hero's
     // cell and the companions' cells, which the shown map's grids keep outside the session; so a portal's unlock script that the step test runs
     // and that destroys an object or moves a critter changes the overlay of the steps after it, as a live overlay does.
-    private Func<AreaOccupancy?> OccupancyOnce(string mover, string? target)
+    private Func<AreaOccupancy?> OccupancyOnce(string mover, string? target, bool roundWindows = false)
     {
         (GameSessionVersion Session, long Movers, CellCoord? Hero, IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)> Companions, AreaOccupancy Value)? built = null;
         return () =>
@@ -92,6 +92,7 @@ public sealed partial class AreaAiHost
             if (built is { } known && known.Session == session && known.Movers == movers && known.Hero == hero
                 && (ReferenceEquals(known.Companions, companions) || known.Companions.SequenceEqual(companions))) return known.Value;
             var value = Occupancy(mover, target, companions);
+            if (roundWindows || !JumpsWindows(mover)) value = value.WithWindowsBlocked();
             built = (session, movers, hero, companions, value);
             return value;
         };
@@ -114,7 +115,7 @@ public sealed partial class AreaAiHost
             moved.Add(key);
             if (entity != mover && entity != target) held.Add(ToChart(cell));
         }
-        if (target is not null && Key(target) is { } targetKey) moved.Add(targetKey);
+        if (target is not null && (Key(target) ?? FoughtObject(mover, target)) is { } targetKey) moved.Add(targetKey);
         // ARC-WORLD-1436: an NPC switched on from the map data's off flag stands where the data has it and holds that cell (the T0 evidence lists none for it).
         foreach (var (_, entity, world) in _scene.Shared.SwitchedOn())
             if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity) && !MoverDead(entity)) held.Add(ToChart(world));

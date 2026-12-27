@@ -3,6 +3,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Objects;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Travel;
 using Arcanum.World;
@@ -99,6 +100,9 @@ public sealed class QuestScenarioEncountersRealDataTests
         Assert.IsTrue(now.Length == first.Made.Count && now.All(o => o.Kind == SessionCreatedKind.Critter && o.Prototype == prototype), "the session holds exactly the made critters of the prototype");
         Assert.IsTrue(first.Made.All(o => Math.Abs(o.Cell.X - hero.X) <= 2 * EncounterRules.Ring && Math.Abs(o.Cell.Y - hero.Y) <= 2 * EncounterRules.Ring), $"each stands near the ring spots: {string.Join(";", first.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}"))}");
         Assert.IsTrue(session.QueryEncounterUses().Any(u => u.Line == EncounterTables.TableBase && u.Count == 1), "the row's use count rose");
+        // Asked in the frame of the roll, before the AI moves one.
+        foreach (var o in first.Made)
+            Assert.AreEqual((NeighborDirection)Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, hero), world.Ai.FacingOf(o.Entity), $"{o.Entity} at {o.Cell} faces the hero");
         world.Frames(6);
         Assert.IsTrue(first.Made.All(o => world.Ai.Scene.Npcs.Any(n => n.Entity == o.Entity)), "the AI host holds each made critter");
         Assert.IsTrue(first.Made.All(o => world.QueuedInventories.Contains(o.Entity)), "each made critter's goods were queued (RK16)");
@@ -117,8 +121,16 @@ public sealed class QuestScenarioEncountersRealDataTests
         var third = Fire(world, "map");
         Assert.IsNull(world.WorldMap, "the world map closed with the roll");
         Assert.IsTrue(world.Aftermath.Locked(world.HostMs) && world.Aftermath.LockedUntilMs == world.HostMs + AreaEncounterAftermath.WorldMapLockMs, "the opener is locked for the 4,000 ms of 0x560720");
-        made.AddRange(third.Made);
+        // Two of its critters stay for the journey below: one joins the hero, the other is what it fights.
+        Assert.IsTrue(third.Made.Count >= 2, $"two critters for the journey: {third.Made.Count}");
+        var (follower, foe) = (third.Made[0].Entity, third.Made[1].Entity);
+        made.AddRange(third.Made.Skip(2));
         DestroyMade(world);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, follower).Disposition, "a made critter follows the hero");
+        world.Frames(2);
+        SessionDangerResult Fight(QuestWorld w, string target) => session.SetDangerState(session.Version, new SessionDangerRequest
+            { Entity = follower, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(target), Facts = w.Ai.OrderFacts(follower).Setter });
+        bool NoAttack() => session.QueryDanger(follower).Flags.HasFlag(DangerFlags.NoAttack);
         for (var frame = 0; frame < 200 && world.Aftermath.Locked(world.HostMs); frame++) world.Frames(1);
         Assert.IsFalse(world.Aftermath.Locked(world.HostMs), "the lock ran out");
 
@@ -137,9 +149,13 @@ public sealed class QuestScenarioEncountersRealDataTests
         Assert.IsTrue(steps >= 2, $"the journey has at least two steps: {steps}");
         // The deadline falls inside the first step's hour.
         JumpToDeadline(world, WorldJourney.MsPerSector / 2);
+        // The start of the journey ends the follower's fight (0x4AA4A0); the encounter's end of it lifts NO_ATTACK (0x4AA580).
+        Fight(world, foe);
+        Assert.AreEqual(SessionCombatant.Critter(foe), session.QueryDanger(follower).Focus, "the follower fights as the journey starts");
         var firedBefore = world.Aftermath.Fired;
         Assert.AreEqual(AreaWorldMapRefusal.None, worldMap.Start(), "the journey started");
         Assert.IsTrue(worldMap.Travelling, "the map is travelling");
+        Assert.IsTrue(NoAttack() && session.QueryDanger(follower).Focus is null, "the start of the journey stopped the follower's fight");
         for (var i = 0; i < 200 && world.Aftermath.Fired == firedBefore && worldMap.Travelling; i++) { world.JourneyStep(); world.Frames(1); }
         Assert.IsTrue(world.Aftermath.Fired == firedBefore + 1 && world.Aftermath.Last is { Outcome: SessionEncounterOutcome.Fired }, $"the roll fell during the journey: {world.Aftermath.Last?.Outcome} {world.Aftermath.Last?.Roll}");
         var fourth = world.Aftermath.Last!;
@@ -160,9 +176,14 @@ public sealed class QuestScenarioEncountersRealDataTests
         var off = Math.Max(Math.Abs(actor.Cell.X - marker.X), Math.Abs(actor.Cell.Y - marker.Y));
         Assert.IsTrue(actor.Map.RuntimeMap == data.StartRuntime && off <= 64, $"the actor stands {off} tiles from the marker (landing where the marker stood)");
         Assert.IsTrue(fourth.Made.All(o => Math.Abs(o.Cell.X - marker.X) <= 2 * EncounterRules.Ring && Math.Abs(o.Cell.Y - marker.Y) <= 2 * EncounterRules.Ring), $"the critters stand round the marker: {string.Join(";", fourth.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}"))}");
+        Assert.IsFalse(NoAttack(), "the encounter lifted the stop");
+        Fight(landed, fourth.Made[0].Entity);
+        Assert.AreEqual(SessionCombatant.Critter(fourth.Made[0].Entity), session.QueryDanger(follower).Focus, "the follower fights the encounter's critters at once");
         landed.Frames(12);
         Assert.IsTrue(fourth.Made.All(o => session.QueryCreatedObject(o.Entity) is not null), "the made critters are still the session's");
         var hosted = fourth.Made.Count(o => landed.Ai.Scene.Npcs.Any(n => n.Entity == o.Entity));
+        foreach (var made4 in fourth.Made)
+            Assert.AreEqual((NeighborDirection)Arcanum.Simulation.Combat.LineOfFireRules.Rotation(made4.Cell, new(checked((int)marker.X), checked((int)marker.Y))), landed.Ai.FacingOf(made4.Entity), $"{made4.Entity} at {made4.Cell} faces the marker");
         Assert.AreEqual(fourth.Made.Count, hosted, $"the AI host of the landing's window holds the made critters: {hosted} of {fourth.Made.Count}");
     }
 }

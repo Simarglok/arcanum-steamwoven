@@ -18,7 +18,7 @@ namespace Arcanum.World;
 /// rows — an object with a session entity (an NPC, a container, an item: the inventory seed) under that id, any other under
 /// <c>row:</c> kind and source index — on their world cells (a carried item, object flag 0x1000, on none), the hero (<see cref="SessionSpellCaster.Hero"/>) on its live cell, and (ARC-DEV-259) an item the session lists as lying on the map, from the session's entry for it. An NPC's facts
 /// are its combat values (<see cref="AreaCombatHost"/>) and stored fields with its life in the session; the line of fire is the
-/// original's (<see cref="LineOfFireRules.Trace"/>, ARC-COMBAT-012) over the map's live <see cref="AreaLineOfFire"/>.
+/// original's (<see cref="LineOfFireRules.ReachTrace"/>, ARC-COMBAT-012) over the map's live <see cref="AreaLineOfFire"/>.
 /// Stand-ins, each documented in the contract: the sector kind is one for the whole map, a path exists to every tile the terrain verdict does not block (objects and the walk are not tested; ARC-MAGIC-055), NPCs other than
 /// the companions stand on their map cells (a companion where it stands, none while on another map: ARC-MAGIC-021), and an NPC wields no weapon for a spell's context. Damage to objects other than critters reaches doors, windows, containers, scenery and traps (ARC-DEV-255) and items lying on the ground or worn (ARC-COMBAT-025).
 /// </summary>
@@ -68,7 +68,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     /// names it now (null for any other row, or when it is destroyed or off), so spell, script, burn and trap damage reach doors and containers
     /// through <see cref="GameSessionOwner.DamageObject"/> (none when null: such damage is not ready).</param>
     /// <param name="heroKit">ARC-COMBAT-025: the durability values of the hero's starting kit (<see cref="AreaStartingHero.KitDurability"/>), so the items the hero
-    /// wears answer an acid and take its damage (none when null: the hero's items are not reached).</param>
+    /// wears answer an acid and take its damage (none when null: the items are not reached while it wears one of its kit).</param>
     /// <param name="dropMap">ARC-MAGIC-1232 (DW2): the shown map's drop map now (<see cref="AreaDropMap"/>), where a spell's weapon drop (Disarm) places the item as a critical drop does (none when null or when it answers null: the item lands on its holder's cell).</param>
     /// <param name="visitors">ARC-DEV-076 (MIG3): the NPCs standing on this map whose rows are not among <paramref name="rows"/> (the companions carried
     /// from their home map, or from another window of this map: ARC-MAGIC-4644), each with its entity and its row, asked at each query; one whose entity is a row already is not joined twice. They are targets, casters' party and critters like
@@ -117,8 +117,11 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         // ARC-DEV-255: a static row of a sector is told by its sector (the entity a script names it by, AreaUseScriptHost.EntityId): the source
         // index alone repeats from sector to sector, so two statics shared one id and a damage hit the wrong one.
         return _combat.Entity(_map, row.Key) ?? _visitorKeys.GetValueOrDefault(row.Key)
-            ?? (row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is not null ? AreaUseScriptHost.EntityId(row) : $"row:{row.Key.Kind}:{row.Key.SourceIndex}");
+            ?? (row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is not null ? AreaUseScriptHost.EntityId(row) : RowId(row));
     }
+
+    /// <summary>The cast's id of a map row that has neither a session entity nor a sector.</summary>
+    internal static string RowId(AreaObjectRecord row) => $"{MapLocalNames.RowPrefix}{row.Key.Kind}:{row.Key.SourceIndex}";
 
     // ARC-DEV-076 (MIG3), ARC-MAGIC-4644: the companions the rows do not hold join them by their entity (never the cell index: their row's
     // cell is where they were at home; the placed rows say where they stand).
@@ -262,6 +265,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return row.WorldX == lying.Cell.X && row.WorldY == lying.Cell.Y ? row
             : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
     }
+
+    /// <summary>The item on the map's ground <paramref name="id"/> names as an attack strikes it (ledger R5766); null for any other object, an item in a junk pile or one whose fields do not read.</summary>
+    public AreaObjectAttackTarget? LyingTarget(string id) =>
+        !InPile(id) && Ground(id) is not null && ItemTarget(id) is { OnGround: true } item && LyingRow(id) is { } row ? new(id, row, DamageableObjectKind.Item, null, item.Wear, item.Facts, null) : null;
 
     // The flags an area test reads of an item on the ground: its data's invulnerable flag, and "off" (its data's, or a script's toggle). The facts of an item the session placed do not hold the first, its fields do.
     private int ItemFlags(string id) => Ground(id) is not { } lying ? 0
@@ -420,7 +427,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         ArgumentNullException.ThrowIfNull(parent);
         if (_lineOfFire() is not { } map) return new(0, null);
         var (offsetX, offsetY) = ParentOffset?.Invoke(parent.Id) ?? (0, 0);
-        var trace = LineOfFireRules.Trace(new(checked((int)parent.Location.X), checked((int)parent.Location.Y)), offsetX, offsetY,
+        // The cast's own line test (0x456BC0) agrees with the AI's (0x4AE720): a tile beside the caster is read past what stands on the side tiles of the corner.
+        var trace = LineOfFireRules.ReachTrace(new(checked((int)parent.Location.X), checked((int)parent.Location.Y)), offsetX, offsetY,
             new(checked((int)tile.X), checked((int)tile.Y)), map, _session.Rules.Combat);
         var blocker = trace.Blocker is { } row && row.WorldX is { } x && row.WorldY is { } y
             ? new SpellObjectFacts(Id(row), row.Type, new(checked((uint)x), checked((uint)y)), Flags(row, ObjectFlagsSlot), Flags(row, SpellFlagsSlot))
@@ -463,12 +471,12 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     }
 
     /// <summary>ARC-MAGIC-1232 (DW2): the critter's worn items by slot with their durability values, as the attack path's worn-items lists give them (an item's stored facts are not needed, as for the acid): the NPC's from the combat
-    /// host, the hero's from its starting kit (<see cref="AreaCombatHost.HeroWorn"/>: none while it wears an item that is no kit item, as for an attack). Null when the host has no item data (no kit values, an unknown NPC): the weapon block
+    /// host, the hero's from the item each came from (<see cref="AreaCombatHost.HeroWornNow"/>: a kit item, a taken or a made one). Null when the host has no item data (no kit values, an unknown NPC): the weapon block
     /// then reports an unknown step, not an empty slot.</summary>
     public IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? WornBySlot(string entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (entity == SessionSpellCaster.Hero) return AreaCombatHost.HeroWorn(_session, _heroKit?.Invoke());
+        if (entity == SessionSpellCaster.Hero) return _combat.HeroWornNow(_session, _heroKit?.Invoke());
         return _combat.Worn(_session, entity) is { } worn ? worn.ToDictionary(item => item.Slot, item => item.Wear) : null;
     }
 
@@ -476,16 +484,16 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     public Arcanum.Simulation.Items.IDropMap? DropMap => _dropMap?.Invoke();
 
     // The items a critter wears now with their durability values and stored facts, in slot order. An NPC's are the session's (ARC-DEV-076, MIG3: by identity,
-    // from the worn items' own fields, so a carried companion's items answer as on its home map). The hero's are its starting kit's (ARC-COMBAT-025:
-    // the prototype's fields): none while it wears anything else, as the attack's wear takes none then (HeroWorn). An item whose facts do not read is left out.
+    // from the worn items' own fields, so a carried companion's items answer as on its home map). The hero's are those the attack's wear
+    // takes too (HeroWornNow), whether it started with them, took them or was given made ones. An item whose facts do not read is left out.
     private WornItem[] Worn(string entity)
     {
         var items = new List<WornItem>();
         if (entity == SessionSpellCaster.Hero)
         {
-            if (AreaCombatHost.HeroWorn(_session, _heroKit?.Invoke()) is { } heroWorn)
+            if (_combat.HeroWornNow(_session, _heroKit?.Invoke()) is { } heroWorn)
                 foreach (var (slot, wear) in heroWorn.OrderBy(p => (int)p.Key))
-                    if (_combat.KitItemFacts(_session, wear.Entity) is { } facts) items.Add(new(slot, wear, facts));
+                    if (_combat.HeroItemFacts(_session, wear.Entity) is { } facts) items.Add(new(slot, wear, facts));
         }
         else if (_combat.Worn(_session, entity) is { } worn)
             foreach (var item in worn.OrderBy(item => (int)item.Slot))

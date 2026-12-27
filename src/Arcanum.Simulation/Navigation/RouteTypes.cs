@@ -34,6 +34,10 @@ public interface IRouteStepSource
     /// A wrapping source must forward it.</summary>
     IReadOnlySet<CellCoord>? KnownTraps => null;
 
+    /// <summary>The cells with burning scenery when this walker keeps out of fire (ledger R5779-4 to R5779-6), read once per plan: a step onto one costs <see cref="OriginalPathRequest.FireCost"/> more and ends the
+    /// straight attempt, and is never refused. Null: nothing burns, or the walker does not mind fire. An unchanged set keeps its instance. A wrapping source must forward it.</summary>
+    IReadOnlySet<CellCoord>? Fires => null;
+
     /// <summary>ARC-WORLD-073 (ledger LR5, 0x427110): whether the cell this step enters holds a living PC or NPC (the dead skipped),
     /// asked before a segment's last step. Default no.</summary>
     bool StepEntersCritter(CellCoord from, NeighborDirection direction) => false;

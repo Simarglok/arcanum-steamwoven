@@ -405,8 +405,9 @@ the player's teleport becomes the transfer); tile and sector events since ARC-SC
   whether it has the reputation. The interpreter asks only for the object the condition names: quest state equals the
   value (6); holds the item (17); is named, unless mind-controlled (20); wields the item in any of the nine locations (21);
   has the reputation (33). A set with a guard and a host without the queries is a caller error: the dispatcher throws before
-  any event runs, never a script refusal. As for the other single-object conditions, an absent object stops the run (`MissingObject`) where the
-  original takes the false branch over zero objects.
+  any event runs, never a script refusal. A focus kind that holds one handle and holds none now (no attacker) is
+  answered as the original answers it (`ScrNullHandle.Guard`, ledger [R6335-1](../research/ledger/ARC-SCRIPT-6335.md)): it holds and wields nothing, has no
+  reputation, is named 400 only, and its quest state is the game's. Any other absent object stops the run (`MissingObject`).
 - **Registry**: `ScrGuards.Holds` marks 0x4451B0 and `ScrGuards.Teleport` 0x447220, both partial (only these conditions
   and actions; the earlier slices' conditions and actions are not migrated to the registry yet).
 - **Installed original** (opt-in `ScrTeleportTests`, `DAT_ROOT`): from line 0 set S7 admits 469 scripts and S4 774. Of the
@@ -423,8 +424,10 @@ type (34) and the run's ten object variables as a focus kind (11), as the origin
   roles are its own copy, so a later action sees the new triggerer.
 - **Get object type** writes the object's type into the number store of operand 1 through
   `IScrObjectQueries.ObjectType` (15 for a PC, 16 for an NPC, the type field of any other object); a set with it needs a
-  host with the queries, checked before any event runs. An absent object, or one the host does not know, stops the run
-  (`MissingObject`); a literal store is refused at admission.
+  host with the queries, checked before any event runs. A focus kind that holds one handle and holds none now (no attacker,
+  no extra object, a variable never assigned) reads 0, a wall's type, and the run goes on; as the first object of following (18)
+  it follows nobody (ledger [R6309-1 to R6309-3](../research/ledger/ARC-SCRIPT-6309.md)). The first of an empty list, or an object
+  the host does not know, stops the run (`MissingObject`); a literal store is refused at admission.
 - **Call script** runs the script of operand 0 at once from the line of operand 1, with operands 2 and 3 as triggerer and
   attachee, no extra object, the callee's own header flags and counters and fresh variables. It is admitted from that line
   with the caller's set when the call happens. Its effects join the caller's (one global-flag overlay, one list of
@@ -744,7 +747,7 @@ first refusal of the tile scripts in the [audit](../research/script-trigger-audi
   `WriteToNumber`). The stored value is the host's `EffectiveStat(obj, stat)`, the original's stat getter (GS1). Intelligence (4) above 4 stores 1
   when the host's `IsDumbByBackground(obj)` says the object's background is dumb (55, 74, 75; GS2); the interpreter asks it only then.
 - **Not modelled.** A host that cannot answer (`EffectiveStat` null) fails the line alone (ARC-SCRIPT-4058), as
-  get area on the start map does (GA3); an absent object stops the run (`MissingObject`, GS4).
+  get area on the start map does (GA3); a null handle has no stats and stores 0 (ledger [R6335-2](../research/ledger/ARC-SCRIPT-6335.md)), any other absent object stops the run (`MissingObject`, GS4).
 - **The viewer.** `AreaUseScriptHost.Admission` (the use set, and the tile and sector set built on it) holds get stat and answers it for the PC
   only, from `GameSessionOwner.QueryHeroScriptStat` (strength to charisma 0..7, aptitude 16, level 17, alignment 19; GS3) and
   `QueryHeroDumbBackground`; an NPC, another stat and a session without a hero are not modelled and fail the line. The dialog host and the heartbeat set do not hold the action.

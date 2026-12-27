@@ -140,8 +140,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// <see cref="AiLaunchShot"/>, with the blocker as the shot's target (the shot was decided a hit on it) and the aimed target's tile as the destination; it strikes the blocker where it crosses its tile.
     /// </summary>
     public bool AiLaunchShotAtObject(string shooter, AreaObjectRecord blocker, SessionShot shot, CellCoord from, CellCoord destination) =>
-        AiFlyShot(shooter, blocker.Type == 0 ? $"wall:{blocker.Key.SourceIndex}" : live.ObjectTargets?.EntityOfKey(blocker.Key) ?? $"{blocker.Key.Kind}:{blocker.Key.SourceIndex}", blocker,
-            blocker.Type == 0 || live.Session is not { } owner ? null : live.ObjectTargets?.Target(owner, blocker.Key, live.Trapped), shot, from, destination);
+        AiFlyShot(shooter, blocker.Type == 0 ? $"wall:{blocker.Key.SourceIndex}" : live.ObjectTargets?.EntityOfKey(blocker.Key) ?? live.AiBuilt?.LaunchingObject?.Entity ?? $"{blocker.Key.Kind}:{blocker.Key.SourceIndex}", blocker,
+            blocker.Type == 0 || live.Session is not { } owner ? null : live.ObjectTargets?.Target(owner, blocker.Key, live.Trapped) ?? live.AiBuilt?.LaunchingObject, shot, from, destination);
 
     /// <summary>ARC-RENDER-2035: the prototype number of the weapon an NPC wields now (its weapon-slot item), null for none; the fallback when the AI host names none (a launch outside its attack); its attack hands the weapon read before the strike (<see cref="AreaAiHost.LaunchingWeapon"/>).</summary>
     private int? NpcWieldedWeaponPrototype(GameSessionOwner owner, string npc) =>
@@ -396,8 +396,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
 
     /// <summary>
     /// ARC-COMBAT-1140 (ledger PF8, RH5, OD1–OD5): an NPC's arrow met a non-critter object: a door, window, container, scenery or trap takes the hit through the session (<see cref="AreaAiHost.LandShotOnObject"/>), a wall takes
-    /// nothing, as the hero's strike; then the floaters, the status line and the object's trap and BUST script (the shooter is no triggerer or breaker here, as for a hit with no attacker: not modelled), the inventory a spill changed.
-    /// An item on the ground, a companion's row or an object with no target ends the shot with no strike (as before).
+    /// nothing, as the hero's strike; then the floaters, the status line and the object's trap and BUST script (the shooter is the breaker, and no triggerer of a trap: a ranged attack, OD4), the inventory a spill changed.
+    /// An item on the ground takes the hit only when the shot was fired at it (ledger R5766); another item, a companion's row or an object with no target ends the shot with no strike (as before).
     /// </summary>
     private ProjectileCrossResult NpcShotOnObject(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck, AreaAiHost ai, string shooterId, bool turns)
     {
@@ -411,15 +411,16 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             if (result is { Disposition: not GameSessionDisposition.Rejected }) live.NpcObjectHit(shooterId, struck, null, result, weapon);
             return ProjectileCrossResult.Ended;
         }
-        if (live.IsCompanion(struck.Key) || (live.ObjectTargets?.Target(owner, struck.Key, live.Trapped) ?? (struck.Key == projectile.Target.Key ? projectile.Object : null)) is not { Refusal: null, Object: { } objectTarget } target || target.Kind is DamageableObjectKind.Item)
+        if (live.IsCompanion(struck.Key) || (live.ObjectTargets?.Target(owner, struck.Key, live.Trapped) ?? (struck.Key == projectile.Target.Key ? projectile.Object : null)) is not { Refusal: null } target
+            || (target.Object is null && (target.Item is null || struck.Key != projectile.Target.Key)))
         {
             // ARC-COMBAT-1717: a thrown weapon's shot stays for its landing (the caller's).
             if (projectile.Thrown is null && !turns) owner.EndShot(projectile.Shot);
             Ended(projectile, kind, null, $"an NPC's shot met an object of type {struck.Type} it cannot strike: no strike");
             return ProjectileCrossResult.Ended;
         }
-        var landed = ai.LandShotOnObject(shooterId, projectile.Shot, objectTarget, wall: false);
-        Ended(projectile, kind, target.Entity, $"an NPC's shot on an object: disposition={landed?.Disposition} failure={landed?.Failure} outcome={landed?.Resolution?.Outcome} damage={landed?.Object?.Damage}");
+        var landed = ai.LandShotOnObject(shooterId, projectile.Shot, target, wall: false);
+        Ended(projectile, kind, target.Entity, $"an NPC's shot on an object: disposition={landed?.Disposition} failure={landed?.Failure} outcome={landed?.Resolution?.Outcome} damage={landed?.Object?.Damage ?? landed?.Item?.Condition?.Damage}");
         NpcShotStrikes.Add((projectile.Shot.Id, target.Entity, landed?.Disposition ?? GameSessionDisposition.Rejected, landed?.Object is { } hit ? hit.Damage - hit.DamageBefore : null));
         if (landed is { Disposition: not GameSessionDisposition.Rejected }) live.NpcObjectHit(shooterId, struck, target, landed, weapon);
         return ProjectileCrossResult.Ended;

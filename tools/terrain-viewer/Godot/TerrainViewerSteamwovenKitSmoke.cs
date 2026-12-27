@@ -53,6 +53,7 @@ public partial class ViewerToolsApp
         .. SteamwovenKitTable.ClockSky.Select(sky => (sky.Value.Part, sky.Value.MasterWidth, sky.Value.MasterHeight, sky.Key == AreaClockLayout.StripArt ? KitTop : KitBottom)),
         // ARC-UI-3335: the pop-up panels over the world.
         ("hardware.fate_base", 900, 852, KitHardware), ("hardware.sleep_base", 816, 546, KitHardware), ("hardware.dialoguebox", 1170, 492, KitHardware),
+        ("hardware.follwercomandmenu", 492, 534, KitHardware),
         // The panes of the bottom strip's message window, and the ring and the domes of their buttons.
         .. AreaKitPanels.Panes.Keys.SelectMany(StripPaneParts.Required).Distinct().Where(part => !part.Part.StartsWith("plate.sm_", StringComparison.Ordinal) && !part.Part.StartsWith("plate.mmb_", StringComparison.Ordinal))
             .Select(part => (part.Part, part.MasterWidth, part.MasterHeight, KitHardware)),
@@ -724,7 +725,7 @@ public partial class ViewerToolsApp
             // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
             require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
                 $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
-            RequireRoundPartShadows(tag, name, view, require, [.. view._rings._shown]);
+            RequireRoundPartShadows(tag, name, view, require, [.. view._rings._shown.Where(art => AreaKitRoundParts.Of(art) is { Shadowless: false })]);
             if (kind == AreaWorldMapKind.Map) { await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames); if (BigButtonsOn && size != default) await CheckKitWorldMapBigButtonsAsync(tag, size, panel, view, frames, require); }
             else if (kind == AreaWorldMapKind.Continent) await CaptureHudAsync("steamwoven-" + tag + "-kit-continent", frames);
             else await CaptureHudAsync("steamwoven-" + tag + "-kit-town", frames);

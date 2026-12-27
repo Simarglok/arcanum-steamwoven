@@ -72,8 +72,8 @@ ARC-SCRIPT-020: a host runs it and passes `useScriptRan` only when the script le
 item-spell path (`ItemTypeUnsupported`: a spell mana store or the magical item flag), a subtype or picture art out of range
 (`InvalidItem`). Then a schematic document registers through `ReadWrittenItem` (TC8; new → the document is destroyed, known → kept)
 and any other kind gives the document the window shows (`NoChange`). Reading changes nothing else: the original keeps no read flag.
-`QueryWrittenDocument(facts, texts)` reads the same document without a hero, for a script opener. The 4 action points the original
-charges in a turn-based round are not charged (the viewer reads outside rounds).
+`QueryWrittenDocument(facts, texts)` reads the same document without a hero, for a script opener. The session charges no action points here:
+the item use that leads to the reading charged its 4 in a turn-based round ([the costs](../research/ledger/ARC-COMBAT-5764.md)).
 
 `SessionWrittenFacts` carries the item's subtype and first text line, its prototype, whether it has a use script (attachment point 1)
 and whether it takes the item-spell path; the host reads them with the combat field reader from an area row (instance over prototype)
@@ -148,7 +148,7 @@ smoke reads a newspaper template (the first readable prototype with text and no 
 
 ## Not implemented
 
-- The item-spell path, the 4 action points in a round (also charged when the use script stops the use), action 94, the trap check
+- The item-spell path, action 94, the trap check
   the original's script call makes at attachment point 1.
 - A scenery click that reads in place (the original has none: plaques on maps come through scripts, WR16). The original's art, fonts, pixel layout, newspaper columns and picture drawing are
   drawn since ARC-UI-1877 (the Original look above).

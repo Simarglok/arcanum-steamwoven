@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.steamwoven_ui import disc_kit, pinned_source, pngio, popup_kit, ring_button_kit, small_kit
+from tools.steamwoven_ui import disc_kit, pinned_source, pngio, popup_kit, ring_button_kit, small_kit, tab_kit
 
 
 def plant(local: Path, pictures: dict[str, pngio.Image]) -> dict[str, pinned_source.Source]:
@@ -32,6 +32,7 @@ def brass(tone: tuple[int, int, int], w: int = 198, h: int = 192) -> pngio.Image
 READERS = {   # every recipe that takes its look from a pinned picture: the keys it reads, how it reads them, its own error
     "small_kit": ((small_kit.DOME_PLATE, small_kit.DOME_RING), lambda local: bytes(small_kit.dome_plate(local, (102, 108)).data), small_kit.SmallError),
     "ring_button_kit": (ring_button_kit.BRASS_REFS, ring_button_kit.reference_brass, ring_button_kit.RingError),
+    "tab_kit": ((tab_kit.PAGE_SOURCE,), lambda local: bytes(tab_kit.page_picture(local).data), tab_kit.KitError),
     "popup_kit": (popup_kit.BRASS_SOURCES, popup_kit.brass_material, popup_kit.KitError),
 }
 
@@ -49,9 +50,9 @@ class PinnedSourceTests(unittest.TestCase):
 
     def test_every_source_is_an_archive_file_with_a_whole_hash(self) -> None:
         for key, source in pinned_source.SOURCES.items():
-            self.assertRegex(source.file, r"^archive/ARC-UI-5942/master/[\w.-]+\.png$", key)
+            self.assertRegex(source.file, r"^archive/ARC-UI-(5942|6101)/master/[\w.-]+\.png$", key)
             self.assertRegex(source.sha256, r"^[0-9a-f]{64}$", key)
-        used = {key for keys, _, _ in READERS.values() for key in keys} | {ring_button_kit.OLIVE_PLATE, disc_kit.RING_MASTER}
+        used = {key for keys, _, _ in READERS.values() for key in keys} | {ring_button_kit.OLIVE_PLATE, disc_kit.RING_MASTER, tab_kit.PAGE_SOURCE}
         self.assertEqual(used, set(pinned_source.SOURCES))
 
     def test_a_missing_source_is_refused_though_a_master_stands_there(self) -> None:

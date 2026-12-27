@@ -120,7 +120,7 @@ public sealed class AreaBodyUseScriptTests
         Assert.AreEqual(960, open.UseScript!.Run!.Script);
         Assert.IsTrue(Flag(session, TriggererIsPc), "the player is the triggerer");
         Assert.IsTrue(Flag(session, AttacheeIsNpc), "the body is the attachee");
-        Assert.AreEqual(ScrStop.MissingObject, Open(session, host, 9).UseScript!.Run!.Stop, "no extra object at the window");
+        Assert.AreEqual(ScrStop.ReturnRunDefault, Open(session, host, 9).UseScript!.Run!.Stop, "no extra object at the window reads as no PC (ledger R6309-2)");
         Assert.IsFalse(Flag(session, ExtraIsPc));
     });
 

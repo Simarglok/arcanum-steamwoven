@@ -81,13 +81,12 @@ rule.
    no hotspot relation is claimed for it.
 6. Only when `ORF_08000000` is clear does `object_get_rect` read the effective
    current-ART frame width, height, hotspot and object scale/shrunk state. For
-   each hotspot and dimension, a non-100 scale first performs the source's
-   binary `float` multiply and divide, then casts the result to `int`; that
-   cast truncates toward zero. If `OF_SHRUNK` is then set, the already-cast
-   signed integer is divided by two, also truncating toward zero. Thus a
-   negative hotspot is rounded toward zero before its later subtraction, and
-   may be rounded toward zero again by shrinking; it must not be rounded with
-   floor, ceiling, or a combined rational operation. Only after those ordered
+   each hotspot and dimension, a non-100 scale first multiplies by the scale
+   times 0.01 in single precision, then rounds to the nearest whole number,
+   from the middle to the even one. If `OF_SHRUNK` is then set, the rounded
+   signed integer is shifted right by one, so a negative hotspot halves
+   downwards. (Corrected by [R6290-1](ledger/ARC-RENDER-6290.md); an earlier
+   reading said both steps truncate toward zero.) Only after those ordered
    transforms does the normal branch compute:
 
    ```text
@@ -136,7 +135,7 @@ rather than normalizing it:
 | Frame hotspot | Effective data-derived subtraction from base. It varies by group/frame and is mirror-sensitive. |
 | Frame offset | Retained metadata only in this normal path; no second placement translation is evidenced. |
 | Camera/view origin | Caller-controlled projector state. Camera change moves projected/base/top-left together. |
-| Scale/shrunk flags | Caller/object render state on the normal branch; source applies binary-float scale then cast-to-int truncation toward zero, followed by signed `/ 2` truncation toward zero when shrunk, before hotspot subtraction. The selected-record parity of each state remains unobserved. |
+| Scale/shrunk flags | Caller/object render state on the normal branch; the original multiplies by the scale in single precision and rounds to the nearest whole number (halves to the even one), then shifts right by one when shrunk, before hotspot subtraction ([R6290-1](ledger/ARC-RENDER-6290.md)). The selected-record parity of each state remains unobserved. |
 | Cached-render flag `ORF_08000000` | When set, source uses cached `RENDER_X/Y/WIDTH/HEIGHT` and returns before current-ART hotspot placement. The selected runtime state is unobserved, so this branch is unsupported/unknown rather than a zero/default hotspot case. |
 
 The source's movement scheduler consults more than raw ART metadata for move

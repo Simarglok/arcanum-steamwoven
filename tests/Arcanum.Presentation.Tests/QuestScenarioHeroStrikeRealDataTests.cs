@@ -141,7 +141,7 @@ public sealed class QuestScenarioHeroStrikeRealDataTests
         else
         {
             var thing = taken.Object!;
-            var result = session.AttackObject(session.Version, thing.Attack(1, null, AreaCombatHost.HeroWorn(session, live.KitDurability)) with { DropMap = world.DropMap() });
+            var result = session.AttackObject(session.Version, thing.Attack(1, null, world.Combat.HeroWornNow(session, live.KitDurability)) with { DropMap = world.DropMap() });
             Assert.AreNotEqual(GameSessionDisposition.Rejected, result.Disposition, $"{result.Failure}");
         }
         Assert.IsTrue(session.QueryRandom().Draws > draws, "the hit rolled");

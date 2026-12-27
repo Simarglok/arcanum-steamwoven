@@ -114,6 +114,35 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(code(("1", 25, 10), 45), 1)
         self.assertEqual(code(("1", 13, 10), 225), 1)
 
+    def test_a_part_lightened_for_the_viewers_shadow_is_read_under_it(self) -> None:
+        size = button(30, 225, 3.6).shape[:2]
+        yy, xx = np.mgrid[:size[0], :size[1]] / size[0]
+        shade = np.clip((xx + yy) / 2, 0, 0.6)
+        light = np.clip(button(30, 225, 3.6).astype(float), 0, 255)
+        dimmed = light.copy()
+        dimmed[..., :3] *= (1 - shade)[..., None]                  # what the original's art shows
+        small = np.asarray(Image.fromarray(np.rint(dimmed).astype(np.uint8), "RGBA").resize(button(30, 225).shape[1::-1], Image.BOX))
+        kit = Image.fromarray(np.rint(light).astype(np.uint8), "RGBA")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "census/frames/1-A").mkdir(parents=True)
+            Image.fromarray(small, "RGBA").save(root / "census/frames/1-A/f0.png")
+            (root / "m").mkdir()
+            kit.save(root / "m/plate.a.png")
+            (root / "kit.json").write_text(json.dumps({"parts": [{"id": "plate.a", "kind": "plate", "used_by": ["H02"], "source_arts": ["1"]}]}))
+
+            def edges() -> tuple[lc.Light, lc.Light]:
+                return lc.Kit(root, [root / "m"]).measure("plate.a").edge
+            with mock.patch.object(lc, "MANIFEST", root / "kit.json"):
+                bare, original = edges()
+                self.assertGreater(abs(bare.strength - original.strength), 0.05)
+                with mock.patch.object(lc, "SHADED", {"plate.a": lambda: shade}):
+                    seen, original = edges()
+                    self.assertAlmostEqual(seen.strength, original.strength, delta=0.02)
+                    self.assertLess(lc.turn_between(seen.angle, original.angle), 3)
+                with mock.patch.object(lc, "SHADED", {"plate.a": lambda: shade[1:]}), self.assertRaises(ValueError):
+                    edges()
+
     def test_an_evenly_lit_part_is_flat(self) -> None:
         self.assertIn("flat: no light edge", self.run_on({"plate.a": button(30, None, 3.6)}, {"1": button(30, 225)})[1])
 
@@ -193,7 +222,7 @@ class TableTests(unittest.TestCase):
 
     def test_every_name_in_the_tables_is_a_part_of_the_kit(self) -> None:
         parts = {part["id"] for part in json.loads(lc.MANIFEST.read_text())["parts"]}
-        self.assertEqual((set(lc.PLACES) | set(lc.KNOWN) | lc.UNDRAWN) - parts, set())
+        self.assertEqual((set(lc.PLACES) | set(lc.KNOWN) | set(lc.SHADED) | lc.UNDRAWN) - parts, set())
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 A recipe that read such a picture from `masters/` changed its own accepted parts without a word as soon as another task replaced the picture there. It names the picture here instead (`SOURCES`) and reads it with `path`:
 a missing file or another content is refused, so a new brass is a decision (a new entry, a new look for the owner), never a side effect. Only names and hashes are here; the pictures stay in the ignored
-`local/steamwoven-ui/archive/ARC-UI-5942/master/`, one folder of their own: a `final/` copy moves to `superseded/` when its picture is replaced (TRD SWI-PRV-6), so it is no place to pin.
+`local/steamwoven-ui/archive/ARC-UI-5942/master/` and `archive/ARC-UI-6101/master/`, folders of their own: a `final/` copy moves to `superseded/` when its picture is replaced (TRD SWI-PRV-6), so it is no place to pin.
 
     python3 -B tools/steamwoven_ui/pinned_source.py [--local-root DIR]      every pinned picture is there and is the one the recipes were accepted with
 """
@@ -42,6 +42,8 @@ SOURCES: dict[str, Source] = {
                                "the menu message window's frame of #3260, before ARC-UI-6003"),
     "menu_ring_3260": Source("hardware.menu_ring", "archive/ARC-UI-5942/master/hardware.menu_ring-before-5992.png", "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0",
                              "the menu sockets' ring of #3260, before ARC-UI-5992"),
+    "schem_page_3474": Source("fixture.schem_page", "archive/ARC-UI-6101/master/fixture.schem_page-3474.png", "ba63e8e0a54f3c86c4b0a0fea802bd17b9249bc8643479f81b72e9f218a3e91c",
+                              "the schematic window's page of #3474, which the discipline tabs and the ruling-free sheet were made with (ARC-UI-6101)"),
     "combat_button_3202": Source("plate.combat_button", "archive/ARC-UI-5942/master/plate.combat_button-before-5889.png", "3d9db5f57b5d41d4d61b76e11402da19b8b394747ca9fa559303d84e1d5f623d",
                                  "the olive round face of #3202 with its glossy arc, before ARC-UI-5889"),
 }

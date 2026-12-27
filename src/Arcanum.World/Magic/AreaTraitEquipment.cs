@@ -29,7 +29,7 @@ public sealed class AreaTraitEquipment
 
     /// <summary>
     /// The frame's equipment steps (TR6): the best items for every slot again (the starting kit's choice); over the shown map's use host the moves run their item scripts at their
-    /// lines (ARC-SCRIPT-4412); an item with item spells is not worn (named by its step). A later apply in the same frame already took the items off (the session does it at once):
+    /// lines (ARC-SCRIPT-4412); an item with item spells is worn through the session's standing executors (without them its step names it). A later apply in the same frame already took the items off (the session does it at once):
     /// the earlier restore must not wear them again.
     /// </summary>
     /// <param name="artExists">ARC-RENDER-5417: whether a critter art id's file exists; null: only the art's parts are tested.</param>

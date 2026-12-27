@@ -11,7 +11,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 - the letters N E S W are sunk into the badges as in the original: the art's own strokes (`LETTERS`), red paint on the floor, a dark wall at the left and the top, a light lip at the right and the bottom;
 - the route legend is paint soaked into the same plank: its shapes fitted to the art, the paint's light the plank's own furrows and ridges with the art's stripes, a scorched halo round it (`painted_legend`);
 - the bracket at the lower edge is cut from the HD pack's frame (pack first, #3206) and takes the original's place and light; every shadow is fitted to the original's;
-- the Travel button's dome, painted in as in the original (owner 2026-12-24, #5491): the live button's own plate at its own place.
+- the Travel button's dome, painted in as in the original (owner 2026-12-24, #5491): the live button's own plate at its own place. It is today's master on purpose: the button lies over it, so after a new dome the frame is built again and shown to the owner (ARC-UI-6101).
 
 No lens ring, zoom button or view button is in it: those are live parts. No original or derived pixel is in git. Same inputs give the same bytes.
 """

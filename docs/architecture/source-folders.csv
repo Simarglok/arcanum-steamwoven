@@ -18,6 +18,7 @@ World,AreaBodyStand.cs,Animation
 World,AreaBodyStyleChanges.cs,Animation
 World,AreaBodyStyleRules.cs,Animation
 World,AreaBroadcastKeywords.cs,Party
+World,AreaBurningTiles.cs,Navigation
 World,AreaCanSpeak.cs,Dialog
 World,AreaCastEyeCandy.cs,Animation
 World,AreaCellPicking.cs,Interface
@@ -46,6 +47,7 @@ World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
+World,AreaOpenGroundMap.cs,Travel
 World,AreaOverlayPartRules.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
@@ -125,6 +127,7 @@ World,AreaOccupancy.cs,Movement
 World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
+World,AreaEducator.cs,Skills
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
 World,AreaPortalSteps.cs,Locks
@@ -176,6 +179,7 @@ World,AreaSpell*.cs,Magic
 World,AreaSpellTeleport.cs,Magic
 World,AreaSpellsPage.cs,Character
 World,AreaStartMapAreas.cs,Maps
+World,AreaStartMapTiles.cs,Travel
 World,AreaStartingHero.cs,Character
 World,AreaStartupPicture.cs,Menus
 World,AreaStatHotSpots.cs,Character
@@ -191,6 +195,7 @@ World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
 World,AreaTrap*.cs,Traps
 World,AreaUseScript*.cs,Scripts
+World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
 World,AreaWindowRouteSteer.cs,Navigation
@@ -244,14 +249,18 @@ World,HeroStride.cs,Movement
 World,WalkPaces.cs,Movement
 World,WholeMapMobileRows.cs,Maps
 World,WorldAssembly.cs,.
+World,WorldMapOpenRefusal.cs,Travel
 World,WorldMapPress.cs,Travel
+World,WorldMapStand.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
+Session,BrokenNightScenery.cs,Objects
 Session,CarryDomain.cs,Items
 Session,CombatDomain.cs,Combat
 Session,DropPlacement.cs,Items
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
+Session,EncounterSpots.cs,Travel
 Session,EquipmentDomain.cs,Equipment
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
@@ -298,6 +307,7 @@ Session,GameSessionExperience.cs,Character
 Session,GameSessionFate.cs,Character
 Session,GameSessionFlights.cs,Combat
 Session,GameSessionFocusWipe.cs,Ai
+Session,FollowerTeaching.cs,Skills
 Session,GameSessionFollowerSkills.cs,Skills
 Session,GameSessionFollowers.cs,Party
 Session,GameSessionFrameClocks.cs,Clock
@@ -422,10 +432,12 @@ Session,GameSessionTypes.cs,.
 Session,GameSessionWear.cs,Equipment
 Session,GogInstallerUnpacker.cs,Launcher
 Session,HdTextFontChoice.cs,Launcher
+Session,HeroDropRemoval.cs,Items
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
+Session,MapLocalNames.cs,Objects
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.
@@ -687,6 +699,7 @@ Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBodies.cs,Animation
 Godot,ViewerBodiesStyles.cs,Animation
 Godot,ViewerBodiesTrait.cs,Animation
+Godot,ViewerBodiesWading.cs,Animation
 Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher

@@ -134,7 +134,7 @@ public static class AreaHoverRingRules
     /// <summary>
     /// The command that draws <paramref name="frame"/> as a ring of the object whose body is <paramref name="body"/> (as the canvas holds it
     /// this submission): additive, unlit (the colour is the draw's tint), placed at the body's anchor (its destination plus its hotspot, the
-    /// tile's centre and the object's offsets) plus the frame's delta less its centre; a wading body's ring is lower (<see cref="AreaOverlayPartRules.WadingShift"/>). Null for a
+    /// tile's centre and the object's offsets) plus the frame's delta less its centre; a wading body's destination is already lower (<see cref="AreaDrawCommand.Sunk"/>), and its ring with it. Null for a
     /// body without a hotspot (one a seam moved without placing it from its frame).
     /// </summary>
     public static AreaDrawCommand? Command(AreaDrawCommand body, AreaHoverRingFrame frame)
@@ -142,7 +142,7 @@ public static class AreaHoverRingRules
         ArgumentNullException.ThrowIfNull(body); ArgumentNullException.ThrowIfNull(frame);
         if (body.Hot is not { } hot) return null;
         var x = checked(body.Destination.X + hot.X + frame.DeltaX - frame.Visual.HotX);
-        var y = checked(body.Destination.Y + hot.Y + frame.DeltaY - frame.Visual.HotY + AreaOverlayPartRules.WadingDrop(body.WadeRows > 0));
+        var y = checked(body.Destination.Y + hot.Y + frame.DeltaY - frame.Visual.HotY);
         return new AreaDrawCommand(frame.Visual.Key, frame.Key, null, new TerrainRect(0, 0, frame.Width, frame.Height),
             new TerrainRect(x, y, frame.Width, frame.Height), false, false, body.Phase, body.MapX, body.MapY, 0, 0, 255, true)
         { ArtClass = InterfaceArtClass, Unlit = true };

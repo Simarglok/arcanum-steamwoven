@@ -58,21 +58,27 @@ public static partial class AiExecutorRules
     // path (goal 61; not modelled), 5 the plan, 6 the common no-path node. The original's plan pushes goal 61 along a path to the target dropping the last step; Steamwoven pushes the hero's walk goal 3 to the
     // host's approach cell next to the target (a deliberate difference: the walk, its far goals and its steps are the one walk of the hero), and the goal tests the range again when the walk pops, so a target that moved
     // is approached again.
-    private static Transition HeroMoveNearNode(GoalFrame goal, IAiHeroWalkWorld world)
+    private static Transition HeroMoveNearNode(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
     {
         var target = goal.Target;
         switch (goal.Node)
         {
             case 1:
-                if (target is null || world.ObjectTarget(target) is not { } there || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
-                return Distance(at, there.Tile) <= goal.Range ? new(Move.Pop, Reason: AiExecutorReason.FollowInRange) : Next(5);
+                if (NearReached(goal, world) is not { } reached) return End(AiExecutorReason.ObjectGone);
+                return reached ? new(Move.Pop, Reason: AiExecutorReason.FollowInRange) : Next(5);
             case 5:
                 if (target is null || world.Tile() is not { } here) return End(AiExecutorReason.ObjectGone);
                 // A cell the hero stands on already is no way: the walk would pop at once and the goal would plan again for ever.
-                if (world.ApproachTile(target, goal.Range) is not { } approach || approach == here) return Next(6);
+                // The original's path leads next to the target whatever the range is. It matters where the length of the way decides: a no-walk run that jumps a window walks one tile behind it only when its path goes on (R6303).
+                var beside = state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0 && goal.Range > 1 ? world.ApproachTile(target, 1) : null;
+                if ((beside ?? world.ApproachTile(target, goal.Range)) is not { } approach || approach == here) return Next(6);
                 return new(Move.Push, Frame: new GoalFrame(GoalType.MoveToTile, null, approach), Reason: AiExecutorReason.FollowWalk);
             default:
                 return world.InRound ? End(AiExecutorReason.NoPath) : new(Move.Push, Frame: new GoalFrame(GoalType.MoveToPause), Reason: AiExecutorReason.NoPath);
         }
     }
+
+    // The distance of goal 8's range test (0x425130; its clear first step is IAiHeroWalkWorld.StepTowardClear): null when the target or the hero is gone.
+    private static bool? NearReached(GoalFrame goal, IAiHeroWalkWorld world) =>
+        goal.Target is { } target && world.ObjectTarget(target) is { } there && world.Tile() is { } at ? Distance(at, there.Tile) <= goal.Range : null;
 }

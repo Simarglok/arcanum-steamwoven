@@ -16,7 +16,6 @@ public partial class TerrainViewerApp
     private readonly KeptWith<GameSessionOwner, AreaProjectileHost> _projectileHost = new();
     // The steps the host took when the bodies were last drawn: a frame draws again only when a tick ran.
     private int _projectileDrawnSteps;
-    private IReadOnlyList<int?>? _areaKitMissileArt => _scene.Kit.MissileArt;
     private IReadOnlyList<int?>? _areaKitThrowWeight => _scene.Kit.ThrowWeight;
     // ARC-DEV-4515: the projectile rules live in Arcanum.World (AreaProjectileFlights), shared with the headless tests; the viewer is their host program (ProjectileLive). What the flights did so far is the rules' own record.
     private AreaProjectileFlights? _flights;
@@ -67,7 +66,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-016: the flight of the hero's shot (<see cref="AreaHeroBlows.ShotFlight"/> over the wielded weapon's projectile art).</summary>
     private (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) =>
-        AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(_areaSession, _lentMissileArtForSelfTest, _areaKitMissileArt));
+        AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(_areaSession, _lentMissileArtForSelfTest, _inventoryHost, _areaKitDurability));
 
     /// <summary>
     /// ARC-COMBAT-016, per frame: the projectiles' runs step in the frame step (the router hands them to the host: a tick of steps every 35 ms of the
@@ -90,11 +89,11 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-COMBAT-1140: what follows an NPC's shot that struck an object or a wall (the AI host's <see cref="AreaAiScene.ObjectStruck"/>, or the arrow's landing): the floaters over the object, the status line, the trap and BUST script
-    /// of a break (no triggerer or breaker: the shooter is an NPC, not modelled), the redraw and the inventory a spill changed. <paramref name="target"/> is null for a wall.
+    /// of a break (the NPC is the breaker, and the triggerer of the trap when its attack was a melee one, ledger R5766), the redraw and the inventory a spill changed. <paramref name="target"/> is null for a wall.
     /// </summary>
     private void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
     {
-        if (target is not null) FinishObjectHit(target, result, ranged: true, byHero: false, attacker: shooter, weapon: weapon);
+        if (target is not null) FinishObjectHit(target, result, ranged: result.Ranged, byHero: false, attacker: shooter, weapon: weapon);
         else
         {
             _attackNotice = "an NPC's shot struck a wall: " + AreaObjectTargets.Describe(result);
@@ -283,6 +282,7 @@ public partial class TerrainViewerApp
         public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result)
         {
             app.HeroWeaponWornOut(result.Wear, wall, false);
+            app.HeroWeaponLostToOwnMiss(result.Resolution, result.Criticals, result.Wear);
             app.PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal);
             app.HeroOutOfAmmunition(result.Resolution?.Refusal, wall, false);
         }

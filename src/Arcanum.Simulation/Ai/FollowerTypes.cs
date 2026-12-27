@@ -21,6 +21,8 @@ public enum FollowerRuleStep
     Lock,
     /// <summary>Case 2: a non-critter target: the setter asked for COMBAT_FOCUS on it (the follower bashes it).</summary>
     Focus,
+    /// <summary>Steamwoven only, case 2: the follower has given this object up, which its blows cannot break (<see cref="IHostilityWorld.GaveUpOn"/>): nothing, until an order.</summary>
+    GaveUp,
     /// <summary>Case 3: the follower is the target or dead: nothing.</summary>
     SelfOrDead,
     /// <summary>Case 4 without a complaint: upset, but the victim's side, a target in combat mode or an accidental hit.</summary>

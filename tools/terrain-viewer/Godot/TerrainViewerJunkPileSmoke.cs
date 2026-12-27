@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
             // A critical self-hit may hurt the hero: it recovers between attacks.
             session.ClearStun(session.Version, SessionLifeTarget.Hero);
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true });
-            var hit = session.AttackObject(session.Version, new() { Target = candidate.Object, HeroWorn = AreaCombatHost.HeroWorn(session, _areaKitDurability) });
+            var hit = session.AttackObject(session.Version, new() { Target = candidate.Object, HeroWorn = _combatHost?.HeroWornNow(session, _areaKitDurability) });
             Require(hit.Disposition != GameSessionDisposition.Rejected, $"attack {attacks} accepted ({hit.Failure})");
         }
         for (var steps = 0; damagedWithoutAttack && steps < 40 && session.QueryObject(candidate.Object!).Condition == SessionObjectCondition.Whole; steps++)

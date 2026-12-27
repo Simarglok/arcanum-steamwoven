@@ -75,7 +75,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 
-    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true, _critterDead, grid.KnownTraps);
+    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true, _critterDead, grid.KnownTraps, grid.Fires);
 
     private RouteFollower Route()
     {
@@ -236,6 +236,12 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     /// <summary>The targets of the uses, loots and pickups that a Shift click ended out of reach (the viewer's status line says so).</summary>
     public List<string> NoWalkEnds { get; } = [];
     void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) => NoWalkEnds.Add(target);
+
+    // ---- IHeroPorts: the doors and windows on a no-walk run's step, as the viewer's ports; null until the world's AI host stands ----
+    internal Func<(AreaDoorHost Doors, AreaAiHost Ai)?>? Openings { get; set; }
+    IAiDoorWorld? IHeroPorts.Doors => Openings?.Invoke()?.Doors;
+    string? IHeroPorts.ClosedDoorOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
+    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.WindowBetween(from, next) == true;
 
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }

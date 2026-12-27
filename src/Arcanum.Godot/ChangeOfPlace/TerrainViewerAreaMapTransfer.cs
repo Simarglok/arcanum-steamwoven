@@ -37,12 +37,13 @@ public partial class TerrainViewerApp
     /// <see cref="Loading"/> is the map being loaded: the destination, or the origin again after the destination failed
     /// (<see cref="Failure"/>). ARC-WORLD-038: a quick load to another map carries the loaded session and keeps the running
     /// one as <see cref="Previous"/>, which the origin adopts again on a fallback (with <see cref="OriginFacing"/>), and which
-    /// is released only once the destination is published with the loaded session; a transfer carries one session for both.</summary>
+    /// is released only once the destination is published with the loaded session; a transfer carries one session for both.
+    /// <see cref="WithinMap"/>: a teleport within the map shown, whose window alone is loaded again; the original opens no map for it (0x4D3460).</summary>
     private protected sealed record MapTransferHandoff(GameSessionOwner? Session, int FromMap, string To, NeighborDirection Facing,
         TerrainViewerArguments Origin, AreaStepCell OriginCell, string Loading, string? Failure = null, GameSessionOwner? Previous = null,
         MapHandoffKind Kind = MapHandoffKind.Transfer, NeighborDirection? OriginFacing = null,
         IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? Companions = null, SessionMoveList? MoveList = null,
-        bool ChangeOfPlace = false, AreaLoadMessageRoute LoadMessages = AreaLoadMessageRoute.None, IReadOnlyList<AreaBodylessFollower>? Bodyless = null)
+        bool ChangeOfPlace = false, bool WithinMap = false, AreaLoadMessageRoute LoadMessages = AreaLoadMessageRoute.None, IReadOnlyList<AreaBodylessFollower>? Bodyless = null)
     {
         public bool Fallback => Failure is not null;
         /// <summary>ARC-DEV-4418: what the arrival writes for the travellers (Arcanum.World's AreaMapChange).</summary>
@@ -590,7 +591,7 @@ public partial class TerrainViewerApp
         {
             // Exiting, or the origin did not load again either: the carried sessions end here.
             if (handoff.Fallback) GD.Print("ARC-WORLD-031 transfer fallback failed " + _lastPublishedFailure);
-            ClearTransition();
+            ClearTransition(); RetireAreaSound();
             if (MenuSurfacesCarried) DropCarriedMenuSurfaces("the map did not load");
             _mapHandoff = null; handoff.Session?.Dispose(); handoff.Previous?.Dispose();
             return;
@@ -605,7 +606,7 @@ public partial class TerrainViewerApp
         _mapHandoff = handoff with { Loading = handoff.Origin.AreaMapName!, Failure = failure };
         _arguments = origin;
         await StartLoadAsync(origin, false);
-        if (_mapHandoff is { } failed) { ClearTransition(); if (MenuSurfacesCarried) DropCarriedMenuSurfaces("the map did not load"); _mapHandoff = null; failed.Session?.Dispose(); failed.Previous?.Dispose(); }
+        if (_mapHandoff is { } failed) { ClearTransition(); RetireAreaSound(); if (MenuSurfacesCarried) DropCarriedMenuSurfaces("the map did not load"); _mapHandoff = null; failed.Session?.Dispose(); failed.Previous?.Dispose(); }
         else if (windowTells && !MenuSurfacesCarried) { var posts = _messageLog.Posts; ClearTransition(); PostLoadMessages(false, handoff.LoadMessages); MenuLoadFailed(_quickSaveStatus, posts); }
     }
 
