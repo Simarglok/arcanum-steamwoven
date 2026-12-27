@@ -570,7 +570,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void Raise(AreaBarEffect effect)
     {
         Render();
-        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged) Effect?.Invoke(effect);
+        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged || effect.WritesClock) Effect?.Invoke(effect);
     }
 
     /// <summary>Redraws the button frames from the bar state and the message window from the log.</summary>
