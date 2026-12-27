@@ -103,9 +103,10 @@ class KitCopiesTidyTests(unittest.TestCase):
 
     def test_a_master_or_record_that_exists_nowhere_else_is_named_and_stays(self) -> None:
         archived = "kept in the archive"
-        self.put(self.root / "archive/ARC-UI-7/old.png", archived)
-        row = {"task": "ARC-UI-7", "file": "old.png", "sha256": hashlib.sha256(archived.encode()).hexdigest(), "status": "intermediate"}
-        gone = {"task": "ARC-UI-7", "file": "gone.png", "sha256": hashlib.sha256(b"lost").hexdigest(), "status": "final"}  # a row without its file proves nothing
+        self.put(self.root / "archive/ARC-UI-7/final/old.png", archived)
+        self.put(self.root / "archive/ARC-UI-7/draft.png", "lost")
+        row = {"task": "ARC-UI-7", "file": "final/old.png", "sha256": hashlib.sha256(archived.encode()).hexdigest(), "status": "final"}
+        gone = {"task": "ARC-UI-7", "file": "draft.png", "sha256": hashlib.sha256(b"lost").hexdigest(), "status": "intermediate"}  # goes to the trash with the archive's other drafts
         self.put(self.root / "archive/registry.jsonl", json.dumps(row) + "\n" + json.dumps(gone) + "\n")
         self.partial("ARC-UI-7", 1, {"masters/a.png": "now plate.a", "masters/b.png": archived, "masters/c.png": "lost", "provenance/rule/c.json": "only here",
                                      "baked/x1/c.png": "a picture with no manifest", "baked/x1/plate.a.png": "now x1 plate.a", "install.py": "a script of the task"})
@@ -155,7 +156,9 @@ class KitCopiesTidyTests(unittest.TestCase):
         (self.main / "tool.py").write_text('SOURCE = "backup-pre-ARC-UI-5988/masters"\n# see `backup-full-2027-01-02`.\n')
         for command in (["add", "tool.py"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
             subprocess.run(["git", "-C", str(self.main), *command], check=True)
-        self.assertEqual(kit_copies_tidy.named_in_tracked_files(self.main), {"backup-pre-ARC-UI-5988", "backup-full-2027-01-02"})
+        (self.main / "src").mkdir()
+        for start in (self.main, self.main / "src"):
+            self.assertEqual(kit_copies_tidy.named_in_tracked_files(start), {"backup-pre-ARC-UI-5988", "backup-full-2027-01-02"})
 
     def test_the_audit_knows_both_names(self) -> None:
         rules = local_audit.load_rules()

@@ -85,7 +85,8 @@ def daily_full_copy(root: Path, before: dict[str, str], today: str | None = None
         raise InstallError(f"{target} is there and is no finished full copy (no {FULL_HASHES}); nothing written: look at it and move it away")
     part = root / f".{target.name}.part"  # only a killed run leaves one: the lock is held
     try:
-        shutil.rmtree(part, ignore_errors=True)
+        for left in root.glob(".backup-full-*.part"):
+            shutil.rmtree(left, ignore_errors=True)
         part.mkdir()
         for folder in KIT_FOLDERS:
             if (root / folder).is_dir():

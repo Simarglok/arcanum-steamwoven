@@ -50,6 +50,7 @@ if str(ROOT) not in sys.path:
 from tools.steamwoven_ui import bake  # noqa: E402
 from tools.steamwoven_ui import image_archive  # noqa: E402
 from tools.steamwoven_ui import kit_copies  # noqa: E402
+from tools.steamwoven_ui import kit_guard  # noqa: E402
 from tools.steamwoven_ui.kit_copies import InstallError, file_hash, tree  # noqa: E402
 from tools.steamwoven_ui import prompt_library  # noqa: E402
 from tools.steamwoven_ui import socket_check  # noqa: E402
@@ -105,7 +106,8 @@ def kit_lock(root: Path, timeout: float = LOCK_WAIT_S):
             except FileNotFoundError:
                 current = False
             if current:
-                yield
+                with kit_guard.writing():
+                    yield
                 return
         finally:
             handle.close()  # frees the lock; a lockf without -k removed the file while this run waited: take the new one
@@ -275,14 +277,21 @@ def _copied_state(folder: Path, now: dict[str, str]) -> tuple[dict[str, str], di
         raise InstallError(f"{folder.name} has no {kit_copies.BEFORE_HASHES}: nobody recorded what the kit was; nothing written")
     if after is not None:  # also what a copy from before ARC-DEV-6405 holds
         return before, after, sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
-    try:
-        record = json.loads((folder / kit_copies.RECORD).read_text(encoding="utf-8"))
-        touched = sorted({*record["replaced"], *record["added"]})
-    except (OSError, ValueError, KeyError, TypeError):
-        raise InstallError(f"{folder.name} says neither what its run changed ({kit_copies.AFTER_HASHES}) nor what it meant to ({kit_copies.RECORD}); nothing written") from None
+    touched = sorted(set(_meant(folder)))
+    if not touched:
+        raise InstallError(f"{folder.name} says neither what its run changed ({kit_copies.AFTER_HASHES}) nor what it meant to ({kit_copies.RECORD}); nothing written")
     if strangers := sorted(name for name in before.keys() | now.keys() if name not in touched and before.get(name) != now.get(name)):
         raise InstallError(f"the run of {folder.name} was killed and others wrote since, nothing written: {', '.join(strangers[:5])}")
     return before, None, touched
+
+
+def _meant(folder: Path) -> list[str]:
+    """What the run of a copy meant to write (its `copy.json`): a part baked again to the same picture has a new row and no changed file."""
+    try:
+        record = json.loads((folder / kit_copies.RECORD).read_text(encoding="utf-8"))
+        return [*record["replaced"], *record["added"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
 
 
 def _part_ids(names: list[str]) -> list[str]:
@@ -306,8 +315,9 @@ def restore_copy(root: Path, name: str, *, timeout: float = LOCK_WAIT_S, dry_run
         now = tree(root)
         before, after, touched = _copied_state(folder, now)
         names = [path for path in touched if now.get(path) != before.get(path)]
-        # a manifest also holds the rows of parts installed since: then only this run's rows go back; else nobody else wrote, and the files go back whole
-        own = [path for path in names if after is None or path not in manifests or path not in before]
+        # a manifest nobody wrote since goes back whole; one that also holds rows of parts installed since gets only this run's rows back
+        mixed = [path for path in names if path in manifests and path in before and after is not None and now.get(path) != after.get(path)]
+        own = [path for path in names if path not in mixed]
         if after is not None and (moved := [path for path in own if now.get(path) != after.get(path)]):
             raise InstallError(f"changed in the kit since the run of {name}, nothing written: {', '.join(moved)}")
         if lost := [path for path in own if path in before and file_hash(folder / path) != before[path]]:
@@ -317,14 +327,17 @@ def restore_copy(root: Path, name: str, *, timeout: float = LOCK_WAIT_S, dry_run
         plan = [f"{'put back' if path in before else 'remove'} {path}" for path in names]
         if dry_run:
             return [f"would {line}" for line in plan] + [f"KIT restore PASS: {len(names)} files (dry run)"]
-        ids, old_rows, rows = _part_ids(touched), _manifest_rows(folder), _manifest_rows(root)
+        ids, old_rows, rows = _part_ids([*touched, *_meant(folder)]), _manifest_rows(folder), _manifest_rows(root)
         full = kit_copies.daily_full_copy(root, now)
         own_copy = kit_copies.partial_copy(root, f"restore-{name.removeprefix('backup-').removeprefix('pre-')}", now, sorted({*own, *manifests}))
         failed = _restore(root, folder, before, own, ids, old_rows)
+        done, done_rows = tree(root), _manifest_rows(root)
+        failed += [path for path in own if done.get(path) != before.get(path)] if not failed else []
+        failed += [f"{path}: the row of {part_id}" for path in mixed for step in [Path(path).parts[1]] for part_id in ids if done_rows.get((step, part_id)) != old_rows.get((step, part_id))]
         if failed:
             back = _restore(root, own_copy, now, own, ids, rows)
             raise InstallError(f"not put back: {'; '.join(failed)}; " + (f"THE KIT IS HALF RESTORED: {'; '.join(back)}. " if back else "the kit is as it was. ") + f"Its files are in {own_copy}")
-        kit_copies.write_hashes(own_copy / kit_copies.AFTER_HASHES, tree(root))
+        kit_copies.write_hashes(own_copy / kit_copies.AFTER_HASHES, done)
     lines = plan + [f"backup {own_copy}"] + ([f"full copy of the day {root / full}"] if full else [])
     return lines + [f"KIT restore PASS: {len(names)} files as they were before {name}"]
 

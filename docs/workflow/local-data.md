@@ -303,7 +303,9 @@ Owner decision 2026-12-27, for `local/steamwoven-ui/{masters,baked,provenance}`.
 3. **`./arcanum tidy --kit-copies` removes older copies**: a dry run that prints the list; `--apply` removes, under the kit's lock. The coordinator shows the
    owner the list before the first `--apply` (the owner's word on it is recorded in #6405).
 
-`kit_install.py` makes both copies under the kit's lock, for `parts`, the plain run and `restore`; it is the only tool that writes the shared kit (`bake.py bake` refuses it).
+`kit_install.py` makes both copies under the kit's lock, for `parts`, the plain run and `restore`; it is the only tool that writes the shared kit. The other kit tools, whose default output is the shared kit, are refused by
+[`kit_guard.py`](../../tools/steamwoven_ui/kit_guard.py) when they open, replace or remove a file of `masters/`, `baked/`, `provenance/rule/` or `provenance/fit/`: give them `--out`, `--masters` or `--local-root` with a copy
+of the kit (`cp -cR`). The other folders of `provenance/` are the notes of image generation about its own runs; it writes them, and the daily full copy holds them.
 `python3 -B tools/steamwoven_ui/kit_install.py restore backup-pre-<TASK>` puts the kit back as it was before that run: old files back, added ones removed. It stops
 before writing when a later run changed one of the same files, and copies the present state first, so it can itself be undone. `restore backup-full-<date>` puts the
 whole kit back, with the loss of everything installed since. `--dry-run` lists the files.
@@ -315,7 +317,7 @@ What `tidy --kit-copies` does with a folder `backup-pre-*` or `backup-full-*`:
 - **What stays whole:** a copy of one run younger than 14 days; a copy a tracked file of `origin/main` names (a tool with a pinned input, such as `menu_plate_edge.py`); one
   with an open file; one that holds a link or a folder `other-service`; one without the kit's folders or with another name; an incomplete `backup-full-*`; and always
   `backup-pre-2026-12-25-old-masters`, whose masters exist nowhere else.
-- **What stays of a copy that goes:** a master or record whose content is neither in the kit, nor in the image archive (a row whose file still has that content), nor in a copy that stays;
+- **What stays of a copy that goes:** a master or record whose content is neither in the kit, nor in the image archive (a file under `final/` that still has its registered content; the drafts beside it go to the trash by R4), nor in a copy that stays;
   a baked picture whose master is known nowhere; every file outside the kit's layout. Each is named and left in its place; one copy of a content is enough.
 - `lsof` or the lock not answering refuses the whole run.
 
@@ -334,7 +336,7 @@ A stop is SIGHUP, SIGINT or SIGTERM. After a SIGKILL nothing can clean up: the m
 
 `./arcanum tidy --temp` (dry run; `--apply` removes) clears what older runs left, directly in `$TMPDIR`: only folders whose whole name fits one of the patterns in
 [`temp_folders.py`](../../tools/local_dev/temp_folders.py), only of this user, with no change below them for 24 hours, no open file (`lsof`), no running command that names them and no
-living process in the name. It prints counts, not names. `lsof` or `ps` not answering refuses the run. Other entries, such as `tmp.*`, `.tmp*` and nameless ones, are not told
+living process in the name. A name without a process id that ends in a plain word (`arcanum-smoke-captures`) may be made by hand and stays. It prints counts, not names. `lsof` or `ps` not answering refuses the run. Other entries, such as `tmp.*`, `.tmp*` and nameless ones, are not told
 apart from other programs' and stay.
 
 ## Owner questions

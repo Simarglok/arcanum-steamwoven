@@ -16,7 +16,7 @@ import time
 import unittest
 from unittest import mock
 
-from tools.steamwoven_ui import bake, fixtures, kit_copies, kit_install, pngio
+from tools.steamwoven_ui import bake, fixtures, kit_copies, kit_guard, kit_install, pngio
 
 
 class KitInstallTests(unittest.TestCase):
@@ -504,6 +504,46 @@ class InstallPartsTests(unittest.TestCase):
         self.assertEqual({name for name in kit_install.tree(copy)}, {f"baked/{step}/{name}" for step in bake.STEPS for name in ("plate.a.png", "manifest.json")})
         kit_install.restore_copy(self.root, copy.name)
         self.assertEqual(kit_install.tree(self.root), before)
+
+    def test_restore_puts_back_the_row_of_a_part_baked_again_to_the_same_picture(self) -> None:
+        for later in (False, True):
+            before = kit_install.tree(self.root)
+            old = kit_install._manifest_rows(self.root)
+            with mock.patch.object(kit_install.time, "strftime", return_value=f"2099-01-0{1 + later}"), mock.patch.object(bake, "BAKE_VERSION", bake.BAKE_VERSION + 1):
+                self.assertTrue(kit_install.install_shared(self.root, self.root / "masters", self.kit)[0])
+                self.assertNotEqual(kit_install._manifest_rows(self.root), old)
+                name = f"backup-pre-bake-2099-01-0{1 + later}"
+                if later:
+                    self.kit.write_text(json.dumps({"parts": [{"id": i, "size": [36, 24], "size_basis": "units", "status": "master"} for i in [*self.ids, "plate.new"]]}))
+                    self.picture(self.source, "plate.new", 9)
+                    self.run_parts(["plate.new"], "ARC-UI-9")
+                kit_install.restore_copy(self.root, name)
+            rows = kit_install._manifest_rows(self.root)
+            self.assertEqual({key: row for key, row in rows.items() if key[1] != "plate.new"}, old)
+            self.assertEqual(kit_install.tree(self.root) == before, not later)
+            self.assertEqual(("x1", "plate.new") in rows, later)
+
+    def test_no_other_tool_writes_the_shared_kit(self) -> None:
+        shared = self.root.parent / "main/local/steamwoven-ui"
+        (shared / "work/T").mkdir(parents=True)
+        master = shared / "masters/plate.a.png"
+        master.parent.mkdir()
+        master.write_bytes(b"old")
+        image = bake._synthetic_master(36, 24)
+        writes = [lambda: pngio.write(master, image), lambda: bake._write_atomic(master, b"x"), lambda: master.unlink(), lambda: master.write_text("x"),
+                  lambda: (shared / "work/T/new.png").replace(master), lambda: (shared / "masters/new.png").touch()]
+        (shared / "work/T/new.png").write_bytes(b"new")
+        with mock.patch.object(kit_guard, "_main_checkout", return_value=os.path.realpath(self.root.parent / "main")):
+            for write in writes:
+                with self.assertRaisesRegex(kit_guard.SharedKitError, "kit_install.py parts"):
+                    write()
+            self.assertEqual((master.read_bytes(), os.listdir(master.parent)), (b"old", ["plate.a.png"]))
+            pngio.write(shared / "work/T/plate.a.png", image)
+            (shared / "provenance/surface").mkdir(parents=True)
+            (shared / "provenance/surface/run.json").write_text("{}")
+            with kit_install.kit_lock(shared):
+                bake._write_atomic(master, b"installed")
+        self.assertEqual(master.read_bytes(), b"installed")
 
     def test_a_bake_by_hand_does_not_write_the_shared_kit(self) -> None:
         self.picture(self.root / "masters", "plate.a", 9)

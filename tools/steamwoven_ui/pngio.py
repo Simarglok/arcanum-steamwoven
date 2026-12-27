@@ -5,6 +5,13 @@ from __future__ import annotations
 from itertools import accumulate
 import struct
 import zlib
+
+try:
+    from . import kit_guard
+except ImportError:  # run as a script
+    import kit_guard  # type: ignore
+
+kit_guard.install()
 from dataclasses import dataclass
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"

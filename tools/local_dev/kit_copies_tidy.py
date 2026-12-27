@@ -90,7 +90,7 @@ def read_copy(path: Path) -> Copy:
 
 def named_in_tracked_files(root: Path) -> set[str]:
     """The copies a tracked file of origin/main reads or names (a tool with a pinned input); the tests' made-up names count too."""
-    return set(NAME.findall(tidy._git(root, "grep", "-hIE", r"backup-(pre|full)-", "origin/main")))
+    return set(NAME.findall(tidy._git(tidy.worktree_root(root), "grep", "-hIE", r"backup-(pre|full)-", "origin/main")))
 
 
 def _hashes(path: Path, names: Iterable[str]) -> dict[str, str]:
@@ -101,17 +101,17 @@ def _hashes(path: Path, names: Iterable[str]) -> dict[str, str]:
 def _judge(copy: Copy, known: set[str], archive: tidy._Archive) -> None:
     """Fill `copy.keep`; the content of a file that stays is added to `known`, so an older copy need not keep it too."""
     def elsewhere(digest: str) -> bool:
-        return digest in known or any(archive.holds(row) for row in archive.rows.get(digest, []))
+        return digest in known or any(row["file"].startswith("final/") and archive.holds(row) for row in archive.rows.get(digest, []))  # local-sweep moves the rest of an archive folder away
     masters = _hashes(copy.path, (name for name in copy.files if _is_kit_file(name) and not name.startswith("baked/")))
     for name, digest in masters.items():
         if not elsewhere(digest):
             copy.keep[name] = "a master" if name.startswith("masters/") and name.endswith(".png") else "a record"
             known.add(digest)
-    rows = {f"baked/{step}/{part['id']}.png": part["master"]["sha256"] for step in bake.STEPS
+    rows = {f"baked/{step}/{part['id']}.png": [part["master"]["sha256"], *filter(None, [part.get("step_picture_sha256")])] for step in bake.STEPS
             if (manifest := bake.read_manifest(copy.path / "baked" / step)) for part in manifest["parts"]}
     baked = [name for name in copy.files if name.startswith("baked/")]
     manifests = {f"baked/{step}/manifest.json" for step in bake.STEPS}
-    unproven = [name for name in baked if name not in manifests and not (name in rows and elsewhere(rows[name]))]  # a picture is made again from its master
+    unproven = [name for name in baked if name not in manifests and not (name in rows and all(map(elsewhere, rows[name])))]  # made again from its master, or from its own step picture
     for name, digest in _hashes(copy.path, unproven).items():
         if not elsewhere(digest):
             copy.keep[name] = "a baked picture whose master is not known"
