@@ -282,7 +282,7 @@ public sealed class HeroBodyArtTests
             var names = Arcanum.Data.Area.AreaObjectArt.ReadNameTable(holder.ReadEntry(table)) ?? throw new AssertFailedException("monster.mes did not read");
             string? Name(Arcanum.Data.Area.AreaMappingRole role, int number) => names.GetValueOrDefault(number);
             (ActorDiagnosticAction Action, int Animation)[] optional = [(ActorDiagnosticAction.FallDown, 7), (ActorDiagnosticAction.GetUp, 8), (ActorDiagnosticAction.LowAttack, 21), (ActorDiagnosticAction.Stunned, 23),
-                (ActorDiagnosticAction.Decapitation, 17), (ActorDiagnosticAction.BlownOutChunk, 18), (ActorDiagnosticAction.SeveredLeg, 19), (ActorDiagnosticAction.Sneak, 3)];
+                (ActorDiagnosticAction.Decapitation, 17), (ActorDiagnosticAction.BlownOutChunk, 18), (ActorDiagnosticAction.SeveredLeg, 19), (ActorDiagnosticAction.Sneak, 3), (ActorDiagnosticAction.Skill, 12)];
             var leftOut = new SortedSet<string>(StringComparer.Ordinal); var noStunned = new SortedSet<string>(StringComparer.Ordinal);
             var refused = new SortedSet<string>(StringComparer.Ordinal); var large = new SortedDictionary<string, long>(StringComparer.Ordinal);
             void Check(HeroBody body, HeroBodyLoad load, Func<int, string> path, Func<string, bool> holds)

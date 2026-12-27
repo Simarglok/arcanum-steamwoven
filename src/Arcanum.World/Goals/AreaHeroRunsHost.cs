@@ -163,6 +163,8 @@ public interface IAreaHeroRunsViewer
     void HeroCastInterrupted(int run, string why) { }
     bool HeroFaceSkill(string target) => true;
     void HeroPickPocket(string target, string item, bool plant) { }
+    /// <summary>The length of the clip a pick pocket attempt starts (null: not made yet, 0: none).</summary>
+    int? HeroPickPocketClip(string target) => 0;
     void HeroPickLock(string target, string item) { }
     /// <summary>ARC-DEV-365: the cell next to a tile that goal 41 walks to; null when there is none.</summary>
     CellCoord? ItemTileApproach(CellCoord tile, int range) => null;
@@ -1056,6 +1058,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public void HeroCastEnds(int run, HeroCastEnd how) => host._viewer.HeroCastEnds(run, how);
         public bool HeroFaceSkill(string target) => host._viewer.HeroFaceSkill(target);
         public void HeroPickPocket(string target, string item, bool plant) => host._viewer.HeroPickPocket(target, item, plant);
+        public int? HeroPickPocketClip(string target) => host._viewer.HeroPickPocketClip(target);
         public void HeroPickLock(string target, string item) => host._viewer.HeroPickLock(target, item);
         public CellCoord? ItemTileApproach(CellCoord tile, int range) => host._viewer.ItemTileApproach(tile, range);
         public void HeroUseItem(string item, string target) => host._viewer.HeroUseItem(item, target);
