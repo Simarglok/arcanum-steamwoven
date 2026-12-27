@@ -1,7 +1,7 @@
 # Three concepts of the gamepad interface, as grey layouts
 
-Part of the [gamepad interface concept](README.md), [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419), 2026-12-27. **Concept: nothing here is implemented.** The layouts are grey boxes and text with
-invented names; they hold no text and no art of the original, and they are not a proposal for the look.
+Part of the [gamepad interface concept](README.md), [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419), 2026-12-27. **Concept: nothing here is implemented.** The layouts are grey boxes and text, not a proposal
+for the look. People, places, items and spells have invented names; attributes, skills and ranks carry the plain words of the rules. There is no art of the original.
 
 | Concept | In one sentence | File |
 | --- | --- | --- |
@@ -33,7 +33,8 @@ the button map.
 - The left stick walks, the right stick moves the camera. The object in front gets its name and A; the choice stays when the stick is let go.
 - The frame is the one of [rules](rules.md) and [screens](screens.md): LB and RB change the screen, B goes one step back, the prompts stand in one place in the order A, X, Y, B.
 - **A turn has a step before the deed.** The stick moves a marker, not the hero. Path, steps and points are shown, then A walks. An attack shows its chance and its points at the foe before the press. The lamps show what stays and what goes.
-- **The turn does not end by accident.** While points are left, ending takes a second, different step and says what the points are still good for.
+- **The turn does not end by accident.** While points are left, the first step only asks and says what the points are still good for; a second one ends the turn. Where both are the same button (concepts 1 and 3) the question takes no press for a
+  quarter of a second, as the answers of a dialogue do, so that a double tap cannot end the turn.
 - All ten slots and the two last actions stay. The bag keeps its 10 × 12 cells and its shapes; focus goes from item to item, details and comparison stand in a fixed panel, sorting is an entry on request.
 - Dialogue is a list of at most five answers, never a wheel.
 - No action needs two buttons at once or a long hold. Everything can be done without touch.
@@ -63,13 +64,13 @@ The D-pad walks sixteen places: hand, ten slots, two last actions, spells, skill
 
 ## Concept 3: buttons and layers
 
-X, Y, RB and RT are slots 1 to 4. LT brings slots 5 to 10 to X, Y, A, B, RB and RT, and the two last actions to the D-pad. LT can be held, or tapped: then it stays for one press.
+X, Y, RB and RT are slots 1 to 4. LT brings slots 5 to 10 to X, Y, RB, RT, A and B, in this order, the two last actions to D-pad left and right, and keeps the nearby names and the companions on D-pad up and down, which in a turn aim. LT can be held, or tapped: then it stays for one press.
 
 - **Good at:** the shortest way to every ability, one or two presses; the eyes stay on the fight; the world is nearly free of boxes. The pages are tables without levels: all 80 spells on one page, stats, skills and crafts on another.
   The bag is shown twice, as a list that is walked and as the grid that shows where the item lies, so no small item is lost between two large ones.
 - **Costs to build:** the display of the buttons with its layer, names written at the objects without covering each other, the table pages. No wheel and no panel; fewer parts than the other two.
 - **Keeps of the original:** dialogue as it is, the line over the speaker and the answers in a band; the text under the mouse, which comes by itself for the target in focus; the weapon made ready first and then used.
-- **Weak:** it has to be learned. In calm play nothing shows which slot lies where until LT is touched, and under LT even A and B mean slots. The menu of the target takes two presses (D-pad up, X). The companions' health is not always in
+- **Weak:** it has to be learned. In calm play nothing shows which slot lies where until LT is touched, and under LT even A and B mean slots. The menu of the target takes two presses (D-pad up, X), and in a turn LT before them. The companions' health is not always in
   view. In a crowd the names at the objects can cover each other, so the list on LB and RB is needed as well.
 
 ## Compared
@@ -108,7 +109,7 @@ Counted on the button maps, from the world with a target in focus and wheels and
 Concept 3. The reasons are our conclusions:
 
 1. **It fits what Arcanum is.** The player leads one hero, companions act by themselves, and there are exactly ten slots: four buttons and six behind LT hold them all. Wheels and bars serve games with a party of four and dozens of abilities each.
-2. **The nearest case went this way.** Diablo II: Resurrected is also an old mouse game with a shaped bag; it uses six buttons and six behind a trigger, and its pad is praised ([references](references.md)).
+2. **The nearest case went this way.** Diablo II: Resurrected is also an old mouse game with a shaped bag; it puts six abilities on buttons and six more behind a trigger ([references](references.md)).
 3. **The world stays in sight** on seven inches, in calm play and in a fight.
 4. **It has the fewest new parts**, and tables that only the D-pad crosses are the simplest focus to test.
 
@@ -123,7 +124,7 @@ Six changes mend its weak sides. They are part of the decision, but **the layout
 
 1. The four near slots stand in view with their names all the time. A setting hides them outside a fight, as they are drawn now.
 2. The companions' portraits with their health stand small at the left edge above the hero's bars, as in concept 1, whenever somebody is hurt or a fight goes on.
-3. The menu of the target opens in two ways, neither of them the only one: D-pad up and X, or A held on the target (within the [0.5 s of the rules](rules.md#holds-chords-and-sticks)).
+3. The menu of the target opens in two ways, neither of them the only one: D-pad up and X (in a turn with LT, since D-pad up aims there), or A held on the target (within the [0.5 s of the rules](rules.md#holds-chords-and-sticks)).
 4. The tab "Worn" of the inventory shows the body with its nine places, as in concept 1, in place of the list.
 5. A second tap on LT closes the layer that a tap has opened. B is a slot while the layer is open, so the display says how to close it.
 6. The list of nearby things of concept 1 stands beside the names when more than six are in reach or their names would cover each other.
@@ -142,7 +143,7 @@ Counted by the script inside each file (key M) on 2026-12-27, all 39 screens at 
 | Lines and answers in dialogue | 27.4 and 26.1 px | 27.4 and 26.1 px | 27.4 and 26.1 px | 26 |
 | Titles | 34.7 px | 34.7 px | 34.7 px | 34 |
 | Smallest touch target | 48 px, 3.9 mm | 48 px, 3.9 mm | 48 px, 3.9 mm | 48 |
-| Touch targets measured | 247 | 374 | 284 | |
+| Touch targets measured | 247 | 374 | 285 | |
 | Lowest contrast (names of what is not learned yet) | 5.2 : 1 | 5.2 : 1 | 5.2 : 1 | 4.5 : 1 |
 | Text outside 96 px at the sides and 54 px above and below, cut, or on the bare world; targets over each other | 0 | 0 | 0 | 0 |
 
@@ -156,6 +157,7 @@ Not met or not shown:
 
 - **Path and points before a move.** One source describes them on a pad, the console help of Divinity: Original Sin 2 ([references](references.md)); we read its text and saw no picture. Our game draws no path today, so this is new work in every concept.
 - **Trade.** No source shows it on a pad, and it is not drawn here. Its two bags are the hardest screen of all three concepts.
+- The list of messages is not drawn: concept 2 has it on View, in concepts 1 and 3 it is a part of the logbook page.
 - The world map, the logbook, schematics, the quantity box and the menu of the target follow the frame and are not drawn here.
 - Walking or running by the tilt of the stick is drawn; Diablo II gave that up for a switch.
 - The numbers in the layouts (chances, damage, costs of spells) are examples. Steps of 2 points, 4 for a spell, skill or item, and the points of an attack follow the [rules of the round](../../world/turn-based-round-runtime.md).

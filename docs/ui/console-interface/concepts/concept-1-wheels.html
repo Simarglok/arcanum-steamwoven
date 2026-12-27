@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamepad interface, concept 1: Wheels</title>
-<!-- ARC-GPAD-6419. Grey layouts of our own, invented names, no text or art of the original. Opens from the disk, needs nothing else.
+<!-- ARC-GPAD-6419. Grey layouts of our own, invented names beside the plain words of the rules, no art of the original. Opens from the disk, needs nothing else.
      Left and right: screen. Up and down: the same screen in the next concept. C or Y: caption. M: measured sizes. -->
 <style>
 /* One 1920x1080 stage of grey boxes. The only bright plate on a screen is the focus. */
@@ -160,16 +160,16 @@ const STAGES = [
   + bx(1204, 150, 620, 804, 'pl') + bx(1236, 174, 556, 60, 'r', t(44, 'Ward')) + bx(1236, 246, 556, 34, 'r', t(24, 'Force, second spell', 'd')) + bx(1236, 300, 556, 210, '', t(28, 'A shell of pressed air stops part of every blow until you end it or your strength runs out.'))
   + yes([['Cost', '6 fatigue'], ['While kept up', '1 fatigue in 10 seconds'], ['In a turn', '4 points'], ['Target', 'you or one ally'], ['Chance to fail', '3 %']], ([a, b], i) => bx(1236, 520 + i * 56, 556, 56, 'r sp t24', `<span class="d">${a}</span><span class="bo">${b}</span>`, 'border-top:2px solid #4a4a4a')),
   [['A', 'Cast'], ['X', 'To wheel'], ['Y', 'Kept up'], ['B', 'Back']])],
-['slots', 'The ten slots', 'RB opens the wheel and the game waits. Eight slots on the first wheel; RB again turns to slots 9 and 10, the two last used and the pages. Point with the stick, press A. D-pad down repeats the last one without a wheel.', () =>
+['slots', 'The ten slots', 'RB opens the wheel; whether the game waits is a setting. Eight slots on the first wheel; RB again turns to slots 9 and 10, the two last used and the pages. Point with the stick, press A. D-pad down repeats the last one without a wheel.', () =>
   world(street(O, false)) + wheel(800, 540, 440, 170, SLOTS.slice(0, 8), 1, t(34, 'Mend flesh') + t(24, '5 fatigue') + t(24, 'on yourself', 'd') + t(22, 'Slot 2, wheel 1 of 2', 'd'))
   + bx(1390, 150, 434, 640, 'pl') + bx(1414, 166, 386, 52, 'r', g('RB') + t(26, 'Second wheel', 'bo')) + yes([['9', 'Call a hound'], ['10', 'Blue tonic'], ['', 'Last used: Spark lash'], ['', 'Before: Disarm a trap'], ['', 'All spells'], ['', 'All skills'], ['', 'Powers of the weapon'], ['', 'Spells kept up, 2 of 5']], ([n, s], i) => hit(1414, 230 + i * 68, 386, 60, 'in r pad', (n ? t(24, n, 'bo') : '') + t(24, s)))
   + prompts([['LS', 'Point'], ['RB', 'Second wheel'], ['A', 'Use'], ['X', 'Change slot'], ['B', 'Close']])],
 ['move', 'Your turn: walking', 'The stick moves a marker, not the hero. Before A the path, its cost in points and what is left stand at the marker and in the row of lamps.', () =>
   world(quay(O, [[1, 0], [2, 0], [3, 0]])) + label(1130, 706, 340, '3 steps, 6 points', [['A', 'Walk here']]) + turnHud(14, 6, '14 points. This walk takes 6, 8 stay: two attacks.') + prompts([['LS', 'Marker'], ['Dlr', 'Next foe'], ['RB', 'Abilities'], ['A', 'Walk'], ['Y', 'End turn']])],
-['attack', 'Your turn: the attack', 'A on a foe is a plain attack at the body. X opens the wheel of the target, laid out like a body, each part with its chance; the middle means nothing and closes it.', () =>
+['attack', 'Your turn: the attack', 'The plate of the foe shows chance and points of a plain attack, A strikes the body. X opens the wheel of the target, laid out like a body, each part with its chance; the middle means nothing and closes it.', () =>
   world(quay({ cx: 860, cy: 560 }, [], 0, [3, 0]) + `<path d="M1244 656L1360 610" stroke="#fff" stroke-width="6"/>`) + wheel(1588, 590, 236, 88, [['Head', '31 %'], ['Arms', '44 %'], ['Legs', '48 %'], ['Body', '62 %']], 0, '', [118, 84], .7) + world(person(0, 0, { cx: 1588, cy: 640 }, '#8a8a8a', .9)).replace('class="world"', 'class="b" style="left:0;top:0"')
-  + bx(1324, 150, 500, 150, 'pl co pad', t(28, 'Dock thug', 'bo') + t(24, 'Health 22 of 40, next to you', 'd') + t(24, 'Dock cutlass: takes 4 of 8 points'), 'justify-content:center;gap:4px') + turnHud(8, 4, '8 points. One attack takes 4, 4 stay.') + prompts([['LS', 'Where'], ['A', 'Head: 31 %'], ['B', 'Close']])],
-['endturn', 'Your turn: ending it', 'Y asks only while points are left, and says what they are still good for. Y again ends the turn, every other button goes on playing. With no points left the turn ends by itself.', () =>
+  + bx(1324, 150, 500, 150, 'pl co pad', t(28, 'Dock thug', 'bo') + t(24, 'Health 22 of 40, next to you', 'd') + t(24, 'Body 62 %, takes 4 of 8 points'), 'justify-content:center;gap:4px') + turnHud(8, 4, '8 points. One attack takes 4, 4 stay.') + prompts([['LS', 'Where'], ['A', 'Head: 31 %'], ['B', 'Close']])],
+['endturn', 'Your turn: ending it', 'Y asks only while points are left, and says what they are still good for. A new press of Y ends the turn, a quick double tap does not. With no points left the turn ends by itself.', () =>
   world(quay({ cx: 960, cy: 440 }, [], 0, [3, 0])) + endBox(620, 632, 'Y')
   + turnHud(4, 0, '4 points left.') + prompts([['LS', 'Marker'], ['Dlr', 'Next foe'], ['RB', 'Abilities']])],
 ['party', 'Companions and orders', 'LB opens one wheel with the eight orders of the original menu. LB and RB change who gets the order; everyone comes first. No wheel inside a wheel.', () =>
@@ -197,7 +197,7 @@ const STAGES = [
   + node(1300, 168, 524, 100, 'Trade', 'bag against bag, the page of the inventory') + bx(1300, 300, 524, 580, 'in') + bx(1324, 310, 476, 52, 'r', g('LB') + t(24, 'The eight pages, in a ring') + g('RB'), 'justify-content:space-between') + yes(TABS, (s, i) => bx(1324 + (i % 2) * 242, 374 + (i >> 1) * 122, 234, 110, 'pl r ce', t(26, s, 'bo'))) + node(1300, 926, 524, 100, 'Save, load, options', 'as in the original, with focus')],
 ['buttons', 'The button map', 'Shoulders are wheels, triggers are zoom, the D-pad is targets. No action needs two buttons at once or a long hold; whoever likes to hold and release a wheel can switch that on.', () =>
   buttons([['LT', 'Zoom out', 'Zoom out', 'Previous tab or side'], ['LB', 'Companion wheel', 'Companion wheel', 'Previous page'], ['LS', 'Walk, far push runs', 'Move the marker', 'Move the focus'], ['L3', 'Sneak on or off', 'Marker to the hero', '–'], ['Du', 'Nearby list', 'Nearby list', 'Up'], ['Dlr', 'Previous, next target', 'Previous, next foe', 'Left, right'], ['Dd', 'Repeat the last action', 'Repeat the last action', 'Down'], ['View', 'Screens wheel', 'Screens wheel', 'Close to the world']],
-    [['RT', 'Zoom in', 'Zoom in', 'Next tab or side'], ['RB', 'Ability wheel', 'Ability wheel', 'Next page'], ['Y', 'Weapon ready or away', 'End the turn, asks', 'Other view'], ['X', 'Wheel of the target', 'Wheel of the target, where to hit', 'More, take back'], ['B', 'Drop the target', 'Back one step', 'Back'], ['A', 'Talk, take, open, attack when ready', 'Walk here, attack', 'Do it'], ['RS', 'Camera, press: to the hero', 'Camera, press: to the hero', 'Scroll the text'], ['Menu', 'Game menu', 'Game menu', '–']]) + prompts([['B', 'Back']])],
+    [['RT', 'Zoom in', 'Zoom in', 'Next tab or side'], ['RB', 'Ability wheel', 'Ability wheel', 'Next page'], ['Y', 'Weapon ready or away', 'End the turn, asks', 'Other view, or as prompted'], ['X', 'Wheel of the target', 'Wheel of the target, where to hit', 'More, or as prompted'], ['B', 'Drop the target', 'Back one step', 'Back'], ['A', 'Talk, take, open, attack when ready', 'Walk here, attack', 'Do it'], ['RS', 'Camera, press: to the hero', 'Camera, press: to the hero', 'Scroll the text'], ['Menu', 'Game menu', 'Game menu', '–']]) + prompts([['B', 'Back']])],
 ];
 
 // ---- the page: arrow keys, a pad or touch step through the stages ----
