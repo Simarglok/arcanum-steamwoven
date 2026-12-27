@@ -663,6 +663,62 @@
   "paper:p_envenomedsword.art": {
    "subject": "a long slim two-edged sword of steel and old gold, held at a slant with the point up to the left, wet with thick green slime",
    "details": "the slim silver blade with a thin yellow-green line down its middle and a white light in the middle of the blade; thick glossy green slime along its lower left edge that hangs straight down in five long drips with pale round ends, and a lump of slime on the point; the small guard of orange gold and steel: a short cross bar with thin arms that curl up beside the blade; the short steel grip and the dark brown pommel."
+  },
+  "inventory:i_2hsword05.art": {
+   "subject": "a short two-edged sword of black steel with a brass hilt, point down",
+   "details": "the dark green stone pommel; the grip of brown and grey ribs that run down its length; a brass collar with small round studs; the brass cross guard, each arm widened at its end with a pale green stone set in it; in the middle of the guard an upright dark pointed oval in a brass frame; the narrow black blade with thin brass lines inlaid on it: first an oval round a bright silver light just under the guard, then a chain of crossing thin ovals that fades out at the middle of the blade; one small silver light near the point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_2hsword05.art": {
+   "subject": "a short two-edged sword of black steel with a brass hilt, held at a slant with the point up to the left",
+   "details": "the black blade with thin brass lines inlaid on it, a chain of pointed ovals that grow smaller towards the point, the first one near the guard with a strong white light; white lights close to the point; the brass cross guard, each arm widened like a trumpet with a dark green stone and a pale glint in it; in the middle of the guard a dark pointed oval in a studded brass frame; the grip of brown and grey ribs with thin brass borders; the dark green stone pommel in a steel rim. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_2hsword08.art": {
+   "subject": "a long rapier with a cup guard and a knuckle bow, point down",
+   "details": "the small copper pommel; the slim dark grey grip wound with twisted wire; the thin steel knuckle bow at the left, open between bow and grip, with two small knots; the thin straight steel cross bar; the cup of the guard: a dark flat rim and below it a half round bowl of blackened steel richly chased with golden leaves, bright at its bottom; a short dark block below the cup; the very thin long blade of steel, bright white in its upper quarter, dark grey in the middle, bright again near the point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_2hsword08.art": {
+   "subject": "a long rapier with a cup guard and a knuckle bow, held at a slant with the point up to the left",
+   "details": "the thin long blade, white near the guard, dark grey in the middle, bright again at the point; the round cup of blackened steel, chased with golden leaves, its thin golden rim, its dark inside seen from below; the thin steel cross bar with a dark knob at each end that passes in front of the cup; the thin steel knuckle bow with two small knots, open between bow and grip; the dark grey grip wound with twisted wire; the small copper pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_2hsword09.art": {
+   "subject": "a long two-edged sword with a green grip and a square-ended guard, point down",
+   "details": "the pommel, a round steel ring with a golden brown boss in its middle and a white light at its lower edge; a thin golden brown collar; the grip bound in dark green leather; a bright golden collar; the straight guard: a dark green bar with a dark square plate at each end, each in a pale bevelled steel frame round a dark green field, and a small round boss in its middle; the blade of grey steel, cloudy white in its upper third with some darker stains, dark grey below, a white light along the last part to the point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_2hsword09.art": {
+   "subject": "a long two-edged sword with a green grip and a square-ended guard, held at a slant with the point up to the left",
+   "details": "the blade with a strong narrow white light along its upper right side in the lower half, dark grey towards the point and a pale tip; the guard: a dark green bar with a square plate at each end, each in a pale bevelled steel frame round a dark green field, and a small golden brown boss in its middle; a golden collar; the grip bound in dark green leather; a brown collar; the pommel, a round steel ring with a golden boss in its middle. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_1hsword03.art": {
+   "subject": "a dark steel sword with a guard like dragon claws, point down",
+   "details": "the black pommel like a flat button; the polished black grip, thick in the middle, with a small light at its left; the guard of grey steel: two arms that rise and bend down like claws with two or three sharp hooks each, the left one warm grey, the right one with cold blue-white lights; below it, free of the claws, a pointed shield of dark steel cut in slanting ribs like scales on both sides of a middle ridge; below that two small claws that bend up beside the blade; the blade with a row of small notched links like a spine down its left middle, dark steel, one long cold blue-white light at the right in its lower half, a dark narrow point."
+  },
+  "paper:p_1hsword03.art": {
+   "subject": "a dark steel sword with a guard like dragon claws, held at a slant with the point up to the left",
+   "details": "the dark two-edged blade with a middle ridge, its lower left half matt dark grey, its upper right half nearly black blue steel with one small brilliant blue-white light in the middle and another at the point; a bevel that ends in a corner near the point; at the foot of the blade a pointed dark shield with two small curled claws; the guard of steel: two thin arms that curve forward like claws with small sharp hooks and cold white lights; a white light in the middle of the guard; the polished black grip that ends in a black round pommel."
+  },
+  "inventory:i_falchion.art": {
+   "subject": "a falchion, a short curved broad-pointed sword, point down",
+   "details": "the brass pommel, a flat ball with a small button on top; the dark black-brown leather grip, leaning a little to the right at its top; the thin brass cross guard bent like a flat S, the left arm rising, the right arm falling, a small forked end on each; the one-edged blade, narrow and grey with fine long streaks in its upper part, then wider with a corner in its back at the right, the last third brilliant white steel up to the point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_falchion.art": {
+   "subject": "a falchion, a curved broad-pointed sword, held at a slant with the point up to the left",
+   "details": "the broad one-edged blade: grey steel with fine long streaks from the guard on, a clear corner in the back at the right where it is widest, from there the long point of brilliant white steel; the thin brass cross guard bent like an S with a small forked end on each arm; a brass collar; the black leather grip with faint winding; the round brass ball pommel with a white light. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_katana.art": {
+   "subject": "a katana, a slim slightly curved Japanese sword, point down",
+   "details": "the long grip wrapped in red-brown cord in small crossed diamonds with pale points between them, a black cap at its top; the thin black iron guard disc seen from the side; a dark collar and below it a thin brass one; the slim one-edged blade of grey steel, a paler cutting edge, gently curved to the right in its lower half, the point brilliant white. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_katana.art": {
+   "subject": "a katana, a slim slightly curved Japanese sword, held at a slant with the point up to the left",
+   "details": "the slim blade: grey steel, along the lower left the paler cutting edge with a thin line between them, the last quarter brilliant white; the round black iron guard disc with a dull grey rough face; a brass collar at the foot of the blade; the end of the grip wrapped in red-brown cord. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_scimitar.art": {
+   "subject": "a scimitar, a strongly curved sword, point down to the left",
+   "details": "the brass cap at the top of the grip with white glints; the curved dark red-brown polished wooden grip; the brass guard like a small cross: two short arms whose ends turn up and down in small hooks, and a tongue up over the grip and one down over the blade; the grey one-edged blade with a pale bevel along its right side, in its lower third wider with a small step in its back at the left, from there brilliant white to the curved point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_scimitar.art": {
+   "subject": "a scimitar, a strongly curved sword, held at a slant with the point up",
+   "details": "the curved one-edged blade of dull dark grey steel with fine stains, narrow at the guard, widest in the upper half where the back at the right has a small step, the last sixth bright white to the point; the brass guard like a small cross: two short arms with hooked ends and a tongue up over the blade; the dark red-brown polished wooden grip that curves down to a brass cap. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
   }
  },
  "workshop_pictures_of_other_items": [
