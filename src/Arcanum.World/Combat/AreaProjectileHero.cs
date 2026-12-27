@@ -252,6 +252,7 @@ public sealed partial class AreaProjectileFlights
                 });
             Ended(projectile, kind, target.Entity, $"disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome} damage={result.Object?.Damage}");
             var end = StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), target.Entity);
+            AreaHeroAttackEvents.ObjectShot(live, result, target, aimed: struck.Key == projectile.Target.Key);
             if (result.Disposition != GameSessionDisposition.Rejected) live.ObjectHit(target, result, strikeWeapon);
             return end;
         }

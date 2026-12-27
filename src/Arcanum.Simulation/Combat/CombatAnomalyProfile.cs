@@ -292,9 +292,9 @@ public sealed record CombatAnomalyProfile
     public bool RefusedApproachEndsTurn { get; init; }
 
     /// <summary>
-    /// A follower ordered to attack an object that never breaks (its material takes all the damage, a junk pile whose damage a break sets back to 0, an object its own script keeps) strikes it for ever in the original: only a busted,
+    /// A follower ordered to attack an object, or joining the hero's attack on one (R5766-9), that never breaks (its material takes all the damage, a junk pile whose damage a break sets back to 0, an object its own script keeps) strikes it for ever in the original: only a busted,
     /// destroyed, switched-off or distant object ends the order (ledger R5766-3, 0x4AB990). Original keeps it; in Steamwoven the follower gives the order up at once after a break that left the object standing, or after
-    /// <see cref="FollowerRules.FutileBlows"/> blows in a row that did no damage, and follows its leader again. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// <see cref="FollowerRules.FutileBlows"/> blows in a row that did no damage, and follows its leader again; the hero's further blows on that object do not call it back, a new order does. The owner's rule for doubtful behaviour of 2026-12-27.
     /// </summary>
     public bool OrderedAttackOnUnbreakableNeverEnds { get; init; }
 
