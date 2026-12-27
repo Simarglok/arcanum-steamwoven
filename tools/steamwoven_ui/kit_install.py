@@ -18,21 +18,24 @@ ARC-UI-6065: a task installs its accepted parts into the shared kit only with th
 
 DIR is laid out like the kit's `masters/` (`ID.png`, and `steps/STEP/ID.png` with its `.json`); `DIR/provenance/<kind>/ID.json` go to the kit's
 `provenance/`. The run waits for the lock `work/kit-install.lock` (the one `/usr/bin/lockf` takes), checks the candidates, stops before the
-first write when a part is no longer what EXPECT.json says, copies what it replaces to `backup-pre-TASK/` (`-2`, `-3` for a later round),
-writes, bakes these parts only and compares every file of the kit before and after: a changed file that is not of the list is a failure and
+first write when a part is no longer what EXPECT.json says, copies the kit (below), writes, bakes these parts only and compares every file of the kit before and after: a changed file that is not of the list is a failure and
 is named. A failed bake puts the task's own files back. `--root` names another kit (a copy). The plain run above takes the same lock when it
 writes the shared kit.
+
+ARC-DEV-6405: every one of these runs first copies what it replaces to `backup-pre-TASK/` (`-2`, `-3` for a later round; `backup-pre-bake-DATE`
+for the plain run) and notes what it adds, and the first one of a day copies the whole kit to `backup-full-DATE/` (`kit_copies.py`); without
+these copies it writes nothing. One command puts the kit back as it was before a run:
+
+    kit_install.py restore backup-pre-TASK [--dry-run]
 """
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import fcntl
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -44,6 +47,8 @@ if str(ROOT) not in sys.path:
 
 from tools.steamwoven_ui import bake  # noqa: E402
 from tools.steamwoven_ui import image_archive  # noqa: E402
+from tools.steamwoven_ui import kit_copies  # noqa: E402
+from tools.steamwoven_ui.kit_copies import InstallError, file_hash, tree  # noqa: E402
 from tools.steamwoven_ui import prompt_library  # noqa: E402
 from tools.steamwoven_ui import socket_check  # noqa: E402
 
@@ -52,12 +57,6 @@ INSTALLED = ("master", "baked")
 LOCK = Path("work/kit-install.lock")  # under the kit root
 LOCK_WAIT_S = 900.0
 RESTORE_WAIT_S = 60.0  # for a bake.py run by hand, which takes only the bake's own lock
-KIT_FOLDERS = ("masters", "baked", "provenance")  # what an install may write, and what is compared before and after
-
-
-class InstallError(Exception):
-    """The install did not happen, or it did and something is wrong; the text says which."""
-
 
 def _caller_holding(path: Path) -> int | None:
     """The process this one was started from that has the lock file open (a `lockf` around this command); None when there is none or it cannot be told."""
@@ -116,20 +115,9 @@ def part_files(root: Path, part_id: str) -> list[str]:
     return [f"masters/{part_id}.png"] + [path.relative_to(root).as_posix() for step in bake.STEPS for path in bake.step_picture_paths(masters, step, part_id)]
 
 
-def _hash(path: Path) -> str | None:
-    return bake.sha256(path.read_bytes()) if path.is_file() else None
-
-
 def part_hashes(root: Path, ids: list[str]) -> dict[str, dict[str, str]]:
     """Part id -> the content hashes of its files in the kit; a new part has none."""
-    return {part_id: {name: digest for name in part_files(root, part_id) if (digest := _hash(root / name))} for part_id in ids}
-
-
-def tree(root: Path) -> dict[str, str]:
-    """Path -> content hash of every file of the kit's folders, but for the bake's lock."""
-    paths = [path for folder in KIT_FOLDERS for path in sorted((root / folder).rglob("*")) if path.is_file() and path.name != bake.LOCK_NAME]
-    with ThreadPoolExecutor(8) as pool:
-        return dict(zip((path.relative_to(root).as_posix() for path in paths), pool.map(_hash, paths)))
+    return {part_id: {name: digest for name in part_files(root, part_id) if (digest := file_hash(root / name))} for part_id in ids}
 
 
 def _manifest_rows(root: Path) -> dict[tuple[str, str], dict]:
@@ -167,14 +155,6 @@ def _check_candidates(files: dict[str, bytes], ids: list[str], kit: Path) -> Non
         raise InstallError("the candidates do not bake, nothing written: " + "; ".join(report.errors))
 
 
-def _backup_folder(root: Path, task: str) -> Path:
-    number, folder = 1, root / f"backup-pre-{task}"
-    while folder.exists():
-        number += 1
-        folder = root / f"backup-pre-{task}-{number}"
-    return folder
-
-
 def _restore_rows(root: Path, step: str, ids: list[str], rows: dict[tuple[str, str], dict]) -> None:
     """Put the old rows of the parts into the step's manifest as it is now: a bake of other parts may have written it since."""
     limit = time.monotonic() + RESTORE_WAIT_S
@@ -201,7 +181,7 @@ def _restore(root: Path, backup: Path, before: dict[str, str], names: list[str],
     failed = []
     for name in names:
         try:
-            if _hash(root / name) == before.get(name):
+            if file_hash(root / name) == before.get(name):
                 continue
             if name in before:
                 bake._write_atomic(root / name, (backup / name).read_bytes())
@@ -212,7 +192,7 @@ def _restore(root: Path, backup: Path, before: dict[str, str], names: list[str],
     for step in bake.STEPS:
         name = f"baked/{step}/manifest.json"
         try:
-            if _hash(root / name) == before.get(name):
+            if file_hash(root / name) == before.get(name):
                 continue
             _restore_rows(root, step, ids, rows)
         except (OSError, RuntimeError) as error:
@@ -249,15 +229,8 @@ def install_parts(root: Path, task: str, source: Path, ids: list[str], expected:
         before, rows = tree(root), _manifest_rows(root)
         manifests = [f"baked/{step}/manifest.json" for step in bake.STEPS]
         own = sorted({*files, *dropped, *(f"baked/{step}/{part_id}.png" for step in bake.STEPS for part_id in ids)})
-        backup = _backup_folder(root, task)
-        for name in own + manifests:
-            if name in before:
-                (backup / name).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(root / name, backup / name)
-                if _hash(backup / name) != before[name]:
-                    raise InstallError(f"the backup of {name} differs from the kit; nothing written, the kit is as it was")
-        backup.mkdir(exist_ok=True)
-        (backup / "kit-before.sha").write_text("".join(f"{digest}  {name}\n" for name, digest in before.items()), encoding="utf-8")
+        full = kit_copies.daily_full_copy(root, before)
+        backup = kit_copies.partial_copy(root, task, before, own + manifests)
         try:
             for name, data in files.items():
                 bake._write_atomic(root / name, data)
@@ -275,18 +248,105 @@ def install_parts(root: Path, task: str, source: Path, ids: list[str], expected:
             raise
         after, new_rows = tree(root), _manifest_rows(root)
         changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
-        (backup / "kit-after.sha").write_text("".join(f"{digest}  {name}\n" for name, digest in after.items()), encoding="utf-8")
+        kit_copies.write_hashes(backup / kit_copies.AFTER_HASHES, after)
         foreign = [name for name in changed if name not in own and name not in manifests]
         foreign += [f"baked/{step}/manifest.json: the row of {part_id}" for step, part_id in sorted(rows.keys() | new_rows.keys())
                     if part_id not in ids and rows.get((step, part_id)) != new_rows.get((step, part_id))]
         wrong = [name for name, data in files.items() if after.get(name) != bake.sha256(data)]
         missing, _ = compare(ids, bake.find_masters(root / "masters", set(ids)), root / "baked", root / "masters")
         lines = [f"changed {name}" for name in changed] + [f"WARN {line}" for line in report.warnings] + [f"backup {backup}"]
+        lines += [f"full copy of the day {root / full}"] if full else []
         lines += [f"ERROR changed and not on the list: {name}" for name in foreign] + [f"ERROR not the candidate: {name}" for name in wrong]
         lines += [f"ERROR not baked: {part_id}" for part_id in missing]
         if foreign or wrong or missing:
             raise InstallError("\n".join(lines + [f"KIT parts FAIL: {len(foreign)} files of others changed, {len(wrong)} files and {len(missing)} parts of the list are not in place; the backup is kept"]))
         return lines + [f"KIT parts PASS: {len(ids)} parts installed, {len(changed)} files changed, all of the list"]
+
+
+def _copied_state(folder: Path, now: dict[str, str]) -> tuple[dict[str, str], dict[str, str] | None, list[str]]:
+    """(the hashes the kit had before, the hashes after that run or None, the files that run touched) of a copy; InstallError when it cannot tell."""
+    full = kit_copies.read_hashes(folder / kit_copies.FULL_HASHES)
+    if full is not None:
+        return full, None, sorted(name for name in full.keys() | now.keys() if full.get(name) != now.get(name))
+    before, after = (kit_copies.read_hashes(folder / name) for name in (kit_copies.BEFORE_HASHES, kit_copies.AFTER_HASHES))
+    if before is None:
+        raise InstallError(f"{folder.name} has no {kit_copies.BEFORE_HASHES}: nobody recorded what the kit was; nothing written")
+    if after is not None:  # also what a copy from before ARC-DEV-6405 holds
+        return before, after, sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+    try:
+        record = json.loads((folder / kit_copies.RECORD).read_text(encoding="utf-8"))
+        touched = sorted({*record["replaced"], *record["added"]})
+    except (OSError, ValueError, KeyError, TypeError):
+        raise InstallError(f"{folder.name} says neither what its run changed ({kit_copies.AFTER_HASHES}) nor what it meant to ({kit_copies.RECORD}); nothing written") from None
+    if strangers := sorted(name for name in before.keys() | now.keys() if name not in touched and before.get(name) != now.get(name)):
+        raise InstallError(f"the run of {folder.name} was killed and others wrote since, nothing written: {', '.join(strangers[:5])}")
+    return before, None, touched
+
+
+def _part_ids(names: list[str]) -> list[str]:
+    """The parts whose master, step picture or baked picture is among the kit paths `names`."""
+    found = set()
+    for path in (Path(name) for name in names if name.endswith(".png")):
+        skip = 1 if path.parts[0] == "masters" and path.parts[1] != "steps" else 3 if path.parts[0] == "masters" else 2 if path.parts[0] == "baked" else 0
+        if skip:
+            found.add(Path(*path.parts[skip:]).with_suffix("").as_posix())
+    return sorted(found)
+
+
+def restore_copy(root: Path, name: str, *, timeout: float = LOCK_WAIT_S, dry_run: bool = False) -> list[str]:
+    """ARC-DEV-6405: put the kit back as it was before the run that made the copy `name`; the output lines, or InstallError. A file that is
+    neither as that run left it nor as it was before stops it: a later run changed it. The kit as it is now is copied first, like before any write."""
+    folder = root / name
+    if Path(name).name != name or not name.startswith("backup-") or not folder.is_dir() or folder.is_symlink():
+        raise InstallError(f"{name}: no copy of the kit in {root}")
+    manifests = [f"baked/{step}/manifest.json" for step in bake.STEPS]
+    with kit_lock(root, timeout):
+        now = tree(root)
+        before, after, touched = _copied_state(folder, now)
+        names = [path for path in touched if now.get(path) != before.get(path)]
+        # a manifest also holds the rows of parts installed since: then only this run's rows go back; else nobody else wrote, and the files go back whole
+        own = [path for path in names if after is None or path not in manifests or path not in before]
+        if after is not None and (moved := [path for path in own if now.get(path) != after.get(path)]):
+            raise InstallError(f"changed in the kit since the run of {name}, nothing written: {', '.join(moved)}")
+        if lost := [path for path in own if path in before and file_hash(folder / path) != before[path]]:
+            raise InstallError(f"{name} does not hold the old file, nothing written: {', '.join(lost)}")
+        if not names:
+            return [f"KIT restore PASS: the kit is as it was before {name}, nothing to do"]
+        plan = [f"{'put back' if path in before else 'remove'} {path}" for path in names]
+        if dry_run:
+            return [f"would {line}" for line in plan] + [f"KIT restore PASS: {len(names)} files (dry run)"]
+        ids, old_rows, rows = _part_ids(touched), _manifest_rows(folder), _manifest_rows(root)
+        full = kit_copies.daily_full_copy(root, now)
+        own_copy = kit_copies.partial_copy(root, f"restore-{name.removeprefix('backup-').removeprefix('pre-')}", now, sorted({*own, *manifests}))
+        failed = _restore(root, folder, before, own, ids, old_rows)
+        if failed:
+            back = _restore(root, own_copy, now, own, ids, rows)
+            raise InstallError(f"not put back: {'; '.join(failed)}; " + (f"THE KIT IS HALF RESTORED: {'; '.join(back)}. " if back else "the kit is as it was. ") + f"Its files are in {own_copy}")
+        kit_copies.write_hashes(own_copy / kit_copies.AFTER_HASHES, tree(root))
+    lines = plan + [f"backup {own_copy}"] + ([f"full copy of the day {root / full}"] if full else [])
+    return lines + [f"KIT restore PASS: {len(names)} files as they were before {name}"]
+
+
+def install_shared(root: Path, masters_dir: Path, kit: Path = bake.KIT) -> tuple[bool, list[str]]:
+    """The plain run on the shared kit at `root`: `install`, with the copies of what it will bake made first; nothing is copied when nothing is baked."""
+    with kit_lock(root):
+        touched: list[str] = []
+        known = {part["id"] for part in json.loads(kit.read_text(encoding="utf-8"))["parts"]}
+        masters = set(bake.find_masters(masters_dir)) & known
+        if masters:
+            plan = bake.bake(masters_dir, root / "baked", list(bake.STEPS), masters, dry_run=True, kit=kit)
+            touched = [f"baked/{step}/{part_id}.png" for step, part_id in (line.split(":")[0].split(" ", 1) for line in plan.lines if not line.endswith(": unchanged"))]
+            touched += [f"baked/{step}/manifest.json" for step, part_id in _manifest_rows(root) if not (root / f"baked/{step}/{part_id}.png").is_file()]
+        if not touched:
+            return install(masters_dir, root / "baked", kit)
+        before = tree(root)
+        full = kit_copies.daily_full_copy(root, before)
+        copy = kit_copies.partial_copy(root, f"bake-{time.strftime('%Y-%m-%d')}", before, sorted({*touched, *(f"baked/{step}/manifest.json" for step in bake.STEPS)}))
+        try:
+            passed, lines = install(masters_dir, root / "baked", kit)
+        finally:
+            kit_copies.write_hashes(copy / kit_copies.AFTER_HASHES, tree(root))
+        return passed, [f"backup {copy}"] + ([f"full copy of the day {root / full}"] if full else []) + lines
 
 
 def accepted_parts(parts: list[dict], masters: dict[str, Path]) -> list[str]:
@@ -383,15 +443,22 @@ def _parts_main(argv: list[str]) -> int:
     parts.add_argument("--expect", type=Path, required=True, metavar="FILE", help="what `hashes` printed when the candidates were made")
     parts.add_argument("--drop-step-pictures", action="store_true", help="remove the old master's step pictures that have no new ones")
     parts.add_argument("--dry-run", action="store_true", help="check everything, write nothing")
+    restore = commands.add_parser("restore", help="put the kit back as it was before the run that made a copy")
+    restore.add_argument("copy", metavar="backup-pre-NAME")
+    restore.add_argument("--dry-run", action="store_true", help="check everything and list the files, write nothing")
     for command in (hashes, parts):
         command.add_argument("--parts", required=True, metavar="ID,ID")
-        command.add_argument("--root", type=Path, help="another kit folder, e.g. a copy (default: the main checkout's local/steamwoven-ui)")
         command.add_argument("--kit", type=Path, default=bake.KIT)
+    for command in (hashes, parts, restore):
+        command.add_argument("--root", type=Path, help="another kit folder, e.g. a copy (default: the main checkout's local/steamwoven-ui)")
         command.add_argument("--timeout", type=float, default=LOCK_WAIT_S, help="seconds to wait for the lock (default 900)")
     args = parser.parse_args(argv)
-    ids = [part_id.strip() for part_id in args.parts.split(",") if part_id.strip()]
     root = args.root or prompt_library.default_local_root()
     try:
+        if args.command == "restore":
+            print("\n".join(restore_copy(root, args.copy, timeout=args.timeout, dry_run=args.dry_run)))
+            return 0
+        ids = [part_id.strip() for part_id in args.parts.split(",") if part_id.strip()]
         if args.command == "hashes":
             with kit_lock(root, args.timeout):
                 print(json.dumps(part_hashes(root, ids), indent=1, sort_keys=True))
@@ -400,7 +467,8 @@ def _parts_main(argv: list[str]) -> int:
                               timeout=args.timeout, drop_step_pictures=args.drop_step_pictures, dry_run=args.dry_run)
     except (InstallError, OSError, ValueError) as error:
         text = str(error)
-        print(text if "KIT parts FAIL" in text else f"KIT parts FAIL: {text}", file=sys.stderr if args.command == "hashes" else sys.stdout)
+        verdict = "KIT restore FAIL" if args.command == "restore" else "KIT parts FAIL"
+        print(text if verdict in text else f"{verdict}: {text}", file=sys.stderr if args.command == "hashes" else sys.stdout)
         return 1
     print("\n".join(lines))
     return 0
@@ -408,7 +476,7 @@ def _parts_main(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] in ("hashes", "parts"):
+    if argv and argv[0] in ("hashes", "parts", "restore"):
         return _parts_main(argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--masters", type=Path)
@@ -418,10 +486,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     local = prompt_library.default_local_root()
     masters, out = args.masters or local / "masters", args.out or local / "baked"
-    shared = not args.dry_run and out.is_dir() and out.resolve() == (local / "baked").resolve()
+    shared = not args.dry_run and (out.is_dir() or masters.is_dir()) and out.resolve() == (local / "baked").resolve()
     try:
-        with kit_lock(local) if shared else contextlib.nullcontext():
-            passed, lines = install(masters, out, args.kit, args.dry_run)
+        passed, lines = install_shared(local, masters, args.kit) if shared else install(masters, out, args.kit, args.dry_run)
     except InstallError as error:
         passed, lines = False, [f"KIT install FAIL: {error}"]
     for line in lines:
