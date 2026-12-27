@@ -693,6 +693,7 @@ Godot,TerrainViewerTrait.cs,Magic
 Godot,TerrainViewerTransitionScreen.cs,ChangeOfPlace
 Godot,TerrainViewerTrap*.cs,Traps
 Godot,TerrainViewerTurnBased.cs,Combat
+Godot,TerrainViewerTurnKeys.cs,Input
 Godot,TerrainViewerWeaponBar.cs,Magic
 Godot,TerrainViewerWindowArtWarm.cs,Interface
 Godot,TerrainViewerWispGlow.cs,Lighting

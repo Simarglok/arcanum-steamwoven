@@ -1,0 +1,52 @@
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.Session;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    /// <summary>R6444: with another participant's turn running, every key of the bar filter changes nothing, with and without an open window; A, Escape and O still answer,
+    /// and Space, the last, turns the turn-based setting off and with it the round. No frame runs, so the others do not act.</summary>
+    private void KeysOnAnothersTurnSmoke(GameSessionOwner session, Action<bool, string> require)
+    {
+        string State() => $"windows={string.Join(",", _interfaceWindows.Stack.Modes)} fate={_fate.IsOpen} line={_orderLine.IsOpen} menu={MainMenuOpen} "
+            + $"toggles={_gameBar.IsOn(AreaBarButton.Spells)},{_gameBar.IsOn(AreaBarButton.Skills)} pane={_spellPane?.Shown} combat={HeroInCombatMode} version={session.Version}";
+        Key[] refused = [Key.C, Key.I, Key.L, Key.F, Key.S, Key.R, Key.T, Key.W, Key.M, Key.K, Key.Enter, Key.KpEnter];
+        void Refused(string where)
+        {
+            foreach (var key in refused)
+            {
+                var before = State();
+                InventoryKey(key);
+                require(State() == before, $"{key} does nothing on another's turn {where}: {before} -> {State()}");
+            }
+        }
+        require(HeroCombat.AnotherHasTheTurn && !WorldModal && _worldFocused, "another's turn, the world owns the keys");
+        Refused("over the world");
+        OpenSheet();
+        require(SheetOpen, "the sheet opened");
+        Refused("over the sheet");
+        EndSheet();
+
+        require(!session.QueryHotkeys().Recent[0].IsEmpty, "the hotkey steps before left a latest action");
+        var activations = _hotkeyActivations;
+        InventoryKey(Key.A);
+        require(_hotkeyActivations == activations + 1, "A activates the latest action: " + _hotkeyNotice);
+        CancelSpellTargeting(null);
+        foreach (var key in new[] { Key.Escape, Key.O })
+        {
+            InventoryKey(key);
+            require(MainMenuOpen, $"{key} opens the menu: {_mainMenuStatus}");
+            for (var i = 0; i < 4 && MainMenuOpen; i++) InventoryKey(Key.Escape);
+            require(!MainMenuOpen && HeroCombat.AnotherHasTheTurn, $"the menu {key} opened closed");
+        }
+        var (setting, stored) = (_turnBasedSetting, _gameSettings);
+        _turnBasedSetting = true;
+        InventoryKey(Key.Space);
+        require(!_turnBasedSetting && session.QueryCombatRound() is null, "Space ends the round: " + _turnBasedNotice);
+        _turnBasedSetting = setting; SaveGameSettings(stored);
+        GD.Print($"ARC-UI-6444 native-smoke bar-keys-other-turn PASS refused={refused.Length}");
+    }
+}
