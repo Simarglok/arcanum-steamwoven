@@ -79,9 +79,9 @@ public sealed class AreaWading
         {
             led.Add(companion.Entity);
             if (AreaBodyStand.Moved(companion.Entity, companions, movers, nowMs) is not { } stand) continue;
-            var row = companion.Speaker.Row;
+            var row = companion.Speaker.Row; // a created one's row holds where the session put it, not a place of map data
             yield return new(companion.Entity, Cell(stand.CellX, stand.CellY),
-                companion.Template.Home.RuntimeMap == map && row.WorldX is { } x && row.WorldY is { } y ? Cell(x, y) : null);
+                !companion.Template.Created && companion.Template.Home.RuntimeMap == map && row.WorldX is { } x && row.WorldY is { } y ? Cell(x, y) : null);
         }
         // Without the AI host nobody says where the others stand.
         if (movers is null) yield break;
