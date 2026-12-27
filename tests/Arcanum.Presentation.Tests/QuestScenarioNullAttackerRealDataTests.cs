@@ -10,7 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.Presentation.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-6335 (ledger R6335; opt-in <c>DAT_ROOT</c>): damage and deaths nobody dealt, played on installed critters whose scripts read the attacker, without a window. Before, the missing attacker stopped the script,
+/// Damage and deaths nobody dealt, played on installed critters whose scripts read the attacker, without a window (ledger R6335; opt-in <c>DAT_ROOT</c>). Before, the missing attacker stopped the script,
 /// which cancelled the damage or left the critter standing with no hit points, its death not processed.
 /// </summary>
 [TestClass]

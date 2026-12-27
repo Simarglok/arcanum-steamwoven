@@ -5,7 +5,7 @@ using static Arcanum.Scripting.Tests.Scr.ScrTestPrograms;
 
 namespace Arcanum.Scripting.Tests.Scr;
 
-/// <summary>ARC-SCRIPT-6335 (ledger R6335): what a dying or taking-damage script reads of an attacker that is not there. The programs have the shape of the installed ones; their numbers are invented.</summary>
+/// <summary>What a dying or taking-damage script reads of an attacker that is not there (ledger R6335). The programs have the shape of the installed ones; their numbers are invented.</summary>
 [TestClass]
 public sealed class ScrNullHandleTests
 {

@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-6335 (ledger R6335; opt-in: <c>DAT_ROOT</c>): every installed script of the points that can run with nobody behind the event (dying, taking damage and bust: poison, a script's damage or kill, a
+/// (Ledger R6335; opt-in: <c>DAT_ROOT</c>.) Every installed script of the points that can run with nobody behind the event (dying, taking damage and bust: poison, a script's damage or kill, a
 /// knockback's collision, a PC's overexertion) runs through the real dispatcher with no triggerer, as do the deferred calls these runs ask for, and none stops for a missing object: a stop skips the default, which
 /// cancels the damage or the death. The world's answers are drawn at random from the numbers the scripts compare with, many draws per script, so both sides of its conditions are taken.
 /// </summary>
