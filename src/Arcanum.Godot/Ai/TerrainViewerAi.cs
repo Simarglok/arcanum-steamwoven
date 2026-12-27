@@ -786,7 +786,7 @@ public partial class TerrainViewerApp
             {
                 var (sx, sy) = LiveWorldCell(thrower);
                 // ARC-COMBAT-5012: a session-made item (no row) left the NPC's list with the refusal, so its sound fields come from the prototype the host read before the throw.
-                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc) ?? (notice.ThrownPrototype is { } prototype ? PrototypeSounds(prototype) : null), sx, sy);
+                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc) ?? (notice.ThrownPrototype is { } prototype ? _sound.PrototypeSounds(prototype) : null), sx, sy);
             }
             SyncAreaCombatBodies();
             SyncAreaInventory();

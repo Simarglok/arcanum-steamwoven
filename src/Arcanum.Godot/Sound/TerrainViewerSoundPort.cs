@@ -74,7 +74,6 @@ public partial class TerrainViewerApp : ISoundPort
     private protected (ContentPrototypes? Prototypes, TileSoundTable? Tiles) CueContent() => _sound.CueContent();
     private void ForgetSceneTiles() => _sound.ForgetSceneTiles();
     private protected static PositionalProfile Positional(SoundPositionalProfile profile) => ViewerSound.Positional(profile);
-    private ObjectSoundFields? PrototypeSounds(int prototype) => _sound.PrototypeSounds(prototype);
     private ObjectSoundFields? EntitySounds(string entity, string? holder = null) => _sound.EntitySounds(entity, holder);
     private protected int? TileSoundAt(long x, long y) => _sound.TileSoundAt(x, y);
     private protected void MoveSoundListener(SoundPoint listener, SoundCatalog catalog) => _sound.MoveSoundListener(listener, catalog);
@@ -96,7 +95,6 @@ public partial class TerrainViewerApp : ISoundPort
     private protected int _npcBarks => _sound._npcBarks;
     private protected int _breakSounds => _sound._breakSounds;
     private protected int _dropSounds => _sound._dropSounds;
-    private void TickSceneryLoopSounds(AreaSceneryHost host) => _sound.TickSceneryLoopSounds(host);
     private void StopSceneryVoices() => _sound.StopSceneryVoices();
     private void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell) => _sound.NoteGaitFrame(key, row, action, frame, cell);
     private static CellCoord WorldCellCoord(AreaGridSession grid) => ViewerSound.WorldCellCoord(grid);
@@ -122,7 +120,6 @@ public partial class TerrainViewerApp : ISoundPort
     private void RetireAreaSound() => _sound.RetireAreaSound();
     private void KeepAreaSoundAcrossWindowMove() => _sound.KeepAreaSoundAcrossWindowMove();
     private protected void StopSceneSound() => _sound.StopSceneSound();
-    private void SilenceForMovie() => _sound.SilenceForMovie();
     private protected (int Map, long Sector)? CurrentSoundSector() => _sound.CurrentSoundSector();
     private protected SectorSoundRecord? SectorSound((int Map, long Sector) key) => _sound.SectorSound(key);
     private protected SchemeSounds? SchemeContent(int id) => _sound.SchemeContent(id);
@@ -142,7 +139,6 @@ public partial class TerrainViewerApp : ISoundPort
     private protected string? _voiceNotice => _sound._voiceNotice;
     private protected int _voicesPlayed => _sound._voicesPlayed;
     private protected bool PlayInterfaceSound(int id, string what) => _sound.PlayInterfaceSound(id, what);
-    private void TickScriptSounds() => _sound.TickScriptSounds();
     private protected (long X, long Y)? PositionInDialog(Arcanum.World.AreaScriptHost scripts, ScrObjectRef target) => _sound.PositionInDialog(scripts, target);
     private protected void PlayScriptSound(ScrSound sound, Func<ScrObjectRef, (long X, long Y)?> where) => _sound.PlayScriptSound(sound, where);
     private bool EyeCandySoundKnown(int id) => _sound.EyeCandySoundKnown(id);

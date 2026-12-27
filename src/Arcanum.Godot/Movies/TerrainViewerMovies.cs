@@ -107,7 +107,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-RENDER-1170 movies {string.Join(",", numbers)} start ({reason})");
         // The scene's and the menu's sounds stand still for the movies; nothing starts under them (TickAudio).
         _movieLocksSound = numbers.Any(item => !item.Picture);
-        SilenceForMovie(); LockMovieSound();
+        _sound.SilenceForMovie(); LockMovieSound();
         (_moviePanel ??= NewMoviePanel()).Open();
         return true;
     }

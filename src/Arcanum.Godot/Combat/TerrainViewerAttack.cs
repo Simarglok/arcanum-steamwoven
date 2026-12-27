@@ -877,7 +877,7 @@ public partial class TerrainViewerApp
         QueueScriptSchematics(host.TakeSchematics());
         NoteScriptCreations(host.TakeCreations());
         // The sounds keep TickAudio's gate: nothing starts under a movie or the death screen (ARC-RENDER-1170, ARC-UI-026); they wait in the host.
-        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) TickScriptSounds();
+        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) _sound.TickScriptSounds();
     }
 
     private protected void LevelAreaFollowers(SessionExperienceAward? award)
