@@ -124,7 +124,7 @@ public static class AreaKitRoundParts
 
     /// <summary>
     /// The buttons whose shadow in the original is not the shared one, fitted to the light beside them in the original's windows (2560x1440): the doll, bag and arrange buttons and the dialog box's two
-    /// cast a short one, the schematic window's list tabs a long one with a sharper edge. Every other part keeps the
+    /// cast a short one, the schematic window's list tabs a long one with a sharper edge, the buttons of the character sheet's pages the original's crescent. Every other part keeps the
     /// shared shadow, which matches the original on the mean of its group. The kit tools read this table (<c>school_kit.own_shadows</c>). (ARC-UI-5924)
     /// </summary>
     private static readonly Dictionary<int, Shadow> OwnShadows = new()
@@ -135,6 +135,35 @@ public static class AreaKitRoundParts
         [823] = new(2.5f, 1.0f, 0.6f),
         [824] = new(2.5f, 1.0f, 0.6f),
         [AreaSchematicWindowLayout.ListTabArt] = new(5.5f, 1.5f, 0.7f),
+        // The character sheet's pages: a clear dark crescent under the skill groups, a softer one under the technologies; the original has almost none under the colleges, only a thin dark line at the lower right. (ARC-UI-6107)
+        [302] = new(3.6f, 0.65f, 0.5f),
+        [303] = new(3.6f, 0.65f, 0.5f),
+        [304] = new(3.6f, 0.65f, 0.5f),
+        [305] = new(3.6f, 0.65f, 0.5f),
+        [306] = new(3f, 1.5f, 0.58f),
+        [307] = new(3f, 1.5f, 0.58f),
+        [308] = new(3f, 1.5f, 0.58f),
+        [309] = new(3f, 1.5f, 0.58f),
+        [310] = new(3f, 1.5f, 0.58f),
+        [311] = new(3f, 1.5f, 0.58f),
+        [312] = new(3f, 1.5f, 0.58f),
+        [313] = new(3f, 1.5f, 0.58f),
+        [11] = new(0.8f, 0.5f, 0.25f),
+        [38] = new(0.8f, 0.5f, 0.25f),
+        [44] = new(0.8f, 0.5f, 0.25f),
+        [50] = new(0.8f, 0.5f, 0.25f),
+        [56] = new(0.8f, 0.5f, 0.25f),
+        [62] = new(0.8f, 0.5f, 0.25f),
+        [68] = new(0.8f, 0.5f, 0.25f),
+        [74] = new(0.8f, 0.5f, 0.25f),
+        [80] = new(0.8f, 0.5f, 0.25f),
+        [86] = new(0.8f, 0.5f, 0.25f),
+        [92] = new(0.8f, 0.5f, 0.25f),
+        [98] = new(0.8f, 0.5f, 0.25f),
+        [104] = new(0.8f, 0.5f, 0.25f),
+        [110] = new(0.8f, 0.5f, 0.25f),
+        [116] = new(0.8f, 0.5f, 0.25f),
+        [122] = new(0.8f, 0.5f, 0.25f),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>

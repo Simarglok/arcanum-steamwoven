@@ -129,7 +129,7 @@ public sealed class AreaKitRoundPartsTests
     }
 
     [TestMethod]
-    public void The_shadow_grows_with_the_parts_diameter_and_the_college_tabs_keep_the_accepted_one()
+    public void The_shared_shadow_grows_with_the_parts_diameter()
     {
         // ARC-UI-3348 (owner 2026-11-26, #3270): offset 13/3.6 and sigma 16/3.6 units stand for a cut of 23.5 units, both in proportion to the diameter, the strength the same.
         var reference = new AreaKitRoundParts.Part(24, 24, 12, 12, 11.35f);
@@ -142,13 +142,6 @@ public sealed class AreaKitRoundPartsTests
             Assert.AreEqual(13f / 3.6f * 2 * part.CutRadius / 23.5f, part.ShadowOffset, 1e-4f, $"art {art}: offset");
             Assert.AreEqual(16f / 3.6f * 2 * part.CutRadius / 23.5f, part.ShadowSigma, 1e-4f, $"art {art}: sigma");
         }
-        // The colleges' measured circles differ by a tenth of a unit, so their shadow stays within a twentieth of a unit of the accepted one.
-        foreach (var college in AreaCharacterSheetSpellsLayout.CollegeArtNumbers)
-        {
-            var part = AreaKitRoundParts.Of(college)!.Value;
-            Assert.AreEqual(13f / 3.6f, part.ShadowOffset, .05f, $"college {college}: offset");
-            Assert.AreEqual(16f / 3.6f, part.ShadowSigma, .06f, $"college {college}: sigma");
-        }
         // The picture of the shadow scales with the part: the same place in diameters has the same darkness.
         var large = new AreaKitRoundParts.Part(48, 48, 24, 24, 23.5f - AreaKitRoundParts.Trim);
         Assert.AreEqual(AreaKitRoundParts.ShadowAt(reference, 12 + 13, 12 + 13, .01f), AreaKitRoundParts.ShadowAt(large, 24 + 26, 24 + 26, .01f), 1e-4f);
@@ -158,7 +151,7 @@ public sealed class AreaKitRoundPartsTests
     public void The_buttons_measured_on_the_original_cast_a_shadow_of_their_own()
     {
         var own = AreaKitRoundParts.ArtNumbers.Where(art => AreaKitRoundParts.Of(art)!.Value.Own is not null).ToDictionary(art => art, art => AreaKitRoundParts.Of(art)!.Value);
-        CollectionAssert.AreEquivalent(new[] { 338, 339, 340, 823, 824, AreaSchematicWindowLayout.ListTabArt }, own.Keys);
+        CollectionAssert.AreEquivalent((int[])[338, 339, 340, 823, 824, AreaSchematicWindowLayout.ListTabArt, .. Enumerable.Range(302, 12), .. AreaCharacterSheetSpellsLayout.CollegeArtNumbers], own.Keys);
         Assert.IsTrue(own.Values.All(part => !part.Shadowless));
         foreach (var art in new[] { 338, 339, 340 })
         {
@@ -169,6 +162,49 @@ public sealed class AreaKitRoundPartsTests
             Assert.IsTrue(LowerRight(part, 5) < .06f, "the wood has its full light again five units past the edge");
             Assert.IsTrue(LowerRight(part with { Own = null }, 5) > .3f, "the shared shadow is far longer");
         }
+    }
+
+    // The original's light beside the buttons of arts 29, 30 and 31, lower right over upper left, by distance past the ring (medians of a page's buttons at 2560x1440).
+    [TestMethod]
+    [DataRow(302, 305, 2f, .5f)]
+    [DataRow(302, 305, 3f, .52f)]
+    [DataRow(302, 305, 7f, 1f)]
+    [DataRow(306, 313, 2f, .47f)]
+    [DataRow(306, 313, 7f, .97f)]
+    public void The_sheet_pages_buttons_cast_the_original_s_crescent(int first, int last, float past, float light)
+    {
+        for (var art = first; art <= last; art++)
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            float At(float distance) => 1 - AreaKitRoundParts.ShadowAt(part, part.Cx + distance / MathF.Sqrt(2), part.Cy + distance / MathF.Sqrt(2), .3f);
+            Assert.AreEqual(light, At(part.CutRadius + past), .06f, $"art {art}, {past} units past the lower right");
+            for (var k = 1f; k <= 3f; k += .5f) Assert.IsTrue(At(-part.CutRadius - k) > .97f, $"art {art}: the upper left is lit");
+        }
+    }
+
+    [TestMethod]
+    public void The_colleges_of_the_sheet_have_a_faint_line_of_shadow_and_no_more()
+    {
+        foreach (var art in AreaCharacterSheetSpellsLayout.CollegeArtNumbers)
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            float LowerRight(float past) => AreaKitRoundParts.ShadowAt(part, part.Cx + (part.CutRadius + past) / MathF.Sqrt(2), part.Cy + (part.CutRadius + past) / MathF.Sqrt(2), .3f);
+            Assert.IsTrue(LowerRight(.5f) is > .15f and < .25f, $"art {art}");
+            Assert.IsTrue(LowerRight(2f) < .05f, $"art {art}");
+        }
+    }
+
+    /// <summary>The shadows the sheet's change leaves as they are, by number: offset, sigma, strength (0 for none). (ARC-UI-6107)</summary>
+    [TestMethod]
+    public void Every_other_round_part_keeps_its_shadow()
+    {
+        var pages = Enumerable.Range(302, 12).Concat(AreaCharacterSheetSpellsLayout.CollegeArtNumbers).ToHashSet();
+        var kept = string.Join("; ", AreaKitRoundParts.ArtNumbers.Where(art => !pages.Contains(art)).Select(art =>
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            return part.Shadowless ? $"{art} none" : FormattableString.Invariant($"{art} {part.ShadowOffset:F2} {part.ShadowSigma:F2} {part.ShadowOpacity:F2}");
+        }));
+        Assert.AreEqual("6 5.50 1.50 0.70; 139 none; 145 3.41 4.20 0.70; 146 3.41 4.20 0.70; 147 3.41 4.20 0.70; 148 3.41 4.20 0.70; 299 none; 321 8.65 10.64 0.70; 323 8.65 10.64 0.70; 338 1.50 1.50 0.60; 339 1.50 1.50 0.60; 340 1.50 1.50 0.60; 357 none; 563 none; 624 none; 625 none; 667 none; 668 none; 757 3.41 4.20 0.70; 758 3.41 4.20 0.70; 808 none; 813 none; 823 2.50 1.00 0.60; 824 2.50 1.00 0.60", kept);
     }
 
     [TestMethod]
