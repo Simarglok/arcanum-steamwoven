@@ -501,10 +501,12 @@ def _contour(mask: np.ndarray) -> np.ndarray:
 
 
 def without_pinholes(mask: np.ndarray, step: int) -> np.ndarray:
-    """Holes under `PINHOLE` square units closed: loose pixels of the original's mail and lace are no openings."""
+    """Holes under `PINHOLE` square units closed: loose pixels of the original's mail and lace are no openings. What reaches the edge of the frame lies outside
+    the item (the corner beside a round shoulder) and stays open."""
     holes, _ = ndi.label(~mask)
     size = np.bincount(holes.ravel())
     size[0] = PINHOLE * step ** 2
+    size[np.unique(np.concatenate([holes[0], holes[-1], holes[:, 0], holes[:, -1]]))] = PINHOLE * step ** 2
     return mask | (size < PINHOLE * step ** 2)[holes]
 
 
