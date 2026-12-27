@@ -2065,7 +2065,7 @@ repeat and nothing changes. A held degree or spell button takes one step in Stea
 
 **Held buttons of the inventory windows (ARC-UI-5614, ledger IW49 in [the interface ledger](../research/ledger/ui-audio.md)):** the arrange, Take all
 and cycle buttons sound at the press and at each due repeat and act once, on the release over them. In Steamwoven every button of these windows
-answers only a press that began on it; under the Original rules (`HeldListPressRepeats`, ARC-UI-5667) a press begun elsewhere in the window, also
+answers only a press that began on it; under the Original rules (`HeldListPressRepeats`, ARC-UI-5667) a press begun in the window on no push button, also
 with an item in hand, presses the button it was dragged onto at the next repeat, and the item goes back to its place before the button acts. The
 cycle buttons are silent under the Original rules (`FollowerCycleButtonsSilent`).
 

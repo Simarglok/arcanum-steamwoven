@@ -9,7 +9,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-UI-5614 (IW48, IW49, CHW29) over the synthetic art set, a window of its own with no app behind it: the arrange, Take all and cycle buttons (340, 808, 757, 758) play the press sound at the press and at each due
-    /// repeat over them and act once, on the release over them; a press begun on an empty place, on an item or on another button presses the button dragged onto at the next due repeat under the Original rules, and never in
+    /// repeat over them and act once, on the release over them; a press begun on an empty place or on an item presses the button dragged onto at the next due repeat under the Original rules, and never in
     /// Steamwoven (ARC-UI-5667); the item goes back to its place before the action and is lifted again by the next press; a press begun on a button lifts no item. Returns a line for the log.
     /// </summary>
     private async Task<string> HeldWindowButtonsForSelfTestAsync(AreaBarterFrame barter)
