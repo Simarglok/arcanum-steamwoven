@@ -52,6 +52,9 @@ public partial class ViewerToolsApp
             await frames(3);
         }
 
+        // The trader first: nothing in that window was shown before, the longest wait for the HD pictures.
+        if (SteamwovenBarter() is { } barter) await Open("barter", () => OpenBarterWindow(barter), () => BarterOpen, CloseBarterByPlayer);
+        else GD.Print($"ARC-UI-6180 item windows [{tag}] barter SKIP (the map has no trader)");
         await Open("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, async () =>
         {
             var area = _inventoryPanel!._area;
@@ -67,8 +70,6 @@ public partial class ViewerToolsApp
         });
         if (loot is not null) await Open("loot", () => OpenContainerContents(loot), () => ContainerLootOpen, EndInventory);
         else GD.Print($"ARC-UI-6180 item windows [{tag}] loot SKIP (the map has no container)");
-        if (SteamwovenBarter() is { } barter) await Open("barter", () => OpenBarterWindow(barter), () => BarterOpen, CloseBarterByPlayer);
-        else GD.Print($"ARC-UI-6180 item windows [{tag}] barter SKIP (the map has no trader)");
         await CaptureHudAsync($"items-{tag}-slots", frames);
     }
 
