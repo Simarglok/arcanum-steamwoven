@@ -140,7 +140,7 @@ public partial class ViewerToolsApp
             if (!lit) GD.Print($"{EyeLightCode} eye-light npc NONE (no living NPC with room above its level among {npcs.Length} candidates)");
 
             // ARC-MAGIC-1280: the maintained glow in a save. Cast on the hero (and the NPC), F7, F8, then the same glow with no second cast.
-            var saves = System.IO.Directory.CreateTempSubdirectory("arc-magic-1280-").FullName;
+            var saves = ViewerAutomatedStorage.TempFolder("arc-magic-1280-");
             var libraryBefore = _saveLibraryForSelfTest;
             _saveLibraryForSelfTest = new(saves);
             object saved;

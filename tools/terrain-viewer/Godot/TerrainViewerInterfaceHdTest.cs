@@ -15,7 +15,7 @@ public static partial class TerrainViewerSelfTest
     private static async Task AssertInterfaceHdAsync(Node host)
     {
         var native = DisplayServer.GetName() != "headless";
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-089-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-089-selftest-");
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-089 interface HD self-test: " + why); }
         const int W = 8, H = 4;
         var legacy = new byte[W * H * 4];
