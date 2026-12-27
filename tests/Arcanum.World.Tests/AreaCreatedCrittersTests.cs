@@ -81,6 +81,41 @@ public sealed class AreaCreatedCrittersTests
         Assert.IsNull(WorldAssembly.ScriptNpcBuild(f.Combat, f.Session, Map, critter.Entity, companion: false).Combat);
     }
 
+    /// <summary>A loaded game gives a created critter's number again: the same host answers the values of the critter that has the number now, with and without the session, and an entry goes with its row in one session too.</summary>
+    [TestMethod]
+    public void A_number_given_again_after_a_load_answers_the_new_critters_values()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        // The prototype decides the hit points, as an installed prototype's do.
+        static CreatedObjectRowResult Of(SessionCreatedObject made) => WithHitPointBonus(Row(made), made.Prototype == Prototype ? 5 : 900);
+        using var loaded = Load(f.Session);
+        var first = Make(f, Spot);
+        f.Inventory.Resolver.SetCreated(new AreaCreatedCritters(f.Session, Of).Maps(new(Map)));
+        var before = Asked(f.Session, first.Entity);
+
+        // The game saved before the first critter was made: the next one made in it takes the same number, from another prototype.
+        var second = loaded.CreateObject(loaded.Version, SessionCreatedKind.Critter, Prototype + 1, new(Map), Spot).Object!;
+        Assert.AreEqual(first.Entity, second.Entity, "the number is given again");
+        Assert.AreEqual(GameSessionFailure.None, f.Inventory.Attach(loaded));
+        f.Inventory.Resolver.SetCreated(new AreaCreatedCritters(loaded, Of).Maps(new(Map)));
+        var after = Asked(loaded, second.Entity);
+        Assert.AreEqual((before.Session + 895, before.Map + 895), after, "the new critter's hit points");
+
+        // A row built again in the same session (a critter that changed the map) is read again as well.
+        f.Inventory.Resolver.SetCreated(new AreaCreatedCritters(loaded, made => WithHitPointBonus(Row(made), 5)).Maps(new(Map)));
+        Assert.AreEqual(before, Asked(loaded, second.Entity));
+
+        (int Session, int Map) Asked(GameSessionOwner session, string entity) =>
+            (session.QueryLife(WorldAssembly.ScriptNpcBuild(f.Combat, session, Map, entity, companion: false).Combat!.Target).View!.Status.MaxHitPoints,
+                session.QueryLife(f.Combat.Critter(Map, entity)!.Target).View!.Status.MaxHitPoints);
+    }
+
+    // The row with its hit point adjustment (field 27).
+    private static CreatedObjectRowResult WithHitPointBonus(CreatedObjectRowResult made, int bonus) => made with
+    {
+        Row = made.Row! with { EffectiveFields = [.. made.Row.EffectiveFields.Where(field => field.Slot != 27), new(27, AreaPresence.Value, AreaValueOrigin.Instance, bonus, [], null)] },
+    };
+
     // The placement's map for a generator of cap 1: the copy stands on the generator's own tile, nothing is asked of the map.
     private sealed class NoStepMap : Arcanum.Simulation.Items.IDropMap
     {

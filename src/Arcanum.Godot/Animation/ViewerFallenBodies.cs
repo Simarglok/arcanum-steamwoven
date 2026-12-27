@@ -233,8 +233,13 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
         _fallenVisitorVisuals.Clear();
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
         var firstSight = !Equals((ObjectMark.Of(area), ObjectMark.Of(session)), _lyingBaseline);
-        // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
-        if (!ReferenceEquals(_fallenPosesOf, ObjectMark.Of(session))) { _fallenPoses.Clear(); _fallenPosesOf = ObjectMark.Of(session); }
+        // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go, and with them (ARC-SCRIPT-6309) the dying
+        // animation a kill chose for a created critter.
+        if (!ReferenceEquals(_fallenPosesOf, ObjectMark.Of(session)))
+        {
+            _fallenPoses.Clear(); _fallenPosesOf = ObjectMark.Of(session);
+            foreach (var key in _deathAnimations.Keys.Where(k => Arcanum.Session.SessionCreatedObject.KindOf(k.Entity) == Arcanum.Session.SessionCreatedKind.Critter).ToArray()) _deathAnimations.Remove(key);
+        }
         if (firstSight) { _lyingBaseline = (ObjectMark.Of(area), ObjectMark.Of(session)); _lyingShows.Clear(); _client.ForgetDyingBarks(); _client.NoteLivingCompanionsAfresh(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
