@@ -71,11 +71,11 @@ public partial class ViewerToolsApp
             Require(AreaAiHostNow() is { } && SpellCasterNow() is not null, "the AI host and the cast host are built");
             var host = AreaAiHostNow()!;
             var candidates = host.Scene.Npcs.Where(n => n.Row.WorldX is not null && !session.QueryNpcDead(n.Entity)).Take(16).ToArray();
-            AreaAiNpc? npc = null;
-            AreaDrawCommand? plain = null;
-            if (_worldActor.Session is AreaGridSession grid)
+            // The hero is set beside the first of them that stands where it can be seen, drawn plain (or, when asked, plain but for the water it wades in).
+            async Task<(AreaAiNpc Npc, AreaDrawCommand Body)?> Beside(IEnumerable<AreaAiNpc> from, bool wading)
             {
-                foreach (var candidate in candidates)
+                if (_worldActor.Session is not AreaGridSession grid) return null;
+                foreach (var candidate in from)
                 {
                     var npcCell = LiveWorldCell(candidate.Row);
                     var place = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
@@ -85,10 +85,12 @@ public partial class ViewerToolsApp
                     await Settle(30);
                     if (session.QueryNpcDead(candidate.Entity)) continue;
                     var shown = _canvas!.AreaVisibleCommands.FirstOrDefault(c => c.Identity == candidate.Row.Key);
-                    if (shown is null || shown.Hot is null || shown.Blended) continue;
-                    npc = candidate; plain = shown; break;
+                    if (shown is null || shown.Hot is null || (wading ? shown.WadeRows == 0 || (shown with { WadeRows = 0 }).Blended : shown.Blended)) continue;
+                    return (candidate, shown);
                 }
+                return null;
             }
+            var (npc, plain) = await Beside(candidates, false) is { } found ? (found.Npc, found.Body) : ((AreaAiNpc?)null, (AreaDrawCommand?)null);
             if (npc is null || plain is null) { GD.Print($"ARC-MAGIC-045 native-smoke body-styles NONE (none of {candidates.Length} hosted NPCs is drawn plain with a hotspot beside the hero)"); return; }
             entity = npc.Entity;
             var key = npc.Row.Key;
@@ -282,6 +284,10 @@ public partial class ViewerToolsApp
             }
             Require(!session.QueryNpcDead(entity), "the critter lives for the shrunk eye candy");
             await BodyStylesShrunkEyeCandyAsync(entity, key, Write, Settle, capture, Require);
+            // A critter whose map data stores the wading flag (the sewers have such): its eye candy is lower with no flag written.
+            var waders = host.Scene.Npcs.Where(n => n.Row.WorldX is not null && !session.QueryNpcDead(n.Entity) && AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, n.Entity, n.Row))).Take(16).ToArray();
+            if (await Beside(waders, true) is { } wader) await BodyStylesShrunkEyeCandyAsync(wader.Npc.Entity, wader.Npc.Row.Key, Write, Settle, capture, Require, storedWading: true);
+            else GD.Print($"ARC-RENDER-6240 body-styles stored-wading NONE (none of {waders.Length} wading NPCs is drawn beside the hero)");
             await BodyStylesNightLightAsync(AreaAiHostNow()!, Write, Require, capture);
             GD.Print("ARC-MAGIC-045 native-smoke body-styles PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Width = plain.Destination.Width, Height = plain.Destination.Height }));
         }
@@ -298,8 +304,10 @@ public partial class ViewerToolsApp
     }
 
     // Part of stage "body-styles" (ARC-RENDER-5832, ledger R5832-1 to R5832-3): the eye candy of a critter and of the hero, a foreground with a background (the cast effect of Shrink) and an underlay (script eye candy 30, what the trap scripts play),
-    // is drawn at full size, then at half size about the body's own anchor once the shrunk flag is written; under the Original rules the underlay is the cut quarter. The hero's body halves with them.
-    private async Task BodyStylesShrunkEyeCandyAsync(string npc, AreaObjectKey npcKey, Action<string, SessionObjectFlagField, int, bool> write, Func<int, Task> settle, string? capture, Action<bool, string> require)
+    // is drawn at full size, then at half size about the body's own anchor once the shrunk flag is written; under the Original rules the underlay is the cut quarter. The hero's body halves with them. With the wading flag (ledger R6240-1) all of them stand 15 pixels
+    // lower, at half size too, and with the flag of walking on water at the anchor again; a critter whose map data stores the wading flag has them lower from the start.
+    private async Task BodyStylesShrunkEyeCandyAsync(string npc, AreaObjectKey npcKey, Action<string, SessionObjectFlagField, int, bool> write, Func<int, Task> settle, string? capture, Action<bool, string> require,
+        bool storedWading = false)
     {
         const int ShrinkSpell = 47, ScriptUnderlay = 30;
         var session = _areaSession!; var rules = session.Rules.Mode;
@@ -338,7 +346,7 @@ public partial class ViewerToolsApp
             _hud.Visible = hudShown;
             if (image is null || image.SavePng($"{capture}-{name}.png") != Error.Ok) throw new InvalidOperationException("AREA_BODY_STYLES_CAPTURE_FAILED " + name);
         }
-        async Task Check(string who, bool shrunk, bool crops, string name)
+        async Task Check(string who, bool shrunk, bool crops, string name, int? drop = null)
         {
             foreach (var (entry, variants) in new[] { (overlay, new[] { (int)EyeCandyVariant.Foreground, (int)EyeCandyVariant.Background }), (underlay, new[] { (int)EyeCandyVariant.Underlay }) })
             {
@@ -352,12 +360,12 @@ public partial class ViewerToolsApp
                 foreach (var variant in variants)
                 {
                     var part = parts[variant]; var (width, height, hotX, hotY) = Whole(part); var at = part.Destination; var by = shrunk ? 1 : 0;
-                    var seat = body!.WadeRows > 0 ? 0 : body.Destination.Y + body.Hot!.Value.Y;
+                    var lower = drop ?? (body!.WadeRows > 0 ? 15 : 0); var seat = body!.Destination.Y + body.Hot!.Value.Y + lower;
                     require((at.Width, at.Height) == (Math.Max(1, width >> by), Math.Max(1, height >> by)), $"{name}: part {variant} of {entry} on {who} is drawn {at.Width}x{at.Height} of {width}x{height}");
-                    require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && (seat == 0 || at.Y + (hotY >> by) == seat), $"{name}: part {variant} of {entry} on {who} stands about the body's anchor ({at}, body {body.Destination} {body.Hot})");
+                    require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && at.Y + (hotY >> by) == seat, $"{name}: part {variant} of {entry} on {who} stands {lower} pixels below the body's anchor ({at}, body {body.Destination} {body.Hot})");
                     var cut = crops && variant == (int)EyeCandyVariant.Underlay;
                     require((part.Source.Width, part.Source.Height) == (cut ? (at.Width, at.Height) : (((IEyeCandyPort)this).ExtraVisuals[part.Visual].Width, ((IEyeCandyPort)this).ExtraVisuals[part.Visual].Height)), $"{name}: part {variant} of {entry} on {who} takes {part.Source}");
-                    GD.Print($"ARC-RENDER-5832 body-styles eye-candy {name} object={who} entry={entry} part={variant} full={width}x{height} drawn={at.Width}x{at.Height} source={part.Source.Width}x{part.Source.Height}");
+                    GD.Print($"ARC-RENDER-5832 body-styles eye-candy {name} object={who} entry={entry} part={variant} full={width}x{height} drawn={at.Width}x{at.Height} source={part.Source.Width}x{part.Source.Height} lower={lower}");
                 }
                 ShownEyeCandyHost?.Remove(who, entry, -1, true);
                 await settle(1);
@@ -365,6 +373,12 @@ public partial class ViewerToolsApp
         }
         try
         {
+            if (storedWading)
+            {
+                await Check(npc, false, false, "npc-stored-wading", 15);
+                GD.Print($"ARC-RENDER-6240 body-styles stored-wading checked {npc}");
+                return;
+            }
             foreach (var (who, tag) in new[] { (npc, "npc"), (SessionSpellCaster.Hero, "hero") })
             {
                 session.SelectRules(RuleMode.Steamwoven);
@@ -376,13 +390,21 @@ public partial class ViewerToolsApp
                 var half = Body(who)!;
                 require(Math.Abs((double)half.Destination.Width / BodyFrameWidth(half) - ratio / 2) < 0.05, $"the body of {who} is half as large ({half.Destination})");
                 await Check(who, true, false, tag + "-shrunk");
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), true);
+                await Check(who, true, false, tag + "-shrunk-wading", 15);
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.WalksOnWater), true);
+                await Check(who, true, false, tag + "-shrunk-on-water", 0);
+                write(who, SessionObjectFlagField.Object, unchecked((int)(AreaOverlayPartRules.Wading | AreaOverlayPartRules.WalksOnWater)), false);
                 session.SelectRules(RuleMode.Original);
                 await Check(who, true, true, tag + "-shrunk-original");
                 write(who, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, false);
                 await settle(3);
                 require(Math.Abs((double)Body(who)!.Destination.Width / BodyFrameWidth(Body(who)!) - ratio) < 0.05, $"the body of {who} is full size again");
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), true);
+                await Check(who, false, false, tag + "-wading", 15);
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), false);
             }
-            GD.Print("ARC-RENDER-5832 body-styles shrunk-eye-candy checked npc and hero");
+            GD.Print("ARC-RENDER-5832 body-styles shrunk and wading eye-candy checked npc and hero");
         }
         finally
         {
