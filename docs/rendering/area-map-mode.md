@@ -226,8 +226,8 @@ They are general rules of every body, not of these maps.
   constant-alpha bodies are drawn with the base palette,
   without ambient or stationary light (`Unlit`, the `Unlit` ambient channel), and
   a wall among them never fades.
-- **Wading.** A body with `OF_WADING` and without `OF_WATER_WALKING`, as
-  serialized at T0, draws its lowest 15 destination rows (after scale) at alpha
+- **Wading.** A body with `OF_WADING` and without `OF_WATER_WALKING` stands 15
+  pixels lower (`Sunk`) and draws its lowest 15 destination rows (after scale) at alpha
   92, which replaces every other alpha of those rows; a flat wading body is
   drawn whole at alpha 92 (`WadeRows`, relative to the destination, so a moved
   command keeps its water line). Light still applies. An additive or multiply
@@ -255,9 +255,10 @@ during the map smoke. Observed on all
 five maps (multiply on both void maps, alpha 95 in the mine, wading in both
 sewers).
 
-Not covered: wading is the T0 flag only (the original recomputes it from the tile when
-an object moves, a source reading not checked in the executable, F0; the walking
-actor never wades); shadows (the original also darkens a wading body's shadow,
+The flag follows the tile at every change of place of the hero, a companion, an NPC and a created
+critter ([ledger R6282-1 to R6282-7](../research/ledger/ARC-WORLD-6282.md), `AreaWading`); an NPC that has not moved keeps the map data's.
+
+Not covered: an item that comes to lie in water (#6356); a flat wading body, which the original does not draw whole (#6355); shadows (the original also darkens a wading body's shadow,
 source reading, F0); frozen, stoned, `OF_DONTLIGHT` and
 animated-dead tints.
 
@@ -998,7 +999,7 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   NPC the AI host moves is placed on (a walk step, a knockback slide, a route relocation) reaches the viewer as an `Entered` notice, and the shown map's tile script for that cell runs with
   the NPC as the triggerer, as a following companion's does (`RunCompanionTileScripts`). The stage takes the NPC named 6627 (the Molochean agent) of the window; the tiles of script 1724 (global flag 2323 set, the triggerer named 6627, then destroy) are its exit. It orders it a walk onto another such tile with the flag clear (the script runs and leaves it) and with the flag set (the
   script runs and destroys it): `ARC-DEV-206 native-smoke npc-tile PASS`. The agent stands in the map data with the object flag off (ARC-SCRIPT-1360), so the stage first switches it on as a script's toggle state does (ARC-BUG-1503). Notices wait while a conversation is open and run after it; an NPC gone or dead when its notice is read runs nothing. A follower is not told (the companion drive runs the scripts of a companion of the shown map; a companion carried from another map has none yet); visitors from another map, jumps, teleport
-  arrivals and created critters do not notify yet, nor does the wading test or a new sector's script and point 27 (GR12 stays open for them). ARC-DEV-298: a companion the AI host pushes (knockback, `PushSlide`) sends the same notice; its catch-up to the leader and route relocations stay the companion drive's.
+  arrivals and created critters do not notify yet, nor does a new sector's script and point 27 (GR12 stays open for them). ARC-DEV-298: a companion the AI host pushes (knockback, `PushSlide`) sends the same notice; its catch-up to the leader and route relocations stay the companion drive's.
 - **Tile script float lines (ARC-DEV-298, B20, SM16).** Only when named (`./arcanum smoke map "crash site cave" --stages tile-ghost --hero human-male`, AI on): the hero is put on the first tile of script 2768 and the tile's entry is run as a step does. With the story flag 2672 clear the script returns at line 3 and casts nothing (control); with it set the run goes loop for, cast spell on (line 8), call-ex (line 9) into script 2789, whose float line (23) is read from its DLG and queued for the floater field (`ARC-DEV-298 float`): `ARC-DEV-298 native-smoke tile-ghost PASS`. ARC-DEV-338 (B53, F7) extends the stage: spell 216 has no caster, so its run has no casting goal and begins by the magic-tech event 2 ms after the cast (0x455C30, [GT224](../architecture/goal-table.md)); the stage ticks the area clock until the run's Begin has logged the spoken-with-dead flag and the two eye candies (entries 1298 and 1299, the ghost's picture), then requires the viewer to have posted the cast log, the eye candy to play on the ghost and to be among the moving bodies (`ARC-DEV-338 tile-ghost eye candy shown`).
 - **Container clicks (ARC-DEV-299, B23, SM16).** Only when named (`./arcanum smoke pr --stages container-click --sector 1409,1314`, with a hero): each standing container of the window is clicked as the player does (the hero stood beside it, `HoverPointAsync`, `AreaSmokeClick`, frames until the loot window opens). An admitted container that is pickable must open its loot window, every admitted rubbish bin or can (prototype 3075) must open, a locked one must answer `Locked` with no window, a container under a drawn roof pixel is recorded as `ROOF` (RF10: the original picks nothing there) and one with no standable cell within reach as `UNREACHABLE`; neither fails. On the town window: 27 containers, 13 opened, 3 locked refused, 8 roofed, 1 unreachable, rubbish 4/4: `ARC-DEV-299 native-smoke container-click PASS`. **Sample by default (ARC-DEV-395):** without `--all` the stage clicks at most 3 containers (ARC-DEV-4417: an admitted rubbish bin, a locked one and another opening one; `ARC-DEV-395 container-click SAMPLE n of N` names them) and the figures above are those of `--all` (600 s of slot on an idle Mac, 675 s in the speed diagnosis; the sample takes about 40 s, 332 s as the sample of 8). What the sample no longer proves: the pick and click path of the other containers; the game-state half (every container opens or refuses as the session admits, every admitted bin opens) is the headless `QuestScenarioContainerRealDataTests` over the whole window. See [the B23 re-check](../research/open-bugs.md).
 - **World time on the frame clocks (ARC-DEV-125, MIG12 S6).** Part of the map stage (after the far click, with a hero and a lighting driver): the

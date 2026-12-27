@@ -589,6 +589,27 @@ public sealed class AreaCompanionTests
     }
 
     [TestMethod]
+    [DataRow(1, true, 0u), DataRow(1, false, AreaOverlayPartRules.Wading), DataRow(2, true, 0u)]
+    public void AFollowerThatComesIntoTheWaterWadesAndOneTheDataPutThereComesOutDry(int shownMap, bool waterAhead, uint stored)
+    {
+        // Water from x = 14 on, or up to it; the group's home map is 1, so on map 2 the follower was brought along and its first tile is asked at once.
+        var (session, group, pc) = OpenGroundFollow(RuleMode.Steamwoven);
+        using var _ = session;
+        var companion = group.Companions.Single(); var wading = new AreaWading(); var start = companion.Grid.Chart.ToWorld(new(14, 40)).X;
+        bool Wet(CellCoord cell) => cell.X >= start == waterAhead;
+        bool Wades() => AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, companion.Entity, stored));
+        var turns = new List<bool>();
+        for (var i = 1; i <= 100; i++)
+        {
+            group.Drive(session, pc.State, SimulationTime.At(i, 20));
+            if (wading.Follow(session, shownMap, AreaWading.Of(session, shownMap, null, group, null, 0), _ => stored, cell => Wet(cell))) turns.Add(Wades());
+            var world = companion.Grid.Chart.ToWorld(companion.Grid.State.CommittedCell);
+            Assert.AreEqual(Wet(new((int)world.X, (int)world.Y)), Wades(), $"at {companion.Grid.State.CommittedCell}");
+        }
+        CollectionAssert.AreEqual(new[] { waterAhead }, turns, "one change on the whole way");
+    }
+
+    [TestMethod]
     [DataRow(RuleMode.Original), DataRow(RuleMode.Steamwoven)]
     public void AHeldFollowerStandsWhileTheHeroGoesOnAndComesAfterTheHold(RuleMode rules)
     {

@@ -158,6 +158,7 @@ public partial class ViewerToolsApp
         "worn-light",
         "relight",
         "critter-light",
+        "wading",
         "walked-offset",
         "eye-light",
         "summon-flash",
