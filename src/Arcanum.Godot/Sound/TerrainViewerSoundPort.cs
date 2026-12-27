@@ -81,10 +81,8 @@ public partial class TerrainViewerApp : ISoundPort
     private protected (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false) => _sound.PlayCueAt(cue, x, y, size, kind, loop);
     private protected (int Id, ViewerAudioResult? Result)? PlayHeroFootstep(AreaGridSession grid) => _sound.PlayHeroFootstep(grid);
     private void PlayPickupSound(string item) => _sound.PlayPickupSound(item);
-    private void PlayAttackStartSounds(int? attackSoundRoll) => _sound.PlayAttackStartSounds(attackSoundRoll);
     private void PlayAmmunitionRefusalSound(ObjectSoundFields? weapon, long x, long y) => _sound.PlayAmmunitionRefusalSound(weapon, x, y);
     private void PlayHeroAmmunitionRefusalSound(AttackRefusal? refusal) => _sound.PlayHeroAmmunitionRefusalSound(refusal);
-    private void PlayNpcAmmunitionRefusalSound(string npc, AttackRefusal? refusal) => _sound.PlayNpcAmmunitionRefusalSound(npc, refusal);
     private void PlayStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord? target, string targetEntity, AttackResolution? resolution, bool flies) => _sound.PlayStrikeSounds(attacker, weapon, target, targetEntity, resolution, flies);
     private void PlayObjectStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord struck, SessionObjectAttackResult result) => _sound.PlayObjectStrikeSounds(attacker, weapon, struck, result);
     private void ForgetDyingBarks() => _sound.ForgetDyingBarks();

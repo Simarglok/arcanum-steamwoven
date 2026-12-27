@@ -601,7 +601,7 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.AmmunitionRefused:
                     // ARC-COMBAT-2710: an ordinary attack (critter, object or wall) the ammunition check refused.
-                    PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
+                    _sound.PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
                     break;
                 case AreaAiNoticeKind.Hit:
                     AiHit(notice, notice.StrikeWeapon, notice.Result!.Shots.Count > 0);
