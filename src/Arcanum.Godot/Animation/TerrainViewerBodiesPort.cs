@@ -58,7 +58,7 @@ public partial class TerrainViewerApp : IBodiesPort
     private void NoteRewielded(AreaAiHost host, string npc) => _bodies.NoteRewielded(host, npc);
     private bool WasRewielded(AreaAiHost host, string npc) => _bodies.WasRewielded(host, npc);
 
-    private protected GaitTiming? NpcBodyTiming(string entity) => _bodies.NpcBodyTiming(entity);
+    private protected GaitTiming? NpcBodyTiming(string entity, AreaObjectRecord row) => _bodies.NpcBodyTiming(entity, row);
     private AreaVisualRecord? BodyVisualOf(AreaLoadResult area, string entity) => _bodies.BodyVisualOf(area, entity);
     private AreaBodyMoves BodyMovesOf(AreaLoadResult area, AreaVisualRecord visual) => _bodies.BodyMovesOf(area, visual);
     private protected AreaBodyArmedLoad ArmedArt(AreaLoadResult area, AreaVisualRecord visual, string entity, int animation, int weapon, int shield) => _bodies.ArmedArt(area, visual, entity, animation, weapon, shield);

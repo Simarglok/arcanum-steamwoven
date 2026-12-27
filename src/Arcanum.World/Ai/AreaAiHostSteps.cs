@@ -97,7 +97,7 @@ public sealed partial class AreaAiHost
         var direction = AreaCombatHost.Facing(from, next) ?? NeighborDirection.XPlus;
         // ARC-WORLD-5458: a follower's own grid asks the same pace when it admits the step.
         // ARC-WORLD-5468: and the same body's timing (the group's TimingOf).
-        var timing = (_scene.Shared.Timing is null ? null : _scene.Shared.BodyTiming(id) ?? _scene.Shared.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
+        var timing = (_scene.Shared.Timing is null ? null : _scene.Shared.BodyTiming(id, npc.Row) ?? _scene.Shared.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.

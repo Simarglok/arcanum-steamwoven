@@ -143,8 +143,11 @@ public sealed class AreaExtraArt : IDisposable
     /// <summary>The ART that times an attack, a skill or a throw of the body <paramref name="aid"/> (<see cref="AreaCritterArtFiles.Armed"/>); null also while the name table of a monster or unique NPC does not read.</summary>
     public AreaAiAttackArt? CritterArmedArt(uint aid, AreaAiAttackArtRequest wanted) => CritterNamesRead(aid) ? CritterFiles.Armed(aid, wanted) : null;
 
+    /// <summary>The step timing of the body <paramref name="aid"/> with the weapon part and shield it shows (<see cref="AreaCritterArtFiles.Timing"/>); null also while the name table of a monster or unique NPC does not read.</summary>
+    public GaitTiming? CritterTiming(uint aid, (int Weapon, int Shield) shown) => CritterNamesRead(aid) ? CritterFiles.Timing(aid, shown.Weapon, shown.Shield) : null;
+
     private AreaCritterArtFiles CritterFiles => _critterFiles ??= new(MappedName, path => _stack.Resolve(path).Winner is not null,
-        path => _stack.Resolve(path).Winner is { } winner && _stack.ReadStart(winner, ArtDecoder.HeaderBytes) is { Status: ContentReadStatus.Read } read ? read.Bytes : null);
+        (path, count) => _stack.Resolve(path).Winner is { } winner && _stack.ReadStart(winner, count) is { Status: ContentReadStatus.Read } read ? read.Bytes : null);
 
     private bool CritterNamesRead(uint aid) =>
         (aid >> 28) switch { 12 => Table(AreaMappingRole.MonsterNames), 13 => Table(AreaMappingRole.UniqueNpcNames), _ => _noTable } is not null;

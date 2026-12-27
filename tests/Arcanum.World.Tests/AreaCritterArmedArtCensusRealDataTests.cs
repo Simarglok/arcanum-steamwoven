@@ -23,10 +23,10 @@ public sealed class AreaCritterArmedArtCensusRealDataTests
             .ToDictionary(role => role, role => AreaObjectArt.ReadNameTable(stack.Read(stack.Resolve(AreaObjectArt.MappingPath(role)).Winner!).Bytes!)!);
         string? Name(AreaMappingRole role, int number) => tables[role].GetValueOrDefault(number);
         int headers = 0; double headerMs = 0, slowest = 0;
-        var arts = new AreaCritterArtFiles(Name, path => stack.Resolve(path).Winner is not null, path =>
+        var arts = new AreaCritterArtFiles(Name, path => stack.Resolve(path).Winner is not null, (path, count) =>
         {
             var clock = Stopwatch.StartNew();
-            var start = stack.ReadStart(stack.Resolve(path).Winner!, ArtDecoder.HeaderBytes).Bytes;
+            var start = stack.ReadStart(stack.Resolve(path).Winner!, count).Bytes;
             var ms = clock.Elapsed.TotalMilliseconds; headers++; headerMs += ms; slowest = Math.Max(slowest, ms);
             return start;
         });
