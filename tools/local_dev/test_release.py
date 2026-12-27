@@ -62,6 +62,8 @@ class FakeGitHub:
         if path.endswith("releases?per_page=100"):
             return json.dumps([self.releases[:1], self.releases[1:]])  # two pages
         row = next(row for row in self.releases if row["id"] == int(path.rsplit("/", 1)[1]))
+        if self.fault == "stop" and "PATCH" in arguments:
+            raise release.Stopped("stopped by signal 15")
         if "DELETE" in arguments:
             assert row["draft"], "a published release is never deleted"
             self.releases.remove(row)
@@ -70,7 +72,8 @@ class FakeGitHub:
             if self.fault == "publish":
                 raise release.ReleaseError("gh api: 502")
             row["draft"] = False
-            self.tags[row["tag_name"]] = row["target"]
+            self.tags[row["tag_name"]] = "0" * 40 if self.fault == "wrong tag" else row["target"]
+            row["prerelease"] = self.fault != "no prerelease"
             if self.fault == "lost answer":
                 raise release.ReleaseError("gh api: no answer")
         return json.dumps(row)
@@ -85,6 +88,8 @@ class FakeGitHub:
             assets = assets[:1]
         if self.fault == "short":
             assets[1]["size"] -= 1
+        if self.fault == "no digest":
+            assets[1]["digest"] = None
         if self.fault == "changed":
             assets[1]["digest"] = "sha256:" + "0" * 64
         self.add(arguments[2], arguments[arguments.index("--target") + 1], True, self.notes, assets)
@@ -211,12 +216,16 @@ class ReleaseTests(unittest.TestCase):
         self.commit("Merge pull request #9 from x/y", "ARC-DEV-9: /Users/somebody/secret")
         self.install(self.git("rev-parse", "HEAD"))
         self.hub.add("nightly-2026-12-20", self.first)
-        self.refused("the release text: ")
+        self.assertEqual(self.release(dry_run=True), "nightly-2026-12-28")  # a title is left out, as it would stop every later release too
+        self.assertIn("- a merged pull request ([#9]", self.printed.getvalue())
+        self.assertNotIn("somebody", self.printed.getvalue())
+        with mock.patch.object(release, "previous", return_value=None), mock.patch.object(release, "REPOSITORY", "x"), mock.patch.object(release, "WEB", "/Users/somebody"):
+            self.refused("the release text: ")
         self.assertEqual(self.hub.writes(), [])
 
     def test_a_failed_upload_shows_nothing_and_the_next_run_starts_again(self) -> None:
         installed = {path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()}
-        for fault, reason in (("upload", "connection reset"), ("short", "another size"), ("changed", "another SHA-256"), ("publish", "could not be made visible")):
+        for fault, reason in (("upload", "connection reset"), ("short", "another size"), ("changed", "another SHA-256"), ("no digest", "another SHA-256"), ("publish", "could not be made visible")):
             self.hub = FakeGitHub()
             self.hub.fault = fault
             self.refused(reason)
@@ -225,6 +234,51 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(self.release(), "nightly-2026-12-28", fault)
             self.assertEqual(len(self.hub.releases), 1, fault)
         self.assertEqual({path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()}, installed)
+
+    def test_a_wrong_tag_or_state_after_the_last_step_is_said_and_nothing_is_changed(self) -> None:
+        for fault in ("wrong tag", "no prerelease"):
+            self.hub = FakeGitHub()
+            self.hub.fault = fault
+            self.refused("is published, but its tag is at")
+            self.assertEqual(self.hub.visible(), ["nightly-2026-12-28"])
+
+    def test_a_stop_at_the_last_step_ends_the_run(self) -> None:
+        self.hub.fault = "stop"
+        with self.assertRaises(release.Stopped):
+            self.release()
+        self.assertEqual((self.hub.visible(), list(self.scratch.iterdir())), ([], []))
+
+    def test_a_package_replaced_while_it_is_read_is_refused(self) -> None:
+        copy = release.shutil.copyfile
+
+        def replaced(source: Path, target: Path) -> Path:
+            self.install(self.second, only="win")
+            return copy(source, target)
+        with mock.patch.object(release.shutil, "copyfile", replaced):
+            self.refused("replaced while it was read")
+        self.assertEqual(self.checked, [])
+
+    def test_a_stop_signal_ends_the_command_and_gh_failures_are_named(self) -> None:
+        def stop(**_: object) -> str:
+            os.kill(os.getpid(), release.signal.SIGTERM)
+            return "t"
+        kept = {number: release.signal.getsignal(number) for number in (release.signal.SIGTERM, release.signal.SIGHUP)}
+        self.addCleanup(lambda: [release.signal.signal(number, handler) for number, handler in kept.items()])
+        printed = io.StringIO()
+        with mock.patch.object(release, "release", side_effect=stop), mock.patch.object(package, "main_checkout", return_value=self.repo), redirect_stdout(printed):
+            self.assertEqual(release.run(argparse.Namespace(dry_run=False, daily=True, no_fetch=True)), release.FAIL)
+        self.assertIn("RELEASE FAIL stopped by signal 15", printed.getvalue())
+        program = self.root / "bin" / "gh"
+        program.parent.mkdir()
+        program.write_text("#!/bin/sh\n[ $1 = good ] && echo answer && exit 0\n[ $1 = slow ] && exec sleep 20\necho 'HTTP 502' >&2; exit 1\n")
+        program.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{program.parent}:/bin:/usr/bin"}):
+            self.assertEqual(release.gh("good"), "answer\n")
+            for word, reason in (("bad", "HTTP 502"), ("slow", "no answer in 0.2 s")):
+                with self.assertRaisesRegex(release.ReleaseError, reason):
+                    release.gh(word, seconds=0.2 if word == "slow" else 20)
+        with mock.patch.dict(os.environ, {"PATH": str(self.root)}), self.assertRaisesRegex(release.ReleaseError, "cannot be started"):
+            release.gh("good")
 
     def test_a_lost_answer_to_the_last_step_is_read_back(self) -> None:
         self.hub.fault = "lost answer"
@@ -387,6 +441,14 @@ class PackageCheckTests(unittest.TestCase):
                 handle.writestr(name, "x")
             self.assertIn("outside the folder", check(number)[0])
         self.assertFalse((self.root / "out.dll").exists())
+        package.zip_folder(product, archive)
+        damaged = bytearray(archive.read_bytes())
+        with zipfile.ZipFile(archive) as handle:
+            row = max(handle.infolist(), key=lambda row: row.compress_size)
+        start = row.header_offset + 30 + len(row.filename)
+        damaged[start:start + row.compress_size] = b"\xff" * row.compress_size
+        archive.write_bytes(damaged)
+        self.assertIn("cannot be read", check(8)[0])
         archive.write_bytes(b"no zip")
         self.assertIn("cannot be read", check(9)[0])
 

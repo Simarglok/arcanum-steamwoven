@@ -211,7 +211,7 @@ The profiling package and a candidate build are never published.
    draft is made visible, which also makes the tag. A run that fails before that leaves at most the draft; the next run removes it (only a draft with this tool's
    mark, read again right before) and starts again. **Nothing published is deleted or replaced**, neither a release nor a tag.
 5. **The release text** names the commit, the checks that ran (a build by hand: that the full map chain did not run on it), the merged pull requests since the nearest published
-   build, how to install on each system and that the player needs their own copy of the game. It is public and goes through the same check for personal text.
+   build (a title with a path or an address is left out), how to install on each system and that the player needs their own copy of the game. It is public and goes through the same check for personal text.
 6. **The account.** The `gh` login of this Mac for `Simarglok`; another active account is switched with `gh auth switch`, and an account that stays another one is refused.
    The tool reads, prints and stores no token. The launchd agent of the [daily](#daily-package-build-arc-dev-062) needs no change: its `PATH` has `gh`, and the daily already
    asks GitHub with the same login from there (the `windows-tests` lines of its log). The first upload from the agent is still to be seen.
@@ -375,7 +375,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
 7. `./arcanum release --daily` ([publishing](#publishing-on-github-arc-dev-6398), ARC-DEV-6398), only when both packages of this day were made and installed. When it fails, the
    packages stay installed, the report names the failure and ends `RESULT FAIL release failed`, and nothing is recorded against the commit. **The next daily repeats it**, also
    one that builds nothing (a packaged or known red commit; its lines go under the last report) or that ends red: then it publishes the installed packages of the last green
-   day, if both are the daily's own, of one commit and not published yet. It uploads nothing while the owner plays. A package held because the owner played is
+   day, if both are the daily's own, of one commit and not published yet. A day that ends in another way (a failed or held package, export gates that did not count
+   because the owner played, a stop) leaves it to the day after. It uploads nothing while the owner plays. A package held because the owner played is
    published by the run that installs it.
 
 **Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 from its

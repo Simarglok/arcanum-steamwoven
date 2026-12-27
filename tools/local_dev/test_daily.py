@@ -243,6 +243,18 @@ class DailyTests(unittest.TestCase):
         self.write_build("windows", "1" * 40, package.MAP_SMOKE_NOT_RUN)  # one made by hand
         self.assertEqual(self.run_daily(), daily.FAIL)
         self.assertEqual(self.names(), [])
+        self.write_build("windows", "2" * 40)  # of two commits
+        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertEqual(self.names(), [])
+        self.write_build("windows", "1" * 40)
+        for name in ("smoke", "export-gates"):  # a day that was stopped publishes nothing either
+            self.codes = {name: 143}
+            self.assertEqual(self.run_daily(force=True), daily.FAIL)
+            self.assertNotIn("release", self.names(), name)
+            self.calls.clear()
+        self.codes = {"dotnet": 1}
+        self.run_daily(force=True)
+        self.calls.clear()
         with mock.patch.object(daily.run_queue, "playing_state", return_value={"since": 1.0, "until": None}):
             self.write_build("windows", "1" * 40)
             self.run_daily()

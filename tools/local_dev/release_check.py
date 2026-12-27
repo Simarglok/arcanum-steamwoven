@@ -20,6 +20,7 @@ import struct
 import subprocess
 from typing import Iterator, Mapping
 import zipfile
+import zlib
 
 from . import ffmpeg_build, licences, mac_image, package
 
@@ -227,7 +228,7 @@ def check_file(archive: Path, key: str, commit: str, work: Path, identity: Ident
             if key == "mac" and readme.is_file():
                 found = found + [f"{mac_image.README}: {kind}" for kind in personal(readme.read_bytes(), True, identity)]
             return found + check_product(product, key, commit, identity)
-    except (mac_image.ImageError, OSError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
+    except (mac_image.ImageError, OSError, zipfile.BadZipFile, zlib.error, RuntimeError, subprocess.SubprocessError) as error:
         return [f"cannot be read: {error}"]
 
 

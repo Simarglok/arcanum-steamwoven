@@ -47,6 +47,10 @@ class ReleaseError(Exception):
     pass
 
 
+class Stopped(Exception):
+    """A stop signal: no failure of gh, so nothing that catches one takes it for that."""
+
+
 class AlreadyPublished(ReleaseError):
     pass
 
@@ -169,7 +173,8 @@ def plain(text: str) -> str:
     return text.replace("@", "@<!-- -->")
 
 
-def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequence[dict[str, object]], before: Published | None) -> str:
+def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequence[dict[str, object]], before: Published | None,
+          identity: release_check.Identity) -> str:
     commit = builds[0].commit
     of = {build.key: build for build in builds}
     lines = [MARK, f"A test build of the unfinished game from [`{commit[:10]}`]({WEB}/commit/{commit}) of `main` ({moment.replace('T', ' ').replace('Z', ' UTC')}).", "",
@@ -184,8 +189,9 @@ def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequ
     if before is None:
         lines.append("This is the first published build.")
     else:
-        titles = merged_titles(root, before.commit, commit)
-        lines += [f"- {plain(title) or 'merged'} ([#{number}]({WEB}/pull/{number}))" for number, title in titles[:TITLES]]
+        # A title with a path or an address is left out: it would stay in the range and stop every later release.
+        titles = [(number, "" if release_check.check_text({"title": title}, identity) else title) for number, title in merged_titles(root, before.commit, commit)]
+        lines += [f"- {plain(title) or 'a merged pull request'} ([#{number}]({WEB}/pull/{number}))" for number, title in titles[:TITLES]]
         if len(titles) > TITLES:
             lines.append(f"- and {len(titles) - TITLES} more")
         lines += ["" if titles else "No merged pull request.", f"[All changes since {before.tag}]({WEB}/compare/{before.tag}...{tag})"]
@@ -227,7 +233,7 @@ def wrong_files(release: dict[str, object], files: Sequence[Path]) -> list[str]:
         row = held.get(path.name)
         if row is None or row["state"] != "uploaded" or row["size"] != path.stat().st_size:
             wrong.append(f"{path.name} is missing or has another size")
-        elif row.get("digest") not in (None, "", f"sha256:{sha256(path)}"):  # GitHub gives it for new uploads
+        elif row.get("digest") != f"sha256:{sha256(path)}":
             wrong.append(f"{path.name} has another SHA-256")
     return wrong
 
@@ -295,7 +301,7 @@ def release(*, root: Path, output: Path, dry_run: bool, fetch: bool = True, call
             found += [f"{build.asset}: {line}" for line in check(copy, build.key, commit, place, identity)]
             rows.append({"system": build.system, "file": build.asset, "bytes": copy.stat().st_size, "sha256": sha256(copy)})
         described = json.dumps({"schema": SCHEMA, "tag": tag, "commit": commit, "date": moment[:10], "time": moment, "packages": rows}, indent=2) + "\n"
-        text = notes(root, tag, moment, builds, rows, previous(root, commit, published))
+        text = notes(root, tag, moment, builds, rows, previous(root, commit, published), identity)
         title = f"Nightly build {tag.removeprefix('nightly-')} ({commit[:10]})"
         found += release_check.check_text({BUILD_FILE: described, "the release text": text}, identity)
         if len(described.encode()) > BUILD_LIMIT:
@@ -346,7 +352,7 @@ def configure(command: argparse.ArgumentParser) -> None:
 
 def run(args: argparse.Namespace) -> int:
     def stopped(number: int, _frame: object) -> None:
-        raise ReleaseError(f"stopped by signal {number}")
+        raise Stopped(f"stopped by signal {number}")
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, stopped)
     try:
@@ -359,7 +365,7 @@ def run(args: argparse.Namespace) -> int:
     except AlreadyPublished as done:
         say(f"{'NOTHING' if args.daily else 'FAIL'} {done}")
         return PASS if args.daily else FAIL
-    except (ReleaseError, package.PackageError, OSError) as error:
+    except (ReleaseError, Stopped, package.PackageError, OSError) as error:
         say(f"FAIL {error}")
         return FAIL
     say(f"PASS dry run {tag}, nothing was sent" if args.dry_run else f"PASS published {tag} {WEB}/releases/tag/{tag}")
