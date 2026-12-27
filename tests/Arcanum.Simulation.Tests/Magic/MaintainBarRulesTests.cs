@@ -70,6 +70,18 @@ public sealed class MaintainBarRulesTests
     }
 
     [TestMethod]
+    public void A_slots_hover_marks_the_target_else_the_summoned_object_else_the_caster_Mb6()
+    {
+        SpellRunObject hero = new("hero", SpellObjectFacts.PcType), orc = new("orc", SpellObjectFacts.NpcType), sword = new("sword", 5);
+        var tile = Run(3, 21) with { Parent = hero, TargetTile = new(8, 5) };
+        Assert.AreEqual("orc", MaintainBarRules.MarkedObject(tile with { Target = orc }, null), "a critter");
+        Assert.AreEqual("sword", MaintainBarRules.MarkedObject(tile with { Target = sword }, "piece"), "an item: itself, before anything summoned");
+        Assert.AreEqual("piece", MaintainBarRules.MarkedObject(tile, "piece"), "a tile: the newest summoned object");
+        Assert.AreEqual("hero", MaintainBarRules.MarkedObject(tile, null), "a tile with nothing summoned: the caster");
+        Assert.IsNull(MaintainBarRules.MarkedObject(Run(3, 21), null));
+    }
+
+    [TestMethod]
     public void Notes_apply_in_order_and_a_freed_runs_slot_empties()
     {
         var runs = new Dictionary<int, SpellRun> { [3] = Run(3, 12), [8] = Run(8, 20) };

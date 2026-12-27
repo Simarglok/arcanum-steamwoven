@@ -9,10 +9,9 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-MAGIC-026: the original's maintain bar on the top strip (docs/world/spell-cast-host.md#the-maintain-bar-arc-magic-026; ledger
 // MB1–MB9). The view draws the session's bar (GameSessionOwner.QueryMaintainBar): an empty open slot its SplSlt art, a slot holding a
-// maintained spell its icon, a closed slot (at or beyond the hero's intelligence / 4) its plugged art. A press plays 3000 and the
-// release over the slot 3001; the release over a slot that shows a run stops that spell through the cast host (0x57C370 → 0x457110).
-// The pointer entering such a slot shows the spell's description as the hotkey bar does (0x57C3F0 → 0x5507E0). When the open count
-// drops, a slot it closes while showing a run is clicked, so its spell stops (0x57C4B0 → 0x553670).
+// maintained spell its icon, a closed slot (at or beyond the hero's intelligence / 4) its plugged art. A press plays 3000 and the release over the slot 3001; the release over a slot
+// that shows a run stops that spell through the cast host (0x57C370 → 0x457110). The pointer entering such a slot shows the spell's description as the hotkey bar does (0x57C3F0 → 0x5507E0)
+// and marks the spell's object on the map (0x43C270, AreaMaintainMark). When the open count drops, a slot it closes while showing a run is clicked, so its spell stops (0x57C4B0 → 0x553670).
 public partial class TerrainViewerApp
 {
     private protected AreaMaintainBarView? _maintainBarView;
@@ -21,9 +20,9 @@ public partial class TerrainViewerApp
     private (ObjectMark Session, int Open)? _maintainBarOpen;
     private protected int _maintainStopsForSelfTest;
     private string? _maintainNotice;
+    private protected readonly AreaMaintainMark _maintainMark = new();
 
-    /// <summary>Per frame while the bars show: the bar's view on the top strip, its look redrawn when the session, the open count or the
-    /// art changed.</summary>
+    /// <summary>Per frame while the bars show: the bar's view on the top strip, its look redrawn when the session, the open count or the art changed.</summary>
     private void SyncMaintainBar()
     {
         if (_gameBarPanel is null || _areaSession is not { } session) return;
@@ -84,13 +83,12 @@ public partial class TerrainViewerApp
         _maintainBarShown = null;
     }
 
-    /// <summary>The pointer entered maintain slot <paramref name="slot"/> (0x57C3F0): a slot showing a run describes its spell as a
-    /// hotkey spell entry does (0x5507E0). The hovered object of the original's second step (0x43C270) is not built.</summary>
+    /// <summary>The pointer entered maintain slot <paramref name="slot"/> (0x57C3F0): a slot showing a run describes its spell as a hotkey spell entry does (0x5507E0) and its object becomes the hovered one (0x43C270). An open dialog takes the event first (DB2).</summary>
     private void MaintainSlotEntered(int slot)
     {
-        if (_areaSession is not { } session || MaintainBarRules.Hovered(session.QueryMaintainBar(), slot) is not { } run
-            || session.QuerySpellRuns()[run] is not { } spell) return;
+        if (ConversationOpen || _areaSession is not { } session || MaintainBarRules.Hovered(session.QueryMaintainBar(), slot) is not { } run || session.QuerySpellRuns()[run] is not { } spell) return;
         DescribeHotkey(session, new HotkeyEntry(HotkeyKind.Spell, Index: spell.Spell), dragged: false);
+        _maintainMark.Mark(SpellCasterNow()?.MaintainedObject(slot), TerrainCanvas.ActorSentinel, _groundOnly.Select(body => (body.Key, body.Value.Entity)), id => _spellCastMap?.Row(id));
     }
 
     private string MaintainBarStatus() => _maintainNotice is null ? "" : " | " + _maintainNotice;

@@ -10,7 +10,7 @@ MG3, MG11, MG19 with Original switches, MG6 as in the original, MG28 fixed in bo
 
 the stacking ban and cancels by `Cancels_SF:`/`Cancels_EnvSF:` (ARC-MAGIC-011, oracle F3; MG30 and MG32 fixed with switches, MG33 as in the original — owner decision 2026-10-21).
 
-The cast in the viewer (ARC-MAGIC-015) also creates sustained runs; the maintain strip of the top panel (ARC-MAGIC-026, MT20b) shows them in five slots (INT / 4 open, not more than 5; MG12 fixed in both modes) and a click on a slot interrupts the spell (checked against the exe, MB1–MB9, F2; smoke L2);
+The cast in the viewer (ARC-MAGIC-015) also creates sustained runs; the maintain strip of the top panel (ARC-MAGIC-026, MT20b) shows them in five slots (INT / 4 open, not more than 5; MG12 fixed in both modes) and a click on a slot interrupts the spell (checked against the exe, MB1–MB9, F2; smoke L2); pointing at a slot describes its spell and marks the spell's object on the map: the target, else what it summoned, else the caster (ARC-UI-5769, MB6);
 
 runs with BEGIN done and the strip are saved (ARC-DEV-210, schema 73; runs before BEGIN with a saved cast or missile — ARC-DEV-289, ARC-DEV-318), a run waiting for a callback stands in Begin or End and is saved with the others.
 
@@ -20,7 +20,7 @@ Evidence: `SessionSpellRunEndTests`, `SessionSpellRunListTests`, `QuestScenarioS
 
 ## Left
 
-Pointing at a slot of the maintain strip does not name the object the spell holds (no issue).
+None.
 
 ## Documents
 
