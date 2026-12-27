@@ -44,4 +44,32 @@ public sealed class QuestScenarioShiftWindowRealDataTests
         Assert.AreEqual(opens ? 1 : 0, world.Log.Of("container-open").Count(e => e.Subject == container.Entity), "the container opened");
         Assert.AreEqual(!opens, world.Actions.NoWalkEnds.Contains(container.Entity), "the refusal is told");
     }
+
+    // The clear first step (0x425840) of the two-tile reach over the installed walls: a container seen from two tiles away on a straight line.
+    [TestMethod, TestCategory("RealData")]
+    public void The_step_toward_a_target_two_tiles_away_is_not_clear_through_a_wall()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, default, sector: Town);
+        world.StartAi();
+        world.Frames(10);
+        int clear = 0, blocked = 0;
+        foreach (var container in world.Containers())
+        {
+            world.ClickContainer(container); // names the target; the placement below ends its order
+            for (var i = 0; i < 25; i++)
+            {
+                var (dx, dy) = (i % 5 - 2, i / 5 - 2);
+                if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != 2 || dx % 2 != 0 || dy % 2 != 0) continue; // on a straight line
+                var at = new CellCoord((int)container.Row.WorldX!.Value + dx, (int)container.Row.WorldY!.Value + dy);
+                if (!world.Actions.Place(at) || world.HeroCell != at) continue;
+                var middle = new CellCoord(at.X - dx / 2, at.Y - dy / 2);
+                var open = world.Actions.Adapter.StepOpen(at, middle);
+                var toward = world.Actions.Adapter.StepTowardClear(container.Entity);
+                if (open) Assert.IsTrue(toward, $"{container.Entity} from {at.X},{at.Y}"); // a critter alone keeps the step from being open and is not counted
+                if (toward) clear++; else blocked++;
+            }
+        }
+        Assert.IsTrue(clear > 0 && blocked > 0, $"clear {clear}, blocked {blocked}");
+    }
 }

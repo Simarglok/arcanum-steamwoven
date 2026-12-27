@@ -42,6 +42,8 @@ public sealed class HeroTalkGoalsTests
         public bool Refuses, Unpaid;
         bool IAiHeroWalkWorld.StepUnpaid => Unpaid;
         public CellCoord? RefusedCell;
+        public bool Walled;
+        public bool StepTowardClear(string target) => !Walled;
         public HashSet<CellCoord> Windows = [];
         public bool WindowOn(CellCoord from, CellCoord next) => Windows.Contains(next);
         public bool WindowJumpEndsOrder { get; set; }
@@ -794,6 +796,14 @@ public sealed class HeroTalkGoalsTests
         var plain = new World { Npc = new(14, 10), Range = 2 };
         _ = Drive(new GoalRun("pc", default, new GoalFrame(GoalType.UseObject, Npc)), plain);
         CollectionAssert.AreEqual(new[] { 2 }, plain.ApproachRanges, "without Shift nothing changes");
+    }
+
+    [TestMethod]
+    public void ATargetBehindAWallIsNotInReachOfTheArmedTile()
+    {
+        var (last, w) = UseThroughWindow(new World { Npc = new(14, 10), Range = 2, Walled = true, WindowJumpEndsOrder = true });
+        CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10" }, w.Log);
+        Assert.AreEqual((AiExecutorReason.NoWalkStep, 1), (last.Reason, w.GuardEnds));
     }
 
     [TestMethod]

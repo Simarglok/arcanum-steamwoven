@@ -123,6 +123,9 @@ public interface IAiHeroWalkWorld
     AiHeroTarget? ObjectTarget(string target) => null;
     /// <summary>The cell the hero walks to so as to stand next to <paramref name="target"/> (the host's approach cell: reachable, within the range 1 of goal 8); null when there is none.</summary>
     CellCoord? ApproachTile(string target, int range) => null;
+    /// <summary>The first step from the hero toward <paramref name="target"/>, which is within the range, is clear but for the target itself and living critters (0x425840, the second half of the range test 0x425130). Goal 8's
+    /// own test of each approach asks the distance alone (its approach cell was chosen for the use); a refused no-walk step, which may stand anywhere on the way, asks both.</summary>
+    bool StepTowardClear(string target) => true;
     /// <summary>ARC-WORLD-3987 (GT125): the use node's first call, the 2 action points of the action-point consume for the use of <paramref name="target"/> (only in a round, only on the hero's turn; too few: the PC takes 2 fatigue and the use goes on). False: the run ends unpaid. A loot pays in its own act, so the port answers true for it.</summary>
     bool ChargeUse(string target) => true;
     /// <summary>ARC-DEV-174: the act of the use goals 38 and 81 (node 4, 0x428A10): the use of <paramref name="target"/> is asked for (the object's use script, a map exit, the loot window), whatever the script answers.</summary>
@@ -565,7 +568,7 @@ public static partial class AiExecutorRules
         // ARC-COMBAT-2736 (GT148): an approach's step start refuses run flag 0x100 before anything else, so a held or blocked first step ends the same way (the status line hears of it).
         // The refusal pops goal 61 to goal 8, which tests its range first (0x425130, ledger R6303-2): a target in reach by now, behind a jumped window, is acted on.
         if (state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0)
-            return state.Near is { } near && NearReached(near, world) == true ? new(Move.PopTwo, Reason: AiExecutorReason.FollowInRange) : NoWalkRefused(goal, state, world);
+            return state.Near is { } near && NearReached(near, world) == true && world.StepTowardClear(near.Target!) ? new(Move.PopTwo, Reason: AiExecutorReason.FollowInRange) : NoWalkRefused(goal, state, world);
         var block = world.StepBlocked(from, next, lastOfSegment: index == goal.Path.Length - 1);
         // ARC-DEV-302 (GT148, D8): a held hero takes no step; the walk asks again in a frame and goes on to its destination when the hold ends.
         // ARC-COMBAT-2633 (0x42E9B0, one reader): the step start tests run flag 0x100 before the held test (a door or window on the step is handled before both, which StepBlocked covers), so a no-walk run with a held hero ends at once instead of waiting.

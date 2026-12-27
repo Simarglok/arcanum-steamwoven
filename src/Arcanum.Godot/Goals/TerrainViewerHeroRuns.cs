@@ -100,6 +100,11 @@ public partial class TerrainViewerApp
             return new(new(checked((int)x), checked((int)y)));
         }
 
+        // A plain object's use asks its own rule, which the use itself asks again; the inventory's targets and doors take the general test.
+        public bool? UsableFromHere(string target) =>
+            Grid is { } grid && app._mapTransfers is not null && app._areaDoors?.PortalOf(target) is null && !IsInventoryTarget(target) && app.UseKeyOf(target) is { } used && app.UseObjectRow(used) is not null
+                ? app.UsableFrom(used)(grid.State.CommittedCell) : null;
+
         // The cell next to the speaker the approach walks to (goal 8's plan, range 1), as the objects' approaches pick theirs.
         public CellCoord? ApproachTile(string target, int range)
         {
@@ -112,7 +117,7 @@ public partial class TerrainViewerApp
                     var (ix, iy) = app.LiveWorldCell(inventory.Row);
                     return AreaInventoryApproach.ApproachTile(app.HeroAdapter, Grid, inventory.Kind, ix, iy, range);
                 }
-                return Grid is { } usedGrid && app.UseApproachCell(usedGrid, used) is { } usedCell ? WorldTile(usedGrid, usedCell) : null;
+                return Grid is { } usedGrid && app.UseApproachCell(usedGrid, used, range) is { } usedCell ? WorldTile(usedGrid, usedCell) : null;
             }
             if (Grid is { } victimGrid && app.PickPocketRowOf(target) is { } victimRow)
             {

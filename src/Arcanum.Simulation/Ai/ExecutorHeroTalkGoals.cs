@@ -78,7 +78,7 @@ public static partial class AiExecutorRules
         }
     }
 
-    // Goal 8's range test (0x425130): null when the target or the hero is gone.
+    // The distance of goal 8's range test (0x425130; its clear first step is IAiHeroWalkWorld.StepTowardClear): null when the target or the hero is gone.
     private static bool? NearReached(GoalFrame goal, IAiHeroWalkWorld world) =>
         goal.Target is { } target && world.ObjectTarget(target) is { } there && world.Tile() is { } at ? Distance(at, there.Tile) <= goal.Range : null;
 }

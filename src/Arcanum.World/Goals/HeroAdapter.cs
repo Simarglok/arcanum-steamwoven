@@ -149,6 +149,8 @@ public interface IHeroPorts
     bool ChargeUse(string target) => true;
     void UseObject(string target) { }
     void PickUpObject(string target) { }
+    /// <summary>The target's own rule for a use from the hero's cell; null when it has none (<see cref="HeroAdapter.StepTowardClear"/> then tests the step).</summary>
+    bool? UsableFromHere(string target) => null;
     IAiDoorWorld? Doors => null;
     string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
     /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
@@ -649,6 +651,16 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool ChargeUse(string target) => Ports.ChargeUse(target);
     public void UseObject(string target) => Ports.UseObject(target);
     public void PickUpObject(string target) => Ports.PickUpObject(target);
+    // Beside the target the step enters the target's own tile, which the original does not count; no way of ours goes on from there.
+    public bool StepTowardClear(string target)
+    {
+        if (Ports.UsableFromHere(target) is { } usable) return usable;
+        if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
+        var (from, to) = (grid.State.CommittedCell, Chart(grid, known.Tile));
+        if (AiExecutorRules.Distance(from, to) <= 1) return true;
+        var (source, direction) = (_live.RouteSource(grid), RoutePlanner.Toward(from, to));
+        return source.Assess(from, direction) == RouteStepVerdict.Open || source.StepEntersCritter(from, direction);
+    }
     public IAiDoorWorld? Doors => Ports.Doors;
     public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
     public bool WindowOn(CellCoord from, CellCoord next) => Ports.WindowOn(from, next);
