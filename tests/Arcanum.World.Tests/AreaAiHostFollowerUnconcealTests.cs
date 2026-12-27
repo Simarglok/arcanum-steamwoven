@@ -122,6 +122,29 @@ public sealed class AreaAiHostFollowerUnconcealTests
         }
     }
 
+    // The step start (0x42E9B0) of a follower whose own walk takes the step: only a step that begins replaces the crouch.
+    [TestMethod]
+    public void A_step_of_the_companion_groups_walk_ends_the_crouch_and_a_refused_one_keeps_it()
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var _ = f;
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition);
+        var walks = new AreaAiRouteTests.Walks(new AreaAiNpc(f.B, f.RowB, new(40, 10))) { Refuses = true };
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with
+            { Shared = AreaAiEmptyScene.Shared with { Timing = GaitTiming.HumanFixed, Followers = walks, Companions = () => [(f.B, f.RowB.Key, walks.Cells[f.B])] } });
+        f.Session.ToggleHeroConcealment(f.Session.Version);
+
+        host.BeginStep(f.B, new CellCoord(41, 10), running: false);
+        Assert.AreEqual(AiExecutorRules.ConcealedAnimation, host.ShownAnimation(f.B), "refused: it still crouches");
+        Assert.AreEqual(SessionCombatModeRefusal.Concealed, host.EnterCombatMode(f.B)!.Refusal);
+
+        walks.Refuses = false;
+        host.BeginStep(f.B, new CellCoord(41, 10), running: false);
+        Assert.AreEqual(new CellCoord(41, 10), walks.Cells[f.B], "setup: the group took the step");
+        Assert.AreEqual(0, host.ShownAnimation(f.B));
+        Assert.IsTrue(host.EnterCombatMode(f.B)!.InCombatMode);
+    }
+
     [TestMethod]
     public void The_unconceal_of_a_concealed_follower_whose_hero_is_not_concealed_ends_its_concealment()
     {
