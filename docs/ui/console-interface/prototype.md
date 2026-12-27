@@ -52,7 +52,7 @@ Touch: an element is chosen and used at once, a sign at the bottom is its button
 | Put on a button | Y on a spell or a thing | A or the button itself; B | yes |
 | Schematics, logbook with the messages, map, rest, fate | the same | B | yes; the way over the land ends in the same town |
 | Reading: letter, notice, desk | A on it, or Read in the bag | A or B | yes, as plain large text |
-| Game menu, options, save, load | Menu, from every screen but the first page and the death screen | B or Menu | yes; saves live as long as the page; none in a talk or a fight |
+| Game menu, options, save, load | Menu, from every screen but the first page, a question and the death screen | B or Menu | yes; saves live as long as the page; none in a talk or a fight |
 | Yes/no box | where a step cannot be taken back | B gives the last answer | yes |
 | Death screen | the hero falls | A or B: the fight again | yes |
 | Launcher, main menu | before the game | | no: [kept](screens.md) as they are, with focus |

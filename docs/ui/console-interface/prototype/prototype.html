@@ -926,7 +926,7 @@ function dispatch(b, again) {
   } else if (again) return;
   else if (b === 'B') {
     if (!d.leave?.(l, () => close(l))) close(l);
-  } else if (b === 'Menu' && !['hello', 'dead'].includes(l.name) && !layers.some(q => q.name === 'menu')) open('menu');
+  } else if (b === 'Menu' && !['hello', 'dead', 'box'].includes(l.name) && !layers.some(q => q.name === 'menu')) open('menu');
   render();
 }
 
@@ -3259,11 +3259,7 @@ function turnPage(l, d) {
   });
 }
 function page(tab, def) {
-  LAYERS[tab] = {
-    full: true,
-    ...def,
-    on: { LB: l => turnPage(l, -1), RB: l => turnPage(l, 1), View: l => leaving(l, closeAll), Menu: l => leaving(l, () => open('menu')), ...def.on },
-  };
+  LAYERS[tab] = { full: true, ...def, on: { LB: l => turnPage(l, -1), RB: l => turnPage(l, 1), View: l => leaving(l, closeAll), ...def.on } };
 }
 // A part of a page on LT and RT; each part keeps its own focus.
 function turnPart(l, d, n) {
@@ -3687,6 +3683,8 @@ page('Character', {
     return true;
   },
   on: {
+    // Points spent are asked about before the menu opens, since it leads to other places.
+    Menu: l => leaving(l, () => open('menu')),
     A(l) {
       const n = l.focus.slice(2);
       if (!S.points) return say('No point to spend');

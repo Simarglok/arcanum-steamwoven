@@ -455,6 +455,8 @@ async function play(page, half) {
     await h.hit('Menu');
     want('asks before the menu too', await top(), 'box');
     await page.wait(260);
+    await h.hit('Menu');
+    want('no way round the question', await top(), 'box');
     await h.hit('DR', 'A');
     want('stays', await top(), 'Character');
     await h.hit('X');
@@ -491,6 +493,10 @@ async function play(page, half) {
     await h.hit('A', 'B');
     want('points', await is('proto.S.way.World.length'), 3);
     await h.hit('Y');
+    await h.hit('Menu');
+    want('the menu over a trip', await top(), 'menu');
+    await h.hit('B');
+    want('the trip goes on', await is('!!proto.onTop().data.trip'), true);
     await page.until(`proto.onTop().name === 'box'`, 12000);
     await page.wait(260);
     await h.hit('A');
