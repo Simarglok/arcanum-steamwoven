@@ -248,7 +248,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-UI-3343 (ledger QW1, QW2): the cross-holder move of a barter stores the request and reads the quantity: a stack of one unit trades at once, any other ammunition stack asks (the
+    /// ARC-UI-3343 (ledger QW1, QW2): the cross-holder move of a barter stores the request and reads the quantity: a stack of one unit trades at once, any other stack, ammunition or a companion's or the hero's coins, asks (the
     /// loot window's whole-stack rule does not apply to a barter, so both directions ask). Opens the quantity window (interface mode 13, bar mode 9) over the barter window and returns true; false
     /// when the line is no stack of more than one unit (the trade goes on at once) or the question could not open (nothing moves, the window says so).
     /// </summary>
@@ -256,7 +256,7 @@ public partial class TerrainViewerApp
     {
         if (_barterPanel is null || _barter is null) return false;
         var view = _barter.View();
-        var line = (sell ? view.Hero : view.Wares).FirstOrDefault(l => l.Entity == entity);
+        var line = _barter.Offered(view, entity, sell);
         if (line is not { Stack: true } || !_barter.CanTrade(view, line, sell) || QuantityBar.Ask((int)line.Kind.Type, line.Count, takenFromLoot: false, takeAll: false) is not null) return false;
         if (_barter.QuoteDrop(view, entity) is { } quote) { _barterText.Say(quote); _barterPanel.ShowQuote(quote); }
         var name = line.Text.Replace($" ×{line.Count}", "");
