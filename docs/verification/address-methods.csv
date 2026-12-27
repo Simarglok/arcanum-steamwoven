@@ -964,7 +964,7 @@ Arcanum.World,FinishTurnedAtOnce,,exempt,reference
 Arcanum.World,FireShotEnd,,pending,
 Arcanum.World,FirstLockpicks,AreaAiHost,exempt,host
 Arcanum.World,FirstLockpicks,AreaInventoryHost,exempt,reference
-Arcanum.World,FirstStepClear,,pending,
+Arcanum.World,FirstStepClear,,exempt,host
 Arcanum.World,Fly,,exempt,host
 Arcanum.World,FollowerHurt,,exempt,host
 Arcanum.World,FollowerSkillUsers,,exempt,host

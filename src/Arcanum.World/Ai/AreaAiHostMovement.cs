@@ -111,20 +111,11 @@ public sealed partial class AreaAiHost
             ProwlingTraining: prowling ? NpcSkill(id, Skill.Prowling)?.Training ?? SkillTraining.None : SkillTraining.None);
     }
 
-    /// <summary>The terrain step from the object's tile toward the other's: walls, doors and objects other than critters decide
-    /// (inference: the step test 0x425130 measures the way, the occupants are the walk's own test). ARC-WORLD-115 (ledger AP1: the
-    /// target is made no-block for the test, other critters still block): the walker's overlay toward the target
-    /// (<see cref="Occupancy"/>: the target's T0 record and every moved record away, the live cells of the hero, the companions and the
-    /// other movers held). Before, an attacker next to an NPC standing on its own record's cell read that record as an object in its
-    /// way, so its approach found no first step and no path.</summary>
-    public bool FirstStepClear(string id, string toward, bool ignoreTarget)
-    {
-        if (Tile(id) is not { } from || Tile(toward) is not { } to) return false;
-        if (from == to) return true;
-        var chart = ToChart(from);
-        var direction = RoutePlanner.Toward(chart, ToChart(to));
-        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id), dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
-    }
+    /// <summary>The step half of the range test (0x425840, ledger R6276-4): no wall on the first step toward the target and no blocked terrain under it (<see cref="AreaRouteSource.RangeStepClear"/>). The overlay is the walker's toward the
+    /// target (ledger AP1: the target is made no-block for the test). The flight asks the same as every other goal, so <paramref name="ignoreTarget"/> changes nothing here.</summary>
+    public bool FirstStepClear(string id, string toward, bool ignoreTarget) =>
+        Tile(id) is { } from && Tile(toward) is { } to && new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id), dead: DeadRecord)
+            .RangeStepClear(ToChart(from), ToChart(to), _session.Rules.Navigation.RangeTestPassesLockedDoors);
 
     /// <summary>The path of an NPC's walk. The attack's approach never asks for the request's flag 0x10, every other walk does (<see cref="PlansPastCritters"/>).</summary>
     public AiPath? PlanPath(string id, AiPathRequest request) => PlanPath(id, request, touch: true, asksPassing: request?.Kind != AiPathKind.Attack);

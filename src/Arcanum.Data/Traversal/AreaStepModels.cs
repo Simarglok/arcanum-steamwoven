@@ -7,6 +7,8 @@ public readonly record struct AreaStepCell(long X, long Y);
 public enum AreaStepInputKind { Structural = 0, AuthenticatedOriginal = 1 }
 public enum AreaStepTerrainSource { SerializedMask = 0, FacadeBit = 1, TileName = 2 }
 public enum AreaStepObjectRole { Destination = 0, CounterClockwiseShoulder = 1, ClockwiseShoulder = 2 }
+/// <summary>The first thing that stops a step (<see cref="AreaStepSnapshot.FirstBlocker"/>); a portal is a door or a window object.</summary>
+public enum AreaStepBlocker { None = 0, Wall = 1, Portal = 2, Object = 3 }
 public enum AreaStepInvocationCode { InputUnavailable = 0, FingerprintMismatch = 1, InvalidSelection = 2, MalformedSource = 3, LimitExceeded = 4 }
 public enum AreaStepInvocationStage { Selection = 0, Terrain = 1, Rules = 2, Objects = 3, Fingerprint = 4 }
 
