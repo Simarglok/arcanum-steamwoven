@@ -294,6 +294,36 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return null;
     }
 
+    /// <summary>
+    /// The items of the substitute container (0x45F650, <see cref="AreaInventoryHost.SubstituteContainer"/>: no leader, within 20 tiles) of an NPC of <paramref name="runtimeMap"/>, in the container's order, each with its fields. Empty for an NPC
+    /// with none, and for one of another map: its container stays there, and the original's teleport clears the link (ledger NI7).
+    /// </summary>
+    public IReadOnlyList<(string Entity, CombatFields Fields)> SubstituteItems(GameSessionOwner session, int runtimeMap, string npc)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(npc);
+        if (Record(npc)?.HomeMap != runtimeMap || !Held(runtimeMap, out var map) || _inventory.SubstituteContainer(session, npc) is not { } container
+            || HolderNow(session, runtimeMap, container) is not { Kind: SessionHolderKind.Container } holder)
+            return [];
+        var items = new List<(string, CombatFields)>();
+        foreach (var item in holder.Items)
+            if (!session.IsItemDestroyed(item.Entity) && ItemFields(map, item) is { Item: not null } fields) items.Add((item.Entity, fields));
+        return items;
+    }
+
+    /// <summary>The fields of an item a container of a map this host covers holds now; null for an item no container lists, a destroyed one and one without fields.</summary>
+    public CombatFields? ContainerItemFields(GameSessionOwner session, string item)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(item);
+        if (session.IsItemDestroyed(item)) return null;
+        foreach (var listing in _resolver.Maps)
+            if (Held(listing.RuntimeMap, out var map) && ContainerItemIndex(session, listing.RuntimeMap).TryGetValue(item, out var container)
+                && HolderNow(session, listing.RuntimeMap, container)?.Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } found)
+                return ItemFields(map, found);
+        return null;
+    }
+
     private Dictionary<string, string> ContainerItemIndex(GameSessionOwner session, int runtimeMap)
     {
         var (holders, _) = HolderIndex(session, runtimeMap);
