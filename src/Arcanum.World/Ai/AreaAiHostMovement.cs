@@ -194,16 +194,8 @@ public sealed partial class AreaAiHost
                 plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to));
                 break;
             case AiPathKind.Near:
-                plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to));
-                if (plan.Outcome != RouteOutcome.Found) return null;
-                // Within the range of the object: the route up to its first cell there.
-                var cells = new List<CellCoord>();
-                foreach (var cell in plan.Cells)
-                {
-                    cells.Add(ToWorld(cell));
-                    if (AiExecutorRules.Distance(ToWorld(cell), to) <= request.Range) break;
-                }
-                return new([.. cells]);
+                return NearRoute.Plan(source, ToChart(from), ToChart(to), new(request.Range, StepsAside(request.Target), request.NearOccupied), _session.Rules.Navigation.FollowRunEndsBesideLeader) is { } near
+                    ? new([.. near.Select(ToWorld)]) : null;
             case AiPathKind.Escape when request.Straight: return Straight(from, to);
             case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
             default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to)); break;
@@ -213,6 +205,9 @@ public sealed partial class AreaAiHost
             && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
     }
+
+    // What is no critter has its facts; an item lying on the ground has none and stays.
+    private bool StepsAside(string? target) => target is not null && (_scene.ObjectFacts(target) is { } facts ? NearRoute.StepsAside(facts.Type) : PickupCell(target) is null);
 
     /// <summary>ARC-SCRIPT-4165: how long a far walk that found no corridor is not searched again for the same walker, start and target.</summary>
     public const long FarWalkRetryMs = 30_000;
