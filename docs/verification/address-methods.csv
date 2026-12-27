@@ -91,6 +91,7 @@ Arcanum.Presentation,LensContains,AreaReadingArtLayout,exempt,reference
 Arcanum.Presentation,LensContains,AreaWorldMapArtLayout,pending,
 Arcanum.Presentation,LineHeight,,pending,
 Arcanum.Presentation,Load,,exempt,reference
+Arcanum.Presentation,LoadOrBadArt,,exempt,reference
 Arcanum.Presentation,LockMessage,,pending,
 Arcanum.Presentation,Looks,,pending,
 Arcanum.Presentation,MakeBar,,exempt,reference
@@ -905,6 +906,7 @@ Arcanum.World,Cast,AreaHeroRunsHost,pending,
 Arcanum.World,CastActionFrame,,pending,
 Arcanum.World,CatchUp,,pending,
 Arcanum.World,CaughtThief,,exempt,host
+Arcanum.World,ChangedArts,,exempt,host
 Arcanum.World,CheckGamble,,exempt,host
 Arcanum.World,ChooseSkillUser,,exempt,host
 Arcanum.World,Close,,pending,
