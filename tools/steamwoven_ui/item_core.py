@@ -41,7 +41,7 @@ LUM = np.array([0.299, 0.587, 0.114])
 FOREIGN_SHARE = 0.35                    # of a loose part may lie outside its cell; more is two items that touch, and the sheet is refused
 MIN_PART = 0.25                         # square units: a smaller loose part is a speck
 MAX_SCALE, MAX_STRETCH, MAX_SHIFT = 0.15, 0.06, 0.15    # what the fit may undo: size, difference of the two directions, shift (share of the longer side)
-SEAT_EDGE, SEAT_MOST = 0.2, 6.0                          # units: the gap `seat` leaves at the frame, and the largest overhang it takes back
+SEAT_EDGE, SEAT_MOST, SEAT_BAND = 0.2, 5.0, 12.0          # units: the gap `seat` leaves at the frame, the largest overhang it takes back at one end, the stretch it is taken from
 STRETCH_COST = 0.6                      # what one direction drawn larger than the other costs the fit: a pixel step of the original is no reason to stretch the drawing
 COLOUR_SIGMA, COLOUR_CAP = 1.5, 80.0    # units the original's colour is taken over at; levels it may move a place
 RIM_WEIGHT = 0.05                       # of the original's one-unit dark rim in its colour
@@ -266,12 +266,12 @@ def without_fringe(master: np.ndarray) -> np.ndarray:
     return out
 
 
-def _sample(source: np.ndarray, step: float, params, shape: tuple[int, int], out_step: float) -> np.ndarray:
+def _sample(source: np.ndarray, step: float, params, shape: tuple[int, int], out_step: float, over=((0.0, 0.0), (0.0, 0.0))) -> np.ndarray:
     """The premultiplied `source` (its px a unit `step`) drawn into a frame of `shape` px at `out_step` px a unit: (sx, sy) scale and (tx, ty) move the drawing, in units,
-    about the frame's origin."""
+    about the frame's origin; `over`: see `seat`."""
     sx, sy, tx, ty = params
-    yy = ((np.arange(shape[0]) + 0.5) / out_step - ty) / sy * step - 0.5
-    xx = ((np.arange(shape[1]) + 0.5) / out_step - tx) / sx * step - 0.5
+    yy = (drawn_in((np.arange(shape[0]) + 0.5) / out_step, shape[0] / out_step, over[1]) - ty) / sy * step - 0.5
+    xx = (drawn_in((np.arange(shape[1]) + 0.5) / out_step, shape[1] / out_step, over[0]) - tx) / sx * step - 0.5
     grid = np.meshgrid(yy, xx, indexing="ij")
     return np.stack([ndi.map_coordinates(source[..., c], grid, order=1, mode="constant") for c in range(source.shape[-1])], -1)
 
@@ -333,27 +333,32 @@ def register(cut: np.ndarray, work: int, margin: tuple[int, int], original: np.n
     return best.x, {"scale": [round(sx, 4), round(sy, 4)], "drawn_off": [round(v, 2) for v in centre], "gates": failures}
 
 
-def seat(cut: np.ndarray, work: int, params, size: tuple[int, int]) -> np.ndarray:
-    """The four numbers changed so that a drawing which sticks out of the frame a little stands whole inside it: the outline of the game's picture is its dark rim, so the fit
-    lets a painted point or knob run over the edge and the frame would cut it off straight. More than SEAT_MOST units is no such rim and stays as fitted."""
-    box = _extent(cut[..., 3], work)
-    scale, move = [], []
-    for low, high, s, t, length in ((box[0], box[2], params[0], params[2], size[0]), (box[1], box[3], params[1], params[3], size[1])):
-        a, b = low * s + t, high * s + t
-        c, d = max(a, SEAT_EDGE), min(b, length - SEAT_EDGE)
-        if (c, d) != (a, b) and (c - a) + (b - d) <= SEAT_MOST:
-            s = (d - c) / (high - low)
-            t = c - low * s
-        scale.append(s)
-        move.append(t)
-    return np.array([*scale, *move])
+def seat(cut: np.ndarray, work: int, params, size: tuple[int, int]) -> list[tuple[float, float]]:
+    """How far the fitted drawing sticks out of the frame, in units: (left, right) and (top, bottom). The outline of the game's picture is its dark rim, so the fit lets a painted
+    point or knob run over the edge by about its width and the frame would cut it off straight. More than SEAT_MOST is no such rim and stays cut."""
+    x0, y0, x1, y1 = _extent(cut[..., 3], work)
+    sx, sy, tx, ty = params
+    over = []
+    for low, high, length in ((x0 * sx + tx, x1 * sx + tx, size[0]), (y0 * sy + ty, y1 * sy + ty, size[1])):
+        ends = (SEAT_EDGE - low, high - (length - SEAT_EDGE))
+        over.append(tuple(end if 0 < end <= SEAT_MOST else 0.0 for end in ends))
+    return over
 
 
-def warp(cut: np.ndarray, work: int, params, size: tuple[int, int]) -> tuple[np.ndarray, float]:
+def drawn_in(at: np.ndarray, length: float, over: tuple[float, float]) -> np.ndarray:
+    """The places `at` (units) of a frame's side, moved so that what sticks out by `over` comes inside: only the last SEAT_BAND units (at most a third) at that end are drawn
+    together, the rest stays where the fit put it."""
+    band = min(SEAT_BAND, length / 3)
+    near = np.clip(1 - (at - SEAT_EDGE) / band, 0, None) ** 2 * over[0]
+    far = np.clip(1 - (length - SEAT_EDGE - at) / band, 0, None) ** 2 * over[1]
+    return at - near + far
+
+
+def warp(cut: np.ndarray, work: int, params, size: tuple[int, int], over=((0.0, 0.0), (0.0, 0.0))) -> tuple[np.ndarray, float]:
     """The fitted drawing in the original's frame at `K` px a unit (sampled at twice that, then averaged), and the share of it that lies outside the frame."""
     w, h = size
     p = premultiplied(cut)
-    fine = _sample(p, work, params, (h * K * 2, w * K * 2), K * 2)
+    fine = _sample(p, work, params, (h * K * 2, w * K * 2), K * 2, over)
     fine = fine.reshape(h * K, 2, w * K, 2, 4).mean((1, 3))
     sx, sy = params[:2]
     total = p[..., 3].sum() / work ** 2 * sx * sy
@@ -361,6 +366,18 @@ def warp(cut: np.ndarray, work: int, params, size: tuple[int, int]) -> tuple[np.
     out[out[..., 3] < 3] = 0
     out[out[..., 3] > 252, 3] = 255
     return out, max(0.0, float(1 - out[..., 3].sum() / K ** 2 / max(total, 1e-6)))
+
+
+def _drawn_in_share(cut: np.ndarray, work: int, params, size: tuple[int, int], over) -> float:
+    """The share of the drawing that lies outside the frame but within the ends `over` draws in: it is not lost."""
+    sx, sy, tx, ty = params
+    solid = premultiplied(cut)[..., 3]
+    xs = (np.arange(solid.shape[1]) + 0.5) / work * sx + tx
+    ys = (np.arange(solid.shape[0]) + 0.5) / work * sy + ty
+    inside = lambda at, length, ends: (at >= -ends[0]) & (at <= length + ends[1])     # noqa: E731
+    wide = np.outer(inside(ys, size[1], over[1]), inside(xs, size[0], over[0]))
+    frame = np.outer(inside(ys, size[1], (0, 0)), inside(xs, size[0], (0, 0)))
+    return float(solid[wide & ~frame].sum() / max(solid.sum(), 1e-6))
 
 
 # --- colour -------------------------------------------------------------------------------------------------------------------------------
@@ -607,8 +624,11 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
         report["gates"] = [f for f in report["gates"] if SPILL_INSIDE not in f]
     params, placed = register(cut, work, margin, original)
     if inside:
-        params = seat(cut, work, params, size)
-    master, clipped = warp(cut, work, params, size)
+        over = seat(cut, work, params, size)
+        master, _ = warp(cut, work, params, size, over)
+        clipped = max(0.0, warp(cut, work, params, size)[1] - _drawn_in_share(cut, work, params, size, over))
+    else:
+        master, clipped = warp(cut, work, params, size)
     if at.get("mail"):                                             # set by item_batch from the list `mail` of words.json
         master, colour = match_mail(master, original)
         master = raise_glints(without_holes(without_fringe(master), original), original)
