@@ -54,7 +54,7 @@ field-written-elsewhere	GameSessionOwner._heroOffset	1
 field-written-elsewhere	GameSessionOwner._hotkeys	1
 field-written-elsewhere	GameSessionOwner._liftedNpcThrow	1
 field-written-elsewhere	GameSessionOwner._liftedThrow	1
-field-written-elsewhere	GameSessionOwner._lootedPile	2
+field-written-elsewhere	GameSessionOwner._lootedPile	1
 field-written-elsewhere	GameSessionOwner._newspaper	2
 field-written-elsewhere	GameSessionOwner._passFoldTicks	1
 field-written-elsewhere	GameSessionOwner._passGoalSteps	1

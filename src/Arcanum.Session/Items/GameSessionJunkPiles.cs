@@ -39,6 +39,15 @@ public sealed partial class GameSessionOwner : IDropPort
     /// <inheritdoc cref="DropPlacement.Settle"/>
     internal void SettleDrop(string entity, SessionMapId map, CellCoord cell, IReadOnlySet<string>? notYetDropped = null) => _drops.Settle(entity, map, cell, notYetDropped);
 
+    // A move between the hero and the pile the loot window shows: what its scripts destroy there does not dissolve the pile (JP5). Null: no pile, the move alone.
+    private T WithLootedPile<T>(string? pile, Func<T> move)
+    {
+        var outer = _lootedPile;
+        _lootedPile = pile ?? outer;
+        try { return move(); }
+        finally { _lootedPile = outer; }
+    }
+
     // What the placement asks back (IDropPort).
     IReadOnlyList<string> IDropPort.LooseAt(SessionMapId map, CellCoord cell) => LooseAt(map, cell);
     (int Width, int Height) IDropPort.GridSize(string entity) => GridSize(entity);
@@ -216,10 +225,7 @@ public sealed partial class GameSessionOwner : IDropPort
     private InventoryMutationResult LootJunkPile(SessionJunkPile pile, string item, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts)
     {
         // The window shows the pile while it is looted, so a destroy inside the loot (an ammunition stack that merged) leaves it standing.
-        var outer = _lootedPile;
-        _lootedPile = pile.Entity;
-        try { return LootJunkPileItem(pile, item, insertCheck, scripts); }
-        finally { _lootedPile = outer; }
+        return WithLootedPile(pile.Entity, () => LootJunkPileItem(pile, item, insertCheck, scripts));
     }
 
     private InventoryMutationResult LootJunkPileItem(SessionJunkPile pile, string item, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts)

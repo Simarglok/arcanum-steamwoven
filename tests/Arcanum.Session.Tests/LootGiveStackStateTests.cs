@@ -167,8 +167,28 @@ public sealed class LootGiveStackStateTests
         Assert.AreEqual((GameSessionFailure.InsertRefused, (SessionInsertVerdict?)SessionInsertVerdict.NoRoom),
             (owner.DropHeroItem(owner.Version, "kit:3", Facts(owner, "kit:3"), intoPile: pile) is var refused ? refused.Failure : default, refused.Verdict));
         Assert.AreEqual("kit:3", owner.QueryHeroKit().Single().Entity);
-        var coins = Changed(owner.DropHeroGold(owner.Version, 85, GoldPile, intoPile: pile)).Item!;
+        var coins = Changed(owner.DropHeroGold(owner.Version, 85, GoldPile, intoPile: pile)) is { OnTile: true } beside ? beside.Item! : "in the pile";
         Assert.AreEqual("kit:1= kit:2=", Piled(owner));
         Assert.AreEqual(85, owner.QueryMapInventory(Exterior)!.Ground.Single(lying => lying.Item.Entity == coins).Item.Facts.Quantity);
+    }
+
+    // The remove-item script (28) of the stack given whole destroys one of the pile's two items while the window shows the pile.
+    [TestMethod]
+    public void A_script_that_empties_the_pile_during_the_give_loses_no_coin_and_no_unit()
+    {
+        foreach (var gold in new[] { true, false })
+        {
+            using var owner = Hero();
+            var pile = Pile(owner);
+            var host = new RemoveItemScriptTests.Host(owner);
+            const int script = 791;
+            owner.AttachItemScripts(prototype => prototype == (gold ? SessionHeroGrid.GoldPrototype : Bullets.Prototype) ? [new(SessionScriptPoint.RemoveItem, script, 0, 0)] : null);
+            host.Slots[(gold ? SessionHeroGrid.GoldEntity : "made:2", SessionScriptPoint.RemoveItem)] = script;
+            host.OnScript = () => { if (!owner.IsItemDestroyed("kit:1")) owner.DestroyObject("kit:1"); };
+            host.Programs[script] = InsertItemScriptTests.Program(InsertItemScriptTests.C(Arcanum.Data.Scripts.ScrCatalogue.Action.ReturnRunDefault));
+            var given = gold ? owner.DropHeroGold(owner.Version, 385, GoldPile, host, pile) : owner.DropHeroAmmo(owner.Version, "made:2", 30, Bullets, host, pile);
+            Assert.AreEqual((GameSessionDisposition.Changed, false), (given.Disposition, given.OnTile), "the shown pile stands");
+            Assert.AreEqual($"kit:2= {given.Item}={(gold ? 385 : 30)}", Piled(owner));
+        }
     }
 }

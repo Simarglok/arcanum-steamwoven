@@ -741,7 +741,7 @@ rings stay out. Code: [`GameSessionAmmo`](../../src/Arcanum.Session/Combat/GameS
   (ARC-WORLD-070). The installed recipes use it: four make ammunition (cells ×5 and ×1, bullets ×2, the fourth
   type ×5) and three take one unit of ammunition as a component. The NPC crafter does the same in its list.
 - **Not modelled.** Transfers of units between the hero and an NPC are
-  ARC-WORLD-071's ([NPC gold and transfers](#npc-gold-and-transfers-arc-world-071)), other holders' are not modelled; the critter field and its
+  ARC-WORLD-071's ([NPC gold and transfers](#npc-gold-and-transfers-arc-world-071)), those between the hero and a container are the [barter's](barter-runtime.md) and the [loot window's](../research/ledger/ARC-UI-5773.md), other holders' are not modelled; the critter field and its
   clearing (AM5: the session finds a holder's stack by type); the weight of a stack (the host's insert check). Since ARC-COMBAT-012 the hero's
   attacks spend a shot's ammunition through `SpendAmmo` with the weapon's ammunition type and per-shot count, hit or miss, and a
   short stack refuses the attack after the hit location ([hero attack](hero-attack-runtime.md#reach-and-line-of-fire-arc-combat-012));

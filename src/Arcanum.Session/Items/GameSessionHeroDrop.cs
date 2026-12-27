@@ -33,7 +33,8 @@ public sealed partial class GameSessionOwner
     public InventoryMutationResult DropHeroItem(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts = null,
         ISessionItemTriggers? triggers = null, string? intoPile = null)
     {
-        var result = DropHero(expected, entity, item, scripts, triggers, intoPile, out var unwear);
+        SessionItemTriggerResult? unwear = null;
+        var result = WithLootedPile(intoPile, () => DropHero(expected, entity, item, scripts, triggers, intoPile, out unwear));
         // ARC-SCRIPT-4286 (BTO4, PI2): the unwear executor ran inside the move, before points 25 and 28; a drop refused after it still reports what the executor did.
         if (unwear is not null && result.Disposition != GameSessionDisposition.Changed) return result with { ItemSpells = [unwear], Version = Version };
         if (triggers is null || result.Disposition != GameSessionDisposition.Changed) return result;
@@ -152,7 +153,10 @@ public sealed partial class GameSessionOwner
     /// tile first. With <paramref name="intoPile"/> the units are given to that junk pile of the actor's map (R5773-2); a stack with an insert-item script is refused then (not run here).
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x465A40, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public InventoryMutationResult DropHeroAmmo(GameSessionVersion expected, string stack, int count, SessionItemKind newStackKind, ISessionItemScriptHost? scripts = null, string? intoPile = null)
+    public InventoryMutationResult DropHeroAmmo(GameSessionVersion expected, string stack, int count, SessionItemKind newStackKind, ISessionItemScriptHost? scripts = null, string? intoPile = null) =>
+        WithLootedPile(intoPile, () => DropHeroAmmoMove(expected, stack, count, newStackKind, scripts, intoPile));
+
+    private InventoryMutationResult DropHeroAmmoMove(GameSessionVersion expected, string stack, int count, SessionItemKind newStackKind, ISessionItemScriptHost? scripts, string? intoPile)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(stack)) return RejectItem(GameSessionFailure.InvalidItem);
@@ -205,7 +209,7 @@ public sealed partial class GameSessionOwner
         // The placement is the drop's (junk pile, decay) and makes the one revision.
         PlaceHeroItem(item.Entity, cell, into: intoPile);
         if (standing) DeliverStanding(runs);
-        return new(GameSessionDisposition.Changed, lineFailure, item.Entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, lineFailure, item.Entity, null, Version) { OnTile = _drops.LiesBeside(item.Entity, intoPile), Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
 
     /// <summary>
@@ -224,7 +228,10 @@ public sealed partial class GameSessionOwner
     /// With <paramref name="intoPile"/> the coins are given to that junk pile of the actor's map (R5773-2); a hero's pile with an insert-item script is refused then (not run here).
     /// </summary>
     [OriginalFunction(0x464970, OriginalFunctionScope.Partial)]
-    public InventoryMutationResult DropHeroGold(GameSessionVersion expected, int count, SessionItemKind pileKind, ISessionItemScriptHost? scripts = null, string? intoPile = null)
+    public InventoryMutationResult DropHeroGold(GameSessionVersion expected, int count, SessionItemKind pileKind, ISessionItemScriptHost? scripts = null, string? intoPile = null) =>
+        WithLootedPile(intoPile, () => DropHeroGoldMove(expected, count, pileKind, scripts, intoPile));
+
+    private InventoryMutationResult DropHeroGoldMove(GameSessionVersion expected, int count, SessionItemKind pileKind, ISessionItemScriptHost? scripts, string? intoPile)
     {
         ThrowIfDisposed();
         if (count < 0 || pileKind.Type != SessionItemType.Gold) return RejectItem(GameSessionFailure.InvalidItem);
@@ -270,7 +277,7 @@ public sealed partial class GameSessionOwner
         _drops.Lay(entity, map, cell, intoPile);
         Revise();
         if (standing) DeliverStanding(runs);
-        return new(GameSessionDisposition.Changed, lineFailure, entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, lineFailure, entity, null, Version) { OnTile = _drops.LiesBeside(entity, intoPile), Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
 
     /// <summary>

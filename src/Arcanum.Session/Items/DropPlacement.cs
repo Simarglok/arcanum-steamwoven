@@ -77,10 +77,10 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
         return into is null || pile is not null && pile.Map == _core.Actor.Map;
     }
 
-    /// <summary>The hero's item, laid on the cell, is dropped there and decays two days on, or enters the pile it is given to in the loot window.</summary>
+    /// <summary>The hero's item, laid on the cell, is dropped there and decays two days on, or enters the pile it is given to in the loot window. A pile that is gone by then (a script of the move destroyed it) leaves an ordinary drop.</summary>
     internal void Lay(string entity, SessionMapId map, CellCoord cell, string? into)
     {
-        if (into is not null) { Give(entity, into); return; }
+        if (into is not null && _inventory.Objects.Pile(into) is { } pile) { Give(entity, pile); return; }
         Settle(entity, map, cell, null);
         _session.DecayAt(entity, map, _session.DropDeadline(entity));
     }
@@ -94,14 +94,16 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     /// prototype, which needs no place; anything else takes the first free place, or lies loose beside the pile without one. An item then decays two days on, as anything else in a junk pile;
     /// a new stack has no decay event in Original (<see cref="ItemRuleProfile.StackGivenToPileStays"/>).
     /// </summary>
-    private void Give(string entity, string into)
+    private void Give(string entity, SessionJunkPile pile)
     {
-        var pile = _inventory.Objects.Pile(into)!;
         var stack = _inventory.StackOf(entity) is not null;
         var (width, height) = _session.GridSize(entity);
         Enter(pile, new(entity, FreeSlot(pile, (width, height)), width, height), _session.CanMerge(1));
         if (!stack || !_core.Rules.Items.StackGivenToPileStays) _session.DecayAt(entity, pile.Map, _session.DropDeadline(entity));
     }
+
+    /// <summary>Whether what the hero gave to the pile lies on the ground instead: the pile was full or gone. A stack that joined another is no more.</summary>
+    internal bool LiesBeside(string entity, string? into) => into is not null && _inventory.PlacedItem(entity) is not null && _inventory.Objects.PileOf(entity)?.Entity != into;
 
     private static int FreeSlot(SessionJunkPile pile, (int Width, int Height) size) =>
         InventoryGridRules.FindSlot(InventoryGridRules.Occupied(pile.Items.Select(item => item.Grid), InventoryGridRules.ContainerRows), size.Width, size.Height);

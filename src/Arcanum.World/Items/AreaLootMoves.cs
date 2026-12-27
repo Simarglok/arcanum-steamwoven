@@ -24,7 +24,7 @@ public static class AreaLootMoves
 
     /// <summary>
     /// So many of the hero's coins (<see cref="SessionHeroGrid.GoldEntity"/>) or units of one of its ammunition stacks go into the shown holder. A stack that is there grows without a test; a new
-    /// one needs the weight and the room of a body, the room of a container (0x466510), and lies on the holder's tile without them.
+    /// one needs the weight and the room of a body, the room of a container, and lies on the holder's tile without them.
     /// </summary>
     public static InventoryMutationResult GiveStack(GameSessionOwner session, AreaInventoryHost host, string holder, string stack, SessionItemKind kind, int count)
     {

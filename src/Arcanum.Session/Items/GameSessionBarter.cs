@@ -329,7 +329,7 @@ public sealed partial class GameSessionOwner
     /// a payment pile whose scripts cannot be run at all (no <paramref name="scripts"/> host, a row the host does not read; ARC-SCRIPT-2855, <see cref="GameSessionFailure.ItemScriptUnsupported"/>), a hero sum past 32 bits or a full record
     /// budget (<see cref="GameSessionFailure.BudgetExceeded"/>). ARC-WORLD-090: with a <paramref name="container"/> the item goes into the
     /// container's list (0x578EA0 moves a sold item into the shown object: <see cref="GiveItemToNpc"/>'s rules with the container as
-    /// holder; units of ammunition join its first stack of the type, which the original's lookup never finds, AMA5); the coins still come
+    /// holder; units of ammunition join its first stack of the prototype, R5773-2); the coins still come
     /// from the NPC. ARC-SCRIPT-4649 (IAD4): a payment script run that fails after the item moved does not stop the payment: the coins are paid and the changed result names the failure. With <paramref name="identify"/> (a merchant that is not a follower, BT5) a whole item that moved is marked identified
     /// in the move's revision; a full identified budget refuses before any effect. ARC-MAGIC-1743: with <paramref name="scripts"/> a sold item with item event scripts runs them as the move does
     /// (<see cref="GiveItemToNpc"/>); without a host it is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).
