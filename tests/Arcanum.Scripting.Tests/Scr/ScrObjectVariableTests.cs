@@ -12,7 +12,7 @@ namespace Arcanum.Scripting.Tests.Scr;
 [TestClass]
 public sealed class ScrObjectVariableTests
 {
-    private const byte Triggerer = 0, Attachee = 1, Extra = 12, LocalObject = 11, LocalVariable = 2;
+    private const byte Triggerer = 0, Attachee = 1, Extra = 12, LocalObject = 11, LocalVariable = 2, Player = 21;
     private static readonly ScrRunOptions S12 = new() { Admission = ScrAdmissionSet.S12 };
     private static (byte, int) Var(int index) => (LocalVariable, index);
     private static (byte, int) Obj(int index) => (LocalObject, index);
@@ -101,15 +101,28 @@ public sealed class ScrObjectVariableTests
     [TestMethod]
     public void An_unset_object_variable_names_no_object()
     {
-        // An absent extra object assigned into obj2 leaves it empty; sound on it plays nothing, its type stops the run.
-        var host = With(Program(Do(C(15, Obj(2), (Extra, 0))), Do(C(83, N(4000), Obj(2))), Do(C(34, Obj(3), Var(0))), Do(C(1))));
+        // An absent extra object assigned into obj2 leaves it empty; sound on it plays nothing, its type is the null handle's.
+        var host = With(Program(Do(C(15, Obj(2), (Extra, 0))), Do(C(83, N(4000), Obj(2))), Do(C(10, Var(0), N(9))), Do(C(34, Obj(3), Var(0))), L(C(ScrCatalogue.Condition.Equal, Var(0), N(0)), C(100, N(7)), C(0)), Do(C(1))));
         var run = Use(host);
-        Assert.AreEqual((ScrStop.MissingObject, 2), (run.Stop, run.StopLine));
+        Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop);
+        Assert.AreEqual(7, run.Effects.GlobalFlags.Single().Index);
         Assert.AreEqual(0, run.Effects.Sounds.Count);
         host.Types.Remove(Chest);
         var unknown = With(Program(Do(C(34, (Attachee, 0), Var(0))), Do(C(1))));
         unknown.Types.Remove(Chest);
         Assert.AreEqual(ScrStop.MissingObject, Use(unknown).Stop, "an object the host does not know");
+    }
+
+    /// <summary>The shape of the installed taking-damage script 3087 past its threshold, asked for damage nobody dealt (poison, a script's own): the missing attacker reads as a wall that follows nobody, and the damage goes on.</summary>
+    [TestMethod]
+    [DataRow(true), DataRow(false)]
+    public void A_missing_triggerer_reads_as_a_wall_that_follows_nobody_and_the_run_goes_on(bool original)
+    {
+        var following = new ScrAdmissionSet("following", ScrAdmissionSet.S12.Conditions.Append(ScrCatalogue.Condition.FollowingPc), ScrAdmissionSet.S12.Actions, ScrAdmissionSet.S12.ValueKinds, ScrAdmissionSet.S12.FocusKinds);
+        var host = With(Program(Do(C(34, (Triggerer, 0), Var(0))), L(C(ScrCatalogue.Condition.Equal, Var(0), N(15)), C(1), C(0)),
+            L(C(ScrCatalogue.Condition.FollowingPc, (Triggerer, 0), (Player, 0)), C(1), C(2)), Do(C(1))));
+        var run = ScrDispatcher.RunObject(new(ScrPoint.Use, Chest, null, null), host, new() { Admission = following, Rules = original ? ScrRuleProfile.Original : ScrRuleProfile.Steamwoven });
+        Assert.AreEqual((ScrStop.ReturnRunDefault, ScrOutcome.RunDefault), (run.Stop, run.Outcome));
     }
 
     [TestMethod]
@@ -245,7 +258,7 @@ public sealed class ScrObjectVariableTests
     {
         var host = With(Program(Do(C(7, N(610), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(100, N(9))), Do(C(1))));
         // A callee that stops on an absent object ends only itself; its earlier flag write stays, the caller goes on.
-        host.Inner.Scripts[610] = ScrScriptLookup.Of(Program(Do(C(100, N(40))), Do(C(83, N(1), (Extra, 0))), Do(C(34, (Extra, 0), Var(0))), Do(C(100, N(41)))));
+        host.Inner.Scripts[610] = ScrScriptLookup.Of(Program(Do(C(100, N(40))), Do(C(83, N(1), (Extra, 0))), L(C(39, (Extra, 0)), C(100, N(41)), C(100, N(41)))));
         var contained = Use(host);
         CollectionAssert.AreEqual(new[] { 9, 40 }, contained.Effects.GlobalFlags.Select(f => f.Index).ToArray());
 

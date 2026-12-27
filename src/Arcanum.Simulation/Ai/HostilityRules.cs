@@ -59,7 +59,7 @@ public static class HostilityRules
             if (npc.Intelligence >= DecoyIntelligence && c.Decoy) return TargetValidity.Decoy;
         }
         else if (c.Kind == HostilityKind.Wall) return TargetValidity.Wall;
-        else if (c.Busted) return TargetValidity.Busted;
+        else if (c.Busted || world.GaveUpOn(npc.Id, c.Id)) return TargetValidity.Busted;
         if (world.Distance(npc.Id, c.Id) > LeashTiles) return TargetValidity.TooFar;
         if (npc.Leader is { } leader && world.Distance(leader, c.Id) > LeashTiles) return TargetValidity.TooFarFromLeader;
         if (c.IsCritter && c.Concealed && c.MasterProwler && !world.See(npc.Id, c.Id).Perceived) return TargetValidity.UnseenProwler;

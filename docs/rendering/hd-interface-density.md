@@ -757,7 +757,7 @@ and 509 `Follow_Scroll_dwn_OFF`, and the menu 826 `FollwerComandMenu` (136 × 14
   new part `ChromeMarks` copies, inside a rectangle, every Legacy pixel whose three channels spread by at least 24 (the arrow's checker dither, not the plate's grey grain), so the arrow keeps its own colour at every scale and the generated plate shows around it.
   The Legacy rivets are bronze balls of the plate's marbling; they are generated, not kept.
 - **Order menu (826).** A `Slate` slab with the one-unit bevel and four dark bands (6, 20 + 36 k, 124 × 16, k = 0..3) under the odd rows (Attack, Spread Out, Wait, Character Sheet), as the original's art darkens them; the rows' white words are drawn text over it. The pack
-  has no 826 redraw, so in HD mode the menu stays the Legacy art and in Generated it is generated.
+  has no 826 redraw, so in HD mode the menu stays the Legacy art (with the Steamwoven look it is the kit's `hardware.follwercomandmenu`, ARC-UI-5951) and in Generated it is generated.
 - **Device scale.** `AreaFollowerPortraits` claims its own device scale for the panel's and the menu's textures (`DeviceScale`: the panel root's scale times the canvas transform's and the viewport's stretch, the pattern of the other windows) and draws the frames again
   when that scale changes with the window.
 - **Not generated.** The bars 504, 505 and 616 (the fill art, cropped to the follower's percent), the follower portraits and the red tint stay pictures. The pressed frames of the scroll arrows (506 and 508, frame 1) have the recipe but are not drawn by the panel. The follower cycle buttons of the barter window (757 and 758) are [S16](#viewer-slice-s16-arc-ui-1751).

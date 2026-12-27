@@ -5,7 +5,7 @@ namespace Arcanum.Session;
 // ARC-DEV-295 (B39): the experience steps of the damage steps this host applies. The original runs them inside its damage function
 // (0x4B4390, XP10) and the death notification (0x45DA20, XP9), so a spell's damage pays them like a weapon's: the pool share leaves the
 // NPC's pool, the hero gets it when the damage source is the hero, and a kill pays a source the hero leads. A step with no source
-// object (burn, a script's damage) pays nothing.
+// object (a map fire's burn, a script's damage) pays nothing.
 public sealed partial class SessionSpellCaster
 {
     private readonly List<SessionExperienceAward> _awards = [];
@@ -22,7 +22,7 @@ public sealed partial class SessionSpellCaster
     }
 
     // One applied life step on a victim: only for an NPC the map holds, and only with a source (the packet's +0x30: the run's other
-    // object, else its parent; a trap's PC placer).
+    // object, else its parent; a trap's PC placer; a summoned fire's summoner).
     private void RecordDamageExperience(string victim, LifeOutcome outcome, int maxHitPoints, string? source, int run, bool deathStopped = false)
     {
         if (source is null || _map.Critter(victim)?.Combat is not { } npc) return;

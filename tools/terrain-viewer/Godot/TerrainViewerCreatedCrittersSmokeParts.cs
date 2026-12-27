@@ -162,6 +162,16 @@ public partial class ViewerToolsApp
             Require(target2?.Build.Combat is not null, "the combat host reads the second critter as a target");
             var killed = session.Kill(session.Version, target2!.Build.Combat!.Target);
             Require(killed.Outcome is { } died && died.Events.HasFlag(Arcanum.Simulation.Combat.LifeEvents.Died), $"the second critter died: {killed.Disposition} {killed.Failure}");
+            // Its body lies in its own fallen picture, like a map NPC's (ledger R6309).
+            await Settle(6);
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is { Length: > 0 } deadPrefix)
+            {
+                await Settle(900); // the fall has played out
+                for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng(deadPrefix + "-dead.png") == Error.Ok, "the capture was saved");
+            }
+            Require(_fallenBodies.ContainsKey(key2), "the dead critter is drawn fallen");
             var deadline = session.QueryBodyDecays().Where(e => e.Entity == second!.Entity).Select(e => (long?)e.DeadlineMs).FirstOrDefault();
             Require(deadline == session.QueryClockSnapshot().GameTimestampMs + 86_400_000L, "its body's decay event is queued one game day on");
             Require(session.ProcessEvents(AreaEvents).BodyDecays.All(f => f.Entity != second!.Entity), "the event is not due before its day");
@@ -212,6 +222,72 @@ public partial class ViewerToolsApp
             SyncAreaInventory();
             _aiForSmoke = aiBefore;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+        // Last: it loads saves, so the session above is gone after it.
+        _aiForSmoke = true;
+        try { await CreatedCritterLoadAsync(found, hero.Cell, read, extra, area, () => Settle(6), Require); }
+        finally { _aiForSmoke = aiBefore; if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; } }
+    }
+
+    /// <summary>
+    /// Part of the stage "created-critter": a load on the shown map can give a created critter's number to another critter. A game with a dead critter is loaded over one in which a critter of another
+    /// prototype has its number: at once, before any further frame, the body is read by its own row and lies in the last frame of its own art, without falling again.
+    /// </summary>
+    private async Task CreatedCritterLoadAsync((int Number, uint Art) first, CellCoord hero, Func<int, Arcanum.Data.Characters.PrototypeFile> read, AreaExtraArt extra, AreaLoadResult area, Func<Task> settle, Action<bool, string> require)
+    {
+        var map = new SessionMapId(CurrentAreaMap);
+        var cell = new CellCoord(hero.X + 2, hero.Y);
+        var other = _createdPrototypeNumbers.FirstOrDefault(number => ObjectSoundReader.ReadPrototype(read, number).Fields is { } fields && fields.Type == Arcanum.Data.Combat.CombatFieldReader.NpcType && fields.CurrentArt >> 28 == 12
+            && fields.CurrentArt != first.Art && AreaCreatedCritterArt.Load(fields.CurrentArt, area.ArtSources, extra.MappedName).Status == AreaCreatedCritterArtStatus.Ready);
+        require(other != 0, "a second prototype with another body reads");
+        var folder = System.IO.Path.GetDirectoryName(SaveLibrary.AutoSlot.Path)!;
+        GameSessionSaveSlot before = new(System.IO.Path.Combine(folder, "arc-script-6309-before.json")), dead = new(System.IO.Path.Combine(folder, "arc-script-6309-dead.json"));
+        SessionCreatedObject Make(int number, CellCoord at) => _areaSession!.CreateObject(_areaSession.Version, SessionCreatedKind.Critter, number, map, at).Object ?? throw new InvalidOperationException("AREA_CREATED_CRITTER_SMOKE_FAILED");
+        int? HitPoints(string entity) => _combatHost!.Build(_areaSession!, map.RuntimeMap, entity).Combat is { } combat ? _areaSession!.QueryLife(combat.Target).View?.Status.MaxHitPoints : null;
+        try
+        {
+            require(before.Write(_areaSession!.Capture()).Saved, "the game before the critter is saved");
+            var corpse = Make(first.Number, cell);
+            await settle();
+            var key = _combatHost!.RowKey(map.RuntimeMap, corpse.Entity)!.Value;
+            require(TryBodyVisual(_groundBodies[key].Visual, out var visual), "the critter's body has a visual");
+            var points = HitPoints(corpse.Entity);
+            require(_areaSession!.Kill(_areaSession.Version, _combatHost.Build(_areaSession, map.RuntimeMap, corpse.Entity).Combat!.Target).Outcome is not null, "the critter is killed");
+            await settle();
+            require(_lyingShows.ContainsKey((map.RuntimeMap, corpse.Entity)), "the critter lies dead");
+            require(dead.Write(_areaSession.Capture()).Saved, "the game with the dead critter is saved");
+
+            require(LoadGame(before, "Smoke load "), "the game before the critter loads: " + _quickSaveStatus);
+            var second = Make(other, new(cell.X + 1, cell.Y));
+            require(second.Entity == corpse.Entity, $"the number is given again: {second.Entity}");
+            await settle();
+            require(TryBodyVisual(_groundBodies[key].Visual, out var otherVisual) && otherVisual.RawArt != visual.RawArt && HitPoints(second.Entity) != points, "the other critter has its own body and hit points");
+            // As a companion of the hero, away from the cell it was made on, it is of the group the load replaces, which records no cell in the loaded game.
+            require(_areaSession!.ApplyChanges(_areaSession.Version, null, [new(map, AreaCompanionPlacement.Key(second.Entity), AreaCompanionPlacement.Encode(new(cell.X + 1, cell.Y + 1), NeighborDirection.XPlus))]).Disposition
+                == GameSessionDisposition.Changed, "the other critter stands away from its first cell");
+            require(_areaSession.ForceJoinParty(_areaSession.Version, second.Entity).Disposition != GameSessionDisposition.Rejected, "the other critter joins the party");
+            await settle();
+            SyncCreatedCompanions(_areaSession);
+            require(_areaCompanions?.Companions.Any(c => c.Entity == second.Entity) == true, "the other critter is a companion of the group");
+
+            require(LoadGame(dead, "Smoke load "), "the game with the dead critter loads: " + _quickSaveStatus);
+            Lies("at the load");
+            await settle();
+            Lies("after the load");
+            GD.Print($"ARC-SCRIPT-6309 created-critter-load PASS entity={corpse.Entity} prototypes={first.Number},{other} hit-points={points}");
+
+            void Lies(string when)
+            {
+                require(_areaSession!.QueryMapChange(map, AreaCompanionPlacement.Key(corpse.Entity)) is null, $"{when}: no cell of the replaced game's companion is recorded for the dead critter");
+                require(HitPoints(corpse.Entity) == points, $"{when}: the hit points are the dead critter's own ({HitPoints(corpse.Entity)}, not {points})");
+                require(_lyingShows.TryGetValue((map.RuntimeMap, corpse.Entity), out var show) && show is { Dead: true, StartMs: null }, $"{when}: the dead critter lies, it does not fall again");
+                require(show!.Load.Pose is { } pose && ReadFallenPose(area, visual, pose.Animation).Pose?.Key == pose.Key, $"{when}: it lies in its own art");
+            }
+        }
+        finally
+        {
+            LoadGame(before, "Smoke load ");
+            System.IO.File.Delete(before.Path); System.IO.File.Delete(dead.Path);
         }
     }
 

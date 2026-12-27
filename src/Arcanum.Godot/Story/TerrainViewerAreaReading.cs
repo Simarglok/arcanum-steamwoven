@@ -54,11 +54,9 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-049 reading data status={_readingData.Status} detail={_readingData.Detail}");
     }
 
-    /// <summary>The inventory's Read button: the session uses the written item; a document opens the window in place of the inventory.
-    /// ARC-UI-025: the item use (0x462CC0) reaches it after it ran the use script itself (<paramref name="scriptRan"/>).</summary>
-    private protected void ReadItem(string item) => ReadItem(item, scriptRan: false);
-
-    private void ReadItem(string item, bool scriptRan)
+    /// <summary>The reading an item use ends in (0x462CC0, which charged its action points): the session uses the written item; a document opens the
+    /// window in place of the inventory. The use ran the use script itself when <paramref name="scriptRan"/>.</summary>
+    private protected void ReadItem(string item, bool scriptRan)
     {
         if (!InventoryOpen || !InventoryActive) return;
         AdoptReadingData();

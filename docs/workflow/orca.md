@@ -199,8 +199,9 @@ orca orchestration worker-start --environment local --spec-file FILE \
   the self-tests of the root block or `docs_check.py` on the Mac: they [run on GitHub](toolchain.md#tests-on-github-arc-dev-5855) for every push, the worker
   waits with `./arcanum smoke github-tests`, and `verify-pr` requires that run. The spec
   names the checks of the Mac: `./arcanum smoke mac-tests`, the smoke, original data.
-- At most six game tasks at once (owner decision 2026-12-27; four before); back to four when
-  runs begin to wait in the launch queue; Godot runs and builds of all of them go through
+- At most six game tasks at once ([owner decision 2026-12-27](../architecture/decisions.md); four before); back to four when
+  runs begin to wait in the launch queue. Review workers and joining workers do not count in the six (the
+  coordinator's own decision: the owner spoke of game tasks). Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
 - After the starts, end the turn: Orca wakes the coordinator. No polling, no
   reading or typing in a worker's terminal; `orca orchestration send --to

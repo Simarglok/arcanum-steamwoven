@@ -67,7 +67,7 @@ and saves the charges the spells spend. The other events are later slices (see [
   without a host `Equip` and `Unequip` refuse a move of a marked item or occupant (`ItemEffectUnsupported`), so a loaded game (whose
   runs are not saved, MT9b) still takes the item off through a host and runs its unwear. The other ways a worn item leaves run no
   executor yet and refuse a marked item: giving it to an NPC and the throw (`ItemEffectUnsupported`), the best-items start's take-off
-  and wield (it never marks, skipping items with spells) and a critical drop (step `ItemSpellsUnsupported`). A first break still
+  and wield (it never marks, skipping items with spells) and a critical or spell drop (step `ItemSpellsUnsupported`, #6327). A first break still
   takes it off without its unwear (not ready).
 - **Batches.** The notes of an event pass are applied after the pass, so two charge payments of one pass are both made against the
   count before it; one that then finds no charge left spends nothing, where the original would refuse it.

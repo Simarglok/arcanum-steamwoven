@@ -105,6 +105,8 @@ public interface IHostilityWorld
     /// </summary>
     /// <remarks>The handle test is the executable's 0x4E5470, which the field reader 0x4076A0 calls.</remarks>
     bool Exists(string id) => Find(id) is { Destroyed: false };
+    /// <summary>Steamwoven only (<see cref="Combat.CombatAnomalyProfile.OrderedAttackOnUnbreakableNeverEnds"/>): whether <paramref name="npc"/> has given up its ordered attack on the object <paramref name="target"/>, which its blows cannot break. Default: never.</summary>
+    bool GaveUpOn(string npc, string target) => false;
     int Distance(string from, string to);
     bool FactionSame(string a, string b);
     int HostilityReaction(string npc, string pc);

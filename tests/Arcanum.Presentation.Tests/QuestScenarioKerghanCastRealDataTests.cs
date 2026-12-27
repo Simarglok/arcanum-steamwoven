@@ -32,6 +32,8 @@ public sealed class QuestScenarioKerghanCastRealDataTests
         world.StartAi();
         world.Frames(10);
         var session = world.Session;
+        // Strong enough to outlive a frame of the fight: at the hero's death Kerghan leaves combat and his script 2867 makes another object of him (ledger R6309).
+        foreach (var (stat, value) in new[] { (0, 20), (2, 20), (6, 20), (17, 50) }) Assert.AreEqual(GameSessionFailure.None, session.WriteHeroStat(session.Version, stat, value).Failure);
         var kerghan = session.CreateObject(session.Version, SessionCreatedKind.Critter, Form, new(world.MapNumber), new CellCoord(99, 669)).Object!.Entity;
         world.SyncCreatedCritters();
         world.Frames(2);
@@ -76,6 +78,7 @@ public sealed class QuestScenarioKerghanCastRealDataTests
             Assert.AreNotEqual(cast, world.Ai.ActionPose(kerghan, world.Ai.NowMs)?.Play.Run, "the picture left with it");
             casts[began.Spell] = casts.GetValueOrDefault(began.Spell) + 1;
         }
+        Assert.IsNull(session.QueryHeroLife()!.Record.DeathTimeMs, "setup: the hero lives");
         CollectionAssert.AreEquivalent(Spells, casts.Keys.ToArray(), "both spells");
         // His own body's ART.
         Assert.AreEqual(ActionClip.Of(10, 9, 5) with { GoesOnAtOnce = true }, clip);

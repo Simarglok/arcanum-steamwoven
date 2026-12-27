@@ -296,4 +296,23 @@ public sealed class SessionSpellCasterDisarmTests
         Assert.AreEqual(GameSessionDisposition.Changed, restored.PickUpItem(restored.Version, "kit:1", Accept).Disposition);
         CollectionAssert.AreEqual(kit, restored.QueryHeroKit().Select(item => item.Entity).ToArray());
     }
+
+    [TestMethod]
+    public void The_end_of_the_step_is_told_after_the_victims_pass_with_the_weapon_gone()
+    {
+        var record = Disarm();
+        var (owner, caster, _) = Session(record, ratSword: false, heroBlade: true);
+        using var _ = owner;
+        var told = new List<string>();
+        caster.DamageStepApplied = _ => told.Add("applied");
+        caster.AiStruck = _ => told.Add("struck");
+        caster.DamageStepEnded = step =>
+        {
+            told.Add("ended");
+            Assert.AreEqual((Hero, Thug, SessionCriticalStepOutcome.Dropped), (step.Victim, step.Attacker, step.Criticals.Single().Outcome));
+            Assert.AreEqual(0, owner.QueryEquipment().Worn.Count, "the slot is free for the next weapon");
+        };
+        Cast(owner, caster, record, Thug, Hero);
+        Assert.AreEqual(("applied", "ended", 1), (told[0], told[^1], told.Count(line => line == "ended")), string.Join(',', told));
+    }
 }

@@ -142,8 +142,15 @@ def coverage() -> dict[str, Button]:
     return {ident: b for b in BUTTONS for ident in part_ids(b)}
 
 
+RINGED = 563       # its ring is laid over this tool's cut by weapon_ring.py, the writer of its three faces (ARC-UI-6256)
+
+
+def ringed(ident: str) -> bool:
+    return ident.startswith("plate.") and coverage()[ident].art == RINGED
+
+
 def provenance_of(ident: str) -> str:
-    return f"rule:big_button_kit:{ident}"
+    return f"rule:{'weapon_ring' if ringed(ident) else 'big_button_kit'}:{ident}"
 
 
 def note_of(ident: str) -> str:
@@ -155,6 +162,8 @@ def note_of(ident: str) -> str:
     if b.built:
         return f"built from the original's {state} frames of arts 321 and 323: one dome for both, straight arrow, cells of one unit, round alpha (menu_dome.py, ARC-UI-4481)" + ("" if state == "idle" else "; the plate's canvas, size open")
     tail = "" if state == "idle" else "; the plate's canvas, size open"
+    if b.art == RINGED:
+        return f"the dome and the sign of the old HD pack's {state} frame of art {b.art} in a ring drawn from the original's own frame, round alpha (weapon_ring.py, ARC-UI-6256){tail}"
     return f"the old HD pack's {state} frame of art {b.art}, {how} (pack-first); big_button_kit.py, ARC-UI-3271{tail}"
 
 
@@ -729,7 +738,11 @@ def cmd_build(args: argparse.Namespace) -> int:
     local_root = args.local_root
     out = args.out or local_root / "masters"
     records = local_root / "provenance" / "rule" if args.out is None else out / "records"
-    built = [(b, button_parts(local_root, b, frames_of(args))) for b in selected(args)]
+    chosen = selected(args)
+    if args.out is None and any(b.art == RINGED for b in chosen):
+        print("the magick weapon's button is left out: weapon_ring.py writes its faces")
+        chosen = [b for b in chosen if b.art != RINGED]
+    built = [(b, button_parts(local_root, b, frames_of(args))) for b in chosen]
     for _, parts in built:
         for ident, image in parts.items():
             covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)

@@ -12,7 +12,7 @@ In the viewer the damage and healing of the hero's cast apply to NPCs and the he
 
 ARC-MAGIC-1232 (DW2 of ARC-RES-1109, XR15): a Damage component with the dropped-weapon flag (Disarm) takes the target's wielded weapon through the session's critical drop (the cast host's damage step, `SpellWeaponDrop`; CR14's drop place, the hero's weapon joins its placed items, an NPC's lies loose; the zero amount is no exit) and floats message 19;
 
-the arm-hit drops of a crippling spell and the PC's weapon auto-switch are not ready.
+the arm-hit drops of a crippling spell are not ready (#6324, no installed spell reaches them).
 
 ARC-DEV-141 (MIG13 S8c): the AGoal component with goal 43 (knockback, spells and Technology) is executed: the cast host records a request (the source is the position of the source object, otherwise the start position of the launch, GT59), and the viewer host puts a run of goal 43 on the goal table with a level 5 interrupt and pushes the target four tiles from the source (sliding by goal 64 in 35 ms ticks, a living critter or a wall in the way stops it and deals collision damage 1..remaining steps as normal and Fatigue damage, GT60–GT62);
 
@@ -61,8 +61,6 @@ Disintegrate destroys its target with everything it carries at the end of its ef
 ## Left
 
 An object that is not a creature is not pushed by a knockback: not reached by the installed data (ARC-AI-2125).
-
-A spell that cripples an arm does not make its victim drop what the arm held, and the hero's weapon does not switch after a spell takes it (no issue).
 
 The goals 0, 24, 32 and 62 of an `AGoal` component are not run (no issue; only 43 and 44 are).
 

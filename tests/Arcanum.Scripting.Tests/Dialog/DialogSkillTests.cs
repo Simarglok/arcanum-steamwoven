@@ -13,6 +13,8 @@ public sealed class DialogSkillTests
 
     internal sealed class Skills : IDialogSkillPort
     {
+        public int Probes { get; private set; }
+        public void FirstTierProbed() => Probes++;
         public Dictionary<int, int> Levels { get; } = [];
         public Dictionary<int, int> Trainings { get; } = [];
         public List<DialogSkillQuery> Queries { get; } = [];
@@ -152,6 +154,7 @@ public sealed class DialogSkillTests
 
     private sealed class Throwing : IDialogSkillPort
     {
+        public void FirstTierProbed() => throw new InvalidOperationException("no hero");
         public int Level(DialogSkillQuery query) => throw new InvalidOperationException("no hero");
         public int Training(DialogSkillQuery query) => throw new InvalidOperationException("no hero");
         public DialogCommandResult Execute(SkillTrainingCommand command) => throw new InvalidOperationException("no hero");
