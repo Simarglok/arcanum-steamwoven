@@ -142,6 +142,13 @@ public sealed class AreaSnapshot
     public IReadOnlyList<AreaSectorRecord> Sectors { get; }
     public IReadOnlyList<AreaTerrainRecord> Terrain { get; }
     public IReadOnlyList<AreaObjectRecord> Objects { get; }
+    /// <summary>The terrain and the bodies of the plan's <see cref="AreaSourcePlan.Surround"/> sectors, kept apart from the map's own records so that
+    /// only the scene plan reads them: no rule (steps, inventory, scripts, lights, saves) sees a sector drawn around the map.</summary>
+    public IReadOnlyList<AreaTerrainRecord> SurroundTerrain { get; internal init; } = Array.Empty<AreaTerrainRecord>();
+    /// <inheritdoc cref="SurroundTerrain"/>
+    public IReadOnlyList<AreaObjectRecord> SurroundObjects { get; internal init; } = Array.Empty<AreaObjectRecord>();
+    /// <summary>Every terrain record a scene plan of this snapshot draws: the map's own and, after them, those drawn around it.</summary>
+    public IReadOnlyList<AreaTerrainRecord> DrawnTerrain => SurroundTerrain.Count == 0 ? Terrain : [.. Terrain, .. SurroundTerrain];
     public IReadOnlyList<AreaVisualRecord> Visuals { get; }
     public IReadOnlyList<AreaEndpoint> Endpoints { get; }
     /// <summary>ARC-RENDER-021: the roof blocks of a whole map's core sectors (none for a pinned profile).</summary>
@@ -282,6 +289,9 @@ public sealed class AreaSourcePlan
     public AreaMapPatchBinding? MapPatch { get; init; }
     /// <summary>ARC-DATA-032: the sectors of a <see cref="AreaSectorSelection.Window"/> plan, required exactly for that selection.</summary>
     public AreaWindow? Window { get; init; }
+    /// <summary>The generated sectors around a whole map that are drawn and nothing else (<see cref="AreaSectorSelection.AllSectors"/>
+    /// only): the original makes a sector without a file from its terrain template on every map (ledger SS5). Each names its template; none is a sector of the map.</summary>
+    public IReadOnlyList<AreaWindowSector> Surround { get; init; } = Array.Empty<AreaWindowSector>();
     /// <summary>ARC-DATA-036: the use-click transitions the plan expects out of its core sectors (<see cref="AreaEndpoint"/>).
     /// The owner publishes them only after checking each against the built objects: a present static core object with
     /// that id and prototype whose own use script is the endpoint's script. A pinned profile names its expected

@@ -36,7 +36,7 @@ public sealed partial class AreaDataOwner
             {
                 token.ThrowIfCancellationRequested();
                 RequirePublished(batch.Snapshot);
-                var descriptor = batch.Snapshot.Visuals.SingleOrDefault(v => v.Key == visual) ?? throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Frame);
+                var descriptor = batch.Visual(visual) ?? throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Frame);
                 _budget.BeginPhase(AreaBudgetPhase.F);
                 var source = descriptor.Entry.Source;
                 ArtFrame frame; long held;
@@ -108,6 +108,9 @@ public sealed class AreaFrameBatch : IDisposable
     private bool _revoked;
     internal AreaFrameBatch(AreaDataOwner owner, AreaSnapshot snapshot) { _owner = owner; Snapshot = snapshot; }
     internal AreaSnapshot Snapshot { get; }
+    // Found by key; a scan of every visual for every frame copied took half the load of a map of 90 000 bodies.
+    private Dictionary<AreaVisualKey, AreaVisualRecord>? _visuals;
+    internal AreaVisualRecord? Visual(AreaVisualKey key) => (_visuals ??= Snapshot.Visuals.ToDictionary(v => v.Key)).GetValueOrDefault(key);
     public bool IsCompleted { get; private set; }
     public bool IsFaulted { get; private set; }
     public byte[] CopySelectedFrame(AreaVisualKey visual, CancellationToken cancellationToken = default)

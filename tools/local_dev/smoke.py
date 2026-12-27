@@ -167,6 +167,7 @@ STAGE_PASS = {
     "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS",
     "door-close": "ARC-DEV-138 native-smoke door-close PASS",
     "tile-ghost": "ARC-DEV-298 native-smoke tile-ghost PASS",
+    "surround": "ARC-RENDER-3179 native-smoke surround PASS",
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
     "fire-order": "ARC-DEV-203 native-smoke fire-order PASS",
     "indoor-fade": "ARC-DEV-203 native-smoke indoor-fade PASS",
@@ -449,6 +450,7 @@ ALONE_STAGES = frozenset({
     "summon-flash",
     "summon-undead",
     "summon-wall",
+    "surround",
     "tech-craft",
     "tech-products",
     "tile-ghost",
@@ -624,6 +626,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "npc-tile": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
     "npc-wander": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
     "tile-ghost": _needs(map=CAVE, only_map=True),
+    "surround": _needs(map=CAVE),  # ARC-RENDER-3179: the water around the cave's one sector; SKIP on a map with no neighbour to generate
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
