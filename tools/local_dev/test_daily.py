@@ -145,6 +145,7 @@ class DailyTests(unittest.TestCase):
         self.calls: list[tuple[str, tuple[str, ...], Path, dict[str, str], float | None]] = []
         self.codes: dict[str, int] = {}
         self.smoke_text = SMOKE_PASS
+        self.installs = False  # whether a passing package step writes its BUILD.txt
         self.texts: dict[str, str] = {}
         quiet = mock.patch.object(daily, "say"); quiet.start(); self.addCleanup(quiet.stop)
         windows = mock.patch.object(daily.github_tests, "daily_lines", return_value=["windows-tests PASS commit w", "macos-tooling-tests PASS commit w"]); windows.start(); self.addCleanup(windows.stop)
@@ -164,7 +165,10 @@ class DailyTests(unittest.TestCase):
     def runner(self, command, cwd, environment, log, minutes) -> int:
         name = log.stem
         self.calls.append((name, tuple(command), cwd, environment, minutes))
-        self.assertTrue((cwd / "tracked.txt").is_file(), "each step runs in the fresh checkout of the commit")
+        if cwd != package.ROOT or name != "release":  # ARC-DEV-6398: a day without a build publishes from the running checkout
+            self.assertTrue((cwd / "tracked.txt").is_file(), "each step runs in the fresh checkout of the commit")
+        if name in ("package-mac", "package-win") and self.codes.get(name, 0) == 0 and self.installs:
+            self.write_build({"package-mac": "macos", "package-win": "windows"}[name], self.commit)
         log.write_text(self.smoke_text if name == "smoke" else self.texts.get(name, f"{name} output\n"))
         if self.codes.get(name) == -1:
             raise package.PackageError("stopped by signal 15")
@@ -199,8 +203,62 @@ class DailyTests(unittest.TestCase):
         self.write_build("macos", self.commit)
         self.write_build("windows", self.commit)
         self.assertEqual(self.run_daily(), daily.PASS)
-        self.assertEqual(self.calls, [])
-        self.assertFalse((self.output / "logs" / "daily").exists())
+        self.assertEqual(self.names(), ["release"])  # ARC-DEV-6398: it publishes them, or finds them published
+        self.assertFalse((self.output / "logs" / "daily" / "dotnet.log").exists())
+
+    def test_a_failed_publication_keeps_the_packages_and_the_next_day_repeats_it(self) -> None:  # ARC-DEV-6398
+        self.installs, self.codes["release"] = True, 1
+        self.texts["release"] = "RELEASE FAIL gh release create: no network\n"
+        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertIn("RESULT FAIL release failed: packaged", self.report())
+        self.assertIn("no network", self.report())
+        self.assertNotIn("failed commit", self.report())
+        self.assertEqual(daily.packaged_commit(self.output / "windows"), self.commit)
+        self.calls.clear()
+        self.assertEqual(self.run_daily(), daily.FAIL)  # still no network: said again, nothing built
+        self.assertEqual(self.names(), ["release"])
+        self.codes["release"], self.texts["release"] = 0, "RELEASE PASS published nightly-2026-10-30 https://x\n"
+        self.assertEqual(self.run_daily(), daily.PASS)
+        self.assertIn("RELEASE PASS published nightly-2026-10-30", self.report())
+        self.assertIn("RESULT FAIL release failed", self.report())  # the report of the build stays above it
+
+    def test_only_a_green_day_with_both_packages_publishes(self) -> None:  # ARC-DEV-6398
+        for name, code in (("dotnet", 1), ("smoke", 1), ("export-gates", 1), ("package-win", 1), ("package-win", package.HELD_EXIT)):
+            self.codes = {name: code}
+            self.run_daily(force=True)
+            self.assertNotIn("release", self.names(), name)
+            self.calls.clear()
+
+    def test_a_red_day_repeats_the_publication_of_the_last_green_packages_only(self) -> None:  # ARC-DEV-6398
+        self.write_build("macos", "1" * 40)
+        self.write_build("windows", "1" * 40)
+        self.codes["dotnet"] = 1
+        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertEqual(self.names()[-1], "release")
+        self.assertNotIn("package-mac", self.names())
+        self.calls.clear()
+        self.assertEqual(self.run_daily(), daily.FAIL)  # the same red commit: no build, the publication again
+        self.assertEqual(self.names(), ["release"])
+        self.calls.clear()
+        self.write_build("windows", "1" * 40, package.MAP_SMOKE_NOT_RUN)  # one made by hand
+        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertEqual(self.names(), [])
+        self.write_build("windows", "2" * 40)  # of two commits
+        self.assertEqual(self.run_daily(), daily.FAIL)
+        self.assertEqual(self.names(), [])
+        self.write_build("windows", "1" * 40)
+        for name in ("smoke", "export-gates"):  # a day that was stopped publishes nothing either
+            self.codes = {name: 143}
+            self.assertEqual(self.run_daily(force=True), daily.FAIL)
+            self.assertNotIn("release", self.names(), name)
+            self.calls.clear()
+        self.codes = {"dotnet": 1}
+        self.run_daily(force=True)
+        self.calls.clear()
+        with mock.patch.object(daily.run_queue, "playing_state", return_value={"since": 1.0, "until": None}):
+            self.write_build("windows", "1" * 40)
+            self.run_daily()
+        self.assertEqual(self.names(), [])  # no upload beside a game
 
     def test_the_owner_playing_skips_the_day_even_with_force_and_records_nothing(self) -> None:  # ARC-DEV-2272
         with mock.patch.object(daily.run_queue, "playing_state", return_value={"since": 1.0, "until": None}):
@@ -209,21 +267,21 @@ class DailyTests(unittest.TestCase):
             self.assertFalse((self.output / "logs" / "daily").exists())  # no report: a skip is not a result
             self.assertEqual(self.run_daily(dry_run=True), daily.PASS)  # a dry run only lists the steps
         self.assertEqual(self.run_daily(), daily.PASS)  # the mode over: the day runs
-        self.assertEqual(len(self.names()), 12)
+        self.assertEqual(len(self.names()), 13)
 
     def test_one_platform_behind_a_package_made_by_hand_or_force_builds_again(self) -> None:
         self.write_build("macos", self.commit)
         self.write_build("windows", "0" * 40)
         self.assertEqual(self.run_daily(), daily.PASS)
-        self.assertEqual(len(self.names()), 12)
+        self.assertEqual(len(self.names()), 13)
         self.calls.clear()
         self.write_build("windows", self.commit, package.MAP_SMOKE_NOT_RUN)
         self.assertEqual(self.run_daily(), daily.PASS)
-        self.assertEqual(len(self.names()), 12)
+        self.assertEqual(len(self.names()), 13)
         self.calls.clear()
         self.write_build("windows", self.commit)
         self.assertEqual(self.run_daily(force=True), daily.PASS)
-        self.assertEqual(len(self.names()), 12)
+        self.assertEqual(len(self.names()), 13)
 
     def test_an_order_dependent_group_is_parsed_and_does_not_fail_the_chain(self) -> None:
         text = ("SMOKE summary\n  main          PASS exit=0\n  stages-main   ORDER exit=1\n"
@@ -238,7 +296,7 @@ class DailyTests(unittest.TestCase):
     def test_a_passing_day_checks_smokes_and_packages_the_same_commit_in_a_removed_worktree(self) -> None:
         self.assertEqual(self.run_daily(), daily.PASS)
         self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "viewer-tests", "data-checks", "smoke", "export-gates",
-                                        "package-mac", "package-win"])
+                                        "package-mac", "package-win", "release"])
         commands = {name: command for name, command, *_ in self.calls}
         self.assertEqual(commands["dotnet"][:4], ("./arcanum", "run", "--kind", "dotnet"))
         self.assertIn("--locked-mode", commands["dotnet"][-1])
@@ -272,8 +330,8 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.run_daily(), daily.PASS)
         self.assertNotIn("package-profiling", self.names())
         lines = self.report().splitlines()
-        self.assertIn("./arcanum package mac --profiling", lines[-2])
-        self.assertIn("main 1111111111", lines[-2])
+        self.assertIn("./arcanum package mac --profiling", lines[-3])
+        self.assertIn("main 1111111111", lines[-3])
         self.assertTrue(lines[-1].startswith("RESULT PASS"))
         self.codes.update({"package-mac": 1, "package-win": 1})
         self.run_daily(force=True)
@@ -435,7 +493,7 @@ class DailyTests(unittest.TestCase):
             self.run_daily(dry_run=True)
         lines = [line.split()[0] for line in printed.getvalue().splitlines() if "environment]" in line]
         self.assertEqual(lines, ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "viewer-tests", "data-checks", "smoke", "export-gates", "package-mac",
-                                 "package-win"])
+                                 "package-win", "release"])
 
     def test_failed_smokes_make_no_package_and_the_report_names_each_with_its_log(self) -> None:
         self.write_build("macos", "0" * 40)

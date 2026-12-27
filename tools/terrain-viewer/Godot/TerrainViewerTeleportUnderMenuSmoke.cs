@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
     private async Task<object> RunMenuTeleportsAsync(Action<bool, string> require)
     {
         require(_areaSession is { } && !AnyWindowOpen && !MainMenuOpen && !SaveListOpen, $"the main map is shown with no window and no menu: {StackText()}");
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-script-3630-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-script-3630-");
         var library = _saveLibraryForSelfTest;
         _saveLibraryForSelfTest = new(directory);
         try

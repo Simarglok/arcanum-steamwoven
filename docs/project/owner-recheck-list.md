@@ -60,8 +60,7 @@ for this comparison was `artifacts/packages/macos` at commit d2899817a; any late
 Known differences (documented, not bugs):
 
 - The burn source of a wall piece lives in the viewer. After a map window move or a sector reload, the piece also burns its summoner, as the original's restarted run does.
-- Critter summons (Call Elemental and the others) are not built yet (E1-e).
-- Wall of Stone and Wall of Force pieces are created, but walking and path finding do not see them as blocking yet.
+- Critter summons were built later and have their own steps: [ARC-MAGIC-053](#arc-magic-053--summon-for-creatures-summon-undead-and-the-other-creature-summons-e1-e-2026-11-11).
 
 ## ARC-MAGIC-027 — Effect consumers: resistances and buffs on NPCs (2026-11-11)
 
@@ -102,7 +101,7 @@ Known differences (documented, not bugs):
 
 ## ARC-DEV-359 — Created critters, session and hosts (E1-c1, 2026-11-11)
 
-The session now creates, saves and hosts a critter made from a prototype ([created critters](../architecture/object-directory.md#e1-c1-created-critters-arc-dev-359)). The viewer draws it (E1-c2) and a script makes it (E1-c3, below); the creature Summon is E1-e.
+The session now creates, saves and hosts a critter made from a prototype ([created critters](../architecture/object-directory.md#e1-c1-created-critters-arc-dev-359)). The viewer draws it (E1-c2) and a script makes it (E1-c3, below); the creature Summon came with [ARC-MAGIC-053](#arc-magic-053--summon-for-creatures-summon-undead-and-the-other-creature-summons-e1-e-2026-11-11).
 
 | # | Step | Expected (from the original executable and data) | Status |
 | --- | --- | --- | --- |
@@ -269,7 +268,7 @@ Known differences (reading only, no game step):
 
 ## ARC-DEV-370 — Created critters in the viewer (E1-c2, 2026-11-11)
 
-The viewer draws, animates and picks a critter the session created ([E1-c2](../architecture/object-directory.md#e1-c2-created-critters-in-the-viewer-arc-dev-370)). Since ARC-DEV-371 a script makes them (the snapping twig of the start map, below); the creature Summon is E1-e.
+The viewer draws, animates and picks a critter the session created ([E1-c2](../architecture/object-directory.md#e1-c2-created-critters-in-the-viewer-arc-dev-370)). Since ARC-DEV-371 a script makes them (the snapping twig of the start map, below); the creature Summon came with [ARC-MAGIC-053](#arc-magic-053--summon-for-creatures-summon-undead-and-the-other-creature-summons-e1-e-2026-11-11).
 The smoke stage `created-critter` covers the draw, the pick, the walk frame and the removal on real data.
 
 | # | Step | Expected (from the original executable and data) | Status |
@@ -413,7 +412,7 @@ Known differences (reading only, no game step):
 
 - Polymorph (49) and a script's permanent polymorph (critter flags 2 bit 0x400000) are undone by the original's Dispel with the art restored; ours has neither (MA-8). Since ARC-MAGIC-040 the Trait component keeps the monster body of Polymorph and the body spells in the session and tells the host, and since ARC-MAGIC-046 the viewer draws a polymorphed NPC as its monster body and takes the hero's worn items off and chooses them again at the END; the hero's own monster body is drawn since ARC-MAGIC-052 (and since ARC-MAGIC-1219 with the weapon part of combat mode, the original's missing-art repair for the air elemental and palette 0 for the elemental bodies' palette 1). Since ARC-MAGIC-047 the elemental bodies write the critter flags 2 and blit flags (MG10: assigned in Original mode, added in Steamwoven mode) and Dispel undoes a perma-polymorph in the session (the redraw of a map NPC whose data body is the polymorph is not built).
 - A portal or container held by Magelock (75) loses the hold in the original; ours does the same since MA-6 ([steps below](#arc-magic-037--locks-and-holds-unlocking-cantrip-and-magelock-ma-6-2026-11-11)).
-- A summoned critter is destroyed by the original's Dispel; ours destroys one the session created, and no spell makes one before the creature summons (E1-e).
+- A summoned critter is destroyed by the original's Dispel; ours destroys one the session created, also one a spell summoned ([ARC-MAGIC-053](#arc-magic-053--summon-for-creatures-summon-undead-and-the-other-creature-summons-e1-e-2026-11-11)).
 
 ## ARC-MAGIC-037 — Locks and holds: Unlocking Cantrip and Magelock (MA-6, 2026-11-11)
 
@@ -752,7 +751,7 @@ The hero's change to another map (a jump point, the Crash Site cave, a map-mode 
 | 1 | Cast a maintained spell on yourself (for example a protective spell with a slot in the top bar), walk through an exit to another map. | The spell and its slot are still there on the new map. | open |
 | 2 | With a follower in the party, cast a maintained spell on the follower and change map with the follower coming along. | The spell on the follower goes on; its slot stays. | open |
 | 3 | Cast a maintained spell on a creature that is not in the party (or on a follower you ordered to wait), then leave the map. | The spell ends as you leave: the slot is empty on the new map and the creature is without the effect when you come back. | open |
-| 4 | Cast Wall of Fire (or another spell that makes scenery) and leave the map. | The run ends as you leave and its fire pieces are gone when you return. (A summoned creature that follows you travels and its run goes on; creature summons are not built yet.) | open |
+| 4 | Cast Wall of Fire (or another spell that makes scenery) and leave the map. | The run ends as you leave and its fire pieces are gone when you return. (A summoned creature that follows you travels and its run goes on.) | open |
 | 5 | Cast a lock or hold spell on a door or chest of the map and leave. | The effect is over when you return (the run ended at the exit). | open |
 
 Known differences (documented, not bugs):

@@ -89,6 +89,7 @@ class SourceScanTests(unittest.TestCase):
             "tools/steamwoven_ui/bake.py": {"os.kill(pid, 0)"},
             "tools/steamwoven_ui/codex_batch.py": {"os.killpg(process.pid, signal.SIGKILL)"},
             "tools/local_dev/daily.py": {"os.killpg(child.pid, number)"},
+            "tools/local_dev/temp_folders.py": {"os.kill(pid, 0)"},  # whether the maker of a temporary folder lives (ARC-DEV-6400)
             "tools/local_dev/smoke_pair.py": {"child.send_signal(number)"},
             "tools/load_scenario/scenario.py": {"game.kill()"},
         }

@@ -20,6 +20,8 @@ The Steam depot import (ARC-DEV-3515) was checked by synthetic tests on macOS on
 
 Reading map files on Windows (ARC-DEV-049): binding a file to a path through the OS sharing mode and comparing size and write time instead of `System.Native` (it was absent on Windows, and every map load crashed); the branch was checked by tests on macOS.
 
+Published builds (ARC-DEV-6398): a green night, or `./arcanum release` by hand, makes a GitHub prerelease with the disk image, the zip and `build.json`, after a check of what is inside the packages; tested with a fake `gh`, the first real release is still to come.
+
 ## Left
 
 The Windows build was never run on Windows, and Linux and handhelds are not packaged ([#1174](https://github.com/Simarglok/arcanum-steamwoven/issues/1174)); the owner's checks of the icon and of a real Steam download are [#3469](https://github.com/Simarglok/arcanum-steamwoven/issues/3469) and [#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516). macOS stability: [#3541](https://github.com/Simarglok/arcanum-steamwoven/issues/3541).

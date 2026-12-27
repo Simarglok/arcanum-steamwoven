@@ -91,7 +91,7 @@ public partial class ViewerToolsApp
                 if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_SYNTHETIC") == "1")
                 {
                     // ARC-UI-2461: every step the sizes need, written before the store reads any (a step is read once).
-                    syntheticKit = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-menu-").FullName;
+                    syntheticKit = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-menu-");
                     foreach (var step in ColumnMenuSizes().Select(size => SteamwovenColumnMenu.Plan(size.X, size.Y, options)!.Layout.Step).Distinct()) WriteSyntheticKitSet(syntheticKit, step);
                     SteamwovenKitStore.UseRoot(syntheticKit);
                 }
@@ -249,7 +249,7 @@ public partial class ViewerToolsApp
             if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_SYNTHETIC") == "1")
             {
                 // ARC-UI-3038: every step the sizes need, written before the store reads any (a step is read once).
-                syntheticKit = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-save-").FullName;
+                syntheticKit = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-save-");
                 foreach (var step in ColumnMenuSizes().Select(size => SteamwovenColumnMenu.Plan(size.X, size.Y, SteamwovenLayoutOptions.ColumnOriginal)!.Layout.Step).Distinct()) WriteSyntheticKitSet(syntheticKit, step);
                 SteamwovenKitStore.UseRoot(syntheticKit);
             }
@@ -410,7 +410,7 @@ public partial class ViewerToolsApp
             SteamwovenHud.Options = options;
             if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_SYNTHETIC") == "1")
             {
-                syntheticKit = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-menu-").FullName;
+                syntheticKit = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-menu-");
                 foreach (var step in ColumnMenuSizes().Select(size => SteamwovenColumnMenu.Plan(size.X, size.Y, options)!.Layout.Step).Distinct()) WriteSyntheticKitSet(syntheticKit, step);
                 SteamwovenKitStore.UseRoot(syntheticKit);
             }

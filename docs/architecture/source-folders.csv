@@ -225,6 +225,7 @@ World,IAreaEventObjects.cs,Events
 World,IAreaHeroPush.cs,Combat
 World,InterfaceBarVisibility.cs,Hud
 World,InterfaceMode*.cs,Interface
+World,KeptWorldRoute.cs,Travel
 World,LightAnimationProbe.cs,Diagnostics
 World,LoadedSectorChart.cs,Residency
 World,MapResidentRows.cs,Maps
