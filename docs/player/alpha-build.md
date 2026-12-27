@@ -1,7 +1,7 @@
 # Arcanum Steamwoven alpha: install and first start
 
 This is the instruction for a player of the packaged alpha build (ARC-DEV-047, Windows ARC-DEV-048). The build is a test build of an unfinished
-reimplementation: it opens the launcher and the original main menu, and much of the game is not there yet
+reimplementation: the game can be played, but it is an alpha and not complete
 ([component catalogue](../project/status.md)). It contains **no game content**: it reads the files of your own copy of
 *Arcanum: Of Steamworks and Magick Obscura* (GOG release 1.0.7.4) at run time and never writes into that folder.
 

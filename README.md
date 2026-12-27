@@ -9,8 +9,8 @@ cast, build, steal, trade, travel. You will also meet bugs and missing pieces, s
 **What you need**
 
 - Your own copy of Arcanum. The one we work with is the GOG release, version 1.0.7.4.
-- A Mac with Apple Silicon (M1 or later) and macOS 13 or later, or a 64-bit PC with Windows 11. Nobody has tried the Windows
-  build on a real PC yet.
+- A Mac with Apple Silicon (M1 or later) and macOS 13 or later, or a PC with Windows 11 (x64). So far the game has run only on
+  macOS 27; nobody has tried the Windows build on a real PC yet.
 - A build of the game from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases).
   [How to start it](#get-it-running) is below.
 
@@ -36,8 +36,8 @@ without your own copy there is nothing to play.
 - **A gamepad does not play the game yet.** It is mouse and keyboard only ([plan](https://github.com/Simarglok/arcanum-steamwoven/issues/1371)).
 - **No multiplayer.** It comes [after the single-player game](https://github.com/Simarglok/arcanum-steamwoven/issues/3868).
 - **Saves of the original game do not load**, and you cannot choose another module, such as Vormantown.
-- **Small things differ from the original.** For example, a key ring cannot be picked up, Wall of Stone and Wall of Force stop
-  nobody, and objects cast no shadows.
+- **Small things differ from the original.** For example, a key ring cannot be picked up and objects
+  cast no shadows.
 - **It can still hang or crash on a Mac**; [we are working on it](https://github.com/Simarglok/arcanum-steamwoven/issues/3541).
 - **Quests are checked mostly by automated tests**, not by people playing them. Expect surprises.
 
@@ -48,7 +48,8 @@ by requirement.
 
 You choose the rules at the first start and can switch them later in the options.
 
-- **Steamwoven** (the default) is the original game with its bugs fixed and a few doubtful rules made more logical.
+- **Steamwoven** (the default) is the original game with its known bugs fixed, a few doubtful rules made more
+  logical and a few improvements.
 - **Original** keeps the rules of version 1.0.7.4, odd ones included. Crashes and other purely technical bugs are fixed here too.
 
 Every difference between the two is [written down](docs/world/rule-modes.md).
