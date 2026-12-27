@@ -4,4 +4,4 @@ The hero, a companion, an NPC and a created critter wade from the moment they co
 
 ## Left
 
-An item that comes to lie in water stays dry (#6356); a flat body in water is drawn whole (#6355).
+An item that comes to lie in water stays dry (#6356).

@@ -29,6 +29,7 @@ public sealed class WadingCensusRealDataTests
             if (!prototypes.TryGetValue(number, out var prototype)) prototypes[number] = prototype = catalog.ReadPrototype(number).Prototype;
             return prototype is not null && prototype.Fields.TryGetValue(slot, out var held) ? held.Number ?? 0 : 0;
         }
+        var flat = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var tiles = new SortedDictionary<string, int>(StringComparer.Ordinal); var disallowed = 0; var walksOnWater = 0; var wrong = 0;
         foreach (var map in catalog.Maps)
         {
@@ -55,6 +56,11 @@ public sealed class WadingCensusRealDataTests
                 if ((flags & 0x4000000) != 0) disallowed++;
                 if ((flags & 0x40000) != 0) walksOnWater++;
                 var wades = (flags & 0x20000) != 0; var wet = sinkable.Contains((place.X, place.Y));
+                if (wades && (flags & 0x4) != 0)
+                {
+                    var kind = $"{map.Name}: type {item.Type}";
+                    flat[kind] = flat.GetValueOrDefault(kind) + 1;
+                }
                 if (!wades && !wet) continue;
                 if (wades != wet && item.Type is 15 or 16) wrong++;
                 var key = $"t{item.Type}{(mobile ? "m" : "s")}:{(wades ? "flag" : "none")}/{(wet ? "wet" : "dry")}{((flags & 0x4000000) != 0 ? "/no" : "")}";
@@ -64,6 +70,9 @@ public sealed class WadingCensusRealDataTests
             if (sinkable.Count + counts.Count > 0)
                 Console.WriteLine($"{map.Name}: sinkable={sinkable.Count} name-open={walkable} sample={sample} objects {string.Join(" ", counts.Select(p => $"{p.Key}={p.Value}"))}");
         }
+        // Ledger ARC-RENDER-6355: weapons, ammunition, armour and one pile of money; no scenery.
+        Assert.AreEqual((15, 0), (flat.Values.Sum(), flat.Count(p => p.Key.EndsWith("type 3", StringComparison.Ordinal))), "things that lie flat in water");
+        Console.WriteLine("flat and wading: " + string.Join(", ", flat.Select(p => $"{p.Key} = {p.Value}")));
         Console.WriteLine($"disallowed={disallowed} walksOnWater={walksOnWater} creatures-flag-against-tile={wrong}");
         var protos = catalog.PrototypeNumbers.Select(n => (n, P: catalog.ReadPrototype(n).Prototype)).Where(p => p.P is not null)
             .Select(p => (p.n, p.P!.Type, F: unchecked((uint)(p.P.Fields.GetValueOrDefault(18)?.Number ?? 0)))).Where(p => (p.F & 0x4060000) != 0).ToArray();

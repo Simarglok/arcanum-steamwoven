@@ -752,6 +752,7 @@ Arcanum.TerrainViewer,LeaveBarPane,,exempt,reference
 Arcanum.TerrainViewer,LeaveBloodPoolsForNewDeaths,,pending,
 Arcanum.TerrainViewer,LeaveFollowersCombatMode,,pending,
 Arcanum.TerrainViewer,LeaveInterfaceForHeroTeleport,,exempt,reference
+Arcanum.TerrainViewer,LiesFlat,,exempt,reference
 Arcanum.TerrainViewer,LockMovieSound,,exempt,host
 Arcanum.TerrainViewer,LoneRelease,AreaCharacterSheetArtView,exempt,reference
 Arcanum.TerrainViewer,LoneRelease,AreaSchematicWindowView,exempt,reference
@@ -1060,6 +1061,7 @@ Arcanum.World,LeaveOffCentre,,exempt,host
 Arcanum.World,LeavePutsHeldItemBack,,pending,
 Arcanum.World,LeaveUnforced,,exempt,host
 Arcanum.World,LevelOf,,exempt,host
+Arcanum.World,LieFlat,,exempt,reference
 Arcanum.World,Lift,,pending,
 Arcanum.World,LineMap,,exempt,host
 Arcanum.World,LineOfFire,,pending,
@@ -1070,6 +1072,7 @@ Arcanum.World,List,,pending,
 Arcanum.World,LoopSounds,,exempt,reference
 Arcanum.World,LooseItems,,exempt,host
 Arcanum.World,LowerThiefAlignment,,exempt,host
+Arcanum.World,LowestRows,,exempt,host
 Arcanum.World,LoyaltyCheck,,exempt,host
 Arcanum.World,MagickCancelPercent,,exempt,host
 Arcanum.World,Make,,pending,
