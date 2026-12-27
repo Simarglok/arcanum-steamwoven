@@ -1,0 +1,17 @@
+# What the interface bars write when the pointer enters and leaves (ARC-UI-6445)
+
+Source: [#6445](https://github.com/Simarglok/arcanum-steamwoven/issues/6445). It corrects [GB5, GB11, GB12 and ML2](ui-audio.md#interface-bars-arc-ui-018) and continues [R6368](ARC-UI-6368.md). Read on 2026-12-28 in the exports (one reader, decompiled C and the listing, no oracle). Prose and addresses only.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R6445-1 | button library 0x538220 | It posts button event 0 for a press (again every 250 ms while held), 1 for a release over the pressed button, 2 when the pointer enters and 3 when it leaves. Event 2 comes only with a pointer move, when the button under the pointer is not the one it was over and no other button is held; a move from button to button posts the leave first. A release over a push button posts no new enter. | F0 |
+| R6445-2 | clock, 0x54B5D0 and its twin 0x54C8E0 (compare at 0x54BF4D, post at 0x54C01B) | The clock's handle 0x5C6F9C is tested in the block of event 2 only: the pointer entering writes the time and the date once ([GB11](ui-audio.md#interface-bars-arc-ui-018)); a press and a release over it do nothing. | F0, original (implemented: `AreaGameBar.Enter`, `AreaBarEffect.WritesClock`) |
+| R6445-3 | the clock's line, 0x550750 → 0x552770 | It is shown only in the message mode and more than 3 s after the last stored entry, both judged at the entering; otherwise it is lost. It keeps the second of the entering and has no time limit. A stored entry, another hover text, a change of the pane or the leave takes it away. Another's turn that begins while the pointer rests leaves it; one entered on another's turn writes nothing, also not when the turn comes back, until the pointer leaves and enters again. | F0; "nothing else clears it" is F1 (caller lists). Original (implemented) |
+| R6445-4 | the other things written on event 2 | In mode 1 the college tabs (0x550860) and spells (0x5507E0), in mode 8 the weapon's spells (0x5507E0), in mode 2 the skills (0x5508C0); the maintain slots (0x57C3F0); the hotkey slots and the recent actions (0x57DC60 → 0x550150, before the turn test); the log's two scroll areas change only the cursor. | F0, not changed by this task |
+| R6445-5 | the ten named buttons, mouse event 7 (0x54B6C3, 0x54B6CC, sent by 0x4FF5A0) | Event 2 only keeps the message number (0x64C674). The name is written when the pointer has rested for 36 ms, and at each new rest. The pane's changes by the pointer's place ([ML8](ui-audio.md#interface-bars-arc-ui-018)) come with the same event. | F0 |
+| R6445-6 | leave, 0x54DC80 (before the dialog's hook and the turn test) | The named buttons forget their message and clear the window in mode 0; the clock clears it in modes 0, 1, 2 and 8; the maintain slots in every mode; the scroll areas give back the cursor only. The clear (0x550930) blackens whatever stands in the area. | F0; the blank window is the display slip of ML7 |
+
+Differences left:
+
+- **The rest of 36 ms.** Here a named button writes its name, and the pane changes, with the move itself, so a pointer that crosses the bar quickly shows names the original would skip.
+- **A quick move from an open spells or skills pane straight to the clock** shows the line here: the move above the strip gives the window back to the log first. The original drops the line, for its pane changes only at the rest.

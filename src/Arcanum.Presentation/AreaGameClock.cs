@@ -159,7 +159,7 @@ public sealed class AreaGameClock
 }
 
 /// <summary>
-/// ARC-UI-1111: the text a click on the clock writes (ledger GB11): the label of message 22 and the time, then three spaces, the label of
+/// ARC-UI-1111: the text the pointer entering the clock writes (ledger GB11): the label of message 22 and the time, then three spaces, the label of
 /// message 23 and the date, as one entry of the hover kind.
 /// </summary>
 public static class AreaClockText

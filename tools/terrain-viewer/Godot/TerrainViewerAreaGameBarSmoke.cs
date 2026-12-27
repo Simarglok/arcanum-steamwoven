@@ -291,8 +291,8 @@ public partial class ViewerToolsApp
             await CaptureHudAsync(verifySteamwoven ? "steamwoven" : verifyHd ? "hd" : "legacy", Frames);
             GD.Print($"ARC-UI-018 bar smoke bars factor={panel.Factor} top={panel.StripRectForSelfTest(AreaBarStrip.Top)} bottom={panel.StripRectForSelfTest(AreaBarStrip.Bottom)}");
 
-            // ARC-UI-1111 (GB8-GB11): the clock window draws the game's sky and the needle, the click on it writes the time and the date as a
-            // hover entry (silently), leaving it clears the entry, and the window refreshes an hour of game time after its last refresh.
+            // ARC-UI-1111 (GB8-GB11): the clock window draws the game's sky and the needle, the pointer entering it writes the time and the date as a
+            // hover entry and a click nothing more (silently), leaving it clears the entry, and the window refreshes an hour of game time after its last refresh.
             {
                 var clockSession = _areaSession!;
                 var (clockSlices, clockNeedle, clockMoonArt) = panel.ClockForSelfTest();
@@ -323,21 +323,25 @@ public partial class ViewerToolsApp
                 ClockDateOrderForSelfTest = AreaClockDateOrder.DayMonthYear;
                 _gameBarSoundsForSelfTest.Clear();
                 var clockAt = panel.ClockCentreForSelfTest();
-                Move(clockAt);
-                Require(_gameBar.Hovered == AreaBarButton.Clock && panel.HoverTextForSelfTest() == "", $"the pointer over the clock writes no name: hovered {_gameBar.Hovered}, text '{panel.HoverTextForSelfTest()}'");
+                ClockLineForSelfTest = null;
                 var clockBefore = clockSession.QueryClockSnapshot();
-                SendButton(clockAt, true);
-                Require(_gameBar.Held == AreaBarButton.Clock && ClockLineForSelfTest is null, $"a press on the clock holds it and writes nothing yet: held={_gameBar.Held} hovered={_gameBar.Hovered} line='{ClockLineForSelfTest}'");
-                SendButton(clockAt, false);
+                Move(clockAt);
+                await CaptureHudAsync("clock-entered", Frames);
                 var clockAfter = clockSession.QueryClockSnapshot();
                 var clockTexts = _gameBarContent!.Texts;
                 var clockLines = Enumerable.Range((int)(clockBefore.GameTimestampMs / 1000), (int)(clockAfter.GameTimestampMs / 1000 - clockBefore.GameTimestampMs / 1000) + 1)
                     .Select(second => AreaClockText.Line(clockTexts.Text(AreaClockLayout.TimeMessage), clockTexts.Text(AreaClockLayout.DateMessage), second * 1000L,
                         clockAfter.ProfileBinding.StartYear, AreaClockDateOrder.DayMonthYear)).ToList();
-                Require(ClockLineForSelfTest is { } clockLine && clockLines.Contains(clockLine), $"the click wrote the time and date: '{ClockLineForSelfTest}' (expected one of {clockLines.Count} lines such as '{clockLines[0]}')");
+                Require(ClockLineForSelfTest is { } clockLine && clockLines.Contains(clockLine), $"the pointer entering the clock wrote the time and date: hovered {_gameBar.Hovered} '{ClockLineForSelfTest}' (expected one of {clockLines.Count} lines such as '{clockLines[0]}')");
                 Require(panel.HoverTextForSelfTest() == ClockLineForSelfTest, $"the message window shows it: '{panel.HoverTextForSelfTest()}'");
+                var clockShown = ClockLineForSelfTest; ClockLineForSelfTest = null;
+                SendButton(clockAt, true);
+                Require(_gameBar.Held == AreaBarButton.Clock, $"a press on the clock holds it: held={_gameBar.Held}");
+                SendButton(clockAt, false);
+                Move(clockAt + new Vector2(2, 0));
+                Require(ClockLineForSelfTest is null && panel.HoverTextForSelfTest() == clockShown, $"a click and a move on the clock write nothing more: '{ClockLineForSelfTest}', shown '{panel.HoverTextForSelfTest()}'");
                 Require(_gameBarSoundsForSelfTest.Count == 0, "the clock button is silent: " + Sounds());
-                GD.Print($"ARC-UI-1111 clock smoke line='{ClockLineForSelfTest}' face={clockFace} slices={string.Join(",", clockSlices.Select(slice => $"{slice.Piece}@{slice.SourceX}+{slice.Width}"))}");
+                GD.Print($"ARC-UI-1111 clock smoke line='{clockShown}' face={clockFace} slices={string.Join(",", clockSlices.Select(slice => $"{slice.Piece}@{slice.SourceX}+{slice.Width}"))}");
                 Move(new Vector2(clockAt.X, panel.StripRectForSelfTest(AreaBarStrip.Top).End.Y + 40));
                 Require(_gameBar.Hovered is null && panel.HoverTextForSelfTest() == "", "leaving the clock takes the entry away: '" + panel.HoverTextForSelfTest() + "'");
                 ClockDateOrderForSelfTest = null;
