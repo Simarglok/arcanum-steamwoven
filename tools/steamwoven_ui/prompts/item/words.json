@@ -189,7 +189,7 @@
   }
  },
  "no_text": "No text, letters, numbers, labels, frames, grid lines or watermarks.",
- "marks": "No readable text, letters or numbers: where the ORIGINAL has blurred writing or print, paint fine strokes in the same lines, of the same tone and weight, handwriting only where the ORIGINAL is written by hand, else upright printed type with the gaps between its words, too small and worn to be read; never squares, blocks or a mosaic of the ORIGINAL's pixels. No added labels, frames, grid lines or watermarks.",
+ "blank": "No text, letters, numbers or marks that look like writing. Where the ORIGINAL has blurred writing or print, leave the plain material empty there, with its own colour, grain, wear, light and shade, and keep only the printed frames, bands and pictures that are named above: the words are set later. No added labels, frames, grid lines or watermarks.",
  "mail": [2060, 2061, 2062, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2504],
  "drawings_of_other_items": [515, 523, 530, 533, 553, 619, 660, 689, 709, 767],
  "items": {
@@ -358,13 +358,13 @@
   "inventory:i_bottle_of_wine.art": {
    "subject": "a tall bottle of dark wine with a pale label",
    "details": "the blue-green wrapped top with two rings; the clear grey neck; the white paper band at the root of the neck; the round shoulders with one upright pale light at the left; the brownish mauve glass, a nearly black middle, one long pale lilac light down the right side; the wide pale label round the bottle, white at the right and cream at the left, with one dark line of marks near its top, a thin one lower down and small specks.",
-   "text": "marks"
+   "text": "blank"
   },
   "inventory:i_jug.art": {
    "subject": "a brown stoneware jug with a small round handle at the right shoulder",
    "details": "the brown stopper and the flat ring under it; the thin neck; the open ring of the handle, the ground seen through it; the olive-brown clay with a faint slanting mottling, the whole right side in black shade; the label low on the front: a cream edge, a violet line as its frame, greyish pink paper with faint marks, the right part of it lost in the shade.",
    "surface": "clay",
-   "text": "marks"
+   "text": "blank"
   },
   "inventory:i_elven_spring_water.art": {
    "subject": "a slender bottle of blown blue glass with a small bulge under its neck",
@@ -373,7 +373,7 @@
   "inventory:i_absinthe.art": {
    "subject": "a square glass bottle of green spirit with a printed label",
    "details": "the brass cap with a bright yellow middle; the short neck with a white light; the grey empty glass above the liquid with a violet edge at the right; the narrow left side and the wide front with a pale upright line at the corner between them; the green liquid; the tan label on the front with two dark lines of blurred print at the top, the dark printed bust of a man with long hair in the middle, small print below.",
-   "text": "marks"
+   "text": "blank"
   },
   "inventory:i_arrows.art": {
    "subject": "a tall leather quiver full of arrows, one more arrow leaning in front of it",
@@ -430,23 +430,23 @@
   },
   "inventory:i_newspaper.art": {
    "subject": "a folded newspaper, lying at a slant",
-   "details": "the grey-white front page with a large dark grey printed picture of a woman's head with a wide hat in its middle; bands of faint unreadable print along the upper right and the lower left edge; the thick rounded fold along the lower right side, white with two grey patches; the grey shade along the upper left edge.",
-   "text": "marks"
+   "details": "the grey-white front page with a large dark grey printed picture of a woman's head with a wide hat in its middle; plain empty paper along the upper right and the lower left edge, where the print is set later; the thick rounded fold along the lower right side, white with two grey patches; the grey shade along the upper left edge.",
+   "text": "blank"
   },
   "inventory:i_schematic_drawing.art": {
    "subject": "a sheet of old cream paper with an engineer's drawing",
-   "details": "the bright pale yellow lower part and the tan shaded top; at the upper left a small dark four-leaved ornament and right of it the heading; three short lines of tiny grey print under it; the large ochre toothed wheel with about fourteen teeth, a dark red crescent of shade in it and a pale round hole; the thin ochre line that branches from the wheel to two framed boxes at the right, one above the other, the upper one with two small round brown knobs, the lower one with one; very faint squared lines in the paper.",
-   "text": "The one word that may be read is the heading 'Schematic' in small old print at the upper left; the lines under it are blurred marks that cannot be read. No other text, letters, numbers, frames, grid lines or watermarks."
+   "details": "the bright pale yellow lower part and the tan shaded top; at the upper left a small dark four-leaved ornament, the paper right of it and under it empty; the large ochre toothed wheel with about fourteen teeth, a dark red crescent of shade in it and a pale round hole; the thin ochre line that branches from the wheel to two framed boxes at the right, one above the other, the upper one with two small round brown knobs, the lower one with one; very faint squared lines in the paper.",
+   "text": "blank"
   },
   "inventory:i_note.art": {
    "subject": "a sheet of cream letter paper written on by hand",
    "details": "six lines of faint brown slanting handwriting, the first and the last ones short, too blurred to read; a soft grey fold shade at the upper left, a pale bright place at the lower right corner; even edges.",
-   "text": "marks"
+   "text": "blank"
   },
   "inventory:i_telegraph.art": {
    "subject": "a telegram form of pale blue-grey paper, turned a little",
    "details": "the printed head: one dark round crest in the middle with two blurred lines of print across it, a small faint ring at each upper corner; one thin line below and one narrow field; six short lines of dark blurred type on the plain lower part, too blurred to read.",
-   "text": "marks"
+   "text": "blank"
   },
   "inventory:i_passport.art": {
    "subject": "a small thin booklet, lying at a slant, blue cloth with a gold border",
@@ -455,7 +455,8 @@
   },
   "inventory:i_deed.art": {
    "subject": "an old brown parchment deed with a dark red wax seal and a hanging ribbon",
-   "details": "the darker brown border round the lighter mottled field; the dark grey-brown square stamp at the left in the upper half; the small dark sign like a goblet above the seal; the round dark red seal at the lower right edge; the ribbon of the same red that hangs down far below the sheet and ends in two uneven tails."
+   "details": "the darker brown border round the lighter mottled field; fibres, soft stains and worn edges of real old paper, no square specks; the upper half of the field empty; the small dark sign like a goblet above the seal; the round dark red seal at the lower right edge; the ribbon of the same red that hangs down far below the sheet and ends in two uneven tails.",
+   "text": "blank"
   },
   "inventory:i_poison01.art": {
    "subject": "a small square bottle of dark blue glass with an orange label",
@@ -517,7 +518,7 @@
    "subject": "a small square cardboard box of pills, seen at an angle",
    "details": "the bright gold upper edge; the narrow olive left side; the brown front with a dark blue thin frame line and in it a paler tan field with rows of small dark blue marks; the worn corners.",
    "surface": "paper",
-   "text": "marks"
+   "text": "blank"
   },
   "inventory:i_boost_all_stats.art": {
    "subject": "a round glass and steel rack of small phials under a wide steel lid",
@@ -551,8 +552,8 @@
   },
   "inventory:i_snake_oil.art": {
    "subject": "a square glass bottle of patent medicine with a bright label, a corner towards the viewer",
-   "details": "the pale grey metal cap with a ring; the dark grey-green empty glass above, the dull red liquid with darker level streaks below; the narrow left side and the front with a slanting lower edge; the orange-red label with an arched top and a pale golden border; on it a coiled black snake drawn in one bold line; the rest of the label red mottled print that cannot be read; dark red glass below the label.",
-   "text": "marks"
+   "details": "the pale grey metal cap with a ring; the dark grey-green empty glass above, the dull red liquid with darker level streaks below; the narrow left side and the front with a slanting lower edge; the orange-red label with an arched top and a pale golden border; on it a coiled black snake drawn in one bold line; the rest of the label plain, worn, mottled red; dark red glass below the label.",
+   "text": "blank"
   },
   "inventory:i_animal_lure.art": {
    "subject": "a square bottle of dark glass with a round glass stopper, one corner towards the viewer",
@@ -564,8 +565,8 @@
   },
   "inventory:i_cough_syrup.art": {
    "subject": "a flat bottle of dull red glass with a large printed label",
-   "details": "the thick rounded lip and the short neck in lighter rose; the straight shoulders; the brownish red glass; the tall cream-yellow label with a cut-off arched top, a teal thin frame line inside its edge and a golden brown lower edge; on it many short lines of tiny grey-green print that cannot be read.",
-   "text": "marks"
+   "details": "the thick rounded lip and the short neck in lighter rose; the straight shoulders; the brownish red glass; the tall cream-yellow label with a cut-off arched top, a teal thin frame line inside its edge and a golden brown lower edge; the field of the label empty.",
+   "text": "blank"
   },
   "inventory:i_lady's_perfume.art": {
    "subject": "a slender perfume bottle of violet glass with a ball stopper",
@@ -574,7 +575,7 @@
   "inventory:i_man's_cologne.art": {
    "subject": "a broad bottle of deep blue glass with a gold label",
    "details": "the round blue lip with a brighter spot; the short neck with a gold band round its root; the bright cyan light over the whole of the round shoulder; the dark blue body, nearly black at the left; the gold label with a small pale round top and a dark orange edge above; one dark line of blurred print near its top, a small dark sign at its left side, a paler field in the middle with faint print; one thin cyan line of light along the bottom edge.",
-   "text": "marks"
+   "text": "blank"
   }
  }
 }

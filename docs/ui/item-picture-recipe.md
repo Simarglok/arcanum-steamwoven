@@ -20,7 +20,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **One light from the upper left**, light and dark where the original has them.
 - **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
-- **The painter invents letters.** See [Writing](#writing).
+- **The painter invents letters.** An item with writing has `"text": "blank"` in `words.json`: the painter leaves the place empty. See [Writing](#writing).
 - **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
 
 ## Steps of a group
