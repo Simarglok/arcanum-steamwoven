@@ -198,6 +198,7 @@ public partial class ViewerToolsApp
         var savedInterfaceHd = _gameSettings.HdInterface;
         // ARC-UI-2452: ARC_AREA_BAR_STEAMWOVEN=1 runs the Steamwoven layout check (the HD option on, the HD path with the pack). ARC-UI-3143: the generated-chrome check ARC_AREA_BAR_GENERATED_VERIFY is retired.
         var verifySteamwoven = System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_STEAMWOVEN") == "1";
+        var windowsOnly = BarWindowsRun(verifySteamwoven, Require);
         var verifyHd = verifySteamwoven || System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_HD_VERIFY") == "1";
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
@@ -281,6 +282,7 @@ public partial class ViewerToolsApp
                 _gameSettings = _gameSettings with { HdInterface = true };
                 SyncInterfaceHd();
                 if (verifySteamwoven) await VerifySteamwovenLayoutAsync(panel, Frames);
+                if (windowsOnly) { GD.Print($"ARC-DEV-5929 bar windows captured: {string.Join(",", ChosenBarWindows()!)} (not the bar stage)"); return; }
                 await VerifyTopBarHdAsync(panel, Frames);
             }
             await CaptureHudAsync(verifySteamwoven ? "steamwoven" : verifyHd ? "hd" : "legacy", Frames);

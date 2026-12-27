@@ -91,7 +91,7 @@ public partial class ViewerToolsApp
                     // ARC-UI-4406: the diagnostic text of the automated run is hidden for the whole kit smoke, so no look capture shows it over the world or inside a window's lens; restored for the other stages.
                     var hudWasShown = _hud?.Visible ?? false;
                     if (_hud is not null) _hud.Visible = false;
-                    try { await CaptureSteamwovenKitAsync(panel, window, frames, Require); }
+                    try { if (ChosenBarWindows() is null) await CaptureSteamwovenKitAsync(panel, window, frames, Require); else await CaptureKitWindowsAsync(panel, window, frames, Require); }
                     finally { if (_hud is not null) _hud.Visible = hudWasShown; }
                     SteamwovenHud.Options = options;
                     continue;
@@ -210,6 +210,11 @@ public partial class ViewerToolsApp
                     var plan = panel._plan;
                     Require(expected is not null && plan is not null && plan.Layout == expected.Layout && plan.StripLeft == expected.StripLeft, $"[{tag}] the panel is laid out by the plan");
                     var layout = plan!.Layout;
+                    if (ChosenBarWindows() is not null)
+                    {
+                        await VerifySteamwovenWindowsAsync(tag, plan, panel, frames, WaitPaintedAsync, Require);
+                        continue;
+                    }
                     if (variant == "column") await VerifySteamwovenWorldZoomAsync(tag, size, plan.StripScale, frames, Require);
                     // The strips: one scale, placed by the plan; the insets are the middle band's, so every docked window lies in it.
                     Require(Math.Abs(panel.StripScale - (float)plan.StripScale) < 1e-4f, $"[{tag}] both strips are drawn at the plan's scale {plan.StripScale:F4} (got {panel.StripScale})");
@@ -242,7 +247,7 @@ public partial class ViewerToolsApp
         }
         SteamwovenHud.Suspended = true; panel.Relayout();
         await frames(3);
-        GD.Print($"ARC-UI-2452 native steamwoven layout PASS sizes={checkedSizes}");
+        if (ChosenBarWindows() is null) GD.Print($"ARC-UI-2452 native steamwoven layout PASS sizes={checkedSizes}");
     }
 
     // ARC-DEV-2672, ARC-UI-2936: the Original look (the HD option off: Legacy textures, no plan) as the centred 4:3 composition: for each size of ARC_STEAMWOVEN_LEGACY_SIZES (default: the sizes of issue #2936 AC5 and the whole
@@ -295,6 +300,12 @@ public partial class ViewerToolsApp
             {
                 await EnterCompositionAsync(size, true);
                 var tag = $"legacy-{size.X}x{size.Y}";
+                if (ChosenBarWindows() is not null)
+                {
+                    await VerifySteamwovenWindowsAsync(tag, null, panel, frames, WaitSettledAsync, require);
+                    if (BarWindowWanted("loot")) await CaptureLegacyLootPileAsync(tag, frames);
+                    continue;
+                }
                 var whole = OriginalComposition.WholeFactor(size.X, size.Y);
                 var (virtualWidth, virtualHeight) = OriginalComposition.VirtualSize(size.X, size.Y);
                 // AC1: the HD option is off (Legacy textures, no plan, no bars); one scale: the virtual screen is 800 n x 600 n and the strips stand at the whole factor n with the original's insets.
@@ -668,7 +679,7 @@ public partial class ViewerToolsApp
             new("newcharacter", () => SteamwovenOpenMenuWindow(421, require), () => _mainMenu is { Window: AreaMenuWindow.NewCharacter }, () => EndMainMenu("steamwoven smoke"),
                 () => _mainMenuPanel is { NewCharacterArtMode: true } m ? (m._newCharacterArt.Position, m._newCharacterArt.Scale.X) : null, ZoneScreen),
         ];
-        foreach (var window in windows)
+        foreach (var window in windows.Where(window => BarWindowWanted(window.Name)))
         {
             var name = window.Name;
             if (window.IsOpen()) window.Close();
