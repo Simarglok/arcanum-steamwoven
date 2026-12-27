@@ -16,7 +16,6 @@ public partial class TerrainViewerApp : IBodiesPort
     AreaCombatHost? IBodiesPort.CombatHost => _combatHost;
     AreaInventoryHost? IBodiesPort.InventoryHost => _inventoryHost;
     long IBodiesPort.WorldMilliseconds() => WorldMilliseconds();
-    Arcanum.Data.Audio.TileSoundTable? IBodiesPort.TileNames => CueContent().Tiles;
     TerrainCanvas? IBodiesPort.Canvas => _canvas;
     AreaDrawnBodies? IBodiesPort.AreaOverlay => _areaOverlay;
     IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> IBodiesPort.AreaFrames() => AreaFrames();
@@ -79,5 +78,4 @@ public partial class TerrainViewerApp : IBodiesPort
     private void ForgetWornCompanions() => _bodies.ForgetWornCompanions();
     private (AreaDrawCommand Command, AreaVisualRecord Visual)? DressedCompanion(string entity, AreaObjectRecord row, AreaDrawCommand command, AreaVisualRecord was) => _bodies.DressedCompanion(entity, row, command, was);
     private protected void SyncAreaBodyStyles() => _bodies.SyncAreaBodyStyles();
-    private void FollowWading() { if (_bodies.FollowWading()) FollowEyeCandyBodies(); }
 }

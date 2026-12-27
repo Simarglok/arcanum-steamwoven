@@ -48,6 +48,25 @@ public sealed class AreaWadingTests
     }
 
     [TestMethod]
+    public void One_that_moved_and_is_put_back_on_its_map_datas_tile_is_asked_there_again()
+    {
+        foreach (var (home, away, stored) in new[] { (Dry, Wet, 0u), (Wet, Dry, AreaOverlayPartRules.Wading) })
+            foreach (var mover in new[] { true, false })
+            {
+                using var session = ConversationSessionFixture.Create();
+                var wading = new AreaWading(); var wet = home == Wet;
+                bool Look(int map, WadingObject? it, CellCoord? stands) => wading.Follow(session, map, it is { } one ? [one] : [], _ => stored, Sinkable, _ => stands);
+                WadingObject? Home() => mover ? new(Npc, home, home) : null;
+                Assert.IsTrue(Look(Map + 1, new(Npc, away, null), null)); Assert.AreEqual(!wet, Wades(session, Npc, stored));
+                Assert.IsFalse(Look(Map, null, null), "it is not here");
+                Assert.IsTrue(Look(Map, Home(), home), $"sent home from another map, {home} mover={mover}"); Assert.AreEqual(wet, Wades(session, Npc, stored));
+                Assert.IsTrue(session.QueryObjectFlags(Npc).IsEmpty, "as the data has it: no change is kept");
+                Assert.IsTrue(Look(Map, new(Npc, away, home), home)); Assert.IsTrue(Look(Map, Home(), home), "put back on the shown map");
+                Assert.AreEqual(wet, Wades(session, Npc, stored)); Assert.IsFalse(Look(Map, Home(), home));
+            }
+    }
+
+    [TestMethod]
     public void A_stored_flag_is_lifted_on_dry_ground_and_the_flag_that_keeps_wading_holds_it()
     {
         using var session = ConversationSessionFixture.Create();

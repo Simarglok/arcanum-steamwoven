@@ -11,7 +11,8 @@ public readonly record struct WadingObject(string Entity, CellCoord Cell, CellCo
 
 /// <summary>
 /// The wading part of the location notification (0x444270): an object that comes to a sinkable tile begins to wade, one that comes to another tile stops. The original asks at every change of tile (a step, a push, a
-/// teleport, a creation, the arrival on another map) and never at the load of a map, so an NPC its map data put into the water dry stays so until it moves. This looks at the places of the shown map's objects each
+/// teleport, a creation, the arrival on another map) and never at the load of a map, so an NPC its map data put into the water dry stays so until it moves. One that moved, was written and is put back on that tile
+/// (a dismissed follower sent home, a wake-up at its standpoint) is asked there again. This looks at the places of the shown map's objects each
 /// frame and asks for those whose tile is another one than at the last look, whatever moved them. The flag stands in the session's written object flags, which a save holds. Caller-serialized.
 /// </summary>
 public sealed class AreaWading
@@ -19,7 +20,10 @@ public sealed class AreaWading
     /// <summary>The object flag (<c>obj_f_flags</c>) of an object whose wading no tile changes.</summary>
     public const uint KeepsWading = 0x4000000;
 
-    private readonly Dictionary<string, CellCoord> _last = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (CellCoord Cell, long Look)> _last = new(StringComparer.Ordinal);
+    // The objects whose wading the session holds as a change over their data: they moved once, wherever they stand now.
+    private readonly HashSet<string> _written = new(StringComparer.Ordinal);
+    private long _look;
     private (ObjectMark Session, int Map)? _shown;
 
     /// <summary>
@@ -27,30 +31,45 @@ public sealed class AreaWading
     /// </summary>
     /// <param name="stored">The object flags an object's data stores, asked for one that changed its tile.</param>
     /// <param name="sinkable">Whether a tile is sinkable (0x4D71A0); null while it is not loaded: the object is asked again at the next look.</param>
-    public bool Follow(GameSessionOwner session, int map, IEnumerable<WadingObject> objects, Func<string, uint> stored, Func<CellCoord, bool?> sinkable)
+    /// <param name="stands">Where an object of the shown map stands that <paramref name="objects"/> does not name (an NPC no longer moved: the tile of its data), asked for one whose wading was written; null when it is not here.</param>
+    public bool Follow(GameSessionOwner session, int map, IEnumerable<WadingObject> objects, Func<string, uint> stored, Func<CellCoord, bool?> sinkable, Func<string, CellCoord?>? stands = null)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(objects); ArgumentNullException.ThrowIfNull(stored); ArgumentNullException.ThrowIfNull(sinkable);
         var shown = (ObjectMark.Of(session), map);
-        if (_shown != shown) { _last.Clear(); _shown = shown; }
-        var changed = false;
-        foreach (var it in objects)
+        if (_shown != shown)
         {
-            if (_last.TryGetValue(it.Entity, out var last) ? last == it.Cell : it.Placed == it.Cell) { _last[it.Entity] = it.Cell; continue; }
-            if (sinkable(it.Cell) is not { } wet) continue;
-            _last[it.Entity] = it.Cell;
-            var data = stored(it.Entity);
-            if (Next(AreaObjectFlags.Of(session, it.Entity, data), wet) is not { } wades) continue;
-            changed |= session.WriteObjectFlag(session.Version, it.Entity, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), wades,
-                (data & AreaOverlayPartRules.Wading) != 0).Disposition == GameSessionDisposition.Changed;
+            _last.Clear(); _written.Clear(); _shown = shown;
+            foreach (var record in session.QueryAllObjectFlags()) if (Written(record.Flags)) _written.Add(record.Entity);
         }
+        _look++;
+        var changed = false;
+        foreach (var it in objects) changed |= Look(session, it, stored, sinkable);
+        if (stands is null) return changed;
+        foreach (var entity in _written.Where(e => !_last.TryGetValue(e, out var last) || last.Look != _look).ToArray())
+            if (stands(entity) is { } cell) changed |= Look(session, new(entity, cell, cell), stored, sinkable);
         return changed;
     }
+
+    private bool Look(GameSessionOwner session, WadingObject it, Func<string, uint> stored, Func<CellCoord, bool?> sinkable)
+    {
+        if (_last.TryGetValue(it.Entity, out var last) ? last.Cell == it.Cell : it.Placed == it.Cell && !_written.Contains(it.Entity)) { _last[it.Entity] = (it.Cell, _look); return false; }
+        if (sinkable(it.Cell) is not { } wet) return false;
+        _last[it.Entity] = (it.Cell, _look);
+        var data = stored(it.Entity);
+        var changed = Next(AreaObjectFlags.Of(session, it.Entity, data), wet) is { } wades
+            && session.WriteObjectFlag(session.Version, it.Entity, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), wades,
+                (data & AreaOverlayPartRules.Wading) != 0).Disposition == GameSessionDisposition.Changed;
+        if (Written(session.QueryObjectFlags(it.Entity))) _written.Add(it.Entity); else _written.Remove(it.Entity);
+        return changed;
+    }
+
+    private static bool Written(SessionObjectFlags flags) => ((flags.ObjectSet | flags.ObjectCleared) & unchecked((int)AreaOverlayPartRules.Wading)) != 0;
 
     /// <summary>What the wading flag becomes for an object with these flags that comes to a tile: true or false, null when it stays. Walking on water does not matter here: it only hides the wading while it lasts.</summary>
     public static bool? Next(uint flags, bool sinkable) =>
         (flags & KeepsWading) != 0 || (flags & AreaOverlayPartRules.Wading) != 0 == sinkable ? null : sinkable;
 
-    /// <summary>The objects of the shown map whose place the hosts hold: the hero, the companions, the NPCs the AI moved and the created critters. An NPC that never moved is not among them: it stands where its data put it.</summary>
+    /// <summary>The objects of the shown map whose place the hosts hold: the hero, the companions, the NPCs the AI moved and the created critters. An NPC no mover holds is not among them: it stands where its data put it.</summary>
     public static IEnumerable<WadingObject> Of(GameSessionOwner session, int map, CellCoord? hero, AreaCompanionGroup? companions, AreaAiMovers? movers, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(session);

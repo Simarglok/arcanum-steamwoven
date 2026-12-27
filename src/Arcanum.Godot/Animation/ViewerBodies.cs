@@ -24,9 +24,6 @@ internal interface IBodiesPort
     /// <summary>The clock the companions walk by.</summary>
     long WorldMilliseconds();
 
-    /// <summary>The names of the tiles; null while they are not read.</summary>
-    Arcanum.Data.Audio.TileSoundTable? TileNames { get; }
-
     /// <summary>What the map is drawn on.</summary>
     TerrainCanvas? Canvas { get; }
     /// <summary>The frames of the shown map and the bodies and visuals it was loaded with; null until they are built.</summary>

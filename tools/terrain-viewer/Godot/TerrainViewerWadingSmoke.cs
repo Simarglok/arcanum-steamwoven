@@ -21,7 +21,7 @@ public partial class ViewerToolsApp
         const int BloodIndex = 9;
         for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || !InventoryActive) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (_areaSession is not { } session || session.QueryHero() is null || _canvas is null || _readyArea is not { } area || _worldActor.Session is not AreaGridSession || !InventoryActive
-            || ((IBodiesPort)this).TileNames is not { } names)
+            || CueContent().Tiles is not { } names)
         { GD.Print(Name + "NONE (needs --hero, an area session, the inventory and the tile names)"); return; }
         static void Require(bool value, string why)
         {
