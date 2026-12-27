@@ -28,7 +28,7 @@ public partial class AreaInventoryGridArea : Control
     internal AreaInventoryView? _view;
     internal float _scale = 1;
     private Func<float>? _deviceScale;
-    private Vector2 _pointer;
+    internal Vector2 _pointer;
     // ARC-UI-1740: an item is held over the bet box now, and what the gate said as it entered (art 344 passes, 346 refuses).
     private bool _overGamble, _gambleGate;
     public event Action<AreaInventoryDrop>? DropRequested;
@@ -234,6 +234,8 @@ public partial class AreaInventoryGridArea : Control
     {
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.None;
+        AddChild(_fillLayer);
+        AddChild(_onFillLayer);
         AddChild(_flatFaces);
         AddChild(_rings);
         AddChild(_lensRing);
@@ -915,7 +917,7 @@ public partial class AreaInventoryGridArea : Control
     public override void _Draw()
     {
         _runs.Clear(); _heldRuns.Clear();
-        _ringItems.Clear(); _flatItems.Clear(); _heldPaints.Clear(); _holding = false;
+        _ringItems.Clear(); _flatItems.Clear(); _heldPaints.Clear(); _holding = false; _fills.Clear(); _onFillPaints.Clear(); _onFill = false;
         _lensRing.Clear();
         DrawFrame();
         _flatFaces.Show(_flatItems);
@@ -923,6 +925,8 @@ public partial class AreaInventoryGridArea : Control
         _heldCanvas.Follow(this);
         _heldLayer.TextureFilter = AreaPointerLayer.FilterOf(this);
         _heldLayer.Set(_heldPaints);
+        _fillLayer.Set(_fills);
+        _onFillLayer.Set(_onFillPaints);
         _heldTexts.Set(_heldRuns, _scale);
         _textLayer?.Set(_runs, _scale);
     }
@@ -941,6 +945,12 @@ public partial class AreaInventoryGridArea : Control
     private readonly List<AreaKitFaceLayer.Item> _flatItems = [];
     private readonly List<Action<CanvasItem>> _heldPaints = [];
     private bool _holding;
+    // The dark red fills and the items that lie on them, which are drawn over the fills. (ARC-UI-6259)
+    internal readonly AreaFillLayer _fillLayer = new();
+    private readonly PaintLayer _onFillLayer = new() { Name = "OnFill" };
+    private readonly List<AreaFillLayer.Fill> _fills = [];
+    private readonly List<Action<CanvasItem>> _onFillPaints = [];
+    private bool _onFill;
 
     /// <summary>ARC-UI-3347: true when the button <paramref name="art"/> at (<paramref name="x"/>, <paramref name="y"/>) of the frame takes its kit face of the original frame <paramref name="frame"/> (ARC-UI-3370).</summary>
     private bool Ring(int art, float x, float y, int frame = 0)
@@ -976,10 +986,13 @@ public partial class AreaInventoryGridArea : Control
     private static Color ItemTint(bool broken) => broken
         ? new(AreaInventoryArtLayout.BrokenTint.Red / 255f, AreaInventoryArtLayout.BrokenTint.Green / 255f, AreaInventoryArtLayout.BrokenTint.Blue / 255f) : Colors.White;
 
-    // A draw of the frame, or of the held item on the pointer's layer.
+    private void AddFill(Rect2 rect, (int Red, int Green, int Blue) colour) => _fills.Add(new(rect, colour));
+
+    // A draw of the frame, or of an item on its fill, or of the held item on the pointer's layer.
     private void Paint(Action<CanvasItem> paint)
     {
-        if (_holding) _heldPaints.Add(paint);
+        if (_onFill) _onFillPaints.Add(paint);
+        else if (_holding) _heldPaints.Add(paint);
         else paint(this);
     }
 
@@ -1162,17 +1175,16 @@ public partial class AreaInventoryGridArea : Control
         }
         // ARC-UI-1765: the remembered item's cells are filled before its art is drawn (the redraw 0x576520 tests the remembered object 0x681458 in its grid pass).
         if (service is not null && AreaServiceArtLayout.SelectedRect(_view, service.Selected) is { } selected)
-        {
-            var (red, green, blue) = AreaServiceArtLayout.SelectedFill;
-            DrawRect(Scaled(selected.X, selected.Y, selected.Width, selected.Height), new Color(red / 255f, green / 255f, blue / 255f));
-        }
+            AddFill(Scaled(selected.X, selected.Y, selected.Width, selected.Height), AreaServiceArtLayout.SelectedFill);
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
+            _onFill = _fills.Count > 0 && item.Entity == service?.Selected;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels),
                 name: item.Name, broken: item.Broken);
+            _onFill = false;
         }
         foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
         {
@@ -1181,11 +1193,12 @@ public partial class AreaInventoryGridArea : Control
             // ARC-UI-1267 (IW43): the weapon's slot is filled dark red first when the weapon needs more strength than the hero has (0x465E90); the item is drawn on the fill.
             if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is { } wielded && wielded != Held?.Entity && _view.HeroRatings is { WeaponTooHeavy: true })
             {
-                var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
-                DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
+                AddFill(Scaled(rect.X, rect.Y, rect.Width, rect.Height), AreaLootArtLayout.TooHeavyFill);
+                _onFill = true;
             }
             if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, name: entry.Name ?? "?");
             else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+            _onFill = false;
         }
         if (Held is { } held)
         {
@@ -1349,11 +1362,12 @@ public partial class AreaInventoryGridArea : Control
                 var entry = view.Doll.FirstOrDefault(entry => entry.Slot == slot);
                 if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is { } wielded && wielded != Held?.Entity && view.HeroRatings is { WeaponTooHeavy: true })
                 {
-                    var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
-                    DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
+                    AddFill(Scaled(rect.X, rect.Y, rect.Width, rect.Height), AreaLootArtLayout.TooHeavyFill);
+                    _onFill = true;
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, entry.Name ?? "?");
                 else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+                _onFill = false;
             }
         }
         var (shownTop, shownBottom) = barter is not null
@@ -1378,12 +1392,13 @@ public partial class AreaInventoryGridArea : Control
                 var entry = view.BodyDoll.FirstOrDefault(entry => entry.Slot == slot);
                 if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is { } wielded && wielded != Held?.Entity && view.BodyRatings is { WeaponTooHeavy: true })
                 {
-                    var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
-                    DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
+                    AddFill(Scaled(rect.X, rect.Y, rect.Width, rect.Height), AreaLootArtLayout.TooHeavyFill);
+                    _onFill = true;
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity)
                     Item(look.Worn(worn), look.Worn(worn) is { } picture ? AreaLootArtLayout.WornPlace(rect, picture.GetWidth(), picture.GetHeight()) : rect, entry.Name ?? "?");
                 else if (!SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover) DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
+                _onFill = false;
             }
             if (view.BodyRatings is { } ratings)
             {

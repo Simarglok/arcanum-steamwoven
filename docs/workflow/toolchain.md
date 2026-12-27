@@ -3035,6 +3035,19 @@ The frames of 442 and 443 have a rim of the pack's own with notched corners: the
 
 It reads the census frame of art 444 and two frames of the installed HD pack (`levelupicon-f000.png`, `question_icon-f000.png`) and refuses to write into the pack: the frame goes in with [`hd_pack.py`](hd-pack.md), after the owner's OK. A run that shows it before that takes `ARC_HD_PACK=<a copy of the pack>` with the frame in its place and `hd_pack.py refresh --installed <the copy>`. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_icon_rim`.
 
+## Steamwoven spell icon edges (ARC-UI-6416)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/spell_icon_edge.py measure [--pack DIR]           # the light of the four edges of the 160 frames, the original's and the HD pack's, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/spell_icon_edge.py build --out DIR [--pack DIR]   # the frames s_*-f000.png and s_*-f001.png with the original's button edge
+```
+
+The original's spell icon (32 units) is a button with an edge one unit wide: raised, light at the left and the top and dark at the right and the bottom; pressed, dark on all four sides. The tool draws that edge into the frames of the installed HD pack
+(`character-sheet/spells/s_*`, 80 icons with two frames each): place, tone and corners from the original's edge pixels, the fine surface from the common wear of `brass.py`. The pack's old chipped rim between the edge and the clean stone becomes stone again;
+the sign and the rank bars stay the pack's pixel by pixel. `measure` before: 158 of 160 frames are more than 12 levels off on a side; after: none. Build once from the pack as it was: a second run over its own frames changes nothing that matters, but the first set is the source.
+It refuses to write into the pack: the frames go in with [`hd_pack.py`](hd-pack.md), after the owner's OK; a run that shows them before takes `ARC_HD_PACK=<a copy of the pack>` with the frames in their place and `hd_pack.py refresh --installed <the copy>`.
+Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_spell_icon_edge`.
+
 ## Steamwoven ring of the magick weapon button (ARC-UI-6256)
 
 ```sh
@@ -3103,7 +3116,7 @@ It writes the kit masters `hardware.privmes_window.png` (art 642, 1476 x 384 px)
 ## Steamwoven panes and counter pictures of the bottom strip (ARC-UI-5803, ARC-UI-5928)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/strip_panes.py --out DIR          # arts 200, 274, 291, 564 and hardware.pane_ring: four panels and the round buttons' ring, about 15 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strip_panes.py --out DIR          # arts 200, 274, 8, 291, 564 and hardware.pane_ring: five panels and the round buttons' ring, about 20 s
 "$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py build --out DIR      # arts 474, 250 to 253: five counter pictures, a few seconds
 "$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py fit                  # prints the places of the objects (PLACES) again
 ```

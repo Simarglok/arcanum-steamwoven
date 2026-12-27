@@ -282,6 +282,9 @@ public static class AreaArtGlyphs
         return scale;
     }
 
+    /// <summary>The characters a laid-out line was made of (a tab and a character without a glyph are not in it).</summary>
+    public static string TextOf(IReadOnlyList<(int X, AreaArtGlyph Glyph)> line) => string.Concat(line.Select(placed => (char)(placed.Glyph.Frame + AreaArtFont.FirstFrameCharacter)));
+
     public static (int X, AreaArtGlyph Glyph) At(int fineX, AreaArtGlyph glyph) =>
         fineX % AreaArtGlyph.Fine == 0 ? (fineX / AreaArtGlyph.Fine, glyph) : (fineX / AreaArtGlyph.Fine, glyph with { Sub = fineX % AreaArtGlyph.Fine });
 }
