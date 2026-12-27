@@ -1,5 +1,7 @@
 using Arcanum.Data.Audio;
 using Arcanum.Presentation.Audio;
+using Arcanum.Session;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -35,6 +37,38 @@ public partial class ViewerToolsApp
         var found = new[] { state.Slot0, state.Slot1 }.Where(id => id != 0).Order().ToArray();
         if (!state.CombatMusic && !expected.SequenceEqual(found)) throw TravelMusicFail($"{when}: slots {state.Slot0}/{state.Slot1}, the landing asks for {record}");
         GD.Print($"native-smoke travel-music PASS ({when}) slots={state.Slot0}/{state.Slot1} sector={at.Sector}");
+    }
+
+    /// <summary>The player stops a journey before its first step, in the Original setting: the hero lands in the sector the journey began in, so nothing asks for a scheme and it is silent.
+    /// The map's sound is asked for again afterwards, in the setting before.</summary>
+    private async Task RunTravelCancelSmokeAsync()
+    {
+        var session = _areaSession!;
+        var rules = session.Rules;
+        session.SelectRules(RuleMode.Original);
+        try
+        {
+            var began = CurrentSoundSector();
+            InventoryKey(Key.W);
+            if (!WorldMapOpen || _worldMap is not { } map) throw TravelMusicFail("cancel: W did not open the world map: " + _worldMapStatus);
+            if (!Enumerable.Range(1, _worldMapData!.Data!.TravelAreas.Count - 1).Any(area => map.AddArea(area) == AreaWorldMapRefusal.None && map.Estimate().Steps > 1)) throw TravelMusicFail("cancel: no area plans from here");
+            RenderWorldMap(null);
+            InventoryKey(Key.Enter);
+            RequireTravelMusicForSmoke("a journey the player will stop");
+            CloseWorldMapByPlayer();
+            if (_sound._travelMusic is not null) throw TravelMusicFail("cancel: the travel music outlived the journey");
+            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 300_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            TickSceneSound();
+            var state = session.QuerySound().State;
+            if (WorldMapOpen || _mapHandoff is not null || !ReferenceEquals(session, _areaSession) || CurrentSoundSector() != began) throw TravelMusicFail($"cancel: landed in {CurrentSoundSector()}, began in {began}");
+            if ((state.Slot0, state.Slot1) != (0, 0) || _schemeVoices.Count != 0) throw TravelMusicFail($"cancel: schemes {state.Slot0}/{state.Slot1} after an Original landing in the same sector");
+            GD.Print($"native-smoke travel-music PASS (cancel, Original, silent) sector={began?.Sector}");
+        }
+        finally
+        {
+            session.SelectRules(rules);
+            if (CurrentSoundSector() is { } at) _sound.EnterAreaMapSound(at.Map);
+        }
     }
 
     private static InvalidOperationException TravelMusicFail(string why)

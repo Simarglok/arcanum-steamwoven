@@ -1,5 +1,6 @@
 using Arcanum.Data.Audio;
 using Arcanum.Presentation.Audio;
+using Arcanum.Session;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -11,13 +12,13 @@ internal sealed partial class ViewerSound
     internal ViewerAudioHandle? _travelMusic;
     /// <summary>Whether a journey runs: the hero is switched off, so the critters make no sound (audio study SN24).</summary>
     private bool _travelling;
-    /// <summary>The map and sector the journey began in, until the landing's map opens.</summary>
-    private (int Map, long Sector)? _travelFrom;
+    /// <summary>The session of the journey with the map and sector it began in, until the landing's map opens. A scene that ended without a landing leaves it behind, so it counts for that session only.</summary>
+    private (GameSessionOwnerIdentity Session, (int Map, long Sector) Place)? _travelFrom;
 
     internal void StartTravelMusic()
     {
         if (_scene.Session is not { } session || _audio is null || AreaSoundCatalog() is not { } catalog) return;
-        _travelFrom = CurrentSoundSector();
+        _travelFrom = CurrentSoundSector() is { } place ? (session.Identity, place) : null;
         session.StartJourneySound(session.Version);
         StopSceneSound();
         _travelling = true;
@@ -41,13 +42,14 @@ internal sealed partial class ViewerSound
     /// <summary>The session refused the landing, so no map opens: the shown map's schemes are asked for as the landing would have done.</summary>
     internal void ResumeAfterRefusedLanding()
     {
-        if (_travelFrom is { } from) EnterAreaMapSound(from.Map);
+        if (_travelFrom is { } from) EnterAreaMapSound(from.Place.Map);
     }
 
     /// <summary>Whether the opening of a map is the landing of a journey that began on it. The journey is forgotten.</summary>
     private bool TakeJourneyLanding(int catalogueMap, out (int Map, long Sector)? from)
     {
-        from = _travelFrom; _travelFrom = null;
+        from = _travelFrom is { } began && began.Session == _scene.Session?.Identity ? began.Place : null;
+        _travelFrom = null;
         return from?.Map == catalogueMap;
     }
 }

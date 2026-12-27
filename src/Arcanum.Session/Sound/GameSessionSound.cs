@@ -133,7 +133,6 @@ internal sealed class SoundDomain
     }
 
     /// <summary>A journey over the world map starts: every sound stops, the combat streams too, whose flag stays.</summary>
-    [OriginalFunction(0x5615D0, OriginalFunctionScope.Partial)]
     internal void StartJourney()
     {
         StopAll();
