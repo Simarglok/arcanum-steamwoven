@@ -200,6 +200,7 @@ Arcanum.Session,ArriveMissile,,pending,
 Arcanum.Session,AssembleSchematicForNpc,,pending,
 Arcanum.Session,Assign,,pending,
 Arcanum.Session,AssignObjectFlag,,pending,
+Arcanum.Session,AttachGeneratorCopyGold,,exempt,reference
 Arcanum.Session,AttachItemArtSizes,,pending,
 Arcanum.Session,AttachObjectBreakScripts,,exempt,host
 Arcanum.Session,AttachObjectDestroyGate,,exempt,host
