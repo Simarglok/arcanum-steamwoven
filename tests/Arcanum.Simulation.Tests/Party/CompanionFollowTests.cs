@@ -77,13 +77,17 @@ public sealed class CompanionFollowTests
         var host = new RouteHost(source, new(1, 2), Step);
         var follow = new CompanionFollower(source);
         var leader = new CellCoord(6, 2);
-        Frames(host, follow, () => leader, 8);
+        Frames(host, follow, () => leader, 1);
+        Frames(host, follow, () => leader, 7, pass: false);
         Assert.AreEqual(RouteFollowStatus.Stopped, follow.Route.Status);
         Assert.AreEqual("ROUTE_NOT_FOUND", follow.Route.StopReason);
         Assert.AreEqual((new CellCoord(1, 2), leader), follow.Unreachable);
         var asked = source.Asked.Values.Sum();
-        Frames(host, follow, () => leader, 40);
+        Frames(host, follow, () => leader, 40, pass: false);
         Assert.AreEqual(asked, source.Asked.Values.Sum(), "no new plan while neither cell changed");
+        Frames(host, follow, () => leader, 1);
+        Assert.IsTrue(source.Asked.Values.Sum() > asked, "an AI pass asks again");
+        asked = source.Asked.Values.Sum();
         Assert.AreEqual(new CellCoord(1, 2), host.State.CommittedCell);
         // The leader steps out of the pocket: the follower plans again and closes in.
         leader = new(8, 2);
@@ -321,6 +325,7 @@ public sealed class CompanionFollowTests
         var actions = Frames(host, follow, () => new(24, 1), 4 * 12, rules: rules, hold: hold);
         Assert.AreEqual(new CellCoord(standsAt, 1), host.State.CommittedCell, "an entangled runner of the original ends its segment, any other its step");
         Assert.AreEqual(FollowAction.Hold, actions[^1]);
+        Assert.AreEqual(hold == FollowHold.Held, follow.Update(host.State, new(27 + 24, 1), false, true, new(host.State.Time.Value + ExactScalar.Create(1, 4)), new(rules ?? NavigationRuleProfile.Steamwoven, Hold: () => hold)).JumpTo is null, "one that cannot act is not stood beside its leader either");
         Frames(host, follow, () => new(24, 1), 4 * 26, rules: rules);
         Assert.IsTrue(FollowDistanceRules.Distance(host.State.CommittedCell, new(24, 1)) <= 2, "the leader is followed again when the hold ends");
     }

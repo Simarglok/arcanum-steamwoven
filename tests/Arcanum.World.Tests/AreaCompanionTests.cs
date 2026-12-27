@@ -1447,6 +1447,8 @@ public sealed class AreaCompanionTests
         group.Drive(session, pc.State, frontier);
         Assert.IsTrue(apart > 2, $"the fixture rows stand apart ({apart})");
         Assert.AreNotEqual(FollowAction.Hold, follower.LastUpdate.Action, "the led NPC goes after its NPC leader");
+        Assert.AreEqual(0, group.Loyalty(session, pc.State, frontier, c => c == follower ? throw new AssertFailedException("a led NPC has no loyalty step") : null).Count);
+        Assert.IsTrue(follower.NextAiTick is { } next && next.Value.CompareTo(frontier.Value) > 0, "it has AI passes, at which it starts under Original");
     }
 
     [TestMethod]

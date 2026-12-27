@@ -78,6 +78,8 @@ public sealed class RouteFollower
 
     /// <summary>ARC-MAGIC-5460: whether a created piece holds the refused step (from a cell in a direction): the walk of this follower's own goal is then planned again from there. Null: such a step is refused as any other.</summary>
     public Func<CellCoord, NeighborDirection, bool>? NewPieceOn { get; set; }
+    /// <summary>What ends the walk before its next step, asked once where the step is chosen (true: it needs a new plan), a given step excepted: a stop reason, or null to walk on. Null: nothing does.</summary>
+    public Func<bool, string?>? EndsWalk { get; set; }
     private readonly bool _straightRetry;
     // Whether the current goal may follow a corridor: the host's answer when the goal was set.
     private bool _farCorridorForGoal;
@@ -102,9 +104,6 @@ public sealed class RouteFollower
     public int Range { get; private set; }
     /// <summary>Whether the goal is a run near a leader as the original's goal 56 (<see cref="SetTarget"/>): each segment ends one step before the planned path's own end and the range is asked only between two segments.</summary>
     public bool Beside { get; private set; }
-    /// <summary>The walker is entangled under Original: it walks the segment it has to the end and plans no other (0x427990 answers no path, ledger R5879-1).</summary>
-    public bool PlansNothing { get; set; }
-    public const string EntangledReason = "ROUTE_ENTANGLED";
     // Where the leader of a follow goal stands now (Lead); the target is the tile the segment under way was planned to.
     private CellCoord? _lead;
     public string? StopReason { get; private set; }
@@ -301,6 +300,7 @@ public sealed class RouteFollower
         if (Status == RouteFollowStatus.Following && _lead is { } led && SegmentOver(cell)) { Target = led; _lead = null; }
         if (Status != RouteFollowStatus.Following || Target is not { } goal || Reached(cell)) return ActorIntent.Neutral;
         if (Held?.Invoke() == true) return ActorIntent.Neutral;
+        if (!Given && EndsWalk?.Invoke(SegmentOver(cell)) is { } ended) { Finish(RouteFollowStatus.Stopped, ended); return ActorIntent.Neutral; }
         if (Given && SegmentOver(cell))
         {
             // The given step's cell is not where the actor stands (it was displaced) or the step is taken: nothing of the follower's own to plan; the table decides next.
@@ -309,7 +309,6 @@ public sealed class RouteFollower
         }
         if (SegmentOver(cell))
         {
-            if (PlansNothing) { Finish(RouteFollowStatus.Stopped, EntangledReason); return ActorIntent.Neutral; }
             // ARC-WORLD-5470: a waypoint chosen before a trap became known (or was gone) is chosen again from here; with no corridor from here the old one stands.
             if (Corridor is not null && _corridorLimits is { } known && !ReferenceEquals(_corridorTraps, _source.KnownTraps))
             {

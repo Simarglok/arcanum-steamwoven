@@ -231,7 +231,7 @@ public sealed class CreatedPieces5460Tests
         {
             for (var i = 0; i < count; i++)
             {
-                follow.Update(grid.State, East(14), spreadOut: false, following: true, SimulationTime.At(++t), new(Arcanum.Simulation.Navigation.NavigationRuleProfile.Steamwoven));
+                follow.Update(grid.State, East(14), spreadOut: false, following: true, SimulationTime.At(++t), new(Arcanum.Simulation.Navigation.NavigationRuleProfile.Steamwoven, Pass: false));
                 follow.Drive(grid.State, SimulationTime.At(t), (until, batches) => grid.Advance(until, batches.ToArray()).Movement);
             }
         }

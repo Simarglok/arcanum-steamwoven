@@ -46,7 +46,7 @@ per frame and then `Drive` to the same frontier; a started step is never cancell
   Steamwoven its step.
 - **Not following** (waiting or free): the goal stops (`FOLLOW_NOT_FOLLOWING`); a started step ends at its cell centre.
 - **Unreachable:** a goal that ends without arriving (`ROUTE_NOT_FOUND`, a denied step) is not planned again until
-  the follower or the leader stands on another cell, so a closed-off leader costs one plan, not one per frame. A stop before a critter or on a trap is not remembered so.
+  the follower or the leader stands on another cell, so a closed-off leader costs one plan, not one per frame; at each AI pass he is asked again all the same (ARC-AI-5879). A stop before a critter or on a trap is not remembered so.
 - **Jump:** beyond 30 cells the update returns the leader's cell; the host stands the follower settled there. On
   the shared cell the next decision steps it to the first Open neighbour in direction order that holds no living
   critter (a project rule; the original's shared-cell step-away C10 is not ported). That choice is planned without the

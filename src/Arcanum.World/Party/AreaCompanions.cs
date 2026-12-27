@@ -518,7 +518,7 @@ public sealed class AreaCompanionGroup
     }
 
     /// <summary>ARC-WORLD-1582 (ledger TT17): the companion's own walk ends on the tile of a trap object it just stepped onto: its goal stops (a started step still ends at its cell centre)
-    /// and the follow goal plans again from there. False for a companion not here or one with no goal running.</summary>
+    /// and only the start distance begins another run. False for a companion not here or one with no goal running.</summary>
     public bool EndWalkOnTrap(string entity) =>
         _companions.FirstOrDefault(c => c.Entity == entity) is { } companion && companion.Follow.EndWalkOnTrap(companion.Grid.State.Time);
 

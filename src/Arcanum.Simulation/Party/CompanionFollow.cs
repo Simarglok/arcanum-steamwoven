@@ -15,7 +15,7 @@ public enum FollowHold { None, Entangled, Held }
 /// <param name="Rules">The session's navigation switches.</param>
 /// <param name="Pass">Whether the follower's AI pass is due at this frame (<see cref="NavigationRuleProfile.FollowWaitsForAiPass"/>).</param>
 /// <param name="LeaderOutpaces">Whether the leader's step under way is one the follower's own walk does not keep up with; null while the leader stands. Asked only where a follower may walk.</param>
-/// <param name="Hold">What holds the follower now. Asked only of one that walks or wants to.</param>
+/// <param name="Hold">What holds the follower now. Asked where a run starts and before each of its steps.</param>
 public readonly record struct FollowFacts(NavigationRuleProfile Rules, bool Pass = true, Func<bool?>? LeaderOutpaces = null, Func<FollowHold>? Hold = null);
 
 /// <summary>
@@ -61,7 +61,7 @@ public readonly record struct CompanionFollowUpdate(FollowAction Action, CellCoo
 /// A run starts beyond the start distance and keeps its gait. It walks each planned segment (at most 8 steps) without a look at the leader and plans the next one to the tile the leader stands on then; near the leader it ends.
 /// A step that is refused, a trap on the way and a living critter on a segment's last step (Original, <c>segmentEndCritterCheck</c>, ledger LR5) end the whole run, and only the start distance begins another one.
 /// What Original does otherwise than Steamwoven: <see cref="NavigationRuleProfile.FollowWaitsForAiPass"/>, <see cref="NavigationRuleProfile.FollowRunEndsBesideLeader"/>, <see cref="NavigationRuleProfile.FollowerAlwaysRuns"/>.
-/// A leader the planner cannot reach is not asked again until the follower or the leader stands on another cell. The jump itself is the host's: it stands the follower settled on <see cref="CompanionFollowUpdate.JumpTo"/>.
+/// A leader the planner cannot reach is not asked again until the follower or the leader stands on another cell or an AI pass is due. The jump itself is the host's: it stands the follower settled on <see cref="CompanionFollowUpdate.JumpTo"/>.
 /// The gait's speed is the host's step duration. No combat, turn-based cost or loyalty check.
 /// </summary>
 public sealed class CompanionFollower
@@ -69,6 +69,8 @@ public sealed class CompanionFollower
     public const string NotFollowingReason = "FOLLOW_NOT_FOLLOWING";
     /// <summary>A follower that cannot act ends its run at the next step (<see cref="FollowHold.Held"/>).</summary>
     public const string HeldReason = "FOLLOW_HELD";
+    /// <summary>An entangled follower plans no way (Original: it walks the segment it has to the end; <see cref="FollowHold.Entangled"/>).</summary>
+    public const string EntangledReason = "FOLLOW_ENTANGLED";
     /// <summary>The route's stop before a segment's last step onto a living critter (<see cref="RouteFollower"/>, ledger LR5).</summary>
     public const string SegmentEndCritterReason = "ROUTE_SEGMENT_END_CRITTER";
     /// <summary>ARC-WORLD-1582 (ledger TT17): the stop of a walk that ended on a trap object's tile (<see cref="EndWalkOnTrap"/>).</summary>
@@ -91,8 +93,17 @@ public sealed class CompanionFollower
     public CompanionFollower(IRouteStepSource source, RouteLimits? limits = null, Func<bool>? segmentEndCritterCheck = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
-        Route = new RouteFollower(source, limits, segmentEndCritterEndsWalk: segmentEndCritterCheck);
+        Route = new RouteFollower(source, limits, segmentEndCritterEndsWalk: segmentEndCritterCheck) { EndsWalk = HoldEnds };
     }
+
+    // The facts of the last update: the route asks the hold of them at each step it is about to begin.
+    private FollowFacts _facts;
+    private string? HoldEnds(bool plans) => _facts.Hold?.Invoke() switch
+    {
+        FollowHold.Held => HeldReason,
+        FollowHold.Entangled when plans || !_facts.Rules.EntangledPcKeepsMoving => EntangledReason,
+        _ => null,
+    };
 
     public RouteFollower Route { get; }
     public FollowAction LastAction { get; private set; } = FollowAction.Hold;
@@ -146,14 +157,7 @@ public sealed class CompanionFollower
             return Done(FollowAction.Hold);
         }
         Leader = leader;
-        var hold = Route.Status == RouteFollowStatus.Following || FollowDistanceRules.Decide(state.CommittedCell, leader, spreadOut) != FollowAction.Hold ? facts.Hold?.Invoke() ?? FollowHold.None : FollowHold.None;
-        if (hold == FollowHold.Held || hold == FollowHold.Entangled && !facts.Rules.EntangledPcKeepsMoving)
-        {
-            Route.Stop(observedAt, HeldReason);
-            _stopSeen = true; _ordered = false; _gait = FollowAction.Hold;
-            return Done(FollowAction.Hold);
-        }
-        Route.PlansNothing = hold == FollowHold.Entangled;
+        _facts = facts;
         if (_ordered)
         {
             // An ordered goal is not replaced by the follow decisions; when it ends the follower decides again from where it stands.
@@ -169,7 +173,7 @@ public sealed class CompanionFollower
             // A step off the shared cell ends by itself.
             if (_gait == FollowAction.Hold) return Done(FollowAction.Separate);
             var distance = FollowDistanceRules.Distance(cell, leader);
-            if (distance > FollowDistanceRules.JumpDistance && settled && acts) return Jump(observedAt, leader);
+            if (distance > FollowDistanceRules.JumpDistance && settled && acts && HoldEnds(plans: true) != HeldReason) return Jump(observedAt, leader);
             Route.Lead(leader);
             return Done(_gait = FollowDistanceRules.GaitOf(_gait, distance, spreadOut, facts));
         }
@@ -177,14 +181,15 @@ public sealed class CompanionFollower
         if (!_stopSeen && Route.Status == RouteFollowStatus.Stopped)
         {
             // Remembered for the cells it ended at. A walk that ended on a trap's tile (TT17), before a trap the follower spotted (the new plan goes round it, ARC-WORLD-5470) or before a critter found a way.
-            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason or RouteFollower.EntangledReason)) (_unreachable, _unreachableObstacles, _unreachableTraps) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps);
+            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason or HeldReason or EntangledReason)) (_unreachable, _unreachableObstacles, _unreachableTraps) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps);
         }
         _stopSeen = true; _trapSpotted = false; _gait = FollowAction.Hold;
         if (!acts) return Done(FollowAction.Hold);
         switch (FollowDistanceRules.Decide(cell, leader, spreadOut))
         {
             case FollowAction.Jump:
-                return Jump(observedAt, leader);
+                // 0x4AD4D0 moves only a follower that can act (ledger R5879-6).
+                return HoldEnds(plans: true) == HeldReason ? Done(FollowAction.Hold) : Jump(observedAt, leader);
             case FollowAction.Separate:
                 foreach (var direction in Directions)
                 {
@@ -196,7 +201,9 @@ public sealed class CompanionFollower
                 }
                 return Done(FollowAction.Hold);
             case FollowAction.Run:
-                if (Route.PlansNothing || _unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps)) return Done(FollowAction.Hold);
+                // At an AI pass it is asked again all the same, as the original does: what refused a step may have gone.
+                if (!facts.Pass && _unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps)) return Done(FollowAction.Hold);
+                if (HoldEnds(plans: true) is not null) return Done(FollowAction.Hold);
                 _unreachable = null;
                 Retarget(leader, observedAt, FollowDistanceRules.RangeOf(spreadOut), facts.Rules.FollowRunEndsBesideLeader);
                 return Done(_gait = FollowDistanceRules.GaitOf(FollowAction.Hold, FollowDistanceRules.Distance(cell, leader), spreadOut, facts));
