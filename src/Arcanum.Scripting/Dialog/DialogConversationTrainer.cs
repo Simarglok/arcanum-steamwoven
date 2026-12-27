@@ -166,13 +166,14 @@ public sealed partial class DialogConversation
             return Result();
         }
         // The original probes the setter for the first tier and puts the tier back; the setter refuses exactly when the effective level is below the
-        // tier's minimum (ledger SR1, SR3: 1), so the level answers the probe without a write.
+        // tier's minimum (ledger SR1, SR3: 1), so the level answers the probe without a write; the port runs what an accepted one leads to.
         if (ReadSkill(skill, training: false, source) is not { } level) return Result();
         if (level < 1)
         {
             PresentNotice(RefusedGroup, classAnswer: false);
             return Result();
         }
+        _ports.Skills!.FirstTierProbed();
         PresentQuote(skill);
         return Result();
     }

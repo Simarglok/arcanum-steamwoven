@@ -12,9 +12,9 @@ A created item keeps its complexity on drop, pickup, transfer to an NPC and in t
 
 The background can be chosen at creation and the session sets its effect; the mage backgrounds 62 to 65 move magick points (ARC-MAGIC-028) and 66 to 68 the four primary stats by the tile and light at the hero (ARC-SKILLS-4006, BG6).
 
-## Left
+The Educator background (51) teaches the followers (ARC-SKILLS-5772, [FR-CHAR-018](FR-CHAR-018.md)).
 
-The Educator background (51) does not raise the followers' skill training (SR11; no issue).
+## Left
 
 The hero with background 55, 74 or 75 does not speak as an idiot in dialogs, and background 78 gives no dark sight (BG5; no issue).
 

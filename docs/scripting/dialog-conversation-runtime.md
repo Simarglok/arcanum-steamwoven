@@ -540,7 +540,7 @@ again), zero ends the dialog at the caller's next line, a negative value ends it
 files like the greeting's (the class group + 50 × the NPC's social class, the dumb files, the override line 9999 + group / 1000); without the port, or when
 it does not know the facts, a line is empty and the talk works. The talk reads the same `Phrase` roll as a Player phrase for PC lines and the `Line` roll
 for NPC lines. Receipts: the payment and the training are effects of the turn (a refusal fails the conversation with `CommandRejected`; the budget of
-two effects is checked before the payment). The Educator update after a training (ledger SR11) and the debug prefix are not built.
+two effects is checked before the payment). The Educator update (ledger SR11) runs after a training and after an accepted probe of the first tier (`IDialogSkillPort`); the debug prefix is not built.
 
 Session seam: `SessionDialogTrainerPort` over `GameSessionOwner.QueryGold` (the hero's own stack only) with the host's skill names; a PC other than the
 session's or a session without a hero throws on a read (a query failure). The AREA host builds it when the session has a hero and the module's

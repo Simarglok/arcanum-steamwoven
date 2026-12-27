@@ -69,6 +69,7 @@ public sealed class DialogTrainerRealDataTests
 
     private sealed class Skills : IDialogSkillPort
     {
+        public void FirstTierProbed() { }
         public List<string> Commands { get; } = [];
         public int Level(DialogSkillQuery query) => 5;
         public int Training(DialogSkillQuery query) => 0;

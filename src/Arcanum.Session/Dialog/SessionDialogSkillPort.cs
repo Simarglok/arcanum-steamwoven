@@ -11,8 +11,9 @@ namespace Arcanum.Session;
 /// training action changes nothing, as the source's getters and setters answer 0 for it. A PC other than
 /// <paramref name="playerCharacter"/>, or a session without a hero, throws on a read (the conversation records a query failure)
 /// and is Rejected on the action. The session is read at each call; the port must be rebuilt when the host replaces the owner.
+/// <paramref name="trained"/> runs after each training the rules accept, the same tier written again included, as the source's setters run the Educator update (0x4C2950), and after a trainer's accepted probe of the first tier.
 /// </summary>
-public sealed class SessionDialogSkillPort(GameSessionOwner session, DialogParticipantId playerCharacter) : IDialogSkillPort
+public sealed class SessionDialogSkillPort(GameSessionOwner session, DialogParticipantId playerCharacter, Action trained) : IDialogSkillPort
 {
     private readonly GameSessionOwner _session = session ?? throw new ArgumentNullException(nameof(session));
 
@@ -28,8 +29,11 @@ public sealed class SessionDialogSkillPort(GameSessionOwner session, DialogParti
         if (command.PlayerCharacter != playerCharacter || _session.QueryHero() is null) return DialogCommandResult.Rejected;
         if (command.Skill is < 0 or >= SkillRules.Count || command.Training is < 0 or > (int)SkillTraining.Master) return DialogCommandResult.Applied;
         var result = _session.SetHeroSkillTraining(_session.Version, (Skill)command.Skill, (SkillTraining)command.Training);
+        if (result.Change is { Status: SkillChangeStatus.Changed }) trained();
         return result.Disposition == GameSessionDisposition.Rejected ? DialogCommandResult.Rejected : DialogCommandResult.Applied;
     }
+
+    public void FirstTierProbed() => trained();
 
     private SessionSkill? Skill(DialogSkillQuery query)
     {

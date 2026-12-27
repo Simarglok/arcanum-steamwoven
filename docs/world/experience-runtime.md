@@ -124,6 +124,6 @@ refused, not migrated.
   [level-up message](../rendering/terrain-viewer.md#level-up-messages-arc-ui-046) since ARC-UI-046.
 - Auto-level schemes are [ARC-WORLD-036](advancement-runtime.md): the hero's scheme spends its points at creation and at
   each level, and the followers' level step is applied to their saved sheets with their schemes. Point purchases by the
-  player and the Educator background are not modelled.
+  player are not modelled here. A new level of an Educator hero also [teaches its followers](hero-skills-runtime.md#the-educator-background).
 - Effects on the level stat (none in the installed rules) are not modelled; the recalculation reads the stored level.
 - Quest alignment and the quest reaction effects belong to their own owners.
