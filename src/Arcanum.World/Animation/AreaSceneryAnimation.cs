@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Lighting;
 using Arcanum.Simulation.Animation;
 using Arcanum.Simulation.Movement;
 
@@ -53,7 +54,7 @@ public sealed class AreaSceneryAnimation
         {
             if (BaseFrames(plan, row) is not { } own || row.WorldX is not { } x || row.WorldY is not { } y) continue;
             var (frames, body) = own;
-            if (!SceneryAnimationRules.Starts(row.Type, Flags(row, ObjectFlagsSlot), Flags(row, SceneryFlagsSlot), Flags(row, SpellFlagsSlot), body.FrameCount)) continue;
+            if (!SceneryAnimationRules.Starts(row.Type, ObjectFlags(row), Flags(row, SceneryFlagsSlot), Flags(row, SpellFlagsSlot), body.FrameCount)) continue;
             var loop = new SceneryLoop(x, y, frames.Select(f => (f.ArtOffsetX, f.ArtOffsetY)).ToArray(), body.Frame,
                 SceneryAnimationRules.PauseMs(body.FramesPerSecond));
             loops.Add(new(row, frames, loop, (Flags(row, SceneryFlagsSlot) & BurningFlag) != 0));
@@ -74,8 +75,9 @@ public sealed class AreaSceneryAnimation
         return (frames, body);
     }
 
-    /// <summary>The object flags (field 18), the scenery flags (36) and the spell flags (19) of the row, as the start rule reads them (0 when absent).</summary>
-    public static uint ObjectFlags(AreaObjectRecord row) => Flags(row, ObjectFlagsSlot);
+    /// <summary>The object flags (field 18), the scenery flags (36) and the spell flags (19) of the row, as the start rule reads them (0 when absent). The stored off flag of night scenery does not count: the hour
+    /// writes it, and the switch-on in the evening starts the loop (0x43D280 → 0x43F710, ledger NS1); the loop runs on unseen by day.</summary>
+    public static uint ObjectFlags(AreaObjectRecord row) => Flags(row, ObjectFlagsSlot) & (NightScenery.Is(row) ? ~0x2u : uint.MaxValue);
     public static uint SceneryFlags(AreaObjectRecord row) => Flags(row, SceneryFlagsSlot);
     public static uint SpellFlags(AreaObjectRecord row) => Flags(row, SpellFlagsSlot);
 

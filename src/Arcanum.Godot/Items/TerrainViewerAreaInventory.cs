@@ -1,3 +1,4 @@
+using Arcanum.Data.Lighting;
 using Arcanum.Presentation;
 using Arcanum.Data.Area;
 using Arcanum.Input;
@@ -37,7 +38,7 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear { get => _scene.Kit.Wear; set => _scene.Kit.Wear = value; }
     private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove => _scene.Kit.GridMove;
     private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse => _scene.Kit.Use;
-    private protected (ObjectMark Session, long Revision, int Map)? _inventoryHiddenStamp;
+    private protected (ObjectMark Session, long Revision, int Map, SessionObjectStandingStamp Standing)? _inventoryHiddenStamp;
     private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;
     // ARC-DEV-109: the one inventory panel is three modes of the stack, as the original's inventory opener has them: the hero's own list
     // (8), the loot window of a body, container or junk pile (10) and the steal window of a pocket being picked (11).
@@ -171,7 +172,8 @@ public partial class TerrainViewerApp
     {
         if (_canvas is null) return;
         if (!InventoryActive || _readyArea is null) { SyncAreaHiddenWithoutInventory(); return; }
-        var stamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision, CurrentAreaMap);
+        // The hour switches the night scenery without a revision; the standing stamp moves with it.
+        var stamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision, CurrentAreaMap, _areaSession.ObjectStandingStamp);
         if (!Equals(stamp, _inventoryHiddenStamp))
         {
             _inventoryHiddenStamp = stamp;
@@ -189,7 +191,7 @@ public partial class TerrainViewerApp
         if (SyncAreaGroundBodies()) _canvas.SetAreaMovingBodies(AreaMovingCommands());
     }
 
-    private (ObjectMark Session, long Revision, object Area)? _goneOnlyStamp;
+    private (ObjectMark Session, long Revision, object Area, SessionObjectStandingStamp Standing)? _goneOnlyStamp;
     private (object Area, AreaObjectTargets Targets)? _goneOnlyTargets;
     private IReadOnlySet<AreaObjectKey>? _goneOnlyHidden;
 
@@ -206,12 +208,12 @@ public partial class TerrainViewerApp
             if (_canvas.AreaHidden is not null) _canvas.SetAreaHidden(null);
             return;
         }
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, (object)area);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, (object)area, session.ObjectStandingStamp);
         if (!Equals(stamp, _goneOnlyStamp))
         {
             _goneOnlyStamp = stamp;
             if (_goneOnlyTargets is not { } held || !ReferenceEquals(held.Area, area))
-                _goneOnlyTargets = held = (area, new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null));
+                _goneOnlyTargets = held = (area, new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null, NightScenery.OutdoorOf(area.Snapshot)));
             _goneOnlyHidden = held.Targets.Undrawn(session) is { Count: > 0 } gone ? gone : null;
         }
         if (!ReferenceEquals(_canvas.AreaHidden, _goneOnlyHidden)) _canvas.SetAreaHidden(_goneOnlyHidden);

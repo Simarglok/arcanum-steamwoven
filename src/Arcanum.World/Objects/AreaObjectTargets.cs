@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
+using Arcanum.Data.Lighting;
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Combat;
@@ -42,6 +43,8 @@ public sealed class AreaObjectTargets
     private readonly Dictionary<AreaObjectKey, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind)> _objects = [];
     // ARC-RENDER-3126: the sceneries the map data stores off (object flag 0x2), read once: the data does not change, and the removed-object test runs for every row.
     private readonly HashSet<AreaObjectKey> _dataOff = [];
+    // The night scenery by key: whether it stands on an outdoor tile, where the hour switches it (ledger NS1).
+    private readonly Dictionary<AreaObjectKey, bool> _night = [];
     private readonly List<AreaObjectKey> _dontDrawTraps = [];
     private readonly List<(AreaObjectKey Key, string Entity, CellCoord Cell, int Flags)> _traps = [];
     // ARC-WORLD-114: the NPC rows by key, with their session entity, which a script can switch off.
@@ -53,13 +56,15 @@ public sealed class AreaObjectTargets
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(portals);
-        return new(snapshot.RuntimeMap, snapshot.Objects, portals.All.ToDictionary(p => p.Key, p => (p.Entity, p.Baseline)), inventory);
+        return new(snapshot.RuntimeMap, snapshot.Objects, portals.All.ToDictionary(p => p.Key, p => (p.Entity, p.Baseline)), inventory, NightScenery.OutdoorOf(snapshot));
     }
 
     /// <summary>The targets of a map's rows: <paramref name="portals"/> names each drawn portal's lock entity and baseline (a portal
-    /// not listed is not attackable); a map without a runtime number has none.</summary>
+    /// not listed is not attackable); a map without a runtime number has none. <paramref name="outdoorNight"/> names the night scenery on outdoor tiles (<see cref="NightScenery.OutdoorOf"/>), which the hour switches;
+    /// any other night scenery is always on.</summary>
     public AreaObjectTargets(int runtimeMap, IEnumerable<AreaObjectRecord> rows,
-        IReadOnlyDictionary<AreaObjectKey, (string Entity, SessionOpenableBaseline Baseline)> portals, AreaInventoryMap? inventory)
+        IReadOnlyDictionary<AreaObjectKey, (string Entity, SessionOpenableBaseline Baseline)> portals, AreaInventoryMap? inventory,
+        IReadOnlySet<AreaObjectKey>? outdoorNight = null)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(portals);
@@ -90,6 +95,7 @@ public sealed class AreaObjectTargets
             else entity = k == DamageableObjectKind.Container && inventory?.TryGetEntity(row.Key, out var holder) == true ? holder : AreaUseScriptHost.EntityId(row);
             _objects[row.Key] = (row, entity, k);
             if (k == DamageableObjectKind.Scenery && DataOff(row)) _dataOff.Add(row.Key); else _dataOff.Remove(row.Key);
+            if (k == DamageableObjectKind.Scenery && NightScenery.Is(row)) _night[row.Key] = outdoorNight?.Contains(row.Key) == true;
             if (k == DamageableObjectKind.Trap && DataFlag(row, TrapRules.DontDrawFlag)) _dontDrawTraps.Add(row.Key);
             // The tile's list leaves out what the data stores destroyed or off (0x4407C0).
             if (k == DamageableObjectKind.Trap && !DataFlag(row, 0x3))
@@ -163,7 +169,7 @@ public sealed class AreaObjectTargets
         && SessionObjectFacts.FromCombatFields(fields, new CellCoord(checked((int)x), checked((int)y)), null, trapped) is { } baseline
             ? new(entity, row, baseline.Kind, new(map, entity, baseline), null, null, null) : null;
 
-    // ARC-DEV-5515: the four kept answers below stand under the session's standing stamp. What each reads of the records: Gone the condition of the objects, the off record of the sceneries, and of the NPCs the off record, the written
+    // ARC-DEV-5515: the four kept answers below stand under the session's standing stamp. What each reads of the records: Gone the condition of the objects, the day of the night scenery (part of the stamp), the off record of the sceneries, and of the NPCs the off record, the written
     // off bit (object flag 0x2), the destroyed mark and the away map; SceneryOffStates the off record; Undrawn what Gone reads and a trap's spot mark; Busted the condition. The rows' own data does not change. A new read of another
     // recorded property belongs in GameSessionOwner.ObjectStandingProperties, else the answer goes stale.
     private (SessionObjectStandingStamp Stamp, IReadOnlySet<AreaObjectKey> Keys)? _gone;
@@ -174,15 +180,18 @@ public sealed class AreaObjectTargets
     /// <summary>
     /// ARC-SCRIPT-2324 (ledger OT8): whether a scenery's off flag (0x2) is set now: the map data's bit, or the record of a script's toggle state (56) over it
     /// (<see cref="GameSessionOwner.QueryObjectOff"/>). Any other static object type is never asked: only a scenery is toggled and read as off.
+    /// Night scenery reads neither: the original's hourly refresh and its sector load write the flag from the hour and the tile over the data's and a script's (ledger NS1).
     /// </summary>
     private bool SceneryOff(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
-        found.Kind == DamageableObjectKind.Scenery && session.QueryObjectOff(_map, found.Entity, _dataOff.Contains(found.Row.Key));
+        found.Kind == DamageableObjectKind.Scenery && (_night.TryGetValue(found.Row.Key, out var outdoor)
+            ? outdoor && session.NightSceneryDay
+            : session.QueryObjectOff(_map, found.Entity, _dataOff.Contains(found.Row.Key)));
 
     private (SessionObjectStandingStamp Stamp, IReadOnlyDictionary<AreaObjectKey, bool> States)? _sceneryOff;
 
     /// <summary>
     /// ARC-SCRIPT-2585 (ledger OT10): the sceneries of the shown map that a script's toggle state (56) changed, by their key: true for off, false for on over a data that stores it off. The lights of these sceneries follow the state
-    /// (<see cref="AreaLocalLighting.WithObjectsOff"/>); a scenery no script toggled is not listed, so its lights stand as the map data loaded them. The same dictionary is returned while the objects' recorded state is unchanged, and
+    /// (<see cref="AreaLocalLighting.WithObjectsOff"/>); a scenery no script toggled is not listed, so its lights stand as the map data loaded them, nor is night scenery, whose lights follow the hour. The same dictionary is returned while the objects' recorded state is unchanged, and
     /// across revisions that change nothing here.
     /// </summary>
     public IReadOnlyDictionary<AreaObjectKey, bool> SceneryOffStates(GameSessionOwner session)
@@ -193,7 +202,7 @@ public sealed class AreaObjectTargets
         Walks++;
         var states = new Dictionary<AreaObjectKey, bool>();
         foreach (var pair in _objects)
-            if (pair.Value.Kind == DamageableObjectKind.Scenery && session.QueryObjectOffRecord(_map, pair.Value.Entity) is { } off) states[pair.Key] = off;
+            if (pair.Value.Kind == DamageableObjectKind.Scenery && !_night.ContainsKey(pair.Key) && session.QueryObjectOffRecord(_map, pair.Value.Entity) is { } off) states[pair.Key] = off;
         IReadOnlyDictionary<AreaObjectKey, bool> result = _sceneryOff is { } previous && previous.States.Count == states.Count && !states.Except(previous.States).Any() ? previous.States : states;
         _sceneryOff = (stamp, result);
         return result;

@@ -62,6 +62,19 @@ public sealed class ObjectLightTests
     }
 
     [TestMethod]
+    public void Night_scenery_on_an_outdoor_tile_is_found_with_or_without_a_light()
+    {
+        var lamp = Object(0, 3, 2060, 2000, AreaScope.Core, Value(36, 0x24));
+        var indoor = Object(1, 3, 2061, 2000, AreaScope.Core, Value(36, 0x4));
+        var statue = Object(2, 3, 2060, 2000, AreaScope.Core, Value(36, 0x20));
+        var chest = Object(3, 2, 2060, 2000, AreaScope.Core, Value(36, 0x4));
+        var noTile = Object(4, 3, 2063, 2000, AreaScope.Core, Value(36, 0x4));
+        var found = NightScenery.OutdoorOf(Snapshot([lamp, indoor, statue, chest, noTile], [Tile(2060, 2000, 0x100), Tile(2061, 2000, 0)]));
+        CollectionAssert.AreEqual(new[] { lamp.Key }, found.ToArray());
+        Assert.IsTrue(NightScenery.Is(indoor) && NightScenery.Is(noTile) && !NightScenery.Is(statue) && !NightScenery.Is(chest));
+    }
+
+    [TestMethod]
     public void Nocturnal_scenery_on_an_outdoor_tile_is_built_only_at_night()
     {
         var at = new ObjectLight(default, 3, -1, 0, 0, 0, 0, 0, Art5, default, false, true, true);
