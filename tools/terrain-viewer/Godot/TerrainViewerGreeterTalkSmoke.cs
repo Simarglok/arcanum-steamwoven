@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
@@ -23,7 +24,8 @@ public partial class ViewerToolsApp
         var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
         var commands = area.Plan.Commands.Where(c => c.Identity is not null).GroupBy(c => c.Identity!.Value).ToDictionary(g => g.Key, g => g.First());
         var rows = area.Snapshot.Objects.Where(row => row.Type == 16 && row.WorldX is not null && row.WorldY is not null && commands.ContainsKey(row.Key)
-            && !(row.EffectiveFields.SingleOrDefault(f => f.Slot == 31)?.Elements.Any(e => e.Key == Arcanum.Scripting.Scr.ScrPoint.Dialog && e.Words is [_, _, > 0]) ?? false) && !AreaGreeters.IsAnimal(row)).ToArray();
+            && !(row.EffectiveFields.SingleOrDefault(f => f.Slot == 31)?.Elements.Any(e => e.Key == Arcanum.Scripting.Scr.ScrPoint.Dialog && e.Words is [_, _, > 0]) ?? false) && !AreaGreeters.IsAnimal(row))
+            .OrderByDescending(HoldsScriptedTalk).ToArray();
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         _worldFocusSimulationForSelfTest = true;
         var tried = new List<object>(); object? passed = null;
@@ -69,6 +71,7 @@ public partial class ViewerToolsApp
                 for (long until = 0; _floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is null && SmokeWaiting(ref until, 5_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is { } bubble && bubble.Text == line, $"prototype {row.PrototypeNumber}: the line is a bubble over the NPC");
                 await CaptureGreeterAsync("after");
+                if (HoldsScriptedTalk(row)) await ScriptedTalkWithGreeterAsync(host, row, Require);
                 passed = new { Prototype = row.PrototypeNumber, Hover = hover.ToString(), Frames = frames, Status = answered.Status.ToString() };
                 break;
             }
@@ -79,6 +82,30 @@ public partial class ViewerToolsApp
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
         }
+    }
+
+    // The two guards of the Qintarra map (docs/research/ledger/scripts.md, TG11 b): their heartbeat script starts a conversation with an NPC that holds no dialog script.
+    private const int GuardHeartbeat = 1570, GuardTalk = 1082, GuardLine = 9, GuardNode = 49;
+
+    private static bool HoldsScriptedTalk(AreaObjectRecord row) =>
+        row.EffectiveFields.SingleOrDefault(f => f.Slot == 31)?.Elements.Any(e => e.Key == Arcanum.Scripting.Scr.ScrPoint.Heartbeat && e.Words is [_, _, GuardHeartbeat]) == true;
+
+    // Run last on the greeter: the node's action writes a global flag and a quest state.
+    private async Task ScriptedTalkWithGreeterAsync(AreaConversationHost host, AreaObjectRecord row, Action<bool, string> require)
+    {
+        var takes = _smokeTakesScriptedConversations;
+        _smokeTakesScriptedConversations = true;
+        try
+        {
+            await CaptureGreeterAsync("scripted-before");
+            DialogFlow.BeginScriptedConversation(new(host.Scripts.Pc, new(host.Map.RuntimeMap, AreaConversationState.EntityId(row)), GuardTalk, GuardLine, GuardNode) { Point = Arcanum.Scripting.Scr.ScrPoint.Heartbeat });
+            require(ConversationOpen && _voiceStart?.Conversation?.CurrentNode.Value == GuardNode, $"prototype {row.PrototypeNumber}: the script's conversation opens at its node ({_voiceStart?.Status} {_voiceStart?.Detail} {_conversationNotice})");
+            await CaptureGreeterAsync("scripted-after");
+            EndConversation();
+            require(!ConversationOpen, "the window closes");
+            GD.Print($"ARC-SCRIPT-6421 native-smoke scripted-talk PASS map={_readyMapName} prototype={row.PrototypeNumber}");
+        }
+        finally { _smokeTakesScriptedConversations = takes; if (ConversationOpen) EndConversation(); }
     }
 
     // With ARC_AREA_GREETER_CAPTURE set to a folder the view is saved there for the graphics report (never committed, never judged).
