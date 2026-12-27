@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
     private AreaProjectileHost? ShownProjectileHost => _projectileHost.Of(_areaSession);
 
     /// <summary>The projectile host of the shown session: a new session (a reload, a carried session) gives up the old host's projectiles first.</summary>
-    private AreaProjectileHost ProjectileHost()
+    private protected AreaProjectileHost ProjectileHost()
     {
         // ARC-MAGIC-5631: a new host adopts the flights a load restored: the rows of the critters the session created are read first, or a flight of or at one would be given up.
         if (ShownProjectileHost is null && AreaProjectileFlights.HoldsRestoredFlights(_areaSession!, CurrentAreaMap) && ExtraArt() is not null && _createdPrototypeRead is { } read && _inventoryHost is { } inventory)
@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
     /// offset from the tile's centre along the line (no height: the original draws it on the line between the tiles' centres); an art
     /// that does not read is not drawn (said once by the extra art).
     /// </summary>
-    private void SyncAreaProjectileBodies()
+    private protected void SyncAreaProjectileBodies()
     {
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         if (_readyArea is { } area && _projectiles.Count > 0)
@@ -159,12 +159,15 @@ public partial class TerrainViewerApp
                 var at = command.Destination;
                 var moved = command with { Destination = new Arcanum.Data.Terrain.TerrainRect(checked(at.X + dx), checked(at.Y + dy), at.Width, at.Height) };
                 // ARC-UI-063 (PF11): a thrown non-weapon is drawn on its size arc, around its hotspot.
-                bodies[key] = projectile.SizeArc ? AreaScenePlan.ScaledAboutHotspot(moved, frame.Visual, projectile.Scale) : moved;
+                bodies[key] = InFlight(projectile.SizeArc ? AreaScenePlan.ScaledAboutHotspot(moved, frame.Visual, projectile.Scale) : moved, tile);
             }
         }
         _projectileBodies = bodies;
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
+
+    /// <summary>What flies over <paramref name="tile"/>, an arrow, a thrown item or a spell missile: in the Original setting it wades over water as anything on that tile (<c>ProjectileWades</c>).</summary>
+    private AreaDrawCommand InFlight(AreaDrawCommand command, CellCoord tile) => _scene.ActiveRules.Combat.ProjectileWades ? _bodies.Lying(command, tile, CueContent().Tiles) : command;
 
     private protected CellCoord HeroCellNow(AreaGridSession session)
     {

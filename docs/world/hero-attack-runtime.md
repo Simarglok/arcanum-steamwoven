@@ -465,7 +465,7 @@ fatigue −3 kept standing and acting.
   (a typed fallback). The viewer reads the frame while the goal shows (a goal with count 1, made for a hero that was unconscious or knocked down, and a death first seen
   while the hero already lay or fell, keep the plain fall, as an NPC's does, 0x45D730; a goal a frame late, after a kill inside a spell run, is
   read until the plain fall has ended) and the knockdown machine plays that ART instead of the fall; the dying goal waits for it to end, so the
-  death cover's 5 s count from the end of the bloody animation. A hero killed while it still falls lies on the fall's last frame at the next step and the goal ends there (R5781-1, ARC-COMBAT-6322). A window move or transfer keeps the animation of the dead hero (its corpse keeps
+  death cover's 5 s count from the end of the bloody animation. A hero killed while it still falls lies on the fall's last frame at the next step and the goal ends there (R5781-1, ARC-COMBAT-6322). A raised hero stands at the next step, with no get-up and no action points (R6321-1, ARC-COMBAT-6345); raised in the middle of its fall it leaves its pool of blood at once (BP11); one that comes round from a faint gets up. A window move or transfer keeps the animation of the dead hero (its corpse keeps
   the bloody last frame); a new session (a load) reads the saved goal if there is one, else the hero lies on the plain fall. A monster body (hero in a monster body, ARC-MAGIC-052) loads the species' own optional 17, 18 and 19 ARTs the same way (ARC-COMBAT-1865: the file is named by N1 with weapon part 0, a file over the archive entry limit, 4 MiB as for the NPC bodies since ARC-COMBAT-5562, counts as missing and none installed is) and falls plain for the animation the species lacks; the same bodies read the stunned ART (23, weapon part 1).
 - Log lines `ARC-COMBAT-021 hero knockdown stage=… fatigue=…`; the status line adds ` | hero: falling`, `unconscious`, `dead` or
   `getting up`.
@@ -551,7 +551,7 @@ A critter that dies leaves a pool of blood, as the original does (read in the ex
   its fall; the hero's dying is its fall, ARC-COMBAT-021), it leaves the pool: an NPC at the cell its body is drawn on (a companion's or AI walker's cell with no offset, else its
   map cell and offsets) with its map data's flags, the hero at its committed cell; the session lays the flags it wrote on the critter (stoned, undead, elemental, ARC-COMBAT-1928) over them, hero included. The tile blocks when the step evidence settles it
   as not open. Each pool is drawn flat from prototype 4048's art (`art\scenery\blood.ART`, 4 frames at 8 a second), offset by
-  its critter's pixels, never hovered or picked; a pool this view left plays its frames, any other shows its last frame. The
+  its critter's pixels, lower and see-through on a water tile ([ARC-WORLD-6434](../research/ledger/ARC-WORLD-6434.md)), never hovered or picked; a pool this view left plays its frames, any other shows its last frame. The
   log says `ARC-RENDER-041 blood-pool critter=… disposition=… refusal=…` for each death and `blood-pool-art 0x…` once.
   The deaths come from the session (`QueryCritterDeaths`), so a companion killed on a map it was carried to and a created critter leave a pool as an NPC of the map does (ARC-RENDER-5824, [entity lookup](entity-lookup.md));
   a death on another map leaves none.

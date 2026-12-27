@@ -59,8 +59,9 @@ public sealed class AreaHeroKnockdownTests
         public bool ViolenceFilter => false;
         public Arcanum.Simulation.Goals.GoalRun? DownRun { get; set; }
         public (int Animation, int Frame)? HeroArt => null;
-        public bool InTurnBasedRound => false;
-        public bool ChargeGetUp(int actionPoints) => true;
+        public bool InTurnBasedRound { get; set; }
+        public int Charges;
+        public bool ChargeGetUp(int actionPoints) { Charges++; return true; }
         public void StopHeroForKnockdown() { }
         public void ClearHeroArt() { }
         public void GotUp() => GotUps++;
@@ -124,6 +125,84 @@ public sealed class AreaHeroKnockdownTests
         live.Settled = true;
         live.Ms += 1; host.Tick();
         Assert.AreEqual((AreaKnockdownStage.Down, 2), (host.Stage, host.Pose!.Value.Frame));
+    }
+
+    // Ledger R6355-5: the last step of the dying goal (0x42FF40) gives the flat flag, bringing the dead back (0x4B58C0) takes it; a knocked-out or falling hero is upright.
+    [TestMethod]
+    public void TheHeroLiesFlatFromTheEndOfItsDyingUntilItIsBroughtBack()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        host.ForceDown(true);
+        Tick(1); Tick(1000);
+        Assert.AreEqual((AreaKnockdownStage.Down, false), (host.Stage, host.LiesFlat), "knocked down");
+        host.ForceDown(false);
+        Tick(1); Tick(1000);
+        Assert.AreEqual((AreaKnockdownStage.Standing, false), (host.Stage, host.LiesFlat));
+        session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+        live.DownRun = DyingRun(Arcanum.Simulation.Combat.DyingAnimationRules.FallDown, lying: false);
+        Assert.IsFalse(host.LiesFlat, "dead, still standing");
+        Tick(1); Tick(150);
+        Assert.AreEqual((AreaKnockdownStage.Falling, false), (host.Stage, host.LiesFlat), "falling");
+        Tick(1000);
+        Assert.AreEqual((AreaKnockdownStage.Down, true), (host.Stage, host.LiesFlat));
+        // The same dead hero in a loaded game, or on a new window of the map, lies at once.
+        var loaded = new AreaHeroKnockdownHost(live);
+        loaded.Tick();
+        Assert.IsTrue(loaded.LiesFlat, "loaded");
+        live.DownRun = null;
+        session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new Arcanum.Simulation.Combat.LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+        Assert.AreEqual((AreaKnockdownStage.Down, false), (host.Stage, host.LiesFlat), "brought back: upright at once");
+        Tick(1);
+        Assert.AreEqual((AreaKnockdownStage.Standing, false), (host.Stage, host.LiesFlat));
+    }
+
+    private static readonly Arcanum.Simulation.Combat.LifeHeal FullRaise = new() { Full = true, Fatigue = 1000, Resurrect = true };
+
+    // Ledger R6321-1 (0x4B58C0): the raise writes the standing art, whatever the hero was drawn in: the middle of its death, its last frame, or a round's subturn of another critter.
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void ARaisedHeroStandsAtTheNextStepWithNoGetUpAndNoActionPoints(bool lies, bool round)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var live = new Live(session, Profile(true, true)) { InTurnBasedRound = round };
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+        live.DownRun = DyingRun(Arcanum.Simulation.Combat.DyingAnimationRules.FallDown, lying: false);
+        live.Ms += 1; host.Tick();
+        Assert.IsTrue(host.MayWait(getUp: false) && host.DyingPending, "the dying goal and the pool of blood wait for the fall");
+        live.Ms += lies ? 60_000 : 150; host.Tick();
+        Assert.AreEqual(lies ? AreaKnockdownStage.Down : AreaKnockdownStage.Falling, host.Stage);
+        Assert.AreEqual(Arcanum.Session.GameSessionDisposition.Changed, session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, FullRaise).Disposition);
+        Assert.IsFalse(host.MayWait(getUp: false) || host.DyingPending, "the dying goal and the pool of a living hero have no fall to wait for");
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Standing, 0, 1), (host.Stage, live.Charges, live.GotUps));
+        Assert.IsNull(host.Pose);
+        live.DownRun = null;
+        live.Ms += 1; host.Tick();
+        Assert.IsTrue(host is { Stage: AreaKnockdownStage.Standing, DyingPending: false }, "a pool still pending here would be left at the hero's next faint");
+    }
+
+    [TestMethod]
+    public void AHeroThatComesRoundFromAFaintStillGetsUp()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+        host.Tick();
+        live.Ms += 60_000; host.Tick();
+        Assert.AreEqual(AreaKnockdownStage.Down, host.Stage);
+        session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = 1000 });
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.GettingUp, ActorDiagnosticAction.GetUp), (host.Stage, host.Pose!.Value.Action));
     }
 
     [TestMethod]

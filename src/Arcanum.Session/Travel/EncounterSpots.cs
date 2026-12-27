@@ -28,7 +28,7 @@ internal static class EncounterSpots
             if (moved is not { } relocated || site.Blocked(relocated) || drops!.HasCritter(relocated)) return null;
             spot = relocated;
         }
-        return taken.Add(spot) && site.DropMap?.HasCritter(spot) != true ? spot : null;
+        return taken.Add(spot) && (site.Critter?.Invoke(spot) ?? site.DropMap?.HasCritter(spot)) != true ? spot : null;
     }
 
     /// <summary>The creature is turned from the tile it ends on toward the place of the roll (the hero's tile, or the marker of a journey).</summary>

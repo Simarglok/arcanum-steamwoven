@@ -40,11 +40,11 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// Whether the AI pass of the hero's follower <paramref name="npc"/> does not come to the loyalty step for a reason this host knows (ledger OL18, OL19; its own walk after the hero is the group's,
-    /// <see cref="AreaCompanion.FollowGoal"/>): a goal run of the host (0x423300), a danger state (0x4AC180 then performs something else), or a gate (0x4A8570) that ends the pass: the open dialog's
-    /// partner, a dead, hidden, stoned, stunned or unconscious one. A paralysed follower comes to it, as in the original.
+    /// <see cref="AreaCompanion.FollowGoal"/>): a goal run of the host (0x423300), a danger state (0x4AC180 then performs something else), or a gate (0x4A8570) that ends the pass: the hero switched off
+    /// for a journey over the world map (<see cref="PcHidden"/>, every follower's), the open dialog's partner, a dead, hidden, stoned, stunned or unconscious one. A paralysed follower comes to it, as in the original.
     /// </summary>
     internal bool PassMissesLoyalty(string npc) =>
-        LoyaltyGoalRuns(npc) || _session.QueryDanger(npc).State != DangerState.None || Conversation(npc) != AiConversation.None
+        PcHidden || LoyaltyGoalRuns(npc) || _session.QueryDanger(npc).State != DangerState.None || Conversation(npc) != AiConversation.None
         || Status(npc) is { } status && (status.IsDead || status.IsUnconscious) || !Sleeping(npc) && Hidden(npc) || Stoned(npc)
         || (LifeState(npc)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
 
