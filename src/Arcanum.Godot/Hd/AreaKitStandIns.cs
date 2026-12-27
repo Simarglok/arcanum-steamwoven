@@ -164,8 +164,9 @@ internal static class AreaKitStandIns
         }
     }
 
-    /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field. <paramref name="follower"/>: the barter window stands on the follower's art 825, whose frame is its own plate with the cycle buttons' sockets.</summary>
-    internal static void Holder(CanvasItem canvas, float scale, bool barter, bool follower = false)
+    /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field. <paramref name="follower"/>: the barter window stands on the follower's art 825, whose frame is its own plate with the cycle buttons' sockets.
+    /// <paramref name="covered"/>: the body's doll cover lies over the loot window's grid. Its pit is left out then: the pit's soft upper edge begins above the cover and would show as a light line on the wood, where the original has none. (ARC-UI-5922)</summary>
+    internal static void Holder(CanvasItem canvas, float scale, bool barter, bool follower = false, bool covered = false)
     {
         if (barter)
         {
@@ -182,8 +183,11 @@ internal static class AreaKitStandIns
         }
         else
         {
-            Part(canvas, scale, "fixture.holder_pit_loot", 2, 130, () => Field(canvas, scale, 6, 134, 324, 260));
-            Cells(canvas, scale, 8, 136, 10, 8);
+            if (!covered)
+            {
+                Part(canvas, scale, "fixture.holder_pit_loot", 2, 130, () => Field(canvas, scale, 6, 134, 324, 260));
+                Cells(canvas, scale, 8, 136, 10, 8);
+            }
             // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece (art 221 adds a dark column beside it); the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
             foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, HolderDotY(dy, scale));
             PictureFrame(canvas, scale); // over the studs: their shadows end under the rim

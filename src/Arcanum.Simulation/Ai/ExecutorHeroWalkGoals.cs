@@ -185,6 +185,8 @@ public interface IAiHeroWalkWorld
     bool HeroFaceSkill(string target) => true;
     /// <summary>The pick pocket attempt on the victim named <paramref name="target"/> with <paramref name="item"/> (a steal, or a plant): the viewer makes it at its next safe point (the 4 action points, the check, the victim's reaction).</summary>
     void HeroPickPocket(string target, string item, bool plant) { }
+    /// <summary>What follows the pick pocket attempt: null while the viewer has not made it yet; 0 when nothing plays (it succeeded, it was refused, the body has no skill ART); else the skill clip started and lasts this many milliseconds.</summary>
+    int? HeroPickPocketClip(string target) => 0;
     /// <summary>ARC-DEV-185 (S12e): the lock pick attempt on the portal named <paramref name="target"/> with the lockpicks <paramref name="item"/>: the viewer makes it at its next safe point.</summary>
     void HeroPickLock(string target, string item) { }
 

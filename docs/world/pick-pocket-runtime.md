@@ -71,6 +71,10 @@ window with the game's art (the loot frame without Take all; [steal window](../r
 there each drag across the two grids, or a right release on an item, is the attempt, and the Steal and Plant buttons stay in the
 debug mode's diagnostic view (ARC-UI-2764; Ctrl+Shift+J, ARC-UI-2615).
 
+**The body after an attempt.** The attempt comes first, then goal 86 asks how it ended (`HeroPickPocketClip`): a success, a refusal and a body without the ART pop at once; a failure plays the skill clip (animation 12, unarmed, 1278 ms with the
+installed ARTs) and pops at its end ([R5753-2 and R5753-8](../research/ledger/ARC-SKILLS-5753.md)). `HeroSkillClip` holds the clip for its run only: a new order, a round's start, a stun, a map change or a load ends it and nothing but the picture is lost.
+Frames and moments are `ActionClip`'s, the rule every body's action clip uses. Tests: `ActionClipTests`, `HeroSkillGoalsTests`, `HeroSkillClipTests`; smoke stage `pickpocket` (`Clips`).
+
 ### The hero's coins (ARC-SKILLS-5776)
 
 The hero's coins are a count here and one pile, `SessionHeroGrid.GoldEntity`, in its grid; a plant names that entity and gives the kind of a new pile (the gold prototype). As [R5776-1](../research/ledger/ARC-SKILLS-5776.md) reads the

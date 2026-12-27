@@ -26,7 +26,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaPortals? _areaPortals;
-    private object? _areaPortalsStamp;
+    private protected object? _areaPortalsStamp;
     private readonly KeptWith<GameSessionOwner, AreaDoorHost> _areaDoorHosts = new();
     private protected AreaDoorHost? _areaDoors => _areaDoorHosts.Of(_areaSession);
     // The door host of the map or window shown before: the session's own ends of a door's run (a map's close) are drained after the new portals are bound, and belong to it.
@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
     private protected string? _lockpickArmed;
 
     /// <summary>Binds the shown map's portals to the session and the actor's steps (map mode with a session).</summary>
-    private void BindAreaPortals()
+    private protected void BindAreaPortals()
     {
         if (_readyMapName is null || _readyArea is not { } area || _areaSession is not { } session || _worldActor.Session is not AreaGridSession grid)
         {
@@ -330,12 +330,12 @@ public partial class TerrainViewerApp
         AreaFrames();
         var overlay = _areaOverlay ?? throw new InvalidOperationException("AREA_OVERLAY_REQUIRED");
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
-        // ARC-SCRIPT-1778: the portals a script gave another art take its frames first.
+        // ARC-SCRIPT-1778: the portals a script or a break gave another art take its frames first.
         SyncPortalArt();
         foreach (var portal in portals.All)
         {
             var frame = DrawnFrame(portal, session);
-            // A portal with the art a script wrote is drawn from that art whatever its frame (its T0 body is the old art's).
+            // A portal with the art a script wrote or a break left is drawn from that art whatever its frame (its T0 body is the old art's).
             if (portal.ArtId is not null)
             {
                 if ((portal.Visual(frame) ?? portal.Visual(0)) is not { } newArt || !overlay.Bodies.TryGetValue(portal.Key, out var changed) || !overlay.Visuals.TryGetValue(changed.Visual, out var old)) continue;

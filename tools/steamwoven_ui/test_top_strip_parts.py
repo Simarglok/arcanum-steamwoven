@@ -116,6 +116,20 @@ class HardwareTests(unittest.TestCase):
         self.assertLess(y, 14)
         self.assertGreater(light[y, x], 180)
 
+    def test_each_rivet_is_as_light_as_the_originals_at_its_place(self) -> None:
+        yy, xx = (np.mgrid[0:30, 0:30] + 0.5) / tp.K
+        dome = np.hypot(xx - 15 / tp.K, yy - 12.77 / tp.K) < 2.95                 # the middle SteamwovenKitComposer.TopRivetX, TopRivetY lays on the original's
+        # Mean RGB of the original's pixels within 2.95 units of each rivet's middle, frame 0 of arts 185 and 336:
+        # left end above and below, right end above and below (ARC-UI-5885).
+        for part, mean in (("_left", (79, 56.5, 34)), ("_shade", (53.5, 36.5, 20.5)), ("_right", (85.5, 63.5, 37.5)), ("", (108.5, 85.5, 54.5))):
+            picture = tp.rivet(tp.RIVETS["hardware.hud_top_rivet" + part])
+            light = picture[..., :3] @ tp.LUMA
+            self.assertAlmostEqual(light[dome].mean() / (np.array(mean) @ tp.LUMA), 1, delta=0.15, msg=part)
+            body = picture[..., 3] > 253
+            self.assertTrue(np.allclose((xx[body].mean() * tp.K, yy[body].mean() * tp.K), (15, 12.77), atol=0.3), part)
+            if part == "_shade":
+                self.assertLess(light.max(), 150, "no glint in the shade")
+
     def test_the_hourglass_is_round_without_a_dark_line_at_its_place(self) -> None:
         picture = np.zeros((152, 112, 3))                                        # the drawing's dark surround
         yy, xx = (np.mgrid[0:152, 0:112] + 0.5) / 4
@@ -172,7 +186,7 @@ class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
         rows = json.loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]
         named = {p["id"] for p in rows if str(p.get("provenance")).startswith("rule:top_strip_parts:")}
-        self.assertEqual(39, len(named))
+        self.assertEqual(42, len(named))
         self.assertEqual(set(fit.TOP_STRIP_SMALL), named)
 
     def test_the_bed_is_the_strip_builders(self) -> None:

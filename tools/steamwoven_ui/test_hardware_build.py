@@ -73,7 +73,7 @@ class TopStripOwnerTests(unittest.TestCase):
             with mock.patch.object(hb.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(0, hb.cmd_fit(argparse.Namespace(local_root=Path(folder), only=None)))
             run.assert_not_called()
-            self.assertEqual(7, out.getvalue().count("passed by"))
+            self.assertEqual(10, out.getvalue().count("passed by"))
 
 
 class HardwareBuildTests(unittest.TestCase):
@@ -173,7 +173,8 @@ class HardwareBuildTests(unittest.TestCase):
             self.assertEqual(parts[part_id]["status"], "master", part_id)
         for strip in hb.STRIPS:
             layers = parts[strip].get("layers", [])
-            self.assertEqual([layer for layer in layers if layer.startswith("hardware.")], hb.layers_of(strip), strip)
+            rivets = list(fit.TOP_RIVETS) if "top" in strip else []          # ARC-UI-5885: made by top_strip_parts.py alone
+            self.assertEqual([layer for layer in layers if layer.startswith("hardware.")], hb.layers_of(strip) + rivets, strip)
             for part_id in hb.layers_of(strip):
                 self.assertIn(part_id, layers, strip)
 
@@ -183,7 +184,10 @@ class HardwareBuildTests(unittest.TestCase):
             start = text.index(marker)
             block = text[start:text.index("];" if "Layers {" in marker else "]),", start)]
             laid = re.findall(r'new\("(hardware\.[a-z_]+)", (\d+), (\d+)(?:, (?:\(-?[0-9.]+, -?[0-9.]+\)|HotkeySlot\([0-9]\)|Menu[A-Za-z]+))*\)', block)
-            expected = [part for part in hb.layers_of(strip) for instance in hb.PARTS[part]["instances"] if instance[0] == strip]
+            # ARC-UI-5885: the rivets are `TopRivets` on both top strips, each on the original's middle between the grid's steps; the empty slot layer is not laid.
+            apart = {"hardware.hud_top_rivet", "hardware.hud_top_slot"}
+            self.assertEqual(".. TopRivets" in block, "top" in strip, strip)
+            expected = [part for part in hb.layers_of(strip) if part not in apart for instance in hb.PARTS[part]["instances"] if instance[0] == strip]
             self.assertEqual([part for part, _, _ in laid], expected, strip)
             for _, x, y in laid:
                 self.assertEqual((int(x) % hb.GRID, int(y) % hb.GRID), (0, 0), strip)

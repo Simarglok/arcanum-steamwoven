@@ -55,6 +55,8 @@ COMPOSITION = (2880, 2160)  # master px of the centred 4:3 composition
 ZONE = (2880, 1440)  # the window zone
 STRIP_HEIGHTS = (150, 570)  # top, bottom strip: 41 and 159 units on the 6 px grid (TRD open question "Strip master heights")
 
+# A face that is larger than its art by this many units on every side: the original's list tab ring (art 6) runs over its art's edge (ARC-UI-5956).
+REACH_UNITS = {"plate.bgrn_but": 1}
 PART_KEYS = ("id", "kind", "size", "size_basis", "anchor", "layers", "states", "used_by", "source_arts", "family", "batch", "provenance",
              "status", "frames", "note")
 OPTIONAL_PART_KEYS = ("note",)
@@ -365,7 +367,7 @@ def _check_parts_against_census(arts: list[census_mod.CensusArt], by_id: dict[st
         if len({a.size for a in group}) != 1:
             errors.append(f"{where}: its arts are not one size ({sorted({a.size for a in group})}), so they are not one file")
         else:
-            width, height = group[0].size
+            width, height = (side + 2 * REACH_UNITS.get(ident, 0) for side in group[0].size)
             expected = [snap(width), snap(height)]
             if part.get("size") != expected:
                 errors.append(f"{where}: size {part.get('size')} is not the census size {width} x {height} units as {expected} px")

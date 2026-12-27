@@ -281,9 +281,12 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void ApplyKitButtons()
     {
         var set = _plan is { } plan && Visible ? SteamwovenKitStore.SetFor(plan.Layout.Step) : null;
-        // The rings and the lamp's housing of the bottom strip stand between device pixels, so this layer draws them and the boards do not (ARC-UI-5939).
-        var rounds = set is null ? [] : (_kitStrips[AreaBarStrip.Bottom]?.Layers ?? []).Where(layer => layer.Place is not null && SteamwovenKitStore.Texture(set, layer.PartId) is not null)
-            .Select(layer => new AreaKitFaceLayer.Item(AreaGameBarLayout.BottomArt, SteamwovenKitStore.Texture(set, layer.PartId)!, new Rect2((float)layer.Place!.Value.X, (float)layer.Place.Value.Y, (float)layer.Place.Value.Width, (float)layer.Place.Value.Height))).ToList();
+        // The rings and the lamp's housing of the bottom strip and the rivets of the top one stand between device pixels, so this layer draws them and the boards do not (ARC-UI-5939).
+        var rounds = new List<AreaKitFaceLayer.Item>();
+        foreach (var (strip, kit) in _kitStrips)
+            foreach (var layer in kit?.Layers ?? [])
+                if (set is not null && layer.Place is { } at && SteamwovenKitStore.Texture(set, layer.PartId) is { } part)
+                    rounds.Add(new(AreaGameBarLayout.StripArt(strip), part, new Rect2((float)at.X, (float)at.Y, (float)at.Width, (float)at.Height)));
         foreach (var (button, rect) in _buttons)
         {
             rect.SelfModulate = Colors.White;
@@ -496,7 +499,12 @@ public partial class AreaGameBarPanel : CanvasLayer
     }
 
     private void RenderClock() =>
-        _clock.Set(_clockFace, ArtFrame(AreaClockLayout.StripArt), _clockFace is { } face ? ArtFrame(face.MoonArt) : null, ArtFrame(AreaClockLayout.NeedleArt));
+        _clock.Set(_clockFace, ArtFrame(AreaClockLayout.StripArt), _clockFace is { } face ? ArtFrame(face.MoonArt) : null, ArtFrame(AreaClockLayout.NeedleArt), KitSky());
+
+    // The kit's sky for the face on show while the kit draws the top strip.
+    private (Texture2D Day, Texture2D Night)? KitSky() =>
+        _clockFace is { } face && _plan is { } plan && _kitStrips[AreaBarStrip.Top] is not null && SteamwovenKitStore.SetFor(plan.Layout.Step) is { } set && SteamwovenKitComposer.ClockSky(set, face.MoonArt) is { } sky
+        && SteamwovenKitStore.Texture(set, sky.Day.Id) is { } day && SteamwovenKitStore.Texture(set, sky.Night.Id) is { } night ? (day, night) : null;
 
     private void ButtonInput(AreaBarButton button, Control rect, InputEvent input)
     {
@@ -696,6 +704,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         var middle = layout.Middle;
         // ARC-UI-2461 (SWI-RUN-3): the strips from the kit where the set has all of a strip's parts; otherwise the whole strip is the pack's art (the Legacy art where the pack has none).
         ApplyKitStrips(plan);
+        RenderClock();
         var bars = layout.Bars; var (width, height) = ((int)GetViewport().GetVisibleRect().Size.X, (int)GetViewport().GetVisibleRect().Size.Y);
         SetBar(_barRects[0], 0, 0, bars.Left, height);
         SetBar(_barRects[1], width - bars.Right, 0, bars.Right, height);
@@ -850,6 +859,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             foreach (var name in new[] { "Black", "Art", "Sides" }) _strips[strip].GetNode<CanvasItem>(name).Visible = true;
         }
         _experience.Kit = null;
+        RenderClock();
         _kitBoards.Visible = false; _kitShadows.Visible = false; _kitBackground = []; _kitOverlays.Clear(); _kitWindowBackdrop = null;
         PublishKitBackground(null, null);
         AreaKitSheets.Publish(null);

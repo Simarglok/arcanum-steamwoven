@@ -37,7 +37,7 @@ LUMA = np.array([0.299, 0.587, 0.114])
 INPUTS = {"wood": ("work/B-BOARD/charcreate/a-board-charcreatetopbar.png", "2895986a3764"), "cut": ("work/B-HARDWARE/strips/board-charcreatetopbar-erase.png", "37c893ca283c"),
           "art": ("census/frames/336-CharCreateTopBar/f0.png", "3e2e4d7aac80")}
 BOARD_HASH = "822bd5154fd2"
-# the strip's parts and their places, px, as the game lays them
+# the strip's parts and their places, px, as the game laid them when the board was made (since ARC-UI-5885 each rivet is its own part)
 LAYERS = (("hardware.menu_plate_left", 0, 0), ("hardware.menu_plate_right", 1914, 0), ("hardware.hud_top_rivet", 846, 0), ("hardware.hud_top_rivet", 786, 108),
           ("hardware.hud_top_rivet", 1992, 0), ("hardware.hud_top_rivet", 2052, 114))
 PLACE = (slice(0, 33), slice(1868, 1916))        # rows, columns: the wood left of the right plate's tip (x 519 to 532, y 0 to 9), relit too

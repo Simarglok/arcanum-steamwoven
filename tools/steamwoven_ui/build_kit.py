@@ -228,6 +228,7 @@ def new_parts() -> list[dict]:
     parts.extend(sheet_tab_ring_parts())
     parts.extend(cycle_ring_parts())
     parts.extend(pane_ring_parts())
+    parts.extend(top_rivet_parts())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
     parts.extend(note_tab_pressed_parts())
@@ -298,6 +299,12 @@ def cycle_ring_parts() -> list[dict]:
                      "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred: a true circle with the original's light by angle, common brass; "
                      "cycle_ring_build.py, ARC-UI-5976; 108 x 108 px",
                      master=True, provenance="rule:cycle_ring_build:hardware.cycle_ring")]
+
+
+def top_rivet_parts() -> list[dict]:
+    """The three rivets of the top strips' iron ends that do not stand in the light of `hardware.hud_top_rivet` (ARC-UI-5885, ARC-UI-6168)."""
+    return [new_part(ident, "hardware", "top-strip", ["H01", "M05", "M06", "M07", "M08", "M09", "M10"], None, "B-HARDWARE", TOP_STRIP_SMALL_NOTES[ident],
+                     master=True, provenance=f"rule:top_strip_parts:{ident}") for ident in fit.TOP_RIVETS]
 
 
 def pane_ring_parts() -> list[dict]:
@@ -588,6 +595,8 @@ BOTTOM_STRIP_NOTES = {
     "hardware.magickweapon_rot": "the magick weapon's pane (art 564): the message window's brass frame, cold iron, the five square wells and the accepted sign in the picture field, by rule from the original's own picture (strip_panes.py, ARC-UI-5803)",
     **{f"picture.ammo_icon_{name}": f"art {art}: the {look} of the bottom strip's counter from the set of the inventory's count signs (ammo sheets of ARC-UI-3315), on black at the original's place (bar_icons.py, ARC-UI-5928)"
        for name, art, look in (("gold", 474, "gold"), ("arrows", 250, "arrows"), ("bullets", 251, "bullets"), ("charges", 252, "charge"), ("fuel", 253, "fuel"))},
+    **{f"plate.{name}{state}": f"art {art}, the {look} face of a marker button: the dome and sign of ring_kit.py at the original's places, "
+       "the original's brass crescent beside the dome, one circle in the pane's small ring (marker_faces.py, ARC-UI-6170)" for art, name in fit.MARKER_FACES for state, look in (("", "idle"), ("_pressed", "pressed"))},
     **{f"plate.sm_rightarrow{state}": f"art 299, the {look} face of the quantity pane's arrow: a bare dome, the original's cells in a straight outline, by rule from its own frame; the ring is the "
        "pane's (pane_faces.py, ARC-UI-5993)" for state, look in (("", "idle"), ("_hover", "hover"), ("_pressed", "pressed"))},
     "hardware.dialoguewindow": "the message window's one frame (art 354): brass moulding and iron at the original's places, by rule from the original's own picture (message_frame_build.py, ARC-UI-5834)",
@@ -613,11 +622,14 @@ TOP_ROUND_NOTES = {
 TOP_STRIP_NOTE = "a cut of the one plane top_strip_build.py makes from art 185 with 188 to 192 and 628 to 632 (ARC-UI-3189): the original's figure, light and shadow enlarged, no Codex"
 TOP_STRIP_BUTTON_NOTE = "a window button of the top strip by top_strip_parts.py (ARC-UI-5835): plate, engraved symbol and states drawn from the original's own frames, no Codex"
 TOP_STRIP_SMALL_NOTES = {
-    "hardware.hud_top_slot": "EMPTY since ARC-UI-5835: the four frames are part of hardware.hud_plate_left at the original's places, because the viewer lays this shared layer up to one unit off; top_strip_parts.py",
+    "hardware.hud_top_slot": "EMPTY since ARC-UI-5835: the four frames are part of hardware.hud_plate_left at the original's places; not laid by the viewer since ARC-UI-5885, kept for the builds of before it; top_strip_parts.py",
     "hardware.hud_top_infinity": "the infinity sign and the counter's frame and roller, from the original's lines and colours; top_strip_parts.py (ARC-UI-5835)",
     "hardware.hud_top_clock": "the day window's frame, two units thick, dark at the top and the left, with its two pointers and the stud at its corner; top_strip_parts.py (ARC-UI-5835)",
     "hardware.hud_top_hourglass": "the hourglass: the round glass and sand of the old HD pack's drawing (owner 2026-12-25) at the original's place and tones, brass caps by rule; top_strip_parts.py (ARC-UI-5835)",
-    "hardware.hud_top_rivet": "a dome lit from the upper left, the mean of the original's four; also the menu screens' rivet; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_rivet": "the right end's lower rivet: a dome lit from the upper left, with its full glint; also the menu screens'; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_rivet_left": "the left end's upper rivet: the same dome in the original's light there; also the menu screens'; top_strip_parts.py (ARC-UI-5885)",
+    "hardware.hud_top_rivet_shade": "the left end's lower rivet, which stands in shade and has no glint; also the menu screens'; top_strip_parts.py (ARC-UI-5885, ARC-UI-6168)",
+    "hardware.hud_top_rivet_right": "the right end's upper rivet: the same dome in the original's light there; also the menu screens'; top_strip_parts.py (ARC-UI-5885)",
 }
 FOLLOWER_FRAME = fit.FOLLOWER_FRAME
 FOLLOWER_FRAME_NOTE = "the iron frame of a follower's portrait with its opening and two bar slots (health and poison share the first), from the original's own picture with the kit's iron grain (follower_frame.py, ARC-UI-5677), no Codex"
@@ -691,7 +703,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             ident += f"-{slug(group[0].ident.removeprefix('file:'))}"
         taken.add(ident)
         batch = lead.batch
-        part = {"id": ident, "kind": lead.kind, "size": list(size), "size_basis": "units",
+        reach = 2 * kit_check.REACH_UNITS.get(ident, 0)
+        part = {"id": ident, "kind": lead.kind, "size": [snap(side + reach) for side in lead.size], "size_basis": "units",
                 "anchor": part_anchor(lead.kind, size, tuple(used_by), classes), "layers": [],
                 "states": list(PLATE_STATES) if lead.kind == "plate" else [], "used_by": used_by,
                 "source_arts": [a.ident for a in group], "family": FAMILY_OF_BATCH.get(batch), "batch": batch, "provenance": None,
@@ -861,9 +874,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     parts.extend(ring_parts({p["id"]: p for p in parts if p["id"] in RING_PLATES}))
     by_art = {s: p for p in parts for s in p["source_arts"]}
     # Layers over a part (draw order, bottom first): the end caps over a HUD strip, the grid layer over a backdrop that paints it in today.
-    for art, layers in (("335", hardware_build.layers_of("board.charcreatebottombar")), ("336", hardware_build.layers_of("board.charcreatetopbar")),
+    for art, layers in (("335", hardware_build.layers_of("board.charcreatebottombar")), ("336", hardware_build.layers_of("board.charcreatetopbar") + list(fit.TOP_RIVETS)),
                         ("184", ["cap.bottom_strip_left", "cap.bottom_strip_right"] + hardware_build.layers_of("board.intbotom")),
-                        ("185", ["cap.top_strip_left", "cap.top_strip_right"] + hardware_build.layers_of("board.inttop")),
+                        ("185", ["cap.top_strip_left", "cap.top_strip_right"] + hardware_build.layers_of("board.inttop") + list(fit.TOP_RIVETS)),
                         ("221", ["grid.inventory_cells"]), ("365", ["fixture.schem_paper", "grid.schematic"])):
         if art in by_art:  # the real census has them all (a test pins it)
             by_art[art]["layers"] = layers

@@ -137,14 +137,11 @@ internal sealed partial class ObjectFlagDomain(SessionCore core, SessionMapChang
     /// ARC-DEV-5515: moves with every write or removal of one of <see cref="ObjectStandingProperties"/> on any map, and with every written object flag that changes the off bit (0x2) of an entity. While two stamps are equal,
     /// <see cref="GameSessionOwner.QueryObjectCondition"/>, <see cref="GameSessionOwner.QueryObjectOff"/>, <see cref="GameSessionOwner.QueryObjectOffRecord"/>, <see cref="GameSessionOwner.TrapSpotRecorded"/>, the off bit of <see cref="QueryObjectFlags"/> and <see cref="GameSessionOwner.QueryMapChange"/> of those
     /// properties answer as before, so a host keeps what it made of them while NPCs walk and fight (their cells, routes, script variables and damage do not move it). The created objects are not in it
-    /// (<see cref="GameSessionOwner.QueryCreatedObjectsStamp"/>).
+    /// (<see cref="GameSessionOwner.QueryCreatedObjectsStamp"/>). It also moves when the day of the night scenery begins or ends (<paramref name="day"/>, <see cref="GameSessionOwner.NightSceneryDay"/>).
     /// </summary>
-    public SessionObjectStandingStamp ObjectStandingStamp
+    public SessionObjectStandingStamp ObjectStandingStamp(bool day)
     {
-        get
-        {
-            _core.ThrowIfDisposed();
-            return new(_maps, _maps.StandingWrites, _standingFlagWrites);
-        }
+        _core.ThrowIfDisposed();
+        return new(_maps, _maps.StandingWrites, _standingFlagWrites, day);
     }
 }

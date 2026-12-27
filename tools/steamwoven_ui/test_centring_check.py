@@ -15,6 +15,7 @@ from tools.steamwoven_ui import centring_check, pngio, ring_kit, socket_check
 
 # A part whose socket is the middle of its frame, with overlay states (the bar's round button, 39 units).
 PART = next(p for p in socket_check.socketed() if p.name == "plate.combat_button")
+SEAT = PART.seat         # units: the viewer lays the face this far off the middle of its art, on its ring (ARC-UI-5939)
 UNITS = PART.units[0]
 PX = UNITS * 4          # a face of 4 px per unit: 0.25 px is 0.0625 units
 
@@ -54,10 +55,10 @@ class CentringTest(unittest.TestCase):
     def capture(self, scale: float, kit_dx_units: float = 0.0, shift=(0.0, 0.0), art_label=None, name="play"):
         side = UNITS * scale
         original = {"label": art_label or f"art {PART.art}", "x": 100.0, "y": 50.0, "w": side, "h": side}
-        kit = {"label": PART.name, "x": 100.0 + kit_dx_units * scale, "y": 50.0, "w": side, "h": side, "shift": list(shift)}
+        kit = {"label": PART.name, "x": 100.0 + (kit_dx_units + SEAT[0]) * scale, "y": 50.0 + SEAT[1] * scale, "w": side, "h": side, "shift": list(shift)}
         (self.root / "captures" / f"{name}.json").write_text(json.dumps(
             {"schema": 1, "window": name, "size": [2560, 1440], "step": "x1", "kit": [kit, {"label": "glyph.combat_button", "x": 0, "y": 0, "w": 1, "h": 1},
-                                                                   {"label": "hardware.hud_ring", "x": 100.0 - side / 4, "y": 50.0 - side / 4, "w": side * 1.5, "h": side * 1.5}], "art": [original]}))
+                                                                   {"label": "hardware.hud_ring", "x": 100.0 + SEAT[0] * scale - side / 4, "y": 50.0 + SEAT[1] * scale - side / 4, "w": side * 1.5, "h": side * 1.5}], "art": [original]}))
 
     def rows(self):
         rows, undrawn, _ = centring_check.check(self.root / "captures", self.root / "baked")
@@ -88,7 +89,8 @@ class CentringTest(unittest.TestCase):
         far = {"x": art["x"] + 300}
         capture["art"].append(art | far)
         for order in (1, -1):
-            pair = [face | {"x": art["x"] + 0.5, "y": art["y"] + 0.5}, face | {"x": far["x"] + 0.65, "y": art["y"]}]    # 0.55 unit inside the grid, 0.51 unit outside
+            left, top = SEAT[0] * 1.28, SEAT[1] * 1.28
+            pair = [face | {"x": art["x"] + left + 0.5, "y": art["y"] + top + 0.5}, face | {"x": far["x"] + left + 0.65, "y": art["y"] + top}]    # 0.55 unit inside the grid, 0.51 unit outside
             path.write_text(json.dumps(capture | {"kit": pair[::order] + capture["kit"][1:]}))
             row = self.rows()["idle"]
             self.assertFalse(row.passed, row)
@@ -222,7 +224,7 @@ class CentringTest(unittest.TestCase):
         arguments = [str(self.root / "captures"), "--kit", str(self.root / "baked"), "--out", str(self.root / "table.md")]
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(2, centring_check.main(arguments))
-            self.capture(1.0)
+            self.capture(100.0)   # a scale that puts the face's seat on whole px: here no plate is a seated one
             self.assertEqual(1, centring_check.main(arguments))   # the other windows and sizes are missing
             whole = json.loads((self.root / "captures" / "play.json").read_text())
             for window in centring_check.WINDOWS:
@@ -231,7 +233,7 @@ class CentringTest(unittest.TestCase):
             (self.root / "captures" / "play.json").unlink()
             self.assertEqual(0, centring_check.main(arguments))
             (self.root / "captures" / "play-2560x1440.json").unlink()
-            self.capture(1.0, kit_dx_units=0.06)
+            self.capture(100.0, kit_dx_units=0.06)
             self.assertEqual(1, centring_check.main(arguments))
         text = (self.root / "table.md").read_text()
         self.assertIn(f"| play | {PART.name} | idle | 2560x1440 | 1 | +0.060, +0.000 | +0.060, +0.000 | FAIL |", text)
@@ -294,7 +296,7 @@ class RingTest(unittest.TestCase):
             (row,), _ = self.rows()
             self.assertEqual("pass", row.result)
             self.assertAlmostEqual(0.0, row.distance, places=6)
-            self.assertAlmostEqual(0.0, row.socket[0], places=6)
+            self.assertAlmostEqual(-SEAT[0], row.socket[0], places=6)
 
     def test_006_units_off_is_over_the_limit_and_inside_the_grid_at_small_scales(self):
         for scale in (1.0, 2.4):
@@ -461,6 +463,14 @@ class RingTest(unittest.TestCase):
         plate = socket_check.Socketed("plate.lilgrnbut", (23, 23), None, True, 137)
         moved, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
         self.assertAlmostEqual(0.0, moved[0].pixels[0], delta=0.02)
+
+    def test_the_bottom_strips_domes_are_measured_against_the_viewers_seat(self):
+        """The viewer lays the four round buttons on the original's rings (ARC-UI-5939): the check holds the same shift."""
+        source = (centring_check.ROOT / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        shift = re.search(r"RingDiscShiftX = (-?[\d.]+), RingDiscShiftY = (-?[\d.]+);", source)
+        parts = {part.name.removeprefix("plate."): part for part in socket_check.socketed()}
+        for name in sorted(socket_check.BAR_BUTTONS):
+            self.assertEqual((float(shift[1]), float(shift[2])), parts[name].seat, name)
 
     def test_a_dark_disc_plate_with_no_readable_dome_fails_instead_of_falling_back(self):
         """#4390: a plate the check cannot read a visible dome from (not in the capture, no dome in its face) is a failing row with a note, not a pass through the alpha circle or the button rectangle."""
@@ -724,6 +734,16 @@ class SheetTabPlateTest(unittest.TestCase):
         (self.root / "captures" / f"{window}-2560x1440.json").write_text(json.dumps({"schema": 1, "window": window, "size": [2560, 1440], "step": "x1", "kit": [kit], "art": [art]}))
         rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
         return {row.state: row for row in rows if row.part == self.TAB.name}
+
+    def test_a_tabs_dome_is_read_where_the_view_lays_it_between_the_pixels(self):
+        """ARC-UI-5880: the tab's view draws dome and ring together, so the dome's corner is not rounded; it was, and read up to 0.30 unit that no frame shows."""
+        pngio.write(self.root / "baked" / "x1" / f"{self.TAB.name}.png", self.dome_face())
+        side = 39 * 1.8
+        button = {"x": 100.4, "y": 50.7, "w": side, "h": side}
+        capture = {"step": "x1", "kit": [{"label": self.TAB.name, **button, "shift": [0, 0]}], "art": [{"label": "art 35", **button}]}
+        centres = dict(centring_check.dome_centres(capture, self.root / "baked", self.TAB, 35, centring_check._rect(button), (1.8, 1.8)))
+        self.assertAlmostEqual(100.4 + side / 2, centres["idle"][0], delta=0.05)
+        self.assertAlmostEqual(50.7 + side / 2, centres["idle"][1], delta=0.05)
 
     def test_the_creation_editor_pages_are_required_and_their_tabs_are_measured(self):
         """ARC-UI-4995: the creation editor's four sheet pages are captured windows; a run without them names them, and a tab on its socket passes there, one on the art's middle fails."""

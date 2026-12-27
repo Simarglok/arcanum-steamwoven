@@ -97,6 +97,34 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
             if (PartsOf(eye.Entry) is not { } parts) continue;
             yield return new(run.Owner, run.Handle, eye, parts, top.Goal);
         }
+        foreach (var cast in Casts()) yield return cast;
+    }
+
+    /// <summary>
+    /// The cast eye candies the casting goals of NPCs, companions and created critters show on their casters now. The goal's own frame holds the entry from the play's start on, so it is shown
+    /// exactly while the goal is in the table (its end, an interrupt, a death, the map's close) and again after a load; the frames follow from the goal's node and the wait left to its next step.
+    /// </summary>
+    private IEnumerable<ShownOverlay> Casts()
+    {
+        foreach (var run in _session.QueryGoals().Runs)
+        {
+            var top = run.Top;
+            if (run.Done || !HoldsCast(top) || top.EyeCandy is not { } eye || PartsOf(eye.Entry) is not { } parts) continue;
+            var missile = _entry(eye.Entry - SpellEyeCandyRules.Cast + SpellEyeCandyRules.Projectile) is { Art: not null };
+            var left = (run.DueMs - _session.QueryFrameClocks().AnimationMs) / GameSessionOwner.GoalStepClockRate;
+            var (frame, background) = _facts(eye.Art, parts) is { } facts ? CastEyeCandyAnimation.FramesAt(facts, missile, released: top.Node > 2, left) : default;
+            yield return new(run.Owner, run.Handle, eye with { Frame = frame, BackgroundFrame = background }, parts, top.Goal);
+        }
+    }
+
+    private static bool HoldsCast(GoalFrame frame) => frame is { Goal: GoalType.AttemptSpell, EyeCandy: not null, Node: > 1 };
+
+    /// <summary>Whether a casting goal of the session shows an eye candy: a loaded one does before anything asked for the overlay host.</summary>
+    public static bool ShowsCast(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        foreach (var run in session.QueryGoals().Runs) if (!run.Done && HoldsCast(run.Top)) return true;
+        return false;
     }
 
     /// <summary>
@@ -361,6 +389,19 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     /// <summary>Whether the owner has a free place in every list the parts go to: the shown eye candies of the owner count 7 foreground, 7 background and 4 underlay at most (0x4CCF70).</summary>
     public bool PlacesFree(string owner, EyeCandyParts parts) => PlacesFree(owner, parts, null);
 
+    /// <summary>
+    /// Whether the add takes the cast entry of <paramref name="spell"/> on its caster, as <see cref="Play"/> tests its own: a free place in every list its parts go to and, for a lit entry, a free light slot. The caster's own casting goal does not
+    /// count: the original tests before it places, while the goal here may show the entry already (its sound's notice, a loaded play) or still show the one before it (a queued cast).
+    /// </summary>
+    public bool CastFits(string caster, int spell)
+    {
+        var index = SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.Cast);
+        if (_entry(index) is not { } entry || PartsOf(index) is not { } parts) return true;
+        GoalHandle? own = null;
+        foreach (var run in _session.QueryGoals().RunsOf(caster)) if (!run.Done && HoldsCast(run.Top)) own = run.Handle;
+        return PlacesFree(caster, parts, own?.Slot) && (entry.Light is null || own is { } casting && _lightSlots.ContainsKey(casting) || LightSlotFree(caster));
+    }
+
     // The owner's shown runs in the foreground list whose art has the same number as the entry's (the limit's count).
     private int SameArtForeground(string owner, uint art) => Shown().Count(s => s.Owner == owner && s.Parts.Foreground && EyeCandyArt.Number(s.Eye.Art) == EyeCandyArt.Number(art));
 
@@ -424,7 +465,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     {
         var index = SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.Cast);
         if (_entry(index) is not { Sound: >= 0 } entry) return false;
-        if (entry.Art is not null && (PartsOf(index) is { } parts && !PlacesFree(caster, parts) || entry.Light is not null && !LightSlotFree(caster))) return false;
+        if (entry.Art is not null && !CastFits(caster, spell)) return false;
         Sound(caster, index, entry.Sound);
         return true;
     }
