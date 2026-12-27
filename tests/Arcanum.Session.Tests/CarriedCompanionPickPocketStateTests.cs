@@ -138,8 +138,9 @@ public sealed class CarriedCompanionPickPocketStateTests
         var mine = owner.QueryHeroAmmo().Single();
         Assert.AreEqual((10, 20), (owner.QueryAmmo(stack)!.Value.Units, mine.Units));
         Assert.AreEqual(20, Try(owner, PickPocketDirection.Plant, mine.Entity, stack: Bullets).Moved);
+        Assert.AreEqual(100, Try(owner, PickPocketDirection.Plant, SessionHeroGrid.GoldEntity, stack: GoldPile).Moved);
         using var loaded = Reloaded(owner);
-        Assert.AreEqual((30, 50, gold + 100), (loaded.QueryAmmo(stack)!.Value.Units, loaded.QueryNpcGold("pal"), loaded.QueryGold()));
+        Assert.AreEqual((30, 150, gold), (loaded.QueryAmmo(stack)!.Value.Units, loaded.QueryNpcGold("pal"), loaded.QueryGold()));
     }
 
     [TestMethod]

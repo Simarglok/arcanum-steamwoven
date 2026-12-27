@@ -550,9 +550,9 @@ public partial class TerrainViewerApp
         string message;
         EquipmentMutationResult? result = null;
         // ARC-UI-090: the hero's gold pile moves in the grid like an item (ledger HG1). ARC-UI-091: the drop icon drops coins (the quantity window
-        // first); a release anywhere else puts it back (a throw and a sale of coins are NOT READY).
+        // first), the steal window plants them without asking (PP10, R5776-1); a release anywhere else puts it back (a throw and a sale of coins are NOT READY).
         if (item == SessionHeroGrid.GoldEntity && drop.Kind == AreaInventoryDropKind.DropToGround) { DropToGround(item); return; }
-        if (item == SessionHeroGrid.GoldEntity && drop.Kind != AreaInventoryDropKind.GridMove)
+        if (item == SessionHeroGrid.GoldEntity && drop.Kind is not (AreaInventoryDropKind.GridMove or AreaInventoryDropKind.Plant))
         {
             _inventoryStatus = $"{name} went back to its place (a sale of coins is NOT READY)";
             _inventoryPanel.Render(InventoryView(holder), _inventoryStatus);

@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
@@ -417,14 +418,13 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
                 button.Pressed += () => Callable.From(() => TakeRequested?.Invoke(entity)).CallDeferred();
                 _loot.AddChild(button); _buttons.Add(button);
             }
-            // ARC-SKILLS-010: steal mode plants the hero's items one by one (its coins are a count, not a pile, and stay).
+            // ARC-SKILLS-010: steal mode plants the hero's items one by one, its coins as their one pile.
             if (view.Steal)
-                foreach (var line in view.Pc)
+                foreach (var (entity, text) in view.Pc.Select(line => (line.Entity, line.Text)).Concat(view.Gold > 0 ? [(SessionHeroGrid.GoldEntity, $"gold ×{view.Gold}")] : []))
                 {
-                    var entity = line.Entity;
                     var plant = new Button
                     {
-                        Name = $"Plant{_buttons.Count + 1}", Text = "Plant: " + line.Text, Alignment = HorizontalAlignment.Left,
+                        Name = $"Plant{_buttons.Count + 1}", Text = "Plant: " + text, Alignment = HorizontalAlignment.Left,
                         AutowrapMode = TextServer.AutowrapMode.WordSmart, FocusMode = Control.FocusModeEnum.All,
                     };
                     plant.Pressed += () => Callable.From(() => PlantRequested?.Invoke(entity)).CallDeferred();
