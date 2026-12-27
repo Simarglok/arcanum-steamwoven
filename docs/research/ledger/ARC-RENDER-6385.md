@@ -23,8 +23,12 @@ the opaque pixels of the art's own palette, and the same after the light:
 | door at 90259,84154 (rotation 3) | (36, 30, 23) | indoor, outdoor | (74, 80, 98) | (10, 9, 9) | (241, 230, 238) | (34, 27, 21) |
 | wall at 90262,84151, for comparison | (104, 104, 102) | indoor | (241, 230, 238) | (98, 94, 95) | the same | the same |
 
-The shutter measured on the game's own picture (mean inside its outline, 8 o'clock): before (16, 15, 16) with HD off and (17, 16, 16) with HD on, now
-(53, 43, 38) in both.
+Measured on the game's own picture at 8 o'clock (mean inside the outline; the door over both leaves, so not the exact pixels of the table):
+
+| Portal | Before, HD off | Before, HD on | Now, HD off | Now, HD on |
+| --- | --- | --- | --- | --- |
+| shutter | (16, 15, 16) | (17, 16, 16) | (53, 43, 38) | (53, 43, 38) |
+| door | (11, 10, 10) | (12, 10, 10) | (35, 28, 23) | (35, 28, 23) |
 
 The art is dark, about half or a third of the wall's, and the light made it three times darker again. The HD relit look adds nothing by day: its term is weighted by how
 dark the ambient is, and world art is the original's in both settings.
