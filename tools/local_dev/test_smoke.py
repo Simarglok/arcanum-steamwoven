@@ -715,7 +715,7 @@ class ExecuteTests(unittest.TestCase):
         self.assertEqual(recorded[0]["failure"], ["stages not run: worldmap", "ARC-UI-048 native-smoke worldmap SKIP (no area session)"])
         self.assertIn(" - stages: stages not run: worldmap | ARC-UI-048", lines[-1])
         # a passed step keeps none
-        log.write_text(smoke.STAGE_PASS["worldmap"] + "\n", encoding="utf-8")
+        log.write_text("\n".join((smoke.STAGE_PASS["worldmap"], *smoke.STAGE_ALSO_PASS["worldmap"])) + "\n", encoding="utf-8")
         recorded.clear()
         with mock.patch.object(smoke_history, "append", recorded.append), \
                 mock.patch.object(smoke_history, "work_tree", return_value="T9"), \

@@ -36,7 +36,7 @@ public sealed class QuestScenarioDebugTravelRealDataTests
             var saved = world.QuickSave(saves);
             var known = session.QueryKnownAreas().Count; var wasKnown = false;
             var map = world.OpenWorldMap();
-            Assert.IsTrue(map.OnStartMap, "the view knows the start map");
+            Assert.IsTrue(map.Walkable, "the view knows the start map");
             // The farthest placed area from the actor's sector.
             var here = WorldTravelGeometry.Location(map.Position, data.Width);
             var target = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default)

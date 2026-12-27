@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
@@ -50,8 +51,6 @@ public sealed class AreaBodyArt
         Animation = animation; Name = name; _bytes = bytes; _identity = identity; _palette = palette; _groups = header.PhysicalGroupCount;
         _view = bytes.Length - metadata.TrailingBytes;
         FramesPerGroup = header.FramesPerGroup; FramesPerSecond = header.FramesPerSecond; ActionFrame = header.ActionFrame;
-        // ARC-WORLD-5468: read once with the ART, so a step sums no offsets. The original adds only the offsets the frames have (0x43F7F0, 0x5031C0), so an ART without any walks on the spot there.
-        Stride = header.PhysicalGroupCount > 2 && GaitStride.Of(metadata) is { IsValid: true } stride ? stride : null;
         _digest = Digest(bytes);
     }
 
@@ -63,8 +62,6 @@ public sealed class AreaBodyArt
     public int FramesPerSecond { get; }
     /// <summary>ARC-RENDER-038: the ART's action frame (an attack's hit).</summary>
     public int ActionFrame { get; }
-    /// <summary>ARC-WORLD-5468: the way one cycle of this ART covers (research L7); null when its frames carry no offsets on an axis or a diagonal, or it has no such rotation.</summary>
-    public GaitStride? Stride { get; }
 
     /// <summary>The frame <paramref name="frame"/> (taken modulo the cycle) of facing <paramref name="octant"/>.</summary>
     public AreaBodyPose Pose(int octant, int frame)
@@ -98,37 +95,20 @@ public sealed record AreaBodyMoves(AreaBodyMoveStatus Status, AreaBodyArt? Stand
     /// <summary>ARC-RENDER-2539: the stealth walk ART (animation 3, which keeps the weapon and shield like the stand) next to the body's ART, or null when the body has none (the walk is drawn, MA1 pair 3 to 1).</summary>
     public AreaBodyArt? Sneak { get; init; }
 
+    /// <summary>The window jump's ART (animation 13) next to the body's ART, or null when the body has none (the walk is drawn).</summary>
+    public AreaBodyArt? Vault { get; init; }
+
     /// <summary>The ART drawn for <paramref name="action"/>: the run ART (the walk without one, the missing-art repair), the walk ART
-    /// for a walk or a vault, the stand ART standing; null when there is none.</summary>
+    /// for a walk, the vault ART for a window jump (the walk without one), the stand ART standing; null when there is none.</summary>
     public AreaBodyArt? For(ActorDiagnosticAction action) => action switch
     {
         ActorDiagnosticAction.Run => Run ?? Walk,
         ActorDiagnosticAction.Sneak => Sneak ?? Walk,
-        ActorDiagnosticAction.Walk or ActorDiagnosticAction.Vault => Walk,
+        ActorDiagnosticAction.Vault => Vault ?? Walk,
+        ActorDiagnosticAction.Walk => Walk,
         ActorDiagnosticAction.Idle => Stand,
         _ => null,
     };
-
-    // One timing per set of strides and rate bonus, shared by every body that has them: a timing keeps its paces, so a step builds nothing.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(GaitStride Walk, GaitStride Run, GaitStride Sneak, int RateBonus), GaitTiming> Timings = new();
-
-    /// <summary>
-    /// ARC-WORLD-5468 (ledger WP1, WP5, HB2): the timing of a body drawn with these ARTs: the strides of its own walk, run and stealth walk, and 4 more frames a second for a dwarf or
-    /// halfling body (a critter art, class 2, of body 1 or 2; monster and unique NPC arts have no such bonus). A run or stealth ART the body lacks is the walk's at the gait's own rate, as it is drawn (MA1).
-    /// ARTs that did not read keep the human timing whole; an ART without a stride keeps the human's stride for its gait. The window jump keeps the human's time.
-    /// </summary>
-    /// <param name="rawArt">The art id the body is drawn from (<see cref="AreaVisualRecord.RawArt"/>).</param>
-    /// <param name="armedWalk">The walk ART with the weapon the critter shows now, drawn in place of <see cref="Walk"/>; null draws that.</param>
-    public GaitTiming Timing(uint rawArt, AreaBodyArt? armedWalk = null)
-    {
-        var human = GaitTiming.HumanFixed;
-        if (Status != AreaBodyMoveStatus.Ready || (armedWalk ?? Walk) is not { } drawn) return human;
-        var walk = drawn.Stride ?? human.Walk;
-        var run = Run is null ? walk : Run.Stride ?? human.Run;
-        var sneak = Sneak is null ? walk : Sneak.Stride ?? human.Sneak;
-        return Timings.GetOrAdd((walk, run, sneak, HeroBody.RateBonusOf(rawArt)), static key =>
-            new(key.Walk, key.Run, GaitTiming.BaseSpeed, ActorDiagnosticProfile.HumanFixedArea.Vault!.FramesPerGroup, ActorDiagnosticProfile.HumanFixedArea.Vault.RawFramesPerSecond, key.RateBonus, key.Sneak));
-    }
 }
 
 /// <summary>
@@ -142,7 +122,7 @@ public sealed record AreaBodyMoves(AreaBodyMoveStatus Status, AreaBodyArt? Stand
 /// </summary>
 public static class AreaBodyMoveArt
 {
-    public const int Stand = 0, Walk = 1, Sneak = 3, Run = 6;
+    public const int Stand = 0, Walk = 1, Sneak = 3, Run = 6, Vault = 13;
     public const string Policy = "steamwoven-body-move-v1";
 
     /// <summary>
@@ -198,9 +178,11 @@ public static class AreaBodyMoveArt
             var run = Find(Run, ('x', 'a'));
             // ARC-RENDER-2539: the stealth walk (animation 3) is outside the 6..19 range that clears weapon and shield, so it keeps the body's own letters like the stand, except weapon 1 (letter b) becomes weapon 0 (MA2, 0x41D510); missing, the walk is drawn (MA1 pair 3 to 1).
             var sneak = Find(Sneak, (shield, weapon == 'b' ? 'a' : weapon));
+            // The window jump's ART clears weapon and shield as every animation 6..19 (MA2).
+            var vault = WindowJumpRules.MayJump(visual.RawArt) ? Find(Vault, ('x', 'a')) : null;
             var stand = weapon == 'a' ? Find(Stand, (shield, 'a'), (shield, 'b')) : Find(Stand, (shield, weapon));
-            return new(AreaBodyMoveStatus.Ready, stand, walk, run, $"{stand?.Name ?? "no stand"}, {walk.Name}, {run?.Name ?? "no run"}, {sneak?.Name ?? "no sneak"}"
-                + (refused.Count == 0 ? "" : "; unreadable " + string.Join(", ", refused))) { Sneak = sneak };
+            return new(AreaBodyMoveStatus.Ready, stand, walk, run, $"{stand?.Name ?? "no stand"}, {walk.Name}, {run?.Name ?? "no run"}, {sneak?.Name ?? "no sneak"}, {vault?.Name ?? "no vault"}"
+                + (refused.Count == 0 ? "" : "; unreadable " + string.Join(", ", refused))) { Sneak = sneak, Vault = vault };
         }
         catch (Exception error) when (error is DatException or ArtException or IOException or UnauthorizedAccessException or ArgumentException)
         {

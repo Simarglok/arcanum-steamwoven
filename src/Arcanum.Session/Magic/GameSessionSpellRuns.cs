@@ -36,6 +36,7 @@ public sealed partial class GameSessionOwner : ISpellRunPort
     private void StopReportingSpellEvents() => _spells.StopReportingSpellEvents();
     private void BeginRunRules(SpellRunSystem? system) => _spells.BeginRunRules(system);
     private void EndRunRules() => _spells.EndRunRules();
+    internal bool SpellRulesActing => _spells.Busy;
     private GameEventHandlerOutcome FireSpellRun(GameEventFiring firing, ISpellRunHost? host) => _spells.FireSpellRun(firing, host);
 
     // What the runs ask back.

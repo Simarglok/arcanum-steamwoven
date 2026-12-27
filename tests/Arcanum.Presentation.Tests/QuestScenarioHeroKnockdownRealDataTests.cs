@@ -409,6 +409,23 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
             Assert.AreEqual((wanted.Action, wanted.Resource.FramesPerGroup - 1), (hero.Pose!.Value.Action, hero.Pose.Value.Frame), $"the hero lies on the last frame of {wanted.Action}");
             scene.Stand();
         }
+        // A hero killed at a middle frame of its fall lies on the fall's last frame at once and the dying goal ends there (0x42FFE0, ledger R5781-1), whatever the blow names; unconscious or only knocked down.
+        var last = profile.FallDown.FramesPerGroup - 1;
+        foreach (var knock in new[] { new LifeDamage { Fatigue = 1000 }, new LifeDamage { Effects = CriticalHitEffects.Knockdown, HitPoints = 1 } })
+        {
+            scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, knock);
+            scene.Until(() => hero is { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 0 }, 100, "the hero is in the middle of its fall");
+            Assert.IsTrue(hero.Pose!.Value.Frame < last - 1, $"a middle frame: {hero.Pose.Value.Frame} of {last}");
+            var headless = scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 1000, Location = HitLocation.Head });
+            Assert.IsTrue(headless.Outcome is { Death: DeathAnimation.Head } && scene.Runs.DownRun?.Bottom is { Goal: GoalType.Dying, Count: 1 }, $"the head blow killed the falling hero: {scene.Runs.DownRun?.Bottom}");
+            world.Frames(1);
+            Assert.AreEqual((ActorDiagnosticAction.FallDown, last, AreaKnockdownStage.Down), (hero.Pose!.Value.Action, hero.Pose.Value.Frame, hero.Stage), "the next frame shows the fall's last frame");
+            world.Frames(1);
+            Assert.IsNull(scene.Runs.DownRun, "and the dying goal ends there");
+            world.Frames(5);
+            Assert.AreEqual((ActorDiagnosticAction.FallDown, last), (hero.Pose!.Value.Action, hero.Pose.Value.Frame), "no fall plays again");
+            scene.Stand();
+        }
         // A hero already knocked out lies in its fall and keeps it when killed (0x45D730): no bloody animation, the goal ends at once.
         scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = 1000 });
         Assert.IsTrue(scene.Life.IsUnconscious, "the knock-out landed");

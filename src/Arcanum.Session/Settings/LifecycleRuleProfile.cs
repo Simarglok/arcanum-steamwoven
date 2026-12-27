@@ -73,12 +73,18 @@ public sealed record LifecycleRuleProfile
     /// </summary>
     public bool NonPlayerRequestsOverwriteEachOther { get; init; }
 
+    /// <summary>
+    /// Ledger R5759-3, R6292-1 (a gameplay slip of the game): the sector fold (0x4F7940) switches night scenery on by the hour and the tile without asking whether it is broken and waits for its respawn, which the hourly
+    /// refresh (0x4DDD90) does ask. Under this switch a broken night lamp stands and burns again after its sector loads by night or on an indoor tile. Steamwoven keeps it away until its respawn event.
+    /// </summary>
+    public bool SectorLoadReturnsBrokenNightScenery { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly LifecycleRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly LifecycleRuleProfile Original = new() { Name = "original", DeathResetsToMainMenu = true, LoadKeepsRunningRandom = true, OpeningMapNullsLinksToLeftObjects = true,
-        FoldOnDayChange = true, SaveStampsLoadedSectors = true, NonPlayerMoveDropsEvents = true, NonPlayerRequestsOverwriteEachOther = true };
+        FoldOnDayChange = true, SaveStampsLoadedSectors = true, NonPlayerMoveDropsEvents = true, NonPlayerRequestsOverwriteEachOther = true, SectorLoadReturnsBrokenNightScenery = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<LifecycleRuleProfile> All { get; } = new[] { Steamwoven, Original };

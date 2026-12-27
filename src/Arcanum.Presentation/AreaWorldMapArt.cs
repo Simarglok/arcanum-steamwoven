@@ -88,7 +88,7 @@ public static class AreaWorldMapArtLayout
     /// ARC-MAGIC-1147 (WM62, TP6, TP8): whether the Travel button (art 813) is shown. The executable shows it in the town map and in the walkable map view; the world map of a
     /// Teleportation cast (the scripted open) clears the walkable flag 0x66D880 and the town number 0x66D874, so its map view never shows it and its town map is unreachable.
     /// </summary>
-    public static bool TravelShown(bool onStartMap, bool teleportMode, AreaWorldMapKind kind) => kind == AreaWorldMapKind.Town || (onStartMap && !teleportMode && kind == AreaWorldMapKind.Map);
+    public static bool TravelShown(bool walkable, bool teleportMode, AreaWorldMapKind kind) => kind == AreaWorldMapKind.Town || (walkable && !teleportMode && kind == AreaWorldMapKind.Map);
 
     /// <summary>The cover's top-left in the window (WM42: the executable's (294, 382) of the screen); its bottom edge is the view's.</summary>
     public static readonly (int X, int Y) CoverAt = (294, 341);
@@ -337,8 +337,9 @@ public sealed record AreaWorldMapArtContent(IReadOnlyDictionary<int, AreaInterfa
     public (int Longitude, int Latitude) Offsets { get; init; }
     public const string TextPath = "mes/worldmap.mes";
     public const int OffsetsEntry = 20;
-    /// <summary>The message numbers read: "Action" 499, the view names 501/502 and the button hints 510, 511, 512 (WM61), the refused teleport 640 (WM28) and the area colour 655 (WM45).</summary>
-    public static IReadOnlyList<int> TextNumbers { get; } = [499, 501, 502, 510, 511, 512, 640, 655];
+    /// <summary>The message numbers read: "Action" 499, the view names 501/502 and the button hints 510, 511, 512 (WM61), the refusals 600 to 611 (<see cref="AreaWorldMapMessages"/>), the refused teleport 640 (WM28) and the area colour 655 (WM45).</summary>
+    public static IReadOnlyList<int> TextNumbers { get; } = [499, 501, 502, 510, 511, 512, AreaWorldMapMessages.UnderAttack, AreaWorldMapMessages.NoRoute, AreaWorldMapMessages.AfterEncounter, AreaWorldMapMessages.NotAvailable,
+        AreaWorldMapMessages.NoPath, AreaWorldMapMessages.TownFull, 640, 655];
     public const int ActionText = 499, MapViewText = 501, ContinentViewText = 502, ScrollText = 510, ToggleText = 512, TeleportRefusedText = 640, AreaColourText = 655;
 
     /// <summary>A message of <see cref="TextPath"/>, or <paramref name="fallback"/>.</summary>
@@ -347,6 +348,10 @@ public sealed record AreaWorldMapArtContent(IReadOnlyDictionary<int, AreaInterfa
     /// <summary>What the message window shows when a pick of the teleport mode is refused: message 640 alone, posted as type 4 (WM28, TP4; 0x460610: icon, sound 3004, stored). Null when the
     /// player's file has no such text; the project adds no words of its own.</summary>
     public AreaMessageEntry? TeleportRefused => Text(TeleportRefusedText) is { Length: > 0 } text ? AreaMessageEntry.Text(AreaMessageKind.Message, text) : null;
+
+    /// <summary>What the message window shows for a refusal of the world map: the text alone, posted as type 6 (no sound, not stored). Null for no number and when the player's file has no such text;
+    /// the project adds no words of its own.</summary>
+    public AreaMessageEntry? Refusal(int? number) => number is { } message && Text(message) is { Length: > 0 } text ? AreaMessageEntry.Text(AreaMessageKind.Hover, text) : null;
 
     /// <summary>The colour of an area's label: <c>WorldMap.mes</c> 655 "r, g, b" (WM45), else <see cref="AreaWorldMapArtLayout.DefaultAreaColour"/>.</summary>
     public (byte R, byte G, byte B) AreaColour => ParseColour(Text(AreaColourText)) ?? AreaWorldMapArtLayout.DefaultAreaColour;

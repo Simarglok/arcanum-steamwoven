@@ -392,8 +392,11 @@ public sealed class AreaCompanionGroup
             if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
             var index = list.Count;
             // Every companion and route source reads the group's live overlay at assessment time.
-            AreaOccupancy Admission() => group!.WithExtra(group.OccupancyFor(index, leader: true));
-            AreaOccupancy Planning() => group!.WithExtra(group.OccupancyFor(index, leader: false));
+            AreaOccupancy Admission() => Windows(group!.WithExtra(group.OccupancyFor(index, leader: true)));
+            AreaOccupancy Planning() => Windows(group!.WithExtra(group.OccupancyFor(index, leader: false)));
+            // A window is a wall to a body that jumps none; a spell can change the body.
+            var ownBody = AreaNpcWornArt.Now(template.Speaker.Row, entity, session, static _ => null);
+            AreaOccupancy Windows(AreaOccupancy live) => (session.QueryTraitArt(entity) is { } monster ? AreaNpcWornArt.TraitArt(0, monster) : ownBody) is { } art && !WindowJumpRules.MayJump(art) ? live.WithWindowsBlocked() : live;
             // ARC-WORLD-075: its plan and its steps pass living critters while it is not in combat mode (read at each drive).
             bool Passes() => group!._companions[index].PassesCritters;
             // ARC-AI-4169: the plan and the steps ask the live passage of every door and window as this follower asks it (read at each use).
@@ -403,9 +406,9 @@ public sealed class AreaCompanionGroup
                 // ARC-WORLD-5458: it steps at its own Speed.
                 Pace = () => group!.PaceOf?.Invoke(template.Entity) ?? GaitPace.Base,
                 // ARC-WORLD-5468: and with its own body's stride; a body that does not answer keeps the group's timing.
-                BodyTiming = timing is null ? null : () => group!.TimingOf?.Invoke(template.Entity) ?? timing };
+                BodyTiming = timing is null ? null : () => group!.TimingOf?.Invoke(template.Entity, template.Speaker.Row) ?? timing };
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true,
-                knownTraps: () => group!.KnownTraps?.Invoke());
+                knownTraps: () => group!.KnownTraps?.Invoke(), fires: () => group!.Fires?.Invoke(template.Entity));
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
             // ARC-RENDER-5384: the offset recorded for it; one without a record (never moved, or a save from before schema 113) has its map data's.
             companion.Rest = session.QueryNpcOffset(entity) ?? companion.MapOffset;
@@ -439,6 +442,9 @@ public sealed class AreaCompanionGroup
 
     /// <summary>ARC-WORLD-5470: the chart cells whose trap the followers know (the PC's side, <see cref="AreaTrapCells.PcSide"/>), read by each plan. Null: none.</summary>
     public Func<IReadOnlySet<CellCoord>?>? KnownTraps { get; set; }
+
+    /// <summary>The burning chart cells a follower (its session entity) keeps out of (<see cref="AreaPcOverlay.Fires"/>), read by each plan. Null: none.</summary>
+    public Func<string, IReadOnlySet<CellCoord>?>? Fires { get; set; }
 
     /// <summary>ARC-AI-4169: the live passage of the shown map's doors and windows as the follower (its session entity) asks it; null, or a null answer, keeps their T0 rules.</summary>
     public Func<string, IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? Passages { get; set; }
@@ -487,8 +493,8 @@ public sealed class AreaCompanionGroup
     public Func<string, bool>? WalkGoesOn { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
     public Func<string, GaitPace>? PaceOf { get; set; }
-    /// <summary>ARC-WORLD-5468: the timing of the body a companion is drawn with now (<see cref="AreaBodyMoves.Timing"/>), asked at each of its steps; null (or a null answer) is the group's own.</summary>
-    public Func<string, GaitTiming?>? TimingOf { get; set; }
+    /// <summary>ARC-WORLD-5468: the timing of the body a companion has now (<see cref="AreaCritterArtFiles.Timing"/>), asked at each of its steps; null (or a null answer) is the group's own.</summary>
+    public Func<string, AreaObjectRecord, GaitTiming?>? TimingOf { get; set; }
 
     /// <summary>ARC-RENDER-2564 (0x42EDC0, 0x4C60C0 with skill 6): the prowling training of a companion's own sheet, read for a concealed companion the AI host does not hold (its follow decision's walk is then the stealth
     /// walk below expert, and never a run below master); no sheet reads as untrained. Null: untrained for every companion.</summary>

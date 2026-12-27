@@ -1080,7 +1080,8 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
 
 - **Opening.** W acts on its logical key down under the guards of C, L and T: not with the palette, a dialog or another
   window open, not under UI focus. The panel is modal for the hero's input: the gate closes and a walk stops, but the clock runs behind it (ARC-DEV-126, MIG12 S7: the original's world map is no pause).
-  It refuses on another map ("only on the start map"; in [debug mode](#debug-mode-arc-dev-050) it opens there too), in
+  Off the start map it opens around the location of the map's own area, without waypoints and Travel (ARC-UI-6348, `WorldMapStand`; stage
+  `worldmap-interior`). It refuses on a map without an area (in [debug mode](#debug-mode-arc-dev-050) it opens there too), in
   combat mode, while the actor is between cells, and until the module's world-map data have loaded (in the background,
   once per module). A press of W or the Map button during that read is kept, one at a time, and opens the map when the read
   has ended and the hero stands (a walk under way or begun meanwhile ends first; ARC-UI-5405, `WorldMapPress`); another window, a dialog, the menu, a target mode, combat mode or a change of session
@@ -1091,7 +1092,7 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   - A click on the picture adds a waypoint at that pixel's sector. A known area within 320 tiles takes its place.
   - Only in debug mode a list holds every area by its data name; a double-click there adds a waypoint at that area (a
     diagnostic shortcut for clicking it) and Teleport moves the PC there at once. Without debug mode there is no list.
-  - A refused segment shows "no route there (the original's message 601)". Clear drops the waypoints.
+  - A refused segment posts message 601 of `mes/WorldMap.mes` to the message window (ARC-UI-6312). Clear drops the waypoints.
 - **Original look (ARC-UI-073).** Without debug mode, with the game's art and all 64 map tiles read (in the background, beside the data), the
   panel is the original's window ([world map](../ui/original-windows.md#world-map), ledger WM1–WM125): art 138 behind the 501 × 365 view of the
   2000 × 2000 tile picture, opened centred on the party, scrolled by the arrow keys, the compass and Home, with the buttons at their places;
@@ -1153,8 +1154,8 @@ says how to turn it on.
 
 - **World map.** W opens on any map in map mode, under the same guards as above (not in combat mode, not between cells). The
   header says "DEBUG MODE". The area list and Teleport are shown; every area is open to Teleport, known or not (the session's
-  known areas are not changed, so the yellow marks stay the true ones). Off the start map the panel has no position: no
-  waypoint, no journey, teleport only.
+  known areas are not changed, so the yellow marks stay the true ones). Off the start map the party stands at the
+  map's own area (nowhere on a map without one): no waypoint, no journey, teleport only.
 - **Teleport.** The selected area's location on the start map becomes the landing, as a journey's landing: the panel closes
   and the start map loads around it (from another map, as a transfer to the start map), the session carried and following
   companions arriving with the PC. It opens at the area's sector without an arrival tile (an area's location may be a

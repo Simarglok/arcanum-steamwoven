@@ -181,7 +181,7 @@ public partial class TerrainViewerApp
     {
         BeginTransitionLoad();
         _mapHandoff = new(_areaSession, CurrentAreaMap, target, grid.State.Facing, origin, grid.Chart.ToWorld(grid.State.CommittedCell), target,
-            Companions: companions, MoveList: null, ChangeOfPlace: changeOfPlace, Bodyless: bodyless);
+            Companions: companions, MoveList: null, ChangeOfPlace: changeOfPlace, WithinMap: !changeOfPlace, Bodyless: bodyless);
         _lastLoad = LoadTransferAsync(next);
     }
 

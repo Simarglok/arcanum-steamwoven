@@ -110,6 +110,16 @@ public sealed class QuestScenarioNpcFastWalkRealDataTests
         combat.ToggleTurnBased();
         combat.ToggleCombatMode();
         for (var i = 0; i < 400 && world.Session.QueryCombatRound() is { Actor.IsHero: false }; i++) world.Frames(1);
+        // With the hero on a tile of the room the follower can enter, a segment ends beside him under Original and at the follower's range under Steamwoven (ledger R6276-1).
+        AiPath? Near(int range) => world.Ai.PlanPath(follower, new AiPathRequest(AiPathKind.Near, AiSchedulerRules.Pc, null, range, false, true));
+        var segments = 0;
+        foreach (var tile in from x in Enumerable.Range(-5, 11) from y in Enumerable.Range(-5, 11) let c = new CellCoord(beside.X + x, beside.Y + y) where AiExecutorRules.Distance(c, beside) is 4 or 5 select c)
+        {
+            if (!world.Actions.Place(tile) || Near(0) is null) continue;
+            segments++;
+            Assert.AreEqual(mode == RuleMode.Original ? 1 : 2, AiExecutorRules.Distance(Near(2)!.Steps[^1], tile), $"{tile}");
+        }
+        Assert.IsTrue(segments > 10, $"{segments} tiles");
         // A tile five to nine steps from the follower that it has a way to.
         var away = (from x in Enumerable.Range(-9, 19) from y in Enumerable.Range(-9, 19) let c = new CellCoord(beside.X + x, beside.Y + y) where AiExecutorRules.Distance(c, beside) >= 6 select c)
             .First(c => world.Actions.Place(c) && world.Ai.PlanPath(follower, new AiPathRequest(AiPathKind.Near, AiSchedulerRules.Pc, null, 2, false, true)) is { Steps.Length: >= 3 and <= 12 });

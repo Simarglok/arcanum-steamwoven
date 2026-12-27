@@ -40,8 +40,8 @@ public interface IAiSceneLive
     /// <summary>Whether the NPCs keep the human gait timing (the hero's grid has timing).</summary>
     bool HumanTiming { get; }
 
-    /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion is drawn with now (<see cref="AreaBodyMoves.Timing"/>); null when it has none to read (the human's then).</summary>
-    GaitTiming? BodyTiming(string entity);
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion of this map data's row has now, drawn or not (<see cref="AreaCritterArtFiles.Timing"/>); null when it has none to read (the human's then).</summary>
+    GaitTiming? BodyTiming(string entity, AreaObjectRecord row);
 
     /// <summary>An NPC's skills for its skill attempts (the NPC sheet), null for one whose sheet cannot be read.</summary>
     Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet { get; }
@@ -86,6 +86,7 @@ public static class AreaAiAssembly
             SwitchedOn = () => live.Overlay.SwitchedOnNpcs(),
             Pieces = () => live.Overlay.Pieces(),
             KnownTraps = () => live.Overlay.KnownTraps(chart),
+            Fires = walker => live.Overlay.Fires(chart, walker),
             Parameters = live.Parameters,
             // ARC-UI-039: never the hero body's timing; ARC-WORLD-5468: each NPC's own body's, the human's where that does not read.
             Timing = live.HumanTiming ? GaitTiming.HumanFixed : null,

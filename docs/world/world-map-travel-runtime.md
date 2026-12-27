@@ -70,7 +70,7 @@ The host applies a step: it advances the session clock by `GameMs`, calls `Disco
 ## Rule settings (`TravelRuleProfile`, `GameRules.Travel`)
 
 The anomalies of the research are switches; Steamwoven has them off and Original on (registry rows in
-[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085).
+[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085); the sixth is doubtful behaviour (ARC-UI-6348).
 
 | Switch | Ledger | Original | Steamwoven |
 | --- | --- | --- | --- |
@@ -79,6 +79,7 @@ The anomalies of the research are switches; Steamwoven has them off and Original
 | `SegmentEndAddsNoTime` | WT11 (A3) | A segment's last step adds no time. | Every step adds its hours. |
 | `CancelSkipsAreaSnap` | WT12 (A4) | A cancel lands on the sector centre. | A cancel snaps as an arrival does. |
 | `DeletedWaypointKeepsSteps` | WM97 (A5) | Deleting a waypoint that is not the last leaves its steps in the route: the journey still walks them. | The later segments are planned again from the waypoint before; a deletion whose later segment has no route is refused. |
+| `MapWithoutAreaOpensWorldMap` | WM7 | On a map of area 0 (the Void) the world map opens with the party on the picture's east edge. | The world map is refused with message 605. |
 
 ## Session (`GameSessionOwner`, GameSessionAreas.cs)
 
@@ -103,4 +104,5 @@ or water needs waypoints. Every planned journey lands on its area under both set
 - **Random encounters** are built (ARC-WORLD-1159, [random encounters](random-encounters-runtime.md)): a Random Encounters event rolls during a journey at the marker and ends it in a landing there.
 - **Not modelled.** The script-blocked list's writers, town maps,
   notes and the original's world-map interface. The travel music and the switched-off hero are the host's
-  (ARC-UI-5757, [travel music](../audio/viewer-audio.md#travel-music)).
+  (ARC-UI-5757, [travel music](../audio/viewer-audio.md#travel-music)). The followers' stop of attacks at the start is the AI host's
+  (`AreaAiHost.StopPartyAttacks`, 0x4AA4A0); `AreaWorldMap` lifts it at every end (0x4AA580).

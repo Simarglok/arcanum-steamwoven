@@ -22,6 +22,13 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     /// <summary>ARC-RENDER-2539: whether the step is the stealth walk (drawn with the stealth ART, animation 3), a concealed NPC below prowling expert (0x42EDC0).</summary>
     public bool Sneaking { get; init; }
 
+    /// <summary>The milliseconds from the start of a window jump to the moment the body stands on the far tile (ledger R5777-3); null for every other step.</summary>
+    public int? ShiftMs { get; init; }
+    /// <summary>Whether the step jumps a window (drawn with the vault ART, animation 13).</summary>
+    public bool Jumping => ShiftMs is not null;
+    /// <summary>The frame of the jump's clip at <paramref name="nowMs"/>; null when no jump is under way.</summary>
+    public int? JumpFrame(long nowMs) => Jumping && Stepping(nowMs) && FrameMs > 0 ? (int)(Math.Max(nowMs - StepStartMs, 0) / FrameMs) : null;
+
     /// <summary>ARC-RENDER-5144: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
     public (int X, int Y) MapOffset { get; init; }
     /// <summary>ARC-RENDER-5144: what is left of <see cref="MapOffset"/> now, at the end of a step under way. A walk starts from it; the first change of
@@ -85,6 +92,7 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     {
         // ARC-RENDER-5551: a standing body is on its own tile at any offset (the object's location is stored, and 0x4B8730's whole pixels round a point of the border by one).
         if (From is null) return Cell;
+        if (ShiftMs is { } shift) return nowMs - StepStartMs >= shift ? Cell : From.Value;
         var (u, v) = AnchorAt(nowMs);
         // ARC-RENDER-5144: the pixel offset is a part of the anchor (the inverse of the 40 and 20 pixel projection).
         var rest = RestAt(nowMs);
@@ -118,7 +126,7 @@ public sealed class AreaAiMovers
     /// <summary>Starts the NPC's step to <paramref name="next"/> (a neighbour of its cell), facing it unless <paramref name="keepFacing"/>, run when <paramref name="running"/>.
     /// Returns its milliseconds: <paramref name="stepMs"/>, shorter or longer for a walk that begins off the tile's centre (<see cref="AreaAiMover.StepEnd"/>).</summary>
     public int Step(string entity, AreaObjectKey key, CellCoord origin, CellCoord next, long nowMs, int stepMs, bool running = false, bool keepFacing = false, bool sneaking = false,
-        (int X, int Y) mapOffset = default, int frameMs = 0)
+        (int X, int Y) mapOffset = default, int frameMs = 0, int? shiftMs = null)
     {
         var from = CellOf(entity, origin);
         // ARC-DEV-141: a pushed NPC slides without turning (the knockback step moves the object and sets no rotation, GT61).
@@ -127,12 +135,13 @@ public sealed class AreaAiMovers
         var before = _movers.GetValueOrDefault(entity);
         var rest = before is null ? mapOffset : before.Carrying && (keepFacing || before.Facing != facing) ? (0, 0) : before.Rest;
         // ARC-RENDER-5384: a push moves the body whole tiles, so it keeps the offset it had (0x42FA50, WO9).
-        var (share, left) = keepFacing ? (1d, rest) : AreaAiMover.StepEnd(rest, from, next);
+        // A window jump takes its clip's whole time and ends on the tile's centre.
+        var (share, left) = shiftMs is not null ? (1d, (0, 0)) : keepFacing ? (1d, rest) : AreaAiMover.StepEnd(rest, from, next);
         if (share != 1) stepMs = Math.Max((int)Math.Round(stepMs * share), 1);
         _movers[entity] = new AreaAiMover(entity, key, origin, next, facing)
         {
             FrameMs = frameMs > 0 ? frameMs : GaitTiming.HumanFixed.FrameMs(running ? MovementGait.Run : sneaking ? MovementGait.Sneak : MovementGait.Walk),
-            From = from, StepStartMs = nowMs, StepMs = stepMs, Running = running, Sneaking = sneaking && !running,
+            From = from, StepStartMs = nowMs, StepMs = stepMs, Running = running, Sneaking = sneaking && !running, ShiftMs = shiftMs,
             MapOffset = mapOffset, RestFrom = rest, Rest = left, Carrying = !keepFacing && rest != (0, 0),
         };
         Version++;

@@ -55,11 +55,13 @@ public sealed class AreaShotRulesTests
     public void TheWieldedKitWeaponGivesItsArtUnlessLentOrNone()
     {
         using var session = ArmedHero();
-        Assert.IsNull(AreaDefaultThrow.MissileArt(session, null, [5]), "nothing wielded");
+        var host = new AreaInventoryHost([]);
+        SessionWearItem?[] Kit(uint? art) => [new SessionWearItem("kit:1", new ItemCondition(10, 0, 0, false)) { MissileArt = art }];
+        Assert.IsNull(AreaDefaultThrow.MissileArt(session, null, host, Kit(5)), "nothing wielded");
         Wield(session);
-        Assert.AreEqual(5, AreaDefaultThrow.MissileArt(session, null, [5]));
-        Assert.AreEqual(9, AreaDefaultThrow.MissileArt(session, 9, [5]), "a lent art wins");
-        Assert.IsNull(AreaDefaultThrow.MissileArt(session, null, [CombatWeaponFields.NoMissileArt]), "a weapon with no projectile art");
+        Assert.AreEqual(5, AreaDefaultThrow.MissileArt(session, null, host, Kit(5)));
+        Assert.AreEqual(9, AreaDefaultThrow.MissileArt(session, 9, host, Kit(5)), "a lent art wins");
+        Assert.IsNull(AreaDefaultThrow.MissileArt(session, null, host, Kit(null)), "a weapon with no projectile art");
     }
 
     [TestMethod]

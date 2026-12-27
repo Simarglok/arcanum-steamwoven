@@ -100,7 +100,7 @@ public partial class TerrainViewerApp
 
     private AreaItemServicePanel CreateServicePanel()
     {
-        var panel = new AreaItemServicePanel(); AddChild(panel); panel.DiagnosticSwitch = DebugMode;
+        var panel = new AreaItemServicePanel { InterfaceRules = () => _areaSession?.Rules.Interface }; AddChild(panel); panel.DiagnosticSwitch = DebugMode;
         panel.CloseRequested += EndItemService;
         panel.ItemClicked += ClickServiceItem;
         panel.ArrangeRequested += ServiceArrange;
