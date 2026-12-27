@@ -46,6 +46,49 @@ public sealed class AreaExtraArtOriginalTests
         Assert.AreEqual(80, maps);
         Assert.AreEqual(0, failed.Count, string.Join("; ", failed.Take(20)));
     }
+    /// <summary>ARC-RENDER-5758 (opt-in, DAT_ROOT = the game folder; ledger LK12, MA5): every window of every map's sector files, the main map included: which are whole, which the data already holds busted, and that the busted ART of
+    /// each whole one can be drawn: its own one-frame picture, or <c>art/badart.art</c> where the install has no file (the grilles and a few others). Ids and counts only.</summary>
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void Every_whole_window_has_a_busted_picture_or_the_originals_stand_in()
+    {
+        const int Portal = 1, CurrentArt = 0, ObjectFlags = 18, PortalFlags = 36;
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } found ? found : null;
+        if (root is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var discovery = ContentMountPlan.Discover(root);
+        using var stack = ContentStack.Open(discovery.Plan!).Stack!;
+        using var art = new AreaExtraArt(ContentStack.Open(discovery.Plan!).Stack!, new(MaxArts: 65536, MaxRgbaBytes: 1L << 32));
+        var catalog = WorldCatalog.Open(stack);
+        var prototypes = new Dictionary<int, WorldObject?>();
+        uint Number(WorldObject row, int slot)
+        {
+            if (row.Fields.TryGetValue(slot, out var own)) return unchecked((uint)(own.Number ?? 0));
+            if (row.PrototypeNumber is not { } number) return 0;
+            if (!prototypes.TryGetValue(number, out var prototype)) prototypes[number] = prototype = catalog.ReadPrototype(number).Prototype;
+            return prototype?.Fields.TryGetValue(slot, out var value) == true ? unchecked((uint)(value.Number ?? 0)) : 0;
+        }
+        int whole = 0, busted = 0, flagOnly = 0, invulnerable = 0, standIn = 0; var failed = new List<string>();
+        foreach (var map in catalog.Maps)
+            foreach (var coordinate in map.SectorFiles)
+                foreach (var row in catalog.ReadSector(map, coordinate).Sector?.Objects.Where(o => o.Type == Portal) ?? [])
+                {
+                    var aid = Number(row, CurrentArt);
+                    if (ObjectArtNumber.BustedPortal(aid) is not { } id) continue;
+                    if (id == aid) { busted++; continue; }
+                    whole++;
+                    if ((Number(row, PortalFlags) & 0x80) != 0) flagOnly++;
+                    if ((Number(row, ObjectFlags) & 0x400000) != 0) invulnerable++;
+                    var load = art.LoadOrBadArt(id);
+                    if (load.Frame is not { FramesPerGroup: 1 } frame) { failed.Add($"{map.Name} 0x{id:X8} {load.Status} {load.Detail}"); continue; }
+                    if (frame.Visual.Policy != AreaDataOwner.BadArtPolicy) continue;
+                    standIn++;
+                    Assert.AreEqual((1, 2), (frame.Frame.Width, frame.Frame.Height), "the stand-in is a dot");
+                    Assert.IsFalse(art.Exists(id), "the file test of a script's change art number still answers no");
+                }
+        Console.WriteLine($"ARC-RENDER-5758 census whole={whole} busted={busted} flag-only={flagOnly} invulnerable={invulnerable} stand-in={standIn} failed={failed.Count}");
+        Assert.AreEqual(0, failed.Count, string.Join("; ", failed.Distinct().Take(20)));
+        Assert.AreEqual((1022, 15, 0, 0, 63), (whole, busted, flagOnly, invulnerable, standIn));
+    }
+
     /// <summary>ARC-SCRIPT-2670 (opt-in, DAT_ROOT = the game folder): the busted arts of the non-respawning sceneries (type flag 0x20 clear, field 24 set) by their frame count, which decides the restart the break's art write runs
     /// (0x43EB30 -> 0x43F710: several frames start the loop again, one frame kills the object's runs), and how many of those sceneries animate before the break (scenery flag 0x1 clear, the T0 art of several frames).</summary>
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]

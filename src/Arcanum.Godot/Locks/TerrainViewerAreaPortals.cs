@@ -26,7 +26,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected AreaPortals? _areaPortals;
-    private object? _areaPortalsStamp;
+    private protected object? _areaPortalsStamp;
     private readonly KeptWith<GameSessionOwner, AreaDoorHost> _areaDoorHosts = new();
     private protected AreaDoorHost? _areaDoors => _areaDoorHosts.Of(_areaSession);
     // The door host of the map or window shown before: the session's own ends of a door's run (a map's close) are drained after the new portals are bound, and belong to it.
@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
     private protected string? _lockpickArmed;
 
     /// <summary>Binds the shown map's portals to the session and the actor's steps (map mode with a session).</summary>
-    private void BindAreaPortals()
+    private protected void BindAreaPortals()
     {
         if (_readyMapName is null || _readyArea is not { } area || _areaSession is not { } session || _worldActor.Session is not AreaGridSession grid)
         {

@@ -88,4 +88,16 @@ public sealed class ObjectArtNumberTests
         Assert.AreEqual((4u << 28) | (9u << 19) | (3u << 6), ObjectArtNumber.Changed(framed, 9999, out outOfRange), "out of range: the id is kept and its frame reset, as the original writes it");
         Assert.IsTrue(outOfRange);
     }
+
+    // ARC-RENDER-5758 (ledger LK12, 0x4EC830).
+    [TestMethod]
+    public void Only_a_window_has_a_busted_art_and_a_busted_one_keeps_its_id()
+    {
+        const uint window = (3u << 28) | (110u << 19) | (7u << 11) | (1u << 4) | 1u;
+        Assert.AreEqual(window | 0x200, ObjectArtNumber.BustedPortal(window), "number, rotation, palette and mirror stay");
+        Assert.AreEqual(window | 0x200, ObjectArtNumber.BustedPortal(window | (1u << 14)), "an open window goes to frame 0");
+        Assert.AreEqual(window | 0x200 | (1u << 14), ObjectArtNumber.BustedPortal(window | 0x200 | (1u << 14)), "busted already: the id as it is, frame included");
+        Assert.IsNull(ObjectArtNumber.BustedPortal(window | 0x400), "a door has none");
+        Assert.IsNull(ObjectArtNumber.BustedPortal(4u << 28), "no portal");
+    }
 }

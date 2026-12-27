@@ -17,6 +17,9 @@ public sealed record AreaPortal(AreaObjectKey Key, string Entity, AreaStepCell C
     /// <see cref="Art"/>, <see cref="FramesPerSecond"/> and <see cref="Frames"/> are then those of that art.</summary>
     public uint? ArtId { get; init; }
 
+    /// <summary>ARC-RENDER-5758: the art id the map's data gives the portal, frame bits included; null when the maker of the record does not know it (the portal then takes no busted ART).</summary>
+    public uint? DataArt { get; init; }
+
     /// <summary>The visual of one frame of the portal's ART, or null when the ART has no such frame.</summary>
     public AreaVisualRecord? Visual(int frame) => Frames.FirstOrDefault(v => (int)((v.RawArt >> 14) & 31) == frame);
 
@@ -100,6 +103,28 @@ public sealed class AreaPortals
         return true;
     }
 
+    /// <summary>
+    /// The portals whose art is another one than their map data gives, with that art id on frame 0 (the session's frame is the open state): the art a script's change art number wrote (ARC-SCRIPT-1778, ledger AD1) and, ARC-RENDER-5758
+    /// (ledger LK12, 0x4F06E0), the busted ART of a window a break left busted. The busted bit of the art follows from the session's busted flag, so a map change and a load keep it with no field of its own; it is set on the written art
+    /// too, since change art number leaves that bit as it was (AD1).
+    /// </summary>
+    public IReadOnlyDictionary<AreaObjectKey, uint> ChangedArts(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var written = session.QueryObjectArts(Map).ToDictionary(item => item.Entity, item => item.Art, StringComparer.Ordinal);
+        var arts = new Dictionary<AreaObjectKey, uint>();
+        foreach (var portal in _original.Values)
+        {
+            uint? now = written.TryGetValue(portal.Entity, out var art) ? art : portal.DataArt;
+            if (now is not { } id) continue;
+            if ((session.QueryOpenable(Openable(portal), portal.Baseline).Flags & LockRules.BustedBit) != 0) id = ObjectArtNumber.BustedPortal(id) ?? id;
+            id = ObjectArtNumber.WithFrameZero(id);
+            // The data's own art with its frame cleared is the same art: the portal keeps the frames its map gave it.
+            if (portal.DataArt is not { } own || ObjectArtNumber.WithFrameZero(own) != id) arts[portal.Key] = id;
+        }
+        return arts;
+    }
+
     /// <summary>The drawn doors and windows of a plan: every core portal body with its lock fields and ART. A map without a
     /// runtime number (not in the module's map list) has no session state, so its portals stay at T0 (none listed).</summary>
     public static AreaPortals From(AreaSnapshot snapshot, AreaScenePlan plan)
@@ -124,6 +149,7 @@ public sealed class AreaPortals
             portals.Add(row.Key, new(row.Key, AreaUseScriptHost.EntityId(row), new(x, y), baseline, art, body.FramesPerSecond, script, frames)
             {
                 LockDifficulty = (int)Math.Clamp(Field(DifficultySlot), -GameSessionOwner.MaxLockDifficulty, GameSessionOwner.MaxLockDifficulty),
+                DataArt = raw,
             });
         }
         return new(new(snapshot.RuntimeMap), portals);

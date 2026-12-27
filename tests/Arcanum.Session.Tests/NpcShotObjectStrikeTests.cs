@@ -55,6 +55,21 @@ public sealed class NpcShotObjectStrikeTests
         Assert.IsTrue(owner.QueryObject(door).Damage > 0);
     }
 
+    // ARC-RENDER-5758 (LK12): the break of a window by an NPC writes the same busted flag as the hero's and a spell's, from which the busted ART follows.
+    [TestMethod]
+    public void AnNpcsArrowsLeaveAWindowBusted()
+    {
+        using var owner = Owner();
+        var archer = Combat(Archer, BowFields());
+        var window = Door("sector:1:8", points: 4);
+        window = window with { Baseline = window.Baseline with { Window = true } };
+        SessionObjectAttackResult? last = null;
+        for (var arrow = 0; arrow < 50 && last?.Object?.Broken != true; arrow++)
+            last = owner.LandNpcShotOnObject(owner.Version, Shot(owner, archer, hit: true), new(archer) { Target = window, AttackerWorn = Worn() });
+        Assert.AreEqual(ObjectBreak.WindowBusted, last!.Object!.Break);
+        Assert.AreNotEqual(0, owner.QueryOpenable(new(Exterior, window.Entity), window.Baseline.Openable!.Value).Flags & Arcanum.Simulation.Locks.LockRules.BustedBit);
+    }
+
     [TestMethod]
     public void ArrowsBreakADoorAndItsHostStepsHaveNoWitnesses()
     {
