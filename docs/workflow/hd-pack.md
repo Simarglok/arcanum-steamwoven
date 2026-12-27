@@ -311,10 +311,12 @@ python3 -B tools/hd_pack/hd_pack.py verify --deep
 
 - **Standing permission** (owner, 2026-12-27, relayed by the coordinator word for word): «да, разрешаю ставить принятые картинки предметов в HD-пак». It covers only pictures of inventory items the owner has accepted by word, only through `hd_pack.py`,
   after a `--dry-run` that names nothing else, with the backup `apply` makes and a check of the pack after it. Every other change of the installed pack still needs the owner's own word.
+- **Standing permission for the iCloud copy** (owner, 2026-12-27, relayed the same way): asked «разрешаете обновлять копию HD-пака в iCloud после каждой установки, начиная со значка 444?», the owner answered «да». It covers a `mirror` only after an install of
+  pictures the owner accepted: `mirror --dry-run` first, and it names only the installed pictures, `index.tsv`, `INDEX.md`, `layout-map.tsv` and `manifest.json`; then `mirror`; then a second dry run that has nothing to copy. A dry run that names another file stops the step, and the owner is asked.
 - **What the dry run must say**: as many added entries as there are pictures, and no replaced one, unless the task redraws a picture that is installed already.
 - `items-plan` takes the pictures the census table names and lists the other files of the folder; `stage` reads each original from the game, refuses a picture that is not exactly 4 times its size, and cuts what lies outside the original's outline
   (more than 1 % of the picture outside refuses it).
-- `apply` puts them into `interface/items/pictures/`. The device cache does not convert them. After it, mirror the pack to iCloud when the game reads the iCloud copy ([source](#hd-pack-source-arc-dev-350)).
+- `apply` puts them into `interface/items/pictures/`. The device cache does not convert them. After it, bring the [iCloud copy](#icloud-copy-arc-dev-349) up to date: the game may read that one ([source](#hd-pack-source-arc-dev-350)).
 - **For a mod maker.** A picture belongs to the exact original: the file's content, the palette and the pixels. When a mod replaces an item's ART, the game draws the mod's picture as it is, without a word in the log; the other items keep their HD pictures.
   A picture that is missing draws the original too, and a damaged file does so with one line `ARC-UI-6180 ... not usable` in the log.
 - To look before the installed pack is touched: `apply` into a copy of the pack, as described for the town maps above.
