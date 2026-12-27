@@ -1494,7 +1494,7 @@ function reach(o) {
   if (o.verb === 'take') {
     if (!give(o.gives, o.n)) return say('No room in the bag');
     o.gone = true;
-    return say(`Taken: ${o.name}`);
+    return say(`Taken: ${ITEMS[o.gives].name}${o.n > 1 ? `, ${o.n}` : ''}`);
   }
   if (o.verb === 'read') return open('reading', { text: READING[o.id] });
   if (o.verb === 'use') {
@@ -3259,7 +3259,11 @@ function turnPage(l, d) {
   });
 }
 function page(tab, def) {
-  LAYERS[tab] = { full: true, ...def, on: { LB: l => turnPage(l, -1), RB: l => turnPage(l, 1), View: l => leaving(l, closeAll), ...def.on } };
+  LAYERS[tab] = {
+    full: true,
+    ...def,
+    on: { LB: l => turnPage(l, -1), RB: l => turnPage(l, 1), View: l => leaving(l, closeAll), Menu: l => leaving(l, () => open('menu')), ...def.on },
+  };
 }
 // A part of a page on LT and RT; each part keeps its own focus.
 function turnPart(l, d, n) {

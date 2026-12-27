@@ -452,8 +452,16 @@ async function play(page, half) {
     want('layer', await top(), 'Character');
     await h.hit('A');
     want('points', await is('proto.S.points'), 1);
+    await h.hit('Menu');
+    want('asks before the menu too', await top(), 'box');
+    await page.wait(260);
+    await h.hit('DR', 'A');
+    want('stays', await top(), 'Character');
     await h.hit('X');
     want('points', await is('proto.S.points'), 2);
+    await h.hit('Menu');
+    want('menu', await top(), 'menu');
+    await h.hit('B');
     await h.hit('DR', 'A', 'RB');
     want('asks', await top(), 'box');
     await page.wait(260);
