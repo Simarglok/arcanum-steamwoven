@@ -119,11 +119,12 @@ public sealed class NpcTakeSpellTests
     {
         using var owner = Owner();
         var steps = new Steps(owner);
+        var host = new NoDropTransferStateTests.QuietHost(owner);
         var asked = 0;
         owner.StandingItemTriggers = () => { asked++; return steps; };
-        Assert.AreEqual("ring", owner.QueryNamedItemTransfer(Virgil, null, 2804, null, Accept).Item?.Entity);
+        Assert.AreEqual("ring", owner.QueryNamedItemTransfer(Virgil, null, 2804, host, Accept).Item?.Entity);
         Assert.AreEqual((0, 0), (asked, steps.Calls.Count));
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, Virgil, null, 2804, Accept).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, Virgil, null, 2804, Accept, host).Disposition);
         Assert.AreEqual(1, asked);
         CollectionAssert.AreEqual(new[] { "end ring virgil worn=False", "drop ring virgil worn=False" }, steps.Calls);
     }
