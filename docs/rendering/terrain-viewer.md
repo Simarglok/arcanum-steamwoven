@@ -3182,7 +3182,7 @@ The top strip's clock window, as the 1.0.7.4 executable draws and answers it (le
   original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does). The line
   keeps the second of the entering; a click writes nothing more and opens no menu (ARC-UI-6445, [R6445](../research/ledger/ARC-UI-6445.md)).
 - **Another combatant's turn.** In a turn-based round the buttons of the bars only sound then and the clock writes nothing, as in the original
-  ([R6368](../research/ledger/ARC-UI-6368.md)); the hotkey slots, the recent actions and the followers' portraits still answer.
+  ([R6368](../research/ledger/ARC-UI-6368.md)); the hotkey slots, the recent actions and the followers' portraits still answer. The bars' keys do nothing then either ([R6444](../research/ledger/ARC-UI-6444.md)).
 - **Not modelled.** A window made again with the offset it last drew stays blank in the
   original (GB8); the viewer redraws. The viewer's compact panel (shown while the bars are not drawn) has no clock; whether the original's compact interface keeps one was not read.
 

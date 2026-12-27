@@ -528,6 +528,7 @@ Godot,AreaTransitionPanel.cs,ChangeOfPlace
 Godot,AreaWeaponBarView.cs,Magic
 Godot,AreaWorldMap*.cs,Travel
 Godot,AutomatedPointerGate.cs,Diagnostics
+Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd

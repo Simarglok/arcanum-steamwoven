@@ -154,6 +154,8 @@ public partial class ViewerToolsApp
             button(at, true); button(at, false);
             require(_gameBar.IsOn(AreaBarButton.Skills) != skills, "on the hero's turn the Skills button acts");
             button(at, true); button(at, false);
+            PassUntil(hero: false);
+            KeysOnAnothersTurnSmoke(session, require);
         }
         finally { if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version); }
     }
