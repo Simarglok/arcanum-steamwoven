@@ -60,9 +60,11 @@ internal sealed class LauncherUpdater
     /// <summary>Looks once, when the setting allows it; turned off, a look under way ends and the line goes.</summary>
     private void Look(bool on)
     {
+        // An update the player began goes on, and keeps its own cancel.
+        if (_screen.Working || _screen.State == LauncherUpdateState.Ready) return;
         if (!on)
         {
-            if (!_screen.Working) Cancel();
+            Cancel();
             _looked = false;
             _screen.TurnedOff();
             Show();
