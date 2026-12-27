@@ -151,18 +151,18 @@ public sealed class AreaScenePlan
                 throw new InvalidOperationException("AREA_VISUAL_REQUIRED");
             var phase = state.Flat ? state.UnderAll ? 2 : 3 : 4;
             var projected = TerrainGeometry.Project(checked((int)(body.WorldX.Value - chart.OriginX)), checked((int)(body.WorldY.Value - chart.OriginY)));
-            var width = checked(visual.Width * state.Scale / 100) / (state.Shrunk ? 2 : 1);
-            var height = checked(visual.Height * state.Scale / 100) / (state.Shrunk ? 2 : 1);
+            int Sized(int value) => AreaBodyStyleRules.Sized(value, state.Scale, state.Shrunk);
+            var width = Sized(visual.Width); var height = Sized(visual.Height);
             if (width <= 0 || height <= 0) throw new InvalidOperationException("AREA_BODY_SCALE");
             var (hotX, hotY) = Hotspot(visual);
-            var destination = new TerrainRect(checked(projected.X + visual.ObjectOffsetX + 40 - hotX * state.Scale / 100 / (state.Shrunk ? 2 : 1)),
-                checked(projected.Y + visual.ObjectOffsetY + 20 - hotY * state.Scale / 100 / (state.Shrunk ? 2 : 1)), width, height);
+            var hot = (X: Sized(hotX), Y: Sized(hotY));
+            var destination = new TerrainRect(checked(projected.X + visual.ObjectOffsetX + 40 - hot.X), checked(projected.Y + visual.ObjectOffsetY + 20 - hot.Y), width, height);
             var ranks = BodyRanks(body.Type, visual.RawArt, visual.ObjectOffsetX, visual.ObjectOffsetY);
             commands.Add(AreaBodyStyleRules.Sink(new(visual.Key, AreaFrameKey.From(visual), body.Key, new(0, 0, visual.Width, visual.Height),
                 destination, visual.Mirrored != state.FlipX, state.FlipY, phase, checked((int)body.WorldX.Value), checked((int)body.WorldY.Value),
                 ranks.First, ranks.Second, state.Alpha, state.Additive)
             {
-                Hot = (hotX * state.Scale / 100 / (state.Shrunk ? 2 : 1), hotY * state.Scale / 100 / (state.Shrunk ? 2 : 1)),
+                Hot = hot,
                 ArtClass = (int)(visual.RawArt >> 28), Multiply = state.Multiply, Unlit = state.Unlit,
             }, state.Wading));
             coverage.Add(new(body.Key, visual.Key, state.Flat ? state.UnderAll ? AreaDisposition.FlatUnderAll : AreaDisposition.FlatBody
@@ -256,18 +256,18 @@ public sealed class AreaScenePlan
         int offsetX, int offsetY)
     {
         var state = State(body);
-        int Scaled(int value) => checked(value * state.Scale / 100) / (state.Shrunk ? 2 : 1);
+        int Sized(int value) => AreaBodyStyleRules.Sized(value, state.Scale, state.Shrunk);
         var (hotX, hotY) = Hotspot(visual); var (frameX, frameY) = Hotspot(frame);
-        var w = Scaled(frame.Width); var h = Scaled(frame.Height);
+        var hot = (X: Sized(frameX), Y: Sized(frameY));
+        var w = Sized(frame.Width); var h = Sized(frame.Height);
         if (w <= 0 || h <= 0) throw new InvalidOperationException("AREA_BODY_SCALE");
-        var destination = new TerrainRect(checked(command.Destination.X + offsetX + (hotX - frameX) * state.Scale / 100 / (state.Shrunk ? 2 : 1)),
-            checked(command.Destination.Y + offsetY + (hotY - frameY) * state.Scale / 100 / (state.Shrunk ? 2 : 1)), w, h);
+        var destination = new TerrainRect(checked(command.Destination.X + offsetX + Sized(hotX) - hot.X), checked(command.Destination.Y + offsetY + Sized(hotY) - hot.Y), w, h);
         return command with
         {
             // The visual key stays the body's (ambient channel, pick and wall check go by it); only the frame changes.
             Frame = AreaFrameKey.From(frame), Source = new(0, 0, frame.Width, frame.Height), Destination = destination,
             WadeRows = command.WadeRows == 0 ? 0 : command.Phase == 4 ? Math.Min(WadingRows, h) : h,
-            Hot = (frameX * state.Scale / 100 / (state.Shrunk ? 2 : 1), frameY * state.Scale / 100 / (state.Shrunk ? 2 : 1)),
+            Hot = hot,
         };
     }
 
@@ -284,20 +284,20 @@ public sealed class AreaScenePlan
         if (command.Identity != body.Key || command.Visual != visual.Key || visual.RawArt >> 28 is 1 or 3) throw new ArgumentException("AREA_REPOSE_BODY");
         if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width));
         var state = State(body);
-        int Scaled(int value) => checked(value * state.Scale / 100) / (state.Shrunk ? 2 : 1);
+        int Sized(int value) => AreaBodyStyleRules.Sized(value, state.Scale, state.Shrunk);
         // The anchor (projection + object offset + 40, 20) the T0 command was placed from.
-        var anchorX = checked(command.Destination.X + visual.HotX * state.Scale / 100 / (state.Shrunk ? 2 : 1));
-        var anchorY = checked(command.Destination.Y + visual.HotY * state.Scale / 100 / (state.Shrunk ? 2 : 1));
-        var w = Scaled(width); var h = Scaled(height);
+        var anchorX = checked(command.Destination.X + Sized(visual.HotX));
+        var anchorY = checked(command.Destination.Y + Sized(visual.HotY));
+        var hot = (X: Sized(hotX), Y: Sized(hotY));
+        var w = Sized(width); var h = Sized(height);
         if (w <= 0 || h <= 0) throw new InvalidOperationException("AREA_BODY_SCALE");
         // ARC-RENDER-1781: <paramref name="offsetX"/> and <paramref name="offsetY"/> are the object offset a scenery's loop frame deltas moved it by (AS6).
-        var destination = new TerrainRect(checked(anchorX - hotX * state.Scale / 100 / (state.Shrunk ? 2 : 1) + offsetX),
-            checked(anchorY - hotY * state.Scale / 100 / (state.Shrunk ? 2 : 1) + offsetY), w, h);
+        var destination = new TerrainRect(checked(anchorX - hot.X + offsetX), checked(anchorY - hot.Y + offsetY), w, h);
         return command with
         {
             Frame = frame, Source = new(0, 0, width, height), Destination = destination,
             WadeRows = command.WadeRows == 0 ? 0 : command.Phase == 4 ? Math.Min(WadingRows, h) : h,
-            Hot = (hotX * state.Scale / 100 / (state.Shrunk ? 2 : 1), hotY * state.Scale / 100 / (state.Shrunk ? 2 : 1)),
+            Hot = hot,
         };
     }
 
@@ -355,13 +355,14 @@ public sealed class AreaScenePlan
         long Field(int slot, long none) => row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number ?? none;
         var full = Place(chart, row.Key, visual, x, y, false);
         var scale = ScaleOf(row);
-        var half = (Field(18, 0) & AreaBodyStyleRules.Shrunk) != 0 ? 2 : 1;
+        var shrunk = (Field(18, 0) & AreaBodyStyleRules.Shrunk) != 0;
+        int Sized(int value) => AreaBodyStyleRules.Sized(value, scale, shrunk);
         var (hotX, hotY) = Hotspot(visual);
-        var hot = (X: hotX * scale / 100 / half, Y: hotY * scale / 100 / half);
+        var hot = (X: Sized(hotX), Y: Sized(hotY));
         var at = full.Destination;
         var sized = full with
         {
-            Destination = new(checked(at.X + hotX - hot.X), checked(at.Y + hotY - hot.Y), Math.Max(1, at.Width * scale / 100 / half), Math.Max(1, at.Height * scale / 100 / half)),
+            Destination = new(checked(at.X + hotX - hot.X), checked(at.Y + hotY - hot.Y), Math.Max(1, Sized(at.Width)), Math.Max(1, Sized(at.Height))),
             Hot = hot,
         };
         return AreaBodyStyleRules.Sink(WithBlend(sized, unchecked((uint)Field(8, 0)), (int)Field(10, 255)), AreaOverlayPartRules.Wades(unchecked((uint)Field(18, 0))));
@@ -370,7 +371,7 @@ public sealed class AreaScenePlan
     /// <summary>
     /// ARC-UI-063 (PF11): <paramref name="command"/> (a body placed at full size by <see cref="Place"/>) drawn at <paramref name="percent"/> of its size
     /// around its hotspot, the way an object's scale field scales a body (width and height by the percent, the hotspot staying on the tile's
-    /// centre). PROJECT: the original's renderer was not read for this; the scene plan's own scaling of a scaled object is the model.
+    /// centre): the object rectangle's own rounding (<see cref="AreaBodyStyleRules.Sized"/>, ledger R6290-1).
     /// </summary>
     public static AreaDrawCommand ScaledAboutHotspot(AreaDrawCommand command, AreaVisualRecord visual, int percent)
     {
@@ -380,12 +381,12 @@ public sealed class AreaScenePlan
         if (percent == 100) return command;
         var (hotX, hotY) = Hotspot(visual);
         var at = command.Destination;
-        var width = Math.Max(1, checked(at.Width * percent / 100));
-        var height = Math.Max(1, checked(at.Height * percent / 100));
+        int Sized(int value) => AreaBodyStyleRules.Sized(value, percent, false);
+        var hot = (X: Sized(hotX), Y: Sized(hotY));
         return command with
         {
-            Destination = new TerrainRect(checked(at.X + hotX - hotX * percent / 100), checked(at.Y + hotY - hotY * percent / 100), width, height),
-            Hot = (hotX * percent / 100, hotY * percent / 100),
+            Destination = new TerrainRect(checked(at.X + hotX - hot.X), checked(at.Y + hotY - hot.Y), Math.Max(1, Sized(at.Width)), Math.Max(1, Sized(at.Height))),
+            Hot = hot,
         };
     }
 
