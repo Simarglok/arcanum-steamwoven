@@ -200,12 +200,9 @@ public partial class TerrainViewerApp
             {
                 _sceneFlow = null;
                 // ARC-DEV-387: a save's map that did not publish (superseded or failed) gives the menu its input back.
-                if (flow.Kind == SceneFlowKind.LoadSave && _menuLoadingSave)
-                {
-                    _menuLoadingSave = false;
-                    ClearTransition(); // ARC-UI-1362
-                    if (_mainMenu is { } waiting) { waiting.Notice = "the save's map did not load"; RenderMainMenu(); }
-                }
+                if (flow.Kind == SceneFlowKind.LoadSave && _menuLoadingSave) MenuLoadFailed("the save's map did not load", _messageLog.Posts);
+                // The start map owed again is the launch's, not the map of the save that failed.
+                if (_startLoadPending) _arguments = _launchArguments ?? next;
                 // ARC-UI-038: the opening shop's session the flow carried goes with it.
                 flow.Creation?.DropShop();
                 GD.Print("ARC-UI-012 scene flow: the start scene was not published " + (_lastPublishedFailure ?? "(superseded)"));
@@ -349,19 +346,18 @@ public partial class TerrainViewerApp
                     GD.Print("ARC-UI-011 main menu last save: none");
                     break;
                 }
+                var posts = _messageLog.Posts;
                 // ARC-DEV-387: no scene yet (the start map is not loaded): the save's own map loads and the save loads into it.
                 if (_menuAwaitsScene)
                 {
-                    if (BeginSaveSceneFlow(latest.Name, "Last save ", AreaLoadPicture.SavedGameText) is { } lastRefused) { _mainMenu.Notice = lastRefused; break; }
-                    ShowSaveLoadingMenu();
+                    if (BeginSaveSceneFlow(latest.Name, "Last save ", AreaLoadPicture.SavedGameText) is { } lastRefused) MenuLoadFailed(lastRefused, posts);
+                    else RenderMainMenu();
                     return;
                 }
-                // ARC-UI-1504: the load shows the load screen first; a refusal comes back to the menu with the reason.
+                // ARC-UI-1504: the load shows the load screen first; a failure comes back to the menu with the original's message.
                 LoadGameShown(SaveLibrary.Slot(latest.Name), "Last save ", MainMenuTables(), AreaLoadMessageRoute.Result, ok =>
                 {
-                    if (ok) { EndMainMenu("last save " + latest.Name); return; }
-                    if (_mainMenu is not { } menu) return;
-                    menu.Notice = _quickSaveStatus; RenderMainMenu(); RefreshAreaStatus();
+                    if (ok) EndMainMenu("last save " + latest.Name); else if (_mainMenu is not null) MenuLoadFailed(_quickSaveStatus, posts);
                 }, AreaLoadPicture.SavedGameText);
                 return;
             case AreaMenuCommandKind.ViewIntro:

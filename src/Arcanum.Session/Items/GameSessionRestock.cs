@@ -448,8 +448,7 @@ public sealed partial class GameSessionOwner
     }
 
     // One line's item (0x4ED8B0 and 0x4617F0): a new made item at the end of the holder's list, or the units of ammunition joining the
-    // holder's stack as the insertion merges them (an NPC's stack of the prototype, as AddItemToNpc; a container's by the type lookup,
-    // which follows AMA5). Gold, keys and key rings are no item the lists admit (Not ready).
+    // holder's stack as the insertion merges them (its first stack of the prototype, an NPC's as AddItemToNpc, a container's too, R5773-2). Gold, keys and key rings are no item the lists admit (Not ready).
     private RestockCreation RestockItem(SessionRestockItem? made, RestockPlan plan, SessionInsertCheck insert, out string? entity, ISessionItemScriptHost? scripts, CreatedScripts report)
     {
         entity = null;
@@ -462,7 +461,7 @@ public sealed partial class GameSessionOwner
             var (type, units) = (item.AmmoType!.Value, item.Units!.Value);
             SessionAmmoRecord? stack = plan.Kind == SessionHolderKind.Npc
                 ? NpcStacks(plan.Holder).Where(pair => pair.Prototype == item.Kind.Prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault()
-                : ContainerStackOfType(plan.Holder, type);
+                : ContainerStackOf(plan.Holder, item.Kind.Prototype);
             if (stack is { } into)
             {
                 if ((long)into.Units + units > int.MaxValue || !_inventory.Ammo.ContainsKey(into.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords)

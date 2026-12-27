@@ -96,6 +96,8 @@ public partial class ViewerToolsApp
         Check(rowsAgain, "rows again");
         Require(rowsAgain.OrderBy(item => item.Entity, StringComparer.Ordinal).SequenceEqual(rows.OrderBy(item => item.Entity, StringComparer.Ordinal)), "the third press gives the first layout again");
         panel.SoundRequested -= sounds.Add;
+        GD.Print($"ARC-UI-5763 inv-arrange {await BrokenItemStepAsync(grid, session, "own", panel.ViewForSelfTest!.Grid[0].Entity)}");
+        GD.Print($"ARC-UI-5763 inv-arrange {await BrokenItemHdStepAsync(grid, session, panel.ViewForSelfTest!.Grid[0].Entity)}");
         EndInventory();
         GD.Print($"ARC-DEV-339 native-smoke inv-arrange PASS map={_readyMapName} items={rows.Count} rows=[{string.Join(' ', rows.OrderBy(i => i.Slot).Select(i => $"{i.Slot}:{i.Width}x{i.Height}"))}] " +
             $"columns=[{string.Join(' ', columns.OrderBy(i => i.Slot).Select(i => $"{i.Slot}:{i.Width}x{i.Height}"))}]");

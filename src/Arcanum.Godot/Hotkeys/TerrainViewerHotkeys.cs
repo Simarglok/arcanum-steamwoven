@@ -85,6 +85,7 @@ public partial class TerrainViewerApp
         }
         _inventoryPanel.Hold(null);
         var result = session.AssignHotkey(session.Version, slot, HotkeyEntry.ForItem(held.Entity));
+        _sound.PlayReleasedItemSounds(held.Entity);
         GD.Print($"ARC-UI-022 hotkey-drop slot={slot} item={held.Entity} disposition={result.Disposition} failure={result.Failure}");
         _inventoryStatus = $"hotkey {KeyName(slot)}: {result.Disposition} {result.Failure}";
         _inventoryPanel.Render(InventoryView(_inventoryPanel.Holder), _inventoryStatus);

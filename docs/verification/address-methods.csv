@@ -62,6 +62,7 @@ Arcanum.Presentation,Distance,,exempt,reference
 Arcanum.Presentation,Drag,,exempt,reference
 Arcanum.Presentation,Draw,,exempt,reference
 Arcanum.Presentation,DrawnThumbTop,,exempt,reference
+Arcanum.Presentation,DropSoundItem,HotkeyBarRules,exempt,host
 Arcanum.Presentation,EffectsText,,pending,
 Arcanum.Presentation,Exit,,pending,
 Arcanum.Presentation,Facts,,pending,
@@ -109,7 +110,6 @@ Arcanum.Presentation,PluggedPlace,,pending,
 Arcanum.Presentation,PressArrow,,exempt,reference
 Arcanum.Presentation,PressTrack,,exempt,reference
 Arcanum.Presentation,ProgrammaticOpen,,exempt,host
-Arcanum.Presentation,Quote,,pending,
 Arcanum.Presentation,RangeTiles,,exempt,reference
 Arcanum.Presentation,RegionAt,,pending,
 Arcanum.Presentation,Release,,pending,
@@ -1010,6 +1010,7 @@ Arcanum.World,Interrupted,,exempt,host
 Arcanum.World,Interrupts,,exempt,reference
 Arcanum.World,IsAnimal,,exempt,host
 Arcanum.World,IsBedArt,,exempt,reference
+Arcanum.World,IsBroken,AreaInventoryHost,exempt,host
 Arcanum.World,IsDead,,exempt,host
 Arcanum.World,IsIdentified,AreaItemScriptHost,exempt,host
 Arcanum.World,IsIdentified,AreaUseScriptHost,exempt,host
@@ -1131,6 +1132,7 @@ Arcanum.World,QueueDoorTeleport,,exempt,reference
 Arcanum.World,QueueGoal,AreaHeroRunsHost,exempt,host
 Arcanum.World,QueueGoal,IHeroActions,exempt,host
 Arcanum.World,QuickSaveClosesWindow,,pending,
+Arcanum.World,QuoteDrop,AreaBarter,exempt,reference
 Arcanum.World,RaiseRefuses,,exempt,reference
 Arcanum.World,ReWield,,exempt,host
 Arcanum.World,ReactionOf,,pending,
@@ -1141,6 +1143,7 @@ Arcanum.World,Release,AreaHeroCastGoals,exempt,host
 Arcanum.World,Release,AreaLootArtLayout,pending,
 Arcanum.World,ReleaseCast,AreaAiHost,pending,
 Arcanum.World,ReleaseCast,AreaHeroCastGoals,exempt,host
+Arcanum.World,ReleaseSounds,AreaInventoryDrag,exempt,host
 Arcanum.World,Relocate,,pending,
 Arcanum.World,RelocateAlongPath,,pending,
 Arcanum.World,RelocateToRandomTile,,pending,
@@ -1204,6 +1207,7 @@ Arcanum.World,SeeToward,,pending,
 Arcanum.World,SellOnSlot,,exempt,host
 Arcanum.World,Set,,pending,
 Arcanum.World,SetNoFlee,,exempt,host
+Arcanum.World,Settle,AreaBarter,exempt,reference
 Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,

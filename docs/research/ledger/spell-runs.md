@@ -731,7 +731,7 @@ One reader (F1); every direct branch stays inside `.text`.
 **F0 facts raised:** the hotkey bar's art, buttons and drag of [FR-UI-002](../../requirements/ui-media-lifecycle.md#fr-ui-002) and
 [FR-MAGIC-012](../../requirements/combat-magic-tech.md#fr-magic-012) (0x4B1570, 0x579F70, 0x57DC60, 0x57E140, 0x57E460, 0x57E5D0, 0x57E8D0,
 0x462B40: F1, implemented). Left at F0: the type icons of 0x554C20 in detail (read since, HK17), the spell-record flag of 0x459F90, the descriptions 0x550150,
-the font 0x739F88, and the drop sounds (0x4F0BF0, SN31).
+the font 0x739F88. The drop sounds are read since ([R5762-2](ARC-UI-5762.md)).
 
 ## Hotkey bar item icons (ARC-UI-032)
 

@@ -16,11 +16,11 @@ ARC-DEV-319 (MIG14 S9d): a picking in progress is saved together with the approa
 
 Containers are picked too (`PickContainer`), and keys that are bought or looted join the hero's list.
 
+A follower's key items open a door and a container for the hero and the whole party, in both rule modes (ARC-WORLD-5755, ledger R5755-1).
+
 ## Left
 
-A follower's keys do not open a door or a chest for the hero (no issue).
-
-A key ring as an item is not read, and a map with a filled ring in an inventory refuses the ring (no issue).
+A key ring is no item: it cannot be taken, and a key is never loose, given or dropped ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249)). A filled ring in map data refuses its window's inventory; no installed map has one ([#6250](https://github.com/Simarglok/arcanum-steamwoven/issues/6250)).
 
 The hero plays no lock-picking animation (no issue, FR-CHAR-019).
 
