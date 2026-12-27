@@ -618,7 +618,7 @@ public partial class TerrainViewerApp
 
     private protected void EndMainMenu(string reason)
     {
-        if (_mainMenu is null) return;
+        if (_mainMenu is null || MenuSurfacesCarried) return; // put aside for a map load: that load's end ends it or brings it back
         GD.Print("ARC-UI-011 main menu closed: " + reason);
         DropMainMenuShop();
         _mainMenu.DropEditor(); CloseCharacterEditor();

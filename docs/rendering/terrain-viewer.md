@@ -2413,7 +2413,8 @@ and layout (below), the other windows the project's.
   holds every choice that needs it (ARC-DEV-381); a smoke takes the player's route (Single Player, New Game) itself to start the load, as its
   stages run on the published scene. Known difference: the menu's own music is played through the start scene's session, so it starts when the start map is
   loaded (at New Game) and the main window is silent before; a follow-up is needed to play it without a scene. Smoke: the `menu` stage checks the
-  held choices as above, then loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
+  held choices as above, then loads of another map that fail over a scene (`failed-load-over-scene`, ARC-UI-6272: the load window in play and in the main menu, Last Save, the
+  running game whole with a follower, then a load that succeeds), loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
   no scene stands (`last-save-before-scene`).
 - **Original look (ARC-UI-058,** [plan](../ui/original-windows.md#main-menu-done-arc-ui-058),
   [ledger MW1–MW6](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058); `AreaMenuArtLayout`, `AreaArtFont`, `AreaMenuArtView`):
@@ -2479,8 +2480,9 @@ and layout (below), the other windows the project's.
   and closes the menu; with no save the window stays (the original says nothing; here the window says "no save to
   continue from"); a load refused before anything changes keeps the menu, which says `MainMenu.mes` 5001 with sound 3004 (the
   original stays on its loading screen until Escape, ledger MM4), and the log names the reason. A save of another map
-  (map mode) loads that map: the menu ends as the scene is taken down, and if that map's load then fails the shown map
-  comes back without the menu (and keeps the loaded hero's tables and name in its arguments, so a reload starts as that hero).
+  (map mode) loads that map: the menu ends once that map is there, and if its load fails the shown map comes back with the game that
+  was running and the menu over it, which says 5001 with the sound (ARC-UI-6272; the shown map keeps the loaded hero's tables and name in
+  its arguments, so a reload starts as that hero). The load window does the same, in play too: it comes back with its row.
 - **Hero tables of a load.** The placeholder session has no hero, so a hero save loaded from the menu (Last Save or
   Load Game) takes the game-wide experience and auto-level data from the pre-made heroes' tables, and the loaded
   pre-made hero's effect rules and kit facts are adopted with it (the scene's arguments name that hero). F8 and the
