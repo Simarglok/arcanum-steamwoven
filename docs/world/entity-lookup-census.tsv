@@ -1,7 +1,6 @@
 file	member	lookup	count	verdict	reason
 src/Arcanum.Godot/Ai/TerrainViewerAi.cs	AiLedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
 src/Arcanum.Godot/Ai/TerrainViewerAi.cs	ScriptNpcFacing	scene-npc	1	right	a companion is asked of its group first (its own facing); the scene list answers for the other NPCs
-src/Arcanum.Godot/Items/TerrainViewerAreaBarter.cs	BarterModel	row	1	never	the substitute container of a merchant, a map object
 src/Arcanum.Godot/Items/TerrainViewerAreaContainerLoot.cs	CloseContainer	row	1	never	a container of the shown map
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	an object of the map by its row, every other one by IAreaKnownObjects.Gone
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	FloaterPlace	row	1	right	asked after the companion group and the movers; a body that left keeps the last place of its text

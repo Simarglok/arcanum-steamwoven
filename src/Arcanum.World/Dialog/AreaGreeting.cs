@@ -67,8 +67,8 @@ public sealed record AreaGreetingTexts(AreaGreetingTextsStatus Status, Generated
 /// ARC-WORLD-058: the greeting seam of one AREA speaker over the game session. The NPC's facts are its stored fields
 /// (<see cref="CombatFieldReader"/>: base stats gender 26, race 27 and intelligence 4 for the dumb test, social class); the
 /// PC's are the conversation's PC facts; the category is the speaker's effective reaction (<see cref="ReactionRules.Category"/>)
-/// and met before the session's. Of the states only "NPC down" is modelled (the session holds a death time for it); the
-/// others (surrendered, summoned associates, the PC's spell flags and art code) read as not that state. The NPC is led by the PC
+/// and met before the session's. Of the states "NPC down" (the session holds a death time for it) and "surrendered" (its danger state, 0x4AF210) are modelled; the
+/// others (summoned associates, the PC's spell flags and art code) read as not that state. The NPC is led by the PC
 /// (the barter phrase, ARC-SCRIPT-043) when it follows the PC (<see cref="AreaConversationState.Follows"/>). The override dialog is
 /// the DLG of the script at the speaker's SAP key 31 (<see cref="ScriptContent.Dialog"/>). Rolls are the session's
 /// labelled rolls (<c>dialog.greeting.line</c>, <c>dialog.greeting.reputation</c>, <c>dialog.greeting.pick</c>, and
@@ -129,7 +129,8 @@ public sealed class AreaGreeting : IDialogGreetingPort
         var entity = AreaConversationState.EntityId(_speaker.Row);
         // ARC-MAGIC-1551: the base stats a TraitIdx spell wrote into the NPC (gender, intelligence, race) lie over its stored ones.
         return FactsFor(AreaWrittenCritterFields.Read(_session, _speaker.Row), _pc, _state.Reaction(_speaker.Index), _state.MetBefore(_speaker.Index),
-            _session.QueryLifeRecord(entity)?.DeathTimeMs is not null) is { } facts ? facts with { NpcLedByPc = _state.Follows(_speaker.Index) } : null;
+            _session.QueryLifeRecord(entity)?.DeathTimeMs is not null) is { } facts
+            ? facts with { NpcLedByPc = _state.Follows(_speaker.Index), States = facts.States | (_session.QueryDanger(entity).State == Arcanum.Simulation.Ai.DangerState.Surrender ? DialogGreetingStates.NpcSurrendered : DialogGreetingStates.None) } : null;
     }
 
     /// <summary>The greeting facts of an NPC's stored fields (null when they are not an NPC's), the PC's facts, the NPC's effective

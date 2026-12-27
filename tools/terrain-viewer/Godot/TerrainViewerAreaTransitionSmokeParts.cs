@@ -195,7 +195,7 @@ public partial class ViewerToolsApp
         if (ShownHeroRunsHost?.UseRun is not null) throw new InvalidOperationException("AREA_WALK_NOT_CANCELLED_BY_GROUND_CLICK");
         for (var i = 0; i < 40; i++) AreaSmokeFrame();
         if (_areaTransitions.CurrentMap != 1 || _areaTransitions.Pending is not null) throw new InvalidOperationException("AREA_CANCELLED_WALK_USED");
-        // The camera followed those frames: frame the trigger again before the second click.
+        // The hero walked in those frames: place it and frame the trigger again before the second click.
         AreaSmokePlace(_areaTransitions.Current, start);
         AreaSmokeClick(await AreaSmokeTriggerPointAsync(command));
         if (ShownHeroRunsHost?.UseRun is null) throw new InvalidOperationException("AREA_WALK_NOT_RESTARTED " + _areaUseStatus);

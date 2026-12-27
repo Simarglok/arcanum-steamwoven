@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
     private const string BarWindowsVariable = "ARC_AREA_BAR_WINDOWS";
 
     // tools/local_dev/bar_windows.py reads this list, so an unknown name is refused before the run waits for the queue.
-    private static readonly string[] BarWindowNames = ["inventory", "loot", "barter", "sheet", "logbook", "map", "schematics", "reading", "items"];
+    private static readonly string[] BarWindowNames = ["inventory", "loot", "barter", "sheet", "logbook", "map", "schematics", "reading", "items", "identify", "repair"];
 
     /// <summary>The windows a capture run names, null for the whole stage; an unknown name fails at once with the known ones.</summary>
     private static IReadOnlyList<string>? ChosenBarWindows()

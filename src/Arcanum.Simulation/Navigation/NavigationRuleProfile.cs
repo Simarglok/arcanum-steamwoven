@@ -84,7 +84,7 @@ public sealed record NavigationRuleProfile
     /// ARC-COMBAT-5524 (ledger VIG1, GT230; 0x42E9B0 with 0x4B8040): a walk of the current participant under Fast Turn Based is one jump over the stored path of at most 8 tiles, and the click's walk ends there. The tiles between
     /// fire nothing (traps, tile scripts), the end tile its script and jump point but no trap; a door or window past the first tile and a living critter before the last are not asked; a refused tile is paid; a failed payment lets the
     /// next participant decide with the mover on its old tile; the view stays. Original keeps it; Steamwoven takes ordinary steps at once, each with all an ordinary step does, on to the clicked tile while action points last, and the
-    /// view goes with the hero as on any walk. The coordinator's decision under the owner's rule for original bugs of 2026-10-28. Read when the walk goes on.
+    /// view does as on any walk (it stays, unless the stick made it follow). The coordinator's decision under the owner's rule for original bugs of 2026-10-28. Read when the walk goes on.
     /// </summary>
     public bool FastWalkIsOneJump { get; init; }
 

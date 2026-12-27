@@ -508,7 +508,9 @@ Arrows/right stick pans the world image and
 immediately selects Manual, even at zero dt or a clamped camera. Simultaneous
 actor/camera intent remains independent. Releasing pan while actor remains
 held stays Manual; both domains neutral arms return without snapping; the next
-actor-only activation selects Follow. Pan cancels stale return. Held opposing
+actor-only activation (the left stick) selects Follow. A reset (a load, a landing, a window that centres
+the view) centres once and then stays until that activation, so a walk ordered with the mouse is not
+followed; a follow the stick started ends with a mouse or touch press (ARC-INPUT-6383). Pan cancels stale return. Held opposing
 keys count as activity even when their net vector is zero. The double camera
 center clamps to a stable envelope of terrain, five statics and **all** actor
 corner/frame/mirror extents, including rounding guard; small maps center at
@@ -519,7 +521,7 @@ inversion applies to the right stick. LMB, drag, wheel and `+`/`-` have no world
 effect (ARC-INPUT-001). HUD/palette consumes pointer input;
 UI keyboard focus blocks world input. Resize clamps the center to viewport
 bounds but never derives actor state from `Camera2D`. Palette **Fit** fits and remains
-Manual/unarmed; **Reset scene** requests explicit safe scene/Follow reset without resetting
+Manual/unarmed; **Reset scene** requests explicit safe scene reset (view centred on the actor) without resetting
 preferences; **Reload current source** requests generation-aware reload. Both enqueue neutral and
 wait for accepted return/finish to reach Settled before replacing the session.
 The successor has a fresh input queue/sequence and snapshot epoch binding;
@@ -1012,8 +1014,8 @@ game's state, never the object under the pointer: what a click would do there st
   controls with a cursor shape of their own (a text field's I-beam) keep it. The log prints `ARC-UI-056 cursor art ready=…`
   once and `ARC-UI-056 cursor art=N mode=M` at each change.
 - **Hidden under a dragged hotkey icon** (ARC-UI-5488, HK15). While a spell's, a skill's or an item spell's icon is dragged to or off a hotkey slot the custom
-  cursor is an empty image and the icon stands in for it, the pointer at (16, 31) of its 32 × 32. The icon is then on a canvas layer of its own over
-  everything the game draws (`AreaHotkeyBarView.PointerIconLayer`). The cursor art stays when the icon is not drawn and over a panel outside the stack.
+  cursor is an empty image and the icon stands in for it, the pointer at (16, 31) of its 32 × 32. The icon is on a canvas layer over
+  everything the game draws (`AreaPointerLayer`), and so are an item dragged from a slot and the item in the hand of an item window (ARC-UI-6382). The cursor art stays when the icon is not drawn and over a panel outside the stack.
 - **At exit** (ARC-DEV-1473). The app's `_ExitTree` gives the system cursor back (`ARC-UI-056 cursor released exiting=True`).
   Godot's display server keeps a reference to the custom cursor's texture and is destroyed after the rendering server; a
   cursor left set ends the log with a leaked-texture error and `RenderingServer::get_singleton()` is null (`~ImageTexture`).
@@ -1403,7 +1405,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   areas are now the arts' 80 × 43), the weight, encumbrance and speed lines (`inven_ui.mes` 9, 6, 10, 11 and `critter.mes`
   18 + level) and the gold and ammunition counts in the original's fonts (ARC-UI-2795). Every action of the diagnostic window stays: the doll, the
   grid, the boxes and a right click act as before, and (ARC-UI-2764) in the debug mode Ctrl+Shift+J shows the diagnostic panel (its
-  buttons) and back (ARC-UI-2615: nothing of the debug mode is on the original look; the diagnostic view's block off the window, `AreaDebugBlock`, holds the message and, in a test run, the key's note; the diagnostic quantity row stands on the bottom strip's message window); in play there is no switch and no message line (`DiagnosticSwitch`, off unless the debug mode or a self-test turns it on). The synthetic self-tests have no game folder and keep the diagnostic look. Grid items take their art's cells
+  buttons) and back (ARC-UI-2615: nothing of the debug mode is on the original look; the diagnostic view's block off the window, `AreaDebugBlock`, holds the message and, in a test run, the key's note; the diagnostic quantity row stands on the bottom strip's message window, where it waits hidden from before the question, so no window moves when it opens: ARC-UI-6384); in play there is no switch and no message line (`DiagnosticSwitch`, off unless the debug mode or a self-test turns it on). The synthetic self-tests have no game folder and keep the diagnostic look. Grid items take their art's cells
   (ARC-UI-055, `ARC-UI-055 native-smoke item sizes PASS` in the same stage). A worn weapon or piece of armour is drawn with its paper-doll art (fields 0x71, 0x97) on every doll, at its own size on the hero's and at two thirds
   on the other party's (ARC-UI-6179, [ledger](../research/ledger/ARC-UI-6179.md)). The native smoke checks it in the inventory stage (`ARC-UI-051 native-smoke inventory-art PASS`: every window
   art read, every grid and worn item's art read, three lines).
@@ -3517,15 +3519,15 @@ NPC; [NPC best items](../world/barter-runtime.md#npc-best-items-after-a-regenera
 A dialog reply `ii` or `ri` ends the talk (the original's interface-mode change, ledger WN1, WN2) and the viewer opens the **item identify window** (the interface mode `InventoryKind5`) or the
 **item repair window** (`InventoryKind6`) over the area session once nothing else owns input and the barter data is loaded
 ([contract](../world/item-service-runtime.md), ledger IS1–IS7). The window is a PROJECT diagnostic list (`AreaItemServicePanel`: the hero's items, one button each with its quote, the hero's
-gold, the NPC's name and the last message); the first click on an item selects and quotes it, the next click on the same item pays and does the service through the model
+gold, the NPC's name and the last message); one click on an item pays and does the service through the model
 (`AreaItemService`, [`TerrainViewerAreaItemService.cs`](../../src/Arcanum.Godot/Items/TerrainViewerAreaItemService.cs)). Like the barter window it is modal (gate closed, clock paused, a walk stopped),
 is the inventory family at Escape (the limited in-play menu opens and closes it), and closes with a replaced session, a dead hero or a map change; the NPC is held as the talk partner while it is open. The viewer's
-self-test stage `AreaItemService` covers both windows over a synthetic hero and merchant (identify, two clicks, Escape, repair, a replaced session); `ARC_UI_ITEM_SERVICE_CAPTURE` (a folder) saves a PNG
+self-test stage `AreaItemService` covers both windows over a synthetic hero and merchant (identify, one click, Escape, repair, a replaced session); `ARC_UI_ITEM_SERVICE_CAPTURE` (a folder) saves a PNG
 of each step for a graphics comparison. ARC-UI-1765: with the game's art the window draws the **original look** (ledger IS8–IS11): the inventory window's frame of modes 5 and 6 (`AreaInventoryGridArea` in its service look, `AreaServiceArtLayout`): background 223, the hero's
 grid and wear slots, counts, arrange button and round view as in the own window, without the weight lines and the drop and use boxes, the NPC's image (`HolderImage`, the loot window's rules) at (141, 36) at half size,
-the NPC's generated quote line (`AreaConversationHost.PickLine` / `PickClassLine`; the price in the quote's `%d`) in the rectangle (180, 29, 155 × 65), and the remembered item's cells filled dark red. A press on an item
-is the click (the first quotes, the next on the same item pays: PROJECT substitute for IS3's undecided event); the debug mode's Ctrl+Shift+J (ARC-UI-2764, ARC-UI-2615) shows the list and back; a release on the round view closes it.
-Positions, sizes and hit areas stay the Legacy ones. Without the art (self-tests) or after the debug key the diagnostic list stays. A pad or the keyboard: the D-pad steps over the hero's items and quotes the one it lands on, confirm clicks the remembered item (the second click pays); `ARC_AREA_ITEM_SERVICE_PROBE=1` runs the self-test stage alone; the native `barter` stage also opens both windows on the real data and checks the original look (`ARC_AREA_SERVICE_CAPTURE=PREFIX` saves PREFIX-identify.png and PREFIX-repair.png).
+the NPC's generated quote line (`AreaConversationHost.PickLine` / `PickClassLine`; the price in the quote's `%d`) in the rectangle (180, 29, 155 × 65), and the remembered item's cells filled dark red. The resting pointer describes and quotes
+an item, the left release on it pays (IS3, ARC-UI-6387); the debug mode's Ctrl+Shift+J (ARC-UI-2764, ARC-UI-2615) shows the list and back; a release on the round view closes it.
+Positions, sizes and hit areas stay the Legacy ones. Without the art (self-tests) or after the debug key the diagnostic list stays. A pad or the keyboard: the D-pad steps over the hero's items and quotes the one it lands on, one confirm pays for it, or quotes the first item when none is remembered; `ARC_AREA_ITEM_SERVICE_PROBE=1` runs the self-test stage alone; the native `barter` stage also opens both windows on the real data and checks the original look (`ARC_AREA_SERVICE_CAPTURE=PREFIX` saves PREFIX-identify.png and PREFIX-repair.png, and PREFIX-identify-open.png and PREFIX-repair-open.png before the rest).
 ### Reading window (ARC-UI-049)
 
 The inventory window shows a `Read:` button for each written item the hero holds; the session decides the use

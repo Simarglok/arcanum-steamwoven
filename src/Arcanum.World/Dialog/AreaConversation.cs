@@ -198,6 +198,8 @@ public sealed class AreaConversationHost
             party ? Speakers.Where(speaker => _companions(speaker) is not null).Select(speaker => speaker.Index).ToHashSet() : null,
             Speakers.Select(speaker => Scope(speaker.Row)).ToArray(), Speakers.Select(speaker => speaker.Row).ToArray());
         Scripts = new AreaScriptHost(session, map, _speakers, State, content, npcAdvancement, npcSheet, Profile);
+        Greeters = new AreaGreeters(snapshot, row => new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], Profile.InitialReaction,
+            party ? new HashSet<int> { 0 } : null, [Scope(row)], [row]), () => session.Rules.Dialog.AnimalsGreetInWords);
     }
 
     /// <summary>The shown map: where every speaker's object stands for the scripts and where its own dialog state lives, except a carried
@@ -214,7 +216,7 @@ public sealed class AreaConversationHost
 
     /// <summary>True for a speaker <see cref="AdmitVisitor"/> listed after the map's own: a companion carried here, whose presence is the
     /// viewer's companion group's, not the map's data.</summary>
-    public bool IsCarried(AreaSpeaker speaker) => speaker.Index >= _ownCount && speaker.Index < _speakers.Count && _speakers[speaker.Index] == speaker
+    public bool IsCarried(AreaSpeaker speaker) => speaker.Index >= _ownCount && speaker.Index < _speakers.Count && ReferenceEquals(_speakers[speaker.Index], speaker)
         && _visitorFacts.ContainsKey(speaker.Row.Key);
 
     /// <summary>ARC-SCRIPT-4626: true for a speaker <see cref="AdmitCreated"/> listed whose critter the session no longer holds on the shown map
@@ -252,10 +254,18 @@ public sealed class AreaConversationHost
     private static AreaSpeaker? SpeakerOf(AreaObjectRecord row, int index)
     {
         if (row.Type != 16 || row.Scope != AreaScope.Core || row.WorldX is not { } x || row.WorldY is not { } y) return null;
+        return DialogScript(row) is { } script ? new AreaSpeaker(index, row, script, x, y) : null;
+    }
+
+    private static int? DialogScript(AreaObjectRecord row)
+    {
         var scripts = row.EffectiveFields.SingleOrDefault(field => field.Slot == 31);
         var dialog = scripts?.Elements.SingleOrDefault(element => element.Key == (int)NpcDialogEvent.Dialog);
-        return dialog is null || dialog.Words.Count != 3 || dialog.Words[2] is <= 0 or > 99999 ? null : new AreaSpeaker(index, row, (int)dialog.Words[2], x, y);
+        return dialog is null || dialog.Words.Count != 3 || dialog.Words[2] is <= 0 or > 99999 ? null : (int)dialog.Words[2];
     }
+
+    /// <summary>Whether the row's dialog point (9) holds a script.</summary>
+    internal static bool HasDialogScript(AreaObjectRecord row) => DialogScript(row) is not null;
 
     /// <summary>
     /// ARC-DEV-081 (MIG5, was ARC-WORLD-048's visitor host): lists a companion carried to the shown map as one more speaker of this host,
@@ -341,6 +351,24 @@ public sealed class AreaConversationHost
     /// <see cref="AdmitCreated"/>): a speaker's index is its
     /// position, and means something only in this host (its dialog state is indexed by it).</summary>
     public IReadOnlyList<AreaSpeaker> Speakers => _speakers;
+    /// <summary>The shown map's NPCs without a dialog script, which answer a talk with the generic greeting (never in <see cref="Speakers"/>).</summary>
+    public AreaGreeters Greeters { get; }
+
+    /// <summary>The NPC a click on <paramref name="identity"/> talks to: the present speaker with that key, else the present NPC without a dialog script; null for anything else.</summary>
+    public AreaSpeaker? PresentTalker(AreaObjectKey identity, Func<AreaSpeaker, bool> present) =>
+        _speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && present(candidate)) ?? (GreeterOf(identity) is { } greeter && present(greeter) ? greeter : null);
+
+    /// <summary>The NPC a talk goal's target string names (<paramref name="targetOf"/> gives a speaker's), or null when it is none here (<see cref="AreaGreeters.Talker"/>).</summary>
+    public AreaSpeaker? TalkerOf(string target, Func<AreaSpeaker, string> targetOf, Func<AreaSpeaker, bool> present)
+    {
+        var listed = _speakers.FirstOrDefault(speaker => targetOf(speaker) == target);
+        return AreaGreeters.Talker(listed, () => Greeters.Named(target) ?? (listed is null ? null : GreeterOf(listed.Row.Key)), present);
+    }
+
+    // One of the shown map's rows, or a critter the session created there; the pointer asks for every object under it, so only a created one goes on.
+    private AreaSpeaker? GreeterOf(AreaObjectKey identity) => Greeters.Of(identity)
+        ?? (identity.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source && _givenInventory?.Known(_session, _map.RuntimeMap).Critter("oid:" + identity.ObjectIdSha256) is { } created
+            ? Greeters.Of(created) : null);
     /// <summary>The session's global flags: the conversation reads and writes them directly.</summary>
     public IVersionedGlobalFlagOwner GlobalFlags => _session.Flags;
     public AreaConversationState State { get; }
@@ -556,7 +584,8 @@ public sealed class AreaConversationHost
         // one changed nothing more runs from it.
         if (!_content.VerifySeen()) return new(AreaConversationStartStatus.SourceChanged, null, speaker, "a script or dialog file changed since it was first read");
         var slot = AreaScriptHost.LoadedSlot(speaker);
-        State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
+        // An NPC without a dialog script has no slot to bind, and its index is not one of State's.
+        if (!Greeters.Holds(speaker)) State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
         var result = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Scripts.Object(speaker), Scripts.Pc, null, line), Scripts,
             Scripts.RunOptions(Scripts.RunAdmission, out var talkRun));
         LastRun = result;
@@ -627,8 +656,8 @@ public sealed class AreaConversationHost
     {
         var detail = $"script {result.Script?.ToString() ?? "none"} {result.Stop}: run default";
         if (line != 0) return new(AreaConversationStartStatus.GenericGreeting, null, speaker, detail + " (a resumed script: no greeting)");
-        // The state the greeting's facts read holds this host's speakers only.
-        if (!Speakers.Contains(speaker)) return new(AreaConversationStartStatus.GenericGreeting, null, speaker, detail + " (not a speaker of this host: nothing said)");
+        // The state the greeting's facts read holds this host's speakers and greeters only.
+        if (!Speakers.Contains(speaker) && !Greeters.Holds(speaker)) return new(AreaConversationStartStatus.GenericGreeting, null, speaker, detail + " (not a speaker of this host: nothing said)");
         if (refused?.Invoke(speaker) == true) return new(AreaConversationStartStatus.GenericGreeting, null, speaker, detail + " (the NPC cannot speak: the empty line)", EmptyLine: true);
         DialogGenericGreetingResult said;
         try
@@ -887,7 +916,7 @@ public sealed class AreaConversationHost
         // The override dialog is read with the session's current data-fix rules, as the conversation's own DLG.
         var overrides = AreaGreeting.OverrideScript(speaker) is { } script && _content!.Dialog(script, _session.Rules.Data) is { Status: ScriptContentStatus.Read } read
             ? read.Document : null;
-        return new AreaGreeting(_session, speaker, State, listener ?? Profile.Pc, _greetingTexts, overrides);
+        return new AreaGreeting(_session, speaker, Greeters.StateOf(speaker) ?? State, listener ?? Profile.Pc, _greetingTexts, overrides);
     }
 
     /// <summary>ARC-DEV-195: the companion port of a speaker: the party record of its entity in the session; a wait timer is scheduled for a roster speaker (its wait index and the hero's side; ARC-WORLD-2127: the NPC leader's side

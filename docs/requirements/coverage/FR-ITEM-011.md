@@ -12,7 +12,7 @@ The hero's Repair skill fixes the hero's own item by the original's rules: the r
 
 the window of the item under the cursor shows the durability of a weapon, armor and an item with flag 0x20 by session state, a broken item without a line (ARC-UI-108, OH12–OH18).
 
-The item repair window and the item identify window of the dialog replies `ri` and `ii` (ARC-UI-1731, ledger IS1–IS7): the talk ends and a diagnostic list opens over the hero's items; the first click quotes an item (identify 100; repair by the NPC's training and the TC7 price), the next pays and does it (the NPC's forced Repair run, the identify mark);
+The item repair window and the item identify window of the dialog replies `ri` and `ii` (ARC-UI-1731, ledger IS1–IS7): the talk ends and the window opens over the hero's items; the resting pointer quotes an item (identify 100; repair by the NPC's training and the TC7 price), one click (ARC-UI-6387) pays and does it (the NPC's forced Repair run, the identify mark);
 
 the original's stale-price slip is the Original setting; the original look and the generated lines are built (ARC-UI-1765, IS8–IS11).
 

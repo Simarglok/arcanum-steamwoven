@@ -171,7 +171,7 @@ public sealed partial class GameSessionOwner
     /// <see cref="EquipBest"/> (WB1–WB8) over the NPC's list in its order, starting from what it wears after the clear (its persistent
     /// items keep their slots). Its insert check takes an item a step takes off. ARC-MAGIC-1684: the moves run the items' item event scripts
     /// when the host gives their context (<see cref="ISessionRestockWorld.NpcWieldScripts"/>), in the regeneration's one revision; without it, or for a script the session cannot apply, a choice with a move script is not
-    /// wielded (the original would), and a choice with item spells never is. On success the NPC's worn items are recorded (the record then
+    /// wielded (the original would), and a choice with item spells is wielded only with that context and the host's <see cref="StandingItemTriggers"/>. On success the NPC's worn items are recorded (the record then
     /// replaces its map data's inventory locations); on a refusal nothing is recorded. Part of the regeneration's one revision.
     /// </summary>
     private SessionNpcWield WieldNpcBest(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc)
@@ -179,6 +179,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4485 (IAT46): with the host's script context each slot's moves are made and their scripts run at their lines (the regeneration's one revision then holds more).
         if (HasNpcWieldScripts(world, map, npc))
         {
+            // The regeneration changed the list without a revision: the cast host, which reads a holder's items once per revision, must know the new ones as the NPC's.
+            if (StandingItemTriggers is not null && _revision != long.MaxValue) Revise();
             var walked = WieldNpcBestAtLine(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
             return new(walked.Failure, walked.Steps) { Messages = walked.Messages, EyeCandies = walked.EyeCandies };
         }

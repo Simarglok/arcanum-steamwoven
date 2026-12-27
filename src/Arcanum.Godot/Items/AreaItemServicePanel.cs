@@ -9,10 +9,10 @@ namespace Arcanum.TerrainViewer;
 /// <summary>
 /// ARC-UI-1731 diagnostic item identify / item repair window (the dialog replies <c>ii</c> and <c>ri</c>; contract
 /// docs/world/item-service-runtime.md): the hero's items, one button per item that carries its quote, the hero's gold, the NPC's name and the
-/// last message. Clicking an item selects it and shows its quote; clicking the selected item again pays and does the service (the original's two
-/// clicks, ledger IS4). It renders an <see cref="AreaItemServiceView"/>; the app runs every click through the model.
+/// last message. One click on an item pays and does the service (ledger IS3; its row shows the price without a rest of the pointer).
+/// It renders an <see cref="AreaItemServiceView"/>; the app runs every click through the model.
 /// ARC-UI-1765: with the game's art the window draws the original look instead (the inventory window's modes 5 and 6: <see cref="AreaInventoryGridArea"/> in its service look,
-/// <see cref="AreaServiceArtLayout"/>): the hero's grid and wear slots, the NPC's image and its quote line, the round view; a press on an item is the click. In the debug mode a key (AreaDebugBlock) shows
+/// <see cref="AreaServiceArtLayout"/>): the hero's grid and wear slots, the NPC's image and its quote line, the round view; a resting pointer quotes the item under it and a release on it is the click. In the debug mode a key (AreaDebugBlock) shows
 /// the diagnostic window and back.
 /// </summary>
 public partial class AreaItemServicePanel : CanvasLayer
@@ -26,8 +26,10 @@ public partial class AreaItemServicePanel : CanvasLayer
     private ScrollContainer _scroll = null!;
     internal readonly List<Button> _buttons = new();
     public event Action? CloseRequested;
-    /// <summary>An item button was pressed (or, in the original look, an item of the frame): its entity.</summary>
-    public event Action<string>? ItemClicked;
+    /// <summary>An item was clicked, in the list or in the original look's frame: its entity, and whether it was the release of the reply click that opened the window.</summary>
+    public event Action<string, bool>? ItemClicked;
+    /// <summary>The pointer rested on an item of the original look, or on none (null); a pad's step to an item is the same.</summary>
+    public event Action<string?>? ItemRested;
     /// <summary>ARC-UI-1765: the arrange button of the original look was pressed and released (ledger IW37: every mode of the window makes it).</summary>
     public event Action? ArrangeRequested;
     /// <summary>ARC-UI-1924 (IW46): a stat hot spot of the original look was pressed or entered (its stat lines).</summary>
@@ -96,7 +98,8 @@ public partial class AreaItemServicePanel : CanvasLayer
         _close.Pressed += () => CloseRequested?.Invoke();
         _hint = new Label { Modulate = new Color(.55f, .6f, .65f), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _area = new AreaInventoryGridArea { Name = "ServiceFrame", Visible = false };
-        _area.ServiceItemPressed += entity => ItemClicked?.Invoke(entity);
+        _area.ServiceItemReleased += (entity, ofReply) => ItemClicked?.Invoke(entity, ofReply);
+        _area.PointerStill += entity => ItemRested?.Invoke(entity);
         _area.ArrangeRequested += () => ArrangeRequested?.Invoke();
         _area.StatRequested += request => StatRequested?.Invoke(request);
         _area.SoundRequested += id => SoundRequested?.Invoke(id);
@@ -142,7 +145,7 @@ public partial class AreaItemServicePanel : CanvasLayer
             + (view.KeptPrice > 0 ? $" | kept price {view.KeptPrice}" : "");
         foreach (var line in view.Items) _buttons.Add(Add(line, view));
         _message.Text = view.Message;
-        _hint.Text = "Click an item to see the quote, click it again to pay (controller: D-pad, confirm) | Escape or cancel closes | "
+        _hint.Text = "Click an item to pay the price of its row (controller: D-pad, confirm) | Escape or cancel closes | "
             + "PROJECT diagnostic window: no grid, paperdoll or original-look quote line; original UI parity NOT_VERIFIED";
         ApplyLook();
         var enabled = Focusable();
@@ -162,7 +165,7 @@ public partial class AreaItemServicePanel : CanvasLayer
 
     private AreaDebugNote? DescribeDebug() => IsOpen && LookSwitchable ? new(!ArtMode, _message.Text, _panel.Position.X) : null;
 
-    /// <summary>ARC-UI-1765: the original look hides the diagnostic list, buttons and texts (a press on an item of the frame is the click); ARC-UI-2615: the debug block's key changes to the diagnostic window and back.</summary>
+    /// <summary>ARC-UI-1765: the original look hides the diagnostic list, buttons and texts (a release on an item of the frame is the click); ARC-UI-2615: the debug block's key changes to the diagnostic window and back.</summary>
     private void ApplyLook()
     {
         var art = ArtMode;
@@ -204,7 +207,7 @@ public partial class AreaItemServicePanel : CanvasLayer
             AutowrapMode = TextServer.AutowrapMode.WordSmart, FocusMode = Control.FocusModeEnum.All,
         };
         // Rebuild after the emitting button's signal returns: Render frees the buttons.
-        button.Pressed += () => Callable.From(() => ItemClicked?.Invoke(entity)).CallDeferred();
+        button.Pressed += () => Callable.From(() => ItemClicked?.Invoke(entity, false)).CallDeferred();
         _items.AddChild(button);
         return button;
     }
@@ -219,15 +222,15 @@ public partial class AreaItemServicePanel : CanvasLayer
         return list;
     }
 
-    // ARC-UI-1765: a pad or the keyboard in the original look: the D-pad steps over the hero's items and quotes the one it lands on (a click on another item only selects it, as the original's
-    // hover quotes), confirm clicks the remembered item (the second click pays) or, with none remembered, the first.
+    // ARC-UI-1765: a pad or the keyboard in the original look: the D-pad steps over the hero's items and quotes the one it lands on, as the resting
+    // pointer does, confirm clicks the remembered item, which pays, or, with none remembered, quotes the first.
     private void PadMove(int direction)
     {
         if (View is not { Items.Count: > 0 } view) return;
         var at = -1;
         for (var i = 0; i < view.Items.Count; i++) if (view.Items[i].Entity == view.Selected) at = i;
         var next = Math.Clamp(at < 0 ? (direction >= 0 ? 0 : view.Items.Count - 1) : at + direction, 0, view.Items.Count - 1);
-        if (view.Items[next].Entity != view.Selected) ItemClicked?.Invoke(view.Items[next].Entity);
+        if (view.Items[next].Entity != view.Selected) ItemRested?.Invoke(view.Items[next].Entity);
     }
 
     public void Navigate(int direction)
@@ -243,7 +246,8 @@ public partial class AreaItemServicePanel : CanvasLayer
     {
         if (ArtMode)
         {
-            if (View is { Items.Count: > 0 } view) ItemClicked?.Invoke(view.Selected ?? view.Items[0].Entity);
+            if (View?.Selected is { } selected) ItemClicked?.Invoke(selected, false);
+            else PadMove(1);
             return;
         }
         var focused = Focusable().FirstOrDefault(button => button.HasFocus());

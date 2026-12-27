@@ -82,6 +82,7 @@ public partial class TerrainViewerApp
     {
         var controllers = Controllers;
         var now = ControllerNow;
+        if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _camera?.EndStickFollow(); // the walk it orders is not followed
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;

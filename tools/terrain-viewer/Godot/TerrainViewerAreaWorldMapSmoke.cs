@@ -579,6 +579,7 @@ public partial class ViewerToolsApp
             Require(!WorldMapOpen && _mapHandoff is null, "the journey ended and the start map loaded");
             Require(ReferenceEquals(_areaSession, session), "the session is carried");
             RequireLandingSoundForSmoke("arrival");
+            RequireViewRests("the landing from the world map");
             Require(session.IsAreaKnown(target) && session.QueryLastDiscoveredArea() == 0, "the target is known, the last record cleared");
             // The jumps are the journey's hours; the game clock also flows at 8x real time behind the open map (it is no pause) except for the time the
             // menu held it (the 8x share of a real millisecond is the frame step's carry, so a few milliseconds of rounding are allowed).
