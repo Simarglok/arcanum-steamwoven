@@ -147,18 +147,7 @@ public partial class TerrainViewerApp
     private protected AreaSpeaker? PresentSpeaker(AreaObjectKey identity)
     {
         AdmitCompanionSpeakers();
-        var host = _conversationHost!;
-        return host.Speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && SpeakerPresent(candidate))
-            ?? (GreeterOf(host, identity) is { } greeter && SpeakerPresent(greeter) ? greeter : null);
-    }
-
-    /// <summary>The NPC without a dialog script <paramref name="identity"/> names: one of the shown map's rows, or a critter the session created there.</summary>
-    private AreaSpeaker? GreeterOf(AreaConversationHost host, AreaObjectKey identity)
-    {
-        if (host.Greeters.Of(identity) is { } own) return own;
-        // The pointer asks for every object under it, so only a created one goes on.
-        if (identity.SourceSha256 != Arcanum.Data.Objects.CreatedObjectRows.Source || _areaSession is not { } session || _createdPrototypeRead is not { } read || host.Map.RuntimeMap != CurrentAreaMap) return null;
-        return CreatedCrittersOf(session, read).Row(host.Map, "oid:" + identity.ObjectIdSha256) is { } created ? host.Greeters.Of(created) : null;
+        return _conversationHost!.PresentTalker(identity, SpeakerPresent);
     }
 
     /// <summary>Lists every companion standing here as a speaker of the host (idempotent; a companion of the map's own is already listed).</summary>
@@ -262,16 +251,11 @@ public partial class TerrainViewerApp
 
     /// <summary>The target string a talk goal holds for <paramref name="speaker"/>: its session entity (a creature of the shown map, or a companion carried here), else the speaker's index in the host.</summary>
     private protected string TalkTargetOf(AreaSpeaker speaker) =>
-        _conversationHost?.Greeters.Holds(speaker) == true ? AreaConversationState.EntityId(speaker.Row) :
-        (_combatHost is not null && _areaSession is not null ? AreaTargetOf(speaker.Row.Key)?.Entity : null) ?? "speaker:" + speaker.Index;
+        (_combatHost is not null && _areaSession is not null ? AreaTargetOf(speaker.Row.Key)?.Entity : null) ?? (_conversationHost?.Greeters.Holds(speaker) == true ? AreaConversationState.EntityId(speaker.Row) : "speaker:" + speaker.Index);
 
     /// <summary>The speaker a talk goal's target string names, or null when it is not one the host lists.</summary>
-    private AreaSpeaker? SpeakerOfTarget(string target)
-    {
-        if (_conversationHost is not { } host) return null;
-        var listed = host.Speakers.FirstOrDefault(speaker => TalkTargetOf(speaker) == target);
-        return AreaGreeters.Talker(listed, () => host.Greeters.Named(target) ?? (listed is null ? null : GreeterOf(host, listed.Row.Key)), SpeakerPresent);
-    }
+    private AreaSpeaker? SpeakerOfTarget(string target) =>
+        _conversationHost?.TalkerOf(target, TalkTargetOf, SpeakerPresent);
 
     /// <summary>
     /// The old walk-to-talk cancel: the talk goal ends (its walk stops with it) and a dialog still asked for is dropped. The click that replaces the talk with another action interrupts the run

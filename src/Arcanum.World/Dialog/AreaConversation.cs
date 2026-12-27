@@ -198,7 +198,8 @@ public sealed class AreaConversationHost
             party ? Speakers.Where(speaker => _companions(speaker) is not null).Select(speaker => speaker.Index).ToHashSet() : null,
             Speakers.Select(speaker => Scope(speaker.Row)).ToArray(), Speakers.Select(speaker => speaker.Row).ToArray());
         Scripts = new AreaScriptHost(session, map, _speakers, State, content, npcAdvancement, npcSheet, Profile);
-        Greeters = new AreaGreeters(snapshot, map, session, Profile.InitialReaction, party);
+        Greeters = new AreaGreeters(snapshot, row => new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], Profile.InitialReaction,
+            party ? new HashSet<int> { 0 } : null, [Scope(row)], [row]), () => session.Rules.Dialog.AnimalsGreetInWords);
     }
 
     /// <summary>The shown map: where every speaker's object stands for the scripts and where its own dialog state lives, except a carried
@@ -352,6 +353,22 @@ public sealed class AreaConversationHost
     public IReadOnlyList<AreaSpeaker> Speakers => _speakers;
     /// <summary>The shown map's NPCs without a dialog script, which answer a talk with the generic greeting (never in <see cref="Speakers"/>).</summary>
     public AreaGreeters Greeters { get; }
+
+    /// <summary>The NPC a click on <paramref name="identity"/> talks to: the present speaker with that key, else the present NPC without a dialog script; null for anything else.</summary>
+    public AreaSpeaker? PresentTalker(AreaObjectKey identity, Func<AreaSpeaker, bool> present) =>
+        _speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && present(candidate)) ?? (GreeterOf(identity) is { } greeter && present(greeter) ? greeter : null);
+
+    /// <summary>The NPC a talk goal's target string names (<paramref name="targetOf"/> gives a speaker's), or null when it is none here (<see cref="AreaGreeters.Talker"/>).</summary>
+    public AreaSpeaker? TalkerOf(string target, Func<AreaSpeaker, string> targetOf, Func<AreaSpeaker, bool> present)
+    {
+        var listed = _speakers.FirstOrDefault(speaker => targetOf(speaker) == target);
+        return AreaGreeters.Talker(listed, () => Greeters.Named(target) ?? (listed is null ? null : GreeterOf(listed.Row.Key)), present);
+    }
+
+    // One of the shown map's rows, or a critter the session created there; the pointer asks for every object under it, so only a created one goes on.
+    private AreaSpeaker? GreeterOf(AreaObjectKey identity) => Greeters.Of(identity)
+        ?? (identity.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source && _givenInventory?.Known(_session, _map.RuntimeMap).Critter("oid:" + identity.ObjectIdSha256) is { } created
+            ? Greeters.Of(created) : null);
     /// <summary>The session's global flags: the conversation reads and writes them directly.</summary>
     public IVersionedGlobalFlagOwner GlobalFlags => _session.Flags;
     public AreaConversationState State { get; }

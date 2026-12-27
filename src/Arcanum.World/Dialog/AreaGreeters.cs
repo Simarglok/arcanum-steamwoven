@@ -1,5 +1,4 @@
 using Arcanum.Data.Area;
-using Arcanum.Session;
 
 namespace Arcanum.World;
 
@@ -13,16 +12,16 @@ namespace Arcanum.World;
 public sealed class AreaGreeters
 {
     private readonly AreaSnapshot _snapshot;
-    private readonly SessionMapId _map;
-    private readonly GameSessionOwner _session;
-    private readonly int _initialReaction;
-    private readonly bool _party;
+    private readonly Func<AreaObjectRecord, AreaConversationState> _state;
+    private readonly Func<bool> _animalsSpeak;
     private readonly Dictionary<string, (AreaSpeaker Speaker, AreaConversationState State, bool Animal)?> _listed = new(StringComparer.Ordinal);
     private Dictionary<AreaObjectKey, AreaObjectRecord>? _rows;
 
-    internal AreaGreeters(AreaSnapshot snapshot, SessionMapId map, GameSessionOwner session, int initialReaction, bool party)
+    /// <param name="state">A dialog state that holds this one NPC under index 0; throws <see cref="ArgumentException"/> when its stored values cannot be read.</param>
+    /// <param name="animalsSpeak">Whether the rules in force let an animal speak.</param>
+    internal AreaGreeters(AreaSnapshot snapshot, Func<AreaObjectRecord, AreaConversationState> state, Func<bool> animalsSpeak)
     {
-        _snapshot = snapshot; _map = map; _session = session; _initialReaction = initialReaction; _party = party;
+        _snapshot = snapshot; _state = state; _animalsSpeak = animalsSpeak;
     }
 
     /// <summary>The NPC of the shown map's own rows under <paramref name="key"/>; null for anything else and for an NPC with a dialog script.</summary>
@@ -42,8 +41,7 @@ public sealed class AreaGreeters
         (AreaSpeaker, AreaConversationState, bool)? made = null;
         try
         {
-            made = (new AreaSpeaker(0, row, 0, row.WorldX!.Value, row.WorldY!.Value),
-                new AreaConversationState(_session, _map, [entity], _initialReaction, _party ? new HashSet<int> { 0 } : null, [AreaConversationHost.Scope(row)], [row]), IsAnimal(row));
+            made = (new AreaSpeaker(0, row, 0, row.WorldX!.Value, row.WorldY!.Value), _state(row), IsAnimal(row));
         }
         catch (ArgumentException) { }
         _listed[entity] = made;
@@ -51,7 +49,7 @@ public sealed class AreaGreeters
     }
 
     private AreaSpeaker? Speaking((AreaSpeaker Speaker, AreaConversationState State, bool Animal)? listed) =>
-        listed is { } npc && (!npc.Animal || _session.Rules.Dialog.AnimalsGreetInWords) ? npc.Speaker : null;
+        listed is { } npc && (!npc.Animal || _animalsSpeak()) ? npc.Speaker : null;
 
     /// <summary>Critter flag 0x8 of the row's own fields.</summary>
     public static bool IsAnimal(AreaObjectRecord row) =>

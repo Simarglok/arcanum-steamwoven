@@ -34,7 +34,10 @@ public sealed class AreaGreeterTests
         return row with { EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot is not (31 or 84)), scripts, new AreaFieldValue(84, AreaPresence.Value, AreaValueOrigin.Instance, 50, [], null)] };
     }
 
-    private static void On(RuleMode mode, Action<AreaConversationHost, GameSessionOwner, AreaObjectRecord, AreaObjectRecord> test)
+    private static void On(RuleMode mode, Action<AreaConversationHost, GameSessionOwner, AreaObjectRecord, AreaObjectRecord> test) =>
+        OnMap(mode, (snapshot, content, session, guard, talker) => test(new AreaConversationHost(snapshot, content, session), session, guard, talker));
+
+    private static void OnMap(RuleMode mode, Action<AreaSnapshot, ScriptContent, GameSessionOwner, AreaObjectRecord, AreaObjectRecord> test)
     {
         var root = Directory.CreateTempSubdirectory("arc-script-6390-");
         try
@@ -59,7 +62,7 @@ public sealed class AreaGreeterTests
             var plan = new AreaSourcePlan(area.CatalogueMap, area.RuntimeMap, new(1452, 1290), 2, "maps/test", area.Inputs, []);
             var snapshot = new AreaSnapshot(new object(), 1, plan, area.Sectors, area.Terrain, [guard, talker, .. area.Objects.Where(o => o.Type != 16)], area.Visuals, area.Reconciliation, area.Endpoints);
             using var session = ConversationSessionFixture.Create(area.RuntimeMap, mode);
-            test(new AreaConversationHost(snapshot, content, session), session, guard, talker);
+            test(snapshot, content, session, guard, talker);
         }
         finally { root.Delete(true); }
     }
@@ -127,6 +130,29 @@ public sealed class AreaGreeterTests
         Assert.IsNull(AreaGreeters.Talker(null, () => null, _ => true));
         Assert.IsFalse(host.Greeters.Holds(companion));
         Assert.IsFalse(host.IsCarried(greeter));
+    });
+
+    [TestMethod]
+    public void A_click_finds_the_present_npc_of_the_map_and_a_critter_the_session_created() => OnMap(RuleMode.Steamwoven, (snapshot, content, session, guard, talker) =>
+    {
+        var made = session.CreateObject(session.Version, SessionCreatedKind.Critter, 28359, new(snapshot.RuntimeMap), Spot).Object!;
+        var row = guard with { Key = new AreaObjectKey(CreatedObjectRows.Source, snapshot.RuntimeMap, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(made.Entity), 0) };
+        var inventory = new AreaInventoryHost([]);
+        inventory.Resolver.SetCreated(new AreaCreatedCritters(session, _ => new(CreatedRowFailure.None, row)).Maps(made.Map));
+        var host = new AreaConversationHost(snapshot, content, session, inventory: inventory);
+        Func<AreaSpeaker, bool> here = speaker => !host.IsCreatedGone(speaker);
+        string Target(AreaSpeaker speaker) => AreaConversationState.EntityId(speaker.Row);
+
+        Assert.AreSame(host.Speakers.Single(), host.PresentTalker(talker.Key, here), "an NPC with a dialog script is the speaker it was");
+        Assert.AreSame(host.Greeters.Of(guard.Key), host.PresentTalker(guard.Key, here));
+        Assert.IsNull(host.PresentTalker(guard.Key, _ => false), "a body");
+        var created = host.PresentTalker(row.Key, here);
+        Assert.AreEqual(made.Entity, created is null ? null : Target(created));
+        Assert.AreSame(created, host.TalkerOf(made.Entity, Target, here), "the goal's target is the clicked one");
+        Assert.AreSame(host.Speakers.Single(), host.TalkerOf(AreaConversationState.EntityId(talker), Target, here));
+        Assert.IsNull(host.TalkerOf("oid:nobody", Target, here));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyCreatedObject(session.Version, made.Entity).Disposition);
+        Assert.IsNull(host.PresentTalker(row.Key, here), "a destroyed critter is no talk target");
     });
 
     [TestMethod]
