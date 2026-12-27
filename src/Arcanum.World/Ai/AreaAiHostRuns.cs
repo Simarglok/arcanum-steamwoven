@@ -1,6 +1,7 @@
 // smoke zones: as src/Arcanum.World/Ai/AreaAiHost.cs
 using System.Collections.Immutable;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Clock;
