@@ -1086,7 +1086,7 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   combat mode, and until the module's world-map data have loaded (in the background,
   once per module). A press of W or the Map button during that read is kept, one at a time, and opens the map when the read
   has ended (ARC-UI-5405, `WorldMapPress`). A press while the hero walks ends the walk and opens the map as soon as the hero has ended its step (ARC-WORLD-6388; the original
-  opens at once and puts the hero on its tile); another window, a dialog, the menu, a target mode, combat mode or a change of session
+  opens at once and puts the hero on its tile); combat mode begun in that step does not forget it, the map opens or message 600 says why not; another window, a dialog, the menu, a target mode, combat mode or a change of session
   or map forgets it, and a read that ended badly refuses as before.
 - **What it shows.** It shows the project's own 500 × 500 picture of the start map. The picture is drawn from its terrain:
   one pixel for 4 × 4 sectors, coloured by terrain type, darker where travel is blocked, and brighter where a blocked type
