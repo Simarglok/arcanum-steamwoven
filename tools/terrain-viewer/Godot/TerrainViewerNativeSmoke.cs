@@ -128,14 +128,14 @@ public partial class ViewerToolsApp
                         if (only?.Contains("walked-offset") == true) await RunInterruptedHeroPushSmokeAsync(result);
                         // ARC-RENDER-5421: and the blood on the walking hero.
                         if (only?.Contains("walked-offset") == true) await RunWalkedHeroEyeCandySmokeAsync(result);
-                        // Only when named, the world map off the start map: it opens around the map's own area and takes no journey (--hero, an interior with an area; it ends on the start map).
-                        if (only?.Contains("worldmap-interior") == true) await RunWorldMapInteriorSmokeAsync();
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").
                         if (only?.Contains("tech-craft") == true) await RunAreaTechCraftSmokeAsync();
                         // ARC-DEV-365 (technology audit T-g): only when named, the item cursor from the use icon, a press on a tile (goal 41) and on an NPC (goal 39) with a trap device (--hero, a map with a living NPC).
                         if (only?.Contains("item-aim") == true) await RunAreaItemAimSmokeAsync();
                         // ARC-MAGIC-051 (technology audit T-s): only when named, Therapeutics and Chemistry products assembled and used on the player's data (--hero, the Crash Site cave).
                         if (only?.Contains("tech-products") == true) await RunAreaTechProductsSmokeAsync();
+                        // Only when named, the world map off the start map: it opens around the map's own area and takes no journey (--hero, an interior with an area; it ends on the start map).
+                        if (only?.Contains("worldmap-interior") == true) await RunWorldMapInteriorSmokeAsync();
                         // ARC-SKILLS-1156: only when named, the hotkey bar's Disarm traps entry arms the skill cursor and a press disarms a trapped container (--hero, a map with a container in its window).
                         if (only?.Contains("disarm") == true) await RunAreaDisarmSmokeAsync();
                         // ARC-DEV-1591 (FR-ITEM-009): only when named, the hero eats installed food with the use script 30282 (hit points only, then all three) through the inventory window (--hero).

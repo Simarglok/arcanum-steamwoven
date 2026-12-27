@@ -351,7 +351,7 @@ history held about 500 runs of such copies of one template).
   `--no-config-check` runs the request as given (the grouping stays). The table holds only what is known: where a stage
   was only seen to pass in one place its default is that place and another one is not refused. `junk` runs on the
   ruins (the main map has no container with two items), `critter-light` on `tulla interior - battle - conveyance` (an NPC
-  there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset), as `worldmap-interior` (a map with an area that is not the start map; it ends on the start map). A new stage needs a row
+  there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset), `worldmap-interior` on the same map of Tulla as `critter-light` (a map with an area that is not the start map and has no town map; it ends on the start map). A new stage needs a row
   (the tests fail without one) and one line of its own in each list that names it, beside the stage it is most like and not at the end, so that two branches that each add a stage merge; the zones below are built on this table.
 - **Stage times (ARC-DEV-399, Q3 of the diagnosis).** The viewer's map smoke times each stage it runs
   (`TerrainViewerSmokeStageSet`: the chain's own question "does this stage run" is the stage's start, the next one its end) and prints
@@ -1179,8 +1179,8 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `crash-site-cave` | 4.7 | `tile-ghost`, `bed`, `bed-blow`, `relight`, `tech-craft`, `tech-products` | map |
 | `elven-ruins` | 5.9 | `junk` | map |
 | `tarant-city-hall-downstairs-guard-witness` | 5.3 | `guard-witness` | map |
-| `tulla-interior-battle-conveyance` | 4.6 | `critter-light` | map |
-| `crematorium-lev-1` | 4.7 | `walked-offset`, `worldmap-interior` (its time is not in the number) | map, with a hero |
+| `tulla-interior-battle-conveyance` | 4.6 | `critter-light`, `worldmap-interior` (its time is not in the number) | map |
+| `crematorium-lev-1` | 4.7 | `walked-offset` | map, with a hero |
 | `crematorium-lev-1-menu-scene` | 5.1 | `scene` | map, main menu; ends on another map |
 | `main-menu-options` | 8.4 | `options` | needs the menu of a fresh start and settings nobody saved; closes the menu |
 | `main-menu-death` | 8.2 | `death` | needs the menu of a fresh start; ends in play |

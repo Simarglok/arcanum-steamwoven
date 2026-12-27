@@ -262,7 +262,7 @@ public partial class TerrainViewerApp
         // ARC-UI-5405: a hero in a town off the start map is refused below only while the art, which the town map needs, is still read.
         var artLoading = !DebugMode && !teleport && !_worldMapTownGateOffForSmoke && _worldMapArtTask is { IsCompleted: false } && PcTownMapNumber() > 0;
         // The party's place on the picture (WM7): the hero's own on the start map, elsewhere the location of the map's area, where nothing but looking is possible.
-        WorldMapStand? stand = _worldMapData?.Data is { } world ? WorldMapStand.At(world, CurrentAreaMap, new(pc.X, pc.Y), townNumber != 0, _areaSession.Rules.Travel) : null;
+        WorldMapStand? stand = _worldMapData?.Data is { } world ? WorldMapStand.At(world, CurrentAreaMap, new(pc.X, pc.Y), townNumber != 0, _areaSession!.Rules.Travel) : null;
         var (refused, why) = _worldMapData is not { Data: { } data } ? (_worldMapData is null ? WorldMapOpenRefusal.Loading : WorldMapOpenRefusal.NotAvailable, $"world-map data {(_worldMapData is null ? "loading" : _worldMapData.Status.ToString())}")
             : townLoading || artLoading ? (WorldMapOpenRefusal.Loading, "the town maps are still loading")
             : stand is null && !DebugMode && !teleport && townShow is null ? (WorldMapOpenRefusal.NotAvailable, "the map belongs to no area")
@@ -278,7 +278,7 @@ public partial class TerrainViewerApp
         }
         LeaveCombatModeForWorldMap();
         // ARC-MAGIC-038: the teleport mode picks areas from any map (0x5618B0): its view is walkable everywhere, so the picture's clicks reach the pick; StartWorldMapTravel refuses its journey.
-        var worldMap = _worldMap = new AreaWorldMap(_worldMapData!.Data!, _areaSession, stand?.Location ?? (teleport ? default(TravelLocation) : null), teleport || stand?.Walkable == true) { TravelCheck = WorldMapTravelCheck };
+        var worldMap = _worldMap = new AreaWorldMap(_worldMapData!.Data!, _areaSession!, stand?.Location ?? (teleport ? default(TravelLocation) : null), teleport || stand?.Walkable == true) { TravelCheck = WorldMapTravelCheck };
         if (_worldMapPanel is null) CreateWorldMapPanel();
         _worldMapPanel!.SetArtLook(art);
         StopWorldRoute("ROUTE_STOPPED_BY_WORLD_MAP");

@@ -1139,7 +1139,8 @@ Message 605 of a module without a continent picture (WM62) is not built, because
 Steamwoven rules (WM97) stay on the map: the original never refuses there.
 
 **Decisions of ARC-UI-6348** (WM5, WM7, WM12): off the start map the world map opens around the location of the map's own area, with the known areas, the party and the continent view, and is only looked at: no
-waypoint, no Travel button (`WorldMapStand`, both rule modes). A map without an area refuses with 605. Doubtful behaviour (owner rule 2026-12-27): on a map of area 0, in play the Void, the original opens the map
+waypoint, no Travel button (`WorldMapStand`, both rule modes). In a sector with a town map W opens the town map as before; that is most of the installed interiors (WM38). The Pit (map 11), the sixteen trials of
+Tulla (43–58) and Fal'kin's Maze (70) have no town map in any sector, and other maps have some sectors without one: there the world map now opens. A map without an area refuses with 605. Doubtful behaviour (owner rule 2026-12-27): on a map of area 0, in play the Void, the original opens the map
 with the party on the east edge of a world it is not in. Original keeps this; Steamwoven refuses with 605 (`TravelRuleProfile.MapWithoutAreaOpensWorldMap`). The party's square in the continent view now also shows
 for a hero in a town map's sector (WM56). A Teleportation pick made off the start map lands on the start map (0x561860); before, the landing took the shown map for the start map.
 

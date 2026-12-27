@@ -573,7 +573,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "follower-home": _needs(**_MAIN_ONLY, **_BOTH),
     "stream": _needs(**_MAIN_ONLY),
     "worldmap": _needs(**_MAIN_ONLY),
-    "worldmap-interior": _needs(map=SCENE_MAP, not_maps=(MAIN_MAP,)),  # a map with an area that is not the start map; after `walked-offset`, as its Teleportation pick ends on the start map
+    "worldmap-interior": _needs(map=LIGHT_MAP, not_maps=(MAIN_MAP, CAVE, SCENE_MAP)),  # a map with an area and no town map; after `critter-light`, as its Teleportation pick ends on the start map
     "walk": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # a stub of a few seconds (ARC-DEV-4490); fails off the main map
     "census": _needs(own=True),  # every map of the catalogue in turn
     "cast": _needs(),

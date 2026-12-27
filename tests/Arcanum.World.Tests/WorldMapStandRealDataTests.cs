@@ -33,5 +33,9 @@ public sealed class WorldMapStandRealDataTests
         // The Void's four maps, the shop map of the character editor and two test maps have area 0.
         CollectionAssert.AreEqual(new[] { 8, 14, 22, 26, 72, 73, 75 }, refused);
         Assert.AreEqual(81, entries.Count);
+        // The maps none of whose sectors has a town map (there W shows this map and never the town map): the Pit, the shop map, the trials of Tulla and Fal'kin's Maze.
+        var catalog = WorldCatalog.Open(stack);
+        var townless = entries.Where(e => catalog.Find(e.Name) is { } map && !map.SectorFiles.Any(c => catalog.ReadSector(map, c).Sector?.MetadataAndSound is { Count: > 0 } words && words[0] != 0));
+        CollectionAssert.AreEqual(new[] { 11, 14 }.Concat(Enumerable.Range(43, 16)).Append(70).ToArray(), townless.Select(e => e.Runtime).ToArray());
     }
 }
