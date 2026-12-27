@@ -239,7 +239,7 @@ public sealed partial class AreaAiHost
     /// turn-based round refuses, freeing the run. Either way no run starts and perform keeps the current one.
     /// ARC-WORLD-108: a choice with an item casts the item's spell with the item as source (a scroll or food item spent, MG47 for the
     /// others' run sources). A cast while goal 83 is at the run's bottom starts nothing, as in the original, and
-    /// no AI pass comes to it: the gate stops above priority 2 (ledger R6284-6).
+    /// no AI pass comes to it: the gate stops above priority 2 (ledger R6284-6). NOT READY: a script's cast over goal 82, which has priority 3, replaces it in the original; here it starts nothing (#6310).
     /// </summary>
     public AiCastStart Cast(string npc, AiPassChoice choice)
     {
