@@ -5,7 +5,7 @@ using Arcanum.Simulation.Travel;
 
 namespace Arcanum.Session;
 
-/// <summary>Where a random encounter's creature stands and faces (0x559260 after the build, ledger PO18, PO20, PO21): the blocked-tile search, the other critter's tile and the turn toward the place of the roll.</summary>
+/// <summary>Where a random encounter's creature stands and faces (0x559260 after the build, ledger PO18, R5778-1, R5778-2): the blocked-tile search, the other critter's tile and the turn toward the place of the roll.</summary>
 internal static class EncounterSpots
 {
     /// <summary>

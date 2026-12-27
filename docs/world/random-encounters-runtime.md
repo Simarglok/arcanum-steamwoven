@@ -42,7 +42,7 @@ The creatures are the session's created critters (`oid:critter:n`) with no encou
 
 ## Blocked tiles and facing
 
-ARC-WORLD-5778, [ledger PO20 to PO22](../research/ledger/ARC-WORLD-5778.md).
+ARC-WORLD-5778, [ledger R5778-1 to R5778-3](../research/ledger/ARC-WORLD-5778.md).
 
 - **Facing.** A made creature is turned from the tile it ends on toward the place of the roll: the hero's tile, or the marker of a journey, where the party lands. The facing is its recorded place (`npc.pos`), so the AI host stands it so and a save keeps it.
 - **Blocked tiles.** The shown window answers for its own tiles; any other tile of the start map is read from its sector (`SectorTileBlocks`, held by `AreaStartMapTiles`): the block mask, the facade bit, the tile name's flags. During a journey the marker is mostly far outside the window, so every tile is read this way. The first read opens the shared content stack (up to about 0.2 s in a roll that ends the journey and loads the landing anyway); a sector then takes about a millisecond.
