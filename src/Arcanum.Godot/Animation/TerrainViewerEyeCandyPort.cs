@@ -14,7 +14,6 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp : IEyeCandyPort
 {
     bool IEyeCandyPort.SpellMapActive => SpellMapActive;
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand> IEyeCandyPort.FallenBodies => _fallenBodies;
     AreaSpellDataLoad? IEyeCandyPort.SpellData => _spellData;
     SessionSpellCaster? IEyeCandyPort.SpellCaster => _spellCaster;
     SessionSpellCaster? IEyeCandyPort.SpellCasterNow() => SpellCasterNow();

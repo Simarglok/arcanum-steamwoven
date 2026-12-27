@@ -16,8 +16,6 @@ internal interface IEyeCandyPort
 {
     /// <summary>Whether a map is shown on which spells work.</summary>
     bool SpellMapActive { get; }
-    /// <summary>The bodies drawn fallen: a corpse among them lies flat.</summary>
-    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand> FallenBodies { get; }
     /// <summary>The tables of the spells and of the eye candy; null until they are read.</summary>
     AreaSpellDataLoad? SpellData { get; }
     /// <summary>The cast host of the running game; null while none is built.</summary>
@@ -273,8 +271,8 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         SyncEyeCandyBodies();
     }
 
-    /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the background and the underlay ordered right before the object and the foreground right after it
-    /// (0x43B390's lists: the object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the foreground and background at the object's own scale times the art id's draw scale
+    /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), with the cell and ranks of its place in the upright order (an NPC's T0 body, the hero's placement): the underlay under all
+    /// bodies, the background right before the object, the foreground over all bodies (<see cref="AreaPartOrder"/>); the foreground and background at the object's own scale times the art id's draw scale
     /// (0x5A548C), the underlay unscaled; all of a shrunk object at half size and of a wading one lower (<see cref="AreaOverlayPartRules.PlacePart"/>); translucent parts additive and unlit.</summary>
     private void SyncEyeCandyBodies(bool publish = true)
     {
@@ -294,8 +292,8 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                 var flags = row is null ? AreaObjectFlags.Of(owner, shown.Object, 0u) : AreaObjectFlags.Of(owner, shown.Object, row);
                 // The hero has no row; its body is drawn at 100 % too.
                 var scale = row is null ? 100 : AreaScenePlan.ScaleOf(row);
-                foreach (var (variant, placed, rank) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, -2), (EyeCandyVariant.Background, shown.Parts.Background, -1),
-                    (EyeCandyVariant.Foreground, shown.Parts.Foreground, 1) })
+                foreach (var (variant, placed, place) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, AreaPartPlace.UnderAll), (EyeCandyVariant.Background, shown.Parts.Background, AreaPartPlace.BeforeOwner),
+                    (EyeCandyVariant.Foreground, shown.Parts.Foreground, AreaPartPlace.OverAll) })
                 {
                     if (!placed) continue;
                     // Animated parts follow the goal; a foreground beside an underlay stays at frame 0 (only the underlay animates).
@@ -318,9 +316,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
                     var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
-                        FirstRank = order.First + rank, Additive = translucent, Unlit = translucent };
-                    // An underlay has the lowest sort key of the draw (0x43B7AD), so it lies under its corpse; the other parts are over every flat body.
-                    if (variant == EyeCandyVariant.Underlay && row is not null && _client.FallenBodies.TryGetValue(row.Key, out var corpse) && corpse.Phase < 4) full = full with { Phase = 2 };
+                        FirstRank = order.First, Place = place, PartOwner = row?.Key ?? (shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel : null), Additive = translucent, Unlit = translucent };
                     bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }

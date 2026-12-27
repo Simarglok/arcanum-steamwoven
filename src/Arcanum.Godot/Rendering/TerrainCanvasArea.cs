@@ -32,6 +32,8 @@ public partial class TerrainCanvas
     private IReadOnlySet<AreaObjectKey>? _areaHidden;
     // ARC-WORLD-016: bodies drawn where their live actor stands (companions), replacing their T0 command.
     private IReadOnlyList<AreaDrawCommand>? _areaMoving;
+    // The same commands, the eye candy parts told from the bodies.
+    private AreaPartOrder _areaParts = new(null);
     private IReadOnlySet<AreaObjectKey?> _areaMovingKeys = new HashSet<AreaObjectKey?>();
     private int _areaMovingStamp;
     // ARC-WORLD-017: companions of this map standing on another one; their T0 body is not drawn.
@@ -223,7 +225,7 @@ public partial class TerrainCanvas
     {
         if (moving is null or { Count: 0 } && _areaMoving is null or { Count: 0 }) return;
         if (_areaMoving is { } old && moving is { } next && old.SequenceEqual(next)) return;
-        _areaMoving = moving; _areaMovingKeys = (moving ?? []).Select(command => command.Identity).ToHashSet();
+        _areaMoving = moving; _areaParts = new(moving); _areaMovingKeys = (moving ?? []).Select(command => command.Identity).ToHashSet();
         if (_areaHeldLight.Count > _areaMovingKeys.Count + 1) _areaHeldLight.Prune(key => key == ActorSentinel || _areaMovingKeys.Contains(key));
         _areaMovingStamp++; InvalidateAreaView();
     }
@@ -541,12 +543,12 @@ public partial class TerrainCanvas
         int Shift(AreaDrawCommand command) => BodyStyleOf(command) is { } style && style.Wades != command.Sunk ? AreaOverlayPartRules.WadingShift : 0;
         bool Intersects(AreaDrawCommand command) => new Rect2(command.Destination.X, command.Destination.Y - (command.Sunk ? Shift(command) : 0), command.Destination.Width,
             command.Destination.Height + Shift(command)).Intersects(world);
-        var upright = _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaMoving,
+        var upright = _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaParts.Bodies,
             _areaBodyIndex!.Candidates(world.Position.X, world.Position.Y - AreaOverlayPartRules.WadingShift, world.End.X, world.End.Y + AreaOverlayPartRules.WadingShift));
         var flat = _areaIndex!.Candidates(world.Position.X, world.Position.Y, world.End.X, world.End.Y);
         // ARC-RENDER-033: flat moved bodies (an item lying where no T0 body stood) join the flat commands in plan order.
         var flatCommands = flat.Select(index => _areaFlat[index]);
-        var ordered = (_areaMoving is { Count: > 0 } ? AreaScenePlan.WithMovingFlat(flatCommands, _areaMoving, _areaMovingKeys) : flatCommands).Concat(upright);
+        var ordered = _areaParts.Arrange(_areaMoving is { Count: > 0 } ? AreaScenePlan.WithMovingFlat(flatCommands, _areaParts.Bodies, _areaMovingKeys) : flatCommands, upright);
         var visible = ordered.Where(command => Intersects(command) && (command.Identity == ActorSentinel ? _showActor : command.Identity is null || (_showStatics && !AreaHiddenOf(command) && !(HideCritters && command.ArtClass is 2 or 12 or 13 or 14)))).ToArray();
         // ARC-MAGIC-045: a body a spell hid (don't-draw, invisible to the player) is not drawn; a translucent or shrunk one is drawn so (the original's draw list builder and blit set-up).
         if (_areaBodyStyles is not null || _actorBodyStyle is not null)
@@ -601,18 +603,19 @@ public partial class TerrainCanvas
         var highlight = _areaHighlight is { } lit && whole.LastOrDefault(command => command.Identity == lit) is { } body
             ? body with { Additive = true, Alpha = 255, Multiply = false, WadeRows = 0, Unlit = true } : null;
         _areaHighlightDrawn = highlight;
-        // ARC-UI-1117 (OH4): the hovered critter's rings, the under one after the terrain (blit order 99,999,999) and the over one after every body (0x7FFFFFFF).
+        // ARC-UI-1117 (OH4): the hovered critter's rings, the under one after the terrain and the underlays (blit order 99,999,999) and the over one after every body (0x7FFFFFFF).
         var ringBody = _areaRing is { } ring && whole.LastOrDefault(command => command.Identity == ring.Target) is { } target ? target : null;
         var ringUnder = ringBody is not null && _areaRing!.Under is { } underFrame ? AreaHoverRingRules.Command(ringBody, underFrame) : null;
         var ringOver = ringBody is not null && _areaRing!.Over is { } overFrame ? AreaHoverRingRules.Command(ringBody, overFrame) : null;
         _areaRingDrawn = (ringUnder, ringOver);
-        draw = draw.Take(terrainCount).Concat(masks).Concat(ringUnder is null ? Array.Empty<AreaDrawCommand>() : new[] { ringUnder }).Concat(draw.Skip(terrainCount))
+        var underlays = draw.Skip(terrainCount).TakeWhile(command => command.Place == AreaPartPlace.UnderAll).Count();
+        draw = draw.Take(terrainCount).Concat(masks).Concat(draw.Skip(terrainCount).Take(underlays)).Concat(ringUnder is null ? Array.Empty<AreaDrawCommand>() : new[] { ringUnder }).Concat(draw.Skip(terrainCount + underlays))
             .Concat(highlight is null ? Array.Empty<AreaDrawCommand>() : new[] { highlight }).Concat(ringOver is null ? Array.Empty<AreaDrawCommand>() : new[] { ringOver })
             .Concat(roofs.Select(roof => roof.Command)).ToArray();
         var maskStart = terrainCount; var maskEnd = terrainCount + masks.Length; var roofStart = draw.Length - roofs.Length;
         var ringOverIndex = ringOver is null ? -1 : roofStart - 1;
         var highlightIndex = highlight is null ? -1 : roofStart - 1 - (ringOver is null ? 0 : 1);
-        var ringUnderIndex = ringUnder is null ? -1 : maskEnd;
+        var ringUnderIndex = ringUnder is null ? -1 : maskEnd + underlays;
         var ringTint = _areaRing is { } tint ? Color.Color8(tint.Colour.R, tint.Colour.G, tint.Colour.B) : Colors.White;
         _areaVisibleRoofFrames = masks.Concat(roofs.Select(roof => roof.Command)).Select(command => command.Frame).ToHashSet();
         // A roof faded out at all four corners leaves the pixels beneath it as they are.
@@ -758,7 +761,7 @@ public partial class TerrainCanvas
     }
     private void ClearArea()
     {
-        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
+        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaParts = new(null); _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
         _areaView = null; _areaViewStale = false; _areaViewHeld = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.
         _areaRing = null;

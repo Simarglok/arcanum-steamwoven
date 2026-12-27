@@ -33,6 +33,21 @@ public sealed class SpellEyeCandyRealDataTests
         Assert.AreEqual(64, withArt.Count(e => (e.Flags & SpellEyeCandyFlags.Forever) != 0));
     }
 
+    // R6433-5: what the order of the parts among the bodies reaches.
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_lists_have_underlays_backgrounds_and_foregrounds()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in eye-candy check; this is not a synthetic pass.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        foreach (var (name, read, expected) in new[] { ("spell", SpellEyeCandyTable.Open(stack), (21, 167, 341)), ("script", SpellEyeCandyTable.OpenScript(stack), (29, 16, 46)), ("trap", SpellEyeCandyTable.OpenTrap(stack), (0, 2, 13)), ("anim", SpellEyeCandyTable.OpenAnim(stack), (0, 0, 11)), ("weapon", SpellEyeCandyTable.OpenWeapon(stack), (0, 31, 34)) })
+        {
+            var entries = read.Table!.Entries;
+            int With(SpellEyeCandyFlags part) => entries.Count(e => e.Art is not null && (e.Flags & part) != 0);
+            Assert.AreEqual(expected, (With(SpellEyeCandyFlags.Underlay), With(SpellEyeCandyFlags.Background), With(SpellEyeCandyFlags.Foreground)), name);
+        }
+    }
+
     // TT8 (0x4BCB70): what a fired native trap (30000..30006) plays on its triggerer, entry 3 * n of the trap list; a shot's (30002) is a sound with no picture, the bow.
     [TestMethod, TestCategory("RealData")]
     public void The_installed_trap_shot_fires_with_a_sound_and_no_picture()

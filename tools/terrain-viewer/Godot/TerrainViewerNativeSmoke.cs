@@ -128,6 +128,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("walked-offset") == true) await RunInterruptedHeroPushSmokeAsync(result);
                         // ARC-RENDER-5421: and the blood on the walking hero.
                         if (only?.Contains("walked-offset") == true) await RunWalkedHeroEyeCandySmokeAsync(result);
+                        // And the parts of an effect among the bodies: under all, right before their owner, over all.
+                        if (only?.Contains("walked-offset") == true) await RunEyeCandyOrderSmokeAsync();
                         // Only when named, the hero and an NPC sink on a sinkable tile and rise on another (--hero, a map window with a shore).
                         if (only?.Contains("wading") == true) await RunWadingSmokeAsync(result);
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").
