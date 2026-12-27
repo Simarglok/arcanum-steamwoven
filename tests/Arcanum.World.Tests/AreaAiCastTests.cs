@@ -225,7 +225,7 @@ public sealed class AreaAiCastTests
         var end = notices.First(n => n.Kind == AreaAiNoticeKind.CastEnd && n.Run == play.Run);
         Assert.IsNotNull(end.SpellRun, "the goal's end before a release frees the run (0x429CD0, its BEGIN charged)");
         Assert.AreEqual(GameSessionDisposition.Changed, end.SpellRun.Disposition);
-        // The next cast may begin in the frame that ended this one and take its free slot (ARC-AI-6288: the caster no longer stands idle between them).
+        // The next cast may begin in the frame that ended this one and take its free slot (since ARC-AI-6288; before, the caster took a step here).
         var next = notices.Skip(notices.IndexOf(end) + 1).Any(n => n.Kind == AreaAiNoticeKind.Cast && n.Run == play.Run);
         Assert.AreEqual(next, session.QuerySpellRuns()[play.Run] is not null, "the ended run's slot holds the next cast alone");
     }

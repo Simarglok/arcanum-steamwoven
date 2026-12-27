@@ -347,7 +347,8 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
         Assert.IsNotNull(host.Find(entity), "the visitor's base record resolves");
         world.WaitUntil(() => host.TraceOf(target.Entity)?.Route is not null, 20);
         if (host.RunOf(target.Entity) is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.Wander or Arcanum.Simulation.Goals.GoalType.WanderSeekDarkness }) host.InterruptAnimations(target.Entity);
-        // The NPC fights the hero already and may have struck by now: beside him it no longer stands idle at a blocked line (ARC-AI-6288).
+        // The NPC fights the hero already and may have struck by now: beside him it no longer stands idle at a blocked line (ARC-AI-6288). The bite below is a new one.
+        if (host.TraceOf(target.Entity) is { } trace) trace.Hit = null;
         host.HeroAttacked(target.Entity);
         world.WaitUntil(() => host.TraceOf(target.Entity)?.Hit is not null, 4000);
         Assert.IsTrue(host.TraceOf(target.Entity)?.Hit is { } bite && !bite.StartsWith(nameof(GameSessionDisposition.Rejected), StringComparison.Ordinal), "the NPC's bite resolved: " + host.TraceOf(target.Entity)?.Hit);
