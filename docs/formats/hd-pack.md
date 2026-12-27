@@ -530,7 +530,7 @@ portraits, maps and other towns stay), and the update goes in with `apply --add-
 
 ## Item pictures (ARC-UI-6180)
 
-The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries of the slice `interface`, so an older reader opens a pack that holds them and leaves them alone. What is particular to them (`HdItemKey`, `HdItemImport`):
+The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries of the slice `interface`, so an older reader opens a pack that holds them and draws the originals (its device cache converts them for nothing). What is particular to them (`HdItemKey`, `HdItemImport`):
 
 | Part | Rule |
 | --- | --- |
@@ -542,7 +542,7 @@ The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries 
 
 **How the client draws them** (`ItemPictures`, `src/Arcanum.Godot/Hd`). The frame keeps the original's size, so cells, place and click areas do not change; the HD pixels are area-resampled on a worker to the size the control draws them at, with the smooth filter,
 and until that copy is there the original's pixels draw in the same rectangle. The copy is asked for when the game reads the item's picture (at a load, when an item is taken, when a container or a shop opens), so a window normally finds it ready. The copies
-kept, in memory and as textures together, are at most 96 MB (about 900 pictures at 1920 x 1080, 230 at 3840 x 2160); past that the least recently used go, never one that is on screen. With the HD option off the pack is asked nothing.
+kept, in memory and as textures together, are at most 96 MB (about 900 pictures at 1920 x 1080, 230 at 3840 x 2160); past that the least recently used go, never one that a visible control drew last. With the HD option off the pack is asked nothing.
 
 ## Device budget file
 

@@ -29,29 +29,46 @@ internal static class ItemPictures
         public long Wanted;
     }
 
-    // One texture and the control that drew it last.
+    // One texture and where it was drawn last.
     private sealed class Use
     {
         public readonly HdInterfaceTexture Texture;
-        private CanvasItem? _canvas;
-        private float _ratio = 1;
+        public readonly Place Drawn = new();
         public readonly Held Of;
         public long WaitingSince;
 
         public Use(HdInterfaceTexture texture, Held of)
         {
             (Texture, Of) = (texture, of);
-            texture.ScaleSource = Scale;
-            texture.Changed += () => { if (Canvas is { } canvas) canvas.QueueRedraw(); };
+            var place = Drawn;
+            texture.ScaleSource = place.Scale;
+            // Godot keeps a connected handler alive with the texture, so it must not reach the texture (or this object): the two would never be collected.
+            texture.Changed += place.Redraw;
         }
+    }
+
+    // The control that drew a texture last, how large, and in which frame.
+    private sealed class Place
+    {
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, System.Runtime.CompilerServices.StrongBox<ulong>> LastDraw = new();
+        private CanvasItem? _canvas;
+        private float _ratio = 1;
+        private ulong _frame;
 
         private CanvasItem? Canvas => _canvas is not null && GodotObject.IsInstanceValid(_canvas) ? _canvas : null;
 
-        public bool Visible => Canvas is { } canvas && canvas.IsInsideTree() && canvas.IsVisibleInTree();
+        // A control draws all its pictures anew at each draw, so one it left out of its last draw is off the screen.
+        public bool Visible => Canvas is { } canvas && canvas.IsInsideTree() && canvas.IsVisibleInTree() && LastDraw.TryGetValue(canvas, out var last) && last.Value == _frame;
 
-        public void DrawnBy(CanvasItem canvas, float ratio) => (_canvas, _ratio) = (canvas, ratio);
+        public void By(CanvasItem canvas, float ratio)
+        {
+            (_canvas, _ratio, _frame) = (canvas, ratio, Engine.GetProcessFrames());
+            LastDraw.GetOrCreateValue(canvas).Value = _frame;
+        }
 
-        private float Scale() => Canvas is { } canvas && canvas.IsInsideTree() ? _ratio * canvas.GetGlobalTransformWithCanvas().Scale.X * canvas.GetViewport().GetStretchTransform().Scale.X : 0;
+        public void Redraw() => Canvas?.QueueRedraw();
+
+        public float Scale() => Canvas is { } canvas && canvas.IsInsideTree() ? _ratio * canvas.GetGlobalTransformWithCanvas().Scale.X * canvas.GetViewport().GetStretchTransform().Scale.X : 0;
     }
 
     private static readonly Dictionary<HdSpriteQuery, Held> Known = [];
@@ -64,6 +81,9 @@ internal static class ItemPictures
 
     /// <summary>Bytes of the copies kept now, in memory and as textures.</summary>
     internal static long Bytes => Known.Values.Sum(BytesOf);
+
+    /// <summary>Changes when a picture made for the cursor may be out of date: a copy was made, or HD was switched.</summary>
+    internal static int Version { get; private set; }
 
     /// <summary>Opens the item pictures of a game; each picture read from it is asked for in HD at once.</summary>
     public static AreaItemIcons? Open(string modulePath, out string detail)
@@ -93,7 +113,7 @@ internal static class ItemPictures
     public static void DrawnBy(CanvasItem canvas, Texture2D? texture, float ratio = 1)
     {
         if (texture is not HdInterfaceTexture hd || !Uses.TryGetValue(hd, out var use) || !canvas.IsInsideTree()) return;
-        use.DrawnBy(canvas, ratio);
+        use.Drawn.By(canvas, ratio);
         use.Of.Wanted = ++_clock;
         var shown = hd.IsHd;
         if (!shown) use.WaitingSince = !hd.CopyPending ? 0 : use.WaitingSince == 0 ? Stopwatch.GetTimestamp() : use.WaitingSince;
@@ -119,6 +139,8 @@ internal static class ItemPictures
             _listening = true;
             InterfaceHd.Changed += WantAll;
             InterfaceHd.CopyMade += Trim;
+            InterfaceHd.Changed += () => Version++;
+            InterfaceHd.CopyMade += _ => Version++;
             if (Engine.GetMainLoop() is SceneTree tree) tree.Root.SizeChanged += WantAll;
         }
         if (!Known.TryGetValue(frame.Hd!, out var held)) Known[frame.Hd!] = held = new(frame) { Wanted = ++_clock };
@@ -177,7 +199,7 @@ internal static class ItemPictures
         {
             if (bytes <= _budget) break;
             var uses = held.Uses.Select(reference => reference.TryGetTarget(out var use) ? use : null).OfType<Use>().ToArray();
-            if (held.Frame.TryGetTarget(out var frame) && ReferenceEquals(frame, made) || uses.Any(use => use.Visible)) continue;
+            if (held.Frame.TryGetTarget(out var frame) && ReferenceEquals(frame, made) || uses.Any(use => use.Drawn.Visible)) continue;
             bytes -= BytesOf(held);
             if (frame is not null) InterfaceHd.ForgetDirect(frame);
             foreach (var use in uses) use.Texture.DropCopy();

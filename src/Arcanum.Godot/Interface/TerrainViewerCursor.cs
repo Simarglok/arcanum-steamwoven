@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
     // ARC-UI-5488: nothing drawn as the cursor (a dragged spell, skill or item-spell icon stands in for it).
     private protected bool _cursorBlank;
     private ImageTexture? _cursorBlankTexture;
-    private (string Item, int Art, int Frame, AreaCursorContent Content, ImageTexture? Texture, Vector2 Hot)? _heldCursorImage;
+    private (string Item, int Art, int Frame, AreaCursorContent Content, int Pictures, ImageTexture? Texture, Vector2 Hot)? _heldCursorImage;
 
     private protected int _cursorReleases;
     private bool _cursorReapply;
@@ -127,9 +127,9 @@ public partial class TerrainViewerApp
     {
         var item = _gameCursorItem?.Item;
         if (item is null) { _heldCursorImage = null; return null; }
-        if (_heldCursorImage is { } cached && cached.Item == item && cached.Art == art && cached.Frame == frame && ReferenceEquals(cached.Content, content))
+        if (_heldCursorImage is { } cached && cached.Item == item && cached.Art == art && cached.Frame == frame && ReferenceEquals(cached.Content, content) && cached.Pictures == ItemPictures.Version)
             return cached.Texture is { } kept ? (item, kept, cached.Hot) : null;
-        _heldCursorImage = (item, art, frame, content, null, default);
+        _heldCursorImage = (item, art, frame, content, ItemPictures.Version, null, default);
         if (InventoryItemArt(item) is not { } itemArt || ItemPictures.CursorImage(itemArt) is not { } image) return null;
         if (image.IsCompressed() && image.Decompress() != Error.Ok) return null;
         if (image.HasMipmaps()) image.ClearMipmaps();
@@ -137,7 +137,7 @@ public partial class TerrainViewerApp
         if (AreaHeldCursor.Compose(image.GetWidth(), image.GetHeight(), image.GetData(), cursor) is not { } composed) return null;
         var texture = ImageTexture.CreateFromImage(Image.CreateFromData(composed.Width, composed.Height, false, Image.Format.Rgba8, composed.Rgba));
         var hot = new Vector2(composed.HotX, composed.HotY);
-        _heldCursorImage = (item, art, frame, content, texture, hot);
+        _heldCursorImage = (item, art, frame, content, ItemPictures.Version, texture, hot);
         return (item, texture, hot);
     }
 

@@ -92,6 +92,21 @@ public static partial class TerrainViewerSelfTest
             await Settle();
             Require(one.IsHd, "and made again for the next draw");
 
+            // A texture nobody holds is collected, although its handler is connected (the windows make new ones all the time).
+            static List<WeakReference> Dropped(Control control, AreaInterfaceFrame frame) => [.. Enumerable.Range(0, 20).Select(_ =>
+            {
+                var texture = ItemPictures.Texture(frame);
+                ItemPictures.DrawnBy(control, texture);
+                return new WeakReference(texture);
+            })];
+            var dropped = Dropped(control, first);
+            for (long until = 0; dropped.Any(t => t.IsAlive) && ViewerToolsApp.SmokeWaiting(ref until);)
+            {
+                GC.Collect(); GC.WaitForPendingFinalizers();
+                await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            Require(dropped.Count(t => t.IsAlive) <= 1, $"textures nobody holds are collected ({dropped.Count(t => t.IsAlive)} of {dropped.Count} stay)");
+            DrawAll();
             InterfaceHd.Configure(pack, false);
             DrawAll();
             Require(all.All(t => !t.IsHd), "HD off draws the originals again");

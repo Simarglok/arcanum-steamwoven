@@ -22,8 +22,8 @@ public partial class ViewerToolsApp
         var session = _areaSession;
         require(session is not null && _inventoryHost is not null, $"[{tag}] the item windows need a session with a hero");
         for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
+        if (!_itemWindowsFilled) { _itemWindowsFilled = true; await FillItemWindowsAsync(session!, SteamwovenLootTarget()?.Entity, frames, require); }
         var loot = SteamwovenLootTarget();
-        if (!_itemWindowsFilled) { _itemWindowsFilled = true; await FillItemWindowsAsync(session!, loot?.Entity, frames, require); }
 
         async Task Open(string name, Action open, Func<bool> isOpen, Action close, Func<Task>? inside = null)
         {
@@ -85,9 +85,13 @@ public partial class ViewerToolsApp
         {
             if (facts!.Prototype(number) is not { Object: { } row } || !Enum.IsDefined((SessionItemType)row.Type)) { GD.Print($"ARC-UI-6180 item windows: prototype {number} is no item"); continue; }
             var kind = new SessionItemKind((SessionItemType)row.Type, number, row.Name, row.Description);
-            if (container is not null && session.CreateItemForHero(session.Version, kind, AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost).Item is { } stored
-                && session.GiveItemToContainer(session.Version, container, stored, AreaInventoryHost.DiagnosticInsertCheck, scripts: AreaEvents.ItemScriptHost) is { Disposition: not GameSessionDisposition.Changed } refused)
-                GD.Print($"ARC-UI-6180 item windows: prototype {number} does not go into the container ({refused.Failure}, {refused.Verdict})");
+            if (container is not null)
+            {
+                var spare = session.CreateItemForHero(session.Version, kind, AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost);
+                var put = spare.Item is { } stored ? session.GiveItemToContainer(session.Version, container, stored, AreaInventoryHost.DiagnosticInsertCheck, scripts: AreaEvents.ItemScriptHost) : spare;
+                if (session.QueryHolderItems(container)?.Any(item => item.Entity == spare.Item) != true)
+                    GD.Print($"ARC-UI-6180 item windows: prototype {number} is not in the container ({spare.Disposition} {spare.Failure}, {put.Disposition} {put.Failure} {put.Verdict})");
+            }
             var own = session.CreateItemForHero(session.Version, kind, _inventoryHost!.InsertCheck, AreaEvents.ItemScriptHost);
             if (own.Item is { } entity && session.QueryHeroGrid().Items.Any(item => item.Entity == entity)) made.Add((entity, kind));
             if (trader is not null) _ = session.AddItemToNpc(session.Version, trader, kind, AreaInventoryHost.DiagnosticInsertCheck);
