@@ -613,8 +613,8 @@ public static class SteamwovenKitTable
         [829] = new("sheet.vorman", 2406, 1440),
     };
 
-    /// <summary>ARC-UI-3034: the size in window units a sheet is laid at (its master at 3.6 px a unit, the last half unit under the window's edge): the reading window's right part.</summary>
-    public static (int Width, int Height) ReadingSheetUnits { get; } = (668, 400);
+    /// <summary>Where a sheet of the reading window is laid, window units: from the desk's own first pixel (master px 474, a third of a unit left of the arts' 132) to the window's right edge, its master at 3.6 px a unit. (ARC-UI-3034, ARC-UI-5991)</summary>
+    public static (double X, double Y, double Width, double Height) ReadingSheetPlace { get; } = (474 / MasterPerUnit, 0, 2406 / MasterPerUnit, 1440 / MasterPerUnit);
 
     /// <summary>The kit sheets a covered window lays over its background by the art each replaces: the character window's pages (<see cref="Sheets"/>), the logbook's page frame (<see cref="LogbookSheets"/>), the reading window's papers (<see cref="ReadingSheets"/>); empty for the others.</summary>
     public static IReadOnlyDictionary<int, SteamwovenKitSheetSpec> SheetsOf(SteamwovenKitWindow window) => window switch
@@ -775,6 +775,9 @@ public static class SteamwovenKitTable
         // ARC-UI-3364 (#3272): the follower cycle arrows of the NPC sheet, 12 x 19 units (idle, pressed and hover).
         [AreaCharacterSheetArtLayout.CycleLeftArt] = new(SteamwovenKitWindow.Character, "plate.followercycleleft", 42, 66),
         [AreaCharacterSheetArtLayout.CycleRightArt] = new(SteamwovenKitWindow.Character, "plate.followercycleright", 42, 66),
+        // The scroll arrows of the schemes page, 11 x 15 and 11 x 14 units: the idle plate holds the arrow's own shadow, so a state lies over it (AreaCharacterSheetSchemesView). (ARC-UI-5984)
+        [AreaCharacterSheetSchemesLayout.UpArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrllup", 42, 54),
+        [AreaCharacterSheetSchemesLayout.DownArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrlldwn", 42, 48),
         [AreaSchematicWindowLayout.PreviousArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_larrow", 66, 78),
         [AreaSchematicWindowLayout.NextArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_rarrow", 66, 78),
         // ARC-UI-5216 (#3310): the logbook's page arrows (18 x 22 units, the pack's frames cut as opaque patches of the page; idle, pressed and hover).
@@ -822,6 +825,11 @@ public static class SteamwovenKitTable
         [Hud.HotkeyBarRules.HexedMedallionIcon] = new("plate.hexedmedalionicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRingIcon] = new("plate.hexedringicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRobesIcon] = new("plate.hexedrobesicon", 228, 228),
+        // The frame of a follower's portrait, 40 x 49 units, one look; it is drawn in pieces on whole device pixels (FollowerFramePixels). (ARC-UI-5940)
+        [AreaFollowerFrameLayout.FrameArt] = new("hardware.followerframe", 144, 174),
+        // The quantity pane's minus and plus (small faces of its panel, 13 x 10 units; idle, pressed and hover), only together (AreaKitPane.LayFlat). (ARC-UI-5986)
+        [804] = new("plate.oldchar_minus", 48, 36, EveryState: true),
+        [805] = new("plate.oldchar_plus", 48, 36, EveryState: true),
         [676] = new("plate.totalattack", 192, 258, EveryState: true),
         [677] = new("plate.totaldefens", 300, 258, EveryState: true),
         // ARC-UI-5368 (#3205, parchment_kit.py): the parchment oval boxes of the inventory, loot and barter windows, 80 x 43 units: Use, Drop and Gamble at rest, lit under an item the box takes and refused. Each state is an art of

@@ -70,7 +70,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     UI: _in("steamwoven_ui", """
     assemble bar_icons big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cover_foot cutouts cycle_ring_build doll_rim
     family_backdrop flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rim icon_rule image_archive iron_panes item_batch item_census item_core lens_ring_build
-    light_check logbook_backdrop map_backdrop map_cover menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build
+    light_check logbook_backdrop map_backdrop map_cover marker_faces menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build
     message_frame_build note_tab_kit olive_plate options_backdrop pack_plan page_plate page_sockets pane_faces parchment_kit part_batch pinned_source pit_rim popup_kit pressed_centre
     prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit
     scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay socket_check stone_sign strip_details strip_panes surface_compose symbol_centre tab_kit
@@ -82,6 +82,7 @@ PLACES: dict[str, tuple[str, ...]] = {
 SKIPS: dict[str, tuple[int, str]] = {
     "tools.hd_pack.res095.test_fit_guard": (4, "scikit-image is in no locked environment"),
     "tools.steamwoven_ui.test_idle_centre": (2, "opt-in: frames of the owner's own kit"),
+    "tools.steamwoven_ui.test_marker_faces": (1, "the measure of a built face reads the original's arts, which only the owner's Mac has"),
     "tools.steamwoven_ui.test_pane_faces": (5, "the measures of the faces read the original's arts, which only the owner's Mac has"),
 }
 

@@ -1,0 +1,3 @@
+# [FR-UI-007](FR-UI-007.md), ARC-UI-5956
+
+The schematic, reading and map windows in HD, one group. The schematic window's list tab has the original's whole ring of 18.4 units and the assemble dome lies in its own rectangle (ARC-UI-5956); a record the kit has no picture of shows its drawing alone on the window's one sheet, without its own paper, rim and ruling (ARC-UI-5953, `SchematicRecordInk`, unit tests). The reading window lays sheet and desk from one place, without a painted column in the desk (ARC-UI-5991). On the map note Clear's arrow has the original's outline (ARC-UI-6169) and the three marker buttons carry their signs and the brass crescent where the original paints them (ARC-UI-6170). The status does not change.

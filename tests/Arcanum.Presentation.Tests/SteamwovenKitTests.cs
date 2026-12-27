@@ -623,8 +623,12 @@ public sealed class SteamwovenKitTests
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         foreach (var (art, sheet) in SteamwovenKitTable.ReadingSheets) Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[sheet.Part].GetProperty("source_arts")[0].GetString(), sheet.Part);
         CollectionAssert.AreEqual(new[] { ("backdrop.writensidebar", 474), ("backdrop.readingdesk", 2406) }, SteamwovenKitTable.Windows[SteamwovenKitWindow.Reading].Pieces.ToArray());
-        Assert.AreEqual(AreaReadingArtLayout.Window.Width, AreaReadingArtLayout.BackgroundCorner.X + SteamwovenKitTable.ReadingSheetUnits.Width);
-        Assert.AreEqual(474, AreaReadingArtLayout.BackgroundCorner.X * SteamwovenKitTable.MasterPerUnit, 1.5);
+        // A sheet starts at the desk's own first pixel (ARC-UI-5991), ends at the window's right edge and stands within half a unit of the original's art.
+        var place = SteamwovenKitTable.ReadingSheetPlace;
+        Assert.AreEqual(474, place.X * SteamwovenKitTable.MasterPerUnit, 1e-9);
+        Assert.AreEqual((double)AreaReadingArtLayout.Window.Width, place.X + place.Width, 1e-9);
+        Assert.AreEqual((0.0, 400.0), (place.Y, Math.Round(place.Height, 9)));
+        Assert.AreEqual(AreaReadingArtLayout.BackgroundCorner.X, place.X, 0.5);
         foreach (var step in new[] { SteamwovenStep.One, SteamwovenStep.TwoThirds, SteamwovenStep.Half, SteamwovenStep.Third })
             foreach (var (art, sheet) in SteamwovenKitTable.ReadingSheets)
             {
@@ -898,7 +902,7 @@ public sealed class SteamwovenKitTests
         int[] tabs = [355, 356, 361, 362, 363, 364, 368, 369];
         // ARC-UI-5209: and the logbook's seven note tabs (their arts have two frames; the manifest has no hover row).
         tabs = [.. tabs, .. AreaLogbookArtLayout.Tabs.Select(tab => tab.Art)];
-        int[] expected = [568, 827, 828, 372, 373, 272, 273, .. tabs];
+        int[] expected = [568, 827, 828, 317, 318, 372, 373, 272, 273, .. tabs];
         CollectionAssert.AreEquivalent(expected, SteamwovenKitTable.WindowFaces.Keys.ToArray());
         foreach (var (art, spec) in SteamwovenKitTable.WindowFaces)
         {
@@ -912,6 +916,9 @@ public sealed class SteamwovenKitTests
         // ARC-UI-3364: the NPC sheet's follower arrows.
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.followercycleleft", 42, 66), SteamwovenKitTable.WindowFaces[827]);
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.followercycleright", 42, 66), SteamwovenKitTable.WindowFaces[828]);
+        // The scroll arrows of the schemes page (ARC-UI-5984).
+        Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.scrllup", 42, 54), SteamwovenKitTable.WindowFaces[317]);
+        Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.scrlldwn", 42, 48), SteamwovenKitTable.WindowFaces[318]);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[372].Window);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[373].Window);
         // ARC-UI-5216: the logbook's page arrows.
@@ -975,7 +982,7 @@ public sealed class SteamwovenKitTests
         // The bottom strip's counter pictures, one look each; the mana store's (469) stays the pack's. (ARC-UI-5928)
         int[] counters = [Arcanum.Presentation.Hud.BarCounterRules.GoldIcon, 250, 251, 252, 253];
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(469));
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 503, 676, 677, 804, 805 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-3189: the maintain bar's slots and plugs, each its own part.
         CollectionAssert.AreEqual(new[] { "splslt1", "splslt2", "splslt3", "splslt4", "splslt5", "sp_plugged1", "sp_plugged2", "sp_plugged3", "sp_plugged4", "sp_plugged5" },
@@ -990,7 +997,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !counters.Contains(art) && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well, a counter picture or a maintain slot none");
+            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !counters.Contains(art) && art != AreaFollowerFrameLayout.FrameArt && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well, a counter picture or a maintain slot none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));

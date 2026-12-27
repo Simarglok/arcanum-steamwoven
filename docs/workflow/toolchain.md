@@ -2277,7 +2277,7 @@ python3 -B tools/steamwoven_ui/ring_button_kit.py self-test
 ```
 
 `tools/steamwoven_ui/schem_rounds.py` (private venv of `schematic.py`) makes the list tab (art 6, at rest and pressed), the rim of the assemble dome (357) and the bar under it (`fixture.schem_channel`) from the original's window.
-Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`.
+Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`. The tab's two masters are 138 x 138 px for 39 x 38 units: art 6 and a unit more on every side (ARC-UI-5956).
 
 ## Steamwoven square HUD buttons, batch B-BUTTONS slice 1 (ARC-UI-2482)
 
@@ -2313,7 +2313,7 @@ python3 -B tools/steamwoven_ui/small_kit.py self-test
 Since ARC-UI-5981 the plates of 804, 805, 827 and 828 come from `olive_plate.py` (plain raised plates without pins, lit as the original's); `small_kit.py build` still makes their empty glyph layers, and their older look only with an `--out` outside `masters/`:
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack (the quantity pane draws 804 and 805 from the pack)
+"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
 "$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py compare DIR                        # face, edges, sign and the sign's centre against the original's
 ```
 
@@ -2488,7 +2488,7 @@ Local (`local/steamwoven-ui/`, never in git), standard-library Python plus Image
 python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       # the inbox of batch B-BUTTONS-RING (one sheet: prompt, original and pack references)
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
 python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
-python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 54 parts (the three arrow faces come from pane_faces.py) -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 48 parts (the three arrow faces come from pane_faces.py, six marker faces from marker_faces.py) -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a part in a socket (the domes, the sheet's plus and minus); --real: every button at its size on a 2560 x 1440 screen (English labels)
 ```
 
@@ -2984,6 +2984,14 @@ Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steam
 
 Run with the private venv of `schematic.py`. The rule and the bounds are SWI-VER-14. A later `--masters` folder goes over an earlier one, so the candidates of a task are measured over the installed kit (name `masters/` first). `X,Y,RADIUS` are the button's middle and radius in the window's 800 x 600 units; a capture may have any size. Tests: `tools.steamwoven_ui.test_light_check`.
 
+## Steamwoven looks of the inventory windows (ARC-UI-5922)
+
+```sh
+./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=inventorykit --env ARC_STEAMWOVEN_BIGBUTTONS=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_AREA_BAR_CAPTURE=<dir>/t
+```
+
+The variant `inventorykit` saves, in the looks `original` (HD off) and `after` (the run's kit), whole frames and crops of: every window with the hero's round view (the loot window on the bag and on the doll; loot and barter also as `originalplace`, the view at the original's (16, 17)), the schemes page's scroll arrows and the quantity box's plus and minus idle, hovered and held, and a column of six follower portraits of different health. `ARC_STEAMWOVEN_BIGBUTTONS_ONLY=<regex>` takes only some (`lens-loot`, `schemes-`, `quantity-`, `followers-`). The pictures hold original-derived art: they stay local.
+
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 
 ```sh
@@ -3096,6 +3104,15 @@ It writes nine frames for the HD pack (`done_big`, `cncl_big`, `sm_rightarrow`, 
 The third command lays the frames as they are over the importer's, which cuts a face to the original's outline cell by cell; the reader's `masked` rule allows one original pixel more, and a test holds the frames to it. The staging pack
 then goes through `hd_pack.py plan` and `apply` ([HD pack](hd-pack.md)). Inputs: the census frames of arts 32, 33, 201 and 299. `ring_kit.py` passes the arrow by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_pane_faces`.
 [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
+
+## Steamwoven marker faces of the map note (ARC-UI-6170)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/marker_faces.py --local-root local/steamwoven-ui --out DIR     # six masters and marker_faces.json, about 20 s
+```
+
+It writes `plate.mmb_chest`, `plate.mmb_note` and `plate.mmb_skull`, at rest and `_pressed` (84 x 84 px), and prints how far each sign stands from the original's. Inputs: the census frames of arts 145, 146, 148 and 200, and what `ring_kit.py` draws the dome and the signs from;
+that tool passes these six by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_marker_faces`. [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
