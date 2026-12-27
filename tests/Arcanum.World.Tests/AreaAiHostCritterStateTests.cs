@@ -89,6 +89,65 @@ public sealed class AreaAiHostCritterStateTests
         Assert.AreEqual(DyingAnimationRules.FallDown, host.ShownAnimation(f.A));
     }
 
+    // Ledger R5781-1: the fall goes to its last frame at once, whatever killed. A standing NPC would play 17 for the head blow, 18 for damage with no hit location (a spell, a burn, a trap) and the whole fall for a death spell.
+    [TestMethod]
+    [DataRow("head blow")]
+    [DataRow("spell or fire")]
+    [DataRow("death spell")]
+    public void AnNpcKilledWhileItFallsLiesAtOnceOnTheLastFrameOfItsFall(string how)
+    {
+        var (f, host, target, step) = Open(Clips);
+        using var fixture = f;
+        KnockDown(f, target);
+        for (var i = 0; i < 100 && host.ArtOf(f.A) is not (7, 3); i++) step.AdvanceHost(50);
+        Assert.AreEqual((7, 3), host.ArtOf(f.A), "the kill comes at a middle frame of the fall");
+        var damage = how switch
+        {
+            "head blow" => new LifeDamage { HitPoints = 5000, Location = HitLocation.Head },
+            "spell or fire" => new LifeDamage { HitPoints = 5000 },
+            _ => new LifeDamage { HitPoints = 5000, PlainDeath = true },
+        };
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, target, damage).Disposition);
+        Assert.IsTrue(host.DyingRunning(f.A) && host.DeathKeepsFall(f.A));
+        step.AdvanceHost(50);
+        Assert.IsFalse(host.DyingRunning(f.A), "the pool of blood comes in the same step");
+        Assert.AreEqual((7, 11), host.ArtOf(f.A));
+        Assert.IsTrue(host.DeathKeepsFall(f.A));
+        var loaded = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { AnimationClip = Clips });
+        Assert.AreEqual((7, 11), (loaded.ShownAnimation(f.A), loaded.ShownFrame(f.A)), "and lies so for a host that sees the body for the first time");
+    }
+
+    [TestMethod]
+    [DataRow("fall not started")]
+    [DataRow("waits to get up")]
+    [DataRow("gets up")]
+    public void AnNpcKilledBeforeItFallsOrWhileItGetsUpPlaysTheKillsAnimation(string when)
+    {
+        var (f, host, target, step) = Open(Clips);
+        using var fixture = f;
+        KnockDown(f, target);
+        bool Ready() => when switch
+        {
+            "fall not started" => true,
+            "waits to get up" => host.RunOf(f.A)?.Bottom.Goal == GoalType.GetUp,
+            _ => host.ArtOf(f.A) is (8, 1),
+        };
+        for (var i = 0; i < 100 && !Ready(); i++) step.AdvanceHost(50);
+        Assert.IsTrue(Ready());
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { HitPoints = 5000 }).Disposition);
+        var dying = f.Session.QueryGoals().RunsOf(f.A).Single(r => !r.Done && r.Bottom.Goal == GoalType.Dying).Bottom.Animation;
+        Assert.AreEqual(DyingAnimationRules.BlownOutChunk, dying);
+        var seen = new SortedSet<int>();
+        Drive(host, step, f.A, () => { if (host.ArtOf(f.A) is (18, var frame)) seen.Add(frame); });
+        Assert.AreEqual((18, 4), host.ArtOf(f.A));
+        Assert.IsTrue(seen.Count > 2, "frame by frame: " + string.Join(",", seen));
+    }
+
+    private static AiAnimationClip? Clips(string npc, int animation) => animation switch { 7 => new(12, 10), 8 => new(5, 10), _ => new(5, 10) };
+
+    private static void KnockDown(AreaAiHostRebindTests.Fixture f, SessionLifeTarget target) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { Effects = CriticalHitEffects.Knockdown, HitPoints = 1 }).Disposition);
+
     [TestMethod]
     public void TheEndOfAnNpcsDyingAnimationFiresItsWornItemsDyingEvent()
     {

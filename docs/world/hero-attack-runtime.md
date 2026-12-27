@@ -573,8 +573,8 @@ ledger [DA1–DA6](../research/ledger/combat.md#dying-animation-arc-render-040))
 - **Viewer (AREA)**: the pose read (`AreaFallenPoses`) decodes every frame of the animation for the body's facing (kept per NPC and
   animation for the session, so a fallen body costs its frame count times one frame's pixels). A death or
   knockout the view sees plays from that moment on the world clock and keeps its last frame; a body already lying when the map and
-  session are first shown (a load, a map change) holds its last frame. An NPC killed while lying in its fall keeps the fall (after a
-  load too). The hero's pool waits until the dead hero lies down (its fall, ARC-COMBAT-021). A
+  session are first shown (a load, a map change) holds its last frame. An NPC killed in its fall, lying or still falling, does not play the kill's
+  animation: it lies on the fall's last frame at once (R5781-1, ARC-COMBAT-5781; after a load too). One killed as it gets up, or by the blow that knocks it down, plays the kill's. The hero's pool waits until the dead hero lies down (its fall, ARC-COMBAT-021). A
   recovered or raised NPC stands at once. The pool of blood comes when the dying goal ends ([above](#pool-of-blood-arc-render-041)).
   The log says `ARC-RENDER-040 lying entity=… wanted=… shows=… frames=… delay=… plays|held|kept ends-in=…` once per change.
 - **Smoke** (stage `attack`): the killed NPC's dying animation draws its frames on the world clock, no pool lies before its dying

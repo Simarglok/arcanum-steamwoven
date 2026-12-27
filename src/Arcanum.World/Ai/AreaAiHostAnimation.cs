@@ -82,6 +82,10 @@ public sealed partial class AreaAiHost
     /// <summary>Whether a dying run (goal 31) of the NPC is on the table: its pool of blood waits for the run to end (B13, 0x42FED0).</summary>
     public bool DyingRunning(string id) => _session.QueryGoals().RunsOf(id).Any(run => run.Frames.Any(f => f.Goal == GoalType.Dying));
 
+    /// <summary>Whether a dead NPC's dying goal keeps the fall it was killed in (0x45D730) instead of playing the kill's animation; with the goal over, whether it lies in the fall.</summary>
+    public bool DeathKeepsFall(string id) => _session.QueryGoals().RunsOf(id).SelectMany(run => run.Frames).FirstOrDefault(f => f.Goal == GoalType.Dying) is { } dying
+        ? AiExecutorRules.KeepsFall(dying, ShownAnimation(id)) : DyingAnimationRules.LiesFallen(ShownAnimation(id));
+
     /// <summary>ARC-UI-1737 (ledger OH2): the "violence filter" setting the dying goal's art node reads when it runs (the viewer sets it at the start and at every change of the option).</summary>
     public bool ViolenceFilter { get; set; }
 

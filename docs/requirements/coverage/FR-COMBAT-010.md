@@ -10,7 +10,7 @@ The hero in the viewer (ARC-COMBAT-021; checked against the exe, UC1–UC5) fall
 
 a dead hero plays the dying animation its dying goal names by the killing blow (ARC-COMBAT-1793: the plain fall 7, or the bloody 17 decapitation, 18 blown-out chunk, 19 severed leg, which the human bodies carry as optional ARTs; the Violence Filter forces 7; a missing ART falls plain; a hero in a monster body reads the species' own optional bloody ARTs too, ARC-COMBAT-1865: 21 species have at least one) and lies on its last frame.
 
-A killed NPC plays the death animation, and an unconscious NPC the fall animation, and stays on the last frame (ARC-RENDER-040; checked against the exe, DA1–DA6); an NPC that was lying in a fall does not replay it on death.
+A killed NPC plays the death animation, and an unconscious NPC the fall animation, and stays on the last frame (ARC-RENDER-040; checked against the exe, DA1–DA6); an NPC killed while it lies in its fall or still falls does not replay it on death: it lies at once on the fall's last frame, while one killed as it gets up or before its fall starts plays the kill's animation (ARC-COMBAT-5781; checked against the exe, R5781-1).
 
 The death of an NPC or the hero on the map leaves a pool of blood after the death animation (ARC-RENDER-041; checked against the exe, BP1–BP9): the scenery prototype 4048 on the cell and offset of the dead one, the frames play once and the last stays; there is no pool for the undead, machines, elementals, the petrified and on a blocking tile;
 
@@ -26,7 +26,7 @@ A companion that dies on a map it was carried to and a created critter leave the
 
 ## Left
 
-An NPC that dies while it falls does not replay its death (no issue); the death sounds beside the dying line do not play (no issue).
+The death sounds beside the dying line do not play (no issue).
 
 ## Documents
 
