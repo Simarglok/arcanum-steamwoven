@@ -4,6 +4,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -219,6 +220,34 @@ public sealed class AreaBodyStrideTests
         }
     }
 
+    /// <summary>The follow walk of a bound companion asks its live side for the fires that companion keeps out of (ledger R5779-6) and goes round them.</summary>
+    [TestMethod]
+    public void AFollowersWalkGoesRoundTheFiresItsLiveSideNames()
+    {
+        var (steps, template) = AreaCompanionOrderTests.Load();
+        using var session = ConversationSessionFixture.Create();
+        var hero = new AreaGridSession(steps, SimulationTime.At(0), chart: AreaChart.Exterior);
+        var live = new Live();
+        (AreaCompanion Companion, RoutePlan? Plan) Follow(CellCoord step)
+        {
+            var companion = new AreaCompanionBodies(live).Bind([template], session, hero, new(1), Human).Companions.Single();
+            var from = companion.Grid.State.CommittedCell;
+            companion.Follow.Update(companion.Grid.State, new(from.X + 8 * step.X, from.Y + 8 * step.Y), spreadOut: false, following: true, SimulationTime.At(1), new(NavigationRuleProfile.Steamwoven));
+            companion.Follow.Drive(companion.Grid.State, SimulationTime.At(1), (until, batches) => companion.Grid.Advance(until, batches.ToArray()).Movement);
+            return (companion, companion.Follow.Route.LastPlan);
+        }
+        var way = new CellCoord[] { new(1, 0), new(-1, 0), new(0, 1), new(0, -1), new(1, 1), new(-1, -1), new(1, -1), new(-1, 1) }
+            .First(step => Follow(step).Plan is { Outcome: RouteOutcome.Found, Method: RouteMethod.Direct, Steps.Count: >= 5 });
+        var straight = Follow(way);
+        var fire = straight.Plan!.Cells.Skip(2).First();
+        live.Burning = entity => entity == straight.Companion.Entity ? new HashSet<CellCoord> { fire } : null;
+        var round = Follow(way).Plan!;
+        Assert.AreEqual((RouteOutcome.Found, RouteMethod.LocalSearch), (round.Outcome, round.Method!.Value));
+        Assert.IsFalse(round.Cells.Contains(fire), string.Join(" ", round.Cells));
+        live.Burning = _ => null;
+        Assert.AreEqual(RouteMethod.Direct, Follow(way).Plan!.Method, "one that does not mind fire");
+    }
+
     /// <summary>Opt-in (DAT_ROOT = the game folder): the walk, run and stealth ARTs of every installed critter, monster and unique NPC body: which carry a stride, and how the walk's tile time compares with the human's.</summary>
     [TestMethod, TestCategory("RealData")]
     public void InstalledWalkArtsAndTheirTileTimesAgainstTheHumans()
@@ -276,6 +305,8 @@ public sealed class AreaBodyStrideTests
         public bool HumanTiming => true;
         public IReadOnlySet<AreaObjectKey> Removed() => new HashSet<AreaObjectKey>();
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => null;
+        public Func<string, IReadOnlySet<CellCoord>?>? Burning { get; set; }
+        public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity) => Burning?.Invoke(entity);
         public bool CritterDead(AreaObjectKey key) => false;
         public bool HeldByAi(string entity) => false;
         public Arcanum.Simulation.Party.FollowHold HoldOf(string entity) => Arcanum.Simulation.Party.FollowHold.None;

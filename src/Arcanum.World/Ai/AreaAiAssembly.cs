@@ -86,6 +86,7 @@ public static class AreaAiAssembly
             SwitchedOn = () => live.Overlay.SwitchedOnNpcs(),
             Pieces = () => live.Overlay.Pieces(),
             KnownTraps = () => live.Overlay.KnownTraps(chart),
+            Fires = walker => live.Overlay.Fires(chart, walker),
             Parameters = live.Parameters,
             // ARC-UI-039: never the hero body's timing; ARC-WORLD-5468: each NPC's own body's, the human's where that does not read.
             Timing = live.HumanTiming ? GaitTiming.HumanFixed : null,

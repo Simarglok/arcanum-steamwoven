@@ -16,8 +16,6 @@ since ARC-WORLD-075 so does a companion outside combat (in Original after stoppi
 
 A click is a goal only inside the loaded window of the main map (no issue; a far town-map travel goes by its waypoints).
 
-A burning tile or a known trap adds no cost to the route (no issue).
-
 ## Documents
 
 [Click route](../../world/click-route-runtime.md), [path study](../../input/arcanum-pathfinding-study.md)

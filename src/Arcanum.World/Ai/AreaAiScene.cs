@@ -195,6 +195,8 @@ public sealed record AreaAiSharedPorts
     public required Func<IReadOnlySet<CellCoord>> Pieces { get; init; }
     /// <summary>ARC-WORLD-5470: the chart cells of the shown map's traps by who knows them (<see cref="AreaPcOverlay.KnownTraps(AreaChart)"/>), read by each plan.</summary>
     public required Func<AreaTrapCells> KnownTraps { get; init; }
+    /// <summary>The burning chart cells a walker keeps out of (<see cref="AreaPcOverlay.Fires"/>), read by each plan; null: none.</summary>
+    public required Func<string, IReadOnlySet<CellCoord>?> Fires { get; init; }
     /// <summary>The AI parameter table; null (the module has none that reads): every NPC reads row values 0 (the original's out-of-table read is refused as data).</summary>
     public required AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null (the hero's own grid has no timing): <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>

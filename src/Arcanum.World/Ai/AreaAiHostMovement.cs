@@ -172,7 +172,7 @@ public sealed partial class AreaAiHost
     }
 
     private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes) =>
-        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id));
+        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id), fires: () => _scene.Shared.Fires(id));
 
     private AiPath? PlanFrom(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool asksPassing)
     {
@@ -218,7 +218,7 @@ public sealed partial class AreaAiHost
     public const long FarWalkRetryMs = 30_000;
 
     // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again).
-    private readonly Dictionary<(string Id, bool Passes), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, long Until)> _noFarWalk = [];
+    private readonly Dictionary<(string Id, bool Passes), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until)> _noFarWalk = [];
     private IReadOnlySet<CellCoord>? _noFarWalkPieces;
 
     /// <summary>How many corridor searches the far walk made since the host was built.</summary>
@@ -232,12 +232,12 @@ public sealed partial class AreaAiHost
         if (Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
         // ARC-MAGIC-5460: a wall that came or went changes what a search finds.
         if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
-        // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone (the search is bounded).
-        var traps = source.KnownTraps;
-        if (_noFarWalk.TryGetValue((id, passes), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && _nowMs < failed.Until) return null;
+        // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone, or a fire that began or ended (the search is bounded).
+        var (traps, fires) = (source.KnownTraps, source.Fires);
+        if (_noFarWalk.TryGetValue((id, passes), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until) return null;
         FarWalkSearches++;
         var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
-        if (plan is null) _noFarWalk[(id, passes)] = (from, to, traps, _nowMs + FarWalkRetryMs);
+        if (plan is null) _noFarWalk[(id, passes)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs);
         else _noFarWalk.Remove((id, passes));
         return plan;
     }
