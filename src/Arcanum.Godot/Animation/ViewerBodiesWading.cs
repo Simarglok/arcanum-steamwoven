@@ -10,7 +10,7 @@ internal sealed partial class ViewerBodies
 {
     private readonly AreaWading _wading = new();
 
-    /// <summary>The body of an item that came to lie at this cell of the shown map (dropped, thrown, pushed, a junk pile) or of a projectile over it: lowered and see-through in the water (<see cref="AreaWading.Lying"/>).</summary>
+    /// <summary>The body of an item that came to lie at this cell of the shown map (dropped, thrown, pushed, a junk pile), of a pool of blood or a scenery the session created there, or of a projectile over it: lowered and see-through in the water (<see cref="AreaWading.Lying"/>).</summary>
     internal AreaDrawCommand Lying(AreaDrawCommand command, CellCoord cell, TileSoundTable? tiles, uint data = 0) =>
         _scene.Area is { } area && tiles is not null ? AreaWading.Lying(command, data, AreaHeroGround.Sinkable(area.Snapshot, cell, tiles)) : command;
 

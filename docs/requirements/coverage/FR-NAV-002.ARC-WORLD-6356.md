@@ -4,4 +4,4 @@ An item dropped, thrown, spilled or pushed onto a sinkable tile, and a junk pile
 
 ## Left
 
-Pools of blood and scenery created in play stay dry ([#6434](https://github.com/Simarglok/arcanum-steamwoven/issues/6434)).
+Pools of blood and scenery created in play: [ARC-WORLD-6434](FR-NAV-002.ARC-WORLD-6434.md).

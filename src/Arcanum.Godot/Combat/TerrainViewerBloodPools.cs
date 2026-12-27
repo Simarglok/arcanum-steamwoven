@@ -133,6 +133,7 @@ public partial class TerrainViewerApp
         var frames = Math.Clamp(first.FramesPerGroup, 1, 32);
         _bloodPoolTiming = (frames, first.FramesPerSecond);
         var now = WorldMilliseconds();
+        var tiles = CueContent().Tiles;
         foreach (var pool in pools)
         {
             var index = _bloodPoolStarts.TryGetValue(pool.Entity, out var start)
@@ -142,7 +143,8 @@ public partial class TerrainViewerApp
             _bloodPoolKeys.Add(key);
             var command = AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, pool.Cell.X, pool.Cell.Y, true);
             var at = command.Destination;
-            bodies[key] = command with { Destination = new(checked(at.X + pool.OffsetX), checked(at.Y + pool.OffsetY), at.Width, at.Height) };
+            // The creation asks the pool's tile like any other object's (0x442260, ledger R6434-1); the offsets given after it ask nothing.
+            bodies[key] = _bodies.Lying(command with { Destination = new(checked(at.X + pool.OffsetX), checked(at.Y + pool.OffsetY), at.Width, at.Height) }, pool.Cell, tiles);
         }
     }
 

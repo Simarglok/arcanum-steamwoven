@@ -12,4 +12,4 @@ Source: [#6356](https://github.com/Simarglok/arcanum-steamwoven/issues/6356). It
 **What the game takes.** Nothing but the drawing reads an item's flag (R6282-6), so the session keeps none: `AreaWading.Lying` gives the body of an item that left the tile of its data, of one laid down there again, of a made or
 created item and of a junk pile the wading of its tile whenever the ground bodies are built. The pick reads the drawn body. Under the Original rules a projectile and a spell missile get the same; in Steamwoven what flies does not wade.
 
-**Left.** A map item pushed off its data's tile and pushed back onto it keeps the flag of its data, for the session holds no trace of the way. Pools of blood and scenery created in play are created in mode 2 too and stay dry ([#6434](https://github.com/Simarglok/arcanum-steamwoven/issues/6434)).
+**Left.** A map item pushed off its data's tile and pushed back onto it keeps the flag of its data, for the session holds no trace of the way. Pools of blood and scenery created in play: [ARC-WORLD-6434](ARC-WORLD-6434.md).

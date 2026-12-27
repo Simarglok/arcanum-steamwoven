@@ -258,7 +258,7 @@ sewers).
 The flag follows the tile at every change of place of the hero, a companion, an NPC and a created
 critter ([ledger R6282-1 to R6282-7](../research/ledger/ARC-WORLD-6282.md), `AreaWading`); an NPC that has not moved keeps the map data's.
 
-An item that comes to lie in water is drawn in it too ([ARC-WORLD-6356](../research/ledger/ARC-WORLD-6356.md)). Not covered: a flat wading body, which the original does not draw whole (#6355); shadows (the original also darkens a wading body's shadow,
+An item that comes to lie in water is drawn in it too ([ARC-WORLD-6356](../research/ledger/ARC-WORLD-6356.md)), and so are a pool of blood and a scenery the session creates ([ARC-WORLD-6434](../research/ledger/ARC-WORLD-6434.md)). Not covered: a flat wading body, which the original does not draw whole (#6355); shadows (the original also darkens a wading body's shadow,
 source reading, F0); frozen, stoned, `OF_DONTLIGHT` and
 animated-dead tints.
 
