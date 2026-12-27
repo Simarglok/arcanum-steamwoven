@@ -1219,6 +1219,7 @@ Arcanum.World,ScriptReaction,,exempt,host
 Arcanum.World,ScriptScenery,,exempt,host
 Arcanum.World,ScriptSteal,,pending,
 Arcanum.World,ScriptUseItemWithSkill,,exempt,host
+Arcanum.World,ScriptedTalker,,exempt,reference
 Arcanum.World,ScrollsGameView,,pending,
 Arcanum.World,ScrollsView,,pending,
 Arcanum.World,SearchItems,,exempt,host
