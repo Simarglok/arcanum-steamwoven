@@ -66,7 +66,7 @@ public partial class ViewerToolsApp
                 Require(host.ReactionOpen is null && !WorldModal, $"prototype {row.PrototypeNumber}: no conversation slot and no modal window");
                 if (answered.GreetingLine is not { } line) { tried.Add(new { row.PrototypeNumber, Skipped = answered.Detail }); continue; }
                 // The game's own frame, not a stepped one, takes the floated lines.
-                for (var i = 0; i < 5 && _floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                for (long until = 0; _floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is null && SmokeWaiting(ref until, 5_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is { } bubble && bubble.Text == line, $"prototype {row.PrototypeNumber}: the line is a bubble over the NPC");
                 await CaptureGreeterAsync("after");
                 passed = new { Prototype = row.PrototypeNumber, Hover = hover.ToString(), Frames = frames, Status = answered.Status.ToString() };
