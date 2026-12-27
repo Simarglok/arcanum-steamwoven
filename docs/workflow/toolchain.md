@@ -2188,7 +2188,7 @@ python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [-
 python3 -B tools/steamwoven_ui/popup_kit.py sheet --out FILE [--only ...] [--zoom 2] [--alt-dir DIR] [--alt-label TEXT]   # composite original | kit master | alternative, English labels (ImageMagick)
 ```
 
-The build needs the pinned HUD ring, clock frame and menu window (the brass tone; `python3 -B tools/steamwoven_ui/pinned_source.py` checks every pinned picture, [SWI-PRV-7](../ui/steamwoven-interface-trd.md#provenance-and-storage)) and the census frames. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_popup_kit` (also in `tools/local_dev/run_tests.py`). The runtime lays 292, 565 and 822 (ARC-UI-3335, `AreaKitPanels`); 826 has its master (ARC-UI-5802) and waits for the code of [#5951](https://github.com/Simarglok/arcanum-steamwoven/issues/5951), the bottom strip's 200, 274, 291, 298, 354 and 564 for [#5803](https://github.com/Simarglok/arcanum-steamwoven/issues/5803); no window of the viewer draws 7, 288, 290, 328, 642 and 842.
+The build needs the pinned HUD ring, clock frame and menu window (the brass tone; `python3 -B tools/steamwoven_ui/pinned_source.py` checks every pinned picture, [SWI-PRV-7](../ui/steamwoven-interface-trd.md#provenance-and-storage)) and the census frames. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_popup_kit` (also in `tools/local_dev/run_tests.py`). The runtime lays 292, 565, 822 (ARC-UI-3335, `AreaKitPanels`) and 826 (ARC-UI-5951), the bottom strip's 200, 274, 291, 298, 354 and 564 for [#5803](https://github.com/Simarglok/arcanum-steamwoven/issues/5803); no window of the viewer draws 7, 288, 290, 328, 642 and 842.
 
 ## Steamwoven hardware: rings, slots and small frames, batch B-HARDWARE slice 3 (ARC-UI-3261)
 
