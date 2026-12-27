@@ -89,8 +89,7 @@ public sealed class WadingCensusRealDataTests
         var names = TileSoundTable.Open(stack).Table!; var steps = result.AreaStepSnapshot!;
         var water = result.Area!.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).Select(t => new Arcanum.Data.Traversal.AreaStepCell(t.WorldX, t.WorldY)).ToHashSet();
         var open = water.Where(w => AreaMapCensus.Stands(steps, w)).ToArray();
-        var shore = open.SelectMany(w => new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }.Select(d => (Dry: w with { X = w.X + d.Item1, Y = w.Y + d.Item2 }, Wet: w)))
-            .Where(p => !water.Contains(p.Dry) && AreaMapCensus.Stands(steps, p.Dry)).ToArray();
+        var shore = open.SelectMany(w => AreaMapCensus.OpenNeighbours(steps, w).Where(d => !water.Contains(d)).Select(d => (Dry: d, Wet: w))).ToArray();
         Console.WriteLine($"WALK {map} {sector}: water={water.Count} walkable={open.Length} shores={shore.Length} first={(shore.Length == 0 ? "none" : $"{shore[0].Dry} -> {shore[0].Wet}")}");
         Assert.AreEqual(wades, shore.Length > 0);
     }

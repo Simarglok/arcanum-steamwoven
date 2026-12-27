@@ -33,7 +33,7 @@ public partial class ViewerToolsApp
         var capture = OS.GetEnvironment("ARC_WADING_CAPTURE");
         var hudWas = _hud is not null && _hud.Visible;
         AreaAiNpc? npc = null; AreaAiMover? before = null; SessionNpcPlace? placeWas = null; AreaAiHost? host = null;
-        _worldFocusSimulationForSelfTest = true; _worldFocused = true; _aiForSmoke = true; SelectSimulatedPadForSelfTest();
+        _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
         try
         {
             var map = mapMode is { Area: { } loaded, AreaStepSnapshot: { } steps } ? new AreaMapRuntime(loaded.Snapshot, steps, loaded.Plan.Chart) : _areaTransitions!.Current;
@@ -53,11 +53,9 @@ public partial class ViewerToolsApp
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(capture, $"wading-{name}.png"));
             }
-            // The dry tiles with open water beside them that a walker can stand on, both of them, nearest first.
-            bool Stands(CellCoord c) => map.Chart.Contains(c) && AreaMapCensus.Stands(map.Steps, map.Chart.ToWorld(c));
-            var shores = area.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).Select(t => map.Chart.ToChart(new AreaStepCell(t.WorldX, t.WorldY))).Where(Stands)
-                .SelectMany(w => new[] { new CellCoord(w.X + 1, w.Y), new(w.X - 1, w.Y), new(w.X, w.Y + 1), new(w.X, w.Y - 1) }).Distinct().Where(c => !Wet(c) && Stands(c))
-                .OrderBy(c => Math.Abs(c.X - home.X) + Math.Abs(c.Y - home.Y)).ToArray();
+            // The dry tiles a walker can step from into the water and back to, nearest first.
+            var shores = area.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).SelectMany(t => AreaMapCensus.OpenNeighbours(map.Steps, new(t.WorldX, t.WorldY))).Distinct()
+                .Select(map.Chart.ToChart).Where(c => map.Chart.Contains(c) && !Wet(c)).OrderBy(c => Math.Abs(c.X - home.X) + Math.Abs(c.Y - home.Y)).ToArray();
             if (shores.Length == 0) { GD.Print(Name + $"NONE map={_readyMapName} (no shore in this window)"); return; }
             void Frame(Vec2 stick) { _areaSmokeTime++; SpellSmokeTick(); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(stick) }, .05, true, SimulationTime.At(_areaSmokeTime, 20)); }
             int sinks = 0, rises = 0, walks = 0; CellCoord shore = default, water = default;
@@ -115,13 +113,14 @@ public partial class ViewerToolsApp
                 for (var i = 0; i < 40 && parts.Length == 0; i++)
                 {
                     Frame(default); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    // The parts and the body of the same drawn frame.
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     var labels = (ShownEyeCandyHost?.Shown() ?? []).Where(o => o.Owner == SessionSpellCaster.Hero).Select(o => $"r{o.Handle.Slot}.{o.Handle.RunId}:").ToArray();
                     parts = [.. _eyeCandyBodies.Where(b => labels.Any(l => b.Key.ObjectIdSha256.StartsWith(l, StringComparison.Ordinal))).Select(b => b.Value)];
                 }
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 var body = Hero();
                 Sunk(body, wet, "the hero " + name);
-                Require(parts.Length > 0 && parts.All(p => Math.Abs(p.Destination.Y + p.Hot!.Value.Y - body!.Destination.Y - body.Hot!.Value.Y) <= 1), $"{name}: the eye candy stands at the body's anchor");
+                Require(parts.Length > 0 && parts.All(p => Math.Abs(p.Destination.Y + p.Hot!.Value.Y - body!.Destination.Y - body.Hot!.Value.Y) <= 1), $"{name}: the eye candy stands at the body's anchor (parts {string.Join(", ", parts.Select(p => p.Destination.Y + p.Hot!.Value.Y))}, body {body!.Destination.Y + body.Hot!.Value.Y})");
                 ShownEyeCandyHost?.Remove(SessionSpellCaster.Hero, entry, -1, true);
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 3); await Picture("hero-" + name);
             }
@@ -132,7 +131,8 @@ public partial class ViewerToolsApp
             WalksOnWater(SessionSpellCaster.Hero, false); SyncAreaBodyStyles();
             await Anchored(true, "in-water-again");
 
-            // An NPC the AI host holds, stood on the shore and in the water by its mover.
+            // An NPC the AI host holds, stood on the shore and in the water by its mover. The host runs only from here: the creatures of the sewers kill a hero who walks.
+            _aiForSmoke = true;
             for (long until = 0; (host = AreaAiHostNow()) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             npc = host?.Scene.Npcs.FirstOrDefault(n => NpcT0Body(n.Row.Key) is { ArtClass: 2 or 12 or 13, Additive: false, Multiply: false } && !session.QueryNpcDead(n.Entity) && !IsAreaCompanion(n.Row.Key));
             if (npc is not null)
@@ -153,7 +153,20 @@ public partial class ViewerToolsApp
                     await Picture(wet ? "npc-water" : "npc-shore");
                 }
             }
-            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())}");
+            // A creature the map data put into the water stands as low, though nothing asked its tile (the sewers have such, the town has none).
+            var stored = host?.Scene.Npcs.Where(n => host.Movers.Of(n.Entity) is null && !session.QueryNpcDead(n.Entity) && NpcT0Body(n.Row.Key) is { ArtClass: 2 or 4 or 12 or 13 }
+                && AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, n.Entity, n.Row))).ToArray() ?? [];
+            if (stored.Length > 0) await WithAreaSmokeCameraHeld(async () =>
+            {
+                var cell = map.Chart.ToChart(new AreaStepCell(stored[0].Origin.X, stored[0].Origin.Y)); var tile = TerrainGeometry.Project(cell.X, cell.Y);
+                _camera!.ResetWorld(new Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 3);
+                for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                Sunk(_canvas.AreaVisibleCommands.FirstOrDefault(c => c.Identity == stored[0].Row.Key), true, "the creature of the map data " + stored[0].Entity);
+                await Picture("stored");
+                return true;
+            });
+            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())} stored={stored.Length}");
         }
         finally
         {

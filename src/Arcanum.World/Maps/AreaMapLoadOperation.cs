@@ -281,14 +281,16 @@ internal static class AreaMapLoadOperation
     {
         if (!steps.IsAdmitted(cell) || steps.Terrain(cell) is not { Disposition: CardinalTraversalDisposition.Open }) return false;
         for (var direction = 1; direction < 8; direction += 2)
-        {
-            var (dx, dy) = direction switch { 1 => (-1, 0), 3 => (0, 1), 5 => (1, 0), _ => (0, -1) };
-            var next = new AreaStepCell(cell.X + dx, cell.Y + dy);
-            if (!steps.IsAdmitted(next)) continue;
-            // Out and back: the tile can be left, and it can be entered (no body blocks it).
-            if (Open(steps, cell, next, direction) && Open(steps, next, cell, (direction + 4) % 8)) return true;
-        }
+            if (OpenBothWays(steps, cell, direction) is not null) return true;
         return false;
+    }
+
+    // Out and back: the tile can be left, and it can be entered (no body blocks it). The neighbour it opens to.
+    internal static AreaStepCell? OpenBothWays(AreaStepSnapshot steps, AreaStepCell cell, int direction)
+    {
+        var (dx, dy) = direction switch { 1 => (-1, 0), 3 => (0, 1), 5 => (1, 0), _ => (0, -1) };
+        var next = new AreaStepCell(cell.X + dx, cell.Y + dy);
+        return steps.IsAdmitted(next) && Open(steps, cell, next, direction) && Open(steps, next, cell, (direction + 4) % 8) ? next : null;
     }
 
     private static bool Open(AreaStepSnapshot steps, AreaStepCell from, AreaStepCell to, int direction)
@@ -406,6 +408,10 @@ public static class AreaMapCensus
 
     /// <summary>Whether the walker can stand on the cell: open terrain and a cardinal step out and back (the spawn rule).</summary>
     public static bool Stands(AreaStepSnapshot steps, AreaStepCell cell) => AreaMapLoadOperation.CanStep(steps, cell);
+
+    /// <summary>The neighbours over a side of an open tile that a walker can step to and back from.</summary>
+    public static IEnumerable<AreaStepCell> OpenNeighbours(AreaStepSnapshot steps, AreaStepCell cell) =>
+        Stands(steps, cell) ? new[] { 1, 3, 5, 7 }.Select(direction => AreaMapLoadOperation.OpenBothWays(steps, cell, direction)).OfType<AreaStepCell>() : [];
 
     public static IReadOnlyList<Entry> Maps(TerrainViewerArguments arguments)
     {
