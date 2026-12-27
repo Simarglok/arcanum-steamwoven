@@ -259,7 +259,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>ARC-DEV-103 (RL9): the residents on the ground of the cells from <paramref name="min"/> to <paramref name="max"/> (both inclusive) of
     /// the open map now; an empty rectangle (a max below a min) answers none.</summary>
-    internal ResidentsQuery QueryResidentsInCells(SessionMapId map, CellCoord min, CellCoord max)
+    public ResidentsQuery QueryResidentsInCells(SessionMapId map, CellCoord min, CellCoord max)
     {
         ThrowIfDisposed();
         if (Residency(map) is not { } residency) return new(ResidencyStatus.NotOpen, []);

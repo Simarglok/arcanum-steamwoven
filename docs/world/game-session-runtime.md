@@ -169,7 +169,7 @@ terrain-viewer test projects; one that gains a production caller becomes public 
 `QueryHeroDeviceUse`, `QueryHeroItemCellPayer`, `QueryItemScriptSlots`, `QueryManaRechargeMaps`, `QueryManaRecharges`,
 `QueryMarkerTrapBaseline`, `QueryMissedLevelSteps`, `QueryNewspaperDeadlines`, `QueryNpcExperience`,
 `QueryObjectLinks`, `QueryObjectState`, `QueryObjects`, `QueryReactions`, `QueryResidencyMap`, `QueryResidentsIn`,
-`QueryResidentsInCells`, `QueryRevealedTownMaps`, `QueryScriptState`, `QuerySectorLights`, `QueryTeleportTile`,
+`QueryRevealedTownMaps`, `QueryScriptState`, `QuerySectorLights`, `QueryTeleportTile`,
 `QueryTrapDeviceRefusal`.
 
 These mutators have no caller in `src` or `tools` either (compiler probe, ARC-DEV-3588) and are `internal` test
