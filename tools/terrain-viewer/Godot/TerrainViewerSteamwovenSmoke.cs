@@ -731,6 +731,7 @@ public partial class ViewerToolsApp
             require(!AreaRoundView.AnyShown || _hud is not { PanelDrawn: true }, $"[{tag}] ARC-UI-4487: the {name} window's lens holds no text of the diagnostic panel");
             await CaptureHudAsync("steamwoven-" + tag + "-" + name, frames);
             if (name == "barter") await CaptureBarterCycleStatesAsync(tag, frames, require); // ARC-UI-4801
+            if (name == "identify") await CheckServiceRestAndClickAsync(tag, frames, require);
             if (plan is not null) CheckBackdrop(tag, name, window.Family, plan, panel, require);
             if (name is "inventory" or "loot" or "barter" or "identify" or "repair") await CheckWindowRowsAsync(tag, name, panel, frames, waitPainted, require);
             // ARC-UI-2694: the lens of the sheet and the map window is a close spot (a mouse-up in its square closes the window): a click on its centre, at the zone place, closes it.

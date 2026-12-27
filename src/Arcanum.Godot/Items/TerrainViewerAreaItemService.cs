@@ -10,13 +10,10 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-1731: the item identify window (the dialog reply `ii`) and the item repair window (`ri`) of the session's hero in the area (exterior,
-// cave and map mode; contract docs/world/item-service-runtime.md, ledger IS1–IS6). The reply ends the talk (the original's interface-mode change,
-// ledger WN1, WN2) and the window opens with the speaker as the service's NPC once nothing else owns input, as the barter window does. The
-// windows are the inventory window's modes 5 and 6 on the interface mode stack (InventoryKind5, InventoryKind6). ARC-UI-1765: with the game's art
-// they draw the original look (the hero's own window with the NPC's image and its generated quote line, IS2), a diagnostic list stays behind the
-// switch and when the art does not read. Clicks run through the model (AreaItemService); Escape, a controller cancel or the button
-// closes it, and the talk does not resume.
+// ARC-UI-1731, ARC-UI-1765: the item identify window (the dialog reply `ii`) and the item repair window (`ri`) of the session's hero in the area (exterior, cave and map mode; contract
+// docs/world/item-service-runtime.md). The reply ends the talk (ledger WN1, WN2) and the window opens with the speaker as the service's NPC once nothing else owns input, as the barter
+// window does: the inventory window's modes 5 and 6 on the interface mode stack, in the original look, with a diagnostic list behind the switch and when the art does not read. The resting
+// pointer and the clicks run through the model (AreaItemService); Escape, a controller cancel or the button closes it, and the talk does not resume.
 public partial class TerrainViewerApp
 {
     private protected AreaItemServicePanel? _servicePanel;
@@ -98,7 +95,8 @@ public partial class TerrainViewerApp
     {
         var panel = new AreaItemServicePanel { InterfaceRules = () => _areaSession?.Rules.Interface }; AddChild(panel); panel.DiagnosticSwitch = DebugMode;
         panel.CloseRequested += EndItemService;
-        panel.ItemClicked += ClickServiceItem;
+        panel.ItemClicked += (entity, ofReply) => ServiceItem(entity, service => service.Click(entity, ofReply));
+        panel.ItemRested += entity => ServiceItem(entity, service => service.Rest(entity), describe: true);
         panel.ArrangeRequested += ServiceArrange;
         panel.StatRequested += ShowStatLines;
         panel.SoundRequested += id => PlayInterfaceSound(id, "item service arrange button");
@@ -124,11 +122,14 @@ public partial class TerrainViewerApp
         SyncAreaItemService(force: true);
     }
 
-    private void ClickServiceItem(string entity)
+    // A click on an item or a rest of the pointer (ledger R6387-1, R6387-2); a rest first describes the item in the message window (0x57CCF0).
+    private void ServiceItem(string? entity, Func<AreaItemService, AreaItemServiceStep?> run, bool describe = false)
     {
-        if (!ItemServiceOpen || _itemService is null || !ItemServiceActive) return;
-        var step = _itemService.Click(entity);
-        GD.Print($"ARC-UI-1731 item service click kind={_itemService.Kind} item={entity} action={step.Action} quote={step.Quote?.Status.ToString() ?? "-"} price={step.Quote?.Price ?? 0} paid={step.Paid} text={step.Text}");
+        if (!ItemServiceOpen || _itemService is not { } service || !ItemServiceActive) return;
+        if (describe && entity is not null) DescribeRestedItem(entity);
+        if (run(service) is not { } step) return;
+        if (step.Action == AreaItemServiceAction.Done) DescribeRestedItem(entity!); // R6387-5: a served item is described anew, an identified one by its true name.
+        GD.Print($"ARC-UI-1731 item service {(describe ? "rest" : "click")} kind={service.Kind} item={entity ?? "-"} action={step.Action} quote={step.Quote?.Status.ToString() ?? "-"} price={step.Quote?.Price ?? 0} paid={step.Paid} text={step.Text}");
         SyncAreaItemService(force: true);
     }
 
@@ -153,7 +154,6 @@ public partial class TerrainViewerApp
         var view = _itemService!.View();
         _servicePanel!.Render(view, ServiceArt(view));
     }
-
 
     private void HandleItemServicePulse(IntentFrame intent)
     {

@@ -888,9 +888,9 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-UI-1765 native observation (stage `barter`, after the barter part, on the live session): the speaker's item identify and then item repair window opened through the path the
-    /// dialog replies `ii` and `ri` take show the original look (the own window's frame with the NPC's image art read, the round view, every art of the window read); a press on the first of the
-    /// hero's grid items quotes it (the item is remembered in the frame and the quote line holds the speaker's generated line) and a close frees the stack. The second press would pay, so none is made.
-    /// <c>ARC_AREA_SERVICE_CAPTURE=PREFIX</c> saves a readback of each window as PREFIX-identify.png and PREFIX-repair.png. Prints counts only.
+    /// dialog replies `ii` and `ri` take show the original look (the own window's frame with the NPC's image art read, the round view, every art of the window read); the pointer resting on the first of the
+    /// hero's grid items quotes it (the item is remembered in the frame and the quote line holds the speaker's generated line) and a close frees the stack. A click would pay, so none is made.
+    /// <c>ARC_AREA_SERVICE_CAPTURE=PREFIX</c> saves a readback of each window before the rest (PREFIX-identify-open.png, PREFIX-repair-open.png) and after it (PREFIX-identify.png, PREFIX-repair.png). Prints counts only.
     /// </summary>
     private async Task<string> ItemServiceArtForSmokeAsync(AreaConversationHost talk, string entity, int speaker)
     {
@@ -912,13 +912,20 @@ public partial class ViewerToolsApp
             Require(panel.RoundViewShown, "the round view shows the game view around the PC");
             var view = panel.ArtView!;
             var quote = "-";
-            // The window's items are the hero's items the model lists (the coins in the grid are not one); a repair without the speaker's skills quotes none.
-            var listed = panel.View!.Items.Select(line => line.Entity).ToHashSet();
-            if (view.Grid.FirstOrDefault(entry => listed.Contains(entry.Entity)) is { } item)
+            // Any item of the grid is quoted, the coins too (IS12): the hero of this stage may carry nothing else.
+            if (view.Grid.FirstOrDefault() is { } item)
             {
-                area.PressAt(AreaInventoryGridArea.CellCentre(item.Slot));
+                if (System.Environment.GetEnvironmentVariable("ARC_AREA_SERVICE_CAPTURE") is { Length: > 0 } before)
+                {
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var open = GetViewport().GetTexture().GetImage();
+                    if (open.SavePng($"{before}-{name}-open.png") != Error.Ok) throw new InvalidOperationException("AREA_SERVICE_CAPTURE_FAILED");
+                }
+                var described = _hotkeyDescriptionsForSelfTest;
+                area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(area.ServiceFrame!.Selected == item.Entity && area.ServiceFrame.Quote.Length > 0, "a press remembered the item and quoted it: " + area.ServiceFrame.Quote);
+                Require(!InterfaceBarsOn || _hotkeyDescriptionsForSelfTest == described + 1, "the resting pointer described the item in the message window");
+                Require(area.ServiceFrame!.Selected == item.Entity && area.ServiceFrame.Quote.Length > 0, "the resting pointer remembered the item and quoted it: " + area.ServiceFrame.Quote);
                 quote = area.ServiceFrame.Quote;
             }
             // ARC-UI-1820: the NPC's image (a kept picture) is printed with whether it fits the name plate (the original draws a larger one regardless; the generated plate it once had to fit is retired, ARC-UI-3143).

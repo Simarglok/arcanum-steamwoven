@@ -16,8 +16,8 @@ namespace Arcanum.TerrainViewer;
 public static partial class TerrainViewerSelfTest
 {
     /// <summary>ARC-UI-1731 over the strict synthetic AREA owner in the production app: with a synthetic hero (an unidentified axe and a damaged
-    /// sword) and a merchant of a synthetic seed, the item identify window opens modal on the interface mode stack with its quotes, two clicks
-    /// pay and identify, the repair window quotes and mends the sword by the merchant's skill, Escape closes, and a replaced session closes it.</summary>
+    /// sword) and a merchant of a synthetic seed, the item identify window opens modal on the interface mode stack with its quotes, one click
+    /// pays and identify, the repair window quotes and mends the sword by the merchant's skill, Escape closes, and a replaced session closes it.</summary>
     private static async Task AssertAreaItemServiceAsync(Node host)
     {
         using var source = new AreaOwnerFixture(motionBodies: true);
@@ -113,14 +113,10 @@ public partial class ViewerToolsApp
             var axe = _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:2", StringComparison.Ordinal));
             axe.EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            await Capture("identify-2-quote");
-            Require(owner.QueryGold() == 1000 && !owner.QueryItemIdentified("kit:2") && _servicePanel.View!.Selected == "kit:2", "the first click only selects and quotes");
-            _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:2", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.QueryGold() == 900 && owner.QueryNpcGold("merchant") == 200 && owner.QueryItemIdentified("kit:2")
-                && _servicePanel.MessageForSelfTest() == "identified kit:2 for 100 gold", "the second click paid 100 and identified the axe: " + _servicePanel.MessageForSelfTest());
+                && _servicePanel.MessageForSelfTest() == "identified kit:2 for 100 gold", "one click paid 100 and identified the axe: " + _servicePanel.MessageForSelfTest());
 
-            await Capture("identify-3-paid");
+            await Capture("identify-2-paid");
             // ARC-DEV-111: Escape opens the menu (kind 3), which closes the window; Escape again continues play.
             InventoryKey(Key.Escape);
             Require(!ItemServiceOpen && MainMenuOpen && WindowPanelsMatchStack, "Escape opened the limited menu, which closed the window");
@@ -137,12 +133,10 @@ public partial class ViewerToolsApp
             await Capture("repair-1-open");
             _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:1", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:1", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.QueryGold() == 900 - quote.Price && owner.QueryItemCondition("kit:1", stock)!.Value.Damage < 20, "the repair was paid and restored hit points: " + _servicePanel.MessageForSelfTest());
             await Capture("repair-2-paid");
 
-            // ARC-UI-1765: the original look over a synthetic art set (blank arts of the original sizes): mode 6's frame with the NPC's generated quote line, a press quotes (and
+            // ARC-UI-1765: the original look over a synthetic art set (blank arts of the original sizes): mode 6's frame with the NPC's generated quote line, a rest of the pointer quotes (and
             // the remembered item is named in the frame), the boxes and the right release do nothing, the switch shows the diagnostic list and back, a release on the round view closes.
             EndItemService(); // the repair window above is still open
             Require(!ItemServiceOpen, "the repair window closed");
@@ -164,9 +158,36 @@ public partial class ViewerToolsApp
                 Require(!panel._lookToggle.Visible && !panel._debugBlock.Visible, "ARC-UI-2615: nothing of the debug mode in or around the original look");
                 panel.DiagnosticSwitch = false;
                 var sword = panel.ArtView!.Grid.Single(item => item.Entity == "kit:1");
+                var gold = owner.QueryGold();
+                area.StillAt(AreaInventoryGridArea.CellCentre(sword.Slot));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(area.ServiceFrame!.Selected == "kit:1" && area.ServiceFrame.Quote.StartsWith("line", StringComparison.Ordinal), "the resting pointer quoted the sword with the generated line: " + area.ServiceFrame.Quote);
+                area.StillAt(new(1, AreaInventoryDrag.FrameHeight - 1));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(area.ServiceFrame is { Selected: null, Quote: "" }, "an empty place cleared the item and its line: " + area.ServiceFrame.Quote);
+                // The pad with nothing remembered: confirm quotes the first item and pays nothing.
+                panel.Confirm();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(area.ServiceFrame.Selected == panel.View!.Items[0].Entity && area.ServiceFrame.Quote.Length > 0 && owner.QueryGold() == gold, "confirm with no item remembered only quotes the first");
+                area.StillAt(new(1, AreaInventoryDrag.FrameHeight - 1));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(area.ServiceFrame is { Selected: null, Quote: "" }, "an empty place clears what the pad quoted: " + area.ServiceFrame.Quote);
+                area.StillAt(AreaInventoryGridArea.CellCentre(sword.Slot));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 area.PressAt(AreaInventoryGridArea.CellCentre(sword.Slot));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(area.ServiceFrame!.Selected == "kit:1" && area.ServiceFrame.Quote.StartsWith("line", StringComparison.Ordinal), "a press quoted the sword with the generated line: " + area.ServiceFrame.Quote);
+                Require(owner.QueryGold() == gold, "the press pays nothing");
+                // The sword is mended or not by the run above: damage it so that the release has a price.
+                Require(owner.DamageItem(owner.Version, "kit:1", stock, 10).Disposition == GameSessionDisposition.Changed, "the sword is damaged again");
+                area.ReleaseAt(AreaInventoryGridArea.CellCentre(sword.Slot));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(owner.QueryGold() < gold && area.ServiceFrame.Quote.Length == 0, $"one release paid for the repair and cleared the line ({gold} -> {owner.QueryGold()}, {area.ServiceFrame.Quote})");
+                // The pad pays with one confirm on the item it quoted.
+                gold = owner.QueryGold();
+                Require(owner.DamageItem(owner.Version, "kit:1", stock, 10).Disposition == GameSessionDisposition.Changed, "the sword is damaged a third time");
+                panel.Confirm();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(owner.QueryGold() < gold, "one confirm paid for the remembered item");
                 var revision = owner.Version.Revision;
                 var stray = 0;
                 area.UseRequested += _ => stray++; area.DropRequested += _ => stray++; area.ItemPicked += _ => stray++;
@@ -187,7 +208,7 @@ public partial class ViewerToolsApp
                 Require(panel.ArtMode, "and the original look again");
                 panel.DiagnosticSwitch = false;
                 // ARC-UI-2071 (ledger DH10): the release of the reply click that opened the window (a press that began over the dialog, a release no press of the window began) reaches the window in both settings
-                // (an item quotes as a click on it, the round view's square closes); a release whose press did not begin over the dialog is no reply's.
+                // (an item is quoted, and paid for in Original only, the round view's square closes); a release whose press did not begin over the dialog is no reply's.
                 {
                     var other = items.First(line => line.Entity != area.ServiceFrame!.Selected).Entity;
                     var otherCell = panel.ArtView!.Grid.Single(item => item.Entity == other).Slot;
@@ -203,13 +224,16 @@ public partial class ViewerToolsApp
                     }
                     try
                     {
-                        var kept = area.ServiceFrame!.Selected;
+                        var (kept, before) = (area.ServiceFrame!.Selected, owner.QueryGold());
                         await ReplyClick(onOther, false); await ReplyClick(onRound, false);
                         Require(ItemServiceOpen && area.ServiceFrame!.Selected == kept && ReplyReleaseTargetForSelfTest is null, "a release whose press did not begin over the dialog is nobody's");
                         await ReplyClick(onOther, true);
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                        Require(ItemServiceOpen && ReplyReleaseTargetForSelfTest == "item-service" && area.ServiceFrame!.Selected == other && area.ServiceFrame.Quote.Length > 0,
+                        Require(ItemServiceOpen && ReplyReleaseTargetForSelfTest == "item-service" && area.ServiceFrame!.Selected == other && area.ServiceFrame.Quote.Length > 0 && owner.QueryGold() == before,
                             $"The release quoted the item under it ({kept} -> {area.ServiceFrame.Selected}, {ReplyReleaseTargetForSelfTest})");
+                        area.StillAt(new(1, AreaInventoryDrag.FrameHeight - 1));
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        Require(area.ServiceFrame is { Selected: null, Quote: "" }, "an empty place clears what the reply's release quoted: " + area.ServiceFrame.Quote);
                         await ReplyClick(onRound, true);
                         Require(!ItemServiceOpen && ReplyReleaseTargetForSelfTest == "item-service", "The release on the round view closed the window");
                         // The window is not there yet at the release: the release waits for it (the viewer opens it a frame later) and is dropped when none opens.
@@ -249,5 +273,38 @@ public partial class ViewerToolsApp
             if (ItemServiceOpen) EndItemService();
             _worldFocusSimulationForSelfTest = simulatedFocus;
         }
+    }
+
+    private bool _serviceRestChecked;
+
+    /// <summary>
+    /// AC1 and AC2 of #6387 on the installed game, once a run, over the open identify window with the bars drawn: the hero gets an unidentified ring; the pointer resting on it describes it in the
+    /// message window and quotes the price, and one release identifies it and pays. The pictures of the three states go where <see cref="CaptureHudAsync"/> puts the window's own.
+    /// </summary>
+    private async Task CheckServiceRestAndClickAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
+    {
+        const int UnidentifiedRing = 8164; // The number a script gives: the item kind holds it plus 20.
+        if (_serviceRestChecked || _areaSession is not { } session || session.QueryHero() is null || session.QueryGold() < ItemServiceRules.IdentifyPrice || _readyArea?.Snapshot is not { } snapshot) return;
+        _serviceRestChecked = true;
+        var made = UseScriptHost(snapshot)?.GiveHeroPrototypeItem(UnidentifiedRing, _inventoryHost!.InsertCheck);
+        var ring = made is { Disposition: GameSessionDisposition.Changed, Item: { } item } ? item : "";
+        require(ring.Length > 0 && !session.QueryItemIdentified(ring), $"item service: the hero holds an unidentified ring ({made?.Failure})");
+        SyncAreaItemService(force: true);
+        await frames(2);
+        var area = _servicePanel!._area;
+        var cell = AreaInventoryGridArea.CellCentre(_servicePanel.ArtView!.Grid.Single(entry => entry.Entity == ring).Slot);
+        var (gold, described) = (session.QueryGold(), _hotkeyDescriptionsForSelfTest);
+        await CaptureHudAsync("steamwoven-" + tag + "-identify-ring", frames);
+        area.StillAt(cell);
+        await frames(2);
+        require(area.ServiceFrame!.Selected == ring && area.ServiceFrame.Quote.Contains("100", StringComparison.Ordinal) && _hotkeyDescriptionsForSelfTest == described + 1 && session.QueryGold() == gold,
+            $"item service: the resting pointer described and quoted the ring without paying ({area.ServiceFrame.Quote}, described {_hotkeyDescriptionsForSelfTest - described})");
+        await CaptureHudAsync("steamwoven-" + tag + "-identify-rested", frames);
+        area.PressAt(cell); area.ReleaseAt(cell);
+        await frames(2);
+        require(session.QueryItemIdentified(ring) && session.QueryGold() == gold - ItemServiceRules.IdentifyPrice && area.ServiceFrame!.Quote.Length == 0 && _hotkeyDescriptionsForSelfTest == described + 2,
+            $"item service: one click identified the ring, paid and described it anew ({gold} -> {session.QueryGold()}, described {_hotkeyDescriptionsForSelfTest - described})");
+        await CaptureHudAsync("steamwoven-" + tag + "-identify-clicked", frames);
+        GD.Print($"ARC-UI-6387 native-smoke service-rest-click PASS [{tag}] gold {gold} -> {session.QueryGold()}");
     }
 }
