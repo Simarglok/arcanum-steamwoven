@@ -58,7 +58,9 @@ public sealed class AreaInventoryTexts
     public string LevelName(int level) => _levels.GetValueOrDefault(level) ?? $"level {level}";
 
     /// <summary>The line on a weapon too heavy for its wearer, <c>"%s: %d"</c> with line 8 and the minimum strength; empty when the game's file gave no line 8. (0x5774E3, ledger R6331-1)</summary>
-    public string MinimumStrength(int strength) => _invenUi.GetValueOrDefault(MinimumStrengthLine) is { } word ? $"{word}: {strength}" : string.Empty;
+    public string MinimumStrength(int strength) => MinimumStrength(_invenUi.GetValueOrDefault(MinimumStrengthLine), strength);
+
+    internal static string MinimumStrength(string? word, int strength) => word is null ? string.Empty : $"{word}: {strength}";
 
     /// <summary>The three lines of the redraw's mode-0 block (IW9, IW24): <c>"%s: %d %s"</c> with the total weight and the unit,
     /// <c>"%s: %s (%d)"</c> with the level's name and the carry weight times the level's threshold / 100, and <c>"%s: %d"</c> with the
