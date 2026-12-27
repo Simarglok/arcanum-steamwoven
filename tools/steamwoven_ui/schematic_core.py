@@ -45,6 +45,7 @@ POCKET_SATURATION = 0.3                 # ... and the least lean to the key agai
 POCKET_PURE = 0.8                       # from this share a pixel is the ground itself, however large the pocket
 POCKET_MAX_SHARE = 0.00025              # of the picture (about 390 px of a generated one; the largest true pocket so far had 173): a larger area of impure key colour is not
 #                                         cleared but fails the gate, for it may be art of a colour near the key (violet or pink on magenta, leaves on green)
+THIN_WIDTH = 8                           # source px: art narrower than this keeps its own colours at the cut (2 px of edge on each side leave it 3 px of interior or less)
 MAX_SCALE = 0.03                        # fit bounds
 MAX_SHIFT = 5.0
 RAMP_BINS = 64
@@ -207,6 +208,18 @@ def clear_pockets(image: pngio.Image, key: str) -> tuple[pngio.Image, dict]:
     return pngio.Image(image.w, image.h, bytearray(data.tobytes()), image.source_alpha), {"cleared": int(cleared.sum()), "left": int(left.sum())}
 
 
+def thin_parts(image: pngio.Image, key: str) -> bytes:
+    """One byte a pixel: 1 on the art no square of `THIN_WIDTH` px fits into. The fit tool reads the outer 2 px on each side of the art as its mix with the ground, so such a
+    line has next to no interior to take its colours from (`fit.key_background`, ARC-UI-6133)."""
+    try:
+        colour, spread = fit.parse_key(key, image)
+    except fit.FitError as error:
+        raise InputError(str(error)) from error
+    rgb = np.frombuffer(bytes(image.data), np.uint8).reshape(image.h, image.w, 4)[..., :3].astype(float)
+    art = ((rgb - colour) ** 2).sum(-1) >= (max(fit.KEY_LOW_MIN, spread + 2) + fit.KEY_SOFT) ** 2
+    return (art & ~ndi.binary_opening(art, np.ones((THIN_WIDTH, THIN_WIDTH)))).astype(np.uint8).tobytes()
+
+
 def key_parchment(image: pngio.Image) -> tuple[pngio.Image, dict]:
     """A drawing on parchment (with or without a ruled grid) as the same drawing on the flat ground `PARCHMENT_KEY`, 4:3. The paper is a quadratic colour field fitted to the
     picture's border, the object what differs from it; long straight lines thinner than `PARCHMENT_LINE` units are the grid. Holes of bare paper stay open. The grid's
@@ -279,11 +292,12 @@ def region_table(mask: np.ndarray, opened: np.ndarray, cutout: np.ndarray, regio
 def cut(image: pngio.Image, key: str = "border", despill: bool = True) -> tuple[np.ndarray, dict]:
     """The fit tool's cut-out of the drawing at the master size, float RGBA, and its report with the gate failures under `gates`."""
     padded, crop = pad_drawing(image)
-    pockets = None
+    pockets = thin = None
     if not fit.has_alpha(padded):
         padded, pockets = clear_pockets(padded, key)
+        thin = thin_parts(padded, key)
     try:
-        master, report = fit.fit_image(padded, (MW, MH), crop=crop, key=key, remove_spill=despill)
+        master, report = fit.fit_image(padded, (MW, MH), crop=crop, key=key, remove_spill=despill, thin_parts=thin)
     except fit.FitError as error:
         raise InputError(str(error)) from error
     report["gates"] = fit.gates(report, (MW, MH))

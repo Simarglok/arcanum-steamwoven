@@ -116,6 +116,28 @@ class CutAndClean(unittest.TestCase):
         self.assertEqual(report["gates"], [])
         self.assertTrue((cutout[110 * 4 - 40, 0:20, 3] > 200).all())
 
+    def test_a_thin_line_keeps_its_dark_edge_unbroken(self):
+        """ARC-UI-6133: a rod of about 4 master px, a bright core over a dark lower edge, whose core is one row in some columns and dark in others. Every column of the ink
+        must hold the dark edge; before, the columns with a bright core became bright from edge to edge and the line a row of dashes."""
+        image = drawing(blob(), 1448, 1086)
+        data = np.frombuffer(bytes(image.data), np.uint8).reshape(image.h, image.w, 4).copy()
+        top, left, right = 900, 400, 900
+        for row, colour in enumerate(((190, 110, 120), (222, 205, 108), (215, 200, 105), (110, 70, 25), (75, 30, 28), (140, 20, 95))):
+            data[top + row, left:right, :3] = colour
+        for x in range(left, right, 40):                       # the edge's place wanders by a pixel, as a drawn line's does
+            data[top:top + 7, x:x + 20] = np.roll(data[top:top + 7, x:x + 20], 1, axis=0)
+        cutout, report = core.cut(pngio.Image(image.w, image.h, bytearray(data.tobytes()), image.source_alpha))
+        self.assertGreater(report["key"]["own_colour_pixels"], 0)
+        scale = core.MW / (image.w * core.UW / (core.UW + 2 * core.SIDE_PAD))
+        first, last = (round((x - image.w * core.SIDE_PAD / (core.UW + 2 * core.SIDE_PAD)) * scale) for x in (left + 10, right - 10))
+        band = cutout[round(top * scale) - 4:round((top + 7) * scale) + 4, first:last]
+        light, solid = band[..., :3] @ core.LUMW, band[..., 3] > 127
+        thickness = solid.sum(0)
+        self.assertTrue(((thickness >= 3) & (thickness <= 6)).all(), (thickness.min(), thickness.max()))
+        darkest, brightest = np.where(solid, light, 255).min(0), np.where(solid, light, 0).max(0)
+        self.assertLess(darkest.max(), 100)                    # the dark edge in every column
+        self.assertGreater(brightest.min(), 130)               # and the bright core
+
     def test_a_drawing_that_is_not_4_3_is_refused(self):
         with self.assertRaises(core.InputError):
             core.cut(drawing(blob(), 600, 600))
