@@ -345,7 +345,7 @@ public sealed class AreaScenePlanTests
         foreach (var shrunk in new[] { false, true })
         {
             var half = shrunk ? 1 : 0;
-            var body = Body(1, flags: shrunk ? AreaBodyStyleRules.Shrunk : 0, scale: scale);
+            var body = Body(1, flags: shrunk ? 0x80u : 0, scale: scale);
             var visual = BodyVisual(body, 121, 81, 61, 71, scale: scale);
             var anchor = Anchor(Drawn(Body(1)));
             void Same(AreaDrawCommand drawn, string how)
