@@ -437,7 +437,6 @@ Session,SessionItemWeight.cs,Items
 Session,SessionObject*.cs,Objects
 Session,SessionRestore*.cs,Saves
 Session,SessionSoundCues.cs,Sound
-Session,SoundRuleProfile.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionTraitArt.cs,Magic
