@@ -92,6 +92,8 @@ class CircleTests(unittest.TestCase):
         self.assertEqual({sk.shadow_of(sk.circles()[art], art) for art in (338, 339, 340)}, {sk.Shadow(1.5, 1.5, 0.6)})
         self.assertAlmostEqual(sk.shadow_of(circle).offset, 13 / 3.6 * 2 * circle.cut / 23.5, places=4)    # without the art: the shared one
         self.assertEqual(sk.shadow_of(sk.circles()[11], 11), sk.shadow_of(sk.circles()[11]))
+        blank = sk.Image(39, 38, bytearray(39 * 38 * 4))
+        self.assertNotEqual(sk.staged(blank, sk.circles()[6], (39, 38), 6).data, sk.staged(blank, sk.circles()[6], (39, 38)).data)   # a sheet shows the art's own
         head = "Dictionary<int, Shadow> OwnShadows = new()\n    {\n"
         self.assertEqual(sk.own_shadows(head + "        // a remark\n        [7] = new(1f, 2.5f, 0.5f),   // why\n    };\n"), {7: sk.Shadow(1.0, 2.5, 0.5)})
         for bad in (head + "        [7] = new(1f, 2.5f),\n    };\n", "no table"):

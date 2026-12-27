@@ -451,9 +451,9 @@ def build_parts(local: Path, tabs: list[Tab], local_root: Path | None = None) ->
 
 # --- the shadow of the sheet (the run-time layer's formula, for the composite) ----------------------------------------------------
 
-def shadow_alpha(circle: Circle, units_x: float, units_y: float, pixel: float) -> float:
-    """`AreaKitRoundParts.ShadowAt`: the disc moved by the offset, a logistic edge of the blur, times the strength, nothing where the part itself is."""
-    s = shadow_of(circle)
+def shadow_alpha(circle: Circle, units_x: float, units_y: float, pixel: float, shadow: Shadow | None = None) -> float:
+    """`AreaKitRoundParts.ShadowAt`: the disc moved by the offset, a logistic edge of the blur, times the strength, nothing where the part itself is. `shadow`: a shadow of the part's own instead of the shared one."""
+    s = shadow or shadow_of(circle)
     moved = math.hypot(units_x - circle.cx - s.offset, units_y - circle.cy - s.offset) - circle.cut
     edge = 1.0 / (1.0 + math.exp(max(-60.0, min(60.0, 1.702 * moved / s.sigma))))
     keep = max(0.0, min(1.0, 0.5 - (math.hypot(units_x - circle.cx, units_y - circle.cy) - circle.cut) / max(pixel, 1e-4)))
@@ -468,8 +468,9 @@ def margin_of(circle: Circle, master: tuple[int, int]) -> tuple[int, int]:
     return int(math.ceil(units * master[0] / circle.width)), int(math.ceil(units * master[1] / circle.height))
 
 
-def staged(part: Image, circle: Circle, master: tuple[int, int]) -> Image:
-    """The part over the wood-like ground with the run-time shadow (the master pixel grid, a margin all round)."""
+def staged(part: Image, circle: Circle, master: tuple[int, int], art: int | None = None) -> Image:
+    """The part over the wood-like ground with the run-time shadow of the `art` (the master pixel grid, a margin all round)."""
+    shadow = shadow_of(circle, art)
     mw, mh = margin_of(circle, master)
     w, h = master[0] + 2 * mw, master[1] + 2 * mh
     out = Image(w, h, bytearray(w * h * 4))
@@ -477,7 +478,7 @@ def staged(part: Image, circle: Circle, master: tuple[int, int]) -> Image:
     for y in range(h):
         for x in range(w):
             px, py = x - mw + 0.5, y - mh + 0.5
-            a = shadow_alpha(circle, px / mx, py / my, 1.0 / mx)
+            a = shadow_alpha(circle, px / mx, py / my, 1.0 / mx, shadow)
             base = [c * (1.0 - a) for c in GROUND]
             if 0 <= px < master[0] and 0 <= py < master[1]:
                 k = (int(py) * master[0] + int(px)) * 4
