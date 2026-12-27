@@ -91,7 +91,7 @@ public sealed class AreaMainMenuTexts
         foreach (var number in Enumerable.Range(FirstHint, HintCount).Append(ButtonHintTitle))
             if (table.Find(number) is { } hint && MesText.Decode(hint, AreaHoverIndex.TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { Length: > 0 } hintText } && hintText.Length <= MaxQuestion)
                 kept[number] = hintText;
-        return new(number => kept.GetValueOrDefault(number), true, $"{MainMenuPath}: {kept.Count} of {ProjectText.Count} texts");
+        return new(number => kept.GetValueOrDefault(number), true, $"{MainMenuPath}: {kept.Count} of {ProjectText.Keys.Count(number => !IsProjectOnly(number))} texts");
     }
 
     /// <summary>The text of a message: the game's when it has it, else the project's.</summary>

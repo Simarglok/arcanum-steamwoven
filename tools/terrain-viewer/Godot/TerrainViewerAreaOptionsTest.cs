@@ -81,7 +81,7 @@ public partial class ViewerToolsApp
             Require(MainMenuOpen && WorldModal && _mainMenu!.Window == AreaMenuWindow.Options && _mainMenuPanel!.HeaderForSelfTest() == "Options: Game",
                 "Options opened the options window at the Game page: " + _mainMenuPanel?.HeaderForSelfTest());
             var panel = _mainMenuPanel!;
-            Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
+            Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Controls  (C)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]),
                 "Game page: " + string.Join("|", Controls()));
             Require(!panel.NoteForSelfTest().Contains("Video: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Violence Filter: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Default Combat Mode: ", StringComparison.Ordinal) && panel.NoteForSelfTest().Contains("Module: ", StringComparison.Ordinal),
@@ -125,7 +125,7 @@ public partial class ViewerToolsApp
             _scene.ChosenRules = _scene.ChosenRules.With(RuleOptions.Standard);
             ApplySessionSettings(_areaSession!);
 
-            // ARC-UI-146: the HD lines (HD, HD pack, generated interface) are no longer in this window: the Game page ends with Rules (ARC-UI-1737: the Controls line and the evidence log's two lines are the Video page's).
+            // ARC-UI-146: the HD lines (HD, HD pack, generated interface) are no longer in this window: the Game page ends with Rules (the Controls line is on the page Controls, the evidence log's line on the Video page).
             Require(Controls().Length == 8 && !Controls().Any(line => line.StartsWith("HD ", StringComparison.Ordinal)), "no HD line: " + string.Join("|", Controls()));
 
             // ARC-UI-021: the Video page's floating text level and speed apply at once.
