@@ -985,6 +985,15 @@ How a slice starts a record in `prompts/schematic/records.json`:
 - Judge it by the shape gate, by eye beside the original, and by the fine detail inside the object (deviation from a local mean, at master size and at 2560x1440), which must not lie below the accepted art 537.
 - A record the picture service refuses is set aside at once: no second attempt and no other wording (owner decision 2026-12-26).
 
+#### The pack for another image service (ARC-UI-6178)
+
+The records that Codex moderation refused are drawn in another service, which the owner chooses and runs ([#6178](https://github.com/Simarglok/arcanum-steamwoven/issues/6178)). The final list of 2026-12-27 has 33 records; picture 767 is equal to 622 and takes its result. Art 529 is on the list although an older accepted drawing with known flaws is in the kit.
+
+- **`schematic_other.py pack`** writes `local/steamwoven-ui/other-service/`, outside `work/<TASK>`, so `tidy --task` leaves it alone. It reads the raw folders of `schematic.py refused`, the descriptions in `prompts/schematic/other-service.json` and the common text `other-service.txt`. Per record: `attach/` (the pictures to send, numbered as the request names them), `prompt.txt`, `more/` (all other sources) and `refused/` (the refused request and Codex's answer); at the top `list.tsv`, `results/` and, written by hand, the owner's instruction in Russian. The tool sends nothing and deletes nothing.
+- **The pictures to send:** LAYOUT, the original without its paper and grid (`original_ink`, the haze under 0.035 taken off); ORIGINAL as the game shows it; ITEM, the item's inventory, worn and schematic pictures on one sheet; STYLE, three accepted drawings, whole and as a piece at their own size.
+- **A request** names the item plainly (from the schematic's name and text, the ingredients and the item's pictures), says what each picture is for, gives the place of every part as shares of the original's width and height, and asks for the pen and wash hand, the light from the upper left and the flat green ground. A part the original almost loses in the paper is described as pale and complete. To check the places, draw them over LAYOUT.
+- **`schematic_other.py return`** takes `results/<ART>.png`, `.jpg` or `.webp`, evens out the ground's compression noise and a rounded 4:3 format (up to 4 % off), and gives the pictures to `schematic.py build`: cut, fit, checks and review sheets into `other-service/checked/`. It installs nothing. Tried on the accepted drawing of art 510 as PNG, as a JPEG of 1184 x 864 and as WebP: every gate passes.
+
 #### Schematic window layers as built (ARC-UI-2933)
 
 Since ARC-UI-5833 the kit's `backdrop.schematic_base` comes from `schematic.py plank --out DIR`: the [original's own plank](#one-plank-of-the-original-arc-ui-5833) with the tabs' cast shadow below; `surface` still makes the page and its ruling.
