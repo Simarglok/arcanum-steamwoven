@@ -360,6 +360,13 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         var walked = new AreaStepCell(world.HeroCell.X, world.HeroCell.Y);
         world.Actions.FarGoal = (walked, walked); // as after a window move: the next one would hand the goal on
         world.AttackCritter(npc, shift: true);
+        if (inRound)
+        {
+            // A second click before the tile ends only adds its flags, as on a near walk.
+            world.Frames(2);
+            Assert.IsNotNull(scene.Grid.State.Segment, "the tile is still under way");
+            Assert.IsNull(world.AttackCritter(npc), "no new order");
+        }
         scene.Until(() => scene.Grid.State.Phase == MovementPhase.Settled && !scene.Walking && world.Actions.Runs.AttackRun is null, 200, "the walk ended");
         world.Frames(30);
         Assert.AreEqual(entered, scene.Cell, $"the hero stands on the tile it was entering: {scene.Why}");

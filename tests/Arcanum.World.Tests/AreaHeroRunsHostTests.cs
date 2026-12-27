@@ -1630,6 +1630,7 @@ public sealed class AreaHeroRunsHostTests
         f.Run(200);
         Assert.IsNull(f.Feet.Following, "the route stopped");
         Assert.AreEqual((1, 1), (f.Session.QueryGoals().InUseCount, f.Feet.Stops.Count), "the tile under way is walked to its end");
+        Assert.IsTrue(f.Host.HighestPriority >= 2, "until then the run counts: a second click starts nothing beside it");
         f.Feet.Settled = true;
         f.Run(100);
         Assert.AreEqual((0, 0), (f.Session.QueryGoals().InUseCount, f.Feet.TurnEnds));
