@@ -103,6 +103,8 @@ public sealed class QuestScenarioNpcDoorRealDataTests
         Assert.IsTrue(open, "a free NPC crossed one of the first 6 closed doors");
 
         // ARC-AI-4169 (ledger DN2): a free NPC passes a door that is locked to the hero (not always locked).
+        // The town's one such portal is a window, which a calm NPC goes round in Steamwoven (ledger R5777), so the walks are the original's from here.
+        world.UseRules(RuleMode.Original);
         var locked = portals.All.Where(p => p.OpenFrame != 0 && !p.UnlockScript && portals.Frame(session, p) == 0 && doors.GoalOf(p) is null
             && portals.Decide(session, p) == AreaPortalUse.Locked && (session.QueryOpenable(portals.Openable(p), p.Baseline).Flags & LockRules.AlwaysLockedBit) == 0)
             .OrderBy(p => AiExecutorRules.Distance(new((int)p.Cell.X, (int)p.Cell.Y), heroCell)).Take(8).ToArray();
