@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -38,11 +39,24 @@ public partial class ViewerToolsApp
                 Require(camera.State.Zoom == floor, $"RESIZE_NOT_FLOORED {camera.State.Zoom} floor {floor}");
                 // Asked below the floor: it stops there. The far frame after the resize is timed (with an overview the zoom may already
                 // have been at the floor, so it can be a steady frame rather than the first one).
-                var clock = System.Diagnostics.Stopwatch.StartNew();
-                camera.SetWorldZoom(CameraPolicy.MinimumZoom / 2, WorldAnchor, viewport);
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                var frameMs = clock.Elapsed.TotalMilliseconds;
+                async Task<double> FarFrameAsync()
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    camera.SetWorldZoom(CameraPolicy.MinimumZoom / 2, WorldAnchor, viewport);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    return clock.Elapsed.TotalMilliseconds;
+                }
+                // ARC-DEV-6300: a busy machine can hold up one frame for a second. A far frame over the limit is timed again, from a near view, so
+                // that the far view is built anew and a slow drawing is slow again.
+                async Task<double> FarFrameAgainAsync()
+                {
+                    camera.SetWorldZoom(1, WorldAnchor, viewport);
+                    await NextFrameAsync();
+                    return await FarFrameAsync();
+                }
+                var frame = await RepeatedFrameLimit.MeasureAsync(FarFrameAsync, FarFrameAgainAsync, CensusFrameBudgetMs);
+                if (frame.AgainMs is not null) GD.Print($"ARC-DEV-6300 smoke slow far frame measured again {frame.Times} size={size}");
                 var zoom = camera.State.Zoom;
                 Require(zoom == floor, $"ZOOM {zoom} floor {floor}");
                 double width = viewport.X / zoom, height = viewport.Y / zoom;
@@ -79,7 +93,7 @@ public partial class ViewerToolsApp
                             $"OVERVIEW_PIXEL {pixel} want {want} sector {under.Sector.X},{under.Sector.Y}");
                         sampledPixels++;
                     }
-                    Require(frameMs < CensusFrameBudgetMs, $"FRAME_BUDGET {frameMs:0}");
+                    Require(frame.Within, $"FRAME_BUDGET {frame.Times}");
                     covered.Add(new { Viewport = new { viewport.X, viewport.Y }, PastWindow = past, Probes = probes.Length });
                 }
                 // At a window's floor (a power of two) the terrain stays in its reduced chunks, not one item per tile.
@@ -88,7 +102,7 @@ public partial class ViewerToolsApp
                     View = new { Width = Math.Round(width), Height = Math.Round(height) }, Inside = inside, Visible = _canvas.AreaVisibleCount,
                     Chunks = _canvas.AreaChunkCount, ChunkLevel = _canvas.AreaChunkLevel, MappingRows = _canvas.AreaMappingRows,
                     TextureBytes = TextureMemoryBytes(),
-                    Objects = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount), FirstFrameMs = Math.Round(frameMs, 1) });
+                    Objects = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount), FirstFrameMs = Math.Round(frame.FirstMs, 1), AgainFrameMs = frame.AgainMs });
             }
             GD.Print("ARC-RENDER-032 native-smoke zoom floor PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName, Window = window, Bounds = new { bounds.Width, bounds.Height }, Observed = observed,

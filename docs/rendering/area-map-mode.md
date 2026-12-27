@@ -1027,7 +1027,9 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   map's edge; at the smoke's window size and at 2560 × 1440 the zoom reaches its floor, the view stays inside the overview's
   bounds, past the window on the large display, every corner and edge midpoint of the view falls on the core or an overview
   sector, a pixel near the view's lower left corner shows its sector's colour, the overview is drawn, and the far frame keeps
-  within the census frame budget). Tests: `AreaTerrainOverviewTests` (sectors, colours and the fallback, diamonds, bounds, the
+  within the census frame budget; a far frame over it is timed once more, from a near view so that the far view is built anew, and only a
+  second time over it fails: one slow frame of a busy machine is not a slow drawing (ARC-DEV-6300, `RepeatedFrameLimit`); the log names both
+  times). Tests: `AreaTerrainOverviewTests` (sectors, colours and the fallback, diamonds, bounds, the
   floor), `TerrainEditorColourTests` (the colour messages).
 - **Zoom floor (ARC-RENDER-032).** Without a terrain overview (ARC-RENDER-034, above), on a map loaded as a window the smallest zoom is not the viewer's ordinary 1/8 but
   the smallest power of two (1/2^k), at least 1/8, at which the view is no wider and no taller than the window's drawn
