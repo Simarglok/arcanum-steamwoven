@@ -149,6 +149,7 @@ public partial class ViewerToolsApp
         using var before = await Shot();
         var trace = new List<string>();
         var worst = 0;
+        trace.Add($"strips {string.Join(" ", _gameBarPanel!._strips.Values.Select(strip => strip.GetGlobalRect()))} clock {_gameBarPanel._clock.GetGlobalRect()}");
         async Task Watch(string when)
         {
             for (var frame = 1; frame <= QuantityStillFrames; frame++)
@@ -185,16 +186,13 @@ public partial class ViewerToolsApp
         var visible = GetViewport().GetVisibleRect().Size;
         QuantityStillRequire(before.GetSize() == now.GetSize(), "the pictures have one size");
         var scale = new Vector2(before.GetWidth(), before.GetHeight()) / visible;
-        var strip = _gameBarPanel!.ScreenFrame(visible);
         var unit = area.FrameScale;
-        Rect2 Bar(float x, float y, float width, float height) => new(strip.Origin + new Vector2(x, y) * strip.Scale, new Vector2(width, height) * strip.Scale);
         // The clock's window runs with the game time.
-        List<Rect2> left = [.. AreaRoundView.VisibleRects().Select(rect => rect.Grow(3 * unit)), _quantityPaneView!._background.GetGlobalRect().Grow(1),
-            Bar(AreaClockLayout.WindowX, AreaClockLayout.WindowY, AreaClockLayout.WindowWidth, AreaClockLayout.WindowHeight)];
+        List<Rect2> left = [.. AreaRoundView.VisibleRects().Select(rect => rect.Grow(3 * unit)), _quantityPaneView!._background.GetGlobalRect().Grow(1), _gameBarPanel!._clock.GetGlobalRect()];
         // The barter window takes the asked item's art, at most 4 x 4 cells from its slot, off the grid (ledger QW2).
         if (ReferenceEquals(area, _barterPanel?._area))
             left.Add(new(window.Position + (AreaInventoryGridArea.CellCentre(slot) - Vector2.One * AreaInventoryDrag.CellPixels / 2) * unit, Vector2.One * 4 * AreaInventoryDrag.CellPixels * unit));
-        Rect2[] held = [window, Bar(0, 0, AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.TopHeight), Bar(0, AreaGameBarLayout.BottomTop, AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight)];
+        Rect2[] held = [window, .. _gameBarPanel._strips.Values.Select(strip => strip.GetGlobalRect())];
         var (width, height) = (before.GetWidth(), before.GetHeight());
         using var first = (Image)before.Duplicate();
         using var second = (Image)now.Duplicate();
