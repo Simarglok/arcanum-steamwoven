@@ -125,7 +125,7 @@ public static class AreaKitRoundParts
     /// <summary>
     /// The buttons whose shadow in the original is not the shared one, fitted to the light beside them in the original's windows (2560x1440): the doll, bag and arrange buttons and the dialog box's two
     /// cast a short one, the schematic window's list tabs a long one with a sharper edge. Every other part keeps the
-    /// shared shadow, which matches the original there. The kit tools read this table (<c>school_kit.own_shadows</c>). (ARC-UI-5924)
+    /// shared shadow, which matches the original on the mean of its group. The kit tools read this table (<c>school_kit.own_shadows</c>). (ARC-UI-5924)
     /// </summary>
     private static readonly Dictionary<int, Shadow> OwnShadows = new()
     {
