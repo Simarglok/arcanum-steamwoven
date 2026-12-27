@@ -73,6 +73,12 @@ public partial class ViewerToolsApp
                 require(doll && barter && held ? places.Count == 1 && places.Single().Position == new Vector2(x, y) : places.Count == 0,
                     $"[{tag}] the {window} window with the other party's {(doll ? "doll" : "bag")} shown draws the corner picture of art {art} only in the barter window's doll view (drew it at {string.Join(" ", places)})");
             }
+            // The bag's pit lies under the loot window's doll cover, but its soft edge would show above it: it is left out with the doll shown. (ARC-UI-5922)
+            if (!barter)
+            {
+                var pits = AreaKitFixturesProbes.PlacesForSelfTest("fixture.holder_pit_loot");
+                require(pits.Count == (doll ? 0 : 1), $"[{tag}] the {window} window with the other party's {(doll ? "doll" : "bag")} shown draws the bag's pit {(doll ? "nowhere" : "once")} (drew it at {string.Join(" ", pits)})");
+            }
             RequireSlotCovers(tag, $"{window} window with the other party's {(doll ? "doll" : "bag")} shown", BodySlotPlaces,
                 slot => area._view?.BodyDoll.FirstOrDefault(entry => entry.Slot == slot)?.Entity, doll, require);
             // ARC-UI-5452: the merchant's plain cover begins below the quote field's rim, where art 337's opaque rows do; the loot and steal windows' one (art 349) at its own top.

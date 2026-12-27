@@ -146,9 +146,9 @@ SOURCES: dict[str, tuple[str, ...]] = {
     SCHEMATIC: ("Previous { get; } = (204, 16)", "Next { get; } = (687, 16)", "Assemble { get; } = (76, 324)", "found ? (29, 248) : (29, 160)", "(707, 17 + 45 * Check(discipline))",
                 "DisciplineArts = [355, 356, 361, 362, 363, 364, 368, 369]"),
     WORLD_MAP: ("(ZoomArt, 20, 165)", "(WholeArt, 19, 267)", "(TravelArt, 698, 312)", "(CompassArt, 375, 347)", "ZoomArt = 811, WholeArt = 812, TravelArt = 813, CompassArt = 139"),
-    KIT_LENS: ("[SteamwovenKitWindow.Inventory] = (11, 8)", "[SteamwovenKitWindow.Loot] = (11, 8)", "[SteamwovenKitWindow.Barter] = (11, 8)", "[SteamwovenKitWindow.BarterFollower] = (11, 8)",
-               "[SteamwovenKitWindow.Character] = (12, 9)", "[SteamwovenKitWindow.Logbook] = (25, 23)", "[SteamwovenKitWindow.Schematic] = (50, 25)",
-               "[SteamwovenKitWindow.Reading] = (25, 23)", "[SteamwovenKitWindow.WorldMap] = (25, 23)"),
+    KIT_LENS: ("[SteamwovenKitWindow.Inventory] = (11, 9)", "[SteamwovenKitWindow.Loot] = (11, 9)", "[SteamwovenKitWindow.Barter] = (11, 9)", "[SteamwovenKitWindow.BarterFollower] = (11, 9)",
+               "[SteamwovenKitWindow.Character] = (12, 10)", "[SteamwovenKitWindow.Logbook] = (25, 24)", "[SteamwovenKitWindow.Schematic] = (50, 26)",
+               "[SteamwovenKitWindow.Reading] = (25, 24)", "[SteamwovenKitWindow.WorldMap] = (25, 24)"),
     LENS_PLACE: ("X = 11, Y = 9", "Side = 89"),
     COMPOSER: ("Tab(tab).Y), (0.5, 0.0))", "FollowerPlateX = 145, FollowerPlateY = 26", "DollCornerY = 311.04f", '("fixture.name_pit", 403.8f, 24.2f)', '("fixture.weapon_frame", 369f, DollCornerY)', '("fixture.shield_frame", 594f, DollCornerY)'),
     STAND_INS: ('"fixture.name_pit", 113, 21', '"fixture.weapon_frame", 21, SteamwovenKitTable.DollCornerY', '"fixture.shield_frame", 246, SteamwovenKitTable.DollCornerY', '"fixture.holder_frame_loot", 181f, 31f',
@@ -188,13 +188,13 @@ WINDOWS: dict[str, list[Control]] = {
                       + _rings("bar_ring", (52.4, 250.2), (52.4, 300.2), (52.4, 351.2), (266.4, 251.2), (266.4, 301.2), (266.4, 351.2))),
     "race (undrawn)": _rings("choice_ring", (221.3, 344.1), (301.3, 344.1)),
     "portrait and name (undrawn)": _rings("choice_ring", (594.3, 339.1), (687.3, 339.1)),
-    "inventory": _BOXES + _ARRANGE + _controls((54, 71), (676, "totalattack", 29, 318)) + _controls((83, 71), (677, "totaldefens", 254, 319)) + _doll(21, (113, 21)) + _lens(11, 8),
+    "inventory": _BOXES + _ARRANGE + _controls((54, 71), (676, "totalattack", 29, 318)) + _controls((83, 71), (677, "totaldefens", 254, 319)) + _doll(21, (113, 21)) + _lens(11, 9),
     "loot": (_BOXES + _ARRANGE + _HERO_DOLL + _controls((51, 50), (808, "takeallbutt", 301, 47)) + _controls((28, 27), (338, "pd_lil_butt", 23, 108), (339, "inven_lil_butt", 74, 108))
-             + _HOLDER_FRAME + _lens(11, 8)),
+             + _HOLDER_FRAME + _lens(11, 9)),
     "barter": (_BOXES + _ARRANGE + _HERO_DOLL + _controls((80, 43), (345, "gamble_box_off gamble_box_on gamble_box_ill", 703, 236))
                + _controls((28, 27), (338, "pd_lil_butt", 8, 123), (339, "inven_lil_butt", 46, 123))
                + _controls((23, 23), (757, "mpcycleleftbutton", 155, 55), (758, "mpcyclerightbutton", 253, 55))
-               + _HOLDER_FRAME + _fittings(("fixture", "follower_plate", 145, 26, (140, 80))) + _rings("cycle_ring", (166.5, 66.5), (264.5, 66.5)) + _lens(11, 8)),
+               + _HOLDER_FRAME + _fittings(("fixture", "follower_plate", 145, 26, (140, 80))) + _rings("cycle_ring", (166.5, 66.5), (264.5, 66.5)) + _lens(11, 9)),
     "character": (_controls((39, 39), (34, "char_common_skills", 527, 11), (35, "char_tech_skills", 595, 11), (36, "char_spells_skills", 663, 11)) + _controls((32, 32), (568, "char_schem_skills", 754, 21))
                   + _controls((19, 19), *[(23, "char_minus oldchar_minus", 409 if row < 2 else 170 if row < 6 else 313, y) for row, y in enumerate(_SHEET_ROWS)],
                               *[(24, "char_plus oldchar_plus", 465 if row < 2 else 224 if row < 6 else 367, y) for row, y in enumerate(_SHEET_ROWS)])
@@ -202,18 +202,18 @@ WINDOWS: dict[str, list[Control]] = {
                   + _controls((21, 21), *[(770, "char_htftminus", 409, y) for y in _SHEET_ROWS[:2]], *[(771, "char_htftplus", 465, y) for y in _SHEET_ROWS[:2]])
                   + _fittings(*[("fixture", "stat_oval", x, 105 + 40 * row, (80, 44)) for row in range(4) for x in (167, 310)], ("fixture", "align_dial", 3, 128, (109, 111)),
                               ("fixture", "health_disc", 405, 122, (87, 68)), ("fixture", "fatigue_disc", 405, 192, (87, 67)))
-                  + _rings("sheet_tab_ring", (547, 30.5), (615, 30.5), (683, 30.5)) + _lens(12, 9)),
+                  + _rings("sheet_tab_ring", (547, 30.5), (615, 30.5), (683, 30.5)) + _lens(12, 10)),
     "logbook": (_controls((46, 41), (265, "tab_note", 696, 42), (267, "tab_quest", 696, 88), (271, "tab_rep", 696, 134), (266, "tab_blesscurse", 695, 180), (270, "tab_egoinjure", 696, 226),
                           (268, "tab_backgrnd", 696, 272), (269, "tab_keys", 696, 318)) + _controls((18, 22), (272, "pageturn_l", 213, 36), (273, "pageturn_r", 675, 36))
-                + _lens(25, 23)),
-    "reading": _controls((18, 22), (495, "wrtnbooklarro", 213, 36), (496, "wrtnbookrarro", 675, 36)) + _lens(25, 23),
+                + _lens(25, 24)),
+    "reading": _controls((18, 22), (495, "wrtnbooklarro", 213, 36), (496, "wrtnbookrarro", 675, 36)) + _lens(25, 24),
     "world map": (_controls((111, 56), (811, "mapzoombut", 20, 165)) + _controls((106, 56), (812, "mapwholebut", 19, 267)) + _controls((57, 57), (813, "maptravelbut", 698, 312))
-                  + _controls((45, 45), (139, "navbutton", 375, 347)) + _lens(25, 23)),
+                  + _controls((45, 45), (139, "navbutton", 375, 347)) + _lens(25, 24)),
     "schematic": (_controls((18, 22), (372, "schm_larrow", 204, 16), (373, "schm_rarrow", 687, 16)) + _controls((51, 51), (357, "combinebutt", 76, 324))
                   + _controls((37, 36), (6, "bgrn_but", 29, 160), (6, "bgrn_but", 29, 248))
                   + _controls((27, 40), *[(art, f"{name}_tab", 707, 17 + 45 * i) for i, (art, name) in enumerate(zip((355, 356, 361, 362, 363, 364, 368, 369), _DISCIPLINES))])
                   + _fittings(("fixture", "schem_channel", 33, 315, (137, 70)), ("fixture", "gear_hat", 71, 141, (94, 80)), ("fixture", "gear_scroll", 65, 228, (109, 82)),
-                              ("plate", "schematic_wide_button", 66 / UNIT, (1230 - 148) / UNIT, (167, 98))) + _lens(50, 25)),
+                              ("plate", "schematic_wide_button", 66 / UNIT, (1230 - 148) / UNIT, (167, 98))) + _lens(50, 26)),
     "options": _controls(OPTION_ARROW, *[row for x in (261, 531) for y in (122, 197, 272, 347) for row in ((667, "sldrbutt_l_arrow", x + 6, y + 21), (668, "sldrbutt_r_arrow", x + 180, y + 21))]),
 }
 
