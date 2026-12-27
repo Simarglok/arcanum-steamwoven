@@ -1,3 +1,5 @@
+using GamepadLab.Core;
+
 namespace Arcanum.Input;
 
 /// <summary>The name and GUID a pad reports (Godot <c>Input.GetJoyName/GetJoyGuid</c>); either may be missing.</summary>
@@ -73,6 +75,18 @@ public sealed class ControllerFoundation
 
     /// <summary>Whether the pause rules of the scheme stop real time now (<see cref="PadPauseRules"/>).</summary>
     public bool HoldsPause(PadPauseSurface open, bool inRound) => PadPauseRules.Holds(Settings, Device, RadialOpen ? open | PadPauseSurface.Radial : open, inRound);
+
+    private bool _pauseSeen;
+
+    /// <summary>The pause of the rules began (true) or ended (false) since the last call; null when nothing changed.</summary>
+    public bool? PauseChanged(bool held) => held == _pauseSeen ? null : _pauseSeen = held;
+
+    /// <summary>The world's stick context with the player's deadzone and sensitivity of each stick while a scheme is chosen; without one it stays as it is.</summary>
+    public InputContext Tune(InputContext context) => Settings.Choice == ControlChoice.Original ? context : context with
+    {
+        ActorDeadzone = Settings.Preferences.LeftStick.DeadzoneRadius, CameraDeadzone = Settings.Preferences.RightStick.DeadzoneRadius,
+        LeftStickFactor = Settings.Preferences.LeftStick.SensitivityFactor, RightStickFactor = Settings.Preferences.RightStick.SensitivityFactor
+    };
 
     /// <summary>Set by the radial's host while a radial is on screen.</summary>
     public bool RadialOpen { get; set; }

@@ -47,18 +47,8 @@ public partial class TerrainViewerApp
     /// <summary>Applies the settings the host holds (a start, a read of the settings file, a run-time switch).</summary>
     private void ConfigureControllers() => Controllers.Apply(_gameSettings.Controls);
 
-    /// <summary>The player's stick settings while a scheme is chosen; null leaves the sticks as they are without one.</summary>
-    private PadPreferences? PadSticks => Controllers.Settings.Choice == ControlChoice.Original ? null : Controllers.Settings.Preferences;
-
-    /// <summary>What is open for the pause rules of a pad scheme. A rest and a journey are the passing of time itself, so their windows do not count while
-    /// they run; the death screen, a movie and the diagnostic panels are no windows of the game.</summary>
-    private PadPauseSurface PadPauseSurfaces => _restFlow?.Run is { Pending: true } || WorldMapTravelling || HeroDeathCovering ? PadPauseSurface.None
-        : (AnyWindowOpen || MainMenuOpen || FateOpen ? PadPauseSurface.Window : PadPauseSurface.None)
-            | (_interfaceWindows.Stack.Current is InterfaceMode.SpellTarget or InterfaceMode.SkillTarget or InterfaceMode.ItemTarget or InterfaceMode.FollowerOrder
-                ? PadPauseSurface.TargetPick : PadPauseSurface.None);
-
-    private protected bool PadPauseHeld => Controllers.HoldsPause(PadPauseSurfaces, InTurnBasedRound);
-    private bool _padPauseShown;
+    private protected bool PadPauseHeld => Controllers.HoldsPause(AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
+        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering), InTurnBasedRound);
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     private protected int[]? _hostPadsForSelfTest;
@@ -109,7 +99,7 @@ public partial class TerrainViewerApp
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
-        if (PadPauseHeld != _padPauseShown) RecordPadPause(_padPauseShown = !_padPauseShown);
+        if (controllers.PauseChanged(PadPauseHeld && !WorldMenuPause) is { } paused) RecordPadPause(paused);
         // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
         var context = !IsWorld || WorldModal ? PromptContext.Modal : PromptContext.Play;
         var text = controllers.Strip(context);

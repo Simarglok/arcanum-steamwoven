@@ -305,8 +305,8 @@ a pad for A, B and C, the touch screen for C. With the mouse or keyboard in hand
 - **Pause** (`PadPauseRules`, `PadPauseSurface`). While a radial, a target pick (spell, skill, item, follower order) or a window of the game is open, real
   time stops; it goes on at the close with no time caught up. The answer joins the menu's own reason in `WorldPause`, the one value both frame drivers get,
   so there is one pause path (FR-UI-008). A turn-based round is left alone. A rest and a world-map journey under way are not stopped, since they are the
-  passing of time. The death screen, a movie, the diagnostic palette and the bug report do not count. Taking the mouse while a window is open lets the
-  world run on. The evidence log gets `pause-on` and `pause-off`.
+  passing of time, nor is a theft under way in the steal window: the hero walks up and uses the skill in the world before the window answers. The death screen, a movie, the diagnostic palette and the bug report do not count. Taking the mouse while a window is open lets the
+  world run on. The evidence log gets `pause-on` and `pause-off`; the Esc menu writes neither.
 - **Actions, holds and chords** (`PadActions` over `PromptBindings`). A scheme's table has one row for an action: its one button or one trigger, its prompt and
   whether it is held. A row with two inputs is refused when the table is made, so no action needs a chord. Every held row works in both ways of `PadHoldMode`:
   on while the input is down, or on from one press to the next. The prompt says "Hold" only in the first. A remap moves the input and the prompt together.

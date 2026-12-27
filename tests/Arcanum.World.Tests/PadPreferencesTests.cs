@@ -76,7 +76,45 @@ public sealed class PadPreferencesTests
         var tuned = Frame(full, full, none, .5, 1.5);
         Assert.AreEqual(normal.Movement.X * .5, tuned.Movement.X, 1e-9);
         Assert.AreEqual(normal.CameraPan.X * 1.5, tuned.CameraPan.X, 1e-9);
-        Assert.AreEqual(Frame(none, none, full, 1, 1), Frame(none, none, full, .5, 1.5) with { }, "the keys alone are as before");
+        var keys = Frame(none, none, full, 1, 1);
+        Assert.AreEqual(keys, Frame(none, none, full, .5, 1.5), "the keys alone are as before");
+        var both = Frame(full, full, full, .5, 1.5);
+        Assert.AreEqual(keys.Movement.X, both.Movement.X, 1e-9, "a slow stick does not slow the key");
+        Assert.AreEqual(keys.CameraPan.X * 1.5, both.CameraPan.X, 1e-9, "a fast stick keeps its speed beside the key");
+    }
+
+    [TestMethod]
+    public void The_world_takes_the_stick_settings_only_with_a_scheme()
+    {
+        var plain = new InputContext(CameraDeadzone: .31, ActorDeadzone: .27);
+        var settings = new ControlSchemeSettings { Preferences = new() { LeftStick = new(0, 10), RightStick = new(10, 0) } };
+        ControllerFoundation With(ControlChoice choice) => new(_ => default, settings: settings.WithChoice(choice));
+        Assert.AreEqual(plain, With(ControlChoice.Original).Tune(plain));
+        foreach (var choice in new[] { ControlChoice.Direct, ControlChoice.Pointer, ControlChoice.TouchPad })
+        {
+            var tuned = With(choice).Tune(plain);
+            Assert.AreEqual((.10, 1.5), (Math.Round(tuned.ActorDeadzone, 9), tuned.LeftStickFactor), choice.ToString());
+            Assert.AreEqual((.30, .5), (Math.Round(tuned.CameraDeadzone, 9), tuned.RightStickFactor), choice.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void The_interface_modes_name_the_surface_and_a_window_that_waits_for_the_world_does_not_count()
+    {
+        foreach (var mode in Enum.GetValues<InterfaceMode>())
+        {
+            var pick = mode is InterfaceMode.SpellTarget or InterfaceMode.SkillTarget or InterfaceMode.ItemTarget or InterfaceMode.FollowerOrder;
+            Assert.AreEqual(pick ? PadPauseSurface.TargetPick : PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, false), mode.ToString());
+            Assert.IsTrue(AreaPadPause.Surfaces(mode, true, false).HasFlag(PadPauseSurface.Window));
+            Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, true, true));
+        }
+    }
+
+    [TestMethod]
+    public void The_log_hears_of_each_pause_once()
+    {
+        var foundation = new ControllerFoundation(_ => default);
+        CollectionAssert.AreEqual(new bool?[] { null, true, null, false, null }, new[] { false, true, true, false, false }.Select(foundation.PauseChanged).ToArray());
     }
 
     private static readonly PromptBindings Rows = new([

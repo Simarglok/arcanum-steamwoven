@@ -223,13 +223,12 @@ public partial class TerrainViewerApp
         QuarantineWorld();
     }
     private protected void SelectStartupPads() => _worldReducer.SetStartupDevices(LivePads());
-    private protected InputContext WorldContext(double delta = 0, bool advance = false) => new(
-        CameraDeadzone: PadSticks?.RightStick.DeadzoneRadius ?? _worldSettings.CameraDeadzone, ActorDeadzone: PadSticks?.LeftStick.DeadzoneRadius ?? _worldSettings.ActorDeadzone,
+    private protected InputContext WorldContext(double delta = 0, bool advance = false) => Controllers.Tune(new(
+        CameraDeadzone: _worldSettings.CameraDeadzone, ActorDeadzone: _worldSettings.ActorDeadzone,
         CameraSensitivity: _worldSettings.CameraSensitivity, ActorSensitivity: _worldSettings.ActorSensitivity,
         Delta: delta, Zoom: _camera?.State.Zoom ?? 1, InvertCameraX: _worldSettings.InvertCameraX,
         InvertCameraY: _worldSettings.InvertCameraY, Modal: WorldModal || WorldUiFocus, AdvanceTime: advance)
-    { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView,
-      LeftStickFactor = PadSticks?.LeftStick.SensitivityFactor ?? 1, RightStickFactor = PadSticks?.RightStick.SensitivityFactor ?? 1 };
+    { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView });
 
     private protected void QuarantineWorld() => WorldObservation(() => QuarantineWorldObserved(true));
     /// <summary>ARC-RENDER-3362: the frame of a window without complete input (no focus): quarantine, then the frame's neutral advance, with one publication of the
