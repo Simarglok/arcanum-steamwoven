@@ -102,7 +102,7 @@ public partial class ViewerToolsApp
         var canvas = _canvas!;
         var (profile, previousSource, budget) = (canvas.VisualProfile, canvas.HdSource, canvas.HdBudget);
         var previousGate = canvas.WorldSpritesFromPack;
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-ui-006-save-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-ui-006-save-");
         _saveLibraryForSelfTest = new(directory);
         try
         {
@@ -162,7 +162,7 @@ public partial class ViewerToolsApp
         // ARC-UI-3143: HD On is the Steamwoven layout now; this invariance check measures the whole-factor world and click geometry, so the layout is suspended for it (ARC-UI-2452).
         var suspended = SteamwovenHud.Suspended; SteamwovenHud.Suspended = true;
         _worldFocusSimulationForSelfTest = true;
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-006-smoke-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-006-smoke-");
         HdFrameSource? source = null;
         try
         {
@@ -257,7 +257,7 @@ public partial class ViewerToolsApp
         if (!SelfTestBootstrap || _readyArea is null || _areaSession is null || _canvas is null) throw new InvalidOperationException("ARC-UI-006 app self-test: a published area is required");
         var simulatedFocus = _worldFocusSimulationForSelfTest;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-006-app-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-006-app-");
         var previousPath = OS.GetEnvironment(VisualProfileSettingsStore.TestVariable);
         var previousGate = _canvas.WorldSpritesFromPack;
         HdFrameSource? source = null;

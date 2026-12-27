@@ -61,7 +61,7 @@ public partial class ViewerToolsApp
     internal void PrepareMainMenuForSelfTest()
     {
         if (!SelfTestBootstrap) throw new InvalidOperationException("AREA_MAIN_MENU_SELF_TEST_ONLY");
-        _mainMenuDirectoryForSelfTest = System.IO.Directory.CreateTempSubdirectory("arc-ui-011-").FullName;
+        _mainMenuDirectoryForSelfTest = ViewerAutomatedStorage.TempFolder("arc-ui-011-");
         _saveLibraryForSelfTest = new(_mainMenuDirectoryForSelfTest);
         _heroLoaderForSelfTest = SyntheticHero;
         // ARC-UI-038: the synthetic menu has no shop map: the opening shop is the kit alone, with the reason.

@@ -1,0 +1,46 @@
+using GamepadLab.Core;
+
+namespace Arcanum.Input;
+
+/// <summary>How an action that is held works (concept §0.7): on while its input is down, or switched on by one press and off by the next.</summary>
+public enum PadHoldMode { Hold, Toggle }
+
+/// <summary>One stick's deadzone and sensitivity as sliders of 0 to 10. The middle is the normal value, each step is 10 %, so an end is half as much or
+/// half as much again (concept §0.7: ±50 %).</summary>
+public sealed record StickTuning(int Deadzone = StickTuning.Middle, int Sensitivity = StickTuning.Middle)
+{
+    public const int Middle = 5, Max = 10;
+    /// <summary>The deadzone at the middle of the slider, the one the sticks had before the setting.</summary>
+    public const double NormalDeadzone = .20;
+
+    public static StickTuning Default { get; } = new();
+
+    public double DeadzoneRadius => NormalDeadzone * Factor(Deadzone);
+    public double SensitivityFactor => Factor(Sensitivity);
+
+    /// <summary>What the stick asks for: nothing inside the deadzone, then a length that grows evenly up to the sensitivity at full deflection.</summary>
+    public Vec2 Apply(Vec2 raw) => double.IsFinite(raw.X) && double.IsFinite(raw.Y) ? Vec2.CircularDeadzone(raw, DeadzoneRadius) * SensitivityFactor : default;
+
+    public StickTuning Validated() => new(Valid(Deadzone), Valid(Sensitivity));
+
+    private static int Valid(int step) => step is >= 0 and <= Max ? step : Middle;
+    private static double Factor(int step) => (Valid(step) + Middle) / (double)Max;
+}
+
+/// <summary>The player's switches for playing with a pad (concept §0.6, §0.7). They belong to the player's settings, not to a save, and act only while a
+/// scheme is chosen.</summary>
+/// <param name="PauseRealTime">An open radial, target pick or window stops real time (<see cref="PadPauseRules"/>).</param>
+public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds = PadHoldMode.Hold)
+{
+    public static PadPreferences Default { get; } = new();
+
+    public StickTuning LeftStick { get; init; } = StickTuning.Default;
+    public StickTuning RightStick { get; init; } = StickTuning.Default;
+
+    public PadPreferences Validated() => this with
+    {
+        Holds = Enum.IsDefined(Holds) ? Holds : PadHoldMode.Hold,
+        LeftStick = LeftStick.Validated(),
+        RightStick = RightStick.Validated(),
+    };
+}

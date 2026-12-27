@@ -15,7 +15,7 @@ public partial class ViewerToolsApp
         if (_canvas is null || _readyArea is not { } area) { GD.Print("ARC-RENDER-5871 native-smoke visitor-facing NONE (no map)"); return; }
         var (aiBefore, focused, hudWas, library) = (_aiForSmoke, _worldFocused, _hud?.Visible ?? false, _saveLibraryForSelfTest);
         var capture = System.Environment.GetEnvironmentVariable("ARC_VISITOR_FACING_CAPTURE");
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-render-5871-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-render-5871-");
         // The quick save the transfer stage loads after this one stays as it is.
         _saveLibraryForSelfTest = new(saves);
         AreaCompanion Companion() => _areaCompanions!.Companions.Single(c => c.Entity == entity);

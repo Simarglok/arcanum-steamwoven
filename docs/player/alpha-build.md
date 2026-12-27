@@ -1,9 +1,11 @@
 # Arcanum Steamwoven alpha: install and first start
 
 This is the instruction for a player of the packaged alpha build (ARC-DEV-047, Windows ARC-DEV-048). The build is a test build of an unfinished
-reimplementation: it opens the launcher and the original main menu, and much of the game is not there yet
+reimplementation: the game can be played, but it is an alpha and not complete
 ([component catalogue](../project/status.md)). It contains **no game content**: it reads the files of your own copy of
-*Arcanum: Of Steamworks and Magick Obscura* (GOG release 1.0.7.4) at run time and never writes into that folder.
+*Arcanum: Of Steamworks and Magick Obscura* at run time and never writes into that folder.
+The copy may be from GOG or Steam, and the launcher can import both ([section 4](#4-point-the-game-at-your-arcanum-files)). The game is tested with the GOG release
+1.0.7.4; the Steam copy is less tried.
 
 Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`) and **Windows 11 x64** (a folder with
 `Arcanum Steamwoven.exe`, delivered as one zip).
@@ -17,6 +19,9 @@ beside the build). The sections below name only the keys of their own steps.
 
 ## 1. Get the build
 
+The builds are published on GitHub, the newest first: [Releases](https://github.com/Simarglok/arcanum-steamwoven/releases). Take the
+`.dmg` for a Mac or the `.zip` for Windows 11 from **Assets**; dots stand for the spaces of the names below.
+
 Both builds are made on the developer's Mac with `./arcanum package mac` and `./arcanum package win`, from `main` or from
 a chosen commit. How to build them, where they land and which commit they come from is in the repository:
 [Packaged builds](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/workflow/packaging.md)
@@ -25,12 +30,13 @@ a chosen commit. How to build them, where they land and which commit they come f
 **macOS:** copy `Arcanum Steamwoven macOS Apple Silicon.dmg` to the Mac and double-click it. A window opens with the app, a link to the
 Applications folder and a `README.txt` with the steps of section 2. The app is self-contained; nothing else is installed.
 
-**Windows:** copy the zip to the PC (a USB stick, a shared folder or a file transfer). Section 3 says how to unpack and start
+**Windows:** download the zip on the PC, or copy it there (a USB stick, a shared folder or a file transfer). Section 3 says how to unpack and start
 it. The folder in it is self-contained too (the .NET runtime is inside); nothing is installed.
 
 **Which build is this?** The launcher and the main menu show a line in the bottom right corner:
 `Arcanum Steamwoven alpha · main 1a2b3c4d5e · 2026-10-28` — the first ten digits of the commit of `main` it was built from
-and that commit's date. `BUILD.txt` has the full commit. A build started from the source instead says
+and that commit's date. For a build from the releases page, the text of its release links the full commit; a build made with
+`./arcanum package` has it in the `BUILD.txt` beside it. A build started from the source instead says
 `not a packaged build`.
 
 ## 2. Install and first start on macOS: "Open Anyway"
@@ -127,7 +133,7 @@ installed elsewhere is found through the registry; if it is not, press **Choose 
   ([ARC-RES-087](../workflow/packaging.md)): the files unpack in seconds with `Arcanum.exe` in the folder
   root, game files byte-identical to a real installation. Such a folder has no `data/proto` (the original writes it at its own
   first start, which cannot run on a Mac): the first **Play** builds those files from your own `Arcanum.exe` (about half a minute,
-  see below). The map's other first-start files are not built yet, so the first map may still refuse on such a folder.
+  see below), and the map files the original writes at its first start.
 - **Other wrappers** (Whisky, a Wineskin-style `.app`): choose the wrapper or its game folder with **Choose folder…**;
   the launcher looks inside a chosen `.app` for its `drive_c`.
 
@@ -193,9 +199,42 @@ the game as on its first run. The game folder of Arcanum is only read.
 
 ## 6. Updating
 
-The build does not update itself. A newer build is made on the developer's Mac as section 1 says. On macOS
-drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old `Arcanum Steamwoven` folder and unpack the new zip in its place (do not unpack over it, or files of
-the old build may stay). Settings and saves stay in the folder above. A newer build loads the saves of older builds (from the first packaged
+When the **launcher** screen opens, the game asks GitHub once whether a newer build is published. That is all it does by itself: **nothing is
+downloaded until you press the button.** A line at the bottom of the screen says "This is the newest build." or names the new one with its date and size.
+Without a network, or when GitHub does not answer, the line stays empty and the game starts as usual.
+
+1. Press **Download and install**. The line shows how much is here; **Cancel** stops it. The game checks the size and the check sum of the file and
+   unpacks it beside the build you have. A broken file is thrown away and changes nothing.
+2. Press **Restart now**. The game closes, the new build takes the place of the old one and the launcher opens again (this takes a few seconds).
+
+The launcher opens by itself only on the first start. To see the update line, hold **Shift** while the game starts, or tick **Show this screen at every
+start** and press **Play**; on a handheld without a keyboard tick that box.
+
+- **Turn it off:** untick **Look for a new build when this screen opens**. The choice is kept at once, and the game then asks nobody.
+- **What is sent:** an ordinary request for a public page of this project on GitHub. It names the program "launcher" and nothing else: no
+  name, no number of your device, not even which build you have. Like every web site, GitHub sees your internet address.
+- **Your things stay:** saves and settings are in the folder of section 5. The `reports` folder, an HD pack and any file of yours beside the game are
+  not moved.
+- **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows: inside the game folder).
+  To return to it, close the game, take the new files away and move the old ones back. Do not keep anything of your own there. If a step of the update fails, the game puts the old build back
+  by itself and says so. Only a computer that goes off in the very seconds of the exchange can leave the game without its program: then move the
+  content of that folder back by hand.
+- **Where it cannot work:** a folder the game may not write into (`C:\Program Files`, another user's Applications folder), and on a Mac an app that was never moved out of the
+  folder it was downloaded to (macOS then runs a hidden read-only copy). On Windows also a program that you renamed. The launcher says what to do. macOS may ask once whether Arcanum Steamwoven may
+  change apps (**System Settings > Privacy & Security > App Management**).
+- **What the check means:** the builds are **not signed** by a known publisher. The game takes them only from this project's page on GitHub, over a
+  secure connection, and the check sum finds a file that was damaged on the way. It does not protect you if somebody takes over the project's
+  GitHub account: the check sum comes from the same place as the file.
+
+The updated game should open without the questions of sections 2 and 3, because a file fetched by the game itself carries no download mark. This has
+not been tried on a Windows 11 PC yet.
+
+**By hand:** the builds are on the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases). On macOS
+drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old program files (`Arcanum Steamwoven.exe`,
+`Arcanum Steamwoven.pck`, the `data_...`, `ffmpeg` and `licences` folders) and unpack the new zip in their place (do not unpack over them, or files of
+the old build may stay).
+
+Settings and saves stay in either case. A newer build loads the saves of older builds (from the first packaged
 build on); an older build refuses a save made by a newer one.
 
 ## 6a. Closing the game (Cmd+Q, Alt+F4)

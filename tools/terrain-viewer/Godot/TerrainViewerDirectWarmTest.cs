@@ -14,7 +14,7 @@ public static partial class TerrainViewerSelfTest
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-RENDER-3095 direct frame warm self-test: " + why); }
         const int W = 8, H = 4, Count = 6;
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-render-3095-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-render-3095-selftest-");
         var item = new Node2D();
         host.AddChild(item);
         try

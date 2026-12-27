@@ -51,6 +51,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
     /// the original plays them). No other movie is touched.</summary>
     public bool SkipStartupMovies { get; init; }
 
+    /// <summary>The launcher asks GitHub once at its start whether a newer build is published (on by default); nothing is downloaded by it. (ARC-DEV-6399)</summary>
+    public bool LookForUpdates { get; init; } = true;
+
     /// <summary>ARC-UI-4332: the font of the HD interface's text of art 229 (Alegreya SemiBold by default, owner 2026-12-08); only read with HD on.</summary>
     public HdTextFontChoice HdTextFont { get; init; } = HdTextFontChoices.Default;
 
@@ -95,7 +98,7 @@ public static class LauncherSettingsCodec
     public const int MaxArchiveName = GameFolderLocator.MaxPathLength;
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
-    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont"];
+    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "lookForUpdates"];
     private static readonly string[] DisplayKeys = ["window", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
@@ -152,6 +155,11 @@ public static class LauncherSettingsCodec
             {
                 if (Boolean(skip) is { } value) settings = settings with { SkipStartupMovies = value };
                 else defaulted.Add("skipStartupMovies");
+            }
+            if (root.TryGetPropertyValue("lookForUpdates", out var look))
+            {
+                if (Boolean(look) is { } value) settings = settings with { LookForUpdates = value };
+                else defaulted.Add("lookForUpdates");
             }
             if (root.TryGetPropertyValue("hdTextFont", out var font))
             {
@@ -237,6 +245,7 @@ public static class LauncherSettingsCodec
             ["separateRenderThread"] = settings.SeparateRenderThread,
             ["skipStartupMovies"] = settings.SkipStartupMovies,
             ["hdTextFont"] = HdTextFontChoices.Name(settings.HdTextFont),
+            ["lookForUpdates"] = settings.LookForUpdates,
         };
         if (settings.Display.Monitor is { IsSystem: false } monitor)
         {
