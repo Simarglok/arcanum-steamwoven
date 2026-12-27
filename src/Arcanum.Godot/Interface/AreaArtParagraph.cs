@@ -69,6 +69,8 @@ public partial class AreaArtParagraph : AreaArtTextBlock
         Place();
     }
 
+    internal override void Relay() => Place();
+
     private void Place()
     {
         if (_fonts is not { } fonts || _text.Length == 0) { Set([]); return; }

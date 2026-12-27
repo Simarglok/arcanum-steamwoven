@@ -5,13 +5,17 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// The launcher's update at work: one look for a published build when the screen first opens, the download when the player presses the button, and
-/// the restart that puts the new build in place. All of it runs beside the screen; a look that fails is only a line in the log. (ARC-DEV-6399)
+/// The launcher's update at work: the build an earlier start found, one look for a published build when the screen first opens, the download when the player presses the button, and
+/// the restart that puts the new build in place. All of it runs beside the screen; a look that fails is only a line in the log. What the look found is remembered
+/// for the next start, and Play or Quit answers the offer the player saw. (ARC-DEV-6399, ARC-DEV-6423)
 /// </summary>
 internal sealed class LauncherUpdater
 {
     private readonly LauncherPanel _panel;
+    private readonly LauncherUpdateHost _updates;
     private readonly LauncherUpdatePlace _place;
+    private readonly Action<LauncherFoundUpdate?> _remember;
+    private LauncherFoundUpdate? _found;
     private readonly LauncherUpdateScreen _screen;
     private readonly string _userFolder;
     private CancellationTokenSource? _work;
@@ -19,33 +23,33 @@ internal sealed class LauncherUpdater
     private long _bytes;
     private volatile bool _unpacking;
 
-    /// <summary>Gives <paramref name="panel"/> its updater and starts the look when <paramref name="look"/> is on; the choice is stored in the settings file
-    /// <paramref name="settings"/> as soon as it changes, and <paramref name="changed"/> gets it for the screen. Only a player's package gets one: a source run, an automated run, a candidate and a profiling
-    /// package are never exchanged.</summary>
-    public static void Attach(LauncherPanel panel, string? settings, bool look, Action<bool> changed)
+    /// <summary>Gives <paramref name="panel"/> its updater and starts the look when <paramref name="shown"/> has it on; the choice and the found build are stored
+    /// in the settings file <paramref name="settings"/> as soon as they change, and <paramref name="changed"/> gets them for the screen. A run without
+    /// <paramref name="updates"/> has no update line.</summary>
+    public static void Attach(LauncherPanel panel, string? settings, LauncherSettings shown, LauncherUpdateHost? updates, Action<Action<LauncherScreen>> changed)
     {
         // The file is read again, so only this choice changes in it.
         panel.LookForUpdatesRequested += on =>
         {
-            changed(on);
+            changed(launcher => launcher.SetLookForUpdates(on));
             var saved = settings is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Save(settings, LauncherSettingsFile.Load(settings).Settings with { LookForUpdates = on });
             GD.Print($"ARC-DEV-6399 look for updates={on} save={saved?.ToString() ?? "skipped (automated run)"}");
         };
-        var players = OS.HasFeature("steamwoven_package") && ViewerBuild.Current.IsPackage && !ViewerAutomatedStorage.Automated
-                      && !ProjectSettings.GetSetting("arcanum/candidate", false).AsBool()
-                      && ProjectSettings.GetSettingWithOverride("application/config/name").AsString() == LauncherUpdateExchange.Product;
-        var place = LauncherUpdateExchange.Locate(players, OS.GetExecutablePath());
-        if (place.Status == LauncherUpdatePlaceStatus.NoPackage) return;
-        var updater = new LauncherUpdater(panel, place, OS.GetUserDataDir());
+        if (updates is null) return;
+        var updater = new LauncherUpdater(panel, updates, shown.FoundUpdate, found =>
+        {
+            LauncherUpdateHost.Remember(settings, found);
+            changed(launcher => launcher.SetFoundUpdate(found));
+        });
         panel.LookForUpdatesRequested += updater.Look;
-        updater.Look(look);
+        updater.Look(shown.LookForUpdates);
     }
 
-    private LauncherUpdater(LauncherPanel panel, LauncherUpdatePlace place, string userFolder)
+    private LauncherUpdater(LauncherPanel panel, LauncherUpdateHost updates, LauncherFoundUpdate? found, Action<LauncherFoundUpdate?> remember)
     {
-        (_panel, _place, _userFolder) = (panel, place, userFolder);
-        _screen = new LauncherUpdateScreen(ViewerBuild.Current, place);
-        if (LauncherUpdateExchange.TakeResult(userFolder) is { } result)
+        (_panel, _updates, _place, _userFolder, _found, _remember) = (panel, updates, updates.Place, updates.UserFolder, found, remember);
+        _screen = new LauncherUpdateScreen(updates.Running, _place);
+        if (LauncherUpdateExchange.TakeResult(_userFolder) is { } result)
         {
             GD.Print("ARC-DEV-6399 last exchange " + result.Detail);
             _screen.LastExchange(result);
@@ -53,6 +57,8 @@ internal sealed class LauncherUpdater
         panel.UpdateActionRequested += Act;
         panel.UpdatePageRequested += () => OS.ShellOpen(LauncherUpdateSource.Page);
         panel.PlayRequested += Cancel; // the game would go on over a download nobody sees
+        panel.PlayRequested += Answer;
+        panel.QuitRequested += Answer;
         panel.TreeExiting += Cancel;
         Show();
     }
@@ -69,8 +75,23 @@ internal sealed class LauncherUpdater
             _screen.TurnedOff();
             Show();
         }
-        else if (!_looked) { _looked = true; _ = LookAsync(); }
+        else if (!_looked)
+        {
+            _looked = true;
+            // Shown at once, with or without a network; the look then confirms or replaces it.
+            if (_found is { } found) { _screen.Looked(new(LauncherUpdateStatus.Done, found.Build)); Show(); }
+            _ = LookAsync();
+        }
     }
+
+    /// <summary>The player saw the offer and went on: this build opens the launcher no more. Written again when it was answered before, because Reset settings
+    /// may have cleared it.</summary>
+    private void Answer()
+    {
+        if (_screen.Build is not null && _found is { } found) Remember(found with { Answered = true });
+    }
+
+    private void Remember(LauncherFoundUpdate? found) => _remember(_found = found);
 
     private void Cancel() => _work?.Cancel();
 
@@ -81,10 +102,10 @@ internal sealed class LauncherUpdater
         using var work = _work = new CancellationTokenSource();
         try
         {
-            using var source = new LauncherUpdateSource();
-            var look = await Task.Run(() => source.LookAsync(work.Token));
+            var look = await Task.Run(() => _updates.Look(work.Token));
             if (work.IsCancellationRequested || !GodotObject.IsInstanceValid(_panel)) return;
             _screen.Looked(look);
+            if (_updates.After(_found, look) is var found && found != _found) Remember(found);
             GD.Print($"ARC-DEV-6399 look status={look.Status} build={look.Build?.Tag ?? "none"} commit={look.Build?.Commit ?? "none"} shown={_screen.State} detail={look.Detail ?? "none"}");
             if (_screen.State == LauncherUpdateState.UpToDate) await Task.Run(() => LauncherUpdateExchange.Clean(_place)); // what an interrupted update left
         }
@@ -97,7 +118,11 @@ internal sealed class LauncherUpdater
     {
         if (_screen.State is LauncherUpdateState.Downloading or LauncherUpdateState.Unpacking) Cancel();
         else if (_screen.State == LauncherUpdateState.Ready) _ = RestartAsync();
-        else if (_work is null && _screen.Begin()) _ = InstallAsync(_screen.Build!);
+        else if (_screen.Begin())
+        {
+            Cancel(); // a look still under way: its answer would come over the download
+            _ = InstallAsync(_screen.Build!);
+        }
     }
 
     private async Task InstallAsync(LauncherUpdateManifest build)

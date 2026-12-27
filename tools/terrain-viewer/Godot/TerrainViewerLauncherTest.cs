@@ -239,6 +239,7 @@ public partial class ViewerToolsApp
         _launcherUnpackerForSelfTest = null;
 
         await LauncherSteamForSelfTest(directory, settingsPath, Require, Start, Play, () => started);
+        await StartUpdateForSelfTest(directory, settingsPath, Require, Start, Play, () => started is not null);
 
         // ARC-DEV-069: an installation without prototype files is prepared on the first Play, off the main thread, with its progress on the screen.
         await Start(true);

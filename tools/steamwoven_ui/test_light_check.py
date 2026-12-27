@@ -14,7 +14,7 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from tools.steamwoven_ui import follower_plate, hud_ring_build, light_check as lc
+from tools.steamwoven_ui import follower_plate, hud_ring_build, light_check as lc, strip_details
 
 
 def button(size: int, light: float | None, scale: float = 1.0, shadow: float | None = None, glint: float = 90.0) -> np.ndarray:
@@ -143,6 +143,25 @@ class CheckTests(unittest.TestCase):
                 with mock.patch.object(lc, "SHADED", {"plate.a": lambda: shade[1:]}), self.assertRaises(ValueError):
                     edges()
 
+    def test_a_dome_and_the_brass_beside_it_are_judged_each_by_itself(self) -> None:
+        """ARC-UI-6371: round the whole circle a dome lit from the upper left and a crescent lit from the lower right cancel, and the direction of the rest is no light."""
+        def face(k: float, dome: float, brass: float) -> np.ndarray:
+            side = round(23 * k)
+            yy, xx = (np.mgrid[:side, :side] + 0.5) / k
+            def lit(cx: float, cy: float, towards: float) -> np.ndarray:
+                angle, turn = np.radians(towards), np.arctan2(yy - cy, xx - cx)
+                return 60 + 50 * np.cos(turn - angle)
+            inside = np.hypot(xx - 10.5, yy - 10.5) < 9.6
+            picture = np.zeros((side, side, 4), np.uint8)
+            picture[..., :3] = np.where(inside, lit(10.5, 10.5, dome), lit(11.5, 11.5, brass)).clip(0, 255)[..., None]
+            picture[..., 3] = 255 * (np.hypot(xx - 11.5, yy - 11.5) < 11.3)
+            return picture
+        with mock.patch.object(lc, "DOMES", {"plate.a": (10.5, 10.5, 9.6)}):
+            art = {"1": face(1, 225, 45)}
+            self.assertEqual(self.run_on({"plate.a": face(3.6, 225, 45)}, art)[0], 0)
+            self.assertIn("light edge turned", self.run_on({"plate.a": face(3.6, 45, 45)}, art)[1])
+            self.assertIn("the brass beside the dome", self.run_on({"plate.a": face(3.6, 225, 225)}, art)[1])
+
     def test_an_evenly_lit_part_is_flat(self) -> None:
         self.assertIn("flat: no light edge", self.run_on({"plate.a": button(30, None, 3.6)}, {"1": button(30, 225)})[1])
 
@@ -220,9 +239,14 @@ class TableTests(unittest.TestCase):
         tab = re.search(r"SheetTabRing, 0, 0, .*?, \(([\d.]+), ([\d.]+)\)\);", source("SteamwovenKitComposer.cs"))
         self.assertLess(math.dist((595 + 19.5 + float(tab[1]), 11 + 19.5 + float(tab[2])), [a + b for a, b in zip(lc.PLACES["hardware.sheet_tab_ring"][1:], (27.39, 26.78))]), 0.05)
 
+    def test_the_strips_small_parts_are_read_where_their_builder_lays_them(self) -> None:
+        for name, part in (("left", "hud_cylinder"), ("right", "hud_cylinder_r"), ("dial", "hud_dial"), ("lamp", "hud_gem")):
+            corner = [v / 3.6 for v in strip_details.CANVAS[name][0]]
+            self.assertLess(math.dist(lc.PLACES[f"hardware.{part}"][1:], corner), 0.05, part)
+
     def test_every_name_in_the_tables_is_a_part_of_the_kit(self) -> None:
         parts = {part["id"] for part in json.loads(lc.MANIFEST.read_text())["parts"]}
-        self.assertEqual((set(lc.PLACES) | set(lc.KNOWN) | set(lc.SHADED) | lc.UNDRAWN) - parts, set())
+        self.assertEqual((set(lc.PLACES) | set(lc.KNOWN) | set(lc.SHADED) | set(lc.DOMES) | lc.UNDRAWN) - parts, set())
 
 
 if __name__ == "__main__":

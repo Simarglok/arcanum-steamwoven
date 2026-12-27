@@ -178,7 +178,8 @@ def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequ
     commit = builds[0].commit
     of = {build.key: build for build in builds}
     lines = [MARK, f"A test build of the unfinished game from [`{commit[:10]}`]({WEB}/commit/{commit}) of `main` ({moment.replace('T', ' ').replace('Z', ' UTC')}).", "",
-             "**You need your own copy of the game**: *Arcanum: Of Steamworks and Magick Obscura*, GOG release 1.0.7.4. This build holds no file of it.", "",
+             "**You need your own copy of the game**: *Arcanum: Of Steamworks and Magick Obscura*, from GOG or Steam; the launcher can import both. "
+             "The game is tested with the GOG release 1.0.7.4; the Steam copy is less tried. This build holds no file of it.", "",
              "### Checks", ""]
     if all(MAP_SMOKE_RAN.match(build.map_smoke) for build in builds):
         lines.append("- The nightly run on this commit is green: the unit tests, the quest and dialog checks, the full map chain and the export checks.")

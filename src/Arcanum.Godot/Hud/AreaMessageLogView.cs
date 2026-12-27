@@ -115,7 +115,7 @@ public partial class AreaMessageLogView : Control
         _paneName.AddThemeFontSizeOverride("font_size", TextFontSize);
         AddChild(_paneName);
         // Over the clears, the icon and the labels: the texts the original's font art draws.
-        _text = new AreaArtTextBlock { Name = "ArtText" };
+        _text = new AreaArtTextBlock { Name = "ArtText", RelaysItself = false };
         AddChild(_text);
         _older = Area("OlderArea", AreaMessageLayout.OlderArea);
         _newer = Area("NewerArea", AreaMessageLayout.NewerArea);

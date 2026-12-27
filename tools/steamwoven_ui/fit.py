@@ -138,7 +138,7 @@ BOTTOM_STRIP_PARTS = {"hardware.pane_ring": "strip_panes", "board.intbotom": "bo
                       "plate.hktshoff": "strip_details", "plate.hktshon": "strip_details",
                       "hardware.dialoguewindow": "message_frame_build", "hardware.menu_window": "message_frame_build",     # ARC-UI-5834, ARC-UI-6003: the message window's frame
                       "hardware.privmes_window": "iron_panes", "hardware.multimove_base": "iron_panes",     # ARC-UI-5980
-                      **{f"hardware.{name}": "strip_panes" for name in ("mpwt_rot", "skill_rot", "broadcast_rot", "magickweapon_rot")},     # ARC-UI-5803
+                      **{f"hardware.{name}": "strip_panes" for name in ("mpwt_rot", "skill_rot", "broadcast_rot", "magickweapon_rot")}, "plate.spell_ro": "strip_panes",     # ARC-UI-5803
                       **{f"picture.ammo_icon_{name}": "bar_icons" for name in ("gold", "arrows", "bullets", "charges", "fuel")},     # ARC-UI-5928
                       "board.charcreatebottombar": "menu_socket_build",     # ARC-UI-5997, ARC-UI-6003: the menu screens' strip
                       **{f"plate.sm_rightarrow{state}": "pane_faces" for state in ("", "_hover", "_pressed")},     # ARC-UI-5993

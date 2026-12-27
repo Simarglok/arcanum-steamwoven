@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Arcanum.Session.Launcher;
@@ -22,6 +23,7 @@ public sealed record LauncherUpdateManifest(string Tag, string Commit, string Da
     /// <summary>A package said to be larger is refused.</summary>
     public const long MaxPackageBytes = 1024L * 1024 * 1024;
     private const int MaxPackages = 16;
+    private const string TimeForm = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
     private static readonly Regex TagForm = new(@"\Anightly-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]{1,3})?\z", RegexOptions.CultureInvariant);
     // A plain name only: it becomes part of an address and names nothing on the disk.
@@ -72,9 +74,25 @@ public sealed record LauncherUpdateManifest(string Tag, string Commit, string Da
         catch (Exception error) when (error is JsonException or InvalidOperationException) { return null; }
     }
 
+    /// <summary>This build in the form <see cref="Parse"/> reads.</summary>
+    internal JsonObject ToJson() => new()
+    {
+        ["schema"] = Schema, ["tag"] = Tag, ["commit"] = Commit, ["date"] = Date, ["time"] = Time.UtcDateTime.ToString(TimeForm, CultureInfo.InvariantCulture),
+        ["packages"] = new JsonArray(Packages.Select(package => (JsonNode)new JsonObject
+        {
+            ["system"] = package.System == LauncherUpdateSystem.MacArm64 ? "macos-arm64" : "windows-x64", ["file"] = package.File, ["bytes"] = package.Bytes, ["sha256"] = package.Sha256,
+        }).ToArray()),
+    };
+
+    /// <summary>Two builds with equal packages are equal, whatever list holds them.</summary>
+    public bool Equals(LauncherUpdateManifest? other)
+        => other is not null && Tag == other.Tag && Commit == other.Commit && Date == other.Date && Time == other.Time && Packages.SequenceEqual(other.Packages);
+
+    public override int GetHashCode() => HashCode.Combine(Tag, Commit, Date, Time);
+
     /// <summary>A commit time as the package stamp and <c>build.json</c> write it (UTC, <c>2026-12-28T01:02:03Z</c>).</summary>
     public static DateTimeOffset? ParseTime(string? text)
-        => DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time) ? time : null;
+        => DateTimeOffset.TryParseExact(text, TimeForm, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time) ? time : null;
 
     private static string? Text(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

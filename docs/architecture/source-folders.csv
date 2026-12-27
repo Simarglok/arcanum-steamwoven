@@ -481,6 +481,7 @@ Godot,AreaExperienceStripView.cs,Hud
 Godot,AreaFallbackBox.cs,Interface
 Godot,AreaFateCounterView.cs,Hud
 Godot,AreaFateView.cs,Character
+Godot,AreaFillLayer.cs,Items
 Godot,AreaFloaterLayer.cs,Hud
 Godot,AreaFollowerPortraits.cs,Party
 Godot,AreaGameBarPanel.cs,Hud
