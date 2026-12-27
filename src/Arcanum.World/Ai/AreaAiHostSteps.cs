@@ -55,7 +55,8 @@ public sealed partial class AreaAiHost
             var path = run.Top.Path;
             if (path.IsDefaultOrEmpty || !path.Contains(next)) continue;
             var end = path[^1];
-            return PlanRoute(id, new AiPathRequest(AiPathKind.ToTile, null, end, 0, false, false), from, end, passes: false) is null;
+            var request = new AiPathRequest(AiPathKind.ToTile, null, end, 0, false, false);
+            return PlanRoute(id, request, from, end, passes: false, KeepsFromWindows(id, request), out _) is null;
         }
         return false;
     }

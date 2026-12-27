@@ -24,13 +24,16 @@ public sealed class AreaNpcWindows5777Tests
         return npc with { EffectiveFields = [.. npc.EffectiveFields.Where(f => f.Slot != 0), new AreaFieldValue(0, AreaPresence.Value, AreaValueOrigin.Instance, art, [], null)] };
     }
 
-    // A wall along the east edge of the column one tile east of the NPC, over the whole map but for the door (none: no gap), with the window on the NPC's own row.
-    private static AreaAiRouteTests.Scene Open(uint art, RuleMode rules, int? door, bool companion = false)
+    // A wall along the east edge of the column one tile east of the NPC, over the whole map but for the door (none: no gap), with the window on the NPC's own row; another NPC stands on the window's far tile in the map data.
+    private static AreaAiRouteTests.Scene Open(uint art, RuleMode rules, int? door, bool companion = false, CellCoord? hero = null, bool landing = false, int column = 1, AreaObjectRecord? row = null)
     {
-        var walls = Enumerable.Range(0, 64).Where(y => door is not { } gap || y != Start.Y + gap).ToDictionary(y => new AreaStepCell(At(1).X, y),
-            y => new[] { new AreaStepWallEdge(AreaAiRouteTests.Key(500 + y), new(At(1).X, y), 5, y == Start.Y, y == Start.Y ? AreaStepEdgeRule.WindowJump : AreaStepEdgeRule.Block, "TEST") });
-        return AreaAiRouteTests.Open(Row(art), hero: () => new(1, 1), rules: rules, walls: walls, companion: companion, led: companion, size: 64,
-            adjust: (_, scene) => scene with { Shared = scene.Shared with { Timing = GaitTiming.HumanFixed } });
+        var other = landing ? Row(Townsman) with { Key = AreaAiRouteTests.Key(1) } : null;
+        var objects = landing ? new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]> { [new(At(2).X, At(2).Y)] = [new(AreaAiRouteTests.Key(1), new(At(2).X, At(2).Y), 16,
+            CardinalTraversalCoverage.Supported, CardinalTraversalApplicability.Applicable, CardinalTraversalDisposition.Blocked, "TEST")] } : null;
+        var walls = Enumerable.Range(0, 64).Where(y => door is not { } gap || y != Start.Y + gap).ToDictionary(y => new AreaStepCell(At(column).X, y),
+            y => new[] { new AreaStepWallEdge(AreaAiRouteTests.Key(500 + y), new(At(column).X, y), 5, y == Start.Y, y == Start.Y ? AreaStepEdgeRule.WindowJump : AreaStepEdgeRule.Block, "TEST") });
+        return AreaAiRouteTests.Open(row ?? Row(art), hero: () => hero ?? new(1, 1), objects: objects, second: other, rules: rules, walls: walls, companion: companion, led: companion, size: 64,
+            adjust: (_, scene) => scene with { Npcs = other is null ? scene.Npcs : [.. scene.Npcs, new(AreaAiRouteTests.Entity(1), other, At(2))], Shared = scene.Shared with { Timing = GaitTiming.HumanFixed } });
     }
 
     private static bool? ThroughTheWindow(AreaAiRouteTests.Scene scene, AiPathKind kind = AiPathKind.ToTile, bool scripted = false)
@@ -99,7 +102,7 @@ public sealed class AreaNpcWindows5777Tests
             Assert.AreEqual(first, scene.Host.StepBlocked(scene.Npc, At(2), false), $"{art:X8}");
             Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, At(1, 1), false), "a step along the wall is open to every body");
             Assert.AreEqual(GameSessionDisposition.Changed, session.WriteTraitArt(session.Version, scene.Npc, new(5, 0)).Disposition);
-            Assert.AreEqual(inWolfsBody, scene.Host.StepBlocked(scene.Npc, At(2), false), "polymorphed");
+            Assert.AreEqual(inWolfsBody, scene.Host.StepBlocked(scene.Npc, At(2), false), "in a wolf's body");
             Assert.AreEqual(GameSessionDisposition.Changed, session.WriteTraitArt(session.Version, scene.Npc, new(2, 0)).Disposition);
             Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, At(2), false), "in the body of species 2");
         }
@@ -124,6 +127,59 @@ public sealed class AreaNpcWindows5777Tests
         Assert.IsNull(plain.JumpFrame(plain.StepStartMs));
         scene.Host.BeginStep(scene.Npc, At(3), running);
         Assert.IsFalse(scene.Host.Movers.Of(scene.Npc)!.Jumping, "the step after it is walked again");
+    }
+
+    // Who stood on the far tile in the map data, walked away or died, leaves the jump a jump: for an NPC, a companion and a round's row.
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void A_far_tile_its_npc_left_or_died_on_is_jumped_to(bool dies, bool companion)
+    {
+        var scene = Open(Townsman, RuleMode.Original, null, companion, landing: true);
+        using var session = scene.Session;
+        var other = AreaAiRouteTests.Entity(1);
+        scene.Host.BeginStep(scene.Npc, At(1), false);
+        Assert.AreNotEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, At(2), false), "somebody stands there");
+        if (dies)
+        {
+            var target = scene.Combat!.Build(session, other).Combat?.Target ?? throw new AssertFailedException("the other NPC has no combat build");
+            Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, target).Disposition);
+        }
+        else foreach (var cell in new[] { At(3), At(4) }) scene.Host.BeginStep(other, cell, false);
+        Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, At(2), false));
+        Assert.IsTrue(scene.Host.WindowOn(scene.Npc, At(2)));
+        Assert.IsTrue(scene.Host.WindowBetween(At(1), At(2)), "the hero's too");
+        Assert.IsFalse(scene.Host.JumpStepOpen(scene.Npc, At(1), At(2)), "no plain step");
+        Assert.AreEqual(9 * 125, scene.Host.BeginStep(scene.Npc, At(2), false));
+        if (!companion) Assert.IsTrue(scene.Host.Movers.Of(scene.Npc)!.Jumping);
+    }
+
+    // Steamwoven: the hero in the only doorway is passed, as on a way with no window; the original's price takes the window.
+    [TestMethod]
+    public void A_critter_in_the_doorway_sends_no_calm_npc_out_of_the_window()
+    {
+        var scene = Open(Townsman, RuleMode.Steamwoven, 2, hero: At(2, 2));
+        using var session = scene.Session;
+        Assert.AreEqual(false, ThroughTheWindow(scene));
+        Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(3)));
+        for (var frame = 0; frame < 600 && scene.Host.RunOf(scene.Npc) is not null; frame++) scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual(At(3), scene.Host.Tile(scene.Npc), "and it does walk past");
+    }
+
+    // A walk that steps along the facing first, off the tile's centre and facing the window.
+    [TestMethod]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void The_step_along_the_facing_is_no_window_for_a_calm_npc_in_Steamwoven(RuleMode rules, bool window)
+    {
+        var row = Row(Townsman | 5 << 11);
+        row = row with { EffectiveFields = [.. row.EffectiveFields, new AreaFieldValue(2, AreaPresence.Value, AreaValueOrigin.Instance, 8, [], null), new AreaFieldValue(3, AreaPresence.Value, AreaValueOrigin.Instance, -5, [], null)] };
+        var scene = Open(Townsman, rules, 2, column: 0, row: row);
+        using var session = scene.Session;
+        var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, At(4), 0, false, false) { FacingFirst = true })!.Steps;
+        Assert.AreEqual(window, steps[0] == At(1));
     }
 
     private sealed class Live(GameSessionOwner session) : IPcOccupancyLive

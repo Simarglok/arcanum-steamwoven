@@ -166,6 +166,8 @@ public sealed partial class AreaAiHost
     // ARC-RENDER-5384 (ledger WO6): the planner of goals 3, 4 and 68 for a walker off its tile's centre (<see cref="FacingFirstRoute"/>).
     private AiPath? PlanFacingFirst(string id, AiPathRequest request, CellCoord from, CellCoord to, NeighborDirection facing, bool passes)
     {
+        // A calm walk is not forced through the window ahead of it: it is planned from the tile it is on.
+        if (KeepsFromWindows(id, request) && WindowBetween(from, RoutePlanner.Neighbor(from, facing), id)) return PlanFrom(id, request, from, to, passes, asksPassing: true);
         AiPath? path = null;
         return FacingFirstRoute.Steps(from, to, facing, ahead => OnMap(ahead) && RouteSource(id, request, passes).Assess(ToChart(from), facing) == RouteStepVerdict.Open,
             ahead => (path = PlanFrom(id, request, ahead, to, passes, asksPassing: true))?.Steps) is { } steps ? path! with { Steps = steps } : null;
@@ -176,16 +178,18 @@ public sealed partial class AreaAiHost
 
     private AiPath? PlanFrom(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool asksPassing)
     {
-        var roundWindows = KeepsFromWindows(id, request);
-        var path = PlanRoute(id, request, from, to, passes, roundWindows, out var metWindow);
-        // Steamwoven: a calm NPC takes the window after all when there is no other way.
-        if (path is null && roundWindows && metWindow && JumpsWindows(id)) path = PlanRoute(id, request, from, to, passes);
         // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
-        if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
+        AiPath? Plan(bool roundWindows, out bool metWindow)
+        {
+            var path = PlanRoute(id, request, from, to, passes, roundWindows, out metWindow);
+            if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true, roundWindows, out _);
+            return path;
+        }
+        var path = Plan(KeepsFromWindows(id, request), out var metWindow);
+        // Steamwoven: a calm NPC takes the window after all when there is no other way, not even past a critter in a doorway.
+        if (path is null && metWindow && JumpsWindows(id) && KeepsFromWindows(id, request)) path = Plan(roundWindows: false, out _);
         return path;
     }
-
-    private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes) => PlanRoute(id, request, from, to, passes, roundWindows: false, out _);
 
     private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool roundWindows, out bool metWindow)
     {
@@ -318,7 +322,8 @@ public sealed partial class AreaAiHost
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(next));
         var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), PassagesFor(walker)?.Invoke());
-        return assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open && assessment.WindowJump is not null;
+        // Whoever stood on the far tile in the map data is no question here (StepBlocked asks who stands there now): one that walked away or died leaves the step a jump.
+        return assessment.WindowJump is not null && AreaOccupancyRules.ApplyPassingCritters(assessment, chart, direction, MovedRecords(AreaOccupancy.None.Pieces)).Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open;
     }
 
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight) => StepBlocked(id, next, flight, lastOfPath: true);

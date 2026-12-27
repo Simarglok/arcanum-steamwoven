@@ -68,12 +68,17 @@ public sealed class QuestScenarioNpcWindowRealDataTests
     }
 
     [TestMethod, TestCategory("RealData")]
-    [DataRow(RuleMode.Original)]
-    [DataRow(RuleMode.Steamwoven)]
-    public void No_unique_body_plans_a_window_and_the_calm_townsmen_only_in_Original(RuleMode rules)
+    public void No_unique_body_plans_a_window_and_calm_townsmen_plan_more_of_them_in_Original()
+    {
+        if (Jumps(RuleMode.Original) is not { } original || Jumps(RuleMode.Steamwoven) is not { } steamwoven) return;
+        Assert.IsTrue(original > steamwoven, $"calm ways through a window: Original {original}, Steamwoven {steamwoven}");
+    }
+
+    // The calm townsmen's ways through a window under these rules, null without the installed data.
+    private static int? Jumps(RuleMode rules)
     {
         using var world = Open(UniqueWay, rules);
-        if (world is null) return;
+        if (world is null) return null;
         var host = world.Ai;
         var windows = Windows(world).ToHashSet();
         Assert.IsTrue(windows.Count > 0);
@@ -95,6 +100,6 @@ public sealed class QuestScenarioNpcWindowRealDataTests
         Console.WriteLine($"npc-window rules={rules} windows={windows.Count} unique-plans={uniques} through={uniqueWays} jumper-plans={jumpers} through={jumps}");
         Assert.IsTrue(uniques > 0 && jumpers > 0, "both kinds plan here");
         Assert.AreEqual(0, uniqueWays, "a body that jumps none");
-        if (rules == RuleMode.Original) Assert.IsTrue(jumps > 0, "a calm townsman takes the shorter way");
+        return jumps;
     }
 }
