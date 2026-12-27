@@ -56,7 +56,7 @@ An NPC, a companion and a creature made while playing show the cast effect on th
 
 The hero's cast effect gives no light and starts again after a load ([#6289](https://github.com/Simarglok/arcanum-steamwoven/issues/6289)).
 
-Eye candy has no tint and no autoscale (no issue).
+Eye candy has no tint and no autoscale ([#5770](https://github.com/Simarglok/arcanum-steamwoven/issues/5770), parked: no installed entry carries either flag).
 
 The weapon pane draws no icons and no hover description (no issue).
 
