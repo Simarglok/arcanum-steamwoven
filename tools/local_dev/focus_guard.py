@@ -20,7 +20,10 @@ import subprocess
 import sys
 from typing import Callable, Mapping, Sequence
 
-from . import temp_folders
+try:
+    from . import temp_folders
+except ImportError:  # package.py runs as a script and imports this file beside it
+    import temp_folders  # type: ignore[no-redef]
 
 SOURCE = Path(__file__).resolve().with_name("focus_guard_native") / "arcanum_nofocus.m"
 LIBRARY = "arcanum_nofocus.dylib"
