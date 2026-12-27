@@ -162,12 +162,16 @@ public partial class AreaQuantityPaneView : Control
         _kit.Show(QuantityPaneRules.BackgroundArt, _background);
         _count.Set(look?.CountFont, _value);
         var rings = new List<AreaKitRoundPartsLayer.Item>();
+        var flat = new List<(TextureRect Rect, int Art, int Frame)>();
         for (var b = 0; b < _buttons.Length; b++)
         {
             var frame = DrawButton(_buttons[b], look?.Buttons.ElementAtOrDefault(b), b);
+            if (SteamwovenKitTable.FlatFaces.ContainsKey(QuantityPaneRules.Buttons[b].Art)) flat.Add((_buttons[b], QuantityPaneRules.Buttons[b].Art, frame));
             if (!_kit.Lay(_buttons[b], QuantityPaneRules.Buttons[b].Art, frame)) AreaKitRingButtonRect.Apply(_buttons[b], QuantityPaneRules.Buttons[b].Art, frame, rings);
         }
         _rings.Show(rings);
+        // The plus and the minus stand in no well: their faces take the arts' places. (ARC-UI-5986)
+        _kit.LayFlat(flat);
         _kit.ShowFaces();
     }
 

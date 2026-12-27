@@ -1,0 +1,3 @@
+# [FR-UI-007](FR-UI-007.md), ARC-UI-5885
+
+Details of the play screen's and the menus' strips stand as in the original: the clock's sky, night and moons come from the kit as one picture; the four rivets of the top strip have the original's places and its four tones ([#6168](https://github.com/Simarglok/arcanum-steamwoven/issues/6168)); the centring check reads the sheet's tabs as they are drawn ([#5880](https://github.com/Simarglok/arcanum-steamwoven/issues/5880)); the hint icon has a frame with its rim on all four sides ready for the HD pack ([#6148](https://github.com/Simarglok/arcanum-steamwoven/issues/6148)); the magick weapon button 563 is captured in the real strip ([#5339](https://github.com/Simarglok/arcanum-steamwoven/issues/5339)). The status does not change.

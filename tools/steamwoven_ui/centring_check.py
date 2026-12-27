@@ -117,6 +117,8 @@ DOME_BRASS_R, DOME_BRASS_RB = 110, 50   # the brass crescent beyond the dome's r
 # the dome the eye sees (`visible_dome` of the idle face; the hover and pressed layers only add a glow, as in the ring rows) is the one that is placed.
 TAB_PLATES = frozenset({"plate.char_common_skills", "plate.char_tech_skills", "plate.char_spells_skills"})
 TAB_SOCKET_SHIFT = (0.5, 0.0)   # units: the socket's centre minus the middle of the tab's art; a test holds it equal to `sheet_tab_kit.socket_offset()`
+# ARC-UI-5880: a tab's dome and ring are draws of one canvas item, so the engine, which snaps an item's corner and not its draws, moves them together: the dome stands where the view lays it (`SheetTabPlace`), between the pixels. Read in the render with
+# `tab_render_check.py --kit`; until then this check rounded the dome's corner and read up to 0.30 unit that no frame shows.
 DARK_DISC_PLATES = TAB_PLATES
 BRASS_R, BRASS_RB = 80, 35   # the brass of a ring: red at least this, and red minus blue at least that (the edge fit of #4390 gives the same centre from 80/35 to 140/60 on the top ring)
 
@@ -464,13 +466,13 @@ def face_circle(image: pngio.Image) -> tuple[float, float, float] | None:
 
 def dome_centres(capture: dict, kit_root: Path, plate: socket_check.Socketed, art: int, button: Rect, ppu: tuple[float, float]) -> list[tuple[str, tuple[float, float]]]:
     """(state, centre in viewport px) of the dome of the plate drawn over `button`, one per state the baked plate holds: the circle fitted to its face's alpha edge, placed in the kit's draw rectangle whose top left the engine
-    snaps to whole device pixels (halves up; a sharp edge in the render, #4390; not for `SEATED_PLATES`) plus the capture's shift. Empty when the plate is not in the capture or its faces cannot be read."""
+    snaps to whole device pixels (halves up; a sharp edge in the render, #4390; not for `SEATED_PLATES`, nor for `TAB_PLATES`, which one view draws with their rings) plus the capture's shift. Empty when the plate is not in the capture or its faces cannot be read."""
     element = next((e for e in capture["kit"] if e["label"] == plate.name and reference(art, _rect(e), capture["art"]) == button), None)
     if element is None:
         return []
     rect = _rect(element)
     shift = tuple(element.get("shift", (0, 0)))
-    corner = (rect.x, rect.y) if plate.name in SEATED_PLATES else (math.floor(rect.x + 0.5), math.floor(rect.y + 0.5))
+    corner = (rect.x, rect.y) if plate.name in SEATED_PLATES | TAB_PLATES else (math.floor(rect.x + 0.5), math.floor(rect.y + 0.5))
     out = []
     dome = None
     for state, image in socket_check.faces(plate, kit_root / capture["step"]):
