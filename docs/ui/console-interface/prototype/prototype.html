@@ -926,7 +926,7 @@ function dispatch(b, again) {
   } else if (again) return;
   else if (b === 'B') {
     if (!d.leave?.(l, () => close(l))) close(l);
-  }
+  } else if (b === 'Menu' && !['hello', 'dead'].includes(l.name) && !layers.some(q => q.name === 'menu')) open('menu');
   render();
 }
 
@@ -1334,7 +1334,9 @@ function follow(a, v, dt) {
   }
   return !a.path.length;
 }
+// Walks there and does it at the end; who stands beside it already does it at once. In a round a way costs points, so it goes by the marker only.
 function goTo(goal, near, then) {
+  if (S.fight) return !!say('Not in a round');
   const h = hero(),
     way = route(h, goal, { near, people: false });
   if (!way) {
@@ -1342,7 +1344,8 @@ function goTo(goal, near, then) {
     return false;
   }
   h.path = way;
-  errand = then;
+  errand = way.length ? then : null;
+  if (!way.length) then?.();
   return true;
 }
 function walkParty() {
@@ -1470,9 +1473,9 @@ const lookAt = o =>
 function use(o) {
   const v = verb(o);
   if (v === 'Attack' && S.ready) return attackCalm(o);
-  if (!goTo(tileOf(o), 1, () => reach(o))) return;
   hero().run = undefined;
   setTarget(o.id, true);
+  goTo(tileOf(o), 1, () => reach(o));
 }
 function reach(o) {
   const h = hero();
@@ -1482,12 +1485,16 @@ function reach(o) {
     return !alive(o) ? openExchange('loot', o.id, o.name) : o.side === 'foe' ? meetFoes(o) : o.id === 'captain' ? openTalk() : bubble(o.id, SMALLTALK[o.id]);
   if (o.verb === 'door') {
     o.open = !o.open;
+    if (!o.open && (!canStand(hero().i, hero().j) || S.actors.some(a => tileOf(a) + '' === tileOf(o) + ''))) {
+      o.open = true;
+      return say('Somebody stands in the doorway');
+    }
     return say(o.open ? 'The door opens' : 'The door closes');
   }
   if (o.verb === 'take') {
-    if (!give(o.gives)) return say('No room in the bag');
+    if (!give(o.gives, o.n)) return say('No room in the bag');
     o.gone = true;
-    return say(`Taken: ${ITEMS[o.gives].name}`);
+    return say(`Taken: ${o.name}`);
   }
   if (o.verb === 'read') return open('reading', { text: READING[o.id] });
   if (o.verb === 'use') {
@@ -1567,6 +1574,8 @@ function openTargetMenu(o) {
     off: steps(o, hero()) > 1,
     run: () => reach(o),
   });
+  // In a round only what needs no way stays.
+  if (S.fight) for (const e of items) if (!['Look closely', 'Attack', 'Orders', 'Attack it'].includes(e.name)) Object.assign(e, { off: true, note: 'not in a round' });
   const [x, y] = placeBesides(o, 560, Math.min(items.length, 9) * 64 + 130);
   open('list', { title: o.name, sub: isPerson(o) ? '' : verb(o), items, x, y, w: 560, bare: true });
 }
@@ -1837,6 +1846,8 @@ function useSlot(key) {
   if (S.fight && !myTurn()) return;
   if (a.kind === 'item' && !count(a.item)) return say(`${a.name}: none left`);
   if (a.kind === 'spell' && !S.kept.includes(key) && S.fatigue < a.fatigue) return say(`${a.name} needs ${a.fatigue} fatigue, you have ${S.fatigue}`);
+  if (a.keep && !S.kept.includes(key) && S.kept.length >= 5) return say('You keep up five spells already');
+  if (key === 'pocket' && S.fight) return say('Not in a round');
   if (a.aim === 'self') return perform(key, hero());
   const l = open('aimer', { key });
   l.data.list = targetsFor(a);
@@ -1902,7 +1913,6 @@ function perform(key, at) {
   afterAct();
 }
 function keepUp(key, a) {
-  if (S.kept.length >= 5) return say('You keep up five spells already');
   S.kept.push(key);
   say(`${a.name} is kept up`);
 }
@@ -3611,6 +3621,8 @@ const underTable = (n, line) =>
   bx(120, 876, 780, 70, '', t(24, line, 'd')) +
   each(DERIVED, ([a, f], i) => bx(930, 742 + i * 40, 400, 40, 'r sp', t(24, a, 'd') + t(24, f(), 'bo'))) +
   each(RESISTS, ([a, b], i) => bx(1392, 742 + i * 40, 408, 40, 'r sp', t(24, 'Resists ' + a, 'd') + t(24, b + ' %', 'bo')));
+// The skills that are used by a button. X puts them on one, as Y does with spells and things.
+const SKILLKEYS = { Sneaking: 'sneak', 'Pick pocket': 'pocket', 'Disarm traps': 'trap' };
 page('Character', {
   first: () => 'v:Strength',
   draw(l) {
@@ -3636,7 +3648,7 @@ page('Character', {
             ? 'This is the most there is.'
             : `${v} of ${MOST(c)}. The next step costs 1 point.${S.spent.length ? ' Points spent now can be taken back until you leave.' : ''}`,
         ),
-      [can && ['A', 'Add a point'], back && ['X', 'Take back'], ['Y', 'Schemes'], ['B', 'Back']],
+      [can && ['A', 'Add a point'], back ? ['X', 'Take back'] : SKILLKEYS[n] && ['X', 'To button'], ['Y', 'Schemes'], ['B', 'Back']],
     );
   },
   leave(l, then) {
@@ -3680,8 +3692,9 @@ page('Character', {
       S.spent.push(n);
     },
     X(l) {
-      const at = S.spent.lastIndexOf(l.focus.slice(2));
-      if (at < 0) return;
+      const n = l.focus.slice(2),
+        at = S.spent.lastIndexOf(n);
+      if (at < 0) return SKILLKEYS[n] && assign(SKILLKEYS[n]);
       S.val[S.spent[at]]--;
       S.points++;
       S.spent.splice(at, 1);
@@ -4391,7 +4404,7 @@ function refusal(l, b, n = 1) {
     if (d.mine === 'hero' && !fits(b.k, n)) return 'No room in your bag';
     return S.tried[b.id] ? 'You have tried it already' : '';
   }
-  if (!trade) return '';
+  if (!trade) return d.mode === 'steal' && S.tried[b.id] ? 'You have tried it already' : '';
   if (REFUSED[ITEMS[b.k].kind]) return REFUSED[ITEMS[b.k].kind];
   if (!priceOf(side, b.k)) return 'It is worth nothing to him';
   return cost > S.purse ? `He has only ${num(S.purse)} coins` : '';
@@ -4745,6 +4758,7 @@ LAYERS.menu = {
     A(l) {
       const k = l.focus;
       if (k === 'on') return close(l);
+      if ((k === 'quick' || k === 'save') && layers.some(q => q.name === 'talk')) return say('Not during a talk');
       if (k === 'quick') return S.fight ? say('Not in a fight') : (keep(0, 'Quick save'), say('Saved'));
       if (k === 'again')
         return ask('Start again?', 'Everything goes back to the first moment. The options and the saves stay.', ['Start again', startAgain], ['Not now']);
@@ -4913,7 +4927,7 @@ LAYERS.look = {
 // prettier-ignore
 const LEFTHAND = [['LT', 'Six more slots, last used', 'Six more slots, last used', 'Part before, other side'], ['LB', 'Weapon ready or away', 'End the turn, asks', 'Page before'], ['LS', 'Walk, a full push runs', 'Move the marker', 'Move the focus'], ['L3', 'Sneak, or run and walk', 'Marker back to you', '–'], ['Du', 'Names of what is near', 'Aim higher; LT: names', 'Up'], ['Dlr', 'Target before, next', 'Foe before, next', 'Left, right'], ['Dd', 'Companions', 'Aim lower; LT: companions', 'Down'], ['View', 'Pages', 'Pages', 'Back to the world']];
 // prettier-ignore
-const RIGHTHAND = [['RT', 'Slot 4', 'Slot 4', 'Next part, other side'], ['RB', 'Slot 3', 'Slot 3', 'Next page'], ['Y', 'Slot 2', 'Slot 2', 'To button, or as said below'], ['X', 'Slot 1', 'Slot 1', 'More, or as said below'], ['B', 'Drop the target', 'Drop the foe or the way', 'Back'], ['A', 'Act; held: menu', 'Walk, attack; held: menu', 'Do it'], ['RS', 'Camera; press: zoom', 'Camera; press: zoom', '–'], ['Menu', 'Game menu', 'Game menu', '–']];
+const RIGHTHAND = [['RT', 'Slot 4', 'Slot 4', 'Next part, other side'], ['RB', 'Slot 3', 'Slot 3', 'Next page'], ['Y', 'Slot 2', 'Slot 2', 'To button, or as said below'], ['X', 'Slot 1', 'Slot 1', 'More, or as said below'], ['B', 'Drop the target', 'Drop the foe or the way', 'Back'], ['A', 'Act; held: menu', 'Walk, attack; held: menu', 'Do it'], ['RS', 'Camera; press: zoom', 'Camera; press: zoom', '–'], ['Menu', 'Game menu', 'Game menu', 'Game menu']];
 LAYERS.buttons = {
   full: true,
   forget: true,
@@ -5027,7 +5041,7 @@ function stagePoint(e) {
   return [(e.clientX - (innerWidth - 1920 * zoomed) / 2) / zoomed, (e.clientY - (innerHeight - 1080 * zoomed) / 2) / zoomed];
 }
 const covered = () => layers.some(l => LAYERS[l.name].full);
-const worldRuns = () => !S.fight && (onTop() === layers[0] || (!OPT.pause && !['menu', 'talk', 'hello'].includes(layers[1].name)));
+const worldRuns = () => !S.fight && (onTop() === layers[0] || (!OPT.pause && !layers.some(l => ['menu', 'talk', 'hello'].includes(l.name))));
 
 function step(dt) {
   pollInput();
@@ -5121,6 +5135,9 @@ window.proto = {
   focusName,
   nearby,
   object,
+  setTarget,
+  reach,
+  goTo,
   planWords,
   onTop,
   step,

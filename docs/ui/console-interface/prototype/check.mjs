@@ -304,6 +304,39 @@ async function play(page, half) {
     }
     await is(`proto.S.things[0].open = false; proto.goScene('square')`);
   });
+  await step('from the next tile: a talk, a second talk, a crate; a door does not close on the hero', async () => {
+    const beside = (id, more = '') =>
+      is(
+        `(() => { proto.goScene('square'); const h = proto.S.actors[0], o = proto.object('${id}'); [h.i, h.j] = [Math.round(o.i) + 1, Math.round(o.j)]; h.path = []; ${more}; proto.setTarget('${id}', true); })()`,
+      );
+    await beside('captain');
+    await h.hit('A');
+    want('at once', await top(), 'talk');
+    await page.wait(260);
+    await h.hit('B', 'A');
+    want('ended', await top(), 'world');
+    await h.hit('A');
+    want('a second talk', await top(), 'talk');
+    await page.wait(260);
+    await h.hit('Menu');
+    want('the game menu over a talk', await top(), 'menu');
+    await h.hit('B', 'B', 'A');
+    want('ended again', await top(), 'world');
+    await beside('tar');
+    await h.hit('A');
+    want('the crate', await top(), 'exchange');
+    await h.hit('B');
+    await is(
+      `(() => { proto.goScene('square'); const h = proto.S.actors[0], d = proto.object('door'); d.open = true; [h.i, h.j] = [d.i, d.j]; h.path = []; proto.setTarget('door', true); })()`,
+    );
+    await h.hit('A');
+    want('the door stays open', await is(`proto.object('door').open`), true);
+    const a = await place();
+    await h.push(0, 1, 300);
+    const b = await place();
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3) throw new Error('the hero is stuck in the doorway');
+    await is(`proto.object('door').open = false; proto.goScene('square')`);
+  });
   await step('camera and zoom', async () => {
     await h.stick(1, 0, 2);
     await page.wait(400);
@@ -402,6 +435,10 @@ async function play(page, half) {
     await h.to('b:' + (await is(find('pipe') + '.id')), 'DD');
     await h.hit('X', 'DU', 'DU', 'A');
     want('dropped', await is(`proto.count('pipe')`), 0);
+    const pile = await is(
+      `(() => { const b = proto.S.bag.find(b => b.k === 'rounds' && b.n === 37); proto.S.bag.splice(proto.S.bag.indexOf(b), 1); const o = { ...proto.S.things.at(-1), id: 'pile', gives: 'rounds', n: 37, gone: false }; proto.S.things.push(o); proto.reach(o); return [proto.count('rounds'), o.gone]; })()`,
+    );
+    want('a pile comes back whole', pile, [48, true]);
     const was = await is('JSON.stringify(proto.S.bag.map(b => [b.id, b.i, b.j]).sort())');
     await h.hit('X', 'DU', 'A');
     if ((await is('JSON.stringify(proto.S.bag.map(b => [b.id, b.i, b.j]).sort())')) === was) throw new Error('not sorted');
@@ -479,6 +516,16 @@ async function play(page, half) {
     want('head', (await is('proto.focusName()')).slice(-2), ':0');
     await h.hit('RB');
     want('tonic', await is('proto.S.fight.pts'), 4);
+    const stood = await place();
+    await h.hit('LT', 'DU', 'X');
+    want('menu in a round', await top(), 'list');
+    want(
+      'nobody walks for nothing',
+      await is(`(() => { const f = proto.S.actors.find(a => a.id === 'vark'); return proto.goTo([Math.round(f.i), Math.round(f.j)], 1, () => {}); })()`),
+      false,
+    );
+    await h.hit('B');
+    want('still there', await place(), stood);
     await h.hit('LB');
     want('asks', await top(), 'box');
     await h.hit('LB');

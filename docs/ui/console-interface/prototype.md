@@ -34,6 +34,7 @@ Touch: an element is chosen and used at once, a sign at the bottom is its button
 | Slots 1 to 4; 5 to 10, two last actions | X, Y, RB, RT; LT and X, Y, RB, RT, A, B, D-pad left and right | use closes the layer, or LT again | yes |
 | Names or list of what is near | D-pad up (in a turn LT first) | B | yes |
 | Menu of the target, what can be done with it | A held, or D-pad up and X | B | yes; attack on a thing only named |
+| Skill pane: sneaking, pick pocket, disarm traps, repair | a slot; the menu of a person or a chest; X on the page Character puts one on a button | as a slot | yes, three of four: Repair has nothing to repair here and stands on the page Character only |
 | Choice of a target: one, a place on the ground | a slot, Cast on the spell page, Throw in the bag, the order Walk there | A does it, B back | yes |
 | Companions and orders | D-pad down (in a turn LT first) | B | yes |
 | Sheet and belongings of a companion | D-pad down, the companion, the entry | B | yes |
@@ -51,12 +52,13 @@ Touch: an element is chosen and used at once, a sign at the bottom is its button
 | Put on a button | Y on a spell or a thing | A or the button itself; B | yes |
 | Schematics, logbook with the messages, map, rest, fate | the same | B | yes; the way over the land ends in the same town |
 | Reading: letter, notice, desk | A on it, or Read in the bag | A or B | yes, as plain large text |
-| Game menu, options, save, load | Menu | B or Menu | yes; saves live as long as the page |
+| Game menu, options, save, load | Menu, from every screen but the first page and the death screen | B or Menu | yes; saves live as long as the page; none in a talk or a fight |
 | Yes/no box | where a step cannot be taken back | B gives the last answer | yes |
 | Death screen | the hero falls | A or B: the fight again | yes |
 | Launcher, main menu | before the game | | no: [kept](screens.md) as they are, with focus |
 | New character: heroes, name, editor | main menu | | no: the first two are kept, the editor is the sheet |
 | Opening shop | new character | | no: it is the trade screen |
+| Spell on an item in the bag | the spell page, then the bag with only the fitting items lit | | no: the bag with a filter |
 | See Contents, identify and repair by a townsperson | spell, dialogue | | no: the exchange screen without actions, or with the price of the service |
 | Books, newspaper, telegram, plaque | the bag, the world | | no: kept pictures; the letter shows the second view with large text |
 | Spells of the held item | the spell page | | no: a row below the kept-up spells |
@@ -96,10 +98,11 @@ Small choices of ours [O]; each is easy to change.
 7. The hound and the fire ring use one mark for places on the ground: it starts at the nearest foe.
 8. Points spent are kept only after a question when the page is left. B takes them back, so B never spends anything.
 9. B never ends a talk, as in the game: there neither Escape nor the cancel of the pad leaves one ([dialogue runtime](../../scripting/dialog-conversation-runtime.md)), and a quest can hang on the answer. B goes to the answer that ends the talk,
-   A gives it; a line without such an answer says that it cannot be left. Escape opens the [locked game menu](../../architecture/interface-modes.md) there; the prototype has no menu in a talk.
+   A gives it; a line without such an answer says that it cannot be left. Escape opens the [locked game menu](../../architecture/interface-modes.md) there, so Menu opens the game menu in a talk, without saving.
 10. A new spell on a button changes places with what was there, when it already had a button.
 11. An empty list keeps a row with the focus, "Nothing of this kind".
-12. After a fight the camera, the weapon and the target start afresh; the party does not heal by itself.
+12. In a round nobody is talked to, searched or robbed: the menu of a target keeps only the look, the attack and the orders, since the way there would cost points.
+13. After a fight the camera, the weapon and the target start afresh; the party does not heal by itself.
 
 ## How it is built
 
