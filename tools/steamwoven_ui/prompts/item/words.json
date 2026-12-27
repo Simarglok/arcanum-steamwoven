@@ -698,11 +698,11 @@
   },
   "inventory:i_falchion.art": {
    "subject": "a falchion, a short curved broad-pointed sword, point down",
-   "details": "the brass pommel, a flat ball with a small button on top; the dark black-brown leather grip, leaning a little to the right at its top; the thin brass cross guard bent like a flat S, the left arm rising, the right arm falling, a small forked end on each; the one-edged blade, narrow and grey with fine long streaks in its upper part, then wider with a corner in its back at the right, the last third brilliant white steel up to the point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+   "details": "the brass pommel, a flat ball with a small button on top; the dark black-brown leather grip, leaning a little to the right at its top; the thin brass cross guard bent like a flat S, the left arm rising, the right arm falling, a small forked end on each; the one-edged blade, narrow and grey with fine long streaks in its upper part, then wider with a corner in its back at the right, the last third brilliant white steel up to the point. The point is complete, a sharp tip."
   },
   "paper:p_falchion.art": {
    "subject": "a falchion, a curved broad-pointed sword, held at a slant with the point up to the left",
-   "details": "the broad one-edged blade: grey steel with fine long streaks from the guard on, a clear corner in the back at the right where it is widest, from there the long point of brilliant white steel; the thin brass cross guard bent like an S with a small forked end on each arm; a brass collar; the black leather grip with faint winding; the round brass ball pommel with a white light. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+   "details": "the broad one-edged blade: grey steel with fine long streaks from the guard on, a clear corner in the back at the right where it is widest, from there the long point of brilliant white steel; the thin brass cross guard bent like an S with a small forked end on each arm; a brass collar; the black leather grip with faint winding; the round brass ball pommel with a white light. The point is complete, a sharp tip."
   },
   "inventory:i_katana.art": {
    "subject": "a katana, a slim slightly curved Japanese sword, point down",
@@ -714,11 +714,11 @@
   },
   "inventory:i_scimitar.art": {
    "subject": "a scimitar, a strongly curved sword, point down to the left",
-   "details": "the brass cap at the top of the grip with white glints; the curved dark red-brown polished wooden grip; the brass guard like a small cross: two short arms whose ends turn up and down in small hooks, and a tongue up over the grip and one down over the blade; the grey one-edged blade with a pale bevel along its right side, in its lower third wider with a small step in its back at the left, from there brilliant white to the curved point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+   "details": "the brass cap at the top of the grip with white glints; the curved dark red-brown polished wooden grip; the brass guard like a small cross: two short arms whose ends turn up and down in small hooks, and a tongue up over the grip and one down over the blade; the grey one-edged blade with a pale bevel along its right side, in its lower third wider with a small step in its back at the left, from there brilliant white to the curved point. The point is complete, a sharp tip."
   },
   "paper:p_scimitar.art": {
    "subject": "a scimitar, a strongly curved sword, held at a slant with the point up",
-   "details": "the curved one-edged blade of dull dark grey steel with fine stains, narrow at the guard, widest in the upper half where the back at the right has a small step, the last sixth bright white to the point; the brass guard like a small cross: two short arms with hooked ends and a tongue up over the blade; the dark red-brown polished wooden grip that curves down to a brass cap. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+   "details": "the curved one-edged blade of dull dark grey steel with fine stains, narrow at the guard, widest in the upper half where the back at the right has a small step, the last sixth bright white to the point; the brass guard like a small cross: two short arms with hooked ends and a tongue up over the blade; the dark red-brown polished wooden grip that curves down to a brass cap. The point is complete, a sharp tip."
   },
   "inventory:i_basebroadsword.art": {
    "subject": "a very long two-edged two-handed sword with a dark red grip, point down",

@@ -623,8 +623,10 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
     if own > KEY_CLASH:                                     # dark mail and steel lean a few levels to green or violet by themselves: judged against the original above
         report["gates"] = [f for f in report["gates"] if SPILL_INSIDE not in f]
     params, placed = register(cut, work, margin, original)
+    drawn = {}
     if inside:
         over = seat(cut, work, params, size)
+        drawn = {"drawn_in": [round(float(end), 2) for side in over for end in side]}      # units at the left, right, top and bottom end
         master, _ = warp(cut, work, params, size, over)
         clipped = max(0.0, warp(cut, work, params, size)[1] - _drawn_in_share(cut, work, params, size, over))
     else:
@@ -637,7 +639,7 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
         master = lift_lights(without_fringe(master), original)
     master = without_new_tints(master, original)
     result = check(master, original, clipped)
-    return master, {**result["numbers"], "fit": {k: v for k, v in placed.items() if k != "gates"}, "colour_shift": colour, "source_scale": report["source_scale"], "cast": report.get("cast", 0.0),
+    return master, {**result["numbers"], **drawn, "fit": {k: v for k, v in placed.items() if k != "gates"}, "colour_shift": colour, "source_scale": report["source_scale"], "cast": report.get("cast", 0.0),
                     "failures": report["gates"] + placed["gates"] + result["gates"]}
 
 
