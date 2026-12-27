@@ -166,7 +166,7 @@ internal static class Program
         return 0;
     }
 
-    // ARC-UI-6180: an item plan: each redraw is checked against the original's picture, read and decoded as the client does it (AreaItemPictureArt).
+    // An item plan: each redraw is checked against the original's picture, read and decoded as the client does it (AreaItemPictureArt; ARC-UI-6180).
     private static int RunItems(HdItemPlan plan, ContentStack stack, string planDirectory, string pack, bool dry, TextWriter stdout, TextWriter stderr)
     {
         HdItemLegacy? Legacy(string path, int palette) => AreaItemPictureArt.Read(stack, path, palette, AreaItemPictureArt.MaxFileBytes).Picture;

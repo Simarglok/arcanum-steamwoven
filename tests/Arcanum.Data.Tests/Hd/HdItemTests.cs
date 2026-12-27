@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Data.Tests.Hd;
 
-/// <summary>ARC-UI-6180: item pictures in an HD pack: the key with its palette, the import plan's checks, the entries written beside the pack's others and the lookup. Synthetic pixels only.</summary>
+/// <summary>Item pictures in an HD pack: the key with its palette, the import plan's checks, the entries written beside the pack's others and the lookup. Synthetic pixels only. (ARC-UI-6180)</summary>
 [TestClass]
 public sealed class HdItemTests
 {
