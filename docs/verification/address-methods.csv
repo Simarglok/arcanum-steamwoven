@@ -256,6 +256,7 @@ Arcanum.Session,FireDamageStepItems,,pending,
 Arcanum.Session,FireEncumbranceDrain,,pending,
 Arcanum.Session,FireItemEvents,,pending,
 Arcanum.Session,FirstFollowerHolding,,exempt,host
+Arcanum.Session,Fold,,exempt,host
 Arcanum.Session,ForceJoinLeader,,exempt,reference
 Arcanum.Session,FullBodyWalk,,exempt,host
 Arcanum.Session,GenerateContainerOnce,,pending,
