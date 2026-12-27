@@ -15,14 +15,14 @@ It goes on from [GS5](npc-ai.md) (the copy), [BT4 and BT11](items.md#merchant-st
 ## What is built
 
 `AreaInventoryHost.Substitute` answers the container of an NPC; for a generator's copy it is the one of the generator the session keeps for the copy (`SessionCreatedObject.Summoner` with a slot mark), looked up in the held map when it is asked.
-Nothing is saved for it, so a save made before the change has the chest at once and the schema does not change. The barter window, the dialog's item conditions, the AI's healing item and the restock search all read it.
+Nothing is saved for it, so a save made before the change has the chest at once and the schema does not change. The exception is a copy made before ARC-WORLD-1526 (2026-11-13): it names no generator and has no chest until the generator makes the next one. The barter window, the dialog's item conditions, the AI's healing item and the restock search all read it.
 `AreaRestockHost.Merchant` leaves out an NPC that is destroyed or off and looks at the session's critters first, the newest before the older (an object is added at the head of its sector's list).
 
 ## Installed data
 
 `GeneratorSubstituteCensusRealDataTests` (`DAT_ROOT`): of 27 generators two name a substitute container, both on the main map, five tiles off: prototypes 17096 (chest source 78) and 17139 (the herbalist of Shrouded Hills, chest source 5).
 
-- Both have a cap of 1, so two living copies of one template never stand at a shop: unreachable in the installed data. A body beside its living successor is reachable, and the successor is found first.
+- Both have a cap of 1, so two living copies of one template never stand at a shop: unreachable in the installed data. A body beside its living successor is reachable; the successor is found first until the map is loaded again (last limit).
 - Neither has an inventory source of its own and no other NPC names either chest.
 - The copy's row carries every stored field of the generator (GS5). What the copy's one-row map does not derive again are the references: the substitute container (2 generators, this task), the gold handle (10) and the arrows handle (1).
 - `QuestScenarioGeneratorMerchantRealDataTests`: the made herbalist offers the 27 items of the chest and has its 1143 gold and its buy list. The window shows the chest's items in place of her own (BT4), not beside them.
@@ -31,4 +31,4 @@ Nothing is saved for it, so a save made before the change has the chest at once 
 
 - R6391-5 is not modelled for any NPC: one that was teleported and stands within 20 tiles of its chest again keeps it here.
 - R6391-6 shows in the Original setting `StaleGoldHandleSharesStack` only: [#6402](https://github.com/Simarglok/arcanum-steamwoven/issues/6402).
-- The order of two NPCs in different sectors, or after a sector was loaded again, was not read: ours is the newest first, then the map's order.
+- After a load the original lists the created critters by object slot, the older first while the slots are fresh ([VL10](scripts.md)), so a body can be found before its living successor and that one restock is lost. Ours keeps the newest first after a load too, the order VL10 chose for the project. The sector order of VL3 is not applied here: the session's critters come before the map's.

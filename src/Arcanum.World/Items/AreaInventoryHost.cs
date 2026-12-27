@@ -670,8 +670,8 @@ public sealed class AreaInventoryHost
 
     /// <summary>
     /// The container field 0x126 of an NPC names, before the leader and distance tests of <see cref="SubstituteContainer"/>: the NPC's own on a held map. A monster generator's copy is a copy of the whole generator object
-    /// (0x406010, ledger GS5), so it names the generator's container: it is found by the generator the session keeps for the copy, on the map the copy stands on (nothing is saved for it, so a copy of an older save has it too).
-    /// Null for an NPC with none, and for a copy that stands on another map than its generator's.
+    /// (ledger GS5, R6391-1), so it names the generator's container: it is found by the generator the session keeps for the copy, on the map the copy stands on (nothing is saved for it, so a copy of an older save has it too).
+    /// Null for an NPC with none, for a copy that names no generator (made before ARC-WORLD-1526, 2026-11-13), and for a copy that stands on another map than its generator's.
     /// </summary>
     public AreaSubstituteContainer? Substitute(GameSessionOwner session, string npc)
     {

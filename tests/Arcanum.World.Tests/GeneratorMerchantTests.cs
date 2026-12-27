@@ -36,10 +36,10 @@ public sealed class GeneratorMerchantTests
         new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, fields, fields, true, true, true);
 
     // The generator at (100,100) names the chest five tiles off (source 5), which holds 30 coins and an axe; a second generator names none.
-    private static AreaInventoryMap Map() => new(1, new(
+    private static AreaInventoryMap Map(AreaFieldValue[] marks) => new(1, new(
             [new(Generator, SessionHolderKind.Npc, false, true, [], []), new(Chest, SessionHolderKind.Container, false, false, [], [Coins, Ware]), new(OtherGenerator, SessionHolderKind.Npc, false, false, [], [])],
             [new(Coins, new(new(SessionItemType.Gold, AreaBarterData.GoldPrototype, 4200, 34200), 10, 0, 0, 30, []), null), new(Ware, new(new(SessionItemType.Weapon, Axe, 4200, 34200), 10, 0, 0, null, []), null)]),
-        new[] { Row(0, 16, 100, 100, GeneratorMarks), Row(1, 2, 105, 100), Row(2, 8, 105, 100), Row(3, 5, 105, 100), Row(4, 16, 101, 101, GeneratorMarks) }.ToDictionary(row => Entity(row.Key.SourceIndex)),
+        new[] { Row(0, 16, 100, 100, marks), Row(1, 2, 105, 100), Row(2, 8, 105, 100), Row(3, 5, 105, 100), Row(4, 16, 101, 101, GeneratorMarks) }.ToDictionary(row => Entity(row.Key.SourceIndex)),
         substitutes: new Dictionary<string, AreaSubstituteContainer> { [Generator] = new(Chest, 5, new(105, 100)) },
         restock: new Dictionary<string, AreaRestockSeed> { [Chest] = new(5, 0x1) });
 
@@ -90,9 +90,9 @@ public sealed class GeneratorMerchantTests
             Assert.AreEqual(GameSessionDisposition.Changed, Session.Kill(Session.Version, SessionLifeTarget.Critter(npc, new LifeFacts(), default)).Disposition);
     }
 
-    private static Shop Over(GameSessionOwner session)
+    private static Shop Over(GameSessionOwner session, AreaFieldValue[]? marks = null)
     {
-        var inventory = new AreaInventoryHost([Map()]);
+        var inventory = new AreaInventoryHost([Map(marks ?? GeneratorMarks)]);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var shop = new Shop(session, inventory, new(session, inventory, Data(), new Screen()));
         shop.Sync();
@@ -149,6 +149,19 @@ public sealed class GeneratorMerchantTests
         var fired = pump.Jump(RestockRules.MaxDelayMs).Restocks.Single();
         Assert.AreEqual(RestockStep.RegenerateMerchantAndContainer, fired.Decision.Step);
         Assert.AreEqual((Chest, SessionRestockOutcome.Regenerated, 2, 25), (fired.Regenerations.Single().Holder, fired.Regenerations.Single().Outcome, fired.Regenerations.Single().Removed, fired.Regenerations.Single().Coins));
+    }
+
+    [TestMethod]
+    [DataRow(null, true)]
+    [DataRow(AreaUseScriptHost.OffProperty, false)]
+    [DataRow(AreaUseScriptHost.DestroyedProperty, false)]
+    public void A_merchant_of_the_map_restocks_its_chest_unless_a_script_switched_it_off_or_destroyed_it(string? property, bool found)
+    {
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var shop = Over(session, marks: []);
+        if (property is not null)
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, [new(Shown, MapChangeKey.ForEntity(Generator, property), 1)]).Disposition);
+        Assert.AreEqual(found ? Generator : null, shop.Restock.Merchant(Shown, Chest));
     }
 
     [TestMethod]
