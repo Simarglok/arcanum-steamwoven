@@ -80,7 +80,7 @@ public sealed partial class AreaAiHost
     // covers everything the overlay reads: the session's revision (the removed set and the switched-on NPCs), the movers' version, the hero's
     // cell and the companions' cells, which the shown map's grids keep outside the session; so a portal's unlock script that the step test runs
     // and that destroys an object or moves a critter changes the overlay of the steps after it, as a live overlay does.
-    private Func<AreaOccupancy?> OccupancyOnce(string mover, string? target)
+    private Func<AreaOccupancy?> OccupancyOnce(string mover, string? target, bool roundWindows = false)
     {
         (GameSessionVersion Session, long Movers, CellCoord? Hero, IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)> Companions, AreaOccupancy Value)? built = null;
         return () =>
@@ -92,6 +92,7 @@ public sealed partial class AreaAiHost
             if (built is { } known && known.Session == session && known.Movers == movers && known.Hero == hero
                 && (ReferenceEquals(known.Companions, companions) || known.Companions.SequenceEqual(companions))) return known.Value;
             var value = Occupancy(mover, target, companions);
+            if (roundWindows || !JumpsWindows(mover)) value = value.WithWindowsBlocked();
             built = (session, movers, hero, companions, value);
             return value;
         };

@@ -113,7 +113,8 @@ public sealed class GaitTiming
     /// (research L6, <see cref="HeroBody.GaitRateBonus"/>).</param>
     /// <param name="sneak">ARC-RENDER-2539: the stealth ART's stride (animation 3). Null for a body without that ART: the repair then plays the walk ART
     /// (ledger MA1, pair 3 to 1), so the walk's stride goes at the stealth rate.</param>
-    public GaitTiming(GaitStride walk, GaitStride run, int speed, int vaultFrames = 0, int vaultFramesPerSecond = 0, int rateBonus = 0, GaitStride? sneak = null)
+    /// <param name="vaultActionFrame">The vault ART's action frame, at which the body moves to the far tile (2 for every installed jumping body but one, 8 there).</param>
+    public GaitTiming(GaitStride walk, GaitStride run, int speed, int vaultFrames = 0, int vaultFramesPerSecond = 0, int rateBonus = 0, GaitStride? sneak = null, int vaultActionFrame = 2)
     {
         ArgumentNullException.ThrowIfNull(walk); ArgumentNullException.ThrowIfNull(run);
         if (!walk.IsValid || !run.IsValid || sneak is { IsValid: false } || speed < 0 || vaultFrames < 0 || vaultFramesPerSecond < 0
@@ -122,6 +123,8 @@ public sealed class GaitTiming
         // The vault frame time is the ART rate alone (1000 / fps ms, the source's set-animation pause, research W4); the
         // 30..800 ms clamp belongs to the Speed-scaled move rate (L6) and does not apply.
         Vault = vaultFrames == 0 ? null : StepDuration.Of(vaultFrames * (long)(1000 / vaultFramesPerSecond), 1000);
+        VaultFrameMs = vaultFrames == 0 ? 0 : 1000 / vaultFramesPerSecond;
+        VaultEntry = vaultFrames < 2 ? null : StepDuration.Of(Arcanum.Simulation.Navigation.WindowJumpRules.FramesBeforeShift(vaultFrames, vaultActionFrame) * (long)VaultFrameMs, 1000);
         (_body, _paces) = (this, new());
         _pauses = [Pause(MovementGait.Walk), Pause(MovementGait.Run), Pause(MovementGait.Sneak)];
         (_walkAxis, _walkDiagonal) = Durations(Walk, _pauses[0]);
@@ -134,7 +137,7 @@ public sealed class GaitTiming
     // The same body at another pace (Paced): the strides and the vault stay, only the pauses change.
     private GaitTiming(GaitTiming body, GaitPace pace)
     {
-        (Walk, Run, Sneak, Vault, RateBonus, Speed, _body, _paces) = (body.Walk, body.Run, body.Sneak, body.Vault, body.RateBonus, pace.Speed, body, body._paces);
+        (Walk, Run, Sneak, Vault, VaultEntry, VaultFrameMs, RateBonus, Speed, _body, _paces) = (body.Walk, body.Run, body.Sneak, body.Vault, body.VaultEntry, body.VaultFrameMs, body.RateBonus, pace.Speed, body, body._paces);
         _pauses = [Pause(MovementGait.Walk), Pause(MovementGait.Run), Pause(MovementGait.Sneak)];
         (_walkAxis, _walkDiagonal) = Durations(Walk, _pauses[0]);
         (_runAxis, _runDiagonal) = Durations(Run, _pauses[1]);
@@ -156,10 +159,11 @@ public sealed class GaitTiming
     public int FrameMs(MovementGait gait) => _pauses[(int)gait];
 
     /// <summary>ARC-WORLD-5458: the milliseconds of one frame of the step <paramref name="permit"/> admitted, worked back from its duration, so the frames of a step keep the pace it was
-    /// admitted at while the critter's Speed changes. The walk's pause for no step, a window jump and a step of a fixed duration.</summary>
+    /// admitted at while the critter's Speed changes. A window jump plays at its ART's own; the walk's pause for no step and a step of a fixed duration.</summary>
     public double FrameMs(StepAssessmentTiming? permit)
     {
         if (permit?.Duration is not { } duration) return FrameMs(MovementGait.Walk);
+        if (permit.Provenance.Contains(VaultProvenance) && VaultFrameMs > 0) return VaultFrameMs;
         MovementGait gait;
         if (permit.Provenance.Contains(RunProvenance)) gait = MovementGait.Run;
         else if (permit.Provenance.Contains(SneakProvenance)) gait = MovementGait.Sneak;
@@ -183,6 +187,10 @@ public sealed class GaitTiming
     public int RateBonus { get; }
     /// <summary>The window-jump (vault) step duration, or null without a vault.</summary>
     public StepDuration? Vault { get; }
+    /// <summary>The time from the vault's start to the moment its body stands on the far tile (ledger R5777-3); null without a vault of two frames.</summary>
+    public StepDuration? VaultEntry { get; }
+    /// <summary>The milliseconds of one frame of the vault (0 without a vault): its ART's own rate, whatever the Speed.</summary>
+    public int VaultFrameMs { get; }
 
     /// <summary>The fixed diagnostic human (ARC-RES-047 L7, HumanFixed walk 2668 / run 2671, vault 2677) at base Speed 8.</summary>
     public static GaitTiming HumanFixed { get; } = new(ActorDiagnosticProfile.HumanFixedArea.Walk.Stride!, ActorDiagnosticProfile.HumanFixedArea.Run!.Stride!, BaseSpeed,

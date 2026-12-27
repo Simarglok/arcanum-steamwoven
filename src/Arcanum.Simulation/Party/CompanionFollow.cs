@@ -80,7 +80,7 @@ public sealed class CompanionFollower
     private (CellCoord Follower, CellCoord Leader)? _unreachable;
     private object? _unreachableObstacles;
     // ARC-WORLD-5470: the traps known then: one disarmed, fired or spotted since may open a way within the walk's budget.
-    private IReadOnlySet<CellCoord>? _unreachableTraps;
+    private IReadOnlySet<CellCoord>? _unreachableTraps, _unreachableFires;
     private bool _trapSpotted;
     // The gait of the run under way (Walk or Run), Hold without one.
     private FollowAction _gait = FollowAction.Hold;
@@ -181,7 +181,7 @@ public sealed class CompanionFollower
         if (!_stopSeen && Route.Status == RouteFollowStatus.Stopped)
         {
             // Remembered for the cells it ended at. A walk that ended on a trap's tile (TT17), before a trap the follower spotted (the new plan goes round it, ARC-WORLD-5470) or before a critter found a way.
-            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason or HeldReason or EntangledReason)) (_unreachable, _unreachableObstacles, _unreachableTraps) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps);
+            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason or HeldReason or EntangledReason)) (_unreachable, _unreachableObstacles, _unreachableTraps, _unreachableFires) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps, _source.Fires);
         }
         _stopSeen = true; _trapSpotted = false; _gait = FollowAction.Hold;
         if (!acts) return Done(FollowAction.Hold);
@@ -202,7 +202,7 @@ public sealed class CompanionFollower
                 return Done(FollowAction.Hold);
             case FollowAction.Run:
                 // At an AI pass it is asked again all the same, as the original does: what refused a step may have gone.
-                if (!facts.Pass && _unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps)) return Done(FollowAction.Hold);
+                if (!facts.Pass && _unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps) && ReferenceEquals(_unreachableFires, _source.Fires)) return Done(FollowAction.Hold);
                 if (HoldEnds(plans: true) is not null) return Done(FollowAction.Hold);
                 _unreachable = null;
                 Retarget(leader, observedAt, FollowDistanceRules.RangeOf(spreadOut), facts.Rules.FollowRunEndsBesideLeader);

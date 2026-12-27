@@ -82,7 +82,7 @@ public partial class ViewerToolsApp
                 using var image = GetViewport().GetTexture().GetImage();
                 if (image.SavePng(capture) != Error.Ok) throw new InvalidOperationException("ARC-WORLD-021 vault smoke: capture failed");
             }
-            // Hold the stick past the step's entry (half of 1.125 s), then release before it ends: one step, no return. The table gives the step one frame after the press (the first frame starts the run).
+            // Hold the stick past the step's entry (0.125 s of 1.125), then release before it ends: one step, no return. The table gives the step one frame after the press (the first frame starts the run).
             foreach (var key in keys) SimulatedSectorKey(key, true);
             for (var i = 0; i < 9; i++) { Frame(); await Sample(); }
             foreach (var key in keys) SimulatedSectorKey(key, false);
@@ -108,5 +108,9 @@ public partial class ViewerToolsApp
         GD.Print("ARC-WORLD-021 native-smoke vault PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Map = _readyMapName, From = chart.ToWorld(jump.From), To = chart.ToWorld(jump.To), Direction = jump.Direction.ToString(),
             Searched = seen.Count, Seconds = 1.125, Frames = frames, Parity = "NOT_VERIFIED (linear motion, research W4)" }));
+        var (nearCell, farCell) = (chart.ToWorld(jump.From), chart.ToWorld(jump.To));
+        ConfigureAreaActor(map, chart.Spawn, NeighborDirection.XPlus); // the hero landed where the NPC lands
+        await RunNpcVaultSmokeAsync(new(checked((int)nearCell.X), checked((int)nearCell.Y)), new(checked((int)farCell.X), checked((int)farCell.Y)));
+        ConfigureAreaActor(map, jump.To, jump.Direction);
     }
 }

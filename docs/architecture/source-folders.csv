@@ -18,6 +18,7 @@ World,AreaBodyStand.cs,Animation
 World,AreaBodyStyleChanges.cs,Animation
 World,AreaBodyStyleRules.cs,Animation
 World,AreaBroadcastKeywords.cs,Party
+World,AreaBurningTiles.cs,Navigation
 World,AreaCanSpeak.cs,Dialog
 World,AreaCastEyeCandy.cs,Animation
 World,AreaCellPicking.cs,Interface

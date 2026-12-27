@@ -96,6 +96,19 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(MapChangeKey.ForEntity("oid:x", "npc.cell"), AreaCompanionPlacement.Key("oid:x"));
     }
 
+    // R5777-1: a follower's plan and steps meet a window as its body does.
+    [TestMethod]
+    [DataRow(0x20000000u, false)]
+    [DataRow(0xD0000000u, true)]
+    public void AFollowersBodyDecidesWhetherAWindowIsAWall(uint art, bool wall)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var row = f.Speaker.Row with { EffectiveFields = [.. f.Speaker.Row.EffectiveFields.Where(field => field.Slot != 0), new AreaFieldValue(0, AreaPresence.Value, AreaValueOrigin.Instance, art, [], null)] };
+        var group = AreaCompanionGroup.Create(Templates(f, f.Speaker with { Row = row }), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        Assert.AreEqual(wall, group.Companions.Single().Grid.Occupancy!.Invoke()!.WindowsBlock);
+    }
+
     [TestMethod]
     public void RemovedObjectsAreMovedInEveryOverlay()
     {

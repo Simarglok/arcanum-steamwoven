@@ -416,6 +416,8 @@ public interface IAiGoalWorld : IItemUseWorld
     AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath, bool scripted) => StepBlocked(id, next, flight, lastOfPath);
     /// <summary>ARC-SCRIPT-4159: <see cref="ClosedDoorOn(string, CellCoord)"/> for a step of a walk a script commands. By default the origin makes no difference.</summary>
     string? ClosedDoorOn(string id, CellCoord next, bool scripted) => ClosedDoorOn(id, next);
+    /// <summary>The walker's window test (node 6 of its walk goals): whether the step from the tile of <paramref name="id"/> to <paramref name="next"/> jumps a window. The default answers no, as a world with no windows.</summary>
+    bool WindowOn(string id, CellCoord next) => false;
     /// <summary>ARC-DEV-209: the door ports the opener goals 11, 12, 49 and 50 of this world's objects run over (the walker's pushed goals); null when the world has no doors, which ends such a run.</summary>
     IAiDoorWorld? Doors => null;
     /// <summary>Starts the step to <paramref name="next"/> (doors, windows and the gait are the walker's): the game milliseconds it
