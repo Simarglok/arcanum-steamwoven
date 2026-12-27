@@ -543,6 +543,23 @@ public partial class HdInterfaceTexture : Texture2D
     /// <summary>ARC-RENDER-3002: the uploaded area-resampled copy as straight RGBA bytes (null while none is uploaded; a self-test compares it).</summary>
     internal byte[]? AreaImageBytes() => _area?.GetImage()?.GetData();
 
+    /// <summary>What a draw shows now, as an object that stays the same while the picture does: the pack's redraw, its copy for the window's scale or the art's own frame; null while a worker still makes the copy. (ARC-UI-5953)</summary>
+    internal object? DrawnSource() => Active() is not { } active ? _areaPending ? null : _frame : ReferenceEquals(active, _areaCanvas) ? _areaFrom : _areaPending ? null : _hd;
+
+    /// <summary>The straight RGBA pixels of what a draw shows now, with their size: the pack's redraw at the window's scale or the art's own frame; null while a worker still makes the copy for this scale (its arrival raises <c>Changed</c>). (ARC-UI-5953)</summary>
+    internal (byte[] Rgba, int Width, int Height)? DrawnPixels()
+    {
+        var source = DrawnSource();
+        if (ReferenceEquals(source, _frame)) return (_frame.Rgba, _frame.Width, _frame.Height);
+        if (source is InterfaceHd.DirectFrameEntry from) return from.Pixels is { } copy ? (copy, from.Width, from.Height) : null;
+        if (source is null || _hd?.GetImage() is not { } read) return null;
+        using HeldImage image = read;
+        if (image.Value.IsCompressed()) image.Value.Decompress();
+        image.Value.ClearMipmaps();
+        image.Value.Convert(Image.Format.Rgba8);
+        return (image.Value.GetData(), image.Value.GetWidth(), image.Value.GetHeight());
+    }
+
     /// <summary>ARC-UI-141: true when this texture (or a greyed copy of it) is made from <paramref name="frame"/>.</summary>
     internal bool IsFrame(AreaInterfaceFrame frame) => ReferenceEquals(_frame, frame);
 

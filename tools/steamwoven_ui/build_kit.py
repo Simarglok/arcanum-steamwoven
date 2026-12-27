@@ -587,6 +587,8 @@ BOTTOM_STRIP_NOTES = {
     "hardware.magickweapon_rot": "the magick weapon's pane (art 564): the message window's brass frame, cold iron, the five square wells and the accepted sign in the picture field, by rule from the original's own picture (strip_panes.py, ARC-UI-5803)",
     **{f"picture.ammo_icon_{name}": f"art {art}: the {look} of the bottom strip's counter from the set of the inventory's count signs (ammo sheets of ARC-UI-3315), on black at the original's place (bar_icons.py, ARC-UI-5928)"
        for name, art, look in (("gold", 474, "gold"), ("arrows", 250, "arrows"), ("bullets", 251, "bullets"), ("charges", 252, "charge"), ("fuel", 253, "fuel"))},
+    **{f"plate.{name}{state}": f"art {art}, the {look} face of a marker button: the dome and sign of ring_kit.py at the original's places, "
+       "the original's brass crescent beside the dome, one circle in the pane's small ring (marker_faces.py, ARC-UI-6170)" for art, name in fit.MARKER_FACES for state, look in (("", "idle"), ("_pressed", "pressed"))},
     **{f"plate.sm_rightarrow{state}": f"art 299, the {look} face of the quantity pane's arrow: a bare dome, the original's cells in a straight outline, by rule from its own frame; the ring is the "
        "pane's (pane_faces.py, ARC-UI-5993)" for state, look in (("", "idle"), ("_hover", "hover"), ("_pressed", "pressed"))},
     "hardware.dialoguewindow": "the message window's one frame (art 354): brass moulding and iron at the original's places, by rule from the original's own picture (message_frame_build.py, ARC-UI-5834)",
@@ -690,7 +692,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             ident += f"-{slug(group[0].ident.removeprefix('file:'))}"
         taken.add(ident)
         batch = lead.batch
-        part = {"id": ident, "kind": lead.kind, "size": list(size), "size_basis": "units",
+        reach = 2 * kit_check.REACH_UNITS.get(ident, 0)
+        part = {"id": ident, "kind": lead.kind, "size": [snap(side + reach) for side in lead.size], "size_basis": "units",
                 "anchor": part_anchor(lead.kind, size, tuple(used_by), classes), "layers": [],
                 "states": list(PLATE_STATES) if lead.kind == "plate" else [], "used_by": used_by,
                 "source_arts": [a.ident for a in group], "family": FAMILY_OF_BATCH.get(batch), "batch": batch, "provenance": None,

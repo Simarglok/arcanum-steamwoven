@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Steamwoven;
 using Arcanum.Data.Content;
 using Arcanum.Data.Technology;
 using Arcanum.World;
@@ -26,7 +27,7 @@ public sealed record AreaSchematicArtContent(IReadOnlyDictionary<int, AreaInterf
         if (opened.Status != ContentStackStatus.Ready) return Empty($"not read (content stack {opened.Status})");
         using var stack = opened.Stack!;
         var catalog = SchematicCatalog.Open(stack).Catalog;
-        var numbers = AreaSchematicWindowLayout.ArtNumbers.Concat(catalog?.Records.Select(record => record.Art).Where(art => art > 0) ?? []).Distinct().ToArray();
+        var numbers = AreaSchematicWindowLayout.ArtNumbers.Append(SchematicRecordInk.BareSheetArt).Concat(catalog?.Records.Select(record => record.Art).Where(art => art > 0) ?? []).Distinct().ToArray();
         // The fonts have 225 frames.
         var art = AreaInterfaceArt.Load(stack, numbers, new AreaInterfaceArtLimits(MaxFrames: 256, MaxRgbaBytes: 32L * 1048576));
         var required = AreaSchematicWindowLayout.ArtNumbers.ToHashSet();

@@ -2277,7 +2277,7 @@ python3 -B tools/steamwoven_ui/ring_button_kit.py self-test
 ```
 
 `tools/steamwoven_ui/schem_rounds.py` (private venv of `schematic.py`) makes the list tab (art 6, at rest and pressed), the rim of the assemble dome (357) and the bar under it (`fixture.schem_channel`) from the original's window.
-Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`.
+Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`. The tab's two masters are 138 x 138 px for 39 x 38 units: art 6 and a unit more on every side (ARC-UI-5956).
 
 ## Steamwoven square HUD buttons, batch B-BUTTONS slice 1 (ARC-UI-2482)
 
@@ -2488,7 +2488,7 @@ Local (`local/steamwoven-ui/`, never in git), standard-library Python plus Image
 python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       # the inbox of batch B-BUTTONS-RING (one sheet: prompt, original and pack references)
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
 python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
-python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 54 parts (the three arrow faces come from pane_faces.py) -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 48 parts (the three arrow faces come from pane_faces.py, six marker faces from marker_faces.py) -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a part in a socket (the domes, the sheet's plus and minus); --real: every button at its size on a 2560 x 1440 screen (English labels)
 ```
 
@@ -3088,6 +3088,15 @@ It writes nine frames for the HD pack (`done_big`, `cncl_big`, `sm_rightarrow`, 
 The third command lays the frames as they are over the importer's, which cuts a face to the original's outline cell by cell; the reader's `masked` rule allows one original pixel more, and a test holds the frames to it. The staging pack
 then goes through `hd_pack.py plan` and `apply` ([HD pack](hd-pack.md)). Inputs: the census frames of arts 32, 33, 201 and 299. `ring_kit.py` passes the arrow by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_pane_faces`.
 [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
+
+## Steamwoven marker faces of the map note (ARC-UI-6170)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/marker_faces.py --local-root local/steamwoven-ui --out DIR     # six masters and marker_faces.json, about 20 s
+```
+
+It writes `plate.mmb_chest`, `plate.mmb_note` and `plate.mmb_skull`, at rest and `_pressed` (84 x 84 px), and prints how far each sign stands from the original's. Inputs: the census frames of arts 145, 146, 148 and 200, and what `ring_kit.py` draws the dome and the signs from;
+that tool passes these six by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_marker_faces`. [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

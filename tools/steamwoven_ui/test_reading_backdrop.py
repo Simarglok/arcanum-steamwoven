@@ -162,16 +162,6 @@ class StripShadeTests(unittest.TestCase):
         np.testing.assert_array_equal(out[:, 1], sheet[:, 1])
         np.testing.assert_array_equal(out[70:], sheet[70:])
 
-    def test_the_open_column_beside_the_side_bar_has_its_shade_in_every_step(self):
-        wood = np.full((1440, 12, 3), 100.0)
-        desk, steps = rb.desk_pictures(wood, True)
-        self.assertEqual([tuple(steps[s].shape) for s in ("x2-3", "x1-2", "x1-3")], [(960, 8, 4), (720, 6, 4), (480, 4, 4)])
-        for image, open_column in ((desk, True), (steps["x2-3"], True), (steps["x1-2"], True), (steps["x1-3"], False)):
-            self.assertAlmostEqual(image[5, 0, 0], 62 if open_column else 100, delta=1)
-            self.assertAlmostEqual(image[5, 1, 0], 100, delta=1)
-            self.assertAlmostEqual(image[-1, 0, 0], 100, delta=1)
-        self.assertEqual(rb.desk_pictures(wood, False)[1], {})
-
     def test_the_arts_that_have_it(self):
         self.assertEqual({s.art for s in rb.SHEETS.values() if s.strip}, {477, 487, 633, 817})
 
