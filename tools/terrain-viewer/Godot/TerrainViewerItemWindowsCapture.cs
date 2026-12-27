@@ -14,14 +14,14 @@ public partial class ViewerToolsApp
     private bool _itemWindowsFilled;
 
     /// <summary>
-    /// The inventory, loot and barter windows, three quick slots and an item in the hand, each saved as PREFIX-hud-items-TAG-NAME.png, and the first given piece of armour or weapon broken. Of every opening one line says how long the
+    /// The inventory, loot and barter windows, three quick slots and an item in the hand, each saved as PREFIX-hud-items-TAG-NAME.png, and the last given piece of armour or weapon broken. Of every opening one line says how long the
     /// call and the longest of the next frames took, and how many item pictures showed the original first and for how long (<see cref="ItemPictures.Swaps"/>).
     /// </summary>
     private async Task CaptureItemWindowsAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
     {
         var session = _areaSession;
         require(session is not null && _inventoryHost is not null, $"[{tag}] the item windows need a session with a hero");
-        for (long until = 0; (_barterData is null || _schematicData is null) && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
+        for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
         var loot = SteamwovenLootTarget();
         if (!_itemWindowsFilled) { _itemWindowsFilled = true; await FillItemWindowsAsync(session!, loot?.Entity, frames, require); }
 
@@ -72,7 +72,8 @@ public partial class ViewerToolsApp
 
     private async Task FillItemWindowsAsync(GameSessionOwner session, string? container, Func<int, Task> frames, Action<bool, string> require)
     {
-        var data = await TechSmokeDataAsync();
+        var facts = _barterData?.Data;
+        require(facts is not null, "the item windows need the item prototypes");
         var numbers = (System.Environment.GetEnvironmentVariable("ARC_AREA_ITEM_PICTURES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse).ToArray();
         require(numbers.Length > 0, "ARC_AREA_ITEM_PICTURES names the prototypes to show");
         var trader = _conversationHost is { } host
@@ -82,17 +83,19 @@ public partial class ViewerToolsApp
         var made = new List<(string Entity, SessionItemKind Kind)>();
         foreach (var number in numbers)
         {
-            if (data.Kind(number) is not { } kind) { GD.Print($"ARC-UI-6180 item windows: prototype {number} is no item"); continue; }
+            if (facts!.Prototype(number) is not { Object: { } row } || !Enum.IsDefined((SessionItemType)row.Type)) { GD.Print($"ARC-UI-6180 item windows: prototype {number} is no item"); continue; }
+            var kind = new SessionItemKind((SessionItemType)row.Type, number, row.Name, row.Description);
+            if (container is not null && session.CreateItemForHero(session.Version, kind, AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost).Item is { } stored)
+                _ = session.GiveItemToContainer(session.Version, container, stored, AreaInventoryHost.DiagnosticInsertCheck);
             var own = session.CreateItemForHero(session.Version, kind, _inventoryHost!.InsertCheck, AreaEvents.ItemScriptHost);
             if (own.Item is { } entity && session.QueryHeroGrid().Items.Any(item => item.Entity == entity)) made.Add((entity, kind));
-            foreach (var holder in new[] { trader, container })
-                if (holder is not null) _ = session.AddItemToNpc(session.Version, holder, kind, AreaInventoryHost.DiagnosticInsertCheck);
+            if (trader is not null) _ = session.AddItemToNpc(session.Version, trader, kind, AreaInventoryHost.DiagnosticInsertCheck);
         }
         GD.Print($"ARC-UI-6180 item windows: the hero holds {made.Count} of {numbers.Length} (trader {trader ?? "none"}, container {container ?? "none"})");
         var grid = session.QueryHeroGrid().Items.ToDictionary(item => item.Entity);
         var slot = 1;
         foreach (var small in made.Where(item => grid[item.Entity] is { Width: 1, Height: 1 }).Take(3)) session.AssignHotkey(session.Version, slot++, HotkeyEntry.ForItem(small.Entity));
-        if (made.FirstOrDefault(item => item.Kind.Type is SessionItemType.Weapon or SessionItemType.Armor).Entity is { } broken)
+        if (made.LastOrDefault(item => item.Kind.Type is SessionItemType.Weapon or SessionItemType.Armor).Entity is { } broken)
             _ = session.DamageItem(session.Version, broken, new ItemCondition(20, 0, 0, false), ItemDurabilityLimits.MaxDamageStep);
         await frames(3);
     }
