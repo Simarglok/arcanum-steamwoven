@@ -6,7 +6,7 @@ Source: [#6373](https://github.com/Simarglok/arcanum-steamwoven/issues/6373). It
 | --- | --- | --- | --- |
 | R6373-1 | object rectangle 0x43DFD0 | With parameter 0, as the body pass calls it, the rectangle is the body frame's size and hotspot times the object's scale (field 12). The percent of an eye-candy art's index does not reach it. With parameter 2 the same art in an overlay slot of field 6 takes the percent. | Original (kept), both rule modes |
 | R6373-2 | missile prototype (0x4248A0, 0x4685A0, 0x468860) | The executable asks for prototype 5028, whose file is number 5048 (0x468860 adds 20). It is a projectile (type 4) with the object scale 100 and without the shrunk flag. | Original |
-| R6373-3 | missile arts (entry 6·spell + 1) | 4 of the 12 installed missiles have an index with a percent: spells 0 and 2 at 50, spells 16 and 122 at 75. The original draws them at 100. | Original (kept) |
+| R6373-3 | missile arts (entry 6·spell + 1) | 4 of the 12 installed missiles have an index with a percent: spells 0 (Disarm) and 2 (Unseen Force) at 50, spells 16 (Stone Throw) and 122 at 75. The original draws them at 100. | Original (kept) |
 
 **Evidence.** R6373-1 stands on two proofs beside each other: the reading of the exported function, and one run of it in the emulator of the
 [function oracle](../original-executable-check.md#function-emulation-oracle) with a model written for this question (class 14 arts of all eight indices in field 1, the do-not-light flag, 3,200 random frames,
