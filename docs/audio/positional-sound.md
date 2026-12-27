@@ -54,7 +54,7 @@ weapons hit silently; **Steamwoven** lets an empty record fall back to the mater
   class's maximum radius / 40 tiles, truncating) against the Chebyshev tile distance to the local PC; `SceneryLoopSounds` says when. In the **Original** setting the loop's begin decides once and a voice
   stays whatever the distance and the off flag; **Steamwoven** decides again when the PC steps or a scenery is switched, so the sound begins within the range, ends beyond it and is silent while the scenery is off
   (two switches, [rule modes](../world/rule-modes.md#registry)). In both a voice ends with its loop: broken, destroyed, another art, the window restamped, the map left; and a loaded game's loops sound again (the original forgets them).
-  A voice that every sound's stop took (a movie) comes back in Steamwoven with the PC's next step.
+  A voice that every sound's stop took (a movie) comes back in Steamwoven when the movie, the journey or the death screen is over.
 - **Busting (0x43F1C0, ARC-RENDER-1126)**: a hero attack, a spell, burn or trap hit or an item hit that breaks an object plays the object's busting sound
   (`BustSound`) or destroying sound (`DestroySound`) of `SoundCueRules.Misc` on its tile after the break's trap and BUST script (OD15); none for a
   portal (a door or window), none without a sound base, and nothing when the id has no file.
