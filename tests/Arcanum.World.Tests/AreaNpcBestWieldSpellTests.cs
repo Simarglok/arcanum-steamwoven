@@ -11,7 +11,7 @@ namespace Arcanum.World.Tests;
 public sealed partial class AreaWorldObjectScriptTests
 {
     // Writes down what the executors are asked and what the NPC wields then; knows the items as the given holder's.
-    private sealed class NpcExecutors(GameSessionOwner session, List<string> log, string? holds = null, Action? fired = null) : ISessionItemTriggers
+    private sealed class NpcExecutors(GameSessionOwner session, List<string> log, string? holds = null, Action? fired = null, Action? asked = null) : ISessionItemTriggers
     {
         private SessionItemTriggerResult Told(string line, string item, string holder)
         {
@@ -20,7 +20,7 @@ public sealed partial class AreaWorldObjectScriptTests
             return SessionItemTriggerResult.None;
         }
         public bool Supports(string item) => false;
-        public bool Supports(string item, string holder) => holder == (holds ?? BestNpc);
+        public bool Supports(string item, string holder) { asked?.Invoke(); return holder == (holds ?? BestNpc); }
         public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null) =>
             Told(eventMask == ItemSpellTriggerRules.Wear ? "wear" : "?", item, holder);
         public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => Told(eventMask == ItemSpellTriggerRules.Unwear ? "unwear" : "?", item, holder);
@@ -71,6 +71,21 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(BestB, NpcWornIn(session, EquipmentSlot.Weapon));
             CollectionAssert.AreEqual(new[] { failsTheWearCheck ? "unwear A by npc wielding -" : "unwear A by npc wielding B" }, log);
             Assert.AreEqual(1, result.Scripts.Count, "its wield off ran too");
+        });
+    }
+
+    [TestMethod]
+    public void A_regeneration_s_new_list_has_its_own_revision_when_the_executors_are_asked_about_the_first_slot()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (_, world, _) = NpcWithBlades(session, content, [], [], [], spelled: BestHelm);
+            var (before, asked) = (session.Version.Revision, 0L);
+            session.StandingItemTriggers = () => new NpcExecutors(session, [], asked: () => asked = session.Version.Revision);
+            session.RegenerateInventory(session.Version, BestNpc, world);
+            Assert.AreEqual(BestHelm, NpcWornIn(session, EquipmentSlot.Helmet));
+            Assert.IsTrue(asked > before, "a host that reads the lists once per revision sees what the regeneration made");
         });
     }
 

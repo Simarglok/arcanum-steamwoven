@@ -246,8 +246,7 @@ public sealed partial class GameSessionOwner
         private void RemovalRuns(string entity, IReadOnlyList<int> points, bool worn)
         {
             if (Deferred is null) return;
-            // The unwield 0x467CB0 runs the unwear executor before the wield-off point.
-            if (worn) Spells?.Note(Deferred, ItemSpellTriggerRules.Unwear, entity, Facts[entity]);
+            if (worn) Spells?.Note(Deferred, ItemSpellTriggerRules.Unwear, entity, Facts[entity]); // the unwield 0x467CB0 runs the executor before the point
             if (worn && points.Contains(SessionScriptPoint.WieldOff)) Run(SessionScriptPoint.WieldOff, entity);
             if (points.Contains(SessionScriptPoint.RemoveItem)) Run(SessionScriptPoint.RemoveItem, entity);
         }
@@ -255,8 +254,7 @@ public sealed partial class GameSessionOwner
         private void InsertionRuns(string entity, IReadOnlyList<int> points, bool wield)
         {
             if (Deferred is null) return;
-            // The wield 0x4677B0 runs the wear executor before the wield-on point.
-            if (wield) Spells?.Note(Deferred, ItemSpellTriggerRules.Wear, entity, Facts[entity]);
+            if (wield) Spells?.Note(Deferred, ItemSpellTriggerRules.Wear, entity, Facts[entity]); // as the wield 0x4677B0 does
             if (wield && points.Contains(SessionScriptPoint.WieldOn)) Run(SessionScriptPoint.WieldOn, entity);
             if (points.Contains(SessionScriptPoint.InsertItem)) Run(SessionScriptPoint.InsertItem, entity);
         }

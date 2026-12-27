@@ -179,6 +179,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4485 (IAT46): with the host's script context each slot's moves are made and their scripts run at their lines (the regeneration's one revision then holds more).
         if (HasNpcWieldScripts(world, map, npc))
         {
+            // The regeneration changed the list without a revision: the cast host, which reads a holder's items once per revision, must know the new ones as the NPC's.
+            if (StandingItemTriggers is not null && _revision != long.MaxValue) Revise();
             var walked = WieldNpcBestAtLine(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
             return new(walked.Failure, walked.Steps) { Messages = walked.Messages, EyeCandies = walked.EyeCandies };
         }
