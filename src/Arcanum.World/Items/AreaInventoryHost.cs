@@ -1272,14 +1272,16 @@ public sealed class AreaInventoryHost
     /// <summary>ARC-SKILLS-007: the T0 condition of an item the PC holds: a kit item's from <paramref name="kitDurability"/> (the hero
     /// load's, by kit entity), a taken item's from its object row (<see cref="SessionItemConditions.FromCombatFields"/>); null for an
     /// item without one, an item the session no longer has, or a session without a hero.</summary>
-    public ItemCondition? RepairBaseline(GameSessionOwner session, string entity, IReadOnlyList<SessionWearItem?>? kitDurability)
+    public ItemCondition? RepairBaseline(GameSessionOwner session, string entity, IReadOnlyList<SessionWearItem?>? kitDurability) => HeldItemWear(session, entity, kitDurability)?.Baseline;
+
+    /// <summary>The wear and drop values of an item the PC holds, read as <see cref="RepairBaseline"/> says: a kit item's, a taken item's or a made item's.</summary>
+    public SessionWearItem? HeldItemWear(GameSessionOwner session, string entity, IReadOnlyList<SessionWearItem?>? kitDurability)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
-        if (session.QueryHeroKit().Any(item => item.Entity == entity)) return kitDurability?.FirstOrDefault(item => item?.Entity == entity)?.Baseline;
-        if (MadeFacts(session, entity) is { } made) return SessionItemConditions.FromCombatFields(made.Fields);
-        if (!session.QueryPcInventory().Any(item => item.Entity == entity)) return null;
-        return TakenRow(session, entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionItemConditions.FromCombatFields(fields) : null;
+        if (session.QueryHeroKit().Any(item => item.Entity == entity)) return kitDurability?.FirstOrDefault(item => item?.Entity == entity);
+        if (MadeFacts(session, entity) is { } made) return SessionWearItem.FromCombatFields(entity, made.Fields);
+        return TakenRow(session, entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionWearItem.FromCombatFields(entity, fields) : null;
     }
 
     // An item whose current condition (the session's record over its baseline) is damaged or broken.

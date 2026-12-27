@@ -1310,6 +1310,7 @@ Arcanum.World,WalkCheck,,pending,
 Arcanum.World,WalkCheckNpc,,exempt,host
 Arcanum.World,WalkerKind,,exempt,host
 Arcanum.World,Wearing,,pending,
+Arcanum.World,Wield,,exempt,host
 Arcanum.World,WieldStart,,pending,
 Arcanum.World,Wielder,,pending,
 Arcanum.World,WillKos,,exempt,host
