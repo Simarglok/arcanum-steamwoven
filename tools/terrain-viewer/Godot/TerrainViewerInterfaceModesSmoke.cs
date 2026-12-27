@@ -115,6 +115,11 @@ public partial class ViewerToolsApp
                 }
                 capturePanel._area.Render(read);
             }
+            if (_inventoryPanel is { ArtMode: true } fillPanel && fillPanel._area is { Look: not null, _view.Grid.Count: > 0 } fillArea)
+            {
+                GD.Print("ARC-UI-6259 inv-ui fills " + await CheckInventoryFillsAsync(fillArea, Frames, Require));
+                steps.Add("the dark red fills are added to the window");
+            }
             // ARC-UI-1924 (IW46): the hot spots over the damage and armour numbers show the weapon and armour stat lines in the message window.
             if (_inventoryPanel is { ArtMode: true } statPanel && statPanel._area is { Look: not null } statGrid && statPanel.ViewForSelfTest is { } statView)
             {
