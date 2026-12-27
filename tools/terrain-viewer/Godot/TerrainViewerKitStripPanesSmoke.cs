@@ -86,19 +86,19 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-5803 native-smoke strip-panes PASS {tag}");
     }
 
-    /// <summary>The icons of the spells and of the skills are drawn in the middle of the wells the panel has for them (the outer squares of <c>PANES</c> in <c>tools/steamwoven_ui/strip_panes.py</c>), while their buttons keep the original's places. (ARC-UI-6386)</summary>
+    /// <summary>The icons of the spells and of the skills are drawn at the original's places in the wells the panel has for them (the outer squares of <c>PANES</c> in <c>tools/steamwoven_ui/strip_panes.py</c>): a spell's in the middle, a skill's square 1 unit right of it, so that its plate, 30 units wide beside its own 2 units of shadow, is in the middle; and their buttons keep the original's places. (ARC-UI-6386)</summary>
     private static void RequireIconsSeated(string tag, string name, Control view, Action<bool, string> require)
     {
         var (kit, buttons, wells) = view switch
         {
             AreaSpellBarView spells => (spells._kit, spells._spells, new[] { 86, 136, 186, 237, 287 }.Select(x => new Rect2(x, 34, 36, 36))),
-            AreaSkillBarView skills => (skills._kit, skills._buttons, new[] { 85, 148, 211, 274 }.Select(x => new Rect2(x, 16, 44, 44))),
+            AreaSkillBarView skills => (skills._kit, skills._buttons, new[] { 85, 148, 211, 274 }.Select(x => new Rect2(x + 1, 16, 44, 44))),
             _ => (null, [], []),
         };
         if (kit is null) return;
         var panel = kit._panel._items[0].Rect;
         var middles = kit.Faces._items.Select(item => item.Rect.GetCenter() - panel.Position).ToArray();
-        require(middles.Length == buttons.Length && middles.Zip(wells).All(pair => pair.First.DistanceTo(pair.Second.GetCenter()) <= 0.05f), $"[{tag}] the {name} icons stand in the middle of their wells: {string.Join(" ", middles)}");
+        require(middles.Length == buttons.Length && middles.Zip(wells).All(pair => pair.First.DistanceTo(pair.Second.GetCenter()) <= 0.05f), $"[{tag}] the {name} icons stand at their places in their wells: {string.Join(" ", middles)}");
         require(buttons.All(button => button.SelfModulate.A == 0 && button.Visible && button.MouseFilter == Control.MouseFilterEnum.Stop), $"[{tag}] the {name} buttons keep their places for the pointer");
     }
 

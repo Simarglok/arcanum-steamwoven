@@ -85,13 +85,13 @@ internal sealed partial class AreaKitPane : Control
         return true;
     }
 
-    /// <summary>Draws the icon of <paramref name="rect"/> with the faces, <paramref name="shift"/> units from the button's place and between device pixels like the panel, so it stands in the middle of its well; false when the button draws itself
+    /// <summary>Draws the icon of <paramref name="rect"/> with the faces at the button's place, between device pixels like the panel, so it stands in its well as the original's does; false when the button draws itself
     /// (no kit pane). The button keeps its place for the pointer. (ARC-UI-6386)</summary>
-    internal bool LayIcon(TextureRect rect, Vector2 shift = default)
+    internal bool LayIcon(TextureRect rect)
     {
         rect.SelfModulate = Colors.White;
         if (!Shown || !rect.Visible || rect.Texture is null) return false;
-        _faces.Add(new(0, rect.Texture, new Rect2(rect.Position + shift, rect.Size)));
+        _faces.Add(new(0, rect.Texture, rect.GetRect()));
         rect.SelfModulate = new Color(1, 1, 1, 0);
         return true;
     }

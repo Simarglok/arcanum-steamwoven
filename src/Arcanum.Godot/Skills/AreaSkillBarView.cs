@@ -109,7 +109,7 @@ public partial class AreaSkillBarView : Control
         for (var b = 0; b < _buttons.Length; b++)
         {
             DrawButton(_buttons[b], look?.Buttons.ElementAtOrDefault(b), b);
-            _kit.LayIcon(_buttons[b], new Vector2((float)IconSeats.SkillShift.X, (float)IconSeats.SkillShift.Y));
+            _kit.LayIcon(_buttons[b]);
         }
         _kit.ShowFaces();
     }
