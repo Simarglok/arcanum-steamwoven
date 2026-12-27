@@ -133,8 +133,12 @@ public partial class AreaInventoryGridArea : Control
     internal AreaServiceFrame? ServiceFrame => _service;
     private AreaServiceFrame? _service;
 
-    /// <summary>ARC-UI-1765: an item of the hero was pressed in the service window's frame (its entity): the app quotes it, and pays on the next press of the same item (IS3).</summary>
-    public event Action<string>? ServiceItemPressed;
+    /// <summary>ARC-UI-1765: the left button was released on an item of the hero in the service window's frame (its entity), which quotes and pays for it (IS3); true for the release of the reply
+    /// click that opened the window (R6387-4).</summary>
+    public event Action<string, bool>? ServiceItemReleased;
+
+    // The press picked an item as a target: its release is no click of the service window.
+    private bool _pressPicked;
 
     /// <summary>ARC-UI-1908: the stored portrait's small image by portrait number (the viewer reads and decodes it on first use; null: it did not read). The windows draw it where
     /// the original's image function 0x553D10 answers a portrait (<see cref="AreaInventoryView.HolderPortrait"/>).</summary>
@@ -676,7 +680,7 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>A left press at a point of the frame (the self-test drives it too).</summary>
     internal void PressAt(Vector2 frame)
     {
-        _press.Drop();
+        _press.Drop(); _pressPicked = false;
         PointerTo(frame * _scale);
         QueueRedraw();
         if (_view is null) return;
@@ -689,6 +693,7 @@ public partial class AreaInventoryGridArea : Control
         if (Mode == AreaInventoryMode.Contents) return;
         if (TargetPicking)
         {
+            _pressPicked = true;
             // ARC-MAGIC-1336 (0x573850, IW44): the loot window (and the steal window, which the activation closes first) names the item under the pointer by its own layout, the holder's grid and doll
             // and the hero's. The barter window is closed by the activation, so it has no target.
             if (LootLook)
@@ -700,13 +705,9 @@ public partial class AreaInventoryGridArea : Control
                 Callable.From(() => ItemPicked?.Invoke(picked)).CallDeferred();
             return;
         }
-        // ARC-UI-1765: in the item identify and repair windows nothing is picked up (the left press of 0x573850 serves the inventory modes 8, 10, 11 and 4, IW2): a press on an item is its quote and
-        // payment event, which the app runs through the model (IS3: the original's event is the still pointer or the click, ledger IS3 says which was not settled).
-        if (ServiceLook)
-        {
-            if (AreaServiceArtLayout.ItemAt(_view, frame.X, frame.Y) is { } entity) Callable.From(() => ServiceItemPressed?.Invoke(entity)).CallDeferred();
-            return;
-        }
+        // ARC-UI-1765: in the item identify and repair windows nothing is picked up (the left press of 0x573850 serves the inventory modes 8, 10, 11 and 4, IW2): the release on an item
+        // is the click (IS3).
+        if (ServiceLook) return;
         if (BarterLook)
         {
             Held = AreaBarterArtLayout.Press(_view, BarterHit(frame));
@@ -789,7 +790,7 @@ public partial class AreaInventoryGridArea : Control
     {
         var frame = GetGlobalTransformWithCanvas().AffineInverse() * screen / _scale;
         if (Look is not null && !_menuUp && AreaInventoryHole.Contains(LookMode, frame.X, frame.Y)) { ReleaseAt(frame); return; }
-        if (ServiceLook && _view is { } view && AreaServiceArtLayout.ItemAt(view, frame.X, frame.Y) is { } entity) Callable.From(() => ServiceItemPressed?.Invoke(entity)).CallDeferred();
+        if (ServiceLook && _view is { } view && AreaServiceArtLayout.ItemAt(view, frame.X, frame.Y) is { } entity) Callable.From(() => ServiceItemReleased?.Invoke(entity, true)).CallDeferred();
     }
 
     /// <summary>A left release at a point of the frame: the held item's drop, then the cursor is empty.</summary>
@@ -812,6 +813,9 @@ public partial class AreaInventoryGridArea : Control
             else Callable.From(() => HoleReleased?.Invoke()).CallDeferred();
             return;
         }
+        // The left release of modes 5 and 6 (0x574605): with nothing held, the item under it is quoted and paid for, wherever the press began.
+        if (Held is null && ServiceLook && !_pressPicked && _view is { } service && AreaServiceArtLayout.ItemAt(service, frame.X, frame.Y) is { } entity)
+            Callable.From(() => ServiceItemReleased?.Invoke(entity, false)).CallDeferred();
         if (Held is not { } held) return;
         Held = null;
         _overGamble = false;

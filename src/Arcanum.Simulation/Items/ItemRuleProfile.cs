@@ -64,11 +64,24 @@ public sealed record ItemRuleProfile
     /// Ledger IS5 (ARC-UI-1731, 0x573850 with the quotes 0x5786C0 and 0x578760): the item repair and identify windows keep the price of the
     /// last <em>quoted</em> item in one global (0x681440, -1 after an open and after each payment) and a refused quote (an item already
     /// identified, an item with nothing to repair, a broken item for a repairer who is not a master) writes nothing, so after quoting
-    /// item A, selecting a refused item B and clicking B again the service runs on B (which changes nothing) and the hero pays A's price. The
+    /// item A (a rest of the pointer), a click on a refused item B runs the service on B (which changes nothing) and the hero pays A's price. The
     /// retail executable does that (owner rule 2026-10-28 for gameplay slips: the original behind this setting); Steamwoven clears the
     /// price at a refused quote, so a refused item costs nothing.
     /// </summary>
     public bool ServiceKeepsStalePrice { get; init; }
+
+    /// <summary>
+    /// Ledger R6387-3 (0x573850, the tail 0x5746DB): a click in the item identify and repair windows ends by clearing the quote line whatever it did, the "no money" and refusal lines it has just written
+    /// included, so the player never reads them, as the retail executable does. Steamwoven leaves the answer of a click that paid nothing on the line and remembers the clicked item, so resting on it does
+    /// not replace the answer (doubtful behaviour, owner rule 2026-12-27: an answer is there to be read).
+    /// </summary>
+    public bool ServiceClickClearsLine { get; init; }
+
+    /// <summary>
+    /// Ledger R6387-4 (0x573850): the release of the click on the dialog reply that opened the identify or repair window is a click in that window, so an item that happens to lie under the pointer is paid
+    /// for unseen, as the retail executable does. In Steamwoven that release only quotes the item (doubtful behaviour, owner rule 2026-12-27: nobody chose that item).
+    /// </summary>
+    public bool ServiceReplyReleasePays { get; init; }
 
     /// <summary>
     /// Ledger R5774-2: gold or ammunition that falls on a stack of its kind in a junk pile is added to it, and the stack keeps its own decay event (0x466640 touches none), so
@@ -95,7 +108,7 @@ public sealed record ItemRuleProfile
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };
