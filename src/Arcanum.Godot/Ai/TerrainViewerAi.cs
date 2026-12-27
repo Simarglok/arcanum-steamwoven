@@ -3,6 +3,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Arcanum.Presentation;
@@ -17,8 +18,8 @@ namespace Arcanum.TerrainViewer;
 // bodies are their T0 frames moved with the walker (no walk or attack ART yet). Automated runs (self-test, native smokes) keep the AI
 // off unless their stage turns it on, so the other stages stay as they were. In a turn-based round (ARC-WORLD-095) the round host
 // runs the NPCs' subturn hooks with this host and their runs pay action points. ARC-WORLD-102: an NPC that knows a spell may choose it
-// at its danger update and cast it through the map's cast host (the hero's); its casting goal is timed by its cast eye candy (not
-// drawn on the NPC yet) and its release's effects reach the spell log, the bodies and the status line. ARC-WORLD-108: an NPC heals
+// at its danger update and cast it through the map's cast host (the hero's); its casting goal is timed by its cast eye candy,
+// which it shows, and its release's effects reach the spell log, the bodies and the status line. ARC-WORLD-108: an NPC heals
 // and fights with the items it holds (potions, scrolls, wands) through the same cast host; the inventory follows a spent item.
 // ARC-WORLD-115: the hero's companions here are run too and fight beside it, stepping through their own walk. ARC-WORLD-119: so are
 // the free ones (released or cursed), as any leaderless NPC; a leave does not rebuild the host. NOT READY: pickups,
@@ -617,6 +618,10 @@ public partial class TerrainViewerApp
                     _aiNotice = $"{AiName(notice.Npc)} casts spell {notice.Spell}";
                     GD.Print($"ARC-WORLD-102 ai-cast npc={notice.Npc} spell={notice.Spell} run={notice.Run} target={notice.Target} plays={notice.CastSwing.Plays}"
                         + $" action={notice.CastSwing.ActionFrameMs} rest={notice.CastSwing.RestMs}");
+                    break;
+                case AreaAiNoticeKind.CastOverlay:
+                    // ARC-MAGIC-5760 (goal 84): the run sounds at its begin.
+                    EyeCandyHostNow()?.Play(notice.Npc, SpellEyeCandyRules.EntryIndex(notice.Spell, SpellEyeCandyRules.Cast), 0, -1);
                     break;
                 case AreaAiNoticeKind.Release:
                     AiCastReleased(notice);

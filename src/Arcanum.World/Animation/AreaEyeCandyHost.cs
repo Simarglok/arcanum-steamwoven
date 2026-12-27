@@ -97,6 +97,34 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
             if (PartsOf(eye.Entry) is not { } parts) continue;
             yield return new(run.Owner, run.Handle, eye, parts, top.Goal);
         }
+        foreach (var cast in Casts()) yield return cast;
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-5760 (ledger R5760-1): the cast eye candies the casting goals of NPCs, companions and created critters show on their casters now. The goal's own frame holds the entry from the play's start on, so it is shown
+    /// exactly while the goal is in the table (its end, an interrupt, a death, the map's close) and again after a load; the frames follow from the goal's node and the wait left to its next step.
+    /// </summary>
+    private IEnumerable<ShownOverlay> Casts()
+    {
+        foreach (var run in _session.QueryGoals().Runs)
+        {
+            var top = run.Top;
+            if (run.Done || !HoldsCast(top) || top.EyeCandy is not { } eye || PartsOf(eye.Entry) is not { } parts) continue;
+            var missile = _entry(eye.Entry - SpellEyeCandyRules.Cast + SpellEyeCandyRules.Projectile) is { Art: not null };
+            var left = (run.DueMs - _session.QueryFrameClocks().AnimationMs) / GameSessionOwner.GoalStepClockRate;
+            var (frame, background) = _facts(eye.Art, parts) is { } facts ? CastEyeCandyAnimation.FramesAt(facts, missile, released: top.Node > 2, left) : default;
+            yield return new(run.Owner, run.Handle, eye with { Frame = frame, BackgroundFrame = background }, parts, top.Goal);
+        }
+    }
+
+    private static bool HoldsCast(GoalFrame frame) => frame is { Goal: GoalType.AttemptSpell, EyeCandy: not null, Node: > 1 };
+
+    /// <summary>Whether a casting goal of the session shows an eye candy: a loaded one does before anything asked for the overlay host.</summary>
+    public static bool ShowsCast(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        foreach (var run in session.QueryGoals().Runs) if (!run.Done && HoldsCast(run.Top)) return true;
+        return false;
     }
 
     /// <summary>

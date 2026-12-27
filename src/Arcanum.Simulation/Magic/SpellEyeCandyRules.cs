@@ -1,3 +1,5 @@
+using Arcanum.Simulation.Ai;
+
 namespace Arcanum.Simulation.Magic;
 
 /// <summary>ARC-MAGIC-017: where a spell's eye candy sits in the eye-candy table (ledger EC rows): six entries per spell; the cast
@@ -111,7 +113,17 @@ public sealed class CastEyeCandyAnimation
         _timing = clip; _background = background is { Frames: > 0 } b ? b : null; _timesRelease = timesRelease; _pace = ms;
     }
 
+    /// <summary>The same animation from the ART facts a goal's nodes read (<see cref="EyeCandyFacts"/>), from 0 ms.</summary>
+    public CastEyeCandyAnimation(EyeCandyFacts facts)
+    {
+        if (facts.Frames < 1 || facts.PaceMs < 1) { Immediate = true; return; }
+        _timing = new(facts.Frames, facts.ActionFrame, 0); _background = facts.BackgroundFrames > 0 ? new(facts.BackgroundFrames, 0, 0) : null;
+        _timesRelease = facts.TimesAction; _pace = facts.PaceMs;
+    }
+
     public long StartMs { get; }
+    /// <summary>ARC-MAGIC-5760: the art id of the cast entry this animation plays (its frame 0), which the caster's goal holds while it shows it; null when nobody draws it.</summary>
+    public uint? Art { get; init; }
     /// <summary>No cast eye candy plays: the release runs at the start and the goal ends.</summary>
     public bool Immediate { get; }
     /// <summary>The timing part's frame and the background's.</summary>
@@ -169,6 +181,39 @@ public sealed class CastEyeCandyAnimation
             _due = at + _pace;
         }
         return steps;
+    }
+
+    /// <summary>The waits a casting goal gets from this animation, played through with a passing release (which uses it up): the action frame's (the whole play when none is reached, EC7) and the rest after it.</summary>
+    /// <param name="missile">The release launches a missile (<see cref="PaceAfterRelease"/>).</param>
+    public (AiCastSwing Swing, bool Releases) PlayThrough(bool missile)
+    {
+        PaceAfterRelease = missile;
+        long? release = null;
+        var end = StartMs;
+        foreach (var step in Advance(long.MaxValue, () => true))
+        {
+            if (step.Kind == EyeCandyStepKind.Release) release ??= step.AtMs;
+            end = Math.Max(end, step.AtMs);
+        }
+        return release is { } at
+            ? (new(true, (int)Math.Clamp(at - StartMs, 1, int.MaxValue), (int)Math.Clamp(end - at, 0, int.MaxValue)), true)
+            : (new(true, (int)Math.Clamp(end - StartMs, 1, int.MaxValue)), false);
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-5760: the frames a casting goal's eye candy shows now, from what the goal's run holds (so a loaded run shows what it showed): <paramref name="released"/> is whether its action frame passed
+    /// (node 3) and <paramref name="remainingMs"/> the wait left to its next step. A step that is late (the owner's run waits) goes no further than its action frame.
+    /// </summary>
+    public static (int Frame, int BackgroundFrame) FramesAt(EyeCandyFacts facts, bool missile, bool released, long remainingMs)
+    {
+        var plan = new CastEyeCandyAnimation(facts);
+        if (plan.Immediate) return default;
+        var (swing, _) = plan.PlayThrough(missile);
+        var left = Math.Max(0, remainingMs);
+        var elapsed = released ? (long)swing.ActionFrameMs + swing.RestMs - left : Math.Min(swing.ActionFrameMs - left, swing.ActionFrameMs - 1L);
+        var shown = new CastEyeCandyAnimation(facts) { PaceAfterRelease = missile };
+        shown.Advance(elapsed, () => released);
+        return (shown.Frame, shown.BackgroundFrame);
     }
 
     private void Remove(long at) { _removing = true; _due = at + _pace; }

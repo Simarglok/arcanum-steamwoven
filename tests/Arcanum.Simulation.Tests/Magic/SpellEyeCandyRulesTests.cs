@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Magic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -129,5 +130,29 @@ public sealed class SpellEyeCandyRulesTests
         Assert.IsFalse(parts.AnimatesBackground);
         Assert.IsTrue(parts.TimesRelease);
         Assert.IsFalse(new EyeCandyParts(false, true, false).TimesRelease);
+    }
+
+    // ARC-MAGIC-5760: the frames read back from the goal's node and the wait left are the frames the animation shows when it is stepped live.
+    [TestMethod]
+    public void The_frames_of_a_casting_goal_follow_from_its_node_and_the_wait_left()
+    {
+        var facts = new[] { new EyeCandyFacts(12, 5, 100, 0, true, false), new(12, 1, 66, 0, true, false), new(9, 6, 50, 7, true, false), new(10, 8, 100, 3, true, false), new(4, 0, 66, 0, true, false), new(6, 3, 40, 0, false, false) };
+        foreach (var fact in facts)
+            foreach (var missile in new[] { false, true })
+            {
+                var (swing, releases) = new CastEyeCandyAnimation(fact).PlayThrough(missile);
+                var live = new CastEyeCandyAnimation(fact) { PaceAfterRelease = missile };
+                var total = swing.ActionFrameMs + swing.RestMs;
+                for (var at = 0; at < total; at++)
+                {
+                    live.Advance(at, () => true);
+                    var released = releases && at >= swing.ActionFrameMs;
+                    if (releases && fact.ActionFrame == 1 && at == 0) continue; // the goal waits 1 ms for a release due at once
+                    Assert.AreEqual((live.Frame, live.BackgroundFrame), CastEyeCandyAnimation.FramesAt(fact, missile, released, (released ? total : swing.ActionFrameMs) - at), $"{fact} missile={missile} at {at}");
+                }
+                Assert.AreEqual(releases, live.Released);
+                if (releases) Assert.IsTrue(CastEyeCandyAnimation.FramesAt(fact, missile, false, -500).Frame <= fact.ActionFrame, "a late action frame goes no further");
+            }
+        Assert.AreEqual((0, 0), CastEyeCandyAnimation.FramesAt(new(0, 0, 100, 0, true, false), false, false, 10));
     }
 }
