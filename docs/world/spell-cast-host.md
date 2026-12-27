@@ -231,6 +231,10 @@ Godot-free (`Arcanum.Simulation.Magic.SpellEyeCandyRules`, ledger [EC rows](../r
    last frame ends the goal one pace later. So frame k shows at (k − 1)·pace before the release and (k − 2)·pace after it; an
    action frame of 0 or past the last frame never releases, and the end frees the run (CG7). Without a cast eye candy (no art, no
    part, an ART that does not read, a rate of 0, no table) the release runs at once and the goal ends.
+   An NPC's, a companion's and a created critter's casting goal does the same (R5760-1, ARC-MAGIC-5760): its frame in the goal table holds the entry (`GoalFrame.EyeCandy`, saved with the run), and
+   `AreaEyeCandyHost.Shown` answers it with the frames that follow from the goal's node and the wait left (`CastEyeCandyAnimation.FramesAt`), so it is drawn and lit exactly while the goal is in the table.
+   A record with a casting animation (207, 208) plays its entry once as an overlay run beside goal 82 instead (R5760-2, `AreaAiNoticeKind.CastOverlay`). The hero's is still the viewer's own list and gives no light
+   ([#6289](https://github.com/Simarglok/arcanum-steamwoven/issues/6289)).
 2. **Its own goal (an overlay run, goals 45–48, 58, 59, 75, 76, EC9–EC10, ARC-DEV-143).** The release's secondary cast entry (6·spell + 4, on the caster, after
    a passed re-check) and an EyeCandy component's entry play only when the entry animates and has a foreground or underlay part. The play flags choose the goal
    (callback 47/48, end callback 58/59, fire damage 75/76, reverse the twin; the callback flag wins) and the run starts beside the owner's main run

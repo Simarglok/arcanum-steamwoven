@@ -225,7 +225,11 @@ public enum AiCastGoalStart
 /// (<see cref="Plays"/> false: the target re-check 0x456A90 at the play's start failed, or the spell has no art to play) the cast is
 /// released at once and the goal ends. Otherwise the game milliseconds to the action frame, then to the play's end.
 /// </summary>
-public readonly record struct AiCastSwing(bool Plays, int ActionFrameMs = 0, int RestMs = 0);
+public readonly record struct AiCastSwing(bool Plays, int ActionFrameMs = 0, int RestMs = 0)
+{
+    /// <summary>The cast eye candy the goal holds and shows on its caster until it ends; null when nobody draws it.</summary>
+    public GoalEyeCandy? EyeCandy { get; init; }
+}
 
 /// <summary>The animation an action goal plays (the art's animation number: 12 a skill and pick locks, 14 a throw).</summary>
 public enum AiActionAnimation

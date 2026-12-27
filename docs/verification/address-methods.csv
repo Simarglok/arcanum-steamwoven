@@ -689,7 +689,6 @@ Arcanum.TerrainViewer,EncounterSiteNow,,exempt,host
 Arcanum.TerrainViewer,EndDialogForHotkey,,exempt,host
 Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
-Arcanum.TerrainViewer,EyeCandySlotsFree,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
 Arcanum.TerrainViewer,FollowerAimItem,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimLockpick,,exempt,reference

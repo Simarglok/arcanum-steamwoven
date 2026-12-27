@@ -119,15 +119,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     internal int WeaponFlightSteps(int? weaponPrototype) =>
         AreaProjectileFlights.FlightSteps(weaponPrototype, _client.SpellData?.WeaponEyeCandy);
 
-    private const int ForegroundSlots = 7, BackgroundSlots = 7, UnderlaySlots = 4;
-
-    /// <summary>Whether the object has a free slot in every list the parts go to (0x4CCF70: a full list places nothing): the cast eye candies and the overlay runs it shows count.</summary>
-    private bool EyeCandySlotsFree(string obj, EyeCandyParts parts)
-    {
-        int Count(Func<EyeCandyParts, bool> part) => _eyeCandies.Count(e => e.Object == obj && e.Shown && part(e.Parts)) + (ShownEyeCandyHost?.Shown().Count(e => e.Owner == obj && part(e.Parts)) ?? 0);
-        return (!parts.Foreground || Count(p => p.Foreground) < ForegroundSlots) && (!parts.Background || Count(p => p.Background) < BackgroundSlots)
-            && (!parts.Underlay || Count(p => p.Underlay) < UnderlaySlots);
-    }
+    private bool CastFits(string caster, int spell) => EyeCandyHostNow()?.CastFits(caster, spell) ?? true;
 
     internal static EyeCandyParts PartsOf(SpellEyeCandyFlags flags) => AreaCastEyeCandy.Parts(flags);
 
@@ -154,7 +146,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         var entry = EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
         var parts = PartsOf(entry.Flags);
         EyeCandyClip? timing = null, background = null, pace = null;
-        if (entry.Art is { } art && parts.Any && EyeCandySlotsFree(SessionSpellCaster.Hero, parts)) (timing, background, pace) = EyeCandyClips(art, parts);
+        if (entry.Art is { } art && parts.Any && CastFits(SessionSpellCaster.Hero, spell)) (timing, background, pace) = EyeCandyClips(art, parts);
         var animation = new CastEyeCandyAnimation(timing, background, parts.TimesRelease, now, pace);
         // ARC-DEV-183: a second animation of the same clips from 0 ms, for the dry run that gives the table its waits.
         probe = new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace);
@@ -169,14 +161,14 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     /// <summary>The casting goal of <paramref name="run"/> is over: its own eye candy goes at once.</summary>
     internal void EndCastEyeCandy(int run) => _eyeCandies.RemoveAll(e => e.Run == run);
 
-    /// <summary>ARC-WORLD-102: an NPC's casting goal's eye candy (the cast entry on the NPC, its own slots), started at 0 ms for the AI host's timing of the goal; null when none plays (no table, art, part or free slot). It is not drawn on the NPC yet.</summary>
+    /// <summary>ARC-WORLD-102: an NPC's casting goal's eye candy (the cast entry on the NPC, its own slots), started at 0 ms for the AI host's timing of the goal; null when none plays (no table, art, part or free slot). The goal then holds the entry and the overlay host shows it (ARC-MAGIC-5760).</summary>
     internal CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell)
     {
         var entry = EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
         var parts = PartsOf(entry.Flags);
-        if (entry.Art is not { } art || !parts.Any || !EyeCandySlotsFree(npc, parts)) return null;
+        if (entry.Art is not { } art || !parts.Any || !CastFits(npc, spell)) return null;
         var (timing, background, pace) = EyeCandyClips(art, parts);
-        return new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace);
+        return new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace) { Art = art };
     }
 
     // ARC-DEV-143: the log entries already taken (by reference); a replaced cast host's entries can be flushed twice and an add must not start two runs from one entry.
@@ -298,7 +290,8 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     /// <summary>Per frame: the cast eye candies' own timing steps with their goal; the overlay runs step on the animation clock inside the frame step. Here the ended cast ones go and the parts of both are drawn.</summary>
     internal void ProcessAreaEyeCandy()
     {
-        var overlays = ShownEyeCandyHost?.Shown().Any() ?? false;
+        // A loaded casting goal shows its eye candy before anything asked for the overlay host.
+        var overlays = (ShownEyeCandyHost ?? (_scene.Session is { } loaded && AreaEyeCandyHost.ShowsCast(loaded) ? EyeCandyHostNow() : null))?.Shown().Any() ?? false;
         if (_eyeCandies.Count == 0 && !overlays) { if (_eyeCandyBodies.Count > 0) { _eyeCandyBodies = []; _client.Canvas?.SetAreaMovingBodies(_client.AreaMovingCommands()); } return; }
         if (!_client.SpellMapActive) { ClearEyeCandy("the map changed"); return; }
         // A quick load replaced the session: its eye candy goes with it.

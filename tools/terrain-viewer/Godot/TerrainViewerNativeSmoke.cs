@@ -111,6 +111,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("door-talk") == true) await RunAreaDoorTalkSmokeAsync();
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
                         if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
+                        // Only when named, the cast eye candy of an NPC is drawn and lit on its body while its casting goal plays (AI on, --hero, a map with an NPC that can cast).
+                        if (only?.Contains("npc-cast") == true) await RunNpcCastEyeCandySmokeAsync(result);
                         // ARC-DEV-353 (V7d second part): only when named, an NPC's light is carried with the NPC (AI on, a lit map with an NPC that carries a light).
                         if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
                         if (only?.Contains("critter-light") == true) await RunWalkedNpcTintSmokeAsync();

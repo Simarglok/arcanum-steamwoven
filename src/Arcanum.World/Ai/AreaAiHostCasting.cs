@@ -89,22 +89,15 @@ public sealed partial class AreaAiHost
         var valid = caster.TargetStillValid(r);
         if (!valid || castAnimation || _scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play)
         {
-            _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false), CastSounds = valid });
+            _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false), CastSounds = valid && !castAnimation });
             return new(false);
         }
         // ARC-WORLD-105: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1), as the hero's does.
-        play.PaceAfterRelease = _scene.MissileArt(r.Spell);
-        long? release = null;
-        var end = play.StartMs;
-        foreach (var step in play.Advance(long.MaxValue, () => true))
-        {
-            if (step.Kind == EyeCandyStepKind.Release) release ??= step.AtMs;
-            end = Math.Max(end, step.AtMs);
-        }
-        var swing = release is { } at
-            ? new AiCastSwing(true, (int)Math.Clamp(at - play.StartMs, 1, int.MaxValue), (int)Math.Clamp(end - at, 0, int.MaxValue))
-            : new AiCastSwing(true, (int)Math.Clamp(end - play.StartMs, 1, int.MaxValue));
-        if (release is null) _noRelease.Add(run);
+        var (planned, releases) = play.PlayThrough(_scene.MissileArt(r.Spell));
+        // The goal holds the eye candy it shows on the caster, whoever that is; it leaves with the goal, whatever ends it (0x431A40, 0x429CD0).
+        // The spell run is the frame's own field, so the eye candy carries no tag.
+        var swing = planned with { EyeCandy = play.Art is { } art ? new(art, SpellEyeCandyRules.EntryIndex(r.Spell, SpellEyeCandyRules.Cast), -1) : null };
+        if (!releases) _noRelease.Add(run);
         _playedCasts.Add(run);
         _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = swing, CastSounds = true });
         return swing;
@@ -124,8 +117,7 @@ public sealed partial class AreaAiHost
     private bool CastPlayReleases(string id, int run)
     {
         if (_session.QuerySpellRuns()[run] is not { } r || _scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play) return true;
-        play.PaceAfterRelease = _scene.MissileArt(r.Spell);
-        return play.Advance(long.MaxValue, () => true).Any(step => step.Kind == EyeCandyStepKind.Release);
+        return play.PlayThrough(_scene.MissileArt(r.Spell)).Releases;
     }
 
     /// <summary>ARC-WORLD-105: the launch (0x429C40, AC8, <see cref="SessionSpellCaster.LaunchMissile"/>): the release gate marks the
@@ -215,7 +207,12 @@ public sealed partial class AreaAiHost
         if (attempt.RunId is not { } run) return new(null);
         var castAnimation = (caster.SpellRecord(choice.Spell)?.Run.CastAnimation ?? -1) != -1;
         if (RunOf(npc) is not { } held || held.Bottom.Goal is not (GoalType.CastSpell or GoalType.AttemptSpell))
+        {
+            // Beside goal 82 the start plays the cast entry once as an overlay run of its own; goal 83 shows none, and a cast queued below starts none.
+            if (castAnimation && _session.QuerySpellRuns()[run] is { } started && caster.TargetStillValid(started))
+                _notices.Add(new(AreaAiNoticeKind.CastOverlay, npc, started.Target?.Id) { Spell = choice.Spell, Run = run });
             return new(run, CastAnimation: castAnimation);
+        }
         var depth = held.Frames.Length - 1;
         var queued = caster.Queue(run, depth);
         Trace(npc).Cast += $" queue depth={depth} {queued}";
