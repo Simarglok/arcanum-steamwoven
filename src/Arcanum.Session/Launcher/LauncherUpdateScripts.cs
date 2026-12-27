@@ -13,8 +13,8 @@ internal static class LauncherUpdateScripts
         # Exchanges a build of Arcanum Steamwoven for a downloaded one; written and started by the game's launcher.
         trap '' HUP
         staging=$1 folder=$2 program=$3 previous=$4 answer=$5 parent=$6 seconds=$7
-        fresh=$staging/new older=$staging/older list=$staging/entries.txt
-        olds= news= rotated= made=
+        fresh=$staging/new older=$staging/older list=$staging/entries.txt before=$staging/previous.txt
+        olds=
 
         start_build() {
             case "$program" in
@@ -23,7 +23,7 @@ internal static class LauncherUpdateScripts
             esac
         }
 
-        # Puts everything back; the counters say how far each step came.
+        # Puts everything back, by the lists of what was to be moved.
         undo() {
             back=ok
             for entry in "$fresh.moved"/*; do
@@ -31,14 +31,18 @@ internal static class LauncherUpdateScripts
                 name=${entry##*/}
                 [ -e "$fresh/$name" ] || mv "$folder/$name" "$fresh/$name" || back=no
             done
-            for entry in "$previous"/* "$previous"/.[!.]*; do
-                [ -n "$olds" ] || break
-                [ -e "$entry" ] || [ -L "$entry" ] || continue
+            if [ -n "$olds" ]; then
+                while IFS= read -r name; do
+                    [ -e "$previous/$name" ] || continue
+                    if [ -e "$folder/$name" ]; then back=no; else mv "$previous/$name" "$folder/$name" || back=no; fi
+                done < "$list"
+            fi
+            for entry in "$older"/* "$older"/.[!.]*; do
+                [ -e "$entry" ] || continue
                 name=${entry##*/}
-                if [ -e "$folder/$name" ]; then back=no; else mv "$entry" "$folder/$name" || back=no; fi
+                [ -e "$previous/$name" ] || mv "$entry" "$previous/$name"
             done
-            [ -n "$made" ] && rmdir "$previous" 2>/dev/null
-            [ -n "$rotated" ] && [ ! -e "$previous" ] && mv "$older" "$previous"
+            rmdir "$previous" 2>/dev/null
             [ "$back" = ok ]
         }
 
@@ -48,10 +52,10 @@ internal static class LauncherUpdateScripts
             exit 1
         }
 
-        [ -f "$list" ] || exit 1
+        [ -f "$list" ] && [ -f "$before" ] || exit 1
         : > "$staging/began"
         tries=$((seconds * 5))
-        while kill -0 "$parent" 2>/dev/null; do
+        while ps -p "$parent" >/dev/null 2>&1; do
             tries=$((tries - 1))
             if [ "$tries" -le 0 ]; then echo "failed:the launcher did not end" > "$answer"; exit 1; fi
             sleep 0.2
@@ -59,10 +63,12 @@ internal static class LauncherUpdateScripts
         [ -f "$list" ] || exit 1
 
         rm -rf "$older" "$fresh.moved"
-        mkdir "$fresh.moved" || fail "work folder"
-        if [ -e "$previous" ]; then mv "$previous" "$older" || fail "previous build"; rotated=yes; fi
-        mkdir "$previous" || fail "previous build"
-        made=yes
+        mkdir "$fresh.moved" "$older" || fail "work folder"
+        mkdir -p "$previous" || fail "previous build"
+        # Only the files of the build before go; what the player keeps there stays (its reports, when that build was started again).
+        while IFS= read -r name; do
+            mv "$previous/$name" "$older/$name" || fail "previous build ($name)"
+        done < "$before"
         olds=yes
         while IFS= read -r name; do
             mv "$folder/$name" "$previous/$name" || fail "moving the old build ($name)"
@@ -87,6 +93,7 @@ internal static class LauncherUpdateScripts
         $fresh = [IO.Path]::Combine($Staging, 'new')
         $older = [IO.Path]::Combine($Staging, 'older')
         $list = [IO.Path]::Combine($Staging, 'entries.txt')
+        $before = [IO.Path]::Combine($Staging, 'previous.txt')
         $moves = New-Object System.Collections.ArrayList
 
         # A rename on one disk, tried for a while: a virus scanner may hold a file for a moment.
@@ -103,7 +110,7 @@ internal static class LauncherUpdateScripts
         function Write-Answer([string]$Text) { [IO.File]::WriteAllText($Answer, $Text) }
         function Start-Build { Start-Process -FilePath ([IO.Path]::Combine($Folder, $Program)) -ArgumentList '--', '--launcher' -WorkingDirectory $Folder }
 
-        if (-not [IO.File]::Exists($list)) { exit 1 }
+        if (-not ([IO.File]::Exists($list) -and [IO.File]::Exists($before))) { exit 1 }
         [IO.File]::WriteAllText([IO.Path]::Combine($Staging, 'began'), '')
         $end = [DateTime]::UtcNow.AddSeconds($Seconds)
         while (Get-Process -Id $Parent -ErrorAction SilentlyContinue) {
@@ -116,8 +123,13 @@ internal static class LauncherUpdateScripts
         try {
             if ([IO.Directory]::Exists($older)) { [IO.Directory]::Delete($older, $true) }
             $step = 'previous build'
-            if ([IO.Directory]::Exists($Previous)) { Step-Entry $Previous $older }
+            [void][IO.Directory]::CreateDirectory($older)
             [void][IO.Directory]::CreateDirectory($Previous)
+            # Only the files of the build before go; what the player keeps there stays (its reports, when that build was started again).
+            foreach ($name in [IO.File]::ReadAllLines($before)) {
+                $step = "previous build ($name)"
+                Step-Entry ([IO.Path]::Combine($Previous, $name)) ([IO.Path]::Combine($older, $name))
+            }
             foreach ($name in [IO.File]::ReadAllLines($list)) {
                 $step = "moving the old build ($name)"
                 Step-Entry ([IO.Path]::Combine($Folder, $name)) ([IO.Path]::Combine($Previous, $name))
@@ -133,8 +145,6 @@ internal static class LauncherUpdateScripts
         catch {
             $reason = "failed:$step, $($_.Exception.Message)"
             for ($at = $moves.Count - 1; $at -ge 0; $at--) {
-                # The previous folder made above is empty by now and in the way of the older one.
-                if ($moves[$at][0] -eq $Previous) { try { [IO.Directory]::Delete($Previous) } catch { } }
                 try { Move-Entry $moves[$at][1] $moves[$at][0] 40 }
                 catch { $reason = "$reason; and the old build could not be put back, it lies in $Previous" }
             }

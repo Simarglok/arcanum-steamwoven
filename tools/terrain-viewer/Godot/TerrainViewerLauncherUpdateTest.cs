@@ -8,6 +8,8 @@ namespace Arcanum.TerrainViewer;
 // at once. No request is sent: the states are set by hand. (ARC-DEV-6399)
 public partial class ViewerToolsApp
 {
+    private int _updatePresses;
+
     private async Task LauncherUpdateForSelfTest(string settingsPath, Action<bool, string> require)
     {
         var panel = _launcherPanel!;
@@ -25,8 +27,7 @@ public partial class ViewerToolsApp
         void Begin(LauncherUpdateScreen screen) => require(screen.Begin(), "the download begins");
 
         require(panel.Update is null && !panel._updateAction.Visible && !panel._updateMessage.Visible, "a source run shows no update line");
-        var pressed = 0;
-        void Count() => pressed++;
+        void Count() => _updatePresses++;
         panel.UpdateActionRequested += Count;
         foreach (var (name, screen, button) in new (string, LauncherUpdateScreen, string?)[]
                  {
@@ -43,8 +44,11 @@ public partial class ViewerToolsApp
             if (button is not null) await UpdateButtonIsReached(name, require);
             await UpdateShot(name, require);
         }
-        require(pressed == 8, $"a key and a gamepad press the button in each of its states: {pressed}");
         panel.UpdateActionRequested -= Count;
+        panel.HdForSelfTest(false);
+        panel.Update = Screen(build);
+        await UpdateShot("6-offered-hd-off", require);
+        panel.HdForSelfTest(true);
         panel.Update = null;
 
         require(LauncherSettingsFile.Load(settingsPath).Settings.LookForUpdates && panel._lookForUpdates.ButtonPressed, "the look is on by default");
@@ -70,23 +74,26 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             panel._contents.FindChild("Play", owned: false).GetParent().GetChild<Button>(1).GrabFocus(); // Reset: Play may be off
-            for (var step = 0; step < 6 && !panel._updateAction.HasFocus(); step++) await Push(accept: false);
+            for (var step = 0; step < 4; step++) if (!panel._updateAction.HasFocus()) await Push(accept: false);
             require(panel._updateAction.HasFocus(), $"{(pad ? "the gamepad's cross" : "the arrow key")} reaches the update button ({state}), at {GetViewport().GuiGetFocusOwner()?.Name}");
+            var before = _updatePresses;
             await Push(accept: true);
+            require(_updatePresses == before + 1, $"{(pad ? "the gamepad's lower button" : "Enter")} presses the update button once ({state}): {_updatePresses - before}");
         }
     }
 
     private async Task UpdateScreenFits(string state, Action<bool, string> require)
     {
+        var panel = _launcherPanel!;
         var window = (SubViewport)GetViewport();
         var was = window.Size;
         window.Size = new(1280, 800);
         for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var (_, content, view) = _launcherPanel!.LayoutForSelfTest();
+        var (_, content, view) = panel.LayoutForSelfTest();
         // A long explanation may push the end of the help text out of the window; it is never pushed out itself.
-        var message = _launcherPanel._updateMessage;
-        require(content.X <= view.X + 1 && (content.Y <= view.Y + 1 || message.Visible && message.GetGlobalRect().End.Y <= _launcherPanel._scroll.GetGlobalRect().End.Y), $"the screen with the update line ({state}) fits 1280x800: lines {content}, shown {view}");
-        var line = _launcherPanel._updateLine;
+        var message = panel._updateMessage;
+        require(content.X <= view.X + 1 && (content.Y <= view.Y + 1 || message.Visible && message.GetGlobalRect().End.Y <= panel._scroll.GetGlobalRect().End.Y), $"the screen with the update line ({state}) fits 1280x800: lines {content}, shown {view}");
+        var line = panel._updateLine;
         require(line.GetThemeFont("font").GetStringSize(line.Text, fontSize: line.GetThemeFontSize("font_size")).X <= line.Size.X - LauncherPanel.UpdateLineGap, $"the update line is not cut ({state}): {line.Size.X} wide");
         window.Size = was;
     }

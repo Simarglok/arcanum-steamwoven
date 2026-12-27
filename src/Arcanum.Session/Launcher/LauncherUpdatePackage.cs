@@ -105,7 +105,8 @@ internal static class LauncherUpdatePackage
     /// carry a whole signature (ad-hoc: it says that no file is missing or changed, not who made it) and this game's identifier.</summary>
     private static void CopyFromImage(string image, string target, string bundleName, LauncherUpdateLimits limits, CancellationToken cancel)
     {
-        var mount = target + ".mount";
+        var mount = Mount(target);
+        Unmount(target);
         Directory.CreateDirectory(mount);
         var copy = Path.Combine(target, bundleName);
         try
@@ -118,15 +119,25 @@ internal static class LauncherUpdatePackage
         }
         finally
         {
-            // Not cancelled: a mounted image would hold the file and the folder. Forced, because a virus scanner may still look into it.
-            try { Tool("/usr/bin/hdiutil", CancellationToken.None, "detach", mount, "-force"); }
-            catch (InvalidDataException) { }
-            try { Directory.Delete(mount); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            Unmount(target);
         }
         Tool("/usr/bin/codesign", cancel, "--verify", "--deep", "--strict", copy);
         var id = Tool("/usr/bin/plutil", cancel, "-extract", "CFBundleIdentifier", "raw", Path.Combine(copy, "Contents", "Info.plist")).Trim();
         if (id != BundleId) throw new InvalidDataException("the app is " + id);
+    }
+
+    private static string Mount(string target) => target + ".mount";
+
+    /// <summary>Unmounts the image a package was unpacked from into <paramref name="target"/>, also one that a killed launcher left; nothing without one.
+    /// It takes no cancel: a mounted image would hold the file and the folder. Forced, because a virus scanner may still look into it.</summary>
+    public static void Unmount(string target)
+    {
+        var mount = Mount(target);
+        if (!Directory.Exists(mount)) return;
+        try { Tool("/usr/bin/hdiutil", CancellationToken.None, "detach", mount, "-force"); }
+        catch (InvalidDataException) { } // it was not mounted
+        try { Directory.Delete(mount); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     private static void Measure(DirectoryInfo folder, LauncherUpdateLimits limits, CancellationToken cancel)

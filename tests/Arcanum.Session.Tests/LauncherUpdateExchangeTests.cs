@@ -194,10 +194,11 @@ public sealed class LauncherUpdateExchangeTests
         Write(Path.Combine(folder, "data", "game.dll"), mark);
     }
 
-    private void WriteStaged(bool starts = true, params string[] more)
+    /// <summary>A new build in the work folder with the lists the launcher writes.</summary>
+    private async Task WriteStaged(bool starts = true)
     {
         WriteProgram(Path.Combine(Staging, "new"), "new", starts);
-        File.WriteAllLines(Path.Combine(Staging, "entries.txt"), [.. more.Where(name => string.CompareOrdinal(name, "a") < 0), "data", "game.pck", Program, .. more.Where(name => string.CompareOrdinal(name, "a") >= 0)]);
+        await LauncherUpdateExchange.WriteListsAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.WindowsX64, _game, Program), TestContext.CancellationToken);
     }
 
     /// <summary>A program that runs until it is killed or a minute is over: the launcher that has not ended yet.</summary>
@@ -229,8 +230,9 @@ public sealed class LauncherUpdateExchangeTests
         Write(Path.Combine(_game, "reports", "r", "report.md"), "mine");
         Write(Path.Combine(_game, ".hidden note"), "mine");
         Write(Path.Combine(Previous, "game.pck"), "oldest");
-        Write(Path.Combine(Previous, "only in the oldest"), "oldest");
-        WriteStaged();
+        Write(Path.Combine(Previous, "ffmpeg", "ffmpeg.exe"), "oldest");
+        Write(Path.Combine(Previous, "reports", "report.md"), "mine"); // the player went back to that build once
+        await WriteStaged();
         using var launcher = Launcher();
         Assert.IsTrue(await StartHelper(launcher), "the helper begins");
         await Task.Delay(1500, TestContext.CancellationToken);
@@ -242,7 +244,8 @@ public sealed class LauncherUpdateExchangeTests
         Assert.AreEqual("new", Pack(_game));
         Assert.AreEqual("new", File.ReadAllText(Path.Combine(_game, "data", "game.dll")));
         Assert.AreEqual("old", Pack(Previous), "the build before is the way back");
-        Assert.IsFalse(File.Exists(Path.Combine(Previous, "only in the oldest")), "one previous build is kept, not two mixed");
+        Assert.IsFalse(Directory.Exists(Path.Combine(Previous, "ffmpeg")), "one previous build is kept, not two mixed");
+        Assert.AreEqual("mine", File.ReadAllText(Path.Combine(Previous, "reports", "report.md")), "the player's reports beside that build stay");
         Assert.AreEqual("mine", File.ReadAllText(Path.Combine(_game, "reports", "r", "report.md")));
         Assert.AreEqual("mine", File.ReadAllText(Path.Combine(_game, ".hidden note")));
         if (!OperatingSystem.IsWindows())
@@ -259,7 +262,9 @@ public sealed class LauncherUpdateExchangeTests
         {
             WriteProgram(_game, "old");
             Write(Path.Combine(Previous, "game.pck"), "oldest");
-            WriteStaged(starts, missing ? ["zz gone"] : []);
+            Write(Path.Combine(Previous, "reports", "report.md"), "mine");
+            await WriteStaged(starts);
+            if (missing) File.AppendAllText(Path.Combine(Staging, "entries.txt"), "zz gone\n");
             if (conflict) { Write(Path.Combine(Staging, "new", "zz mine"), "theirs"); Write(Path.Combine(_game, "zz mine"), "mine"); }
             var before = Snapshot();
             using var launcher = Launcher();
@@ -283,7 +288,7 @@ public sealed class LauncherUpdateExchangeTests
     public async Task Helper_AFileInUsePutsTheOldBuildBack()
     {
         WriteProgram(_game, "old");
-        WriteStaged();
+        await WriteStaged();
         using var launcher = Launcher();
         LauncherUpdateResult result;
         using (File.OpenRead(Path.Combine(_game, "game.pck"))) // the data folder has moved by then
@@ -303,7 +308,7 @@ public sealed class LauncherUpdateExchangeTests
     public async Task Helper_ALauncherThatDoesNotEndStopsIt()
     {
         WriteProgram(_game, "old");
-        WriteStaged();
+        await WriteStaged();
         var before = Snapshot();
         using var launcher = Launcher();
         try
@@ -381,6 +386,10 @@ public sealed class LauncherUpdateExchangeTests
         Assert.ThrowsExactly<InvalidDataException>(() => Unpack(Image("org.example.other")), "another app");
         Assert.ThrowsExactly<InvalidDataException>(() => Unpack(Image(LauncherUpdatePackage.BundleId, app => File.AppendAllText(Path.Combine(app, "Contents", "Resources", "game.pck"), "x"))), "a broken seal");
         Assert.IsFalse(Directory.Exists(target + ".mount"), "unmounted after a refusal too");
+        Directory.CreateDirectory(target + ".mount");
+        Run("/usr/bin/hdiutil", "attach", good.Image, "-quiet", "-nobrowse", "-readonly", "-mountpoint", target + ".mount");
+        Unpack(good); // what a killed launcher left is no hindrance
+        Assert.IsFalse(Directory.Exists(target + ".mount"));
     }
 
     [TestMethod]
@@ -392,7 +401,7 @@ public sealed class LauncherUpdateExchangeTests
         WriteApp(Path.Combine(_game, name), "old", id);
         WriteApp(Path.Combine(Staging, "new", name), "new", id);
         Write(Path.Combine(_game, "reports", "report.md"), "mine");
-        File.WriteAllText(Path.Combine(Staging, "entries.txt"), name + "\n");
+        await LauncherUpdateExchange.WriteListsAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.MacArm64, _game, name), TestContext.CancellationToken);
         using var launcher = Launcher();
         Assert.IsTrue(await LauncherUpdateExchange.StartHelperAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.MacArm64, _game, name), _user, launcher.Id, TimeSpan.FromSeconds(60), 60));
         launcher.Kill();

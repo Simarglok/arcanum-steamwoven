@@ -63,6 +63,19 @@ public partial class LauncherPanel
         _updateMessage = new Label { Name = "UpdateMessage", AutowrapMode = TextServer.AutowrapMode.WordSmart };
     }
 
+    private static readonly StringName Accept = "ui_accept";
+    private readonly InputEventJoypadButton _padAccept = new() { ButtonIndex = JoyButton.A, Device = -1 };
+    private bool _padAccepts;
+
+    /// <summary>While the screen is open the gamepad's lower button (of any pad) presses what has the focus, in an open list too; the engine gives it only to the
+    /// keys, and the game's own windows read the pad themselves.</summary>
+    private void PadAccepts(bool on)
+    {
+        if (on == _padAccepts || on && InputMap.ActionHasEvent(Accept, _padAccept)) return;
+        _padAccepts = on;
+        if (on) InputMap.ActionAddEvent(Accept, _padAccept); else InputMap.ActionEraseEvent(Accept, _padAccept);
+    }
+
     /// <summary>Puts the focus on Play, or on the choice of a folder while there is nothing to play, unless a control of the screen has it.</summary>
     private void FocusFirst()
     {

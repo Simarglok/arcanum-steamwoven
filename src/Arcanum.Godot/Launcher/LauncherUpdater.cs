@@ -57,10 +57,16 @@ internal sealed class LauncherUpdater
         Show();
     }
 
-    /// <summary>Looks once, when the setting allows it; turned off, the line goes.</summary>
+    /// <summary>Looks once, when the setting allows it; turned off, a look under way ends and the line goes.</summary>
     private void Look(bool on)
     {
-        if (!on) { _screen.TurnedOff(); Show(); }
+        if (!on)
+        {
+            if (!_screen.Working) Cancel();
+            _looked = false;
+            _screen.TurnedOff();
+            Show();
+        }
         else if (!_looked) { _looked = true; _ = LookAsync(); }
     }
 
@@ -75,7 +81,7 @@ internal sealed class LauncherUpdater
         {
             using var source = new LauncherUpdateSource();
             var look = await Task.Run(() => source.LookAsync(work.Token));
-            if (!GodotObject.IsInstanceValid(_panel)) return;
+            if (work.IsCancellationRequested || !GodotObject.IsInstanceValid(_panel)) return;
             _screen.Looked(look);
             GD.Print($"ARC-DEV-6399 look status={look.Status} build={look.Build?.Tag ?? "none"} commit={look.Build?.Commit ?? "none"} shown={_screen.State} detail={look.Detail ?? "none"}");
             if (_screen.State == LauncherUpdateState.UpToDate) await Task.Run(() => LauncherUpdateExchange.Clean(_place)); // what an interrupted update left
@@ -102,7 +108,9 @@ internal sealed class LauncherUpdater
         try
         {
             using var source = new LauncherUpdateSource();
+            // Tracked, so a quit waits a moment for it: the disk image is unmounted then.
             var task = Task.Run(() => LauncherUpdateExchange.PrepareAsync(source, build, _place, bytes => Volatile.Write(ref _bytes, bytes), () => _unpacking = true, work.Token));
+            _ = ViewerEngineTeardown.Work.Track(task);
             // The worker only leaves its numbers; the screen is drawn from here, on the main thread.
             while (await Task.WhenAny(task, Task.Delay(100)) != task)
             {

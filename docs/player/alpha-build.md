@@ -210,7 +210,7 @@ start** and press **Play**; on a handheld without a keyboard tick that box.
 - **Your things stay:** saves and settings are in the folder of section 5. The `reports` folder, an HD pack and any file of yours beside the game are
   not moved.
 - **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows: inside the game folder).
-  To return to it, close the game and move its content back over the new files. If a step of the update fails, the game puts the old build back
+  To return to it, close the game, take the new files away and move the old ones back. Do not keep anything of your own there. If a step of the update fails, the game puts the old build back
   by itself and says so.
 - **Where it cannot work:** a folder the game may not write into (`C:\Program Files`, another user's Applications folder), and on a Mac an app that was never moved out of the
   folder it was downloaded to (macOS then runs a hidden read-only copy). The launcher says what to do. macOS may ask once whether Arcanum Steamwoven may

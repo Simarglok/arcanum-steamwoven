@@ -258,6 +258,7 @@ public partial class LauncherPanel : CanvasLayer
         _targetDialog.DirSelected += path => { DialogOpen = false; if (_installerPath is { } installer) InstallChosen?.Invoke(installer, path); _installerPath = null; };
         AddChild(_installerDialog); AddChild(_targetDialog);
         GetViewport().SizeChanged += ResizePanel;
+        VisibilityChanged += () => PadAccepts(Visible);
         ResizePanel(); Hide();
     }
 
@@ -402,5 +403,5 @@ public partial class LauncherPanel : CanvasLayer
     }
 
     public override void _Process(double delta) { if (IsOpen) ResizePanel(); }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
+    public override void _ExitTree() { GetViewport().SizeChanged -= ResizePanel; PadAccepts(false); }
 }

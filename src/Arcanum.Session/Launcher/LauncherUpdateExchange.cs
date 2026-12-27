@@ -28,7 +28,7 @@ public sealed record LauncherUpdateResult(bool Updated, string Detail);
 /// Exchanges the running build for a downloaded one. The launcher unpacks the package beside the build (<see cref="Prepare"/>); then a small helper
 /// script of the system's own shell waits until the launcher has ended, moves the build's own entries into <see cref="PreviousName"/>, moves the new
 /// ones into their place and starts them (<see cref="StartHelper"/>). Every move is a rename on one disk, and a step that fails undoes the ones before it.
-/// Only the entries named by <see cref="OwnEntries"/> are moved, so whatever else lies there (reports, an HD pack, the player's own files) stays; saves
+/// Only the entries named by <see cref="WriteListsAsync"/> are moved, so whatever else lies there (reports, an HD pack, the player's own files) stays; saves
 /// and settings lie in the user folder and are not touched. (ARC-DEV-6399)
 /// </summary>
 public static class LauncherUpdateExchange
@@ -43,7 +43,7 @@ public static class LauncherUpdateExchange
     public const string ResultName = "update-result.txt";
     /// <summary>The argument that opens the launcher screen after the restart, so the player sees how it went.</summary>
     internal const string LauncherArgument = "--launcher";
-    private const string PackageName = "package", NewName = "new", ListName = "entries.txt", BeganName = "began";
+    private const string PackageName = "package", NewName = "new", ListName = "entries.txt", PreviousListName = "previous.txt", BeganName = "began";
     private const int MaxResultBytes = 4096;
     // Never moved, whatever a package holds.
     private static readonly string[] PlayersOwn = ["reports", "saves", "hd-pack", StagingName, PreviousName];
@@ -108,8 +108,7 @@ public static class LauncherUpdateExchange
                 File.Delete(archive);
                 throw;
             }
-            var entries = OwnEntries(place, fresh);
-            await File.WriteAllTextAsync(Path.Combine(staging, ListName), string.Concat(entries.Select(entry => entry + "\n")), new UTF8Encoding(false), cancel).ConfigureAwait(false);
+            await WriteListsAsync(place, cancel).ConfigureAwait(false);
             return (LauncherUpdateStatus.Done, null);
         }
         catch (InvalidDataException error) { return (LauncherUpdateStatus.Broken, error.Message); }
@@ -117,17 +116,27 @@ public static class LauncherUpdateExchange
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return (LauncherUpdateStatus.CannotWrite, error.Message); }
     }
 
-    /// <summary>The entries of the build that go into the previous folder: on macOS the app; on Windows what a package of this game consists of and
-    /// whatever a new entry would replace. A package that wants the place of the player's own things is refused.</summary>
-    internal static IReadOnlyList<string> OwnEntries(LauncherUpdatePlace place, string fresh)
+    /// <summary>Tells the helper what to move: the entries of the build, and those of the build before in the previous folder. On macOS an entry is the
+    /// app; on Windows it is what a package of this game consists of and whatever a new entry would replace. Anything else stays where it is. A package that
+    /// wants the place of the player's own things is refused.</summary>
+    internal static async Task WriteListsAsync(LauncherUpdatePlace place, CancellationToken cancel)
     {
-        var added = new DirectoryInfo(fresh).EnumerateFileSystemInfos().Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var staging = Path.Combine(place.Folder, StagingName);
+        var added = new DirectoryInfo(Path.Combine(staging, NewName)).EnumerateFileSystemInfos().Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (added.FirstOrDefault(name => PlayersOwn.Contains(name, StringComparer.OrdinalIgnoreCase)) is { } taken) throw new InvalidDataException("the package holds " + taken);
         if (!added.Contains(place.Program)) throw new InvalidDataException("the package has no " + place.Program);
-        return new DirectoryInfo(place.Folder).EnumerateFileSystemInfos().Select(entry => entry.Name)
+        var current = Own(place.Folder);
+        added.UnionWith(current); // they take their places in the previous folder
+        var previous = Path.Combine(place.Folder, PreviousName);
+        await WriteAsync(PreviousListName, Directory.Exists(previous) ? Own(previous) : []).ConfigureAwait(false);
+        await WriteAsync(ListName, current).ConfigureAwait(false);
+
+        string[] Own(string folder) => new DirectoryInfo(folder).EnumerateFileSystemInfos().Select(entry => entry.Name)
             .Where(name => added.Contains(name) || place.System == LauncherUpdateSystem.WindowsX64
                 && (name.Equals("ffmpeg", StringComparison.OrdinalIgnoreCase) || LauncherUpdatePackage.IsDataFolder(name)))
             .Order(StringComparer.Ordinal).ToArray();
+        Task WriteAsync(string list, string[] names)
+            => File.WriteAllTextAsync(Path.Combine(staging, list), string.Concat(names.Select(name => name + "\n")), new UTF8Encoding(false), cancel);
     }
 
     /// <summary>Starts the helper, which waits for the end of process <paramref name="process"/>, and waits until it has begun. False: it did not, and
@@ -189,7 +198,11 @@ public static class LauncherUpdateExchange
     {
         ArgumentNullException.ThrowIfNull(place);
         if (place.Status != LauncherUpdatePlaceStatus.Ready) return;
-        try { Clear(Path.Combine(place.Folder, StagingName)); }
+        try
+        {
+            LauncherUpdatePackage.Unmount(Path.Combine(place.Folder, StagingName, NewName));
+            Clear(Path.Combine(place.Folder, StagingName));
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
