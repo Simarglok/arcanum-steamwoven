@@ -4,4 +4,4 @@ A worn weapon or piece of armour is drawn on every doll with its own worn pictur
 
 ## Left
 
-The line with the minimum strength over a weapon too heavy ([#6331](https://github.com/Simarglok/arcanum-steamwoven/issues/6331)); the body under the doll ([#4410](https://github.com/Simarglok/arcanum-steamwoven/issues/4410)).
+The line with the minimum strength over a weapon too heavy ([#6331](https://github.com/Simarglok/arcanum-steamwoven/issues/6331)). No body is missing: the original has none ([paper doll](../../research/paper-doll-layers.md)).
