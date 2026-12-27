@@ -203,11 +203,11 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
                 ObjectDestroyed(loop.Entity);
     }
 
-    /// <summary>ARC-SCRIPT-2646 (0x43F5F0 → 0x43D280 → 0x43F710): a scenery of <paramref name="map"/> a break switched off and the respawn switched on gets its loop back (<see cref="RestartBroken"/>).</summary>
+    /// <summary>ARC-SCRIPT-2646 (0x43F5F0 → 0x43D280 → 0x43F710): a scenery of <paramref name="map"/> a break switched off and the respawn, or a sector load before it, switched on gets its loop back (<see cref="RestartBroken"/>).</summary>
     public int RestartRespawned(int map)
     {
         var shown = new SessionMapId(map);
-        return RestartBroken(entity => _session.QueryObjectCondition(shown, entity, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Whole);
+        return RestartBroken(entity => _session.QueryObjectCondition(shown, entity, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) is SessionObjectCondition.Whole or SessionObjectCondition.StandsBroken);
     }
 
     private bool Burns(string entity) => _byEntity.TryGetValue(entity, out var loop) ? loop.Burning : _created.TryGetValue(entity, out var made) && made.Burning;

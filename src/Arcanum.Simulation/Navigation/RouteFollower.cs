@@ -93,7 +93,7 @@ public sealed class RouteFollower
     private int _waypointNext;
     private bool _corridorRebuilt;
     // ARC-WORLD-5470: the traps known when the corridor was built.
-    private IReadOnlySet<CellCoord>? _corridorTraps;
+    private IReadOnlySet<CellCoord>? _corridorTraps, _corridorFires;
     /// <summary>The corridor followed toward the current goal (ARC-WORLD-042), null while the local planner reaches it.</summary>
     public RouteCorridor? Corridor { get; private set; }
 
@@ -309,10 +309,10 @@ public sealed class RouteFollower
         }
         if (SegmentOver(cell))
         {
-            // ARC-WORLD-5470: a waypoint chosen before a trap became known (or was gone) is chosen again from here; with no corridor from here the old one stands.
-            if (Corridor is not null && _corridorLimits is { } known && !ReferenceEquals(_corridorTraps, _source.KnownTraps))
+            // ARC-WORLD-5470: a waypoint chosen before a trap became known (or was gone), or before a fire began or ended, is chosen again from here; with no corridor from here the old one stands.
+            if (Corridor is not null && _corridorLimits is { } known && !(ReferenceEquals(_corridorTraps, _source.KnownTraps) && ReferenceEquals(_corridorFires, _source.Fires)))
             {
-                _corridorTraps = _source.KnownTraps;
+                (_corridorTraps, _corridorFires) = (_source.KnownTraps, _source.Fires);
                 if (RouteCorridor.Plan(_source, cell, goal, known) is { Outcome: RouteCorridorOutcome.Found or RouteCorridorOutcome.Partial } again) { Corridor = again; _waypointNext = 0; }
             }
             var local = LocalGoal(cell, goal);
@@ -325,7 +325,7 @@ public sealed class RouteFollower
                 && (Corridor is null ? CorridorReasons.Contains(plan.ReasonCode) : !_corridorRebuilt))
             {
                 _corridorRebuilt = Corridor is not null;
-                Corridor = RouteCorridor.Plan(_source, cell, goal, corridorLimits); _waypointNext = 0; _corridorTraps = _source.KnownTraps;
+                Corridor = RouteCorridor.Plan(_source, cell, goal, corridorLimits); _waypointNext = 0; (_corridorTraps, _corridorFires) = (_source.KnownTraps, _source.Fires);
                 if (Corridor.Outcome is RouteCorridorOutcome.NoRoute or RouteCorridorOutcome.Refused) corridorStop = Corridor.ReasonCode;
                 else if (LocalGoal(cell, goal) is not { } waypoint) { Finish(RouteFollowStatus.Stopped, "ROUTE_PARTIAL"); return ActorIntent.Neutral; }
                 else { local = waypoint; plan = Plan(cell, waypoint, corridor: true); }
@@ -347,7 +347,7 @@ public sealed class RouteFollower
             LastPlan = plan;
             if (plan.Outcome != RouteOutcome.Found) { Finish(RouteFollowStatus.Stopped, corridorStop ?? plan.ReasonCode); return ActorIntent.Neutral; }
             _segment = plan.Segment.ToArray(); _segmentNext = 0; _segmentCell = cell; PlannedSegments++;
-            if (Beside) _segment = BesideLeader(_segment);
+            if (Beside) _segment = _segment[..NearRoute.SegmentSteps(_segment.Length)];
             if (_segment.Length == 0) { Finish(RouteFollowStatus.Stopped, "ROUTE_BESIDE"); return ActorIntent.Neutral; }
         }
         // LR5: before a segment's last step the cell it enters is checked for a living critter (Original ends the walk there).
@@ -374,10 +374,6 @@ public sealed class RouteFollower
         if (_waypointNext < corridor.Waypoints.Count) return corridor.Waypoints[_waypointNext];
         return corridor.Outcome == RouteCorridorOutcome.Found ? goal : null;
     }
-
-    // The path is planned to the leader's own tile, cut to 8 steps and then shortened by one, a cut path too (ledger R5879-1).
-    [OriginalFunction(0x427990, OriginalFunctionScope.Partial)]
-    private static NeighborDirection[] BesideLeader(NeighborDirection[] segment) => segment[..^1];
 
     private bool SegmentOver(CellCoord cell) => _segmentCell != cell || _segmentNext == _segment.Length;
 

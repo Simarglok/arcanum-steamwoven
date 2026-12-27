@@ -50,12 +50,13 @@ public sealed partial class QuestWorld
     {
         public IReadOnlySet<AreaObjectKey> Removed() => world.PcOverlay.Removed();
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => world.PcOverlay.KnownTraps(chart).PcSide;
+        public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity) => world.PcOverlay.Fires(chart, entity);
         public bool CritterDead(AreaObjectKey key) => world.PcOverlay.CritterDead(key);
         public bool HeldByAi(string entity) => world._ai?.Holds(entity) == true;
         public FollowHold HoldOf(string entity) => world._ai?.FollowHoldOf(entity) ?? FollowHold.None;
         public bool WalkGoesOn(string entity) => world._ai?.WalkGoesOn(entity) == true;
         public GaitPace PaceOf(string entity) => WalkPaces.Npc(world.Session, world.Combat, entity);
-        public GaitTiming? TimingOf(string entity) => world.BodyTiming(entity);
+        public GaitTiming? TimingOf(string entity, AreaObjectRecord row) => world.BodyTiming(entity, row);
         public SkillTraining ProwlingTraining(string entity) => SkillTraining.None;
         public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => world.PcOverlay.ForCompanion(occupancy);
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => world._portals.Passages(world.Session, entity);

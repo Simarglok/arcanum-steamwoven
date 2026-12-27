@@ -148,6 +148,8 @@ public sealed class AreaGridSession : IGridSession
     public Func<Arcanum.Data.Area.AreaObjectKey, bool>? Dead { get; set; }
     /// <summary>ARC-WORLD-5470: the chart cells whose trap this session's actor knows, for the routes planned for it (<see cref="AreaRouteSource.KnownTraps"/>); no step reads it. Null: none.</summary>
     public Func<IReadOnlySet<CellCoord>?>? KnownTraps { get; set; }
+    /// <summary>The burning chart cells this session's actor keeps out of, for the routes planned for it (<see cref="AreaRouteSource.Fires"/>); no step reads it. Null: none.</summary>
+    public Func<IReadOnlySet<CellCoord>?>? Fires { get; set; }
     /// <summary>ARC-WORLD-051: the runtime passage of the map's doors and windows (read at every assessment); null keeps
     /// their T0 rules.</summary>
     public Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? Portals { get; set; }
@@ -256,7 +258,7 @@ public sealed class AreaGridSession : IGridSession
             var vault = Timing?.Vault is { } vaultTime && assessment.WindowJump is not null ? vaultTime : (StepDuration?)null;
             var duration = vault ?? Timing?.Paced(Pace?.Invoke() ?? GaitPace.Base).For(gait, key.Direction) ?? Duration;
             return (GridReplay.Permit(key, live.Coverage, live.Disposition, live.ReasonCode, assessment.EvidenceSha256, duration,
-                    Timing is null ? null : vault is not null ? GaitTiming.VaultProvenance : GaitTiming.Provenance(gait)),
+                    Timing is null ? null : vault is not null ? GaitTiming.VaultProvenance : GaitTiming.Provenance(gait), vault is null ? null : Timing!.VaultEntry),
                 new AreaGridStepEvidence(key, assessment) { Live = live.Overlaid ? live : null, Gait = gait });
         }, validatePresentation);
         if (result.Movement.Status != MovementStatus.Completed) return result;
@@ -309,7 +311,7 @@ internal static class GridReplay
     // Full components, ALL records and gaps remain in evidence. Bounded Simulation
     // codes reference that exact-key record, never truncate it.
     internal static StepAssessmentTiming Permit(AdmissionKey key, CardinalTraversalCoverage coverage, CardinalTraversalDisposition? disposition,
-        string reason, string evidenceSha256, StepDuration duration, string? gait = null)
+        string reason, string evidenceSha256, StepDuration duration, string? gait = null, StepDuration? entry = null)
     {
         var mappedCoverage = coverage switch
         {
@@ -326,7 +328,7 @@ internal static class GridReplay
             _ => throw new InvalidOperationException("GRID_DISPOSITION_INVALID")
         };
         return new(key, mappedCoverage, mappedDisposition, mappedDisposition == AssessmentDisposition.Open ? duration : null,
-            [reason], gait is null ? ["GRID_FULL_DATA_RECORD", evidenceSha256] : ["GRID_FULL_DATA_RECORD", evidenceSha256, gait]);
+            [reason], gait is null ? ["GRID_FULL_DATA_RECORD", evidenceSha256] : ["GRID_FULL_DATA_RECORD", evidenceSha256, gait], mappedDisposition == AssessmentDisposition.Open ? entry : null);
     }
 
     // Deliberate semantic mapping, not an enum cast or compass/ART alias.

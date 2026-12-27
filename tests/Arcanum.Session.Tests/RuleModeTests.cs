@@ -111,6 +111,9 @@ public sealed class RuleModeTests
         // A follower's run: its start, its end and its gait (R5879).
         Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
         Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });
+        // A calm NPC's way through a window (R5777-2).
+        Assert.IsTrue(GameRules.Original.Navigation.CalmNpcJumpsWindows);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.CalmNpcJumpsWindows);
         Assert.IsTrue(GameRules.Original.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsTrue(GameRules.Original.Navigation.PolymorphedPcMeetsPortalsAsWalls);

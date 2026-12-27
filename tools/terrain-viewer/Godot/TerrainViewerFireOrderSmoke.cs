@@ -1,6 +1,9 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Lighting;
 using Arcanum.Simulation.Animation;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -31,6 +34,11 @@ public partial class ViewerToolsApp
                 GD.Print("ARC-DEV-203 native-smoke fire-order SKIP (no session)");
                 return new { FireOrder = "skip" };
             }
+            // The hero's routes go round every burning scenery that stands (ledger R5779-1); the installed heroes resist no fire.
+            var fires = _worldActor.Session is AreaGridSession ? PcOverlay.HeroFires() ?? new HashSet<CellCoord>() : null;
+            var burning = animation.Loops.Where(l => l.Burning && host.GoalOf(l.Entity) == GoalType.AnimateLoopFireDamage && !PcOverlay.IsRemoved(l.Key)).ToArray();
+            if (fires is not null && burning.FirstOrDefault(l => !fires.Contains(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(l.Loop.X, l.Loop.Y)))) is { } missed)
+                throw new InvalidOperationException($"FIRE_NOT_IN_ROUTES si={missed.Key.SourceIndex} cell=({missed.Loop.X},{missed.Loop.Y}) known {fires.Count} of {burning.Length}");
             // Night scenery on an outdoor tile runs its loop unseen by day (ARC-RENDER-5759), so it is not observed then. The rule is asked, not the canvas's hidden set: a stage run alone comes here before the first
             // frame that fills the set (ARC-DEV-6315), and any other fire the set hides must fail the stage.
             var unseen = _areaSession is { NightSceneryDay: true } ? NightScenery.OutdoorOf(area.Snapshot) : null;
@@ -78,7 +86,7 @@ public partial class ViewerToolsApp
                 if (row.Min() < FireOrderMinimumPixels)
                     throw new InvalidOperationException($"FIRE_HIDDEN si={loop.Key.SourceIndex} cell=({loop.Loop.X},{loop.Loop.Y}) changed pixels {string.Join(",", row)} below {FireOrderMinimumPixels}");
             }
-            GD.Print("ARC-DEV-203 native-smoke fire-order PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.CatalogueMap, Loops = loops.Length, Changed = counts }));
+            GD.Print("ARC-DEV-203 native-smoke fire-order PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.CatalogueMap, Loops = loops.Length, Burning = burning.Length, Changed = counts }));
             return new { FireOrder = loops.Length };
         }
         catch (Exception failure)

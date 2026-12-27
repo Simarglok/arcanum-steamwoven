@@ -1,7 +1,9 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
@@ -55,7 +57,11 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
 
     /// <summary>The PC's live overlay: the companions' (which moves the removed objects too), or with no companions the removed objects alone
     /// (null when there are none), with the AI host's movers, the switched-on NPCs and the created critters that have not moved laid over it.</summary>
-    public AreaOccupancy? Pc() => WithPieces(WithCreated(WithSwitchedOn(WithAiMovers(CompanionPc()))));
+    public AreaOccupancy? Pc() => WithWindows(WithPieces(WithCreated(WithSwitchedOn(WithAiMovers(CompanionPc())))));
+
+    // The hero's own body jumps windows; the monster body of a spell only as its art does.
+    private AreaOccupancy? WithWindows(AreaOccupancy? occupancy) => live.Session?.QueryTraitArt(AiSchedulerRules.Pc) is { } monster && !WindowJumpRules.MayJump(AreaNpcWornArt.TraitArt(0, monster))
+        ? (occupancy ?? AreaOccupancy.None).WithWindowsBlocked() : occupancy;
 
     /// <summary>ARC-MAGIC-5460: the world cells of the shown map that created scenery holds against every walk (the same set while no piece came or went).</summary>
     public IReadOnlySet<CellCoord> Pieces() => _pieces.Cells(live.Session, live.Map, live.CreatedPrototypes);
@@ -73,6 +79,16 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
 
     /// <summary>ARC-WORLD-5470: the cells whose trap the hero knows, on its grid's chart (<see cref="AreaGridSession.KnownTraps"/>); null without a grid.</summary>
     public IReadOnlySet<CellCoord>? HeroKnownTraps() => live.Grid is { } grid ? KnownTraps(grid.Chart).PcSide : null;
+
+    private readonly AreaBurningTiles _fires = new();
+
+    /// <summary>The chart cells with burning scenery that the critter <paramref name="walker"/> keeps out of now (the hero is <see cref="AiSchedulerRules.Pc"/>); null when nothing burns or it does not mind fire
+    /// (<see cref="AreaBurningTiles.Avoids"/>). The same set while no fire began or ended.</summary>
+    public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string walker) =>
+        _fires.On(chart, live.Session, live.Map, live.ObjectTargets()) is { Count: > 0 } fires && AreaBurningTiles.Avoids(live.Session, live.Combat, walker) ? fires : null;
+
+    /// <summary>The burning cells the hero keeps out of, on its grid's chart (<see cref="AreaGridSession.Fires"/>); null without a grid.</summary>
+    public IReadOnlySet<CellCoord>? HeroFires() => live.Grid is { } grid ? Fires(grid.Chart, AiSchedulerRules.Pc) : null;
 
     /// <summary>ARC-MAGIC-5460: the overlay of <see cref="Pieces"/> alone, for a reader that asks no live actor (the pointer over the ground); null without a piece.</summary>
     public AreaOccupancy? PiecesOnly() => WithPieces(null);

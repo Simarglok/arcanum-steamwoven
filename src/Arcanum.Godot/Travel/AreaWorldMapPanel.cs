@@ -113,7 +113,7 @@ public partial class AreaWorldMapPanel : CanvasLayer
         _roundView = new AreaRoundView(); AddChild(_roundView);
         _artView = new AreaWorldMapArtView();
         AddChild(_artView);
-        _artView.WaypointRequested += pixel => { if (_map is { OnStartMap: true }) WaypointRequested?.Invoke(pixel); };
+        _artView.WaypointRequested += pixel => { if (_map is { Walkable: true }) WaypointRequested?.Invoke(pixel); };
         _artView.RemoveRequested += () => RemoveRequested?.Invoke();
         _artView.TownWaypointRefused += refusal => TownWaypointRefused?.Invoke(refusal);
         _artView.TownTravelRequested += () => TownTravelRequested?.Invoke();
@@ -161,7 +161,7 @@ public partial class AreaWorldMapPanel : CanvasLayer
         _areas.Visible = _teleport.Visible = debugMode;
         _header.Text = debugMode ? "World map | DEBUG MODE: every area open to Teleport (not gameplay)" : "World map";
         _header.Modulate = debugMode ? new Color(.6f, .1f, .05f) : new Color(.15f, .1f, .05f);
-        _hint.Text = teleportMode ? "Teleportation: click a known area to land there (no journey, no town map); W or cancel closes and pays nothing | PROJECT diagnostic panel" : (map.OnStartMap ? "Click the map to add a waypoint" + (debugMode ? " (or double-click an area)" : "") + "; Enter or confirm travels; " : "Not on the start map: no journey from here; ")
+        _hint.Text = teleportMode ? "Teleportation: click a known area to land there (no journey, no town map); W or cancel closes and pays nothing | PROJECT diagnostic panel" : (map.Walkable ? "Click the map to add a waypoint" + (debugMode ? " (or double-click an area)" : "") + "; Enter or confirm travels; " : "Not on the start map: no journey from here; ")
             + "W or cancel closes (during travel: lands where the journey stands); Escape opens the menu over the map"
             + (debugMode ? "; Teleport moves to the selected area at once, with no game time and nothing discovered" : "")
             + " | PROJECT diagnostic panel: terrain picture, not the original's map art; parity NOT_VERIFIED";
@@ -199,7 +199,7 @@ public partial class AreaWorldMapPanel : CanvasLayer
             _areas.SetItemCustomFgColor(i, _known?.Invoke(area) == true ? new Color(.05f, .35f, .05f) : Colors.Black);
         }
         var (steps, hours) = map.Estimate();
-        _status.Text = !map.OnStartMap ? "Not on the start map: teleport only"
+        _status.Text = !map.Walkable ? "No journey from here"
             : map.Travelling
             ? $"Travelling: step {map.Steps}, {map.GameMs / WorldJourney.MsPerSector} h so far, {map.Waypoints.Count} waypoint(s) left"
             : $"{map.Waypoints.Count} waypoint(s), {steps} sector step(s), about {hours} h"
@@ -251,7 +251,7 @@ public partial class AreaWorldMapPanel : CanvasLayer
     private void PictureInput(InputEvent input)
     {
         // A double-click's second press would add a waypoint in the same sector again.
-        if (_map is not { OnStartMap: true } || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left, DoubleClick: false } click) return;
+        if (_map is not { Walkable: true } || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left, DoubleClick: false } click) return;
         var size = _picture.Size;
         if (size.X <= 0 || size.Y <= 0) return;
         var x = (int)(click.Position.X / size.X * _map.Data.PictureSize);
@@ -283,8 +283,8 @@ internal partial class AreaWorldMapOverlay : Control
             var known = Panel.Known?.Invoke(area) == true;
             DrawCircle(at, known ? 3.5f : 2f, known ? new Color(1, .85f, .1f) : new Color(.9f, .9f, .9f, .7f));
         }
-        // ARC-DEV-050: a debug-mode view off the start map has no position or route.
-        if (!map.OnStartMap) return;
+        // A debug-mode view of a map without an area has no position.
+        if (!map.HasPosition) return;
         var route = map.RoutePixels();
         for (var i = 1; i < route.Count; i++) DrawLine(Panel.ToPicture(route[i - 1]), Panel.ToPicture(route[i]), new Color(.85f, .1f, .1f), 2);
         foreach (var waypoint in map.Waypoints)

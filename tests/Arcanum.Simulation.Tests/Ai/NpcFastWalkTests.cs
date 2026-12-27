@@ -40,6 +40,20 @@ public sealed class NpcFastWalkTests
         Assert.AreEqual(20 - 6 - 4, world.Points[Npc]);
     }
 
+    // The window test comes before the row: a window on its first tile is jumped as on any walk, a later one is not asked in Original.
+    [TestMethod]
+    [DataRow(true, 11, "ap -2,step 11,10")]
+    [DataRow(true, 12, "ap -2,ap -2,ap -2,jump 12>13,ap -2,ap -2")]
+    [DataRow(false, 11, "ap -2,step 11,10")]
+    [DataRow(false, 12, "ap -2,jump 10>11,ap -2,step 12,10")]
+    public void A_window_on_the_next_tile_is_jumped_in_its_own_time(bool original, int window, string calls)
+    {
+        var world = World(original, 20);
+        world.Window = new(window, 10);
+        Walk(world, original, 3);
+        Assert.AreEqual(calls, string.Join(",", Of(world, "ap", "jump", "step")));
+    }
+
     [TestMethod]
     public void Original_charges_a_runner_three_after_its_jump()
     {

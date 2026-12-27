@@ -15,7 +15,6 @@ internal sealed class HeroKitTables
         Wear = hero?.KitWear;
         GridMove = hero?.KitGridMove;
         Art = hero?.KitArt;
-        MissileArt = hero?.KitMissileArt;
         ThrowWeight = hero?.KitThrowWeight;
         ItemSpells = hero?.KitItemSpells;
         Use = hero?.KitUse;
@@ -33,8 +32,6 @@ internal sealed class HeroKitTables
     public IReadOnlyList<SessionGridMoveItem?>? GridMove { get; private set; }
     /// <summary>The art numbers on the ground.</summary>
     public IReadOnlyList<uint?>? Art { get; private set; }
-    /// <summary>The projectile arts of the weapons.</summary>
-    public IReadOnlyList<int?>? MissileArt { get; private set; }
     /// <summary>The weights of the weapons that an attack throws.</summary>
     public IReadOnlyList<int?>? ThrowWeight { get; private set; }
     /// <summary>The spells.</summary>

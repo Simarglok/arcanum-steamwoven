@@ -511,10 +511,10 @@ public partial class TerrainViewerApp
     {
         if (wearable?.Item.Weapon is not null)
         {
-            var kit = item.StartsWith("kit:", StringComparison.Ordinal) && int.TryParse(item.AsSpan(4), System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && _areaKitMissileArt is { } arts && number <= arts.Count ? arts[number - 1] : null;
-            var missile = kit ?? (InventoryItemRow(item) ?? MadeItemFields(item))?.Weapon?.MissileArt;
-            if (missile is { } m && m != Arcanum.Data.Combat.CombatWeaponFields.NoMissileArt) return (unchecked((uint)m), false);
+            // The item left the hero with the throw: a starting-kit item is read by its number, any other from its row or prototype.
+            var missile = (_areaKitDurability?.FirstOrDefault(kit => kit?.Entity == item)
+                ?? ((InventoryItemRow(item) ?? MadeItemFields(item)) is { } fields ? SessionWearItem.FromCombatFields(item, fields) : null))?.MissileArt;
+            if (missile is { } art) return (art, false);
         }
         if (item == SessionHeroGrid.GoldEntity) return (PrototypeItems()?.Item(AreaBarterData.GoldPrototype)?.Art, true); // ARC-UI-094: the coins fly as the gold prototype's art
         // ARC-SCRIPT-1779: the ground art a script's change art number wrote for the item is its art in flight.

@@ -67,11 +67,11 @@ public sealed class StepAssessmentTiming
 {
     // Arrays, not spans: movement events are written as JSON, and the .NET 10 serializer refuses a type whose constructor takes a span (ARC-DEV-5602). Both are copied.
     public StepAssessmentTiming(AdmissionKey key, AssessmentCoverage coverage, AssessmentDisposition? disposition,
-        StepDuration? duration, string[] reasons, string[] provenance)
+        StepDuration? duration, string[] reasons, string[] provenance, StepDuration? entry = null)
     {
         ArgumentNullException.ThrowIfNull(reasons); ArgumentNullException.ThrowIfNull(provenance);
         CheckCodes(reasons); CheckCodes(provenance);
-        Key = key; Coverage = coverage; Disposition = disposition; Duration = duration;
+        Key = key; Coverage = coverage; Disposition = disposition; Duration = duration; Entry = entry;
         Reasons = Array.AsReadOnly(reasons.ToArray()); Provenance = Array.AsReadOnly(provenance.ToArray());
     }
     private static void CheckCodes(ReadOnlySpan<string> codes)
@@ -84,6 +84,9 @@ public sealed class StepAssessmentTiming
     public AssessmentCoverage Coverage { get; }
     public AssessmentDisposition? Disposition { get; }
     public StepDuration? Duration { get; }
+    /// <summary>The time from the step's start to the moment its body stands on the next cell; null: half way.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StepDuration? Entry { get; }
     public IReadOnlyList<string> Reasons { get; }
     public IReadOnlyList<string> Provenance { get; }
 }
@@ -126,7 +129,7 @@ public sealed class ActiveSegment
     public NeighborDirection Direction => Key.Direction;
     public SimulationTime StartTime => Key.StartTime;
     public StepDuration Duration => Assessment.Duration!.Value;
-    public SimulationTime EntryTime => new(StartTime.Value + Duration.Value / ExactScalar.Integer(2));
+    public SimulationTime EntryTime => new(StartTime.Value + (Assessment.Entry is { } entry ? entry.Value : Duration.Value / ExactScalar.Integer(2)));
     public SimulationTime ArrivalTime => new(StartTime.Value + Duration.Value);
     public SimulationTime? ReleaseTime { get; }
     public SimulationTime EndTime => ReleaseTime is { } r ? new(r.Value + (r.Value - StartTime.Value)) : ArrivalTime;

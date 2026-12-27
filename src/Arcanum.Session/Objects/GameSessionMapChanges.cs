@@ -276,6 +276,11 @@ internal sealed class SessionMapChanges
         return arts;
     }
 
+    /// <summary>The recorded values of one field of the objects of <paramref name="map"/>'s data, static and mobile, in no order: a copy, so the caller may write while it goes over them.</summary>
+    internal (string Entity, long Value)[] FieldValues(SessionMapId map, string property) =>
+        [.. _statics.Where(pair => pair.Key.Map == map && pair.Key.Property == property).Select(pair => (pair.Key.Entity, pair.Value)),
+            .. _fields.Where(pair => pair.Value.Map == map && pair.Key.Property == property).Select(pair => (pair.Key.Entity, pair.Value.Value))];
+
     private void Wrote(MapChangeKey key)
     {
         if (ObjectFlagDomain.ObjectStanding(key.Property)) StandingWrites++;

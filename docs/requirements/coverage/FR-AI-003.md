@@ -14,9 +14,9 @@ A free NPC's own key items (and its leader's and followers') open an always lock
 
 Guards near a portal or container see or hear an attack, a pick or a lock spell on it and react (0x4AEE50, ARC-AI-2084, ledger [GW1-GW8](../../research/ledger/npc-ai.md#guard-witnesses-built-arc-ai-2084)); the hero's or a follower's spell damage on a portal, container or scenery calls them too, a damage of 0 on an object that stays whole included (ARC-AI-2112, ARC-AI-2123, ledger [GW10](../../research/ledger/npc-ai.md#guard-witnesses-built-arc-ai-2084)); script, burn and trap damage never does in the original (no attacker).
 
-## Left
+An NPC jumps a window as its body allows, a calm one under Steamwoven only when no door leads there ([R5777](../../research/ledger/ARC-AI-5777.md)).
 
-An NPC never jumps through a window, though the hero does (no issue).
+## Left
 
 Key rings are not read ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249), FR-ITEM-004).
 

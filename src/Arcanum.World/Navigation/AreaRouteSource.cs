@@ -17,10 +17,14 @@ namespace Arcanum.World;
 /// </summary>
 public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart = null, Func<AreaOccupancy?>? occupancy = null,
     Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? portals = null, Func<bool>? crittersPass = null,
-    Func<Arcanum.Data.Area.AreaObjectKey, bool>? dead = null, Func<IReadOnlySet<CellCoord>?>? knownTraps = null) : IRouteStepSource
+    Func<Arcanum.Data.Area.AreaObjectKey, bool>? dead = null, Func<IReadOnlySet<CellCoord>?>? knownTraps = null,
+    Func<IReadOnlySet<CellCoord>?>? fires = null) : IRouteStepSource
 {
     /// <summary>ARC-WORLD-5470: the chart cells whose trap this walker knows (<see cref="AreaTrapCells"/>), as they are when a plan starts.</summary>
     public IReadOnlySet<CellCoord>? KnownTraps => knownTraps?.Invoke();
+
+    /// <summary>The chart cells with burning scenery this walker keeps out of (<see cref="AreaBurningTiles"/>), as they are when a plan starts.</summary>
+    public IReadOnlySet<CellCoord>? Fires => fires?.Invoke();
 
     public AreaStepSnapshot Snapshot { get; } = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
     public AreaChart Chart { get; } = chart ?? AreaChart.Exterior;
@@ -96,9 +100,17 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     private AreaStepVerdict Overlaid(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction)
     {
         var live = occupancy?.Invoke();
-        return crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
+        var verdict = crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
             : AreaOccupancyRules.Apply(assessment, from, direction, live, dead);
+        if (verdict.ReasonCode == AreaOccupancyRules.WindowBlocks) MetWindow = true;
+        return verdict;
     }
+
+    /// <summary>Whether a step this source assessed was refused only because its walker jumps no window (<see cref="AreaOccupancy.WindowsBlock"/>).</summary>
+    public bool MetWindow { get; private set; }
+
+    /// <summary>The search this source would make is known to fail and met such a window: its answer is given without the search.</summary>
+    public void NoteWindow() => MetWindow = true;
 
     /// <summary>ARC-WORLD-021: a window jump costs 50 on top of the plain step, as the source's path search does
     /// (research ARC-RES-047 W7). The planner asks right after <see cref="Assess"/> for the same Open step, which reuses

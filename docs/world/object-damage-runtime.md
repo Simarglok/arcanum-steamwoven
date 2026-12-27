@@ -81,7 +81,8 @@ An item on the ground is passed as a `SessionWearItem` with its durability basel
 State is kept in map changes of the object's entity, which the snapshot already carries, so there is no schema change:
 
 - `object.damage` holds the hit-point damage;
-- `object.condition` holds the condition, with a spilled container's cell above its low byte.
+- `object.condition` holds the condition, with a spilled container's cell above its low byte; a broken night lamp's word holds its cell too and, in bit 60,
+  whether the tile is outdoor, which a load of its sector needs (`BrokenNightScenery`, [R6292-3](../research/ledger/ARC-RENDER-6292.md)).
 
 A busted window also takes the lock domain's busted bit on frame 0 in the same change (as the test seam `SetOpenableBusted`, ledger LK12).
 Its busted ART is the busted bit's for the host.

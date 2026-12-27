@@ -211,6 +211,8 @@ public sealed class ExecutorRulesTests
 
         // ARC-COMBAT-5628: the fast walk; a payment above the points passes the turn, as the session's does.
         public bool Fast, OneJump, TurnPasses;
+        public CellCoord? Window;
+        public bool WindowOn(string id, CellCoord next) => next == Window;
         public readonly HashSet<CellCoord> Living = [], Traps = [], Closed = [], Scripts = [];
         public bool FastWalk(string id) => Fast && Round && Actor == id;
         public bool FastWalkIsOneJump => OneJump;

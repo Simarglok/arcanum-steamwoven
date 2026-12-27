@@ -29,6 +29,22 @@ public static class ArtDecoder
         return ParseHeader(start, options, out _);
     }
 
+    /// <summary>The bytes from the start of an ART with this header to the end of its frame table: what <see cref="InspectFrameTable"/> reads.</summary>
+    public static int FrameTableEnd(ArtHeader header)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        return checked(HeaderBytes + header.PalettePresenceWords.Count(word => word != 0) * PaletteBytes + header.PhysicalGroupCount * header.FramesPerGroup * FrameHeaderBytes);
+    }
+
+    /// <summary>The header and the frames' sizes, hotspots and offsets of an ART from its first <see cref="FrameTableEnd"/> bytes. The pictures after them are not looked at, so <see cref="ArtMetadata.TrailingBytes"/> is 0.</summary>
+    public static ArtMetadata InspectFrameTable(ReadOnlySpan<byte> start, ArtDecoderOptions? options = null)
+    {
+        var layout = ParseLayout(start, options, payloads: false);
+        var frames = new ArtFrameMetadata[layout.Frames.Length];
+        for (var index = 0; index < frames.Length; index++) frames[index] = layout.Frames[index].ToMetadata(start);
+        return new ArtMetadata(layout.Header, frames, 0);
+    }
+
     [OriginalFunction(0x51B710, OriginalFunctionScope.Partial)]
     public static ArtFrame Decode(ReadOnlySpan<byte> artBytes, ArtFrameSelection selection, ArtDecoderOptions? options = null)
     {
@@ -70,7 +86,7 @@ public static class ArtDecoder
             selection.PaletteSlot, effectivePaletteSlot, rgba);
     }
 
-    private static ParsedArt ParseLayout(ReadOnlySpan<byte> artBytes, ArtDecoderOptions? suppliedOptions)
+    private static ParsedArt ParseLayout(ReadOnlySpan<byte> artBytes, ArtDecoderOptions? suppliedOptions, bool payloads = true)
     {
         var options = suppliedOptions ?? new ArtDecoderOptions();
         options.Validate();
@@ -103,11 +119,11 @@ public static class ArtDecoder
             var frame = ParseFrame(artBytes, frameOffset, options);
             frames[index] = frame with { PayloadOffset = payloadOffset };
             payloadOffset = CheckedAdd(payloadOffset, frame.EncodedPayloadLength, "frame payload end");
-            EnsureRange(artBytes, payloadStart, payloadOffset - payloadStart, "ART frame payload is truncated.");
+            if (payloads) EnsureRange(artBytes, payloadStart, payloadOffset - payloadStart, "ART frame payload is truncated.");
         }
 
         // Every payload is already inside the input, so a difference is a tail after the last frame.
-        if (payloadOffset != artBytes.Length && !options.AllowTrailingBytes)
+        if (payloads && payloadOffset != artBytes.Length && !options.AllowTrailingBytes)
         {
             throw new ArtFormatException("ART frame payloads do not consume the input exactly.");
         }

@@ -44,11 +44,10 @@ public partial class TerrainViewerApp
             _teleportsForSelfTest.Add($"portal {target} not ready");
             return;
         }
-        if (_worldMapData?.Data is not { } data || _readyArea is null) { GD.Print("ARC-MAGIC-038 portal refused: no world-map data"); return; }
-        var onStart = CurrentAreaMap == data.StartRuntime;
+        if (_worldMapData?.Data is null || _readyArea is null) { GD.Print("ARC-MAGIC-038 portal refused: no world-map data"); return; }
         GD.Print($"ARC-MAGIC-038 portal hero to start map at ({landing.X},{landing.Y}) from map={CurrentAreaMap}");
         _teleportsForSelfTest.Add($"portal {landing.X},{landing.Y}");
-        LandWorldMap(landing, "area portal", teleport: true, ChangeOfPlaceCaller.TeleportSpell, ChangeOfPlaceRules.TeleportSpellFlags, onStart);
+        LandWorldMap(landing, "area portal", teleport: true, ChangeOfPlaceCaller.TeleportSpell, ChangeOfPlaceRules.TeleportSpellFlags);
     }
 
     /// <summary>Opens the world map in its teleport mode for the spell (0x560790); the original's refusals leave the spell unpaid and the mode off.</summary>

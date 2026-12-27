@@ -52,8 +52,8 @@ public enum SessionCriticalStepOutcome
     /// (the original spends all or nothing, 0x4B65D0). ARC-DEV-283: also an NPC without a PC leader, which spends nothing (CR15, RA3)
     /// and one led by a PC that lacks the units.</summary>
     NoAmmunition,
-    /// <summary>Not applied, NOT READY (ARC-MAGIC-022): the hero's worn item carries the item spells mark, whose unwear and drop
-    /// executors (0x4CBFC0, 0x4CC130) this path does not run.</summary>
+    /// <summary>Not applied: the hero's worn item carries the item spells mark and no host runs its unwear and drop executors
+    /// (0x4CBFC0, 0x4CC130; <see cref="GameSessionOwner.StandingItemTriggers"/> unset).</summary>
     ItemSpellsUnsupported,
 }
 
@@ -247,7 +247,8 @@ public sealed partial class GameSessionOwner
         if (!hero && !QueryNpcItemCanLie(side.Life.Entity!, item.Entity)) { Skip(SessionCriticalStepOutcome.ItemCannotLie); return side; }
         // Scripts of a row nobody reads are refused, never skipped, and before the drop script and the unwear executor ran anything.
         if (!hero && !item.NoDrop && NpcItemRowUnread(side.Life.Entity!, item.Entity, () => NpcWearerHost(side.Life.Entity!), held!.HasScript(SessionScriptPoint.Drop) || held.HasScript(SessionScriptPoint.WieldOff) || held.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
-        if (script && hero && _equipment.Worn[slot].ItemSpells) { Skip(SessionCriticalStepOutcome.ItemSpellsUnsupported); return side; }
+        var removal = hero ? new HeroDropRemoval(_core, _inventory, _equipment, _drops, slot, item.Entity, Asked(StandingItemTriggers, nameof(StandingItemTriggers))) : null;
+        if (removal is { SpellsUnready: true }) { Skip(SessionCriticalStepOutcome.ItemSpellsUnsupported); return side; }
         if (script)
         {
             var answer = AskDropScript(item.Entity, hero ? _inventory.Hero.PcItem(item.Entity)!.Value.Origin.RuntimeMap : NpcItemRowMap(side.Life.Entity!, item.Entity).RuntimeMap, hero ? SessionSpellCaster.Hero : side.Life.Entity!);
@@ -258,7 +259,6 @@ public sealed partial class GameSessionOwner
             if (!stillHeld) { Skip(SessionCriticalStepOutcome.NoItem); return side; }
             if (answer == SessionDropScriptAnswer.SkipDefault) { Skip(SessionCriticalStepOutcome.Refused); return side; }
         }
-        if (hero && _equipment.Worn[slot].ItemSpells) { Skip(SessionCriticalStepOutcome.ItemSpellsUnsupported); return side; }
         if (item.NoDrop) { Skip(SessionCriticalStepOutcome.Refused); return side; }
 
         CellCoord landed;
@@ -277,6 +277,7 @@ public sealed partial class GameSessionOwner
             var heroHost = HeroDropHost(slot);
             // ARC-SCRIPT-4611: whatever map is shown; a worn item with such a script and no host is not ready (as a script no host ran).
             if (heroHost is null && (_equipment.Worn[slot].ScriptPoints.Contains(SessionScriptPoint.WieldOff) || _equipment.Worn[slot].ScriptPoints.Contains(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
+            if (removal!.BeforeMove() is { } stopped) { failure = stopped.Failure; Skip(stopped.Outcome); return side; }
             if (heroHost is not null)
             {
                 var lineHost = heroHost;
@@ -284,15 +285,10 @@ public sealed partial class GameSessionOwner
                 var wornAtDrop = _equipment.Worn[slot];
                 PlaceHeroItem(item.Entity, landed, decays: false);
                 var lineRuns = new ItemScriptRuns(this, lineHost, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = wornAtDrop.Item.MagickTechComplexity });
-                var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, SessionEventKinds.PlayerEntity, wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.WieldOff), wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.RemoveItem));
+                var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, SessionEventKinds.PlayerEntity, wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.WieldOff), wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.RemoveItem), removal);
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
                 // ARC-WORLD-063, ARC-WORLD-062: the placement (0x466E50, after the removal) settles into a junk pile and schedules the decay, unless a line took the item off the ground.
-                if (!IsItemDestroyed(item.Entity) && _inventory.PlacedItem(item.Entity) is { } stillThere && stillThere.Cell == landed && stillThere.Map == _actor.Map && _revision != long.MaxValue)
-                {
-                    SettleDrop(item.Entity, stillThere.Map, landed);
-                    ScheduleDecay(item.Entity, stillThere.Map);
-                    Revise();
-                }
+                if (!IsItemDestroyed(item.Entity)) removal.Settle(landed);
                 try { ItemRunOutput?.Invoke(lineRuns.Messages, lineRuns.EyeCandies); }
                 catch (Exception error) when (SessionHostErrors.Caught(error, nameof(ItemRunOutput))) { }
                 steps.Add(new(kind, whose, slot, item.Entity, SessionCriticalStepOutcome.Dropped, landed));
@@ -300,7 +296,8 @@ public sealed partial class GameSessionOwner
                 leftAtLine.Remove(slot);
                 return side with { Worn = leftAtLine };
             }
-            PlaceHeroItem(item.Entity, landed);
+            PlaceHeroItem(item.Entity, landed, decays: !removal.HasSpells);
+            removal.Laid(landed);
         }
         else
         {
@@ -392,10 +389,11 @@ public sealed partial class GameSessionOwner
 
     // ARC-SCRIPT-4451 (IAT31; 0x467860): the removal's scripts of a drop, run after the item left its place: wield off (25), then remove item (28) unless the item is gone, each applying every effect group at its line. What applied stays whatever the runs came to (IAD4); returns the failure of a run
     // the session cannot finish, None when they ended whole.
-    private GameSessionFailure RunDropRemovalAtLine(ItemScriptRuns runs, string item, string triggerer, bool wieldOff, bool removeOwn)
+    private GameSessionFailure RunDropRemovalAtLine(ItemScriptRuns runs, string item, string triggerer, bool wieldOff, bool removeOwn, HeroDropRemoval? removal = null)
     {
         var moved = _revision;
         if (wieldOff) runs.Run(SessionScriptPoint.WieldOff, item, triggerer, null);
+        removal?.AfterWieldOff(IsItemDestroyed(item));
         if (runs.Failure == GameSessionFailure.None && removeOwn && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, triggerer, null);
         ThrowIfDisposed();
         var planned = runs.Changes;

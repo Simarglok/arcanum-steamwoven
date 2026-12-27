@@ -22,7 +22,7 @@ nor the streams), so a load never replays a stinger.
 | Call | Original behaviour |
 | --- | --- |
 | `PlaySoundScheme(music, ambient)` | The scheme request (SN11): dropped while locked; an ambient equal to the music becomes 0; while combat music plays the pair only becomes the restore target; otherwise ids already in a slot keep playing, a slot no longer requested stops (its id becomes its restore id unless a restore is pending) and the others load into free slots. 0 leaves a slot empty. Scripts call it unchanged (`play_sound_scheme`, ARC-SCRIPT-040). |
-| `EnterMapSound(mapDefault?)` | A map opened in play, a transition or a reload of the area (SN19): every sound stops, a pending restore is dropped, combat music and the lock are reset, then the map info's `SoundScheme` pair plays; without that line (null) nothing plays until a sector or script asks. Not for a game load: `Restore` takes the loaded map's pair (below). |
+| `EnterMapSound(mapDefault?)` | A map opened in play, a transition or a reload of the area (SN19; not a [teleport within the map](#a-teleport-within-the-map-shown-arc-ui-6314)): every sound stops, a pending restore is dropped, combat music and the lock are reset, then the map info's `SoundScheme` pair plays; without that line (null) nothing plays until a sector or script asks. Not for a game load: `Restore` takes the loaded map's pair (below). |
 | `EnterSectorSound(music, ambient)` | The local PC placed in another sector (SN20): the pair plays unless both ids are 0. |
 | `FinishSoundTransition()` | The player reports that a transition (`/over`) song ended: the restore pair is requested and the flag cleared. No installed scheme has a transition song. |
 | `LockSound()` / `UnlockSound()` | A movie (SN10, nests): the slots stop and every request is dropped; the last unlock requests the pair saved by the first lock. The viewer's movie playback calls them (ARC-UI-3604, [below](#the-movie-lock-in-play-arc-ui-3604)). |
@@ -62,6 +62,14 @@ asks for nothing. `EnterMapSound(..., journeyLanding: true)`, the landing on the
 **Original** rule setting and is an ordinary map opening in **Steamwoven** (`SoundRuleProfile.JourneyLosesSchemes`,
 [reading](../research/ledger/ARC-UI-5757.md)). The sector's request follows by its own rule. The song is the
 [viewer's](../audio/viewer-audio.md#travel-music); no journey is ever saved, so the snapshot knows nothing of it.
+
+## A teleport within the map shown (ARC-UI-6314)
+
+The original opens a map only when the destination map differs (0x4D3460), so an area teleport spell on the main map stops nothing and asks
+only for the new sector's pair, unless it is 0/0 (0x4F2330, SN20). Our window is loaded again for such a teleport, but the viewer calls
+`EnterMapSound` for none: the slots, the playing songs and combat music go on through the load (`ViewerSound.KeepForTeleportWithinMap`), and
+`EnterSectorSound` follows when the sector changed. The debug teleport on the start map does the same. The landing of a journey keeps the rule
+above. A script's teleport within the map loads no window and always behaved so. The same in both rule settings.
 
 ## Snapshot schema 18
 

@@ -9,7 +9,8 @@ from pathlib import Path
 
 import prompt_library
 
-MODERATION = re.compile(r"moderation|safety|polic(y|ies)|\b(illicit|violence)\b", re.I)    # Codex may tell it in Russian with the category alone in English (ARC-UI-4241)
+# Codex may tell it in Russian, with the category alone in English (ARC-UI-4241) or with no English word at all (ARC-UI-6339): "the safety system / filter", "moderation".
+MODERATION = re.compile(r"moderation|safety|polic(y|ies)|\b(illicit|violence)\b|(\u0441\u0438\u0441\u0442\u0435\u043c|\u0444\u0438\u043b\u044c\u0442\u0440)\w*\s+\u0431\u0435\u0437\u043e\u043f\u0430\u0441\u043d\u043e\u0441\u0442\u0438|\u043c\u043e\u0434\u0435\u0440\u0430\u0446\u0438", re.I)
 
 
 class BatchError(Exception):

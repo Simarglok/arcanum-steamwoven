@@ -144,6 +144,12 @@ public partial class ViewerToolsApp
                         { Criticals = [new SessionCriticalStep(SessionCriticalStepKind.DropWeapon, DamageRecipient.Target, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, wielded.Entity, SessionCriticalStepOutcome.Dropped, null)] };
                     LoseWeapon();
                     Require(HeroWeaponLostToStrike(heroStruck, target.Row, false) == wielded.Entity, "auto switch on: a struck hero's dropped weapon wields the best weapon");
+                    // The hero's own critical miss (0x4B6410) dropped it: the same call, with the hero as the hint.
+                    var ownMiss = AttackResolver.ForcedHit(false) with { Damage = new(DamageRecipient.Attacker, DamageByType.Zero, DamageByType.Zero, 0, 0, 0, DamageMultiplier.None, false, CriticalHitEffects.None, CriticalMissEffects.None, false, DamagePrevention.None) };
+                    SessionCriticalStep[] ownDrop = [heroStruck.Criticals[0] with { Whose = DamageRecipient.Attacker }];
+                    LoseWeapon();
+                    Require(HeroWeaponLostToOwnMiss(ownMiss, heroStruck.Criticals, null) is null, "the struck side's weapon is not the hero's own");
+                    Require(HeroWeaponLostToOwnMiss(ownMiss, ownDrop, null) == wielded.Entity, "auto switch on: the hero's own critical miss wields the best weapon");
                     // The end of a spell's damage step (Disarm) asks the same through the wired cast host.
                     var disarmed = new SessionSpellDamageStep(SessionSpellCaster.Hero, null!, null!, target.Holder.Entity) { Criticals = heroStruck.Criticals };
                     LoseWeapon();

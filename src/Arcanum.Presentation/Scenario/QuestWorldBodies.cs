@@ -4,14 +4,12 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
-/// ARC-WORLD-5468: the timing an NPC or a companion of a headless scenario steps with: its own body's (<see cref="AreaBodyMoves.Timing"/>), from the ARTs the viewer would draw its steps with. The body is the map data's:
-/// the kit draws nothing, so a body changed since (a polymorph, other armour) and a created critter's keep the map's or the human timing.
+/// ARC-WORLD-5468: the bodies of a headless scenario: the timing an NPC, a companion or a created critter steps with (its own body's, as in the viewer) and the ARTs of the map data's bodies the action clips and fidgets are timed by.
 /// </summary>
 public sealed partial class QuestWorld
 {
     private readonly AreaArtArchives _bodyArchives = new();
     private readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _bodyMoves = [];
-    private readonly Dictionary<(AreaEntryIdentity Entry, int Palette, int Weapon), AreaBodyArt?> _armedWalks = [];
     private Dictionary<AreaObjectKey, AreaVisualRecord?>? _bodyVisuals;
 
     private AreaBodyMoves BodyMovesOf(AreaVisualRecord visual)
@@ -20,22 +18,9 @@ public sealed partial class QuestWorld
         return _bodyMoves[(visual.Entry, visual.RequestedPalette)] = AreaBodyMoveArt.Load(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), _bodyArchives);
     }
 
-    /// <summary>The timing of the body of <paramref name="entity"/> as it walks now; null when the shown map has no body for it.</summary>
-    public GaitTiming? BodyTiming(string entity)
-    {
-        if (BodyVisualOf(entity) is not { } visual) return null;
-        AreaBodyArt? armed = null;
-        if (_ai is { } ai)
-        {
-            // The viewer's ArmedWalkArt: the walk with the weapon the critter shows now, its own walk when that very ART does not read.
-            var weapon = ai.ShownWeapon(entity).Weapon;
-            var key = (visual.Entry, visual.RequestedPalette, weapon);
-            if (!_armedWalks.TryGetValue(key, out armed))
-                _armedWalks[key] = armed = AreaBodyMoveArt.LoadArmed(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), AreaBodyMoveArt.Walk, weapon, 0, _bodyArchives)
-                    is { Art: { } art, Animation: AreaBodyMoveArt.Walk } load && load.Weapon == weapon ? art : null;
-        }
-        return BodyMovesOf(visual).Timing(visual.RawArt, armed);
-    }
+    /// <summary>The timing of the body of <paramref name="entity"/> as it walks now, by its art id as in the viewer (<c>NpcBodyTiming</c>); null when no walk reads.</summary>
+    public GaitTiming? BodyTiming(string entity, AreaObjectRecord row) => AreaNpcWornArt.Now(row, entity, Session, Combat) is { } art
+        ? (_extraArt ??= new(_stack)).CritterTiming(art, _ai?.ShownWeapon(entity) ?? Arcanum.Simulation.Equipment.WeaponArtRules.ShownParts(art)) : null;
 
     // ARC-DEV-5579: the shown map's bodies by their object, read once: the kit's area never changes, and every step of every NPC asks. An object's first body command names its visual, null when the area does not hold it.
     private Dictionary<AreaObjectKey, AreaVisualRecord?> BodyVisuals()
