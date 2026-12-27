@@ -17,7 +17,7 @@ ONE plane, so no edge between them can show:
 - the rust at the right end (the original's last two columns, #6005): one straight edge, and patches of rust drawn at the master's size in the original's own colours; its pixel rows are no shape;
 - foot: the original's last two rows, black under the iron and dark brown under the wood, with a sharp edge.
 
-The openings (alpha) are those of the board and plates there are, but for the five slots, where the board is whole. Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes, also when the masters read are its own.
+The openings (alpha) are those of the board and plates there are, but for the five slots, where the board is whole: today's masters on purpose, for the openings are these parts' own and a rebuild keeps them (ARC-UI-6101). Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes, also when the masters read are its own.
 """
 from __future__ import annotations
 

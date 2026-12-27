@@ -11,6 +11,7 @@ So a master is the art's own specks and spots, each at its place and in its colo
 (`specks`), as dye that settled into paper, with thin paper fibres over them (`fibres`). Neither the kit sheet's fibres (short curls the dye makes visible) nor the old pack's frames (ripple) are used.
 
 `DRAWN` is the place inside the drawn box: the kit sheet's lines lie up to 0.4 units outside the arts' 99 x 67 rectangle at the right and the bottom, so the part is drawn a little larger (units, from the slot's corner).
+The kit sheet (`fixture.schem_paper`) is read as it is today, on purpose: only to report where the drawn boxes end (`boxes`), so `DRAWN` can be checked against a new sheet; no pixel comes from it (ARC-UI-6101).
 No original or derived pixel is in git. Same inputs give the same bytes.
 """
 from __future__ import annotations

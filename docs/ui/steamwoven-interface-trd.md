@@ -729,7 +729,7 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
 
 - **SWI-PRV-7** A recipe never takes the look of an accepted part from today's `masters/` (ARC-UI-5942, [#5942](https://github.com/Simarglok/arcanum-steamwoven/issues/5942)): a master is replaced by later tasks, and the next
   rebuild would then change other accepted parts without a word. The picture is kept in the image archive and named in `tools/steamwoven_ui/pinned_source.py` with its SHA-256; a missing file or another content stops the
-  build with the name of the source. The kept copies lie in `archive/ARC-UI-5942/master/` with status `intermediate`: a `final/` copy moves to `superseded/` when its picture is replaced (SWI-PRV-6), so it is no place to pin.
+  build with the name of the source. The kept copies lie in `archive/ARC-UI-5942/master/` and `archive/ARC-UI-6101/master/` with status `intermediate`: a `final/` copy moves to `superseded/` when its picture is replaced (SWI-PRV-6), so it is no place to pin.
   Another brass for a part is a new entry there and a look for the owner. `python3 -B tools/steamwoven_ui/pinned_source.py` checks them all.
 
   | Recipe | Takes | Parts | Rebuilt on 2026-12-26 against the shared masters |
@@ -740,9 +740,20 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   | `hardware_kit.py` | the grain and tone of the rings of #3260 and #2481 | the eight lens arts (the whole rings come from `lens_ring_build.py`) | byte for byte |
   | `disc_kit.py` | the ring of #2481 | none today: the five buttons come from `menu_backdrop.py` | nothing to compare |
 
-  Recipes that still read a master of another recipe from `masters/` ([#6101](https://github.com/Simarglok/arcanum-steamwoven/issues/6101)): `schematic_surface.kit_screen` (the play strips' boards; the edge rows of the
-  backgrounds of `family_backdrop.py`, `logbook_backdrop.py`, `map_backdrop.py`, `reading_backdrop.py`, `sheet_backdrop.py` and `schematic_surface.py`), `menu_backdrop.py` (the menu strips' boards; the lens ring only in its
-  shown picture), `map_backdrop.py` (`plate.maptravelbut`), `slot_overlay.py` (`fixture.schem_paper`), `tab_kit.py` (`fixture.schem_page`), `top_strip_build.py` and `top_strip_parts.py` (the board and the iron plates).
+  **The backgrounds and papers (ARC-UI-6101, [#6101](https://github.com/Simarglok/arcanum-steamwoven/issues/6101)).** Each recipe that reads a strip, a dome or a page was rebuilt on 2026-12-27 and compared with the shared master. One picture is pinned
+  now; the rest follow today's master on purpose, and their own text says so.
+
+  | Recipe | Reads | Answer | Rebuilt against the shared masters |
+  | --- | --- | --- | --- |
+  | `tab_kit.py` | the page beside the tab (`fixture.schem_page`), for the rail's lightness | pinned: the page of #3474 | 16 tabs; with today's page up to 19 levels off in the 12 px of the rail, with the pinned one pixel for pixel |
+  | `schematic.py surface` | the same page: the sheet's outline, its component boxes and the bracket | pinned: the same picture | `fixture.schem_paper` and `grid.schematic` pixel for pixel; with today's page up to 136 levels off at the boxes |
+  | `family_backdrop.py`, `reading_backdrop.py`, `sheet_backdrop.py`, `map_backdrop.py`, `schematic.py plank` | the play strips (`schematic_surface.kit_screen`) | today's: only the seam ratios are measured with them, no pixel (ARC-UI-5925) | pixel for pixel |
+  | `logbook_backdrop.py` | the same | the same | `backdrop.logbooks_side` and `sheet.book_quests` pixel for pixel; `backdrop.book_main` up to 5 levels off in 10337 pixels of the book, by the recipe's own later steps, no other master |
+  | `menu_backdrop.py` | the menu strips; the lens ring in its shown picture | today's: seam ratios only | rings and buttons pixel for pixel; the five backgrounds and the preview's cover up to 106 levels off in single pixels, because ARC-UI-5847 mended the plank later ([toolchain](../workflow/toolchain.md#steamwoven-two-strip-menu-backgrounds-arc-ui-2934)) |
+  | `map_backdrop.py` | the Travel button's plate | today's: the button lies over the painted dome, so they must be one picture; a new dome needs a new frame and a look | pixel for pixel |
+  | `slot_overlay.py` | the sheet (`fixture.schem_paper`) | today's: only where its boxes end is reported, no pixel | pixel for pixel |
+  | `top_strip_build.py`, `top_strip_parts.py` | the board and the iron ends | today's: the openings are the parts' own, and a rebuild keeps them | pixel for pixel, `hardware.hud_plate_left` after the second tool, which lays the button frames into it |
+
   Reading a part's own plate or base is by design: `button_kit.py`, `round_kit.py` and `disc_kit.py` clip a state by the button's plate, `gauge_kit.py` lays a layer over the base its own group made, and `sheet_tab_kit.py`,
   `doll_rim.py`, `pit_rim.py`, `schematic.py tab-shadow` and `schematic.py page-tail` rework the masters of the folder given with `--masters`. `menu_board_clean.py` and `menu_plate_edge.py` read the board and plates of before from `masters/`
   or a backup, pinned by hash. The other readers only check or show masters.

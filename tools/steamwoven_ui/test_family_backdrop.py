@@ -50,6 +50,13 @@ class FamilyBackdropTests(unittest.TestCase):
         self.assertEqual((out[0, 0, 0], out[30, 0, 0], out[700, 0, 0], out[-1, 0, 0]), (62, 62, 100, 100))
         self.assertEqual(set(numbers["seams"]), {f"y={row}" for row in f.ss.SCREEN_ZONE})
 
+    def test_no_pixel_of_the_plane_comes_from_the_strips(self):
+        """ARC-UI-6101: the strips are today's masters; a new one may change the seam ratios, never the background."""
+        plank = np.random.default_rng(1).uniform(40, 160, (1440, 16, 3))
+        (dark, dark_numbers), (light, light_numbers) = (f.plank_plane(plank, np.full((2160, 16, 3), level)) for level in (10.0, 240.0))
+        np.testing.assert_array_equal(dark, light)
+        self.assertNotEqual(dark_numbers, light_numbers)
+
     def test_every_piece_has_an_art_and_meets_only_pieces(self):
         self.assertEqual(set(f.ARTS), set(f.PIECES))
         for ident, edges in f.MEETS.items():
