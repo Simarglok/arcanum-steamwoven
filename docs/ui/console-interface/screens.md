@@ -27,7 +27,7 @@ to move a row. All reasons are our conclusions [O]; where one rests on another g
 | Main menu, game menu | Text buttons | The game menu stops time | **Keep** | A vertical list of large words is already a pad's screen |
 | Options | Pages Game (9 lines), Video (8, with Controls, Prompt style, Evidence Log), Sound (3). [#6413](https://github.com/Simarglok/arcanum-steamwoven/pull/6413) adds a page Controls | Values are saved with the settings; the rule mode is one line | **Keep** | Lists and sliders. Left and right are missing for the pad today |
 | Save and load | 11 rows shown, picture, description, delete | Time stands; the description is typed | **Keep** | A list. Needs an on-screen keyboard, or a name made by the game when nothing is typed |
-| Yes/no box | Text, accept, cancel | Holds all input | **Keep** | Two answers: A and B, focus locked in the box |
+| Yes/no box; also the quit question and the notice of an unusable HD pack | Text, accept, cancel | Holds all input | **Keep** | Two answers: A and B, focus locked in the box |
 | **+** New character: ready heroes, name and portrait, editor | Portrait, arrows, typed name; then the character sheet | Points and backgrounds as the original gives them | **Keep** the first two; the editor goes with the character sheet | Few elements. The name needs an on-screen keyboard |
 | **+** Opening shop | The trade window before the game begins, without the round view of the world | The trade rules | **Adapt** with trade | The same window |
 | Sleep and wait | 8 lengths: 1, 2, 4, 8, 24 hours, until 07:00, until 20:00, until healed; waiting in a town has the first 7 | The game jumps in steps of an hour; some places refuse | **Keep** | A list of eight lines |
@@ -102,6 +102,7 @@ Read in `src/Arcanum.Input.Godot/GodotInputAdapter.cs`, `src/Arcanum.Godot/Terra
 
 - The left stick walks the hero through the game's own walk, the right stick moves the view, the triggers zoom. This works whatever the option Controls says.
 - In the windows A accepts and B closes. The D-pad moves the focus up and down in inventory, trade, services, reading, sleep, dialogue, menus and the save list; sheet, schematics and world map have no focus to move. Left and right do nothing. LB and RB turn the logbook's pages.
+- The quit question and the notice of an unusable HD pack swallow the pad's buttons, so the pad cannot answer them ([#6428](https://github.com/Simarglok/arcanum-steamwoven/issues/6428)).
 - Menu opens the diagnostic palette when no window is open.
 - In the world A does nothing: no target, no talk, no attack, no window can be opened.
 - Built beneath it: recognising the device in hand, the signs of five families of pads, a prompt line, the settings and the test log ([controller schemes](../../input/controller-schemes.md)). The schemes A, B and C themselves are not built.
