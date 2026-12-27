@@ -1751,7 +1751,7 @@ public partial class ViewerToolsApp
         }
 
         OpenSheet(); await frames(6);
-        int[] sheetFaces = kitFaces ? [AreaCharacterSheetSchemesLayout.UpArrowArt, AreaCharacterSheetSchemesLayout.DownArrowArt, 568, AreaCharacterSheetArtLayout.CycleLeftArt, AreaCharacterSheetArtLayout.CycleRightArt] : [];
+        int[] sheetFaces = kitFaces ? [AreaCharacterSheetSchemesLayout.UpArrowArt, AreaCharacterSheetSchemesLayout.DownArrowArt, 568, AreaCharacterSheetPagesLayout.TechPlusArt, AreaCharacterSheetPagesLayout.TechMinusArt, AreaCharacterSheetArtLayout.CycleLeftArt, AreaCharacterSheetArtLayout.CycleRightArt] : [];
         require(SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().SequenceEqual(sheetFaces), $"[{tag}] the open sheet publishes {(kitFaces ? "the kit faces of the schematics tab and the follower arrows" : "no kit face")} (got {string.Join(",", AreaKitSheetsProbes.FacesShownForSelfTest())})");
         var sheet = _sheetPanel!._artView!;
         var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
@@ -1781,6 +1781,8 @@ public partial class ViewerToolsApp
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Schemes); await frames(4);
         Check("the shown schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 1, tabMiddle, KitFacePressed);
         await CheckSchemesArrowsAsync(tag, sheet.Schemes, frames, require, kitFaces);
+        await CheckStonePagesAsync(tag, frames, require, kitFaces);
+        _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Schemes); await frames(4);
         // ARC-UI-4488: the three tabs of the pages are the kit's domes with their one ring part (never the pack's frames) in every look.
         require(sheet.KitTabsForSelfTest().SequenceEqual([34, 35, 36]), $"[{tag}] the sheet's three tabs are the kit's domes with the ring part, never the pack's frames (got {string.Join(",", sheet.KitTabsForSelfTest())})");
         // ARC-UI-4560: every one of them in each state is the kit's face, symbol, overlay and ring.

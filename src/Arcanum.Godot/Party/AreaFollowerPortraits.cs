@@ -157,6 +157,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     internal TextureRect? _toggleArt, _upArt, _downArt;
     private Control? _menuFrame;
     internal AreaKitPanelLayer? _menuPanel;
+    internal readonly List<AreaKitFollowerButton> _kitButtons = [];
     private Vector2 _menuOrigin;
     private int _menuSlot;
     /// <summary>The width of a frame's bars, in the original's pixels (the bar art's).</summary>
@@ -317,7 +318,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
             // The button the pointer rested on is freed with the rebuild, and a freed button sends no exit.
             if (_hovered is not null) { _hovered = null; PortraitHoverLeft?.Invoke(); }
             foreach (var child in _root.GetChildren()) { _root.RemoveChild(child); child.QueueFree(); }
-            _entries.Clear();
+            _entries.Clear(); _kitButtons.Clear();
             _toggle = _up = _down = null; _toggleArt = _upArt = _downArt = null;
             EntitiesForSelfTest = shown.Select(f => f.Entity).ToArray();
             for (var slot = 0; slot < shown.Length; slot++) BuildFrame(slot, shown[slot]);
@@ -404,6 +405,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     internal void LayFrames()
     {
         if (_root is null || !IsInsideTree()) return;
+        foreach (var button in _kitButtons) button.Lay();
         var picture = _art.ContainsKey(AreaFollowerFrameLayout.FrameArt) ? AreaKitFlatFaces.Face(AreaFollowerFrameLayout.FrameArt, 0, GetViewport().GetVisibleRect().Size) : null;
         var device = AreaThinBarDraw.Device(_root);
         var now = (picture, device.Scale.X, _entries.Count);
@@ -477,6 +479,9 @@ public partial class AreaFollowerPortraits : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         button.AddChild(picture);
+        var kit = new AreaKitFollowerButton(button, picture, art);
+        button.AddChild(kit);
+        _kitButtons.Add(kit);
         if (texture is null)
         {
             // Without the art (no game folder): a dark plate with a word.

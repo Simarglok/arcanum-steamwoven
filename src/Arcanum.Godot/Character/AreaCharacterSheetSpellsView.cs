@@ -47,6 +47,8 @@ public partial class AreaCharacterSheetSpellsView : Control
     internal readonly AreaKitSheetView _kitSheet = new();
     // ARC-UI-3101: over the kit's sheet the college rings are cut to their gold circle and cast the generated shadow (they are separate arts with the old stone in their edge pixels).
     internal readonly AreaKitRoundPartsLayer _round = new();
+    // The kit's faces of the stone Add and Remove. (ARC-UI-5960)
+    internal readonly AreaKitFaceLayer _kitStones = new() { Name = "KitStones" };
 
     public override void _EnterTree() => AreaKitSheets.Changed += QueueRedraw;
 
@@ -65,6 +67,7 @@ public partial class AreaCharacterSheetSpellsView : Control
         AreaArtTextDraw.Prepare(this);
         AddChild(_kitSheet);
         AddChild(_round);
+        AddChild(_kitStones);
     }
 
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaCharacterSheetFonts fonts, AreaCharacterSheetTexts texts)
@@ -141,11 +144,11 @@ public partial class AreaCharacterSheetSpellsView : Control
 
     public override void _Draw()
     {
-        if (_fonts is not { } fonts) { _round.Clear(); return; }
+        if (_fonts is not { } fonts) { _round.Clear(); _kitStones.Show([]); return; }
         // ARC-UI-3035: the kit's sheet for this page, if any, stands behind and the page's own panel art is not drawn.
         _kitSheet.Set(AreaCharacterSheetSpellsLayout.BackgroundArt, Size);
         if (!_kitSheet.Shown) DrawArt(Art(AreaCharacterSheetSpellsLayout.BackgroundArt), (0, 0));
-        if (_spells is null) { _round.Clear(); return; }
+        if (_spells is null) { _round.Clear(); _kitStones.Show([]); return; }
         var rings = new List<AreaKitRoundPartsLayer.Item>();
         for (var college = 0; college < AreaCharacterSheetSpellsLayout.Colleges; college++)
         {
@@ -161,6 +164,7 @@ public partial class AreaCharacterSheetSpellsView : Control
         }
         if (rings.Count > 0) _round.Show(rings); else _round.Clear();
         var rank = _spells.Rank;
+        var stones = new List<AreaKitFaceLayer.Item>();
         for (var row = 0; row < AreaCharacterSheetSpellsLayout.Rows; row++)
         {
             var art = AreaCharacterSheetSpellsLayout.SpellArt(_spells.College, row);
@@ -171,11 +175,17 @@ public partial class AreaCharacterSheetSpellsView : Control
                 AreaCharacterSheetSpellsLayout.LevelColour(row, rank, ReadOnly));
         }
         if (!ReadOnly && AreaCharacterSheetSpellsLayout.PlusShown(rank))
-            DrawArt(Art(AreaCharacterSheetSpellsLayout.PlusArt, Frame(AreaCharacterSheetSpellsLayout.PlusArt, new(AreaCharacterSheetSpellsLayout.Part.Plus, rank))),
-                AreaCharacterSheetSpellsLayout.Icon(rank));
+            DrawStone(AreaCharacterSheetSpellsLayout.PlusArt, AreaCharacterSheetSpellsLayout.Icon(rank), new(AreaCharacterSheetSpellsLayout.Part.Plus, rank), stones);
         if (!ReadOnly && AreaCharacterSheetSpellsLayout.MinusShown(rank, _spells.FloorRank))
-            DrawArt(Art(AreaCharacterSheetSpellsLayout.MinusArt, Frame(AreaCharacterSheetSpellsLayout.MinusArt, new(AreaCharacterSheetSpellsLayout.Part.Minus, rank - 1))),
-                AreaCharacterSheetSpellsLayout.Icon(rank - 1));
+            DrawStone(AreaCharacterSheetSpellsLayout.MinusArt, AreaCharacterSheetSpellsLayout.Icon(rank - 1), new(AreaCharacterSheetSpellsLayout.Part.Minus, rank - 1), stones);
+        _kitStones.Show(stones);
+    }
+
+    // The kit's face of the button's look in the art's rectangle, without it the art's own frame.
+    private void DrawStone(int art, (int X, int Y) place, AreaCharacterSheetSpellsLayout.Hit hit, List<AreaKitFaceLayer.Item> stones)
+    {
+        if (AreaKitFaceLayer.Of(art, Frame(art, hit), Art(art), place) is { } stone) stones.Add(stone);
+        else DrawArt(Art(art, Frame(art, hit)), place);
     }
 
     public override void _Notification(int what)

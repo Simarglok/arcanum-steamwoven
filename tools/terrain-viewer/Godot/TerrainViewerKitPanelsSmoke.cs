@@ -65,6 +65,7 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-3335 native-smoke kit-panels PASS {tag}");
         await CheckStripPanesAsync(tag, panel, frames, require);
         await CheckFollowerFrameLooksAsync(tag, frames, require);
+        await CheckFollowerButtonLooksAsync(tag, frames, require);
     }
 
     private async Task CheckKitPanelAsync(string name, int art, Control view, AreaKitPanelLayer kit, Action redraw, string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
