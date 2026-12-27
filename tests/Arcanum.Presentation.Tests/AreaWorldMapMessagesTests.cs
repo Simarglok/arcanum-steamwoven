@@ -8,25 +8,18 @@ namespace Arcanum.Presentation.Tests;
 public sealed class AreaWorldMapMessagesTests
 {
     [TestMethod]
-    [DataRow(WorldMapOpenRefusal.UnderAttack, false, 600)]
-    [DataRow(WorldMapOpenRefusal.AfterEncounter, false, 602)]
-    [DataRow(WorldMapOpenRefusal.SectorBlocked, false, 605)]
-    [DataRow(WorldMapOpenRefusal.NotAvailable, false, 605)]
-    [DataRow(WorldMapOpenRefusal.UnderAttack, true, 600)]
-    [DataRow(WorldMapOpenRefusal.AfterEncounter, true, 602)]
-    [DataRow(WorldMapOpenRefusal.SectorBlocked, true, 605)]
-    [DataRow(WorldMapOpenRefusal.NotAvailable, true, 605)]
-    public void A_refused_open_posts_the_original_s_message(WorldMapOpenRefusal refusal, bool teleport, int number) =>
-        Assert.AreEqual(number, AreaWorldMapMessages.Of(refusal, teleport));
+    [DataRow(WorldMapOpenRefusal.UnderAttack, 600)]
+    [DataRow(WorldMapOpenRefusal.AfterEncounter, 602)]
+    [DataRow(WorldMapOpenRefusal.SectorBlocked, 605)]
+    [DataRow(WorldMapOpenRefusal.NotAvailable, 605)]
+    public void A_refused_open_posts_the_original_s_message(WorldMapOpenRefusal refusal, int number) =>
+        Assert.AreEqual(number, AreaWorldMapMessages.Of(refusal));
 
     [TestMethod]
-    public void The_project_s_own_refusals_post_nothing_but_the_missing_map_of_another_place()
+    public void The_project_s_own_refusals_post_nothing()
     {
-        foreach (var teleport in new[] { false, true })
-            foreach (var refusal in new[] { WorldMapOpenRefusal.None, WorldMapOpenRefusal.Loading, WorldMapOpenRefusal.TransferPending, WorldMapOpenRefusal.HeroMoving })
-                Assert.IsNull(AreaWorldMapMessages.Of(refusal, teleport), $"{refusal} {teleport}");
-        Assert.AreEqual(605, AreaWorldMapMessages.Of(WorldMapOpenRefusal.NotOnStartMap, false));
-        Assert.IsNull(AreaWorldMapMessages.Of(WorldMapOpenRefusal.NotOnStartMap, true));
+        foreach (var refusal in new[] { WorldMapOpenRefusal.None, WorldMapOpenRefusal.Loading, WorldMapOpenRefusal.TransferPending, WorldMapOpenRefusal.HeroMoving })
+            Assert.IsNull(AreaWorldMapMessages.Of(refusal), refusal.ToString());
     }
 
     [TestMethod]

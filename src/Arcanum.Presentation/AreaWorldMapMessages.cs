@@ -8,13 +8,12 @@ public static class AreaWorldMapMessages
 {
     public const int UnderAttack = 600, NoRoute = 601, AfterEncounter = 602, NotAvailable = 605, NoPath = 610, TownFull = 611;
 
-    /// <summary>The opener. A scripted open (<paramref name="teleport"/>) is refused in the same words; it opens on any map, so <see cref="WorldMapOpenRefusal.NotOnStartMap"/> is not for it.</summary>
-    public static int? Of(WorldMapOpenRefusal refusal, bool teleport) => refusal switch
+    /// <summary>The opener. A scripted open is refused in the same words.</summary>
+    public static int? Of(WorldMapOpenRefusal refusal) => refusal switch
     {
         WorldMapOpenRefusal.AfterEncounter => AfterEncounter,
         WorldMapOpenRefusal.SectorBlocked or WorldMapOpenRefusal.NotAvailable => NotAvailable,
         WorldMapOpenRefusal.UnderAttack => UnderAttack,
-        WorldMapOpenRefusal.NotOnStartMap when !teleport => NotAvailable,
         _ => null,
     };
 

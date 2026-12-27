@@ -215,15 +215,15 @@ public partial class AreaWorldMapArtView : Control
 
     public bool HasLook => _look is not null;
 
-    /// <summary>Shows the window over <paramref name="map"/> in the map view, centred on the party (WM12; off the start map, which only a debug teleport
-    /// reaches, on the picture's middle).</summary>
+    /// <summary>Shows the window over <paramref name="map"/> in the map view, centred on the party (WM12; a debug view without a
+    /// position on the picture's middle).</summary>
     public void Open(AreaWorldMap map, Func<int, bool> known, AreaTownMapShow? town = null, AreaTownNotes? mapNotes = null, AreaTownNotes? continentNotes = null, bool teleportMode = false)
     {
         if (_look is null) throw new InvalidOperationException("ARC-UI-073: the world-map art is not set");
         _map = map; _known = known; _message = ""; _teleportMode = teleportMode;
         Place();
         (_hovered, _pressed, _compassDragged, _pressedInView) = (null, null, false, false);
-        (_armed, _dragging) = (map.OnStartMap, false);
+        (_armed, _dragging) = (map.Walkable, false);
         _kind = AreaWorldMapKind.Map; _readoutPixel = null; _hoverArea = _hoverNote = -1;
         (_mapNotes, _continentNotes) = (mapNotes, continentNotes);
         _lastPoll = (long)Time.GetTicksMsec();
@@ -286,7 +286,7 @@ public partial class AreaWorldMapArtView : Control
         if (_map is not { } map) return;
         _message = message ?? "";
         SyncMarkers();
-        if (map.OnStartMap && map.Travelling && _kind == AreaWorldMapKind.Map && !InView(map.Position)) Centre();
+        if (map.Walkable && map.Travelling && _kind == AreaWorldMapKind.Map && !InView(map.Position)) Centre();
         Redraw();
     }
 
@@ -308,7 +308,7 @@ public partial class AreaWorldMapArtView : Control
             Redraw();
             return;
         }
-        var at = map.OnStartMap ? map.Position : new WorldMapPixel(map.Data.Width / 2, map.Data.Width / 2);
+        var at = map.HasPosition ? map.Position : new WorldMapPixel(map.Data.Width / 2, map.Data.Width / 2);
         FitPicture();
         _offset = AreaWorldMapArtLayout.CentreOn(at.X, at.Y, MapMax, PixelsPerUnit);
         Redraw();
@@ -331,7 +331,7 @@ public partial class AreaWorldMapArtView : Control
         EndQuill();
         _kind = kind;
         // WM103: a kind switch enters the tool state 0, which re-arms.
-        (_armed, _dragging, _townArmed) = (_map.OnStartMap, false, true);
+        (_armed, _dragging, _townArmed) = (_map.Walkable, false, true);
         ClearDescription();
         Redraw();
         return true;
@@ -502,7 +502,7 @@ public partial class AreaWorldMapArtView : Control
     // The buttons shown now: Travel only on the walkable map view, the compass not in the continent view (WM31, WM62).
     internal bool Shown(AreaWorldMapArtButton button) => button switch
     {
-        AreaWorldMapArtButton.Travel => _travelShownForSelfTest ?? AreaWorldMapArtLayout.TravelShown(_map?.OnStartMap == true, _teleportMode, _kind),
+        AreaWorldMapArtButton.Travel => _travelShownForSelfTest ?? AreaWorldMapArtLayout.TravelShown(_map?.Walkable == true, _teleportMode, _kind),
         AreaWorldMapArtButton.Compass => _kind != AreaWorldMapKind.Continent,
         _ => true,
     };
@@ -651,7 +651,7 @@ public partial class AreaWorldMapArtView : Control
             {
                 _pressedInView = true;
                 if (_quill) QuillPress(pixel);
-                else if (_kind == AreaWorldMapKind.Map && _map!.OnStartMap && !Travelling && _armed) PressWaypoint(pixel);
+                else if (_kind == AreaWorldMapKind.Map && _map!.Walkable && !Travelling && _armed) PressWaypoint(pixel);
                 else if (_kind == AreaWorldMapKind.Town && _townArmed) PressTownWaypoint(pixel);
             }
         }
@@ -664,7 +664,7 @@ public partial class AreaWorldMapArtView : Control
             // WM100: every left release in the map view re-arms; one that ends a drag snaps the selected waypoint to a known area near it.
             if (_kind == AreaWorldMapKind.Map)
             {
-                _armed = _map!.OnStartMap;
+                _armed = _map!.Walkable;
                 if (_dragging) EndDrag();
             }
             if (held == AreaWorldMapArtButton.Compass)
@@ -712,7 +712,7 @@ public partial class AreaWorldMapArtView : Control
     // WM100: the end of the drag: the selected waypoint takes the snap of a known area near it.
     private void EndDrag()
     {
-        _dragging = false; _armed = _map?.OnStartMap == true;
+        _dragging = false; _armed = _map?.Walkable == true;
         _map?.ReleaseSelected();
         Redraw();
     }
@@ -723,7 +723,7 @@ public partial class AreaWorldMapArtView : Control
         // WM98: in the quill state the right release only leaves it (an open text entry is cancelled with it).
         if (_quill) { EndQuill(); Redraw(); return; }
         // ARC-UI-105: the right release acts in the continent view too (WM98: anywhere, the map view's list, no test of the view).
-        if (_map is { OnStartMap: true } && _kind is AreaWorldMapKind.Map or AreaWorldMapKind.Continent) RemoveRequested?.Invoke();
+        if (_map is { Walkable: true } && _kind is AreaWorldMapKind.Map or AreaWorldMapKind.Continent) RemoveRequested?.Invoke();
         else if (_kind == AreaWorldMapKind.Town && _town is { } town)
         {
             _message = "";
@@ -905,7 +905,7 @@ public partial class AreaWorldMapArtView : Control
             // The release's re-arming (WM86, WM100) stays: a town waypoint press disarmed the flag, and the next click must work.
             (_pressed, _pressedInView, _compassDragged) = (null, false, false);
             if (_town is not null) _townArmed = true;
-            if (_kind == AreaWorldMapKind.Map && _map is not null && !_dragging) _armed = _map.OnStartMap;
+            if (_kind == AreaWorldMapKind.Map && _map is not null && !_dragging) _armed = _map.Walkable;
             Redraw();
             return;
         }
@@ -1074,7 +1074,7 @@ public partial class AreaWorldMapArtView : Control
                 var (x, y) = AreaWorldMapArtLayout.LabelAt(note.PixelX, note.PixelY, _offset, 0, 0, unit);
                 Label(canvas, note.Text, x, y, AreaWorldMapArtLayout.NoteLabelColourOf(note.Type));
             }
-        if (!map.OnStartMap) return;
+        if (!map.HasPosition) return;
         // WM80, WM104: a straight line from the party through each waypoint's icon pixel in turn; the one that ends at the selected waypoint is (50, 50, 110), the
         // others (160, 50, 50); each icon is drawn after its line, so the next line overdraws it.
         var from = map.Position;
@@ -1106,7 +1106,7 @@ public partial class AreaWorldMapArtView : Control
         // ARC-UI-110, ARC-UI-2330: the continent view's notes, each with the art of its type centred on the note's point of the continent picture.
         if (_continentNotes is { } continentNotes)
             foreach (var note in continentNotes.Items) { var dot = Dot(new WorldMapPixel(note.PixelX, note.PixelY)); MarkerAt(canvas, NoteArtFor(note), new Vector2(dot.X, dot.Y)); }
-        if (!map.OnStartMap) return;
+        if (!map.HasPosition) return;
         if (LastDiscovered(map) is { } newest)
         {
             var dot = Dot(WorldTravelGeometry.Pixel(data.TravelAreas[newest].Location, data.Width));

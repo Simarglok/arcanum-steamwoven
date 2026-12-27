@@ -1080,7 +1080,8 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
 
 - **Opening.** W acts on its logical key down under the guards of C, L and T: not with the palette, a dialog or another
   window open, not under UI focus. The panel is modal for the hero's input: the gate closes and a walk stops, but the clock runs behind it (ARC-DEV-126, MIG12 S7: the original's world map is no pause).
-  It refuses on another map ("only on the start map"; in [debug mode](#debug-mode-arc-dev-050) it opens there too), in
+  Off the start map it opens around the location of the map's own area, without waypoints and Travel (ARC-UI-6348, `WorldMapStand`; stage
+  `worldmap-interior`). It refuses on a map without an area (in [debug mode](#debug-mode-arc-dev-050) it opens there too), in
   combat mode, while the actor is between cells, and until the module's world-map data have loaded (in the background,
   once per module). A press of W or the Map button during that read is kept, one at a time, and opens the map when the read
   has ended and the hero stands (a walk under way or begun meanwhile ends first; ARC-UI-5405, `WorldMapPress`); another window, a dialog, the menu, a target mode, combat mode or a change of session
