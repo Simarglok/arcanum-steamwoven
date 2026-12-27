@@ -299,8 +299,8 @@ public partial class AreaDrawItem : Node2D
         if (GlobalTransform != Transform2D.Identity) throw new InvalidOperationException("AREA_NEAREST_ITEM_TRANSFORM_DOMAIN");
         if (HdScale < 1 || FrameTexture!.GetWidth() % HdScale != 0 || FrameTexture.GetHeight() % HdScale != 0)
             throw new InvalidOperationException("AREA_HD_SCALE_DOMAIN");
-        // The Legacy crop: the plan's for bodies and terrain, the whole Legacy frame for the actor.
-        var legacy = Actor is null ? command.Source : new TerrainRect(0, 0, FrameTexture.GetWidth() / HdScale, FrameTexture.GetHeight() / HdScale);
+        // The Legacy crop, the plan's: of the hero his whole frame, or what is left of it when he lies dead in water under the Original rules.
+        var legacy = command.Source;
         if (TexturePad != 0) legacy = new(legacy.X + TexturePad, legacy.Y + TexturePad, legacy.Width, legacy.Height);
         var source = HdScale == 1 ? legacy : HdCrop.Scale(legacy, HdScale);
         if (source.X < 0 || source.Y < 0 || (long)source.X + source.Width > FrameTexture!.GetWidth()

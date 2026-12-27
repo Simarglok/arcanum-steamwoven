@@ -467,6 +467,45 @@ public sealed class AreaScenePlanTests
         }
     }
 
+    /// <summary>The hero's marker with an upright NPC behind it (one row up the screen) and one before it, the hero's tile holding a pool of blood; the names in draw order.</summary>
+    private static (string Order, AreaDrawCommand Hero) HeroAmongOthers(bool dead)
+    {
+        var placement = AreaCompositionFixture.Placement(AreaCompositionFixture.Cases.Single(item => item.Name == "same-tie"));
+        var frame = new TerrainRect(100, 200, 60, 40);
+        var actor = new ActorDiagnosticDrawCommand(default, frame, 130, 230, ActorDiagnosticAction.FallDown, 0, 0, false, 0, 0, 0, 0, 0, 1, 10);
+        var marker = AreaScenePlan.ActorMarker(placement, actor, AreaCompositionFixture.ActorKey, AreaChart.Exterior);
+        AreaDrawCommand Npc(string name, int row) => Drawn(Body(0)) with { MapX = marker.MapX, MapY = marker.MapY + row, Identity = Body(0).Key with { ObjectIdSha256 = name } };
+        var behind = Npc("behind", -1); var before = Npc("before", 1);
+        var pool = Npc("pool", 0) with { Phase = 3 };
+        var ground = marker with { Identity = null, Phase = 0 };
+        var upright = new AreaUprightOrder([behind, before]).With(placement, actor, AreaCompositionFixture.ActorKey);
+        var order = AreaFlatBodies.Order([ground, pool], null, new HashSet<AreaObjectKey?>(), upright, dead ? AreaCompositionFixture.ActorKey : null).ToArray();
+        return (string.Join(',', order.Select(c => c.Identity is not { } key ? "ground" : key == AreaCompositionFixture.ActorKey ? "hero" : key.ObjectIdSha256)),
+            order.Single(c => c.Identity == AreaCompositionFixture.ActorKey));
+    }
+
+    [TestMethod]
+    public void The_dead_hero_lies_under_everybody_upright_and_over_the_blood_on_his_tile_ARC_RENDER_6430()
+    {
+        Assert.AreEqual("ground,pool,behind,hero,before", HeroAmongOthers(dead: false).Order);
+        Assert.AreEqual("ground,pool,hero,behind,before", HeroAmongOthers(dead: true).Order);
+        // A view that does not hold the hero is ordered as it stands.
+        var npc = Drawn(Body(0));
+        CollectionAssert.AreEqual(new[] { npc }, AreaFlatBodies.Order([], null, new HashSet<AreaObjectKey?>(), [npc], AreaCompositionFixture.ActorKey).ToArray());
+    }
+
+    [TestMethod]
+    public void The_dead_hero_in_water_is_see_through_as_a_whole_and_the_original_draws_his_lowest_rows_ARC_RENDER_6430()
+    {
+        var wades = AreaBodyStyle.Plain with { Wades = true };
+        var alive = AreaBodyStyleRules.Apply(HeroAmongOthers(dead: false).Hero, wades);
+        Assert.AreEqual((AreaScenePlan.WadingRows, false), (alive.WadeRows, AreaFlatBodies.Is(alive)));
+        var dead = AreaBodyStyleRules.Apply(HeroAmongOthers(dead: true).Hero, wades);
+        Assert.AreEqual((40, true, new TerrainRect(0, 0, 60, 40), new TerrainRect(100, 215, 60, 40)), (dead.WadeRows, AreaFlatBodies.Is(dead), dead.Source, dead.Destination));
+        var cut = AreaFlatBodies.LowestRows(dead)!;
+        Assert.AreEqual((15, new TerrainRect(0, 25, 60, 15), new TerrainRect(100, 215, 60, 15)), (cut.WadeRows, cut.Source, cut.Destination));
+    }
+
     [TestMethod]
     public void AreaModeRequiresAllRolesAndRejectsCallerActorOverrides()
     {

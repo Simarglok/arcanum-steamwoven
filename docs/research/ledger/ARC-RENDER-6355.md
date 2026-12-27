@@ -17,4 +17,4 @@ ground too everybody upright is drawn over it, its pool and the things on its ti
 
 **Installed data** (`WadingCensusRealDataTests`): 15 things lie flat in water, 13 on the main map and two in `tarant sewers-01`: weapons, ammunition, armour and one pile of money. No scenery is flat there, in `k'na tha` neither: its 284 wading pieces are upright.
 
-**Left.** The hero's own corpse is drawn upright ([#6430](https://github.com/Simarglok/arcanum-steamwoven/issues/6430)).
+**The hero** ([#6430](https://github.com/Simarglok/arcanum-steamwoven/issues/6430)). The dead hero lies flat in the same way, from the end of his dying until he is brought back (`AreaHeroKnockdownHost.LiesFlat`); his marker then leaves the upright bodies (`AreaFlatBodies.Order`).
