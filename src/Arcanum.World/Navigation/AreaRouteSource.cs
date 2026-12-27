@@ -109,6 +109,9 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     /// <summary>Whether a step this source assessed was refused only because its walker jumps no window (<see cref="AreaOccupancy.WindowsBlock"/>).</summary>
     public bool MetWindow { get; private set; }
 
+    /// <summary>The search this source would make is known to fail and met such a window: its answer is given without the search.</summary>
+    public void NoteWindow() => MetWindow = true;
+
     /// <summary>ARC-WORLD-021: a window jump costs 50 on top of the plain step, as the source's path search does
     /// (research ARC-RES-047 W7). The planner asks right after <see cref="Assess"/> for the same Open step, which reuses
     /// that assessment.</summary>

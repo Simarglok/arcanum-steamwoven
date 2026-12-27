@@ -232,8 +232,8 @@ public sealed partial class AreaAiHost
     /// <summary>ARC-SCRIPT-4165: how long a far walk that found no corridor is not searched again for the same walker, start and target.</summary>
     public const long FarWalkRetryMs = 30_000;
 
-    // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again).
-    private readonly Dictionary<(string Id, bool Passes, bool RoundWindows), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until)> _noFarWalk = [];
+    // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again), and whether one met a window its walk goes round (AreaRouteSource.MetWindow).
+    private readonly Dictionary<(string Id, bool Passes, bool RoundWindows), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until, bool MetWindow)> _noFarWalk = [];
     private IReadOnlySet<CellCoord>? _noFarWalkPieces;
 
     /// <summary>How many corridor searches the far walk made since the host was built.</summary>
@@ -249,10 +249,14 @@ public sealed partial class AreaAiHost
         if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
         // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone, or a fire that began or ended (the search is bounded).
         var (traps, fires) = (source.KnownTraps, source.Fires);
-        if (_noFarWalk.TryGetValue((id, passes, roundWindows), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until) return null;
+        if (_noFarWalk.TryGetValue((id, passes, roundWindows), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until)
+        {
+            if (failed.MetWindow) source.NoteWindow();
+            return null;
+        }
         FarWalkSearches++;
         var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
-        if (plan is null) _noFarWalk[(id, passes, roundWindows)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs);
+        if (plan is null) _noFarWalk[(id, passes, roundWindows)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs, source.MetWindow);
         else _noFarWalk.Remove((id, passes, roundWindows));
         return plan;
     }
