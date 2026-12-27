@@ -97,6 +97,8 @@ public interface IAreaHeroRunsViewer
     bool NoticesTrap(CellCoord next) => false;
     /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.NextTurnDecides"/>.</summary>
     void NextTurnDecides() { }
+    /// <summary>The hero's turn of a round ends now, its run still under way (<see cref="AreaHeroCombatHost.EndTurnOfRefusedOrder"/>); nothing outside its turn.</summary>
+    void EndHeroTurn() { }
     /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.JumpTo"/>; false when the body stays where it is (a change of place waits, the tile is not the body's).</summary>
     bool JumpTo(CellCoord before, CellCoord to) => false;
     /// <summary>ARC-DEV-148: goal 53's step (0x42C440) sets the art's rotation: the viewer draws it (a settled hero turned in place).</summary>
@@ -992,6 +994,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public bool AttackRanged(string target) => host._session.QueryHeroAttack()?.RangedPath == true;
         public bool NoticesTrap(CellCoord next) => host._viewer.NoticesTrap(next);
         public void NextTurnDecides() => host._viewer.NextTurnDecides();
+        public void NoWalkApproachRefused() { if (host._session.Rules.Combat.RefusedApproachEndsTurn) host._viewer.EndHeroTurn(); }
         public void JumpTo(CellCoord before, CellCoord to) { if (host._viewer.JumpTo(before, to)) host.Jumps++; }
 
         public bool StepAtOnce(CellCoord from, CellCoord next, bool running, bool untested, bool straight)

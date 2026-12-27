@@ -49,6 +49,8 @@ internal interface ISoundPort
     AreaObjectRecord? EntityRow(string entity);
     /// <summary>The row of a critter wherever its home is: an NPC of the shown map, a follower of the hero, a created critter.</summary>
     AreaObjectRecord? CritterRow(string entity);
+    /// <summary>The shown map's objects, which know the ones that are off or gone now; null while no map is ready.</summary>
+    AreaObjectTargets? ObjectTargets();
     /// <summary>The host of the fights, which knows what a critter wears.</summary>
     AreaCombatHost? CombatHost { get; }
     /// <summary>The AI host of the shown map, whose list names the NPCs.</summary>

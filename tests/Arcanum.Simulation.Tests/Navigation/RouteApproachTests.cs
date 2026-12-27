@@ -25,6 +25,42 @@ public sealed class RouteApproachTests
     }
 
     [TestMethod]
+    public void The_way_to_a_blow_ends_on_the_nearest_free_cell_that_strikes_and_never_turns_back()
+    {
+        // The target '#' behind a wall that is open at the top; only the cells above it strike.
+        var source = new GridSource("..........", ".....#....", ".....#....", ".....#....", "..........");
+        var target = new CellCoord(5, 2);
+        bool Strikes(CellCoord cell) => cell.X > 5;
+        var from = new CellCoord(4, 2);
+        var plan = RoutePlanner.PlanStrike(source, from, target, Strikes);
+        Assert.AreEqual((RouteOutcome.Found, "ROUTE_STRIKE", true), (plan.Outcome, plan.ReasonCode, Strikes(plan.Target)));
+        Assert.AreEqual(1, Math.Max(Math.Abs(plan.Target.X - target.X), Math.Abs(plan.Target.Y - target.Y)));
+        Assert.IsTrue(plan.Steps.Count > 2, "it walks round the wall");
+        // Planned again from each cell on the way, exactly the rest is left.
+        var cell = from;
+        for (var i = 0; i < plan.Steps.Count - 1; i++)
+        {
+            cell = RoutePlanner.Neighbor(cell, plan.Steps[i]);
+            Assert.AreEqual(plan.Steps.Count - 1 - i, RoutePlanner.PlanStrike(source, cell, target, Strikes).Steps.Count, $"after step {i + 1}");
+        }
+        Assert.AreEqual("ROUTE_APPROACH_ADJACENT", RoutePlanner.PlanStrike(source, plan.Target, target, Strikes).ReasonCode, "it stands where it strikes");
+        Assert.AreEqual("ROUTE_NOT_FOUND", RoutePlanner.PlanStrike(source, from, target, _ => false).ReasonCode);
+    }
+
+    [TestMethod]
+    public void The_way_to_a_blow_enters_no_known_trap_and_is_at_most_sixteen_steps()
+    {
+        var source = GridSource.Open(9, 3);
+        bool Strikes(CellCoord cell) => cell is { X: 5, Y: 1 };
+        Assert.AreEqual(1, RoutePlanner.PlanStrike(source, new(5, 0), new(4, 1), Strikes).Steps.Count);
+        source.Traps = [new(5, 1)];
+        Assert.AreEqual(RouteOutcome.NoRoute, RoutePlanner.PlanStrike(source, new(5, 0), new(4, 1), Strikes).Outcome, "the only cell that strikes holds a trap");
+        var row = GridSource.Open(40, 1);
+        Assert.AreEqual(RoutePlanner.StrikeSteps, RoutePlanner.PlanStrike(row, new(0, 0), new(17, 0), _ => true).Steps.Count);
+        Assert.AreEqual(RouteOutcome.Refused, RoutePlanner.PlanStrike(row, new(0, 0), new(18, 0), _ => true).Outcome);
+    }
+
+    [TestMethod]
     public void A_blocked_line_is_searched_and_the_untested_last_step_may_cross_a_wall()
     {
         // A wall between walker and target with a gap at the top: the search goes round; the cell it ends on is next to the target.

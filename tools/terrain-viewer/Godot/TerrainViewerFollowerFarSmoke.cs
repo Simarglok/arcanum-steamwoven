@@ -67,8 +67,9 @@ public partial class ViewerToolsApp
                 // Real frames pass here with the stage's simulated focus off (a world frame while the map is open would fault its observation).
                 async Task Shot(string name)
                 {
-                    var simulated = _worldFocusSimulationForSelfTest; var focus = _worldFocused;
-                    _worldFocusSimulationForSelfTest = false; _worldFocused = false;
+                    var simulated = _worldFocusSimulationForSelfTest; var focus = _worldFocused; var bars = _gameBarForSelfTest;
+                    // The interface bars are off in an automated run; the picture shows them, and the message window in them, as a player sees them.
+                    _worldFocusSimulationForSelfTest = false; _worldFocused = false; _gameBarForSelfTest = true;
                     try
                     {
                         for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -76,7 +77,7 @@ public partial class ViewerToolsApp
                         using var image = GetViewport().GetTexture().GetImage();
                         Require(image.SavePng($"{capture}-{name}.png") == Error.Ok, "the capture is saved");
                     }
-                    finally { _worldFocusSimulationForSelfTest = simulated; _worldFocused = focus; }
+                    finally { _worldFocusSimulationForSelfTest = simulated; _worldFocused = focus; _gameBarForSelfTest = bars; }
                 }
                 if (capture is { Length: > 0 })
                 {
@@ -99,6 +100,18 @@ public partial class ViewerToolsApp
                 Require(_worldMapPanel is { ArtMode: true }, "the original-look window is up for the Travel check");
                 Require(!(_worldMapPanel?.TravelShownForSelfTest() ?? true), "the teleport mode's window has no Travel button (WM62, TP6)");
                 if (capture is { Length: > 0 }) await Shot("after");
+                // A pick of a known area inside a banned region posts the player's own message 640 to the message window, pays and moves nothing and leaves the map open (WM28, TP4; ARC-MAGIC-5761).
+                var banned = Enumerable.Range(1, data.TravelAreas.Count - 1).First(a => data.TravelAreas[a].Location != default
+                    && !host.Allowed(SessionSpellCaster.Hero, new(unchecked((uint)data.TravelAreas[a].Location.X), unchecked((uint)data.TravelAreas[a].Location.Y))));
+                Require(session.DiscoverArea(session.Version, banned).Disposition != GameSessionDisposition.Rejected, "the banned area was made known");
+                var (posts, fatigue) = (_messageLog.Posts, caster.CurrentFatigue(hero));
+                Require(TeleportPick(data.TravelAreas[banned].Location) && WorldMapOpen && _mapHandoff is null, "the refused pick leaves the map open");
+                if (capture is { Length: > 0 }) await Shot("refused");
+                Require(_worldMapArtTask!.Result.TeleportRefused is { } refusal && _messageLog.Posts == posts + 1 && _messageLog.Shown == refusal,
+                    $"the refusal posts message 640: posts {posts}->{_messageLog.Posts}, shown length {_messageLog.Shown?.Title.Length}");
+                Require(_worldMapPanel!.MessageForSelfTest() is null or "", "the map itself shows no text of ours: " + _worldMapPanel!.MessageForSelfTest());
+                Require(caster.CurrentFatigue(hero) == fatigue, "a refused pick pays nothing");
+                GD.Print($"ARC-MAGIC-5761 refused teleport checked: area {banned}, message 640 posted");
                 Require(TeleportPick(data.TravelAreas[target].Location) && !WorldMapOpen && _mapHandoff is not null, "the pick started the landing: " + _worldMapStatus);
                 Require(_teleportsForSelfTest.Any(e => e.StartsWith($"area {target} landing", StringComparison.Ordinal)), "the pick landed on the target area: " + string.Join(";", _teleportsForSelfTest));
             }

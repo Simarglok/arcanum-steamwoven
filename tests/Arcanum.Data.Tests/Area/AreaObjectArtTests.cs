@@ -90,4 +90,12 @@ public sealed class AreaObjectArtTests
         Assert.AreEqual(AreaObjectArtStatus.OtherClass, AreaObjectArt.ResolveItemPaper(0x40002003u, Name).Status);
         Assert.AreEqual(AreaObjectArtStatus.UnnamedNumber, AreaObjectArt.ResolveItemPaper(0x60002003u | (9u << 17), Name).Status);
     }
+
+    [TestMethod]
+    public void OnlyTheOneMisspelledItemFileHasACorrection()
+    {
+        Assert.AreEqual("art/item/i_elixr_of_hypnotic_suggestion.art", AreaObjectArt.CorrectedItemFile("art/item/i_elixir_of_hypnotic_suggestion.ART"));
+        foreach (var other in new[] { "art/item/i_elixr_of_hypnotic_suggestion.art", "art/item/i_elixir_of_health.art", "art/item/p_elixir_of_hypnotic_suggestion.art", "" })
+            Assert.IsNull(AreaObjectArt.CorrectedItemFile(other), other);
+    }
 }

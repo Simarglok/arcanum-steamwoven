@@ -33,4 +33,20 @@ public sealed class ActionClipTests
         Assert.AreEqual((0, 100, 0), (one.FrameAt(50), one.WholeMs, one.ActionMs));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ActionClip.Of(0, 0, 10));
     }
+
+    [TestMethod]
+    public void ACastWithoutAMissileGoesOnFromItsActionFrameAtOnce()
+    {
+        // The usual ART of animation 14: 11 frames, action frame 4, 12 a second (ledger R6284-3).
+        var clip = ActionClip.Of(11, 4, 12) with { GoesOnAtOnce = true };
+        Assert.AreEqual((249, 830), (clip.ActionMs, clip.WholeMs));
+        CollectionAssert.AreEqual(new[] { 3, 5, 5, 6, 10, 10 }, new[] { 248L, 249, 331, 332, 664, 829 }.Select(clip.FrameAt).ToArray());
+        Assert.AreEqual(913, (clip with { GoesOnAtOnce = false }).WholeMs);
+        foreach (var action in new[] { 0, 11 })
+        {
+            var never = ActionClip.Of(11, action, 12) with { GoesOnAtOnce = true };
+            Assert.IsFalse(never.ReachesActionFrame);
+            Assert.AreEqual((1, 913), (never.FrameAt(0), never.WholeMs));
+        }
+    }
 }

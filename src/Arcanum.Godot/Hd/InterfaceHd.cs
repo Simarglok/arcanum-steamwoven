@@ -46,7 +46,7 @@ public static class InterfaceHd
         HdOptimizedStore.Attach(pack, enabled);
         RefreshTextures();
         Changed?.Invoke();
-        GD.Print($"ARC-UI-089 interface HD enabled={enabled} pack={(pack is null ? "none" : $"{pack.Id} {pack.Scale}x")}");
+        GD.Print($"ARC-UI-089 interface HD enabled={enabled} pack={(pack is null ? "none" : $"{pack.Id} {pack.Scale}x item-pictures={pack.ItemPictureCount}")}");
         return true;
     }
 
@@ -77,6 +77,8 @@ public static class InterfaceHd
         public volatile bool Unusable;
         /// <summary>ARC-RENDER-3095: a texture took the copy for a draw (main thread); a copy made ahead (<see cref="DirectFrameWarm"/>) counts against its budget until then.</summary>
         public bool Drawn;
+        /// <summary>An item's picture (<see cref="ItemPictures"/>): small, wanted by the dozen at once, and named in the log when the pack's file is damaged.</summary>
+        public bool ItemPicture;
     }
 
     // ARC-RENDER-3095: what the main thread still did for a direct frame whose copy was not ready: draws of the mip chain in its place, and decodes of the pack's frame to build that chain.
@@ -106,6 +108,9 @@ public static class InterfaceHd
 
     // ARC-RENDER-3002: direct frames wait on their own gate (two workers), so a grid of icons at a new scale never queues ahead of the window's other work.
     private static readonly SemaphoreSlim DirectGate = new(Math.Max(1, Math.Min(2, System.Environment.ProcessorCount / 4)));
+
+    // Item pictures have a gate of their own, so a window's grid never waits behind its big backgrounds.
+    private static readonly SemaphoreSlim ItemGate = new(Math.Clamp(System.Environment.ProcessorCount / 2, 1, 4));
 
     /// <summary>ARC-DEV-3297: takes every free place of the direct workers' gate, so a resample queued now stays pending until the result is disposed (a self-test; main
     /// thread, with nothing pending).</summary>
@@ -181,7 +186,7 @@ public static class InterfaceHd
 
     /// <summary>The entry of <paramref name="frame"/> for <paramref name="pack"/> at <paramref name="scale"/> (<see cref="DirectScale"/>): <c>Pixels</c> are set when ready, <c>Failed</c>
     /// when the pack has no usable redraw, neither while a worker resamples it (this call starts the worker the first time). Main thread.</summary>
-    internal static DirectFrameEntry DirectFor(AreaInterfaceFrame frame, HdSpriteQuery query, HdPack pack, double scale)
+    internal static DirectFrameEntry DirectFor(AreaInterfaceFrame frame, HdSpriteQuery query, HdPack pack, double scale, bool itemPicture = false)
     {
         lock (DirectFrames)
         {
@@ -198,7 +203,7 @@ public static class InterfaceHd
                 return known;
             }
             if (entries.Count >= DirectKeep) entries.RemoveAt(0);
-            var entry = new DirectFrameEntry(pack, scale);
+            var entry = new DirectFrameEntry(pack, scale) { ItemPicture = itemPicture };
             entries.Add(entry);
             Interlocked.Increment(ref _directPending);
             Interlocked.Increment(ref _directRequests);
@@ -210,7 +215,8 @@ public static class InterfaceHd
     private static async Task ResampleDirectAsync(List<DirectFrameEntry> entries, DirectFrameEntry entry, AreaInterfaceFrame frame, HdSpriteQuery query)
     {
         // Queued frames hold no pool thread; one whose entry went meanwhile (another scale, pack or setting) is not resampled at all.
-        await DirectGate.WaitAsync();
+        var gate = entry.ItemPicture ? ItemGate : DirectGate;
+        await gate.WaitAsync();
         try
         {
             // ARC-DEV-3304: an app that is leaving drops what is still queued.
@@ -218,8 +224,14 @@ public static class InterfaceHd
             lock (DirectFrames) if (!entries.Contains(entry)) { entry.Failed = true; return; }
             var clock = Stopwatch.StartNew();
             var pack = entry.Pack;
-            if (pack.ResolveSprite(query, frame.Rgba) is not { Status: HdFrameStatus.Hd, Rgba: { } rgba } hd
-                || hd.Width != frame.Width * pack.Scale || hd.Height != frame.Height * pack.Scale) { entry.Unusable = true; entry.Failed = true; return; }
+            var hd = pack.ResolveSprite(query, frame.Rgba);
+            if (hd is not { Status: HdFrameStatus.Hd, Rgba: { } rgba } || hd.Width != frame.Width * pack.Scale || hd.Height != frame.Height * pack.Scale)
+            {
+                bool first;
+                lock (DirectFrames) first = !entries.Exists(e => e.Unusable);
+                if (first && entry.ItemPicture && hd.Status == HdFrameStatus.Invalid) GD.Print($"ARC-UI-6180 {UiSourceArtNames.Of(frame)}: the HD pack's picture is not usable ({hd.Invalid}), the original's is drawn");
+                entry.Unusable = true; entry.Failed = true; return;
+            }
             var (width, height) = InterfaceResample.PixelSize(frame.Width, frame.Height, entry.Scale);
             var pixels = InterfaceResample.ResampleStraight(rgba, hd.Width, hd.Height, width, height);
             lock (DirectFrames) if (!entries.Contains(entry)) { entry.Failed = true; return; }
@@ -232,22 +244,39 @@ public static class InterfaceHd
         {
             // Any failure (an out-of-memory at a big scale included) draws the frame with the mip chain as before. A pack that rejects the frame (a Legacy hash mismatch)
             // rejects it at every scale: no worker per scale (ARC-RENDER-3045).
-            if (e is ArgumentException) entry.Unusable = true;
+            if (e is ArgumentException and not ArgumentOutOfRangeException) entry.Unusable = true; // out of range: a copy under one pixel at this scale only
             entry.Failed = true;
             GD.PrintErr($"ARC-RENDER-3002 direct interface frame resample failed: {e.GetType().Name}");
         }
         finally
         {
-            DirectGate.Release();
+            gate.Release();
             // ARC-DEV-3698: the refresh is queued before the count drops, so a waiter that reads 0 has it ahead of its next frame.
             if (!ViewerEngineTeardown.Work.Closing) Callable.From(() => FrameReady(frame)).CallDeferred();
             Interlocked.Decrement(ref _directPending);
         }
     }
 
+    /// <summary>Raised on the main thread when a worker has finished with a frame.</summary>
+    internal static event Action<AreaInterfaceFrame>? CopyMade;
+
+    /// <summary>The biggest finished copy of a frame, at whatever scale; null when there is none.</summary>
+    internal static DirectFrameEntry? ReadyCopy(AreaInterfaceFrame frame, HdPack pack)
+    {
+        lock (DirectFrames)
+            return DirectFrames.TryGetValue(frame, out var entries) ? entries.Where(e => ReferenceEquals(e.Pack, pack) && !e.Failed && e.Pixels is not null).MaxBy(e => e.Scale) : null;
+    }
+
+    /// <summary>The bytes of a frame's finished copies.</summary>
+    internal static long CopyBytes(AreaInterfaceFrame frame)
+    {
+        lock (DirectFrames) return DirectFrames.TryGetValue(frame, out var entries) ? entries.Sum(e => e.Pixels?.LongLength ?? 0) : 0;
+    }
+
     // Main thread: the textures of the resampled frame (and its greyed copies) take it at their next draw.
     private static void FrameReady(AreaInterfaceFrame frame)
     {
+        CopyMade?.Invoke(frame);
         // Index loop: a texture's changed handler may add textures (as RefreshTextures).
         lock (Textures)
             for (var i = 0; i < Textures.Count; i++)
@@ -476,6 +505,19 @@ public partial class HdInterfaceTexture : Texture2D
     private bool _areaPending;
     private bool _released;
 
+    /// <summary>Set on an item's picture (<see cref="ItemPictures"/>): only the copy a worker makes for its size is ever drawn, on a premultiplied canvas too, or the original's pixels; a copy of another
+    /// size stands in until the right one is made.</summary>
+    internal bool ItemPicture { get; set; }
+
+    /// <summary>An item's picture: the way from the drawing control's units to device pixels, null when it is on no screen. Its copy is drawn on whole device pixels, so it is not filtered a second time.</summary>
+    internal Func<Transform2D?>? DeviceSource { get; set; }
+
+    /// <summary>True while a worker makes the copy the last draw asked for and nothing in HD draws yet.</summary>
+    internal bool CopyPending => _areaPending;
+
+    /// <summary>Lets the copy go; the next draw asks for it again.</summary>
+    internal void DropCopy() { DropArea(); EmitChanged(); }
+
     /// <summary>ARC-RENDER-3106: the owner is done with this texture (a town-map tile of a town that is gone): it stops answering <see cref="Refresh"/>, frees the images it owns (the HD image, its
     /// area copy and the Legacy texture) at once, and its queued area copy is forgotten (a worker that has not started drops it). It is not drawn again.</summary>
     internal void Release()
@@ -554,6 +596,12 @@ public partial class HdInterfaceTexture : Texture2D
         _activeRatio = _activeScale;
         if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack || _frame?.Hd is not { } query) return null;
         if (!ReferenceEquals(_hdFor, pack)) { _hdFor = pack; _hd = null; _hdCanvas = null; _failed = false; DropArea(); }
+        if (ItemPicture)
+        {
+            if (AreaCanvas(pack, query) is { } picture) return picture;
+            _activeScale = 1; _activeRatio = 1;
+            return null;
+        }
         // ARC-RENDER-3002: a plain frame at a fractional device scale below the pack's draws from its area-resampled copy once a worker has it (the mip chain is freed then).
         if (!_premultipliedAlpha && AreaCanvas(pack, query) is { } area) return area;
         // ARC-RENDER-3106: a copy is being made for this window's scale and no earlier one draws: the Legacy pixels draw meanwhile (the copy's arrival refreshes the texture).
@@ -614,27 +662,37 @@ public partial class HdInterfaceTexture : Texture2D
             _activeScale = Math.Max(1, (int)MathF.Round(_activeRatio));
             return _areaCanvas;
         }
-        var entry = InterfaceHd.DirectFor(_frame, query, pack, scale);
+        var entry = InterfaceHd.DirectFor(_frame, query, pack, scale, ItemPicture);
         if (entry.Failed) { DropArea(); return null; }
         entry.Drawn = true;
         if (entry.Pixels is not { } pixels)
         {
             // Still resampling: an earlier scale's copy keeps drawing, stretched into the same Legacy rectangle, until the new one is ready.
-            if (_areaCanvas is null) { _areaPending = true; return null; }
+            if (_areaCanvas is null)
+            {
+                if (!ItemPicture || InterfaceHd.ReadyCopy(_frame, pack) is not { } other) { _areaPending = true; return null; }
+                Take(other, exact: false);
+            }
         }
         else if (!ReferenceEquals(_areaFrom, entry) || _areaCanvas is null)
         {
-            using HeldImage image = Image.CreateFromData(entry.Width, entry.Height, false, Image.Format.Rgba8, _greyscale ? InterfaceHd.GreyBytes(pixels) : pixels);
-            _area = ImageTexture.CreateFromImage(image);
-            _areaFrom = entry;
             // One texel per device pixel (Nearest) only when the copy is exactly what the view shows; otherwise Linear on an almost 1:1 sample.
-            var exact = Math.Abs(real - scale) < 0.001 && Math.Abs(_frame.Width * scale - entry.Width) < 0.001 && Math.Abs(_frame.Height * scale - entry.Height) < 0.001;
-            _areaCanvas = new CanvasTexture { DiffuseTexture = _area, TextureFilter = exact ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear };
+            Take(entry, Math.Abs(real - scale) < 0.001 && Math.Abs(_frame.Width * scale - entry.Width) < 0.001 && Math.Abs(_frame.Height * scale - entry.Height) < 0.001);
             _hd = null; _hdCanvas = null; _failed = false;
         }
         _activeRatio = (float)(_area?.GetWidth() ?? 1) / Math.Max(1, _frame.Width);
         _activeScale = Math.Max(1, (int)MathF.Round(_activeRatio));
         return _areaCanvas;
+    }
+
+    // Uploads a finished copy and draws from it.
+    private void Take(InterfaceHd.DirectFrameEntry entry, bool exact)
+    {
+        using HeldImage image = Image.CreateFromData(entry.Width, entry.Height, false, Image.Format.Rgba8, _greyscale ? InterfaceHd.GreyBytes(entry.Pixels!) : entry.Pixels!);
+        if (_premultipliedAlpha) image.Value.PremultiplyAlpha();
+        _area = ImageTexture.CreateFromImage(image);
+        _areaFrom = entry;
+        _areaCanvas = new CanvasTexture { DiffuseTexture = _area, TextureFilter = exact ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear };
     }
 
     private Texture2D Source() => Active() is { } hd ? hd : _legacy;
@@ -656,17 +714,34 @@ public partial class HdInterfaceTexture : Texture2D
 
     public override void _DrawRect(Rid toCanvasItem, Rect2 rect, bool tile, Color modulate, bool transpose)
     {
-        RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
+        if (!tile && !transpose && Active() is { } hd && OnWholePixels(rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } whole)
+            RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, whole.Rect, hd.GetRid(), whole.Source, modulate);
+        else RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
         if (!tile) NoteDraw();
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, !tile && Active() is not null, modulate);
+    }
+
+    // The place on whole device pixels of the part of the picture (in the original's units) that goes to a rectangle, and the copy's pixels for it; null when the copy is not of the drawn size.
+    private (Rect2 Rect, Rect2 Source)? OnWholePixels(Rect2 rect, Rect2 part)
+    {
+        if (!ItemPicture || _area is null || DeviceSource?.Invoke() is not { } device || device.X.Y != 0 || device.Y.X != 0 || device.X.X <= 0 || device.Y.Y <= 0) return null;
+        var at = device * rect.Position;
+        if (InterfaceResample.WholePixels(at.X, rect.Size.X * device.X.X, part.Position.X, part.Size.X, _frame.Width, _area.GetWidth()) is not { } x
+            || InterfaceResample.WholePixels(at.Y, rect.Size.Y * device.Y.Y, part.Position.Y, part.Size.Y, _frame.Height, _area.GetHeight()) is not { } y) return null;
+        var place = new Vector2((x.At - device.Origin.X) / device.X.X, (y.At - device.Origin.Y) / device.Y.Y);
+        return (new(place, new Vector2(x.Count / device.X.X, y.Count / device.Y.Y)), new(x.From, y.From, x.Count, y.Count));
     }
 
     public override void _DrawRectRegion(Rid toCanvasItem, Rect2 rect, Rect2 srcRect, Color modulate, bool transpose, bool clipUv)
     {
         var hd = Active();
         NoteDraw();
-        var source = hd is null ? srcRect : new Rect2(srcRect.Position * _activeRatio, srcRect.Size * _activeRatio);
-        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, rect, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv);
+        // An item's copy is rounded to whole pixels on each side by itself.
+        var ratio = hd is not null && ItemPicture && _area is { } copy ? new Vector2(_activeRatio, (float)copy.GetHeight() / Math.Max(1, _frame.Height)) : new Vector2(_activeRatio, _activeRatio);
+        var source = hd is null ? srcRect : new Rect2(srcRect.Position * ratio, srcRect.Size * ratio);
+        var drawn = rect;
+        if (hd is not null && !transpose && OnWholePixels(rect, srcRect) is { } whole) (drawn, source) = whole;
+        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, drawn, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv);
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, hd is not null, modulate);
     }
 }

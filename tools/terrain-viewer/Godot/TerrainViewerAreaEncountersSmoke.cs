@@ -130,6 +130,7 @@ public partial class ViewerToolsApp
             JumpToDeadline(WorldJourney.MsPerSector / 2);
             InventoryKey(Key.Enter);
             Require(worldMap.Travelling, "Enter started the journey");
+            RequireTravelMusicForSmoke("a journey an encounter will cut");
             var firedJourney = EncountersFiredForSelfTest;
             for (long until = 0; EncountersFiredForSelfTest == firedJourney && WorldMapOpen && SmokeWaiting(ref until);) await Pass();
             Require(EncountersFiredForSelfTest == firedJourney + 1 && LastEncounterNoticeForSelfTest is { Outcome: SessionEncounterOutcome.Fired }, $"the roll fell during the journey: {LastEncounterNoticeForSelfTest?.Outcome} {LastEncounterNoticeForSelfTest?.Roll}");
@@ -140,6 +141,7 @@ public partial class ViewerToolsApp
             // The journey ends in a landing where the marker stood: the panel closes, the load hands off and the session is carried.
             for (long until = 0; (WorldMapOpen || _mapHandoff is not null) && SmokeWaiting(ref until, 300_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!WorldMapOpen && _mapHandoff is null && ReferenceEquals(_areaSession, session), "the journey ended in a landing and the session is carried");
+            RequireLandingSoundForSmoke("encounter");
             Require(session.QueryRealStep(SessionRealStep.WorldMapStep) is null, "no travel step is left pending");
             var actor = session.QueryActor();
             var off = Math.Max(Math.Abs(actor.Cell.X - marker.X), Math.Abs(actor.Cell.Y - marker.Y));

@@ -528,6 +528,22 @@ tile count), the importer (`hd-interface-import --plan`) checks each picture aga
 portraits, maps and other towns stay), and the update goes in with `apply --add-new`; each town is one plan ([workflow](../workflow/hd-pack.md#town-map-tiles-arc-render-3106)). A staged tile needs no row in
 `layout-map.tsv`: it is placed at `interface/town-map/<town>/` (the town with every character outside `[a-z0-9_-]` turned into `-`); a town name longer than 33 such characters keeps its first 26 and `-` and 6 hex of the SHA-256 of the whole name (the staging file name `townmap-<town>-NNNNNN-f0-<hash>.png` must fit a 64-character path segment; ARC-RENDER-3107) as `townmap-<town>-NNNNNN-f000.png` and `apply` appends its row.
 
+## Item pictures (ARC-UI-6180)
+
+The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries of the slice `interface`, so an older reader opens a pack that holds them and draws the originals (its device cache converts them for nothing). What is particular to them (`HdItemKey`, `HdItemImport`):
+
+| Part | Rule |
+| --- | --- |
+| key | the sprite key: SHA-256 of the ART file, its length as the view, group 0, frame 0 and the **effective palette** (0 to 3, bits 4 and 5 of the item's art id). Two palettes of one file are two entries with their own Legacy hash. |
+| `legacy` | size and SHA-256 of the RGBA the game decodes with that palette. Another file or other pixels (a mod, another version) have no entry and draw the original. |
+| HD file | exactly `Scale` × the original's size (4 px per original pixel) under the rule `masked`: ink at most one original pixel outside the original's outline. The importer clears what lies further out and refuses a picture that loses more than 1 % of its ink. |
+| place | staged as `interface/item-<file>-f0[-pP]-<hash>.png`, laid out as `interface/items/pictures/item-<file>-f000[-pP].png`; no row of `layout-map.tsv` is needed. |
+| device cache | left out, like the town maps: a picture is decoded on a worker when the game reads the item. |
+
+**How the client draws them** (`ItemPictures`, `src/Arcanum.Godot/Hd`). The frame keeps the original's size, so cells, place and click areas do not change; the HD pixels are area-resampled on a worker to the size the control draws them at and drawn on whole device pixels (moved by half a pixel at most, so nothing is filtered twice),
+and until that copy is there the original's pixels draw in the same rectangle. The copy is asked for when the game reads the item's picture (at a load, when an item is taken, when a container or a shop opens), so a window normally finds it ready. The copies
+kept, in memory and as textures together, are at most 96 MB (about 900 pictures at 1920 x 1080, 230 at 3840 x 2160); past that the least recently used go, never one that a visible control drew last. With the HD option off the pack is asked nothing.
+
 ## Device budget file
 
 `HdDeviceBudget` / `HdDeviceBudgetCodec` read the per-device HD limits that the contract

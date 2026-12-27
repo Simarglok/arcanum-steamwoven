@@ -87,6 +87,8 @@ public sealed record AreaAiScene
     public required Func<string, ItemCondition?> HeroItemCondition { get; init; }
     /// <summary>The NPC the hero talks with, or null.</summary>
     public required Func<string?> ConversationPartner { get; init; }
+    /// <summary>Whether the hero is switched off (object flag 0x2): the original hides the party while a journey over the world map runs (0x5615D0), and no NPC passes the AI gate then.</summary>
+    public required Func<bool> HeroSwitchedOff { get; init; }
     /// <summary>ARC-DEV-177 (MIG13 S11e): the dialog-end callback the AI gate calls (0x5678D0 through 0x5F848C): the viewer ends the PC's conversation with this NPC at its next safe point (in the viewer a barter has already closed the dialog, so nothing is open to end).</summary>
     public required Action<string> ConversationEnded { get; init; }
     /// <summary>The context the hero enters combat mode with when attacked (the viewer's turn-based setting and round world).</summary>
@@ -95,8 +97,8 @@ public sealed record AreaAiScene
     public required Func<bool> HeroTurnBased { get; init; }
     /// <summary>ARC-COMBAT-3609: the "auto attack" option (0x4B8230), which an attacked hero reads before it attacks back.</summary>
     public required Func<bool> HeroAutoAttack { get; init; }
-    /// <summary>ARC-RENDER-038: the attack ART an NPC's body has for a request (its animation, weapon part and shield), or null when it
-    /// has none the viewer can read: the attack then plays with the fixed human attack ART's timing and is not drawn.</summary>
+    /// <summary>ARC-RENDER-038: the ART an NPC's body has for a request (its animation, weapon part and shield: an attack, a skill, a throw), by the art id it has now, whether or not the shown window holds the NPC;
+    /// <see cref="AreaAiAttackArt.NoFile"/> when it has no such file; null when the file does not read: the clip then has the usual timing and is not drawn.</summary>
     public required Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?> AttackArt { get; init; }
     /// <summary>ARC-RENDER-1126 (0x4AABE0, 0x4A92D0): the sound id of an NPC's alerted bark (its sound base + 5, 0x4F0ED0), or null when it has none. The danger update's setter call
     /// that makes the NPC hostile stores it in the pass record, and the combat approach goal plays it once (<see cref="PlaySound"/>, node 0x4296D0).</summary>

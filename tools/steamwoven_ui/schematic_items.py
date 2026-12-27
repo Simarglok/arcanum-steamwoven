@@ -13,6 +13,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PROTOTYPE_OFFSET = 20                    # a base's prototype number (docs/formats/schematics.md)
 PLACES = {"inventory": "art/item/item_inven.mes", "ground": "art/item/item_ground.mes", "paper": "art/item/item_paper.mes", "schematic": "art/item/item_schematic.mes"}
+# the one name of item_inven.mes that is not its file's in the installed game (number 4064); the client corrects the same one name (`AreaObjectArt.CorrectedItemFile`)
+MISSPELLED = {"i_elixir_of_hypnotic_suggestion.art": "i_elixr_of_hypnotic_suggestion.ART"}
 ITEM_CLASS = 6
 ITEM_TYPES = range(5, 15)
 # the prototype record up to the inventory art id: i = 32 bits, p = one byte, then 8 bytes when it is set, o = the same with 24 bytes, a = an array (StaticObjectLoader's field kinds)
@@ -143,6 +145,11 @@ def decode_art(data: bytes, palette: int, decode_rle):
     return Image.frombytes("RGBA", (width, height), b"".join(table[4 * p:4 * p + 4] for p in pixels))
 
 
+def corrected(table: dict, held) -> dict:
+    """The name table with the misspelled name replaced where no content source holds it (`held(file)`) and one holds the real file."""
+    return {number: MISSPELLED[file.lower()] if file.lower() in MISSPELLED and not held(file) and held(MISSPELLED[file.lower()]) else file for number, file in table.items()}
+
+
 class Game:
     """The installed game's records, prototypes and item art, read on demand."""
 
@@ -161,7 +168,7 @@ class Game:
         self.tables = {}
         for place, name in PLACES.items():
             found = self._content.find(name)
-            self.tables[place] = artfont.parse_mes(found[0]) if found else {}
+            self.tables[place] = corrected(artfont.parse_mes(found[0]) if found else {}, lambda file: self._content.find("art/item/" + file) is not None)
         self._files = {}
         data = next((p for p in folder.iterdir() if p.name.lower() == "data" and p.is_dir()), None)
         for path in sorted((data / "proto").glob("*.pro")) if data is not None else []:      # the installed prototypes are loose files

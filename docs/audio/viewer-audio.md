@@ -85,6 +85,18 @@ The viewer admits payloads by the [sound payload rules](sound-catalog.md#payload
 - The palette's **Effects / Voice / Music volume** controls (ARC-UI-044) change the settings at once
   ([interface sounds and volumes](interface-sounds.md)).
 
+## Travel music
+
+A journey over the world map (`ViewerSoundTravelMusic.cs`, ARC-UI-5757, [reading](../research/ledger/ARC-UI-5757.md)) stops every sound
+and loops `sound/music/arcanum.mp3` at the bare music volume, which the volume setting changes while it plays. The song goes on over
+the waypoints and under the in-play menu. Whatever ends the journey (arrival, the player, an encounter, a script's teleport) cuts it at once; the
+landing then asks for the schemes ([session](../world/session-sound-runtime.md#the-journey-over-the-world-map-arc-ui-5757)). While the journey
+runs the hero counts as switched off: no critter sounds, and no NPC passes the AI gate (`AreaAiScene.HeroSwitchedOff`).
+The looping sounds of the world (sceneries, eye candies) wait while a journey, a movie or the hero's death has stopped every sound (`ViewerSound.WorldSilent`):
+none starts when night falls on the way, and they begin again after the landing, a refused one included.
+
+Differences: the stop and the start have no fade of 25; a script's scheme request during a journey sounds beside the song, as in the original.
+
 ## Checks
 
 - `tests/Arcanum.Presentation.Tests/AudioVolumesTests.cs`: channel volumes, the two scales,

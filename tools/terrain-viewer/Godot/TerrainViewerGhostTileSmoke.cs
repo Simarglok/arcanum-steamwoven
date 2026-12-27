@@ -83,7 +83,7 @@ public partial class ViewerToolsApp
             // The viewer posts the cast log on each world frame: the eye candy plays on the ghost and is drawn as a moving body.
             for (var step = 0; step < 5; step++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); }
             Require(_spellLogSeen >= caster.Log.Count, $"the cast log was posted ({_spellLogSeen} of {caster.Log.Count})");
-            var parts = _eyeCandies.Where(e => e.Object == ghost).Select(e => e.Index).Concat((ShownEyeCandyHost?.Shown() ?? []).Where(o => o.Owner == ghost).Select(o => o.Eye.Entry)).Distinct().ToArray();
+            var parts = (ShownEyeCandyHost?.Shown() ?? []).Where(o => o.Owner == ghost).Select(o => o.Eye.Entry).Distinct().ToArray();
             GD.Print($"ARC-DEV-338 tile-ghost eye candy shown entries={string.Join(",", parts)} drawn={string.Join(",", _eyeCandyDrawnForSelfTest)} bodies={_eyeCandyBodies.Count}");
             Require(parts.Length > 0 && parts.All(eyeEntries.Contains) && _eyeCandyBodies.Count > 0 && _eyeCandyDrawnForSelfTest.Overlaps(parts), $"the ghost's eye candy is drawn (shown {parts.Length}, bodies {_eyeCandyBodies.Count})");
             Require((AreaMovingCommands() ?? []).Any(c => _eyeCandyBodies.ContainsValue(c)), "the drawn eye candy is among the moving bodies the canvas gets");
