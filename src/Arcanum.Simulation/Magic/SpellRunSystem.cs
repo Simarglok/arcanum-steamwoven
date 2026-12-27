@@ -226,6 +226,9 @@ public sealed class SpellRunSystem
 
     public SpellRunTable Table { get; private set; }
 
+    /// <summary>The run whose action is processed now (the original's guard 0x5B0BA4, set for the whole of 0x4510F0 but its scheduler), -1 for none.</summary>
+    public int Processed => _guard;
+
     /// <summary>The events to queue, in order.</summary>
     public IReadOnlyList<SpellRunEvent> Queued => _queued;
 
