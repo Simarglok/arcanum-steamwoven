@@ -11,7 +11,7 @@ namespace Arcanum.Session.Tests;
 
 // ARC-DEV-295 (B39, ledger XP9/XP10): the experience steps live inside the original's damage function and death notification, so a
 // spell's damage pays them as a weapon's does: the pool share of a hit goes to the hero when the damage source is the hero, the kill
-// award to a source the hero leads, and a step with no source (a script's damage, a burn) pays nothing. Records and numbers are invented.
+// award to a source the hero leads, and a step with no source (a script's damage, a map fire's burn) pays nothing. Records and numbers are invented.
 [TestClass]
 public sealed class SessionSpellCasterExperienceTests
 {
@@ -259,6 +259,96 @@ public sealed class SessionSpellCasterExperienceTests
     }
 
     // ARC-SCRIPT-2859 (LK1–LK3): the kill step's leader-killing loop (0x45DA20, point 20) runs after the award for each direct follower of the hero, for a kill whose killer is the hero or a critter the hero leads.
+
+    // A piece of a summoned fire burns in its summoner's name: 0x42A720 writes the burning goal's source into the damage packet's +0x30 (XP9, XP10; ARC-MAGIC-5780).
+    private const string Piece = "scenery:1";
+    private static readonly DamageByType Deadly = DamageByType.Zero.With(DamageType.Fire, 1000), Scorch = DamageByType.Zero.With(DamageType.Fire, 3);
+
+    private static SpellCastCritter Aligned(int alignment)
+    {
+        var stats = AttackStateTests.Stats(willpower: 9);
+        stats[19] = alignment;
+        return new(SessionCritterCombat.From(Rat, AttackStateTests.Npc(stats: stats, critterFlags: 0, worth: 160, pool: 160)).Combat!, 0, 0, 0, 0, 0);
+    }
+
+    [TestMethod]
+    public void A_burn_by_the_heros_wall_pays_the_pool_share_to_the_hero()
+    {
+        var (owner, caster) = Session(Bolt(3));
+        using var _ = owner;
+        var maxHitPoints = MaxHitPoints(owner, caster, Rat);
+        var before = HeroExperience(owner);
+        var burn = caster.ApplyBurn(Rat, Scorch, Piece, Hero);
+        Assert.IsTrue(burn.Applied);
+        var (award, pool) = ExperienceRules.DamageShare(160, 160, burn.HitPointDamage, maxHitPoints);
+        Assert.IsTrue(award > 0, "the fixture's numbers must pay something");
+        Assert.AreEqual(before + award, HeroExperience(owner));
+        Assert.AreEqual(new SessionNpcExperience(Rat, 160, pool), owner.QueryNpcExperience(Rat));
+        Assert.AreEqual(award, caster.TakeExperienceAwards().Single().Award);
+    }
+
+    [TestMethod]
+    public void A_kill_by_the_heros_wall_is_the_heros_once_with_its_award_its_guilt_and_its_killer()
+    {
+        var (owner, caster) = Session(Bolt(3), Aligned(200));
+        using var _ = owner;
+        var (dying, notices, events) = (new List<string?>(), new List<string?>(), new List<(string?, string)>());
+        owner.DyingScript = request => { dying.Add(request.Killer); return true; };
+        owner.KillNotice = request => notices.Add(request.Killer);
+        caster.AiNotice = (attacker, victim) => events.Add((attacker, victim));
+        var before = HeroExperience(owner);
+        var alignment = owner.QueryHero()!.Alignment;
+        var maxHitPoints = MaxHitPoints(owner, caster, Rat);
+        var burn = caster.ApplyBurn(Rat, Deadly, Piece, Hero);
+        var (share, _) = ExperienceRules.DamageShare(160, 160, burn.HitPointDamage, maxHitPoints);
+        var paid = before + share + ExperienceRules.KillAward(160);
+        Assert.AreEqual(paid, HeroExperience(owner));
+        Assert.AreEqual(alignment - 10, owner.QueryHero()!.Alignment, "the guilt of a kill (0x45DC90)");
+        Assert.AreEqual(1, owner.QueryHeroKillLog()!.Total);
+        Assert.AreEqual(SessionCombatant.Hero, owner.QueryDanger(Rat).Focus);
+        CollectionAssert.AreEqual(new[] { Hero }, dying);
+        CollectionAssert.AreEqual(new[] { Hero }, notices);
+        // The wall goes on burning the body: nothing is given twice.
+        Assert.IsFalse(caster.ApplyBurn(Rat, Deadly, Piece, Hero).Applied);
+        Assert.AreEqual((paid, alignment - 10, 1), (HeroExperience(owner), owner.QueryHero()!.Alignment, owner.QueryHeroKillLog()!.Total));
+        Assert.AreEqual(1, notices.Count);
+        Assert.AreEqual((Hero, Rat), events[0], "the victim's AI hears of the summoner (0x4A9650)");
+    }
+
+    [TestMethod]
+    public void A_burn_by_an_npcs_wall_credits_the_hero_only_for_a_follower_and_a_map_fires_credits_nobody()
+    {
+        foreach (var (source, led, kills) in new[] { (Thug, true, 1), (Thug, false, 0), ((string?)null, false, 0) })
+        {
+            var (owner, caster) = Session(Bolt(3), Aligned(200));
+            using var _ = owner;
+            if (led) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Thug).Disposition);
+            var before = HeroExperience(owner);
+            var alignment = owner.QueryHero()!.Alignment;
+            Assert.IsTrue(caster.ApplyBurn(Rat, Deadly, Piece, source).Applied);
+            var why = $"source {source}, led {led}";
+            Assert.AreEqual(before + kills * ExperienceRules.KillAward(160), HeroExperience(owner), why + ": the pool share is a PC source's only");
+            Assert.AreEqual(alignment - 10 * kills, owner.QueryHero()!.Alignment, why);
+            Assert.AreEqual(kills, owner.QueryHeroKillLog()!.Total, why);
+            Assert.AreEqual(source is null ? null : SessionCombatant.Critter(source), owner.QueryDanger(Rat).Focus, why);
+            Assert.AreEqual(source is null, owner.QueryNpcExperience(Rat) is null, why + ": the pool loses the share to any source, to none without one");
+        }
+    }
+
+    [TestMethod]
+    public void A_burn_by_a_summoner_that_is_gone_still_hurts_and_an_npcs_wall_burns_the_hero_for_nothing()
+    {
+        var (owner, caster) = Session(Bolt(3), Aligned(200));
+        using var _ = owner;
+        var before = HeroExperience(owner);
+        var burnt = caster.ApplyBurn(Hero, Scorch, Piece, Thug);
+        Assert.IsTrue(burnt.Applied && burnt.HitPointDamage > 0);
+        Assert.IsTrue(caster.ApplyBurn(Rat, Deadly, Piece, "oid:gone").Applied);
+        Assert.AreEqual(before, HeroExperience(owner));
+        Assert.AreEqual(0, owner.QueryHeroKillLog()!.Total);
+        Assert.AreEqual(0, caster.TakeExperienceAwards().Count);
+    }
+
     private const string Cat = "oid:cat";
 
     private static List<(SessionLeaderKillingRequest Request, int Experience)> Watch(GameSessionOwner owner, params string[] followers)
