@@ -140,7 +140,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Daggers, part 2, and thrown weapons ([#6186](https://github.com/Simarglok/arcanum-steamwoven/issues/6186)) | 22: 18 drawn, four refused | none |
 | One-handed swords, part 1 ([#6187](https://github.com/Simarglok/arcanum-steamwoven/issues/6187)) | 16 and a second colour of 4: 15 drawn, the inventory 79 from the inventory 64, the colours by rule | none |
 | One-handed swords, part 2 ([#6188](https://github.com/Simarglok/arcanum-steamwoven/issues/6188)) | 16: 74 by the pilot in three colours, 14 drawn; a second colour of the inventory 72 by rule | none |
-| Two-handed swords ([#6207](https://github.com/Simarglok/arcanum-steamwoven/issues/6207)) | 26: 25 drawn, the worn 142 refused | none |
+| Two-handed swords ([#6207](https://github.com/Simarglok/arcanum-steamwoven/issues/6207)) | 26: 24 drawn, the worn 142 and 153 refused | none |
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
@@ -161,7 +161,7 @@ Daggers and thrown weapons:
 
 Swords:
 
-- **Moderation refused one of 58 pictures**, the worn Sword of Sickness 142; its inventory picture passed. It keeps the original in the game and waits in `other-service/`.
+- **Moderation refused two of 58 pictures**, the worn Sword of Sickness 142 and the worn Mystic Great Sword 153; their inventory pictures passed. Both keep the original in the game and wait in `other-service/`.
 - **The picture of the workshop window shows another sword** for nine numbers (`workshop_pictures_of_other_items` in the words): it is no reference there.
 - **Ends at the frame**: the originals run into it. The points and pommels are complete by `build --inside`, never cut.
 - **Glow is light**: the filament sword 61 and the charged sword 62 lie on a black or olive patch in the original. There the brightness is the opacity, so both miss the outline check on purpose.
