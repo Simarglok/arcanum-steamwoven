@@ -196,6 +196,24 @@ public sealed class AreaNpcWindows5777Tests
         CollectionAssert.AreEqual(new[] { At(1), At(2), At(3), At(4) }, path?.Steps.ToArray());
     }
 
+    // A walk home beyond one request's reach whose only way is the window: the kept failure of the search round the windows still leads to it.
+    [TestMethod]
+    public void A_far_way_home_through_the_only_window_is_found_again_at_once()
+    {
+        var home = At(34);
+        var scene = Open(Townsman, RuleMode.Steamwoven, null, row: AreaAiRouteTests.Npc(0, [], 0, (home.X, home.Y), (home.X, home.Y)) is var npc
+            ? npc with { EffectiveFields = [.. npc.EffectiveFields.Where(f => f.Slot != 0), new AreaFieldValue(0, AreaPresence.Value, AreaValueOrigin.Instance, Townsman, [], null)] } : null);
+        using var session = scene.Session;
+        var searches = new List<int>();
+        for (var ask = 0; ask < 3; ask++)
+        {
+            var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, home, 0, false, false))?.Steps;
+            Assert.IsTrue(steps is { } found && found.IndexOf(At(1)) is >= 0 and var i && found[i + 1] == At(2), $"ask {ask}: through the window");
+            searches.Add(scene.Host.FarWalkSearches);
+        }
+        Assert.AreEqual((searches[0] + 1, searches[1] + 1), (searches[1], searches[2]), "only the search through the window is made again");
+    }
+
     // A walk that steps along the facing first, off the tile's centre and facing the window.
     [TestMethod]
     [DataRow(RuleMode.Original, true)]
