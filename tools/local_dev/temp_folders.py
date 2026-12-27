@@ -6,6 +6,8 @@ Who made what lay there on 2026-12-27 (252,000 entries):
 - `arc-steamwoven-kit-*`, `arc-dev-408-*` and the other `arc-*`: the smokes of the viewer, when it quit or was killed before its `finally`;
 - `arcanum-smoke-*`: `./arcanum smoke`, which kept the settings folder of every failed run, and of one that was stopped;
 - `arcanum-test-home-*`: `run_tests.py` and `own_home.use()`, stopped by a signal.
+- folders named by six random characters (SDK 10) or a GUID (SDK 8): the .NET SDK, two empty ones for each `dotnet build` and `dotnet test`
+  (ARC-DEV-6415). `isolate` gives such a command a folder of its run.
 
 A folder made by `make` carries the process id of its maker. Python removes it at the end, also after SIGHUP, SIGINT and SIGTERM (`stoppable`);
 after a SIGKILL the next `make` of the same kind removes it, since its maker is dead. `sweep` (`./arcanum tidy --temp`) clears the rest by exact
@@ -28,8 +30,8 @@ import tempfile
 import threading
 import time
 
-SMOKE, TEST_HOME, CLANG = "arcanum-smoke", "arcanum-test-home", "arcanum-clang"
-KINDS = (SMOKE, TEST_HOME, CLANG)
+SMOKE, TEST_HOME, CLANG, RUN = "arcanum-smoke", "arcanum-test-home", "arcanum-clang", "arcanum-run"
+KINDS = (SMOKE, TEST_HOME, CLANG, RUN)
 IDLE_SECONDS = 24 * 3600.0
 STOP_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 _PYTHON = r"[a-z0-9_]{8}"  # tempfile's random part
@@ -52,6 +54,7 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     SMOKE: re.compile(rf"arcanum-smoke-(?:(?P<pid>\d+)-)?{_PYTHON}"),
     TEST_HOME: re.compile(rf"arcanum-test-home-(?:(?P<pid>\d+)-)?{_PYTHON}"),
     CLANG: re.compile(rf"arcanum-clang-(?P<pid>\d+)-{_PYTHON}"),
+    RUN: re.compile(rf"arcanum-run-(?P<pid>\d+)-{_PYTHON}"),
 }
 
 
@@ -103,6 +106,14 @@ def folder(kind: str, base: Path | None = None) -> Iterator[Path]:
         yield path
     finally:
         shutil.rmtree(path, ignore_errors=True)
+
+
+def isolate(environment: dict[str, str], path: Path) -> None:
+    """ARC-DEV-6415: a command with this environment keeps its temporary files in `path`, which its caller removes. NuGet's locks stay where every
+    other run has them: they guard the package folder all runs share."""
+    outer = environment.get("TMPDIR") or tempfile.gettempdir()
+    environment.setdefault("NUGET_SCRATCH", str(Path(outer) / "NuGetScratch"))
+    environment["TMPDIR"] = str(path)
 
 
 @contextlib.contextmanager

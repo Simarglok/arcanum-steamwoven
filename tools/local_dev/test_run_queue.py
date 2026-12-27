@@ -1282,6 +1282,42 @@ class OrphanGroupTests(unittest.TestCase):
         self.assertFalse(path.exists())
 
 
+class OwnTemporaryTests(unittest.TestCase):
+    """ARC-DEV-6415: what the .NET SDK leaves in the temporary folder goes with the dotnet run."""
+
+    LEAVE = "import os, sys; t = os.environ['TMPDIR']; os.mkdir(t + '/aB3xY9'); open(sys.argv[1], 'a').write(t + '|' + os.environ.get('NUGET_SCRATCH', '') + '\\n')"
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.base = self.root / "T"
+        self.base.mkdir()
+        self.note = self.root / "note"
+        environment = patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(self.root / "home"), run_queue.SHUTDOWN_ENV: "0", "TMPDIR": str(self.base)})
+        environment.start()
+        self.addCleanup(environment.stop)
+        for name in (run_queue.TICKET_ENV, run_queue.KIND_ENV, "NUGET_SCRATCH"):
+            os.environ.pop(name, None)
+
+    def run_it(self, kind: str, code: str) -> int:
+        """In a process of its own: Python reads TMPDIR once."""
+        return subprocess.run([sys.executable, "-B", "-c", "import sys; from tools.local_dev import run_queue; sys.exit(run_queue.run(sys.argv[1], [sys.executable, *sys.argv[2:]]))",
+                               kind, "-c", code, str(self.note)], cwd=REPO, stdout=subprocess.DEVNULL).returncode
+
+    def test_a_dotnet_run_leaves_nothing_also_when_it_fails(self) -> None:
+        for code, exit_code in ((self.LEAVE, 0), (self.LEAVE + "; sys.exit(3)", 3)):
+            self.assertEqual(self.run_it("dotnet", code), exit_code)
+            self.assertEqual(os.listdir(self.base), [])
+        used, scratch = self.note.read_text().splitlines()[0].split("|")
+        self.assertEqual(Path(used).parent, self.base)
+        self.assertEqual(Path(scratch), self.base / "NuGetScratch", "NuGet's locks are shared with the other runs")
+
+    def test_another_kind_keeps_the_temporary_folder_it_was_given(self) -> None:
+        self.assertEqual(self.run_it("quick", self.LEAVE), 0)
+        self.assertEqual(os.listdir(self.base), ["aB3xY9"])
+
+
 class QueueRunTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
